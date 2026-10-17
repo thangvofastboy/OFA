@@ -44,6 +44,36 @@ struct Routine { name, cron: CronSpec, template: DispatchTemplate, enabled }
 struct AutopilotPolicy { max_concurrent, allow_merge, merge_method, ready_labels }
 ```
 
+**Ma trận quyền tự động** — mỗi công ty (và từng kho mã, nếu muốn ghi đè) đặt
+cho từng loại hành động một trong ba mức:
+
+| Mức | Ý nghĩa |
+|---|---|
+| `auto` | App/agent tự làm, chỉ ghi vào timeline |
+| `confirm` | App mở hộp thoại, bạn phải xác nhận mới làm |
+| `deny` | Không bao giờ làm |
+
+Các hành động: `dispatch` (giao việc), `send_prompt`, `create_fix_task`,
+`run_e2e`, `run_code_review`, `push_branch`, `open_pr`, `merge`, `close_issue`,
+`stop_agent`, `delete_worktree`, `spend_over_soft_budget`. Mặc định an toàn:
+đọc và chạy kiểm tra là `auto`, ghi ra ngoài (push, PR, merge, xóa) là `confirm`.
+Autopilot chỉ tự làm những hành động ở mức `auto`; hành động ở mức `confirm`
+được xếp vào hàng chờ duyệt thay vì chặn cả autopilot.
+
+```toml
+[permissions]
+dispatch = "auto"
+run_e2e = "auto"
+run_code_review = "auto"
+create_fix_task = "auto"
+push_branch = "confirm"
+merge = "confirm"
+delete_worktree = "deny"
+
+[repos."~/src/shop".permissions]
+merge = "auto"   # ghi đè cho riêng kho này
+```
+
 Khi nạp, tệp được kiểm tra: sơ đồ tổ chức không có vòng, vai trò được tham chiếu
 phải tồn tại, model hợp lệ. Chưa có công ty nào thì app dùng ngầm công ty
 "Mặc định", nên hành vi hiện tại không đổi.
@@ -74,7 +104,8 @@ Approved → Merged`, chuyển trạng thái bằng hàm thuần `review::transi
 | `routines/` | bộ phân tích cron 5 trường, bộ lập lịch theo timer GPUI |
 | `autopilot/` | `plan()` thuần, runner 30 giây, service orchestrator không cần view |
 
-`policy::authorize` kiểm tra lần lượt: kho mã được phép → quyền của vai trò →
+`policy::authorize` kiểm tra lần lượt: kho mã được phép → mức quyền của hành
+động (`auto`/`confirm`/`deny`) → quyền của vai trò →
 nhánh được bảo vệ → bước duyệt đã Approved (với merge) → số agent song song →
 ngân sách cứng và trần chi tiêu của vai trò. Mỗi lần từ chối được ghi vào timeline.
 
