@@ -84,7 +84,14 @@ fn set(language: Language) -> bool {
 /// One file per area of the interface, so additions land in different files.
 const VIETNAMESE: &[&str] = &[
     // keep-sorted start
+    include_str!("i18n/vi/chrome.tsv"),
     include_str!("i18n/vi/common.tsv"),
+    include_str!("i18n/vi/integrations.tsv"),
+    include_str!("i18n/vi/menu.tsv"),
+    include_str!("i18n/vi/settings.tsv"),
+    include_str!("i18n/vi/usage.tsv"),
+    include_str!("i18n/vi/window.tsv"),
+    include_str!("i18n/vi/work.tsv"),
     // keep-sorted end
 ];
 

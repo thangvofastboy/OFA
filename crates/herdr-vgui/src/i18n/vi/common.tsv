@@ -1,5 +1,63 @@
 # Shared labels: buttons, verbs, and words used across the interface.
 # Format: English<TAB>Tiếng Việt. Escapes: \n, \t, \\.
-Settings	Cài đặt
+Add	Thêm
+All	Tất cả
+Apply	Áp dụng
+Back	Quay lại
+Browse…	Duyệt…
+Cancel	Hủy
+Clear	Xóa sạch
+Close	Đóng
+Confirm	Xác nhận
+Connect	Kết nối
+Continue	Tiếp tục
+Copy	Sao chép
+Create	Tạo
+Cut	Cắt
+Default	Mặc định
+Delete	Xóa
+Disable	Tắt
+Disabled	Đã tắt
+Disconnect	Ngắt kết nối
+Done	Xong
+Edit	Sửa
+Enable	Bật
+Enabled	Đã bật
+Error	Lỗi
+Help	Trợ giúp
+Hide	Ẩn
+Install	Cài đặt
 Language	Ngôn ngữ
+Loading…	Đang tải…
+More	Thêm nữa
+Never	Không bao giờ
+New	Mới
+Next	Tiếp
+No	Không
+None	Không có
+Off	Tắt
+OK	OK
+On	Bật
+Open	Mở
+Paste	Dán
+Previous	Trước
+Quit	Thoát
+Refresh	Làm mới
+Reload	Tải lại
+Remove	Gỡ bỏ
+Rename	Đổi tên
+Reset	Đặt lại
+Retry	Thử lại
+Save	Lưu
+Search	Tìm kiếm
+Search…	Tìm kiếm…
+Select All	Chọn tất cả
+Settings	Cài đặt
+Show	Hiện
+Start	Bắt đầu
+Stop	Dừng
+Undo	Hoàn tác
+Redo	Làm lại
+Update	Cập nhật
+Yes	Có
 The language of menus, settings, and dialogs.	Ngôn ngữ của menu, cài đặt và hộp thoại.
