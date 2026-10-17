@@ -300,6 +300,7 @@ pub(crate) fn run() -> std::process::ExitCode {
         crate::login_env::adopt_config_home();
         let started = std::time::Instant::now();
         let appearance = StartupAppearance::load(Config::load_startup);
+        crate::i18n::init(appearance.dark.config.language);
         tracing::debug!(
             elapsed_us = started.elapsed().as_micros() as u64,
             "Startup appearance loaded"

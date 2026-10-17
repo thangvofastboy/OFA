@@ -1,0 +1,5 @@
+# Shared labels: buttons, verbs, and words used across the interface.
+# Format: English<TAB>Tiếng Việt. Escapes: \n, \t, \\.
+Settings	Cài đặt
+Language	Ngôn ngữ
+The language of menus, settings, and dialogs.	Ngôn ngữ của menu, cài đặt và hộp thoại.

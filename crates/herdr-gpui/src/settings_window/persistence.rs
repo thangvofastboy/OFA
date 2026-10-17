@@ -246,6 +246,10 @@ impl SettingsWindow {
         match loaded {
             Ok(loaded) => {
                 self.loaded_config = loaded.config.clone();
+                if crate::i18n::apply(loaded.config.language) {
+                    crate::menus::install(cx);
+                    cx.refresh_windows();
+                }
                 let live = self
                     .theme_intent
                     .as_ref()

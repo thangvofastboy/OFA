@@ -1,11 +1,12 @@
 //! General: interface toggles, the optional `[features]` flags, clipboard
 //! feedback, merged worktrees, the browser skill and the update channel.
-use super::{CLIPBOARD_POSITIONS, SettingsWindow, on_off, ui};
+use super::{CLIPBOARD_POSITIONS, SettingsWindow, on_off, on_value, ui};
 use crate::settings_window::inputs::DropdownField;
 use crate::{
     agent_skill::{AgentSkill, Choice},
     config::{ClipboardToast, Feature, UpdateChannel, preferences::Preference},
     herdr_settings::Edit,
+    i18n::{Language, tr},
 };
 use gpui::{prelude::*, *};
 
@@ -48,6 +49,21 @@ impl SettingsWindow {
         div()
             .flex()
             .flex_col()
+            .child(ui::section(theme, tr("Language"), None))
+            .child(
+                ui::row(theme, "general-language", "Language / Ngôn ngữ")
+                    .description(tr("The language of menus, settings, and dialogs."))
+                    .control(ui::segmented(
+                        theme,
+                        "general-language-control",
+                        &Language::ALL.map(|language| (language, language.native_name())),
+                        Some(self.config.language),
+                        true,
+                        on_value(cx, |this, language, _, cx| {
+                            this.save_preference(Preference::Language(language), cx)
+                        }),
+                    )),
+            )
             .child(ui::section(theme, "Interface", None))
             .child(
                 ui::row(theme, "general-ports", "Show listening ports")

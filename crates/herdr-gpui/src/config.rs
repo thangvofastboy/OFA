@@ -147,6 +147,8 @@ pub struct Config {
     /// device's server keys can be layered under the same GUI overrides.
     pub(crate) keybinding_overrides: BTreeMap<String, Binding>,
     pub keybindings: Keymap,
+    /// The interface language.
+    pub language: crate::i18n::Language,
     pub layout: Layout,
     /// Configured families, sorted, that font resolution found no installed
     /// family for; `diagnostic` reports them.
@@ -414,6 +416,7 @@ impl Default for Config {
             keep_selection_after_copy: true,
             keybinding_overrides: BTreeMap::new(),
             keybindings: Keymap::default(),
+            language: crate::i18n::Language::default(),
             layout: Layout::default(),
             missing_fonts: Vec::new(),
             missing_weight: None,
@@ -478,6 +481,7 @@ struct Settings {
     github: GitHubConfig,
     keep_selection_after_copy: Option<bool>,
     keybindings: BTreeMap<String, Binding>,
+    language: crate::i18n::Language,
     layout: Layout,
     notifications: NotificationSettings,
     open_files_in: FileTarget,
@@ -872,6 +876,7 @@ impl Config {
         config.confirm_close_tab = settings.confirm_close_tab.unwrap_or(true);
         config.confirm_close_workspace = settings.confirm_close_workspace.unwrap_or(true);
         config.focus_follows_mouse = settings.focus_follows_mouse.unwrap_or(true);
+        config.language = settings.language;
         config.remove_merged_worktrees = settings.remove_merged_worktrees.unwrap_or(false);
         config.show_agents = settings.show_agents.unwrap_or(true);
         config.show_device_icons = settings.show_device_icons.unwrap_or(true);

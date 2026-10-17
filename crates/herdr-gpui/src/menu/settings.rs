@@ -185,6 +185,10 @@ impl HerdrWindow {
                             theme: theme.clone(),
                             error: None,
                         });
+                        if crate::i18n::apply(config.language) {
+                            crate::menus::install(cx);
+                            cx.refresh_windows();
+                        }
                         if config.keybindings != this.config.keybindings {
                             crate::actions::rebind_keys(cx);
                         } else if config.layout.mode != this.config.layout.mode {

@@ -18,6 +18,8 @@ pub(crate) enum Preference {
     StatusIcons(Option<StatusIcons>),
     ShowDeviceIcons(bool),
     SmoothScroll(bool),
+    /// `language`: the interface language.
+    Language(crate::i18n::Language),
     FocusFollowsMouse(bool),
     NotificationEnabled(Option<bool>),
     NotificationDelay(Option<u64>),
@@ -120,6 +122,7 @@ impl Config {
                     (None, "show_device_icons", Some(value.into()))
                 }
                 Preference::SmoothScroll(value) => (None, "smooth_scroll", Some(value.into())),
+                Preference::Language(language) => (None, "language", Some(language.key().into())),
                 Preference::StatusIcons(value) => (
                     None,
                     "status_icons",
