@@ -3,6 +3,7 @@
 //! and a way to retry now. The endpoint keeps retrying on its own backoff and
 //! the window stays on it; nothing typed meanwhile is sent.
 use super::HerdrWindow;
+use crate::i18n::{tr, trf};
 use crate::notifications::safe_text;
 use gpui::{prelude::*, *};
 
@@ -48,9 +49,9 @@ impl HerdrWindow {
                 div()
                     .font_weight(FontWeight::SEMIBOLD)
                     .truncate()
-                    .child(format!(
+                    .child(trf(
                         "Reconnecting to {}",
-                        safe_text(&endpoint.label, 80)
+                        &[&safe_text(&endpoint.label, 80)],
                     )),
             )
             .children(reason.map(|reason| {
@@ -71,7 +72,7 @@ impl HerdrWindow {
                         .border_color(rgb(theme.active))
                         .cursor_pointer()
                         .hover(|s| s.bg(rgb(theme.active)))
-                        .child("Reconnect now")
+                        .child(tr("Reconnect now"))
                         .on_click(cx.listener(|this, _, _, cx| {
                             cx.stop_propagation();
                             this.reconnect(cx);

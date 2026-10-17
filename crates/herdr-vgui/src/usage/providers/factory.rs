@@ -208,18 +208,21 @@ fn parse_usage(me: &Me, body: &str) -> Result<Report> {
         .zip(end)
         .and_then(|(start, end)| end.duration_since(start).ok())
         .filter(|length| !length.is_zero());
-    let windows: Vec<Window> = [("Standard", usage.standard), ("Premium", usage.premium)]
-        .into_iter()
-        .filter_map(|(name, tokens)| {
-            let tokens = tokens?;
-            Some(Window::new(
-                Kind::Named(name.into()),
-                tokens.used_percent(),
-                end,
-                length,
-            ))
-        })
-        .collect();
+    let windows: Vec<Window> = [
+        (trk("Standard"), usage.standard),
+        (trk("Premium"), usage.premium),
+    ]
+    .into_iter()
+    .filter_map(|(name, tokens)| {
+        let tokens = tokens?;
+        Some(Window::new(
+            Kind::Named(tr(name).into()),
+            tokens.used_percent(),
+            end,
+            length,
+        ))
+    })
+    .collect();
     if windows.is_empty() {
         return Err(invalid());
     }

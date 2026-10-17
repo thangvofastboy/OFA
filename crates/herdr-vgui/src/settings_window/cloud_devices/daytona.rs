@@ -3,7 +3,7 @@
 //! Creating a sandbox hands a job to the main window, which shows progress in
 //! the device picker and a toast when it is ready. Account reads and removals
 //! run through `cloud::worker`, never on the UI thread.
-use crate::i18n::tr;
+use crate::i18n::{tr, trf, trk};
 
 use super::{
     super::{Section, SettingsWindow},
@@ -27,13 +27,19 @@ use secrecy::SecretString;
 
 /// The editable `[daytona]` keys, in display order, with their labels and hints.
 const FIELDS: [(&str, &str); 4] = [
-    ("API URL", crate::daytona::DEFAULT_API_URL),
+    (trk("API URL"), crate::daytona::DEFAULT_API_URL),
     (
-        "Organization ID",
-        "Optional; the key's default organization if empty",
+        trk("Organization ID"),
+        trk("Optional; the key's default organization if empty"),
     ),
-    ("Region", "Optional; Daytona's default region if empty"),
-    ("Snapshot", "Optional; Daytona's default snapshot if empty"),
+    (
+        trk("Region"),
+        trk("Optional; Daytona's default region if empty"),
+    ),
+    (
+        trk("Snapshot"),
+        trk("Optional; Daytona's default snapshot if empty"),
+    ),
 ];
 
 enum Update {
@@ -67,8 +73,9 @@ impl DaytonaCard {
     ) -> Self {
         let loaded = loaded(config);
         let texts = texts(&loaded);
-        let fields =
-            std::array::from_fn(|index| input(FIELDS[index].1, texts[index], config, theme, cx));
+        let fields = std::array::from_fn(|index| {
+            input(tr(FIELDS[index].1), texts[index], config, theme, cx)
+        });
         let key = input("dtn_…", "", config, theme, cx);
         key.update(cx, |input, cx| input.set_masked(true, cx));
         Self {
@@ -264,11 +271,12 @@ impl SettingsWindow {
         });
         if let Some(card) = &mut self.daytona_card {
             card.message = Some(match started {
-                Ok(Ok(())) => {
-                    format!("Creating {name}. The device picker shows its progress.")
-                }
+                Ok(Ok(())) => trf(
+                    "Creating {}. The device picker shows its progress.",
+                    &[&name],
+                ),
                 Ok(Err(error)) => error.to_string(),
-                Err(_) => "Open a main Herdr window to create a sandbox.".into(),
+                Err(_) => tr("Open a main Herdr window to create a sandbox.").into(),
             });
         }
         cx.notify();
@@ -293,19 +301,17 @@ impl SettingsWindow {
         let configured = self.daytona_settings().is_some();
         let (status, key) = match &card.account {
             _ if !configured => (
-                "Not configured. Check the API URL, add an API key, then save.".to_owned(),
+                tr("Not configured. Check the API URL, add an API key, then save.").to_owned(),
                 Key::Missing,
             ),
-            Account::Checking => ("Checking…".to_owned(), Key::Missing),
+            Account::Checking => (tr("Checking…").to_owned(), Key::Missing),
             Account::Known(overview) => (
                 match (&overview.key, &overview.sandboxes) {
-                    (Key::Missing, _) => "No API key saved.".to_owned(),
-                    (_, Some(Ok(count))) => format!(
-                        "Connected. The key sees {count} sandbox{}.",
-                        if *count == 1 { "" } else { "es" }
-                    ),
-                    (_, Some(Err(error))) => format!("The API key could not be used: {error}"),
-                    (_, None) => "Checking…".to_owned(),
+                    (Key::Missing, _) => tr("No API key saved.").to_owned(),
+                    (_, Some(Ok(1))) => tr("Connected. The key sees 1 sandbox.").to_owned(),
+                    (_, Some(Ok(count))) => trf("Connected. The key sees {} sandboxes.", &[count]),
+                    (_, Some(Err(error))) => trf("The API key could not be used: {}", &[&error]),
+                    (_, None) => tr("Checking…").to_owned(),
                 },
                 overview.key,
             ),
@@ -313,9 +319,11 @@ impl SettingsWindow {
         let usable = matches!(&card.account, Account::Known(overview)
             if matches!(overview.sandboxes, Some(Ok(_))));
         let key_note = match key {
-            Key::Environment => "Set by HERDR_DAYTONA_API_KEY, which takes precedence.",
-            Key::Saved => "Saved. Type a new key to replace it.",
-            Key::Missing => "Not saved yet. Create one in the Daytona dashboard under API Keys.",
+            Key::Environment => tr("Set by HERDR_DAYTONA_API_KEY, which takes precedence."),
+            Key::Saved => tr("Saved. Type a new key to replace it."),
+            Key::Missing => {
+                tr("Not saved yet. Create one in the Daytona dashboard under API Keys.")
+            }
         };
         let mut account = self
             .control_card("Daytona")

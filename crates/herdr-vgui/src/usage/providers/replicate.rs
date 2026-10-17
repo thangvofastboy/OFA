@@ -190,9 +190,9 @@ pub(crate) fn parse(
         title: tr("Account").into(),
         facts: vec![(
             if owner.organization {
-                "Organization"
+                tr("Organization")
             } else {
-                "User"
+                tr("User")
             }
             .into(),
             owner.username.clone(),

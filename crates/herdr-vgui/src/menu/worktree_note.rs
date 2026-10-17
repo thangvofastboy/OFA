@@ -3,6 +3,7 @@
 //! saving one never reaches the daemon.
 
 use super::{Page, WorkspaceAction};
+use crate::i18n::tr;
 use crate::{
     HerdrWindow, NavigationTarget,
     worktree_notes::{Checkout, Notes},
@@ -74,7 +75,7 @@ impl HerdrWindow {
         if self.note_checkout().is_none() {
             self.dismiss_menu(window, cx);
             self.show_flash(
-                crate::window::Flash::warning("Notes are kept on Git checkouts with a branch"),
+                crate::window::Flash::warning(tr("Notes are kept on Git checkouts with a branch")),
                 cx,
             );
             return;

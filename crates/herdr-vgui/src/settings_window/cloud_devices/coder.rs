@@ -3,7 +3,7 @@
 //! credential store. Sign-in, status, and device removal run through
 //! `cloud::worker`, never on the UI thread; destroying a device's workspace
 //! lives in `destroy`.
-use crate::i18n::tr;
+use crate::i18n::{tr, trf, trk};
 
 mod destroy;
 
@@ -31,15 +31,18 @@ const SECRET_VARIABLE: &str = "HERDR_CODER_OAUTH_CLIENT_SECRET";
 
 /// The editable `[coder]` keys, in display order, with their labels and hints.
 const FIELDS: [(&str, &str); 6] = [
-    ("Deployment URL", "https://coder.example.com"),
-    ("OAuth client ID", "The OAuth2 app's client ID"),
-    ("Redirect URI", "http://127.0.0.1:47823/callback"),
+    (trk("Deployment URL"), "https://coder.example.com"),
+    (trk("OAuth client ID"), trk("The OAuth2 app's client ID")),
+    (trk("Redirect URI"), "http://127.0.0.1:47823/callback"),
     (
-        "Organization",
-        "Optional; your default organization if empty",
+        trk("Organization"),
+        trk("Optional; your default organization if empty"),
     ),
-    ("Workspace name prefix", "Optional; herdr if empty"),
-    ("coder CLI", "Optional; found on PATH if empty"),
+    (
+        trk("Workspace name prefix"),
+        trk("Optional; herdr if empty"),
+    ),
+    (trk("coder CLI"), trk("Optional; found on PATH if empty")),
 ];
 
 enum Update {
@@ -81,8 +84,9 @@ impl CoderCard {
     ) -> Self {
         let loaded = CoderFields::from_config(&config.coder);
         let texts = texts(&loaded);
-        let fields =
-            std::array::from_fn(|index| input(FIELDS[index].1, texts[index], config, theme, cx));
+        let fields = std::array::from_fn(|index| {
+            input(tr(FIELDS[index].1), texts[index], config, theme, cx)
+        });
         let secret = input("", "", config, theme, cx);
         secret.update(cx, |input, cx| input.set_masked(true, cx));
         Self {
@@ -128,9 +132,13 @@ fn texts(values: &CoderFields) -> [&str; 6] {
 /// Where the client secret in use comes from, before Settings' own store.
 fn configured_secret(config: &CoderConfig) -> Option<&'static str> {
     if std::env::var_os(SECRET_VARIABLE).is_some() {
-        Some("Set by HERDR_CODER_OAUTH_CLIENT_SECRET, which takes precedence.")
+        Some(tr(
+            "Set by HERDR_CODER_OAUTH_CLIENT_SECRET, which takes precedence.",
+        ))
     } else if config.oauth_client_secret.is_some() {
-        Some("Set by [coder] oauth_client_secret in the config file, which takes precedence.")
+        Some(tr(
+            "Set by [coder] oauth_client_secret in the config file, which takes precedence.",
+        ))
     } else {
         None
     }
@@ -217,7 +225,7 @@ impl SettingsWindow {
                 cloud.message = Some(error.to_string());
             }
             Update::Opened(url) => {
-                cloud.message = Some("Finish signing in in your browser…".into());
+                cloud.message = Some(tr("Finish signing in in your browser…").into());
                 cx.open_url(&url);
             }
             Update::SignedIn(result) | Update::Done(result) => {
@@ -318,17 +326,17 @@ impl SettingsWindow {
         let configured = self.coder_settings().is_some();
         let (account, action) = match &cloud.account {
             _ if !configured => (
-                "Not configured. Enter the deployment and its OAuth app, then save.".to_owned(),
+                tr("Not configured. Enter the deployment and its OAuth app, then save.").to_owned(),
                 None,
             ),
-            Account::Checking => ("Checking…".to_owned(), None),
-            Account::SigningIn => ("Waiting for the browser…".to_owned(), None),
-            Account::Known(Session::SignedOut) => ("Not signed in".to_owned(), Some(true)),
+            Account::Checking => (tr("Checking…").to_owned(), None),
+            Account::SigningIn => (tr("Waiting for the browser…").to_owned(), None),
+            Account::Known(Session::SignedOut) => (tr("Not signed in").to_owned(), Some(true)),
             Account::Known(Session::SignedIn { user }) => {
-                (format!("Signed in as {user}"), Some(false))
+                (trf("Signed in as {}", &[&user]), Some(false))
             }
             Account::Known(Session::Unreadable { reason }) => (
-                format!("Signed in; the account could not be read: {reason}"),
+                trf("Signed in; the account could not be read: {}", &[&reason]),
                 Some(false),
             ),
         };
@@ -336,9 +344,9 @@ impl SettingsWindow {
             .map(str::to_owned)
             .unwrap_or_else(|| {
                 if cloud.secret_saved {
-                    "Saved. Type a new secret to replace it.".into()
+                    tr("Saved. Type a new secret to replace it.").into()
                 } else {
-                    "Not saved yet. Coder requires it to sign in.".into()
+                    tr("Not saved yet. Coder requires it to sign in.").into()
                 }
             });
         let mut card = self
@@ -374,7 +382,7 @@ impl SettingsWindow {
                     }),
             );
         for (index, (label, _)) in FIELDS.iter().enumerate() {
-            card = card.child(self.cloud_field(label, cloud.fields[index].clone().into()));
+            card = card.child(self.cloud_field(tr(label), cloud.fields[index].clone().into()));
             if index == 1 {
                 card = card
                     .child(self.cloud_field(tr("OAuth client secret"), cloud.secret.clone().into()))

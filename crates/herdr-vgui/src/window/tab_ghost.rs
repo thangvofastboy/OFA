@@ -6,6 +6,7 @@
 //! opens a new window, and the cursor turns to the copy cursor.
 
 use super::HerdrWindow;
+use crate::i18n::tr;
 use crate::{
     browser::{GroupId, Pick},
     config::FontConfig,
@@ -71,7 +72,7 @@ impl Card {
                         .debug_selector(|| "tab-ghost-new-window".into())
                         .text_size(px(self.hint_size))
                         .opacity(0.8)
-                        .child("Release to open in a new window"),
+                        .child(tr("Release to open in a new window")),
                 )
             })
     }

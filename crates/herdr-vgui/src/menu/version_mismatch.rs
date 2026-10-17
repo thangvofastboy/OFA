@@ -3,6 +3,7 @@
 //! daemon may stop its sessions, so the user decides when.
 
 use super::Page;
+use crate::i18n::{tr, trf};
 use crate::{HerdrWindow, fonts::StyledFont, notifications::safe_text, window::Flash};
 use gpui::{prelude::*, *};
 use herdr_client::{ConnectTarget, MIN_HERDR_VERSION, VersionMismatch};
@@ -21,40 +22,43 @@ pub(crate) struct Notice {
 impl Notice {
     pub(crate) fn title(&self) -> &'static str {
         match self.mismatch {
-            VersionMismatch::DaemonOutdated { .. } => "Herdr needs an update",
-            VersionMismatch::ClientOutdated { .. } => "herdr-vgui needs an update",
+            VersionMismatch::DaemonOutdated { .. } => tr("Herdr needs an update"),
+            VersionMismatch::ClientOutdated { .. } => tr("herdr-vgui needs an update"),
         }
     }
 
     pub(crate) fn body(&self) -> String {
         let place = match &self.host {
             Some(host) => safe_text(host, 64),
-            None => "this device".into(),
+            None => tr("this device").into(),
         };
         let version = self.mismatch.server_version();
         let server = match version {
-            Some(version) => format!("The Herdr server on {place} (version {version})"),
-            None => format!("The Herdr server on {place}"),
+            Some(version) => trf("The Herdr server on {} (version {})", &[&place, &version]),
+            None => trf("The Herdr server on {}", &[&place]),
         };
         // Releases before the endpoint protocol report no version to this
         // app, so only the requirement can be stated, not their age.
         let problem = match version {
-            Some(_) => format!("{server} is too old for this app."),
-            None => format!(
-                "{server} did not answer this app's handshake. This app needs Herdr {MIN_HERDR_VERSION} or newer."
+            Some(_) => trf("{} is too old for this app.", &[&server]),
+            None => trf(
+                "{} did not answer this app's handshake. This app needs Herdr {} or newer.",
+                &[&server, &MIN_HERDR_VERSION],
             ),
         };
         let wherever = match &self.host {
-            Some(_) => format!("on {place}"),
-            None => "in a terminal".into(),
+            Some(_) => trf("on {}", &[&place]),
+            None => tr("in a terminal").into(),
         };
         match &self.mismatch {
-            VersionMismatch::DaemonOutdated { .. } => format!(
-                "{problem} Run this command {wherever}; the app reconnects once the updated server is running."
+            VersionMismatch::DaemonOutdated { .. } => trf(
+                "{} Run this command {}; the app reconnects once the updated server is running.",
+                &[&problem, &wherever],
             ),
-            VersionMismatch::ClientOutdated { .. } => {
-                format!("{server} is newer than this app supports. Update this app to connect.")
-            }
+            VersionMismatch::ClientOutdated { .. } => trf(
+                "{} is newer than this app supports. Update this app to connect.",
+                &[&server],
+            ),
         }
     }
 }
@@ -104,7 +108,7 @@ impl HerdrWindow {
         match notice.mismatch {
             VersionMismatch::DaemonOutdated { .. } => {
                 cx.write_to_clipboard(ClipboardItem::new_string(UPDATE_COMMAND.into()));
-                self.show_flash(Flash::success(format!("Copied `{UPDATE_COMMAND}`")), cx);
+                self.show_flash(Flash::success(trf("Copied `{}`", &[&UPDATE_COMMAND])), cx);
                 self.dismiss_menu(window, cx);
             }
             VersionMismatch::ClientOutdated { .. } => self.open_app_update(false, window, cx),
@@ -165,9 +169,9 @@ impl HerdrWindow {
                         button(
                             "version-mismatch-action",
                             if daemon {
-                                "Copy Command"
+                                tr("Copy Command")
                             } else {
-                                "Check for Updates"
+                                tr("Check for Updates")
                             },
                             true,
                         )
@@ -177,12 +181,12 @@ impl HerdrWindow {
                         })),
                     )
                     .child(
-                        button("version-mismatch-dismiss", "Dismiss", false).on_click(cx.listener(
-                            |this, _, window, cx| {
+                        button("version-mismatch-dismiss", tr("Dismiss"), false).on_click(
+                            cx.listener(|this, _, window, cx| {
                                 cx.stop_propagation();
                                 this.dismiss_menu(window, cx);
-                            },
-                        )),
+                            }),
+                        ),
                     ),
             )
     }

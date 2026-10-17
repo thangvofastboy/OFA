@@ -4,6 +4,7 @@
 //! is accepted. Everything here blocks and runs on a background worker.
 
 use super::{Error, Result, Settings, http, token};
+use crate::i18n::tr;
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use secrecy::{ExposeSecret, SecretString};
 use sha2::{Digest, Sha256};
@@ -112,15 +113,15 @@ impl Pending {
         let (status, text) = match &result {
             Ok(_) => (
                 "200 OK",
-                "Signed in to Coder. You can close this tab and return to Herdr.",
+                tr("Signed in to Coder. You can close this tab and return to Herdr."),
             ),
             Err(Error::Authorization(_)) => (
                 "400 Bad Request",
-                "Coder did not authorize the sign-in. Return to Herdr and try again.",
+                tr("Coder did not authorize the sign-in. Return to Herdr and try again."),
             ),
             Err(_) => (
                 "500 Internal Server Error",
-                "Herdr could not finish signing in to Coder. Return to Herdr to see why.",
+                tr("Herdr could not finish signing in to Coder. Return to Herdr to see why."),
             ),
         };
         let _ = respond(&mut browser, status, text);

@@ -1,3 +1,4 @@
+use crate::i18n::trf;
 use crate::{HerdrWindow, config::Config};
 use gpui::*;
 use std::env;
@@ -56,7 +57,7 @@ impl HerdrWindow {
                 Ok(()) => this.load_gui_config(cx),
                 Err(error) => {
                     tracing::warn!(%error, "Could not save GUI preference");
-                    this.local_error = Some(format!("Save GUI config: {error}"));
+                    this.local_error = Some(trf("Save GUI config: {}", &[&error]));
                     cx.notify();
                 }
             });

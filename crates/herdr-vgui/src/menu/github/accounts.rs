@@ -205,7 +205,7 @@ impl HerdrWindow {
         let input = cx.new(SearchInput::new);
         input.update(cx, |input, cx| {
             input.set_masked(true, cx);
-            input.set_placeholder("github_pat_… or ghp_…", cx);
+            input.set_placeholder(tr("github_pat_… or ghp_…"), cx);
             input.set_appearance(self.config.ui.clone(), self.theme.clone(), cx);
             window.focus(&input.focus, cx);
         });

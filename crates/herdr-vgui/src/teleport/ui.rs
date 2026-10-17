@@ -16,6 +16,7 @@ use super::{
     provision::Arrival,
     remote::MatchReason,
 };
+use crate::i18n::{tr, trf};
 use crate::{
     HerdrWindow, NavigationTarget,
     menu::Page,
@@ -273,9 +274,9 @@ impl Teleport {
 
 fn reason_text(reason: MatchReason) -> &'static str {
     match reason {
-        MatchReason::Origin => "Same origin remote",
-        MatchReason::Remote => "Shares a remote",
-        MatchReason::Name => "Same name only; remotes differ",
+        MatchReason::Origin => tr("Same origin remote"),
+        MatchReason::Remote => tr("Shares a remote"),
+        MatchReason::Name => tr("Same name only; remotes differ"),
     }
 }
 
@@ -287,16 +288,17 @@ fn destination_text(candidate: &Candidate) -> (String, String) {
         }
         Destination::Reclaim { repository, .. } => (
             repository.label.clone(),
-            "Brings the work back to the checkout it left".to_owned(),
+            tr("Brings the work back to the checkout it left").to_owned(),
         ),
-        Destination::Arrive(Arrival::Existing { path, .. }) => {
-            (path.clone(), "Opens the checkout already there".to_owned())
-        }
+        Destination::Arrive(Arrival::Existing { path, .. }) => (
+            path.clone(),
+            tr("Opens the checkout already there").to_owned(),
+        ),
         Destination::Arrive(Arrival::Clone { path }) => (
             path.clone(),
             match candidate.origin {
-                Some(_) => "Clones the repository there first".to_owned(),
-                None => "Copies the repository there first".to_owned(),
+                Some(_) => tr("Clones the repository there first").to_owned(),
+                None => tr("Copies the repository there first").to_owned(),
             },
         ),
     }
@@ -305,17 +307,18 @@ fn destination_text(candidate: &Candidate) -> (String, String) {
 pub(super) fn describe(work: &Work, action: &Action) -> String {
     let program = work.program().unwrap_or("shell");
     match action {
-        Action::Shell => "Shell".to_owned(),
-        Action::Resume(agent) => format!("{}: resume session", agent.binary()),
+        Action::Shell => tr("Shell").to_owned(),
+        Action::Resume(agent) => trf("{}: resume session", &[&agent.binary()]),
         Action::Handoff { to, .. } if to.binary() == program => {
-            format!("{program}: handoff note, then start again")
+            trf("{}: handoff note, then start again", &[&program])
         }
-        Action::Handoff { to, .. } => {
-            format!("{program}: handoff note, continued by {}", to.binary())
-        }
-        Action::Start(argv) => format!("Start {}", command_line(argv)),
-        Action::Run(argv) => format!("Run {}", command_line(argv)),
-        Action::Missing(program) => format!("{program}: not installed there, skipped"),
+        Action::Handoff { to, .. } => trf(
+            "{}: handoff note, continued by {}",
+            &[&program, &to.binary()],
+        ),
+        Action::Start(argv) => trf("Start {}", &[&command_line(argv)]),
+        Action::Run(argv) => trf("Run {}", &[&command_line(argv)]),
+        Action::Missing(program) => trf("{}: not installed there, skipped", &[program]),
     }
 }
 
@@ -347,7 +350,7 @@ impl HerdrWindow {
             Ok(outcome) => outcome,
             Err(error) if !open => {
                 self.teleport = None;
-                self.show_flash(Flash::warning(format!("Teleport failed: {error}")), cx);
+                self.show_flash(Flash::warning(trf("Teleport failed: {}", &[&error])), cx);
                 return;
             }
             Err(_) => return cx.notify(),
@@ -375,10 +378,10 @@ impl HerdrWindow {
             },
         });
         let flash = match outcome.warnings.first() {
-            None => Flash::success(format!("Teleported to {destination}")),
-            Some(first) => Flash::warning(format!(
-                "Teleported to {destination} with {} warning(s): {first}",
-                outcome.warnings.len()
+            None => Flash::success(trf("Teleported to {}", &[&destination])),
+            Some(first) => Flash::warning(trf(
+                "Teleported to {} with {} warning(s): {}",
+                &[&destination, &outcome.warnings.len(), first],
             )),
         };
         self.show_flash(flash, cx);
@@ -512,7 +515,7 @@ impl HerdrWindow {
             Stage::Choosing => {
                 if teleport.hosts.is_empty() {
                     body = body.child(line(
-                        "No other host is saved. Add one from Devices, then try again.".into(),
+                        tr("No other host is saved. Add one from Devices, then try again.").into(),
                     ));
                 }
                 for (index, host) in teleport.hosts.iter().enumerate() {
@@ -521,9 +524,9 @@ impl HerdrWindow {
                     // others are reached over SSH once chosen.
                     let connected = host.repositories.is_some();
                     let detail = if connected {
-                        "Connected"
+                        tr("Connected")
                     } else {
-                        "Not connected; reached over SSH"
+                        tr("Not connected; reached over SSH")
                     };
                     body = body.child(
                         div()
@@ -573,42 +576,50 @@ impl HerdrWindow {
                             })),
                     );
                 }
-                ("Review", teleport.selected.is_some())
+                (tr("Review"), teleport.selected.is_some())
             }
             Stage::Reviewing(place) => {
                 body = body.child(bar(Progress::Busy)).child(
-                    line(format!(
+                    line(trf(
                         "Checking {} and the running programs...",
-                        place.label
+                        &[&place.label],
                     ))
                     .text_color(muted),
                 );
-                ("Teleport", false)
+                (tr("Teleport"), false)
             }
             Stage::Ready(candidate, review) => {
                 let state = &review.state;
                 body = body
                     .child({
                         let (title, detail) = destination_text(candidate);
-                        line(format!("To {} · {title}. {detail}.", candidate.place.label))
+                        line(trf(
+                            "To {} · {}. {}.",
+                            &[&candidate.place.label, &title, &detail],
+                        ))
                     })
-                    .child(line(format!(
+                    .child(line(trf(
                         "Branch {} · {} unpushed commit(s) · {} changed file(s), {} untracked",
-                        review.branch, state.unpushed, state.changed, state.untracked
+                        &[
+                            &review.branch,
+                            &state.unpushed,
+                            &state.changed,
+                            &state.untracked,
+                        ],
                     )));
                 match review.github {
                     GitHubAccess::Direct => {}
                     GitHubAccess::Token => {
-                        body = body.child(line(format!(
+                        body = body.child(line(trf(
                             "{} cannot reach GitHub by itself, so your GitHub CLI token is installed for this repository there, for git pull and push.",
-                            candidate.place.label
+                            &[&candidate.place.label],
                         )));
                     }
                     GitHubAccess::Unavailable => {
                         body = body.child(
-                            line(format!(
+                            line(trf(
                                 "{} cannot reach GitHub, and the GitHub CLI here is not signed in, so pull and push will not work there.",
-                                candidate.place.label
+                                &[&candidate.place.label],
                             ))
                             .text_color(danger),
                         );
@@ -617,15 +628,16 @@ impl HerdrWindow {
                 if review.reason == Some(MatchReason::Name) {
                     body = body.child(
                         line(
-                            "Matched by name only: this repository's remotes differ there.".into(),
+                            tr("Matched by name only: this repository's remotes differ there.")
+                                .into(),
                         )
                         .text_color(danger),
                     );
                 }
                 for (index, tab) in review.tabs.iter().enumerate() {
                     let title = tab.label.clone().map_or_else(
-                        || format!("Tab {}", index + 1),
-                        |label| format!("Tab {}: {label}", index + 1),
+                        || trf("Tab {}", &[&(index + 1)]),
+                        |label| trf("Tab {}: {}", &[&(index + 1), &label]),
                     );
                     body = body.child(
                         div()
@@ -645,24 +657,27 @@ impl HerdrWindow {
                     }
                 }
                 body = body.child(line(
-                    "Ignored files such as .env stay behind. The workspace here then closes; its checkout stays and can be reopened with Open worktree.".into(),
+                    tr("Ignored files such as .env stay behind. The workspace here then closes; its checkout stays and can be reopened with Open worktree.").into(),
                 ).text_color(subtext));
-                ("Teleport", true)
+                (tr("Teleport"), true)
             }
             Stage::Moving(candidate, step) => {
                 body = body
-                    .child(line(format!("Moving to {}...", candidate.place.label)))
+                    .child(line(trf("Moving to {}...", &[&candidate.place.label])))
                     .child(bar(Progress::Working(step.map_or(0., Step::progress))))
                     .child(
-                        line(step.map_or("Starting", Step::label).to_owned())
-                            .debug_selector(|| "teleport-step".into())
-                            .text_color(muted),
+                        line(
+                            step.map_or(tr("Starting"), |step| tr(step.label()))
+                                .to_owned(),
+                        )
+                        .debug_selector(|| "teleport-step".into())
+                        .text_color(muted),
                     )
                     .child(
-                        line("Closing this dialog does not stop the move.".into())
+                        line(tr("Closing this dialog does not stop the move.").into())
                             .text_color(subtext),
                     );
-                ("Moving...", false)
+                (tr("Moving..."), false)
             }
             Stage::Failed(error) => {
                 body = body
@@ -673,12 +688,12 @@ impl HerdrWindow {
                     )
                     .child(
                         line(
-                            "The source workspace closes only once the destination is ready."
+                            tr("The source workspace closes only once the destination is ready.")
                                 .into(),
                         )
                         .text_color(subtext),
                     );
-                ("Close", true)
+                (tr("Close"), true)
             }
         };
         let button = |id: &'static str| {
@@ -720,11 +735,11 @@ impl HerdrWindow {
                                 div()
                                     .text_size(px(font.size * 1.35))
                                     .font_weight(FontWeight::SEMIBOLD)
-                                    .child("Teleport"),
+                                    .child(tr("Teleport")),
                             )
-                            .child(div().truncate().text_color(muted).child(format!(
+                            .child(div().truncate().text_color(muted).child(trf(
                                 "{} from {}",
-                                teleport.label, teleport.source.place.label
+                                &[&teleport.label, &teleport.source.place.label],
                             ))),
                     ),
             )
@@ -748,7 +763,11 @@ impl HerdrWindow {
                         button("teleport-cancel")
                             .border_color(rgb(theme.active))
                             .hover(|button| button.bg(rgb(theme.active)))
-                            .child(if teleport.moving() { "Hide" } else { "Cancel" })
+                            .child(if teleport.moving() {
+                                tr("Hide")
+                            } else {
+                                tr("Cancel")
+                            })
                             .on_click(cx.listener(|this, _, window, cx| {
                                 cx.stop_propagation();
                                 this.dismiss_menu(window, cx);

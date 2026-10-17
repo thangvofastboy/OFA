@@ -5,7 +5,7 @@
 //! which has no default. CodexBar's several labelled group keys per account
 //! are not ported: one key is read, so configure the group to watch.
 //! Daily totals use UTC days, where CodexBar passes the Mac's time zone.
-use crate::i18n::{tr, trk};
+use crate::i18n::{tr, trf, trk};
 
 use crate::{
     Error, Result,
@@ -154,7 +154,7 @@ fn parse(body: &str) -> Result<Report> {
                 "5h" => (Kind::Session, Kind::Session.length()),
                 "1d" => (Kind::Daily, Kind::Daily.length()),
                 "7d" => (Kind::Weekly, Kind::Weekly.length()),
-                _ => (Kind::Named(format!("{} limit", rate.window.trim())), None),
+                _ => (Kind::Named(trf("{} limit", &[&rate.window.trim()])), None),
             };
             Window::new(
                 kind,
@@ -174,16 +174,20 @@ fn parse(body: &str) -> Result<Report> {
     };
 
     if let Some(totals) = &usage.usage {
-        for (title, total) in [("Today", &totals.today), ("All time", &totals.total)] {
+        for (requests, tokens, total) in [
+            (tr("Today requests"), tr("Today tokens"), &totals.today),
+            (
+                tr("Requests, all time"),
+                tr("Tokens, all time"),
+                &totals.total,
+            ),
+        ] {
             let Some(total) = total else {
                 continue;
             };
+            facts.push((requests.to_owned(), group(total.requests.unwrap_or(0))));
             facts.push((
-                format!("{title} requests"),
-                group(total.requests.unwrap_or(0)),
-            ));
-            facts.push((
-                format!("{title} tokens"),
+                tokens.to_owned(),
                 format!(
                     "{} · {}",
                     group(total.total_tokens.unwrap_or(0)),

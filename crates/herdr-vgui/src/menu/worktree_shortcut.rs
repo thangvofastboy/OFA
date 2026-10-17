@@ -4,6 +4,7 @@
 
 use super::{Page, WorkspaceAction, workspace::WorkspaceTarget};
 use crate::HerdrWindow;
+use crate::i18n::tr;
 use gpui::{Context, Point, Window};
 use herdr_client::protocol::ClientShellSnapshot;
 
@@ -32,11 +33,13 @@ pub(super) enum Unavailable {
 impl Unavailable {
     pub(super) fn message(self) -> &'static str {
         match self {
-            Self::Disconnected => "Not connected, so no worktree can be changed",
-            Self::NoWorkspace => "No workspace is focused",
-            Self::NotGit => "This workspace is not a Git repository",
-            Self::MainCheckoutClosed => "Open this repository's main checkout to open a worktree",
-            Self::MainCheckout => "Only a linked worktree can be removed, not a main checkout",
+            Self::Disconnected => tr("Not connected, so no worktree can be changed"),
+            Self::NoWorkspace => tr("No workspace is focused"),
+            Self::NotGit => tr("This workspace is not a Git repository"),
+            Self::MainCheckoutClosed => {
+                tr("Open this repository's main checkout to open a worktree")
+            }
+            Self::MainCheckout => tr("Only a linked worktree can be removed, not a main checkout"),
         }
     }
 }

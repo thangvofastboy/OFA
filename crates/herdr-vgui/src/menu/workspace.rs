@@ -9,6 +9,7 @@ mod requests;
 mod scripts;
 
 use super::{Page, WorkspaceAction, WorkspaceMenuAction, state::Deletion};
+use crate::i18n::{tr, trk};
 use crate::{HerdrWindow, dialog_input::DialogInput};
 use gpui::{prelude::*, *};
 use herdr_client::{
@@ -131,9 +132,9 @@ impl WorkspaceTarget {
 
     pub(super) fn close_label(&self) -> &'static str {
         if self.close_members.len() > 1 {
-            "Close group"
+            trk("Close group")
         } else {
-            "Close"
+            trk("Close")
         }
     }
 
@@ -233,11 +234,13 @@ pub(super) enum NewWorktreeUnavailable {
 impl NewWorktreeUnavailable {
     pub(super) fn message(self) -> &'static str {
         match self {
-            Self::Disconnected => "Not connected, so no worktree can be created",
-            Self::NoWorkspace => "No workspace is focused to create a worktree from",
-            Self::NotGit => "This workspace is not a Git repository",
-            Self::MainCheckoutClosed => "Open this repository's main checkout to create a worktree",
-            Self::Detached => "This checkout has no branch to start a worktree from",
+            Self::Disconnected => tr("Not connected, so no worktree can be created"),
+            Self::NoWorkspace => tr("No workspace is focused to create a worktree from"),
+            Self::NotGit => tr("This workspace is not a Git repository"),
+            Self::MainCheckoutClosed => {
+                tr("Open this repository's main checkout to create a worktree")
+            }
+            Self::Detached => tr("This checkout has no branch to start a worktree from"),
         }
     }
 }
@@ -481,61 +484,70 @@ impl HerdrWindow {
         };
         let mut items = Vec::new();
         if target.can_create() || self.linked_new_worktree_target().is_some() {
-            items.push((Dialog(WorkspaceAction::NewWorktree), "New worktree"));
+            items.push((Dialog(WorkspaceAction::NewWorktree), trk("New worktree")));
         }
         if let Some(label) = self.fan_out_item() {
             items.push((WorkspaceMenuAction::FanOut, label));
         }
-        items.push((Dialog(WorkspaceAction::Rename), "Rename"));
+        items.push((Dialog(WorkspaceAction::Rename), trk("Rename")));
         if self.teleport_mark().is_some() {
-            items.push((WorkspaceMenuAction::GoToTeleported, "Go to teleported copy"));
+            items.push((
+                WorkspaceMenuAction::GoToTeleported,
+                trk("Go to teleported copy"),
+            ));
             items.push((
                 WorkspaceMenuAction::ClearTeleported,
-                "Clear teleported mark",
+                trk("Clear teleported mark"),
             ));
         } else if self.can_teleport() {
-            items.push((WorkspaceMenuAction::Teleport, "Teleport..."));
+            items.push((WorkspaceMenuAction::Teleport, trk("Teleport...")));
             if self.teleport_origin().is_some() {
-                items.push((WorkspaceMenuAction::TeleportBack, "Teleport back"));
+                items.push((WorkspaceMenuAction::TeleportBack, trk("Teleport back")));
             }
         }
         items.push((Dialog(WorkspaceAction::Close), target.close_label()));
         if self.checkpoint_checkout().is_some() {
-            items.push((WorkspaceMenuAction::Checkpoints, "Checkpoints..."));
+            items.push((WorkspaceMenuAction::Checkpoints, trk("Checkpoints...")));
         }
         if self.note_checkout().is_some() {
-            items.push((Dialog(WorkspaceAction::Note), "Note..."));
+            items.push((Dialog(WorkspaceAction::Note), trk("Note...")));
         }
         if target.worktree.is_some() && self.orchestrator_host() {
-            items.push((WorkspaceMenuAction::Orchestrator, "Orchestrator"));
+            items.push((WorkspaceMenuAction::Orchestrator, trk("Orchestrator")));
         }
         if target.can_create() {
-            items.push((Dialog(WorkspaceAction::OpenWorktree), "Open worktree..."));
+            items.push((
+                Dialog(WorkspaceAction::OpenWorktree),
+                trk("Open worktree..."),
+            ));
         }
         // Whether the checkout defines scripts is only known once its file is
         // read, so every Git checkout offers them and an absent one says so.
         if target.worktree.is_some() {
             use crate::worktree_scripts::ScriptKind;
-            items.push((WorkspaceMenuAction::Script(ScriptKind::Run), "Run script"));
+            items.push((
+                WorkspaceMenuAction::Script(ScriptKind::Run),
+                trk("Run script"),
+            ));
             if target.can_delete() {
                 items.push((
                     WorkspaceMenuAction::Script(ScriptKind::Setup),
-                    "Run setup script",
+                    trk("Run setup script"),
                 ));
             }
         }
         // Only a workspace that heads a group of checkouts can fold anything.
         if let Some(key) = target.group_key() {
             items.push(if self.collapsed_repos_for_selection().contains(key) {
-                (WorkspaceMenuAction::Expand, "Expand group")
+                (WorkspaceMenuAction::Expand, trk("Expand group"))
             } else {
-                (WorkspaceMenuAction::Collapse, "Collapse group")
+                (WorkspaceMenuAction::Collapse, trk("Collapse group"))
             });
         }
         if target.can_delete() {
             items.push((
                 Dialog(WorkspaceAction::DeleteWorktree),
-                "Delete worktree checkout",
+                trk("Delete worktree checkout"),
             ));
         }
         items

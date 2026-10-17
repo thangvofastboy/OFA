@@ -6,6 +6,7 @@ use super::{
     Page, WorkspaceAction,
     worktree_source::{Row, Tab},
 };
+use crate::i18n::{tr, trf, trk};
 use crate::{
     HerdrWindow,
     repo_items::{Kind, Origin},
@@ -74,7 +75,7 @@ impl HerdrWindow {
                                 this.select_worktree_tab(tab, window, cx);
                             }))
                     })
-                    .child(label)
+                    .child(tr(label))
                     .when_some(hits, |button, hits| {
                         button.child(
                             div()
@@ -110,29 +111,29 @@ impl HerdrWindow {
         let (noun, loading, message, empty) = match source.tab {
             Tab::New => return div(),
             Tab::Existing => (
-                "checkouts not open in Herdr",
+                trk("{} of {} checkouts not open in Herdr"),
                 source.checkouts.request.is_some(),
                 source.checkouts.message.as_ref(),
                 if total > 0 {
-                    "No matching checkouts."
+                    tr("No matching checkouts.")
                 } else {
-                    "Every checkout of this repository is already open."
+                    tr("Every checkout of this repository is already open.")
                 },
             ),
             Tab::Branches => (
-                "local branches without a checkout",
+                trk("{} of {} local branches without a checkout"),
                 source.branches.loading,
                 source.branches.message.as_ref(),
                 if total > 0 {
-                    "No matching branches."
+                    tr("No matching branches.")
                 } else {
-                    "Every branch already has a checkout."
+                    tr("Every branch already has a checkout.")
                 },
             ),
             Tab::Items(kind) => (
                 match kind {
-                    Kind::PullRequest => "open pull requests",
-                    Kind::Issue => "open issues",
+                    Kind::PullRequest => trk("{} of {} open pull requests"),
+                    Kind::Issue => trk("{} of {} open issues"),
                 },
                 source.lookup.loading,
                 source.lookup.message.as_ref(),
@@ -144,24 +145,26 @@ impl HerdrWindow {
             // Dismissing only closes the panel; the daemon keeps queued work,
             // as the branch tab's own waiting note says.
             if pending.opens() {
-                format!(
+                trf(
                     "Opening {}. Dismissing does not cancel it.",
-                    pending.label()
+                    &[&pending.label()],
                 )
             } else {
-                format!(
+                trf(
                     "Creating a checkout for {}. Dismissing does not cancel it.",
-                    pending.label()
+                    &[&pending.label()],
                 )
             }
         } else if let Some(error) = message {
             error.clone()
         } else if loading {
-            "Loading...".to_owned()
+            tr("Loading...").to_owned()
         } else {
             match source.tab {
-                Tab::Existing => "Opening adds the checkout to Herdr; nothing is created.".into(),
-                Tab::Branches => "The checkout uses the local branch as it is.".into(),
+                Tab::Existing => {
+                    tr("Opening adds the checkout to Herdr; nothing is created.").into()
+                }
+                Tab::Branches => tr("The checkout uses the local branch as it is.").into(),
                 _ => source
                     .lookup
                     .origin
@@ -182,7 +185,7 @@ impl HerdrWindow {
                     .px(px(16.))
                     .pt(px(8.))
                     .text_color(rgb(theme.muted))
-                    .child(format!("{shown} of {total} {noun}")),
+                    .child(trf(noun, &[&shown, &total])),
             )
             .when(rows == 0, |panel| {
                 panel.child(
@@ -192,7 +195,7 @@ impl HerdrWindow {
                         .px(px(16.))
                         .py(px(12.))
                         .text_color(rgb(theme.muted))
-                        .child(if loading { "Loading..." } else { empty }),
+                        .child(if loading { tr("Loading...") } else { empty }),
                 )
             })
             .when(rows > 0, |panel| {
@@ -249,18 +252,18 @@ impl HerdrWindow {
             Row::Checkout(entry) => (
                 None,
                 entry.branch.clone().unwrap_or_else(|| entry.label.clone()),
-                entry.is_detached.then_some("detached"),
+                entry.is_detached.then(|| tr("detached")),
                 Some(entry.path.clone()),
             ),
             Row::Branch(branch) => (None, branch.name.clone(), None, None),
             Row::Item(item) => (
                 Some(format!("#{}", item.number)),
                 item.title.clone(),
-                item.draft.then_some("draft"),
+                item.draft.then(|| tr("draft")),
                 // A fork's head branch has no ref on `origin`, so the row says
                 // why it cannot be picked rather than failing once it is.
                 Some(if item.fork_owner.is_some() {
-                    "from a fork - check out manually".to_owned()
+                    tr("from a fork - check out manually").to_owned()
                 } else {
                     let branch = item.branch();
                     match item.author.is_empty() {

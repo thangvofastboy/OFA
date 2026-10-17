@@ -14,6 +14,7 @@ use super::{
         PaneInfoResult, SnapshotResult, TabCreated, TabList, WorkspaceCreated, WorktreeCreated,
     },
 };
+use crate::i18n::trf;
 use herdr_client::{protocol::ClientShellSnapshot, shell_quote};
 use std::{collections::HashMap, io::Seek, sync::atomic::AtomicBool, time::Duration};
 
@@ -192,7 +193,7 @@ pub(crate) fn run(
             match asked {
                 Err(Error::Cancelled) => return Err(Error::Cancelled),
                 Err(error) => {
-                    warnings.push(format!("No handoff note from {}: {error}", pane.pane_id))
+                    warnings.push(trf("No handoff note from {}: {}", &[&pane.pane_id, &error]))
                 }
                 Ok(()) => {}
             }

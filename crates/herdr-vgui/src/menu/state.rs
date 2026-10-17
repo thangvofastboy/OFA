@@ -6,6 +6,7 @@
 use super::endpoint_error;
 use super::{Page, WorkspaceMenuAction, WorkspaceTarget, git, github};
 use crate::dialog_input::DialogInput;
+use crate::i18n::tr;
 use gpui::{App, Entity, FocusHandle, Pixels, Point, ScrollHandle, Subscription};
 use herdr_client::protocol::ClientShellSnapshot;
 
@@ -288,11 +289,11 @@ impl MenuState {
                 .map(str::to_owned);
             deletion.root = crate::worktree_scripts::main_checkout(result);
             if deletion.path.is_none() {
-                self.error = Some("Daemon did not identify a unique linked checkout. Dismiss and reopen the menu.".into());
+                self.error = Some(tr("Daemon did not identify a unique linked checkout. Dismiss and reopen the menu.").into());
             }
         } else {
             self.error = Some(
-                "Unexpected daemon response. Review current workspace state before retrying."
+                tr("Unexpected daemon response. Review current workspace state before retrying.")
                     .into(),
             );
         }

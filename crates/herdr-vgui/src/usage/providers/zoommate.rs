@@ -9,7 +9,7 @@
 //! response next to the bearer and so would bring the credential back; the
 //! 30-day `credits/history` dashboard; and CodexBar's per-host narrowing of
 //! the parent-domain cookies, since the probe takes one cookie header.
-use crate::i18n::{tr, trk};
+use crate::i18n::{tr, trf, trk};
 
 use crate::{
     Error, Result,
@@ -160,7 +160,10 @@ pub(crate) fn parse(body: &str) -> Result<Report> {
         facts.push((tr("Budget").into(), tr("Unlimited").into()));
     }
     if let Some(overage) = status.overage_credit.filter(|overage| *overage > 0.) {
-        facts.push((tr("Overage").into(), format!("{overage:.2} credits")));
+        facts.push((
+            tr("Overage").into(),
+            trf("{} credits", &[&format!("{overage:.2}")]),
+        ));
     }
     if status.is_quota_available == Some(false) {
         facts.push((tr("Quota").into(), tr("Exhausted").into()));

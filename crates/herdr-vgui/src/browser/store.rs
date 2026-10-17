@@ -2,6 +2,7 @@
 //! belongs to. Herdr has no browser panes, so these live only in this client;
 //! every window shows the same tabs for a workspace, each with its own page.
 use super::{Location, WebUrl};
+use crate::i18n::tr;
 use crate::{reorder::Beside, state_file};
 use gpui::{App, Global};
 use serde::{Deserialize, Serialize};
@@ -306,7 +307,7 @@ impl Store {
     ) -> Option<TabId> {
         let title = location
             .as_ref()
-            .map_or_else(|| "New Tab".to_owned(), Location::default_title);
+            .map_or_else(|| tr("New Tab").to_owned(), Location::default_title);
         self.restore_tab(Tab {
             id: TabId(0),
             scope,

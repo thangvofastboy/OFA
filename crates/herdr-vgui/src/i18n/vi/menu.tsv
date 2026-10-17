@@ -244,3 +244,187 @@ Sign out (D)	Đăng xuất (D)
 GitHub CLI's token lacks the repo scope, so private repositories are unavailable. Run `gh auth refresh --scopes repo`.	Token của GitHub CLI thiếu quyền repo nên không xem được kho mã riêng tư. Chạy `gh auth refresh --scopes repo`.
 Using GitHub CLI's sign-in for this app session. This platform has no credential store to remember the choice.	Đang dùng phiên đăng nhập GitHub CLI cho phiên ứng dụng này. Nền tảng này không có kho thông tin xác thực để ghi nhớ lựa chọn.
 GitHub CLI keeps this token; herdr-vgui saves none. After `gh auth logout`, this app signs out at its next check.	GitHub CLI giữ token này; herdr-vgui không lưu gì. Sau `gh auth logout`, ứng dụng sẽ đăng xuất ở lần kiểm tra kế tiếp.
+Invalid daemon error	Lỗi daemon không hợp lệ
+Unnamed check	Kiểm tra không tên
+Loading comments...	Đang tải bình luận...
+No comments yet	Chưa có bình luận
+Posts to the pull request's conversation as your GitHub account.	Đăng vào cuộc trò chuyện của pull request bằng tài khoản GitHub của bạn.
+Merge {} into {}	Merge {} vào {}
+Method	Phương thức
+Merge pull request	Merge pull request
+running	đang chạy
+{} · CURRENT DEVICE	{} · THIẾT BỊ HIỆN TẠI
+LOCAL SESSIONS	PHIÊN CỤC BỘ
+REMOTE DEVICES	THIẾT BỊ TỪ XA
+OTHER DEVICES	THIẾT BỊ KHÁC
+No saved devices. Add one from the device picker.	Chưa có thiết bị nào được lưu. Hãy thêm từ bộ chọn thiết bị.
+No sessions on this device.	Không có phiên nào trên thiết bị này.
+No sessions on this machine.	Không có phiên nào trên máy này.
+Stopped sessions start their daemon when selected.	Phiên đã dừng sẽ khởi động daemon khi được chọn.
+Deleting…	Đang xóa…
+Notes are kept on Git checkouts with a branch	Ghi chú chỉ lưu trên bản checkout Git có nhánh
+Daemon did not identify a unique linked checkout. Dismiss and reopen the menu.	Daemon không xác định được một bản checkout liên kết duy nhất. Hãy đóng và mở lại menu.
+Unexpected daemon response. Review current workspace state before retrying.	Phản hồi bất thường từ daemon. Hãy xem lại trạng thái không gian làm việc trước khi thử lại.
+Search worktrees...	Tìm worktree...
+{} of {} worktrees	{} / {} worktree
+Loading worktrees...	Đang tải worktree...
+No matching worktrees. Try a shorter search.	Không có worktree phù hợp. Hãy thử từ khóa ngắn hơn.
+Worktrees unavailable.	Không có sẵn worktree.
+No Git worktrees found for this repository.	Không tìm thấy worktree Git nào cho kho mã này.
+New worktree	Worktree mới
+Fan out prompt...	Fan out prompt...
+Teleport...	Dịch chuyển...
+Teleport back	Dịch chuyển về
+Comparison	So sánh
+Fan out	Fan out
+Go to copy	Đến bản sao
+Clear mark	Xóa dấu
+Checking for an archive script...	Đang kiểm tra script lưu trữ...
+The archive script cannot run: {}	Không chạy được script lưu trữ: {}
+The repository's archive script runs first, in a new tab. The checkout is removed only if it succeeds.	Script lưu trữ của kho mã chạy trước, trong một tab mới. Bản checkout chỉ bị xóa nếu script thành công.
+The repository has an archive script. You can review it before anything runs.	Kho mã có script lưu trữ. Bạn có thể xem lại trước khi có gì được chạy.
+The daemon names the checkout.	Daemon sẽ đặt tên bản checkout.
+The daemon chooses the checkout.	Daemon sẽ chọn bản checkout.
+Rename workspace	Đổi tên không gian làm việc
+Open worktree	Mở worktree
+New tab	Tab mới
+Force delete checkout?	Buộc xóa bản checkout?
+Force remove	Buộc xóa
+Delete worktree checkout?	Xóa bản checkout worktree?
+Edit the workspace label.	Sửa nhãn không gian làm việc.
+A reminder kept only in this app, on this checkout and branch. Save it empty to remove it.	Lời nhắc chỉ lưu trong ứng dụng này, trên bản checkout và nhánh này. Lưu trống để xóa.
+Name the tab, or leave the suggestion for Herdr to number it.	Đặt tên tab, hoặc giữ gợi ý để Herdr tự đánh số.
+Name the workspace, or leave the suggestion for Herdr to name it.	Đặt tên không gian làm việc, hoặc giữ gợi ý để Herdr tự đặt tên.
+Opens the repository's main checkout on {}{}.	Mở bản checkout chính của kho mã trên {}{}.
+Closes {} workspace(s) and terminates their running terminals. Checkout files and branches are not deleted.	Đóng {} không gian làm việc và kết thúc các terminal đang chạy của chúng. Tệp checkout và nhánh không bị xóa.
+Creates a worktree from {} on {}{}, without granting repository trust:	Tạo worktree từ {} trên {}{}, không cấp quyền tin cậy kho mã:
+Creates this folder from {}, without granting repository trust:	Tạo thư mục này từ {}, không cấp quyền tin cậy kho mã:
+{}'s daemon chooses the checkout.	Daemon của {} sẽ chọn bản checkout.
+Pull request #{} was merged.	Pull request #{} đã được merge.
+This force removes the checkout folder:	Thao tác này buộc xóa thư mục checkout:
+This removes the checkout folder:	Thao tác này xóa thư mục checkout:
+Waiting for the daemon to name the checkout...	Đang chờ daemon đặt tên bản checkout...
+Modified and untracked files, including submodule contents, are discarded. The branch is not deleted. The Herdr workspace will close.	Các tệp đã sửa và chưa theo dõi, kể cả nội dung submodule, sẽ bị loại bỏ. Nhánh không bị xóa. Không gian làm việc Herdr sẽ đóng.
+The branch is not deleted. The Herdr workspace will close.	Nhánh không bị xóa. Không gian làm việc Herdr sẽ đóng.
+{} Dismissing does not cancel it.	{} Đóng bảng này không hủy thao tác.
+Waiting for the daemon. Dismissing does not cancel it.	Đang chờ daemon. Đóng bảng này không hủy thao tác.
+Waiting...	Đang chờ...
+Create on {}	Tạo trên {}
+, cloning the repository there first	, sao chép kho mã về đó trước
+Workspace changed or disconnected. Reopen the menu.	Không gian làm việc đã thay đổi hoặc mất kết nối. Hãy mở lại menu.
+Pull request	Pull request
+Checking GitHub...	Đang kiểm tra GitHub...
+Stale: {}	Cũ: {}
+No PR found for this origin and branch.	Không tìm thấy PR cho origin và nhánh này.
+existing	có sẵn
+branch	nhánh
+Search checkouts, branches, pull requests, issues...	Tìm bản checkout, nhánh, pull request, issue...
+Default name	Tên mặc định
+The daemon did not report the new checkout path, so no agent context note was written.	Daemon không báo đường dẫn bản checkout mới, nên chưa ghi ghi chú ngữ cảnh cho agent.
+Close group	Đóng nhóm
+Not connected, so no worktree can be created	Chưa kết nối nên không thể tạo worktree
+No workspace is focused to create a worktree from	Không có không gian làm việc nào đang được chọn để tạo worktree
+This workspace is not a Git repository	Không gian làm việc này không phải kho mã Git
+Open this repository's main checkout to create a worktree	Hãy mở bản checkout chính của kho mã này để tạo worktree
+This checkout has no branch to start a worktree from	Bản checkout này không có nhánh để tạo worktree
+Go to teleported copy	Đến bản sao đã dịch chuyển
+Clear teleported mark	Xóa dấu dịch chuyển
+Checkpoints...	Điểm khôi phục...
+Note...	Ghi chú...
+Open worktree...	Mở worktree...
+Run script	Chạy script
+Run setup script	Chạy script thiết lập
+Expand group	Mở rộng nhóm
+Collapse group	Thu gọn nhóm
+Delete worktree checkout	Xóa bản checkout worktree
+Herdr needs an update	Herdr cần cập nhật
+herdr-vgui needs an update	herdr-vgui cần cập nhật
+this device	thiết bị này
+The Herdr server on {} (version {})	Máy chủ Herdr trên {} (phiên bản {})
+The Herdr server on {}	Máy chủ Herdr trên {}
+{} is too old for this app.	{} quá cũ so với ứng dụng này.
+{} did not answer this app's handshake. This app needs Herdr {} or newer.	{} không phản hồi bắt tay của ứng dụng này. Ứng dụng cần Herdr {} trở lên.
+in a terminal	trong terminal
+{} Run this command {}; the app reconnects once the updated server is running.	{} Hãy chạy lệnh này {}; ứng dụng sẽ kết nối lại khi máy chủ đã cập nhật chạy.
+{} is newer than this app supports. Update this app to connect.	{} mới hơn mức ứng dụng này hỗ trợ. Hãy cập nhật ứng dụng để kết nối.
+Copied `{}`	Đã sao chép `{}`
+Copy Command	Sao chép lệnh
+Create and connect	Tạo và kết nối
+Add session…	Thêm phiên…
+Unavailable with --socket or --dev	Không khả dụng với --socket hoặc --dev
+SSH is unavailable on Windows	SSH không khả dụng trên Windows
+WSL is only available on Windows	WSL chỉ có trên Windows
+Enable this device to manage sessions	Bật thiết bị này để quản lý phiên
+Available once this device is online	Khả dụng khi thiết bị này trực tuyến
+Wait for session deletion to finish.	Hãy chờ xóa phiên xong.
+Select a session to delete.	Chọn một phiên để xóa.
+Herdr cannot delete the default session.	Herdr không thể xóa phiên mặc định.
+Session management is unavailable for explicit sockets, development catalogs, or disabled devices.	Không thể quản lý phiên với socket chỉ định, danh mục phát triển hoặc thiết bị đã tắt.
+Refresh the session list before deleting.	Hãy làm mới danh sách phiên trước khi xóa.
+A saved device profile uses this session. Remove or reconfigure that profile before deleting it.	Một hồ sơ thiết bị đã lưu đang dùng phiên này. Hãy xóa hoặc cấu hình lại hồ sơ đó trước khi xóa phiên.
+Wait for this device's session list before deleting.	Hãy chờ danh sách phiên của thiết bị này trước khi xóa.
+This session is not in the device's latest list.	Phiên này không có trong danh sách mới nhất của thiết bị.
+Session name	Tên phiên
+The device changed. Reopen the session picker.	Thiết bị đã thay đổi. Hãy mở lại bộ chọn phiên.
+The device changed or is unavailable. Reopen the session picker.	Thiết bị đã thay đổi hoặc không khả dụng. Hãy mở lại bộ chọn phiên.
+Use 1–64 ASCII letters, digits, dots, underscores or hyphens. The names ‘.’ and ‘..’ are not allowed.	Dùng 1–64 ký tự ASCII gồm chữ cái, chữ số, dấu chấm, gạch dưới hoặc gạch nối. Không được dùng tên ‘.’ và ‘..’.
+That session already exists. Select it from the list.	Phiên đó đã tồn tại. Hãy chọn nó trong danh sách.
+Add session	Thêm phiên
+On {}	Trên {}
+Creates and connects to a headless session. An existing name connects to that session.	Tạo và kết nối tới một phiên không giao diện. Tên đã có sẽ kết nối tới phiên đó.
+Delete session?	Xóa phiên?
+Herdr will stop this session, terminate its running processes, and remove its saved state. If you are using it, this window switches to default. This cannot be undone.	Herdr sẽ dừng phiên này, kết thúc các tiến trình đang chạy và xóa trạng thái đã lưu. Nếu bạn đang dùng phiên này, cửa sổ sẽ chuyển sang phiên mặc định. Không thể hoàn tác.
+Delete permanently	Xóa vĩnh viễn
+Not connected, so no worktree can be changed	Chưa kết nối nên không thể thay đổi worktree
+No workspace is focused	Không có không gian làm việc nào đang được chọn
+Open this repository's main checkout to open a worktree	Hãy mở bản checkout chính của kho mã này để mở worktree
+Only a linked worktree can be removed, not a main checkout	Chỉ xóa được worktree liên kết, không xóa được bản checkout chính
+e.g. ctrl-shift-t	vd. ctrl-shift-t
+Save keyboard shortcut: {}	Lưu phím tắt: {}
+Unbind	Bỏ gán
+Edit {}	Sửa {}
+Type key names with modifiers, e.g. ctrl-shift-t. Separate alternatives with spaces.	Gõ tên phím kèm phím bổ trợ, vd. ctrl-shift-t. Ngăn cách các lựa chọn thay thế bằng dấu cách.
+Save replaces this command's shortcuts, including daemon chords. Reset restores inherited defaults.	Lưu sẽ thay thế phím tắt của lệnh này, kể cả tổ hợp của daemon. Đặt lại sẽ khôi phục mặc định kế thừa.
+Saving…	Đang lưu…
+Checking for uncommitted files and unpushed commits...	Đang kiểm tra tệp chưa commit và commit chưa push...
+Uncommitted files are present.	Có tệp chưa commit.
+Unpushed commits are present.	Có commit chưa push.
+Git status could not be verified for every checkout.	Không xác minh được trạng thái Git cho mọi bản checkout.
+No uncommitted files or unpushed commits found (using local remote-tracking refs).	Không có tệp chưa commit hay commit chưa push (theo các ref theo dõi remote cục bộ).
+Type close to consent to closing anyway, or Cancel to keep working.	Gõ close để đồng ý vẫn đóng, hoặc Hủy để tiếp tục làm việc.
+{} of {} checkouts not open in Herdr	{} / {} bản checkout chưa mở trong Herdr
+No matching checkouts.	Không có bản checkout phù hợp.
+Every checkout of this repository is already open.	Mọi bản checkout của kho mã này đều đã mở.
+{} of {} local branches without a checkout	{} / {} nhánh cục bộ chưa có bản checkout
+No matching branches.	Không có nhánh phù hợp.
+Every branch already has a checkout.	Mọi nhánh đều đã có bản checkout.
+{} of {} open pull requests	{} / {} pull request đang mở
+{} of {} open issues	{} / {} issue đang mở
+Opening {}. Dismissing does not cancel it.	Đang mở {}. Đóng bảng này không hủy thao tác.
+Creating a checkout for {}. Dismissing does not cancel it.	Đang tạo bản checkout cho {}. Đóng bảng này không hủy thao tác.
+Opening adds the checkout to Herdr; nothing is created.	Mở sẽ thêm bản checkout vào Herdr; không tạo gì mới.
+The checkout uses the local branch as it is.	Bản checkout dùng nhánh cục bộ như hiện tại.
+draft	nháp
+from a fork - check out manually	từ một fork - hãy checkout thủ công
+github_pat_… or ghp_…	github_pat_… hoặc ghp_…
+Paste into terminal	Dán vào terminal
+Search shortcuts...	Tìm phím tắt...
+WORKSPACES & PANES	KHÔNG GIAN & Ô
+NAVIGATION	ĐIỀU HƯỚNG
+APPLICATION	ỨNG DỤNG
+PLUGIN & CUSTOM COMMANDS	LỆNH PLUGIN & TÙY CHỈNH
+No shortcut assigned	Chưa gán phím tắt
+No matching shortcuts. Try an action name or key combination.	Không có phím tắt phù hợp. Hãy thử tên thao tác hoặc tổ hợp phím.
+Includes Herdr's [keys] prefix chords and the connected daemon's plugin and custom commands. A binding that cannot run says why. Terminal applications keep their own shortcuts.	Bao gồm các tổ hợp tiền tố [keys] của Herdr cùng lệnh plugin và lệnh tùy chỉnh của daemon đang kết nối. Phím gán nào không chạy được sẽ nêu lý do. Ứng dụng terminal giữ phím tắt riêng của chúng.
+View and edit shortcuts	Xem và sửa phím tắt
+{} of {} shortcuts	{} / {} phím tắt
+Esc to close  /  click outside to dismiss	Esc để đóng  /  bấm ra ngoài để bỏ qua
+Used by a Herdr or GUI shortcut	Đã được phím tắt của Herdr hoặc GUI dùng
+Used by an earlier command	Đã được một lệnh trước đó dùng
+Needs a modifier key	Cần phím bổ trợ
+No usable prefix key	Không có phím tiền tố dùng được
+Beyond the 8-shortcut limit	Vượt giới hạn 8 phím tắt
+Not supported by this client	Ứng dụng này không hỗ trợ
+Fan-out comparison...	So sánh fan-out...
+Are you sure you want to open this link?	Bạn có chắc muốn mở liên kết này?
+A program in the terminal printed it. It opens in another application.	Một chương trình trong terminal đã in ra liên kết này. Liên kết sẽ mở trong ứng dụng khác.

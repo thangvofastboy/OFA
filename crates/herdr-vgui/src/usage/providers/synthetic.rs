@@ -3,7 +3,7 @@
 //! on the probed host. Synthetic is API-key only, so everything CodexBar
 //! reads is ported: the five-hour, weekly-token, and hourly-search lanes, the
 //! weekly credit budget, and the generic quota shapes CodexBar falls back to.
-use crate::i18n::{tr, trk};
+use crate::i18n::{tr, trf, trk};
 
 use crate::{
     Result,
@@ -227,7 +227,10 @@ impl Quota {
             Some(24) => Kind::Daily,
             Some(168) => Kind::Weekly,
             Some(720 | 744) => Kind::Monthly,
-            _ => Kind::Named(self.label.unwrap_or_else(|| format!("Quota {}", index + 1))),
+            _ => Kind::Named(
+                self.label
+                    .unwrap_or_else(|| trf("Quota {}", &[&(index + 1)])),
+            ),
         });
         let length = self.length.or_else(|| match &kind {
             Kind::Named(name) if name == tr("Search hourly") => Some(Duration::from_secs(3600)),

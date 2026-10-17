@@ -13,6 +13,7 @@
 //! the click. Daemons without these methods keep the row-local detector.
 
 use super::{HerdrWindow, file_links::FileLink};
+use crate::i18n::trf;
 use crate::terminal::PaneLink;
 use crate::{
     browser::WebUrl,
@@ -545,7 +546,7 @@ impl HerdrWindow {
         match activation {
             Activation::Handled => {}
             Activation::HandlerFailed(error) => {
-                self.local_error = Some(format!("Link handler failed: {error}"));
+                self.local_error = Some(trf("Link handler failed: {}", &[&error]));
                 cx.notify();
             }
             Activation::Declined(url) => {

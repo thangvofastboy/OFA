@@ -18,7 +18,7 @@
 //!
 //! Not ported: the Linux editor sign-in lives in the Secret Service, which
 //! the probe cannot read.
-use crate::i18n::{tr, trk};
+use crate::i18n::{tr, trf, trk};
 
 use crate::{
     Result,
@@ -201,7 +201,7 @@ fn predictions(
             None,
             (
                 tr("Edit predictions").into(),
-                format!("{} used · Unlimited", usage.used),
+                trf("{} used · Unlimited", &[&usage.used]),
             ),
         ),
         Predictions::Limited(limit) => (
@@ -215,7 +215,7 @@ fn predictions(
             }),
             (
                 tr("Edit predictions").into(),
-                format!("{} of {limit}", usage.used.min(limit)),
+                trf("{} of {}", &[&usage.used.min(limit), &limit]),
             ),
         ),
     })

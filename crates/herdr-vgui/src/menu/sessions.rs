@@ -4,6 +4,7 @@
 //! Both lists are probes — a session socket outlives its daemon, and a device's
 //! sessions cost an SSH round trip — so this page is the only thing that asks.
 use super::{Page, colors, devices};
+use crate::i18n::{tr, trf};
 use crate::{HerdrWindow, endpoint::Endpoint, sessions::DeviceScan};
 use gpui::{prelude::*, *};
 use herdr_client::{ConnectTarget, LocalSession};
@@ -80,7 +81,11 @@ fn target_session(target: &ConnectTarget) -> String {
 /// The state word a session paints, whether it was probed on this machine or
 /// reported by its host.
 fn state_word(running: bool) -> &'static str {
-    if running { "running" } else { "stopped" }
+    if running {
+        tr("running")
+    } else {
+        tr("stopped")
+    }
 }
 
 impl HerdrWindow {
@@ -132,13 +137,13 @@ impl HerdrWindow {
         if let Some(endpoint) = self.endpoints.get(current).filter(|_| current != 0) {
             entries.push(Entry::Header {
                 selector: "sessions-current-device".to_owned(),
-                text: format!("{} · CURRENT DEVICE", endpoint.label.to_uppercase()),
+                text: trf("{} · CURRENT DEVICE", &[&endpoint.label.to_uppercase()]),
             });
             self.device_entries(&mut entries, endpoint, current);
         }
         entries.push(Entry::Header {
             selector: "sessions-local-header".to_owned(),
-            text: "LOCAL SESSIONS".to_owned(),
+            text: tr("LOCAL SESSIONS").to_owned(),
         });
         self.local_entries(&mut entries);
         // This machine's scan error belongs to its own section, not to the device
@@ -153,16 +158,16 @@ impl HerdrWindow {
             entries.push(Entry::Header {
                 selector: "sessions-others-header".to_owned(),
                 text: if current == 0 {
-                    "REMOTE DEVICES".to_owned()
+                    tr("REMOTE DEVICES").to_owned()
                 } else {
-                    "OTHER DEVICES".to_owned()
+                    tr("OTHER DEVICES").to_owned()
                 },
             });
         }
         if others.is_empty() && current == 0 {
             entries.push(Entry::Muted {
                 selector: "sessions-no-devices".to_owned(),
-                text: "No saved devices. Add one from the device picker.".to_owned(),
+                text: tr("No saved devices. Add one from the device picker.").to_owned(),
             });
         }
         // Each device names itself: the rows under it are its sessions, not the
@@ -220,13 +225,13 @@ impl HerdrWindow {
             }
             Some(DeviceScan::Sessions(_)) => (
                 vec![fallback()],
-                Some("No sessions on this device.".to_owned()),
+                Some(tr("No sessions on this device.").to_owned()),
             ),
             Some(DeviceScan::Failed(error)) => (vec![fallback()], Some(error.clone())),
             // A disabled device is never dialled, so it must not claim to be
             // waiting for an answer that is not coming.
-            None if !endpoint.enabled => (vec![fallback()], Some("Disabled".to_owned())),
-            None => (vec![fallback()], Some("Checking…".to_owned())),
+            None if !endpoint.enabled => (vec![fallback()], Some(tr("Disabled").to_owned())),
+            None => (vec![fallback()], Some(tr("Checking…").to_owned())),
         };
         for (name, detail, online, checked) in rows {
             entries.push(Entry::Row {
@@ -264,9 +269,9 @@ impl HerdrWindow {
             entries.push(Entry::Muted {
                 selector: "sessions-empty".to_owned(),
                 text: if self.sessions.scanning {
-                    "Checking…".to_owned()
+                    tr("Checking…").to_owned()
                 } else {
-                    "No sessions on this machine.".to_owned()
+                    tr("No sessions on this machine.").to_owned()
                 },
             });
         }
@@ -280,7 +285,7 @@ impl HerdrWindow {
         {
             entries.push(Entry::Muted {
                 selector: "sessions-stopped".to_owned(),
-                text: "Stopped sessions start their daemon when selected.".to_owned(),
+                text: tr("Stopped sessions start their daemon when selected.").to_owned(),
             });
         }
         entries.extend(self.sessions.entries.iter().map(|session| Entry::Row {
@@ -396,7 +401,7 @@ impl HerdrWindow {
                             .text_size(px(font.size * 0.85))
                             .text_color(rgb(theme.muted))
                             .child(if deleting {
-                                "Deleting…".into()
+                                tr("Deleting…").into()
                             } else {
                                 spec.detail.clone()
                             }),

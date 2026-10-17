@@ -5,6 +5,7 @@
 //! over SSH, through the same host scripts Teleport uses. The CLI's exit and
 //! envelope are authoritative; the snapshot that follows shows the result.
 
+use crate::i18n::tr;
 use crate::teleport::Host;
 use herdr_client::protocol::ClientShellSnapshot;
 use serde::Deserialize;
@@ -64,7 +65,7 @@ pub(crate) fn choices(snapshot: &ClientShellSnapshot, tab_id: &str) -> Vec<Choic
                     workspace_id: workspace.workspace_id.clone(),
                 },
                 workspace: Some(workspace.label.clone()),
-                place: "New Tab".into(),
+                place: tr("New Tab").into(),
             });
         }
     }
@@ -99,9 +100,11 @@ pub enum Unchanged {
 impl std::fmt::Display for Unchanged {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str(match self {
-            Self::SameTab => "The pane is already in that tab.",
-            Self::ZoomedTab => "A zoomed tab cannot give or take panes. Unzoom it and try again.",
-            Self::Other => "Herdr left the pane where it was.",
+            Self::SameTab => tr("The pane is already in that tab."),
+            Self::ZoomedTab => {
+                tr("A zoomed tab cannot give or take panes. Unzoom it and try again.")
+            }
+            Self::Other => tr("Herdr left the pane where it was."),
         })
     }
 }

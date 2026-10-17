@@ -3,6 +3,7 @@
 //! the missing icon font, then the selected endpoint's daemon `config.toml`
 //! diagnostic.
 use super::{Flash, HerdrWindow};
+use crate::i18n::tr;
 use crate::{fonts::StyledFont, notifications::safe_text};
 use gpui::{prelude::*, *};
 use std::sync::Arc;
@@ -97,7 +98,7 @@ impl HerdrWindow {
             .on_click(cx.listener(move |this, _, _, cx| {
                 cx.stop_propagation();
                 cx.write_to_clipboard(ClipboardItem::new_string(command.into()));
-                this.show_flash(Flash::success("Copied the command"), cx);
+                this.show_flash(Flash::success(tr("Copied the command")), cx);
             }))
             .child(
                 div()

@@ -6,6 +6,8 @@
 //! card's job, never cancel it. Closing Settings does cancel it; the device
 //! stays saved until the workspace is gone, so Destroy can simply run again.
 
+use crate::i18n::{tr, trf};
+
 use super::{super::super::SettingsWindow, Account, CoderCard};
 use crate::{
     cloud::{
@@ -40,13 +42,13 @@ pub(super) enum Outcome {
 
 pub(super) fn status(stage: Option<Stage>) -> (&'static str, Progress) {
     match stage {
-        None => ("Contacting Coder…", Progress::Busy),
+        None => (tr("Contacting Coder…"), Progress::Busy),
         Some(Stage::Waiting) => (
-            "Waiting for the workspace's current build to finish…",
+            tr("Waiting for the workspace's current build to finish…"),
             Progress::Working(0.15),
         ),
-        Some(Stage::Queued) => ("Queued at Coder…", Progress::Working(0.4)),
-        Some(Stage::Deleting) => ("Deleting the workspace…", Progress::Working(0.7)),
+        Some(Stage::Queued) => (tr("Queued at Coder…"), Progress::Working(0.4)),
+        Some(Stage::Deleting) => (tr("Deleting the workspace…"), Progress::Working(0.7)),
     }
 }
 
@@ -141,7 +143,9 @@ impl SettingsWindow {
                 card.destroying = None;
                 card.outcome = Some(match result {
                     Ok(()) => Outcome::Destroyed(label),
-                    Err(error) => Outcome::Failed(format!("Could not destroy {label}: {error}")),
+                    Err(error) => {
+                        Outcome::Failed(trf("Could not destroy {}: {}", &[&label, &error]))
+                    }
                 });
                 self.refresh_cloud(cx);
             }
@@ -166,7 +170,7 @@ impl SettingsWindow {
             return vec![
                 self.cloud_button(
                     SharedString::from(format!("cloud-coder-destroy-cancel-{index}")),
-                    "Cancel",
+                    tr("Cancel"),
                     true,
                 )
                 .debug_selector(move || format!("cloud-coder-destroy-cancel-{index}"))
@@ -174,7 +178,7 @@ impl SettingsWindow {
                 .into_any_element(),
                 self.cloud_button(
                     SharedString::from(format!("cloud-coder-destroy-confirm-{index}")),
-                    "Destroy workspace",
+                    tr("Destroy workspace"),
                     enabled,
                 )
                 .text_color(danger)
@@ -191,7 +195,7 @@ impl SettingsWindow {
         vec![
             self.cloud_button(
                 SharedString::from(format!("cloud-coder-destroy-{index}")),
-                "Destroy…",
+                tr("Destroy…"),
                 enabled,
             )
             .text_color(danger)
@@ -208,9 +212,9 @@ impl SettingsWindow {
     pub(super) fn coder_destroy_detail(&self, device: &SavedDevice) -> Option<Div> {
         let card = self.coder_card.as_ref()?;
         if card.confirm_destroy.as_deref() == Some(&device.id) {
-            return Some(div().child(self.control_note(format!(
+            return Some(div().child(self.control_note(trf(
                 "Destroy deletes the workspace {} and its disk at Coder, and removes it here. This cannot be undone.",
-                device.machine
+                &[&device.machine],
             ))));
         }
         let job = card.destroying.as_ref().filter(|job| job.id == device.id)?;
@@ -249,7 +253,7 @@ impl SettingsWindow {
         Some(match outcome {
             Outcome::Destroyed(label) => div()
                 .debug_selector(|| "cloud-coder-destroyed".into())
-                .child(format!("Destroyed {label}.")),
+                .child(trf("Destroyed {}.", &[label])),
             Outcome::Failed(message) => div()
                 .debug_selector(|| "cloud-coder-destroy-failed".into())
                 .text_color(crate::menu::danger(&self.theme))

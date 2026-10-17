@@ -2,6 +2,7 @@
 //! large action tiles, plain rows for the rarer actions, the destructive
 //! action set apart, and the pull request section below.
 
+use crate::i18n::{tr, trk};
 use crate::{
     HerdrWindow,
     menu::{WorkspaceAction, WorkspaceMenuAction, accent, danger},
@@ -15,16 +16,20 @@ const SLOTS: [(&[WorkspaceMenuAction], WorkspaceMenuAction, &str); 6] = {
     use WorkspaceAction::*;
     use WorkspaceMenuAction::*;
     [
-        (&[Dialog(NewWorktree)], Dialog(NewWorktree), "New worktree"),
-        (&[FanOut], FanOut, "Fan out prompt..."),
-        (&[Dialog(Rename)], Dialog(Rename), "Rename"),
-        (&[GoToTeleported, Teleport], Teleport, "Teleport..."),
+        (
+            &[Dialog(NewWorktree)],
+            Dialog(NewWorktree),
+            trk("New worktree"),
+        ),
+        (&[FanOut], FanOut, trk("Fan out prompt...")),
+        (&[Dialog(Rename)], Dialog(Rename), trk("Rename")),
+        (&[GoToTeleported, Teleport], Teleport, trk("Teleport...")),
         (
             &[ClearTeleported, TeleportBack],
             TeleportBack,
-            "Teleport back",
+            trk("Teleport back"),
         ),
-        (&[Dialog(Close)], Dialog(Close), "Close"),
+        (&[Dialog(Close)], Dialog(Close), trk("Close")),
     ]
 };
 
@@ -73,10 +78,11 @@ impl Tile {
     /// and position already say the rest.
     fn caption(self) -> &'static str {
         match self.action {
-            WorkspaceMenuAction::FanOut if self.label.starts_with("Fan-out") => "Comparison",
-            WorkspaceMenuAction::FanOut => "Fan out",
-            WorkspaceMenuAction::GoToTeleported => "Go to copy",
-            WorkspaceMenuAction::ClearTeleported => "Clear mark",
+            WorkspaceMenuAction::FanOut if self.label.starts_with("Fan-out") => trk("Comparison"),
+            WorkspaceMenuAction::FanOut => trk("Fan out"),
+            WorkspaceMenuAction::GoToTeleported => trk("Go to copy"),
+            WorkspaceMenuAction::ClearTeleported => trk("Clear mark"),
+            WorkspaceMenuAction::Teleport => trk("Teleport"),
             _ => self.label.trim_end_matches("..."),
         }
     }
@@ -255,7 +261,7 @@ impl HerdrWindow {
                     .debug_selector(move || format!("workspace-menu-label-{label}"))
                     .max_w_full()
                     .truncate()
-                    .child(tile.caption()),
+                    .child(tr(tile.caption())),
             )
             .map(|tile_div| {
                 if !tile.enabled {
@@ -310,7 +316,7 @@ impl HerdrWindow {
                     .min_w_0()
                     .truncate()
                     .debug_selector(move || format!("workspace-menu-label-{label}"))
-                    .child(label),
+                    .child(tr(label)),
             )
             .on_click(cx.listener(move |this, _, window, cx| {
                 cx.stop_propagation();
@@ -354,7 +360,7 @@ impl HerdrWindow {
                     .min_w_0()
                     .truncate()
                     .debug_selector(move || format!("workspace-menu-label-{label}"))
-                    .child(label),
+                    .child(tr(label)),
             )
             .on_click(cx.listener(move |this, _, window, cx| {
                 cx.stop_propagation();

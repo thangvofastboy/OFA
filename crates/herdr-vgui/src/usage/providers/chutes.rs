@@ -586,7 +586,11 @@ fn report(parsed: Parsed) -> Report {
     let rolling = parsed.rolling.as_ref().map(|quota| {
         (
             quota,
-            quota.window(Kind::Named("4-hour".into()), Some(ROLLING_MINUTES), None),
+            quota.window(
+                Kind::Named(tr("4-hour").into()),
+                Some(ROLLING_MINUTES),
+                None,
+            ),
         )
     });
     let monthly = parsed.monthly.as_ref().map(|quota| {

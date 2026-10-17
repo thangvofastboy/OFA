@@ -6,6 +6,7 @@ use super::{
     HerdrWindow, PressedLink,
     tab_strip::{Reach, native_page},
 };
+use crate::i18n::tr;
 use crate::{
     CheckForUpdates, Minimize, PlaySound, RunCommand, ShowHerdrNotDetected, ShowUpdatePreview,
     actions::{RingBellPreview, ShowToastPreview},
@@ -780,7 +781,7 @@ impl Render for HerdrWindow {
                 |this, _: &crate::actions::ShowUpdateHomebrewPreview, window, cx| {
                     this.open_update_progress_preview(
                         crate::updater::State::Upgrading {
-                            detail: "Refreshing Homebrew metadata with brew update...".into(),
+                            detail: tr("Refreshing Homebrew metadata with brew update...").into(),
                         },
                         window,
                         cx,

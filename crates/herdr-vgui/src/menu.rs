@@ -99,6 +99,8 @@ const MENU_MARGIN: f32 = 8.;
 pub(crate) fn endpoint_error(error: &serde_json::Value) -> (&str, &str) {
     (
         error["code"].as_str().unwrap_or("endpoint_error"),
-        error["message"].as_str().unwrap_or("Invalid daemon error"),
+        error["message"]
+            .as_str()
+            .unwrap_or(crate::i18n::tr("Invalid daemon error")),
     )
 }

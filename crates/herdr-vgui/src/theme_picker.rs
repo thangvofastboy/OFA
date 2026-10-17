@@ -1,3 +1,4 @@
+use crate::i18n::{tr, trf};
 use crate::{
     HerdrWindow,
     config::{Theme, ThemeName},
@@ -442,7 +443,7 @@ impl HerdrWindow {
                                     .flex_1()
                                     .text_size(px(font.size * 1.35))
                                     .font_weight(FontWeight::SEMIBOLD)
-                                    .child("Color Scheme"),
+                                    .child(tr("Color Scheme")),
                             )
                             .child(
                                 div()
@@ -453,17 +454,16 @@ impl HerdrWindow {
                                     .cursor_pointer()
                                     .rounded(px(crate::config::corners::CONTROL))
                                     .hover(|s| s.bg(rgb(theme.active)))
-                                    .child("Close")
+                                    .child(tr("Close"))
                                     .on_click(cx.listener(|this, _, window, cx| {
                                         this.dismiss_menu(window, cx)
                                     })),
                             ),
                     )
                     .child(div().pt(px(12.)).child(picker.search.clone()))
-                    .child(div().pt(px(8.)).text_color(rgb(theme.muted)).child(format!(
+                    .child(div().pt(px(8.)).text_color(rgb(theme.muted)).child(trf(
                         "{} of {} themes",
-                        picker.filtered.len(),
-                        picker.names.len()
+                        &[&picker.filtered.len(), &picker.names.len()],
                     ))),
             )
             .when(picker.filtered.is_empty(), |panel| {
@@ -473,7 +473,7 @@ impl HerdrWindow {
                         .flex_1()
                         .p(px(16.))
                         .text_color(rgb(theme.muted))
-                        .child("No matching themes. Try a shorter search."),
+                        .child(tr("No matching themes. Try a shorter search.")),
                 )
             })
             .when(!picker.filtered.is_empty(), |panel| {
@@ -513,13 +513,17 @@ impl HerdrWindow {
                                                 .flex_1()
                                                 .min_w_0()
                                                 .truncate()
-                                                .child(name.clone()),
+                                                .child(if name == "Follow Herdr" {
+                                                    tr("Follow Herdr").to_owned()
+                                                } else {
+                                                    name.clone()
+                                                }),
                                         )
                                         .when(current, |row| {
                                             row.child(
                                                 div()
                                                     .text_color(rgb(this.theme.muted))
-                                                    .child("Current"),
+                                                    .child(tr("Current")),
                                             )
                                         })
                                         .on_hover(cx.listener(move |this, hovered, _, cx| {
@@ -558,13 +562,14 @@ impl HerdrWindow {
                     .border_color(rgb(theme.active))
                     .text_color(rgb(theme.muted))
                     .child(if picker.saving {
-                        "Saving theme... Please wait.".to_owned()
+                        tr("Saving theme... Please wait.").to_owned()
                     } else if let Some(error) = &picker.error {
                         error.clone()
                     } else if picker.accepting {
-                        "Loading theme... Esc to cancel.".to_owned()
+                        tr("Loading theme... Esc to cancel.").to_owned()
                     } else {
-                        "Hover or Up / Down to preview. Enter or click a theme to save.".to_owned()
+                        tr("Hover or Up / Down to preview. Enter or click a theme to save.")
+                            .to_owned()
                     }),
             )
     }

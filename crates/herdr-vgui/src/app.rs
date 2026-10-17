@@ -2,6 +2,7 @@
 //! run before GPUI starts, so an invalid option or `--build-info` exits without
 //! ever creating a window.
 
+use crate::i18n::trf;
 use crate::{
     APP_VERSION, HerdrWindow, Hide, HideOthers, Quit, ShowAll, ShowLogs, WINDOW_TITLE, app_icon,
     bind_keys, cli,
@@ -34,7 +35,7 @@ impl InitialAppearance {
                 error: None,
             },
             Err(error) => Self {
-                error: Some(format!("Load GUI config: {error}")),
+                error: Some(trf("Load GUI config: {}", &[&error])),
                 ..Self::default()
             },
         }

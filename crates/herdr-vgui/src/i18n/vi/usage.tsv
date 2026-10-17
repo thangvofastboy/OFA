@@ -537,3 +537,28 @@ Usage unavailable	Không có dữ liệu mức dùng
 less than a minute	dưới một phút
 {} {}% left	{} còn {}%
 Resets in {}	Đặt lại sau {}
+Credit quota	Hạn mức tín dụng
+Session credit quota	Hạn mức tín dụng theo phiên
+Session token quota	Hạn mức token theo phiên
+{}-hour	{} giờ
+{}% used	Đã dùng {}%
+ · {} limit	 · giới hạn {}
+Spent ({})	Đã chi ({})
+4-hour	4 giờ
+Premium	Cao cấp
+Chat	Trò chuyện
+Degraded, {} keys missing	Suy giảm, thiếu {} khóa
+1 model	1 mô hình
+{} models	{} mô hình
+{}% vs highest-cost route	{}% so với tuyến đắt nhất
+Standard	Tiêu chuẩn
+Quota {}	Hạn mức {}
+{} limit	Giới hạn {}
+Today requests	Request hôm nay
+Today tokens	Token hôm nay
+All time requests	Request, mọi lúc
+All time tokens	Token, mọi lúc
+Usage band	Mức sử dụng
+Not set: run `gcloud config set project PROJECT_ID`	Chưa đặt: chạy `gcloud config set project PROJECT_ID`
+Unavailable (limit {})	Không dùng được (giới hạn {})
+{} used · Unlimited	Đã dùng {} · Không giới hạn

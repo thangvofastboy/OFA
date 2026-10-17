@@ -9,6 +9,7 @@
 //! the find bar; Enter and Escape bubble out of the field to the prompt.
 
 use super::HerdrWindow;
+use crate::i18n::{tr, trf, trk};
 use crate::{
     copy_mode::{Command, CopyMode, Outcome, Request},
     scrollback::Inbox,
@@ -44,7 +45,7 @@ impl HerdrWindow {
     pub(crate) fn enter_copy_mode(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if !self.live.supports_copy_motion {
             self.show_flash(
-                super::Flash::warning("Copy mode needs a newer Herdr daemon"),
+                super::Flash::warning(tr("Copy mode needs a newer Herdr daemon")),
                 cx,
             );
             return;
@@ -216,14 +217,14 @@ impl HerdrWindow {
         }
         if !self.live.supports_copy_search {
             self.show_flash(
-                super::Flash::warning("Copy mode search needs a newer Herdr daemon"),
+                super::Flash::warning(tr("Copy mode search needs a newer Herdr daemon")),
                 cx,
             );
             return;
         }
         let input = cx.new(SearchInput::new);
         input.update(cx, |input, cx| {
-            input.set_placeholder("Search", cx);
+            input.set_placeholder(tr("Search"), cx);
             input.set_appearance(self.config.ui.clone(), self.theme.clone(), cx);
             if !query.is_empty() {
                 input.replace_text_in_range(None, query, window, cx);
@@ -316,10 +317,10 @@ impl HerdrWindow {
             Err(error) => {
                 state.mode.send_failed();
                 let what = match request {
-                    Request::Motion(_) => "motion",
-                    Request::Search { .. } => "search",
+                    Request::Motion(_) => trk("Copy mode motion not sent: {}"),
+                    Request::Search { .. } => trk("Copy mode search not sent: {}"),
                 };
-                self.local_error = Some(format!("Copy mode {what} not sent: {error}"));
+                self.local_error = Some(trf(what, &[&error]));
                 cx.notify();
             }
         }
@@ -353,7 +354,7 @@ impl HerdrWindow {
         match sent {
             Ok(request) => self.await_selection_read(state.inbox.clone(), request),
             Err(error) => {
-                self.local_error = Some(format!("Selection not copied: {error}"));
+                self.local_error = Some(trf("Selection not copied: {}", &[&error]));
                 cx.notify();
             }
         }
@@ -381,7 +382,7 @@ impl HerdrWindow {
             Method::PaneScroll,
             serde_json::json!({"pane_id": pane_id, "offset_from_bottom": offset}),
         ) {
-            self.local_error = Some(format!("Scroll not sent: {error}"));
+            self.local_error = Some(trf("Scroll not sent: {}", &[&error]));
             cx.notify();
         }
     }
@@ -426,7 +427,9 @@ impl HerdrWindow {
             match state.mode.answer(&request, answer) {
                 Ok(true) => self.reveal_copy_cursor(cx),
                 Ok(false) => {}
-                Err(error) => self.local_error = Some(format!("Copy mode request failed: {error}")),
+                Err(error) => {
+                    self.local_error = Some(trf("Copy mode request failed: {}", &[&error]))
+                }
             }
             cx.notify();
         }
@@ -514,8 +517,8 @@ impl HerdrWindow {
             );
         }
         let label = state.mode.search_label().map_or_else(
-            || "Copy mode".to_owned(),
-            |search| format!("Copy mode  {search}"),
+            || tr("Copy mode").to_owned(),
+            |search| trf("Copy mode  {}", &[&search]),
         );
         Some(
             corner.top(px(bottom - 32.)).child(

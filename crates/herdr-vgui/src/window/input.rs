@@ -3,6 +3,7 @@
 //! endpoint API method, and nothing is sent while a menu page holds input.
 
 use super::HerdrWindow;
+use crate::i18n::trf;
 use crate::{
     connection::ConnectionBridge,
     terminal::{
@@ -236,7 +237,7 @@ impl HerdrWindow {
             let result =
                 ConnectionBridge::send_input(handle, &snapshot.boot_id, &target.target, input);
             if let Err(error) = result {
-                self.local_error = Some(format!("Wheel input not sent: {error}"));
+                self.local_error = Some(trf("Wheel input not sent: {}", &[&error]));
                 // The rows asked for never left, so nothing may wait on them.
                 self.presentation.scroll.clear();
                 cx.notify();

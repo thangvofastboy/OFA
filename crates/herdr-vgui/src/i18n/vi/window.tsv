@@ -179,3 +179,154 @@ Cancelling...	Đang hủy...
 Finalizing copy...	Đang hoàn tất sao chép...
 Copying...	Đang sao chép...
 Cancelling	Đang hủy
+Find needs a newer Herdr daemon	Tìm kiếm cần daemon Herdr mới hơn
+Scroll not sent: {}	Chưa gửi được thao tác cuộn: {}
+Wheel input not sent: {}	Chưa gửi được thao tác con lăn: {}
+Mouse release not sent: {}	Chưa gửi được thao tác nhả chuột: {}
+Mouse input not sent: {}	Chưa gửi được thao tác chuột: {}
+Pane resize not sent: {}	Chưa gửi được thao tác đổi kích thước ô: {}
+Not connected: input not sent	Chưa kết nối: chưa gửi được dữ liệu nhập
+Input not sent: {}	Chưa gửi được dữ liệu nhập: {}
+Input not sent: the terminal stopped updating	Chưa gửi được dữ liệu nhập: terminal đã ngừng cập nhật
+Input not sent: focus changed before it arrived	Chưa gửi được dữ liệu nhập: tiêu điểm đã đổi trước khi dữ liệu tới
+Copy mode needs a newer Herdr daemon	Chế độ sao chép cần daemon Herdr mới hơn
+Copy mode search needs a newer Herdr daemon	Tìm kiếm trong chế độ sao chép cần daemon Herdr mới hơn
+Copy mode motion not sent: {}	Chưa gửi được thao tác di chuyển của chế độ sao chép: {}
+Copy mode search not sent: {}	Chưa gửi được tìm kiếm của chế độ sao chép: {}
+Selection not copied: {}	Chưa sao chép được vùng chọn: {}
+Copy mode request failed: {}	Yêu cầu của chế độ sao chép thất bại: {}
+Copy mode	Chế độ sao chép
+Copy mode  {}	Chế độ sao chép  {}
+Tab move not sent: {}	Chưa gửi được thao tác di chuyển tab: {}
+Release to open in a new window	Thả để mở trong cửa sổ mới
+Resize	Đổi kích thước
+h j k l or arrows resize, Esc ends	h j k l hoặc phím mũi tên để đổi kích thước, Esc để kết thúc
+Update available	Có bản cập nhật
+Change model	Đổi mô hình
+Keeping the display awake until agents finish	Đang giữ màn hình sáng cho đến khi các agent xong việc
+Keeping the display awake · Right-click: until agents finish	Đang giữ màn hình sáng · Nhấp chuột phải: đến khi các agent xong việc
+Keep the display awake · Right-click: until agents finish	Giữ màn hình sáng · Nhấp chuột phải: đến khi các agent xong việc
+Open a terminal tab with "+", or another kind of tab from the "⋯" menu.	Mở tab terminal bằng "+", hoặc loại tab khác từ menu "⋯".
+Opening…	Đang mở…
+No tabs	Không có tab
+Nothing to show.	Không có gì để hiển thị.
+Show Here	Hiện ở đây
+Link handler failed: {}	Trình xử lý liên kết thất bại: {}
+Copied the command	Đã sao chép lệnh
+Resize: {}	Đổi kích thước: {}
+Files not pasted: file drops are not supported on cloud devices yet.	Chưa dán được tệp: thiết bị đám mây chưa hỗ trợ kéo thả tệp.
+Files not pasted: {}	Chưa dán được tệp: {}
+Reconnecting to {}	Đang kết nối lại tới {}
+Reconnect now	Kết nối lại ngay
+Zen mode: run Toggle Zen Mode to leave	Chế độ Zen: chạy Bật/tắt chế độ Zen để thoát
+Zen mode: {} to leave	Chế độ Zen: nhấn {} để thoát
+Refreshing Homebrew metadata with brew update...	Đang làm mới siêu dữ liệu Homebrew bằng brew update...
+repository here	có kho mã ở đây
+clones it first	sẽ clone trước
+Same origin remote	Cùng remote origin
+Shares a remote	Có chung remote
+Same name only; remotes differ	Chỉ trùng tên; remote khác nhau
+Brings the work back to the checkout it left	Đưa công việc về lại bản checkout ban đầu
+Opens the checkout already there	Mở bản checkout đã có sẵn ở đó
+Clones the repository there first	Clone kho mã sang đó trước
+Copies the repository there first	Sao chép kho mã sang đó trước
+Shell	Shell
+{}: resume session	{}: tiếp tục phiên
+{}: handoff note, then start again	{}: ghi chú bàn giao, rồi khởi động lại
+{}: handoff note, continued by {}	{}: ghi chú bàn giao, {} làm tiếp
+Start {}	Khởi động {}
+Run {}	Chạy {}
+{}: not installed there, skipped	{}: chưa cài ở đó, đã bỏ qua
+Teleport failed: {}	Dịch chuyển thất bại: {}
+Teleported to {}	Đã dịch chuyển tới {}
+Teleported to {} with {} warning(s): {}	Đã dịch chuyển tới {} với {} cảnh báo: {}
+No other host is saved. Add one from Devices, then try again.	Chưa lưu máy chủ nào khác. Hãy thêm một máy từ Thiết bị rồi thử lại.
+Not connected; reached over SSH	Chưa kết nối; truy cập qua SSH
+Checking {} and the running programs...	Đang kiểm tra {} và các chương trình đang chạy...
+Teleport	Dịch chuyển
+To {} · {}. {}.	Tới {} · {}. {}.
+Branch {} · {} unpushed commit(s) · {} changed file(s), {} untracked	Nhánh {} · {} commit chưa push · {} tệp đã thay đổi, {} chưa theo dõi
+{} cannot reach GitHub by itself, so your GitHub CLI token is installed for this repository there, for git pull and push.	{} không tự truy cập được GitHub, nên token GitHub CLI của bạn sẽ được cài cho kho mã này ở đó để git pull và push.
+{} cannot reach GitHub, and the GitHub CLI here is not signed in, so pull and push will not work there.	{} không truy cập được GitHub, và GitHub CLI ở đây chưa đăng nhập, nên pull và push sẽ không hoạt động ở đó.
+Matched by name only: this repository's remotes differ there.	Chỉ khớp theo tên: các remote của kho mã này ở đó khác nhau.
+Tab {}	Tab {}
+Tab {}: {}	Tab {}: {}
+Ignored files such as .env stay behind. The workspace here then closes; its checkout stays and can be reopened with Open worktree.	Các tệp bị bỏ qua như .env sẽ ở lại. Sau đó không gian làm việc ở đây sẽ đóng; bản checkout vẫn còn và có thể mở lại bằng Mở worktree.
+Moving to {}...	Đang chuyển tới {}...
+Closing this dialog does not stop the move.	Đóng hộp thoại này không dừng việc di chuyển.
+Moving...	Đang di chuyển...
+The source workspace closes only once the destination is ready.	Không gian làm việc nguồn chỉ đóng khi đích đã sẵn sàng.
+No handoff note: {}	Không có ghi chú bàn giao: {}
+The source pane stayed open: {}	Ô nguồn vẫn mở: {}
+No handoff note from {}: {}	Không có ghi chú bàn giao từ {}: {}
+finding matching repositories	đang tìm kho mã phù hợp
+reviewing the move	đang xem xét việc di chuyển
+copying the repository to the destination	đang sao chép kho mã tới đích
+opening the repository on the destination	đang mở kho mã ở đích
+asking agents for handoff notes	đang yêu cầu agent viết ghi chú bàn giao
+capturing commits and changes	đang ghi lại commit và thay đổi
+copying changes to the destination	đang sao chép thay đổi tới đích
+fetching the branch on the destination	đang fetch nhánh ở đích
+creating the destination worktree	đang tạo worktree ở đích
+restoring uncommitted changes	đang khôi phục thay đổi chưa commit
+recreating tabs	đang tạo lại các tab
+stopping programs in the source workspace	đang dừng chương trình trong không gian làm việc nguồn
+installing GitHub credentials on the destination	đang cài thông tin đăng nhập GitHub ở đích
+moving agent sessions	đang chuyển phiên agent
+starting programs	đang khởi động chương trình
+No standalone updater is available for this platform. Use your package manager or download a supported release.	Nền tảng này không có trình cập nhật độc lập. Hãy dùng trình quản lý gói hoặc tải một bản phát hành được hỗ trợ.
+Could not start updater: {}	Không khởi động được trình cập nhật: {}
+Update worker stopped	Tiến trình cập nhật đã dừng
+Preparing installation...	Đang chuẩn bị cài đặt...
+Starting Homebrew...	Đang khởi động Homebrew...
+Update worker could not acknowledge cancellation	Tiến trình cập nhật không xác nhận được việc hủy
+Approve the system authentication prompt to install the package...	Hãy chấp thuận yêu cầu xác thực của hệ thống để cài gói...
+Retrying Homebrew cask upgrade after refresh...	Đang thử lại nâng cấp cask Homebrew sau khi làm mới...
+Asking Homebrew to upgrade the cask...	Đang yêu cầu Homebrew nâng cấp cask...
+Checking the installed Homebrew cask version...	Đang kiểm tra phiên bản cask Homebrew đã cài...
+Signed in to Coder. You can close this tab and return to Herdr.	Đã đăng nhập Coder. Bạn có thể đóng tab này và quay lại Herdr.
+Coder did not authorize the sign-in. Return to Herdr and try again.	Coder không cho phép đăng nhập. Hãy quay lại Herdr và thử lại.
+Herdr could not finish signing in to Coder. Return to Herdr to see why.	Herdr không hoàn tất được việc đăng nhập Coder. Hãy quay lại Herdr để xem lý do.
+Review · {}	Review · {}
+Orchestrator · {}	Điều phối · {}
+Review Changes	Xem xét thay đổi
+Close Others	Đóng các tab khác
+Close Group	Đóng nhóm
+Listening	Đang lắng nghe
+Tab name	Tên tab
+Rename tab	Đổi tên tab
+Starting on {}...	Đang khởi động trên {}...
+On {}: {}...	Trên {}: {}...
+1 core free	1 lõi rảnh
+{} cores free	{} lõi rảnh
+no agents working	không có agent nào đang chạy
+1 agent working	1 agent đang chạy
+{} agents working	{} agent đang chạy
+Best fit	Phù hợp nhất
+current	hiện tại
+will clone	sẽ clone
+usual pick	lựa chọn thường dùng
+measuring...	đang đo...
+{} free · {} working	{} rảnh · {} đang chạy
+1 more host	thêm 1 máy chủ
+{} more hosts	thêm {} máy chủ
+Other	Khác
+clone	clone
+A new worktree's setup script did not start: its host was not shown	Script thiết lập của worktree mới chưa chạy: máy chủ của nó chưa được hiển thị
+The setup script did not start: {}	Script thiết lập chưa chạy: {}
+Created on {}	Đã tạo trên {}
+Not created on {}: {}	Chưa tạo được trên {}: {}
+Committing...	Đang commit...
+Pushing...	Đang push...
+Creating pull request...	Đang tạo pull request...
+Committed {}	Đã commit {}
+Pushed {} to origin	Đã push {} lên origin
+The pane is already in that tab.	Ô đã ở trong tab đó.
+A zoomed tab cannot give or take panes. Unzoom it and try again.	Tab đang phóng to không thể nhận hay chuyển ô. Hãy bỏ phóng to rồi thử lại.
+Herdr left the pane where it was.	Herdr đã giữ ô ở vị trí cũ.
+An agent on {} asked for an address that cannot open	Một agent trên {} yêu cầu một địa chỉ không thể mở
+An agent on {} asked for {}, which only a saved SSH host can forward	Một agent trên {} yêu cầu {}, địa chỉ chỉ máy chủ SSH đã lưu mới chuyển tiếp được
+Port {} took too long to forward	Chuyển tiếp cổng {} mất quá nhiều thời gian
+Load GUI config: {}	Tải cấu hình GUI: {}
+No results	Không có kết quả
+{} found	Tìm thấy {}

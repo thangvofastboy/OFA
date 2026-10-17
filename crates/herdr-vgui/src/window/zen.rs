@@ -8,6 +8,7 @@
 //! before, including toggles made while the chrome was hidden.
 
 use super::{Flash, HerdrWindow};
+use crate::i18n::{tr, trf};
 use crate::{
     browser::{Pick, Slot},
     config::ZenWidth,
@@ -215,8 +216,8 @@ impl HerdrWindow {
                 let key = self.keymap().primary(Command::ToggleZenMode);
                 self.show_flash(
                     Flash::success(match key {
-                        "" => "Zen mode: run Toggle Zen Mode to leave".to_owned(),
-                        key => format!("Zen mode: {key} to leave"),
+                        "" => tr("Zen mode: run Toggle Zen Mode to leave").to_owned(),
+                        key => trf("Zen mode: {} to leave", &[&key]),
                     }),
                     cx,
                 );

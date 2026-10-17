@@ -12,6 +12,7 @@
 //! Dropped outside the window, a tab opens in a new window (`tab_tear`).
 
 use super::HerdrWindow;
+use crate::i18n::trf;
 use crate::{
     browser::{GroupId, Pick, Store},
     motion,
@@ -414,7 +415,7 @@ impl HerdrWindow {
                 });
                 self.tab_drag = Some(drag);
             }
-            Err(error) => self.local_error = Some(format!("Tab move not sent: {error}")),
+            Err(error) => self.local_error = Some(trf("Tab move not sent: {}", &[&error])),
         }
     }
 

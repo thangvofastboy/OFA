@@ -3,6 +3,7 @@
 //! and reporting focus to the authoritative inbox as well as the wire.
 
 use super::HerdrWindow;
+use crate::i18n::trf;
 use crate::{WINDOW_TITLE, sidebar, state::LiveState};
 use gpui::{Context, Pixels, Point, Window};
 use herdr_client::Method;
@@ -115,7 +116,7 @@ impl HerdrWindow {
                 // next poll or paint retries them once the worker drains. A
                 // status error would outlive the retry that already fixed it.
                 Err(herdr_client::Error::Full) => {}
-                Err(error) => self.local_error = Some(format!("Resize: {error}")),
+                Err(error) => self.local_error = Some(trf("Resize: {}", &[&error])),
             }
         }
     }

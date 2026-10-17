@@ -5,6 +5,7 @@
 mod dividers;
 
 use super::{HerdrWindow, tab_drag::StripDrag};
+use crate::i18n::{tr, trk};
 use crate::{
     TAB_HEIGHT, TAB_WIDTH,
     browser::{Fold, GroupId, Leaving, Listed, Pick, Shown, Slot, ThumbDrag},
@@ -58,7 +59,7 @@ impl Lead {
 
 /// What a group without tabs says, where its tab would show.
 const NO_TABS: &str =
-    "Open a terminal tab with \"+\", or another kind of tab from the \"\u{22ef}\" menu.";
+    trk("Open a terminal tab with \"+\", or another kind of tab from the \"\u{22ef}\" menu.");
 
 impl HerdrWindow {
     /// A tab's colors. The chosen tab carries the theme's accent in the group
@@ -684,14 +685,14 @@ impl HerdrWindow {
                             .find(|candidate| &candidate.tab_id == tab)
                     })
                     .map_or_else(|| tab.clone(), |tab| tab.label.clone());
-                (label.into(), "Opening\u{2026}")
+                (label.into(), tr("Opening\u{2026}"))
             }
             // A terminal group whose connection has not shown its tab yet.
-            Shown::Terminal => ("".into(), "Opening\u{2026}"),
+            Shown::Terminal => ("".into(), tr("Opening\u{2026}")),
             Shown::Empty if self.is_split() && self.group_tabs(slot.id, cx).is_empty() => {
-                ("No tabs".into(), NO_TABS)
+                (tr("No tabs").into(), tr(NO_TABS))
             }
-            Shown::Page(_) | Shown::Empty => ("".into(), "Nothing to show."),
+            Shown::Page(_) | Shown::Empty => ("".into(), tr("Nothing to show.")),
         };
         let elsewhere = matches!(shown, Shown::Elsewhere(_));
         self.config
@@ -748,7 +749,7 @@ impl HerdrWindow {
                         .text_color(rgb(self.theme.foreground))
                         .cursor_pointer()
                         .hover(|s| s.bg(rgb(self.theme.active)))
-                        .child("Show Here")
+                        .child(tr("Show Here"))
                         .on_click(cx.listener(move |this, _, window, cx| {
                             this.activate_group(slot.id, window, cx);
                         })),

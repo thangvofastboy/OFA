@@ -6,7 +6,7 @@
 //! longer knows it. An inference API key is not a console session, so none
 //! is read, as in CodexBar. TypeSafe reports no quota or reset, so there
 //! are only balances.
-use crate::i18n::{tr, trk};
+use crate::i18n::{tr, trf, trk};
 
 use crate::{
     Error, Result,
@@ -265,7 +265,7 @@ pub(crate) fn parse(body: &str) -> Result<Report> {
         });
     let usd = || Unit::Currency("USD".into());
     let spent_label = match &cycle {
-        Some(cycle) => format!("Spent ({cycle})"),
+        Some(cycle) => trf("Spent ({})", &[&cycle]),
         None => tr("Spent").into(),
     };
     let active: Vec<(String, String)> = billing

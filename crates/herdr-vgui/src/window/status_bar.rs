@@ -2,6 +2,7 @@
 //! its items show and how compactly, so a crowded bar can give room back.
 
 use super::HerdrWindow;
+use crate::i18n::tr;
 use crate::{APP_VERSION, config::status_bar::Button, state::ConnectionStatus};
 use gpui::{prelude::*, *};
 use std::time::Duration;
@@ -75,13 +76,13 @@ impl HerdrWindow {
                         .px(px(6.))
                         .rounded(px(crate::config::corners::SMALL))
                         .bg(rgb(self.theme.active))
-                        .child("Resize"),
+                        .child(tr("Resize")),
                 )
                 .child(
                     div()
                         .flex_none()
                         .text_color(rgb(self.theme.muted))
-                        .child("h j k l or arrows resize, Esc ends"),
+                        .child(tr("h j k l or arrows resize, Esc ends")),
                 )
             })
             .when(!self.live.status.is_connected(), |bar| {
@@ -107,7 +108,7 @@ impl HerdrWindow {
             .children(self.caffeine_button(items.keep_awake, cx))
             .when(items.theme.shown(), |bar| {
                 bar.child(
-                    self.status_button("status-theme", glyph("icons/theme.svg", self.theme.foreground), "Theme", items.theme)
+                    self.status_button("status-theme", glyph("icons/theme.svg", self.theme.foreground), tr("Theme"), items.theme)
                         .on_click(cx.listener(|this, _, window, cx| {
                             this.open_theme_picker(window, cx);
                         })),
@@ -118,7 +119,7 @@ impl HerdrWindow {
                     self.status_button(
                         "status-keybinds",
                         glyph("icons/keyboard.svg", self.theme.foreground),
-                        "Shortcuts",
+                        tr("Shortcuts"),
                         items.shortcuts,
                     )
                     .on_click(cx.listener(|this, _, window, cx| {
@@ -128,7 +129,7 @@ impl HerdrWindow {
             })
             .when(items.report_issue.shown(), |bar| {
                 bar.child(
-                    self.status_button("report-issue", self.issue_ring(), "Report issue", items.report_issue)
+                    self.status_button("report-issue", self.issue_ring(), tr("Report issue"), items.report_issue)
                         .on_click(|_, _, cx| {
                             cx.open_url(&format!(
                                 "https://github.com/thangvofastboy/herdr-vgui/issues/new?template=bug_report.yml&version={}",
@@ -154,7 +155,7 @@ impl HerdrWindow {
                         self.theme.muted
                     }))
                     .child(if self.updater.update_available() {
-                        "Update available"
+                        tr("Update available")
                     } else {
                         APP_VERSION
                     })
@@ -187,7 +188,7 @@ impl HerdrWindow {
             segment
                 .cursor_pointer()
                 .hover(|s| s.bg(rgb(self.theme.active)))
-                .tooltip(self.hint("Change model"))
+                .tooltip(self.hint(tr("Change model")))
                 .on_click(cx.listener(|this, _, _, cx| this.open_agent_model_picker(cx))),
         )
     }
@@ -318,12 +319,14 @@ impl HerdrWindow {
                 },
             ))
             .tooltip(self.hint(match cup {
-                Cup::On(Mode::UntilAgentsFinish) => "Keeping the display awake until agents finish",
+                Cup::On(Mode::UntilAgentsFinish) => {
+                    tr("Keeping the display awake until agents finish")
+                }
                 Cup::On(Mode::Indefinite) => {
-                    "Keeping the display awake · Right-click: until agents finish"
+                    tr("Keeping the display awake · Right-click: until agents finish")
                 }
                 Cup::Off | Cup::Pending => {
-                    "Keep the display awake · Right-click: until agents finish"
+                    tr("Keep the display awake · Right-click: until agents finish")
                 }
             }))
             .on_click(cx.listener(|_, _, _, cx| {

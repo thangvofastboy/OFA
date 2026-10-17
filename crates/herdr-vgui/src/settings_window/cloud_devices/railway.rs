@@ -3,7 +3,7 @@
 //! (which fills the path), then set up the VM (installing Herdr after
 //! approval) and save the device with that key. Setup runs as a job in the main window, which shows progress in the
 //! device picker; reads and removals run through `cloud::worker`.
-use crate::i18n::tr;
+use crate::i18n::{tr, trf};
 
 use super::super::{Section, SettingsWindow};
 use super::input;
@@ -81,9 +81,12 @@ impl RailwayCard {
 fn location_note(directory: &crate::railway::KeyDirectory, name: &str) -> String {
     let folder = directory.path.display();
     if directory.user {
-        format!("Creates {folder}/{name} and {name}.pub.")
+        trf("Creates {0}/{1} and {1}.pub.", &[&folder, &name])
     } else {
-        format!("No ~/.ssh folder, so this creates {folder}/{name} and {name}.pub.")
+        trf(
+            "No ~/.ssh folder, so this creates {0}/{1} and {1}.pub.",
+            &[&folder, &name],
+        )
     }
 }
 
@@ -171,7 +174,7 @@ impl SettingsWindow {
                         card.path.update(cx, |input, cx| {
                             input.set_text_selected(&path.to_string_lossy(), cx)
                         });
-                        Some(format!("Created {}.", path.display()))
+                        Some(trf("Created {}.", &[&path.display()]))
                     }
                     Err(error) => Some(error.to_string()),
                 };
@@ -203,7 +206,7 @@ impl SettingsWindow {
             return;
         };
         if card.changing || setting_up {
-            card.message = Some("Wait for the current Railway action to finish.".into());
+            card.message = Some(tr("Wait for the current Railway action to finish.").into());
             cx.notify();
             return;
         }
@@ -242,7 +245,7 @@ impl SettingsWindow {
             files: true,
             directories: false,
             multiple: false,
-            prompt: Some("Choose SSH private key".into()),
+            prompt: Some(tr("Choose SSH private key").into()),
         });
         cx.spawn(async move |this, cx| {
             let Ok(Ok(Some(paths))) = paths.await else {
@@ -271,13 +274,13 @@ impl SettingsWindow {
             return;
         };
         if card.changing || setting_up {
-            card.message = Some("Wait for the current Railway action to finish.".into());
+            card.message = Some(tr("Wait for the current Railway action to finish.").into());
             cx.notify();
             return;
         }
         let text = card.path.read(cx).text().trim().to_owned();
         if card.source != KeySource::Existing || text.is_empty() {
-            card.message = Some("Generate a key, or enter the path of an existing one.".into());
+            card.message = Some(tr("Generate a key, or enter the path of an existing one.").into());
             cx.notify();
             return;
         }
@@ -297,9 +300,12 @@ impl SettingsWindow {
         });
         if let Some(card) = &mut self.railway_card {
             card.message = Some(match started {
-                Ok(Ok(())) => format!("Connecting {name}. The device picker shows its progress."),
+                Ok(Ok(())) => trf(
+                    "Connecting {}. The device picker shows its progress.",
+                    &[&name],
+                ),
                 Ok(Err(error)) => error.to_string(),
-                Err(_) => "Open a main Herdr window to set up a VM.".into(),
+                Err(_) => tr("Open a main Herdr window to set up a VM.").into(),
             });
         }
         cx.notify();
@@ -346,7 +352,7 @@ impl SettingsWindow {
                     .gap(px(8.))
                     .child(self.railway_choice(
                         "cloud-railway-source-generate",
-                        "Generate a new key",
+                        tr("Generate a new key"),
                         KeySource::Generate,
                         card.source,
                         ready,
@@ -354,7 +360,7 @@ impl SettingsWindow {
                     ))
                     .child(self.railway_choice(
                         "cloud-railway-source-existing",
-                        "Use an existing key",
+                        tr("Use an existing key"),
                         KeySource::Existing,
                         card.source,
                         ready,
@@ -368,13 +374,13 @@ impl SettingsWindow {
                 let note = match overview {
                     _ if !valid => crate::railway::NAME_RULE.to_owned(),
                     Some(overview) => location_note(&overview.new_key_directory, &name),
-                    None => "Checking where the key goes…".to_owned(),
+                    None => tr("Checking where the key goes…").to_owned(),
                 };
                 key.child(self.cloud_field(tr("Key name"), card.name.clone().into()))
                     .child(self.control_note(note))
                     .child(div().flex().justify_end().child(self.railway_button(
                         "cloud-railway-generate",
-                        "Generate key",
+                        tr("Generate key"),
                         available && valid && overview.is_some(),
                         |this, cx| this.generate_railway_key(cx),
                         cx,
@@ -387,7 +393,7 @@ impl SettingsWindow {
                 ))
                 .child(self.railway_button(
                     "cloud-railway-browse",
-                    "Browse…",
+                    tr("Browse…"),
                     ready,
                     |this, cx| this.browse_railway_key(cx),
                     cx,
@@ -412,7 +418,7 @@ impl SettingsWindow {
             )
             .child(div().flex().justify_end().child(self.railway_button(
                 "cloud-railway-create",
-                "Connect and set up",
+                tr("Connect and set up"),
                 available,
                 |this, cx| this.setup_railway(cx),
                 cx,
@@ -434,7 +440,7 @@ impl SettingsWindow {
                 if device.key_present {
                     ""
                 } else {
-                    " · key file missing"
+                    tr(" · key file missing")
                 }
             );
             devices = devices.child(self.cloud_device_row(

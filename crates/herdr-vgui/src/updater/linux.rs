@@ -5,6 +5,7 @@ use super::{
     install,
     release::{self, Format},
 };
+use crate::i18n::tr;
 use std::{
     env, fs,
     io::Read,
@@ -334,7 +335,7 @@ fn apply(
     if !Path::new("/usr/bin/pkexec").is_file() {
         return Err(Error::MissingPolicyKit);
     }
-    progress("Approve the system authentication prompt to install the package...".into());
+    progress(tr("Approve the system authentication prompt to install the package...").into());
     transact(helper::elevated_command(stage)?, &mut progress)?;
     // Ignore cancellation after the transaction starts, including GUI teardown.
     let uncancelled = AtomicBool::new(false);

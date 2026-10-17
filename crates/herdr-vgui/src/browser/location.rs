@@ -2,6 +2,7 @@
 //! wrote; or, for a review tab, the checkout whose changes it shows. Pages cannot open `file:` addresses, so a local file is served
 //! from its folder through a private scheme, and only from that folder.
 use super::WebUrl;
+use crate::i18n::{tr, trf};
 use serde::{Deserialize, Serialize};
 use std::path::{Component, Path, PathBuf};
 
@@ -227,10 +228,10 @@ impl Location {
         match self {
             Self::Web { url } => url.host().to_owned(),
             Self::Local { file } => file.entry.rsplit('/').next().unwrap_or_default().to_owned(),
-            Self::Review { checkout } => format!("Review \u{00b7} {}", checkout.branch),
+            Self::Review { checkout } => trf("Review \u{00b7} {}", &[&checkout.branch]),
             Self::Code { file } => file.name().to_owned(),
-            Self::Orchestrator { repo } => format!("Orchestrator \u{00b7} {}", repo.name()),
-            Self::Devices => "Devices".to_owned(),
+            Self::Orchestrator { repo } => trf("Orchestrator \u{00b7} {}", &[&repo.name()]),
+            Self::Devices => tr("Devices").to_owned(),
         }
     }
 

@@ -1,6 +1,7 @@
 //! GUI-local update service. Workers own all transport, staging, and process waits.
 mod channel;
 mod error;
+use crate::i18n::{tr, trf};
 pub use channel::UpdateChannel;
 pub use error::UpdateError;
 use error::{Result, UpdateError as Error};
@@ -234,7 +235,7 @@ impl Updater {
             return updater;
         }
         if release::target().is_none() {
-            updater.state = State::Disabled("No standalone updater is available for this platform. Use your package manager or download a supported release.".into());
+            updater.state = State::Disabled(tr("No standalone updater is available for this platform. Use your package manager or download a supported release.").into());
             return updater;
         }
         // At most one operation and its cancellation acknowledgement are queued.
@@ -252,7 +253,7 @@ impl Updater {
                 updater.check();
             }
             Err(error) => {
-                updater.state = State::Disabled(format!("Could not start updater: {error}"))
+                updater.state = State::Disabled(trf("Could not start updater: {}", &[&error]))
             }
         }
         updater
@@ -314,7 +315,7 @@ impl Updater {
             }
             Err(mpsc::TrySendError::Full(_)) => (),
             Err(mpsc::TrySendError::Disconnected(_)) => {
-                self.state = State::Error("Update worker stopped".into());
+                self.state = State::Error(tr("Update worker stopped").into());
             }
         }
     }
@@ -351,7 +352,7 @@ impl Updater {
             self.send(
                 Operation::Install,
                 State::Upgrading {
-                    detail: "Preparing installation...".into(),
+                    detail: tr("Preparing installation...").into(),
                 },
             );
         }
@@ -362,7 +363,7 @@ impl Updater {
             self.send(
                 Operation::Upgrade,
                 State::Upgrading {
-                    detail: "Starting Homebrew...".into(),
+                    detail: tr("Starting Homebrew...").into(),
                 },
             );
         }
@@ -399,7 +400,7 @@ impl Updater {
                 }
                 Err(_) => {
                     self.state =
-                        State::Error("Update worker could not acknowledge cancellation".into())
+                        State::Error(tr("Update worker could not acknowledge cancellation").into())
                 }
             }
         }

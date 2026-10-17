@@ -4,6 +4,7 @@
 //! address first and nothing opens unless they say so.
 
 use super::Page;
+use crate::i18n::tr;
 use crate::{HerdrWindow, fonts::StyledFont, terminal::ExternalUrl};
 use gpui::{prelude::*, *};
 
@@ -57,7 +58,7 @@ impl HerdrWindow {
                 div()
                     .p(px(8.))
                     .font_weight(FontWeight::SEMIBOLD)
-                    .child("Are you sure you want to open this link?"),
+                    .child(tr("Are you sure you want to open this link?")),
             )
             .child(
                 div().px(px(8.)).child(
@@ -72,29 +73,31 @@ impl HerdrWindow {
                         .child(url.to_string()),
                 ),
             )
-            .child(
-                div().p(px(8.)).text_color(rgb(theme.muted)).child(
-                    "A program in the terminal printed it. It opens in another application.",
-                ),
-            )
+            .child(div().p(px(8.)).text_color(rgb(theme.muted)).child(tr(
+                "A program in the terminal printed it. It opens in another application.",
+            )))
             .child(
                 div()
                     .flex()
                     .flex_wrap()
                     .gap(px(8.))
                     .p(px(8.))
-                    .child(button("open-link-yes", "Yes", true).on_click(cx.listener(
-                        |this, _, window, cx| {
-                            cx.stop_propagation();
-                            this.confirm_open_link(window, cx);
-                        },
-                    )))
-                    .child(button("open-link-no", "No", false).on_click(cx.listener(
-                        |this, _, window, cx| {
-                            cx.stop_propagation();
-                            this.dismiss_menu(window, cx);
-                        },
-                    ))),
+                    .child(
+                        button("open-link-yes", tr("Yes"), true).on_click(cx.listener(
+                            |this, _, window, cx| {
+                                cx.stop_propagation();
+                                this.confirm_open_link(window, cx);
+                            },
+                        )),
+                    )
+                    .child(
+                        button("open-link-no", tr("No"), false).on_click(cx.listener(
+                            |this, _, window, cx| {
+                                cx.stop_propagation();
+                                this.dismiss_menu(window, cx);
+                            },
+                        )),
+                    ),
             )
     }
 }

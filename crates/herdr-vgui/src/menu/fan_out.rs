@@ -3,6 +3,7 @@
 //! row is a linked checkout.
 
 use super::{Page, WorkspaceTarget};
+use crate::i18n::trk;
 use crate::{
     HerdrWindow,
     dialog_input::DialogInput,
@@ -49,12 +50,12 @@ impl HerdrWindow {
             .as_ref()
             .is_some_and(|fan_out| !fan_out.composing())
         {
-            return Some("Fan-out comparison...");
+            return Some(trk("Fan-out comparison..."));
         }
         // Host scripts need a POSIX client; see `herdr_client::run_script`.
         let scriptable = cfg!(any(target_os = "linux", target_os = "macos"))
             && host_for(&self.endpoints[self.selected_endpoint].connection.target).is_ok();
-        (scriptable && self.fan_out_source().is_some()).then_some("Fan out prompt...")
+        (scriptable && self.fan_out_source().is_some()).then_some(trk("Fan out prompt..."))
     }
 
     pub(crate) fn open_fan_out(&mut self, window: &mut Window, cx: &mut Context<Self>) {

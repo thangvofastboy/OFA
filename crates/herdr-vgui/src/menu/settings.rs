@@ -3,13 +3,14 @@
 //! thread, and a superseded load cannot overwrite a newer one.
 
 use super::{Page, accent};
+use crate::i18n::{tr, trf, trk};
 use crate::{HerdrWindow, config::Config, keymap::Reach};
 use gpui::{prelude::*, *};
 use herdr_client::protocol::ClientShellCommand;
 use std::borrow::Cow;
 
 /// The semantic paste row, which no keymap command holds.
-const PASTE_LABEL: &str = "Paste into terminal";
+const PASTE_LABEL: &str = trk("Paste into terminal");
 
 impl HerdrWindow {
     pub(crate) fn reload_notification_config(&mut self, cx: &mut Context<Self>) {
@@ -99,7 +100,7 @@ impl HerdrWindow {
         self.menu.keybinds_scroll.set_offset(Point::default());
         let search = cx.new(crate::search_input::SearchInput::new);
         search.update(cx, |input, cx| {
-            input.set_placeholder("Search shortcuts...", cx);
+            input.set_placeholder(tr("Search shortcuts..."), cx);
             input.set_appearance(self.config.ui.clone(), self.theme.clone(), cx);
             window.focus(&input.focus, cx);
         });
@@ -236,7 +237,7 @@ impl HerdrWindow {
                     }
                     Err(error) => {
                         tracing::warn!(%error, "Could not load GUI config; keeping current settings");
-                        let message = format!("Load GUI config: {error}");
+                        let message = trf("Load GUI config: {}", &[&error]);
                         this.local_error = Some(message);
                     }
                 }
@@ -290,17 +291,17 @@ impl HerdrWindow {
             .py(px(8.))
             .children(editor);
         let mut groups = [
-            ("WORKSPACES & PANES", Vec::new()),
-            ("NAVIGATION", Vec::new()),
+            (trk("WORKSPACES & PANES"), Vec::new()),
+            (trk("NAVIGATION"), Vec::new()),
             (
-                "APPLICATION",
+                trk("APPLICATION"),
                 vec![(
                     vec![(Cow::Borrowed(crate::actions::EDIT_KEYS[2]), None)],
                     Cow::Borrowed(PASTE_LABEL),
                     None,
                 )],
             ),
-            ("PLUGIN & CUSTOM COMMANDS", Vec::new()),
+            (trk("PLUGIN & CUSTOM COMMANDS"), Vec::new()),
         ];
         for info in COMMANDS {
             let mut keys: Vec<&str> = self.keymap().shortcuts(info.command).collect();
@@ -450,10 +451,18 @@ impl HerdrWindow {
             let shortcuts: Vec<_> = shortcuts
                 .into_iter()
                 .filter(|(keys, description, _)| {
-                    shortcut_matches(query, "", description, section)
+                    // Built-in rows match in English and in the shown language.
+                    let description = match description {
+                        Cow::Borrowed(label) if tr(label) != *label => {
+                            Cow::Owned(format!("{label} {}", tr(label)))
+                        }
+                        other => Cow::Borrowed(other.as_ref()),
+                    };
+                    let section = format!("{section} {}", tr(section));
+                    shortcut_matches(query, "", &description, &section)
                         || keys
                             .iter()
-                            .any(|(keys, _)| shortcut_matches(query, keys, description, section))
+                            .any(|(keys, _)| shortcut_matches(query, keys, &description, &section))
                 })
                 .collect();
             if shortcuts.is_empty() {
@@ -467,7 +476,7 @@ impl HerdrWindow {
                     .text_size(px(font.size * 0.85))
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(accent)
-                    .child(section),
+                    .child(tr(section)),
             );
             for (keys, description, info) in shortcuts {
                 body = body.child(
@@ -491,7 +500,7 @@ impl HerdrWindow {
                                     column.child(
                                         div()
                                             .text_color(rgb(theme.muted))
-                                            .child("No shortcut assigned"),
+                                            .child(tr("No shortcut assigned")),
                                     )
                                 })
                                 .children(keys.into_iter().map(|(keys, note)| {
@@ -519,7 +528,7 @@ impl HerdrWindow {
                                                 div()
                                                     .text_size(px(font.size * 0.85))
                                                     .text_color(rgb(theme.muted))
-                                                    .child(note),
+                                                    .child(tr(note)),
                                             )
                                         })
                                 })),
@@ -529,7 +538,11 @@ impl HerdrWindow {
                                 .debug_selector(|| format!("description-{description}"))
                                 .flex_1()
                                 .min_w_0()
-                                .child(description),
+                                .child(match &description {
+                                    // A built-in action's label, in the interface language.
+                                    Cow::Borrowed(label) => SharedString::from(tr(label)),
+                                    Cow::Owned(text) => text.clone().into(),
+                                }),
                         )
                         .when_some(info, |row, info| {
                             row.child(
@@ -541,7 +554,7 @@ impl HerdrWindow {
                                     .py(px(4.))
                                     .cursor_pointer()
                                     .text_color(accent)
-                                    .child("Edit")
+                                    .child(tr("Edit"))
                                     .on_click(cx.listener(move |this, _, window, cx| {
                                         this.edit_shortcut(info, window, cx)
                                     })),
@@ -556,14 +569,16 @@ impl HerdrWindow {
                     .debug_selector(|| "keybinds-empty".into())
                     .py(px(20.))
                     .text_color(rgb(theme.muted))
-                    .child("No matching shortcuts. Try an action name or key combination."),
+                    .child(tr(
+                        "No matching shortcuts. Try an action name or key combination.",
+                    )),
             );
         }
         body = body.child(
             div()
                 .py(px(14.))
                 .text_color(rgb(theme.subtext()))
-                .child("Includes Herdr's [keys] prefix chords and the connected daemon's plugin and custom commands. A binding that cannot run says why. Terminal applications keep their own shortcuts."),
+                .child(tr("Includes Herdr's [keys] prefix chords and the connected daemon's plugin and custom commands. A binding that cannot run says why. Terminal applications keep their own shortcuts.")),
         );
         div()
             .flex()
@@ -595,12 +610,12 @@ impl HerdrWindow {
                                 div()
                                     .text_size(px(font.size * 1.35))
                                     .font_weight(FontWeight::SEMIBOLD)
-                                    .child("Keyboard Shortcuts"),
+                                    .child(tr("Keyboard Shortcuts")),
                             )
                             .child(
                                 div()
                                     .text_color(rgb(theme.muted))
-                                    .child("View and edit shortcuts"),
+                                    .child(tr("View and edit shortcuts")),
                             ),
                     )
                     .child(
@@ -618,7 +633,7 @@ impl HerdrWindow {
                                     .bg(rgb(theme.active))
                                     .text_color(rgb(theme.foreground))
                             })
-                            .child("Close")
+                            .child(tr("Close"))
                             .on_click(
                                 cx.listener(|this, _, window, cx| this.dismiss_menu(window, cx)),
                             ),
@@ -638,7 +653,7 @@ impl HerdrWindow {
                             .debug_selector(|| "keybinds-count".into())
                             .pt(px(4.))
                             .text_color(rgb(theme.muted))
-                            .child(format!("{count} of {total} shortcuts")),
+                            .child(trf("{} of {} shortcuts", &[&count, &total])),
                     ),
             )
             .child(body)
@@ -651,7 +666,7 @@ impl HerdrWindow {
                     .border_t_1()
                     .border_color(rgb(theme.active))
                     .text_color(rgb(theme.muted))
-                    .child("Esc to close  /  click outside to dismiss"),
+                    .child(tr("Esc to close  /  click outside to dismiss")),
             )
     }
 }
@@ -672,12 +687,12 @@ fn command_name(command: &ClientShellCommand) -> &str {
 fn reach_note(reach: Reach) -> Option<&'static str> {
     match reach {
         Reach::Runs => None,
-        Reach::Shadowed => Some("Used by a Herdr or GUI shortcut"),
-        Reach::Taken => Some("Used by an earlier command"),
-        Reach::NeedsModifier => Some("Needs a modifier key"),
-        Reach::NoPrefix => Some("No usable prefix key"),
-        Reach::OverLimit => Some("Beyond the 8-shortcut limit"),
-        Reach::Unsupported => Some("Not supported by this client"),
+        Reach::Shadowed => Some(trk("Used by a Herdr or GUI shortcut")),
+        Reach::Taken => Some(trk("Used by an earlier command")),
+        Reach::NeedsModifier => Some(trk("Needs a modifier key")),
+        Reach::NoPrefix => Some(trk("No usable prefix key")),
+        Reach::OverLimit => Some(trk("Beyond the 8-shortcut limit")),
+        Reach::Unsupported => Some(trk("Not supported by this client")),
     }
 }
 

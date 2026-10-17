@@ -2,6 +2,7 @@
 //! terminal changes: the chrome keeps the app theme. Every terminal a window
 //! paints belongs to its selected endpoint, parked groups included, so one
 //! theme serves the whole terminal area.
+use crate::i18n::trf;
 use crate::{
     HerdrWindow,
     config::{Config, Theme},
@@ -240,7 +241,7 @@ impl HerdrWindow {
                         if pinned.is_some() {
                             this.device_themes.pinned = None;
                         }
-                        this.local_error = Some(format!("Save GUI config: {error}"));
+                        this.local_error = Some(trf("Save GUI config: {}", &[&error]));
                     }
                 }
                 cx.notify();

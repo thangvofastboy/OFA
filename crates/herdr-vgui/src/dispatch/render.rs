@@ -3,6 +3,7 @@
 //! drawn from the picker's prepared candidates.
 
 use super::{Candidate, Picker, Repository, Slot};
+use crate::i18n::{tr, trf};
 use crate::{HerdrWindow, config::corners, toggles::radio};
 use gpui::{prelude::*, *};
 
@@ -19,16 +20,16 @@ fn cpu(candidate: &Candidate) -> Option<f32> {
 fn free_cores(candidate: &Candidate) -> Option<String> {
     let spare = candidate.load?.spare_cores()?.round() as u32;
     Some(match spare {
-        1 => "1 core free".to_owned(),
-        n => format!("{n} cores free"),
+        1 => tr("1 core free").to_owned(),
+        n => trf("{} cores free", &[&n]),
     })
 }
 
 fn agents(candidate: &Candidate) -> String {
     match candidate.working {
-        0 => "no agents working".to_owned(),
-        1 => "1 agent working".to_owned(),
-        n => format!("{n} agents working"),
+        0 => tr("no agents working").to_owned(),
+        1 => tr("1 agent working").to_owned(),
+        n => trf("{} agents working", &[&n]),
     }
 }
 
@@ -36,15 +37,15 @@ fn agents(candidate: &Candidate) -> String {
 /// choosing it costs.
 fn tag(candidate: &Candidate, first: bool) -> Option<&'static str> {
     if !candidate.online {
-        Some("offline")
+        Some(tr("offline"))
     } else if first && !candidate.current {
-        Some("Best fit")
+        Some(tr("Best fit"))
     } else if candidate.current {
-        Some("current")
+        Some(tr("current"))
     } else if candidate.repository == Repository::Missing {
-        Some("will clone")
+        Some(tr("will clone"))
     } else if candidate.picks >= 2 {
-        Some("usual pick")
+        Some(tr("usual pick"))
     } else {
         None
     }
@@ -162,7 +163,7 @@ impl HerdrWindow {
                 div()
                     .truncate()
                     .text_color(muted)
-                    .child(free_cores(candidate).unwrap_or_else(|| "measuring...".to_owned())),
+                    .child(free_cores(candidate).unwrap_or_else(|| tr("measuring...").to_owned())),
             )
             .child(div().truncate().text_color(muted).child(agents(candidate)))
             .child(
@@ -195,7 +196,7 @@ impl HerdrWindow {
                 .load
                 .and_then(|load| load.spare_cores())
                 .map_or_else(|| "?".to_owned(), |spare| format!("{spare:.0}"));
-            format!("{free} free · {} working", candidate.working)
+            trf("{} free · {} working", &[&free, &candidate.working])
         });
         let selector = format!("dispatch-row-{id}");
         div()
@@ -339,8 +340,8 @@ impl HerdrWindow {
                     .truncate()
                     .text_color(rgb(theme.muted))
                     .child(match rest {
-                        1 => "1 more host".to_owned(),
-                        n => format!("{n} more hosts"),
+                        1 => tr("1 more host").to_owned(),
+                        n => trf("{} more hosts", &[&n]),
                     }),
             })
             .children(elsewhere.map(|chosen| self.dispatch_meter(cpu(chosen), METER_WIDTH)))
@@ -355,7 +356,7 @@ impl HerdrWindow {
                     .flex_none()
                     .text_color(rgb(theme.muted)),
             );
-        picker_view = picker_view.child(caption("Other", field.into_any_element()));
+        picker_view = picker_view.child(caption(tr("Other"), field.into_any_element()));
         if open {
             picker_view = picker_view.child(self.dispatch_list(
                 picker.rest(),
@@ -415,7 +416,7 @@ impl HerdrWindow {
                         div()
                             .flex_none()
                             .text_color(rgb(theme.muted))
-                            .child("clone")
+                            .child(tr("clone"))
                     }),
             )
             .child(

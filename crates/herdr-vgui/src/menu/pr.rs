@@ -1,4 +1,5 @@
 use super::{Page, WorkspaceMenuAction};
+use crate::i18n::{tr, trf};
 use crate::{
     HerdrWindow,
     pull_request::{Input, Origin, Outcome, ReviewDecision, workspace_input},
@@ -182,11 +183,11 @@ impl HerdrWindow {
         }
         if self.menu.page == Some(Page::Workspace) && !self.workspace_pr_target_current() {
             if self.menu.pr.message.as_deref()
-                != Some("Workspace changed or disconnected. Reopen the menu.")
+                != Some(tr("Workspace changed or disconnected. Reopen the menu."))
             {
                 self.menu.pr.clear();
                 self.menu.pr.message =
-                    Some("Workspace changed or disconnected. Reopen the menu.".into());
+                    Some(tr("Workspace changed or disconnected. Reopen the menu.").into());
                 changed = true;
             }
         } else if changed && self.menu.page == Some(Page::Workspace) {
@@ -233,7 +234,7 @@ impl HerdrWindow {
                     .pb(px(4.))
                     .text_size(small)
                     .text_color(rgb(theme.muted))
-                    .child("Pull request"),
+                    .child(tr("Pull request")),
             );
         let card = || {
             div()
@@ -362,15 +363,13 @@ impl HerdrWindow {
                                             )),
                                         ),
                                     )
-                                    .child(div().text_color(rgb(theme.muted)).child(format!(
-                                        "{} {}",
-                                        value.changed_files,
+                                    .child(div().text_color(rgb(theme.muted)).child(
                                         if value.changed_files == 1 {
-                                            "file"
+                                            trf("{} file", &[&value.changed_files])
                                         } else {
-                                            "files"
-                                        }
-                                    ))),
+                                            trf("{} files", &[&value.changed_files])
+                                        },
+                                    )),
                             ),
                     )
                     .child(
@@ -385,14 +384,15 @@ impl HerdrWindow {
             );
         }
         let note = if pr.loading {
-            Some("Checking GitHub...".to_owned())
+            Some(tr("Checking GitHub...").to_owned())
         } else if let Some(message) = &pr.message {
-            Some(format!(
-                "{}{message}",
-                if pr.value.is_some() { "Stale: " } else { "" }
-            ))
+            Some(if pr.value.is_some() {
+                trf("Stale: {}", &[message])
+            } else {
+                message.clone()
+            })
         } else if pr.value.is_none() {
-            Some("No PR found for this origin and branch.".to_owned())
+            Some(tr("No PR found for this origin and branch.").to_owned())
         } else {
             None
         };

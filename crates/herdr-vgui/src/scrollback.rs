@@ -5,6 +5,7 @@
 //! one. Each feature keeps at most one request here at a time, so the slots
 //! below are bounded by the number of features, not by user input.
 
+use crate::i18n::{tr, trf};
 use crate::terminal_painter::{Highlight, Tint};
 use herdr_client::{
     ClientEvent,
@@ -204,9 +205,9 @@ pub(crate) fn push_matches(
 /// current, or "No results".
 pub(crate) fn match_count(total: u64, current_global: Option<u64>) -> String {
     match (total, current_global) {
-        (0, _) => "No results".into(),
-        (total, Some(index)) => format!("{} of {total}", index.saturating_add(1)),
-        (total, None) => format!("{total} found"),
+        (0, _) => tr("No results").into(),
+        (total, Some(index)) => trf("{} of {}", &[&index.saturating_add(1), &total]),
+        (total, None) => trf("{} found", &[&total]),
     }
 }
 

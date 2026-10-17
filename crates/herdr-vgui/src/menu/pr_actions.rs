@@ -2,6 +2,7 @@
 //! comment dialog, and the merge dialog that chooses a method and confirms it.
 //! Every request is started by the user here and run by `pr_actions`.
 use super::{Page, accent, danger, git::Row};
+use crate::i18n::{tr, trf};
 use crate::{
     HerdrWindow,
     dialog_input::DialogInput,
@@ -180,7 +181,7 @@ impl HerdrWindow {
                         .pb(px(8.))
                         .cursor_pointer()
                         .text_color(accent(theme))
-                        .child("Open in browser")
+                        .child(tr("Open in browser"))
                         .on_click(cx.listener(move |this, _, window, cx| {
                             cx.stop_propagation();
                             cx.open_url(&url);
@@ -298,7 +299,7 @@ impl HerdrWindow {
     }
 
     fn pr_back_button(&self, cx: &mut Context<Self>) -> Stateful<Div> {
-        self.pr_button("pr-dialog-back", "Back", false)
+        self.pr_button("pr-dialog-back", tr("Back"), false)
             .on_click(cx.listener(|this, _, _, cx| {
                 cx.stop_propagation();
                 this.menu.error = None;
@@ -327,14 +328,14 @@ impl HerdrWindow {
                 .font_weight(FontWeight::SEMIBOLD)
                 .child(label)
         };
-        body = body.child(heading("Checks"));
+        body = body.child(heading(tr("Checks")));
         let pr = self.git_open_pull_request();
         let mut checks = pr.iter().flat_map(|pr| pr.check_list()).peekable();
         if checks.peek().is_none() {
             body = body.child(
                 div()
                     .text_color(rgb(theme.muted))
-                    .child("No checks reported"),
+                    .child(tr("No checks reported")),
             );
         }
         for (name, outcome) in checks {
@@ -360,7 +361,7 @@ impl HerdrWindow {
                         )
                         .child(div().flex_1().min_w_0().truncate().child(
                             crate::sidebar::label_text(if name.is_empty() {
-                                "Unnamed check"
+                                tr("Unnamed check")
                             } else {
                                 name
                             }),
@@ -376,19 +377,23 @@ impl HerdrWindow {
         if let Some(summary) = pr.map(|pr| pr.checks_summary.clone()) {
             body = body.child(div().text_color(rgb(theme.muted)).child(summary));
         }
-        body = body.child(heading("Comments"));
+        body = body.child(heading(tr("Comments")));
         if self.pr_actions.loading() {
             body = body.child(
                 div()
                     .debug_selector(|| "pr-review-loading".into())
                     .text_color(rgb(theme.muted))
-                    .child("Loading comments..."),
+                    .child(tr("Loading comments...")),
             );
         } else if let Some(error) = self.pr_actions.comments_error() {
             body = body.child(div().text_color(danger(theme)).child(error.to_owned()));
         } else if let Some(comments) = self.pr_actions.comments() {
             if comments.is_empty() {
-                body = body.child(div().text_color(rgb(theme.muted)).child("No comments yet"));
+                body = body.child(
+                    div()
+                        .text_color(rgb(theme.muted))
+                        .child(tr("No comments yet")),
+                );
             }
             for comment in comments.iter() {
                 body = body.child(
@@ -416,11 +421,11 @@ impl HerdrWindow {
         div()
             .flex()
             .flex_col()
-            .child(self.pr_dialog_header(Row::Review, "Checks and comments"))
+            .child(self.pr_dialog_header(Row::Review, tr("Checks and comments")))
             .child(body)
             .child(
                 self.pr_footer().child(self.pr_back_button(cx)).child(
-                    self.pr_button("pr-review-comment-button", "Comment...", false)
+                    self.pr_button("pr-review-comment-button", tr("Comment..."), false)
                         .on_click(cx.listener(|this, _, _, cx| {
                             cx.stop_propagation();
                             this.open_pr_comment();
@@ -443,11 +448,9 @@ impl HerdrWindow {
             .gap(px(10.))
             .px(px(16.))
             .py(px(12.))
-            .child(
-                div()
-                    .text_color(rgb(theme.muted))
-                    .child("Posts to the pull request's conversation as your GitHub account."),
-            );
+            .child(div().text_color(rgb(theme.muted)).child(tr(
+                "Posts to the pull request's conversation as your GitHub account.",
+            )));
         if self.menu.input.is_some() {
             body = body.child(self.render_dialog_input(cx));
         }
@@ -457,11 +460,11 @@ impl HerdrWindow {
         div()
             .flex()
             .flex_col()
-            .child(self.pr_dialog_header(Row::Comment, "Comment"))
+            .child(self.pr_dialog_header(Row::Comment, tr("Comment")))
             .child(body)
             .child(
                 self.pr_footer().child(self.pr_back_button(cx)).child(
-                    self.pr_button("pr-comment-submit", "Comment", armed)
+                    self.pr_button("pr-comment-submit", tr("Comment"), armed)
                         .on_click(cx.listener(|this, _, _, cx| {
                             cx.stop_propagation();
                             this.submit_pr_comment(cx);
@@ -480,16 +483,16 @@ impl HerdrWindow {
                 div()
                     .debug_selector(|| "pr-merge-branches".into())
                     .text_color(rgb(theme.muted))
-                    .child(crate::sidebar::label_text(&format!(
+                    .child(crate::sidebar::label_text(&trf(
                         "Merge {} into {}",
-                        pr.head_ref_name, pr.base_ref_name
+                        &[&pr.head_ref_name, &pr.base_ref_name],
                     ))),
             );
             // GitHub has the final word; this is what it last reported.
             for (heading, label) in [
-                ("Review", pr.review().to_owned()),
-                ("Merge", pr.merge_status().to_owned()),
-                ("Checks", pr.checks_summary.clone()),
+                (tr("Review"), pr.review().to_owned()),
+                (tr("Merge"), pr.merge_status().to_owned()),
+                (tr("Checks"), pr.checks_summary.clone()),
             ] {
                 body = body.child(
                     div()
@@ -509,7 +512,7 @@ impl HerdrWindow {
                 div()
                     .pt(px(4.))
                     .font_weight(FontWeight::SEMIBOLD)
-                    .child("Method"),
+                    .child(tr("Method")),
             );
             for method in pr.merge_methods.iter().copied() {
                 let selected = self.menu.merge_method == Some(method);
@@ -548,11 +551,14 @@ impl HerdrWindow {
             body = body.child(error);
         }
         let armed = self.menu.merge_method.is_some() && self.pr_actions.running().is_none();
-        let label = self.menu.merge_method.map_or("Merge", MergeMethod::action);
+        let label = self
+            .menu
+            .merge_method
+            .map_or(tr("Merge"), MergeMethod::action);
         div()
             .flex()
             .flex_col()
-            .child(self.pr_dialog_header(Row::Merge, "Merge pull request"))
+            .child(self.pr_dialog_header(Row::Merge, tr("Merge pull request")))
             .child(body)
             .child(
                 self.pr_footer().child(self.pr_back_button(cx)).child(

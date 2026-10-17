@@ -5,6 +5,7 @@
 //! note in it naming the pull request or issue it is for.
 
 use super::{Page, WorkspaceAction, worktree_open::Entry};
+use crate::i18n::{tr, trk};
 use crate::{
     HerdrWindow,
     dialog_input::DialogInput,
@@ -39,9 +40,10 @@ impl Tab {
 
     pub(super) fn label(self) -> &'static str {
         match self {
-            Self::New => "new",
-            Self::Existing => "existing",
-            Self::Branches => "branch",
+            Self::New => trk("new"),
+            Self::Existing => trk("existing"),
+            Self::Branches => trk("branch"),
+
             Self::Items(kind) => kind.tab_label(),
         }
     }
@@ -332,7 +334,10 @@ impl HerdrWindow {
     ) {
         let search = cx.new(SearchInput::new);
         search.update(cx, |input, cx| {
-            input.set_placeholder("Search checkouts, branches, pull requests, issues...", cx);
+            input.set_placeholder(
+                tr("Search checkouts, branches, pull requests, issues..."),
+                cx,
+            );
             input.set_appearance(self.config.ui.clone(), self.theme.clone(), cx);
         });
         let subscription = cx.subscribe_in(
@@ -345,7 +350,7 @@ impl HerdrWindow {
         );
         let name = cx.new(SearchInput::new);
         name.update(cx, |input, cx| {
-            input.set_placeholder("Default name", cx);
+            input.set_placeholder(tr("Default name"), cx);
             input.set_appearance(self.config.ui.clone(), self.theme.clone(), cx);
         });
         let naming = cx.subscribe_in(
@@ -799,7 +804,8 @@ impl HerdrWindow {
             .filter(|path| std::path::Path::new(path).is_absolute())
             .map(std::path::PathBuf::from)
         else {
-            self.local_error = Some("The daemon did not report the new checkout path, so no agent context note was written.".into());
+            self.local_error = Some(tr("The daemon did not report the new checkout path, so no agent context note was written.").into())
+;
             return;
         };
         let write = cx

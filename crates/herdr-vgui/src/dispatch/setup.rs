@@ -3,6 +3,7 @@
 //! window has switched to that host and lists the new workspace, then starts
 //! as a local creation's does, asking for trust the same way.
 
+use crate::i18n::{tr, trf, trk};
 use crate::{
     HerdrWindow,
     teleport::NewCheckout,
@@ -17,7 +18,7 @@ use std::time::{Duration, Instant};
 const WAIT: Duration = Duration::from_secs(120);
 /// Setups kept waiting at once.
 const MAX_WAITING: usize = 8;
-const GAVE_UP: &str = "A new worktree's setup script did not start: its host was not shown";
+const GAVE_UP: &str = trk("A new worktree's setup script did not start: its host was not shown");
 
 /// A setup script waiting for the window to reach its checkout.
 pub(crate) struct Setup {
@@ -53,7 +54,7 @@ impl HerdrWindow {
         self.dispatch_setups.push_back(setup);
         if self.dispatch_setups.len() > MAX_WAITING {
             self.dispatch_setups.pop_front();
-            self.show_flash(Flash::warning(GAVE_UP), cx);
+            self.show_flash(Flash::warning(tr(GAVE_UP)), cx);
         }
     }
 
@@ -68,7 +69,7 @@ impl HerdrWindow {
         self.dispatch_setups.retain(|setup| now < setup.until);
         if self.dispatch_setups.len() < before {
             tracing::warn!("a dispatched worktree's host was never shown for its setup");
-            self.show_flash(Flash::warning(GAVE_UP), cx);
+            self.show_flash(Flash::warning(tr(GAVE_UP)), cx);
         }
         if self.worktree_script.is_some() || !self.live.status.is_connected() {
             return;
@@ -107,7 +108,7 @@ impl HerdrWindow {
             requested: false,
         };
         if let Err(error) = self.start_worktree_script(launch, cx) {
-            self.local_error = Some(format!("The setup script did not start: {error}"));
+            self.local_error = Some(trf("The setup script did not start: {}", &[&error]));
             cx.notify();
         }
     }

@@ -12,7 +12,7 @@
 //! Not ported: CodexBar takes a key file's first line, but the probe hands
 //! a file back whole, so the file must hold only the key; and the hourly
 //! token chart, which the panel has no chart for.
-use crate::i18n::{tr, trk};
+use crate::i18n::{tr, trf, trk};
 
 use crate::{
     Error, Result,
@@ -312,17 +312,17 @@ pub(crate) fn parse(body: &str, now: SystemTime) -> Result<Report> {
     }
     if let Some(last) = chosen.last() {
         let label = if credits {
-            "Credit quota"
+            tr("Credit quota")
         } else {
-            "Token quota"
+            tr("Token quota")
         };
         facts.push((label.into(), last.detail()));
     }
     if let [first, _] = chosen.as_slice() {
         let label = if credits {
-            "Session credit quota"
+            tr("Session credit quota")
         } else {
-            "Session token quota"
+            tr("Session token quota")
         };
         facts.push((label.into(), first.detail()));
     }
@@ -551,7 +551,7 @@ impl Limit {
             (None, Some(length)) if length == SESSION => Kind::Session,
             (None, Some(length)) if length == WEEK => Kind::Weekly,
             (None, Some(length)) if length == DAY => Kind::Daily,
-            (None, Some(length)) => Kind::Named(format!("{}-hour", length.as_secs() / 3600)),
+            (None, Some(length)) => Kind::Named(trf("{}-hour", &[&(length.as_secs() / 3600)])),
             (None, None) => Kind::Named(tr("Quota").into()),
         };
         Window::new(kind, self.used(), reset, length)
@@ -560,15 +560,15 @@ impl Limit {
     fn detail(&self) -> String {
         let used = self.used();
         let mut text = if used.fract() == 0. {
-            format!("{used:.0}% used")
+            trf("{}% used", &[&format!("{used:.0}")])
         } else {
-            format!("{used:.1}% used")
+            trf("{}% used", &[&format!("{used:.1}")])
         };
         if let Some(total) = self.usage {
-            text.push_str(&format!(" · {total} limit"));
+            text.push_str(&trf(" · {} limit", &[&total]));
         }
         if let Some(remaining) = self.remaining {
-            text.push_str(&format!(" · {remaining} remaining"));
+            text.push_str(&trf(" · {} remaining", &[&remaining]));
         }
         text
     }

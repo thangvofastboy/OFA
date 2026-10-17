@@ -1,6 +1,7 @@
 //! Painting a workspace dialog: its header, the body each action asks for,
 //! and the footer whose submit button arms only once there is something to send.
 
+use crate::i18n::{tr, trf};
 use crate::{
     HerdrWindow,
     menu::{WorkspaceAction, WorkspaceMenuAction, danger, workspace_close::CHECKING},
@@ -29,9 +30,9 @@ impl HerdrWindow {
             .as_ref()
             .map_or("", |input| input.text.trim());
         match (repo, root) {
-            _ if branch.is_empty() => "The daemon names the checkout.".to_owned(),
+            _ if branch.is_empty() => tr("The daemon names the checkout.").to_owned(),
             (Some(repo), Some(root)) => crate::worktree::checkout_preview(root, repo, branch),
-            _ => "The daemon chooses the checkout.".to_owned(),
+            _ => tr("The daemon chooses the checkout.").to_owned(),
         }
     }
 
@@ -91,37 +92,39 @@ impl HerdrWindow {
             WorkspaceAction::Close | WorkspaceAction::DeleteWorktree
         );
         let (title, submit): (&str, SharedString) = match action {
-            WorkspaceAction::Rename => ("Rename workspace", "Rename".into()),
-            WorkspaceAction::Close => (target.close_label(), target.close_label().into()),
-            WorkspaceAction::NewWorktree => ("New worktree", create_label(dispatched)),
-            WorkspaceAction::OpenWorktree => ("Open worktree", "Open".into()),
-            WorkspaceAction::NewTab => ("New tab", "Create".into()),
-            WorkspaceAction::NewWorkspace => ("New workspace", create_label(dispatched)),
-            WorkspaceAction::Note => ("Note", "Save".into()),
+            WorkspaceAction::Rename => (tr("Rename workspace"), tr("Rename").into()),
+            WorkspaceAction::Close => (tr(target.close_label()), tr(target.close_label()).into()),
+            WorkspaceAction::NewWorktree => (tr("New worktree"), create_label(dispatched)),
+            WorkspaceAction::OpenWorktree => (tr("Open worktree"), tr("Open").into()),
+            WorkspaceAction::NewTab => (tr("New tab"), tr("Create").into()),
+            WorkspaceAction::NewWorkspace => (tr("New workspace"), create_label(dispatched)),
+            WorkspaceAction::Note => (tr("Note"), tr("Save").into()),
             WorkspaceAction::DeleteWorktree if force => {
-                ("Force delete checkout?", "Force remove".into())
+                (tr("Force delete checkout?"), tr("Force remove").into())
             }
-            WorkspaceAction::DeleteWorktree => ("Delete worktree checkout?", "Remove".into()),
+            WorkspaceAction::DeleteWorktree => {
+                (tr("Delete worktree checkout?"), tr("Remove").into())
+            }
         };
         let mut body = div().flex().flex_col().gap(px(10.)).px(px(16.)).py(px(12.));
         body = match action {
             WorkspaceAction::OpenWorktree => body,
             WorkspaceAction::Rename => {
-                body.child(div().text_color(rgb(theme.subtext())).child("Edit the workspace label."))
+                body.child(div().text_color(rgb(theme.subtext())).child(tr("Edit the workspace label.")))
             }
             WorkspaceAction::Note => body.child(div().text_color(rgb(theme.subtext())).child(
-                "A reminder kept only in this app, on this checkout and branch. Save it empty to remove it.",
+                tr("A reminder kept only in this app, on this checkout and branch. Save it empty to remove it."),
             )),
             WorkspaceAction::NewTab => body.child(
                 div()
                     .text_color(rgb(theme.subtext()))
-                    .child("Name the tab, or leave the suggestion for Herdr to number it."),
+                    .child(tr("Name the tab, or leave the suggestion for Herdr to number it.")),
             ),
             WorkspaceAction::NewWorkspace => body
                 .child(
                     div()
                         .text_color(rgb(theme.subtext()))
-                        .child("Name the workspace, or leave the suggestion for Herdr to name it."),
+                        .child(tr("Name the workspace, or leave the suggestion for Herdr to name it.")),
                 )
                 .children(self.menu.dispatch.as_ref().map(|picker| {
                     let caption = |caption: &'static str, field: AnyElement| {
@@ -135,15 +138,14 @@ impl HerdrWindow {
                     self.render_host_picker(picker, caption, cx)
                 }))
                 .children(dispatched.map(|host| {
-                    div().text_color(rgb(theme.subtext())).child(format!(
+                    div().text_color(rgb(theme.subtext())).child(trf(
                         "Opens the repository's main checkout on {}{}.",
-                        host.label,
-                        clone_note(host)
+                        &[&host.label, &clone_note(host)],
                     ))
                 })),
-            WorkspaceAction::Close => body.child(div().text_color(rgb(theme.subtext())).child(format!(
+            WorkspaceAction::Close => body.child(div().text_color(rgb(theme.subtext())).child(trf(
                 "Closes {} workspace(s) and terminates their running terminals. Checkout files and branches are not deleted.",
-                target.close_members.len()
+                &[&target.close_members.len()],
             ))),
             WorkspaceAction::NewWorktree => {
                 // Captions share a column so both fields start at the same edge.
@@ -163,14 +165,14 @@ impl HerdrWindow {
                 };
                 body.children(self.menu.worktree.as_ref().map(|source| {
                     row(
-                        "Name",
+                        tr("Name"),
                         div()
                             .debug_selector(|| "worktree-name".into())
                             .child(source.name.clone())
                             .into_any_element(),
                     )
                 }))
-                .child(row("Branch", self.render_dialog_input(cx).into_any_element()))
+                .child(row(tr("Branch"), self.render_dialog_input(cx).into_any_element()))
                 .children(
                     self.menu
                         .dispatch
@@ -178,15 +180,13 @@ impl HerdrWindow {
                         .map(|picker| self.render_host_picker(picker, row, cx)),
                 )
                 .child(match dispatched {
-                    Some(host) => format!(
+                    Some(host) => trf(
                         "Creates a worktree from {} on {}{}, without granting repository trust:",
-                        target.base_label(),
-                        host.label,
-                        clone_note(host)
+                        &[&target.base_label(), &host.label, &clone_note(host)],
                     ),
-                    None => format!(
+                    None => trf(
                         "Creates this folder from {}, without granting repository trust:",
-                        target.base_label()
+                        &[&target.base_label()],
                     ),
                 })
                 .child(
@@ -197,7 +197,7 @@ impl HerdrWindow {
                         .px(px(10.))
                         .py(px(6.))
                         .child(match dispatched {
-                            Some(host) => format!("{}'s daemon chooses the checkout.", host.label),
+                            Some(host) => trf("{}'s daemon chooses the checkout.", &[&host.label]),
                             None => self.checkout_preview(),
                         }),
                 )
@@ -206,12 +206,12 @@ impl HerdrWindow {
                 .children(deletion.and_then(|deletion| deletion.merged).map(|number| {
                     div()
                         .debug_selector(|| "dialog-merged-pr".into())
-                        .child(format!("Pull request #{number} was merged."))
+                        .child(trf("Pull request #{} was merged.", &[&number]))
                 }))
                 .child(if force {
-                    "This force removes the checkout folder:"
+                    tr("This force removes the checkout folder:")
                 } else {
-                    "This removes the checkout folder:"
+                    tr("This removes the checkout folder:")
                 })
                 .child(
                     div()
@@ -223,14 +223,14 @@ impl HerdrWindow {
                         .child(
                             deletion
                                 .and_then(|deletion| deletion.path.as_deref())
-                                .unwrap_or("Waiting for the daemon to name the checkout...")
+                                .unwrap_or(tr("Waiting for the daemon to name the checkout..."))
                                 .to_owned(),
                         ),
                 )
                 .child(div().text_color(rgb(theme.subtext())).child(if force {
-                    "Modified and untracked files, including submodule contents, are discarded. The branch is not deleted. The Herdr workspace will close."
+                    tr("Modified and untracked files, including submodule contents, are discarded. The branch is not deleted. The Herdr workspace will close.")
                 } else {
-                    "The branch is not deleted. The Herdr workspace will close."
+                    tr("The branch is not deleted. The Herdr workspace will close.")
                 }))
                 .children(deletion.and_then(|deletion| {
                     self.archive_note(target, deletion, cx)
@@ -242,7 +242,7 @@ impl HerdrWindow {
                     .debug_selector(|| "close-git-status".into())
                     .text_color(danger)
                     .child(self.menu.close_check.as_ref().map_or_else(
-                        || CHECKING.to_owned(),
+                        || tr(CHECKING).to_owned(),
                         |check| check.status(self.config.confirm_close_workspace),
                     )),
             );
@@ -265,8 +265,8 @@ impl HerdrWindow {
         if creating || removing {
             // Dismissing only closes the panel; the daemon keeps the queued work.
             let waiting = match self.dispatch_job.as_ref().filter(|_| dispatching) {
-                Some(job) => format!("{} Dismissing does not cancel it.", job.status()),
-                None => "Waiting for the daemon. Dismissing does not cancel it.".to_owned(),
+                Some(job) => trf("{} Dismissing does not cancel it.", &[&job.status()]),
+                None => tr("Waiting for the daemon. Dismissing does not cancel it.").to_owned(),
             };
             body = body.child(
                 div()
@@ -413,7 +413,7 @@ impl HerdrWindow {
                         button("dialog-cancel")
                             .border_color(rgb(theme.active))
                             .hover(|button| button.bg(rgb(theme.active)))
-                            .child("Cancel")
+                            .child(tr("Cancel"))
                             .on_click(cx.listener(|this, _, window, cx| {
                                 cx.stop_propagation();
                                 this.dismiss_menu(window, cx);
@@ -443,7 +443,7 @@ impl HerdrWindow {
                                         rgb(theme.foreground)
                                     })
                                     .child(if creating {
-                                        "Waiting...".into()
+                                        tr("Waiting...").into()
                                     } else {
                                         submit
                                     })
@@ -470,15 +470,15 @@ impl HerdrWindow {
 /// The submit button of a dialog that may create on another host.
 fn create_label(dispatched: Option<&crate::dispatch::Candidate>) -> SharedString {
     match dispatched {
-        Some(host) => format!("Create on {}", host.label).into(),
-        None => "Create".into(),
+        Some(host) => trf("Create on {}", &[&host.label]).into(),
+        None => tr("Create").into(),
     }
 }
 
 /// What choosing a host without the repository adds to the dialog's text.
 fn clone_note(host: &crate::dispatch::Candidate) -> &'static str {
     if host.repository == crate::dispatch::Repository::Missing {
-        ", cloning the repository there first"
+        tr(", cloning the repository there first")
     } else {
         ""
     }

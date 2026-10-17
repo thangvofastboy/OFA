@@ -17,6 +17,7 @@ use super::{
     sessions::{Route, move_session},
     snapshot::{SnapshotResult, TabCreated, WorktreeCreated},
 };
+use crate::i18n::trf;
 use herdr_client::shell_quote;
 use std::{collections::HashMap, io::Seek, sync::atomic::AtomicBool};
 
@@ -330,7 +331,7 @@ pub(crate) fn run(
         );
         match asked {
             Err(Error::Cancelled) => return Err(Error::Cancelled),
-            Err(error) => warnings.push(format!("No handoff note: {error}")),
+            Err(error) => warnings.push(trf("No handoff note: {}", &[&error])),
             Ok(()) => {}
         }
     }
@@ -418,7 +419,7 @@ pub(crate) fn run(
         &["pane", "close", &origin.pane_id],
         &AtomicBool::new(false),
     ) {
-        warnings.push(format!("The source pane stayed open: {error}"));
+        warnings.push(trf("The source pane stayed open: {}", &[&error]));
     }
 
     Ok(Carried {

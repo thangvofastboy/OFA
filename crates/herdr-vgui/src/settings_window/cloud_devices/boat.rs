@@ -1,7 +1,7 @@
 //! The Boat tab of Settings > Cloud devices. Account fields save to `[boat]`;
 //! its API key saves to the credential store. API reads and removals stay off
 //! the UI thread, and creation jobs belong to the main window.
-use crate::i18n::tr;
+use crate::i18n::{tr, trf, trk};
 
 use super::{
     super::{Section, SettingsWindow},
@@ -24,25 +24,28 @@ use gpui::{prelude::*, *};
 use secrecy::SecretString;
 
 const FIELDS: [(&str, &str); 5] = [
-    ("API URL", crate::boat::DEFAULT_API_URL),
+    (trk("API URL"), crate::boat::DEFAULT_API_URL),
     (
-        "Organization",
-        "Optional; the active personal or organization wallet if empty",
+        trk("Organization"),
+        trk("Optional; the active personal or organization wallet if empty"),
     ),
-    ("Machine type", "Optional: small, default, large, or xlarge"),
     (
-        "Environment",
-        "Optional; the account's default environment if empty",
+        trk("Machine type"),
+        trk("Optional: small, default, large, or xlarge"),
     ),
-    ("Auto-stop after", "never, or 1–2592000 seconds"),
+    (
+        trk("Environment"),
+        trk("Optional; the account's default environment if empty"),
+    ),
+    (trk("Auto-stop after"), trk("never, or 1–2592000 seconds")),
 ];
 
 fn sandbox_status(count: SandboxCount) -> String {
     match count {
-        SandboxCount::Exact(1) => "Connected. The key sees 1 sandbox.".into(),
-        SandboxCount::Exact(count) => format!("Connected. The key sees {count} sandboxes."),
+        SandboxCount::Exact(1) => tr("Connected. The key sees 1 sandbox.").into(),
+        SandboxCount::Exact(count) => trf("Connected. The key sees {} sandboxes.", &[&count]),
         SandboxCount::AtLeast(count) => {
-            format!("Connected. The key sees {count} or more sandboxes.")
+            trf("Connected. The key sees {} or more sandboxes.", &[&count])
         }
     }
 }
@@ -71,8 +74,9 @@ impl BoatCard {
     ) -> Self {
         let loaded = loaded(config);
         let texts = texts(&loaded);
-        let fields =
-            std::array::from_fn(|index| input(FIELDS[index].1, texts[index], config, theme, cx));
+        let fields = std::array::from_fn(|index| {
+            input(tr(FIELDS[index].1), texts[index], config, theme, cx)
+        });
         let key = input("boat_…", "", config, theme, cx);
         key.update(cx, |input, cx| input.set_masked(true, cx));
         Self {
@@ -319,11 +323,12 @@ impl SettingsWindow {
         });
         if let Some(card) = &mut self.boat_card {
             card.message = Some(match started {
-                Ok(Ok(())) => {
-                    format!("Setting up {name}. The device picker shows its progress.")
-                }
+                Ok(Ok(())) => trf(
+                    "Setting up {}. The device picker shows its progress.",
+                    &[&name],
+                ),
                 Ok(Err(error)) => error.to_string(),
-                Err(_) => "Open a main Herdr window to set up a sandbox.".into(),
+                Err(_) => tr("Open a main Herdr window to set up a sandbox.").into(),
             });
         }
         cx.notify();
@@ -350,17 +355,17 @@ impl SettingsWindow {
         let configured = self.boat_settings().is_some();
         let (status, key) = match &card.account {
             _ if !configured => (
-                "Not configured. Check the API URL, add an API key, then save.".to_owned(),
+                tr("Not configured. Check the API URL, add an API key, then save.").to_owned(),
                 Some(Key::Missing),
             ),
-            Account::Checking => ("Checking…".to_owned(), Some(Key::Missing)),
+            Account::Checking => (tr("Checking…").to_owned(), Some(Key::Missing)),
             Account::Known(overview) => (
                 match (&overview.key, &overview.sandboxes) {
-                    (Err(error), _) => format!("The API key could not be read: {error}"),
-                    (Ok(Key::Missing), _) => "No API key saved.".to_owned(),
+                    (Err(error), _) => trf("The API key could not be read: {}", &[&error]),
+                    (Ok(Key::Missing), _) => tr("No API key saved.").to_owned(),
                     (_, Some(Ok(count))) => sandbox_status(*count),
-                    (_, Some(Err(error))) => format!("The API key could not be used: {error}"),
-                    (_, None) => "Checking…".to_owned(),
+                    (_, Some(Err(error))) => trf("The API key could not be used: {}", &[&error]),
+                    (_, None) => tr("Checking…").to_owned(),
                 },
                 overview.key.as_ref().ok().copied(),
             ),
@@ -368,10 +373,12 @@ impl SettingsWindow {
         let usable = matches!(&card.account, Account::Known(overview)
             if matches!(overview.sandboxes, Some(Ok(_))));
         let key_note = match key {
-            Some(Key::Environment) => "Set by HERDR_BOAT_API_KEY, which takes precedence.",
-            Some(Key::Saved) => "Saved. Type a new key to replace it.",
-            Some(Key::Missing) => "Not saved yet. Create one in the Boat dashboard under API Keys.",
-            None => "Credential storage is unavailable. Saved devices can still be removed.",
+            Some(Key::Environment) => tr("Set by HERDR_BOAT_API_KEY, which takes precedence."),
+            Some(Key::Saved) => tr("Saved. Type a new key to replace it."),
+            Some(Key::Missing) => {
+                tr("Not saved yet. Create one in the Boat dashboard under API Keys.")
+            }
+            None => tr("Credential storage is unavailable. Saved devices can still be removed."),
         };
         let mut account = self
             .control_card("Boat")
@@ -381,7 +388,7 @@ impl SettingsWindow {
             ))
             .child(div().min_w_0().child(status));
         for (index, (label, _)) in FIELDS.iter().enumerate() {
-            account = account.child(self.cloud_field(label, card.fields[index].clone().into()));
+            account = account.child(self.cloud_field(tr(label), card.fields[index].clone().into()));
             if index == 0 {
                 account = account
                     .child(self.cloud_field(tr("API key"), card.key.clone().into()))
@@ -437,9 +444,9 @@ impl SettingsWindow {
         };
         let create = setup && (usable || pending.is_some());
         let create_label = if pending.is_some() {
-            "Recover creation"
+            tr("Recover creation")
         } else {
-            "Create sandbox"
+            tr("Create sandbox")
         };
         let mut sandboxes = self
             .control_card(tr("New sandbox"))
@@ -480,8 +487,9 @@ impl SettingsWindow {
         if let Account::Known(overview) = &card.account {
             match &overview.pending {
                 Ok(Some(name)) => {
-                    sandboxes = sandboxes.child(self.control_note(format!(
-                        "Pending creation: {name}. Recover creation reuses the original request and options, even after restarting. Recovery expires after 23 hours; it never silently creates a replacement.",
+                    sandboxes = sandboxes.child(self.control_note(trf(
+                        "Pending creation: {}. Recover creation reuses the original request and options, even after restarting. Recovery expires after 23 hours; it never silently creates a replacement.",
+                        &[&name],
                     )));
                 }
                 Err(error) => sandboxes = sandboxes.child(self.control_note(error.to_string())),
@@ -490,9 +498,9 @@ impl SettingsWindow {
             if !matches!(&overview.pending, Ok(None)) {
                 let enabled = ready && !running;
                 let forget_label = if card.confirm_forget {
-                    "I checked Boat; forget request"
+                    tr("I checked Boat; forget request")
                 } else {
-                    "Forget pending request…"
+                    tr("Forget pending request…")
                 };
                 sandboxes = sandboxes
                     .when(card.confirm_forget, |card| card.child(self.control_note(
@@ -526,7 +534,7 @@ impl SettingsWindow {
                 .child(
                     self.cloud_button(
                         SharedString::from(format!("cloud-boat-finish-{index}")),
-                        "Finish setup",
+                        tr("Finish setup"),
                         setup,
                     )
                     .debug_selector(move || format!("cloud-boat-finish-{index}"))

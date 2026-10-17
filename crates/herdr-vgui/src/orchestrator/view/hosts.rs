@@ -7,6 +7,7 @@ use super::{
     dispatch::Dialog,
     look::{GREEN, RED, YELLOW},
 };
+use crate::i18n::tr;
 use crate::{
     config::corners,
     dispatch::{Candidate, Repository, rank},
@@ -60,8 +61,8 @@ impl OrchestratorView {
                 GREEN
             };
             let note = match candidate.repository {
-                Repository::Present => "repository here",
-                Repository::Missing => "clones it first",
+                Repository::Present => tr("repository here"),
+                Repository::Missing => tr("clones it first"),
                 Repository::Unknown => "",
             };
             let endpoint = candidate.endpoint_id.clone();

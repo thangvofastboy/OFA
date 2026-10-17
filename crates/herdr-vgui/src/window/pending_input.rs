@@ -7,6 +7,7 @@
 //! was focused when the gap opened.
 
 use super::{Flash, HerdrWindow};
+use crate::i18n::{tr, trf};
 use crate::{connection::ConnectionBridge, terminal::InputTarget};
 use gpui::Context;
 use herdr_client::protocol::ClientPaneInputEvent;
@@ -45,7 +46,7 @@ impl HerdrWindow {
             if self.disconnected() {
                 // Nothing typed into a lost connection is replayed into the
                 // next one: the user sees that it went nowhere.
-                self.show_flash(Flash::warning("Not connected: input not sent"), cx);
+                self.show_flash(Flash::warning(tr("Not connected: input not sent")), cx);
                 return;
             }
             // Typing across a projection gap is use of the window too.
@@ -66,7 +67,7 @@ impl HerdrWindow {
             && let Err(error) =
                 ConnectionBridge::send_input(handle, &target.boot, &target.input, event)
         {
-            self.local_error = Some(format!("Input not sent: {error}"));
+            self.local_error = Some(trf("Input not sent: {}", &[&error]));
             cx.notify();
         }
     }
@@ -99,7 +100,7 @@ impl HerdrWindow {
             return;
         }
         if self.pending_input.events.len() >= MAX_PENDING_EVENTS {
-            self.local_error = Some("Input not sent: the terminal stopped updating".into());
+            self.local_error = Some(tr("Input not sent: the terminal stopped updating").into());
             cx.notify();
             return;
         }
@@ -134,7 +135,7 @@ impl HerdrWindow {
                 .filter(|t| previous.as_ref() == Some(*t)),
             &self.endpoints[self.selected_endpoint].connection.handle,
         ) else {
-            self.local_error = Some("Input not sent: focus changed before it arrived".into());
+            self.local_error = Some(tr("Input not sent: focus changed before it arrived").into());
             cx.notify();
             return true;
         };
@@ -142,7 +143,7 @@ impl HerdrWindow {
             if let Err(error) =
                 ConnectionBridge::send_input(handle, &target.boot, &target.input, event)
             {
-                self.local_error = Some(format!("Input not sent: {error}"));
+                self.local_error = Some(trf("Input not sent: {}", &[&error]));
                 cx.notify();
                 break;
             }

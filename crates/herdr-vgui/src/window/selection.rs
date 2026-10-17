@@ -6,6 +6,7 @@
 //! painted cells.
 
 use super::HerdrWindow;
+use crate::i18n::{tr, trf};
 use crate::{scrollback::Inbox, terminal::Selection};
 use gpui::{ClipboardItem, Context, Pixels, Point};
 use herdr_client::{
@@ -288,7 +289,7 @@ impl HerdrWindow {
             self.selection = None;
         }
         if copied && self.config.clipboard_toast.enabled {
-            self.show_flash(super::Flash::success("copied to clipboard"), cx);
+            self.show_flash(super::Flash::success(tr("copied to clipboard")), cx);
         }
         cx.notify();
     }
@@ -331,7 +332,7 @@ impl HerdrWindow {
         };
         match result {
             Ok((inbox, request)) => self.await_selection_read(inbox, request),
-            Err(error) => self.local_error = Some(format!("Selection not copied: {error}")),
+            Err(error) => self.local_error = Some(trf("Selection not copied: {}", &[&error])),
         }
         true
     }
@@ -394,7 +395,7 @@ impl HerdrWindow {
             }
             Err(error) => {
                 drop(state);
-                self.local_error = Some(format!("Scroll not sent: {error}"));
+                self.local_error = Some(trf("Scroll not sent: {}", &[&error]));
                 self.selection_follow.pointer = None;
                 cx.notify();
             }
@@ -464,22 +465,22 @@ impl HerdrWindow {
             {
                 cx.write_to_clipboard(ClipboardItem::new_string(selection.text));
                 if self.config.clipboard_toast.enabled {
-                    self.show_flash(super::Flash::success("copied to clipboard"), cx);
+                    self.show_flash(super::Flash::success(tr("copied to clipboard")), cx);
                 }
             }
             Ok(ScrollbackResponse::PaneSelection(_)) => {
-                self.local_error = Some(format!(
+                self.local_error = Some(trf(
                     "Selection not copied: {}",
-                    crate::Error::SelectionSize
+                    &[&crate::Error::SelectionSize],
                 ));
             }
             Ok(_) => {
-                self.local_error = Some(format!(
+                self.local_error = Some(trf(
                     "Selection not copied: {}",
-                    herdr_client::Error::ResponseType
+                    &[&herdr_client::Error::ResponseType],
                 ));
             }
-            Err(error) => self.local_error = Some(format!("Selection not copied: {error}")),
+            Err(error) => self.local_error = Some(trf("Selection not copied: {}", &[&error])),
         }
         cx.notify();
     }
@@ -499,7 +500,7 @@ impl HerdrWindow {
                 true
             }
             Err(error) => {
-                self.local_error = Some(format!("Selection not copied: {error}"));
+                self.local_error = Some(trf("Selection not copied: {}", &[&error]));
                 false
             }
         }

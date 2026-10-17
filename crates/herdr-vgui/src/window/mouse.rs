@@ -4,6 +4,7 @@
 //! or when it is held with Herdr's `ui.right_click_passthrough_modifier`.
 
 use super::HerdrWindow;
+use crate::i18n::trf;
 use crate::{
     connection::ConnectionBridge,
     navigation::NavigationTarget,
@@ -110,7 +111,7 @@ impl HerdrWindow {
                     .mouse_event(ClientMouseKind::Up(button), Modifiers::default()),
             )
         {
-            self.local_error = Some(format!("Mouse release not sent: {error}"));
+            self.local_error = Some(trf("Mouse release not sent: {}", &[&error]));
             cx.notify();
         }
     }
@@ -161,7 +162,7 @@ impl HerdrWindow {
         ) {
             Ok(()) => true,
             Err(error) => {
-                self.local_error = Some(format!("Mouse input not sent: {error}"));
+                self.local_error = Some(trf("Mouse input not sent: {}", &[&error]));
                 cx.notify();
                 false
             }
@@ -632,7 +633,7 @@ impl HerdrWindow {
             }
             Err(error) => {
                 drop(state);
-                self.local_error = Some(format!("Scroll not sent: {error}"));
+                self.local_error = Some(trf("Scroll not sent: {}", &[&error]));
                 cx.notify();
             }
         }
@@ -807,7 +808,7 @@ impl HerdrWindow {
             Err(error) => {
                 drop(state);
                 self.split_drag = None;
-                self.local_error = Some(format!("Pane resize not sent: {error}"));
+                self.local_error = Some(trf("Pane resize not sent: {}", &[&error]));
                 cx.notify();
             }
         }

@@ -22,6 +22,7 @@ pub(super) use daytona::DaytonaCard;
 pub(super) use railway::RailwayCard;
 
 use super::SettingsWindow;
+use crate::i18n::{tr, trf};
 use crate::{
     cloud::CloudProvider,
     config::{Config, corners},
@@ -191,8 +192,9 @@ impl SettingsWindow {
             .min_w_0()
             .child(super::search::track_bounds("cloud-accounts".into()))
             .when_some(crate::cloud::unavailable(), |section, reason| {
-                section.child(self.control_note(format!(
-                    "{reason} Accounts can still be edited here for other systems."
+                section.child(self.control_note(trf(
+                    "{} Accounts can still be edited here for other systems.",
+                    &[&reason],
                 )))
             })
             .when(CloudProvider::ALL.len() > 1, |section| {
@@ -303,7 +305,7 @@ impl SettingsWindow {
                     .child(
                         self.cloud_button(
                             SharedString::from(format!("cloud-{key}-remove-{index}")),
-                            "Remove",
+                            tr("Remove"),
                             ready,
                         )
                         .debug_selector(move || format!("cloud-{key}-remove-{index}"))

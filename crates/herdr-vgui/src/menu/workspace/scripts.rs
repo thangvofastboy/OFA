@@ -4,6 +4,7 @@
 
 use super::super::{Removal, WorkspaceTarget, danger, state::Deletion};
 use crate::HerdrWindow;
+use crate::i18n::{tr, trf};
 use gpui::{prelude::*, *};
 use herdr_client::Method;
 
@@ -94,9 +95,9 @@ impl HerdrWindow {
             | ArchiveCheck::Failed(crate::Error::WorktreeScriptsUnsupportedHost) => {
                 return None;
             }
-            ArchiveCheck::Reading => note("Checking for an archive script...".into()),
+            ArchiveCheck::Reading => note(tr("Checking for an archive script...").into()),
             ArchiveCheck::Failed(error) => {
-                note(format!("The archive script cannot run: {error}")).text_color(danger(theme))
+                note(trf("The archive script cannot run: {}", &[&error])).text_color(danger(theme))
             }
             ArchiveCheck::Read(_) => {
                 let config = deletion.archive.script()?;
@@ -110,9 +111,9 @@ impl HerdrWindow {
                     digest: config.digest.clone(),
                 });
                 note(if trusted {
-                    "The repository's archive script runs first, in a new tab. The checkout is removed only if it succeeds.".into()
+                    tr("The repository's archive script runs first, in a new tab. The checkout is removed only if it succeeds.").into()
                 } else {
-                    "The repository has an archive script. You can review it before anything runs."
+                    tr("The repository has an archive script. You can review it before anything runs.")
                         .into()
                 })
             }

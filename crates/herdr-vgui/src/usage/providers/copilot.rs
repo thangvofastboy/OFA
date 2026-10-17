@@ -150,11 +150,11 @@ pub(crate) fn parse(body: &str, login: Option<String>) -> Result<Report> {
         .as_ref()
         .and_then(Snapshot::used)
         .or_else(|| fallback(monthly.chat, limited.chat));
-    let windows: Vec<Window> = [("Premium", premium), ("Chat", chat)]
+    let windows: Vec<Window> = [(trk("Premium"), premium), (trk("Chat"), chat)]
         .into_iter()
         .filter_map(|(name, used)| {
             Some(Window::new(
-                Kind::Named(name.into()),
+                Kind::Named(tr(name).into()),
                 used?,
                 resets,
                 Some(MONTH),

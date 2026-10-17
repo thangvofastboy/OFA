@@ -2,6 +2,7 @@
 //! answer to the dialog, or to a removal whose dialog has already closed.
 
 use super::chosen_label;
+use crate::i18n::{tr, trf};
 use crate::{
     HerdrWindow, NavigationTarget,
     dialog_input::DialogInput,
@@ -89,7 +90,7 @@ impl HerdrWindow {
                 ..removal
             });
         }
-        self.local_error = Some(format!("Remove worktree: {error}"));
+        self.local_error = Some(trf("Remove worktree: {}", &[&error]));
         cx.notify();
     }
 
@@ -210,7 +211,7 @@ impl HerdrWindow {
         let Some(created) = created else {
             return release(
                 self,
-                "Unexpected daemon response. Review current workspace state before retrying."
+                tr("Unexpected daemon response. Review current workspace state before retrying.")
                     .into(),
                 cx,
             );
@@ -253,7 +254,7 @@ impl HerdrWindow {
         if let Some(launch) = setup
             && let Err(error) = self.start_worktree_script(launch, cx)
         {
-            self.local_error = Some(format!("The setup script did not start: {error}"));
+            self.local_error = Some(trf("The setup script did not start: {}", &[&error]));
             cx.notify();
         }
     }

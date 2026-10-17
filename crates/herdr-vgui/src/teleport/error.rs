@@ -1,5 +1,7 @@
 //! Teleport failures keep the step they happened in and their typed cause.
 
+use crate::i18n::trk;
+
 /// The part of a teleport that failed, for context in diagnostics.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Step {
@@ -47,21 +49,21 @@ impl Step {
 
     pub(crate) fn label(self) -> &'static str {
         match self {
-            Self::Discover => "finding matching repositories",
-            Self::Review => "reviewing the move",
-            Self::Clone => "copying the repository to the destination",
-            Self::Open => "opening the repository on the destination",
-            Self::Handoff => "asking agents for handoff notes",
-            Self::Capture => "capturing commits and changes",
-            Self::Transfer => "copying changes to the destination",
-            Self::Fetch => "fetching the branch on the destination",
-            Self::CreateWorktree => "creating the destination worktree",
-            Self::Restore => "restoring uncommitted changes",
-            Self::Tabs => "recreating tabs",
-            Self::Retire => "stopping programs in the source workspace",
-            Self::Credentials => "installing GitHub credentials on the destination",
-            Self::Sessions => "moving agent sessions",
-            Self::Launch => "starting programs",
+            Self::Discover => trk("finding matching repositories"),
+            Self::Review => trk("reviewing the move"),
+            Self::Clone => trk("copying the repository to the destination"),
+            Self::Open => trk("opening the repository on the destination"),
+            Self::Handoff => trk("asking agents for handoff notes"),
+            Self::Capture => trk("capturing commits and changes"),
+            Self::Transfer => trk("copying changes to the destination"),
+            Self::Fetch => trk("fetching the branch on the destination"),
+            Self::CreateWorktree => trk("creating the destination worktree"),
+            Self::Restore => trk("restoring uncommitted changes"),
+            Self::Tabs => trk("recreating tabs"),
+            Self::Retire => trk("stopping programs in the source workspace"),
+            Self::Credentials => trk("installing GitHub credentials on the destination"),
+            Self::Sessions => trk("moving agent sessions"),
+            Self::Launch => trk("starting programs"),
         }
     }
 }

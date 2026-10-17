@@ -1,6 +1,7 @@
 //! Existing checkouts come only from the selected daemon, never local Git.
 
 use super::{MenuState, Page, WorkspaceAction, endpoint_error};
+use crate::i18n::{tr, trf};
 use crate::{HerdrWindow, search_input::SearchInput};
 use gpui::{prelude::*, *};
 use herdr_client::Method;
@@ -207,7 +208,7 @@ impl HerdrWindow {
     pub(super) fn open_existing_worktrees(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let search = cx.new(SearchInput::new);
         search.update(cx, |input, cx| {
-            input.set_placeholder("Search worktrees...", cx);
+            input.set_placeholder(tr("Search worktrees..."), cx);
             input.set_appearance(self.config.ui.clone(), self.theme.clone(), cx);
             window.focus(&input.focus, cx);
         });
@@ -260,10 +261,9 @@ impl HerdrWindow {
                     div()
                         .pt(px(6.))
                         .text_color(rgb(self.theme.muted))
-                        .child(format!(
+                        .child(trf(
                             "{} of {} worktrees",
-                            picker.filtered.len(),
-                            picker.entries.len()
+                            &[&picker.filtered.len(), &picker.entries.len()],
                         )),
                 ),
         );
@@ -285,13 +285,13 @@ impl HerdrWindow {
                     .p(px(16.))
                     .text_color(rgb(self.theme.muted))
                     .child(if picker.pending.is_some() {
-                        "Loading worktrees..."
+                        tr("Loading worktrees...")
                     } else if !picker.entries.is_empty() {
-                        "No matching worktrees. Try a shorter search."
+                        tr("No matching worktrees. Try a shorter search.")
                     } else if self.menu.error.is_some() {
-                        "Worktrees unavailable."
+                        tr("Worktrees unavailable.")
                     } else {
-                        "No Git worktrees found for this repository."
+                        tr("No Git worktrees found for this repository.")
                     }),
             );
         } else {
@@ -324,8 +324,9 @@ impl HerdrWindow {
         };
         let label = entry.branch.as_deref().unwrap_or(&entry.label);
         let status = match (entry.open_workspace_id.is_some(), entry.is_detached) {
-            (true, _) => "open",
-            (_, true) => "detached",
+            (true, _) => tr("open"),
+            (_, true) => tr("detached"),
+
             _ => "",
         };
         div()

@@ -313,3 +313,88 @@ Local	Cục bộ
 Search settings	Tìm cài đặt
 Finishing preferences before closing...	Đang hoàn tất tùy chọn trước khi đóng...
 Results	Kết quả
+{} Accounts can still be edited here for other systems.	{} Vẫn có thể chỉnh sửa tài khoản tại đây cho các hệ thống khác.
+API URL	URL API
+Optional; the active personal or organization wallet if empty	Không bắt buộc; để trống sẽ dùng ví cá nhân hoặc tổ chức đang hoạt động
+Machine type	Loại máy
+Optional: small, default, large, or xlarge	Không bắt buộc: small, default, large hoặc xlarge
+Environment	Môi trường
+Optional; the account's default environment if empty	Không bắt buộc; để trống sẽ dùng môi trường mặc định của tài khoản
+Auto-stop after	Tự dừng sau
+never, or 1–2592000 seconds	never, hoặc 1–2592000 giây
+Connected. The key sees 1 sandbox.	Đã kết nối. Khóa thấy 1 sandbox.
+Connected. The key sees {} sandboxes.	Đã kết nối. Khóa thấy {} sandbox.
+Connected. The key sees {} or more sandboxes.	Đã kết nối. Khóa thấy từ {} sandbox trở lên.
+Setting up {}. The device picker shows its progress.	Đang thiết lập {}. Bộ chọn thiết bị hiển thị tiến trình.
+Open a main Herdr window to set up a sandbox.	Hãy mở một cửa sổ Herdr chính để thiết lập sandbox.
+Not configured. Check the API URL, add an API key, then save.	Chưa cấu hình. Kiểm tra URL API, thêm khóa API rồi lưu.
+The API key could not be read: {}	Không thể đọc khóa API: {}
+No API key saved.	Chưa lưu khóa API.
+The API key could not be used: {}	Không thể dùng khóa API: {}
+Set by HERDR_BOAT_API_KEY, which takes precedence.	Được đặt bởi HERDR_BOAT_API_KEY, giá trị này được ưu tiên.
+Saved. Type a new key to replace it.	Đã lưu. Nhập khóa mới để thay thế.
+Not saved yet. Create one in the Boat dashboard under API Keys.	Chưa lưu. Hãy tạo khóa trong bảng điều khiển Boat, mục API Keys.
+Credential storage is unavailable. Saved devices can still be removed.	Kho thông tin xác thực không khả dụng. Vẫn có thể xóa các thiết bị đã lưu.
+Recover creation	Khôi phục việc tạo
+Pending creation: {}. Recover creation reuses the original request and options, even after restarting. Recovery expires after 23 hours; it never silently creates a replacement.	Đang chờ tạo: {}. Khôi phục việc tạo dùng lại yêu cầu và tùy chọn ban đầu, kể cả sau khi khởi động lại. Việc khôi phục hết hạn sau 23 giờ; nó không bao giờ âm thầm tạo bản thay thế.
+I checked Boat; forget request	Tôi đã kiểm tra Boat; bỏ yêu cầu
+Forget pending request…	Bỏ yêu cầu đang chờ…
+Finish setup	Hoàn tất thiết lập
+Deployment URL	URL triển khai
+OAuth client ID	ID client OAuth
+The OAuth2 app's client ID	ID client của ứng dụng OAuth2
+Redirect URI	URI chuyển hướng
+Optional; your default organization if empty	Không bắt buộc; để trống sẽ dùng tổ chức mặc định của bạn
+Workspace name prefix	Tiền tố tên workspace
+Optional; herdr if empty	Không bắt buộc; để trống sẽ là herdr
+coder CLI	CLI coder
+Optional; found on PATH if empty	Không bắt buộc; để trống sẽ tìm trong PATH
+Set by HERDR_CODER_OAUTH_CLIENT_SECRET, which takes precedence.	Được đặt bởi HERDR_CODER_OAUTH_CLIENT_SECRET, giá trị này được ưu tiên.
+Set by [coder] oauth_client_secret in the config file, which takes precedence.	Được đặt bởi [coder] oauth_client_secret trong tệp cấu hình, giá trị này được ưu tiên.
+Not configured. Enter the deployment and its OAuth app, then save.	Chưa cấu hình. Nhập bản triển khai và ứng dụng OAuth của nó rồi lưu.
+Waiting for the browser…	Đang chờ trình duyệt…
+Not signed in	Chưa đăng nhập
+Signed in as {}	Đã đăng nhập với tên {}
+Signed in; the account could not be read: {}	Đã đăng nhập; không thể đọc tài khoản: {}
+Saved. Type a new secret to replace it.	Đã lưu. Nhập secret mới để thay thế.
+Not saved yet. Coder requires it to sign in.	Chưa lưu. Coder cần nó để đăng nhập.
+Contacting Coder…	Đang liên hệ Coder…
+Waiting for the workspace's current build to finish…	Đang chờ bản build hiện tại của workspace hoàn tất…
+Queued at Coder…	Đang xếp hàng tại Coder…
+Deleting the workspace…	Đang xóa workspace…
+Could not destroy {}: {}	Không thể hủy {}: {}
+Destroy workspace	Hủy workspace
+Destroy…	Hủy…
+Destroy deletes the workspace {} and its disk at Coder, and removes it here. This cannot be undone.	Hủy sẽ xóa workspace {} cùng ổ đĩa của nó tại Coder và gỡ nó khỏi đây. Không thể hoàn tác.
+Destroyed {}.	Đã hủy {}.
+Organization ID	ID tổ chức
+Optional; the key's default organization if empty	Không bắt buộc; để trống sẽ dùng tổ chức mặc định của khóa
+Optional; Daytona's default region if empty	Không bắt buộc; để trống sẽ dùng vùng mặc định của Daytona
+Snapshot	Snapshot
+Optional; Daytona's default snapshot if empty	Không bắt buộc; để trống sẽ dùng snapshot mặc định của Daytona
+Creating {}. The device picker shows its progress.	Đang tạo {}. Bộ chọn thiết bị hiển thị tiến trình.
+Open a main Herdr window to create a sandbox.	Hãy mở một cửa sổ Herdr chính để tạo sandbox.
+Set by HERDR_DAYTONA_API_KEY, which takes precedence.	Được đặt bởi HERDR_DAYTONA_API_KEY, giá trị này được ưu tiên.
+Not saved yet. Create one in the Daytona dashboard under API Keys.	Chưa lưu. Hãy tạo khóa trong bảng điều khiển Daytona, mục API Keys.
+Creates {0}/{1} and {1}.pub.	Tạo {0}/{1} và {1}.pub.
+No ~/.ssh folder, so this creates {0}/{1} and {1}.pub.	Không có thư mục ~/.ssh, nên sẽ tạo {0}/{1} và {1}.pub.
+Created {}.	Đã tạo {}.
+Wait for the current Railway action to finish.	Hãy chờ thao tác Railway hiện tại hoàn tất.
+Choose SSH private key	Chọn khóa riêng SSH
+Generate a key, or enter the path of an existing one.	Tạo khóa, hoặc nhập đường dẫn của một khóa có sẵn.
+Connecting {}. The device picker shows its progress.	Đang kết nối {}. Bộ chọn thiết bị hiển thị tiến trình.
+Open a main Herdr window to set up a VM.	Hãy mở một cửa sổ Herdr chính để thiết lập VM.
+Generate a new key	Tạo khóa mới
+Use an existing key	Dùng khóa có sẵn
+Checking where the key goes…	Đang kiểm tra nơi đặt khóa…
+Generate key	Tạo khóa
+Connect and set up	Kết nối và thiết lập
+ · key file missing	 · thiếu tệp khóa
+Color Scheme	Bảng màu
+{} of {} themes	{} trên {} chủ đề
+Follow Herdr	Theo Herdr
+Saving theme... Please wait.	Đang lưu chủ đề... Vui lòng chờ.
+Loading theme... Esc to cancel.	Đang tải chủ đề... Esc để hủy.
+Hover or Up / Down to preview. Enter or click a theme to save.	Di chuột hoặc dùng Lên / Xuống để xem trước. Enter hoặc nhấp vào chủ đề để lưu.
+Reload theme: {}	Tải lại chủ đề: {}
+Save GUI config: {}	Lưu cấu hình GUI: {}

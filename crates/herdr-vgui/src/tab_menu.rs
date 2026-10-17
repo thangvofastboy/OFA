@@ -1,3 +1,4 @@
+use crate::i18n::{tr, trk};
 use crate::{
     HerdrWindow, browser::GroupId, controls::Command, menu::Page, search_input::SearchInput,
 };
@@ -61,9 +62,9 @@ enum Action {
 
 /// Herdr's own tab menu, in its order.
 const ACTIONS: [(Action, &str); 3] = [
-    (Action::NewTab, "New Tab"),
-    (Action::Rename, "Rename"),
-    (Action::Close, "Close Tab"),
+    (Action::NewTab, trk("New Tab")),
+    (Action::Rename, trk("Rename")),
+    (Action::Close, trk("Close Tab")),
 ];
 
 pub(super) struct TabMenu {
@@ -170,7 +171,7 @@ impl HerdrWindow {
                 let input = cx.new(SearchInput::new);
                 input.update(cx, |input, cx| {
                     input.set_appearance(self.config.ui.clone(), self.theme.clone(), cx);
-                    input.set_placeholder("Tab name", cx);
+                    input.set_placeholder(tr("Tab name"), cx);
                     input.set_text_selected(&target.label, cx);
                     window.focus(&input.focus, cx);
                 });
@@ -320,7 +321,7 @@ impl HerdrWindow {
                         .cursor_pointer()
                         .when(tab.selected == Some(index), |row| row.bg(rgb(theme.active)))
                         .hover(|row| row.bg(rgb(theme.active)))
-                        .child(div().min_w_0().truncate().child(label))
+                        .child(div().min_w_0().truncate().child(tr(label)))
                         .on_hover(cx.listener(move |this, hovered, _, cx| {
                             if *hovered && let Some(tab) = &mut this.menu.tab {
                                 tab.selected = Some(index);
@@ -336,7 +337,11 @@ impl HerdrWindow {
             body =
                 body.p(px(8.))
                     .gap(px(12.))
-                    .child(div().font_weight(FontWeight::SEMIBOLD).child("Rename tab"))
+                    .child(
+                        div()
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .child(tr("Rename tab")),
+                    )
                     .when_some(tab.input.clone(), |body, input| {
                         if tab.pending.is_some() {
                             body.child(div().child(input.read(cx).text().to_owned()))
@@ -354,7 +359,7 @@ impl HerdrWindow {
                                     .id("tab-rename-cancel")
                                     .p(px(6.))
                                     .cursor_pointer()
-                                    .child("Cancel")
+                                    .child(tr("Cancel"))
                                     .on_click(cx.listener(|this, _, window, cx| {
                                         this.dismiss_menu(window, cx)
                                     })),
@@ -367,9 +372,9 @@ impl HerdrWindow {
                                     .bg(rgb(theme.active))
                                     .cursor_pointer()
                                     .child(if tab.pending.is_some() {
-                                        "Renaming..."
+                                        tr("Renaming...")
                                     } else {
-                                        "Rename"
+                                        tr("Rename")
                                     })
                                     .on_click(cx.listener(|this, _, window, cx| {
                                         this.submit_tab_rename(window, cx)

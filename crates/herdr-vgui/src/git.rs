@@ -6,6 +6,7 @@
 //! round-robin and rate limited, so the sidebar can mark uncommitted work
 //! without a process per row per frame. Commit, push and pull request creation
 //! are explicit user actions and are never retried or replayed automatically.
+use crate::i18n::{tr, trf};
 use crate::{
     Error,
     github::Tokens,
@@ -77,9 +78,9 @@ pub(super) enum Action {
 impl Action {
     pub fn running_label(&self) -> &'static str {
         match self {
-            Self::Commit(_) => "Committing...",
-            Self::Push => "Pushing...",
-            Self::CreatePullRequest => "Creating pull request...",
+            Self::Commit(_) => tr("Committing..."),
+            Self::Push => tr("Pushing..."),
+            Self::CreatePullRequest => tr("Creating pull request..."),
         }
     }
 }
@@ -560,7 +561,7 @@ fn commit(
         cancelled,
     )?;
     Ok(Outcome {
-        message: format!("Committed {}", clean(&head)),
+        message: trf("Committed {}", &[&clean(&head)]),
         url: None,
     })
 }
@@ -579,7 +580,7 @@ fn push(
         cancelled,
     )?;
     Ok(Outcome {
-        message: format!("Pushed {branch} to origin"),
+        message: trf("Pushed {} to origin", &[&branch]),
         url: None,
     })
 }

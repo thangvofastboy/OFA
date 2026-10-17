@@ -6,7 +6,7 @@
 //! not running unless a URL is configured. Everything CodexBar reads is
 //! ported; its "open dashboard" link follows the configured URL, which a
 //! fixed dashboard link cannot, so none is given.
-use crate::i18n::{tr, trk};
+use crate::i18n::{tr, trf, trk};
 
 use crate::{
     Error, Result,
@@ -100,14 +100,14 @@ fn parse(health: &str, models: &str, savings: &str, metrics: Option<&str>) -> Re
         match missing {
             0 => tr("Degraded").to_owned(),
             1 => tr("Degraded, 1 key missing").to_owned(),
-            count => format!("Degraded, {count} keys missing"),
+            count => trf("Degraded, {} keys missing", &[&count]),
         }
     } else {
         tr("Local gateway").to_owned()
     };
     let model_count = match models.models.len() {
-        1 => "1 model".to_owned(),
-        count => format!("{count} models"),
+        1 => tr("1 model").to_owned(),
+        count => trf("{} models", &[&count]),
     };
     let mut gateway = format!("{} · {model_count}", health.status);
     if health.offline {
@@ -138,7 +138,7 @@ fn parse(health: &str, models: &str, savings: &str, metrics: Option<&str>) -> Re
         } else {
             format!("{:.1}", savings.saved_pct)
         };
-        let relative = format!("{percent}% vs highest-cost route");
+        let relative = trf("{}% vs highest-cost route", &[&percent]);
         // Unpriced gateways save in relative units, never dollars.
         let text = match (savings.priced, savings.saved < 0.01) {
             (false, _) => relative,

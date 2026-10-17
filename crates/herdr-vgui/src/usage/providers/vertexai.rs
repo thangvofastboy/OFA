@@ -205,7 +205,7 @@ pub(crate) fn report(email: Option<String>, project: Option<String>, peak: Optio
         .collect();
     let facts = vec![(
         tr("Project").to_owned(),
-        project.unwrap_or_else(|| "Not set: run `gcloud config set project PROJECT_ID`".into()),
+        project.unwrap_or_else(|| tr("Not set: run `gcloud config set project PROJECT_ID`").into()),
     )];
     Report::new(
         Provider(&Vertexai),

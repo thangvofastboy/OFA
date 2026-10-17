@@ -11,6 +11,7 @@ use gpui::App;
 use herdr_client::protocol::{ClientShellSnapshot, ClientShellWorktree};
 
 use super::workspace::WorkspaceTarget;
+use crate::i18n::{tr, trk};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct Checkout {
@@ -77,7 +78,7 @@ mod tests {
     }
 }
 
-pub(super) const CHECKING: &str = "Checking for uncommitted files and unpushed commits...";
+pub(super) const CHECKING: &str = trk("Checking for uncommitted files and unpushed commits...");
 
 #[derive(Default)]
 pub(super) struct Report {
@@ -235,24 +236,26 @@ impl CloseCheck {
     /// close needs it, since the input shows only then.
     pub fn status(&self, confirm: bool) -> String {
         let Some(report) = &self.report else {
-            return CHECKING.to_owned();
+            return tr(CHECKING).to_owned();
         };
         let mut warnings = Vec::new();
         if report.dirty {
-            warnings.push("Uncommitted files are present.");
+            warnings.push(tr("Uncommitted files are present."));
         }
         if report.unpushed {
-            warnings.push("Unpushed commits are present.");
+            warnings.push(tr("Unpushed commits are present."));
         }
         if report.unknown {
-            warnings.push("Git status could not be verified for every checkout.");
+            warnings.push(tr("Git status could not be verified for every checkout."));
         }
         if !report.needs_consent() {
-            warnings.push(
+            warnings.push(tr(
                 "No uncommitted files or unpushed commits found (using local remote-tracking refs).",
-            );
+            ));
         } else if !self.skippable(confirm) {
-            warnings.push("Type close to consent to closing anyway, or Cancel to keep working.");
+            warnings.push(tr(
+                "Type close to consent to closing anyway, or Cancel to keep working.",
+            ));
         }
         warnings.join(" ")
     }

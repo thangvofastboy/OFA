@@ -2,6 +2,7 @@
 //! image bridge. A drop never submits the terminal command.
 
 use super::HerdrWindow;
+use crate::i18n::{tr, trf};
 use crate::{
     Error, Result,
     connection::ConnectionBridge,
@@ -59,8 +60,9 @@ impl HerdrWindow {
             self.endpoints[self.selected_endpoint].connection.target,
             herdr_client::ConnectTarget::Cloud { .. }
         ) {
-            self.local_error =
-                Some("Files not pasted: file drops are not supported on cloud devices yet.".into());
+            self.local_error = Some(
+                tr("Files not pasted: file drops are not supported on cloud devices yet.").into(),
+            );
             cx.notify();
             return false;
         }
@@ -104,7 +106,7 @@ impl HerdrWindow {
                 true
             }
             Err(error) => {
-                self.local_error = Some(format!("Files not pasted: {error}"));
+                self.local_error = Some(trf("Files not pasted: {}", &[&error]));
                 cx.notify();
                 false
             }

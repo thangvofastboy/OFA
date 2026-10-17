@@ -143,7 +143,7 @@ pub(crate) fn parse(body: &str) -> Result<Report> {
         Some(subscription) => text(subscription, "status")?,
         None => None,
     };
-    let facts: Vec<(String, String)> = [("Usage band", band), ("Subscription", status)]
+    let facts: Vec<(String, String)> = [(tr("Usage band"), band), (tr("Subscription"), status)]
         .into_iter()
         .filter_map(|(label, value)| Some((label.to_owned(), value?)))
         .collect();

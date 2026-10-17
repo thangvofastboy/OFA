@@ -3,7 +3,7 @@
 //! current cycle and the request rate limit. v0 keeps no local sign-in to
 //! find, and CodexBar reads no cookies for it either. The free account's
 //! daily allowance and grace period are not shown, as in CodexBar.
-use crate::i18n::{tr, trk};
+use crate::i18n::{tr, trf, trk};
 
 use crate::{
     Result,
@@ -162,8 +162,8 @@ impl Quota {
 
     fn describe(&self) -> String {
         match self.remaining {
-            Some(remaining) => format!("{} of {}", count(remaining), count(self.limit)),
-            None => format!("Unavailable (limit {})", count(self.limit)),
+            Some(remaining) => trf("{} of {}", &[&count(remaining), &count(self.limit)]),
+            None => trf("Unavailable (limit {})", &[&count(self.limit)]),
         }
     }
 }

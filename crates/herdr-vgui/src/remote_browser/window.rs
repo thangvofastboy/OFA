@@ -2,7 +2,7 @@
 //! snapshots, open their pages, and wait for the forwards of pages on a
 //! host's loopback.
 use super::{Action, Request, Seen, SeenKey};
-use crate::i18n::tr;
+use crate::i18n::{tr, trf};
 use crate::{
     HerdrWindow,
     browser::{Location, Store, WebUrl},
@@ -110,8 +110,9 @@ impl HerdrWindow {
         let label = self.endpoints[index].label.clone();
         let Ok(url) = WebUrl::from_typed(&address) else {
             self.show_flash(
-                Flash::warning(format!(
-                    "An agent on {label} asked for an address that cannot open"
+                Flash::warning(trf(
+                    "An agent on {} asked for an address that cannot open",
+                    &[&label],
                 )),
                 cx,
             );
@@ -128,9 +129,9 @@ impl HerdrWindow {
             .map(|(target, _)| target.to_owned())
         else {
             self.show_flash(
-                Flash::warning(format!(
-                    "An agent on {label} asked for {}, which only a saved SSH host can forward",
-                    url.address()
+                Flash::warning(trf(
+                    "An agent on {} asked for {}, which only a saved SSH host can forward",
+                    &[&label, &url.address()],
                 )),
                 cx,
             );
@@ -201,7 +202,7 @@ impl HerdrWindow {
                 Some(State::Ended(_)) | None => {}
                 Some(State::Starting) if now >= page.until => {
                     self.show_flash(
-                        Flash::warning(format!("Port {} took too long to forward", page.port)),
+                        Flash::warning(trf("Port {} took too long to forward", &[&page.port])),
                         cx,
                     );
                 }

@@ -3,6 +3,7 @@
 //! Closing the dialog does not stop it, since stopping halfway could leave a
 //! clone or a stray reference behind; only closing the window does.
 
+use crate::i18n::{tr, trf};
 use crate::teleport::{self, Created, FreshOrigin, HostRepositories, Naming, Step};
 use std::sync::{
     Arc,
@@ -132,8 +133,8 @@ impl Job {
     /// What the job is doing, for the dialog.
     pub(crate) fn status(&self) -> String {
         match self.step {
-            None => format!("Starting on {}...", self.host),
-            Some(step) => format!("On {}: {}...", self.host, step.label()),
+            None => trf("Starting on {}...", &[&self.host]),
+            Some(step) => trf("On {}: {}...", &[&self.host, &tr(step.label())]),
         }
     }
 }

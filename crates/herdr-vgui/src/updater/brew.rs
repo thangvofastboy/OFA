@@ -15,6 +15,7 @@
 
 use super::error::{Result, UpdateError as Error};
 use super::release;
+use crate::i18n::tr;
 use std::{
     env,
     ffi::{OsStr, OsString},
@@ -316,9 +317,9 @@ pub(super) fn upgrade(
     let mut refreshed = false;
     loop {
         progress(if refreshed {
-            "Retrying Homebrew cask upgrade after refresh...".to_owned()
+            tr("Retrying Homebrew cask upgrade after refresh...").to_owned()
         } else {
-            "Asking Homebrew to upgrade the cask...".to_owned()
+            tr("Asking Homebrew to upgrade the cask...").to_owned()
         });
         if !refreshed && cancel.load(Ordering::Acquire) {
             return Err(Error::Cancelled);
@@ -331,7 +332,7 @@ pub(super) fn upgrade(
         }
         upgrade.args(["upgrade", "--cask", TOKEN]);
         run(upgrade, remaining(), None, &mut progress)?;
-        progress("Checking the installed Homebrew cask version...".to_owned());
+        progress(tr("Checking the installed Homebrew cask version...").to_owned());
         let installed = installed(cask, remaining())?;
         let new = release::parse_version(&installed).ok_or(Error::BrewVersion)?;
         if new > old && new >= offered {
@@ -346,7 +347,7 @@ pub(super) fn upgrade(
         }
         // A successful upgrade can still use cached metadata or a tap that has
         // not published the offer yet. Command failures never reach this retry.
-        progress("Refreshing Homebrew metadata with brew update...".to_owned());
+        progress(tr("Refreshing Homebrew metadata with brew update...").to_owned());
         let mut update = command(cask);
         update.arg("update");
         run(update, remaining(), None, &mut progress)?;

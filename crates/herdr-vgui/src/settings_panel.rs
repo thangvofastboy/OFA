@@ -1,4 +1,5 @@
 //! Herdr's shared settings as this window loaded them, read off the UI thread.
+use crate::i18n::trf;
 use crate::{HerdrWindow, herdr_settings::Settings};
 use gpui::*;
 
@@ -126,7 +127,7 @@ impl HerdrWindow {
                     Ok(loaded) => loaded,
                     Err(error) => {
                         tracing::warn!(%error, "Could not reload the theme");
-                        this.local_error = Some(format!("Reload theme: {error}"));
+                        this.local_error = Some(trf("Reload theme: {}", &[&error]));
                         cx.notify();
                         return;
                     }

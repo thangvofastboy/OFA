@@ -5,6 +5,7 @@
 //! and splitting it. A terminal tab comes from the group's "+". Closing a
 //! tab here is the tab's own close; closing the group closes no tab: its
 //! tabs go to the group that takes its room.
+use crate::i18n::tr;
 use crate::{
     HerdrWindow,
     browser::{GroupId, Pick},
@@ -51,15 +52,15 @@ impl Action {
     /// The row's text, which for a port is where its page opens.
     fn label(&self) -> SharedString {
         match self {
-            Self::NewBrowserTab => "New Browser Tab".into(),
-            Self::Review => "Review Changes".into(),
-            Self::Orchestrator => "Orchestrator".into(),
+            Self::NewBrowserTab => tr("New Browser Tab").into(),
+            Self::Review => tr("Review Changes").into(),
+            Self::Orchestrator => tr("Orchestrator").into(),
             Self::VsCode => "VS Code".into(),
             Self::Port { link, .. } => link.label().into(),
-            Self::Close => "Close Tab".into(),
-            Self::CloseOthers => "Close Others".into(),
-            Self::CloseGroup => "Close Group".into(),
-            Self::Split => "Split Right".into(),
+            Self::Close => tr("Close Tab").into(),
+            Self::CloseOthers => tr("Close Others").into(),
+            Self::CloseGroup => tr("Close Group").into(),
+            Self::Split => tr("Split Right").into(),
         }
     }
 
@@ -294,7 +295,7 @@ impl HerdrWindow {
                         .px(px(8.))
                         .text_xs()
                         .text_color(rgb(theme.muted))
-                        .child("Listening"),
+                        .child(tr("Listening")),
                 );
             }
             let detail: SharedString = match &action {
