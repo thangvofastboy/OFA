@@ -136,6 +136,8 @@ jobs:
         run: |
           python3 scripts/test_check_sorted.py
           python3 scripts/check-sorted.py
+      - name: Check interface translations
+        run: python3 scripts/check-i18n.py
       - name: Test mockup feedback receiver
         run: python3 .claude/skills/gpui-mockup/scripts/test_wait.py
       - name: Lint every target and feature

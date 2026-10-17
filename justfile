@@ -168,10 +168,14 @@ check-sorted:
 sort:
     python3 scripts/check-sorted.py --fix
 
+# Fail when a label wrapped in tr()/trf()/trk() has no Vietnamese translation.
+check-i18n:
+    python3 scripts/check-i18n.py
+
 test-mockup-wait:
     python3 .claude/skills/gpui-mockup/scripts/test_wait.py
 
-ci: format-check check-file-size check-sorted lint test test-mockup-wait
+ci: format-check check-file-size check-sorted check-i18n lint test test-mockup-wait
 
 # Tools are listed in scripts/setup-ci.sh; Docker for lint-linux is only checked.
 # Install the tools local CI-equivalent runs need, on macOS or Ubuntu.
