@@ -374,6 +374,8 @@ pub(crate) fn run() -> std::process::ExitCode {
             // Only the user's own app answers agents; native test modes stay private.
             if mode == LaunchMode::Normal {
                 crate::control::install(cx);
+                // Nor do they record into the user's run timelines.
+                crate::ledger::install();
                 crate::window::system_notifications::install(cx);
                 // Nor do they start VS Code.
                 crate::code_server::Launcher::install(cx);

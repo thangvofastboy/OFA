@@ -83,6 +83,7 @@ Every command accepts:
 | `devices` | The Devices overview |
 | `orchestrator [--repo PATH]` | The orchestrator of your checkout, or of PATH |
 | `orchestrator items\|issues\|prs` | What it last synced, from its local database (no app needed) |
+| `timeline RUN [--repo PATH] [--after SEQ] [--limit N]` | What herdr-vgui recorded for an agent run: dispatch, prompts, checkpoints, review notes, merge, stop. The newest entries, or those after SEQ; `next` in `--json` continues. Exits 4 when there are none (no app needed) |
 | `review` | The review of your workspace's uncommitted changes |
 
 ### Worktrees and agents
@@ -100,6 +101,7 @@ Every command accepts:
 | `scripts setup\|run` | Run one in a new tab; an unseen script still asks first. Archive removes the worktree, so it stays behind the app's delete dialog |
 | `teleport --to HOST` | Open the teleport dialog for your linked worktree, reviewing HOST; you confirm there |
 | `fan-out PROMPT [--agent KIND[:N]]...` | Open the fan-out dialog prefilled; you start it there |
+| `persona [list]`, `persona show ID` | The bundled agent personas, or one's role text as an agent receives it (no app needed) |
 
 ### Hosts
 

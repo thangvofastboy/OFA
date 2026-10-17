@@ -497,6 +497,8 @@ pub enum Error {
         command: &'static str,
         keystroke: String,
     },
+    #[error(transparent)]
+    Ledger(#[from] crate::ledger::Error),
     #[error("File not found: {}", path.display())]
     LinkedFileMissing { path: PathBuf },
     #[error("This link names a file on another computer, {host}. It is not opened from here.")]

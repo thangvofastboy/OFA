@@ -74,6 +74,11 @@ pub(crate) struct Origin {
 }
 
 impl Origin {
+    /// The endpoint the notes were written in.
+    pub(crate) fn endpoint(&self) -> &str {
+        &self.endpoint
+    }
+
     pub(crate) fn of(view: &HerdrWindow) -> Option<Self> {
         Some(Self {
             endpoint: view.endpoints.get(view.selected_endpoint)?.id.clone(),

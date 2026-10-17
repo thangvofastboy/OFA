@@ -455,6 +455,8 @@ impl Worker {
             target: self.request.target.clone(),
             main_root: info.main_root.clone(),
             database: path,
+            ledger: crate::ledger::global()
+                .map(|ledger| crate::ledger::RepoLedger::new(ledger.clone(), info.repository.id())),
         });
         if let Some(home) = std::env::var_os("HOME") {
             self.snapshot.profiles = Arc::new(prompt::load_profiles(std::path::Path::new(&home)));

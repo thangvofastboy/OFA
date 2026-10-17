@@ -31,6 +31,12 @@ validation/timing policy, and system-player selection are adapted from that
 revision, with bounded workers, native focus, and cancellation added. No upstream
 NOTICE or separate audio license was present; the root Apache-2.0 license applies.
 
+The agent personas in crates/herdr-vgui/assets/personas/ are adapted from
+agency-agents (https://github.com/msitarzewski/agency-agents) at revision
+652b2692f8d8ec2b1f1a38e559073e287dfdc469, licensed under the MIT License
+(Copyright (c) 2025 AgentLand Contributors). The files used, the changes made,
+and the full license text are in crates/herdr-vgui/assets/personas/NOTICE.md.
+
 The application icons in assets/icons/herdr-ui-icon-clean.svg and
 herdr-icon-square-clean.svg, their PNG exports, Herdr.icns, and Herdr.car use a ram path
 adapted from Herdr's logo:

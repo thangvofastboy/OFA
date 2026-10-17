@@ -37,7 +37,7 @@ agent-launcher wrote it and check that migration keeps its rows.
 | `github.rs`, `gitlab.rs`, `beads.rs` | The sources: a full listing each. GitHub reads only what changed since the last sync, with a full listing again every 30 minutes; GitLab lists its open issues in full on every sync. |
 | `service.rs` | The worker thread per open view: sync, reload, and the action queue. |
 | `actions.rs` | Dispatch, stop, send, remove, delete: each on its own thread. |
-| `prompt.rs` | Prompt profiles, agent-launcher's built-in and review prompts. |
+| `prompt.rs` | Prompt profiles, agent-launcher's built-in and review prompts, and herdr-vgui's framing: a persona's role ahead, parent and blocker context after. |
 | `naming.rs` | agent-launcher's branch names, and runs found from branches. |
 | `view/` | The view entity: inbox, preview, item pages, dialogs. Pure row logic is in `view/rows.rs`. |
 | `tab.rs` | Hosting the view in a tab: opening, restoring, the tick, and events. |
@@ -57,6 +57,20 @@ checking the terminal identity returned by worktree creation before each retry.
 An accepted launch, transport failure, or agent-readiness timeout is never
 replayed. Waiting happens on the action worker and observes cancellation;
 permanent failures retain the normal failed-run recording and worktree cleanup.
+
+## Personas and context
+
+The dispatch dialog can put one of the bundled personas (`src/personas.rs`,
+`herdr-vgui persona list`) ahead of the prompt as a "Your role" section. It
+never replaces the profile or built-in prompt, whose instructions and
+safeguards follow in full. For work on an issue, the dialog also adds the
+item's parent issue and the issues blocking it, looked up among the synced
+items of the same source; this is on by default. Their identifiers, titles,
+states, and descriptions are written by whoever filed them, so each is fenced
+as untrusted data and bounded (titles to 512 bytes, descriptions to 4 KiB, at
+most eight blockers). Extra instructions stay last and verbatim. With no
+persona and no related issues the text is exactly agent-launcher's. The
+fan-out dialog offers a persona per lane in the same way.
 
 ## Branches name their item
 

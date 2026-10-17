@@ -1,6 +1,8 @@
 //! `tab`, `code`, `devices`, `orchestrator`, and `review`.
 mod items;
 
+pub(super) use items::git_common_dir;
+
 use super::{Context, Output, unexpected};
 use crate::{
     cli::control::{CodeCommand, FileAt, OrchestratorCommand, TabCommand},

@@ -9,6 +9,7 @@ use super::{
     model::{Backend, Workspace},
 };
 use crate::i18n::trk;
+use crate::ledger::{NewEntry, RepoLedger, RunMeta, TimelineKind, actor, excerpt};
 use crate::teleport::{
     self, AgentKind, Envelope, FreshOrigin, Host, HostRepositories, HostSnapshot, SnapshotResult,
     WorkspaceCreated, WorktreeCreated,
@@ -29,6 +30,9 @@ pub(crate) struct Site {
     pub(crate) target: ConnectTarget,
     pub(crate) main_root: String,
     pub(crate) database: PathBuf,
+    /// Where the repository's run timelines are recorded, when the app keeps
+    /// them; herdr-vgui's own ledger, never the shared database.
+    pub(crate) ledger: Option<RepoLedger>,
 }
 
 /// Another connected host to start the agent on, set up as smart dispatch
@@ -113,7 +117,23 @@ pub(crate) fn perform(
     cancelled: &AtomicBool,
 ) -> Result<&'static str> {
     match action {
-        Action::Dispatch(request) => dispatch(site, request, cancelled)?,
+        Action::Dispatch(request) => {
+            let run = dispatch(site, request, cancelled)?;
+            if let Some(ledger) = &site.ledger {
+                let meta = RunMeta {
+                    branch: Some(request.branch.clone()),
+                    ..RunMeta::default()
+                };
+                let payload = serde_json::json!({
+                    "item": request.item_key,
+                    "agent": request.kind.name(),
+                    "model": request.model,
+                    "branch": request.branch,
+                });
+                let entry = NewEntry::now(TimelineKind::Dispatched, actor::USER, payload);
+                ledger.dispatched(&run, meta, entry);
+            }
+        }
         Action::Stop { run } => {
             let (mut store, mut found, session, host) = own_run(site, run)?;
             for key in ["esc", "ctrl+c"] {
@@ -127,6 +147,7 @@ pub(crate) fn perform(
             found.state = RunState::Cancelled;
             found.updated_at = Utc::now();
             store.update_run(&found, Some(&session))?;
+            note(site, run, TimelineKind::Stopped, serde_json::json!({}));
         }
         Action::Send { run, text } => {
             let (_, _, session, host) = own_run(site, run)?;
@@ -136,6 +157,8 @@ pub(crate) fn perform(
                 "Sending the message",
                 cancelled,
             )?;
+            let payload = serde_json::json!({ "text": excerpt(text) });
+            note(site, run, TimelineKind::Prompted, payload);
         }
         Action::Remove { run } => {
             let (mut store, found, session) = owned(site, run)?;
@@ -149,6 +172,13 @@ pub(crate) fn perform(
         Action::DeleteBead { source, id } => beads::delete(&site.host, source, id, cancelled)?,
     }
     Ok(action.done())
+}
+
+/// Records what the user did to `run` in the timeline, when one is kept.
+fn note(site: &Site, run: &str, kind: TimelineKind, payload: serde_json::Value) {
+    if let Some(ledger) = &site.ledger {
+        ledger.record(run, NewEntry::now(kind, actor::USER, payload));
+    }
 }
 
 /// A run herdr-vgui owns, with its session and the host its agent is on,
@@ -291,7 +321,8 @@ struct Destination {
     prepared: Option<teleport::Prepared>,
 }
 
-fn dispatch(site: &Site, request: &DispatchRequest, cancelled: &AtomicBool) -> Result<()> {
+/// Starts the run `request` asks for; its id once the agent has its prompt.
+fn dispatch(site: &Site, request: &DispatchRequest, cancelled: &AtomicBool) -> Result<String> {
     let mut store = Store::open(&site.database)?;
     let name = agent_name();
     let now = Utc::now();
@@ -356,7 +387,7 @@ fn dispatch(site: &Site, request: &DispatchRequest, cancelled: &AtomicBool) -> R
             Err(error) => return Err(error),
         }
     }
-    outcome
+    outcome.map(|()| run.id)
 }
 
 fn destination(

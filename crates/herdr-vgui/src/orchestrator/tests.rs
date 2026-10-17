@@ -12,6 +12,7 @@ mod keys;
 mod location;
 mod naming;
 mod prompt;
+mod prompt_persona;
 mod repo;
 mod retry;
 /// The worker reads the repository through a host script, which only Unix

@@ -67,6 +67,8 @@ pub(crate) struct Lane {
     pub(crate) branch: String,
     /// The Herdr agent name, unique to this lane.
     pub(crate) agent: String,
+    /// A bundled persona's id, whose role goes ahead of this lane's prompt.
+    pub(crate) persona: Option<&'static str>,
 }
 
 /// One lane per pick, all named after `seed` so a fan-out's branches sort
@@ -88,6 +90,7 @@ pub(crate) fn lanes(picks: &Picks, seed: u64) -> Vec<Lane> {
                 kind: *kind,
                 branch: format!("{PREFIX}/{agent}"),
                 agent,
+                persona: None,
             });
         }
     }

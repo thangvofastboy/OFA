@@ -70,7 +70,7 @@ pub(super) fn describe(items: &[ItemInfo]) -> String {
 
 /// The repository's git common directory, resolved as the orchestrator
 /// keys its database.
-pub(super) fn git_common_dir(folder: &Path) -> crate::Result<PathBuf> {
+pub(in crate::control::client) fn git_common_dir(folder: &Path) -> crate::Result<PathBuf> {
     let output = Command::new("git")
         .arg("-C")
         .arg(folder)

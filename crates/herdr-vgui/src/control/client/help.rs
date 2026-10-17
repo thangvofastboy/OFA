@@ -70,6 +70,9 @@ fn family(name: &str) -> &'static str {
         "orchestrator" => {
             "herdr-vgui orchestrator [open] [--repo PATH]\n    Open the orchestrator of the caller's checkout, or of PATH.\nherdr-vgui orchestrator items|issues|prs [--repo PATH]\n    List what it last synced, from its local database (no network).\n    Runs here; herdr-vgui need not run. Exits 4 before its first sync."
         }
+        "timeline" => {
+            "herdr-vgui timeline RUN [--repo PATH] [--after SEQ] [--limit N]\n    What herdr-vgui recorded for the run with ID RUN (as `orchestrator`\n    shows it): dispatch, prompts, checkpoints, review notes, merge, stop.\n    The newest N entries (default 50, at most 200), oldest first; with\n    --after, the N entries after sequence number SEQ, so `next` in the\n    JSON continues. --repo keeps only the run in PATH's repository.\n    Runs here; herdr-vgui need not run. Exits 4 when there are none."
+        }
         "review" => {
             "herdr-vgui review [open]\n    Open the review of the caller's workspace's uncommitted changes."
         }
@@ -90,6 +93,9 @@ fn family(name: &str) -> &'static str {
         }
         "fan-out" => {
             "herdr-vgui fan-out PROMPT... [--agent KIND[:COUNT]]...\n    Open the fan-out dialog for the caller's repository with PROMPT and\n    these agents (claude, codex, ...; at most 6 in all) chosen once the\n    host's agents are known. The user starts it there."
+        }
+        "persona" => {
+            "herdr-vgui persona [list]\n    The bundled agent personas: id, name, and summary. The orchestrator's\n    dispatch dialog and the fan-out dialog can put one ahead of a prompt.\nherdr-vgui persona show ID\n    Print a persona's role text, as an agent receives it. Exits 5 for an\n    unknown ID. Both run here; herdr-vgui need not run."
         }
         "pr" => {
             "herdr-vgui pr [status]|checks\n    The pull request of the caller's workspace's branch, as herdr-vgui last\n    looked it up (selected host only; sign in to GitHub first). Exits 4\n    when there is none.\nherdr-vgui pr comments\n    Its review comments (the workspace must be the focused one).\nherdr-vgui pr open\n    Open it in a browser tab."

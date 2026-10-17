@@ -626,6 +626,8 @@ impl HerdrWindow {
             );
             return;
         };
+        let notes = indexes.len();
+        let place = self.review_place(id);
         if let Some(review) = self.reviews.get_mut(&id) {
             for index in indexes {
                 if let Some(note) = review.notes.get_mut(index) {
@@ -637,13 +639,34 @@ impl HerdrWindow {
             .reviews
             .get(&id)
             .and_then(|review| review.origin.clone());
-        if let Some(text) = self
-            .deliver_from(origin.as_ref(), pane, text, Some(pending), cx)
-            .copy()
-        {
+        let delivered = self.deliver_from(origin.as_ref(), pane, text, Some(pending), cx);
+        if let (false, Some((host, repo_key, branch))) = (
+            matches!(delivered, crate::agent_notes::Delivered::Copy(_)),
+            place,
+        ) {
+            use crate::ledger::{NewEntry, TimelineKind, actor};
+            let payload = serde_json::json!({ "notes": notes });
+            let entry = NewEntry::now(TimelineKind::ReviewNote, actor::USER, payload);
+            crate::ledger::record_on_branch(&host, &repo_key, &branch, entry);
+        }
+        if let Some(text) = delivered.copy() {
             cx.write_to_clipboard(ClipboardItem::new_string(text));
         }
         cx.notify();
+    }
+
+    /// The host, repository, and branch of a review's checkout, for the
+    /// timeline of the run working there.
+    fn review_place(&self, id: TabId) -> Option<(crate::usage::Host, String, String)> {
+        let review = self.reviews.get(&id)?;
+        let repo_key = review.checkout.repo_key.clone()?;
+        let endpoint = review.origin.as_ref()?.endpoint();
+        let endpoint = self
+            .endpoints
+            .iter()
+            .find(|candidate| candidate.id == endpoint)?;
+        let host = crate::ledger::host_of(&endpoint.connection.target)?;
+        Some((host, repo_key, review.checkout.branch.clone()))
     }
 
     fn copy_review(&mut self, id: TabId, cx: &mut Context<Self>) {

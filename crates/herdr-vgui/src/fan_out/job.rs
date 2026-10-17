@@ -293,7 +293,11 @@ fn start(
         .map_err(script(Step::StartAgent))?;
     report(Report::Lane(index, Progress::Prompting));
     // The pane is the target: an agent name could match one started elsewhere.
-    let prompt = Host::herdr_line(&["agent", "prompt", &checkout.pane_id, &request.prompt]);
+    let text = crate::personas::with_role(
+        lane.persona.and_then(crate::personas::find),
+        &request.prompt,
+    );
+    let prompt = Host::herdr_line(&["agent", "prompt", &checkout.pane_id, &text]);
     checkout
         .host
         .capture(&prompt, cancelled)

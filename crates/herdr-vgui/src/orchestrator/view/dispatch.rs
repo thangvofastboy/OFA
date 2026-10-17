@@ -17,6 +17,7 @@ use crate::{
 };
 use gpui::{prelude::*, *};
 
+mod persona;
 #[cfg(test)]
 mod tests;
 
@@ -25,6 +26,10 @@ pub(crate) struct Dialog {
     item: String,
     /// The prompt profile, by index into the snapshot's; `None` is built-in.
     profile: Option<usize>,
+    /// A bundled persona's id, whose role goes ahead of the prompt.
+    persona: Option<&'static str>,
+    /// Whether the prompt names the item's parent and blockers.
+    context: bool,
     kind: Option<AgentKind>,
     branch: Entity<SearchInput>,
     extra: Entity<SearchInput>,
@@ -210,6 +215,8 @@ impl OrchestratorView {
         self.dialog = Some(Dialog {
             item,
             profile: None,
+            persona: None,
+            context: true,
             kind,
             branch,
             extra,
@@ -286,9 +293,19 @@ impl OrchestratorView {
             .as_ref()
             .and_then(|info| info.remote.as_ref())
             .map(|remote| remote.url.as_str());
+        let persona = dialog.persona.and_then(crate::personas::find);
         let text = match (&item.pull_request, dialog.review) {
-            (Some(pr), true) => prompt::compose_review(item, pr, remote, profile, &extra),
-            _ => prompt::compose(item, profile, &extra),
+            (Some(pr), true) => {
+                prompt::compose_review_framed(item, pr, remote, profile, &extra, persona)
+            }
+            _ => {
+                let context = prompt::Context::resolve(item, &self.snapshot.items);
+                let framing = prompt::Framing {
+                    persona,
+                    context: dialog.context.then_some(&context),
+                };
+                prompt::compose_framed(item, profile, &extra, framing)
+            }
         };
         let request = DispatchRequest {
             item_key: dialog.item.clone(),
@@ -617,6 +634,12 @@ impl OrchestratorView {
             )
             .when_some(item, |el, item| el.child(item_line(look, item)))
             .child(section(tr("PROMPT"), segmented.into_any_element()))
+            .child(section(tr("PERSONA"), self.render_personas(dialog, cx)))
+            .when_some(
+                item.filter(|_| !dialog.review)
+                    .map(|item| self.render_context_toggle(dialog, item, cx)),
+                |el, toggle| el.child(toggle),
+            )
             .child(section(tr("AGENT"), tiles))
             .when_some(self.render_hosts(dialog, cx), |el, hosts| {
                 el.child(section(tr("HOST"), hosts))

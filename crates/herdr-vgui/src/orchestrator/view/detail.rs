@@ -31,6 +31,10 @@ impl OrchestratorView {
         };
         let runs = Runs::new(&self.snapshot.runs, &self.snapshot.sessions, &self.live);
         let item_runs = runs.of_item(&detail.key);
+        // Only names the run; the tick reads its timeline.
+        self.timeline.wanted = (detail.tab == DetailTab::Agent)
+            .then(|| item_runs.first().map(|row| runs.runs[row.run].id.clone()))
+            .flatten();
         let body = match detail.tab {
             DetailTab::Description => div()
                 .flex_1()
@@ -430,6 +434,9 @@ impl OrchestratorView {
                 column = column.child(look.label(tr("EARLIER RUNS")));
             }
             column = column.child(self.run_card(runs, *row, position == 0, cx));
+        }
+        if !item_runs.is_empty() {
+            column = column.child(self.render_timeline());
         }
         column
             .child(

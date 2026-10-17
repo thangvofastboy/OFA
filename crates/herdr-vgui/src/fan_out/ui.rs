@@ -310,6 +310,7 @@ impl HerdrWindow {
                     }
                 }
                 body = body.children(self.render_fan_out_spread(fan_out, cx));
+                body = body.children(self.render_fan_out_personas(fan_out, cx));
                 let lanes = fan_out.picks.total();
                 let label = match (lanes, fan_out.host_count()) {
                     (0 | 1, _) => tr("Start agent").to_owned(),

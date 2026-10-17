@@ -560,11 +560,14 @@ impl Checkpoints {
             .is_some_and(|view| view.checkout == job.checkout);
         match answer {
             Answer::Captured(result) => match result {
-                Ok(Some(_)) if viewed => {
-                    self.list(job.checkout);
+                Ok(Some(id)) => {
+                    record_checkpoint(&job.checkout, &id);
+                    if viewed {
+                        self.list(job.checkout);
+                    }
                     false
                 }
-                Ok(_) => false,
+                Ok(None) => false,
                 Err(error) => {
                     tracing::warn!(category = "checkpoints", %error, "checkpoint not taken");
                     false
@@ -619,6 +622,18 @@ impl Checkpoints {
             }
         }
     }
+}
+
+/// Adds a new checkpoint to the timeline of the run working on its
+/// checkout's branch, when the app dispatched one there.
+fn record_checkpoint(checkout: &Checkout, id: &str) {
+    use crate::ledger::{NewEntry, TimelineKind, actor};
+    let entry = NewEntry::now(
+        TimelineKind::Checkpoint,
+        actor::APP,
+        serde_json::json!({ "checkpoint": id }),
+    );
+    crate::ledger::record_on_branch(&checkout.host, &checkout.repo_key, &checkout.branch, entry);
 }
 
 /// The display boundary: an error and every cause behind it.

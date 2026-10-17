@@ -267,6 +267,8 @@ pub(crate) struct Actions {
     outcome: Option<Outcome>,
     /// Set when a mutation finished, so the owner can refresh the PR lookup.
     settled: bool,
+    /// The pull request a merge through this client just merged, until taken.
+    merged: Option<Target>,
 }
 
 impl Drop for Actions {
@@ -313,6 +315,11 @@ impl Actions {
     /// Whether a mutation finished since the last call.
     pub fn take_settled(&mut self) -> bool {
         std::mem::take(&mut self.settled)
+    }
+
+    /// The pull request a merge succeeded on since the last call.
+    pub fn take_merged(&mut self) -> Option<Target> {
+        self.merged.take()
     }
 
     /// Follow the pull request the chrome shows. Another pull request drops
@@ -424,10 +431,15 @@ impl Actions {
                             }
                         }
                         Completion::Action(result) => {
-                            self.running = None;
+                            let merge = matches!(self.running.take(), Some(Action::Merge(_)));
                             self.settled = true;
                             match result {
-                                Ok(outcome) => self.outcome = Some(outcome),
+                                Ok(outcome) => {
+                                    if merge {
+                                        self.merged = Some(target);
+                                    }
+                                    self.outcome = Some(outcome);
+                                }
                                 Err(error) => self.error = Some(error.to_string()),
                             }
                         }

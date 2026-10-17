@@ -360,6 +360,12 @@ pub(crate) fn run(invocation: Invocation) -> ExitCode {
         ControlCommand::Code(command) => tabs::code(command, &context),
         ControlCommand::Devices => tabs::devices(&context),
         ControlCommand::Orchestrator(command) => tabs::orchestrator(command, &context),
+        ControlCommand::Timeline {
+            run,
+            repo,
+            after,
+            limit,
+        } => local::timeline(&run, repo.as_deref(), after, limit),
         ControlCommand::Review => tabs::review(&context),
         ControlCommand::Notes(command) => work::notes(command, &context),
         ControlCommand::Feedback { wait } => browser::feedback(wait, &context),
@@ -369,6 +375,7 @@ pub(crate) fn run(invocation: Invocation) -> ExitCode {
             work::teleport(worktree.as_deref(), host, &context)
         }
         ControlCommand::FanOut(fan_out) => work::fan_out(fan_out, &context),
+        ControlCommand::Persona(command) => local::persona(&command),
         ControlCommand::Pr(command) => hosts::pr(command, &context),
         ControlCommand::Host(command) => hosts::host(command, &context),
         ControlCommand::Cloud(command) => hosts::cloud(command, &context),

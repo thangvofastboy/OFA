@@ -1,0 +1,34 @@
+use super::*;
+
+mod handle;
+mod migrate;
+mod review;
+mod store;
+
+fn repo() -> Uuid {
+    Uuid::new_v5(&Uuid::NAMESPACE_URL, b"/work/app/.git")
+}
+
+fn entry(kind: TimelineKind) -> NewEntry {
+    NewEntry::now(kind, actor::USER, serde_json::json!({}))
+}
+
+fn run(name: &str) -> Subject {
+    Subject::Run {
+        repo: repo(),
+        run: name.into(),
+    }
+}
+
+fn query(name: &str) -> Query {
+    Query {
+        repo: Some(repo()),
+        run: name.into(),
+        after: None,
+        limit: MAX_ROWS,
+    }
+}
+
+fn kinds(entries: &[Entry]) -> Vec<TimelineKind> {
+    entries.iter().map(|entry| entry.kind).collect()
+}

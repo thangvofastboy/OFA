@@ -6,8 +6,14 @@
 //!
 //! Profiles use `{{ issue_title }}`-style variables. Only those are filled
 //! in here; other template syntax is left as written.
+//!
+//! herdr-vgui may frame that prompt further, which agent-launcher does not:
+//! a bundled persona's role goes ahead of it and a context section (parent
+//! issue, blockers, repository goal) after it, before the extra
+//! instructions. With neither, the text is agent-launcher's.
 
 use super::{Item, Provider, PullRequest};
+use crate::personas::{self, Persona};
 use std::path::Path;
 
 /// The most profiles listed, and the largest one read.
@@ -17,6 +23,12 @@ const MAX_PROFILE: u64 = 64 * 1024;
 pub(crate) const MAX_EXTRA: usize = 16 * 1024;
 /// The most of an item's description a prompt carries.
 const MAX_DESCRIPTION: usize = 32 * 1024;
+/// The most of a parent's or blocker's title and description a prompt
+/// carries: context, so a fraction of the item's own.
+const MAX_RELATED_TITLE: usize = 512;
+const MAX_RELATED_DESCRIPTION: usize = 4 * 1024;
+/// The most blockers a prompt names; the rest are counted.
+const MAX_BLOCKERS: usize = 8;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Profile {
@@ -92,19 +104,163 @@ pub(crate) fn fence(text: &str, nonce: &str) -> String {
     )
 }
 
-/// The full prompt: `profile` rendered for `item` or the built-in prompt,
-/// then `extra` on its own paragraph when given.
+/// The full prompt as agent-launcher composes it: `profile` rendered for
+/// `item` or the built-in prompt, then `extra` on its own paragraph when
+/// given. [`compose_framed`] with nothing around it.
+#[cfg(test)]
 pub(crate) fn compose(item: &Item, profile: Option<&Profile>, extra: &str) -> String {
+    compose_framed(item, profile, extra, Framing::default())
+}
+
+/// What a prompt may say around its item: the parent issue, the issues
+/// blocking it, and the repository's goal.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Context<'a> {
+    pub(crate) parent: Option<Related<'a>>,
+    pub(crate) blockers: Vec<Related<'a>>,
+    /// Written by the user for the repository, not by an issue's author.
+    pub(crate) repo_goal: Option<&'a str>,
+}
+
+/// A parent or blocker: the synced item when listed, else only the
+/// identifier the tracker gave.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Related<'a> {
+    Listed(&'a Item),
+    Unlisted(&'a str),
+}
+
+impl<'a> Context<'a> {
+    /// `item`'s parent and blockers, looked up among `items` in the same
+    /// source by native ID or identifier.
+    pub(crate) fn resolve(item: &'a Item, items: &'a [Item]) -> Self {
+        let find = |id: &'a str| {
+            items
+                .iter()
+                .find(|other| {
+                    other.key.source == item.key.source
+                        && (other.key.native_id == id || other.identifier == id)
+                })
+                .map_or(Related::Unlisted(id), Related::Listed)
+        };
+        Self {
+            parent: item.parent_id.as_deref().map(find),
+            blockers: item.blocked_by.iter().map(|id| find(id)).collect(),
+            repo_goal: None,
+        }
+    }
+
+    pub(crate) fn is_empty(&self) -> bool {
+        self.parent.is_none()
+            && self.blockers.is_empty()
+            && self.repo_goal.is_none_or(|goal| goal.trim().is_empty())
+    }
+}
+
+/// One related issue, fenced whole: its identifier, title, and description
+/// are all written by whoever filed it.
+fn related(label: &str, related: Related<'_>, nonce: &str) -> String {
+    let text = match related {
+        Related::Listed(item) => {
+            let title = item.title.split_whitespace().collect::<Vec<_>>().join(" ");
+            let description = item.description.as_deref().unwrap_or("").trim();
+            format!(
+                "Identifier: {}\nTitle: {}\nState: {}\nDescription: {}",
+                item.identifier,
+                bounded(&title, MAX_RELATED_TITLE),
+                item.state,
+                if description.is_empty() {
+                    "(none)"
+                } else {
+                    bounded(description, MAX_RELATED_DESCRIPTION)
+                },
+            )
+        }
+        Related::Unlisted(id) => format!(
+            "Identifier: {} (not in the synced list)",
+            bounded(id, MAX_RELATED_TITLE)
+        ),
+    };
+    format!("{label}: {}", fence(&text, nonce))
+}
+
+/// The context section, or nothing when there is no context to give.
+pub(crate) fn context(context: &Context<'_>) -> Option<String> {
+    if context.is_empty() {
+        return None;
+    }
+    let nonce = nonce();
+    let mut parts = vec!["Context".to_owned()];
+    if let Some(goal) = context.repo_goal.filter(|goal| !goal.trim().is_empty()) {
+        parts.push(format!(
+            "Repository goal (set by the user): {}",
+            bounded(goal.trim(), MAX_EXTRA)
+        ));
+    }
+    if let Some(parent) = context.parent {
+        parts.push(related("Parent issue", parent, &nonce));
+    }
+    for blocker in context.blockers.iter().take(MAX_BLOCKERS) {
+        parts.push(related("Blocked by", *blocker, &nonce));
+    }
+    if context.blockers.len() > MAX_BLOCKERS {
+        parts.push(format!(
+            "{} more blocking issue(s) not shown.",
+            context.blockers.len() - MAX_BLOCKERS
+        ));
+    }
+    Some(parts.join("\n\n"))
+}
+
+/// What a dispatch adds around its prompt: a persona's role ahead of it, and
+/// context after it.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct Framing<'a> {
+    pub(crate) persona: Option<&'a Persona>,
+    pub(crate) context: Option<&'a Context<'a>>,
+}
+
+/// [`compose`] framed: the persona's role, then the profile or built-in
+/// prompt, then the context, then `extra`, which stays last and verbatim.
+pub(crate) fn compose_framed(
+    item: &Item,
+    profile: Option<&Profile>,
+    extra: &str,
+    framing: Framing<'_>,
+) -> String {
     let mut prompt = match profile {
         Some(profile) => render(&profile.template, item).trim().to_owned(),
         None => built_in(item),
     };
+    if let Some(section) = framing.context.and_then(context) {
+        prompt.push_str("\n\n");
+        prompt.push_str(&section);
+    }
+    push_extra(&mut prompt, extra);
+    personas::with_role(framing.persona, &prompt)
+}
+
+/// [`compose_review`] with a persona's role ahead of it.
+pub(crate) fn compose_review_framed(
+    item: &Item,
+    pr: &PullRequest,
+    remote_url: Option<&str>,
+    profile: Option<&Profile>,
+    extra: &str,
+    persona: Option<&Persona>,
+) -> String {
+    personas::with_role(
+        persona,
+        &compose_review(item, pr, remote_url, profile, extra),
+    )
+}
+
+fn push_extra(prompt: &mut String, extra: &str) {
     let extra = bounded(extra, MAX_EXTRA);
     if !extra.trim().is_empty() {
         prompt.push_str("\n\n");
         prompt.push_str(extra);
     }
-    prompt
 }
 
 /// agent-launcher's read-only review prompt for a pull request: the agent
@@ -185,11 +341,7 @@ pub(crate) fn compose_review(
         );
         prompt.push_str(render(&profile.template, item).trim());
     }
-    let extra = bounded(extra, MAX_EXTRA);
-    if !extra.trim().is_empty() {
-        prompt.push_str("\n\n");
-        prompt.push_str(extra);
-    }
+    push_extra(&mut prompt, extra);
     prompt
 }
 

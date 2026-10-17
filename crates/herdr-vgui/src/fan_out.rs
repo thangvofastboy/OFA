@@ -9,6 +9,7 @@
 
 mod error;
 mod job;
+mod persona;
 mod plan;
 mod spread;
 mod state;

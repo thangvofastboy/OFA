@@ -2,6 +2,7 @@ use super::*;
 use crate::fan_out::error::Step;
 
 mod compare;
+mod persona;
 mod spread;
 mod wanted;
 
@@ -27,6 +28,9 @@ fn idle() -> FanOut {
         hosts: Picker::new("local", Instant::now()),
         spread: false,
         overrides: Vec::new(),
+        personas: Vec::new(),
+        persona_list: None,
+        persona_lanes: false,
         prompt: String::new(),
         lanes: Vec::new(),
         base: None,

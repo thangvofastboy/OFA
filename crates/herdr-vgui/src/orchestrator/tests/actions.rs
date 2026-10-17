@@ -5,6 +5,7 @@ use herdr_client::ConnectTarget;
 use std::{os::unix::fs::PermissionsExt, path::Path, process::Command, sync::atomic::AtomicBool};
 
 mod agent_name;
+mod ledger;
 mod parent;
 mod remove;
 mod startup;
@@ -112,6 +113,7 @@ fn site(dir: &Path, fail: &str) -> Site {
         target: ConnectTarget::Local,
         main_root: repository(dir),
         database: dir.join("db/id/state.sqlite3"),
+        ledger: None,
     }
 }
 

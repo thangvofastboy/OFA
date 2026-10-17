@@ -17,6 +17,7 @@ mod markdown;
 mod preview;
 mod pull;
 mod rows;
+mod timeline;
 
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
@@ -185,6 +186,8 @@ pub(crate) struct OrchestratorView {
     hosts: Arc<Vec<crate::dispatch::Candidate>>,
     /// Hosted by a window of its own rather than a tab.
     detached: bool,
+    /// The open run's timeline, from herdr-vgui's ledger.
+    timeline: timeline::Timeline,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -263,6 +266,7 @@ impl OrchestratorView {
             merge_open: false,
             hosts: Arc::default(),
             detached: false,
+            timeline: timeline::Timeline::default(),
             _subscriptions: vec![subscription],
         }
     }
@@ -291,6 +295,9 @@ impl OrchestratorView {
             changed = true;
         }
         if self.pr.poll() {
+            if let Some(merged) = self.pr.take_merged() {
+                self.record_merge(&merged);
+            }
             // A comment or merge landed: read the pull request and list again.
             if self.pr.take_settled() {
                 self.refresh();
@@ -298,6 +305,7 @@ impl OrchestratorView {
             self.fetch_avatars(cx);
             changed = true;
         }
+        self.refresh_timeline(cx);
         if changed {
             cx.notify();
         }

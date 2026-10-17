@@ -207,3 +207,52 @@ Compact Rounded	Gọn bo tròn
 Comfortable Rounded	Thoáng bo tròn
 Minimal	Tối giản
 Devices	Thiết bị
+TIMELINE	DÒNG THỜI GIAN
+{} timeline entries could not be recorded.	Không ghi được {} mục dòng thời gian.
+Cannot read the timeline: {}	Không đọc được dòng thời gian: {}
+The timeline is not kept in this window.	Cửa sổ này không lưu dòng thời gian.
+Nothing recorded for this run yet.	Chưa có gì được ghi cho lượt chạy này.
+Dispatched	Đã giao việc
+Checkpoint taken	Đã tạo điểm khôi phục
+Review notes sent	Đã gửi ghi chú review
+Review verdict	Kết luận review
+Denied	Bị từ chối
+Budget warning	Cảnh báo ngân sách
+Paused for budget	Tạm dừng vì ngân sách
+Autopilot on	Bật autopilot
+Autopilot off	Tắt autopilot
+{} notes	{} ghi chú
+# Personas
+PERSONA	PERSONA
+No persona	Không dùng persona
+Include parent and blocker issues	Kèm issue cha và các issue chặn
+This item has no parent or blockers.	Mục này không có issue cha hay issue chặn.
+Its parent issue	Issue cha của nó
+{} blocking issue(s)	{} issue chặn
+Its parent and {} blocking issue(s)	Issue cha và {} issue chặn
+Give lanes personas	Gán persona cho từng lane
+Role ahead of the prompt	Vai trò đặt trước prompt
+API Designer	Nhà thiết kế API
+Contract-first APIs: consistent, versioned, bounded, and safe to retry	API theo hợp đồng trước: nhất quán, có phiên bản, có giới hạn, gọi lại an toàn
+Backend Architect	Kiến trúc sư backend
+Server-side design: data models, contracts, reliability, and observability	Thiết kế phía máy chủ: mô hình dữ liệu, hợp đồng, độ tin cậy và khả năng quan sát
+Code Reviewer	Người review mã
+Specific, prioritized review of correctness, security, and maintainability	Review cụ thể, có ưu tiên về tính đúng, bảo mật và khả năng bảo trì
+Database Optimizer	Chuyên gia tối ưu cơ sở dữ liệu
+Schemas, indexes, query plans, and safe reversible migrations	Lược đồ, chỉ mục, kế hoạch truy vấn và migration an toàn, đảo ngược được
+DevOps Automator	Kỹ sư tự động hoá DevOps
+Reproducible CI/CD, infrastructure as code, and safe deployments	CI/CD tái lập được, hạ tầng dưới dạng mã và triển khai an toàn
+Frontend Developer	Lập trình viên frontend
+Accessible, responsive, fast user interfaces and components	Giao diện và component nhanh, đáp ứng, dễ tiếp cận
+Minimal Change Engineer	Kỹ sư thay đổi tối thiểu
+The smallest diff that solves the task, ideal for legacy code	Diff nhỏ nhất giải quyết được việc, hợp với mã cũ
+Mobile App Builder	Lập trình viên ứng dụng di động
+Native-feeling iOS and Android apps that work offline	Ứng dụng iOS và Android cảm giác như gốc, chạy được khi ngoại tuyến
+Performance Engineer	Kỹ sư hiệu năng
+Measure, profile, fix the bottleneck, and prove the improvement	Đo, profile, sửa điểm nghẽn và chứng minh mức cải thiện
+Security Engineer	Kỹ sư bảo mật
+Threat modeling and secure code review with concrete fixes	Mô hình hoá mối đe doạ và review mã bảo mật kèm cách sửa cụ thể
+Technical Writer	Người viết tài liệu kỹ thuật
+Accurate developer docs, guides, and references with tested examples	Tài liệu, hướng dẫn và tham chiếu chính xác cho lập trình viên, ví dụ đã chạy thử
+Test Automation Engineer	Kỹ sư tự động hoá kiểm thử
+Deterministic, isolated tests that cover failure paths	Kiểm thử tất định, độc lập, bao phủ cả nhánh lỗi

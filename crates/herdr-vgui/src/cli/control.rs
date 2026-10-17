@@ -5,6 +5,7 @@
 mod app;
 mod browser;
 mod hosts;
+mod persona;
 mod settings;
 mod tabs;
 mod work;
@@ -15,6 +16,7 @@ pub use crate::control::{Cursor, EventKind, FontSize, Script, Size, Sound, Switc
 pub use app::{AppCommand, UiCommand, WindowCommand};
 pub use browser::{BrowserCommand, Placement};
 pub use hosts::{CloudCommand, HostCommand, PortsCommand, PrCommand};
+pub use persona::PersonaCommand;
 pub use settings::{
     CaffeineCommand, ConfigCommand, IntegrationsCommand, KeybindsCommand, SoundCommand,
     ThemeCommand, UpdateCommand,
@@ -49,6 +51,14 @@ pub enum ControlCommand {
     Code(CodeCommand),
     Devices,
     Orchestrator(OrchestratorCommand),
+    /// A run's timeline from herdr-vgui's ledger, answered here.
+    Timeline {
+        run: String,
+        /// A checkout whose repository the run must belong to.
+        repo: Option<std::path::PathBuf>,
+        after: Option<i64>,
+        limit: usize,
+    },
     Review,
     Notes(NotesCommand),
     /// Every kind of note the user sent this pane: page, review, terminal.
@@ -65,6 +75,7 @@ pub enum ControlCommand {
         host: String,
     },
     FanOut(FanOut),
+    Persona(PersonaCommand),
     Pr(PrCommand),
     Host(HostCommand),
     Cloud(CloudCommand),
@@ -140,6 +151,10 @@ pub const FAMILIES: &[(&str, &str)] = &[
         "orchestrator",
         "A repository's issues, pull requests, and runs",
     ),
+    (
+        "timeline",
+        "What happened to an agent run: dispatch, prompts, checkpoints, merge",
+    ),
     ("review", "Open the review of the uncommitted changes"),
     ("notes", "Notes kept on worktrees"),
     (
@@ -159,6 +174,7 @@ pub const FAMILIES: &[(&str, &str)] = &[
         "fan-out",
         "Send one prompt to several agents, each in its own worktree",
     ),
+    ("persona", "Bundled agent personas: list them, or print one"),
     ("pr", "The pull request of the caller's branch"),
     ("host", "List the window's hosts, or show one"),
     ("cloud", "Saved cloud machines, and adding one"),
@@ -282,6 +298,17 @@ fn command(family: &'static str, args: &mut Args) -> Result<ControlCommand, CliE
             ControlCommand::Devices
         }
         "orchestrator" => ControlCommand::Orchestrator(tabs::orchestrator(args)?),
+        // Options first, so `--repo PATH` is never taken for the run.
+        "timeline" => ControlCommand::Timeline {
+            repo: args.option("--repo")?.map(Into::into),
+            after: args.number("--after", 0..=i64::MAX)?,
+            limit: args
+                .number("--limit", 1..=crate::ledger::MAX_ROWS)?
+                .unwrap_or(50),
+            run: Some(args.required_text("RUN")?)
+                .filter(|run| run.chars().count() <= crate::ledger::MAX_RUN_CHARS)
+                .ok_or(CliError::InvalidValue("RUN"))?,
+        },
         "review" => {
             tabs::open_only(args)?;
             ControlCommand::Review
@@ -301,6 +328,7 @@ fn command(family: &'static str, args: &mut Args) -> Result<ControlCommand, CliE
             worktree: args.optional_text()?,
         },
         "fan-out" => ControlCommand::FanOut(work::fan_out(args)?),
+        "persona" => ControlCommand::Persona(persona::persona(args)?),
         "pr" => ControlCommand::Pr(hosts::pr(args)?),
         "host" => ControlCommand::Host(hosts::host(args)?),
         "cloud" => ControlCommand::Cloud(hosts::cloud(args)?),

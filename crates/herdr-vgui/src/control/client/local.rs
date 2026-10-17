@@ -2,14 +2,18 @@
 //! whether or not herdr-vgui runs.
 mod diagnostics;
 mod logs;
+mod persona;
 mod processes;
 mod search;
+mod timeline;
 
 use super::Output;
 pub(super) use diagnostics::diagnostics;
 pub(super) use logs::logs;
+pub(super) use persona::persona;
 pub(super) use processes::processes;
 pub(super) use search::search;
+pub(super) use timeline::timeline;
 
 /// Every command `run` accepts, with its name and label.
 pub(super) fn commands() -> crate::Result<Output> {

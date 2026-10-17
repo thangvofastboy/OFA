@@ -128,6 +128,13 @@ pub(crate) struct FanOut {
     pub(super) spread: bool,
     /// Hosts the user chose for single lanes, by lane, over the spread.
     pub(super) overrides: Vec<Option<String>>,
+    /// Bundled persona ids the user chose, by lane; none for a lane past
+    /// the end.
+    pub(super) personas: Vec<Option<&'static str>>,
+    /// The lane whose persona list is open.
+    pub(super) persona_list: Option<usize>,
+    /// Whether lanes are offered personas; off, none is used.
+    pub(super) persona_lanes: bool,
     pub(super) prompt: String,
     pub(super) lanes: Vec<LaneView>,
     /// The commit every lane branched from, once the first one resolved it.
@@ -175,6 +182,9 @@ impl FanOut {
             hosts,
             spread: false,
             overrides: Vec::new(),
+            personas: Vec::new(),
+            persona_list: None,
+            persona_lanes: false,
             prompt: String::new(),
             lanes: Vec::new(),
             base: None,
@@ -348,9 +358,11 @@ impl FanOut {
         if !self.composing() {
             return false;
         }
-        // Lanes shift with every pick, so a lane's chosen host would land
-        // on another agent.
+        // Lanes shift with every pick, so a lane's chosen host or persona
+        // would land on another agent.
         self.overrides.clear();
+        self.personas.clear();
+        self.persona_list = None;
         if add {
             self.picks.add(kind)
         } else {
@@ -398,7 +410,11 @@ impl FanOut {
         }
         self.stop_probe();
         self.hosts.close();
-        let lanes = plan::lanes(&self.picks, seed);
+        let mut lanes = plan::lanes(&self.picks, seed);
+        for (lane, persona) in lanes.iter_mut().zip(&self.personas) {
+            lane.persona = *persona;
+        }
+        self.persona_list = None;
         self.prompt = prompt.trim().to_owned();
         self.lanes = lanes
             .iter()

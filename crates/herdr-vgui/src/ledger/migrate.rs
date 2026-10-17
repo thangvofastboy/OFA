@@ -1,0 +1,106 @@
+//! The ledger's schema, one step per `PRAGMA user_version`. Steps only ever
+//! append: a released step is never edited, since databases already ran it.
+use super::{Error, Result};
+use rusqlite::Connection;
+use std::path::Path;
+
+/// Each step brings the schema from its index to the next version.
+const STEPS: &[&str] = &[
+    // 0 → 1: run metadata and timelines, and the tables later phases fill.
+    r#"
+CREATE TABLE run_meta (
+    repo_uuid TEXT NOT NULL,
+    run_id TEXT NOT NULL,
+    branch TEXT,
+    company TEXT,
+    member_id TEXT,
+    persona TEXT,
+    routine TEXT,
+    review_state TEXT NOT NULL DEFAULT 'running',
+    updated_at INTEGER NOT NULL,
+    PRIMARY KEY (repo_uuid, run_id)
+);
+CREATE INDEX run_meta_branch_idx ON run_meta(repo_uuid, branch, updated_at);
+
+CREATE TABLE timeline (
+    id INTEGER PRIMARY KEY,
+    repo_uuid TEXT NOT NULL,
+    run_id TEXT NOT NULL,
+    at INTEGER NOT NULL,
+    kind TEXT NOT NULL,
+    actor TEXT NOT NULL,
+    payload_json TEXT NOT NULL
+);
+CREATE INDEX timeline_run_idx ON timeline(repo_uuid, run_id, id);
+CREATE INDEX timeline_run_only_idx ON timeline(run_id, id);
+
+CREATE TABLE cost_samples (
+    id INTEGER PRIMARY KEY,
+    repo_uuid TEXT NOT NULL,
+    run_id TEXT NOT NULL,
+    at INTEGER NOT NULL,
+    model TEXT NOT NULL,
+    input_tokens INTEGER NOT NULL DEFAULT 0,
+    output_tokens INTEGER NOT NULL DEFAULT 0,
+    cache_read_tokens INTEGER NOT NULL DEFAULT 0,
+    cache_write_tokens INTEGER NOT NULL DEFAULT 0,
+    cost_micro_usd INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX cost_samples_run_idx ON cost_samples(repo_uuid, run_id, at);
+
+CREATE TABLE scan_cursor (
+    path TEXT PRIMARY KEY NOT NULL,
+    offset INTEGER NOT NULL,
+    modified_at INTEGER,
+    updated_at INTEGER NOT NULL
+);
+
+CREATE TABLE routine_fires (
+    id INTEGER PRIMARY KEY,
+    company TEXT NOT NULL,
+    routine TEXT NOT NULL,
+    at INTEGER NOT NULL,
+    run_id TEXT,
+    outcome TEXT NOT NULL
+);
+CREATE INDEX routine_fires_idx ON routine_fires(company, routine, at);
+
+CREATE TABLE autopilot_state (
+    company TEXT PRIMARY KEY NOT NULL,
+    enabled INTEGER NOT NULL DEFAULT 0,
+    paused_reason TEXT,
+    updated_at INTEGER NOT NULL
+);
+"#,
+];
+
+/// The newest schema this build reads and writes.
+pub(crate) const SCHEMA_VERSION: i64 = STEPS.len() as i64;
+
+pub(super) fn user_version(connection: &Connection) -> Result<i64> {
+    Ok(connection.query_row("PRAGMA user_version", [], |row| row.get(0))?)
+}
+
+/// Runs every step past the database's version, each in its own
+/// transaction with the version bump, so a failed step leaves the last
+/// complete schema. A newer schema is refused rather than written to.
+pub(super) fn migrate(connection: &mut Connection, path: &Path) -> Result<()> {
+    let found = user_version(connection)?;
+    if found > SCHEMA_VERSION {
+        return Err(Error::NewerSchema {
+            path: path.to_owned(),
+            found,
+            known: SCHEMA_VERSION,
+        });
+    }
+    for (version, step) in (0_i64..)
+        .zip(STEPS)
+        .skip(usize::try_from(found).unwrap_or(0))
+    {
+        let transaction = connection.transaction()?;
+        transaction.execute_batch(step)?;
+        transaction.pragma_update(None, "user_version", version + 1)?;
+        transaction.commit()?;
+    }
+    Ok(())
+}
