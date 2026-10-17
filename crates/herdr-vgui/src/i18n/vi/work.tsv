@@ -1,1 +1,234 @@
 # work: English<TAB>Tiếng Việt, one label per line.
+Resend all	Gửi lại tất cả
+Send to agent	Gửi cho agent
+Send {} new	Gửi {} ghi chú mới
+{}; notes kept for `browser feedback`	{}; ghi chú được giữ cho `browser feedback`
+{}; notes copied (browser feedback is unavailable)	{}; ghi chú đã được sao chép (không dùng được browser feedback)
+No agent to send to, so the notes were copied	Không có agent để gửi nên ghi chú đã được sao chép
+Notes sent to the waiting agent	Đã gửi ghi chú cho agent đang chờ
+Notes will go to the agent once it is idle	Ghi chú sẽ được gửi khi agent rảnh
+Notes sent to the agent	Đã gửi ghi chú cho agent
+No agent runs in that pane	Không có agent nào chạy trong ô đó
+The agent's pane is not here	Ô của agent không ở đây
+The agent's session is not shown here; notes copied	Phiên của agent không hiển thị ở đây; ghi chú đã được sao chép
+The agent is not ready	Agent chưa sẵn sàng
+The original daemon is not selected; pending notes copied	Daemon gốc không được chọn; ghi chú đang chờ đã được sao chép
+Could not reach the agent	Không liên lạc được với agent
+Region {}×{}	Vùng {}×{}
+Whole page	Toàn trang
+Page result	Kết quả trang
+Page result: {}	Kết quả trang: {}
+Screenshots could not be saved	Không lưu được ảnh chụp màn hình
+Notes copied	Đã sao chép ghi chú
+The previous notes are still pending delivery	Các ghi chú trước vẫn đang chờ gửi
+Taking a screenshot…	Đang chụp màn hình…
+Save note	Lưu ghi chú
+Add note	Thêm ghi chú
+{} · sent	{} · đã gửi
+Add a note…	Thêm ghi chú…
+Notes	Ghi chú
+Region	Vùng
+Note on page	Ghi chú trên trang
+Click an element, select text, or Shift-drag a region in the page, then describe the change.	Nhấn vào một phần tử, chọn văn bản hoặc Shift-kéo một vùng trên trang, rồi mô tả thay đổi.
+Clear sent	Xóa ghi chú đã gửi
+Describe the change…	Mô tả thay đổi…
+Click an element or select text to note it	Nhấn vào một phần tử hoặc chọn văn bản để ghi chú
+Clear sent notes or remove some before adding more	Xóa ghi chú đã gửi hoặc bớt một số trước khi thêm
+The page added a result; send it to the agent	Trang đã thêm một kết quả; hãy gửi cho agent
+Write what should change first	Hãy viết điều cần thay đổi trước
+Too many browser tabs are open	Đang mở quá nhiều tab trình duyệt
+Open a workspace first	Hãy mở một không gian trước
+This build cannot show pages	Bản build này không hiển thị được trang
+Still looking for VS Code	Vẫn đang tìm VS Code
+Set the VS Code server in Settings	Đặt máy chủ VS Code trong Cài đặt
+Accept and start	Chấp nhận và khởi động
+Start VS Code	Khởi động VS Code
+License Terms	Điều khoản giấy phép
+Privacy Statement	Tuyên bố quyền riêng tư
+This build cannot show pages in the window.	Bản build này không hiển thị được trang trong cửa sổ.
+Could not show this page: {}	Không hiển thị được trang này: {}
+Set the VS Code server in Settings to show VS Code here.	Đặt máy chủ VS Code trong Cài đặt để hiển thị VS Code tại đây.
+Looking for VS Code…	Đang tìm VS Code…
+VS Code is not installed. Install it, or set the address of a server you run in Settings.	VS Code chưa được cài. Hãy cài nó, hoặc đặt địa chỉ máy chủ bạn tự chạy trong Cài đặt.
+Starting VS Code… (the first run downloads it)	Đang khởi động VS Code… (lần đầu sẽ tải về)
+Loading VS Code {}…	Đang tải VS Code {}…
+Connecting to VS Code…	Đang kết nối tới VS Code…
+Cannot reach the VS Code server	Không kết nối được máy chủ VS Code
+Retrying…	Đang thử lại…
+Enter an address	Nhập một địa chỉ
+Annotate	Ghi chú
+Type an address above and press Return.	Nhập địa chỉ ở trên rồi nhấn Return.
+This build cannot show pages in the window; open it in the system browser.	Bản build này không hiển thị được trang trong cửa sổ; hãy mở bằng trình duyệt hệ thống.
+Not an http or https address	Không phải địa chỉ http hoặc https
+Browser tabs need macOS or Windows	Tab trình duyệt cần macOS hoặc Windows
+Too many hosts are busy with checkpoints.	Có quá nhiều máy chủ đang bận với điểm khôi phục.
+Checkpoint {} is not among these.	Điểm khôi phục {} không nằm trong số này.
+just now	vừa xong
+{} min ago	{} phút trước
+{} h ago	{} giờ trước
+{} d ago	{} ngày trước
+No changes yet	Chưa có thay đổi
+{} file	{} tệp
+{} files	{} tệp
+{} untracked	{} chưa theo dõi
+{} commit	{} commit
+{} commits	{} commit
+{} has the most room	{} còn nhiều tài nguyên nhất
+Spread agents across hosts	Phân bổ agent cho nhiều máy chủ
+Waiting	Đang chờ
+Setting up the host	Đang thiết lập máy chủ
+Creating worktree	Đang tạo worktree
+Starting agent	Đang khởi động agent
+Sending prompt	Đang gửi prompt
+Prompted	Đã gửi prompt
+Not installed on {}: {}	Chưa cài trên {}: {}
+Waiting for the agent list	Đang chờ danh sách agent
+Write a prompt	Hãy viết prompt
+Pick at least one agent	Hãy chọn ít nhất một agent
+{} cannot be reached by script	{} không truy cập được bằng script
+Stopped	Đã dừng
+{} worktree(s) could not be removed: {}	Không gỡ được {} worktree: {}
+Needs input	Cần nhập liệu
+Unknown	Không rõ
+Host offline	Máy chủ ngoại tuyến
+Closed	Đã đóng
+Fan-out: {} of {} agent(s) prompted. Compare them from the workspace menu.	Fan-out: đã gửi prompt cho {} / {} agent. So sánh chúng từ menu không gian.
+Kept one lane; removed the others	Đã giữ một nhánh; đã gỡ các nhánh còn lại
+Each agent gets its own new worktree from {}, then the same prompt.	Mỗi agent nhận một worktree mới từ {}, rồi cùng một prompt.
+Looking for installed agents...	Đang tìm các agent đã cài...
+No supported agent is installed on {}.	Không có agent được hỗ trợ nào cài trên {}.
+Agents · {} of {}	Agent · {} / {}
+Start agent	Khởi động agent
+Start {} agents	Khởi động {} agent
+Start {} agents on {} hosts	Khởi động {} agent trên {} máy chủ
+Reading changes...	Đang đọc thay đổi...
+{} · not updated: {}	{} · chưa cập nhật: {}
+Changes not read: {}	Chưa đọc được thay đổi: {}
+Keep	Giữ
+Closing this dialog does not stop the launch.	Đóng hộp thoại này không dừng việc khởi chạy.
+Starting...	Đang khởi động...
+Keep the lane you prefer to remove the others.	Giữ nhánh bạn thích để gỡ các nhánh còn lại.
+Keep...	Giữ...
+Removes the other {} worktree(s) and their uncommitted changes. Their branches stay, with any commits.	Gỡ {} worktree còn lại và các thay đổi chưa commit của chúng. Các nhánh git vẫn còn, kèm mọi commit.
+Remove {} other(s)	Gỡ {} cái còn lại
+Removing...	Đang gỡ...
+Fan out prompt	Prompt fan-out
+Checking GitHub account under the updated credential policy...	Đang kiểm tra tài khoản GitHub theo chính sách thông tin xác thực mới...
+Could not start GitHub profile worker.	Không khởi động được tiến trình hồ sơ GitHub.
+Open GitHub and enter this code. Waiting for authorization...	Mở GitHub và nhập mã này. Đang chờ cấp quyền...
+Requesting GitHub sign-in code...	Đang yêu cầu mã đăng nhập GitHub...
+Could not start GitHub authentication worker.	Không khởi động được tiến trình xác thực GitHub.
+No secure credential store configured. To accept unencrypted token storage, set [github] allow_plaintext_credentials = true and reload GUI config. Otherwise use GH_TOKEN / GITHUB_TOKEN.	Chưa cấu hình kho thông tin xác thực an toàn. Để chấp nhận lưu token không mã hóa, đặt [github] allow_plaintext_credentials = true và tải lại cấu hình. Nếu không, hãy dùng GH_TOKEN / GITHUB_TOKEN.
+No GitHub credential store is available on this platform. Sign in by setting GH_TOKEN or GITHUB_TOKEN.	Nền tảng này không có kho thông tin xác thực GitHub. Hãy đăng nhập bằng cách đặt GH_TOKEN hoặc GITHUB_TOKEN.
+Checking GitHub CLI sign-in...	Đang kiểm tra đăng nhập GitHub CLI...
+Checking the token with GitHub...	Đang kiểm tra token với GitHub...
+GitHub sign-in cancelled.	Đã hủy đăng nhập GitHub.
+Signed out locally. Removing saved GitHub credential...	Đã đăng xuất cục bộ. Đang gỡ thông tin xác thực GitHub đã lưu...
+Saving GitHub credential...	Đang lưu thông tin xác thực GitHub...
+GitHub code expired. Sign in again.	Mã GitHub đã hết hạn. Hãy đăng nhập lại.
+Stopped using GitHub CLI authentication. GitHub CLI stays signed in; run `gh auth logout` to sign it out. Environment tokens are suppressed until app restart.	Đã ngừng dùng xác thực GitHub CLI. GitHub CLI vẫn đăng nhập; chạy `gh auth logout` để đăng xuất nó. Token từ biến môi trường bị bỏ qua cho tới khi khởi động lại ứng dụng.
+Signed out for this app session. Saved credential removed. Environment tokens are suppressed until app restart; GitHub grants are not revoked.	Đã đăng xuất khỏi phiên ứng dụng này. Đã gỡ thông tin xác thực đã lưu. Token từ biến môi trường bị bỏ qua cho tới khi khởi động lại ứng dụng; quyền đã cấp trên GitHub không bị thu hồi.
+Signed out of this device's account. Saved credential removed; GitHub grants are not revoked. Pull requests here use your main account.	Đã đăng xuất tài khoản của thiết bị này. Đã gỡ thông tin xác thực đã lưu; quyền đã cấp trên GitHub không bị thu hồi. Pull request ở đây dùng tài khoản chính.
+Signed out of this account. Saved credential removed; GitHub grants are not revoked. Its repositories use your main account.	Đã đăng xuất tài khoản này. Đã gỡ thông tin xác thực đã lưu; quyền đã cấp trên GitHub không bị thu hồi. Các kho mã của nó dùng tài khoản chính.
+Loading GitHub profile...	Đang tải hồ sơ GitHub...
+Connect with Herdr GPUI's GitHub App. Optionally set [github] oauth_client_id in config-gpui.local.toml, or HERDR_GITHUB_OAUTH_CLIENT_ID, to another GitHub App or OAuth App public client ID with Device Flow enabled. Reload GUI config after file edits.	Kết nối bằng GitHub App của Herdr GPUI. Bạn có thể đặt [github] oauth_client_id trong config-gpui.local.toml, hoặc HERDR_GITHUB_OAUTH_CLIENT_ID, thành client ID công khai của một GitHub App hoặc OAuth App khác có bật Device Flow. Tải lại cấu hình sau khi sửa tệp.
+WARNING: plaintext credential storage is enabled. GitHub tokens are unencrypted on disk; software running as you and backups can read them.	CẢNH BÁO: đang bật lưu thông tin xác thực dạng văn bản thường. Token GitHub không được mã hóa trên đĩa; phần mềm chạy dưới tài khoản của bạn và các bản sao lưu đều đọc được.
+WARNING: this development build does not use the macOS Keychain. GitHub tokens are unencrypted beside the GUI config; software running as you and backups can read them.	CẢNH BÁO: bản build phát triển này không dùng macOS Keychain. Token GitHub không được mã hóa, nằm cạnh tệp cấu hình; phần mềm chạy dưới tài khoản của bạn và các bản sao lưu đều đọc được.
+Credentials are saved in macOS Keychain. macOS may ask you to unlock or approve access.	Thông tin xác thực được lưu trong macOS Keychain. macOS có thể yêu cầu bạn mở khóa hoặc cho phép truy cập.
+Credentials are saved in your desktop keyring (Secret Service). It may ask you to unlock it.	Thông tin xác thực được lưu trong keyring của desktop (Secret Service). Nó có thể yêu cầu bạn mở khóa.
+Removed the worktree of merged pull request #{}	Đã gỡ worktree của pull request đã merge #{}
+Remove merged worktree: {}	Gỡ worktree đã merge: {}
+Posting comment...	Đang đăng bình luận...
+Merging...	Đang merge...
+Commented on pull request #{}	Đã bình luận trên pull request #{}
+Merged pull request #{}	Đã merge pull request #{}
+GitHub accepted the merge of #{}; it is not merged yet	GitHub đã nhận yêu cầu merge #{}; chưa merge xong
+Refresh unavailable, showing the last result. {}	Không làm mới được, đang hiển thị kết quả gần nhất. {}
+later	sau
+at {}	lúc {}
+{} GitHub requests paused; retrying {}.	{} yêu cầu GitHub đang tạm dừng; thử lại {}.
+GitHub requests paused after an authentication or rate-limit error; retrying {}.	Yêu cầu GitHub tạm dừng sau lỗi xác thực hoặc giới hạn tần suất; thử lại {}.
+PR worker stopped; retrying automatically.	Tiến trình PR đã dừng; đang tự thử lại.
+Could not start PR worker.	Không khởi động được tiến trình PR.
+Create a merge commit	Tạo merge commit
+Squash and merge	Squash và merge
+Rebase and merge	Rebase và merge
+No merge conflicts	Không có xung đột merge
+Merge conflicts	Có xung đột merge
+Branch behind base	Nhánh đi sau nhánh gốc
+Merge blocked	Merge bị chặn
+Checks need attention	Kiểm tra cần chú ý
+Not ready for review	Chưa sẵn sàng để review
+Merge hooks required	Cần merge hook
+Merge status unavailable	Không rõ trạng thái merge
+Approved	Đã duyệt
+Changes requested	Yêu cầu thay đổi
+Review required	Cần review
+No review decision	Chưa có quyết định review
+passed	đạt
+pending	đang chờ
+skipped	bỏ qua
+Merged	Đã merge
+Draft	Bản nháp
+No checks reported	Chưa có kết quả kiểm tra
+ (first 100; more checks exist)	 (100 mục đầu; còn kiểm tra khác)
+Too many pages are waiting for a forward	Quá nhiều trang đang chờ chuyển tiếp
+issues	issue
+No open pull requests match.	Không có pull request đang mở nào khớp.
+No open issues match.	Không có issue đang mở nào khớp.
+Not a regular file	Không phải tệp thông thường
+Too large to show	Quá lớn để hiển thị
+Could not read the file	Không đọc được tệp
+Could not read the change	Không đọc được thay đổi
+deleted	đã xóa
+renamed	đã đổi tên
+untracked	chưa theo dõi
+{}:{} (removed)	{}:{} (đã gỡ)
+Viewed	Đã xem
+Reading…	Đang đọc…
+Binary file not shown	Không hiển thị tệp nhị phân
+Large change not shown: {} {} lines	Không hiển thị thay đổi lớn: {} {} dòng
+Large file not shown	Không hiển thị tệp lớn
+Load diff	Tải diff
+Try again	Thử lại
+Cut short after {} lines	Đã cắt bớt sau {} dòng
+No changes to show	Không có thay đổi để hiển thị
+Hide viewed	Ẩn tệp đã xem
+1 file changed	1 tệp thay đổi
+{} files changed	{} tệp thay đổi
+Notes go to {}	Ghi chú gửi tới {}
+No agent in this workspace; notes can be copied	Không gian này không có agent; có thể sao chép ghi chú
+Review changes	Xem lại thay đổi
+{} against {}	{} so với {}
+Find in changes	Tìm trong thay đổi
+Hide whitespace changes	Ẩn thay đổi khoảng trắng
+Unified	Gộp
+Side by side	Song song
+Uncommitted	Chưa commit
+Click a line or a file name to note what should change.	Nhấn vào một dòng hoặc tên tệp để ghi chú điều cần thay đổi.
+Changed files	Tệp đã thay đổi
+↕ 1 more line	↕ thêm 1 dòng
+↕ {} more lines	↕ thêm {} dòng
+No matches	Không có kết quả
+{} of {}{}	{} / {}{}
+Copied to clipboard	Đã sao chép vào bộ nhớ tạm
+Path copied	Đã sao chép đường dẫn
+Hunk copied	Đã sao chép hunk
+No local checkout to review	Không có checkout cục bộ để review
+Filter files…	Lọc tệp…
+Find in changes…	Tìm trong thay đổi…
+the agent	agent
+Reading changes…	Đang đọc thay đổi…
+No changes on this branch	Nhánh này không có thay đổi
+No {} script in {}	Không có script {} trong {}
+The {} script did not start: {}	Script {} không khởi động được: {}
+Remove worktree: {}	Gỡ worktree: {}
+Run this worktree's setup script?	Chạy script setup của worktree này?
+Don't run	Không chạy
+Run this worktree's run script?	Chạy script run của worktree này?
+Run the archive script before removing?	Chạy script archive trước khi gỡ?
+Remove without running	Gỡ mà không chạy
+{} asks to run this from {}, in a new “{}” tab of its checkout:	{} yêu cầu chạy lệnh này từ {}, trong tab “{}” mới của checkout:
+Trusting the file also trusts its other scripts:	Tin cậy tệp này cũng là tin cậy các script khác trong đó:
+Scripts run with sh on {}, the daemon's host. Trust is remembered for {} there until the file changes.	Script chạy bằng sh trên {}, máy chủ của daemon. Sự tin cậy được ghi nhớ cho {} ở đó cho tới khi tệp thay đổi.
+Trust and run	Tin cậy và chạy

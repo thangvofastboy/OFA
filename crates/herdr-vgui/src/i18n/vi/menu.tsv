@@ -187,3 +187,60 @@ Enter an SSH target such as user@hostname or an SSH alias.	Hãy nhập một đ�
 Session names use letters, digits, dots, underscores, or hyphens (at most 64 bytes), excluding '.' and '..'.	Tên phiên chỉ gồm chữ cái, chữ số, dấu chấm, gạch dưới hoặc gạch nối (tối đa 64 byte), trừ '.' và '..'.
 herdr-vgui has no state directory.	herdr-vgui không có thư mục trạng thái.
 The setup paths must be UTF-8.	Các đường dẫn thiết lập phải là UTF-8.
+Checking working tree...	Đang kiểm tra cây làm việc...
+No uncommitted changes	Không có thay đổi chưa commit
+{} untracked entry	{} mục chưa theo dõi
+{} untracked entries	{} mục chưa theo dõi
+Commit...	Commit...
+Push	Push
+Open pull request #{}	Mở pull request #{}
+Create pull request	Tạo pull request
+Checks and comments	Kiểm tra và bình luận
+Comment...	Bình luận...
+Merge...	Merge...
+Not yet committed	Chưa commit
+ ({} untracked)	 ({} chưa theo dõi)
+Draft — not ready for review	Bản nháp — chưa sẵn sàng để review
+Ready for review	Sẵn sàng để review
+Review	Review
+Loading pull request...	Đang tải pull request...
+Open in browser	Mở trong trình duyệt
+Stages every change in the checkout, then commits.	Đưa mọi thay đổi trong checkout vào stage, rồi commit.
+Commit	Commit
+At most {} additional GitHub accounts can be added.	Có thể thêm tối đa {} tài khoản GitHub bổ sung.
+Main account	Tài khoản chính
+New account	Tài khoản mới
++ Add account (A)	+ Thêm tài khoản (A)
+Sign in to an account that can see repositories your main account cannot, such as an Enterprise Managed User. It reads repositories owned by its login and organizations; the rest stay with your main account. An Enterprise Managed User cannot install Herdr's GitHub App, so use a personal access token for one.	Đăng nhập một tài khoản xem được các kho mã mà tài khoản chính không xem được, chẳng hạn Enterprise Managed User. Tài khoản này đọc các kho mã thuộc login và tổ chức của nó; phần còn lại vẫn dùng tài khoản chính. Enterprise Managed User không cài được GitHub App của Herdr, nên hãy dùng personal access token cho loại tài khoản này.
+Reads repositories owned by {}. Everything else uses your main account. Add owners in [github] accounts.	Đọc các kho mã thuộc {}. Mọi thứ khác dùng tài khoản chính. Thêm chủ sở hữu trong [github] accounts.
+Personal access token	Personal access token
+Create one at github.com/settings/tokens as this account: a classic token with repo and read:org, or a fine-grained token with Contents, Issues, and Pull requests read access. It is checked with GitHub, then saved like a browser sign-in.	Tạo token tại github.com/settings/tokens bằng tài khoản này: token classic có quyền repo và read:org, hoặc token fine-grained có quyền đọc Contents, Issues và Pull requests. Token được kiểm tra với GitHub rồi lưu như một lần đăng nhập qua trình duyệt.
+Pull requests on {} use this account.	Pull request trên {} dùng tài khoản này.
+Pull requests on {} use your main account @{}. Sign in to use a different account for this device.	Pull request trên {} dùng tài khoản chính @{}. Đăng nhập để dùng tài khoản khác cho thiết bị này.
+Sign in to view pull requests on {}.	Đăng nhập để xem pull request trên {}.
+Connected with GitHub CLI	Đã kết nối qua GitHub CLI
+Connected	Đã kết nối
+1. Copy your one-time code	1. Sao chép mã dùng một lần
+Copied	Đã sao chép
+Copy code	Sao chép mã
+2. Open GitHub and paste the code	2. Mở GitHub và dán mã
+Checking GitHub account...	Đang kiểm tra tài khoản GitHub...
+Your account is ready for pull request lookups.	Tài khoản đã sẵn sàng để tra cứu pull request.
+GitHub CLI is signed in on this computer. Use its session, or sign in securely in your browser.	GitHub CLI đã đăng nhập trên máy này. Dùng phiên của nó, hoặc đăng nhập an toàn trong trình duyệt.
+Sign in securely in your browser to view pull requests. No GitHub CLI required.	Đăng nhập an toàn trong trình duyệt để xem pull request. Không cần GitHub CLI.
+Open GitHub (O)	Mở GitHub (O)
+Use GitHub CLI authentication (G)	Dùng xác thực GitHub CLI (G)
+Try again (S)	Thử lại (S)
+Use another account (S)	Dùng tài khoản khác (S)
+Sign in with browser (S)	Đăng nhập bằng trình duyệt (S)
+Sign in (S)	Đăng nhập (S)
+Use a token (T)	Dùng token (T)
+Add account (A)	Thêm tài khoản (A)
+Save token (Enter)	Lưu token (Enter)
+Cancel (Esc)	Hủy (Esc)
+Remove account (D)	Gỡ tài khoản (D)
+Stop using GitHub CLI (D)	Ngừng dùng GitHub CLI (D)
+Sign out (D)	Đăng xuất (D)
+GitHub CLI's token lacks the repo scope, so private repositories are unavailable. Run `gh auth refresh --scopes repo`.	Token của GitHub CLI thiếu quyền repo nên không xem được kho mã riêng tư. Chạy `gh auth refresh --scopes repo`.
+Using GitHub CLI's sign-in for this app session. This platform has no credential store to remember the choice.	Đang dùng phiên đăng nhập GitHub CLI cho phiên ứng dụng này. Nền tảng này không có kho thông tin xác thực để ghi nhớ lựa chọn.
+GitHub CLI keeps this token; herdr-vgui saves none. After `gh auth logout`, this app signs out at its next check.	GitHub CLI giữ token này; herdr-vgui không lưu gì. Sau `gh auth logout`, ứng dụng sẽ đăng xuất ở lần kiểm tra kế tiếp.
