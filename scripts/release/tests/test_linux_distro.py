@@ -45,7 +45,7 @@ class LinuxDistroTests(unittest.TestCase):
         self.nfpm.write_text(FAKE_NFPM)
         self.nfpm.chmod(0o755)
         self.env = {"PATH": os.environ["PATH"], "HOME": str(self.work), "FAKE_NFPM_LOG": str(self.log)}
-        self.binary = self.work / "herdr-gpui"
+        self.binary = self.work / "herdr-vgui"
         # package-linux.sh reads the release build identity the binary embeds.
         self.binary.write_bytes(b"not executable\0HERDR_BUILD_IDENTITY_V1\nworktree=0\nbranch=\npr=\n\0")
         self.notices = self.work / "notices.txt"
@@ -81,14 +81,14 @@ class LinuxDistroTests(unittest.TestCase):
                 self.assertEqual([call["packager"] for call in calls], ["deb", "rpm", "archlinux"])
                 config = calls[0]["config"]
                 self.assertEqual((config["name"], config["arch"], config["version"], config["release"]),
-                                 ("herdr-gpui", arch, VERSION, "1"))
+                                 ("herdr-vgui", arch, VERSION, "1"))
                 self.assertEqual(config["mtime"], "2026-09-20T00:00:00Z")
                 with tarfile.open(archive) as source:
                     expected = {m.name.split("/", 1)[1] for m in source.getmembers() if m.isfile()}
                 self.assertEqual({entry["dst"] for entry in config["contents"]},
                                  {f"/usr/{relative}" for relative in expected})
                 modes = {entry["dst"]: entry["file_info"]["mode"] for entry in config["contents"]}
-                self.assertEqual(modes.pop("/usr/bin/herdr-gpui"), 0o755)
+                self.assertEqual(modes.pop("/usr/bin/herdr-vgui"), 0o755)
                 self.assertEqual(set(modes.values()), {0o644})
                 depends = {packager: override["depends"] for packager, override in config["overrides"].items()}
                 self.assertIn("libc6 (>= 2.39)", depends["deb"])
@@ -104,7 +104,7 @@ class LinuxDistroTests(unittest.TestCase):
                                         ("archlinux", ("vulkan-icd-loader", "wayland"))):
                     for name in names:
                         self.assertIn(name, depends[packager])
-                self.assertEqual(config["rpm"]["buildhost"], "herdr-gpui-release")
+                self.assertEqual(config["rpm"]["buildhost"], "herdr-vgui-release")
                 self.assertEqual(sorted(p.name for p in archive.parent.iterdir()),
                                  sorted([archive.name, *(p.name for p in self.outputs(target, archive.parent))]))
 

@@ -50,7 +50,7 @@ class HomebrewTests(unittest.TestCase):
                 git("init", "--initial-branch=trunk", seed)
                 (seed / "README.md").write_text("Preserve this file\n")
                 cask = work / "rendered.rb"
-                cask.write_text('cask "herdr-gpui" do\n  version "20260920.3"\n  sha256 "' + "a" * 64 + '"\nend\n')
+                cask.write_text('cask "herdr-vgui" do\n  version "20260920.3"\n  sha256 "' + "a" * 64 + '"\nend\n')
                 if case in existing_versions or case in (
                         "unchanged", "changed-checksum", "changed-content", "missing-version",
                         "duplicate-version", "ruby-version"):
@@ -68,15 +68,15 @@ class HomebrewTests(unittest.TestCase):
                         content += '  version "20260920.3"\n'
                     elif case == "ruby-version":
                         content = content.replace('"20260920.3"', '`touch "' + str(work / "executed") + '"`')
-                    (seed / "Casks/herdr-gpui.rb").write_text(content)
+                    (seed / "Casks/herdr-vgui.rb").write_text(content)
                 version = "20260920.10" if case == "upgrade-numeric" else "20260920.3"
                 if case == "upgrade-numeric":
                     cask.write_text(cask.read_text().replace('"20260920.3"', '"20260920.10"'))
                 if case == "symlink":
                     (seed / "Casks").symlink_to(".")
                 if case == "directory":
-                    (seed / "Casks/herdr-gpui.rb").mkdir(parents=True)
-                    (seed / "Casks/herdr-gpui.rb/keep").touch()
+                    (seed / "Casks/herdr-vgui.rb").mkdir(parents=True)
+                    (seed / "Casks/herdr-vgui.rb/keep").touch()
                 if case == "version-mismatch":
                     cask.write_text('  version "20260920.9"\n')
                 if case == "missing-cask":
@@ -144,6 +144,6 @@ sys.exit(subprocess.call([os.environ["REAL_GIT"], *args]))
                 self.assertEqual(before == after, case not in successes or case == "unchanged")
                 if case in successes and case != "unchanged":
                     self.assertEqual(git("--git-dir", remote, "diff-tree", "--no-commit-id",
-                                         "--name-only", "-r", "HEAD").strip(), "Casks/herdr-gpui.rb")
+                                         "--name-only", "-r", "HEAD").strip(), "Casks/herdr-vgui.rb")
                     self.assertEqual(git("--git-dir", remote, "log", "-1", "--format=%s").strip(),
-                                     "chore: release herdr-gpui " + version)
+                                     "chore: release herdr-vgui " + version)

@@ -1,6 +1,6 @@
 # Orchestrator
 
-The Orchestrator tab (`crates/herdr-gpui/src/orchestrator/`) lists a
+The Orchestrator tab (`crates/herdr-vgui/src/orchestrator/`) lists a
 repository's issues, pull requests, and the agent runs dispatched for them,
 and dispatches new ones through the Herdr CLI. User-facing behavior is in the
 crate README's "Orchestrator" section; this page is for working on it.
@@ -17,7 +17,7 @@ and who may write what. In short:
   the canonical git common dir>/state.sqlite3`. Repositories on SSH hosts are
   keyed by `ssh://<destination><git common dir>` and live on this machine.
 - A run's row, events, and `herdr_sessions` row are written only by its
-  `runs.owner` (`agent-launcher` or `herdr-gpui`). herdr-gpui never stops,
+  `runs.owner` (`agent-launcher` or `herdr-vgui`). herdr-vgui never stops,
   messages, removes, or recovers agent-launcher's runs, and never takes its
   `runtime.lock`.
 - Either application may replace a source's issues, but only with a complete
@@ -99,4 +99,4 @@ Its token is looked up once per view on the worker, and again on Refresh:
 
 Merge requests are not listed yet. They would need `PullRequest`-like
 metadata in the shared schema, which is a contract change for both
-applications, and herdr-gpui has no native GitLab sign-in.
+applications, and herdr-vgui has no native GitLab sign-in.

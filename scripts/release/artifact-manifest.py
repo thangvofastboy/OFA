@@ -22,9 +22,9 @@ def base_names(version):
             f"Herdr-{version}-x86_64-pc-windows-msvc.zip",
             f"Herdr-{version}-aarch64-pc-windows-msvc.zip",
             f"Herdr-{version}.cdx.json",
-            f"herdr-gpui-{version}-macos-universal.app.tar.gz",
-            f"herdr-gpui-{version}-x86_64-unknown-linux-gnu-update.tar.gz",
-            f"herdr-gpui-{version}-aarch64-unknown-linux-gnu-update.tar.gz",
+            f"herdr-vgui-{version}-macos-universal.app.tar.gz",
+            f"herdr-vgui-{version}-x86_64-unknown-linux-gnu-update.tar.gz",
+            f"herdr-vgui-{version}-aarch64-unknown-linux-gnu-update.tar.gz",
             "update-manifest.json", "update-manifest.sig",
             "package-manifest.json", "package-manifest.sig"]
 

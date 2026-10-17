@@ -23,10 +23,10 @@ jobs:
   # release environments remain the credential boundary, not the scanner.
   zizmor:
     if: >-
-      github.repository == 'penso/herdr-gpui' &&
+      github.repository == 'thangvofastboy/herdr-vgui' &&
       (github.event_name == 'pull_request' ||
        ((github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
-        github.actor == 'penso' && github.triggering_actor == 'penso' &&
+        github.actor == 'thangvofastboy' && github.triggering_actor == 'thangvofastboy' &&
         github.ref == 'refs/heads/main'))
     name: Workflow Security
     runs-on: ubuntu-latest
@@ -46,10 +46,10 @@ jobs:
   # release defect. Local commits are caught earlier by `just hooks`.
   commits:
     if: >-
-      github.repository == 'penso/herdr-gpui' &&
+      github.repository == 'thangvofastboy/herdr-vgui' &&
       (github.event_name == 'pull_request' ||
        ((github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
-        github.actor == 'penso' && github.triggering_actor == 'penso' &&
+        github.actor == 'thangvofastboy' && github.triggering_actor == 'thangvofastboy' &&
         github.ref == 'refs/heads/main'))
     name: Commit messages
     needs: zizmor
@@ -88,10 +88,10 @@ jobs:
   checks:
     if: >-
       needs.commits.outputs.code == 'true' &&
-      github.repository == 'penso/herdr-gpui' &&
+      github.repository == 'thangvofastboy/herdr-vgui' &&
       (github.event_name == 'pull_request' ||
        ((github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
-        github.actor == 'penso' && github.triggering_actor == 'penso' &&
+        github.actor == 'thangvofastboy' && github.triggering_actor == 'thangvofastboy' &&
         github.ref == 'refs/heads/main'))
     name: Format, lint, and test (${{ matrix.runner }})
     needs: [zizmor, commits]
@@ -153,10 +153,10 @@ jobs:
   windows:
     if: >-
       needs.commits.outputs.code == 'true' &&
-      github.repository == 'penso/herdr-gpui' &&
+      github.repository == 'thangvofastboy/herdr-vgui' &&
       (github.event_name == 'pull_request' ||
        ((github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
-        github.actor == 'penso' && github.triggering_actor == 'penso' &&
+        github.actor == 'thangvofastboy' && github.triggering_actor == 'thangvofastboy' &&
         github.ref == 'refs/heads/main'))
     name: Windows check (${{ matrix.runner }})
     needs: [zizmor, commits]
@@ -195,10 +195,10 @@ jobs:
     needs: [checks, windows, commits]
     if: >-
       always() &&
-      github.repository == 'penso/herdr-gpui' &&
+      github.repository == 'thangvofastboy/herdr-vgui' &&
       (github.event_name == 'pull_request' ||
        ((github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
-        github.actor == 'penso' && github.triggering_actor == 'penso' &&
+        github.actor == 'thangvofastboy' && github.triggering_actor == 'thangvofastboy' &&
         github.ref == 'refs/heads/main'))
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -221,10 +221,10 @@ jobs:
   build:
     if: >-
       needs.commits.outputs.code == 'true' &&
-      github.repository == 'penso/herdr-gpui' &&
+      github.repository == 'thangvofastboy/herdr-vgui' &&
       github.ref == 'refs/heads/main' &&
       (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
-      github.actor == 'penso' && github.triggering_actor == 'penso'
+      github.actor == 'thangvofastboy' && github.triggering_actor == 'thangvofastboy'
     name: Release (${{ matrix.runner }}, ${{ matrix.arch }})
     needs: [zizmor, commits]
     strategy:
@@ -257,6 +257,6 @@ jobs:
           key: release-${{ matrix.arch }}
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Build optimized native executable
-        run: cargo build --locked --release -p herdr-gpui
+        run: cargo build --locked --release -p herdr-vgui
       - name: Exercise release executable without opening a window
-        run: cargo test --locked --release -p herdr-gpui --test cli
+        run: cargo test --locked --release -p herdr-vgui --test cli

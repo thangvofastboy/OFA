@@ -29,11 +29,11 @@ concurrency:
 jobs:
   build:
     if: >-
-      github.repository == 'penso/herdr-gpui' &&
-      github.actor == 'penso' && github.triggering_actor == 'penso' &&
+      github.repository == 'thangvofastboy/herdr-vgui' &&
+      github.actor == 'thangvofastboy' && github.triggering_actor == 'thangvofastboy' &&
       ((github.event_name == 'pull_request' &&
-        github.event.pull_request.user.login == 'penso' &&
-        github.event.pull_request.head.repo.full_name == 'penso/herdr-gpui') ||
+        github.event.pull_request.user.login == 'thangvofastboy' &&
+        github.event.pull_request.head.repo.full_name == 'thangvofastboy/herdr-vgui') ||
        ((github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
         github.ref == 'refs/heads/main'))
     name: Nix flake (${{ matrix.runner }})
@@ -56,6 +56,6 @@ jobs:
           nix build -L --print-out-paths
       - name: Run the built executable's CLI without a desktop
         run: |
-          ./result/bin/herdr-gpui --help >/dev/null
-          test -f result/share/applications/so.pen.herdr-gpui.desktop
-          if ldd result/bin/herdr-gpui | grep 'not found'; then exit 1; fi
+          ./result/bin/herdr-vgui --help >/dev/null
+          test -f result/share/applications/io.github.thangvofastboy.herdr-vgui.desktop
+          if ldd result/bin/herdr-vgui | grep 'not found'; then exit 1; fi

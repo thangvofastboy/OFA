@@ -3526,7 +3526,18 @@ dependencies = [
 ]
 
 [[package]]
-name = "herdr-gpui"
+name = "herdr-protocol"
+version = "0.1.0"
+dependencies = [
+ "base64 0.23.1",
+ "bincode 2.0.1",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "herdr-vgui"
 version = "0.1.0"
 dependencies = [
  "aes 0.9.3",
@@ -3597,17 +3608,6 @@ dependencies = [
  "uuid",
  "zed-font-kit",
  "zeroize",
-]
-
-[[package]]
-name = "herdr-protocol"
-version = "0.1.0"
-dependencies = [
- "base64 0.23.1",
- "bincode 2.0.1",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
 ]
 
 [[package]]

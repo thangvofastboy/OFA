@@ -19,7 +19,7 @@ class WaitTests(unittest.TestCase):
         self.script = self.root / ".claude/skills/gpui-mockup/scripts/wait.sh"
         self.script.parent.mkdir(parents=True)
         shutil.copyfile(Path(__file__).with_name("wait.sh"), self.script)
-        app = self.root / "target/debug/herdr-gpui"
+        app = self.root / "target/debug/herdr-vgui"
         app.parent.mkdir(parents=True)
         app.write_text(
             f"#!{sys.executable}\n"

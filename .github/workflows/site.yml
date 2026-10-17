@@ -20,7 +20,7 @@ concurrency:
 
 jobs:
   deploy:
-    if: github.repository == 'penso/herdr-gpui'
+    if: github.repository == 'thangvofastboy/herdr-vgui'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

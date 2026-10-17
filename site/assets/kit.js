@@ -53,7 +53,7 @@
     return `<div class="hm-sd">
       <div class="hm-search">⌕ Search devices, worktrees…</div>
       <div class="hm-h"><span style="color:#3dd6d0">● MacBook</span><span>18%<span class="bar"><i style="width:18%"></i></span></span></div>
-      <div class="hm-r on"><b>herdr-gpui</b><span class="s"><span class="cg">↑2</span></span></div>
+      <div class="hm-r on"><b>herdr-vgui</b><span class="s"><span class="cg">↑2</span></span></div>
       <div class="hm-r ind"><img src="${A('claude')}">sidebar-polish<span class="s"><span class="hm-dot work"></span></span></div>
       <div class="hm-r ind"><img src="${A('codex')}">agent/412-ports<span class="s"><span class="hm-dot block"></span></span></div>
       <div class="hm-h"><span style="color:#c792ea">● build-box · ssh</span><span>64%<span class="bar"><i style="width:64%"></i></span></span></div>
@@ -70,7 +70,7 @@
   const TABS = {
     terminal: [['claude', 'sidebar-polish', 1], ['codex', 'agent/412-ports'], [null, '🌐 localhost:3000'], [null, '⧉ VS Code']],
     devices: [[null, '▦ Devices', 1], ['claude', 'sidebar-polish']],
-    orchestrator: [[null, '◎ Orchestrator · herdr-gpui', 1], ['claude', 'sidebar-polish']],
+    orchestrator: [[null, '◎ Orchestrator · herdr-vgui', 1], ['claude', 'sidebar-polish']],
     review: [[null, '± Review · sidebar-polish', 1], ['claude', 'sidebar-polish']],
     checkpoints: [['claude', 'sidebar-polish', 1], [null, '± Review']],
     fanout: [[null, '⑂ Fan-out · "fix flaky ports test"', 1]],
@@ -91,17 +91,17 @@
 <span class="cy">●</span> Bash <span class="cd">just ci</span>
   <span class="cd">⎿ test result: ok. 1,284 passed</span>
 
-<span class="cy">✶ Thinking…</span></div><div class="hm-pn"><span class="cb">herdr-gpui</span> <span class="cg">main</span> <span class="cd">❯</span> just run
-<span class="cd">   Compiling herdr-gpui</span>
+<span class="cy">✶ Thinking…</span></div><div class="hm-pn"><span class="cb">herdr-vgui</span> <span class="cg">main</span> <span class="cd">❯</span> just run
+<span class="cd">   Compiling herdr-vgui</span>
 <span class="cg">    Finished</span> release
-<span class="cd">     Running</span> herdr-gpui
+<span class="cd">     Running</span> herdr-vgui
 
-<span class="cb">herdr-gpui</span> <span class="cg">main</span> <span class="cd">❯</span> gh pr checks
+<span class="cb">herdr-vgui</span> <span class="cg">main</span> <span class="cd">❯</span> gh pr checks
 <span class="cg">✓</span> Format, lint, and test
 <span class="cg">✓</span> windows
 <span class="cy">●</span> release-dry-run
 
-<span class="cb">herdr-gpui</span> <span class="cg">main</span> <span class="cd">❯</span> <span style="background:var(--fg)"> </span></div></div>`,
+<span class="cb">herdr-vgui</span> <span class="cg">main</span> <span class="cd">❯</span> <span style="background:var(--fg)"> </span></div></div>`,
 
     devices: () => {
       const cell = (i) => { const r = (Math.sin(i * 1.7) + Math.sin(i * .31)) * .5 + .5; return r > .975 ? '#e5484d' : `rgba(61,214,208,${(.12 + r * .75).toFixed(2)})`; };
@@ -135,7 +135,7 @@
         <div style="display:flex;gap:6px"><span class="hm-pill on">▶ Dispatch agent</span><span class="hm-pill">⑂ Fan out</span></div></div></div>`,
 
     review: () => `<div class="hm-view" style="display:grid;grid-template-columns:150px 1fr;gap:12px;padding:12px">
-      <div style="font-size:11.5px;color:var(--dim);line-height:1.9">▾ crates/herdr-gpui<br>&nbsp;&nbsp;▾ sidebar<br>&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:var(--fg)">rows.rs</span> <span class="cg">+6</span> <span class="cr">-4</span><br>&nbsp;&nbsp;&nbsp;&nbsp;layout.rs <span class="cg">+2</span><br>&nbsp;&nbsp;▸ status_bar<br>▸ docs</div>
+      <div style="font-size:11.5px;color:var(--dim);line-height:1.9">▾ crates/herdr-vgui<br>&nbsp;&nbsp;▾ sidebar<br>&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:var(--fg)">rows.rs</span> <span class="cg">+6</span> <span class="cr">-4</span><br>&nbsp;&nbsp;&nbsp;&nbsp;layout.rs <span class="cg">+2</span><br>&nbsp;&nbsp;▸ status_bar<br>▸ docs</div>
       <div class="hm-diff"><span class="n"> 88  fn host_row(cx: &amp;RowContext) -&gt; Div {</span>
 <span class="n"> 89      h_flex()</span>
 <span class="d"> 90 -        .gap(px(10.))</span>

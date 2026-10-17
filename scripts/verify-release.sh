@@ -38,7 +38,7 @@ if [[ -n $gpg_key || -n $fingerprint ]]; then
     [[ -f $gpg_key && $fingerprint =~ ^([0-9A-F]{40}|[0-9A-F]{64})$ ]] || exit 1
 fi
 scripts=$(cd -- "$(dirname -- "$0")" && pwd)
-repo=penso/herdr-gpui
+repo=thangvofastboy/herdr-vgui
 identity="https://github.com/$repo/.github/workflows/release.yml@refs/heads/main"
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT

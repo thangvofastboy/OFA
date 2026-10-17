@@ -16,7 +16,7 @@ Engineering guidance for agents working in this repository. Read this alongside
 
 ## Architecture
 
-Herdr UI is a native client of an existing local Herdr daemon, not a terminal
+herdr-vgui is a native client of an existing local Herdr daemon, not a terminal
 emulator, server, or TUI wrapper. Herdr owns terminal processes and session state.
 Closing or detaching the GUI must leave the daemon and its terminals running.
 
@@ -24,7 +24,7 @@ Closing or detaching the GUI must leave the daemon and its terminals running.
 | --- | --- |
 | `crates/herdr-protocol` | Generation-1 wire types, framing, validation, and atomic surface patches |
 | `crates/herdr-client` | Discovery, socket worker, session transitions, ordered commands, and client-local activity projection |
-| `crates/herdr-gpui` | Native UI, connection bridge, presentation state, semantic input, geometry, and painting |
+| `crates/herdr-vgui` | Native UI, connection bridge, presentation state, semantic input, geometry, and painting |
 | `crates/test-support/sandbox.rs` | Shared isolated process setup for opt-in integration tests; not a production crate |
 
 - Keep dependency direction from UI to client to protocol. Protocol/client code must not depend on GPUI.
@@ -83,10 +83,10 @@ at the same spot, or both bumping one hard-coded count.
 
 ## Command Line
 
-`herdr-gpui COMMAND` drives the running app over its control socket, so
+`herdr-vgui COMMAND` drives the running app over its control socket, so
 agents in Herdr panes can use what only this client shows or keeps
 (`docs/cli.md`). Agents learn about it from the managed skill in
-`skills/herdr-gpui-browser/SKILL.md`, which the app installs and refreshes.
+`skills/herdr-vgui-browser/SKILL.md`, which the app installs and refreshes.
 
 - When a feature adds something an agent or script could reasonably ask for
   (open or focus a view, read state the app holds, change a setting, wait for

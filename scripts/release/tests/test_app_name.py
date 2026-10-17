@@ -1,5 +1,5 @@
 """macOS shows an unbundled process under its executable name, so every
-macOS launch path must present the bundle named Herdr, not herdr-gpui."""
+macOS launch path must present the bundle named Herdr, not herdr-vgui."""
 import json
 from pathlib import Path
 import plistlib
@@ -41,7 +41,7 @@ class AppNameTests(unittest.TestCase):
         for recipe, profile in (("run", "release"), ("run-debug", "debug")):
             body = re.search(rf"(?m)^{re.escape(recipe)} \*args:\n((?:[ \t]+.*\n|\n)+)", justfile)
             self.assertIsNotNone(body, recipe)
-            self.assertNotIn(f"target/{profile}/herdr-gpui", body.group(1))
+            self.assertNotIn(f"target/{profile}/herdr-vgui", body.group(1))
             if recipe == "run":
                 # Opened through LaunchServices, so macOS asks for Local
                 # Network access instead of denying it to a shell's child.
@@ -59,8 +59,8 @@ class AppNameTests(unittest.TestCase):
         body = re.search(r'(?m)^bundle profile="release" features="":\n((?:[ \t]+.*\n|\n)+)', justfile)
         self.assertIsNotNone(body)
         for expected in (
-            'cargo build --locked $flags --target-dir target -p herdr-gpui --features "{{features}}"',
-            'cp target/{{profile}}/herdr-gpui "$app/Contents/MacOS/Herdr"',
+            'cargo build --locked $flags --target-dir target -p herdr-vgui --features "{{features}}"',
+            'cp target/{{profile}}/herdr-vgui "$app/Contents/MacOS/Herdr"',
             'cp assets/macos/Info.plist "$app/Contents/Info.plist"',
             '"$app/Contents/Resources/Herdr.icns"',
             '"$app/Contents/Resources/Assets.car"',

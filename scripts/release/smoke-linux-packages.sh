@@ -25,18 +25,18 @@ arch=archlinux:latest@sha256:f3691b4dde62ba4c4b6f0ae2c1fbf28e8c0c8c4b9a35c7e06dc
 # shellcheck disable=SC2016
 check='
 set -euo pipefail
-/usr/bin/herdr-gpui --help >/dev/null
+/usr/bin/herdr-vgui --help >/dev/null
 # Capture before matching: with pipefail, grep -q exiting early would fail the
 # writer with SIGPIPE and turn a present library into a false failure.
-linked=$(ldd /usr/bin/herdr-gpui)
+linked=$(ldd /usr/bin/herdr-vgui)
 if grep "not found" <<<"$linked"; then exit 1; fi
 cache=$(ldconfig -p)
 for library in libvulkan.so.1 libwayland-client.so.0; do
     grep -q "^[[:space:]]*$library " <<<"$cache" || { echo "missing dlopen target $library" >&2; exit 1; }
 done
-test -f /usr/share/applications/so.pen.herdr-gpui.desktop
-test -f /usr/share/icons/hicolor/scalable/apps/herdr-gpui.svg
-test -f /usr/share/licenses/herdr-gpui/THIRD-PARTY-NOTICES.txt
+test -f /usr/share/applications/io.github.thangvofastboy.herdr-vgui.desktop
+test -f /usr/share/icons/hicolor/scalable/apps/herdr-vgui.svg
+test -f /usr/share/licenses/herdr-vgui/THIRD-PARTY-NOTICES.txt
 '
 
 run() {
@@ -49,14 +49,14 @@ for image in "$ubuntu" "$debian"; do
         apt-get update -qq
         DEBIAN_FRONTEND=noninteractive apt-get install -qq -y --no-install-recommends /dist/$name.deb >/dev/null
         bash -c \"\$CHECK\"
-        apt-get remove -qq -y herdr-gpui >/dev/null
-        test ! -e /usr/bin/herdr-gpui"
+        apt-get remove -qq -y herdr-vgui >/dev/null
+        test ! -e /usr/bin/herdr-vgui"
 done
 run "$name.rpm" "$fedora" "
     dnf install -q -y --setopt=install_weak_deps=False /dist/$name.rpm >/dev/null
     bash -c \"\$CHECK\"
-    dnf remove -q -y herdr-gpui >/dev/null
-    test ! -e /usr/bin/herdr-gpui"
+    dnf remove -q -y herdr-vgui >/dev/null
+    test ! -e /usr/bin/herdr-vgui"
 if [[ $2 == x86_64-unknown-linux-gnu ]]; then
     run "$name.pkg.tar.zst" "$arch" "
         # pacman 7 drops to a seccomp-sandboxed download user, which some
@@ -64,6 +64,6 @@ if [[ $2 == x86_64-unknown-linux-gnu ]]; then
         pacman -Syu --noconfirm --needed --disable-sandbox >/dev/null
         pacman -U --noconfirm --disable-sandbox /dist/$name.pkg.tar.zst >/dev/null
         bash -c \"\$CHECK\"
-        pacman -R --noconfirm herdr-gpui >/dev/null
-        test ! -e /usr/bin/herdr-gpui"
+        pacman -R --noconfirm herdr-vgui >/dev/null
+        test ! -e /usr/bin/herdr-vgui"
 fi

@@ -2,19 +2,19 @@
   <img src="assets/icons/herdr-ui-icon-badge.png" alt="Herdr ram on a simple ivory tile with a red notification badge showing 1" width="176" height="176">
 </p>
 
-<h1 align="center">Herdr UI</h1>
+<h1 align="center">herdr-vgui</h1>
 
 <p align="center">
-  <a href="https://github.com/penso/herdr-gpui/actions/workflows/ci.yml"><img src="https://github.com/penso/herdr-gpui/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/thangvofastboy/herdr-vgui/actions/workflows/ci.yml"><img src="https://github.com/thangvofastboy/herdr-vgui/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
 </p>
 
 <p align="center">
   <a href="https://herdrui.dev"><b>herdrui.dev</b></a> ·
-  <a href="https://github.com/penso/herdr-gpui/releases">Releases</a> ·
+  <a href="https://github.com/thangvofastboy/herdr-vgui/releases">Releases</a> ·
   <a href="docs/updating.md">App updates</a> ·
   <a href="docs/cli.md">Command line</a> ·
-  <a href="crates/herdr-gpui/README.md">GUI scope &amp; configuration</a> ·
-  <a href="crates/herdr-gpui/PERFORMANCE.md">Performance report</a> ·
+  <a href="crates/herdr-vgui/README.md">GUI scope &amp; configuration</a> ·
+  <a href="crates/herdr-vgui/PERFORMANCE.md">Performance report</a> ·
   <a href="AGENTS.md">Contributing</a> ·
   <a href="#star-history">Star history</a>
 </p>
@@ -29,7 +29,7 @@ running another terminal emulator or wrapping the TUI.
 ## Gallery
 
 <p align="center">
-  <img src="docs/screenshots/workspaces.png" alt="Herdr UI window: a sidebar with the local host's CPU and memory, a repository with two linked worktrees, and every agent with its status dot; tabs in the title bar; three split panes running Neovim, git log, and cargo test" width="900">
+  <img src="docs/screenshots/workspaces.png" alt="herdr-vgui window: a sidebar with the local host's CPU and memory, a repository with two linked worktrees, and every agent with its status dot; tabs in the title bar; three split panes running Neovim, git log, and cargo test" width="900">
   <br>
   <sub><b>Workspaces, worktrees, and agents in one sidebar.</b> Each agent carries the daemon's status dot (idle, working, or waiting on you), and tabs and splits are painted natively from the daemon's cells.</sub>
 </p>
@@ -44,14 +44,14 @@ running another terminal emulator or wrapping the TUI.
     <td width="50%" valign="top">
       <img src="docs/screenshots/teleport.png" alt="Teleport dialog listing two saved SSH hosts as destinations for the feat-multi-currency worktree">
       <br>
-      <sub><b><a href="crates/herdr-gpui/README.md#teleport">Teleport</a>.</b> Move a worktree to another host with its commits, uncommitted changes, tabs, splits, running programs, and agent sessions.</sub>
+      <sub><b><a href="crates/herdr-vgui/README.md#teleport">Teleport</a>.</b> Move a worktree to another host with its commits, uncommitted changes, tabs, splits, running programs, and agent sessions.</sub>
     </td>
   </tr>
   <tr>
     <td colspan="2">
       <img src="docs/screenshots/review.png" alt="Review tab showing a unified diff of uncommitted changes with syntax colouring, a changed-files list, and two numbered review notes ready to send to Claude">
       <br>
-      <sub><b><a href="crates/herdr-gpui/README.md#reviewing-an-agents-changes">Review an agent's changes</a>.</b> Open <b>Review Changes</b> from a tab strip's <b>+</b> menu, click any line to leave a note like a pull request comment, then <b>Send to agent</b>.</sub>
+      <sub><b><a href="crates/herdr-vgui/README.md#reviewing-an-agents-changes">Review an agent's changes</a>.</b> Open <b>Review Changes</b> from a tab strip's <b>+</b> menu, click any line to leave a note like a pull request comment, then <b>Send to agent</b>.</sub>
     </td>
   </tr>
   <tr>
@@ -65,7 +65,7 @@ running another terminal emulator or wrapping the TUI.
     <td colspan="2">
       <img src="docs/screenshots/browser-annotate.png" alt="Browser tab showing a local page with two numbered annotations, a hovered element outline, and a notes panel with element screenshots and Send to agent">
       <br>
-      <sub><b><a href="crates/herdr-gpui/README.md#annotating-a-page">Browser tabs with annotations</a>.</b> An agent opens its page with <code>herdr-gpui browser open</code>; you pick elements or regions, write notes, and send them back to that agent. Listening ports such as <code>:4173</code> appear under their workspace.</sub>
+      <sub><b><a href="crates/herdr-vgui/README.md#annotating-a-page">Browser tabs with annotations</a>.</b> An agent opens its page with <code>herdr-vgui browser open</code>; you pick elements or regions, write notes, and send them back to that agent. Listening ports such as <code>:4173</code> appear under their workspace.</sub>
     </td>
   </tr>
   <tr>
@@ -104,16 +104,16 @@ running another terminal emulator or wrapping the TUI.
   </tr>
 </table>
 
-Also included: saved SSH hosts with [file copies](crates/herdr-gpui/README.md#ssh-file-copies),
-[inline images](crates/herdr-gpui/README.md#images),
-[clickable links](crates/herdr-gpui/README.md#terminal-links),
-[code navigation](crates/herdr-gpui/README.md#code-navigation) that jumps to a
+Also included: saved SSH hosts with [file copies](crates/herdr-vgui/README.md#ssh-file-copies),
+[inline images](crates/herdr-vgui/README.md#images),
+[clickable links](crates/herdr-vgui/README.md#terminal-links),
+[code navigation](crates/herdr-vgui/README.md#code-navigation) that jumps to a
 symbol, file, or printed `path:line` in your terminal editor,
-[file drops](crates/herdr-gpui/README.md#file-drops),
-[editor groups](crates/herdr-gpui/README.md#editor-groups), and
-[system notifications](crates/herdr-gpui/README.md#system-notifications),
-[sounds](crates/herdr-gpui/README.md#notification-sounds), and a
-[Dock badge](crates/herdr-gpui/README.md#macos-dock-badge) when an agent needs you.
+[file drops](crates/herdr-vgui/README.md#file-drops),
+[editor groups](crates/herdr-vgui/README.md#editor-groups), and
+[system notifications](crates/herdr-vgui/README.md#system-notifications),
+[sounds](crates/herdr-vgui/README.md#notification-sounds), and a
+[Dock badge](crates/herdr-vgui/README.md#macos-dock-badge) when an agent needs you.
 
 ## Install
 
@@ -127,7 +127,7 @@ Then install the latest stable release:
 
 | Platform | Command |
 | --- | --- |
-| macOS | `brew install penso/tap/herdr-gpui` |
+| macOS | `brew install penso/tap/herdr-vgui` |
 | Linux (APT, DNF or pacman) | `curl -fsSL https://herdrui.dev/install.sh \| sh` |
 | Windows (PowerShell, experimental) | `irm https://herdrui.dev/install.ps1 \| iex` |
 
@@ -140,7 +140,7 @@ Requires [Homebrew](https://brew.sh/) and macOS 14.2 Sonoma or newer, on Apple
 Silicon or Intel. The cask installs the signed, notarized universal app.
 
 ```sh
-brew install penso/tap/herdr-gpui
+brew install penso/tap/herdr-vgui
 open -a Herdr
 ```
 
@@ -149,16 +149,16 @@ later, or to install by its short name, tap once first:
 
 ```sh
 brew tap penso/tap
-brew install herdr-gpui
+brew install herdr-vgui
 ```
 
 The cask is published from the [tap](https://github.com/penso/homebrew-tap) by the
 release workflow. A cask install updates itself through Homebrew: the in-app
 updater detects that Homebrew owns the bundle and runs `brew upgrade --cask
-herdr-gpui` for you, so Homebrew's records stay correct. If its metadata is stale,
+herdr-vgui` for you, so Homebrew's records stay correct. If its metadata is stale,
 the updater runs `brew update` and retries once. The update panel shows progress
 throughout. macOS `.dmg`, experimental Linux packages, and experimental Windows `.zip`s
-are also published on [Releases](https://github.com/penso/herdr-gpui/releases).
+are also published on [Releases](https://github.com/thangvofastboy/herdr-vgui/releases).
 
 Betas are published as GitHub prereleases before being promoted to stable. To try
 them in a standalone install, turn on **Settings > General > Install beta releases**
@@ -179,7 +179,7 @@ curl -fsSL https://herdrui.dev/install.sh | sh
 
 Read it first at [`site/install.sh`](site/install.sh). To install by hand instead,
 download the file for your architecture from
-[Releases](https://github.com/penso/herdr-gpui/releases), then:
+[Releases](https://github.com/thangvofastboy/herdr-vgui/releases), then:
 
 ```sh
 sudo apt install ./Herdr-VERSION-x86_64-unknown-linux-gnu.deb      # Debian, Ubuntu
@@ -204,9 +204,9 @@ and is not install-tested.
 On NixOS, or anywhere with Nix, build from source with the repository's flake:
 
 ```sh
-nix run github:penso/herdr-gpui
-# or add it to a configuration: inputs.herdr-gpui.url = "github:penso/herdr-gpui";
-# then environment.systemPackages = [ inputs.herdr-gpui.packages.${system}.default ];
+nix run github:thangvofastboy/herdr-vgui
+# or add it to a configuration: inputs.herdr-vgui.url = "github:thangvofastboy/herdr-vgui";
+# then environment.systemPackages = [ inputs.herdr-vgui.packages.${system}.default ];
 ```
 
 The flake builds with the toolchain pinned in `rust-toolchain.toml` on x86_64 and
@@ -221,9 +221,9 @@ irm https://herdrui.dev/install.ps1 | iex
 ```
 
 The script ([`site/install.ps1`](site/install.ps1)) downloads the zip for your
-architecture, checks its published SHA-256, installs `herdr-gpui.exe` under
-`%LOCALAPPDATA%\Programs\Herdr UI`, adds that directory to your user `PATH`, and
-creates a **Herdr UI** Start menu shortcut. Windows builds never update
+architecture, checks its published SHA-256, installs `herdr-vgui.exe` under
+`%LOCALAPPDATA%\Programs\herdr-vgui`, adds that directory to your user `PATH`, and
+creates a **herdr-vgui** Start menu shortcut. Windows builds never update
 themselves; run the command again to update. See [Windows](#windows) for what
 works on the platform.
 
@@ -235,16 +235,16 @@ is declared in `rust-toolchain.toml` and mirrored in `mise.toml`, so `mise insta
 also provisions it.
 
 ```sh
-git clone https://github.com/penso/herdr-gpui.git
-cd herdr-gpui
+git clone https://github.com/thangvofastboy/herdr-vgui.git
+cd herdr-vgui
 just run
 ```
 
 `just run` uses the optimized release build with the QA menu enabled;
 `just run-debug` is notably slower with a dense terminal on screen.
-On macOS both build a local bundle identified as `so.pen.herdr-gpui.dev`, so
+On macOS both build a local bundle identified as `io.github.thangvofastboy.herdr-vgui.dev`, so
 it never shares a Dock tile or icon cache with an installed release.
-Without `just`: `cargo run --locked --release -p herdr-gpui --features qa-menu`.
+Without `just`: `cargo run --locked --release -p herdr-vgui --features qa-menu`.
 
 To compile and install the optimized executable on macOS, Linux, or Windows:
 
@@ -252,7 +252,7 @@ To compile and install the optimized executable on macOS, Linux, or Windows:
 just install
 ```
 
-This installs `herdr-gpui` (`herdr-gpui.exe` on Windows) into Cargo's bin
+This installs `herdr-vgui` (`herdr-vgui.exe` on Windows) into Cargo's bin
 directory, normally `~/.cargo/bin` or `%USERPROFILE%\.cargo\bin`, and replaces
 an earlier installation. Keep that directory on `PATH`; set `CARGO_INSTALL_ROOT`
 to use a different installation root (the executable goes in its `bin` directory).
@@ -260,7 +260,7 @@ The build uses the pinned lockfile and default features, without the QA menu.
 On macOS this installs the standalone executable; use Homebrew above for the
 full app bundle. Linux needs the build dependencies below; Windows needs the
 Visual Studio C++ build tools and Windows SDK for the MSVC Rust toolchain.
-Without `just`: `cargo install --locked --force --path crates/herdr-gpui --bin herdr-gpui`.
+Without `just`: `cargo install --locked --force --path crates/herdr-vgui --bin herdr-vgui`.
 
 Running `cargo test` or `just ci` on Unix also requires `python3` and `jq` on
 PATH: the usage-provider tests exercise each JSON parser explicitly. The Ubuntu
@@ -270,7 +270,7 @@ dependency helper below installs both; on macOS, use `brew install python jq`.
 
 Application shortcuts use **Ctrl+Shift** on Linux, including Ctrl+Shift+T for a
 new tab and Ctrl+Shift+C/V for copy/paste. Customize them from **Herdr > Keyboard
-Shortcuts**; see [keyboard shortcuts](crates/herdr-gpui/README.md#keyboard-shortcuts).
+Shortcuts**; see [keyboard shortcuts](crates/herdr-vgui/README.md#keyboard-shortcuts).
 
 On Ubuntu 24.04 (x86_64 or ARM64), run `bash scripts/install-linux-deps.sh`
 before building. This installs GPUI's X11/Wayland/font development dependencies
@@ -279,7 +279,7 @@ same script. Linux binaries require the system ALSA shared library (`libasound2t
 on Ubuntu 24.04), a configured default audio device, and Vulkan for rendering.
 Audio normally routes through the desktop's ALSA plugin configuration; no CLI
 audio player is required. Custom notification sounds are MP3 only. See
-[notification sounds](crates/herdr-gpui/README.md#notification-sounds).
+[notification sounds](crates/herdr-vgui/README.md#notification-sounds).
 
 ### Windows
 
@@ -291,14 +291,14 @@ or live daemon has been exercised. Local
 connections use the named pipe the Windows daemon binds, and configuration and
 state follow its `%APPDATA%` / `%LOCALAPPDATA%` layout. A Herdr daemon inside a
 WSL distribution can be added as a device from **Add Device…**; see
-[WSL distributions](crates/herdr-gpui/README.md#wsl-distributions). Saved SSH
+[WSL distributions](crates/herdr-vgui/README.md#wsl-distributions). Saved SSH
 hosts, in-app updates, saved GitHub credentials, and the avatar disk cache are
 unavailable and report that plainly; see
-[the GUI README](crates/herdr-gpui/README.md#windows).
+[the GUI README](crates/herdr-vgui/README.md#windows).
 
 Each release publishes `Herdr-VERSION-x86_64-pc-windows-msvc.zip` and
 `Herdr-VERSION-aarch64-pc-windows-msvc.zip` (native ARM64), each containing
-`herdr-gpui.exe` and its license notices. They carry the same checksums,
+`herdr-vgui.exe` and its license notices. They carry the same checksums,
 Sigstore signatures, and build provenance as the other assets, but they are not
 Authenticode-signed, so SmartScreen warns on first launch, and they never update
 themselves: rerun the [install script](#windows-experimental) or download each
@@ -309,8 +309,8 @@ console-subsystem, so launching it from Explorer also opens a console window.
 
 ```mermaid
 flowchart LR
-    subgraph app["Herdr UI (this repo)"]
-        ui["herdr-gpui<br/>window, painting, input"]
+    subgraph app["herdr-vgui (this repo)"]
+        ui["herdr-vgui<br/>window, painting, input"]
         client["herdr-client<br/>discovery, socket worker, sessions"]
         proto["herdr-protocol<br/>framing, surface patches"]
         ui --> client --> proto
@@ -329,10 +329,10 @@ binary **client** socket, renders the surfaces it is sent, and sends semantic
 input back. Closing or detaching the GUI leaves the daemon and its terminals
 running.
 
-[Browser tabs](crates/herdr-gpui/README.md#browser-tabs) are the exception:
+[Browser tabs](crates/herdr-vgui/README.md#browser-tabs) are the exception:
 Herdr has no browser panes, so web pages shown beside a workspace's terminals
 belong to the GUI alone. Agents in your panes open them with
-`herdr-gpui browser open URL`, which reaches the running app over a local
+`herdr-vgui browser open URL`, which reaches the running app over a local
 socket of its own. The same [command line](docs/cli.md) reaches the rest of
 what only the GUI keeps: its windows and tabs, worktree notes, checkpoints,
 forwarded ports, and its settings.
@@ -341,11 +341,11 @@ forwarded ports, and its settings.
 
 The QA menu is excluded from default Cargo builds, including published releases.
 `just run` enables it automatically; with Cargo, use
-`cargo run --locked --release -p herdr-gpui --features qa-menu`.
+`cargo run --locked --release -p herdr-vgui --features qa-menu`.
 To manually test native audio in that build, choose **QA > Play Sound**. It plays the built-in
 Done sound on the background Rodio worker, even without a daemon or active pane
 and even with notifications muted. `HERDR_DISABLE_SOUND` and `NEXTEST` still
-suppress playback. See [notification sounds](crates/herdr-gpui/README.md#notification-sounds)
+suppress playback. See [notification sounds](crates/herdr-vgui/README.md#notification-sounds)
 for queue limits and playback details.
 
 ## Performance
@@ -362,7 +362,7 @@ measures CPU event-to-scene construction, not GPU completion or pointer-to-scree
 latency. Use `just test-perf 50` to set a different calibrated budget; native tests
 remain opt-in rather than imposing machine-dependent timings on hosted CI.
 
-See [PERFORMANCE.md](crates/herdr-gpui/PERFORMANCE.md) for the before/after results,
+See [PERFORMANCE.md](crates/herdr-vgui/PERFORMANCE.md) for the before/after results,
 reference mode, workload, deterministic checks, and remaining limitations.
 
 ## License
@@ -373,10 +373,10 @@ vendored parts of `herdr-protocol`.
 
 ## Star History
 
-<a href="https://www.star-history.com/?repos=penso%2Fherdr-gpui&type=date&legend=top-left">
+<a href="https://www.star-history.com/?repos=penso%2Fherdr-vgui&type=date&legend=top-left">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=penso/herdr-gpui&type=date&theme=dark&legend=top-left">
-    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=penso/herdr-gpui&type=date&legend=top-left">
-    <img alt="Star history chart for penso/herdr-gpui" src="https://api.star-history.com/svg?repos=penso/herdr-gpui&type=date&legend=top-left">
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=thangvofastboy/herdr-vgui&type=date&theme=dark&legend=top-left">
+    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=thangvofastboy/herdr-vgui&type=date&legend=top-left">
+    <img alt="Star history chart for thangvofastboy/herdr-vgui" src="https://api.star-history.com/svg?repos=thangvofastboy/herdr-vgui&type=date&legend=top-left">
   </picture>
 </a>

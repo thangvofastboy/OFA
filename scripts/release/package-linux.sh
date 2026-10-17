@@ -18,15 +18,15 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 name=Herdr-$1-$2
 root=$tmp/$name
-mkdir -p "$root/bin" "$root/share/applications" "$root/${icon_path%/*}" "$root/share/licenses/herdr-gpui"
-cp "$3" "$root/bin/herdr-gpui"
-chmod 755 "$root/bin/herdr-gpui"
+mkdir -p "$root/bin" "$root/share/applications" "$root/${icon_path%/*}" "$root/share/licenses/herdr-vgui"
+cp "$3" "$root/bin/herdr-vgui"
+chmod 755 "$root/bin/herdr-vgui"
 cp "$icon" "$root/$icon_path"
-cp "$release_root/scripts/release/so.pen.herdr-gpui.desktop" "$root/share/applications/"
-cp "$release_root/crates/herdr-protocol/LICENSE-APACHE" "$release_root/crates/herdr-protocol/NOTICE.md" "$root/share/licenses/herdr-gpui/"
-cp "$release_root/LICENSE" "$release_root/NOTICE" "$release_root/assets/icons/LICENSE-octicons" "$root/share/licenses/herdr-gpui/"
-cp "$5" "$root/share/licenses/herdr-gpui/THIRD-PARTY-NOTICES.txt"
-cp "$release_root/crates/herdr-gpui/SOUND-NOTICE.md" "$root/share/licenses/herdr-gpui/"
+cp "$release_root/scripts/release/io.github.thangvofastboy.herdr-vgui.desktop" "$root/share/applications/"
+cp "$release_root/crates/herdr-protocol/LICENSE-APACHE" "$release_root/crates/herdr-protocol/NOTICE.md" "$root/share/licenses/herdr-vgui/"
+cp "$release_root/LICENSE" "$release_root/NOTICE" "$release_root/assets/icons/LICENSE-octicons" "$root/share/licenses/herdr-vgui/"
+cp "$5" "$root/share/licenses/herdr-vgui/THIRD-PARTY-NOTICES.txt"
+cp "$release_root/crates/herdr-vgui/SOUND-NOTICE.md" "$root/share/licenses/herdr-vgui/"
 COPYFILE_DISABLE=1 tar -C "$tmp" -czf "$tmp/archive.tar.gz" "$name"
 mv "$tmp/archive.tar.gz" "$out"
 printf '%s\n' "$out"

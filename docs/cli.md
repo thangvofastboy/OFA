@@ -1,8 +1,8 @@
 # Command line
 
-`herdr-gpui` is also a command line for the running Herdr UI. Herdr's own
+`herdr-vgui` is also a command line for the running herdr-vgui. Herdr's own
 `herdr` CLI drives the daemon: workspaces, terminal tabs, panes, agents,
-worktrees, and notifications. `herdr-gpui COMMAND` covers what only this
+worktrees, and notifications. `herdr-vgui COMMAND` covers what only this
 client knows or draws: its windows, its own tabs (pages, code, reviews, the
 orchestrator, Devices), worktree notes, checkpoints, forwarded ports, and its
 settings.
@@ -10,16 +10,16 @@ settings.
 Commands reach the app over a socket of its own,
 `$XDG_STATE_HOME/herdr/gpui/control.sock` (default `~/.local/state/`), which
 only your user can open. An agent on an SSH host has no path to it; there,
-the app's shim at `~/.local/state/herdr/gpui/bin/herdr-gpui` offers
+the app's shim at `~/.local/state/herdr/gpui/bin/herdr-vgui` offers
 `browser open` and `browser reload` through Herdr workspace metadata (see
-[remote agents](../crates/herdr-gpui/README.md#letting-agents-open-pages)),
+[remote agents](../crates/herdr-vgui/README.md#letting-agents-open-pages)),
 and every other command exits 8. A few commands work from files alone and
 need no running app; they say so below.
 Windows builds have no control socket yet: commands that need the app exit 8.
 
 ```sh
-herdr-gpui --help              # every command
-herdr-gpui COMMAND --help      # one command
+herdr-vgui --help              # every command
+herdr-vgui COMMAND --help      # one command
 ```
 
 ## Options and output
@@ -40,7 +40,7 @@ Every command accepts:
 | 0 | Done |
 | 1 | Refused or failed |
 | 2 | Invalid arguments, or an address or file that cannot be shown |
-| 3 | Herdr UI is not running |
+| 3 | herdr-vgui is not running |
 | 4 | Nothing yet: no notes, no event, no pull request, condition not met |
 | 5 | The window, workspace, tab, host, or file is not there |
 | 6 | A dialog is open in the window, or the app is busy |
@@ -72,7 +72,7 @@ Every command accepts:
 | --- | --- |
 | `tab [list]` | Pages, code, reviews, the orchestrator, and Devices tabs with IDs |
 | `tab focus\|close ID` | |
-| `browser open\|reload\|feedback` | See [browser tabs](../crates/herdr-gpui/README.md#browser-tabs) |
+| `browser open\|reload\|feedback` | See [browser tabs](../crates/herdr-vgui/README.md#browser-tabs) |
 | `browser list` | Page tabs only |
 | `browser navigate ID URL` | Load another address in a page tab |
 | `browser back\|forward ID` | |
@@ -138,10 +138,10 @@ Every command accepts:
 Boat's sandbox lifetime uses the existing config commands:
 
 ```sh
-herdr-gpui config set boat.auto_stop never
-herdr-gpui config set boat.auto_stop '"7200"'  # seconds, stored as a string
-herdr-gpui config get boat.auto_stop --json
-herdr-gpui cloud add                         # open Cloud devices, then choose Boat
+herdr-vgui config set boat.auto_stop never
+herdr-vgui config set boat.auto_stop '"7200"'  # seconds, stored as a string
+herdr-vgui config get boat.auto_stop --json
+herdr-vgui cloud add                         # open Cloud devices, then choose Boat
 ```
 
 `never` is the default: billing continues until the sandbox is stopped in Boat.
@@ -152,7 +152,7 @@ most 7200 seconds. The setting applies on create and resume. In Boat settings,
 options and key; forgetting an unresolved request requires confirmation there.
 
 Focus-on-hover between split terminal panes is on by default. Disable it with
-`herdr-gpui config set focus_follows_mouse false`.
+`herdr-vgui config set focus_follows_mouse false`.
 The change applies live; `config get focus_follows_mouse` reads it back.
 
 ### Events
@@ -165,9 +165,9 @@ get only newer events. A cursor from an earlier run of the app gets every
 event the new run has kept, so a restart never hides events.
 
 ```sh
-herdr-gpui events --follow --kind tab_closed
-herdr-gpui wait tab-closed 12 --timeout 600
-herdr-gpui wait window            # also waits for the app to start
+herdr-vgui events --follow --kind tab_closed
+herdr-vgui wait tab-closed 12 --timeout 600
+herdr-vgui wait window            # also waits for the app to start
 ```
 
 ## What stays in the app
@@ -180,7 +180,7 @@ at your checkout, and the user confirms there. Nothing here installs,
 starts, stops, or upgrades Herdr, and `update` never installs the app.
 
 Adding a device has no command either: the Add Device dialog runs it. Its
-setup workspace runs `herdr-gpui __device-setup-attach SOCKET`, an internal
+setup workspace runs `herdr-vgui __device-setup-attach SOCKET`, an internal
 helper that shows the setup the app runs (see the Native Shell README's
 "Local Network access"); it is not a command to call yourself, and the socket
 it names is single use.

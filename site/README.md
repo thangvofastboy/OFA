@@ -34,7 +34,7 @@ npx wrangler@4.144.0 dev --config site/wrangler.jsonc
 | `.assetsignore` | Files in `site/` that are never published |
 
 Every path is relative, so the site works under any prefix, such as
-`/herdr-gpui/` behind a proxy.
+`/herdr-vgui/` behind a proxy.
 
 ## Install commands
 
@@ -65,9 +65,9 @@ keep the unaffiliated notice in the footer.
 
 ## Serving at pen.so
 
-To serve the same site at `https://pen.so/herdr-gpui/`, add this rule to the
+To serve the same site at `https://pen.so/herdr-vgui/`, add this rule to the
 blog's Netlify `_redirects`, which fetches each page from herdrui.dev:
 
 ```text
-/herdr-gpui/*  https://herdrui.dev/:splat  200
+/herdr-vgui/*  https://herdrui.dev/:splat  200
 ```

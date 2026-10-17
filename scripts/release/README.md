@@ -12,7 +12,7 @@ Packaging and `just bundle` require Python 3 and read a versioned identity recor
 embedded in the supplied executable, never the packaging checkout's Git state.
 On Linux, linked-worktree binaries select `assets/icons/herdr-linux-worktree.svg`;
 other builds select `assets/icons/herdr-linux.svg`. Both circular variants are
-installed as `share/icons/hicolor/scalable/apps/herdr-gpui.svg`, so manual archives
+installed as `share/icons/hicolor/scalable/apps/herdr-vgui.svg`, so manual archives
 and distribution packages use the same layout without a pixmaps fallback.
 Regenerate both SVGs with `just icons-linux`; see the
 [icon guide](../../assets/icons/README.md#linux-desktops) for the composition and
@@ -24,7 +24,7 @@ Linux architectures and both macOS slices work on the packaging host. macOS
 inputs must have identical identities (branch and PR included). Missing, malformed,
 or conflicting records fail closed; older binaries must be rebuilt.
 
-`herdr-gpui --build-info` prints three newline-terminated `key=value` lines:
+`herdr-vgui --build-info` prints three newline-terminated `key=value` lines:
 `worktree=0|1`, `branch=...`, and `pr=...`, before any GUI or daemon startup.
 The same record is retained in optimized binaries for packaging. This metadata is
 an identity hint, not a signature or proof of provenance; supply trusted binaries.
@@ -60,7 +60,7 @@ python3 scripts/release/generate-notices.py OUTPUT_DIR/THIRD-PARTY-NOTICES.txt
 bash scripts/release/package-macos.sh VERSION ARM64_BINARY X86_64_BINARY OUTPUT_DIR OUTPUT_DIR/THIRD-PARTY-NOTICES.txt
 bash scripts/release/sign-macos.sh VERSION OUTPUT_DIR/Herdr.app OUTPUT_DIR
 bash scripts/release/package-linux.sh VERSION TARGET BINARY OUTPUT_DIR OUTPUT_DIR/THIRD-PARTY-NOTICES.txt
-bash scripts/release/render-cask.sh VERSION SHA256 > /path/to/rendered/herdr-gpui.rb
+bash scripts/release/render-cask.sh VERSION SHA256 > /path/to/rendered/herdr-vgui.rb
 ```
 
 macOS assembly requires Apple command-line tools. It produces unsigned
@@ -111,7 +111,7 @@ stapled and validated. The DMG contains `Herdr.app` and an `/Applications` symli
 it is signed, separately notarized, stapled, and checked with codesign and
 Gatekeeper before publishing the local output filename:
 `Herdr-VERSION-universal-apple-darwin.dmg`. Any failed operation aborts.
-The signer also emits `herdr-gpui-VERSION-macos-universal.app.tar.gz` using the
+The signer also emits `herdr-vgui-VERSION-macos-universal.app.tar.gz` using the
 updater's bounded USTAR packager. It archives the complete **signed, stapled copy**
 used for the DMG, including signature, ticket, resources and notices, before the
 temporary directory is removed. The caller's unsigned app is never repackaged
@@ -125,7 +125,7 @@ consumer verification cover both. The SBOM unions both Linux, both macOS, and
 the Windows target graphs. No separate per-platform manifest or publication job is used.
 The caller must supply the matching release binary; packaging does not cross-build
 or resolve shared libraries. Output is `Herdr-VERSION-TARGET.tar.gz`, with a
-same-named root containing `bin/herdr-gpui`, a scalable SVG icon, desktop entry, license and
+same-named root containing `bin/herdr-vgui`, a scalable SVG icon, desktop entry, license and
 notice under `share/`. Install that tree into a chosen prefix with its `bin` on
 PATH. Archives are not promised to be bit-for-bit reproducible.
 
@@ -144,14 +144,14 @@ stamped with the release date, and the release host name is kept out of the
 RPM header, so repackaging one release produces identical bytes.
 `scripts/release/smoke-linux-packages.sh VERSION TARGET DIST_DIR` then installs
 each package into digest-pinned Ubuntu 24.04, Debian 13 and Fedora 42 containers,
-plus Arch Linux on x86_64 (no official ARM64 image exists), runs `herdr-gpui --help`,
+plus Arch Linux on x86_64 (no official ARM64 image exists), runs `herdr-vgui --help`,
 fails if `ldd` reports a missing library or a dlopened loader is absent, and removes
 the package again. When packaged dependencies change, update `DEPENDS` in
 `package-linux-distro.py` and rerun the smoke script.
 
-The workflow separately packages `herdr-gpui-VERSION-TARGET-update.tar.gz` with
+The workflow separately packages `herdr-vgui-VERSION-TARGET-update.tar.gz` with
 `scripts/update-manifest.py package-linux`. This bounded USTAR contains exactly
-one regular executable named `herdr-gpui-VERSION-TARGET`, mode 0755; it does not
+one regular executable named `herdr-vgui-VERSION-TARGET`, mode 0755; it does not
 replace or alter the manual archive's desktop/icon/license tree. Both native
 Linux builds and both macOS builds embed `HERDR_UPDATE_PUBLIC_KEY` and the
 validated `HERDR_RELEASE_VERSION` before packaging.
@@ -162,7 +162,7 @@ The experimental Windows targets are `x86_64-pc-windows-msvc` and
 there. `scripts/release/package-windows.py VERSION TARGET BINARY OUTPUT_DIR
 THIRD_PARTY_NOTICES` (standard-library Python, since the runner has no zip tool)
 writes one `Herdr-VERSION-TARGET.zip` per target with a same-named root containing
-`herdr-gpui.exe` and `licenses/` holding the same license and notice files as
+`herdr-vgui.exe` and `licenses/` holding the same license and notice files as
 the Linux tree. Entries carry a fixed timestamp. Both zips are mandatory in the
 asset manifest and receive checksums, Sigstore sidecars and provenance like
 every other asset, but they are not Authenticode-signed and have no updater archive
@@ -200,13 +200,13 @@ See [beta releases and promotion](../../docs/updating.md#beta-releases-and-promo
 
 ## Homebrew
 
-`homebrew/Casks/herdr-gpui.rb` is deliberately a template, not an installable
+`homebrew/Casks/herdr-vgui.rb` is deliberately a template, not an installable
 unverified release. Render with the final stapled DMG's SHA-256 (64 hex digits).
 Rendering is deterministic, normalizes hexadecimal to lowercase, and writes only
 stdout. Do not redirect onto the input template. The rendered cask belongs at
-`Casks/herdr-gpui.rb` in `penso/homebrew-tap`; install as
-`brew install penso/tap/herdr-gpui`. Downloads use repository
-`penso/herdr-gpui`, tag `vVERSION`, and the exact DMG filename above.
+`Casks/herdr-vgui.rb` in `penso/homebrew-tap`; install as
+`brew install penso/tap/herdr-vgui`. Downloads use repository
+`thangvofastboy/herdr-vgui`, tag `vVERSION`, and the exact DMG filename above.
 
 `bash scripts/release/update-homebrew.sh VERSION RENDERED_CASK` publishes that cask
 to the resolved default branch of `penso/homebrew-tap`. Run only after the
@@ -276,7 +276,7 @@ reuse. Neither Cargo.lock nor dependency versions are updated by this command.
 
 All package interfaces require a nonempty report. macOS includes it in
 `Contents/Resources/THIRD-PARTY-NOTICES.txt`; Linux includes it in
-`share/licenses/herdr-gpui/THIRD-PARTY-NOTICES.txt`; Windows includes it in
+`share/licenses/herdr-vgui/THIRD-PARTY-NOTICES.txt`; Windows includes it in
 `licenses/THIRD-PARTY-NOTICES.txt`. Secret-free build jobs generate
 reports before packaging. Each macOS binary artifact carries its report; assembly
 requires the two reports to match byte-for-byte before signing. Local DMG builds
@@ -339,7 +339,7 @@ helper.
 Output is an unsigned assembly at `target/distribution/VERSION/Herdr.app` and the
 signed, notarized
 `Herdr-VERSION-universal-apple-darwin.dmg` and
-`herdr-gpui-VERSION-macos-universal.app.tar.gz` in the same directory when using
+`herdr-vgui-VERSION-macos-universal.app.tar.gz` in the same directory when using
 `sign-macos.sh`. Local packaging does not sign an Ed25519 update manifest or
 publish anything. An existing version
 directory (including a symlink) is refused before building and checked again before

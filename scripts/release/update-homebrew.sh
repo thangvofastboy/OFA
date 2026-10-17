@@ -27,11 +27,11 @@ git -c core.hooksPath=/dev/null clone --depth=1 --single-branch \
     git@github.com:penso/homebrew-tap.git "$temp/tap"
 branch=$(git -C "$temp/tap" symbolic-ref --short HEAD)
 git check-ref-format "refs/heads/$branch"
-[[ ! -L $temp/tap/Casks && ! -L $temp/tap/Casks/herdr-gpui.rb ]] || fail 'Refusing symlink cask path'
-[[ ! -e $temp/tap/Casks/herdr-gpui.rb || -f $temp/tap/Casks/herdr-gpui.rb ]] || fail 'Cask path is not a regular file'
-if [[ -f $temp/tap/Casks/herdr-gpui.rb ]]; then
+[[ ! -L $temp/tap/Casks && ! -L $temp/tap/Casks/herdr-vgui.rb ]] || fail 'Refusing symlink cask path'
+[[ ! -e $temp/tap/Casks/herdr-vgui.rb || -f $temp/tap/Casks/herdr-vgui.rb ]] || fail 'Cask path is not a regular file'
+if [[ -f $temp/tap/Casks/herdr-vgui.rb ]]; then
     # Parse only a single literal version declaration; never evaluate tap Ruby.
-    declaration=$(grep -E '^[[:blank:]]*version([[:blank:]]|$)' "$temp/tap/Casks/herdr-gpui.rb") || fail 'Missing existing cask version'
+    declaration=$(grep -E '^[[:blank:]]*version([[:blank:]]|$)' "$temp/tap/Casks/herdr-vgui.rb") || fail 'Missing existing cask version'
     [[ $declaration =~ ^[[:blank:]]*version[[:blank:]]+\"([0-9.]+)\"[[:blank:]]*$ ]] || fail 'Malformed existing cask version'
     current_version=${BASH_REMATCH[1]}
     if [[ $current_version =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
@@ -52,15 +52,15 @@ if [[ -f $temp/tap/Casks/herdr-gpui.rb ]]; then
             [[ $next == "$current" ]] || break
         done
         if [[ $1 == "$current_version" ]]; then
-            cmp -s -- "$2" "$temp/tap/Casks/herdr-gpui.rb" || fail 'Same cask version has different content; publish a new version'
+            cmp -s -- "$2" "$temp/tap/Casks/herdr-vgui.rb" || fail 'Same cask version has different content; publish a new version'
             printf '%s\n' 'Homebrew cask is already up to date'
             exit 0
         fi
     fi
 fi
 mkdir -p "$temp/tap/Casks"
-cp -- "$2" "$temp/tap/Casks/herdr-gpui.rb"
-git -C "$temp/tap" add -- Casks/herdr-gpui.rb
+cp -- "$2" "$temp/tap/Casks/herdr-vgui.rb"
+git -C "$temp/tap" add -- Casks/herdr-vgui.rb
 if git -C "$temp/tap" diff --cached --quiet --exit-code; then
     printf '%s\n' 'Homebrew cask is already up to date'
     exit 0
@@ -68,9 +68,9 @@ else
     status=$?
     [[ $status == 1 ]] || exit "$status"
 fi
-export GIT_AUTHOR_NAME='Herdr UI release'
+export GIT_AUTHOR_NAME='herdr-vgui release'
 export GIT_AUTHOR_EMAIL='41898282+github-actions[bot]@users.noreply.github.com'
 export GIT_COMMITTER_NAME="$GIT_AUTHOR_NAME" GIT_COMMITTER_EMAIL="$GIT_AUTHOR_EMAIL"
 git -C "$temp/tap" -c core.hooksPath=/dev/null -c commit.gpgSign=false \
-    commit -m "chore: release herdr-gpui $1"
+    commit -m "chore: release herdr-vgui $1"
 git -C "$temp/tap" -c core.hooksPath=/dev/null push origin "HEAD:refs/heads/$branch"

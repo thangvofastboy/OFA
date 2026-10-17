@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=herdr-vgui
+Comment=Native client for an existing local Herdr daemon
+Exec=herdr-vgui
+Icon=herdr-vgui
+Terminal=false
+Categories=Development;
+StartupWMClass=io.github.thangvofastboy.herdr-vgui

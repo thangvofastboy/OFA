@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="-24 -96 1128 1128" role="img" aria-labelledby="title desc">
-  <title id="title">Herdr UI with a notification badge</title>
+  <title id="title">herdr-vgui with a notification badge</title>
   <desc id="desc">Herdr's original ram and terminal prompt on a simple ivory tile, with a red badge showing one unread notification.</desc>
   <metadata>Ram path adapted from https://github.com/herdrdev/herdr/blob/HEAD/assets/logo.svg. Upstream project license: Apache-2.0. Preserve upstream attribution and applicable notices when distributing.</metadata>
   <defs>

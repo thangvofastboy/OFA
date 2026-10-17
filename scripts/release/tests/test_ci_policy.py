@@ -46,13 +46,13 @@ def condition_matches(job, context):
 class CiPolicy(unittest.TestCase):
     def context(self, **overrides):
         return {
-            "github.repository": "penso/herdr-gpui",
+            "github.repository": "thangvofastboy/herdr-vgui",
             "github.event_name": "pull_request",
             "github.ref": "refs/pull/456/merge",
             "github.actor": "larry0x",
             "github.triggering_actor": "larry0x",
             "github.event.pull_request.user.login": "larry0x",
-            "github.event.pull_request.head.repo.full_name": "larry0x/herdr-gpui",
+            "github.event.pull_request.head.repo.full_name": "larry0x/herdr-vgui",
             "needs.commits.outputs.code": "true",
             **overrides,
         }
@@ -60,7 +60,7 @@ class CiPolicy(unittest.TestCase):
     def test_fork_pr_can_run_after_github_approval_or_owner_rerun(self):
         # Approval does not rewrite actor/author/source repo. An owner rerun
         # changes triggering_actor only; neither case may skip the PR checks.
-        for actor in ("larry0x", "penso"):
+        for actor in ("larry0x", "thangvofastboy"):
             context = self.context(**{"github.triggering_actor": actor})
             for job in PR_JOBS:
                 with self.subTest(actor=actor, job=job):
@@ -69,9 +69,9 @@ class CiPolicy(unittest.TestCase):
 
     def test_owner_pr_still_runs_checks_but_not_release_build(self):
         context = self.context(**{
-            "github.actor": "penso", "github.triggering_actor": "penso",
-            "github.event.pull_request.user.login": "penso",
-            "github.event.pull_request.head.repo.full_name": "penso/herdr-gpui",
+            "github.actor": "thangvofastboy", "github.triggering_actor": "thangvofastboy",
+            "github.event.pull_request.user.login": "thangvofastboy",
+            "github.event.pull_request.head.repo.full_name": "thangvofastboy/herdr-vgui",
         })
         for job in PR_JOBS:
             self.assertTrue(condition_matches(job, context), job)
@@ -81,13 +81,13 @@ class CiPolicy(unittest.TestCase):
         for event, ref, actor, triggering_actor in itertools.product(
                 ("push", "workflow_dispatch", "pull_request_target", "workflow_run"),
                 ("refs/heads/main", "refs/heads/topic", "refs/tags/v1"),
-                ("penso", "larry0x"), ("penso", "larry0x")):
+                ("thangvofastboy", "larry0x"), ("thangvofastboy", "larry0x")):
             context = self.context(**{
                 "github.event_name": event, "github.ref": ref,
                 "github.actor": actor, "github.triggering_actor": triggering_actor,
             })
             allowed = (event in ("push", "workflow_dispatch") and ref == "refs/heads/main"
-                       and actor == "penso" and triggering_actor == "penso")
+                       and actor == "thangvofastboy" and triggering_actor == "thangvofastboy")
             for job in JOBS:
                 with self.subTest(job=job, context=context):
                     self.assertEqual(condition_matches(job, context), allowed)
@@ -95,9 +95,9 @@ class CiPolicy(unittest.TestCase):
     def test_other_repositories_cannot_run_jobs(self):
         for event in ("pull_request", "push", "workflow_dispatch"):
             context = self.context(**{
-                "github.repository": "larry0x/herdr-gpui", "github.event_name": event,
-                "github.ref": "refs/heads/main", "github.actor": "penso",
-                "github.triggering_actor": "penso",
+                "github.repository": "larry0x/herdr-vgui", "github.event_name": event,
+                "github.ref": "refs/heads/main", "github.actor": "thangvofastboy",
+                "github.triggering_actor": "thangvofastboy",
             })
             for job in JOBS:
                 self.assertFalse(condition_matches(job, context), (job, event))
