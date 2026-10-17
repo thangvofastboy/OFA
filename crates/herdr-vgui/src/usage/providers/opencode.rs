@@ -12,6 +12,7 @@
 //! regular expressions. OpenCode keeps no local sign-in for its web console,
 //! and its local SQLite history (`opencode.db`) is not read. The helpers here
 //! are shared with [`super::opencodego`].
+use crate::i18n::{tr, trk};
 
 use crate::{
     Error, Result,
@@ -51,17 +52,19 @@ static META: Meta = Meta::new("opencode", "OpenCode")
         Setting::new(
             "cookie",
             &[],
-            "Your opencode.ai session. Sign in at https://opencode.ai/auth, open Developer \
+            trk(
+                "Your opencode.ai session. Sign in at https://opencode.ai/auth, open Developer \
              Tools > Application > Cookies > https://opencode.ai, and copy the auth and \
              __Host-console_session cookies (either one alone also works). Paste them as \
              \"auth=value; __Host-console_session=value\".",
+            ),
         ),
         Setting::new(
             "workspace_id",
             &["CODEXBAR_OPENCODE_WORKSPACE_ID"],
-            "Optional. The workspace to read, as a wrk_... ID or the \
+            trk("Optional. The workspace to read, as a wrk_... ID or the \
              https://opencode.ai/workspace/... URL of its dashboard. Defaults to the first \
-             workspace of the account.",
+             workspace of the account."),
         ),
     ]);
 
@@ -456,22 +459,27 @@ pub(crate) fn parse_billing(text: &str) -> Option<Report> {
     let usd = || Unit::Currency("USD".into());
     let mut balances = Vec::new();
     if let Some(balance) = balance {
-        balances.push(Balance::new("Zen balance", balance / MICRO_CENTS, usd()));
+        balances.push(Balance::new(
+            tr("Zen balance"),
+            balance / MICRO_CENTS,
+            usd(),
+        ));
     }
     if let Some(limit) = limit.filter(|limit| *limit > 0.) {
-        balances
-            .push(Balance::new("Monthly limit left", (limit - spent).max(0.), usd()).out_of(limit));
+        balances.push(
+            Balance::new(tr("Monthly limit left"), (limit - spent).max(0.), usd()).out_of(limit),
+        );
     }
     let account = Account {
         email: None,
-        plan: Some("Pay as you go".into()),
+        plan: Some(tr("Pay as you go").into()),
     };
     Some(
         Report::new(Provider(&Opencode), account, Vec::new())
             .with_balances(balances)
             .with_sections([Section::Facts {
-                title: "This month".into(),
-                facts: vec![("Spent".into(), format!("${spent:.2}"))],
+                title: tr("This month").into(),
+                facts: vec![(tr("Spent").into(), format!("${spent:.2}"))],
             }]),
     )
 }

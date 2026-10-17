@@ -11,6 +11,7 @@ mod theme;
 mod window;
 
 use super::{SettingsWindow, inputs::DropdownField, ui};
+use crate::i18n::{tr, trk};
 pub(super) use fonts::size_control;
 use gpui::{prelude::*, *};
 pub(super) use sidebar::Spacing;
@@ -20,14 +21,14 @@ pub(super) use window::padding_ids;
 pub(in crate::settings_window) use configuration::open_path;
 
 pub(in crate::settings_window) const SHARED_READ_ONLY: &str =
-    "Shared Herdr settings are read-only on this platform.";
-const SHARED_UNAVAILABLE: &str = "Shared settings are unavailable. Reload to retry.";
+    trk("Shared Herdr settings are read-only on this platform.");
+const SHARED_UNAVAILABLE: &str = trk("Shared settings are unavailable. Reload to retry.");
 
 /// The text on an override dropdown: the local choice, or what Herdr says.
 pub(super) fn override_label(shared_value: &str, local: Option<&str>) -> String {
     match local {
         Some(choice) => choice.to_owned(),
-        None => format!("Use Herdr setting \u{b7} {shared_value}"),
+        None => format!("{}{shared_value}", tr("Use Herdr setting \u{b7} ")),
     }
 }
 
@@ -44,9 +45,9 @@ impl SettingsWindow {
     /// Why rows that edit Herdr's shared file are disabled, if they are.
     pub(in crate::settings_window) fn shared_gate(&self) -> Option<&'static str> {
         if !cfg!(unix) {
-            Some(SHARED_READ_ONLY)
+            Some(tr(SHARED_READ_ONLY))
         } else if self.shared.is_none() {
-            Some(SHARED_UNAVAILABLE)
+            Some(tr(SHARED_UNAVAILABLE))
         } else {
             None
         }
@@ -57,14 +58,18 @@ impl SettingsWindow {
     fn override_dropdown(
         &self,
         field: DropdownField,
-        shared_value: &str,
-        choices: &[&str],
+        shared_value: &'static str,
+        choices: &[&'static str],
         local: Option<usize>,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
-        let label = override_label(shared_value, local.and_then(|i| choices.get(i).copied()));
+        let shared_value = tr(shared_value);
+        let label = override_label(
+            shared_value,
+            local.and_then(|i| choices.get(i).copied().map(tr)),
+        );
         let options: Vec<SharedString> = std::iter::once(override_label(shared_value, None))
-            .chain(choices.iter().map(|choice| (*choice).to_owned()))
+            .chain(choices.iter().map(|choice| tr(choice).to_owned()))
             .map(SharedString::from)
             .collect();
         let selected = local.map_or(0, |index| index + 1);
@@ -110,26 +115,26 @@ fn on_value<T: 'static>(
 pub(super) const CLIPBOARD_POSITIONS: [(crate::config::ClipboardToastPosition, &str); 6] = {
     use crate::config::ClipboardToastPosition as P;
     [
-        (P::TopLeft, "Top left"),
-        (P::TopCenter, "Top center"),
-        (P::TopRight, "Top right"),
-        (P::BottomLeft, "Bottom left"),
-        (P::BottomCenter, "Bottom center"),
-        (P::BottomRight, "Bottom right"),
+        (P::TopLeft, trk("Top left")),
+        (P::TopCenter, trk("Top center")),
+        (P::TopRight, trk("Top right")),
+        (P::BottomLeft, trk("Bottom left")),
+        (P::BottomCenter, trk("Bottom center")),
+        (P::BottomRight, trk("Bottom right")),
     ]
 };
 
 pub(super) const TOAST_POSITIONS: [(herdr_client::protocol::ToastHerdrPosition, &str); 4] = {
     use herdr_client::protocol::ToastHerdrPosition as P;
     [
-        (P::TopLeft, "Top left"),
-        (P::TopRight, "Top right"),
-        (P::BottomLeft, "Bottom left"),
-        (P::BottomRight, "Bottom right"),
+        (P::TopLeft, trk("Top left")),
+        (P::TopRight, trk("Top right")),
+        (P::BottomLeft, trk("Bottom left")),
+        (P::BottomRight, trk("Bottom right")),
     ]
 };
 
 /// "On" or "Off" for a boolean override dropdown.
 pub(super) fn on_off(value: bool) -> &'static str {
-    if value { "On" } else { "Off" }
+    if value { trk("On") } else { trk("Off") }
 }

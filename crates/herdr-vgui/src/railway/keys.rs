@@ -159,7 +159,9 @@ fn private_directory(path: &Path) -> io::Result<()> {
 }
 
 /// The rule for key names, stated once for the UI and the backend alike.
-pub(crate) const NAME_RULE: &str = "Use 1 to 64 letters, digits, dots, underscores or hyphens, not starting with a dot or hyphen and not ending in .pub.";
+pub(crate) const NAME_RULE: &str = crate::i18n::trk(
+    "Use 1 to 64 letters, digits, dots, underscores or hyphens, not starting with a dot or hyphen and not ending in .pub.",
+);
 
 /// A key name that is one safe file name: no separators, traversal, hidden or
 /// option-like names, and nothing that collides with a public key's name.

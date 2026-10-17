@@ -1,6 +1,7 @@
 //! A usable terminal connection can still fail the local Git trust checks.
 //! Keep that diagnosis separate from transport failure until the UI presents it.
 use super::UntrustedEndpoint;
+use crate::i18n::{tr, trf};
 use std::path::PathBuf;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -19,7 +20,7 @@ impl LocalPeerWarning {
         crate::notifications::Notice::local_feedback_multiline(
             SemanticNotification {
                 kind: SemanticNotificationKind::NeedsAttention,
-                title: "Local Git and PR details unavailable".into(),
+                title: tr("Local Git and PR details unavailable").into(),
                 body: Some(self.body()),
                 sound: None,
                 agent: None,
@@ -41,8 +42,8 @@ impl LocalPeerWarning {
         let advice = match self.reason {
             DirectoryPermissions | SocketPermissions => {
                 let (mode, access) = match self.reason {
-                    DirectoryPermissions => ("o-w", "world-write"),
-                    _ => ("go-w", "group/other write"),
+                    DirectoryPermissions => ("o-w", tr("world-write")),
+                    _ => ("go-w", tr("group/other write")),
                 };
                 // Do not turn a lossy, sanitized, or truncated path into a command.
                 let command = path
@@ -54,16 +55,21 @@ impl LocalPeerWarning {
                     .filter(|quoted| quoted.len() <= 200);
                 match command {
                     Some(path) => format!(
-                        "Check ownership and remove {access} access, then reconnect the GUI.\nchmod -- {mode} {path}"
+                        "{}\nchmod -- {mode} {path}",
+                        trf(
+                            "Check ownership and remove {} access, then reconnect the GUI.",
+                            &[&access]
+                        )
                     ),
-                    None => format!(
-                        "Make it owned by your user, remove {access} access, then reconnect the GUI."
+                    None => trf(
+                        "Make it owned by your user, remove {} access, then reconnect the GUI.",
+                        &[&access],
                     ),
                 }
             }
-            PeerUser => "Run the local daemon as your user, then reconnect the GUI.".into(),
+            PeerUser => tr("Run the local daemon as your user, then reconnect the GUI.").into(),
             NotSocket | OtherSocket => {
-                "Connect to the standard local session to enable Git and PR details.".into()
+                tr("Connect to the standard local session to enable Git and PR details.").into()
             }
         };
         format!("{} {advice}", self.reason)

@@ -2,6 +2,7 @@
 //! totals, and the device table, all from state the tick prepared.
 
 use super::{Device, Link, Tally, chart, table};
+use crate::i18n::{tr, trf, trk};
 use crate::{
     HerdrWindow,
     browser::{Slot, Tab},
@@ -97,10 +98,10 @@ impl Look<'_> {
             .gap_3()
             .text_size(self.small())
             .text_color(rgb(self.theme.subtext()))
-            .child(item(AgentStatus::Working, "Working"))
-            .child(item(AgentStatus::Blocked, "Blocked"))
-            .child(item(AgentStatus::Done, "Done"))
-            .child(item(AgentStatus::Idle, "Idle"))
+            .child(item(AgentStatus::Working, tr("Working")))
+            .child(item(AgentStatus::Blocked, tr("Blocked")))
+            .child(item(AgentStatus::Done, tr("Done")))
+            .child(item(AgentStatus::Idle, tr("Idle")))
     }
 }
 
@@ -201,7 +202,7 @@ impl HerdrWindow {
                                             .flex_wrap()
                                             .items_center()
                                             .gap_3()
-                                            .child(look.title("Devices", shown.len()))
+                                            .child(look.title(tr("Devices"), shown.len()))
                                             .child(div().flex_1())
                                             .child(look.legend()),
                                     )
@@ -230,8 +231,9 @@ impl HerdrWindow {
         let theme = look.theme;
         let agents = Tally::sum(devices).total();
         let unavailable = self.device_setup_unavailable();
-        let noun =
-            |n: usize, one: &str, many: &str| format!("{n} {}", if n == 1 { one } else { many });
+        let noun = |n: usize, one: &'static str, many: &'static str| {
+            trf(if n == 1 { one } else { many }, &[&n])
+        };
         div()
             .flex()
             .flex_wrap()
@@ -248,12 +250,12 @@ impl HerdrWindow {
                         div()
                             .text_size(px(look.ui.size + 7.))
                             .font_weight(FontWeight::SEMIBOLD)
-                            .child("Devices overview"),
+                            .child(tr("Devices overview")),
                     )
                     .child(div().text_color(rgb(theme.subtext())).child(format!(
                         "{} · {}",
-                        noun(devices.len(), "device", "devices"),
-                        noun(agents, "agent", "agents")
+                        noun(devices.len(), trk("{} device"), trk("{} devices")),
+                        noun(agents, trk("{} agent"), trk("{} agents"))
                     ))),
             )
             // The field gives way before the button wraps under the title.
@@ -274,7 +276,7 @@ impl HerdrWindow {
                     .rounded(px(corners::CONTROL))
                     .bg(rgb(theme.primary()))
                     .text_color(rgb(theme.text_on(theme.primary())))
-                    .child("Add Device")
+                    .child(tr("Add Device"))
                     .when_some(unavailable, |button, reason| {
                         let (foreground, surface) = (theme.foreground, theme.surface);
                         button.opacity(0.5).tooltip(move |_, cx| {
@@ -312,30 +314,30 @@ fn totals(look: &Look, devices: &[Device]) -> Div {
         .count();
     let cells: [(&str, String, String, Option<AgentStatus>); 4] = [
         (
-            "Working",
+            tr("Working"),
             tally.working.to_string(),
-            format!("of {} agents", tally.total()),
+            trf("of {} agents", &[&tally.total()]),
             Some(AgentStatus::Working),
         ),
         (
-            "Blocked",
+            tr("Blocked"),
             tally.blocked.to_string(),
-            "waiting for you".into(),
+            tr("waiting for you").into(),
             Some(AgentStatus::Blocked),
         ),
         (
-            "Idle or done",
+            tr("Idle or done"),
             (tally.idle + tally.done).to_string(),
-            "ready for work".into(),
+            tr("ready for work").into(),
             Some(AgentStatus::Idle),
         ),
         (
-            "Devices online",
+            tr("Devices online"),
             format!("{online}/{}", devices.len()),
             if unreachable == 0 {
-                "all reachable".into()
+                tr("all reachable").into()
             } else {
-                format!("{unreachable} not connected")
+                trf("{} not connected", &[&unreachable])
             },
             None,
         ),

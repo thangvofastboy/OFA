@@ -466,7 +466,10 @@ impl HerdrWindow {
             }
             Err(error) => {
                 self.show_flash(
-                    crate::window::Flash::warning(format!("The editor did not open: {error}")),
+                    crate::window::Flash::warning(crate::i18n::trf(
+                        "The editor did not open: {}",
+                        &[&error],
+                    )),
                     cx,
                 );
             }

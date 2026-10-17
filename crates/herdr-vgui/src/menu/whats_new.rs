@@ -2,6 +2,7 @@
 //! daemon the notes were read, so its other clients agree. An install command
 //! is shown for the user to review and run; nothing here runs it.
 use super::Page;
+use crate::i18n::{tr, trf};
 use crate::{HerdrWindow, fonts::StyledFont, notifications::safe_text};
 use gpui::{prelude::*, *};
 use herdr_client::Method;
@@ -14,9 +15,9 @@ impl HerdrWindow {
     pub(super) fn release_notes_item(&self) -> Option<&'static str> {
         let snapshot = self.live.snapshot.as_deref()?;
         if snapshot.update_available.is_some() {
-            Some("update ready")
+            Some(crate::i18n::trk("update ready"))
         } else if snapshot.release_notes.is_some() {
-            Some("what's new")
+            Some(crate::i18n::trk("what's new"))
         } else {
             None
         }
@@ -28,11 +29,9 @@ impl HerdrWindow {
         let update = snapshot.and_then(|s| s.update_available.as_deref());
         let notes = snapshot.and_then(|s| s.release_notes.as_ref());
         let title = match (update, notes) {
-            (Some(version), _) => format!("Update ready: Herdr {}", safe_text(version, 64)),
-            (None, Some(notes)) => {
-                format!("What's new in Herdr {}", safe_text(&notes.version, 64))
-            }
-            (None, None) => "Release notes are unavailable".into(),
+            (Some(version), _) => trf("Update ready: Herdr {}", &[&safe_text(version, 64)]),
+            (None, Some(notes)) => trf("What's new in Herdr {}", &[&safe_text(&notes.version, 64)]),
+            (None, None) => tr("Release notes are unavailable").into(),
         };
         let mut sheet = div()
             .debug_selector(|| "release-notes".into())
@@ -53,7 +52,7 @@ impl HerdrWindow {
                 .child(
                     div()
                         .p(px(8.))
-                        .child("Suggested command (review and run yourself):"),
+                        .child(tr("Suggested command (review and run yourself):")),
                 )
                 .child(
                     div()
@@ -64,7 +63,7 @@ impl HerdrWindow {
                         .bg(rgb(theme.active))
                         .text_font(&self.config.terminal)
                         .child(command.map_or_else(
-                            || "No install command provided by daemon.".into(),
+                            || tr("No install command provided by daemon.").into(),
                             |command| safe_text(command, MAX_COMMAND),
                         )),
                 )
@@ -72,16 +71,16 @@ impl HerdrWindow {
                     div()
                         .p(px(8.))
                         .text_color(rgb(theme.subtext()))
-                        .child("Nothing is installed or executed by this panel."),
+                        .child(tr("Nothing is installed or executed by this panel.")),
                 );
         }
         if let Some(notes) = notes {
             let lines = self.daemon_text.release_notes.lines(&notes.body);
             sheet = sheet
                 .when(update.is_some(), |sheet| {
-                    sheet.child(div().p(px(8.)).text_color(rgb(theme.muted)).child(format!(
+                    sheet.child(div().p(px(8.)).text_color(rgb(theme.muted)).child(trf(
                         "Release notes for {}",
-                        safe_text(&notes.version, 64)
+                        &[&safe_text(&notes.version, 64)],
                     )))
                 })
                 .child(
@@ -106,7 +105,7 @@ impl HerdrWindow {
                 .debug_selector(|| "release-notes-close".into())
                 .p(px(8.))
                 .cursor_pointer()
-                .child("Close")
+                .child(tr("Close"))
                 .on_click(cx.listener(|this, _, window, cx| {
                     cx.stop_propagation();
                     this.dismiss_menu(window, cx);
@@ -136,7 +135,7 @@ impl HerdrWindow {
             Method::ReleaseNotesDismiss,
             serde_json::json!({ "version": notes.version }),
         ) {
-            self.local_error = Some(format!("Release notes: {error}"));
+            self.local_error = Some(trf("Release notes: {}", &[&error]));
         }
     }
 }

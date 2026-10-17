@@ -1,3 +1,4 @@
+use crate::i18n::{tr, trf};
 use crate::{
     APP_VERSION, HerdrWindow,
     menu::Page,
@@ -64,7 +65,11 @@ fn release_notes_section(
         // own minimum: a smaller section would let them draw over what follows.
         .min_h(px(font.line_height() * (1. + min_lines) + 4.))
         .gap(px(4.))
-        .child(div().font_weight(FontWeight::SEMIBOLD).child("What's new"))
+        .child(
+            div()
+                .font_weight(FontWeight::SEMIBOLD)
+                .child(tr("What's new")),
+        )
         .child(
             div()
                 .relative()
@@ -190,44 +195,48 @@ impl HerdrWindow {
         let accent = crate::menu::accent(theme);
         let state = self.update_preview.as_ref().unwrap_or(self.updater.state());
         let (message, action) = match state {
-            State::Disabled(reason) => (format!("In-app updates unavailable: {reason}"), None),
+            State::Disabled(reason) => (trf("In-app updates unavailable: {}", &[reason]), None),
             State::Idle => (
-                "Check GitHub for a new app release.".into(),
+                tr("Check GitHub for a new app release.").into(),
                 Some(UpdateAction::Check),
             ),
-            State::Checking => ("Checking for updates...".into(), Some(UpdateAction::Cancel)),
+            State::Checking => (tr("Checking for updates...").into(), Some(UpdateAction::Cancel)),
             State::Current => (
-                "You are running the latest available release.".into(),
+                tr("You are running the latest available release.").into(),
                 Some(UpdateAction::Check),
             ),
             State::Available { .. } => (
-                "A new app release is available.".into(),
+                tr("A new app release is available.").into(),
                 Some(UpdateAction::Download),
             ),
             State::Downloading { received, total } => (
                 if *total == 0 {
-                    format!("Downloading: {received} bytes received (size unknown)")
+                    trf("Downloading: {} bytes received (size unknown)", &[received])
                 } else if received >= total {
-                    "Download complete. Verifying the update...".into()
+                    tr("Download complete. Verifying the update...").into()
                 } else {
-                    format!(
-                        "Downloading: {received} / {total} bytes ({:.0}%)",
-                        (*received as f64 / *total as f64 * 100.).min(100.)
+                    trf(
+                        "Downloading: {} / {} bytes ({}%)",
+                        &[
+                            received,
+                            total,
+                            &format!("{:.0}", (*received as f64 / *total as f64 * 100.).min(100.)),
+                        ],
                     )
                 },
                 Some(UpdateAction::Cancel),
             ),
             State::Ready { .. } => (
-                "Download verified. Install when you are ready; system packages may ask for administrator authentication.".into(),
+                tr("Download verified. Install when you are ready; system packages may ask for administrator authentication.").into(),
                 Some(UpdateAction::Install),
             ),
             State::Installing => (
-                "Preparing installation and restart. Herdr will quit when the update is ready."
+                tr("Preparing installation and restart. Herdr will quit when the update is ready.")
                     .into(),
                 Some(UpdateAction::Cancel),
             ),
             State::Homebrew { .. } => (
-                "A new app release is available. Homebrew will install it, refreshing its package metadata if needed.".into(),
+                tr("A new app release is available. Homebrew will install it, refreshing its package metadata if needed.").into(),
                 Some(UpdateAction::Upgrade),
             ),
             State::Upgrading { detail } => (
@@ -236,15 +245,15 @@ impl HerdrWindow {
                 None,
             ),
             State::Restart { version } => (
-                format!("Installed {version}. Restart to finish; your daemon and terminal sessions stay running."),
+                trf("Installed {}. Restart to finish; your daemon and terminal sessions stay running.", &[version]),
                 Some(UpdateAction::Restart),
             ),
-            State::Restarting => ("Starting the updated app...".into(), None),
+            State::Restarting => (tr("Starting the updated app...").into(), None),
             State::Cancelling => (
-                "Cancelling update... Waiting for current I/O to finish or time out.".into(),
+                tr("Cancelling update... Waiting for current I/O to finish or time out.").into(),
                 None,
             ),
-            State::Error(error) => (format!("Update failed: {error}"), Some(UpdateAction::Check)),
+            State::Error(error) => (trf("Update failed: {}", &[error]), Some(UpdateAction::Check)),
         };
         let latest = match state {
             State::Available { version, .. }
@@ -252,7 +261,7 @@ impl HerdrWindow {
             | State::Homebrew { version, .. }
             | State::Restart { version } => version.as_str(),
             State::Current => APP_VERSION,
-            _ => self.updater.latest_version().unwrap_or("Not yet known"),
+            _ => self.updater.latest_version().unwrap_or(tr("Not yet known")),
         };
         // Notes are shown while an update is on offer, not once it is under way.
         let notes = match state {
@@ -301,9 +310,9 @@ impl HerdrWindow {
                                 div()
                                     .text_size(px(font.size * 1.35))
                                     .font_weight(FontWeight::SEMIBOLD)
-                                    .child("App Updates"),
+                                    .child(tr("App Updates")),
                             )
-                            .child(div().text_color(rgb(theme.muted)).child("Updates from GitHub")),
+                            .child(div().text_color(rgb(theme.muted)).child(tr("Updates from GitHub"))),
                     )
                     .child(
                         div()
@@ -316,7 +325,7 @@ impl HerdrWindow {
                             .rounded(px(crate::config::corners::CONTROL))
                             .text_color(rgb(theme.muted))
                             .hover(|s| s.bg(rgb(theme.active)).text_color(rgb(theme.foreground)))
-                            .child("Close")
+                            .child(tr("Close"))
                             .on_click(cx.listener(|this, _, window, cx| {
                                 cx.stop_propagation();
                                 this.dismiss_menu(window, cx);
@@ -339,8 +348,8 @@ impl HerdrWindow {
                             .flex_col()
                             .gap(px(8.))
                             .children([
-                                ("Current version", APP_VERSION, "app-update-current-version"),
-                                ("Latest version", latest, "app-update-latest-version"),
+                                (tr("Current version"), APP_VERSION, "app-update-current-version"),
+                                (tr("Latest version"), latest, "app-update-latest-version"),
                             ].into_iter().map(|(label, value, selector)| {
                                 div()
                                     .flex()
@@ -365,7 +374,7 @@ impl HerdrWindow {
                     })
                     .children(update_progress(state, accent.into(), rgb(theme.active).into()))
                     .child(div().text_color(rgb(theme.subtext())).child(
-                        "Downloads are verified before installation. Your daemon and terminal sessions stay running.",
+                        tr("Downloads are verified before installation. Your daemon and terminal sessions stay running."),
                     ))
                     .when(self.update_preview.is_some(), |body| {
                         body.child(
@@ -374,9 +383,9 @@ impl HerdrWindow {
                                 .p(px(12.))
                                 .rounded(px(crate::config::corners::CONTROL))
                                 .bg(rgb(theme.background))
-                                .child(div().font_weight(FontWeight::SEMIBOLD).child("QA preview"))
+                                .child(div().font_weight(FontWeight::SEMIBOLD).child(tr("QA preview")))
                                 .child(div().pt(px(4.)).text_color(rgb(theme.subtext())).child(
-                                    "Synthetic update state only. No network or installation is performed. Close or Escape dismisses this preview.",
+                                    tr("Synthetic update state only. No network or installation is performed. Close or Escape dismisses this preview."),
                                 )),
                         )
                     }),
@@ -397,7 +406,7 @@ impl HerdrWindow {
                     .cursor_pointer()
                     .text_color(rgb(theme.muted))
                     .hover(|s| s.bg(rgb(theme.active)).text_color(rgb(theme.foreground)))
-                    .child("Manual Releases")
+                    .child(tr("Manual Releases"))
                     .on_click(|_, _, cx| {
                         cx.stop_propagation();
                         cx.open_url(crate::updater::RELEASES_PAGE);
@@ -414,7 +423,7 @@ impl HerdrWindow {
                         .cursor_pointer()
                         .text_color(rgb(theme.muted))
                         .hover(|s| s.bg(rgb(theme.active)).text_color(rgb(theme.foreground)))
-                        .child("Release Notes")
+                        .child(tr("Release Notes"))
                         .on_click(move |_, _, cx| {
                             cx.stop_propagation();
                             cx.open_url(&url);
@@ -423,13 +432,13 @@ impl HerdrWindow {
             });
         if let Some(action) = action {
             let label = match action {
-                UpdateAction::Check if matches!(state, State::Error(_)) => "Retry",
-                UpdateAction::Check => "Check for Updates",
-                UpdateAction::Download => "Download",
-                UpdateAction::Install => "Install Update",
-                UpdateAction::Upgrade => "Update with Homebrew",
-                UpdateAction::Restart => "Restart",
-                UpdateAction::Cancel => "Cancel",
+                UpdateAction::Check if matches!(state, State::Error(_)) => tr("Retry"),
+                UpdateAction::Check => tr("Check for Updates"),
+                UpdateAction::Download => tr("Download"),
+                UpdateAction::Install => tr("Install Update"),
+                UpdateAction::Upgrade => tr("Update with Homebrew"),
+                UpdateAction::Restart => tr("Restart"),
+                UpdateAction::Cancel => tr("Cancel"),
             };
             buttons = buttons.child(
                 div()

@@ -78,7 +78,7 @@ pub(in crate::settings_window) fn dropdown(
     let on_dismiss = Rc::new(on_dismiss);
     let dismiss_button = on_dismiss.clone();
     let dismiss_list = on_dismiss;
-    let prefix = "Use Herdr setting · ";
+    let prefix = crate::i18n::tr("Use Herdr setting · ");
     let label_el = match label.strip_prefix(prefix).filter(|_| shared_prefix) {
         Some(rest) => div()
             .flex()

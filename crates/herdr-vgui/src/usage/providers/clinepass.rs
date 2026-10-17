@@ -3,6 +3,7 @@
 //! The endpoint reports five-hour, weekly, and monthly limits only; Cline's
 //! pay-as-you-go balance is a separate API that CodexBar does not read.
 //! Neither Cline nor CodexBar keeps a local sign-in that holds this key.
+use crate::i18n::trk;
 
 use crate::{
     Result,
@@ -24,8 +25,10 @@ static META: Meta = Meta::new("clinepass", "ClinePass")
     .settings(&[Setting::new(
         "api_key",
         &["CLINE_API_KEY", "CLINEPASS_API_KEY"],
-        "A Cline API key for the account with the ClinePass subscription. Create one at \
+        trk(
+            "A Cline API key for the account with the ClinePass subscription. Create one at \
          https://app.cline.bot under Settings > API Keys.",
+        ),
     )]);
 
 impl Service for Clinepass {

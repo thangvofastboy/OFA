@@ -3,6 +3,7 @@
 //! length-bounded before they can reach a label or a daemon request.
 
 use super::Origin;
+use crate::i18n::{tr, trk};
 use crate::{Error, pull_request::clean};
 use serde_json::Value;
 
@@ -20,14 +21,14 @@ impl Kind {
     pub(crate) fn tab_label(self) -> &'static str {
         match self {
             Self::PullRequest => "PR",
-            Self::Issue => "issues",
+            Self::Issue => trk("issues"),
         }
     }
 
     pub(crate) fn empty_label(self) -> &'static str {
         match self {
-            Self::PullRequest => "No open pull requests match.",
-            Self::Issue => "No open issues match.",
+            Self::PullRequest => tr("No open pull requests match."),
+            Self::Issue => tr("No open issues match."),
         }
     }
 

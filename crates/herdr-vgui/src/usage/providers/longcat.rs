@@ -7,6 +7,7 @@
 //! which reports stale zeros for token-pack accounts. CodexBar also accepts
 //! a pasted cURL command in place of the header; here only the header is
 //! accepted.
+use crate::i18n::{tr, trk};
 
 use crate::{
     Error, Result,
@@ -35,11 +36,13 @@ static META: Meta = Meta::new("longcat", "LongCat")
     .settings(&[Setting::new(
         "cookie",
         &["LONGCAT_MANUAL_COOKIE"],
-        "The LongCat console session. Sign in at https://longcat.chat/platform/usage, open \
+        trk(
+            "The LongCat console session. Sign in at https://longcat.chat/platform/usage, open \
          Developer Tools > Application > Cookies > https://longcat.chat, and copy every \
          cookie of the site (the console does not document which one holds the session). \
          Paste them as \"name=value; name2=value2\", or copy the Cookie request header of \
          a request to longcat.chat from the Network tab.",
+        ),
     )]);
 
 impl Service for Longcat {
@@ -206,12 +209,15 @@ fn build(
             .unwrap_or(0.)
             .max(0.);
         windows.push(Window::new(
-            Kind::Named("Token quota".into()),
+            Kind::Named(tr("Token quota").into()),
             used / total * 100.,
             None,
             None,
         ));
-        facts.push(("Tokens used".to_owned(), format!("{used:.0}/{total:.0}")));
+        facts.push((
+            tr("Tokens used").to_owned(),
+            format!("{used:.0}/{total:.0}"),
+        ));
     }
     if let Some(fuel) = fuel {
         let packages = fuel
@@ -234,13 +240,13 @@ fn build(
                 left.iter().sum::<f64>()
             };
             windows.push(Window::new(
-                Kind::Named("Fuel pack".into()),
+                Kind::Named(tr("Fuel pack").into()),
                 (total - remaining).max(0.) / total * 100.,
                 nearest,
                 None,
             ));
             facts.push((
-                "Fuel pack left".to_owned(),
+                tr("Fuel pack left").to_owned(),
                 format!("{remaining:.0}/{total:.0}"),
             ));
         }
@@ -254,7 +260,7 @@ fn build(
         windows,
     )
     .with_sections((!facts.is_empty()).then(|| Section::Facts {
-        title: "Quota".into(),
+        title: tr("Quota").into(),
         facts,
     }))
 }

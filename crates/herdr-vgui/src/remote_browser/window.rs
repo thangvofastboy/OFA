@@ -2,6 +2,7 @@
 //! snapshots, open their pages, and wait for the forwards of pages on a
 //! host's loopback.
 use super::{Action, Request, Seen, SeenKey};
+use crate::i18n::tr;
 use crate::{
     HerdrWindow,
     browser::{Location, Store, WebUrl},
@@ -137,7 +138,7 @@ impl HerdrWindow {
         };
         if self.remote_browser.len() >= MAX_FORWARDING {
             self.show_flash(
-                Flash::warning("Too many pages are waiting for a forward"),
+                Flash::warning(tr("Too many pages are waiting for a forward")),
                 cx,
             );
             return;
@@ -229,7 +230,7 @@ impl HerdrWindow {
             .open_agent_tab(index, workspace, pane, &location, focus, window, cx)
             .is_none()
         {
-            self.show_flash(Flash::warning("Too many browser tabs are open"), cx);
+            self.show_flash(Flash::warning(tr("Too many browser tabs are open")), cx);
         }
     }
 }

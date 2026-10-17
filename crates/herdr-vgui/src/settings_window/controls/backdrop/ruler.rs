@@ -210,7 +210,7 @@ impl SettingsWindow {
             .flex_col()
             .gap(px(4.))
             .py(px(8.))
-            .child("Background opacity")
+            .child(tr("Background opacity"))
             .child(
                 div()
                     // Room for the knob and the end labels to overhang.

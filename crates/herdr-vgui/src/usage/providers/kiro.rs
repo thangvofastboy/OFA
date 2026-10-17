@@ -9,6 +9,7 @@
 //! token and profile out of that SQLite database to add the overage cap,
 //! and its pseudo-terminal fallback for Kiro CLI releases that print nothing
 //! through pipes; the `/context` window breakdown is left out too.
+use crate::i18n::tr;
 
 use crate::{
     Error, Result,
@@ -109,9 +110,9 @@ pub(crate) fn parse(output: &str, email: Option<String>, now: SystemTime) -> Res
         if credits.is_some() {
             balances.push(
                 Balance::new(
-                    "Credits left",
+                    tr("Credits left"),
                     (total - used).max(0.),
-                    Unit::Count("credits".into()),
+                    Unit::Count(tr("credits").into()),
                 )
                 .out_of(total),
             );
@@ -122,7 +123,7 @@ pub(crate) fn parse(output: &str, email: Option<String>, now: SystemTime) -> Res
             .and_then(leading_number)
             .map(|(days, _)| now + Duration::from_secs((days.max(0.) as u64) * 86_400));
         windows.push(Window::new(
-            Kind::Named("Bonus credits".into()),
+            Kind::Named(tr("Bonus credits").into()),
             used / total * 100.,
             expires,
             None,
@@ -133,19 +134,22 @@ pub(crate) fn parse(output: &str, email: Option<String>, now: SystemTime) -> Res
     if let Some(status) = after(&text, "Overages:").map(|rest| line(rest).trim().to_owned())
         && !status.is_empty()
     {
-        facts.push(("Overages".to_owned(), status));
+        facts.push((tr("Overages").to_owned(), status));
     }
     if let Some((used, _)) =
         after(&text, "Credits used:").and_then(|rest| leading_number(rest.trim_start()))
     {
-        facts.push(("Overage credits used".to_owned(), plain(used)));
+        facts.push((tr("Overage credits used").to_owned(), plain(used)));
     }
     if let Some((cost, rest)) = after(&text, "Est. cost:").and_then(|rest| {
         let rest = rest.trim_start();
         leading_number(rest.strip_prefix('$').unwrap_or(rest))
     }) && rest.trim_start().starts_with("USD")
     {
-        facts.push(("Estimated overage cost".to_owned(), format!("${cost:.2}")));
+        facts.push((
+            tr("Estimated overage cost").to_owned(),
+            format!("${cost:.2}"),
+        ));
     }
 
     Ok(Report::new(
@@ -158,7 +162,7 @@ pub(crate) fn parse(output: &str, email: Option<String>, now: SystemTime) -> Res
     )
     .with_balances(balances)
     .with_sections((!facts.is_empty()).then(|| Section::Facts {
-        title: "Overages".into(),
+        title: tr("Overages").into(),
         facts,
     })))
 }

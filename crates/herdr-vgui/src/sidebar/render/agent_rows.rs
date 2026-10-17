@@ -1,6 +1,7 @@
 //! The agents list: every listed host's agents in the panel's one order, so a
 //! blocked agent on one host can sit above an idle one on another.
 
+use crate::i18n::tr;
 use crate::{
     HerdrWindow, NavigationTarget,
     sidebar::{
@@ -142,7 +143,7 @@ impl HerdrWindow {
                     .sidebar_layout
                     .agents
                     .shows_status_text(agent.agent.as_deref())
-                    .then(|| state_label(agent, status_text(agent.agent_status))),
+                    .then(|| state_label(agent, tr(status_text(agent.agent_status)))),
                 lines,
             }),
             row_cx,

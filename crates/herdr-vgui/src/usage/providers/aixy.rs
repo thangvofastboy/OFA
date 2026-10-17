@@ -2,6 +2,7 @@
 //! read with a project API key (the `api_key` setting or `AIXY_API_KEY`,
 //! here or on the probed host) at `https://api.aixy-gateway.com` or the
 //! configured `base_url`. Everything CodexBar reads is ported.
+use crate::i18n::{tr, trf, trk};
 
 use crate::{
     Error, Result,
@@ -27,16 +28,18 @@ static META: Meta = Meta::new("aixy", "Aixy")
         Setting::new(
             "api_key",
             &["AIXY_API_KEY"],
-            "The project-scoped Aixy API key your workload uses, from \
+            trk("The project-scoped Aixy API key your workload uses, from \
              https://dash.aixy-gateway.com under the project's API keys. Usage is that \
-             key's own traffic from every machine.",
+             key's own traffic from every machine."),
         ),
         Setting::new(
             "base_url",
             &["AIXY_BASE_URL"],
-            "Optional gateway URL for a self-hosted or dedicated Aixy, with or without /v1. \
+            trk(
+                "Optional gateway URL for a self-hosted or dedicated Aixy, with or without /v1. \
              Defaults to https://api.aixy-gateway.com. It must be HTTPS unless it is on \
              localhost, a private network, or a .local host.",
+            ),
         ),
     ]);
 
@@ -145,26 +148,26 @@ pub(crate) fn parse(body: &str) -> Result<Report> {
     }
 
     let mut sections = vec![Section::Facts {
-        title: "Aixy key".into(),
+        title: tr("Aixy key").into(),
         facts: vec![
             (
-                "Key".into(),
+                tr("Key").into(),
                 text(key.name.as_ref()).unwrap_or(key_id).to_owned(),
             ),
             (
-                "Project".into(),
+                tr("Project").into(),
                 text(key.project_name.as_ref())
                     .or(key.project_id.as_deref())
-                    .unwrap_or("Unknown")
+                    .unwrap_or(tr("Unknown"))
                     .to_owned(),
             ),
-            ("Observed".into(), observed.to_owned()),
+            (tr("Observed").into(), observed.to_owned()),
         ],
     }];
     sections.extend(limits);
     if !parsed.is_empty() {
         sections.push(Section::Facts {
-            title: "Applicable budgets".into(),
+            title: tr("Applicable budgets").into(),
             facts: parsed.iter().map(Entry::fact).collect(),
         });
     }
@@ -192,35 +195,37 @@ pub(crate) fn parse(body: &str) -> Result<Report> {
             }
             if let Some(spend) = spend {
                 balances.push(Balance::new(
-                    "Last 7 days, attributed",
+                    tr("Last 7 days, attributed"),
                     spend,
                     Unit::Currency("USD".into()),
                 ));
             }
             sections.push(Section::Facts {
-                title: "Last 7 days · this key".into(),
+                title: tr("Last 7 days · this key").into(),
                 facts: vec![
-                    ("Requests".into(), group(requests as i64)),
-                    ("Tokens".into(), group(tokens as i64)),
+                    (tr("Requests").into(), group(requests as i64)),
+                    (tr("Tokens").into(), group(tokens as i64)),
                     (
-                        "Attributed spend".into(),
-                        spend.map_or_else(|| "Unavailable".into(), usd),
+                        tr("Attributed spend").into(),
+                        spend.map_or_else(|| tr("Unavailable").into(), usd),
                     ),
                     (
-                        "Cost coverage".into(),
-                        format!(
+                        tr("Cost coverage").into(),
+                        trf(
                             "{} / {} requests, {} partial",
-                            group(attributed as i64),
-                            group(requests as i64),
-                            group(partial as i64)
+                            &[
+                                &group(attributed as i64),
+                                &group(requests as i64),
+                                &group(partial as i64),
+                            ],
                         ),
                     ),
                 ],
             });
         }
         None => sections.push(Section::Facts {
-            title: "Last 7 days · this key".into(),
-            facts: vec![("Usage".into(), "Unavailable".into())],
+            title: tr("Last 7 days · this key").into(),
+            facts: vec![(tr("Usage").into(), tr("Unavailable").into())],
         }),
     }
     Ok(Report::new(Provider(&Aixy), Account::default(), windows)
@@ -248,10 +253,10 @@ impl Interval {
 
     fn title(self) -> &'static str {
         match self {
-            Self::Daily => "Daily",
-            Self::Weekly => "Weekly",
-            Self::Monthly => "Monthly",
-            Self::Lifetime => "Lifetime",
+            Self::Daily => tr("Daily"),
+            Self::Weekly => tr("Weekly"),
+            Self::Monthly => tr("Monthly"),
+            Self::Lifetime => tr("Lifetime"),
         }
     }
 }
@@ -275,11 +280,11 @@ impl Entry {
     fn new(budget: &BudgetRow, key_id: &str, project: Option<&str>) -> Result<Self> {
         let id = text(budget.id.as_ref()).ok_or_else(invalid)?.to_owned();
         let scope = match text(budget.scope.as_ref()) {
-            Some("organization") => "Organization",
-            Some("project") => "Project",
-            Some("team") => "Team",
-            Some("user") => "User",
-            Some("api_key") => "Key",
+            Some("organization") => tr("Organization"),
+            Some("project") => tr("Project"),
+            Some("team") => tr("Team"),
+            Some("user") => tr("User"),
+            Some("api_key") => tr("Key"),
             _ => return Err(invalid()),
         };
         let interval = match text(budget.interval.as_ref()) {
@@ -382,8 +387,12 @@ impl Entry {
             "{} · {} · {} · {}",
             self.scope,
             self.interval.title(),
-            if self.shared { "Shared" } else { "Personal" },
-            if self.hard { "Hard" } else { "Monitor" },
+            if self.shared {
+                tr("Shared")
+            } else {
+                tr("Personal")
+            },
+            if self.hard { tr("Hard") } else { tr("Monitor") },
         )
     }
 
@@ -407,18 +416,16 @@ impl Entry {
     fn fact(&self) -> (String, String) {
         let value = match (self.spent, self.remaining) {
             (Some(spent), Some(remaining)) => {
-                let mut value = format!(
+                let mut value = trf(
                     "{} of {} left, {} spent",
-                    usd(remaining),
-                    usd(self.limit),
-                    usd(spent)
+                    &[&usd(remaining), &usd(self.limit), &usd(spent)],
                 );
                 if self.hard {
-                    value.push_str(&format!(", {} reserved", usd(self.reserved)));
+                    value.push_str(&trf(", {} reserved", &[&usd(self.reserved)]));
                 }
                 value
             }
-            _ => "Unavailable".into(),
+            _ => tr("Unavailable").into(),
         };
         (self.title(), value)
     }

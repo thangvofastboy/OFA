@@ -12,6 +12,7 @@
 //! and the local session-log token history, which scans large directories.
 //! On a remote host the minted inference key comes back with the response
 //! body, as it does to CodexBar, and is dropped by the parser.
+use crate::i18n::{tr, trf, trk};
 
 use crate::{
     Result,
@@ -37,10 +38,12 @@ static META: Meta = Meta::new("muse", "Muse Code")
     .settings(&[Setting::new(
         "token",
         &[],
-        "A Muse CLI device-code access token (it starts with dca:), used when this host \
+        trk(
+            "A Muse CLI device-code access token (it starts with dca:), used when this host \
          has no `muse login`. It is providers.meta.access_token in \
          ~/.config/muse/auth.json on a machine where you ran `muse login`. Dashboard \
          LLM_ keys and LLM| inference keys are not accepted.",
+        ),
     )]);
 
 impl Service for Muse {
@@ -88,22 +91,24 @@ pub(crate) fn parse(body: &str) -> Result<Report> {
         .filter(|email| !email.is_empty());
     let account = Account {
         email,
-        plan: plan.or_else(|| Some("Muse login".into())),
+        plan: plan.or_else(|| Some(tr("Muse login").into())),
     };
     let status = if key.require_payment == Some(true) {
-        Some("Payment method required; finish billing at https://dev.meta.ai")
+        Some(tr(
+            "Payment method required; finish billing at https://dev.meta.ai",
+        ))
     } else if key.is_subs_active != Some(true) {
-        Some("No active subscription on this login")
+        Some(tr("No active subscription on this login"))
     } else if key.subs_usage.is_none() {
-        Some("Quota not included in this login response")
+        Some(tr("Quota not included in this login response"))
     } else {
         None
     };
     if let Some(status) = status {
         return Ok(
             Report::new(Provider(&Muse), account, Vec::new()).with_sections([Section::Facts {
-                title: "Subscription".into(),
-                facts: vec![("Status".into(), status.into())],
+                title: tr("Subscription").into(),
+                facts: vec![(tr("Status").into(), status.into())],
             }]),
         );
     }
@@ -117,7 +122,7 @@ pub(crate) fn parse(body: &str) -> Result<Report> {
         let kind = if length == SESSION {
             Kind::Session
         } else {
-            Kind::Named(format!("{} hours", minutes / 60.))
+            Kind::Named(trf("{} hours", &[&(minutes / 60.)]))
         };
         windows.push(Window::new(
             kind,

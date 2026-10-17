@@ -8,6 +8,7 @@
 //! comment is a duplicate and a repeated merge is a different decision. A
 //! merge names the head commit the user saw, so GitHub refuses it if the
 //! branch moved since. Remote text is cleaned and bounded before display.
+use crate::i18n::{tr, trf};
 use crate::{
     Error,
     pull_request::{MergeMethod, PullRequest, State, clean},
@@ -150,8 +151,8 @@ pub(crate) enum Action {
 impl Action {
     pub fn running_label(&self) -> &'static str {
         match self {
-            Self::Comment(_) => "Posting comment...",
-            Self::Merge(_) => "Merging...",
+            Self::Comment(_) => tr("Posting comment..."),
+            Self::Merge(_) => tr("Merging..."),
         }
     }
 }
@@ -566,7 +567,7 @@ pub(super) fn commented(response: &Value, target: &Target) -> Outcome {
         })
         .map(str::to_owned);
     Outcome {
-        message: format!("Commented on pull request #{}", target.number),
+        message: trf("Commented on pull request #{}", &[&target.number]),
         url,
     }
 }
@@ -578,12 +579,12 @@ pub(super) fn merged(response: &Value, target: &Target) -> crate::Result<Outcome
     }
     Ok(Outcome {
         message: if pr["state"] == "MERGED" {
-            format!("Merged pull request #{}", target.number)
+            trf("Merged pull request #{}", &[&target.number])
         } else {
             // Accepted without error but not merged yet, as a merge queue does.
-            format!(
+            trf(
                 "GitHub accepted the merge of #{}; it is not merged yet",
-                target.number
+                &[&target.number],
             )
         },
         url: Some(target.url.clone()),

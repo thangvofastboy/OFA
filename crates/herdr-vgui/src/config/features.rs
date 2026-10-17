@@ -4,7 +4,7 @@
 use serde::Deserialize;
 
 macro_rules! features {
-    ($($field:ident: $variant:ident, $label:literal, $description:literal;)+) => {
+    ($($field:ident: $variant:ident, trk($label:literal), trk($description:literal);)+) => {
         /// Optional behaviors the config file turns on. Every flag is off by
         /// default, so a missing or empty `[features]` table is the shipped
         /// experience.
@@ -63,10 +63,11 @@ macro_rules! features {
 }
 
 // Settings lists the flags in this order, alphabetical by key, so additions
-// from parallel branches land on different lines.
+// from parallel branches land on different lines. `trk` marks the label and
+// description for translation; Settings shows them through `tr`.
 features! {
     // keep-sorted start
-    sidebar_hover_menu: SidebarHoverMenu, "Open space menus on hover",
-        "Open a space's menu when the pointer rests on its sidebar row, without a right click. Moving the pointer anywhere but into that menu closes it again.";
+    sidebar_hover_menu: SidebarHoverMenu, trk("Open space menus on hover"),
+        trk("Open a space's menu when the pointer rests on its sidebar row, without a right click. Moving the pointer anywhere but into that menu closes it again.");
     // keep-sorted end
 }

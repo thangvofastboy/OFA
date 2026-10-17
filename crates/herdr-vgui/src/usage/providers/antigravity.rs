@@ -13,6 +13,7 @@
 //! self-signed TLS, none of which the probe offers); Google OAuth for
 //! accounts CodexBar signs in itself (an interactive login with the app's
 //! OAuth client); and the local SQLite conversation history.
+use crate::i18n::{tr, trf, trk};
 
 use crate::{
     Error, Result,
@@ -45,10 +46,12 @@ static META: Meta = Meta::new("antigravity", "Antigravity")
     .settings(&[Setting::new(
         "cli_path",
         &["ANTIGRAVITY_CLI_PATH"],
-        "The agy executable on the probed host when it is not on the PATH (install it \
+        trk(
+            "The agy executable on the probed host when it is not on the PATH (install it \
          with `brew install --cask antigravity-cli`, run `agy` once, and sign in). agy \
          runs only when this is set or antigravity is in show_providers, as a \
          signed-out agy opens a browser to sign in.",
+        ),
     )]);
 
 impl Service for Antigravity {
@@ -151,7 +154,7 @@ fn group_title(name: Option<String>) -> String {
     } else if lower.contains("claude") || lower.contains("gpt") {
         "Claude/GPT".into()
     } else if name.is_empty() {
-        "Quota".into()
+        tr("Quota").into()
     } else {
         name
     }
@@ -248,8 +251,8 @@ impl Bucket {
             .find(|cadence| *cadence != Cadence::Other)
             .unwrap_or(Cadence::Other);
         let (kind, length) = match cadence {
-            Cadence::Session => (format!("{group} 5-hour"), Some(SESSION)),
-            Cadence::Weekly => (format!("{group} weekly"), Some(WEEK)),
+            Cadence::Session => (trf("{} 5-hour", &[&group]), Some(SESSION)),
+            Cadence::Weekly => (trf("{} weekly", &[&group]), Some(WEEK)),
             Cadence::Other => (format!("{group} {}", name.unwrap_or(id)), None),
         };
         Some(Window::new(

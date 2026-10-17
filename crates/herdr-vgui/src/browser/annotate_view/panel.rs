@@ -1,6 +1,7 @@
 //! The notes panel drawn beside an annotated page.
 
 use super::super::Tab;
+use crate::i18n::{tr, trf};
 use crate::{
     HerdrWindow,
     browser::annotate::{Anchor, Note},
@@ -80,7 +81,7 @@ impl HerdrWindow {
                     draft.child(
                         div()
                             .text_color(rgb(theme.muted))
-                            .child("Taking a screenshot\u{2026}"),
+                            .child(tr("Taking a screenshot\u{2026}")),
                     )
                 })
                 .child(
@@ -102,9 +103,9 @@ impl HerdrWindow {
                         button(
                             "annotation-add",
                             if editing.is_some() {
-                                "Save note"
+                                tr("Save note")
                             } else {
-                                "Add note"
+                                tr("Add note")
                             }
                             .into(),
                             true,
@@ -156,7 +157,7 @@ impl HerdrWindow {
                                 .text_color(rgb(theme.muted))
                                 .truncate()
                                 .child(if sent {
-                                    format!("{} \u{b7} sent", note.anchor.summary())
+                                    trf("{} \u{b7} sent", &[&note.anchor.summary()])
                                 } else {
                                     note.anchor.summary()
                                 }),
@@ -170,7 +171,7 @@ impl HerdrWindow {
                                 // A page's result arrives without a note.
                                 .when(note.comment.is_empty(), |hint| {
                                     hint.text_color(rgb(theme.muted))
-                                        .child("Add a note\u{2026}")
+                                        .child(tr("Add a note\u{2026}"))
                                 })
                                 .child(note.comment)
                                 .on_click(cx.listener(move |this, _, window, cx| {
@@ -220,7 +221,7 @@ impl HerdrWindow {
                     .p_2()
                     .border_b_1()
                     .border_color(rgb(theme.active))
-                    .child("Notes")
+                    .child(tr("Notes"))
                     .child(
                         div()
                             .flex()
@@ -228,11 +229,11 @@ impl HerdrWindow {
                             .child(
                                 // Drag draws a region while this is on;
                                 // Shift-drag draws one either way.
-                                button("annotation-region", "Region".into(), regions).on_click(
+                                button("annotation-region", tr("Region").into(), regions).on_click(
                                     cx.listener(move |this, _, _, cx| this.toggle_regions(id, cx)),
                                 ),
                             )
-                            .child(button("annotation-page", "Note on page".into(), false).on_click(
+                            .child(button("annotation-page", tr("Note on page").into(), false).on_click(
                                 cx.listener(move |this, _, window, cx| {
                                     this.begin_note(id, Anchor::Page, None, window, cx);
                                 }),
@@ -252,7 +253,7 @@ impl HerdrWindow {
                             div()
                                 .p_2()
                                 .text_color(rgb(theme.muted))
-                                .child("Click an element, select text, or Shift-drag a region in the page, then describe the change."),
+                                .child(tr("Click an element, select text, or Shift-drag a region in the page, then describe the change.")),
                         )
                     }),
             )
@@ -269,12 +270,12 @@ impl HerdrWindow {
                                 cx.listener(move |this, _, _, cx| this.send_notes(&tab_for_send, cx)),
                             ))
                         })
-                        .child(button("annotation-copy", "Copy".into(), !origin).on_click(
+                        .child(button("annotation-copy", tr("Copy").into(), !origin).on_click(
                             cx.listener(move |this, _, _, cx| this.copy_notes(&tab_for_copy, cx)),
                         ))
                         .when(any_sent, |row| {
                             row.child(
-                                button("annotation-clear-sent", "Clear sent".into(), false).on_click(
+                                button("annotation-clear-sent", tr("Clear sent").into(), false).on_click(
                                     cx.listener(move |this, _, _, cx| this.clear_sent_notes(id, cx)),
                                 ),
                             )

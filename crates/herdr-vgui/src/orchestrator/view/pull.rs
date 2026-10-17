@@ -10,6 +10,7 @@ use super::{
 };
 use crate::{
     config::corners,
+    i18n::{tr, trf},
     orchestrator::Item,
     pr_actions,
     pull_request::{MergeMethod, Outcome, PullRequest, State},
@@ -138,17 +139,17 @@ impl OrchestratorView {
         let Some(pr) = self.open_pull_request() else {
             let text = match self.lookup_problem(item) {
                 _ if self.request.token.is_none() => {
-                    "Sign in to GitHub to read the checks.".to_owned()
+                    tr("Sign in to GitHub to read the checks.").to_owned()
                 }
                 Some(problem) => problem,
-                None => "Reading the checks\u{2026}".to_owned(),
+                None => tr("Reading the checks\u{2026}").to_owned(),
             };
             return column.child(look.muted(text)).into_any_element();
         };
         column = column
-            .child(look.label(format!(
+            .child(look.label(trf(
                 "CHECKS \u{00b7} {}",
-                pr.checks_summary.to_uppercase()
+                &[&pr.checks_summary.to_uppercase()],
             )))
             .children(pr.check_list().enumerate().map(|(index, (name, outcome))| {
                 let (mark, hue) = outcome_mark(outcome);
@@ -163,15 +164,19 @@ impl OrchestratorView {
                     .child(look.muted(outcome.to_string()))
             }))
             .child(div().h_3())
-            .child(look.label("REVIEW"))
-            .child(div().text_size(look.small()).child(pr.review()))
+            .child(look.label(tr("REVIEW")))
+            .child(div().text_size(look.small()).child(tr(pr.review())))
             .child(div().h_3())
-            .child(look.label("MERGE"))
+            .child(look.label(tr("MERGE")))
             .child(
                 div()
                     .text_size(look.small())
                     .text_color(rgb(theme.subtext()))
-                    .child(format!("{} \u{00b7} {}", pr.lifecycle(), pr.merge_status())),
+                    .child(format!(
+                        "{} \u{00b7} {}",
+                        tr(pr.lifecycle()),
+                        tr(pr.merge_status())
+                    )),
             );
         column.into_any_element()
     }
@@ -186,7 +191,7 @@ impl OrchestratorView {
         match lookup.result.as_ref() {
             Err(error) => Some(error.to_string()),
             Ok(Some(_)) => None,
-            Ok(None) => Some("GitHub reports no such pull request.".to_owned()),
+            Ok(None) => Some(tr("GitHub reports no such pull request.").to_owned()),
         }
     }
 
@@ -227,7 +232,7 @@ impl OrchestratorView {
                             .rounded(px(corners::SMALL))
                             .cursor_pointer()
                             .hover(move |style| style.bg(rgb(hover)))
-                            .child(method.action())
+                            .child(tr(method.action()))
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.merge_open = false;
                                 // The confirmation names what the menu showed.
@@ -237,7 +242,7 @@ impl OrchestratorView {
                             }))
                     }))
                     .when(pr.merge_methods.is_empty(), |el| {
-                        el.child(look.muted("This repository allows no merge method."))
+                        el.child(look.muted(tr("This repository allows no merge method.")))
                     }),
             )
             .into_any_element(),

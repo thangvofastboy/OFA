@@ -1,4 +1,5 @@
 //! The Settings pages and the groups the section list shows them under.
+use crate::i18n::{tr, trk};
 
 /// One Settings page. `ALL` is the section list's order, group by group.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -37,10 +38,10 @@ impl Group {
 
     pub(super) fn label(self) -> &'static str {
         match self {
-            Self::Appearance => "Appearance",
-            Self::Behaviour => "Behaviour",
-            Self::Connect => "Connect",
-            Self::Advanced => "Advanced",
+            Self::Appearance => trk("Appearance"),
+            Self::Behaviour => trk("Behaviour"),
+            Self::Connect => trk("Connect"),
+            Self::Advanced => trk("Advanced"),
         }
     }
 }
@@ -66,40 +67,40 @@ impl Section {
 
     pub(super) fn label(self) -> &'static str {
         match self {
-            Self::Theme => "Theme",
-            Self::Sidebar => "Sidebar",
-            Self::Fonts => "Fonts",
-            Self::StatusBar => "Status bar",
-            Self::General => "General",
-            Self::Tabs => "Tabs & panes",
-            Self::Code => "Code",
-            Self::Notifications => "Notifications",
-            Self::Integrations => "Integrations",
-            Self::Plugins => "Plugins",
+            Self::Theme => trk("Theme"),
+            Self::Sidebar => trk("Sidebar"),
+            Self::Fonts => trk("Fonts"),
+            Self::StatusBar => trk("Status bar"),
+            Self::General => trk("General"),
+            Self::Tabs => trk("Tabs & panes"),
+            Self::Code => trk("Code"),
+            Self::Notifications => trk("Notifications"),
+            Self::Integrations => trk("Integrations"),
+            Self::Plugins => trk("Plugins"),
             #[cfg(feature = "cloud")]
-            Self::CloudDevices => "Cloud devices",
-            Self::Configuration => "Configuration",
+            Self::CloudDevices => trk("Cloud devices"),
+            Self::Configuration => trk("Configuration"),
         }
     }
 
     pub(super) fn lead(self) -> Option<&'static str> {
         match self {
-            Self::Theme => Some("Hover a theme to try it in the app; click to keep it."),
-            Self::Sidebar => Some("Changes apply to every open window immediately."),
-            Self::Fonts => Some("Each face can have its own family and size."),
-            Self::StatusBar => Some("Which items the bottom bar shows, and how compactly."),
-            Self::Code => Some(
+            Self::Theme => Some(tr("Hover a theme to try it in the app; click to keep it.")),
+            Self::Sidebar => Some(tr("Changes apply to every open window immediately.")),
+            Self::Fonts => Some(tr("Each face can have its own family and size.")),
+            Self::StatusBar => Some(tr("Which items the bottom bar shows, and how compactly.")),
+            Self::Code => Some(tr(
                 "Review code and diffs beside your terminals through a Visual Studio Code server.",
-            ),
-            Self::Integrations => Some("Agents Herdr can launch and track."),
-            Self::Plugins => Some("Show what your plugins report in the sidebar."),
+            )),
+            Self::Integrations => Some(tr("Agents Herdr can launch and track.")),
+            Self::Plugins => Some(tr("Show what your plugins report in the sidebar.")),
             #[cfg(feature = "cloud")]
-            Self::CloudDevices => {
-                Some("Create machines from your cloud accounts and use them as devices.")
-            }
-            Self::Configuration => {
-                Some("Files behind these settings. Saved edits reload automatically.")
-            }
+            Self::CloudDevices => Some(tr(
+                "Create machines from your cloud accounts and use them as devices.",
+            )),
+            Self::Configuration => Some(tr(
+                "Files behind these settings. Saved edits reload automatically.",
+            )),
             Self::General | Self::Tabs | Self::Notifications => None,
         }
     }

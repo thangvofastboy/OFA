@@ -3,6 +3,7 @@
 //! at terminal output.
 
 use super::{STATUS_DOT_UNKNOWN, STATUS_WIDTH, first_text, label_text, line_height};
+use crate::i18n::trk;
 use crate::{
     HerdrWindow,
     config::{FontConfig, StatusIcons, Theme},
@@ -389,11 +390,11 @@ fn status_icon(status: AgentStatus, font: &FontConfig, icons: StatusIcons, color
 /// and what the terminal client prints.
 pub(crate) fn status_text(status: AgentStatus) -> &'static str {
     match status {
-        AgentStatus::Working => "working",
-        AgentStatus::Blocked => "blocked",
-        AgentStatus::Done => "done",
-        AgentStatus::Idle => "idle",
-        AgentStatus::Unknown => "unknown",
+        AgentStatus::Working => trk("working"),
+        AgentStatus::Blocked => trk("blocked"),
+        AgentStatus::Done => trk("done"),
+        AgentStatus::Idle => trk("idle"),
+        AgentStatus::Unknown => trk("unknown"),
     }
 }
 

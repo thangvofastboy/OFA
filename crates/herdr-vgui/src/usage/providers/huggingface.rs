@@ -10,6 +10,7 @@
 //! session belongs to the same user as the token, as in CodexBar. CodexBar's
 //! twelve-hour identity cache is not ported: `whoami-v2` is asked each
 //! refresh, and its failure only leaves the account out.
+use crate::i18n::{tr, trf, trk};
 
 use crate::{
     Result,
@@ -40,18 +41,20 @@ static META: Meta = Meta::new("huggingface", "Hugging Face")
                 "HF_TOKEN",
                 "HUGGING_FACE_HUB_TOKEN",
             ],
-            "A Hugging Face access token from https://huggingface.co/settings/tokens. A \
+            trk(
+                "A Hugging Face access token from https://huggingface.co/settings/tokens. A \
              classic read token works; a fine-grained token needs the Billing read \
              permission. Not needed when `hf auth login` has saved a token on the host.",
+            ),
         ),
         Setting::new(
             "cookie",
             &[],
-            "Optional, for the prepaid credit balance. Sign in at \
+            trk("Optional, for the prepaid credit balance. Sign in at \
              https://huggingface.co/settings/billing with the token's account, open \
              Developer Tools > Application > Cookies > https://huggingface.co, and copy \
              the token cookie as \"token=value\" (or every cookie there as \
-             \"name=value; name2=value2\").",
+             \"name=value; name2=value2\")."),
         ),
     ]);
 
@@ -163,19 +166,25 @@ pub(crate) fn parse(
     // Hugging Face's own billing page deducts the included amount.
     let billable = (gross - included).max(0.);
     let usd = |label: &str, value: f64| Balance::new(label, value, Unit::Currency("USD".into()));
-    let mut facts = vec![("Billable usage".to_owned(), usd("", billable).amount_text())];
+    let mut facts = vec![(
+        tr("Billable usage").to_owned(),
+        usd("", billable).amount_text(),
+    )];
     if included > 0. {
-        facts.push(("Gross inference usage".into(), usd("", gross).amount_text()));
         facts.push((
-            "Included inference amount".into(),
+            tr("Gross inference usage").into(),
+            usd("", gross).amount_text(),
+        ));
+        facts.push((
+            tr("Included inference amount").into(),
             usd("", included).amount_text(),
         ));
     }
     if limit > 0. {
-        facts.push(("Spending limit".into(), usd("", limit).amount_text()));
+        facts.push((tr("Spending limit").into(), usd("", limit).amount_text()));
     }
     if let Some(requests) = inference.num_requests {
-        facts.push(("Requests".into(), requests.to_string()));
+        facts.push((tr("Requests").into(), requests.to_string()));
     }
     let mut sections = vec![Section::Facts {
         title: "Inference Providers".into(),
@@ -197,19 +206,19 @@ pub(crate) fn parse(
             sections.push(Section::Facts {
                 title: "ZeroGPU".into(),
                 facts: vec![
-                    ("GPU time used".into(), minutes(consumed)),
-                    ("GPU time remaining".into(), minutes(left)),
+                    (tr("GPU time used").into(), minutes(consumed)),
+                    (tr("GPU time remaining").into(), minutes(left)),
                 ],
             });
         }
     }
-    let mut spend = usd("Inference this month", billable);
+    let mut spend = usd(tr("Inference this month"), billable);
     if limit > 0. {
         spend = spend.out_of(limit);
     }
     let mut balances = vec![spend];
     if let Some(wallet) = wallet {
-        balances.push(usd("Prepaid credits", wallet));
+        balances.push(usd(tr("Prepaid credits"), wallet));
     }
     let account = profile.map_or_else(Account::default, |profile| {
         if let Some(name) = profile
@@ -219,8 +228,8 @@ pub(crate) fn parse(
             .filter(|name| !name.is_empty())
         {
             sections.push(Section::Facts {
-                title: "Account".into(),
-                facts: vec![("User".into(), name.to_owned())],
+                title: tr("Account").into(),
+                facts: vec![(tr("User").into(), name.to_owned())],
             });
         }
         Account {
@@ -230,7 +239,7 @@ pub(crate) fn parse(
                 .filter(|email| !email.is_empty()),
             plan: profile
                 .is_pro
-                .map(|pro| if pro { "PRO" } else { "Free" }.to_owned()),
+                .map(|pro| if pro { "PRO" } else { tr("Free") }.to_owned()),
         }
     });
     Ok(Report::new(Provider(&Huggingface), account, windows)
@@ -241,9 +250,9 @@ pub(crate) fn parse(
 /// `10 min`, with a decimal under ten minutes.
 fn minutes(seconds: f64) -> String {
     if seconds >= 600. {
-        format!("{:.0} min", seconds / 60.)
+        trf("{} min", &[&format!("{:.0}", seconds / 60.)])
     } else {
-        format!("{:.1} min", seconds / 60.)
+        trf("{} min", &[&format!("{:.1}", seconds / 60.)])
     }
 }
 

@@ -4,6 +4,7 @@
 //! project, usage is summed over every project the key can see, as CodexBar
 //! does. Deepgram reports usage, not a balance or a limit, so the panel
 //! shows facts only. Everything CodexBar reads is ported.
+use crate::i18n::{tr, trf, trk};
 
 use crate::{
     Result,
@@ -28,19 +29,23 @@ static META: Meta = Meta::new("deepgram", "Deepgram")
         Setting::new(
             "api_key",
             &["DEEPGRAM_API_KEY"],
-            "A Deepgram API key with the usage:read scope, created in the Deepgram Console \
+            trk(
+                "A Deepgram API key with the usage:read scope, created in the Deepgram Console \
              (https://console.deepgram.com) under API Keys.",
+            ),
         ),
         Setting::new(
             "project_id",
             &["DEEPGRAM_PROJECT_ID"],
-            "Optional project UUID from the Deepgram Console. Leave unset to sum usage over \
+            trk(
+                "Optional project UUID from the Deepgram Console. Leave unset to sum usage over \
              every project the key can see.",
+            ),
         ),
         Setting::new(
             "base_url",
             &["DEEPGRAM_API_URL"],
-            "Optional HTTPS API URL for a proxy. Defaults to https://api.deepgram.com/v1.",
+            trk("Optional HTTPS API URL for a proxy. Defaults to https://api.deepgram.com/v1."),
         ),
     ]);
 
@@ -103,35 +108,37 @@ fn parse_breakdown(body: &str) -> Result<Totals> {
 
 fn report(projects: &[Project], totals: &Totals) -> Report {
     let plan = match projects {
-        [] => "No projects".to_owned(),
-        [project] => format!(
+        [] => tr("No projects").to_owned(),
+        [project] => trf(
             "Project: {}",
-            project.name.as_deref().unwrap_or(&project.project_id)
+            &[&project.name.as_deref().unwrap_or(&project.project_id)],
         ),
-        projects => format!("{} projects", projects.len()),
+        projects => trf("{} projects", &[&projects.len()]),
     };
-    let mut facts = vec![("Requests".to_owned(), whole(totals.requests))];
+    let mut facts = vec![(tr("Requests").to_owned(), whole(totals.requests))];
     if totals.hours > 0. || totals.total_hours > 0. {
         facts.push((
-            "Audio".into(),
-            format!(
+            tr("Audio").into(),
+            trf(
                 "{} hours · {} billable",
-                decimal(totals.hours),
-                decimal(totals.total_hours)
+                &[&decimal(totals.hours), &decimal(totals.total_hours)],
             ),
         ));
     }
     if totals.agent_hours > 0. {
-        facts.push(("Agent hours".into(), decimal(totals.agent_hours)));
+        facts.push((tr("Agent hours").into(), decimal(totals.agent_hours)));
     }
     if totals.tokens_in > 0. || totals.tokens_out > 0. {
-        facts.push(("Tokens".into(), whole(totals.tokens_in + totals.tokens_out)));
+        facts.push((
+            tr("Tokens").into(),
+            whole(totals.tokens_in + totals.tokens_out),
+        ));
     }
     if totals.tts > 0. {
-        facts.push(("TTS characters".into(), whole(totals.tts)));
+        facts.push((tr("TTS characters").into(), whole(totals.tts)));
     }
     if let (Some(start), Some(end)) = (&totals.start, &totals.end) {
-        facts.push(("Period".into(), format!("{start} to {end}")));
+        facts.push((tr("Period").into(), trf("{} to {}", &[start, end])));
     }
     Report::new(
         Provider(&Deepgram),
@@ -142,7 +149,7 @@ fn report(projects: &[Project], totals: &Totals) -> Report {
         Vec::new(),
     )
     .with_sections([Section::Facts {
-        title: "Usage summary".into(),
+        title: tr("Usage summary").into(),
         facts,
     }])
 }

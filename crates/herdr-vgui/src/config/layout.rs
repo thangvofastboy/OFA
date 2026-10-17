@@ -1,5 +1,5 @@
 //! Named sidebar layouts.
-use crate::{Error, Result};
+use crate::{Error, Result, i18n::trk};
 use serde::Deserialize;
 
 /// Sidebar layout and spacing the config file can adjust.
@@ -142,17 +142,17 @@ impl LayoutMode {
     pub const fn label(self) -> &'static str {
         match self {
             Self::Classic { density, style } => match (density, style) {
-                (Density::Normal, Style::Flat) => "Normal",
-                (Density::Compact, Style::Flat) => "Compact",
-                (Density::Comfortable, Style::Flat) => "Comfortable",
-                (Density::Normal, Style::Rounded) => "Normal Rounded",
-                (Density::Compact, Style::Rounded) => "Compact Rounded",
-                (Density::Comfortable, Style::Rounded) => "Comfortable Rounded",
+                (Density::Normal, Style::Flat) => trk("Normal"),
+                (Density::Compact, Style::Flat) => trk("Compact"),
+                (Density::Comfortable, Style::Flat) => trk("Comfortable"),
+                (Density::Normal, Style::Rounded) => trk("Normal Rounded"),
+                (Density::Compact, Style::Rounded) => trk("Compact Rounded"),
+                (Density::Comfortable, Style::Rounded) => trk("Comfortable Rounded"),
             },
             Self::Superset => "Superset",
             Self::Orca => "Orca",
-            Self::Minimal => "Minimal",
-            Self::Devices => "Devices",
+            Self::Minimal => trk("Minimal"),
+            Self::Devices => trk("Devices"),
         }
     }
 }

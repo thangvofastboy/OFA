@@ -7,6 +7,7 @@
 //! localStorage, which the probe cannot read, so the token must be pasted;
 //! and the Platform's per-key daily cost and token history, private
 //! dashboard endpoints whose calendar bucketing adds little to a balance.
+use crate::i18n::{tr, trk};
 
 use crate::{
     Error, Result,
@@ -31,16 +32,20 @@ static META: Meta = Meta::new("deepseek", "DeepSeek")
         Setting::new(
             "api_key",
             &["DEEPSEEK_API_KEY", "DEEPSEEK_KEY"],
-            "A DeepSeek API key from https://platform.deepseek.com/api_keys. It reads \
+            trk(
+                "A DeepSeek API key from https://platform.deepseek.com/api_keys. It reads \
              the remaining credit balance.",
+            ),
         ),
         Setting::new(
             "platform_token",
             &["DEEPSEEK_PLATFORM_TOKEN", "DEEPSEEK_USER_TOKEN"],
-            "Used when no API key is set. Sign in to https://platform.deepseek.com, open \
+            trk(
+                "Used when no API key is set. Sign in to https://platform.deepseek.com, open \
              Developer Tools > Application > Local Storage > https://platform.deepseek.com, \
              and copy the value of the userToken entry (either the whole JSON value or \
              just its \"value\" field).",
+            ),
         ),
     ]);
 
@@ -175,26 +180,29 @@ fn report(wallet: Option<Wallet>, available: bool) -> Report {
     let unit = Unit::Currency(wallet.currency.trim().to_uppercase());
     let mut facts = vec![
         (
-            "Paid".to_owned(),
-            Balance::new("Paid", wallet.paid, unit.clone()).amount_text(),
+            tr("Paid").to_owned(),
+            Balance::new(tr("Paid"), wallet.paid, unit.clone()).amount_text(),
         ),
         (
-            "Granted".to_owned(),
-            Balance::new("Granted", wallet.granted, unit.clone()).amount_text(),
+            tr("Granted").to_owned(),
+            Balance::new(tr("Granted"), wallet.granted, unit.clone()).amount_text(),
         ),
     ];
     if wallet.total <= 0. {
         facts.push((
-            "Status".into(),
-            "Add credits at platform.deepseek.com".into(),
+            tr("Status").into(),
+            tr("Add credits at platform.deepseek.com").into(),
         ));
     } else if !available {
-        facts.push(("Status".into(), "Balance unavailable for API calls".into()));
+        facts.push((
+            tr("Status").into(),
+            tr("Balance unavailable for API calls").into(),
+        ));
     }
     Report::new(Provider(&Deepseek), Account::default(), Vec::new())
-        .with_balances([Balance::new("Balance", wallet.total, unit)])
+        .with_balances([Balance::new(tr("Balance"), wallet.total, unit)])
         .with_sections([Section::Facts {
-            title: "Credits".into(),
+            title: tr("Credits").into(),
             facts,
         }])
 }

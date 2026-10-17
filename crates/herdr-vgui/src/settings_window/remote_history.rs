@@ -301,7 +301,9 @@ fn queue_reload(
                     failure.get_or_insert(error);
                 }
             }
-            failure.map(|error| format!("Saved; host daemon reload not queued: {error}"))
+            failure.map(|error| {
+                crate::i18n::trf("Saved; host daemon reload not queued: {}", &[&error])
+            })
         })
         .ok()
         .flatten()

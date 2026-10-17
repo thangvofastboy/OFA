@@ -7,6 +7,7 @@ use super::{
     lockfile,
     parse::parse,
 };
+use crate::i18n::tr;
 use crate::pull_request::Input;
 use std::{
     collections::{HashMap, HashSet},
@@ -389,11 +390,11 @@ pub(super) fn untracked(root: &Path, name: &str, asked: bool) -> Body {
         AUTO_FILE_BYTES
     };
     let Some(bytes) = size(root, name) else {
-        return Body::Failed("Not a regular file".into());
+        return Body::Failed(tr("Not a regular file").into());
     };
     if bytes > limit {
         return if asked {
-            Body::Failed("Too large to show".into())
+            Body::Failed(tr("Too large to show").into())
         } else {
             Body::Large
         };
@@ -402,7 +403,7 @@ pub(super) fn untracked(root: &Path, name: &str, asked: bool) -> Body {
     let read = std::fs::File::open(root.join(name))
         .and_then(|file| file.take(limit).read_to_end(&mut contents));
     if read.is_err() {
-        return Body::Failed("Could not read the file".into());
+        return Body::Failed(tr("Could not read the file").into());
     }
     if contents[..contents.len().min(SNIFF)].contains(&0) {
         return Body::Binary;
@@ -454,7 +455,7 @@ fn diff_files(source: &Source, files: &[&Request], asked: bool, read: &mut Vec<(
         }
         Err(crate::Error::PrSize) => {
             let body = if asked {
-                Body::Failed("Too large to show".into())
+                Body::Failed(tr("Too large to show").into())
             } else {
                 Body::Large
             };
@@ -463,7 +464,10 @@ fn diff_files(source: &Source, files: &[&Request], asked: bool, read: &mut Vec<(
         Err(error) => {
             tracing::warn!(%error, "Could not read changed files");
             for file in files {
-                read.push((file.file, Body::Failed("Could not read the change".into())));
+                read.push((
+                    file.file,
+                    Body::Failed(tr("Could not read the change").into()),
+                ));
             }
         }
     }

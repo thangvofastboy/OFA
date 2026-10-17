@@ -9,6 +9,7 @@ use super::{
 };
 use crate::{
     config::corners,
+    i18n::{tr, trf},
     orchestrator::{Access, Provider, SyncState},
 };
 use gpui::{prelude::*, *};
@@ -74,10 +75,10 @@ impl OrchestratorView {
                         .to_owned()
                 })
             })
-            .unwrap_or_else(|| "Reading the repository\u{2026}".into());
+            .unwrap_or_else(|| tr("Reading the repository\u{2026}").into());
         let host = match &self.request.target {
             herdr_client::ConnectTarget::Ssh { target, .. } => target.clone(),
-            _ => "local".into(),
+            _ => tr("local").into(),
         };
         let sources = self
             .snapshot
@@ -86,18 +87,20 @@ impl OrchestratorView {
             .enumerate()
             .map(|(index, status)| {
                 let (text, color, sign_in) = match &status.state {
-                    SyncState::Syncing => ("syncing\u{2026}".to_owned(), look.hue(BLUE), false),
+                    SyncState::Syncing => (tr("syncing\u{2026}").to_owned(), look.hue(BLUE), false),
                     SyncState::Synced { count, at } => (
                         format!("{count} \u{00b7} {}", synced(*at)),
                         look.hue(GREEN),
                         false,
                     ),
                     SyncState::Capped { count } => {
-                        (format!("first {count}"), look.hue(YELLOW), false)
+                        (trf("first {}", &[count]), look.hue(YELLOW), false)
                     }
-                    SyncState::SignIn => ("sign in".to_owned(), look.hue(YELLOW), true),
-                    SyncState::Unsupported => ("not supported yet".to_owned(), theme.muted, false),
-                    SyncState::Failed(_) => ("failed".to_owned(), look.hue(RED), false),
+                    SyncState::SignIn => (tr("sign in").to_owned(), look.hue(YELLOW), true),
+                    SyncState::Unsupported => {
+                        (tr("not supported yet").to_owned(), theme.muted, false)
+                    }
+                    SyncState::Failed(_) => (tr("failed").to_owned(), look.hue(RED), false),
                 };
                 let provider = status.key.provider;
                 div()
@@ -166,7 +169,7 @@ impl OrchestratorView {
             )
             .when(dispatchable, |el| {
                 el.child(
-                    look.button("orchestrator-dispatch", "Dispatch agent", true)
+                    look.button("orchestrator-dispatch", tr("Dispatch agent"), true)
                         .on_click(cx.listener(|this, _, window, cx| {
                             if let Some(item) = this.selected.clone() {
                                 this.open_dispatch(item, window, cx);
@@ -208,7 +211,7 @@ impl OrchestratorView {
                     .cursor_pointer()
                     .when(on, |el| el.border_b_2().border_color(rgb(theme.primary())))
                     .text_color(rgb(if on { theme.foreground } else { theme.muted }))
-                    .child(tab.label())
+                    .child(tr(tab.label()))
                     .child(
                         div()
                             .px(px(5.))
@@ -260,7 +263,7 @@ impl OrchestratorView {
                     ))
                     .child(toggle(
                         "orchestrator-has-run",
-                        "Has agent",
+                        tr("Has agent"),
                         filters.has_run,
                         |this| {
                             this.filters.has_run = !this.filters.has_run;
@@ -268,7 +271,7 @@ impl OrchestratorView {
                     ))
                     .child(toggle(
                         "orchestrator-blocked",
-                        "Blocked",
+                        tr("Blocked"),
                         filters.blocked,
                         |this| {
                             this.filters.blocked = !this.filters.blocked;
@@ -279,20 +282,20 @@ impl OrchestratorView {
                 row = row
                     .child(toggle(
                         "orchestrator-open",
-                        "Open",
+                        tr("Open"),
                         filters.open_only,
                         |this| {
                             this.filters.open_only = !this.filters.open_only;
                         },
                     ))
                     .when(self.login.is_some(), |row| {
-                        row.child(toggle("orchestrator-mine", "Mine", self.mine, |this| {
+                        row.child(toggle("orchestrator-mine", tr("Mine"), self.mine, |this| {
                             this.mine = !this.mine;
                         }))
                     })
                     .child(toggle(
                         "orchestrator-pr-has-run",
-                        "Has agent",
+                        tr("Has agent"),
                         filters.has_run,
                         |this| {
                             this.filters.has_run = !this.filters.has_run;
@@ -302,7 +305,7 @@ impl OrchestratorView {
             Tab::Runs => {
                 row = row.child(toggle(
                     "orchestrator-active",
-                    "Active",
+                    tr("Active"),
                     self.active_runs,
                     |this| {
                         this.active_runs = !this.active_runs;
@@ -321,7 +324,7 @@ impl OrchestratorView {
                     .cursor_pointer()
                     .text_size(look.small())
                     .text_color(rgb(theme.subtext()))
-                    .child(self.sort.label())
+                    .child(tr(self.sort.label()))
                     .child(look.icon("icons/chevron-down.svg", 10., theme.muted))
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.sort_open = !this.sort_open;
@@ -409,7 +412,7 @@ impl OrchestratorView {
                         .cursor_pointer()
                         .hover(move |style| style.bg(rgb(hover)))
                         .when(on, |el| el.bg(rgb(theme.primary_wash())))
-                        .child(sort.label())
+                        .child(tr(sort.label()))
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.sort = sort;
                             this.sort_open = false;
@@ -428,9 +431,9 @@ impl OrchestratorView {
                 look,
                 RED,
                 "icons/lock.svg",
-                format!(
-                    "Shared data is schema {found}; this herdr-vgui understands up to {}. Read-only until updated.",
-                    crate::orchestrator::SCHEMA_VERSION
+                trf(
+                    "Shared data is schema {}; this herdr-vgui understands up to {}. Read-only until updated.",
+                    &[&found, &crate::orchestrator::SCHEMA_VERSION],
                 ),
             ));
         }
@@ -442,9 +445,9 @@ impl OrchestratorView {
                 SyncState::Failed(error) => {
                     format!("{}: {error}", provider_name(status.key.provider))
                 }
-                SyncState::Capped { count } => format!(
-                    "{} has more than {count} items; the newest are shown and not cached.",
-                    provider_name(status.key.provider)
+                SyncState::Capped { count } => trf(
+                    "{} has more than {} items; the newest are shown and not cached.",
+                    &[&provider_name(status.key.provider), count],
                 ),
                 _ => continue,
             };
@@ -472,8 +475,8 @@ impl OrchestratorView {
 /// "synced now", "synced 4m ago": when a source last finished a sync.
 fn synced(at: chrono::DateTime<chrono::Utc>) -> String {
     match age(Some(at), chrono::Utc::now()).as_str() {
-        "now" => "synced now".into(),
-        ago => format!("synced {ago} ago"),
+        "now" => tr("synced now").into(),
+        ago => trf("synced {} ago", &[&ago]),
     }
 }
 

@@ -3,6 +3,7 @@
 //! keeps no record of how a host was added, so an SSH host is recognized by
 //! the names Coder's and Tailscale's own setups give it.
 
+use crate::i18n::tr;
 use herdr_client::ConnectTarget;
 use std::net::IpAddr;
 
@@ -70,16 +71,16 @@ impl Origin {
     /// What the mark stands for, as its tooltip says it.
     pub(crate) fn describe(self) -> String {
         match self {
-            Self::Local => "This machine".into(),
-            Self::Ssh => "SSH host".into(),
-            Self::Tailscale => "Tailscale host over SSH".into(),
-            Self::Wsl => "WSL distribution".into(),
+            Self::Local => tr("This machine").into(),
+            Self::Ssh => tr("SSH host").into(),
+            Self::Tailscale => tr("Tailscale host over SSH").into(),
+            Self::Wsl => tr("WSL distribution").into(),
             #[cfg(feature = "cloud")]
             Self::Cloud { provider, ssh } => format!(
                 "{} {}{}",
                 crate::cloud::name(provider),
                 crate::cloud::noun(provider),
-                if ssh { " over SSH" } else { "" }
+                if ssh { tr(" over SSH") } else { "" }
             ),
         }
     }

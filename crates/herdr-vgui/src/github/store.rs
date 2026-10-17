@@ -8,6 +8,7 @@ use super::{
     token::{Credential, GITHUB_CLI, Saved},
 };
 use crate::Error;
+use crate::i18n::{tr, trk};
 use secrecy::{ExposeSecret, SecretString};
 use zeroize::Zeroizing;
 
@@ -20,14 +21,19 @@ fn transaction<T>(work: impl FnOnce() -> Result<T>) -> Result<T> {
     work()
 }
 
-pub(crate) const PLAINTEXT_WARNING: &str = "WARNING: plaintext credential storage is enabled. GitHub tokens are unencrypted on disk; software running as you and backups can read them.";
-pub(crate) const DEVELOPMENT_WARNING: &str = "WARNING: this development build does not use the macOS Keychain. GitHub tokens are unencrypted beside the GUI config; software running as you and backups can read them.";
+pub(crate) const PLAINTEXT_WARNING: &str = trk(
+    "WARNING: plaintext credential storage is enabled. GitHub tokens are unencrypted on disk; software running as you and backups can read them.",
+);
+pub(crate) const DEVELOPMENT_WARNING: &str = trk(
+    "WARNING: this development build does not use the macOS Keychain. GitHub tokens are unencrypted beside the GUI config; software running as you and backups can read them.",
+);
 #[cfg(not(target_os = "linux"))]
 pub(crate) const KEYRING_NOTICE: &str =
-    "Credentials are saved in macOS Keychain. macOS may ask you to unlock or approve access.";
+    trk("Credentials are saved in macOS Keychain. macOS may ask you to unlock or approve access.");
 #[cfg(target_os = "linux")]
-pub(crate) const KEYRING_NOTICE: &str =
-    "Credentials are saved in your desktop keyring (Secret Service). It may ask you to unlock it.";
+pub(crate) const KEYRING_NOTICE: &str = trk(
+    "Credentials are saved in your desktop keyring (Secret Service). It may ask you to unlock it.",
+);
 
 #[cfg(target_os = "macos")]
 const SERVICE: &str = "dev.herdr.gpui.github";
@@ -176,9 +182,9 @@ impl Store {
     /// Credential handling shown in the GitHub menu, so storage is never implicit.
     pub(crate) fn note(self, connected: bool) -> Option<Note> {
         match self {
-            Self::File if FILE_DEFAULT => Some(Note::Warning(DEVELOPMENT_WARNING)),
-            Self::File => Some(Note::Warning(PLAINTEXT_WARNING)),
-            Self::Keyring if !connected => Some(Note::Info(KEYRING_NOTICE)),
+            Self::File if FILE_DEFAULT => Some(Note::Warning(tr(DEVELOPMENT_WARNING))),
+            Self::File => Some(Note::Warning(tr(PLAINTEXT_WARNING))),
+            Self::Keyring if !connected => Some(Note::Info(tr(KEYRING_NOTICE))),
             Self::Keyring | Self::Environment => None,
         }
     }

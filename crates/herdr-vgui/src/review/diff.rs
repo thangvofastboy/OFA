@@ -5,6 +5,7 @@
 //! ranges into it, so a change of hundreds of thousands of lines stays
 //! compact. File contents are untrusted: every line is stripped of control
 //! and direction-override characters and bounded before it is stored.
+use crate::i18n::tr;
 use crate::notifications::unsafe_char;
 use std::{collections::HashMap, ops::Range, sync::Arc};
 
@@ -340,10 +341,10 @@ impl Status {
     pub(crate) fn label(self) -> &'static str {
         match self {
             Self::Modified => "",
-            Self::Added => "new",
-            Self::Deleted => "deleted",
-            Self::Renamed => "renamed",
-            Self::Untracked => "untracked",
+            Self::Added => tr("new"),
+            Self::Deleted => tr("deleted"),
+            Self::Renamed => tr("renamed"),
+            Self::Untracked => tr("untracked"),
         }
     }
 }

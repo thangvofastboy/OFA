@@ -20,6 +20,7 @@ mod tests;
 pub(crate) use chart::sparkline;
 pub(crate) use model::{Device, Link, Tally, online_tally};
 
+use crate::i18n::tr;
 use crate::{
     HerdrWindow,
     browser::{Location, Store, TabId},
@@ -62,7 +63,7 @@ impl HerdrWindow {
     /// brings back the one already open there.
     pub(crate) fn open_devices_overview(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some((scope, workspace)) = self.browser_key() else {
-            self.show_flash(Flash::warning("Open a workspace first"), cx);
+            self.show_flash(Flash::warning(tr("Open a workspace first")), cx);
             return;
         };
         let existing = cx.try_global::<Store>().and_then(|store| {
@@ -77,7 +78,7 @@ impl HerdrWindow {
             })
         });
         let Some(id) = opened else {
-            self.show_flash(Flash::warning("Too many tabs are open"), cx);
+            self.show_flash(Flash::warning(tr("Too many tabs are open")), cx);
             return;
         };
         self.dismiss_menu(window, cx);
@@ -112,7 +113,7 @@ impl HerdrWindow {
         }
         let (search, changed) = self.device_search(
             self.config.ui.clone(),
-            "Search devices, agents, workspaces",
+            tr("Search devices, agents, workspaces"),
             cx,
         );
         self.devices_overview.pages.insert(
@@ -198,7 +199,8 @@ impl HerdrWindow {
                 });
             }
             None => {
-                let (input, changed) = self.device_search(font, "Search devices and agents", cx);
+                let (input, changed) =
+                    self.device_search(font, tr("Search devices and agents"), cx);
                 // The sidebar's heading frames it.
                 input.update(cx, |input, cx| input.set_frameless(cx));
                 self.devices_overview.tree_search = Some(TreeSearch {

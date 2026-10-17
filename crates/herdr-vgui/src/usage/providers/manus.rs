@@ -6,6 +6,7 @@
 //!
 //! Unlike CodexBar, a rejected browser session is not retried with the next
 //! one: an explicitly set token is simply tried first.
+use crate::i18n::{tr, trf, trk};
 
 use crate::{
     Result,
@@ -35,16 +36,20 @@ static META: Meta = Meta::new("manus", "Manus")
         Setting::new(
             "session_token",
             &["MANUS_SESSION_TOKEN", "MANUS_SESSION_ID"],
-            "Sign in to https://manus.im, open Developer Tools > Application > Cookies > \
+            trk(
+                "Sign in to https://manus.im, open Developer Tools > Application > Cookies > \
              https://manus.im, and copy the value of the session_id cookie (the value \
              only, without \"session_id=\"). Not needed when Manus is listed in \
              show_providers and you are signed in with Chrome or Safari.",
+            ),
         ),
         Setting::new(
             "cookie",
             &["MANUS_COOKIE"],
-            "Instead of session_token, a whole manus.im Cookie header that includes \
+            trk(
+                "Instead of session_token, a whole manus.im Cookie header that includes \
              session_id, as \"session_id=value; …\".",
+            ),
         ),
     ]);
 
@@ -94,7 +99,7 @@ pub(crate) fn parse(body: &str) -> Result<Report> {
     let mut windows = Vec::new();
     if monthly > 0. {
         windows.push(Window::new(
-            Kind::Named("Monthly credits".into()),
+            Kind::Named(tr("Monthly credits").into()),
             (monthly - periodic) / monthly * 100.,
             None,
             None,
@@ -103,18 +108,18 @@ pub(crate) fn parse(body: &str) -> Result<Report> {
     if max_refresh > 0. {
         let reset = credits.next_refresh_time.as_ref().and_then(refresh_time);
         windows.push(Window::new(
-            Kind::Named("Daily refresh".into()),
+            Kind::Named(tr("Daily refresh").into()),
             (max_refresh - refresh) / max_refresh * 100.,
             reset,
             None,
         ));
     }
     let count = |value: f64| group(value.round() as i64);
-    let mut facts = vec![("Free".into(), count(free))];
+    let mut facts = vec![(tr("Free").into(), count(free))];
     if monthly > 0. {
         facts.push((
-            "Monthly".into(),
-            format!("{} of {}", count(periodic), count(monthly)),
+            tr("Monthly").into(),
+            trf("{} of {}", &[&count(periodic), &count(monthly)]),
         ));
     }
     if max_refresh > 0. {
@@ -123,20 +128,20 @@ pub(crate) fn parse(body: &str) -> Result<Report> {
             .as_deref()
             .map(str::trim)
             .filter(|interval| !interval.is_empty())
-            .map_or_else(|| "Refresh".to_owned(), title_case);
+            .map_or_else(|| tr("Refresh").to_owned(), title_case);
         facts.push((
             label,
-            format!("{} of {}", count(refresh), count(max_refresh)),
+            trf("{} of {}", &[&count(refresh), &count(max_refresh)]),
         ));
     }
     Ok(Report::new(Provider(&Manus), Account::default(), windows)
         .with_balances([Balance::new(
-            "Balance",
+            tr("Balance"),
             total,
-            Unit::Count("credits".into()),
+            Unit::Count(tr("credits").into()),
         )])
         .with_sections([Section::Facts {
-            title: "Credits".into(),
+            title: tr("Credits").into(),
             facts,
         }]))
 }

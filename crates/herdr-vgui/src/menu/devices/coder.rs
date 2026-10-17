@@ -5,6 +5,7 @@
 //! listing, presets, removal) run through `cloud::worker` and stop with it.
 
 use super::super::Page;
+use crate::i18n::{tr, trf};
 use crate::{
     HerdrWindow,
     cloud::{CloudProvider, worker},
@@ -96,8 +97,8 @@ impl HerdrWindow {
             choice: None,
             presets: None,
             preset: None,
-            name: self.coder_input("Workspace name", &name, cx),
-            label: self.coder_input("Device name (defaults to the workspace name)", "", cx),
+            name: self.coder_input(tr("Workspace name"), &name, cx),
+            label: self.coder_input(tr("Device name (defaults to the workspace name)"), "", cx),
             install: true,
             status: None,
             job: None,
@@ -208,7 +209,7 @@ impl HerdrWindow {
             }
             Update::SignedIn(Ok(false)) => wizard.phase = Phase::SignedOut,
             Update::Opened(url) => {
-                wizard.status = Some("Finish signing in in your browser…".into());
+                wizard.status = Some(tr("Finish signing in in your browser…").into());
                 cx.open_url(&url);
             }
             Update::Account(Ok(account)) => {
@@ -262,7 +263,7 @@ impl HerdrWindow {
             return;
         }
         wizard.phase = Phase::SigningIn;
-        wizard.status = Some("Opening the Coder sign-in page…".into());
+        wizard.status = Some(tr("Opening the Coder sign-in page…").into());
         self.set_coder_error(None);
         self.coder_job(cx, |settings, cancelled, send| {
             let result = setup::begin_sign_in(settings).and_then(|pending| {
@@ -320,7 +321,9 @@ impl HerdrWindow {
             _ => return,
         }
         let (Some(account), Some(choice)) = (&wizard.account, &wizard.choice) else {
-            self.set_coder_error(Some("Choose a template or an existing workspace.".into()));
+            self.set_coder_error(Some(
+                tr("Choose a template or an existing workspace.").into(),
+            ));
             cx.notify();
             return;
         };
@@ -359,11 +362,11 @@ impl HerdrWindow {
                 };
                 let name = wizard.name.read(cx).text().trim().to_owned();
                 let problem = if !crate::coder::valid_name(&name) {
-                    Some(
+                    Some(tr(
                         "Workspace names use lowercase letters, digits, and single hyphens (at most 32).",
-                    )
+                    ))
                 } else if account.workspaces.iter().any(|w| w.name == name) {
-                    Some("A workspace with this name already exists.")
+                    Some(tr("A workspace with this name already exists."))
                 } else {
                     None
                 };
@@ -387,7 +390,7 @@ impl HerdrWindow {
             }
         };
         if self.cloud_jobs.contains(CloudProvider::Coder, &name) {
-            self.set_coder_error(Some(format!("{name} is already being added.")));
+            self.set_coder_error(Some(trf("{} is already being added.", &[&name])));
             cx.notify();
             return;
         }
@@ -463,12 +466,12 @@ impl HerdrWindow {
         let Some(account) = &wizard.account else {
             return body;
         };
-        body = body.child(heading("NEW WORKSPACE"));
+        body = body.child(heading(tr("NEW WORKSPACE")));
         if account.templates.is_empty() {
             body = body.child(
                 div()
                     .text_color(rgb(theme.muted))
-                    .child("No templates are available to this account."),
+                    .child(tr("No templates are available to this account.")),
             );
         }
         for (index, template) in account.templates.iter().enumerate() {
@@ -487,13 +490,13 @@ impl HerdrWindow {
             }
         }
         if !account.workspaces.is_empty() {
-            body = body.child(heading("EXISTING WORKSPACE"));
+            body = body.child(heading(tr("EXISTING WORKSPACE")));
         }
         for (index, workspace) in account.workspaces.iter().enumerate() {
             let checked = wizard.choice.as_ref() == Some(&Choice::Existing(workspace.id.clone()));
             let chosen = workspace.clone();
             let detail = if account.saved.contains(&workspace.id) {
-                format!("{} · saved device", workspace.template_name)
+                trf("{} · saved device", &[&workspace.template_name])
             } else {
                 workspace.template_name.clone()
             };
@@ -525,24 +528,27 @@ impl HerdrWindow {
                     .flex()
                     .flex_col()
                     .gap(px(6.))
-                    .child("Workspace name")
+                    .child(tr("Workspace name"))
                     .child(wizard.name.clone()),
             );
         match &wizard.presets {
             None => {
-                section =
-                    section.child(div().text_color(rgb(theme.muted)).child("Loading presets…"));
+                section = section.child(
+                    div()
+                        .text_color(rgb(theme.muted))
+                        .child(tr("Loading presets…")),
+                );
             }
             Some(presets) if presets.is_empty() => {}
             Some(presets) => {
-                let mut list = div().flex().flex_col().gap(px(2.)).child("Preset");
+                let mut list = div().flex().flex_col().gap(px(2.)).child(tr("Preset"));
                 for (index, preset) in presets.iter().enumerate() {
                     let id = preset.id.clone();
                     list = list.child(self.coder_row(
                         ("coder-preset", index),
                         preset.name.clone(),
                         if preset.default {
-                            "Default".into()
+                            tr("Default").into()
                         } else {
                             String::new()
                         },
@@ -607,7 +613,7 @@ impl HerdrWindow {
                         .cursor_pointer()
                         .rounded(px(crate::config::corners::CONTROL))
                         .hover(|s| s.bg(rgb(theme.active)))
-                        .child("Sign out")
+                        .child(tr("Sign out"))
                         .on_click(cx.listener(|this, _, _, cx| this.coder_sign_out(cx))),
                 )
             });
@@ -628,10 +634,10 @@ impl HerdrWindow {
         let text = |text: String| div().flex_none().text_color(rgb(theme.muted)).child(text);
         body = match wizard.phase {
             Phase::Checking | Phase::Loading => {
-                body.child(text("Checking your Coder account…".into()))
+                body.child(text(tr("Checking your Coder account…").into()))
             }
             Phase::SignedOut => body.child(text(
-                "Sign in with your Coder account to create workspaces and add them as devices."
+                tr("Sign in with your Coder account to create workspaces and add them as devices.")
                     .into(),
             )),
             Phase::SigningIn => body,
@@ -645,13 +651,13 @@ impl HerdrWindow {
                             .flex()
                             .flex_col()
                             .gap(px(6.))
-                            .child("Label")
+                            .child(tr("Label"))
                             .child(wizard.label.clone()),
                     )
                     .child(self.coder_row(
                         "coder-install",
-                        "Install Herdr if it is missing".into(),
-                        "Runs curl -fsSL https://herdr.dev/install.sh | sh in the workspace; the installer verifies the release checksum".into(),
+                        tr("Install Herdr if it is missing").into(),
+                        tr("Runs curl -fsSL https://herdr.dev/install.sh | sh in the workspace; the installer verifies the release checksum").into(),
                         wizard.install,
                         cx,
                         |this, cx| {
@@ -675,18 +681,18 @@ impl HerdrWindow {
             );
         }
         let (label, ready) = match wizard.phase {
-            Phase::SignedOut => ("Sign in with Coder", true),
-            Phase::SigningIn => ("Waiting for browser…", false),
+            Phase::SignedOut => (tr("Sign in with Coder"), true),
+            Phase::SigningIn => (tr("Waiting for browser…"), false),
             Phase::Choose => (
                 match &wizard.choice {
-                    _ if removing => "Remove device",
-                    Some(Choice::Existing(_)) => "Add workspace",
-                    _ => "Create workspace",
+                    _ if removing => tr("Remove device"),
+                    Some(Choice::Existing(_)) => tr("Add workspace"),
+                    _ => tr("Create workspace"),
                 },
                 wizard.choice.is_some()
                     && !matches!(wizard.choice, Some(Choice::Template(_)) if wizard.presets.is_none()),
             ),
-            Phase::Checking | Phase::Loading => ("Working…", false),
+            Phase::Checking | Phase::Loading => (tr("Working…"), false),
         };
         let pane = div()
             .flex_1()

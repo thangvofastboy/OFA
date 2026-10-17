@@ -3,6 +3,7 @@ use super::{SettingsWindow, ui};
 use crate::{
     config::{FONT_SIZE_RANGE, FontFace},
     font_picker::FontTarget,
+    i18n::tr,
     settings_window::{
         controls::{FACES, face_font, family_label},
         inputs::NumberField,
@@ -22,10 +23,10 @@ pub(in crate::settings_window) const fn size_control(face: FontFace) -> &'static
 
 fn specimen_title(face: FontFace) -> &'static str {
     match face {
-        FontFace::Terminal => "Specimen \u{b7} Terminal",
-        FontFace::Sidebar => "Specimen \u{b7} Sidebar",
-        FontFace::Tabs => "Specimen \u{b7} Tabs",
-        FontFace::Ui => "Specimen \u{b7} Interface",
+        FontFace::Terminal => tr("Specimen \u{b7} Terminal"),
+        FontFace::Sidebar => tr("Specimen \u{b7} Sidebar"),
+        FontFace::Tabs => tr("Specimen \u{b7} Tabs"),
+        FontFace::Ui => tr("Specimen \u{b7} Interface"),
     }
 }
 
@@ -34,16 +35,17 @@ impl SettingsWindow {
         #[cfg(all(feature = "integration-test", target_os = "macos"))]
         self.reset_native_font_bounds(cx);
         let theme = &self.theme;
-        let mut page = div()
-            .flex()
-            .flex_col()
-            .min_w_0()
-            .child(ui::section(theme, "Faces", None));
+        let mut page =
+            div()
+                .flex()
+                .flex_col()
+                .min_w_0()
+                .child(ui::section(theme, tr("Faces"), None));
         for (face, label) in FACES {
             page = page.child(self.face_row(face, label, cx));
         }
         page.child(
-            ui::row(theme, "fonts-all-row", "All faces").control(
+            ui::row(theme, "fonts-all-row", tr("All faces")).control(
                 self.all_families_button()
                     .on_click(cx.listener(|this, _, window, cx| {
                         this.open_control_font_picker(FontTarget::All, window, cx)
@@ -59,7 +61,7 @@ impl SettingsWindow {
     }
 
     fn all_families_button(&self) -> Stateful<Div> {
-        self.font_button("fonts-all".into(), "Use one family for all\u{2026}")
+        self.font_button("fonts-all".into(), tr("Use one family for all\u{2026}"))
             .border_1()
             .border_color(rgb(self.theme.active))
             .bg(rgb(self.theme.surface))
@@ -76,7 +78,7 @@ impl SettingsWindow {
         let id = field.selector();
         let size = self.control_face_size(face);
         let view = cx.entity().downgrade();
-        let row = ui::row(theme, format!("fonts-{}", face.name()), label)
+        let row = ui::row(theme, format!("fonts-{}", face.name()), tr(label))
             .control(self.family_button(face, cx))
             .control(
                 ui::number(

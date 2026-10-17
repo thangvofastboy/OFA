@@ -4,6 +4,7 @@
 //! probed host. The key needs the `user_read` permission. Everything
 //! CodexBar reads is ported: character credits with their reset, voice and
 //! professional voice slots, and the plan tier and status.
+use crate::i18n::{tr, trf, trk};
 
 use crate::{
     Result,
@@ -27,13 +28,13 @@ static META: Meta = Meta::new("elevenlabs", "ElevenLabs")
         Setting::new(
             "api_key",
             &["ELEVENLABS_API_KEY", "XI_API_KEY"],
-            "An ElevenLabs API key with the user_read permission, from \
-             https://elevenlabs.io/app/settings/api-keys.",
+            trk("An ElevenLabs API key with the user_read permission, from \
+             https://elevenlabs.io/app/settings/api-keys."),
         ),
         Setting::new(
             "base_url",
             &["ELEVENLABS_API_URL"],
-            "Optional HTTPS API origin for a proxy. Defaults to https://api.elevenlabs.io.",
+            trk("Optional HTTPS API origin for a proxy. Defaults to https://api.elevenlabs.io."),
         ),
     ]);
 
@@ -77,12 +78,12 @@ pub(crate) fn parse(body: &str) -> Result<Report> {
     );
     let slots = [
         (
-            "Voice slots",
+            tr("Voice slots"),
             subscription.voice_slots_used,
             subscription.voice_limit,
         ),
         (
-            "Professional voices",
+            tr("Professional voices"),
             subscription.professional_voice_slots_used,
             subscription.professional_voice_limit,
         ),
@@ -94,17 +95,19 @@ pub(crate) fn parse(body: &str) -> Result<Report> {
     })
     .collect::<Vec<_>>();
     let mut facts = vec![(
-        "Credits".to_owned(),
-        format!(
+        tr("Credits").to_owned(),
+        trf(
             "{} of {}",
-            group(subscription.character_count),
-            group(subscription.character_limit)
+            &[
+                &group(subscription.character_count),
+                &group(subscription.character_limit),
+            ],
         ),
     )];
     facts.extend(
         slots
             .iter()
-            .map(|(title, used, limit)| ((*title).to_owned(), format!("{used} of {limit}"))),
+            .map(|(title, used, limit)| ((*title).to_owned(), trf("{} of {}", &[used, limit]))),
     );
     let tier = subscription
         .tier
@@ -147,7 +150,7 @@ pub(crate) fn parse(body: &str) -> Result<Report> {
                 ))
             })
             .chain([Section::Facts {
-                title: "Usage".into(),
+                title: tr("Usage").into(),
                 facts,
             }])
             .collect::<Vec<_>>(),

@@ -7,6 +7,7 @@
 //! stays unknown and a null daily limit is shown as uncapped, so no
 //! percentage is invented. The wallet balance, which CodexBar leaves out, is
 //! shown as a balance when present; it never feeds the daily window.
+use crate::i18n::{tr, trk};
 
 use crate::{
     Result,
@@ -32,8 +33,10 @@ static META: Meta = Meta::new("xkiro", "xKiro")
     .settings(&[Setting::new(
         "api_key",
         &["XKIRO_API_KEY"],
-        "An xKiro API key from your account at https://xkiro.com. It is sent only to \
+        trk(
+            "An xKiro API key from your account at https://xkiro.com. It is sent only to \
          api.xkiro.com; reading usage spends no tokens.",
+        ),
     )]);
 
 impl Service for Xkiro {
@@ -85,19 +88,20 @@ pub(crate) fn parse(body: &str, now: SystemTime) -> Result<Report> {
     let tokens = |value: u64| group(i64::try_from(value).unwrap_or(i64::MAX));
     let mut facts = Vec::new();
     if let Some(used) = used {
-        facts.push(("Tokens used today".to_owned(), tokens(used)));
+        facts.push((tr("Tokens used today").to_owned(), tokens(used)));
     }
     match limit {
-        Some(limit) => facts.push(("Daily allowance".to_owned(), tokens(limit))),
-        None if uncapped => {
-            facts.push(("Daily allowance".to_owned(), "No cap reported".to_owned()))
-        }
+        Some(limit) => facts.push((tr("Daily allowance").to_owned(), tokens(limit))),
+        None if uncapped => facts.push((
+            tr("Daily allowance").to_owned(),
+            tr("No cap reported").to_owned(),
+        )),
         None => {}
     }
     if let Some(remaining) = remaining {
-        facts.push(("Tokens remaining".to_owned(), tokens(remaining)));
+        facts.push((tr("Tokens remaining").to_owned(), tokens(remaining)));
     }
-    facts.push(("Daily reset".to_owned(), "00:00 UTC".to_owned()));
+    facts.push((tr("Daily reset").to_owned(), "00:00 UTC".to_owned()));
 
     let text = |value: Option<&Value>| {
         value
@@ -107,7 +111,7 @@ pub(crate) fn parse(body: &str, now: SystemTime) -> Result<Report> {
             .map(str::to_owned)
     };
     let plan = match &usage.plan {
-        Some(Value::Null) => Some("Pay as you go".to_owned()),
+        Some(Value::Null) => Some(tr("Pay as you go").to_owned()),
         plan => text(plan.as_ref()),
     };
     let email = text(usage.user.as_ref().and_then(|user| user.get("email")));
@@ -116,13 +120,13 @@ pub(crate) fn parse(body: &str, now: SystemTime) -> Result<Report> {
         .as_ref()
         .and_then(|wallet| wallet.get("balance_usd"))
         .and_then(number)
-        .map(|balance| Balance::new("Wallet", balance, Unit::Currency("USD".into())));
+        .map(|balance| Balance::new(tr("Wallet"), balance, Unit::Currency("USD".into())));
 
     Ok(
         Report::new(Provider(&Xkiro), Account { email, plan }, windows)
             .with_balances(wallet)
             .with_sections([Section::Facts {
-                title: "Free tokens".into(),
+                title: tr("Free tokens").into(),
                 facts,
             }]),
     )

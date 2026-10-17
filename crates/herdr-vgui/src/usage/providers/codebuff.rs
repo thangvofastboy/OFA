@@ -5,6 +5,7 @@
 //! `CODEBUFF_API_KEY` there. As in CodexBar, an API key reads the credit
 //! balance only; the CLI session also reads the plan and the weekly limit.
 //! Everything CodexBar reads is ported.
+use crate::i18n::{tr, trk};
 
 use crate::{
     Result,
@@ -29,15 +30,19 @@ static META: Meta = Meta::new("codebuff", "Codebuff")
         Setting::new(
             "api_key",
             &["CODEBUFF_API_KEY"],
-            "A Codebuff API key from https://www.codebuff.com. It reads the credit balance \
+            trk(
+                "A Codebuff API key from https://www.codebuff.com. It reads the credit balance \
              only; without it, the session from `codebuff login` is used, which also reads \
              the plan and weekly limit.",
+            ),
         ),
         Setting::new(
             "base_url",
             &["CODEBUFF_API_URL"],
-            "An https URL that replaces https://www.codebuff.com, e.g. for a staging server. \
+            trk(
+                "An https URL that replaces https://www.codebuff.com, e.g. for a staging server. \
              Other schemes are ignored so the token never travels unencrypted.",
+            ),
         ),
     ]);
 
@@ -119,22 +124,22 @@ pub(crate) fn parse(
     let mut windows = Vec::new();
     match total {
         Some(total) if total > 0. => windows.push(Window::new(
-            Kind::Named("Credits".into()),
+            Kind::Named(tr("Credits").into()),
             spent / total * 100.,
             resets_at,
             None,
         )),
         // No usable quota: shown as spent rather than as a healthy bar.
         _ if used.is_some() || remaining.is_some() => windows.push(Window::new(
-            Kind::Named("Credits".into()),
+            Kind::Named(tr("Credits").into()),
             100.,
             resets_at,
             None,
         )),
         _ => {}
     }
-    let balances =
-        remaining.map(|left| Balance::new("Remaining", left, Unit::Count("credits".into())));
+    let balances = remaining
+        .map(|left| Balance::new(tr("Remaining"), left, Unit::Count(tr("credits").into())));
     let auto_top_up = ["autoTopupEnabled", "auto_topup_enabled"]
         .iter()
         .find_map(|key| usage.get(*key).and_then(Value::as_bool));
@@ -181,16 +186,16 @@ pub(crate) fn parse(
         .and_then(|details| details.get("status"))
         .and_then(text)
     {
-        facts.push(("Subscription".to_owned(), title_case(&status)));
+        facts.push((tr("Subscription").to_owned(), title_case(&status)));
     }
     if let Some(enabled) = auto_top_up {
         facts.push((
-            "Auto top-up".to_owned(),
-            if enabled { "On" } else { "Off" }.to_owned(),
+            tr("Auto top-up").to_owned(),
+            if enabled { tr("On") } else { tr("Off") }.to_owned(),
         ));
     }
     let section = (!facts.is_empty()).then(|| Section::Facts {
-        title: "Account".into(),
+        title: tr("Account").into(),
         facts,
     });
     let account = Account {

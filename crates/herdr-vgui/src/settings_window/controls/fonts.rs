@@ -1,5 +1,6 @@
 //! Compact per-role controls and a root-level, transient family chooser.
 use super::*;
+use crate::i18n::{tr, trf};
 use crate::{config::FontConfig, fonts::StyledFont};
 
 #[cfg(all(feature = "integration-test", target_os = "macos"))]
@@ -93,7 +94,7 @@ pub(in crate::settings_window) fn face_font(config: &Config, face: FontFace) -> 
 
 pub(in crate::settings_window) fn family_label(family: &str) -> &str {
     if family == ".SystemUIFont" {
-        "System font"
+        tr("System font")
     } else {
         family
     }
@@ -101,10 +102,10 @@ pub(in crate::settings_window) fn family_label(family: &str) -> &str {
 
 fn role_label(face: FontFace) -> &'static str {
     match face {
-        FontFace::Terminal => "Terminal",
-        FontFace::Sidebar => "Sidebar",
-        FontFace::Tabs => "Tabs",
-        FontFace::Ui => "Interface",
+        FontFace::Terminal => tr("Terminal"),
+        FontFace::Sidebar => tr("Sidebar"),
+        FontFace::Tabs => tr("Tabs"),
+        FontFace::Ui => tr("Interface"),
     }
 }
 
@@ -275,7 +276,7 @@ impl SettingsWindow {
                 "herdr-vgui / workspace\n  claude  Working\n  codex   Ready for review"
             }
             FontFace::Tabs => "main.rs   agent / review\nChanges   Terminal   Preview",
-            FontFace::Ui => "Make room for focused work.\nYour preferences, your workspace.",
+            FontFace::Ui => tr("Make room for focused work.\nYour preferences, your workspace."),
         };
         div()
             .debug_selector(|| "settings-font-specimen".into())
@@ -320,7 +321,7 @@ impl SettingsWindow {
         }
         let target = self.controls.picker?;
         let label = match target {
-            FontTarget::All => "All roles",
+            FontTarget::All => tr("All roles"),
             FontTarget::Face(face) => role_label(face),
         };
         let list_height = (f32::from(window.viewport_size().height) - 340.).clamp(84., 336.);
@@ -377,12 +378,17 @@ impl SettingsWindow {
                                 .flex()
                                 .items_center()
                                 .justify_between()
-                                .child(format!("Font family / {label}"))
+                                .child(trf("Font family / {}", &[&label]))
                                 .child(
-                                    self.font_button("settings-font-picker-close".into(), "Close")
-                                        .on_click(cx.listener(|this, _, window, cx| {
+                                    self.font_button(
+                                        "settings-font-picker-close".into(),
+                                        tr("Close"),
+                                    )
+                                    .on_click(cx.listener(
+                                        |this, _, window, cx| {
                                             this.dismiss_control_font_picker(window, cx)
-                                        })),
+                                        },
+                                    )),
                                 ),
                         )
                         .child(
@@ -396,12 +402,11 @@ impl SettingsWindow {
                                 .child(self.controls.search.clone()),
                         )
                         .child(self.control_note(if self.controls.discovering {
-                            "Loading installed fonts...".into()
+                            tr("Loading installed fonts...").into()
                         } else {
-                            format!(
+                            trf(
                                 "{} of {} installed families",
-                                self.controls.filtered.len(),
-                                self.controls.names.len()
+                                &[&self.controls.filtered.len(), &self.controls.names.len()],
                             )
                         }))
                         .child(
@@ -459,12 +464,12 @@ impl SettingsWindow {
                         )
                         .when(
                             !self.controls.discovering && self.controls.filtered.is_empty(),
-                            |panel| panel.child(self.control_note("No matching fonts.")),
+                            |panel| panel.child(self.control_note(tr("No matching fonts."))),
                         )
                         .child(
                             self.font_button(
                                 "settings-font-default".into(),
-                                format!("Use platform default family / {label}"),
+                                trf("Use platform default family / {}", &[&label]),
                             )
                             .on_click(cx.listener(
                                 move |this, _, window, cx| {

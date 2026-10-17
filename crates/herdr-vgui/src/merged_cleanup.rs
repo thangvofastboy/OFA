@@ -8,6 +8,7 @@
 //! without force, so the daemon itself refuses a checkout that gained
 //! uncommitted files after the check; nothing here ever retries with force.
 
+use crate::i18n::trf;
 use crate::{
     HerdrWindow, menu,
     pull_request::{Input, Origin, PullRequest, State, local_checkout, workspace_input},
@@ -430,8 +431,9 @@ impl HerdrWindow {
                 let number = candidate.number;
                 self.merged_cleanup.ledger.settle(candidate, None);
                 self.show_flash(
-                    crate::window::Flash::success(format!(
-                        "Removed the worktree of merged pull request #{number}"
+                    crate::window::Flash::success(trf(
+                        "Removed the worktree of merged pull request #{}",
+                        &[&number],
                     )),
                     cx,
                 );
@@ -441,7 +443,7 @@ impl HerdrWindow {
                 self.merged_cleanup
                     .ledger
                     .settle(candidate, Some(Instant::now() + RETRY));
-                self.local_error = Some(format!("Remove merged worktree: {error}"));
+                self.local_error = Some(trf("Remove merged worktree: {}", &[&error]));
                 cx.notify();
             }
         }

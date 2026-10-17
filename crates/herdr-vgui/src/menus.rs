@@ -3,6 +3,7 @@
 
 pub(crate) mod in_window;
 
+use crate::i18n::trk;
 use crate::{
     CheckForUpdates, Quit, RunCommand, ShowLogs,
     actions::{Copy, Cut, Paste, SelectAll, SetLayout},
@@ -18,12 +19,13 @@ use crate::{
         RingBellPreview, ShowToastPreview, ShowUpdateDownloadPreview, ShowUpdateHomebrewPreview,
     },
 };
-use gpui::{App, Menu, MenuItem, OsAction};
+use gpui::{App, Menu, MenuItem, OsAction, SharedString};
 #[cfg(feature = "qa-menu")]
 use herdr_client::protocol::SemanticNotificationKind;
 
-/// Only headings are needed while the Linux menus are closed.
-struct Headings(Vec<(gpui::SharedString, bool)>);
+/// Only headings are needed while the Linux menus are closed. The names
+/// are English, as built; [`display`] shows them.
+struct Headings(Vec<(SharedString, bool)>);
 impl gpui::Global for Headings {}
 
 /// Installs the menu bar, checking the layout the latest config picked.
@@ -38,7 +40,45 @@ pub(crate) fn install(cx: &mut App) {
             .map(|menu| (menu.name.clone(), menu.disabled))
             .collect(),
     ));
-    cx.set_menus(menus);
+    cx.set_menus(menus.into_iter().map(localize).collect::<Vec<_>>());
+}
+
+/// A menu label in the current language. The tree is built with English
+/// names, which double as the in-window menu's selectors, and translated
+/// only where it is shown.
+pub(crate) fn display(name: &str) -> SharedString {
+    crate::i18n::tr_str(name)
+        .map_or_else(|| SharedString::from(name.to_owned()), SharedString::from)
+}
+
+/// The native menu bar has no separate selectors, so it takes the
+/// translated names directly.
+fn localize(menu: Menu) -> Menu {
+    Menu {
+        name: display(&menu.name),
+        disabled: menu.disabled,
+        items: menu
+            .items
+            .into_iter()
+            .map(|item| match item {
+                MenuItem::Submenu(menu) => MenuItem::Submenu(localize(menu)),
+                MenuItem::Action {
+                    name,
+                    action,
+                    os_action,
+                    checked,
+                    disabled,
+                } => MenuItem::Action {
+                    name: display(&name),
+                    action,
+                    os_action,
+                    checked,
+                    disabled,
+                },
+                other => other,
+            })
+            .collect(),
+    }
 }
 
 /// View > Layout: Herdr's densities, their rounded versions, the layouts
@@ -54,7 +94,7 @@ fn layout_menu(current: LayoutMode) -> MenuItem {
                 MenuItem::action(mode.label(), SetLayout { mode }).checked(mode == current)
             ])
         });
-    MenuItem::submenu(Menu::new("Layout").items(items))
+    MenuItem::submenu(Menu::new(trk("Layout")).items(items))
 }
 
 /// The menu bar, with `layout`'s mode checked under View > Layout.
@@ -65,100 +105,100 @@ pub(crate) fn menus(layout: Layout) -> Vec<Menu> {
             disabled: false,
             items: vec![
                 MenuItem::action(
-                    "About herdr-vgui",
+                    trk("About herdr-vgui"),
                     RunCommand {
                         command: Command::About,
                     },
                 ),
                 MenuItem::separator(),
                 MenuItem::action(
-                    "Command Palette",
+                    trk("Command Palette"),
                     RunCommand {
                         command: Command::Palette,
                     },
                 ),
                 MenuItem::action(
-                    "Settings",
+                    trk("Settings"),
                     RunCommand {
                         command: Command::Settings,
                     },
                 ),
                 MenuItem::action(
-                    "Keyboard Shortcuts",
+                    trk("Keyboard Shortcuts"),
                     RunCommand {
                         command: Command::Keybinds,
                     },
                 ),
-                MenuItem::action("Check for Updates...", CheckForUpdates),
+                MenuItem::action(trk("Check for Updates..."), CheckForUpdates),
                 // macOS reserves Hide for every app; without these items
                 // Cmd-H has no key equivalent and does nothing.
                 #[cfg(target_os = "macos")]
                 MenuItem::separator(),
                 #[cfg(target_os = "macos")]
-                MenuItem::action("Hide herdr-vgui", Hide),
+                MenuItem::action(trk("Hide herdr-vgui"), Hide),
                 #[cfg(target_os = "macos")]
-                MenuItem::action("Hide Others", HideOthers),
+                MenuItem::action(trk("Hide Others"), HideOthers),
                 #[cfg(target_os = "macos")]
-                MenuItem::action("Show All", ShowAll),
+                MenuItem::action(trk("Show All"), ShowAll),
                 MenuItem::separator(),
-                MenuItem::action("Quit herdr-vgui", Quit),
+                MenuItem::action(trk("Quit herdr-vgui"), Quit),
             ],
         },
         Menu {
-            name: "File".into(),
+            name: trk("File").into(),
             disabled: false,
             items: vec![
                 MenuItem::action(
-                    "New Workspace",
+                    trk("New Workspace"),
                     RunCommand {
                         command: Command::Workspace,
                     },
                 ),
                 MenuItem::action(
-                    "New Worktree...",
+                    trk("New Worktree..."),
                     RunCommand {
                         command: Command::NewWorktree,
                     },
                 ),
                 MenuItem::action(
-                    "New Tab",
+                    trk("New Tab"),
                     RunCommand {
                         command: Command::Tab,
                     },
                 ),
                 MenuItem::action(
-                    "Go To",
+                    trk("Go To"),
                     RunCommand {
                         command: Command::WorkspacePicker,
                     },
                 ),
                 MenuItem::action(
-                    "Go to Symbol...",
+                    trk("Go to Symbol..."),
                     RunCommand {
                         command: Command::GoToSymbol,
                     },
                 ),
                 MenuItem::action(
-                    "Go to File...",
+                    trk("Go to File..."),
                     RunCommand {
                         command: Command::GoToFile,
                     },
                 ),
                 MenuItem::separator(),
                 MenuItem::action(
-                    "Close Pane...",
+                    trk("Close Pane..."),
                     RunCommand {
                         command: Command::ClosePane,
                     },
                 ),
                 MenuItem::action(
-                    "Close Tab...",
+                    trk("Close Tab..."),
                     RunCommand {
                         command: Command::CloseTab,
                     },
                 ),
                 MenuItem::action(
-                    "Reopen Closed Tab",
+                    trk("Reopen Closed Tab"),
                     RunCommand {
                         command: Command::ReopenClosedTab,
                     },
@@ -168,35 +208,35 @@ pub(crate) fn menus(layout: Layout) -> Vec<Menu> {
         // OS actions also route these items to native text fields, such as
         // the file panels, the way every macOS app's Edit menu does.
         Menu {
-            name: "Edit".into(),
+            name: trk("Edit").into(),
             disabled: false,
             items: vec![
-                MenuItem::os_action("Cut", Cut, OsAction::Cut),
-                MenuItem::os_action("Copy", Copy, OsAction::Copy),
-                MenuItem::os_action("Paste", Paste, OsAction::Paste),
+                MenuItem::os_action(trk("Cut"), Cut, OsAction::Cut),
+                MenuItem::os_action(trk("Copy"), Copy, OsAction::Copy),
+                MenuItem::os_action(trk("Paste"), Paste, OsAction::Paste),
                 MenuItem::separator(),
-                MenuItem::os_action("Select All", SelectAll, OsAction::SelectAll),
+                MenuItem::os_action(trk("Select All"), SelectAll, OsAction::SelectAll),
             ],
         },
         Menu {
-            name: "View".into(),
+            name: trk("View").into(),
             disabled: false,
             items: vec![
                 MenuItem::action(
-                    "Increase Font Size",
+                    trk("Increase Font Size"),
                     RunCommand {
                         command: Command::IncreaseFontSize,
                     },
                 ),
                 MenuItem::action(
-                    "Decrease Font Size",
+                    trk("Decrease Font Size"),
                     RunCommand {
                         command: Command::DecreaseFontSize,
                     },
                 ),
                 MenuItem::separator(),
                 MenuItem::action(
-                    "Reset Font Size",
+                    trk("Reset Font Size"),
                     RunCommand {
                         command: Command::ResetFontSize,
                     },
@@ -204,20 +244,20 @@ pub(crate) fn menus(layout: Layout) -> Vec<Menu> {
                 MenuItem::separator(),
                 layout_menu(layout.mode),
                 MenuItem::action(
-                    "Devices Overview",
+                    trk("Devices Overview"),
                     RunCommand {
                         command: Command::DevicesOverview,
                     },
                 ),
                 MenuItem::separator(),
                 MenuItem::action(
-                    "Toggle Full Screen",
+                    trk("Toggle Full Screen"),
                     RunCommand {
                         command: Command::ToggleFullScreen,
                     },
                 ),
                 MenuItem::action(
-                    "Toggle Zen Mode",
+                    trk("Toggle Zen Mode"),
                     RunCommand {
                         command: Command::ToggleZenMode,
                     },
@@ -225,115 +265,115 @@ pub(crate) fn menus(layout: Layout) -> Vec<Menu> {
             ],
         },
         Menu {
-            name: "Terminal".into(),
+            name: trk("Terminal").into(),
             disabled: false,
             items: vec![
                 MenuItem::action(
-                    "Split Vertically (Right)",
+                    trk("Split Vertically (Right)"),
                     RunCommand {
                         command: Command::SplitRight,
                     },
                 ),
                 MenuItem::action(
-                    "Split Horizontally (Down)",
+                    trk("Split Horizontally (Down)"),
                     RunCommand {
                         command: Command::SplitDown,
                     },
                 ),
                 MenuItem::separator(),
                 MenuItem::action(
-                    "Next Tab",
+                    trk("Next Tab"),
                     RunCommand {
                         command: Command::NextTab,
                     },
                 ),
                 MenuItem::action(
-                    "Previous Tab",
+                    trk("Previous Tab"),
                     RunCommand {
                         command: Command::PreviousTab,
                     },
                 ),
                 MenuItem::action(
-                    "Back",
+                    trk("Back"),
                     RunCommand {
                         command: Command::Back,
                     },
                 ),
                 MenuItem::action(
-                    "Forward",
+                    trk("Forward"),
                     RunCommand {
                         command: Command::Forward,
                     },
                 ),
                 MenuItem::action(
-                    "Toggle Pane Zoom",
+                    trk("Toggle Pane Zoom"),
                     RunCommand {
                         command: Command::Zoom,
                     },
                 ),
                 MenuItem::action(
-                    "Clear Pane",
+                    trk("Clear Pane"),
                     RunCommand {
                         command: Command::ClearPane,
                     },
                 ),
                 MenuItem::action(
-                    "Find",
+                    trk("Find"),
                     RunCommand {
                         command: Command::Find,
                     },
                 ),
                 MenuItem::action(
-                    "Find Next",
+                    trk("Find Next"),
                     RunCommand {
                         command: Command::FindNext,
                     },
                 ),
                 MenuItem::action(
-                    "Find Previous",
+                    trk("Find Previous"),
                     RunCommand {
                         command: Command::FindPrevious,
                     },
                 ),
                 MenuItem::action(
-                    "Copy Mode",
+                    trk("Copy Mode"),
                     RunCommand {
                         command: Command::CopyMode,
                     },
                 ),
                 MenuItem::action(
-                    "Open Scrollback in Editor",
+                    trk("Open Scrollback in Editor"),
                     RunCommand {
                         command: Command::EditScrollback,
                     },
                 ),
                 MenuItem::action(
-                    "Open Notification Target",
+                    trk("Open Notification Target"),
                     RunCommand {
                         command: Command::OpenNotificationTarget,
                     },
                 ),
                 MenuItem::action(
-                    "Toggle Sidebar",
+                    trk("Toggle Sidebar"),
                     RunCommand {
                         command: Command::ToggleSidebar,
                     },
                 ),
                 MenuItem::action(
-                    "Toggle Status Bar",
+                    trk("Toggle Status Bar"),
                     RunCommand {
                         command: Command::ToggleStatusBar,
                     },
                 ),
                 MenuItem::action(
-                    "Open VS Code",
+                    trk("Open VS Code"),
                     RunCommand {
                         command: Command::OpenCode,
                     },
                 ),
                 MenuItem::separator(),
                 MenuItem::action(
-                    "Reconnect",
+                    trk("Reconnect"),
                     RunCommand {
                         command: Command::Reconnect,
                     },
@@ -341,35 +381,35 @@ pub(crate) fn menus(layout: Layout) -> Vec<Menu> {
             ],
         },
         Menu {
-            name: "Window".into(),
+            name: trk("Window").into(),
             disabled: false,
             items: vec![
                 // Without this item Cmd-M has no key equivalent and does
                 // nothing; the pane zoom above is unrelated to the window.
                 #[cfg(target_os = "macos")]
-                MenuItem::action("Minimize", Minimize),
+                MenuItem::action(trk("Minimize"), Minimize),
                 #[cfg(target_os = "macos")]
                 MenuItem::separator(),
                 MenuItem::action(
-                    "New Window",
+                    trk("New Window"),
                     RunCommand {
                         command: Command::NewWindow,
                     },
                 ),
                 MenuItem::action(
-                    "Cycle Through Windows",
+                    trk("Cycle Through Windows"),
                     RunCommand {
                         command: Command::CycleWindows,
                     },
                 ),
                 MenuItem::action(
-                    "Close Window",
+                    trk("Close Window"),
                     RunCommand {
                         command: Command::CloseWindow,
                     },
                 ),
                 MenuItem::separator(),
-                MenuItem::action("Logs", ShowLogs),
+                MenuItem::action(trk("Logs"), ShowLogs),
             ],
         },
         #[cfg(feature = "qa-menu")]

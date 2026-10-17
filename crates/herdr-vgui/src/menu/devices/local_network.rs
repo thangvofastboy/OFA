@@ -37,7 +37,7 @@ impl HerdrWindow {
                 .cursor_pointer()
                 .rounded(px(crate::config::corners::CONTROL))
                 .hover(|s| s.bg(rgb(theme.active)))
-                .child("Open Local Network Settings")
+                .child(crate::i18n::tr("Open Local Network Settings"))
                 .on_click(cx.listener(|_, _, _, cx| cx.open_url(SETTINGS_URL))),
         )
     }
@@ -87,7 +87,8 @@ impl HerdrWindow {
 
 /// What the dialog says while it waits.
 pub(super) fn waiting_status(target: &str) -> String {
-    format!(
-        "macOS refused Herdr's connection to {target} on your local network. Allow Herdr when macOS asks, or turn it on in System Settings › Privacy & Security › Local Network. Herdr checks again by itself."
+    crate::i18n::trf(
+        "macOS refused Herdr's connection to {} on your local network. Allow Herdr when macOS asks, or turn it on in System Settings › Privacy & Security › Local Network. Herdr checks again by itself.",
+        &[&target],
     )
 }

@@ -8,6 +8,7 @@
 //! scope), and the long list of guessed money keys CodexBar tries when the
 //! pass state has no `subscription` object: only the plan name is read from
 //! such answers.
+use crate::i18n::{tr, trf, trk};
 
 use crate::{
     Error, Result,
@@ -32,9 +33,11 @@ static META: Meta = Meta::new("kilo", "Kilo")
     .settings(&[Setting::new(
         "api_key",
         &["KILO_API_KEY"],
-        "A Kilo API key from https://app.kilo.ai (Profile → API keys). Without one, the \
+        trk(
+            "A Kilo API key from https://app.kilo.ai (Profile → API keys). Without one, the \
          Kilo CLI's sign-in in ~/.local/share/kilo/auth.json is used; run `kilo auth \
          login` to create it.",
+        ),
     )]);
 
 impl Service for Kilo {
@@ -101,19 +104,19 @@ pub(crate) fn parse(body: &str) -> Result<Report> {
             Some(MONTH),
         ));
         let base = (total - pass.bonus).max(0.);
-        let mut text = format!("{} of {}", usd(used), usd(base));
+        let mut text = trf("{} of {}", &[&usd(used), &usd(base)]);
         if pass.bonus > 0. {
-            text.push_str(&format!(" (+ {} bonus)", usd(pass.bonus)));
+            text.push_str(&trf(" (+ {} bonus)", &[&usd(pass.bonus)]));
         }
         facts.push(("Kilo Pass".to_owned(), text));
     }
     if let Some((enabled, method)) = top_up {
         facts.push((
-            "Auto top-up".to_owned(),
+            tr("Auto top-up").to_owned(),
             match (enabled, method) {
-                (false, _) => "Off".to_owned(),
+                (false, _) => tr("Off").to_owned(),
                 (true, Some(method)) => method,
-                (true, None) => "On".to_owned(),
+                (true, None) => tr("On").to_owned(),
             },
         ));
     }
@@ -121,7 +124,7 @@ pub(crate) fn parse(body: &str) -> Result<Report> {
     let balances = credits.and_then(|credits| {
         let total = credits.total?;
         let remaining = credits.remaining.unwrap_or((total - credits.used).max(0.));
-        Some(Balance::new("Credits left", remaining, credits.unit).out_of(total))
+        Some(Balance::new(tr("Credits left"), remaining, credits.unit).out_of(total))
     });
 
     if windows.is_empty() && balances.is_none() && plan.is_none() {
@@ -131,7 +134,7 @@ pub(crate) fn parse(body: &str) -> Result<Report> {
         Report::new(Provider(&Kilo), Account { email: None, plan }, windows)
             .with_balances(balances)
             .with_sections((!facts.is_empty()).then(|| Section::Facts {
-                title: "Plan".into(),
+                title: tr("Plan").into(),
                 facts,
             })),
     )
@@ -261,7 +264,7 @@ fn credits(payload: Option<&Value>) -> Option<Credits> {
             used,
             total,
             remaining,
-            Unit::Count("credits".into()),
+            Unit::Count(tr("credits").into()),
         ));
     }
 

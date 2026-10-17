@@ -11,6 +11,7 @@
 //! IndexedDB, and charts the web billing history; the probe cannot read
 //! browser storage, and the page scrape and billing history add little to the
 //! quota windows.
+use crate::i18n::{tr, trf, trk};
 
 use crate::{
     Error, Result,
@@ -62,21 +63,27 @@ static META: Meta = Meta::new("minimax", "MiniMax")
         Setting::new(
             "api_key",
             &["MINIMAX_CODING_API_KEY", "MINIMAX_API_KEY"],
-            "A MiniMax Coding Plan or Token Plan API key (sk-cp-…) from \
+            trk(
+                "A MiniMax Coding Plan or Token Plan API key (sk-cp-…) from \
              https://platform.minimax.io/user-center/basic-information/interface-key.",
+            ),
         ),
         Setting::new(
             "cookie",
             &["MINIMAX_COOKIE", "MINIMAX_COOKIE_HEADER"],
-            "Used when no API key is set. Sign in to https://platform.minimax.io, open \
+            trk(
+                "Used when no API key is set. Sign in to https://platform.minimax.io, open \
              Developer Tools > Application > Cookies > https://platform.minimax.io, and \
              copy every cookie (including HERTZ-SESSION) as \"name=value; name2=value2\".",
+            ),
         ),
         Setting::new(
             "region",
             &[],
-            "\"global\" for minimax.io (the default) or \"cn\" for the China mainland \
+            trk(
+                "\"global\" for minimax.io (the default) or \"cn\" for the China mainland \
              platform at minimaxi.com.",
+            ),
         ),
     ]);
 
@@ -236,7 +243,9 @@ pub(crate) fn parse(body: &str, now: SystemTime) -> Result<Report> {
     Ok(
         Report::new(Provider(&Minimax), Account { email: None, plan }, windows)
             .with_balances(
-                points.map(|points| Balance::new("Points", points, Unit::Count("points".into()))),
+                points.map(|points| {
+                    Balance::new(tr("Points"), points, Unit::Count(tr("points").into()))
+                }),
             )
             .with_sections(others.into_iter().map(Section::Limit)),
     )
@@ -247,19 +256,19 @@ pub(crate) fn parse(body: &str, now: SystemTime) -> Result<Report> {
 fn service_name(model: &str) -> String {
     let lower = model.trim().to_lowercase();
     if is_text(model) {
-        "Text".into()
+        tr("Text").into()
     } else if lower == "video" {
-        "Video".into()
+        tr("Video").into()
     } else if lower.contains("speech") {
-        "Speech".into()
+        tr("Speech").into()
     } else if lower.contains("hailuo") && lower.contains("fast") {
-        "Image to video".into()
+        tr("Image to video").into()
     } else if lower.contains("hailuo") {
-        "Text to video".into()
+        tr("Text to video").into()
     } else if lower.starts_with("image-") {
-        "Image".into()
+        tr("Image").into()
     } else if lower.contains("music") {
-        "Music".into()
+        tr("Music").into()
     } else {
         model.trim().to_owned()
     }
@@ -322,7 +331,7 @@ impl Lane {
             _ if text && weekly => Kind::Weekly,
             Some(length) if text && near(length, SESSION) => Kind::Session,
             Some(length) if near(length, Duration::from_secs(86_400)) => {
-                Kind::Named(format!("{service} daily"))
+                Kind::Named(trf("{} daily", &[&service]))
             }
             Some(length) => Kind::Named(format!("{service} {}h", length.as_secs().div_ceil(3600))),
             None => Kind::Named(service.to_owned()),

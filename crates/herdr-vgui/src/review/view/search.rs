@@ -4,6 +4,7 @@
 //! file to show one. A query with no capitals ignores ASCII case. Files not
 //! read yet are not searched until they are.
 use super::Review;
+use crate::i18n::{tr, trf};
 use crate::{
     HerdrWindow,
     browser::TabId,
@@ -246,11 +247,14 @@ impl HerdrWindow {
         let search = &review.search;
         let status = match (search.matches.len(), search.current) {
             _ if search.query.is_empty() => String::new(),
-            (0, _) => "No matches".into(),
-            (count, current) => format!(
-                "{} of {count}{}",
-                current.map_or(0, |current| current + 1),
-                if search.capped { "+" } else { "" }
+            (0, _) => tr("No matches").into(),
+            (count, current) => trf(
+                "{} of {}{}",
+                &[
+                    &current.map_or(0, |current| current + 1),
+                    &count,
+                    &if search.capped { "+" } else { "" },
+                ],
             ),
         };
         let button = |name: &'static str, icon: &'static str| {

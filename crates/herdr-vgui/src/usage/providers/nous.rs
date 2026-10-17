@@ -10,6 +10,7 @@
 //! portal. Not ported: CodexBar's early expiry check from a JWT `exp` claim,
 //! which would need the token revealed; `expires_at` stored by Hermes is
 //! still honored.
+use crate::i18n::{tr, trk};
 
 use crate::{
     Error, Result,
@@ -38,15 +39,19 @@ static META: Meta = Meta::new("nous", "Nous Portal")
         Setting::new(
             "token",
             &["NOUS_PORTAL_ACCESS_TOKEN"],
-            "A Nous Portal OAuth access token, used instead of Hermes Agent's login in \
+            trk(
+                "A Nous Portal OAuth access token, used instead of Hermes Agent's login in \
              ~/.hermes/auth.json (sign in with `hermes auth add nous`). It lasts about an \
              hour; portal API keys are not accepted.",
+            ),
         ),
         Setting::new(
             "base_url",
             &["NOUS_PORTAL_BASE_URL", "HERMES_PORTAL_BASE_URL"],
-            "An HTTPS portal origin such as https://portal.nousresearch.com, for a preview \
+            trk(
+                "An HTTPS portal origin such as https://portal.nousresearch.com, for a preview \
              deployment. Plain HTTP is refused.",
+            ),
         ),
     ]);
 
@@ -235,33 +240,33 @@ pub(crate) fn parse(body: &str) -> Result<Report> {
     let mut balances = Vec::new();
     match (remaining, grant) {
         (Some(remaining), Some(grant)) => balances
-            .push(Balance::new("Subscription credits", remaining.max(0.), usd()).out_of(grant)),
+            .push(Balance::new(tr("Subscription credits"), remaining.max(0.), usd()).out_of(grant)),
         (Some(remaining), None) => {
             balances.push(Balance::new(
-                "Subscription credits",
+                tr("Subscription credits"),
                 remaining.max(0.),
                 usd(),
             ));
         }
-        (None, Some(grant)) => balances.push(Balance::new("Monthly grant", grant, usd())),
+        (None, Some(grant)) => balances.push(Balance::new(tr("Monthly grant"), grant, usd())),
         (None, None) => {}
     }
-    balances.extend(purchased.map(|amount| Balance::new("Top-up credits", amount, usd())));
-    balances.extend(total.map(|amount| Balance::new("Total usable", amount, usd())));
+    balances.extend(purchased.map(|amount| Balance::new(tr("Top-up credits"), amount, usd())));
+    balances.extend(total.map(|amount| Balance::new(tr("Total usable"), amount, usd())));
     let mut facts = Vec::new();
     if let Some(organization) = account
         .organisation
         .and_then(|organization| organization.name)
         .filter(|name| !name.trim().is_empty())
     {
-        facts.push(("Organization".into(), organization.trim().to_owned()));
+        facts.push((tr("Organization").into(), organization.trim().to_owned()));
     }
     if let Some(rollover) = rollover.filter(|rollover| *rollover > 0.) {
-        facts.push(("Rollover credits".into(), format!("${rollover:.2}")));
+        facts.push((tr("Rollover credits").into(), format!("${rollover:.2}")));
     }
     if let Some(renews) = renews {
         facts.push((
-            "Renews".into(),
+            tr("Renews").into(),
             chrono::DateTime::<chrono::Utc>::from(renews)
                 .format("%b %-d")
                 .to_string(),
@@ -272,7 +277,7 @@ pub(crate) fn parse(body: &str) -> Result<Report> {
         .map(|plan| plan.trim().to_owned())
         .filter(|plan| !plan.is_empty())
         .or_else(|| {
-            (access.has_active_subscription == Some(true)).then(|| "Subscription".to_owned())
+            (access.has_active_subscription == Some(true)).then(|| tr("Subscription").to_owned())
         });
     let email = account
         .user
@@ -283,7 +288,7 @@ pub(crate) fn parse(body: &str) -> Result<Report> {
         Report::new(Provider(&Nous), Account { email, plan }, windows)
             .with_balances(balances)
             .with_sections((!facts.is_empty()).then(|| Section::Facts {
-                title: "Subscription".into(),
+                title: tr("Subscription").into(),
                 facts,
             })),
     )

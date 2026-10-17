@@ -42,7 +42,7 @@ impl HerdrWindow {
         let headings = &cx.global::<super::super::Headings>().0;
         let compact = self.compact_application_bar(window);
         let entries: Vec<_> = if compact {
-            vec![(None, SharedString::from("Menu"), false)]
+            vec![(None, SharedString::from(crate::i18n::trk("Menu")), false)]
         } else {
             headings
                 .iter()
@@ -128,7 +128,7 @@ impl HerdrWindow {
                             .when(!disabled, |button| {
                                 button.cursor_pointer().hover(|s| s.bg(rgb(theme.active)))
                             })
-                            .child(name)
+                            .child(crate::menus::display(&name))
                             .when(measure, |button| {
                                 button.child(
                                     canvas(
@@ -321,7 +321,13 @@ impl HerdrWindow {
                             .w(px(14.))
                             .child(if checked { "✓" } else { "" }),
                     )
-                    .child(div().flex_1().min_w_0().overflow_hidden().child(name))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .overflow_hidden()
+                            .child(crate::menus::display(&name)),
+                    )
                     .child(div().flex_none().text_color(rgb(theme.muted)).child(detail))
                     .on_hover(cx.listener(move |this, hovered, _, cx| {
                         if *hovered
@@ -369,7 +375,7 @@ impl HerdrWindow {
                         .flex_none()
                         .p(px(8.))
                         .cursor_pointer()
-                        .child(format!("‹  {}", current.name))
+                        .child(format!("‹  {}", crate::menus::display(&current.name)))
                         .on_click(cx.listener(|this, _, _, cx| {
                             cx.stop_propagation();
                             this.application_back(cx);

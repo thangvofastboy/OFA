@@ -2,6 +2,7 @@
 //! lane gets, and how a lane's changes are read and summarized. Pure, so it
 //! is tested without a host.
 
+use crate::i18n::{tr, trf, trk};
 use crate::teleport::AgentKind;
 use herdr_client::shell_quote;
 
@@ -108,18 +109,22 @@ pub(crate) struct DiffStat {
 impl DiffStat {
     pub(crate) fn summary(&self) -> String {
         if *self == Self::default() {
-            return "No changes yet".to_owned();
+            return tr("No changes yet").to_owned();
         }
-        let plural = |count: u64, one: &str, many: &str| {
-            format!("{count} {}", if count == 1 { one } else { many })
+        let plural = |count: u64, one: &'static str, many: &'static str| {
+            if count == 1 {
+                trf(one, &[&count])
+            } else {
+                trf(many, &[&count])
+            }
         };
         let mut parts = vec![format!("+{} −{}", self.additions, self.deletions)];
-        parts.push(plural(self.files, "file", "files"));
+        parts.push(plural(self.files, trk("{} file"), trk("{} files")));
         if self.untracked > 0 {
-            parts.push(format!("{} untracked", self.untracked));
+            parts.push(trf("{} untracked", &[&self.untracked]));
         }
         if self.commits > 0 {
-            parts.push(plural(self.commits, "commit", "commits"));
+            parts.push(plural(self.commits, trk("{} commit"), trk("{} commits")));
         }
         parts.join(" · ")
     }

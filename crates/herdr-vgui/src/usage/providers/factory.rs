@@ -10,6 +10,7 @@
 //! SQLite and Chromium's LevelDB, and minting access tokens from them or from
 //! workos.com cookies, since the probe reads neither browser storage nor
 //! writes the session store that keeps rotated refresh tokens.
+use crate::i18n::{tr, trf, trk};
 
 use crate::{
     Error, Result,
@@ -56,15 +57,17 @@ static META: Meta = Meta::new("factory", "Droid")
         Setting::new(
             "api_key",
             &["FACTORY_API_KEY"],
-            "A Factory API key (fk-…) from https://app.factory.ai/settings/api-keys.",
+            trk("A Factory API key (fk-…) from https://app.factory.ai/settings/api-keys."),
         ),
         Setting::new(
             "cookie",
             &[],
-            "Used when no API key is set. Sign in to https://app.factory.ai, open \
+            trk(
+                "Used when no API key is set. Sign in to https://app.factory.ai, open \
              Developer Tools > Application > Cookies > https://app.factory.ai, and copy \
              the session cookies (wos-session, access-token, and any *.session-token) \
              as \"name=value; name2=value2\".",
+            ),
         ),
     ]);
 
@@ -165,9 +168,9 @@ fn parse_limits(me: &Me, body: &str, now: SystemTime) -> Result<Option<Report>> 
         .filter(|core| core.has_usage())
         .map(|core| {
             [
-                ("Core 5-hour", &core.five_hour, Some(SESSION)),
-                ("Core weekly", &core.weekly, Some(WEEK)),
-                ("Core monthly", &core.monthly, Kind::Monthly.length()),
+                (tr("Core 5-hour"), &core.five_hour, Some(SESSION)),
+                (tr("Core weekly"), &core.weekly, Some(WEEK)),
+                (tr("Core monthly"), &core.monthly, Kind::Monthly.length()),
             ]
             .into_iter()
             .map(|(name, window, length)| {
@@ -182,7 +185,7 @@ fn parse_limits(me: &Me, body: &str, now: SystemTime) -> Result<Option<Report>> 
     let cents = billing.extra_usage_balance_cents.unwrap_or(0.);
     let balance = (cents > 0. || billing.extra_usage_allowed == Some(true)).then(|| {
         Balance::new(
-            "Extra usage balance",
+            tr("Extra usage balance"),
             cents / 100.,
             Unit::Currency("USD".into()),
         )
@@ -261,7 +264,7 @@ impl Me {
             parts.push(plan.to_owned());
         }
         if let Some(overage) = overage.map(str::trim).filter(|overage| !overage.is_empty()) {
-            parts.push(format!("Fallback: {overage}"));
+            parts.push(trf("Fallback: {}", &[&overage]));
         }
         (!parts.is_empty()).then(|| parts.join(" - "))
     }
@@ -285,8 +288,8 @@ impl Me {
             .clone()
             .filter(|name| !name.trim().is_empty())?;
         Some(Section::Facts {
-            title: "Organization".into(),
-            facts: vec![("Name".into(), name)],
+            title: tr("Organization").into(),
+            facts: vec![(tr("Name").into(), name)],
         })
     }
 }

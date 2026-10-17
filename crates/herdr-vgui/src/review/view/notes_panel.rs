@@ -1,6 +1,7 @@
 //! The notes beside the diff: the composer for the line being noted or the
 //! note being edited, the notes, and Send, Copy, or Clear sent.
 use super::{PANEL_SHARE, Review};
+use crate::i18n::{tr, trf};
 use crate::{HerdrWindow, browser::TabId, review::notes::Note};
 use gpui::{prelude::*, *};
 
@@ -72,9 +73,9 @@ impl HerdrWindow {
                         button(
                             "review-add",
                             if editing.is_some() {
-                                "Save note"
+                                tr("Save note")
                             } else {
-                                "Add note"
+                                tr("Add note")
                             }
                             .into(),
                             true,
@@ -116,7 +117,7 @@ impl HerdrWindow {
                             .flex_col()
                             .child(div().text_color(rgb(theme.muted)).truncate().child(
                                 if note.sent {
-                                    format!("{} \u{b7} sent", note.place())
+                                    trf("{} \u{b7} sent", &[&note.place()])
                                 } else {
                                     note.place()
                                 },
@@ -160,58 +161,57 @@ impl HerdrWindow {
         let unsent = review.notes.iter().filter(|note| !note.sent).count();
         let send_label = crate::agent_notes::send_label(review.notes.len(), unsent);
         let any_sent = unsent < review.notes.len();
-        let panel =
-            div()
-                .id("review-notes")
-                .debug_selector(|| "review-notes".into())
-                .flex_none()
-                .h_full()
-                .flex()
-                .flex_col()
-                .border_l_1()
-                .border_color(rgb(theme.active))
-                .children(composer)
-                .child(
+        let panel = div()
+            .id("review-notes")
+            .debug_selector(|| "review-notes".into())
+            .flex_none()
+            .h_full()
+            .flex()
+            .flex_col()
+            .border_l_1()
+            .border_color(rgb(theme.active))
+            .children(composer)
+            .child(
+                div()
+                    .id("review-note-list")
+                    .flex_1()
+                    .min_h_0()
+                    .overflow_y_scroll()
+                    .children(rows)
+                    .when(!has_notes && review.draft.is_none(), |list| {
+                        list.child(div().p_2().text_color(rgb(theme.muted)).child(tr(
+                            "Click a line or a file name to note what should change.",
+                        )))
+                    }),
+            )
+            .when(has_notes, |panel| {
+                panel.child(
                     div()
-                        .id("review-note-list")
-                        .flex_1()
-                        .min_h_0()
-                        .overflow_y_scroll()
-                        .children(rows)
-                        .when(!has_notes && review.draft.is_none(), |list| {
-                            list.child(
-                                div().p_2().text_color(rgb(theme.muted)).child(
-                                    "Click a line or a file name to note what should change.",
-                                ),
+                        .flex()
+                        .gap_1()
+                        .p_2()
+                        .border_t_1()
+                        .border_color(rgb(theme.active))
+                        .when(has_agent, |row| {
+                            row.child(button("review-send", send_label.into(), true).on_click(
+                                cx.listener(move |this, _, _, cx| this.send_review(id, cx)),
+                            ))
+                        })
+                        .child(
+                            button("review-copy", tr("Copy").into(), !has_agent).on_click(
+                                cx.listener(move |this, _, _, cx| this.copy_review(id, cx)),
+                            ),
+                        )
+                        .when(any_sent, |row| {
+                            row.child(
+                                button("review-clear-sent", tr("Clear sent").into(), false)
+                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                        this.clear_sent_review_notes(id, cx)
+                                    })),
                             )
                         }),
                 )
-                .when(has_notes, |panel| {
-                    panel.child(
-                        div()
-                            .flex()
-                            .gap_1()
-                            .p_2()
-                            .border_t_1()
-                            .border_color(rgb(theme.active))
-                            .when(has_agent, |row| {
-                                row.child(button("review-send", send_label.into(), true).on_click(
-                                    cx.listener(move |this, _, _, cx| this.send_review(id, cx)),
-                                ))
-                            })
-                            .child(button("review-copy", "Copy".into(), !has_agent).on_click(
-                                cx.listener(move |this, _, _, cx| this.copy_review(id, cx)),
-                            ))
-                            .when(any_sent, |row| {
-                                row.child(
-                                    button("review-clear-sent", "Clear sent".into(), false)
-                                        .on_click(cx.listener(move |this, _, _, cx| {
-                                            this.clear_sent_review_notes(id, cx)
-                                        })),
-                                )
-                            }),
-                    )
-                });
+            });
         self.resizable_panel(
             panel,
             "review-notes-resize",

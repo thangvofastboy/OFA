@@ -1,5 +1,6 @@
 //! Codex plan usage, read with the Codex CLI's ChatGPT sign-in, falling back
 //! to OpenCode's OpenAI OAuth sign-in. API keys do not provide plan usage.
+use crate::i18n::tr;
 
 use crate::{
     Result,
@@ -73,22 +74,22 @@ pub(crate) fn parse(body: &str) -> Result<Report> {
         .next()
         .map(|window| {
             Section::Limit(Window {
-                kind: Kind::Named("Code review".into()),
+                kind: Kind::Named(tr("Code review").into()),
                 ..window
             })
         });
     let resets = usage
         .rate_limit_reset_credits
         .map(|credits| Section::Facts {
-            title: "Limit reset credits".into(),
-            facts: vec![("Available".into(), credits.available_count.to_string())],
+            title: tr("Limit reset credits").into(),
+            facts: vec![(tr("Available").into(), credits.available_count.to_string())],
         });
     let credits = usage.credits.map(|credits| Section::Facts {
-        title: "Credits".into(),
+        title: tr("Credits").into(),
         facts: vec![(
-            "Balance".into(),
+            tr("Balance").into(),
             if credits.unlimited.unwrap_or(false) {
-                "Unlimited".into()
+                tr("Unlimited").into()
             } else {
                 credits.balance.unwrap_or_else(|| "0".into())
             },

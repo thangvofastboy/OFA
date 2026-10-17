@@ -6,6 +6,7 @@
 //! names, caches a working header in the keychain, and tries each browser
 //! profile in turn; here the first browser with abacus.ai cookies is used,
 //! and nothing is cached.
+use crate::i18n::{tr, trk};
 
 use crate::{
     Error, Result,
@@ -29,10 +30,12 @@ static META: Meta = Meta::new("abacus", "Abacus AI")
     .settings(&[Setting::new(
         "cookie",
         &[],
-        "Sign in to https://apps.abacus.ai, open Developer Tools > Application > Cookies \
+        trk(
+            "Sign in to https://apps.abacus.ai, open Developer Tools > Application > Cookies \
          for https://apps.abacus.ai, and copy its session cookies (names containing \
          \"session\", \"auth\", or \"sid\"). Paste them as \"name=value; name2=value2\"; \
          the whole Cookie header of any apps.abacus.ai request also works.",
+        ),
     )]);
 
 impl Service for Abacus {
@@ -91,8 +94,17 @@ pub(crate) fn parse(points: &str, billing: Option<&str>) -> Result<Report> {
         let start = reset.checked_sub_months(chrono::Months::new(1))?;
         (reset - start).to_std().ok()
     });
-    let window = Window::new(Kind::Named("Credits".into()), percent, resets_at, length);
-    let credits = Balance::new("Credits used", used.max(0.), Unit::Count("credits".into()));
+    let window = Window::new(
+        Kind::Named(tr("Credits").into()),
+        percent,
+        resets_at,
+        length,
+    );
+    let credits = Balance::new(
+        tr("Credits used"),
+        used.max(0.),
+        Unit::Count(tr("credits").into()),
+    );
     let credits = if total > 0. {
         credits.out_of(total)
     } else {

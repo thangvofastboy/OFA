@@ -3,6 +3,7 @@
 //! goes one way only: to the agent when it waits in `browser feedback
 //! --wait`, otherwise pasted into its pane once it is idle, and kept for
 //! `browser feedback` when its pane is gone or must not be typed into.
+use crate::i18n::{tr, trf};
 use crate::{
     HerdrWindow,
     browser::{Feedback, FeedbackKey},
@@ -174,9 +175,9 @@ pub(crate) fn round(sent: impl IntoIterator<Item = bool>) -> Vec<usize> {
 /// What the Send button says for `total` notes, `unsent` of them not sent.
 pub(crate) fn send_label(total: usize, unsent: usize) -> String {
     match unsent {
-        0 => "Resend all".into(),
-        _ if unsent == total => "Send to agent".into(),
-        _ => format!("Send {unsent} new"),
+        0 => tr("Resend all").into(),
+        _ if unsent == total => tr("Send to agent").into(),
+        _ => trf("Send {} new", &[&unsent]),
     }
 }
 
@@ -215,13 +216,14 @@ fn keep_or_copy(
     if cfg!(unix) {
         cx.default_global::<Feedback>().keep(batch, pending);
         (
-            Flash::warning(format!("{reason}; notes kept for `browser feedback`")),
+            Flash::warning(trf("{}; notes kept for `browser feedback`", &[&reason])),
             Delivered::Kept,
         )
     } else {
         (
-            Flash::warning(format!(
-                "{reason}; notes copied (browser feedback is unavailable)"
+            Flash::warning(trf(
+                "{}; notes copied (browser feedback is unavailable)",
+                &[&reason],
             )),
             Delivered::Copy(batch.text),
         )
@@ -244,7 +246,7 @@ impl HerdrWindow {
         let text = typable(&text);
         let Some(target) = target else {
             self.show_flash(
-                Flash::success("No agent to send to, so the notes were copied"),
+                Flash::success(tr("No agent to send to, so the notes were copied")),
                 cx,
             );
             return Delivered::Copy(text);
@@ -268,7 +270,7 @@ impl HerdrWindow {
             cx.default_global::<Feedback>()
                 .keep(crate::browser::Batch { target, text }, pending);
             (
-                Flash::success("Notes sent to the waiting agent"),
+                Flash::success(tr("Notes sent to the waiting agent")),
                 Delivered::Agent,
             )
         } else if let Some((snapshot, found)) =
@@ -290,9 +292,9 @@ impl HerdrWindow {
                 copies,
             });
             let flash = if busy {
-                Flash::success("Notes will go to the agent once it is idle")
+                Flash::success(tr("Notes will go to the agent once it is idle"))
             } else {
-                Flash::success("Notes sent to the agent")
+                Flash::success(tr("Notes sent to the agent"))
             };
             (flash, Delivered::Agent)
         } else if shown.is_some() {
@@ -300,7 +302,7 @@ impl HerdrWindow {
             keep_or_copy(
                 crate::browser::Batch { target, text },
                 pending,
-                "No agent runs in that pane",
+                tr("No agent runs in that pane"),
                 cx,
             )
         } else {
@@ -309,7 +311,7 @@ impl HerdrWindow {
             keep_or_copy(
                 crate::browser::Batch { target, text },
                 pending,
-                "The agent's pane is not here",
+                tr("The agent's pane is not here"),
                 cx,
             )
         };
@@ -333,7 +335,7 @@ impl HerdrWindow {
         };
         if !origin.is_some_and(|origin| origin.current(self)) {
             self.show_flash(
-                Flash::warning("The agent's session is not shown here; notes copied"),
+                Flash::warning(tr("The agent's session is not shown here; notes copied")),
                 cx,
             );
             return Delivered::Copy(typable(&text));
@@ -446,7 +448,7 @@ impl HerdrWindow {
                         text: delivery.text,
                     },
                     delivery.pending,
-                    "The agent is not ready",
+                    tr("The agent is not ready"),
                     cx,
                 );
                 collect_copy(&mut copied, delivery.copies, delivered.copy());
@@ -468,7 +470,9 @@ impl HerdrWindow {
         }
         if stale {
             self.show_flash(
-                Flash::warning("The original daemon is not selected; pending notes copied"),
+                Flash::warning(tr(
+                    "The original daemon is not selected; pending notes copied",
+                )),
                 cx,
             );
         }
@@ -498,7 +502,7 @@ impl HerdrWindow {
                     text: delivery.text,
                 },
                 delivery.pending,
-                "Could not reach the agent",
+                tr("Could not reach the agent"),
                 cx,
             );
             self.show_flash(flash, cx);

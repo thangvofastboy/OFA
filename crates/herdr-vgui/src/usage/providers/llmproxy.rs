@@ -2,6 +2,7 @@
 //! endpoint, read with the proxy's API key (the `api_key` setting or
 //! `LLM_PROXY_API_KEY`, here or on the probed host) at the configured
 //! `base_url`. Everything CodexBar reads is ported.
+use crate::i18n::{tr, trf, trk};
 
 use crate::{
     Error, Result,
@@ -24,14 +25,18 @@ static META: Meta = Meta::new("llmproxy", "LLM Proxy").settings(&[
     Setting::new(
         "api_key",
         &["LLM_PROXY_API_KEY"],
-        "The API key your LLM-API-Key-Proxy accepts (its PROXY_API_KEY), sent as a \
+        trk(
+            "The API key your LLM-API-Key-Proxy accepts (its PROXY_API_KEY), sent as a \
              bearer token to base_url.",
+        ),
     ),
     Setting::new(
         "base_url",
         &["LLM_PROXY_BASE_URL"],
-        "The proxy's URL, with or without /v1, e.g. https://proxy.example.com. It must \
+        trk(
+            "The proxy's URL, with or without /v1, e.g. https://proxy.example.com. It must \
              be HTTPS unless it is on localhost, a private network, or a .local host.",
+        ),
     ),
 ]);
 
@@ -120,22 +125,22 @@ pub(crate) fn parse(body: &str, now: SystemTime) -> Result<Report> {
     let cost = summary.approx_cost.or((summed > 0.).then_some(summed));
 
     let windows = remaining
-        .map(|left| Window::new(Kind::Named("Quota".into()), 100. - left, reset, None))
+        .map(|left| Window::new(Kind::Named(tr("Quota").into()), 100. - left, reset, None))
         .into_iter()
         .collect();
     let account = Account {
         email: None,
-        plan: Some(format!("{active}/{credentials} active keys")),
+        plan: Some(trf("{}/{} active keys", &[&active, &credentials])),
     };
     let totals = Section::Facts {
-        title: "Totals".into(),
+        title: tr("Totals").into(),
         facts: vec![
-            ("Requests".into(), count(requests)),
-            ("Tokens".into(), count(tokens)),
+            (tr("Requests").into(), count(requests)),
+            (tr("Tokens").into(), count(tokens)),
         ],
     };
     let top = (!providers.is_empty()).then(|| Section::Facts {
-        title: "Providers".into(),
+        title: tr("Providers").into(),
         facts: providers
             .iter()
             .take(TOP)
@@ -154,7 +159,7 @@ pub(crate) fn parse(body: &str, now: SystemTime) -> Result<Report> {
     });
     Ok(Report::new(Provider(&Llmproxy), account, windows)
         .with_balances(
-            cost.map(|cost| Balance::new("Approx. spend", cost, Unit::Currency("USD".into()))),
+            cost.map(|cost| Balance::new(tr("Approx. spend"), cost, Unit::Currency("USD".into()))),
         )
         .with_sections(std::iter::once(totals).chain(top)))
 }

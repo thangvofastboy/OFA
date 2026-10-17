@@ -3,6 +3,7 @@
 //! credential store. Sign-in, status, and device removal run through
 //! `cloud::worker`, never on the UI thread; destroying a device's workspace
 //! lives in `destroy`.
+use crate::i18n::tr;
 
 mod destroy;
 
@@ -344,7 +345,7 @@ impl SettingsWindow {
             .control_card("Coder")
             .debug_selector(|| "cloud-coder-card".into())
             .child(self.control_note(
-                "Create Coder workspaces from the device picker and use them as devices. Register an OAuth2 app in Coder with the redirect URI below; the deployment must enable the oauth2 experiment.",
+                tr("Create Coder workspaces from the device picker and use them as devices. Register an OAuth2 app in Coder with the redirect URI below; the deployment must enable the oauth2 experiment."),
             ))
             .child(
                 div()
@@ -358,13 +359,13 @@ impl SettingsWindow {
                         // Only a settled account line offers an action.
                         let enabled = ready && matches!(cloud.account, Account::Known(_));
                         row.child(if sign_in {
-                            self.cloud_button("cloud-coder-sign-in", "Sign in", enabled)
+                            self.cloud_button("cloud-coder-sign-in", tr("Sign in"), enabled)
                                 .debug_selector(|| "cloud-coder-sign-in".into())
                                 .when(enabled, |button| {
                                     button.on_click(cx.listener(|this, _, _, cx| this.cloud_sign_in(cx)))
                                 })
                         } else {
-                            self.cloud_button("cloud-coder-sign-out", "Sign out", enabled)
+                            self.cloud_button("cloud-coder-sign-out", tr("Sign out"), enabled)
                                 .debug_selector(|| "cloud-coder-sign-out".into())
                                 .when(enabled, |button| {
                                     button.on_click(cx.listener(|this, _, _, cx| this.cloud_sign_out(cx)))
@@ -376,7 +377,7 @@ impl SettingsWindow {
             card = card.child(self.cloud_field(label, cloud.fields[index].clone().into()));
             if index == 1 {
                 card = card
-                    .child(self.cloud_field("OAuth client secret", cloud.secret.clone().into()))
+                    .child(self.cloud_field(tr("OAuth client secret"), cloud.secret.clone().into()))
                     .child(
                         div()
                             .flex()
@@ -389,7 +390,7 @@ impl SettingsWindow {
                                 row.child(
                                     self.cloud_button(
                                         "cloud-coder-clear-secret",
-                                        "Forget secret",
+                                        tr("Forget secret"),
                                         ready,
                                     )
                                     .when(ready, |button| {
@@ -406,7 +407,7 @@ impl SettingsWindow {
         }
         card = card.child(
             div().flex().justify_end().child(
-                self.cloud_button("cloud-coder-save", "Save", ready)
+                self.cloud_button("cloud-coder-save", tr("Save"), ready)
                     .debug_selector(|| "cloud-coder-save".into())
                     .when(ready, |button| {
                         button.on_click(cx.listener(|this, _, _, cx| this.save_cloud(cx)))
@@ -421,14 +422,14 @@ impl SettingsWindow {
             );
         }
         let mut devices = self
-            .control_card("Coder devices")
+            .control_card(tr("Coder devices"))
             .debug_selector(|| "cloud-coder-devices".into());
         if cloud.devices.is_empty() {
-            devices =
-                devices.child(self.control_note("None yet. Add one from Coder in Add Device…."));
+            devices = devices
+                .child(self.control_note(tr("None yet. Add one from Coder in Add Device….")));
         } else {
             devices = devices.child(self.control_note(
-                "Remove takes a device off this list and leaves its workspace running in Coder. Destroy deletes the workspace at Coder.",
+                tr("Remove takes a device off this list and leaves its workspace running in Coder. Destroy deletes the workspace at Coder."),
             ));
         }
         if let Some(outcome) = self.coder_destroy_outcome() {

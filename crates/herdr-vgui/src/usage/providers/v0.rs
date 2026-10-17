@@ -3,6 +3,7 @@
 //! current cycle and the request rate limit. v0 keeps no local sign-in to
 //! find, and CodexBar reads no cookies for it either. The free account's
 //! daily allowance and grace period are not shown, as in CodexBar.
+use crate::i18n::{tr, trk};
 
 use crate::{
     Result,
@@ -25,12 +26,12 @@ static META: Meta = Meta::new("v0", "v0")
         Setting::new(
             "api_key",
             &["V0_API_KEY"],
-            "A v0 Platform API key from https://v0.app/settings/keys.",
+            trk("A v0 Platform API key from https://v0.app/settings/keys."),
         ),
         Setting::new(
             "scope",
             &["V0_SCOPE"],
-            "Optional project ID or slug to read that scope's billing and rate limit.",
+            trk("Optional project ID or slug to read that scope's billing and rate limit."),
         ),
     ]);
 
@@ -111,21 +112,21 @@ pub(crate) fn parse(billing: &str, rate_limits: &str, scope: Option<&str>) -> Re
     }
     let windows = [
         allowance.window(Kind::Monthly, Some(MONTH)),
-        rate.window(Kind::Named("Rate limit".into()), None),
+        rate.window(Kind::Named(tr("Rate limit").into()), None),
     ]
     .into_iter()
     .flatten()
     .collect();
-    let mut facts = vec![("Billing remaining".to_owned(), allowance.describe())];
+    let mut facts = vec![(tr("Billing remaining").to_owned(), allowance.describe())];
     if let Some(on_demand) = on_demand {
-        facts.push(("On-demand balance".into(), count(on_demand)));
+        facts.push((tr("On-demand balance").into(), count(on_demand)));
     }
-    facts.push(("Rate-limit remaining".into(), rate.describe()));
+    facts.push((tr("Rate-limit remaining").into(), rate.describe()));
     if let Some(kind) = billing.billing_type {
-        facts.push(("Billing type".into(), kind.trim().to_owned()));
+        facts.push((tr("Billing type").into(), kind.trim().to_owned()));
     }
     if let Some(scope) = scope {
-        facts.push(("Scope".into(), scope.chars().take(120).collect()));
+        facts.push((tr("Scope").into(), scope.chars().take(120).collect()));
     }
     Ok(
         Report::new(Provider(&V0), Account::default(), windows).with_sections([Section::Facts {

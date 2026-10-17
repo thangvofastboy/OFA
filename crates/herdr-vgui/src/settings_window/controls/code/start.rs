@@ -7,6 +7,7 @@ use crate::code_server::{
     Launcher, Startup,
     launcher::{self, Cli, LICENSE_TERMS, LICENSE_URL, PRIVACY_URL},
 };
+use crate::i18n::{tr, trf};
 
 impl SettingsWindow {
     /// The mode in effect, or `None` while VS Code is still being looked for.
@@ -57,17 +58,19 @@ impl SettingsWindow {
         };
         let note = match cli {
             _ if !crate::browser::EMBEDDED => {
-                Some("This build shows no pages, so it starts no VS Code.".into())
+                Some(tr("This build shows no pages, so it starts no VS Code.").into())
             }
-            Some(Cli::Unknown | Cli::Finding) => Some("Looking for VS Code\u{2026}".into()),
-            Some(Cli::Found(program)) => Some(SharedString::from(format!(
+            Some(Cli::Unknown | Cli::Finding) => Some(tr("Looking for VS Code\u{2026}").into()),
+            Some(Cli::Found(program)) => Some(SharedString::from(trf(
                 "VS Code: {}",
-                program.display()
+                &[&program.display()],
             ))),
             Some(Cli::Missing) | None => Some(
-                "VS Code was not found on your PATH or in Applications. Install it to have \
-                 the app start it, or use the address of a server you run."
-                    .into(),
+                tr(
+                    "VS Code was not found on your PATH or in Applications. Install it to have \
+                 the app start it, or use the address of a server you run.",
+                )
+                .into(),
             ),
         };
         self.control_card("VS Code")
@@ -83,13 +86,13 @@ impl SettingsWindow {
                     .gap(px(12.))
                     .child(choice(
                         "settings-code-start",
-                        "Start VS Code automatically",
+                        tr("Start VS Code automatically"),
                         CodeMode::Start,
                         can_start,
                     ))
                     .child(choice(
                         "settings-code-address",
-                        "Use an address",
+                        tr("Use an address"),
                         CodeMode::Address,
                         true,
                     )),
@@ -99,24 +102,25 @@ impl SettingsWindow {
 
     /// The server the app starts: its license until accepted, then how it is.
     pub(super) fn render_code_start(&self, cx: &mut Context<Self>) -> Div {
-        let card = self.control_card("Server").child(self.control_note(
+        let card = self.control_card(tr("Server")).child(self.control_note(tr(
             "The app runs `code serve-web` on 127.0.0.1 when a VS Code tab first needs it, \
              and stops it when it quits.",
-        ));
+        )));
         match Launcher::startup(cx, &self.config.code) {
             Startup::Consent => card.child(self.render_code_license(cx)),
-            Startup::Idle => card.child(self.control_note("Not started yet.")),
-            Startup::Starting { .. } => card
-                .child(self.control_note("Starting VS Code\u{2026} (the first run downloads it)")),
+            Startup::Idle => card.child(self.control_note(tr("Not started yet."))),
+            Startup::Starting { .. } => card.child(
+                self.control_note(tr("Starting VS Code\u{2026} (the first run downloads it)")),
+            ),
             Startup::Ready { url } => card.child(self.render_code_state(
                 "icons/pass.svg",
                 self.theme.palette[2],
-                format!("Running on {}", url.address()).into(),
+                trf("Running on {}", &[&url.address()]).into(),
             )),
             Startup::Failed { error, .. } => card.child(self.render_code_state(
                 "icons/error.svg",
                 self.theme.palette[1],
-                format!("{error} Retrying\u{2026}").into(),
+                trf("{} Retrying\u{2026}", &[&error]).into(),
             )),
             // The mode card says why.
             Startup::Address | Startup::Finding | Startup::Missing => card,
@@ -135,7 +139,7 @@ impl SettingsWindow {
                 .child(label)
         };
         let accept = self
-            .control_choice("settings-code-accept", "Accept and start", false, true)
+            .control_choice("settings-code-accept", tr("Accept and start"), false, true)
             .debug_selector(|| "settings-code-accept".into())
             .flex_none()
             .on_click(cx.listener(|this, _, _, cx| this.accept_code_license(cx)));
@@ -152,12 +156,12 @@ impl SettingsWindow {
                     .gap(px(16.))
                     .child(link(
                         "settings-code-license-link",
-                        "License Terms",
+                        tr("License Terms"),
                         LICENSE_URL,
                     ))
                     .child(link(
                         "settings-code-privacy-link",
-                        "Privacy Statement",
+                        tr("Privacy Statement"),
                         PRIVACY_URL,
                     )),
             )

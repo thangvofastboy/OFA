@@ -1,5 +1,6 @@
 //! Configuration: the files behind these settings, and reload.
 use super::{SettingsWindow, ui};
+use crate::i18n::{tr, trk};
 use gpui::{prelude::*, *};
 use std::path::PathBuf;
 
@@ -42,29 +43,29 @@ impl SettingsWindow {
         div()
             .flex()
             .flex_col()
-            .child(ui::section(theme, "Files", None))
+            .child(ui::section(theme, tr("Files"), None))
             .child(self.file_row(
                 "config-local",
-                "GUI overrides",
+                trk("GUI overrides"),
                 ui::Source::Local,
                 self.controls.local_path.clone(),
                 self.controls.local_file.clone(),
             ))
             .child(self.gate_shared(self.file_row(
                 "config-shared",
-                "Herdr configuration",
+                trk("Herdr configuration"),
                 ui::Source::Shared,
                 shared_path.as_ref().map_or_else(
-                    || "Unavailable".to_owned(),
+                    || tr("Unavailable").to_owned(),
                     |path| path.display().to_string(),
                 ),
                 shared_path.clone(),
             )))
             .child(
-                ui::row(theme, "config-reload", "Reload configuration")
-                    .description("Re-reads both files. Does not restart the daemon.")
+                ui::row(theme, "config-reload", tr("Reload configuration"))
+                    .description(tr("Re-reads both files. Does not restart the daemon."))
                     .control(
-                        ui::button(theme, "config-reload-button", "Reload", true)
+                        ui::button(theme, "config-reload-button", tr("Reload"), true)
                             .on_click(cx.listener(|this, _, _, cx| this.reload(cx))),
                     ),
             )
@@ -77,7 +78,7 @@ impl SettingsWindow {
         source: ui::Source,
         path: String,
     ) -> ui::Row {
-        ui::row(&self.theme, id, title)
+        ui::row(&self.theme, id, tr(title))
             .tag(source)
             .description(path)
     }
@@ -103,7 +104,8 @@ impl SettingsWindow {
         id: &'static str,
         file: Option<PathBuf>,
     ) -> ui::Row {
-        for (suffix, label, reveal) in [("reveal", "Reveal", true), ("open", "Open", false)] {
+        for (suffix, label, reveal) in [("reveal", tr("Reveal"), true), ("open", tr("Open"), false)]
+        {
             let enabled = file.is_some();
             let file = file.clone();
             row = row.control(

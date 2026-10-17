@@ -5,6 +5,7 @@ use crate::settings_window::inputs::{DropdownField, NumberField};
 use crate::{
     config::preferences::Preference,
     herdr_settings::{Edit, IndicatorStyle, ToastDelivery},
+    i18n::{tr, trk},
 };
 use gpui::{prelude::*, *};
 use herdr_client::protocol::AgentStatus;
@@ -52,8 +53,8 @@ impl SettingsWindow {
             WindowAppearance::Light | WindowAppearance::VibrantLight
         );
         let styles = [
-            (IndicatorStyle::Dots, "Dots"),
-            (IndicatorStyle::Symbols, "Symbols"),
+            (IndicatorStyle::Dots, tr("Dots")),
+            (IndicatorStyle::Symbols, tr("Symbols")),
         ]
         .map(|(style, label)| {
             (
@@ -65,22 +66,23 @@ impl SettingsWindow {
         div()
             .flex()
             .flex_col()
-            .child(ui::section(theme, "Delivery", Some(ui::Source::Shared)))
+            .child(ui::section(theme, tr("Delivery"), Some(ui::Source::Shared)))
             .child(
                 self.gate_shared(
-                    ui::row(theme, "notif-delivery", "Deliver agent notifications").description(
-                        "Herdr shows them in-app. System uses OS notifications; clicking one \
+                    ui::row(theme, "notif-delivery", tr("Deliver agent notifications"))
+                        .description(tr(
+                            "Herdr shows them in-app. System uses OS notifications; clicking one \
                          opens its pane. Terminal is for other clients only.",
-                    ),
+                        )),
                 )
                 .control(ui::segmented(
                     theme,
                     "notif-delivery-control",
                     &[
-                        (ToastDelivery::Off, "Off"),
+                        (ToastDelivery::Off, tr("Off")),
                         (ToastDelivery::Herdr, "Herdr"),
-                        (ToastDelivery::Terminal, "Terminal"),
-                        (ToastDelivery::System, "System"),
+                        (ToastDelivery::Terminal, tr("Terminal")),
+                        (ToastDelivery::System, tr("System")),
                     ],
                     shared.map(|shared| shared.toast_delivery),
                     ready,
@@ -90,12 +92,12 @@ impl SettingsWindow {
                 )),
             )
             .child(
-                ui::row(theme, "notif-finished", "Finished notifications")
+                ui::row(theme, "notif-finished", tr("Finished notifications"))
                     .tag(ui::Source::Local)
-                    .description(
+                    .description(tr(
                         "Off drops the notice at the end of each agent turn, in-app and from \
                          the system; \u{201c}needs attention\u{201d} still shows.",
-                    )
+                    ))
                     .control(self.preference_toggle(
                         "notif-finished-toggle",
                         finished,
@@ -103,23 +105,27 @@ impl SettingsWindow {
                         cx,
                     )),
             )
-            .child(ui::section(theme, "In-app toasts", Some(ui::Source::Local)))
+            .child(ui::section(
+                theme,
+                tr("In-app toasts"),
+                Some(ui::Source::Local),
+            ))
             .child(
-                ui::row(theme, "notif-show", "Show toasts").control(self.override_dropdown(
+                ui::row(theme, "notif-show", tr("Show toasts")).control(self.override_dropdown(
                     DropdownField::ToastEnabled,
                     on_off(shared_enabled),
-                    &["On", "Off"],
+                    &[trk("On"), trk("Off")],
                     overrides.enabled().map(|on| usize::from(!on)),
                     cx,
                 )),
             )
             .child(self.delay_row(cx))
             .child(
-                ui::row(theme, "notif-position", "Position")
-                    .description(
+                ui::row(theme, "notif-position", tr("Position"))
+                    .description(tr(
                         "Controls show effective values; a managed-file override still \
                          takes precedence.",
-                    )
+                    ))
                     .control(self.override_dropdown(
                         DropdownField::ToastPosition,
                         base_position,
@@ -128,22 +134,26 @@ impl SettingsWindow {
                         cx,
                     )),
             )
-            .child(ui::section(theme, "Sound", None))
+            .child(ui::section(theme, tr("Sound"), None))
             .child(
                 self.gate_shared(
-                    ui::row(theme, "notif-sound", "Play agent sounds")
+                    ui::row(theme, "notif-sound", tr("Play agent sounds"))
                         .tag(ui::Source::Shared)
                         .description(if source_alive {
-                            "Uses shared sound paths and per-agent overrides. Missing custom \
-                             sounds fall back to bundled sounds."
+                            tr(
+                                "Uses shared sound paths and per-agent overrides. Missing custom \
+                             sounds fall back to bundled sounds.",
+                            )
                         } else {
-                            "Uses shared sound paths and per-agent overrides. Missing custom \
+                            tr(
+                                "Uses shared sound paths and per-agent overrides. Missing custom \
                              sounds fall back to bundled sounds. Open a main Herdr window to \
-                             preview audio."
+                             preview audio.",
+                            )
                         }),
                 )
                 .control(
-                    ui::button(theme, "notif-sound-test", "Test", source_alive).when(
+                    ui::button(theme, "notif-sound-test", tr("Test"), source_alive).when(
                         source_alive,
                         |button| {
                             button.on_click(cx.listener(|this, _, _, cx| {
@@ -163,12 +173,12 @@ impl SettingsWindow {
                 ),
             )
             .child(self.volume_row(cx))
-            .child(ui::section(theme, "Status indicators", None))
+            .child(ui::section(theme, tr("Status indicators"), None))
             .child(
                 self.gate_shared(
-                    ui::row(theme, "notif-indicators", "Style")
+                    ui::row(theme, "notif-indicators", tr("Style"))
                         .tag(ui::Source::Shared)
-                        .description("How agent status shows in the sidebar."),
+                        .description(tr("How agent status shows in the sidebar.")),
                 )
                 .control(ui::segmented_elements(
                     theme,
@@ -191,12 +201,12 @@ impl SettingsWindow {
                 )),
             )
             .child(
-                ui::row(theme, "notif-icons", "Icons")
+                ui::row(theme, "notif-icons", tr("Icons"))
                     .tag(ui::Source::Local)
-                    .description(
+                    .description(tr(
                         "Solid, Tiles and Edge rail are drawn by herdr-vgui only; Herdr's \
                          terminal client keeps its dots or symbols.",
-                    )
+                    ))
                     .control(ui::segmented(
                         theme,
                         "notif-icons-control",
@@ -217,11 +227,11 @@ impl SettingsWindow {
         });
         let value = self.config.notifications.delay_seconds as f32;
         let view = cx.entity().downgrade();
-        ui::row(&self.theme, "notif-delay", "Delay")
-            .description(
+        ui::row(&self.theme, "notif-delay", tr("Delay"))
+            .description(tr(
                 "Wait before a toast appears, so quick turns stay quiet. Controls show \
                  effective values; a managed-file override still takes precedence.",
-            )
+            ))
             .control(ui::number(
                 &self.theme,
                 ui::Number {
@@ -242,7 +252,7 @@ impl SettingsWindow {
             ))
             .when(overridden, |row| {
                 row.control(
-                    ui::button(&self.theme, "notif-delay-reset", "Reset", true).on_click(
+                    ui::button(&self.theme, "notif-delay-reset", tr("Reset"), true).on_click(
                         cx.listener(|this, _, _, cx| {
                             this.save_preference(Preference::NotificationDelay(None), cx)
                         }),
@@ -263,9 +273,11 @@ impl SettingsWindow {
             f32::from(self.config.sound.volume),
         );
         let view = cx.entity().downgrade();
-        ui::row(&self.theme, "notif-volume", "Volume")
+        ui::row(&self.theme, "notif-volume", tr("Volume"))
             .tag(ui::Source::Local)
-            .description("Sounds and Test play at this level, even when sounds are off.")
+            .description(tr(
+                "Sounds and Test play at this level, even when sounds are off.",
+            ))
             .control(ui::number(
                 &self.theme,
                 ui::Number {

@@ -15,6 +15,7 @@
 //! id and CSRF headers derived from individual cookies (the probe keeps the
 //! cookie header opaque), and Firefox cookies. Some mainland accounts answer
 //! the API key with a console-login demand; that shows as a rejected sign-in.
+use crate::i18n::{tr, trk};
 
 use super::oneconsole::{
     CHROME_AGENT, DOMAINS, check, cornerstone, date, expand, find_object, find_value, first,
@@ -52,12 +53,12 @@ static META: Meta = Meta::new("alibaba", "Alibaba")
         Setting::new(
             "cookie",
             &["ALIBABA_CODING_PLAN_COOKIE"],
-            "Your Model Studio console session. Sign in to the Coding Plan page at \
+            trk("Your Model Studio console session. Sign in to the Coding Plan page at \
              https://modelstudio.console.alibabacloud.com (or https://bailian.console.aliyun.com \
              in China), open Developer Tools > Application > Cookies for that site, and copy \
              at least login_aliyunid_ticket, login_aliyunid_pk, login_aliyunid_csrf and cna. \
              Paste them as \"name=value; name2=value2\", or copy the whole Cookie header of the \
-             data/api.json request from the Network tab.",
+             data/api.json request from the Network tab."),
         ),
         Setting::new(
             "api_key",
@@ -66,22 +67,22 @@ static META: Meta = Meta::new("alibaba", "Alibaba")
                 "ALIBABA_QWEN_API_KEY",
                 "DASHSCOPE_API_KEY",
             ],
-            "A Coding Plan API key (sk-sp-...) from the Coding Plan page of the Model Studio \
+            trk("A Coding Plan API key (sk-sp-...) from the Coding Plan page of the Model Studio \
              console. Used when no console cookie works; some mainland accounts only answer \
-             the cookie.",
+             the cookie."),
         ),
         Setting::new(
             "region",
             &[],
-            "Optional. \"intl\" (modelstudio.console.alibabacloud.com) or \"cn\" \
-             (bailian.console.aliyun.com). Unset tries International, then China mainland.",
+            trk("Optional. \"intl\" (modelstudio.console.alibabacloud.com) or \"cn\" \
+             (bailian.console.aliyun.com). Unset tries International, then China mainland."),
         ),
         Setting::new(
             "sec_token",
             &[],
-            "Optional. The console's sec_token, when it cannot be read from \
+            trk("Optional. The console's sec_token, when it cannot be read from \
              /tool/user/info.json: in Developer Tools > Network, the sec_token form field of \
-             the data/api.json request on the Coding Plan page.",
+             the data/api.json request on the Coding Plan page."),
         ),
     ]);
 
@@ -346,7 +347,7 @@ pub(crate) fn parse(body: &str, now: SystemTime) -> Result<Report> {
             reset = reset.map(|at| fresh_session_reset(at, now));
         }
         facts.push((
-            kind.title().to_owned(),
+            kind.shown().to_owned(),
             format!("{} / {}", group(used as i64), group(total as i64)),
         ));
         let length = kind.length();
@@ -372,7 +373,7 @@ pub(crate) fn parse(body: &str, now: SystemTime) -> Result<Report> {
             )
             .with_sections([Section::Facts {
                 title: "Coding Plan".into(),
-                facts: vec![("Status".into(), "Active, quota not reported".into())],
+                facts: vec![(tr("Status").into(), tr("Active, quota not reported").into())],
             }])),
             None => Err(invalid()),
         };
@@ -380,7 +381,7 @@ pub(crate) fn parse(body: &str, now: SystemTime) -> Result<Report> {
     Ok(
         Report::new(Provider(&Alibaba), Account { email: None, plan }, windows).with_sections([
             Section::Facts {
-                title: "Requests used".into(),
+                title: tr("Requests used").into(),
                 facts,
             },
         ]),

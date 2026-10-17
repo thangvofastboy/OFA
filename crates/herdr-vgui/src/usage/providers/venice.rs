@@ -8,6 +8,7 @@
 //! numbered chunks (`__venice-auth.session-token.0`, `.1`, …); automatic
 //! import here only takes the unsplit cookie, and a chunked one must be
 //! pasted as a whole `cookie` header.
+use crate::i18n::{tr, trk};
 
 use crate::{
     Error, Result,
@@ -35,17 +36,21 @@ static META: Meta = Meta::new("venice", "Venice")
         Setting::new(
             "api_key",
             &["VENICE_API_KEY", "VENICE_KEY"],
-            "A Venice API key from https://venice.ai/settings/api. It reads the USD and \
+            trk(
+                "A Venice API key from https://venice.ai/settings/api. It reads the USD and \
              DIEM API balance.",
+            ),
         ),
         Setting::new(
             "cookie",
             &[],
-            "Used when no API key is set, for subscription credits. Sign in to \
+            trk(
+                "Used when no API key is set, for subscription credits. Sign in to \
              https://venice.ai, open Developer Tools > Application > Cookies for \
              https://venice.ai, and copy the __venice-auth.session-token cookie (or every \
              __venice-auth.session-token.N chunk when it is split). Paste them as \
              \"name=value; name2=value2\".",
+            ),
         ),
     ]);
 
@@ -107,7 +112,7 @@ pub(crate) fn parse_balance(body: &str) -> Result<Report> {
     // reported, so the window carries no length or reset time.
     let windows = match (can_consume, currency.as_deref(), balances.diem, allocation) {
         (true, Some(currency), Some(diem), Some(total)) if currency != "USD" => vec![Window::new(
-            Kind::Named("DIEM allocation".into()),
+            Kind::Named(tr("DIEM allocation").into()),
             (total - diem) / total * 100.,
             None,
             None,
@@ -115,10 +120,10 @@ pub(crate) fn parse_balance(body: &str) -> Result<Report> {
         _ => Vec::new(),
     };
     let status = (!can_consume).then(|| Section::Facts {
-        title: "Status".into(),
+        title: tr("Status").into(),
         facts: vec![(
-            "API calls".into(),
-            "Balance unavailable for API calls".into(),
+            tr("API calls").into(),
+            tr("Balance unavailable for API calls").into(),
         )],
     });
     Ok(Report::new(Provider(&Venice), Account::default(), windows)
@@ -176,23 +181,23 @@ pub(crate) fn parse_session(body: &str, now: SystemTime) -> Result<Report> {
         .monthly_refill_credits
         .filter(|refill| *refill > 0.)
         .ok_or(Error::UsageJson(Category::Data))?;
-    let credits = || Unit::Count("credits".into());
+    let credits = || Unit::Count(tr("credits").into());
     let available = usage
         .available_credits
         .or(claims.bundled_credits)
         .filter(|credits| *credits >= 0.)
-        .map(|amount| Balance::new("Subscription credits", amount, credits()));
+        .map(|amount| Balance::new(tr("Subscription credits"), amount, credits()));
     let total = claims
         .venice_credits
         .filter(|credits| *credits >= 0.)
-        .map(|amount| Balance::new("Total credits", amount, credits()));
+        .map(|amount| Balance::new(tr("Total credits"), amount, credits()));
     // Monthly refill is not a spending cap: banked credits can outlast it,
     // so spend is shown against it without a quota window.
-    let spent = Balance::new("Used this cycle", used, credits()).out_of(refill);
+    let spent = Balance::new(tr("Used this cycle"), used, credits()).out_of(refill);
     let mut facts = Vec::new();
     if let Some(cap) = usage.tier_cap.filter(|cap| *cap >= 0.) {
         facts.push((
-            "Bank cap".to_owned(),
+            tr("Bank cap").to_owned(),
             format!("{} credits", group(cap.round() as i64)),
         ));
     }
@@ -203,12 +208,12 @@ pub(crate) fn parse_session(body: &str, now: SystemTime) -> Result<Report> {
         .and_then(|seconds| chrono::DateTime::from_timestamp(seconds as i64, 0))
     {
         facts.push((
-            "Next refill".into(),
+            tr("Next refill").into(),
             refill_at.format("%b %-d, %Y").to_string(),
         ));
     }
     let section = (!facts.is_empty()).then(|| Section::Facts {
-        title: "Credits".into(),
+        title: tr("Credits").into(),
         facts,
     });
     let account = Account {

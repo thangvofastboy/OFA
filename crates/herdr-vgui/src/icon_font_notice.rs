@@ -1,6 +1,7 @@
 //! Explains missing-glyph boxes in a prompt. Fonts are never bundled, so a
 //! machine without a Nerd Font draws every Private Use Area icon as a box;
 //! this names the fix once a pane actually shows one.
+use crate::i18n::{tr, trk};
 use crate::{config_diagnostic::ConfigDiagnostic, terminal_painter::CellSeparator};
 use herdr_client::protocol::{FrameData, PaneSurfaceFrame};
 use std::sync::Arc;
@@ -10,12 +11,12 @@ mod tests;
 
 /// Names the fix without running it: installing fonts is the user's call.
 const TEXT: &str = if cfg!(target_os = "macos") {
-    "Prompt icons need a Nerd Font, and none is installed.\n\
-     Install one with Homebrew, then restart herdr-vgui:"
+    trk("Prompt icons need a Nerd Font, and none is installed.\n\
+         Install one with Homebrew, then restart herdr-vgui:")
 } else {
-    "Prompt icons need a Nerd Font, and none is installed.\n\
-     Install Symbols Nerd Font Mono from nerdfonts.com,\n\
-     then restart herdr-vgui."
+    trk("Prompt icons need a Nerd Font, and none is installed.\n\
+         Install Symbols Nerd Font Mono from nerdfonts.com,\n\
+         then restart herdr-vgui.")
 };
 
 /// The command that installs one, where a single command does. The card
@@ -68,7 +69,8 @@ impl IconFontNotice {
                 self.shown_icon = shows_icon(&surface.frame);
             }
         }
-        self.card.sync((missing && self.shown_icon).then_some(TEXT));
+        self.card
+            .sync((missing && self.shown_icon).then_some(tr(TEXT)));
         before != self.visible().is_some()
     }
 

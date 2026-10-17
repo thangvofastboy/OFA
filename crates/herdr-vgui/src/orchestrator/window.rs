@@ -8,6 +8,7 @@ use super::{OrchestratorView, tab::Orchestrator};
 use crate::{
     HerdrWindow,
     browser::{Store, TabId},
+    i18n::tr,
     window::Flash,
 };
 use gpui::{prelude::*, *};
@@ -56,7 +57,7 @@ impl HerdrWindow {
             WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(bounds)),
                 window_min_size: Some(size(px(640.), px(400.))),
-                titlebar: Some(crate::titlebar::options("Orchestrator")),
+                titlebar: Some(crate::titlebar::options(tr("Orchestrator"))),
                 app_owns_titlebar_drag: cfg!(target_os = "macos"),
                 ..Default::default()
             },
@@ -77,7 +78,7 @@ impl HerdrWindow {
             Err(error) => {
                 tracing::error!(%error, "could not open an Orchestrator window");
                 self.orchestrators.insert(id, orchestrator);
-                self.show_flash(Flash::warning("Could not open a new window"), cx);
+                self.show_flash(Flash::warning(tr("Could not open a new window")), cx);
             }
         }
     }

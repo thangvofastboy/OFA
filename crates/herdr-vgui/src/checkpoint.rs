@@ -17,6 +17,7 @@ mod tests;
 #[cfg(any(unix, test))]
 pub(crate) use script::valid_id;
 
+use crate::i18n::{tr, trf};
 use crate::{Error, Result, usage::Host};
 use herdr_client::{
     ConnectTarget, ScriptHost, ScriptLimits,
@@ -466,7 +467,7 @@ impl Checkpoints {
             None => {
                 if let Some(view) = &mut self.view {
                     view.restoring = false;
-                    view.error = Some("Too many hosts are busy with checkpoints.".into());
+                    view.error = Some(tr("Too many hosts are busy with checkpoints.").into());
                 }
             }
         }
@@ -588,7 +589,7 @@ impl Checkpoints {
                         // Said in the dialog, which the command line no
                         // longer watches: nothing was chosen for the user.
                         None => {
-                            view.error = Some(format!("Checkpoint {wanted} is not among these."));
+                            view.error = Some(trf("Checkpoint {} is not among these.", &[&wanted]));
                         }
                     }
                 }
@@ -636,9 +637,9 @@ pub(crate) fn describe(error: &Error) -> String {
 pub(crate) fn age(created: i64, now: i64) -> String {
     let seconds = now.saturating_sub(created).max(0);
     match seconds {
-        0..60 => "just now".to_owned(),
-        60..3600 => format!("{} min ago", seconds / 60),
-        3600..86400 => format!("{} h ago", seconds / 3600),
-        _ => format!("{} d ago", seconds / 86400),
+        0..60 => tr("just now").to_owned(),
+        60..3600 => trf("{} min ago", &[&(seconds / 60)]),
+        3600..86400 => trf("{} h ago", &[&(seconds / 3600)]),
+        _ => trf("{} d ago", &[&(seconds / 86400)]),
     }
 }

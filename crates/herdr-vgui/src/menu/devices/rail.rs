@@ -5,6 +5,7 @@
 
 use super::super::Page;
 use crate::HerdrWindow;
+use crate::i18n::tr;
 use gpui::{prelude::*, *};
 
 /// Below this panel width the rail shows only icons.
@@ -41,7 +42,7 @@ impl Source {
     fn name(self) -> &'static str {
         match self {
             Self::Host if cfg!(windows) => "WSL",
-            Self::Host => "SSH host",
+            Self::Host => tr("SSH host"),
             #[cfg(feature = "cloud")]
             Self::Cloud(provider) => crate::cloud::name(provider),
         }
@@ -86,10 +87,10 @@ enum State {
 /// The Devices picker's line under "Add Device…".
 pub(super) fn add_device_offer(cloud: bool) -> &'static str {
     match (cfg!(windows), cloud) {
-        (true, true) => "A WSL distribution or a cloud machine",
-        (true, false) => "Attach to Herdr in a WSL distribution",
-        (false, true) => "An SSH host or a cloud machine",
-        (false, false) => "Set up a remote host over SSH",
+        (true, true) => tr("A WSL distribution or a cloud machine"),
+        (true, false) => tr("Attach to Herdr in a WSL distribution"),
+        (false, true) => tr("An SSH host or a cloud machine"),
+        (false, false) => tr("Set up a remote host over SSH"),
     }
 }
 
@@ -258,7 +259,7 @@ impl HerdrWindow {
                     .flex_1()
                     .text_size(px(self.config.ui.size * 1.35))
                     .font_weight(FontWeight::SEMIBOLD)
-                    .child("Add Device"),
+                    .child(tr("Add Device")),
             )
             .child(
                 div()
@@ -269,7 +270,7 @@ impl HerdrWindow {
                     .cursor_pointer()
                     .rounded(px(crate::config::corners::CONTROL))
                     .hover(|s| s.bg(rgb(theme.active)))
-                    .child("Close")
+                    .child(tr("Close"))
                     .on_click(cx.listener(|this, _, window, cx| this.dismiss_menu(window, cx))),
             );
         let sources = self.rail_sources();
@@ -329,7 +330,7 @@ impl HerdrWindow {
                             .pt(px(10.))
                             .pb(px(4.))
                             .text_color(rgb(theme.muted))
-                            .child("CLOUD"),
+                            .child(tr("CLOUD")),
                     )
                 };
             }
@@ -373,7 +374,7 @@ impl HerdrWindow {
                     div()
                         .text_size(px(self.config.ui.size * 0.85))
                         .text_color(rgb(theme.muted))
-                        .child("Set up"),
+                        .child(tr("Set up")),
                 ),
             };
             rail = rail.child(
@@ -415,7 +416,7 @@ impl HerdrWindow {
         let text = match provider {
             #[cfg(feature = "coder")]
             crate::cloud::CloudProvider::Coder if !self.cloud_providers().contains(&provider) => {
-                "Connect a Coder deployment in Settings, then create or attach workspaces here."
+                tr("Connect a Coder deployment in Settings, then create or attach workspaces here.")
                     .to_owned()
             }
             _ => format!("{}.", crate::cloud::offer(provider)),
@@ -474,7 +475,7 @@ impl HerdrWindow {
                             .hover(|s| {
                                 s.bg(rgb(theme.active).blend(rgba((theme.foreground << 8) | 0x20)))
                             })
-                            .child("Open Settings…")
+                            .child(tr("Open Settings…"))
                             .on_click(cx.listener(move |this, _, window, cx| {
                                 this.open_provider_settings(provider, window, cx);
                             })),

@@ -2,6 +2,7 @@
 //! previews it on the terminal while that device is the one shown; Enter or a
 //! click saves `[devices.<id>] theme`, and "Same as app" removes it.
 use super::HostMenu;
+use crate::i18n::{tr, trf, trk};
 use crate::{
     HerdrWindow,
     config::{Theme, ThemeName},
@@ -11,7 +12,7 @@ use crate::{
 use gpui::{prelude::*, *};
 
 /// The row that removes the device's own theme.
-const SAME_AS_APP: &str = "Same as app";
+const SAME_AS_APP: &str = trk("Same as app");
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum Row {
@@ -42,7 +43,8 @@ pub(crate) struct DeviceThemePicker {
 impl DeviceThemePicker {
     fn filter(&mut self, query: &str) {
         let query = query.trim().to_lowercase();
-        let app = SAME_AS_APP.to_lowercase().contains(&query);
+        let app = SAME_AS_APP.to_lowercase().contains(&query)
+            || tr(SAME_AS_APP).to_lowercase().contains(&query);
         self.filtered = app
             .then_some(Row::App)
             .into_iter()
@@ -79,7 +81,7 @@ impl HerdrWindow {
         let current = current_row(self.device_theme_value(&host.id), light);
         let search = cx.new(SearchInput::new);
         search.update(cx, |input, cx| {
-            input.set_placeholder("Search themes...", cx);
+            input.set_placeholder(tr("Search themes..."), cx);
             input.set_appearance(self.config.ui.clone(), self.theme.clone(), cx);
             window.focus(&input.focus, cx);
         });
@@ -397,7 +399,7 @@ impl HerdrWindow {
                             .truncate()
                             .text_size(px(font.size * 1.35))
                             .font_weight(FontWeight::SEMIBOLD)
-                            .child(format!("Terminal theme · {}", host.label)),
+                            .child(trf("Terminal theme · {}", &[&host.label])),
                     )
                     .child(
                         div()
@@ -408,7 +410,7 @@ impl HerdrWindow {
                             .cursor_pointer()
                             .rounded(px(crate::config::corners::CONTROL))
                             .hover(|s| s.bg(rgb(theme.active)))
-                            .child("Close")
+                            .child(tr("Close"))
                             .on_click(
                                 cx.listener(|this, _, window, cx| this.dismiss_menu(window, cx)),
                             ),
@@ -431,7 +433,7 @@ impl HerdrWindow {
                     .map(|index| {
                         let row = picker.filtered[index].clone();
                         let label = match &row {
-                            Row::App => SAME_AS_APP.to_owned(),
+                            Row::App => tr(SAME_AS_APP).to_owned(),
                             Row::Named(name) => name.clone(),
                         };
                         div()
@@ -450,7 +452,9 @@ impl HerdrWindow {
                             .hover(|s| s.bg(rgb(this.theme.active)))
                             .child(div().flex_1().min_w_0().truncate().child(label))
                             .when(row == current, |row| {
-                                row.child(div().text_color(rgb(this.theme.muted)).child("Current"))
+                                row.child(
+                                    div().text_color(rgb(this.theme.muted)).child(tr("Current")),
+                                )
                             })
                             .on_hover(cx.listener(move |this, hovered, _, cx| {
                                 if *hovered && let Some(picker) = this.device_theme_picker_mut() {
@@ -471,10 +475,10 @@ impl HerdrWindow {
         let status = if let Some(error) = &picker.error {
             error.clone()
         } else if shown {
-            "Only this device's terminal changes. Hover to preview; Enter or click to save."
+            tr("Only this device's terminal changes. Hover to preview; Enter or click to save.")
                 .to_owned()
         } else {
-            "Only this device's terminal changes; select the device to preview it.".to_owned()
+            tr("Only this device's terminal changes; select the device to preview it.").to_owned()
         };
         div()
             .debug_selector(|| "device-theme".into())

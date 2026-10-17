@@ -50,7 +50,7 @@ impl Source {
 
     fn name(self) -> &'static str {
         match self {
-            Self::SshConfig => "SSH config",
+            Self::SshConfig => crate::i18n::tr("SSH config"),
             Self::Tailscale => "Tailscale",
             Self::Bonjour => "Bonjour",
         }

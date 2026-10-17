@@ -5,6 +5,7 @@
 //! which has no default. CodexBar's several labelled group keys per account
 //! are not ported: one key is read, so configure the group to watch.
 //! Daily totals use UTC days, where CodexBar passes the Mac's time zone.
+use crate::i18n::{tr, trk};
 
 use crate::{
     Error, Result,
@@ -23,14 +24,18 @@ static META: Meta = Meta::new("sub2api", "sub2api").settings(&[
     Setting::new(
         "api_key",
         &["SUB2API_API_KEY"],
-        "A sub2api group API key (sk-…), created in your sub2api deployment's dashboard \
+        trk(
+            "A sub2api group API key (sk-…), created in your sub2api deployment's dashboard \
              under API keys. Usage is scoped to that key's group.",
+        ),
     ),
     Setting::new(
         "base_url",
         &["SUB2API_BASE_URL"],
-        "Your sub2api deployment, e.g. https://sub2api.example.com. HTTPS is required, \
+        trk(
+            "Your sub2api deployment, e.g. https://sub2api.example.com. HTTPS is required, \
              except plain HTTP on a loopback address such as http://127.0.0.1:8080.",
+        ),
     ),
 ]);
 
@@ -126,12 +131,12 @@ fn parse(body: &str) -> Result<Report> {
     } else if let Some(quota) = &usage.quota {
         let quota_unit = quota.unit.as_deref().unwrap_or(&unit);
         windows.extend(limit(
-            Kind::Named("Quota".into()),
+            Kind::Named(tr("Quota").into()),
             quota.used,
             Some(quota.limit),
         ));
         facts.push((
-            "Quota".to_owned(),
+            tr("Quota").to_owned(),
             format!(
                 "{} / {}",
                 money(quota.used, quota_unit),
@@ -189,7 +194,7 @@ fn parse(body: &str) -> Result<Report> {
     }
     if let Some(expires) = expires.filter(|at| Timestamp::Text(at.clone()).time().is_some()) {
         facts.push((
-            "Expires".into(),
+            tr("Expires").into(),
             expires.get(..10).unwrap_or(&expires).to_owned(),
         ));
     }
@@ -199,13 +204,13 @@ fn parse(body: &str) -> Result<Report> {
             .with_balances(
                 usage
                     .balance
-                    .map(|balance| Balance::new("Balance", balance, currency(&unit))),
+                    .map(|balance| Balance::new(tr("Balance"), balance, currency(&unit))),
             )
             .with_sections(
                 rate_sections
                     .into_iter()
                     .chain((!facts.is_empty()).then(|| Section::Facts {
-                        title: "Usage summary".into(),
+                        title: tr("Usage summary").into(),
                         facts,
                     })),
             ),

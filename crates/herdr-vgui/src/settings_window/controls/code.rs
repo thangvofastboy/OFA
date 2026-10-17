@@ -6,6 +6,7 @@ use crate::{
     browser::WebUrl,
     code_server::{self, Server},
     config::{CodeEdit, CodeMode},
+    i18n::{tr, trf},
 };
 
 mod start;
@@ -373,9 +374,9 @@ impl SettingsWindow {
             .control_choice(
                 "settings-code-test",
                 if testing {
-                    "Testing\u{2026}"
+                    tr("Testing\u{2026}")
                 } else {
-                    "Test connection"
+                    tr("Test connection")
                 },
                 false,
                 can_test,
@@ -385,16 +386,16 @@ impl SettingsWindow {
             .when(can_test, |button| {
                 button.on_click(cx.listener(|this, _, _, cx| this.test_code_connection(cx)))
             });
-        self.control_card("Server")
-            .child(self.control_note(
+        self.control_card(tr("Server"))
+            .child(self.control_note(tr(
                 "Start a server with `code serve-web`, then paste the address it prints, with \
                  its ?tkn= token.",
-            ))
+            )))
             .child(field)
             .when(invalid, |card| {
-                card.child(self.control_note(
+                card.child(self.control_note(tr(
                     "Enter an http or https address, such as http://127.0.0.1:8000/?tkn=\u{2026}",
-                ))
+                )))
             })
             .child(
                 div()
@@ -419,8 +420,8 @@ impl SettingsWindow {
             Test::Passed(server) => (
                 "icons/pass.svg",
                 theme.palette[2],
-                "Connected to VS Code".into(),
-                Some(format!("commit {}", server.short_commit()).into()),
+                tr("Connected to VS Code").into(),
+                Some(trf("commit {}", &[&server.short_commit()]).into()),
             ),
             Test::Failed(message) => ("icons/error.svg", theme.palette[1], message.clone(), None),
         };

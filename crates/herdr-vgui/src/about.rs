@@ -1,5 +1,6 @@
 //! Classic macOS-style About box: build identity only. It reads embedded build
 //! constants, never the daemon or the network; links open in the browser.
+use crate::i18n::{tr, trf, trk};
 use crate::{HerdrWindow, menu::Page};
 use gpui::{prelude::*, *};
 use std::sync::{Arc, LazyLock};
@@ -12,8 +13,9 @@ const AUTHOR: &str = "Fabien Penso";
 const AUTHOR_URL: &str = "https://pen.so";
 const TWITTER_URL: &str = "https://x.com/fabienpenso";
 const LICENSE: &str = "· Apache-2.0";
-const SUMMARY: &str = "Native client for an existing local Herdr daemon.";
-const UNAFFILIATED: &str = "An independent project, not affiliated with or endorsed by herdr.dev.";
+const SUMMARY: &str = trk("Native client for an existing local Herdr daemon.");
+const UNAFFILIATED: &str =
+    trk("An independent project, not affiliated with or endorsed by herdr.dev.");
 
 static ICON: LazyLock<Arc<Image>> = LazyLock::new(|| {
     Arc::new(Image::from_bytes(
@@ -62,14 +64,14 @@ impl HerdrWindow {
                 div()
                     .debug_selector(|| "about-version".into())
                     .text_color(muted)
-                    .child(format!("Version {}", crate::APP_VERSION)),
+                    .child(trf("Version {}", &[&crate::APP_VERSION])),
             )
             .child(
                 div()
                     .debug_selector(|| "about-summary".into())
                     .pt(px(6.))
                     .text_color(muted)
-                    .child(SUMMARY),
+                    .child(tr(SUMMARY)),
             )
             .child(
                 div()
@@ -77,7 +79,7 @@ impl HerdrWindow {
                     .pt(px(4.))
                     .text_size(px(font.size * 0.85))
                     .text_color(muted)
-                    .child(UNAFFILIATED),
+                    .child(tr(UNAFFILIATED)),
             )
             .children(self.render_about_build(theme))
             .child(
@@ -86,7 +88,7 @@ impl HerdrWindow {
                     .items_center()
                     .gap(px(16.))
                     .pt(px(10.))
-                    .child(self.about_link("about-homepage", "Website", HOMEPAGE))
+                    .child(self.about_link("about-homepage", tr("Website"), HOMEPAGE))
                     .child(self.about_link("about-website", "herdr.dev", WEBSITE))
                     .child(self.about_link("about-repository", "GitHub", REPOSITORY)),
             )

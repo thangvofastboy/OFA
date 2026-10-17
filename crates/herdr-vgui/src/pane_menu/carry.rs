@@ -3,6 +3,7 @@
 //! there, the review waits for Enter, and the move then runs on its own
 //! thread (see `crate::teleport::carry`). Closing the menu abandons a review
 //! but never a move under way, which reports as a flash.
+use crate::i18n::{tr, trf};
 
 use super::Target;
 use crate::{
@@ -243,7 +244,7 @@ impl HerdrWindow {
                 choice,
                 place,
             };
-            devices.push(device(Choice::NewWorktree, "New Worktree".to_owned()));
+            devices.push(device(Choice::NewWorktree, tr("New Worktree").to_owned()));
             devices.extend(spaces.into_iter().map(|space| {
                 device(
                     Choice::Space {
@@ -326,7 +327,7 @@ impl HerdrWindow {
             Err(error) if !open => {
                 self.pane_carry = None;
                 self.show_flash(
-                    Flash::warning(format!("Moving the pane failed: {error}")),
+                    Flash::warning(trf("Moving the pane failed: {}", &[&error])),
                     cx,
                 );
                 return;
@@ -342,10 +343,10 @@ impl HerdrWindow {
             tracing::warn!(%warning, "pane move");
         }
         let flash = match carried.warnings.first() {
-            None => Flash::success(format!("Moved to {destination}")),
-            Some(first) => Flash::warning(format!(
-                "Moved to {destination} with {} warning(s): {first}",
-                carried.warnings.len()
+            None => Flash::success(trf("Moved to {}", &[&destination])),
+            Some(first) => Flash::warning(trf(
+                "Moved to {} with {} warning(s): {}",
+                &[&destination, &carried.warnings.len(), first],
             )),
         };
         self.show_flash(flash, cx);
@@ -417,15 +418,15 @@ impl HerdrWindow {
             div()
                 .text_color(muted)
                 .truncate()
-                .child(format!("Move pane to {}", carry.destination)),
+                .child(trf("Move pane to {}", &[&carry.destination])),
         );
         let (primary, armed) = match &carry.stage {
             Stage::Reviewing => {
                 body = body.child(bar(Progress::Busy)).child(
-                    line("Checking the repository and the pane's program\u{2026}".into())
+                    line(tr("Checking the repository and the pane's program\u{2026}").into())
                         .text_color(muted),
                 );
-                ("Move", false)
+                (tr("Move"), false)
             }
             Stage::Ready(review) => {
                 let state = &review.state;
@@ -435,14 +436,12 @@ impl HerdrWindow {
                             branch: Some(branch),
                         },
                         _,
-                    ) => {
-                        format!("Branch {branch}, in a new worktree")
-                    }
+                    ) => trf("Branch {}, in a new worktree", &[branch]),
                     (Landing::Worktree { branch: None }, Some(branch)) => {
-                        format!("A new branch from {branch}, which is in use there")
+                        trf("A new branch from {}, which is in use there", &[branch])
                     }
                     (Landing::Worktree { branch: None }, None) => {
-                        "A new branch from this commit".to_owned()
+                        tr("A new branch from this commit").to_owned()
                     }
                     (
                         Landing::Space {
@@ -451,17 +450,18 @@ impl HerdrWindow {
                             ..
                         },
                         _,
-                    ) => {
-                        format!("A new tab in {checkout}, fast-forwarded to this commit first")
-                    }
-                    (Landing::Space { checkout, .. }, _) => format!("A new tab in {checkout}"),
+                    ) => trf(
+                        "A new tab in {}, fast-forwarded to this commit first",
+                        &[checkout],
+                    ),
+                    (Landing::Space { checkout, .. }, _) => trf("A new tab in {}", &[checkout]),
                 };
                 body = body
-                    .child(line(format!("Into {}", review.repository.label)))
+                    .child(line(trf("Into {}", &[&review.repository.label])))
                     .child(line(branch))
-                    .child(line(format!(
+                    .child(line(trf(
                         "{} unpushed commit(s), {} changed file(s), {} untracked",
-                        state.unpushed, state.changed, state.untracked
+                        &[&state.unpushed, &state.changed, &state.untracked],
                     )))
                     .child(
                         line(review.describe())
@@ -472,26 +472,26 @@ impl HerdrWindow {
                     )
                     .child(
                         line(
-                            "The changes are copied: this checkout keeps them. The pane here closes once it runs there."
+                            tr("The changes are copied: this checkout keeps them. The pane here closes once it runs there.")
                                 .into(),
                         )
                         .text_color(subtext),
                     );
-                ("Move", true)
+                (tr("Move"), true)
             }
             Stage::Moving(step) => {
                 body = body
                     .child(bar(Progress::Working(step.map_or(0., Step::progress))))
                     .child(
-                        line(step.map_or("Starting", Step::label).to_owned())
+                        line(step.map_or(tr("Starting"), Step::label).to_owned())
                             .debug_selector(|| "pane-carry-step".into())
                             .text_color(muted),
                     )
                     .child(
-                        line("Closing this menu does not stop the move.".into())
+                        line(tr("Closing this menu does not stop the move.").into())
                             .text_color(subtext),
                     );
-                ("Moving\u{2026}", false)
+                (tr("Moving\u{2026}"), false)
             }
             Stage::Failed(error) => {
                 body = body.child(
@@ -499,7 +499,7 @@ impl HerdrWindow {
                         .debug_selector(|| "pane-carry-error".into())
                         .text_color(danger),
                 );
-                ("Close", true)
+                (tr("Close"), true)
             }
         };
         body.child(

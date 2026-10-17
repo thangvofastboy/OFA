@@ -5,6 +5,7 @@
 //! in the window: made when the tab is opened or first seen after a restart,
 //! and read off the UI thread from the window's tick, never from drawing.
 use super::{Agent, Layout, Review, State, agent_in, pick_agent, rows, search};
+use crate::i18n::tr;
 use crate::{
     HerdrWindow,
     browser::{Location, ReviewCheckout, Slot, Store, Tab, TabId},
@@ -27,7 +28,7 @@ impl HerdrWindow {
             .tracked()
             .and_then(|input| ReviewCheckout::try_from(input).ok())
         else {
-            self.show_flash(Flash::warning("No local checkout to review"), cx);
+            self.show_flash(Flash::warning(tr("No local checkout to review")), cx);
             return;
         };
         // The workspace whose checkout the Git chip tracks, found the same way.
@@ -41,7 +42,7 @@ impl HerdrWindow {
             })
         });
         let Some(workspace) = workspace else {
-            self.show_flash(Flash::warning("Open a workspace first"), cx);
+            self.show_flash(Flash::warning(tr("Open a workspace first")), cx);
             return;
         };
         let scope = crate::browser::scope(&self.endpoints[self.selected_endpoint]);
@@ -66,7 +67,7 @@ impl HerdrWindow {
             })
         });
         let Some(id) = opened else {
-            self.show_flash(Flash::warning("Too many tabs are open"), cx);
+            self.show_flash(Flash::warning(tr("Too many tabs are open")), cx);
             return;
         };
         self.dismiss_menu(window, cx);
@@ -235,9 +236,9 @@ impl HerdrWindow {
                 input
             })
         };
-        let input = field("Describe the change\u{2026}", cx);
-        let filter = field("Filter files\u{2026}", cx);
-        let search = field("Find in changes\u{2026}", cx);
+        let input = field(tr("Describe the change\u{2026}"), cx);
+        let filter = field(tr("Filter files\u{2026}"), cx);
+        let search = field(tr("Find in changes\u{2026}"), cx);
         let subscriptions = vec![
             cx.subscribe(&filter, move |this, _, _: &search_input::Changed, cx| {
                 this.review_filter_changed(id, cx);

@@ -3,6 +3,7 @@
 //! Creating a sandbox hands a job to the main window, which shows progress in
 //! the device picker and a toast when it is ready. Account reads and removals
 //! run through `cloud::worker`, never on the UI thread.
+use crate::i18n::tr;
 
 use super::{
     super::{Section, SettingsWindow},
@@ -320,14 +321,14 @@ impl SettingsWindow {
             .control_card("Daytona")
             .debug_selector(|| "cloud-daytona-card".into())
             .child(self.control_note(
-                "Create Daytona sandboxes and use them as devices. Herdr reaches each one through Daytona's SSH gateway with a short-lived token; the API key never leaves this computer.",
+                tr("Create Daytona sandboxes and use them as devices. Herdr reaches each one through Daytona's SSH gateway with a short-lived token; the API key never leaves this computer."),
             ))
             .child(div().min_w_0().child(status));
         for (index, (label, _)) in FIELDS.iter().enumerate() {
             account = account.child(self.cloud_field(label, card.fields[index].clone().into()));
             if index == 0 {
                 account = account
-                    .child(self.cloud_field("API key", card.key.clone().into()))
+                    .child(self.cloud_field(tr("API key"), card.key.clone().into()))
                     .child(
                         div()
                             .flex()
@@ -340,7 +341,7 @@ impl SettingsWindow {
                                 row.child(
                                     self.cloud_button(
                                         "cloud-daytona-forget-key",
-                                        "Forget key",
+                                        tr("Forget key"),
                                         ready,
                                     )
                                     .when(ready, |button| {
@@ -357,7 +358,7 @@ impl SettingsWindow {
         }
         account = account.child(
             div().flex().justify_end().child(
-                self.cloud_button("cloud-daytona-save", "Save", ready)
+                self.cloud_button("cloud-daytona-save", tr("Save"), ready)
                     .debug_selector(|| "cloud-daytona-save".into())
                     .when(ready, |button| {
                         button.on_click(cx.listener(|this, _, _, cx| this.save_daytona(cx)))
@@ -366,15 +367,15 @@ impl SettingsWindow {
         );
         let create = ready && usable && crate::cloud::unavailable().is_none();
         let mut sandboxes = self
-            .control_card("New sandbox")
+            .control_card(tr("New sandbox"))
             .debug_selector(|| "cloud-daytona-new".into())
-            .child(self.control_note(
+            .child(self.control_note(tr(
                 "Creates a sandbox with a generated name and adds it as a device once it is ready.",
-            ))
+            )))
             .child(
                 self.control_switch(
                     "cloud-daytona-install",
-                    "Install Herdr in it when missing",
+                    tr("Install Herdr in it when missing"),
                     card.install,
                     ready,
                 )
@@ -389,7 +390,7 @@ impl SettingsWindow {
             )
             .child(
                 div().flex().justify_end().child(
-                    self.cloud_button("cloud-daytona-create", "Create sandbox", create)
+                    self.cloud_button("cloud-daytona-create", tr("Create sandbox"), create)
                         .debug_selector(|| "cloud-daytona-create".into())
                         .when(create, |button| {
                             button.on_click(
@@ -402,10 +403,10 @@ impl SettingsWindow {
             sandboxes = sandboxes.child(div().min_w_0().child(message.clone()));
         }
         let mut devices = self
-            .control_card("Daytona devices")
+            .control_card(tr("Daytona devices"))
             .debug_selector(|| "cloud-daytona-devices".into());
         if card.devices().is_empty() {
-            devices = devices.child(self.control_note("None yet."));
+            devices = devices.child(self.control_note(tr("None yet.")));
         }
         for (index, device) in card.devices().iter().enumerate() {
             devices = devices.child(self.cloud_device_row(

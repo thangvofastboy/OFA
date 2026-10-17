@@ -2,6 +2,7 @@
 //! and memory, refreshed while open, and ending the chosen ones after a
 //! confirmation. The worker does the listing and signalling; this side only
 //! keeps what it last reported and what the user chose.
+use crate::i18n::{tr, trf};
 
 use super::PaneMenu;
 use crate::{
@@ -109,15 +110,16 @@ fn describe(error: &crate::Error) -> String {
 
 fn report(outcomes: &[(Identity, Outcome)]) -> String {
     let count = |wanted: fn(&Outcome) -> bool| outcomes.iter().filter(|(_, o)| wanted(o)).count();
-    let plural = |n: usize| if n == 1 { "process" } else { "processes" };
     let mut parts = Vec::new();
     let signalled = count(|o| *o == Outcome::Signalled);
-    if signalled > 0 {
-        parts.push(format!("Asked {signalled} {} to quit.", plural(signalled)));
+    if signalled == 1 {
+        parts.push(tr("Asked 1 process to quit.").to_owned());
+    } else if signalled > 0 {
+        parts.push(trf("Asked {} processes to quit.", &[&signalled]));
     }
     let exited = count(|o| *o == Outcome::Refused(Refusal::Exited));
     if exited > 0 {
-        parts.push(format!("{exited} had already exited."));
+        parts.push(trf("{} had already exited.", &[&exited]));
     }
     let moved = count(|o| {
         matches!(
@@ -126,11 +128,14 @@ fn report(outcomes: &[(Identity, Outcome)]) -> String {
         )
     });
     if moved > 0 {
-        parts.push(format!("{moved} no longer under this pane, left running."));
+        parts.push(trf(
+            "{} no longer under this pane, left running.",
+            &[&moved],
+        ));
     }
     let failed = count(|o| *o == Outcome::Failed);
     if failed > 0 {
-        parts.push(format!("{failed} could not be signalled."));
+        parts.push(trf("{} could not be signalled.", &[&failed]));
     }
     parts.join(" ")
 }
@@ -337,9 +342,9 @@ impl HerdrWindow {
         let theme = &self.theme;
         let muted = rgb(theme.muted);
         let title = if pane.target.label.is_empty() {
-            "Processes".to_owned()
+            tr("Processes").to_owned()
         } else {
-            format!("Processes in {}", pane.target.label)
+            trf("Processes in {}", &[&pane.target.label])
         };
         let mut body = div().p(px(8.)).flex().flex_col().gap(px(8.)).child(
             div()
@@ -377,7 +382,7 @@ impl HerdrWindow {
             .track_scroll(&processes.scroll);
         match &processes.listing {
             None if processes.error.is_none() => {
-                list = list.child(div().text_color(muted).child("Listing processes…"));
+                list = list.child(div().text_color(muted).child(tr("Listing processes…")));
             }
             None => {}
             Some(listing) => {
@@ -435,7 +440,7 @@ impl HerdrWindow {
                                             div()
                                                 .flex_none()
                                                 .text_color(crate::menu::accent(theme))
-                                                .child("foreground"),
+                                                .child(tr("foreground")),
                                         )
                                     })
                                     .child(
@@ -475,7 +480,7 @@ impl HerdrWindow {
                         div()
                             .px(px(6.))
                             .text_color(muted)
-                            .child(format!("{} more not shown", listing.hidden)),
+                            .child(trf("{} more not shown", &[&listing.hidden])),
                     );
                 }
             }
@@ -484,7 +489,7 @@ impl HerdrWindow {
         let status = processes
             .error
             .clone()
-            .or_else(|| processes.ending.then(|| "Ending processes…".to_owned()))
+            .or_else(|| processes.ending.then(|| tr("Ending processes…").to_owned()))
             .or_else(|| processes.report.clone());
         let count = processes.chosen.len();
         body.when_some(status, |body, status| {
@@ -513,9 +518,9 @@ impl HerdrWindow {
                         button.text_color(muted)
                     })
                     .child(match count {
-                        0 => "End Process…".to_owned(),
-                        1 => "End 1 Process…".to_owned(),
-                        n => format!("End {n} Processes…"),
+                        0 => tr("End Process…").to_owned(),
+                        1 => tr("End 1 Process…").to_owned(),
+                        n => trf("End {} Processes…", &[&n]),
                     }),
             ),
         )
@@ -527,7 +532,6 @@ impl HerdrWindow {
         };
         let theme = &self.theme;
         let count = processes.chosen.len();
-        let noun = if count == 1 { "process" } else { "processes" };
         div()
             .p(px(12.))
             .flex()
@@ -537,7 +541,11 @@ impl HerdrWindow {
                 div()
                     .text_size(px(self.config.ui.size * 1.35))
                     .font_weight(FontWeight::SEMIBOLD)
-                    .child(format!("End {count} {noun}?")),
+                    .child(if count == 1 {
+                        tr("End 1 process?").to_owned()
+                    } else {
+                        trf("End {} processes?", &[&count])
+                    }),
             )
             .child(div().flex().flex_col().children(processes.chosen_rows().map(
                 |row| {
@@ -554,7 +562,7 @@ impl HerdrWindow {
                 },
             )))
             .child(div().text_color(rgb(theme.subtext())).child(
-                "Each is asked to quit (SIGTERM), and may lose unsaved work. Processes they started keep running unless chosen too.",
+                tr("Each is asked to quit (SIGTERM), and may lose unsaved work. Processes they started keep running unless chosen too."),
             ))
             .child(
                 div()
@@ -572,7 +580,7 @@ impl HerdrWindow {
                             .border_color(rgb(theme.active))
                             .cursor_pointer()
                             .hover(|s| s.bg(rgb(theme.active)))
-                            .child("Cancel")
+                            .child(tr("Cancel"))
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.leave_kill_confirmation();
                                 cx.notify();
@@ -589,9 +597,9 @@ impl HerdrWindow {
                             .text_color(crate::menu::danger(theme))
                             .cursor_pointer()
                             .child(if count == 1 {
-                                "End Process".to_owned()
+                                tr("End Process").to_owned()
                             } else {
-                                format!("End {count} Processes")
+                                trf("End {} Processes", &[&count])
                             })
                             .on_click(cx.listener(|this, _, _, cx| this.end_pane_processes(cx))),
                     ),

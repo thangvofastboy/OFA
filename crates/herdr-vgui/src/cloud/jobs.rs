@@ -7,7 +7,7 @@
 
 use super::worker::{self, Worker};
 use super::{CloudProvider, SavedDevice, Step};
-use crate::HerdrWindow;
+use crate::{HerdrWindow, i18n::trf};
 use gpui::Context;
 
 enum Update {
@@ -104,7 +104,7 @@ impl HerdrWindow {
             id,
             provider,
             name,
-            status: format!("Contacting {}…", super::name(provider)),
+            status: trf("Contacting {}…", &[&super::name(provider)]),
             _worker: worker,
         });
         cx.notify();
@@ -123,15 +123,15 @@ impl HerdrWindow {
                 let (name, noun) = (super::name(job.provider), super::noun(job.provider));
                 match result {
                     Ok(saved) => self.local_transfer_notice(
-                        &format!("{name} {noun} ready"),
-                        format!(
+                        &trf("{} {} ready", &[&name, &noun]),
+                        trf(
                             "{} is ready. Choose it in the device picker to start working.",
-                            saved.label
+                            &[&saved.label],
                         ),
                         cx,
                     ),
                     Err(error) => self.local_transfer_notice(
-                        &format!("{name} {noun} setup failed"),
+                        &trf("{} {} setup failed", &[&name, &noun]),
                         format!("{}: {error}", job.name),
                         cx,
                     ),

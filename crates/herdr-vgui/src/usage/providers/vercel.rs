@@ -5,6 +5,7 @@
 //! no spending limit or reset, so no percentage or period is invented. Like
 //! CodexBar, this does not read Vercel CLI credentials, switch teams, or use
 //! the metered Custom Reporting API.
+use crate::i18n::{tr, trk};
 
 use crate::{
     Result,
@@ -26,8 +27,10 @@ static META: Meta = Meta::new("vercel", "Vercel AI Gateway")
     .settings(&[Setting::new(
         "api_key",
         &["AI_GATEWAY_API_KEY"],
-        "An AI Gateway API key from the Vercel dashboard: AI Gateway > API Keys. The \
+        trk(
+            "An AI Gateway API key from the Vercel dashboard: AI Gateway > API Keys. The \
          balance is the key's team, so use a key of the team to show.",
+        ),
     )]);
 
 impl Service for Vercel {
@@ -61,8 +64,8 @@ pub(crate) fn parse(body: &str) -> Result<Report> {
     let usd = || Unit::Currency("USD".into());
     Ok(
         Report::new(Provider(&Vercel), Account::default(), Vec::new()).with_balances([
-            Balance::new("Available balance", balance, usd()),
-            Balance::new("Lifetime spend", spent, usd()),
+            Balance::new(tr("Available balance"), balance, usd()),
+            Balance::new(tr("Lifetime spend"), spent, usd()),
         ]),
     )
 }

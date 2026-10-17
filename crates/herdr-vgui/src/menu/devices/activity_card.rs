@@ -3,6 +3,7 @@
 //! whole card opens the Devices overview, where the same history is drawn
 //! in full.
 
+use crate::i18n::{tr, trf};
 use crate::{
     HerdrWindow,
     devices_overview::{Tally, sparkline},
@@ -57,7 +58,7 @@ impl HerdrWindow {
                             .min_w_0()
                             .truncate()
                             .text_color(rgb(theme.muted))
-                            .child("AGENT ACTIVITY · 2 H"),
+                            .child(tr("AGENT ACTIVITY · 2 H")),
                     )
                     .child(
                         div()
@@ -66,7 +67,7 @@ impl HerdrWindow {
                             .items_center()
                             .gap(px(3.))
                             .text_color(rgb(theme.subtext()))
-                            .child("Overview")
+                            .child(tr("Overview"))
                             .child(
                                 svg()
                                     .size(px(11.))
@@ -90,11 +91,11 @@ impl HerdrWindow {
                     .text_color(rgb(theme.muted))
                     .child(count(
                         AgentStatus::Working,
-                        format!("{} working", tally.working),
+                        trf("{} working", &[&tally.working]),
                     ))
                     .child(count(
                         AgentStatus::Blocked,
-                        format!("{} blocked", tally.blocked),
+                        trf("{} blocked", &[&tally.blocked]),
                     )),
             )
             .on_click(cx.listener(|this, _, window, cx| {

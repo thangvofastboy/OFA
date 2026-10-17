@@ -2,6 +2,7 @@
 //! holds a query.
 
 use super::{Hit, Kind};
+use crate::i18n::tr;
 use crate::{
     HerdrWindow,
     config::{Theme, corners, mix},
@@ -41,7 +42,7 @@ impl HerdrWindow {
                     .px(px(content_x))
                     .text_color(rgb(theme.muted))
                     .truncate()
-                    .child(label_text("no matches")),
+                    .child(label_text(tr("no matches"))),
             );
         }
         let selected = self.sidebar_search.selected.min(hits.len() - 1);
@@ -57,10 +58,10 @@ impl HerdrWindow {
                         .text_size(px((font.size * 0.85).round()))
                         .text_color(rgb(theme.muted))
                         .child(label_text(match hit.kind {
-                            Kind::Device => "devices",
-                            Kind::Worktree => "worktrees",
-                            Kind::Branch => "branches",
-                            Kind::Note => "notes",
+                            Kind::Device => tr("devices"),
+                            Kind::Worktree => tr("worktrees"),
+                            Kind::Branch => tr("branches"),
+                            Kind::Note => tr("notes"),
                         })),
                 );
             }

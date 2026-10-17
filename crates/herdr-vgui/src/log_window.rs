@@ -1,3 +1,4 @@
+use crate::i18n::{tr, trf};
 use crate::{
     config::{Config, FontConfig, Theme},
     diagnostics::{self, Record},
@@ -90,7 +91,7 @@ fn open_deferred(cx: &mut App) {
         WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(bounds)),
             window_min_size: Some(size(px(620.), px(360.))),
-            titlebar: Some(crate::titlebar::options("Logs")),
+            titlebar: Some(crate::titlebar::options(tr("Logs"))),
             app_owns_titlebar_drag: cfg!(target_os = "macos"),
             ..Default::default()
         },
@@ -200,7 +201,10 @@ impl LogWindow {
         let appearance = cx.default_global::<Appearance>().clone();
         search.update(cx, |input, cx| {
             input.set_appearance(appearance.config.ui.clone(), appearance.theme.clone(), cx);
-            input.set_placeholder("Search, namespace:herdr_vgui target:terminal_painter", cx);
+            input.set_placeholder(
+                tr("Search, namespace:herdr_vgui target:terminal_painter"),
+                cx,
+            );
             window.focus(&input.focus, cx);
         });
         let appearance_subscription = cx.observe_global::<Appearance>(|this, cx| {
@@ -299,7 +303,7 @@ impl LogWindow {
                                 }
                                 // Not logged: a failing read would log on every change.
                                 Err(error) => {
-                                    this.status = format!("Unable to read logs: {}", error.kind())
+                                    this.status = trf("Unable to read logs: {}", &[&error.kind()])
                                 }
                             }
                             cx.notify();
@@ -331,8 +335,8 @@ impl LogWindow {
             scroll: ListState::new(0, ListAlignment::Top, px(100.)),
             selected: None,
             status: match diagnostics::path() {
-                Some(path) => format!("Saved to {}. Review before sharing.", path.display()),
-                None => "Not saved: no state directory. Review before sharing.".into(),
+                Some(path) => trf("Saved to {}. Review before sharing.", &[&path.display()]),
+                None => tr("Not saved: no state directory. Review before sharing.").into(),
             },
             exporting: false,
             _search: subscription,
@@ -346,9 +350,9 @@ impl LogWindow {
         }
         self.exporting = true;
         self.status = if save {
-            "Choose an export destination..."
+            tr("Choose an export destination...")
         } else {
-            "Preparing clipboard..."
+            tr("Preparing clipboard...")
         }
         .into();
         let records = self.retained.clone();
@@ -366,9 +370,9 @@ impl LogWindow {
                         let _ = this.update(cx, |this, cx| {
                             this.exporting = false;
                             this.status = if cancelled {
-                                "Export cancelled."
+                                tr("Export cancelled.")
                             } else {
-                                "Unable to open save dialog."
+                                tr("Unable to open save dialog.")
                             }
                             .into();
                             cx.notify();
@@ -395,14 +399,14 @@ impl LogWindow {
                 match result {
                     Ok(Some(text)) => {
                         cx.write_to_clipboard(ClipboardItem::new_string(text));
-                        this.status = "Filtered logs copied. Review before sharing.".into();
+                        this.status = tr("Filtered logs copied. Review before sharing.").into();
                     }
                     Ok(None) => {
-                        this.status = "Filtered logs exported. Review before sharing.".into()
+                        this.status = tr("Filtered logs exported. Review before sharing.").into()
                     }
                     Err(error) => {
                         tracing::warn!(kind = ?error.kind(), "Log export failed");
-                        this.status = format!("Export failed: {}", error.kind());
+                        this.status = trf("Export failed: {}", &[&error.kind()]);
                     }
                 }
                 cx.notify();
@@ -523,7 +527,7 @@ impl Render for LogWindow {
                     .child(
                         div()
                             .text_size(px(config.ui.size + 4.))
-                            .child("Logs"),
+                            .child(tr("Logs")),
                     )
                     .child(self.search.clone())
                     .child(
@@ -533,7 +537,7 @@ impl Render for LogWindow {
                             .items_center()
                             .gap_2()
                             .child(
-                                button("minimum-level", format!("Minimum: {} v", self.minimum), theme)
+                                button("minimum-level", trf("Minimum: {} v", &[&self.minimum]), theme)
                                     .track_focus(&self.level_focus)
                                     .border_1()
                                     .border_color(if self.level_focus.is_focused(window) { palette_color(theme, 4) } else { rgb(theme.active) })
@@ -578,9 +582,9 @@ impl Render for LogWindow {
                                 button(
                                     "follow",
                                     if self.following {
-                                        "Pause"
+                                        tr("Pause")
                                     } else {
-                                        "Resume tail"
+                                        tr("Resume tail")
                                     },
                                     theme,
                                 )
@@ -593,16 +597,16 @@ impl Render for LogWindow {
                                 )),
                             )
                             .child(
-                                button("copy", "Copy", theme)
+                                button("copy", tr("Copy"), theme)
                                     .on_click(cx.listener(|this, _, _, cx| this.share(false, cx))),
                             )
                             .child(
                                 button(
                                     "export",
                                     if self.exporting {
-                                        "Working..."
+                                        tr("Working...")
                                     } else {
-                                        "Export..."
+                                        tr("Export...")
                                     },
                                     theme,
                                 )
@@ -620,7 +624,7 @@ impl Render for LogWindow {
                         cx.notify();
                     }))
                     .when(self.rows.is_empty(), |el| {
-                        el.child(div().p_3().child("No matching logs."))
+                        el.child(div().p_3().child(tr("No matching logs.")))
                     })
                     .when(!self.rows.is_empty(), |el| {
                         el.child(
@@ -704,12 +708,18 @@ impl Render for LogWindow {
                     .border_t_1()
                     .border_color(rgb(theme.active))
                     .truncate()
-                    .child(format!(
+                    .child(trf(
                         "{} shown | {} dropped | {} | {}",
-                        self.rows.len(),
-                        self.dropped,
-                        if self.following { "LIVE" } else { "PAUSED" },
-                        self.status
+                        &[
+                            &self.rows.len(),
+                            &self.dropped,
+                            &if self.following {
+                                tr("LIVE")
+                            } else {
+                                tr("PAUSED")
+                            },
+                            &self.status,
+                        ],
                     )),
             );
         let border = theme.active;

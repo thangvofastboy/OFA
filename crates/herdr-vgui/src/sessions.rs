@@ -3,6 +3,7 @@
 //! themselves. Only the sessions popup asks for either: probing is I/O, so it
 //! runs on a worker thread and an idle window never touches the disk or a host.
 use crate::Error;
+use crate::i18n::tr;
 use herdr_client::{ConnectTarget, LocalSession, RemoteHost, RemoteSession, list_local_sessions};
 use std::{
     collections::HashMap,
@@ -191,7 +192,9 @@ impl Devices {
                     if !discard && self.asked.get(&id).is_some_and(|(asked, _)| *asked == host) {
                         self.answers.insert(
                             id,
-                            DeviceScan::Failed("the device scan stopped unexpectedly".to_owned()),
+                            DeviceScan::Failed(
+                                tr("the device scan stopped unexpectedly").to_owned(),
+                            ),
                         );
                     }
                 }
@@ -299,7 +302,9 @@ fn probe_all(
             let answer = match handle.join() {
                 Ok(Ok(sessions)) => DeviceScan::Sessions(sessions),
                 Ok(Err(error)) => DeviceScan::Failed(error.to_string()),
-                Err(_) => DeviceScan::Failed("the device probe stopped unexpectedly".to_owned()),
+                Err(_) => {
+                    DeviceScan::Failed(tr("the device probe stopped unexpectedly").to_owned())
+                }
             };
             answers.push((id.clone(), host.clone(), answer));
         }
@@ -355,7 +360,7 @@ impl Sessions {
                 } else {
                     Some(now + REFRESH)
                 };
-                self.error = Some("the session scan stopped unexpectedly".to_owned());
+                self.error = Some(tr("the session scan stopped unexpectedly").to_owned());
                 changed = true;
             }
             Some(Err(mpsc::TryRecvError::Empty)) | None => {}

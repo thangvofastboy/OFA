@@ -10,6 +10,7 @@
 //! auth.json keys its entries by OIDC scope; the probe reads fixed JSON
 //! paths, so only the Grok CLI's published client id and the legacy
 //! sign-in scope are recognized.
+use crate::i18n::{tr, trk};
 
 use crate::{
     Error, Result,
@@ -39,9 +40,11 @@ static META: Meta = Meta::new("grok", "Grok")
     .settings(&[Setting::new(
         "token",
         &["GROK_OAUTH_TOKEN"],
-        "A SuperGrok bearer token, only needed when the Grok CLI is not signed in on the \
+        trk(
+            "A SuperGrok bearer token, only needed when the Grok CLI is not signed in on the \
          selected host (run `grok login` there instead when you can). It is the \"key\" of \
          the https://auth.x.ai entry in ~/.grok/auth.json. xai- API keys do not work.",
+        ),
     )]);
 
 impl Service for Grok {
@@ -179,8 +182,8 @@ pub(crate) fn parse(
         (None, None) => return Err(invalid()),
     };
     let unknown = windows.is_empty().then(|| Section::Facts {
-        title: "Credits".into(),
-        facts: vec![("Usage".into(), "Unavailable".into())],
+        title: tr("Credits").into(),
+        facts: vec![(tr("Usage").into(), tr("Unavailable").into())],
     });
     Ok(Report::new(Provider(&Grok), account, windows).with_sections(unknown))
 }
@@ -197,7 +200,7 @@ fn kind(length: Option<Duration>) -> Kind {
         {
             Kind::Monthly
         }
-        _ => Kind::Named("Credits".into()),
+        _ => Kind::Named(tr("Credits").into()),
     }
 }
 

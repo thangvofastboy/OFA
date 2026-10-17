@@ -8,6 +8,7 @@
 //! capture and forwards its extra browser headers, which gets past a
 //! Vercel security challenge that a bare Cookie header can trigger; here
 //! only the Cookie header is sent.
+use crate::i18n::{tr, trk};
 
 use crate::{
     Result,
@@ -33,10 +34,12 @@ static META: Meta = Meta::new("t3chat", "T3 Chat")
     .settings(&[Setting::new(
         "cookie",
         &[],
-        "Your t3.chat browser session. Sign in at https://t3.chat, open Developer Tools → \
+        trk(
+            "Your t3.chat browser session. Sign in at https://t3.chat, open Developer Tools → \
          Application → Cookies → https://t3.chat, and copy every cookie there (the session \
          cookies change names between releases), pasted as one header: \
          \"name=value; name2=value2\". It is sent only to t3.chat.",
+        ),
     )]);
 
 impl Service for T3chat {
@@ -118,7 +121,7 @@ pub(crate) fn parse(body: &str) -> Result<Report> {
     );
     let (start, end) = (period("currentPeriodStart")?, period("currentPeriodEnd")?);
     let overage = Window::new(
-        Kind::Named("Overage".into()),
+        Kind::Named(tr("Overage").into()),
         number("usageMonthPercentage")?
             .or(number("usagePeriodPercentage")?)
             .unwrap_or(0.),
@@ -151,7 +154,7 @@ pub(crate) fn parse(body: &str) -> Result<Report> {
         vec![base, overage],
     )
     .with_sections((!facts.is_empty()).then(|| Section::Facts {
-        title: "Plan".into(),
+        title: tr("Plan").into(),
         facts,
     })))
 }

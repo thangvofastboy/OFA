@@ -3,6 +3,7 @@
 //! Claude Code's credential locks, and caches usage, so asking it neither
 //! risks a stored refresh token nor adds calls to the usage endpoint.
 //! Without cswap on the probed host there are no further accounts.
+use crate::i18n::{tr, trf};
 
 use crate::{
     Result,
@@ -50,15 +51,15 @@ impl Other {
     /// Why the windows are missing or old, in cswap's own terms.
     pub fn note(&self) -> Option<&'static str> {
         match self.status {
-            Status::Ok if self.stale => Some("last known"),
+            Status::Ok if self.stale => Some(tr("last known")),
             Status::Ok => None,
-            Status::TokenExpired => Some("token expired"),
-            Status::ApiKey => Some("API key"),
-            Status::KeychainUnavailable => Some("keychain unavailable"),
-            Status::ReloginRequired => Some("re-login needed"),
-            Status::ForeignCredential => Some("foreign credential"),
-            Status::NoCredentials => Some("no credentials"),
-            Status::Unavailable | Status::Unknown => Some("unavailable"),
+            Status::TokenExpired => Some(tr("token expired")),
+            Status::ApiKey => Some(tr("API key")),
+            Status::KeychainUnavailable => Some(tr("keychain unavailable")),
+            Status::ReloginRequired => Some(tr("re-login needed")),
+            Status::ForeignCredential => Some(tr("foreign credential")),
+            Status::NoCredentials => Some(tr("no credentials")),
+            Status::Unavailable | Status::Unknown => Some(tr("unavailable")),
         }
     }
 }
@@ -121,12 +122,12 @@ pub(crate) fn parse(body: &str) -> Result<Accounts> {
 /// what is left per window.
 pub(super) fn render(others: &[Other], ui: &Ui) -> AnyElement {
     ui.block()
-        .child(ui.heading("Other accounts"))
+        .child(ui.heading(tr("Other accounts")))
         .children(others.iter().map(|other| {
             let note = other
                 .note()
                 .into_iter()
-                .chain(other.disabled.then_some("disabled"))
+                .chain(other.disabled.then_some(tr("disabled")))
                 .collect::<Vec<_>>()
                 .join(", ");
             div()
@@ -167,7 +168,7 @@ fn window(limit: &Window, ui: &Ui) -> Div {
                 .flex_none()
                 .truncate()
                 .text_color(ui.muted())
-                .child(limit.kind.title().to_owned()),
+                .child(limit.kind.shown().to_owned()),
         )
         .child(
             div()
@@ -180,7 +181,7 @@ fn window(limit: &Window, ui: &Ui) -> Div {
                 .flex_none()
                 .flex()
                 .justify_end()
-                .child(format!("{}% left", limit.left())),
+                .child(trf("{}% left", &[&limit.left()])),
         )
 }
 

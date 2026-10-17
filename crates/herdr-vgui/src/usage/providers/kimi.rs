@@ -20,6 +20,7 @@
 //! Not ported: the Kimi Desktop app's cookie database, Chromium local
 //! storage (where kimi.ai keeps `access_token`), retrying the next browser
 //! session when one is rejected, and multiple labeled web accounts.
+use crate::i18n::{tr, trf, trk};
 
 use crate::{
     Error, Result,
@@ -45,39 +46,39 @@ static META: Meta = Meta::new("kimi", "Kimi Code")
         Setting::new(
             "api_key",
             &["KIMI_CODE_API_KEY"],
-            "A Kimi Code API key from the Kimi Code console (https://www.kimi.com/code/console, \
+            trk("A Kimi Code API key from the Kimi Code console (https://www.kimi.com/code/console, \
              or https://www.kimi.ai/code/console for International). Not needed when the \
-             Kimi Code CLI is signed in on the host.",
+             Kimi Code CLI is signed in on the host."),
         ),
         Setting::new(
             "region",
             &[],
-            "Which Kimi service the credentials belong to: \"china\" (the default, kimi.com) \
+            trk("Which Kimi service the credentials belong to: \"china\" (the default, kimi.com) \
              or \"international\" (kimi.ai). Moonshot Open Platform keys belong to the \
-             moonshot provider instead.",
+             moonshot provider instead."),
         ),
         Setting::new(
             "base_url",
             &["KIMI_CODE_BASE_URL"],
-            "An https Kimi Code API base to use with the API key instead of \
+            trk("An https Kimi Code API base to use with the API key instead of \
              https://api.kimi.com, for a compatible proxy. Setting it stops the CLI's \
-             sign-in from being used.",
+             sign-in from being used."),
         ),
         Setting::new(
             "token",
             &["KIMI_AUTH_TOKEN"],
-            "Your Kimi web session, for the membership pool and plan, or on its own. Sign in \
+            trk("Your Kimi web session, for the membership pool and plan, or on its own. Sign in \
              at https://www.kimi.com/code/console, open Developer Tools → Application → \
              Cookies → https://www.kimi.com, and copy the value of the `kimi-auth` cookie \
              (a JWT starting with eyJ), without its name. On kimi.ai, copy `access_token` \
              from Local Storage instead. Not needed when Kimi is listed in show_providers \
-             and you are signed in with Chrome or Safari.",
+             and you are signed in with Chrome or Safari."),
         ),
         Setting::new(
             "cookie",
             &["KIMI_MANUAL_COOKIE"],
-            "Instead of token, a whole Kimi Cookie header that includes kimi-auth, as \
-             \"kimi-auth=value; …\".",
+            trk("Instead of token, a whole Kimi Cookie header that includes kimi-auth, as \
+             \"kimi-auth=value; …\"."),
         ),
     ]);
 
@@ -286,15 +287,17 @@ impl Usage {
             })
         });
         let requests = |(used, limit): (f64, f64)| {
-            format!(
+            trf(
                 "{} of {}",
-                group(used.round() as i64),
-                group(limit.round() as i64)
+                &[&group(used.round() as i64), &group(limit.round() as i64)],
             )
         };
         let facts: Vec<(String, String)> = [
-            ("Weekly requests", self.weekly_requests.map(requests)),
-            ("Rate limit requests", self.session_requests.map(requests)),
+            (tr("Weekly requests"), self.weekly_requests.map(requests)),
+            (
+                tr("Rate limit requests"),
+                self.session_requests.map(requests),
+            ),
         ]
         .into_iter()
         .filter_map(|(label, value)| Some((label.to_owned(), value?)))
@@ -313,7 +316,7 @@ impl Usage {
         )
         .with_sections(distinct.map(Section::Limit).into_iter().chain(
             (!facts.is_empty()).then(|| Section::Facts {
-                title: "Requests".into(),
+                title: tr("Requests").into(),
                 facts,
             }),
         ))
@@ -450,7 +453,7 @@ pub(crate) fn parse_stats(body: &str) -> Option<Stats> {
         }
         let ratio = limit.ratio.filter(|ratio| ratio.is_finite())?;
         Some(Window::new(
-            Kind::Named("Code 7-day".into()),
+            Kind::Named(tr("Code 7-day").into()),
             ratio * 100.,
             limit.reset_time.as_ref().and_then(Timestamp::time),
             Some(WEEK),
@@ -473,7 +476,7 @@ pub(crate) fn parse_plan(body: &str) -> Option<String> {
 }
 
 fn total_usage() -> Kind {
-    Kind::Named("Total usage".into())
+    Kind::Named(tr("Total usage").into())
 }
 
 /// A ratio pool, unless it is a zero placeholder next to populated counts

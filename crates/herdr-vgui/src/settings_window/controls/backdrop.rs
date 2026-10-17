@@ -6,6 +6,7 @@ use crate::config::{
     Backdrop, Theme,
     backdrop::{Edit, IMAGE_OPACITY},
 };
+use crate::i18n::tr;
 use crate::settings_window::ui;
 
 mod ruler;
@@ -35,9 +36,9 @@ impl Mode {
 
     fn name(self) -> &'static str {
         match self {
-            Self::Solid => "Solid",
-            Self::Translucent => "Translucent",
-            Self::Picture => "Picture",
+            Self::Solid => tr("Solid"),
+            Self::Translucent => tr("Translucent"),
+            Self::Picture => tr("Picture"),
         }
     }
 
@@ -137,10 +138,15 @@ impl SettingsWindow {
                     .flex_col()
                     .child(self.backdrop_ruler(cx))
                     .child(
-                        self.control_switch("settings-backdrop-blur", "Blur behind", blur, true)
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                this.save_backdrop(vec![Edit::Blur(!blur)], cx);
-                            })),
+                        self.control_switch(
+                            "settings-backdrop-blur",
+                            tr("Blur behind"),
+                            blur,
+                            true,
+                        )
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.save_backdrop(vec![Edit::Blur(!blur)], cx);
+                        })),
                     )
             }
             Mode::Picture => div()
@@ -150,17 +156,17 @@ impl SettingsWindow {
                 .child(self.backdrop_ruler(cx)),
         };
         let description = match current {
-            Mode::Solid => "The window paints as it always has.",
-            Mode::Translucent => "Colors a program chooses, popups, and dialogs stay opaque.",
+            Mode::Solid => tr("The window paints as it always has."),
+            Mode::Translucent => tr("Colors a program chooses, popups, and dialogs stay opaque."),
             Mode::Picture => {
-                "The window stays opaque over the picture; lower opacity shows more of it."
+                tr("The window stays opaque over the picture; lower opacity shows more of it.")
             }
         };
         div()
             .debug_selector(|| "settings-backdrop".into())
             .flex()
             .flex_col()
-            .child(ui::row(&self.theme, "theme-backdrop", "Backdrop").description(description))
+            .child(ui::row(&self.theme, "theme-backdrop", tr("Backdrop")).description(description))
             .child(tiles.py(px(10.)))
             .child(details)
     }
@@ -252,7 +258,7 @@ impl SettingsWindow {
             .justify_between()
             .gap(px(12.))
             .py(px(8.))
-            .child(div().flex_none().child("Picture"))
+            .child(div().flex_none().child(tr("Picture")))
             .child(
                 div()
                     .flex()
@@ -261,14 +267,14 @@ impl SettingsWindow {
                     .min_w_0()
                     .child(div().min_w_0().truncate().child(name))
                     .child(
-                        link("settings-backdrop-change", "Change", theme.muted).on_click(
+                        link("settings-backdrop-change", tr("Change"), theme.muted).on_click(
                             cx.listener(|this, _, _, cx| this.choose_backdrop_picture(cx)),
                         ),
                     )
                     .child(
                         link(
                             "settings-backdrop-remove",
-                            "Remove",
+                            tr("Remove"),
                             theme.ink(theme.palette[1]),
                         )
                         .on_click(cx.listener(|this, _, _, cx| {
@@ -294,7 +300,7 @@ impl SettingsWindow {
             files: true,
             directories: false,
             multiple: false,
-            prompt: Some("Choose".into()),
+            prompt: Some(tr("Choose").into()),
         });
         // An opaque background would hide the picture just chosen.
         let opaque = !self.config.backdrop.translucent();

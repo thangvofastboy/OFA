@@ -3,6 +3,7 @@
 //! only forgets the distribution here. Nothing here installs Herdr, edits a
 //! distribution, or boots one the user did not pick.
 use super::Page;
+use crate::i18n::{tr, trf};
 use crate::{HerdrWindow, endpoint::WSL_PREFIX, search_input::SearchInput};
 use gpui::{prelude::*, *};
 use herdr_client::HostProbe;
@@ -155,12 +156,12 @@ impl HerdrWindow {
             return;
         }
         let Some(distro) = setup.selected.clone() else {
-            self.set_wsl_error(Some("Pick a distribution.".into()));
+            self.set_wsl_error(Some(tr("Pick a distribution.").into()));
             cx.notify();
             return;
         };
         if saved.contains(&distro) {
-            self.set_wsl_error(Some(format!("{distro} is already a device.")));
+            self.set_wsl_error(Some(trf("{} is already a device.", &[&distro])));
             cx.notify();
             return;
         }
@@ -219,18 +220,18 @@ impl HerdrWindow {
             .gap(px(2.));
         match &setup.distros {
             Distros::Loading => {
-                list = list.child(div().text_color(rgb(theme.muted)).child("Looking for distributions…"))
+                list = list.child(div().text_color(rgb(theme.muted)).child(tr("Looking for distributions…")))
             }
             Distros::Failed(error) => {
                 list = list.child(
                     div()
                         .text_color(crate::menu::danger(theme))
-                        .child(format!("WSL did not list its distributions: {error}")),
+                        .child(trf("WSL did not list its distributions: {}", &[&error])),
                 )
             }
             Distros::Ready(distros) if distros.is_empty() => {
                 list = list.child(div().text_color(rgb(theme.muted)).child(
-                    "No WSL distributions are installed. Install one with `wsl --install`, then open this dialog again.",
+                    tr("No WSL distributions are installed. Install one with `wsl --install`, then open this dialog again."),
                 ))
             }
             Distros::Ready(distros) => {
@@ -255,7 +256,7 @@ impl HerdrWindow {
                             })
                             .child(crate::toggles::radio(theme, self.config.ui.size + 2., checked))
                             .child(div().flex_1().truncate().child(distro.clone()))
-                            .when(added, |row| row.child("Added"))
+                            .when(added, |row| row.child(tr("Added")))
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 if added {
                                     return;
@@ -280,7 +281,7 @@ impl HerdrWindow {
             .flex_col()
             .gap(px(12.))
             .child(div().flex_none().text_color(rgb(theme.subtext())).child(
-                "Herdr is checked inside the distribution and its server started if it is installed. Install Herdr there first if it is not.",
+                tr("Herdr is checked inside the distribution and its server started if it is installed. Install Herdr there first if it is not."),
             ))
             .child(list)
             .child(
@@ -289,7 +290,7 @@ impl HerdrWindow {
                     .flex()
                     .flex_col()
                     .gap(px(6.))
-                    .child("Session (optional)")
+                    .child(tr("Session (optional)"))
                     .child(setup.session.clone()),
             );
         if let Some(error) = &setup.error {
@@ -307,7 +308,7 @@ impl HerdrWindow {
                     .debug_selector(|| "wsl-setup-status".into())
                     .flex_none()
                     .text_color(rgb(theme.muted))
-                    .child(format!("Checking Herdr in {distro}…")),
+                    .child(trf("Checking Herdr in {}…", &[&distro])),
             );
         }
         let ready = setup.step == Step::Form && setup.selected.is_some();
@@ -332,8 +333,8 @@ impl HerdrWindow {
                     })
                     .when(!ready, |button| button.text_color(rgb(theme.muted)))
                     .child(match setup.step {
-                        Step::Form => "Add distribution",
-                        Step::Checking(_) => "Checking…",
+                        Step::Form => tr("Add distribution"),
+                        Step::Checking(_) => tr("Checking…"),
                     })
                     .on_click(cx.listener(|this, _, window, cx| this.submit_add_wsl(window, cx))),
             );
@@ -402,7 +403,7 @@ impl HerdrWindow {
                 if let Err(error) = result {
                     crate::storage_warning::warn_storage_failure("Remove WSL device", &error);
                     this.menu.removing_devices.remove(&id);
-                    this.local_error = Some(format!("Remove {distro}: {error}"));
+                    this.local_error = Some(trf("Remove {}: {}", &[&distro, &error]));
                     cx.notify();
                 }
             });
@@ -424,10 +425,11 @@ impl HerdrWindow {
             .child(
                 div()
                     .font_weight(FontWeight::SEMIBOLD)
-                    .child("Remove distribution"),
+                    .child(tr("Remove distribution")),
             )
-            .child(div().text_color(rgb(theme.subtext())).child(format!(
-                "Remove {distro} from this computer's devices? Herdr keeps running inside it."
+            .child(div().text_color(rgb(theme.subtext())).child(trf(
+                "Remove {} from this computer's devices? Herdr keeps running inside it.",
+                &[&distro],
             )))
             .child(
                 div()
@@ -439,7 +441,7 @@ impl HerdrWindow {
                             .id("remove-wsl-cancel")
                             .p(px(6.))
                             .cursor_pointer()
-                            .child("Cancel")
+                            .child(tr("Cancel"))
                             .on_click(
                                 cx.listener(|this, _, window, cx| this.dismiss_menu(window, cx)),
                             ),
@@ -453,7 +455,7 @@ impl HerdrWindow {
                             .bg(rgb(theme.active))
                             .text_color(crate::menu::danger(theme))
                             .cursor_pointer()
-                            .child("Remove")
+                            .child(tr("Remove"))
                             .on_click(cx.listener(|this, _, window, cx| {
                                 this.confirm_remove_wsl(window, cx)
                             })),
@@ -472,18 +474,20 @@ fn add(distro: &str, session: &str) -> Outcome {
                 Ok(()) => Outcome::Saved,
                 Err(error) => {
                     crate::storage_warning::warn_storage_failure("Save WSL device", &error);
-                    Outcome::Refused(format!("Save {distro}: {error}"))
+                    Outcome::Refused(trf("Save {}: {}", &[&distro, &error]))
                 }
             }
         }
-        Ok(HostProbe::Missing) => Outcome::Refused(format!(
-            "Herdr was not found in {distro}. Install it inside the distribution, then add it again."
+        Ok(HostProbe::Missing) => Outcome::Refused(trf(
+            "Herdr was not found in {}. Install it inside the distribution, then add it again.",
+            &[&distro],
         )),
-        Ok(HostProbe::Outdated) => Outcome::Refused(format!(
-            "The Herdr in {distro} is too old for this app. Update it inside the distribution, then add it again."
+        Ok(HostProbe::Outdated) => Outcome::Refused(trf(
+            "The Herdr in {} is too old for this app. Update it inside the distribution, then add it again.",
+            &[&distro],
         )),
-        Ok(HostProbe::SshFailed(_)) => Outcome::Refused(format!("{distro} did not answer.")),
-        Err(error) => Outcome::Refused(format!("Check {distro}: {error}")),
+        Ok(HostProbe::SshFailed(_)) => Outcome::Refused(trf("{} did not answer.", &[&distro])),
+        Err(error) => Outcome::Refused(trf("Check {}: {}", &[&distro, &error])),
     }
 }
 

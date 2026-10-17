@@ -3,6 +3,7 @@ use super::{ROW_HEIGHT, Scope, SettingsWindow, grid};
 use crate::{
     config::{Theme, ThemeName, corners},
     herdr_settings,
+    i18n::{tr, trf},
     settings_window::ui,
 };
 use gpui::{Context, Div, ScrollStrategy, Window, div, prelude::*, px, rgb, uniform_list};
@@ -80,7 +81,7 @@ impl SettingsWindow {
                             div()
                                 .debug_selector(|| "settings-theme-empty".into())
                                 .p(px(12.))
-                                .child("No matching themes. Try a shorter search."),
+                                .child(tr("No matching themes. Try a shorter search.")),
                         )
                     })
                     .when(!browser.filtered.is_empty(), |el| {
@@ -122,14 +123,14 @@ impl SettingsWindow {
                                                     if Theme::BUILTIN_NAMES
                                                         .contains(&name.as_str()) =>
                                                 {
-                                                    "Built-in"
+                                                    tr("Built-in")
                                                 }
                                                 Scope::App
                                                      if std::path::Path::new(name)
                                                         .is_absolute()
                                                         || name.starts_with("~/") =>
                                                 {
-                                                    "File"
+                                                    tr("File")
                                                 }
                                                 Scope::App => "Ghostty",
                                             };
@@ -182,7 +183,7 @@ impl SettingsWindow {
                                                         .text_size(px(10.))
                                                         .text_color(rgb(this.theme.subtext()))
                                                         .truncate()
-                                                        .child(format!("{source}{}", if draft { " / Draft" } else if saved { " / Saved" } else { "" })),
+                                                        .child(format!("{source}{}", if draft { tr(" / Draft") } else if saved { tr(" / Saved") } else { "" })),
                                                 )
                                                 .on_click(cx.listener(
                                                     move |this, _, window, cx| {
@@ -210,11 +211,12 @@ impl SettingsWindow {
                 el.child(
                     div()
                         .debug_selector(|| "settings-theme-catalog-error".into())
-                        .child(format!(
-                            "Catalog discovery failed: {error}. Built-ins remain available."
+                        .child(trf(
+                            "Catalog discovery failed: {}. Built-ins remain available.",
+                            &[error],
                         ))
                         .child(
-                            button("theme-retry-catalog", "Retry discovery".into())
+                            button("theme-retry-catalog", tr("Retry discovery").into())
                                 .on_click(
                                     cx.listener(|this, _, _, cx| this.discover_settings_themes(cx)),
                                 ),
@@ -225,11 +227,12 @@ impl SettingsWindow {
                 el.child(
                     div()
                         .debug_selector(|| "settings-theme-preview-error".into())
-                        .child(format!(
-                            "Preview unavailable: {error}. Keeping the last valid preview."
+                        .child(trf(
+                            "Preview unavailable: {}. Keeping the last valid preview.",
+                            &[error],
                         ))
                         .child(
-                            button("theme-retry-preview", "Retry preview".into()).on_click(
+                            button("theme-retry-preview", tr("Retry preview").into()).on_click(
                                 cx.listener(|this, _, _, cx| this.request_theme_preview(cx)),
                             ),
                         ),

@@ -18,6 +18,7 @@
 //!
 //! Not ported: the Linux editor sign-in lives in the Secret Service, which
 //! the probe cannot read.
+use crate::i18n::{tr, trk};
 
 use crate::{
     Result,
@@ -44,10 +45,12 @@ static META: Meta = Meta::new("zed", "Zed")
     .settings(&[Setting::new(
         "cookie",
         &[],
-        "The zed.dev browser session, for token spend. Sign in at https://zed.dev in your \
+        trk(
+            "The zed.dev browser session, for token spend. Sign in at https://zed.dev in your \
          browser (signing in inside the editor is not enough), open Developer Tools → \
          Application → Cookies → https://zed.dev, copy the zed.session cookie, and paste it \
          as \"zed.session=value\".",
+        ),
     )]);
 
 impl Service for Zed {
@@ -197,7 +200,7 @@ fn predictions(
         Predictions::Unlimited => (
             None,
             (
-                "Edit predictions".into(),
+                tr("Edit predictions").into(),
                 format!("{} used · Unlimited", usage.used),
             ),
         ),
@@ -211,7 +214,7 @@ fn predictions(
                 )
             }),
             (
-                "Edit predictions".into(),
+                tr("Edit predictions").into(),
                 format!("{} of {limit}", usage.used.min(limit)),
             ),
         ),
@@ -228,7 +231,7 @@ pub(crate) fn parse_editor(body: &str) -> Result<Report> {
     let (window, prediction) = predictions(&me.plan.usage.edit_predictions, false, period)?;
     let mut facts = vec![prediction];
     if me.plan.has_overdue_invoices {
-        facts.push(("Billing".into(), "Overdue invoices".into()));
+        facts.push((tr("Billing").into(), tr("Overdue invoices").into()));
     }
     let account = Account {
         email: Some(me.user.github_login.trim().to_owned()).filter(|login| !login.is_empty()),
@@ -237,7 +240,7 @@ pub(crate) fn parse_editor(body: &str) -> Result<Report> {
     Ok(
         Report::new(Provider(&Zed), account, window.into_iter().collect()).with_sections([
             Section::Facts {
-                title: "Plan".into(),
+                title: tr("Plan").into(),
                 facts,
             },
         ]),
@@ -250,17 +253,17 @@ pub(crate) fn parse_billing(body: &str) -> Result<Report> {
     let spend = &billing.current_usage.token_spend;
     let spent = spend.spend_in_cents / 100.;
     let cap = spend.limit_in_cents.map(|cents| cents / 100.);
-    let balance = Balance::new("Token spend", spent, Unit::Currency("USD".into()));
+    let balance = Balance::new(tr("Token spend"), spent, Unit::Currency("USD".into()));
     let mut facts = vec![
         prediction,
-        ("Spent".into(), usd(spent)),
+        (tr("Spent").into(), usd(spent)),
         (
-            "Spend limit".into(),
-            cap.map_or_else(|| "Not reported".into(), usd),
+            tr("Spend limit").into(),
+            cap.map_or_else(|| tr("Not reported").into(), usd),
         ),
     ];
     if let Some(cap) = cap {
-        facts.push(("Remaining budget".into(), usd(cap - spent)));
+        facts.push((tr("Remaining budget").into(), usd(cap - spent)));
     }
     Ok(Report::new(
         Provider(&Zed),
@@ -275,7 +278,7 @@ pub(crate) fn parse_billing(body: &str) -> Result<Report> {
         None => balance,
     }])
     .with_sections([Section::Facts {
-        title: "Current billing period".into(),
+        title: tr("Current billing period").into(),
         facts,
     }]))
 }

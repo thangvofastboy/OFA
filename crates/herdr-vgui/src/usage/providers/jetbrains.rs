@@ -6,6 +6,7 @@
 //! directories (`~/Library/Application Support/{JetBrains,Google}` on a Mac,
 //! `~/.config/{JetBrains,Google}` and `~/.local/share/JetBrains` elsewhere),
 //! taking the most recently written quota file, or set with `ide_path`.
+use crate::i18n::{tr, trf, trk};
 
 use crate::{
     Result,
@@ -49,10 +50,12 @@ pub(crate) struct Jetbrains;
 static META: Meta = Meta::new("jetbrains", "JetBrains AI").settings(&[Setting::new(
     "ide_path",
     &[],
-    "The config directory of the IDE to read, when the most recently used one is not \
+    trk(
+        "The config directory of the IDE to read, when the most recently used one is not \
          the right one, e.g. \"~/Library/Application Support/JetBrains/IntelliJIdea2025.3\" \
          on a Mac or \"~/.config/JetBrains/PyCharm2025.3\" on Linux. Its \
          options/AIAssistantQuotaManager2.xml appears once AI Assistant has been used.",
+    ),
 )]);
 
 impl Service for Jetbrains {
@@ -150,7 +153,7 @@ pub(crate) fn parse(xml: &str, ide: Option<Ide>) -> Result<Report> {
         facts.push(("IDE".to_owned(), format!("{} {}", ide.name, ide.version)));
     }
     if let Some(kind) = quota.kind.filter(|kind| !kind.trim().is_empty()) {
-        facts.push(("Quota".to_owned(), kind));
+        facts.push((tr("Quota").to_owned(), kind));
     }
     let amount = refill.as_ref().and_then(|refill| {
         refill
@@ -159,20 +162,22 @@ pub(crate) fn parse(xml: &str, ide: Option<Ide>) -> Result<Report> {
     });
     if let Some(amount) = amount {
         let every = period.map_or_else(String::new, |period| {
-            format!(" every {} days", (period.as_secs() / 86_400).max(1))
+            trf(" every {} days", &[&(period.as_secs() / 86_400).max(1)])
         });
         facts.push((
-            "Refill".to_owned(),
-            format!("{} credits{every}", group(amount.round() as i64)),
+            tr("Refill").to_owned(),
+            trf("{} credits{}", &[&group(amount.round() as i64), &every]),
         ));
     }
 
     Ok(
         Report::new(Provider(&Jetbrains), Account::default(), vec![window])
-            .with_balances([
-                Balance::new("Credits left", available, Unit::Count("credits".into()))
-                    .out_of(maximum),
-            ])
+            .with_balances([Balance::new(
+                tr("Credits left"),
+                available,
+                Unit::Count(tr("credits").into()),
+            )
+            .out_of(maximum)])
             .with_sections((!facts.is_empty()).then(|| Section::Facts {
                 title: "AI Assistant".into(),
                 facts,

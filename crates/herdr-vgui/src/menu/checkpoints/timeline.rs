@@ -48,11 +48,11 @@ where
         return None;
     }
     let format = if today.checked_sub_days(Days::new(1)) == Some(date) {
-        "Yesterday, %b %-d"
+        crate::i18n::tr("Yesterday, %b %-d")
     } else if date.year() == today.year() {
-        "%a, %b %-d"
+        crate::i18n::tr("%a, %b %-d")
     } else {
-        "%b %-d, %Y"
+        crate::i18n::tr("%b %-d, %Y")
     };
     Some(date.format(format).to_string())
 }

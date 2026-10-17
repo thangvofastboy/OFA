@@ -11,6 +11,7 @@
 //!
 //! Everything CodexBar reads is ported; the page is read by plain text
 //! search where CodexBar uses regular expressions.
+use crate::i18n::{tr, trk};
 
 use crate::{
     Error, Result,
@@ -62,16 +63,20 @@ static META: Meta = Meta::new("ollama", "Ollama")
         Setting::new(
             "cookie",
             &[],
-            "The ollama.com browser session, needed for quota. Sign in at \
+            trk(
+                "The ollama.com browser session, needed for quota. Sign in at \
              https://ollama.com/signin, open Developer Tools → Application → Cookies → \
              https://ollama.com, copy the session cookie (wos-session, or __Secure-session \
              on older sign-ins), and paste it as \"name=value\".",
+            ),
         ),
         Setting::new(
             "api_key",
             &["OLLAMA_API_KEY", "OLLAMA_KEY"],
-            "An Ollama API key from https://ollama.com/settings/keys. It only verifies \
+            trk(
+                "An Ollama API key from https://ollama.com/settings/keys. It only verifies \
              access: Ollama shows quota on its website, not through the API.",
+            ),
         ),
     ]);
 
@@ -140,13 +145,13 @@ pub(crate) fn parse_tags(body: &str) -> Result<Report> {
         Provider(&Ollama),
         Account {
             email: None,
-            plan: Some("API key".into()),
+            plan: Some(tr("API key").into()),
         },
         Vec::new(),
     )
     .with_sections([Section::Facts {
         title: "Ollama Cloud".into(),
-        facts: vec![("Models".into(), tags.models.len().to_string())],
+        facts: vec![(tr("Models").into(), tags.models.len().to_string())],
     }]))
 }
 
@@ -165,7 +170,7 @@ pub(crate) fn parse(html: &str) -> Result<Report> {
             block(html, HOURLY_LABEL).map(|block| {
                 (
                     block,
-                    Kind::Named("Hourly".into()),
+                    Kind::Named(tr("Hourly").into()),
                     Duration::from_secs(3600),
                 )
             })

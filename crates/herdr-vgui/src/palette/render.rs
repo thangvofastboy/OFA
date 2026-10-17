@@ -2,15 +2,17 @@
 
 use super::{Action, AgentFilter, Filter, Palette, preview};
 use crate::HerdrWindow;
+use crate::i18n::{tr, trf, trk};
 use gpui::{prelude::*, *};
 
 /// The narrowest window, less its margins, that fits Go To's list and
 /// preview side by side; a narrower one shows the list alone.
 const PREVIEW_MIN_WIDTH: f32 = 840.;
 
-const HINTS: &str = "↑↓ / Tab / ⌃N ⌃P move · ⌃Tab filter · ↵ select · Esc close";
-const GO_TO_HINTS: &str =
-    "↑↓ / Tab / ⌃N ⌃P move · ⌃Tab filter · ⌥B/W/I/D/A status · ⌥P preview · ↵ select · Esc close";
+const HINTS: &str = trk("↑↓ / Tab / ⌃N ⌃P move · ⌃Tab filter · ↵ select · Esc close");
+const GO_TO_HINTS: &str = trk(
+    "↑↓ / Tab / ⌃N ⌃P move · ⌃Tab filter · ⌥B/W/I/D/A status · ⌥P preview · ↵ select · Esc close",
+);
 
 /// How much larger than the interface text the palette's query is drawn.
 const SEARCH_SCALE: f32 = 1.5;
@@ -68,7 +70,7 @@ impl HerdrWindow {
                                         tab.bg(rgb(theme.active)).text_color(rgb(theme.foreground))
                                     })
                                     .hover(|tab| tab.bg(rgb(theme.active)))
-                                    .child(filter.label())
+                                    .child(tr(filter.label()))
                                     .on_click(cx.listener(move |this, _, window, cx| {
                                         this.set_palette_filter(filter, cx);
                                         if let Some(palette) = &this.menu.palette {
@@ -78,10 +80,9 @@ impl HerdrWindow {
                                     }))
                             })),
                     )
-                    .child(div().flex_none().child(format!(
+                    .child(div().flex_none().child(trf(
                         "{} of {}",
-                        palette.filtered.len(),
-                        palette.entries.len()
+                        &[&palette.filtered.len(), &palette.entries.len()],
                     ))),
             )
             .when(palette.filter == Filter::Navigation, |header| {
@@ -120,7 +121,7 @@ impl HerdrWindow {
                         chip.bg(rgb(theme.active)).text_color(rgb(theme.foreground))
                     })
                     .hover(|chip| chip.bg(rgb(theme.active)))
-                    .child(filter.label())
+                    .child(tr(filter.label()))
                     .on_click(cx.listener(move |this, _, window, cx| {
                         this.set_palette_agent_filter(filter, cx);
                         if let Some(palette) = &this.menu.palette {
@@ -289,7 +290,7 @@ impl HerdrWindow {
                                 .border_1()
                                 .border_color(rgb(theme.active))
                                 .text_color(rgb(theme.muted))
-                                .child(format!("Last seen {age}")),
+                                .child(trf("Last seen {}", &[&age])),
                         )
                     })
             }
@@ -317,12 +318,9 @@ impl HerdrWindow {
                         )
                         .child(div().flex_1().min_w_0().truncate().child(value))
                 }))
-                .child(
-                    div()
-                        .pt(px(10.))
-                        .text_color(rgb(theme.muted))
-                        .child("Not on screen. Press Enter to go there and watch it live."),
-                ),
+                .child(div().pt(px(10.)).text_color(rgb(theme.muted)).child(tr(
+                    "Not on screen. Press Enter to go there and watch it live.",
+                ))),
             None => pane,
         }
     }
@@ -346,7 +344,7 @@ impl HerdrWindow {
                         .px(px(16.))
                         .py(px(8.))
                         .text_color(rgb(theme.muted))
-                        .child("Loading local projects..."),
+                        .child(tr("Loading local projects...")),
                 )
             })
             .when(!palette.projects.errors.is_empty(), |panel| {
@@ -394,7 +392,7 @@ impl HerdrWindow {
                                 .flex_1()
                                 .p(px(16.))
                                 .text_color(rgb(theme.muted))
-                                .child("No matching results. Try a shorter search."),
+                                .child(tr("No matching results. Try a shorter search.")),
                         )
                     })
                     .when(!palette.filtered.is_empty(), |body| {
@@ -430,11 +428,11 @@ impl HerdrWindow {
                     .border_color(rgb(theme.active))
                     .text_color(rgb(theme.muted))
                     .child(if palette.busy() {
-                        "Opening local project... Esc to dismiss."
+                        tr("Opening local project... Esc to dismiss.")
                     } else if palette.filter == Filter::Navigation {
-                        GO_TO_HINTS
+                        tr(GO_TO_HINTS)
                     } else {
-                        HINTS
+                        tr(HINTS)
                     }),
             )
     }

@@ -24,8 +24,8 @@ pub(in crate::settings_window) enum Source {
 
 pub(in crate::settings_window) fn tag(theme: &Theme, source: Source) -> Div {
     let (label, color) = match source {
-        Source::Shared => ("Shared", theme.ink(0x8fb8d9)),
-        Source::Local => ("Local", theme.ink(0xc9b26f)),
+        Source::Shared => (crate::i18n::tr("Shared"), theme.ink(0x8fb8d9)),
+        Source::Local => (crate::i18n::tr("Local"), theme.ink(0xc9b26f)),
     };
     div()
         .text_size(px(9.))

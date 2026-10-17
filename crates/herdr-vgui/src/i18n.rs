@@ -151,6 +151,15 @@ pub(crate) fn tr(english: &'static str) -> &'static str {
     lookup(current(), english)
 }
 
+/// [`tr`] for a label held in an owned string, such as a menu name built
+/// from a literal; `None` when it is shown as written.
+pub(crate) fn tr_str(english: &str) -> Option<&'static str> {
+    match current() {
+        Language::English => None,
+        Language::Vietnamese => vietnamese().get(english).copied(),
+    }
+}
+
 /// Marks a `const` table's literal as a translation key; show it with [`tr`].
 pub(crate) const fn trk(english: &'static str) -> &'static str {
     english

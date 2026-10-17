@@ -8,6 +8,7 @@ use super::{
 };
 use crate::{
     fonts::StyledFont,
+    i18n::{tr, trf, trk},
     orchestrator::{Owner, Provider, SyncState},
 };
 use gpui::{prelude::*, *};
@@ -20,17 +21,17 @@ const RUN_ROW: f32 = 34.;
 impl OrchestratorView {
     pub(super) fn render_list(&self, cx: &mut Context<Self>) -> AnyElement {
         let look = &self.look;
-        let (count, head): (usize, &[(&str, Option<f32>)]) = match self.tab {
+        let (count, head): (usize, &[(&'static str, Option<f32>)]) = match self.tab {
             Tab::Issues => (
                 self.issue_rows.len(),
                 &[
                     ("AGE", Some(32.)),
                     ("SRC", Some(22.)),
                     ("RUN", Some(30.)),
-                    ("TITLE", None),
-                    ("AUTHOR", Some(110.)),
+                    (trk("TITLE"), None),
+                    (trk("AUTHOR"), Some(110.)),
                     ("\u{1f4ac}", Some(34.)),
-                    ("STATE", Some(86.)),
+                    (trk("STATE"), Some(86.)),
                 ],
             ),
             Tab::PullRequests => (
@@ -38,10 +39,10 @@ impl OrchestratorView {
                 &[
                     ("PR", Some(44.)),
                     ("RUN", Some(30.)),
-                    ("TITLE \u{00b7} AUTHOR \u{00b7} BRANCH", None),
+                    (trk("TITLE \u{00b7} AUTHOR \u{00b7} BRANCH"), None),
                     ("DIFF", Some(44.)),
-                    ("ACTIVITY", Some(70.)),
-                    ("STATE", Some(60.)),
+                    (trk("ACTIVITY"), Some(70.)),
+                    (trk("STATE"), Some(60.)),
                     ("", Some(28.)),
                 ],
             ),
@@ -75,9 +76,9 @@ impl OrchestratorView {
     fn render_empty(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let look = &self.look;
         let what = match self.tab {
-            Tab::Issues => "open issues",
-            Tab::PullRequests => "pull requests",
-            Tab::Runs => "runs",
+            Tab::Issues => tr("open issues"),
+            Tab::PullRequests => tr("pull requests"),
+            Tab::Runs => tr("runs"),
         };
         let loading = self.snapshot.error.is_none()
             && (self.snapshot.repo.is_none()
@@ -87,11 +88,14 @@ impl OrchestratorView {
                     .iter()
                     .any(|status| matches!(status.state, SyncState::Syncing)));
         let text = if loading && self.query.trim().is_empty() {
-            "Loading\u{2026}".to_owned()
+            tr("Loading\u{2026}").to_owned()
         } else if self.query.trim().is_empty() {
-            format!("No {what} yet")
+            trf("No {} yet", &[&what])
         } else {
-            format!("No {what} match \u{201c}{}\u{201d}", self.query.trim())
+            trf(
+                "No {} match \u{201c}{}\u{201d}",
+                &[&what, &self.query.trim()],
+            )
         };
         div()
             .flex_1()
@@ -104,7 +108,7 @@ impl OrchestratorView {
             .child(text)
             .when(!self.query.trim().is_empty(), |el| {
                 el.child(
-                    look.button("orchestrator-clear", "Clear filter", false)
+                    look.button("orchestrator-clear", tr("Clear filter"), false)
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.search.update(cx, |search, cx| search.clear(cx));
                         })),
@@ -327,7 +331,7 @@ impl OrchestratorView {
                                 .text_font(&look.mono)
                                 .child(pr.head_ref.clone()),
                         )
-                        .when(fork, |el| el.child(look.badge("fork", CYAN))),
+                        .when(fork, |el| el.child(look.badge(tr("fork"), CYAN))),
                 ),
         )
         .child(diff_squares(look, pr.additions, pr.deletions))
@@ -384,7 +388,7 @@ impl OrchestratorView {
                     .px_4()
                     .pb_1()
                     .child(look.dot(hue, 7.))
-                    .child(look.label(group.label()))
+                    .child(look.label(tr(group.label())))
                     .child(look.muted(count.to_string()))
                     .into_any_element();
             }
@@ -397,7 +401,7 @@ impl OrchestratorView {
             .workspace
             .as_ref()
             .and_then(|workspace| workspace.host.clone())
-            .unwrap_or_else(|| "local".into())
+            .unwrap_or_else(|| tr("local").into())
             .into();
         let (foreground, surface) = (theme.foreground, theme.surface);
         let run_index = row.run;
@@ -424,7 +428,7 @@ impl OrchestratorView {
                 .truncate()
                 .when(item.is_none(), |el| el.text_color(rgb(theme.muted)))
                 .child(item.map_or_else(
-                    || "Not listed (closed or filtered)".to_owned(),
+                    || tr("Not listed (closed or filtered)").to_owned(),
                     |item| item.title.clone(),
                 )),
         )
@@ -476,7 +480,7 @@ impl OrchestratorView {
                     div()
                         .text_size(look.small())
                         .text_color(rgb(color))
-                        .child(row.status.label()),
+                        .child(tr(row.status.label())),
                 ),
         )
         .child(
@@ -536,7 +540,7 @@ pub(super) fn source_mark(look: &Look, provider: Provider) -> AnyElement {
     }
 }
 
-fn column_head(look: &Look, cells: &[(&str, Option<f32>)]) -> Div {
+fn column_head(look: &Look, cells: &[(&'static str, Option<f32>)]) -> Div {
     let theme = &look.theme;
     div()
         .flex_none()
@@ -555,8 +559,8 @@ fn column_head(look: &Look, cells: &[(&str, Option<f32>)]) -> Div {
                     .flex_none()
                     .w(px(*width))
                     .whitespace_nowrap()
-                    .child(SharedString::from(text.to_string())),
-                None => div().flex_1().child(SharedString::from(text.to_string())),
+                    .child(tr(text)),
+                None => div().flex_1().child(tr(text)),
             }
         }))
 }

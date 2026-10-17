@@ -393,7 +393,7 @@ impl SettingsWindow {
                 let hint = if color.is_some() {
                     ""
                 } else {
-                    "Connected, no colour set."
+                    crate::i18n::tr("Connected, no colour set.")
                 };
                 rows.push((endpoint.label.clone(), color, hint));
             }
@@ -401,7 +401,11 @@ impl SettingsWindow {
         // The map is sorted, so configured-only hosts come alphabetically.
         for (host, color) in hosts {
             if !rows.iter().any(|(label, ..)| label == host) {
-                rows.push((host.clone(), Some(*color), "Not connected."));
+                rows.push((
+                    host.clone(),
+                    Some(*color),
+                    crate::i18n::tr("Not connected."),
+                ));
             }
         }
         rows

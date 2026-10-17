@@ -10,6 +10,7 @@
 //! Not ported: the device-local cost history CodexBar reads from OpenCode's
 //! SQLite database (`~/.local/share/opencode/opencode.db`), and the legacy
 //! Zen balance scraped from the old dashboard HTML.
+use crate::i18n::{tr, trk};
 
 use super::opencode::{
     BASE, COOKIES, DOMAINS, USER_AGENT, call, json_windows, meter, usage, value_number,
@@ -46,26 +47,32 @@ static META: Meta = Meta::new("opencodego", "OpenCode Go")
         Setting::new(
             "api_key",
             &["OPENCODE_API_KEY"],
-            "An OpenCode API key for the account with the Go subscription, created at \
+            trk(
+                "An OpenCode API key for the account with the Go subscription, created at \
              https://opencode.ai/auth under API Keys. Preferred over the cookie. When \
              unset, the key `opencode auth login` saved in \
              ~/.local/share/opencode/auth.json is used.",
+            ),
         ),
         Setting::new(
             "cookie",
             &[],
-            "Your opencode.ai session, used when no API key is set. Sign in at \
+            trk(
+                "Your opencode.ai session, used when no API key is set. Sign in at \
              https://opencode.ai/auth, open Developer Tools > Application > Cookies > \
              https://opencode.ai, and copy the __Host-console_session and auth cookies \
              (either one alone also works). Paste them as \
              \"__Host-console_session=value; auth=value\".",
+            ),
         ),
         Setting::new(
             "workspace_id",
             &["CODEXBAR_OPENCODE_WORKSPACE_ID"],
-            "Optional, for the cookie sign-in. The workspace to read, as a wrk_... or \
+            trk(
+                "Optional, for the cookie sign-in. The workspace to read, as a wrk_... or \
              org_... ID or its https://opencode.ai/console/... URL. Defaults to the first \
              workspace of the account.",
+            ),
         ),
     ]);
 
@@ -219,14 +226,15 @@ fn report(windows: Vec<Window>, balance: Option<f64>) -> Report {
         windows,
     )
     .with_balances(
-        balance.map(|balance| Balance::new("Zen balance", balance, Unit::Currency("USD".into()))),
+        balance
+            .map(|balance| Balance::new(tr("Zen balance"), balance, Unit::Currency("USD".into()))),
     )
 }
 
 fn no_subscription(balance: Option<f64>) -> Report {
     report(Vec::new(), balance).with_sections([Section::Facts {
-        title: "Subscription".into(),
-        facts: vec![("OpenCode Go".into(), "None".into())],
+        title: tr("Subscription").into(),
+        facts: vec![("OpenCode Go".into(), tr("None").into())],
     }])
 }
 

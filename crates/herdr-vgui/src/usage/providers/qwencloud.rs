@@ -14,6 +14,7 @@
 //! anonymous id and CSRF headers derived from individual cookies (the probe
 //! keeps the cookie header opaque), and Firefox cookies. Qwen Cloud has no
 //! API-key usage endpoint.
+use crate::i18n::trk;
 
 use super::alibabatokenplan::{personal, report_with, team};
 use super::oneconsole::{
@@ -48,19 +49,21 @@ static META: Meta = Meta::new("qwencloud", "Qwen Cloud")
         Setting::new(
             "cookie",
             &["QWEN_CLOUD_COOKIE"],
-            "Your Qwen Cloud console session. Sign in at \
+            trk("Your Qwen Cloud console session. Sign in at \
              https://home.qwencloud.com/billing/subscription/token-plan-individual, open \
              Developer Tools > Application > Cookies > https://home.qwencloud.com, and copy \
              the login ticket (login_qwencloud_ticket or login_aliyunid_ticket) together with \
              login_aliyunid_csrf and cna. Paste them as \"name=value; name2=value2\", or copy \
-             the whole Cookie header of the data/api.json request from the Network tab.",
+             the whole Cookie header of the data/api.json request from the Network tab."),
         ),
         Setting::new(
             "sec_token",
             &[],
-            "Optional. The console's sec_token, when it cannot be read from \
+            trk(
+                "Optional. The console's sec_token, when it cannot be read from \
              /tool/user/info.json: in Developer Tools > Network, the sec_token form field of \
              the data/api.json request on the Token Plan page.",
+            ),
         ),
     ]);
 

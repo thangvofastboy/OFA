@@ -11,6 +11,7 @@ use super::{
     job::{self, Checkout, HostStats, Progress, Report, Request},
     plan::{self, DiffStat, Lane, Picks},
 };
+use crate::i18n::{tr, trf};
 use crate::{
     dispatch::{Candidate, Picker},
     teleport::{AgentKind, FreshOrigin, Host, HostRepositories, Place},
@@ -81,12 +82,12 @@ pub(super) enum LaneState {
 impl LaneState {
     pub(super) fn label(&self) -> &str {
         match self {
-            Self::Waiting => "Waiting",
-            Self::SettingUp => "Setting up the host",
-            Self::CreatingWorktree => "Creating worktree",
-            Self::StartingAgent => "Starting agent",
-            Self::Prompting => "Sending prompt",
-            Self::Running => "Prompted",
+            Self::Waiting => tr("Waiting"),
+            Self::SettingUp => tr("Setting up the host"),
+            Self::CreatingWorktree => tr("Creating worktree"),
+            Self::StartingAgent => tr("Starting agent"),
+            Self::Prompting => tr("Sending prompt"),
+            Self::Running => tr("Prompted"),
             Self::Failed(error) => error,
         }
     }
@@ -336,10 +337,9 @@ impl FanOut {
         }
         if !missing.is_empty() {
             let names: Vec<_> = missing.iter().map(|(kind, _)| kind.name()).collect();
-            self.error = Some(format!(
+            self.error = Some(trf(
                 "Not installed on {}: {}",
-                self.origin.endpoint_label,
-                names.join(", ")
+                &[&self.origin.endpoint_label, &names.join(", ")],
             ));
         }
     }
@@ -362,13 +362,13 @@ impl FanOut {
     pub(super) fn not_ready(&self, prompt: &str) -> Option<&'static str> {
         match &self.stage {
             Stage::Compose(Some(Ok(_))) => {}
-            _ => return Some("Waiting for the agent list"),
+            _ => return Some(tr("Waiting for the agent list")),
         }
         if prompt.trim().is_empty() {
-            return Some("Write a prompt");
+            return Some(tr("Write a prompt"));
         }
         if self.picks.total() == 0 {
-            return Some("Pick at least one agent");
+            return Some(tr("Pick at least one agent"));
         }
         None
     }
@@ -391,7 +391,7 @@ impl FanOut {
                 continue;
             }
             let Some(found) = destination(&endpoint) else {
-                self.error = Some(format!("{endpoint} cannot be reached by script"));
+                self.error = Some(trf("{} cannot be reached by script", &[&endpoint]));
                 return false;
             };
             hosts.push(Some(found));
@@ -539,7 +539,7 @@ impl FanOut {
                 Event::Launched => {
                     for lane in &mut self.lanes {
                         if !lane.state.settled() {
-                            lane.state = LaneState::Failed("Stopped".to_owned());
+                            lane.state = LaneState::Failed(tr("Stopped").to_owned());
                         }
                     }
                     self.stage = Stage::Compare;
@@ -603,10 +603,9 @@ impl FanOut {
                         index += 1;
                         keep
                     });
-                    self.error = Some(format!(
+                    self.error = Some(trf(
                         "{} worktree(s) could not be removed: {}",
-                        failures.len(),
-                        failures[0]
+                        &[&failures.len(), &failures[0]],
                     ));
                     self.stage = Stage::Confirm(kept);
                     self.next_refresh = None;
@@ -619,11 +618,11 @@ impl FanOut {
 
 fn status_text(status: AgentStatus) -> &'static str {
     match status {
-        AgentStatus::Idle => "Idle",
-        AgentStatus::Working => "Working",
-        AgentStatus::Blocked => "Needs input",
-        AgentStatus::Done => "Done",
-        AgentStatus::Unknown => "Unknown",
+        AgentStatus::Idle => tr("Idle"),
+        AgentStatus::Working => tr("Working"),
+        AgentStatus::Blocked => tr("Needs input"),
+        AgentStatus::Done => tr("Done"),
+        AgentStatus::Unknown => tr("Unknown"),
     }
 }
 
@@ -633,13 +632,15 @@ pub(super) fn agent_status(
     workspace_id: &str,
 ) -> &'static str {
     let Some(snapshot) = snapshot else {
-        return "Host offline";
+        return tr("Host offline");
     };
     snapshot
         .workspaces
         .iter()
         .find(|workspace| workspace.workspace_id == workspace_id)
-        .map_or("Closed", |workspace| status_text(workspace.agent_status))
+        .map_or(tr("Closed"), |workspace| {
+            status_text(workspace.agent_status)
+        })
 }
 
 /// Branch names are seeded from the clock, as new worktree names are.

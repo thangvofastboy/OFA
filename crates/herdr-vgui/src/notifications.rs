@@ -1,4 +1,5 @@
 //! Bounded presentation data with snapshot-validated navigation hints.
+use crate::i18n::tr;
 use crate::{icons::AgentIcon, navigation::NavigationTarget};
 use herdr_client::protocol::ClientShellSnapshot;
 use herdr_client::protocol::{SemanticNotification, SemanticNotificationKind, ToastHerdrPosition};
@@ -129,7 +130,7 @@ impl Notice {
             });
         Self {
             title: if title.trim().is_empty() {
-                "Notification".into()
+                tr("Notification").into()
             } else {
                 title
             },

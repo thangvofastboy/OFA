@@ -20,6 +20,7 @@ pub(crate) use config::{Config, PATH as CONFIG_PATH, read as read_config};
 pub(crate) use launch::{Checkout, main_checkout};
 pub(crate) use trust::{Grant, Trust};
 
+use crate::i18n::{tr, trf};
 use crate::{HerdrWindow, NavigationTarget, menu::Page, window::Flash};
 use gpui::{prelude::*, *};
 use herdr_client::{Method, protocol::ClientPaneInputEvent};
@@ -244,7 +245,7 @@ impl HerdrWindow {
             self.worktree_script = None;
             if requested {
                 self.show_flash(
-                    Flash::warning(format!("No {} script in {}", kind.name(), config::PATH)),
+                    Flash::warning(trf("No {} script in {}", &[&kind.name(), &config::PATH])),
                     cx,
                 );
             }
@@ -301,9 +302,9 @@ impl HerdrWindow {
             return;
         };
         // Kept on screen rather than flashed: a broken file needs reading.
-        self.local_error = Some(format!(
-            "The {} script did not start: {error}",
-            job.launch.kind.name()
+        self.local_error = Some(trf(
+            "The {} script did not start: {}",
+            &[&job.launch.kind.name(), &error],
         ));
         cx.notify();
     }
@@ -495,7 +496,7 @@ impl HerdrWindow {
             Err(crate::Error::StaleConnection)
         };
         if let Err(error) = removed {
-            self.local_error = Some(format!("Remove worktree: {error}"));
+            self.local_error = Some(trf("Remove worktree: {}", &[&error]));
             cx.notify();
         }
     }
@@ -543,11 +544,11 @@ impl HerdrWindow {
                 }))
         };
         let (title, skip) = match kind {
-            ScriptKind::Setup => ("Run this worktree's setup script?", "Don't run"),
-            ScriptKind::Run => ("Run this worktree's run script?", "Don't run"),
+            ScriptKind::Setup => (tr("Run this worktree's setup script?"), tr("Don't run")),
+            ScriptKind::Run => (tr("Run this worktree's run script?"), tr("Don't run")),
             ScriptKind::Archive => (
-                "Run the archive script before removing?",
-                "Remove without running",
+                tr("Run the archive script before removing?"),
+                tr("Remove without running"),
             ),
         };
         let others: Vec<_> = ScriptKind::ALL
@@ -561,11 +562,9 @@ impl HerdrWindow {
         div()
             .debug_selector(|| "worktree-script-trust".into())
             .child(div().p(px(8.)).font_weight(FontWeight::SEMIBOLD).child(title))
-            .child(div().p(px(8.)).child(format!(
+            .child(div().p(px(8.)).child(trf(
                 "{} asks to run this from {}, in a new \u{201c}{}\u{201d} tab of its checkout:",
-                launch.repo,
-                config::PATH,
-                kind.name()
+                &[&launch.repo, &config::PATH, &kind.name()],
             )))
             .when_some(config.scripts.get(kind), |page, script| {
                 page.child(div().px(px(8.)).child(script_block(kind, script)))
@@ -574,7 +573,7 @@ impl HerdrWindow {
                 page.child(
                     div()
                         .p(px(8.))
-                        .child("Trusting the file also trusts its other scripts:"),
+                        .child(tr("Trusting the file also trusts its other scripts:")),
                 )
                 .children(others.into_iter().map(|(other, script)| {
                     div()
@@ -584,9 +583,9 @@ impl HerdrWindow {
                         .child(script_block(other, script))
                 }))
             })
-            .child(div().p(px(8.)).text_color(rgb(theme.muted)).child(format!(
-                "Scripts run with sh on {host}, the daemon's host. Trust is remembered for {} there until the file changes.",
-                launch.repo
+            .child(div().p(px(8.)).text_color(rgb(theme.muted)).child(trf(
+                "Scripts run with sh on {}, the daemon's host. Trust is remembered for {} there until the file changes.",
+                &[host, &launch.repo],
             )))
             .child(
                 div()
@@ -594,7 +593,7 @@ impl HerdrWindow {
                     .flex_wrap()
                     .gap(px(8.))
                     .p(px(8.))
-                    .child(button("worktree-script-trust-run", "Trust and run", true).on_click(
+                    .child(button("worktree-script-trust-run", tr("Trust and run"), true).on_click(
                         cx.listener(|this, _, window, cx| {
                             cx.stop_propagation();
                             this.trust_worktree_script(window, cx);

@@ -12,6 +12,7 @@ use super::{
     line_height, visible_workspace_entries,
     workspaces::workspace_label,
 };
+use crate::i18n::{tr, trf};
 use crate::{
     Command, HerdrWindow, NavigationTarget,
     config::{FontConfig, Theme},
@@ -145,7 +146,7 @@ impl HerdrWindow {
                 let menu_id = endpoint_id.clone();
                 let connected = endpoint.live.status.is_connected();
                 let text = if endpoint.collapsed {
-                    format!("{} (collapsed)", endpoint.label)
+                    trf("{} (collapsed)", &[&endpoint.label])
                 } else {
                     endpoint.label.clone()
                 };
@@ -428,7 +429,7 @@ impl HerdrWindow {
                 rail_button("rail-new-workspace", font, look, theme)
                     .text_color(rgb(theme.muted))
                     .hover(|s| s.text_color(rgb(theme.foreground)))
-                    .tooltip(hint.with("New workspace"))
+                    .tooltip(hint.with(tr("New workspace")))
                     .on_click(cx.listener(|this, _, window, cx| {
                         this.command(Command::Workspace, window, cx);
                     }))
@@ -495,7 +496,7 @@ pub(super) fn host_initial(label: &str) -> String {
 
 /// The status word a tooltip names, none for an unknown status.
 fn status_word(status: AgentStatus) -> Option<&'static str> {
-    (status != AgentStatus::Unknown).then(|| status_text(status))
+    (status != AgentStatus::Unknown).then(|| tr(status_text(status)))
 }
 
 /// An agent's status word: its integration's state label when it set one.
@@ -520,7 +521,7 @@ pub(super) fn describe(
     }
     text.push_str(name);
     if let Some(place) = place {
-        text.push_str(" in ");
+        text.push_str(tr(" in "));
         text.push_str(place);
     }
     if let Some(status) = status {

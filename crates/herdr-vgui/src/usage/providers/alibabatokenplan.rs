@@ -13,6 +13,7 @@
 //! `ALIBABA_TOKEN_PLAN_HOST` / `_QUOTA_URL` test overrides, the `cna`
 //! anonymous id and CSRF headers derived from individual cookies (the probe
 //! keeps the cookie header opaque), and Firefox cookies.
+use crate::i18n::{tr, trf, trk};
 
 use super::oneconsole::{
     DOMAINS, check, cornerstone, date, encode, expand, find_object, find_value, first, form_body,
@@ -52,25 +53,25 @@ static META: Meta = Meta::new("alibabatokenplan", "Alibaba Token Plan")
         Setting::new(
             "region",
             &[],
-            "Which Token Plan to read: \"intl\" (International Team, the default), \"cn\" \
-             (China mainland Team), \"intl-personal\" or \"cn-personal\" (Personal/Solo).",
+            trk("Which Token Plan to read: \"intl\" (International Team, the default), \"cn\" \
+             (China mainland Team), \"intl-personal\" or \"cn-personal\" (Personal/Solo)."),
         ),
         Setting::new(
             "cookie",
             &["ALIBABA_TOKEN_PLAN_COOKIE"],
-            "Only needed without a signed-in Bailian CLI (bl). Sign in to the Token Plan page \
+            trk("Only needed without a signed-in Bailian CLI (bl). Sign in to the Token Plan page \
              (https://modelstudio.console.alibabacloud.com, or https://bailian.console.aliyun.com \
              in China), open Developer Tools > Application > Cookies for that site, and copy \
              at least login_aliyunid_ticket, login_aliyunid_pk, login_aliyunid_csrf and cna. \
              Paste them as \"name=value; name2=value2\", or copy the whole Cookie header of the \
-             data/api.json request from the Network tab.",
+             data/api.json request from the Network tab."),
         ),
         Setting::new(
             "sec_token",
             &[],
-            "Optional. The console's sec_token, when it cannot be read from \
+            trk("Optional. The console's sec_token, when it cannot be read from \
              /tool/user/info.json: in Developer Tools > Network, the sec_token form field of \
-             any data/api.json request on the Token Plan page.",
+             any data/api.json request on the Token Plan page."),
         ),
     ]);
 
@@ -502,19 +503,19 @@ pub(super) fn report_with(provider: Provider, team: Team) -> Report {
         .map(|used| Window::new(Kind::Monthly, used, team.resets_at, Some(MONTH)))
         .into_iter()
         .collect();
-    let credits = || Unit::Count("credits".into());
+    let credits = || Unit::Count(tr("credits").into());
     let balance = match (
         team.total.filter(|total| *total > 0.),
         team.remaining,
         team.used,
     ) {
         (Some(total), Some(left), _) => {
-            Some(Balance::new("Credits left", left.max(0.), credits()).out_of(total))
+            Some(Balance::new(tr("Credits left"), left.max(0.), credits()).out_of(total))
         }
         (Some(total), None, Some(used)) => {
-            Some(Balance::new("Credits left", (total - used).max(0.), credits()).out_of(total))
+            Some(Balance::new(tr("Credits left"), (total - used).max(0.), credits()).out_of(total))
         }
-        (None, Some(left), _) => Some(Balance::new("Credits left", left.max(0.), credits())),
+        (None, Some(left), _) => Some(Balance::new(tr("Credits left"), left.max(0.), credits())),
         _ => None,
     };
     let account = Account {
@@ -524,8 +525,8 @@ pub(super) fn report_with(provider: Provider, team: Team) -> Report {
     let mut report = Report::new(provider, account, windows).with_balances(balance);
     if percent.is_none() && report.balances.is_empty() {
         report = report.with_sections([Section::Facts {
-            title: "Subscription".into(),
-            facts: vec![("Active token plans".into(), "None".into())],
+            title: tr("Subscription").into(),
+            facts: vec![(tr("Active token plans").into(), tr("None").into())],
         }]);
     }
     report
@@ -549,11 +550,10 @@ impl Personal {
                 let total = total.filter(|total| *total > 0.)?;
                 let used = total * f64::from(window.used) / 100.;
                 Some((
-                    window.kind.title().to_owned(),
-                    format!(
+                    window.kind.shown().to_owned(),
+                    trf(
                         "{} / {} credits",
-                        group(used.round() as i64),
-                        group(total.round() as i64)
+                        &[&group(used.round() as i64), &group(total.round() as i64)],
                     ),
                 ))
             })
@@ -570,7 +570,7 @@ impl Personal {
             report
         } else {
             report.with_sections([Section::Facts {
-                title: "Credits used".into(),
+                title: tr("Credits used").into(),
                 facts,
             }])
         }

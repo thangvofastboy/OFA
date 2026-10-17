@@ -2,6 +2,7 @@
 //! what, and how they are drawn: unified or side by side, with or without
 //! changes in whitespace alone, with a field to find text in them.
 use super::{Layout, Review, panels};
+use crate::i18n::{tr, trf};
 use crate::{HerdrWindow, browser::TabId, review::diff::Scope};
 use gpui::{prelude::*, *};
 
@@ -14,8 +15,8 @@ impl HerdrWindow {
     ) -> Div {
         let theme = &self.theme;
         let destination = match &review.agent {
-            Some(agent) => format!("Notes go to {}", agent.label),
-            None => "No agent in this workspace; notes can be copied".into(),
+            Some(agent) => trf("Notes go to {}", &[&agent.label]),
+            None => tr("No agent in this workspace; notes can be copied").into(),
         };
         div()
             .flex()
@@ -30,7 +31,7 @@ impl HerdrWindow {
                 div()
                     .flex_none()
                     .font_weight(FontWeight::SEMIBOLD)
-                    .child("Review changes"),
+                    .child(tr("Review changes")),
             )
             .child(self.render_review_scope(id, review.scope, cx))
             .child(
@@ -43,7 +44,7 @@ impl HerdrWindow {
                     .child(
                         match review.loaded().and_then(|loaded| loaded.base.as_deref()) {
                             Some(base) if review.scope == Scope::Branch => {
-                                format!("{} against {base}", review.checkout.branch)
+                                trf("{} against {}", &[&review.checkout.branch, &base])
                             }
                             _ => review.checkout.branch.clone(),
                         },
@@ -55,14 +56,14 @@ impl HerdrWindow {
                         .debug_selector(|| "review-reading".into())
                         .flex_none()
                         .text_color(rgb(theme.muted))
-                        .child("Reading\u{2026}"),
+                        .child(tr("Reading\u{2026}")),
                 )
             })
             .child(
                 self.review_icon_button(
                     "review-search-open",
                     "icons/search.svg",
-                    "Find in changes",
+                    tr("Find in changes"),
                     review.search.open,
                 )
                 .on_click(cx.listener(move |this, _, window, cx| {
@@ -74,7 +75,7 @@ impl HerdrWindow {
                 self.review_icon_button(
                     "review-whitespace",
                     "icons/whitespace.svg",
-                    "Hide whitespace changes",
+                    tr("Hide whitespace changes"),
                     review.ignore_whitespace,
                 )
                 .on_click(cx.listener(move |this, _, _, cx| {
@@ -155,13 +156,13 @@ impl HerdrWindow {
             .child(button(
                 "review-layout-unified",
                 "icons/diff-unified.svg",
-                "Unified",
+                tr("Unified"),
                 Layout::Unified,
             ))
             .child(button(
                 "review-layout-split",
                 "icons/diff-split.svg",
-                "Side by side",
+                tr("Side by side"),
                 Layout::Split,
             ))
     }
@@ -198,9 +199,9 @@ impl HerdrWindow {
             .gap_1()
             .child(segment(
                 "review-scope-uncommitted",
-                "Uncommitted",
+                tr("Uncommitted"),
                 Scope::Uncommitted,
             ))
-            .child(segment("review-scope-branch", "Branch", Scope::Branch))
+            .child(segment("review-scope-branch", tr("Branch"), Scope::Branch))
     }
 }

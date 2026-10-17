@@ -2,6 +2,7 @@
 //! responsive. Only completed copies can paste paths, into their captured target.
 
 use super::HerdrWindow;
+use crate::i18n::{tr, trf};
 use crate::{connection::ConnectionBridge, fonts::StyledFont, terminal::InputTarget};
 use gpui::{prelude::*, *};
 use herdr_client::{ConnectTarget, protocol::ClientPaneInputEvent};
@@ -154,8 +155,9 @@ impl HerdrWindow {
         }
         if self.file_transfer.is_some() {
             self.local_transfer_notice(
-                "Copy not started",
-                "Another file copy is still running. Cancel it or wait for it to finish.".into(),
+                tr("Copy not started"),
+                tr("Another file copy is still running. Cancel it or wait for it to finish.")
+                    .into(),
                 cx,
             );
             return;
@@ -176,9 +178,9 @@ impl HerdrWindow {
             paths[0]
                 .file_name()
                 .map(|name| crate::notifications::safe_text(&name.to_string_lossy(), 160))
-                .unwrap_or_else(|| "File".into())
+                .unwrap_or_else(|| tr("File").into())
         } else {
-            format!("{} files", paths.len())
+            trf("{} files", &[&paths.len()])
         };
         let cancelled = Arc::new(AtomicBool::new(false));
         let sent = Arc::new(AtomicU64::new(0));
@@ -225,8 +227,8 @@ impl HerdrWindow {
                 let accepted = error.is_none();
                 if current && !matches!(&result, Err(herdr_client::Error::UploadCleanup { .. })) {
                     match error {
-                        None => this.local_transfer_notice("Copy complete", "Remote file paths pasted. Files remain in the remote temporary directory until removed.".into(), cx),
-                        Some(error) => this.local_transfer_notice(if cancelled { "Copy cancelled" } else { "Copy failed" }, error, cx),
+                        None => this.local_transfer_notice(tr("Copy complete"), tr("Remote file paths pasted. Files remain in the remote temporary directory until removed.").into(), cx),
+                        Some(error) => this.local_transfer_notice(if cancelled { tr("Copy cancelled") } else { tr("Copy failed") }, error, cx),
                     }
                 }
                 accepted
@@ -241,7 +243,7 @@ impl HerdrWindow {
             };
             if cleanup_failed {
                 let _ = this.update(cx, |this, cx| {
-                    this.local_transfer_notice("Remote cleanup failed", format!("No path was pasted. Temporary files may remain on the original host ({endpoint_label})."), cx);
+                    this.local_transfer_notice(tr("Remote cleanup failed"), trf("No path was pasted. Temporary files may remain on the original host ({}).", &[&endpoint_label]), cx);
                 });
             }
             let _ = this.update(cx, |this, cx| {
@@ -279,11 +281,11 @@ impl HerdrWindow {
         let (sent, total, cancelled) = transfer.shown;
         let (fraction, progress) = transfer_progress(sent, total);
         let title = if cancelled {
-            "Cancelling..."
+            tr("Cancelling...")
         } else if total > 0 && sent >= total {
-            "Finalizing copy..."
+            tr("Finalizing copy...")
         } else {
-            "Copying..."
+            tr("Copying...")
         };
         let accent = self.theme.primary();
         let realm = window.viewport_size().width;
@@ -334,7 +336,11 @@ impl HerdrWindow {
                         .id("cancel-file-transfer")
                         .debug_selector(|| "cancel-file-transfer".into())
                         .cursor_pointer()
-                        .child(if cancelled { "Cancelling" } else { "Cancel" })
+                        .child(if cancelled {
+                            tr("Cancelling")
+                        } else {
+                            tr("Cancel")
+                        })
                         .on_click(cx.listener(|this, _, _, cx| {
                             cx.stop_propagation();
                             if let Some(transfer) = &this.file_transfer {

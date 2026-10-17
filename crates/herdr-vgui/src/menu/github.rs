@@ -1,3 +1,4 @@
+use crate::i18n::{tr, trf};
 use crate::{
     HerdrWindow,
     fonts::StyledFont,
@@ -430,12 +431,12 @@ impl HerdrWindow {
         }
         if let Some(label) = host {
             let note = match (&auth.profile, &self.menu.github.profile) {
-                (Some(_), _) => format!("Pull requests on {label} use this account."),
-                (None, Some(main)) => format!(
-                    "Pull requests on {label} use your main account @{}. Sign in to use a different account for this device.",
-                    main.login
+                (Some(_), _) => trf("Pull requests on {} use this account.", &[&label]),
+                (None, Some(main)) => trf(
+                    "Pull requests on {} use your main account @{}. Sign in to use a different account for this device.",
+                    &[&label, &main.login],
                 ),
-                (None, None) => format!("Sign in to view pull requests on {label}."),
+                (None, None) => trf("Sign in to view pull requests on {}.", &[&label]),
             };
             body = body.child(
                 div()
@@ -479,9 +480,9 @@ impl HerdrWindow {
                                     .debug_selector(|| "github-connected".into())
                                     .text_color(rgb(theme.ink(theme.palette[2])))
                                     .child(if profile.source.github_cli() {
-                                        "Connected with GitHub CLI"
+                                        tr("Connected with GitHub CLI")
                                     } else {
-                                        "Connected"
+                                        tr("Connected")
                                     }),
                             )
                             .child(
@@ -496,7 +497,7 @@ impl HerdrWindow {
         }
         if let Some(code) = auth.code() {
             body = body
-                .child(div().mb(px(12.)).child("1. Copy your one-time code"))
+                .child(div().mb(px(12.)).child(tr("1. Copy your one-time code")))
                 .child(
                     div()
                         .p(px(16.))
@@ -517,11 +518,19 @@ impl HerdrWindow {
                         )
                         .child(div().mt(px(12.)).child(self.github_button(
                             Action::Copy,
-                            if auth.copied() { "Copied" } else { "Copy code" },
+                            if auth.copied() {
+                                tr("Copied")
+                            } else {
+                                tr("Copy code")
+                            },
                             cx,
                         ))),
                 )
-                .child(div().mt(px(16.)).child("2. Open GitHub and paste the code"))
+                .child(
+                    div()
+                        .mt(px(16.))
+                        .child(tr("2. Open GitHub and paste the code")),
+                )
                 .child(
                     div()
                         .mt(px(4.))
@@ -531,13 +540,13 @@ impl HerdrWindow {
         }
         let message = auth.message.clone().unwrap_or_else(|| {
             if auth.loading_profile() {
-                "Checking GitHub account..."
+                tr("Checking GitHub account...")
             } else if auth.connected() {
-                "Your account is ready for pull request lookups."
+                tr("Your account is ready for pull request lookups.")
             } else if host.is_none() && !additional && auth.github_cli_available() {
-                "GitHub CLI is signed in on this computer. Use its session, or sign in securely in your browser."
+                tr("GitHub CLI is signed in on this computer. Use its session, or sign in securely in your browser.")
             } else {
-                "Sign in securely in your browser to view pull requests. No GitHub CLI required."
+                tr("Sign in securely in your browser to view pull requests. No GitHub CLI required.")
             }
             .into()
         });
@@ -597,28 +606,28 @@ impl HerdrWindow {
         {
             has_footer = true;
             let label = match action {
-                Action::Open => "Open GitHub (O)",
-                Action::GitHubCli => "Use GitHub CLI authentication (G)",
-                Action::Start if auth.failed => "Try again (S)",
+                Action::Open => tr("Open GitHub (O)"),
+                Action::GitHubCli => tr("Use GitHub CLI authentication (G)"),
+                Action::Start if auth.failed => tr("Try again (S)"),
                 Action::Start if host.is_some() && self.menu.github.connected() => {
-                    "Use another account (S)"
+                    tr("Use another account (S)")
                 }
-                Action::Start if additional => "Sign in with browser (S)",
-                Action::Start => "Sign in (S)",
-                Action::Token => "Use a token (T)",
-                Action::Add => "Add account (A)",
-                Action::SubmitToken => "Save token (Enter)",
-                Action::CancelToken => "Cancel (Esc)",
-                Action::SignOut if additional => "Remove account (D)",
+                Action::Start if additional => tr("Sign in with browser (S)"),
+                Action::Start => tr("Sign in (S)"),
+                Action::Token => tr("Use a token (T)"),
+                Action::Add => tr("Add account (A)"),
+                Action::SubmitToken => tr("Save token (Enter)"),
+                Action::CancelToken => tr("Cancel (Esc)"),
+                Action::SignOut if additional => tr("Remove account (D)"),
                 Action::SignOut
                     if auth
                         .profile
                         .as_ref()
                         .is_some_and(|profile| profile.source.github_cli()) =>
                 {
-                    "Stop using GitHub CLI (D)"
+                    tr("Stop using GitHub CLI (D)")
                 }
-                Action::SignOut => "Sign out (D)",
+                Action::SignOut => tr("Sign out (D)"),
                 Action::Copy | Action::Close => continue,
             };
             footer = footer.child(self.github_button(action, label, cx));
@@ -662,7 +671,7 @@ impl HerdrWindow {
                                 style.bg(rgb(theme.active))
                             })
                             .hover(|style| style.bg(rgb(theme.active)))
-                            .child(crate::sidebar::label_text("Close"))
+                            .child(crate::sidebar::label_text(tr("Close")))
                             .on_click(
                                 cx.listener(|this, _, window, cx| this.dismiss_menu(window, cx)),
                             ),
@@ -677,17 +686,17 @@ impl HerdrWindow {
 /// reach private repositories when its scopes leave them out.
 fn github_cli_note(profile: &Profile, store: crate::github::Store) -> Option<&'static str> {
     match profile.source {
-        crate::github::Source::GitHubCli { repo_scope: false } => Some(
+        crate::github::Source::GitHubCli { repo_scope: false } => Some(tr(
             "GitHub CLI's token lacks the repo scope, so private repositories are unavailable. Run `gh auth refresh --scopes repo`.",
-        ),
+        )),
         crate::github::Source::GitHubCli { .. } if store == crate::github::Store::Environment => {
-            Some(
+            Some(tr(
                 "Using GitHub CLI's sign-in for this app session. This platform has no credential store to remember the choice.",
-            )
+            ))
         }
-        crate::github::Source::GitHubCli { .. } => Some(
+        crate::github::Source::GitHubCli { .. } => Some(tr(
             "GitHub CLI keeps this token; herdr-vgui saves none. After `gh auth logout`, this app signs out at its next check.",
-        ),
+        )),
         crate::github::Source::Token => None,
     }
 }

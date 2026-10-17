@@ -9,6 +9,7 @@
 //! interactive login, so a token must come from config or an editor plugin;
 //! and its optional budget bars, scraped from github.com's web billing page
 //! with browser cookies and a page nonce.
+use crate::i18n::{tr, trk};
 
 use crate::{
     Result,
@@ -33,16 +34,20 @@ static META: Meta = Meta::new("copilot", "Copilot")
         Setting::new(
             "token",
             &["COPILOT_API_TOKEN"],
-            "A GitHub token of the account with Copilot, e.g. a fine-grained personal \
+            trk(
+                "A GitHub token of the account with Copilot, e.g. a fine-grained personal \
              access token from https://github.com/settings/personal-access-tokens with no \
              extra permissions, or the output of `gh auth token`. Not needed when a \
              Copilot editor plugin is signed in on the host.",
+            ),
         ),
         Setting::new(
             "enterprise_host",
             &[],
-            "For GitHub Enterprise Cloud with data residency: the host, such as \
+            trk(
+                "For GitHub Enterprise Cloud with data residency: the host, such as \
              octocorp.ghe.com. Usage is then read from api.<host>.",
+            ),
         ),
     ]);
 
@@ -179,15 +184,15 @@ pub(crate) fn parse(body: &str, login: Option<String>) -> Result<Report> {
         .filter(|plan| !plan.is_empty());
     let mut facts = Vec::new();
     if let Some(used) = credits {
-        facts.push(("Credits used".into(), group(used.round() as i64)));
+        facts.push((tr("Credits used").into(), group(used.round() as i64)));
     }
     if unlimited && windows.is_empty() {
-        facts.push(("Quota".into(), "Unlimited".into()));
+        facts.push((tr("Quota").into(), tr("Unlimited").into()));
     }
     Ok(
         Report::new(Provider(&Copilot), Account { email: login, plan }, windows).with_sections(
             (!facts.is_empty()).then(|| Section::Facts {
-                title: "Credits".into(),
+                title: tr("Credits").into(),
                 facts,
             }),
         ),

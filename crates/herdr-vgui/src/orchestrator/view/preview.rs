@@ -9,6 +9,7 @@ use super::{
 };
 use crate::{
     config::corners,
+    i18n::{tr, trf},
     orchestrator::{Access, Item},
     release_notes,
 };
@@ -86,15 +87,17 @@ impl OrchestratorView {
             .activity
             .and_then(|activity| activity.comments)
             .unwrap_or(0);
-        let meta = format!(
+        let meta = trf(
             "{} \u{00b7} updated {} ago{}",
-            item.author.as_deref().unwrap_or("unknown"),
-            age(item.updated_at, now),
-            if comments > 0 {
-                format!(" \u{00b7} {comments} comments")
-            } else {
-                String::new()
-            }
+            &[
+                &item.author.as_deref().unwrap_or(tr("unknown")),
+                &age(item.updated_at, now),
+                &if comments > 0 {
+                    trf(" \u{00b7} {} comments", &[&comments])
+                } else {
+                    String::new()
+                },
+            ],
         );
         let lines = item
             .description
@@ -175,7 +178,7 @@ impl OrchestratorView {
                 )
             })
             .when(!item.blocked_by.is_empty(), |el| {
-                el.child(look.muted(format!("Blocked by {}", item.blocked_by.join(", "))))
+                el.child(look.muted(trf("Blocked by {}", &[&item.blocked_by.join(", ")])))
             })
             .when_some(latest, |el, latest| {
                 el.child(self.run_card_small(&runs, latest, cx))
@@ -198,7 +201,7 @@ impl OrchestratorView {
                         el.child(
                             look.button(
                                 "orchestrator-preview-dispatch",
-                                "Dispatch agent",
+                                tr("Dispatch agent"),
                                 latest.is_none(),
                             )
                             .on_click(cx.listener(
@@ -209,7 +212,7 @@ impl OrchestratorView {
                         )
                     })
                     .child(
-                        look.button("orchestrator-preview-open", "Details", false)
+                        look.button("orchestrator-preview-open", tr("Details"), false)
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.open_detail(open_key.clone(), cx)
                             })),
@@ -248,7 +251,7 @@ impl OrchestratorView {
             .child(self.run_card_small(&runs, RunRow { run, status }, cx))
             .when(item.is_some(), |el| {
                 el.child(
-                    look.button("orchestrator-run-item", "Open the item", false)
+                    look.button("orchestrator-run-item", tr("Open the item"), false)
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.tab = Tab::Issues;
                             this.open_detail(key.clone(), cx);
@@ -275,7 +278,7 @@ impl OrchestratorView {
             .workspace
             .as_ref()
             .and_then(|workspace| workspace.host.clone())
-            .unwrap_or_else(|| "local".into());
+            .unwrap_or_else(|| tr("local").into());
         let branch = run
             .workspace
             .as_ref()
@@ -301,14 +304,14 @@ impl OrchestratorView {
                             .flex_1()
                             .min_w_0()
                             .truncate()
-                            .child(format!("{} on {host}", run.agent)),
+                            .child(trf("{} on {}", &[&run.agent, &host])),
                     )
                     .child(look.dot(color, 7.))
                     .child(
                         div()
                             .text_size(look.small())
                             .text_color(rgb(color))
-                            .child(row.status.label()),
+                            .child(tr(row.status.label())),
                     ),
             )
             .when(!branch.is_empty(), |el| {
@@ -326,7 +329,7 @@ impl OrchestratorView {
             .when(live.is_some(), |el| {
                 el.child(
                     div().pt_1().child(
-                        look.button(("orchestrator-open-run", index), "Open agent", true)
+                        look.button(("orchestrator-open-run", index), tr("Open agent"), true)
                             .on_click(cx.listener(move |this, _, _, cx| this.open_run(index, cx))),
                     ),
                 )

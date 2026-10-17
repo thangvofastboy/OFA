@@ -9,6 +9,7 @@ use super::{
     setup,
 };
 use crate::HerdrWindow;
+use crate::i18n::trf;
 use gpui::{prelude::*, *};
 use herdr_client::{HostKeyScan, NewHostKey, SshFailure};
 
@@ -59,14 +60,15 @@ impl HerdrWindow {
                 cx.notify();
                 return;
             }
-            Ok(HostKeyScan::Refused(SshFailure::HostKey)) => format!(
-                "The host key of {target} differs from the one you trusted before. Someone could be intercepting the connection; check it in a terminal."
+            Ok(HostKeyScan::Refused(SshFailure::HostKey)) => trf(
+                "The host key of {} differs from the one you trusted before. Someone could be intercepting the connection; check it in a terminal.",
+                &[&target],
             ),
-            Ok(HostKeyScan::Refused(failure)) => format!("SSH to {target}: {failure}"),
+            Ok(HostKeyScan::Refused(failure)) => trf("SSH to {}: {}", &[&target, &failure]),
             // The key check passed, so the probe failed for a reason this
             // dialog cannot tell apart; the terminal shows it.
-            Ok(HostKeyScan::Trusted) => format!("SSH to {target}: {}", SshFailure::HostKey),
-            Err(error) => format!("Fetch the host key of {target}: {error}"),
+            Ok(HostKeyScan::Trusted) => trf("SSH to {}: {}", &[&target, &SshFailure::HostKey]),
+            Err(error) => trf("Fetch the host key of {}: {}", &[&target, &error]),
         };
         tracing::warn!(
             category = "device_setup",
@@ -151,13 +153,14 @@ impl HerdrWindow {
             .flex()
             .flex_col()
             .gap(px(8.))
-            .child(format!(
-                "{target} is not a known host yet. Trust it only if this fingerprint matches the host's own key:"
+            .child(trf(
+                "{} is not a known host yet. Trust it only if this fingerprint matches the host's own key:",
+                &[&target],
             ))
             .child(fingerprints)
-            .child(div().text_color(rgb(theme.muted)).child(format!(
-                "On the host, ssh-keygen -lf {host_file} prints it. Trusting adds the key to {}.",
-                key.known_hosts().display()
+            .child(div().text_color(rgb(theme.muted)).child(trf(
+                "On the host, ssh-keygen -lf {} prints it. Trusting adds the key to {}.",
+                &[&host_file, &key.known_hosts().display()],
             )))
     }
 }

@@ -6,6 +6,7 @@
 //! disabled, the window closes, or the app quits, and stays ended until the
 //! user starts it again. Ports are named by the caller, never discovered here.
 
+use crate::i18n::trf;
 use crate::{Error, Result};
 use herdr_client::{ForwardEvent, PortForward};
 use std::num::NonZeroU16;
@@ -100,11 +101,14 @@ impl Notice {
             Self::Listening {
                 remote_port,
                 local_port,
-            } => format!("Forwarding port {remote_port} to 127.0.0.1:{local_port}"),
+            } => trf(
+                "Forwarding port {} to 127.0.0.1:{}",
+                &[remote_port, local_port],
+            ),
             Self::Ended {
                 remote_port,
                 reason,
-            } => format!("Port {remote_port} forward ended: {reason}"),
+            } => trf("Port {} forward ended: {}", &[remote_port, reason]),
         }
     }
 }

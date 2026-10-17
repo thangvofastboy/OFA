@@ -1,6 +1,7 @@
 //! What a VS Code tab shows until its page is there: why it is empty, the
 //! license to accept, or that VS Code is starting.
 use super::code::Reach;
+use crate::i18n::{tr, trf};
 use crate::{
     HerdrWindow,
     code_server::{Launcher, Startup},
@@ -17,21 +18,21 @@ impl HerdrWindow {
     ) -> AnyElement {
         let startup = Launcher::startup(cx, &self.config.code);
         let text: SharedString = if !super::EMBEDDED {
-            "This build cannot show pages in the window.".into()
+            tr("This build cannot show pages in the window.").into()
         } else if let Some(message) = failure {
-            format!("Could not show this page: {message}").into()
+            trf("Could not show this page: {}", &[&message]).into()
         } else {
             match startup {
                 Startup::Address if self.config.code.url.is_none() => {
-                    "Set the VS Code server in Settings to show VS Code here.".into()
+                    tr("Set the VS Code server in Settings to show VS Code here.").into()
                 }
-                Startup::Finding => "Looking for VS Code\u{2026}".into(),
-                Startup::Missing => "VS Code is not installed. Install it, or set the address \
-                                     of a server you run in Settings."
-                    .into(),
+                Startup::Finding => tr("Looking for VS Code\u{2026}").into(),
+                Startup::Missing => tr("VS Code is not installed. Install it, or set the address \
+                                     of a server you run in Settings.")
+                .into(),
                 Startup::Consent => return self.render_code_consent(cx),
                 Startup::Idle | Startup::Starting { .. } => {
-                    "Starting VS Code\u{2026} (the first run downloads it)".into()
+                    tr("Starting VS Code\u{2026} (the first run downloads it)").into()
                 }
                 Startup::Failed { error, .. } => {
                     return self.render_code_unreachable(error.to_string().into());
@@ -41,9 +42,9 @@ impl HerdrWindow {
                         return self.render_code_unreachable(message.clone());
                     }
                     Reach::Ready { server, .. } => {
-                        format!("Loading VS Code {}\u{2026}", server.short_commit()).into()
+                        trf("Loading VS Code {}\u{2026}", &[&server.short_commit()]).into()
                     }
-                    Reach::Unknown | Reach::Asking => "Connecting to VS Code\u{2026}".into(),
+                    Reach::Unknown | Reach::Asking => tr("Connecting to VS Code\u{2026}").into(),
                 },
             }
         };
@@ -76,14 +77,14 @@ impl HerdrWindow {
                     div()
                         .text_color(rgb(theme.foreground))
                         .font_weight(FontWeight::SEMIBOLD)
-                        .child("Cannot reach the VS Code server"),
+                        .child(tr("Cannot reach the VS Code server")),
                 )
                 .child(div().text_color(rgb(theme.muted)).child(message))
                 .child(
                     div()
                         .text_color(rgb(theme.muted))
                         .text_sm()
-                        .child("Retrying\u{2026}"),
+                        .child(tr("Retrying\u{2026}")),
                 ),
         )
     }

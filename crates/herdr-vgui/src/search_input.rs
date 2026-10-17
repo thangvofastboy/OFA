@@ -143,7 +143,7 @@ impl SearchInput {
     pub fn new(cx: &mut Context<Self>) -> Self {
         Self {
             focus: cx.focus_handle(),
-            placeholder: "Search themes...".into(),
+            placeholder: crate::i18n::tr("Search themes...").into(),
             edit: Editing::default(),
             font: Config::default().ui,
             theme: Theme::default(),

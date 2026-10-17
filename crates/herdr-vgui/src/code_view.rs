@@ -220,7 +220,10 @@ impl HerdrWindow {
         cx: &mut Context<Self>,
     ) {
         let Some((scope, workspace)) = self.browser_key() else {
-            self.show_flash(Flash::warning("Open a workspace first"), cx);
+            self.show_flash(
+                Flash::warning(crate::i18n::tr("Open a workspace first")),
+                cx,
+            );
             return;
         };
         let Some(path) = target.path.to_str().map(str::to_owned) else {
@@ -248,7 +251,10 @@ impl HerdrWindow {
             })
         });
         let Some(id) = opened else {
-            self.show_flash(Flash::warning("Too many tabs are open"), cx);
+            self.show_flash(
+                Flash::warning(crate::i18n::tr("Too many tabs are open")),
+                cx,
+            );
             return;
         };
         self.ensure_code_view(id, cx);

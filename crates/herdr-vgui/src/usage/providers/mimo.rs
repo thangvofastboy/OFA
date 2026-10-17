@@ -7,6 +7,7 @@
 //! Not ported: CodexBar's opt-in local fallback, which reads token totals a
 //! separate wrapper script writes to `~/.codexbar/mimo-local-usage.json`.
 //! That file belongs to CodexBar's own tooling, not to MiMo.
+use crate::i18n::{tr, trf, trk};
 
 use crate::{
     Error, Result,
@@ -34,17 +35,17 @@ static META: Meta = Meta::new("mimo", "Xiaomi MiMo")
         Setting::new(
             "cookie",
             &[],
-            "The MiMo console session. Sign in at \
+            trk("The MiMo console session. Sign in at \
              https://platform.xiaomimimo.com/#/console/balance, open Developer Tools → \
              Application → Cookies → https://platform.xiaomimimo.com, copy the \
              api-platform_serviceToken and userId cookies (and api-platform_ph and \
              api-platform_slh when present), and paste them as \
-             \"api-platform_serviceToken=value; userId=value\".",
+             \"api-platform_serviceToken=value; userId=value\"."),
         ),
         Setting::new(
             "base_url",
             &["MIMO_API_URL"],
-            "Optional HTTPS API URL. Defaults to https://platform.xiaomimimo.com/api/v1.",
+            trk("Optional HTTPS API URL. Defaults to https://platform.xiaomimimo.com/api/v1."),
         ),
     ]);
 
@@ -126,17 +127,17 @@ pub(crate) fn parse(balance: &str, detail: Option<&str>, usage: Option<&str>) ->
         |amount: f64| Balance::new("", amount, Unit::Currency(currency.clone())).amount_text();
     let mut facts = Vec::new();
     if let (Some(paid), Some(granted)) = (balance.cash_balance, balance.gift_balance) {
-        facts.push(("Paid".to_owned(), money(paid)));
-        facts.push(("Granted".to_owned(), money(granted)));
+        facts.push((tr("Paid").to_owned(), money(paid)));
+        facts.push((tr("Granted").to_owned(), money(granted)));
     }
     if let Some(item) = &item {
         facts.push((
-            "Token plan".to_owned(),
-            format!("{} of {} credits", group(item.used), group(item.limit)),
+            tr("Token plan").to_owned(),
+            trf("{} of {} credits", &[&group(item.used), &group(item.limit)]),
         ));
     }
     if detail.as_ref().is_some_and(|detail| detail.expired) {
-        facts.push(("Token plan".to_owned(), "Expired".to_owned()));
+        facts.push((tr("Token plan").to_owned(), tr("Expired").to_owned()));
     }
     let plan = detail
         .and_then(|detail| detail.plan_code)
@@ -147,9 +148,13 @@ pub(crate) fn parse(balance: &str, detail: Option<&str>, usage: Option<&str>) ->
         Account { email: None, plan },
         window.into_iter().collect(),
     )
-    .with_balances([Balance::new("Balance", amount, Unit::Currency(currency))])
+    .with_balances([Balance::new(
+        tr("Balance"),
+        amount,
+        Unit::Currency(currency),
+    )])
     .with_sections((!facts.is_empty()).then(|| Section::Facts {
-        title: "Account".into(),
+        title: tr("Account").into(),
         facts,
     })))
 }

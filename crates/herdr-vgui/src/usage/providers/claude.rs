@@ -1,6 +1,7 @@
 //! Claude plan usage, read with Claude Code's own sign-in: the login keychain
 //! on a Mac, else `.credentials.json` in its config directory. Other accounts
 //! claude-swap manages are listed beneath it.
+use crate::i18n::{tr, trf};
 
 mod cswap;
 
@@ -178,27 +179,27 @@ pub(crate) fn parse(body: &str, sign_in: SignIn) -> Result<Report> {
         .filter_map(|row| Some((row.display_name?, row.percent.filter(|p| *p > 0.)? as f32)))
         .collect();
     let spend = usage.spend.map(|spend| Section::Facts {
-        title: "Extra usage".into(),
+        title: tr("Extra usage").into(),
         facts: if spend.enabled.unwrap_or(false) {
             let used = spend.used.as_ref().and_then(Money::text);
             let limit = spend.limit.as_ref().and_then(Money::text);
             vec![(
-                "This month".into(),
+                tr("This month").into(),
                 match (used, limit) {
-                    (Some(used), Some(limit)) => format!("{used} of {limit}"),
+                    (Some(used), Some(limit)) => trf("{} of {}", &[&used, &limit]),
                     (Some(used), None) => used,
-                    _ => "On".into(),
+                    _ => tr("On").into(),
                 },
             )]
         } else {
-            vec![("Status".into(), "Off".into())]
+            vec![(tr("Status").into(), tr("Off").into())]
         },
     });
     Ok(
         Report::new(Provider(&Claude), account, windows).with_sections(
             (!shares.is_empty())
                 .then(|| Section::Shares {
-                    title: "This week by surface".into(),
+                    title: tr("This week by surface").into(),
                     shares,
                 })
                 .into_iter()

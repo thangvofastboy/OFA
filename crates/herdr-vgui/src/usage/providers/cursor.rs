@@ -14,6 +14,7 @@
 //! back to the usage summary as CodexBar does when that lookup fails; and the
 //! usage-events cost history; and sending every cursor.com cookie when none
 //! has a known session name.
+use crate::i18n::{tr, trf, trk};
 
 use crate::{
     Result,
@@ -48,11 +49,13 @@ static META: Meta = Meta::new("cursor", "Cursor")
     .settings(&[Setting::new(
         "cookie",
         &[],
-        "Your cursor.com session. Sign in at https://cursor.com/dashboard, open Developer \
+        trk(
+            "Your cursor.com session. Sign in at https://cursor.com/dashboard, open Developer \
          Tools > Application > Cookies > https://cursor.com, and copy the \
          WorkosCursorSessionToken cookie (or __Secure-next-auth.session-token on older \
          accounts). Paste it as \"WorkosCursorSessionToken=value\". Not needed when Cursor \
          is listed in show_providers and you are signed in with Chrome or Safari.",
+        ),
     )]);
 
 impl Service for Cursor {
@@ -165,8 +168,8 @@ pub(crate) fn parse(
     let mut sections = Vec::new();
     if let Some((used, limit)) = quota {
         sections.push(Section::Facts {
-            title: "Usage".into(),
-            facts: vec![("Request quota".into(), format!("{used} / {limit}"))],
+            title: tr("Usage").into(),
+            facts: vec![(tr("Request quota").into(), format!("{used} / {limit}"))],
         });
     } else if let Some(grok) = sand
         .and_then(|body| json::<Sand>(body).ok())
@@ -184,13 +187,15 @@ pub(crate) fn parse(
     .find(|(used, limit)| used.is_some_and(|v| v > 0.) || limit.is_some_and(|v| v > 0.));
     if let Some((used, limit)) = included {
         sections.push(Section::Facts {
-            title: "Included usage".into(),
+            title: tr("Included usage").into(),
             facts: vec![(
-                "This cycle".into(),
-                format!(
-                    "${:.2} of ${:.2}",
-                    cents(used).unwrap_or(0.),
-                    cents(limit).unwrap_or(0.)
+                tr("This cycle").into(),
+                trf(
+                    "{} of {}",
+                    &[
+                        &format!("${:.2}", cents(used).unwrap_or(0.)),
+                        &format!("${:.2}", cents(limit).unwrap_or(0.)),
+                    ],
                 ),
             )],
         });
@@ -201,29 +206,30 @@ pub(crate) fn parse(
     let personal_used = cents(on_demand.used).unwrap_or(0.);
     // A personal cap wins; a team with no member cap shares one budget.
     let (used, limit, label) = match (cents(on_demand.limit), cents(team_on_demand.limit)) {
-        (Some(limit), _) if limit > 0. => (personal_used, Some(limit), "On-demand"),
+        (Some(limit), _) if limit > 0. => (personal_used, Some(limit), trk("On-demand")),
         (_, Some(limit)) if limit > 0. => (
             cents(team_on_demand.used).unwrap_or(0.),
             Some(limit),
-            "Team on-demand",
+            trk("Team on-demand"),
         ),
-        _ => (personal_used, None, "On-demand"),
+        _ => (personal_used, None, trk("On-demand")),
     };
     let usd = || Unit::Currency("USD".into());
     let balance = match limit {
-        Some(limit) => {
-            Some(Balance::new(format!("{label} left"), (limit - used).max(0.), usd()).out_of(limit))
-        }
-        None if used > 0. => Some(Balance::new(format!("{label} spend"), used, usd())),
+        Some(limit) => Some(
+            Balance::new(trf("{} left", &[&tr(label)]), (limit - used).max(0.), usd())
+                .out_of(limit),
+        ),
+        None if used > 0. => Some(Balance::new(trf("{} spend", &[&tr(label)]), used, usd())),
         None => None,
     };
     if limit.is_some() && (used > 0. || label == "Team on-demand") {
-        let mut facts = vec![("Spent this cycle".into(), format!("${used:.2}"))];
+        let mut facts = vec![(tr("Spent this cycle").into(), format!("${used:.2}"))];
         if label == "Team on-demand" && personal_used > 0. {
-            facts.push(("Your share".into(), format!("${personal_used:.2}")));
+            facts.push((tr("Your share").into(), format!("${personal_used:.2}")));
         }
         sections.push(Section::Facts {
-            title: label.into(),
+            title: tr(label).into(),
             facts,
         });
     }

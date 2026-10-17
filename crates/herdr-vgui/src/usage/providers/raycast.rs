@@ -5,6 +5,7 @@
 //! CodexBar: website cookies are rejected by the desktop API and the bearer
 //! lives in the Raycast app's private storage. Top-up packages and the
 //! per-model breakdown are not fetched, as CodexBar does not either.
+use crate::i18n::{tr, trk};
 
 use crate::{
     Result,
@@ -29,9 +30,11 @@ static META: Meta = Meta::new("raycast", "Raycast")
     .settings(&[Setting::new(
         "cookie",
         &[],
-        "Sign in at https://www.raycast.com/settings, open Developer Tools > Application > \
+        trk(
+            "Sign in at https://www.raycast.com/settings, open Developer Tools > Application > \
          Cookies > https://www.raycast.com, and copy __raycast_session (and csrf_token when \
          present) as one \"__raycast_session=value; csrf_token=value\" header.",
+        ),
     )]);
 
 impl Service for Raycast {
@@ -83,42 +86,47 @@ pub(crate) fn parse(body: &str) -> Result<Report> {
             _ => tier,
         });
     let account = Account { email: None, plan };
-    let credits_unit = || Unit::Count("credits".into());
+    let credits_unit = || Unit::Count(tr("credits").into());
     // Rolled-over credits can leave more than the grant; the reported total
     // stays the denominator, so that reads as nothing used.
-    let report = match (remaining, total) {
-        (Some(remaining), Some(total)) if total > 0. => {
-            let used = (total - remaining).max(0.) / total * 100.;
-            Report::new(
-                Provider(&Raycast),
-                account,
-                vec![Window::new(Kind::Monthly, used, renewal, Some(MONTH))],
-            )
-            .with_balances([Balance::new("Credits left", remaining, credits_unit()).out_of(total)])
-        }
-        _ => {
-            let mut facts = Vec::new();
-            if let Some(remaining) = remaining {
-                facts.push(("Left".into(), trimmed(remaining)));
-            }
-            if let Some(total) = total {
-                facts.push(("Total".into(), trimmed(total)));
-            }
-            if let Some(renewal) = renewal {
-                let at = chrono::DateTime::<chrono::Utc>::from(renewal);
-                facts.push(("Renews".into(), at.format("%b %-d").to_string()));
-            }
-            Report::new(Provider(&Raycast), account, Vec::new())
-                .with_balances(
-                    remaining
-                        .map(|remaining| Balance::new("Credits left", remaining, credits_unit())),
+    let report =
+        match (remaining, total) {
+            (Some(remaining), Some(total)) if total > 0. => {
+                let used = (total - remaining).max(0.) / total * 100.;
+                Report::new(
+                    Provider(&Raycast),
+                    account,
+                    vec![Window::new(Kind::Monthly, used, renewal, Some(MONTH))],
                 )
-                .with_sections([Section::Facts {
-                    title: "Credits".into(),
-                    facts,
-                }])
-        }
-    };
+                .with_balances([Balance::new(
+                    tr("Credits left"),
+                    remaining,
+                    credits_unit(),
+                )
+                .out_of(total)])
+            }
+            _ => {
+                let mut facts = Vec::new();
+                if let Some(remaining) = remaining {
+                    facts.push((tr("Left").into(), trimmed(remaining)));
+                }
+                if let Some(total) = total {
+                    facts.push((tr("Total").into(), trimmed(total)));
+                }
+                if let Some(renewal) = renewal {
+                    let at = chrono::DateTime::<chrono::Utc>::from(renewal);
+                    facts.push((tr("Renews").into(), at.format("%b %-d").to_string()));
+                }
+                Report::new(Provider(&Raycast), account, Vec::new())
+                    .with_balances(remaining.map(|remaining| {
+                        Balance::new(tr("Credits left"), remaining, credits_unit())
+                    }))
+                    .with_sections([Section::Facts {
+                        title: tr("Credits").into(),
+                        facts,
+                    }])
+            }
+        };
     Ok(report)
 }
 

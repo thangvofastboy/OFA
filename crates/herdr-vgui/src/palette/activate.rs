@@ -2,6 +2,7 @@
 //! daemon custom commands a shortcut also reaches.
 
 use super::{Action, Frecency, Palette, Target, destination_exists, frecency};
+use crate::i18n::tr;
 use crate::{Error, HerdrWindow, NavigationTarget, Result};
 use gpui::*;
 use herdr_client::{Method, protocol::ClientShellCommandAction};
@@ -56,7 +57,8 @@ impl HerdrWindow {
         };
         if !self.menu_target_current() {
             if let Some(palette) = &mut self.menu.palette {
-                palette.error = Some("The selected connection changed. Reopen the palette.".into());
+                palette.error =
+                    Some(tr("The selected connection changed. Reopen the palette.").into());
             }
             cx.notify();
             return;

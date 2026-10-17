@@ -7,6 +7,7 @@
 //! view as the diff scrolls.
 use super::{Review, tree::Node};
 use crate::browser::TabId;
+use crate::i18n::{tr, trf};
 use crate::{
     HerdrWindow,
     config::Theme,
@@ -221,7 +222,7 @@ impl HerdrWindow {
             }))
             .when(review.hide_viewed, |button| button.bg(rgb(theme.active)))
             .hover(|button| button.bg(rgb(theme.active)))
-            .child("Hide viewed")
+            .child(tr("Hide viewed"))
             .on_click(cx.listener(move |this, _, _, cx| {
                 if let Some(review) = this.reviews.get_mut(&id) {
                     review.hide_viewed = !review.hide_viewed;
@@ -260,9 +261,9 @@ impl HerdrWindow {
                     .py_1()
                     .text_color(rgb(theme.muted))
                     .child(div().flex_1().min_w_0().truncate().child(if files == 1 {
-                        "1 file changed".to_owned()
+                        tr("1 file changed").to_owned()
                     } else {
-                        format!("{files} files changed")
+                        trf("{} files changed", &[&files])
                     }))
                     .child(hide),
             )

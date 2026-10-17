@@ -19,6 +19,7 @@ pub(crate) use host_menu::HostMenu;
 pub(super) use wsl::WslSetup;
 
 use super::{Page, colors};
+use crate::i18n::{tr, trf};
 use crate::{Command, HerdrWindow};
 use gpui::{prelude::*, *};
 use herdr_client::ConnectTarget;
@@ -162,11 +163,13 @@ impl HerdrWindow {
     pub(crate) fn device_setup_unavailable(&self) -> Option<&'static str> {
         match &self.endpoints[0].connection.target {
             ConnectTarget::Socket(_) => {
-                Some("Device setup is unavailable with an explicit socket.")
+                Some(tr("Device setup is unavailable with an explicit socket."))
             }
             ConnectTarget::Session {
                 development: true, ..
-            } => Some("Device setup is unavailable with a development catalog."),
+            } => Some(tr(
+                "Device setup is unavailable with a development catalog.",
+            )),
             _ => None,
         }
     }
@@ -175,7 +178,7 @@ impl HerdrWindow {
     /// distributions instead; its client has no SSH bridge.
     pub(super) fn ssh_setup_unavailable(&self) -> Option<&'static str> {
         self.device_setup_unavailable()
-            .or_else(|| cfg!(windows).then_some("Saved SSH devices are unavailable on Windows."))
+            .or_else(|| cfg!(windows).then(|| tr("Saved SSH devices are unavailable on Windows.")))
     }
 
     /// Whether the sidebar draws the device footer, per `[sidebar]
@@ -214,8 +217,8 @@ impl HerdrWindow {
             .shortcuts(Command::Settings)
             .next()
             .map_or_else(
-                || "Settings".to_owned(),
-                |shortcut| format!("Settings ({shortcut})"),
+                || tr("Settings").to_owned(),
+                |shortcut| trf("Settings ({})", &[&shortcut]),
             )
             .into();
         let foreground = self.theme.foreground;
@@ -224,7 +227,7 @@ impl HerdrWindow {
             .device_filter
             .as_ref()
             .and_then(|id| self.endpoints.iter().find(|endpoint| &endpoint.id == id))
-            .map_or("All Devices", |endpoint| endpoint.label.as_str());
+            .map_or(tr("All Devices"), |endpoint| endpoint.label.as_str());
         let connected = self.endpoints.iter().any(|endpoint| {
             self.device_visible(&endpoint.id) && endpoint.live.status.is_connected()
         });
@@ -340,7 +343,7 @@ impl HerdrWindow {
                     .cursor_pointer()
                     .tooltip(move |_, cx| {
                         cx.new(|_| SettingsHint {
-                            text: "Sessions".into(),
+                            text: tr("Sessions").into(),
                             foreground,
                             surface,
                         })
@@ -408,11 +411,12 @@ impl HerdrWindow {
             .count();
         let count = self.endpoints.len();
         let mut rows = vec![(
-            "All Devices".to_owned(),
-            format!(
-                "{count} {} · {connected} connected",
-                if count == 1 { "device" } else { "devices" }
-            ),
+            tr("All Devices").to_owned(),
+            if count == 1 {
+                trf("{} device · {} connected", &[&count, &connected])
+            } else {
+                trf("{} devices · {} connected", &[&count, &connected])
+            },
             self.device_filter.is_none(),
             true,
         )];
@@ -428,8 +432,8 @@ impl HerdrWindow {
                 } => format!("{} {machine} · {session}", crate::cloud::name(*provider)),
                 ConnectTarget::Wsl { distro, session } => format!("WSL {distro} · {session}"),
                 ConnectTarget::Socket(path) => path.display().to_string(),
-                ConnectTarget::Session { name, .. } => format!("This device · {name}"),
-                ConnectTarget::Local => "This device".into(),
+                ConnectTarget::Session { name, .. } => trf("This device · {}", &[name]),
+                ConnectTarget::Local => tr("This device").into(),
             };
             (
                 endpoint.label.clone(),
@@ -439,7 +443,7 @@ impl HerdrWindow {
             )
         }));
         rows.push((
-            "Add Device…".into(),
+            tr("Add Device…").into(),
             self.device_setup_unavailable()
                 .unwrap_or_else(|| add_device_offer(self.cloud_offered()))
                 .into(),
@@ -458,7 +462,7 @@ impl HerdrWindow {
                 div()
                     .p(px(8.))
                     .text_color(rgb(self.theme.muted))
-                    .child("DEVICES"),
+                    .child(tr("DEVICES")),
             );
         for (index, (label, detail, checked, enabled)) in rows.into_iter().enumerate() {
             let endpoint = index.checked_sub(1).and_then(|i| self.endpoints.get(i));
@@ -586,7 +590,7 @@ impl HerdrWindow {
                 div()
                     .p(px(8.))
                     .text_color(rgb(self.theme.muted))
-                    .child("ADDING"),
+                    .child(tr("ADDING")),
             );
         }
         for (index, provision) in self.cloud_jobs.iter().enumerate() {

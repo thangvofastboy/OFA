@@ -4,6 +4,7 @@
 //! their refresh time, and add-on (bonus) credits granted to the user and its
 //! workspaces with the earliest expiry. The Warp app's own sign-in is not
 //! read, as CodexBar does not read it either.
+use crate::i18n::{tr, trk};
 
 use crate::{
     Error, Result,
@@ -42,8 +43,10 @@ static META: Meta = Meta::new("warp", "Warp")
     .settings(&[Setting::new(
         "api_key",
         &["WARP_API_KEY", "WARP_TOKEN"],
-        "A Warp API key (wk-…). In Warp open your profile menu, then Settings → Platform → \
+        trk(
+            "A Warp API key (wk-…). In Warp open your profile menu, then Settings → Platform → \
          API Keys, and create one. See https://docs.warp.dev/reference/cli/api-keys.",
+        ),
     )]);
 
 impl Service for Warp {
@@ -128,9 +131,9 @@ pub(crate) fn parse(body: &str) -> Result<Report> {
     let remaining: i64 = grants.iter().map(|grant| grant.remaining()).sum();
     let bonus = (granted > 0 || remaining > 0).then(|| {
         let balance = Balance::new(
-            "Add-on credits",
+            tr("Add-on credits"),
             remaining.max(0) as f64,
-            Unit::Count("credits".into()),
+            Unit::Count(tr("credits").into()),
         );
         if granted > 0 {
             balance.out_of(granted as f64)
@@ -144,9 +147,9 @@ pub(crate) fn parse(body: &str) -> Result<Report> {
         .filter_map(|grant| Some((grant.expires()?, grant.remaining())))
         .min_by_key(|(at, _)| *at);
     let mut facts = vec![(
-        "Monthly credits".to_owned(),
+        tr("Monthly credits").to_owned(),
         if unlimited {
-            "Unlimited".to_owned()
+            tr("Unlimited").to_owned()
         } else {
             format!("{} of {}", group(used), group(limit))
         },
@@ -159,7 +162,7 @@ pub(crate) fn parse(body: &str) -> Result<Report> {
             .sum();
         let date = chrono::DateTime::<chrono::Utc>::from(at).format("%b %-d, %Y");
         facts.push((
-            "Next add-on expiry".to_owned(),
+            tr("Next add-on expiry").to_owned(),
             format!("{} credits on {date}", group(soonest)),
         ));
     }
@@ -167,13 +170,13 @@ pub(crate) fn parse(body: &str) -> Result<Report> {
         Provider(&Warp),
         Account {
             email: None,
-            plan: unlimited.then(|| "Unlimited".to_owned()),
+            plan: unlimited.then(|| tr("Unlimited").to_owned()),
         },
         vec![monthly],
     )
     .with_balances(bonus)
     .with_sections([Section::Facts {
-        title: "Credits".into(),
+        title: tr("Credits").into(),
         facts,
     }]))
 }

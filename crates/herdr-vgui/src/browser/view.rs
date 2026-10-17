@@ -7,6 +7,7 @@ use super::{
     Location, Scope, Store, TabId, WebUrl,
     groups::{GroupId, GroupIds, Layout, Pick, SavedLayout},
 };
+use crate::i18n::tr;
 use crate::{HerdrWindow, NavigationTarget, search_input::SearchInput, window::Flash};
 use gpui::{prelude::*, *};
 use std::collections::{HashMap, HashSet};
@@ -234,18 +235,20 @@ impl HerdrWindow {
         if !super::EMBEDDED {
             match url {
                 Some(url) => cx.open_url(url.as_str()),
-                None => self.show_flash(Flash::warning("Browser tabs need macOS or Windows"), cx),
+                None => {
+                    self.show_flash(Flash::warning(tr("Browser tabs need macOS or Windows")), cx)
+                }
             }
             return;
         }
         let Some((scope, workspace)) = self.browser_key() else {
-            self.show_flash(Flash::warning("Open a workspace first"), cx);
+            self.show_flash(Flash::warning(tr("Open a workspace first")), cx);
             return;
         };
         let location = url.map(|url| Location::Web { url });
         match Store::update(cx, |store| store.open(scope, &workspace, location, None)) {
             Some(id) => self.show_browser_tab(id, window, cx),
-            None => self.show_flash(Flash::warning("Too many browser tabs are open"), cx),
+            None => self.show_flash(Flash::warning(tr("Too many browser tabs are open")), cx),
         }
     }
 
@@ -278,7 +281,7 @@ impl HerdrWindow {
             })
         });
         let Some(id) = opened else {
-            self.show_flash(Flash::warning("Too many browser tabs are open"), cx);
+            self.show_flash(Flash::warning(tr("Too many browser tabs are open")), cx);
             return PageOpened::Full;
         };
         if !self.navigate_endpoint(endpoint, NavigationTarget::Workspace(workspace), cx) {

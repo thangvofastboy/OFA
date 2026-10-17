@@ -9,6 +9,7 @@
 //! Everything CodexBar reads is ported. CodexBar also fetches the latest
 //! completed day's activity separately to fill a history chart; only the
 //! 30-day totals are shown here.
+use crate::i18n::{tr, trk};
 
 use crate::{
     Result,
@@ -36,29 +37,33 @@ static META: Meta = Meta::new("openrouter", "OpenRouter")
         Setting::new(
             "api_key",
             &["OPENROUTER_API_KEY"],
-            "An OpenRouter API key (sk-or-v1-…) from https://openrouter.ai/settings/keys. \
+            trk(
+                "An OpenRouter API key (sk-or-v1-…) from https://openrouter.ai/settings/keys. \
              A Management API key also works and adds the last 30 days of activity.",
+            ),
         ),
         Setting::new(
             "management_api_key",
             &["OPENROUTER_MANAGEMENT_API_KEY"],
-            "Optional Management API key from https://openrouter.ai/settings/management-keys, \
+            trk(
+                "Optional Management API key from https://openrouter.ai/settings/management-keys, \
              used only for the last 30 days of account activity.",
+            ),
         ),
         Setting::new(
             "base_url",
             &["OPENROUTER_API_URL"],
-            "Optional HTTPS API URL for a proxy. Defaults to https://openrouter.ai/api/v1.",
+            trk("Optional HTTPS API URL for a proxy. Defaults to https://openrouter.ai/api/v1."),
         ),
         Setting::new(
             "http_referer",
             &["OPENROUTER_HTTP_REFERER"],
-            "Optional client URL sent as the HTTP-Referer header.",
+            trk("Optional client URL sent as the HTTP-Referer header."),
         ),
         Setting::new(
             "x_title",
             &["OPENROUTER_X_TITLE"],
-            "Optional client title sent as the X-Title header. Defaults to Herdr.",
+            trk("Optional client title sent as the X-Title header. Defaults to Herdr."),
         ),
     ]);
 
@@ -147,7 +152,7 @@ pub(crate) fn parse(
     }
     let balance = credits.as_ref().map(|credits| {
         Balance::new(
-            "Credits",
+            tr("Credits"),
             (credits.total_credits - credits.total_usage).max(0.),
             Unit::Currency("USD".into()),
         )
@@ -165,7 +170,7 @@ pub(crate) fn parse(
     let plan = key
         .as_ref()
         .and_then(|key| key.is_free_tier)
-        .and_then(|free| free.then(|| "Free tier".to_owned()));
+        .and_then(|free| free.then(|| tr("Free tier").to_owned()));
     Ok(Report::new(
         Provider(&Openrouter),
         Account { email: None, plan },
@@ -195,12 +200,12 @@ fn activity_facts(rows: &[Activity]) -> Section {
         .filter(|model| !model.is_empty())
         .collect();
     Section::Facts {
-        title: "Last 30 days".into(),
+        title: tr("Last 30 days").into(),
         facts: vec![
-            ("Spend".into(), usd(spend)),
-            ("Requests".into(), group(requests.round() as i64)),
-            ("Tokens".into(), group(tokens.round() as i64)),
-            ("Models".into(), models.len().to_string()),
+            (tr("Spend").into(), usd(spend)),
+            (tr("Requests").into(), group(requests.round() as i64)),
+            (tr("Tokens").into(), group(tokens.round() as i64)),
+            (tr("Models").into(), models.len().to_string()),
         ],
     }
 }
@@ -265,7 +270,7 @@ impl KeyData {
             Some("daily") => Kind::Daily,
             Some("weekly") => Kind::Weekly,
             Some("monthly") => Kind::Monthly,
-            _ => Kind::Named("API key limit".into()),
+            _ => Kind::Named(tr("API key limit").into()),
         };
         let length = kind.length();
         Some(Window::new(kind, spent / limit * 100., None, length))
@@ -275,30 +280,30 @@ impl KeyData {
         let mut facts = Vec::new();
         match self.limit() {
             Some(limit) => {
-                facts.push(("Spending cap".into(), usd(limit)));
+                facts.push((tr("Spending cap").into(), usd(limit)));
                 if let Some(spent) = self.spent(limit) {
-                    facts.push(("Cap remaining".into(), usd(limit - spent)));
+                    facts.push((tr("Cap remaining").into(), usd(limit - spent)));
                 }
                 if let Some(usage) = self.usage {
-                    facts.push(("Key used".into(), usd(usage)));
+                    facts.push((tr("Key used").into(), usd(usage)));
                 }
             }
-            None => facts.push(("Spending cap".into(), "No limit configured".into())),
+            None => facts.push((tr("Spending cap").into(), tr("No limit configured").into())),
         }
         if let Some(reset) = self.reset() {
-            facts.push(("Reset window".into(), reset.to_owned()));
+            facts.push((tr("Reset window").into(), reset.to_owned()));
         }
         for (label, value) in [
-            ("Today", self.usage_daily),
-            ("This week", self.usage_weekly),
-            ("This month", self.usage_monthly),
+            (tr("Today"), self.usage_daily),
+            (tr("This week"), self.usage_weekly),
+            (tr("This month"), self.usage_monthly),
         ] {
             if let Some(value) = value {
                 facts.push((label.into(), usd(value)));
             }
         }
         Section::Facts {
-            title: "API key".into(),
+            title: tr("API key").into(),
             facts,
         }
     }

@@ -414,8 +414,8 @@ impl HerdrWindow {
 
 fn placeholder(mode: Mode) -> &'static str {
     match mode {
-        Mode::Symbols => "Go to a function, type, or module...",
-        Mode::Files => "Go to a file, or file:line...",
+        Mode::Symbols => crate::i18n::tr("Go to a function, type, or module..."),
+        Mode::Files => crate::i18n::tr("Go to a file, or file:line..."),
     }
 }
 

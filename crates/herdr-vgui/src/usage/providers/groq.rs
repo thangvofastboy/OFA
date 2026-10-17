@@ -8,6 +8,7 @@
 //! organization id from the resulting JWT's claims; the probe can neither
 //! encode a secret nor read inside a JWT, and the bare cookie value cannot be
 //! cut out of a Cookie header.
+use crate::i18n::{tr, trk};
 
 use crate::{
     Error, Result,
@@ -38,14 +39,18 @@ static META: Meta = Meta::new("groq", "Groq")
         Setting::new(
             "api_key",
             &["GROQ_API_KEY"],
-            "A GroqCloud Enterprise API key from https://console.groq.com/keys. Only \
+            trk(
+                "A GroqCloud Enterprise API key from https://console.groq.com/keys. Only \
              Enterprise organizations can read Prometheus metrics.",
+            ),
         ),
         Setting::new(
             "base_url",
             &["GROQ_API_URL"],
-            "Optional HTTPS API base URL for a private gateway. Defaults to \
+            trk(
+                "Optional HTTPS API base URL for a private gateway. Defaults to \
              https://api.groq.com/v1.",
+            ),
         ),
     ]);
 
@@ -125,27 +130,27 @@ fn report([requests, tokens_in, tokens_out, cache]: [f64; 4]) -> Report {
         format!("{value:.digits$}")
     };
     let mut facts = vec![
-        ("Requests / min".to_owned(), per_minute(requests)),
+        (tr("Requests / min").to_owned(), per_minute(requests)),
         (
-            "Tokens / min".to_owned(),
+            tr("Tokens / min").to_owned(),
             per_minute(tokens_in + tokens_out),
         ),
     ];
     if cache > 0. {
-        facts.push(("Cache hits / min".to_owned(), per_minute(cache)));
+        facts.push((tr("Cache hits / min").to_owned(), per_minute(cache)));
     }
     Report::new(Provider(&Groq), metrics_account(), Vec::new()).with_sections([Section::Facts {
-        title: "Last 5 minutes".into(),
+        title: tr("Last 5 minutes").into(),
         facts,
     }])
 }
 
 fn enterprise_only() -> Report {
     Report::new(Provider(&Groq), metrics_account(), Vec::new()).with_sections([Section::Facts {
-        title: "Metrics".into(),
+        title: tr("Metrics").into(),
         facts: vec![(
-            "Unavailable".into(),
-            "Prometheus metrics need a GroqCloud Enterprise key".into(),
+            tr("Unavailable").into(),
+            tr("Prometheus metrics need a GroqCloud Enterprise key").into(),
         )],
     }])
 }
@@ -153,7 +158,7 @@ fn enterprise_only() -> Report {
 fn metrics_account() -> Account {
     Account {
         email: None,
-        plan: Some("Prometheus metrics".into()),
+        plan: Some(tr("Prometheus metrics").into()),
     }
 }
 

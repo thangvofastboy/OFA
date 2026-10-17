@@ -1,6 +1,7 @@
 //! The Boat tab of Settings > Cloud devices. Account fields save to `[boat]`;
 //! its API key saves to the credential store. API reads and removals stay off
 //! the UI thread, and creation jobs belong to the main window.
+use crate::i18n::tr;
 
 use super::{
     super::{Section, SettingsWindow},
@@ -376,14 +377,14 @@ impl SettingsWindow {
             .control_card("Boat")
             .debug_selector(|| "cloud-boat-card".into())
             .child(self.control_note(
-                "Create Boat sandboxes and use them as devices. Herdr authorizes a GUI-owned SSH key and pins each machine's host key from Boat's authenticated API.",
+                tr("Create Boat sandboxes and use them as devices. Herdr authorizes a GUI-owned SSH key and pins each machine's host key from Boat's authenticated API."),
             ))
             .child(div().min_w_0().child(status));
         for (index, (label, _)) in FIELDS.iter().enumerate() {
             account = account.child(self.cloud_field(label, card.fields[index].clone().into()));
             if index == 0 {
                 account = account
-                    .child(self.cloud_field("API key", card.key.clone().into()))
+                    .child(self.cloud_field(tr("API key"), card.key.clone().into()))
                     .child(
                         div()
                             .flex()
@@ -394,23 +395,27 @@ impl SettingsWindow {
                             .child(self.control_note(key_note))
                             .when(key == Some(Key::Saved), |row| {
                                 row.child(
-                                    self.cloud_button("cloud-boat-forget-key", "Forget key", ready)
-                                        .when(ready, |button| {
-                                            button.on_click(cx.listener(|this, _, _, cx| {
-                                                this.forget_boat_key(cx)
-                                            }))
-                                        }),
+                                    self.cloud_button(
+                                        "cloud-boat-forget-key",
+                                        tr("Forget key"),
+                                        ready,
+                                    )
+                                    .when(ready, |button| {
+                                        button.on_click(
+                                            cx.listener(|this, _, _, cx| this.forget_boat_key(cx)),
+                                        )
+                                    }),
                                 )
                             }),
                     );
             }
         }
         account = account.child(self.control_note(
-            "Use never to disable auto-stop: billing continues until you stop the sandbox in Boat. A number sets a fixed deadline, even during SSH work (trials require 1–7200 seconds). Applies on create and resume. For a running device, save then use Finish setup to extend from now or disable auto-stop.",
+            tr("Use never to disable auto-stop: billing continues until you stop the sandbox in Boat. A number sets a fixed deadline, even during SSH work (trials require 1–7200 seconds). Applies on create and resume. For a running device, save then use Finish setup to extend from now or disable auto-stop."),
         ));
         account = account.child(
             div().flex().justify_end().child(
-                self.cloud_button("cloud-boat-save", "Save", ready)
+                self.cloud_button("cloud-boat-save", tr("Save"), ready)
                     .debug_selector(|| "cloud-boat-save".into())
                     .when(ready, |button| {
                         button.on_click(cx.listener(|this, _, _, cx| this.save_boat(cx)))
@@ -437,15 +442,15 @@ impl SettingsWindow {
             "Create sandbox"
         };
         let mut sandboxes = self
-            .control_card("New sandbox")
+            .control_card(tr("New sandbox"))
             .debug_selector(|| "cloud-boat-new".into())
             .child(self.control_note(
-                "Creates a sandbox with a generated name. Its device is saved before setup so an interruption can be retried without creating another sandbox.",
+                tr("Creates a sandbox with a generated name. Its device is saved before setup so an interruption can be retried without creating another sandbox."),
             ))
             .child(
                 self.control_switch(
                     "cloud-boat-install",
-                    "Install Herdr in it when missing",
+                    tr("Install Herdr in it when missing"),
                     card.install,
                     ready,
                 )
@@ -491,20 +496,20 @@ impl SettingsWindow {
                 };
                 sandboxes = sandboxes
                     .when(card.confirm_forget, |card| card.child(self.control_note(
-                        "Check the Boat dashboard first: the original sandbox may exist and still be billed. Forgetting only removes this local request. Creating again can create a second sandbox.",
+                        tr("Check the Boat dashboard first: the original sandbox may exist and still be billed. Forgetting only removes this local request. Creating again can create a second sandbox."),
                     )))
                     .child(self.cloud_button("cloud-boat-forget-pending", forget_label, enabled)
                         .when(enabled, |button| button.on_click(cx.listener(|this, _, _, cx| this.forget_boat_pending(cx)))));
             }
         }
         let mut devices = self
-            .control_card("Boat devices")
+            .control_card(tr("Boat devices"))
             .debug_selector(|| "cloud-boat-devices".into())
             .child(self.control_note(
-                "Finish setup reuses the sandbox and applies Auto-stop after from now, extending a timed deadline or disabling it. The installation switch above also applies here.",
+                tr("Finish setup reuses the sandbox and applies Auto-stop after from now, extending a timed deadline or disabling it. The installation switch above also applies here."),
             ));
         if card.devices().is_empty() {
-            devices = devices.child(self.control_note("None yet."));
+            devices = devices.child(self.control_note(tr("None yet.")));
         }
         for (index, device) in card.devices().iter().enumerate() {
             let saved = device.clone();

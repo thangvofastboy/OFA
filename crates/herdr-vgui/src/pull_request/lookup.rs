@@ -4,6 +4,7 @@
 
 use super::{Input, Origin, Origins, PullRequest, batch::Batch, batch::fetch_batch};
 use crate::github::Tokens;
+use crate::i18n::tr;
 use std::{
     sync::{
         Arc,
@@ -99,9 +100,9 @@ impl Prefetch {
                     self.busy = false;
                     self.waiting = None;
                     self.worker = None;
-                    return Some(Finished::Failed(
+                    return Some(Finished::Failed(tr(
                         "PR worker stopped; retrying automatically.",
-                    ));
+                    )));
                 }
                 Err(mpsc::TryRecvError::Empty) => {}
             }
@@ -130,7 +131,7 @@ impl Prefetch {
                         }
                     }) {
                     Ok(_) => self.worker = Some(Worker { requests, results }),
-                    Err(_) => return Some(Finished::Failed("Could not start PR worker.")),
+                    Err(_) => return Some(Finished::Failed(tr("Could not start PR worker."))),
                 }
             }
             if let Some(worker) = &self.worker {

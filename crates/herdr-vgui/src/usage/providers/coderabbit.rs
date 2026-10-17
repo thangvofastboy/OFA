@@ -5,6 +5,7 @@
 //! denominator, so it shows the review count rather than a percentage. The
 //! CLI owns its credentials; nothing else is read. Self-hosted logins are not
 //! supported by the upstream command.
+use crate::i18n::{tr, trk};
 
 use crate::{
     Error, Result,
@@ -29,8 +30,10 @@ static META: Meta = Meta::new("coderabbit", "CodeRabbit")
     .settings(&[Setting::new(
         "cli_path",
         &["CODERABBIT_CLI_PATH"],
-        "The path of the coderabbit executable on the probed host, when it is not on the \
+        trk(
+            "The path of the coderabbit executable on the probed host, when it is not on the \
          usual PATH (~/.local/bin, Homebrew). Sign in once with `coderabbit auth login`.",
+        ),
     )]);
 
 impl Service for Coderabbit {
@@ -77,10 +80,10 @@ pub(crate) fn parse(text: &str) -> Option<Report> {
     }
     let mut facts = Vec::new();
     let named = [
-        ("Organization", fields.get("organization")),
-        ("User", fields.get("user")),
-        ("Usage billing", billing.as_ref()),
-        ("Period resets", resets.as_ref()),
+        (tr("Organization"), fields.get("organization")),
+        (tr("User"), fields.get("user")),
+        (tr("Usage billing"), billing.as_ref()),
+        (tr("Period resets"), resets.as_ref()),
     ];
     for (label, value) in named {
         if let Some(value) = value {
@@ -95,13 +98,13 @@ pub(crate) fn parse(text: &str) -> Option<Report> {
         Report::new(Provider(&Coderabbit), account, Vec::new())
             .with_balances(reviews.map(|reviews| {
                 Balance::new(
-                    "Your reviews this period",
+                    tr("Your reviews this period"),
                     reviews as f64,
-                    Unit::Count("reviews".into()),
+                    Unit::Count(tr("reviews").into()),
                 )
             }))
             .with_sections((!facts.is_empty()).then(|| Section::Facts {
-                title: "Billing period".into(),
+                title: tr("Billing period").into(),
                 facts,
             })),
     )

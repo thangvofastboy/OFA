@@ -1,5 +1,9 @@
 //! Daemon-host integration management. No native credentials or local file writes.
-use crate::{HerdrWindow, connection::IntegrationInbox};
+use crate::{
+    HerdrWindow,
+    connection::IntegrationInbox,
+    i18n::{tr, trf},
+};
 use gpui::{prelude::*, *};
 use herdr_client::Method;
 use serde_json::Value;
@@ -261,7 +265,7 @@ impl HerdrWindow {
                 .any(|row| row.target == target && row.available)
         {
             self.integrations.error =
-                Some("The host or integration list changed. Refresh before installing.".into());
+                Some(tr("The host or integration list changed. Refresh before installing.").into());
             cx.notify();
             return;
         }
@@ -293,7 +297,7 @@ impl HerdrWindow {
             self.integrations.scope = None;
             self.integrations.rows.clear();
             self.integrations.messages.clear();
-            self.integrations.error = Some("The selected daemon changed or disconnected. Refresh to load integrations. An already queued install may have completed on the previous host.".into());
+            self.integrations.error = Some(tr("The selected daemon changed or disconnected. Refresh to load integrations. An already queued install may have completed on the previous host.").into());
             cx.notify();
             return;
         }
@@ -341,14 +345,14 @@ impl HerdrWindow {
                     .get(self.selected_endpoint)
                     .map(|endpoint| endpoint.label.as_str())
             })
-            .unwrap_or("No selected host");
+            .unwrap_or(tr("No selected host"));
         let can_install = !state.busy
             && current.is_some_and(|scope| scope.inbox.try_lock().is_ok_and(|inbox| inbox.install));
         let epoch = self.selection_epoch;
         let mut body = div().id("integrations-body").min_h_0().overflow_y_scroll()
             .track_scroll(&state.scroll).p(px(16.))
-            .child(div().font_weight(FontWeight::SEMIBOLD).child(crate::sidebar::label_text(&format!("Daemon host: {host}"))))
-            .child(div().mt(px(8.)).text_color(rgb(theme.subtext())).child("Install updates agent configuration on this daemon's host, not necessarily this computer. No integrations are installed automatically."));
+            .child(div().font_weight(FontWeight::SEMIBOLD).child(crate::sidebar::label_text(&trf("Daemon host: {}", &[&host]))))
+            .child(div().mt(px(8.)).text_color(rgb(theme.subtext())).child(tr("Install updates agent configuration on this daemon's host, not necessarily this computer. No integrations are installed automatically.")));
         if let Some(error) = &state.error {
             body = body.child(
                 div()
@@ -358,14 +362,18 @@ impl HerdrWindow {
             );
         }
         if state.busy {
-            body = body.child(div().mt(px(12.)).child("Working on the selected daemon..."));
+            body = body.child(
+                div()
+                    .mt(px(12.))
+                    .child(tr("Working on the selected daemon...")),
+            );
         } else {
             body = body.child(
                 div()
                     .id("integrations-refresh")
                     .mt(px(12.))
                     .cursor_pointer()
-                    .child("Refresh integrations")
+                    .child(tr("Refresh integrations"))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         if this.selection_epoch == epoch {
                             this.load_integrations(cx);
@@ -378,7 +386,7 @@ impl HerdrWindow {
                 body = body.child(
                     div()
                         .mt(px(12.))
-                        .child("No integrations reported by this daemon."),
+                        .child(tr("No integrations reported by this daemon.")),
                 );
             }
             let rows: Vec<_> = state
@@ -387,13 +395,13 @@ impl HerdrWindow {
                 .filter(|row| row.matches(&query))
                 .collect();
             if rows.is_empty() && !state.rows.is_empty() {
-                body = body.child(div().mt(px(12.)).child("No matching integrations."));
+                body = body.child(div().mt(px(12.)).child(tr("No matching integrations.")));
             }
             for row in rows {
                 let status = match row.state {
-                    State::NotInstalled => "Not installed",
-                    State::Current => "Current",
-                    State::Outdated => "Outdated",
+                    State::NotInstalled => tr("Not installed"),
+                    State::Current => tr("Current"),
+                    State::Outdated => tr("Outdated"),
                 };
                 let mut item = div()
                     .py(px(12.))
@@ -413,7 +421,7 @@ impl HerdrWindow {
                     item = item.child(
                         div()
                             .text_color(rgb(theme.muted))
-                            .child("Agent not available on this host"),
+                            .child(tr("Agent not available on this host")),
                     );
                 } else if can_install {
                     let target = row.target.clone();
@@ -424,9 +432,9 @@ impl HerdrWindow {
                             .mt(px(6.))
                             .cursor_pointer()
                             .child(if row.state == State::NotInstalled {
-                                "Install"
+                                tr("Install")
                             } else {
-                                "Reinstall"
+                                tr("Reinstall")
                             })
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 if this.integration_scope_current(&scope) {
@@ -438,7 +446,7 @@ impl HerdrWindow {
                     item = item.child(
                         div()
                             .text_color(rgb(theme.muted))
-                            .child("Installation not supported by this daemon"),
+                            .child(tr("Installation not supported by this daemon")),
                     );
                 }
                 body = body.child(item);

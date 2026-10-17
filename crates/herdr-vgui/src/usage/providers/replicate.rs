@@ -6,6 +6,7 @@
 //! website session and cannot read billing, so none is read, as in CodexBar.
 //! CodexBar's cookie cache and retrying of several browser sessions are not
 //! ported: the first matching session is used.
+use crate::i18n::{tr, trk};
 
 use crate::{
     Error, Result,
@@ -28,10 +29,12 @@ static META: Meta = Meta::new("replicate", "Replicate")
     .settings(&[Setting::new(
         "cookie",
         &[],
-        "Sign in at https://replicate.com/account/billing, open Developer Tools > \
+        trk(
+            "Sign in at https://replicate.com/account/billing, open Developer Tools > \
          Application > Cookies > https://replicate.com, and copy sessionid (and csrftoken \
          when present) as one \"sessionid=value; csrftoken=value\" header. An API token \
          does not work here.",
+        ),
     )]);
 
 impl Service for Replicate {
@@ -179,12 +182,12 @@ pub(crate) fn parse(
         .as_deref()
         .and_then(money);
     let usd = || Unit::Currency("USD".into());
-    let mut balances = vec![Balance::new("Spent this month", spent, usd())];
+    let mut balances = vec![Balance::new(tr("Spent this month"), spent, usd())];
     if let Some(balance) = balance {
-        balances.push(Balance::new("Credit balance", balance, usd()));
+        balances.push(Balance::new(tr("Credit balance"), balance, usd()));
     }
     let account = Section::Facts {
-        title: "Account".into(),
+        title: tr("Account").into(),
         facts: vec![(
             if owner.organization {
                 "Organization"

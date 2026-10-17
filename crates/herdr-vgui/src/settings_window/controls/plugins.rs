@@ -5,6 +5,7 @@ use crate::{
     config::{SidebarScope, Theme, mix},
     fonts::StyledFont,
     herdr_settings::Edit,
+    i18n::{tr, trf, trk},
     plugin_values::{
         HostReport, PreviewPart, PreviewRole, PreviewSource, SidebarValue, preview_agent,
         preview_space, sidebar_values,
@@ -16,12 +17,16 @@ use crate::{
 #[allow(clippy::unwrap_used)]
 mod tests;
 
-const CONFIG_NOTE: &str = "A shown value becomes its own row in [ui.sidebar] of your Herdr \
-config, so the terminal app shows it too.";
+const CONFIG_NOTE: &str = trk(
+    "A shown value becomes its own row in [ui.sidebar] of your Herdr \
+config, so the terminal app shows it too.",
+);
 
 /// What Herdr's endpoint cannot do yet, so the section never implies otherwise.
-const LIMITS: &str = "Herdr doesn't yet let this app list, enable, or disable plugins or read \
-their logs; use `herdr plugin` on the host. Nothing is installed from here.";
+const LIMITS: &str = trk(
+    "Herdr doesn't yet let this app list, enable, or disable plugins or read \
+their logs; use `herdr plugin` on the host. Nothing is installed from here.",
+);
 
 const STATUS: &str = "state_text";
 
@@ -37,7 +42,7 @@ impl Plugins {
     pub(in crate::settings_window) fn new(cx: &mut Context<SettingsWindow>) -> Self {
         let search = cx.new(SearchInput::new);
         search.update(cx, |input, cx| {
-            input.set_placeholder("Search plugin values...", cx)
+            input.set_placeholder(tr("Search plugin values..."), cx)
         });
         let changed = cx.subscribe(&search, |this, _, _: &Changed, cx| {
             this.body_scroll.set_offset(Point::default());
@@ -60,8 +65,8 @@ impl Plugins {
 
 fn scope_label(scope: SidebarScope) -> &'static str {
     match scope {
-        SidebarScope::Agents => "Agents",
-        SidebarScope::Spaces => "Workspaces",
+        SidebarScope::Agents => tr("Agents"),
+        SidebarScope::Spaces => tr("Workspaces"),
     }
 }
 
@@ -72,7 +77,7 @@ fn detail(value: &SidebarValue) -> String {
             scope_label(value.scope),
             value.hosts.join(", ")
         ),
-        None => format!("{} \u{b7} not reported", scope_label(value.scope)),
+        None => trf("{} \u{b7} not reported", &[&scope_label(value.scope)]),
     }
 }
 
@@ -91,13 +96,13 @@ impl SettingsWindow {
             ))
             .child(self.plugins.search.clone());
         let Some(source) = self.source.upgrade() else {
-            return body.child(self.control_note(
+            return body.child(self.control_note(tr(
                 "Open a session window to see what your plugins report. Local preferences remain available.",
-            ));
+            )));
         };
         let reports = source.read(cx).plugin_reports();
         body.child(self.render_sidebar_values(&reports, &query, cx))
-            .child(self.control_note(LIMITS))
+            .child(self.control_note(tr(LIMITS)))
     }
 
     fn render_sidebar_values(
@@ -113,13 +118,13 @@ impl SettingsWindow {
             .iter()
             .find_map(|report| report.label_sample.as_deref());
         let mut card = self
-            .control_card("Sidebar values")
-            .child(self.control_note(CONFIG_NOTE));
+            .control_card(tr("Sidebar values"))
+            .child(self.control_note(tr(CONFIG_NOTE)));
         if !ready {
             card = card.child(self.control_note(if !cfg!(unix) {
-                "Shared Herdr settings are read-only on this platform."
+                tr("Shared Herdr settings are read-only on this platform.")
             } else {
-                "Shared settings are unavailable. Reload to retry."
+                tr("Shared settings are unavailable. Reload to retry.")
             }));
         }
         card = card.child(self.rows_mode(cx));
@@ -134,17 +139,21 @@ impl SettingsWindow {
             .flex_shrink(1.)
             .flex_basis(px(240.))
             .min_w_0();
-        if query.is_empty() || "status labels".contains(query) {
+        if query.is_empty()
+            || "status labels".contains(query)
+            || tr("Status labels").to_lowercase().contains(query)
+        {
             let labelled: usize = reports.iter().map(|report| report.labelled_agents).sum();
             let detail = match label_sample {
-                Some(sample) => format!(
-                    "Agents \u{b7} {labelled} name their own status, such as \u{201c}{sample}\u{201d}"
+                Some(sample) => trf(
+                    "Agents \u{b7} {} name their own status, such as \u{201c}{}\u{201d}",
+                    &[&labelled, &sample],
                 ),
-                None => "Agents".to_owned(),
+                None => tr("Agents").to_owned(),
             };
             let title = div()
                 .font_weight(FontWeight::SEMIBOLD)
-                .child("Status labels");
+                .child(tr("Status labels"));
             list = list.child(self.value_switch(
                 SidebarScope::Agents,
                 STATUS,
@@ -175,9 +184,9 @@ impl SettingsWindow {
         }
         if matched == 0 {
             list = list.child(self.control_note(if values.is_empty() {
-                "No plugin or hook reports custom values on a connected host yet."
+                tr("No plugin or hook reports custom values on a connected host yet.")
             } else {
-                "No matching values."
+                tr("No matching values.")
             }));
         }
         let source = PreviewSource {
@@ -269,13 +278,13 @@ impl SettingsWindow {
                 .flex()
                 .flex_col()
                 .gap(px(4.))
-                .child(self.control_note(
+                .child(self.control_note(tr(
                     "This app draws its own sidebar rows ([usage] inline = false), so these switches only change the terminal app.",
-                ))
+                )))
                 .child(
                     self.control_switch(
                         "plugin-use-herdr-rows",
-                        "Use Herdr's sidebar rows in this app",
+                        tr("Use Herdr's sidebar rows in this app"),
                         false,
                         true,
                     )
@@ -291,9 +300,9 @@ impl SettingsWindow {
         if layout.agents == crate::config::AgentLayout::default()
             && layout.spaces == crate::config::SpaceLayout::default()
         {
-            return div().debug_selector(|| "plugin-rows-default".into()).child(self.control_note(
+            return div().debug_selector(|| "plugin-rows-default".into()).child(self.control_note(tr(
                 "The sidebar uses this app's own rows while Herdr's are the defaults. Showing a value switches it to Herdr's configured rows, in your row style; the preview shows how they look.",
-            ));
+            )));
         }
         div()
     }
@@ -331,7 +340,7 @@ impl SettingsWindow {
             .border_color(rgb(theme.active))
             .text_font(font)
             .text_size(px(font.size))
-            .child(div().text_color(rgb(theme.muted)).child("Preview"))
+            .child(div().text_color(rgb(theme.muted)).child(tr("Preview")))
             .child(block(preview_space(&layout.spaces, source), false))
             .child(block(preview_agent(&layout.agents, source), true))
     }

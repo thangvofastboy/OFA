@@ -3,6 +3,7 @@
 //! clicking an agent shows its pane.
 
 use super::{Device, Link, view::Look};
+use crate::i18n::{tr, trf, trk};
 use crate::{
     HerdrWindow,
     browser::{Slot, TabId},
@@ -15,11 +16,11 @@ use std::collections::HashSet;
 const DEVICE_MIN: f32 = 180.;
 /// Every column but the device's, which takes the rest.
 const COLUMNS: [(&str, f32); 6] = [
-    ("Agents", 230.),
+    (trk("Agents"), 230.),
     ("CPU", 84.),
-    ("Memory", 84.),
-    ("Disk free", 96.),
-    ("Uptime", 76.),
+    (trk("Memory"), 84.),
+    (trk("Disk free"), 96.),
+    (trk("Uptime"), 76.),
     ("", 12.),
 ];
 const METER_WIDTH: f32 = 64.;
@@ -79,10 +80,10 @@ pub(super) fn devices(
     cx: &mut Context<HerdrWindow>,
 ) -> Div {
     let theme = look.theme;
-    let label = |index: usize| COLUMNS[index].0.into_any_element();
+    let label = |index: usize| tr(COLUMNS[index].0).into_any_element();
     let header = cells(
-        "Device",
-        COLUMNS[0].0,
+        tr("Device"),
+        tr(COLUMNS[0].0),
         [label(1), label(2), label(3), label(4), label(5)],
         slot.selector("devices-load-header"),
     )
@@ -178,7 +179,7 @@ pub(super) fn devices(
                 div()
                     .p_4()
                     .text_color(rgb(theme.muted))
-                    .child("No device, agent or workspace matches the search."),
+                    .child(tr("No device, agent or workspace matches the search.")),
             )
         })
 }
@@ -202,8 +203,8 @@ fn agent_list(look: &Look, device: &Device, slot: Slot, cx: &mut Context<HerdrWi
                 .pt_2()
                 .text_color(rgb(theme.muted))
                 .child(match device.link {
-                    Link::Online => "No agents on this device.",
-                    _ => "Not connected, so its agents are unknown.",
+                    Link::Online => tr("No agents on this device."),
+                    _ => tr("Not connected, so its agents are unknown."),
                 }),
         );
     }
@@ -253,7 +254,7 @@ fn agent_list(look: &Look, device: &Device, slot: Slot, cx: &mut Context<HerdrWi
                     .flex_none()
                     .text_size(look.small())
                     .text_color(rgb(look.status(agent.status)))
-                    .child(crate::sidebar::status_text(agent.status)),
+                    .child(tr(crate::sidebar::status_text(agent.status))),
             )
             .on_click(cx.listener(move |this, _, window, cx| {
                 // Read before navigating, which may switch devices.
@@ -300,11 +301,11 @@ fn agents(look: &Look, device: &Device) -> Div {
     let theme = look.theme;
     let tally = device.tally;
     let text = match device.link {
-        Link::Offline => "Offline".to_owned(),
-        Link::Connecting => "Connecting".to_owned(),
-        Link::Disabled => "Disabled".to_owned(),
-        Link::Online if tally.total() == 0 => "No agents".to_owned(),
-        Link::Online => format!("{}/{} working", tally.working, tally.total()),
+        Link::Offline => tr("Offline").to_owned(),
+        Link::Connecting => tr("Connecting").to_owned(),
+        Link::Disabled => tr("Disabled").to_owned(),
+        Link::Online if tally.total() == 0 => tr("No agents").to_owned(),
+        Link::Online => trf("{}/{} working", &[&tally.working, &tally.total()]),
     };
     let blocked = look.status(AgentStatus::Blocked);
     div()
@@ -330,7 +331,7 @@ fn agents(look: &Look, device: &Device) -> Div {
                     .bg(rgb(crate::config::mix(theme.background, blocked, 18)))
                     .text_color(rgb(blocked))
                     .text_size(look.small())
-                    .child(format!("{} blocked", tally.blocked)),
+                    .child(trf("{} blocked", &[&tally.blocked])),
             )
         })
 }

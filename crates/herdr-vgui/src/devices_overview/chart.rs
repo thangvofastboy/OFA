@@ -8,6 +8,7 @@ use super::{
     history::{Counts, History, STEPS},
     view::Look,
 };
+use crate::i18n::{tr, trf};
 use crate::{
     HerdrWindow,
     browser::{Slot, TabId},
@@ -89,13 +90,13 @@ pub(super) fn activity(
             div()
                 .text_size(look.small())
                 .text_color(rgb(theme.subtext()))
-                .child("working now"),
+                .child(tr("working now")),
         )
         .child(
             div()
                 .text_size(look.small())
                 .text_color(rgb(theme.muted))
-                .child(format!("peak {peak} in 2 h")),
+                .child(trf("peak {} in 2 h", &[&peak])),
         );
     let toggle = div()
         .id(SharedString::from(slot.selector("devices-lanes-toggle")))
@@ -111,9 +112,9 @@ pub(super) fn activity(
         .text_color(rgb(theme.subtext()))
         .hover(|style| style.bg(rgb(theme.active)))
         .child(if lanes {
-            "Hide devices"
+            tr("Hide devices")
         } else {
-            "View all devices"
+            tr("View all devices")
         })
         .child(
             svg()
@@ -134,7 +135,7 @@ pub(super) fn activity(
     let axis = div()
         .flex()
         .justify_between()
-        .children(["2 h ago", "1 h ago", "now"].map(|label| look.mono(label)));
+        .children([tr("2 h ago"), tr("1 h ago"), tr("now")].map(|label| look.mono(label)));
     look.panel()
         .debug_selector(move || slot.selector("devices-activity"))
         .p_3()
@@ -150,9 +151,9 @@ pub(super) fn activity(
                 .child(
                     div()
                         .font_weight(FontWeight::SEMIBOLD)
-                        .child("Agent activity"),
+                        .child(tr("Agent activity")),
                 )
-                .child(look.mono("last 2 h"))
+                .child(look.mono(tr("last 2 h")))
                 .child(div().flex_1())
                 .child(look.legend()),
         )

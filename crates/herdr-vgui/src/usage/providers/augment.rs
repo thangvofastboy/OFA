@@ -10,6 +10,7 @@
 //! `/api/auth/session` and re-imports browser cookies before they expire,
 //! and its cached copy of the last working cookies. Here an expired cookie
 //! shows as rejected until the browser session is refreshed.
+use crate::i18n::{tr, trf, trk};
 
 use crate::{
     Error, Result,
@@ -33,11 +34,13 @@ static META: Meta = Meta::new("augment", "Augment")
     .settings(&[Setting::new(
         "cookie",
         &[],
-        "Your app.augmentcode.com browser session, used when the Auggie CLI is not signed \
+        trk(
+            "Your app.augmentcode.com browser session, used when the Auggie CLI is not signed \
          in. Sign in at https://app.augmentcode.com, open Developer Tools → Application → \
          Cookies → https://app.augmentcode.com, and copy the session cookies (such as \
          `_session`, `session`, `web_rpc_proxy_session`, or `auth0`), pasted as one \
          header: \"name=value; name2=value2\".",
+        ),
     )]);
 
 impl Service for Augment {
@@ -180,7 +183,7 @@ pub(crate) fn parse_cli(output: &str) -> Result<Report> {
         limit: Some(limit),
         cycle_end,
         plan: plan.or_else(|| {
-            monthly.map(|monthly| format!("{} credits/month", group(monthly.round() as i64)))
+            monthly.map(|monthly| trf("{} credits/month", &[&group(monthly.round() as i64)]))
         }),
     };
     Ok(usage.report(None))
@@ -208,7 +211,12 @@ impl Usage {
             let remaining = self
                 .remaining
                 .unwrap_or_else(|| (limit - self.used.unwrap_or(0.)).max(0.));
-            Balance::new("Credits left", remaining, Unit::Count("credits".into())).out_of(limit)
+            Balance::new(
+                tr("Credits left"),
+                remaining,
+                Unit::Count(tr("credits").into()),
+            )
+            .out_of(limit)
         });
         Report::new(
             Provider(&Augment),

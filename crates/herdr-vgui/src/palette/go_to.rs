@@ -3,6 +3,7 @@
 //! destination still exists.
 
 use super::{Action, Entry, Source, frecency, projects};
+use crate::i18n::{tr, trk};
 use crate::{Error, NavigationTarget, Result};
 use gpui::SharedString;
 use herdr_client::protocol::{AgentStatus, ClientShellSnapshot};
@@ -40,10 +41,10 @@ pub(super) fn destination_exists(
 
 pub(super) fn status_badge(status: AgentStatus) -> &'static str {
     match status {
-        AgentStatus::Blocked => "blocked",
-        AgentStatus::Done => "done",
-        AgentStatus::Working => "working",
-        AgentStatus::Idle => "idle",
+        AgentStatus::Blocked => trk("blocked"),
+        AgentStatus::Done => trk("done"),
+        AgentStatus::Working => trk("working"),
+        AgentStatus::Idle => trk("idle"),
         AgentStatus::Unknown => "",
     }
 }
@@ -78,7 +79,7 @@ pub(super) fn go_to_entries(
         let mut entry = Entry::new(
             workspace.label.clone(),
             detail,
-            "Workspace",
+            tr("Workspace"),
             go(NavigationTarget::Workspace(workspace.workspace_id.clone())),
             None,
         );
@@ -109,7 +110,7 @@ pub(super) fn go_to_entries(
                 let mut entry = Entry::new(
                     tab.label.clone(),
                     detail,
-                    "Tab",
+                    tr("Tab"),
                     go(NavigationTarget::Tab(tab.tab_id.clone())),
                     Some(workspace_row),
                 );
@@ -139,7 +140,7 @@ pub(super) fn go_to_entries(
                         .as_deref()
                         .map(str::trim)
                         .filter(|label| !label.is_empty())
-                        .unwrap_or("Terminal"),
+                        .unwrap_or(tr("Terminal")),
                 };
                 let path = pane.foreground_cwd.as_deref().or(pane.cwd.as_deref());
                 let detail = [host, Some(workspace.label.as_str()), tab, path]
@@ -165,8 +166,8 @@ pub(super) fn go_to_entries(
                 let mut entry = Entry::with_keywords(
                     name.to_owned(),
                     detail,
-                    agent.map_or(SharedString::new_static("Terminal"), |agent| {
-                        crate::sidebar::state_label(agent, status_badge(agent.agent_status))
+                    agent.map_or(SharedString::new_static(tr("Terminal")), |agent| {
+                        crate::sidebar::state_label(agent, tr(status_badge(agent.agent_status)))
                             .into_owned()
                             .into()
                     }),
@@ -223,7 +224,7 @@ pub(super) fn note_entries(
             entries.push(Entry::with_keywords(
                 workspace.label.clone(),
                 detail,
-                "Note",
+                tr("Note"),
                 Action::Note {
                     endpoint: checkout.endpoint.clone(),
                     boot: snapshot.boot_id.clone(),

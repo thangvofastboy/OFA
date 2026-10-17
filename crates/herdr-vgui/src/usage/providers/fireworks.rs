@@ -7,6 +7,7 @@
 //! accounts the key can see when there is exactly one. CodexBar saves a
 //! discovered slug back to its config; this port rediscovers it each time
 //! instead, since it never writes the config.
+use crate::i18n::{tr, trk};
 
 use crate::{
     Error, Result,
@@ -32,15 +33,19 @@ static META: Meta = Meta::new("fireworks", "Fireworks")
         Setting::new(
             "api_key",
             &["FIREWORKS_API_KEY", "FIREWORKS_KEY"],
-            "A Fireworks API key from https://app.fireworks.ai/settings/users/api-keys. \
+            trk(
+                "A Fireworks API key from https://app.fireworks.ai/settings/users/api-keys. \
              It reads the account's billing summary.",
+            ),
         ),
         Setting::new(
             "account_slug",
             &["FIREWORKS_ACCOUNT_SLUG"],
-            "The Fireworks account id, needed only when the API key can see several \
+            trk(
+                "The Fireworks account id, needed only when the API key can see several \
              accounts. Find it in the account switcher on https://app.fireworks.ai or \
              with `firectl whoami`.",
+            ),
         ),
     ]);
 
@@ -173,22 +178,22 @@ pub(crate) fn parse(body: &str, slug: &str) -> Result<Report> {
         }
     }
     let account = Section::Facts {
-        title: "Account".into(),
-        facts: vec![("Slug".into(), slug.to_owned())],
+        title: tr("Account").into(),
+        facts: vec![(tr("Slug").into(), slug.to_owned())],
     };
     let report = Report::new(Provider(&Fireworks), Account::default(), Vec::new());
     Ok(match currency {
         Some(code) => report
             .with_balances([Balance::new(
-                "Spend, last 30 days",
+                tr("Spend, last 30 days"),
                 total,
                 Unit::Currency(code),
             )])
             .with_sections([account]),
         None => report.with_sections([
             Section::Facts {
-                title: "Spend, last 30 days".into(),
-                facts: vec![("Rated spend".into(), "None".into())],
+                title: tr("Spend, last 30 days").into(),
+                facts: vec![(tr("Rated spend").into(), tr("None").into())],
             },
             account,
         ]),

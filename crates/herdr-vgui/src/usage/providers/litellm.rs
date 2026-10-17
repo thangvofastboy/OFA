@@ -4,6 +4,7 @@
 //! `/team/info`, falling back to the self-scoped `/key/spend/report` and
 //! `/user/spend/report` when the deployment hides the info routes. Everything
 //! CodexBar reads is ported; no master key is used.
+use crate::i18n::{tr, trf, trk};
 
 use crate::{
     Error, Result,
@@ -26,15 +27,17 @@ static META: Meta = Meta::new("litellm", "LiteLLM").settings(&[
     Setting::new(
         "api_key",
         &["LITELLM_API_KEY"],
-        "A LiteLLM virtual key (sk-…) issued by your LiteLLM proxy, e.g. from its admin \
+        trk(
+            "A LiteLLM virtual key (sk-…) issued by your LiteLLM proxy, e.g. from its admin \
              UI under Virtual Keys. A master key is not needed.",
+        ),
     ),
     Setting::new(
         "base_url",
         &["LITELLM_BASE_URL"],
-        "The LiteLLM proxy's URL, with or without /v1, e.g. \
+        trk("The LiteLLM proxy's URL, with or without /v1, e.g. \
              https://litellm.example.com. It must be HTTPS unless it is on localhost, a \
-             private network, or a .local host.",
+             private network, or a .local host."),
     ),
 ]);
 
@@ -75,9 +78,9 @@ fn fetch(probe: &mut Probe, key: &Secret) -> Result<Report> {
         let query = format!("?start_date={start}&end_date={end}");
         let response = probe.http(get("key/spend/report", &query))?;
         let (scope, body) = if matches!(response.status, 401 | 403 | 404) {
-            ("User", probe.body(get("user/spend/report", &query))?)
+            (tr("User"), probe.body(get("user/spend/report", &query))?)
         } else {
-            ("Key", response.ok()?)
+            (tr("Key"), response.ok()?)
         };
         return parse_spend(&body, scope, &start, &end);
     }
@@ -153,7 +156,7 @@ pub(crate) fn parse_user(body: &str, key: &KeyInfo) -> Result<Report> {
     let email = nonempty(user.user_email.clone())
         .or_else(|| nonempty(user.user_alias.clone()))
         .or_else(|| nonempty(preferred));
-    let personal = user.budget.budget("Personal");
+    let personal = user.budget.budget(tr("Personal"));
     if root.teams.iter().any(|team| team.team_id.is_none()) {
         return Err(invalid());
     }
@@ -191,8 +194,8 @@ pub(crate) fn parse_team(body: &str, key: &KeyInfo) -> Result<Report> {
 
 fn team_title(alias: Option<&str>) -> String {
     match alias.map(str::trim).filter(|alias| !alias.is_empty()) {
-        Some(alias) => format!("Team {alias}"),
-        None => "Team".into(),
+        Some(alias) => trf("Team {}", &[&alias]),
+        None => tr("Team").into(),
     }
 }
 
@@ -213,12 +216,12 @@ fn report(
         .or(team_budget.as_ref())
         .filter(|spend| spend.used > 0. || spend.limit > 0.)
         .map(|spend| {
-            let label = if spend.limit > 0. { "budget" } else { "spend" };
-            let balance = Balance::new(
-                format!("{} {label}", spend.scope),
-                spend.used,
-                Unit::Currency("USD".into()),
-            );
+            let label = if spend.limit > 0. {
+                trf("{} budget", &[&spend.scope])
+            } else {
+                trf("{} spend", &[&spend.scope])
+            };
+            let balance = Balance::new(label, spend.used, Unit::Currency("USD".into()));
             if spend.limit > 0. {
                 balance.out_of(spend.limit)
             } else {
@@ -227,21 +230,21 @@ fn report(
         });
     let mut facts = Vec::new();
     if let Some(team) = &team {
-        facts.push(("Team".to_owned(), team.clone()));
+        facts.push((tr("Team").to_owned(), team.clone()));
     }
     if let Some(expires) = &key.expires {
         facts.push((
-            "Key expires".to_owned(),
+            tr("Key expires").to_owned(),
             expires.chars().take(10).collect::<String>(),
         ));
     }
     let key_facts = (!facts.is_empty()).then(|| Section::Facts {
-        title: "Key".into(),
+        title: tr("Key").into(),
         facts,
     });
     let account = Account {
         email,
-        plan: Some("API key".into()),
+        plan: Some(tr("API key").into()),
     };
     Report::new(Provider(&Litellm), account, windows)
         .with_balances(balance)
@@ -261,13 +264,13 @@ pub(crate) fn parse_spend(body: &str, scope: &str, start: &str, end: &str) -> Re
             .ok_or_else(invalid)
     })?;
     let balance = Balance::new(
-        format!("{scope} spend only"),
+        trf("{} spend only", &[&scope]),
         used,
         Unit::Currency("USD".into()),
     );
     let period = Section::Facts {
-        title: "Spend report".into(),
-        facts: vec![("Period".into(), format!("{start} – {end} UTC"))],
+        title: tr("Spend report").into(),
+        facts: vec![(tr("Period").into(), format!("{start} – {end} UTC"))],
     };
     Ok(
         Report::new(Provider(&Litellm), Account::default(), Vec::new())
@@ -288,7 +291,7 @@ impl Spend {
     fn window(&self) -> Option<Window> {
         (self.limit > 0.).then(|| {
             Window::new(
-                Kind::Named(format!("{} budget", self.scope)),
+                Kind::Named(trf("{} budget", &[&self.scope])),
                 self.used / self.limit * 100.,
                 self.resets_at.as_ref().and_then(Timestamp::time),
                 self.length,

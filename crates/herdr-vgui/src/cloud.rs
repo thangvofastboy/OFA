@@ -17,6 +17,7 @@ pub(crate) use command::with_command;
 pub(crate) use herdr_client::CloudProvider;
 pub(crate) use jobs::Jobs;
 
+use crate::i18n::{tr, trf};
 use herdr_client::{ConnectTarget, Transport};
 use std::{io, path::PathBuf, sync::atomic::AtomicBool};
 
@@ -57,7 +58,7 @@ pub enum Error {
 /// streams, which only the Unix client supports; offering setup elsewhere
 /// would save devices that can never connect.
 pub(crate) fn unavailable() -> Option<&'static str> {
-    cfg!(windows).then_some("Cloud devices are unavailable on Windows.")
+    cfg!(windows).then(|| tr("Cloud devices are unavailable on Windows."))
 }
 
 /// What a job reports while it adds a machine, in words every provider shares.
@@ -83,12 +84,12 @@ pub(crate) enum Step {
 impl Step {
     pub(crate) fn text(&self) -> String {
         match self {
-            Self::Creating => "Creating…".into(),
-            Self::Connecting => "Connecting…".into(),
-            Self::Starting => "Starting…".into(),
-            Self::Building(status) => format!("Building ({status})…"),
-            Self::CheckingHerdr => "Checking for Herdr…".into(),
-            Self::InstallingHerdr => "Installing Herdr…".into(),
+            Self::Creating => tr("Creating…").into(),
+            Self::Connecting => tr("Connecting…").into(),
+            Self::Starting => tr("Starting…").into(),
+            Self::Building(status) => trf("Building ({})…", &[status]),
+            Self::CheckingHerdr => tr("Checking for Herdr…").into(),
+            Self::InstallingHerdr => tr("Installing Herdr…").into(),
         }
     }
 }
@@ -125,15 +126,15 @@ pub(crate) fn icon(provider: CloudProvider) -> &'static str {
 pub(crate) fn offer(provider: CloudProvider) -> &'static str {
     match provider {
         #[cfg(feature = "boat")]
-        CloudProvider::Boat => "Create a Boat sandbox in Settings",
+        CloudProvider::Boat => tr("Create a Boat sandbox in Settings"),
         #[cfg(feature = "coder")]
-        CloudProvider::Coder => "Create or attach a Coder workspace",
+        CloudProvider::Coder => tr("Create or attach a Coder workspace"),
         // Sandboxes are created in Settings; existing ones cannot be
         // attached yet.
         #[cfg(feature = "daytona")]
-        CloudProvider::Daytona => "Create a Daytona sandbox in Settings",
+        CloudProvider::Daytona => tr("Create a Daytona sandbox in Settings"),
         #[cfg(feature = "railway")]
-        CloudProvider::Railway => "Set up a Railway VM in Settings",
+        CloudProvider::Railway => tr("Set up a Railway VM in Settings"),
     }
 }
 

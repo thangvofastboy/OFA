@@ -5,6 +5,7 @@
 mod keys;
 
 use super::{MENU_MARGIN, Page, WorkspaceAction, devices::rail};
+use crate::i18n::{tr, trf, trk};
 use crate::{HerdrWindow, actions, fonts::StyledFont};
 use gpui::{prelude::*, *};
 use herdr_client::Method;
@@ -93,28 +94,28 @@ impl HerdrWindow {
                     serde_json::json!({}),
                 )
                 .err()
-                .map(|error| format!("Reload config: {error}"));
+                .map(|error| trf("Reload config: {}", &[&error]));
         }
     }
 
     pub(super) fn menu_items(&self) -> Vec<&'static str> {
         let mut items = vec![
-            "settings",
-            "shortcuts",
-            "themes",
-            "increase font size",
-            "decrease font size",
-            "reset font size",
-            "command palette",
-            "workspaces",
-            "reload GUI config",
-            "app updates",
-            "preview app update",
-            "GitHub sign-in",
-            "about",
+            trk("settings"),
+            trk("shortcuts"),
+            trk("themes"),
+            trk("increase font size"),
+            trk("decrease font size"),
+            trk("reset font size"),
+            trk("command palette"),
+            trk("workspaces"),
+            trk("reload GUI config"),
+            trk("app updates"),
+            trk("preview app update"),
+            trk("GitHub sign-in"),
+            trk("about"),
         ];
         if self.live.status.is_connected() {
-            items.push("reload daemon config");
+            items.push(trk("reload daemon config"));
         }
         items.extend(self.release_notes_item());
         items.push(
@@ -123,9 +124,9 @@ impl HerdrWindow {
                 .handle
                 .is_some()
             {
-                "detach"
+                trk("detach")
             } else {
-                "reconnect"
+                trk("reconnect")
             },
         );
         items
@@ -574,7 +575,7 @@ impl HerdrWindow {
                             }
                             cx.notify();
                         }))
-                        .child(item)
+                        .child(tr(item))
                         .on_click(cx.listener(move |this, _, window, cx| {
                             cx.stop_propagation();
                             this.activate_menu(item, window, cx);
@@ -668,10 +669,10 @@ impl HerdrWindow {
             panel = panel.child(self.render_open_link(cx));
         } else if page == Page::Install {
             panel = panel
-                .child(div().p(px(8.)).child("Herdr must be installed"))
-                .child(div().p(px(8.)).child(
+                .child(div().p(px(8.)).child(tr("Herdr must be installed")))
+                .child(div().p(px(8.)).child(tr(
                     "Install Herdr first, then choose Terminal > Reconnect. The Install button opens the Herdr website; nothing is installed automatically.",
-                ))
+                )))
                 .child(
                     div()
                         .flex()
@@ -686,7 +687,7 @@ impl HerdrWindow {
                                 .rounded(px(crate::config::corners::CONTROL))
                                 .bg(rgb(theme.active))
                                 .cursor_pointer()
-                                .child("Install")
+                                .child(tr("Install"))
                                 .on_click(|_, _, cx| {
                                     cx.stop_propagation();
                                     cx.open_url(crate::about::WEBSITE);
@@ -700,7 +701,7 @@ impl HerdrWindow {
                                 .rounded(px(crate::config::corners::CONTROL))
                                 .hover(|button| button.bg(rgb(theme.active)))
                                 .cursor_pointer()
-                                .child("Dismiss")
+                                .child(tr("Dismiss"))
                                 .on_click(cx.listener(|this, _, window, cx| {
                                     cx.stop_propagation();
                                     this.dismiss_menu(window, cx);

@@ -3,6 +3,7 @@
 //! compact host's name, and the details in a tooltip.
 
 use super::{HISTORY, Reading, sample::Memory};
+use crate::i18n::{tr, trf};
 use crate::{
     config::{Theme, status_bar::Detail},
     usage::Host,
@@ -50,7 +51,7 @@ impl HerdrWindow {
                 segment.child(
                     div()
                         .text_color(rgb(theme.muted))
-                        .child("CPU and memory unavailable"),
+                        .child(tr("CPU and memory unavailable")),
                 ),
             );
         }
@@ -87,7 +88,9 @@ pub(crate) fn tooltip(
 pub(crate) fn line(reading: &Reading, theme: &Theme, glyph: Option<f32>, detail: Detail) -> Div {
     let graphs = detail == Detail::Detailed;
     let Some(sample) = reading.latest() else {
-        return div().text_color(rgb(theme.muted)).child("CPU and memory…");
+        return div()
+            .text_color(rgb(theme.muted))
+            .child(tr("CPU and memory…"));
     };
     // The numbers are the last good ones while a refresh fails.
     let stale = reading.error().is_some();
@@ -247,40 +250,47 @@ fn gauge(value: f32, warn: f32, height: f32, theme: &Theme) -> Div {
 
 fn details(reading: &Reading, host: &Host) -> String {
     let mut lines = vec![match host {
-        Host::Local => "This machine".to_owned(),
+        Host::Local => tr("This machine").to_owned(),
         Host::Ssh(target) => target.clone(),
         Host::Wsl(distro) => format!("WSL · {distro}"),
     }];
     if let Some(sample) = reading.latest() {
         let mut cpu = match sample.cpu {
             Some(value) => format!("CPU {value:.0}%"),
-            None => "CPU measuring…".to_owned(),
+            None => tr("CPU measuring…").to_owned(),
         };
         if let Some(cores) = sample.cores {
-            cpu.push_str(&format!(" of {cores} cores"));
+            cpu.push_str(&trf(" of {} cores", &[&cores]));
         }
         if let Some([one, five, fifteen]) = sample.load {
-            cpu.push_str(&format!(" · load {one:.2} {five:.2} {fifteen:.2}"));
+            cpu.push_str(&trf(
+                " · load {}",
+                &[&format!("{one:.2} {five:.2} {fifteen:.2}")],
+            ));
         }
         lines.push(cpu);
         if let Some(memory) = sample.memory {
-            lines.push(format!(
-                "Memory {} of {} ({:.0}%)",
-                gigabytes(memory.used),
-                gigabytes(memory.total),
-                memory.percent()
+            lines.push(trf(
+                "Memory {} of {} ({}%)",
+                &[
+                    &gigabytes(memory.used),
+                    &gigabytes(memory.total),
+                    &format!("{:.0}", memory.percent()),
+                ],
             ));
         }
         if let Some(disk) = sample.disk {
-            lines.push(format!(
-                "Disk {} free of {} ({:.0}% used)",
-                storage(disk.available),
-                storage(disk.total),
-                disk.used_percent()
+            lines.push(trf(
+                "Disk {} free of {} ({}% used)",
+                &[
+                    &storage(disk.available),
+                    &storage(disk.total),
+                    &format!("{:.0}", disk.used_percent()),
+                ],
             ));
         }
         if let Some(seconds) = sample.uptime {
-            lines.push(format!("Up {}", uptime(seconds)));
+            lines.push(trf("Up {}", &[&uptime(seconds)]));
         }
     }
     if let Some(error) = reading.error() {

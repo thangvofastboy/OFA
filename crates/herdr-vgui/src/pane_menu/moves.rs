@@ -2,6 +2,7 @@
 //! through the move picker. Each move runs the `herdr` CLI on a background
 //! worker (see `crate::pane_move`); the menu stays open saying so until
 //! Herdr answers.
+use crate::i18n::tr;
 
 use super::{Action, PaneMenu, Target};
 use crate::{
@@ -26,12 +27,12 @@ impl Target {
                     workspace_id: self.workspace.clone(),
                 },
                 workspace: None,
-                place: "New Tab".into(),
+                place: tr("New Tab").into(),
             },
             Choice {
                 destination: Destination::NewWorkspace,
                 workspace: None,
-                place: "New Workspace".into(),
+                place: tr("New Workspace").into(),
             },
         ]
         .into_iter()
@@ -225,7 +226,7 @@ impl HerdrWindow {
                 .debug_selector(|| "pane-move-pending".into())
                 .p(px(8.))
                 .text_color(rgb(self.theme.muted))
-                .child("Moving pane\u{2026}"),
+                .child(tr("Moving pane\u{2026}")),
         )
     }
 
@@ -249,7 +250,7 @@ impl HerdrWindow {
                 .px(px(8.))
                 .py(px(4.))
                 .text_color(rgb(self.theme.muted))
-                .child("Move pane to"),
+                .child(tr("Move pane to")),
         );
         let row = |index: usize| {
             div()

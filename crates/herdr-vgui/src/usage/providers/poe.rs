@@ -4,6 +4,7 @@
 //! history are best-effort, as in CodexBar, so a history failure never hides
 //! the balance. CodexBar's daily bar chart is summarized as per-period facts
 //! and a per-model split. Poe has no OAuth or cookie sign-in to port.
+use crate::i18n::{tr, trf, trk};
 
 use crate::{
     Result,
@@ -33,7 +34,7 @@ static META: Meta = Meta::new("poe", "Poe")
     .settings(&[Setting::new(
         "api_key",
         &["POE_API_KEY"],
-        "A Poe API key, created or copied at https://poe.com/api/keys.",
+        trk("A Poe API key, created or copied at https://poe.com/api/keys."),
     )]);
 
 impl Service for Poe {
@@ -211,10 +212,9 @@ impl Summary {
     }
 
     fn text(&self) -> String {
-        let mut text = format!(
+        let mut text = trf(
             "{} · {} requests",
-            points(self.points),
-            group(self.requests as i64)
+            &[&points(self.points), &group(self.requests as i64)],
         );
         if let Some(cost) = self.cost {
             text.push_str(&format!(" · ${cost:.2}"));
@@ -233,20 +233,20 @@ fn report(balance: Option<f64>, entries: &[Entry], now: SystemTime) -> Report {
     let week = now.checked_sub(7 * DAY).unwrap_or(SystemTime::UNIX_EPOCH);
     let mut facts = Vec::new();
     if let Some(balance) = balance {
-        facts.push(("Current balance".to_owned(), points(balance)));
+        facts.push((tr("Current balance").to_owned(), points(balance)));
     }
     let mut sections = Vec::new();
     if !entries.is_empty() {
         let summaries = [
             (
-                "Today",
+                tr("Today"),
                 Summary::of(entries.iter().filter(|entry| day(entry.at) == today)),
             ),
             (
-                "Last 7 days",
+                tr("Last 7 days"),
                 Summary::of(entries.iter().filter(|entry| entry.at >= week)),
             ),
-            ("Last 30 days", Summary::of(entries)),
+            (tr("Last 30 days"), Summary::of(entries)),
         ];
         facts.extend(
             summaries
@@ -260,12 +260,15 @@ fn report(balance: Option<f64>, entries: &[Entry], now: SystemTime) -> Report {
         let mut models: Vec<_> = models.into_iter().collect();
         models.sort_by(|a, b| b.1.total_cmp(&a.1).then_with(|| a.0.cmp(b.0)));
         if let Some((model, spent)) = models.first() {
-            facts.push(("Top model".into(), format!("{model} · {}", points(*spent))));
+            facts.push((
+                tr("Top model").into(),
+                format!("{model} · {}", points(*spent)),
+            ));
         }
         let total: f64 = models.iter().map(|(_, spent)| spent).sum();
         if total > 0. {
             sections.push(Section::Shares {
-                title: "Points by model, last 30 days".into(),
+                title: tr("Points by model, last 30 days").into(),
                 shares: models
                     .iter()
                     .take(5)
@@ -275,21 +278,23 @@ fn report(balance: Option<f64>, entries: &[Entry], now: SystemTime) -> Report {
         }
     }
     let facts = (!facts.is_empty()).then(|| Section::Facts {
-        title: "Points".into(),
+        title: tr("Points").into(),
         facts,
     });
     Report::new(Provider(&Poe), Account::default(), Vec::new())
         .with_balances(
-            balance.map(|balance| Balance::new("Points", balance, Unit::Count("points".into()))),
+            balance.map(|balance| {
+                Balance::new(tr("Points"), balance, Unit::Count(tr("points").into()))
+            }),
         )
         .with_sections(facts.into_iter().chain(sections))
 }
 
 fn points(value: f64) -> String {
     if value >= 1000. || value.fract() == 0. {
-        format!("{} points", group(value.round() as i64))
+        trf("{} points", &[&group(value.round() as i64)])
     } else {
-        format!("{value:.1} points")
+        trf("{} points", &[&format!("{value:.1}")])
     }
 }
 

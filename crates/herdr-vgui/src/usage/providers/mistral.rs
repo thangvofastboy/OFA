@@ -8,6 +8,7 @@
 //! on its own, which the probe cannot take out of a cookie header; the Vibe
 //! allowance still shows when the subscription page reports it. Daily usage
 //! buckets for CodexBar's cost chart are left out.
+use crate::i18n::{tr, trf, trk};
 
 use crate::{
     Result,
@@ -33,11 +34,13 @@ static META: Meta = Meta::new("mistral", "Mistral")
     .settings(&[Setting::new(
         "cookie",
         &[],
-        "Sign in to https://admin.mistral.ai/organization/usage, open Developer Tools > \
+        trk(
+            "Sign in to https://admin.mistral.ai/organization/usage, open Developer Tools > \
          Application > Cookies for https://admin.mistral.ai, and copy the ory_session_… \
          cookie (its name ends in a per-project suffix) and csrftoken. Paste them as \
          \"name=value; name2=value2\"; the Cookie header of any admin.mistral.ai request \
          also works.",
+        ),
     )]);
 
 impl Service for Mistral {
@@ -146,7 +149,7 @@ pub(crate) fn parse(
         .unwrap_or_else(|| "EUR".into());
     // A negative total is a refund adjustment, shown as nothing spent.
     let mut balances = vec![Balance::new(
-        "API spend this month",
+        tr("API spend this month"),
         totals.cost.max(0.),
         Unit::Currency(currency),
     )];
@@ -156,14 +159,14 @@ pub(crate) fn parse(
             - credits.ongoing_usage_balance.unwrap_or(0.);
         if available.is_finite() {
             let unit = Unit::Currency(credits.currency.trim().to_uppercase());
-            balances.push(Balance::new("Credits", available.max(0.), unit));
+            balances.push(Balance::new(tr("Credits"), available.max(0.), unit));
         }
     }
 
     let budgets = subscription.map(budgets).unwrap_or_default();
     let mut windows = Vec::new();
     let mut allowances = Vec::new();
-    for (title, budget) in [("Included API", budgets.api), ("Vibe", budgets.vibe)] {
+    for (title, budget) in [(tr("Included API"), budgets.api), ("Vibe", budgets.vibe)] {
         let Some(budget) = budget else { continue };
         windows.push(Window::new(
             Kind::Named(title.into()),
@@ -175,24 +178,24 @@ pub(crate) fn parse(
         let text = Balance::new(title, used, Unit::Currency(budget.currency))
             .out_of(budget.limit)
             .text();
-        allowances.push((title.to_owned(), format!("{text} used")));
+        allowances.push((title.to_owned(), trf("{} used", &[&text])));
     }
 
     let mut sections = Vec::new();
     if !allowances.is_empty() {
         sections.push(Section::Facts {
-            title: "Allowances".into(),
+            title: tr("Allowances").into(),
             facts: allowances,
         });
     }
     let tokens = |value: f64| group(value.round() as i64);
     sections.push(Section::Facts {
-        title: "Tokens this month".into(),
+        title: tr("Tokens this month").into(),
         facts: vec![
-            ("Input".into(), tokens(totals.input)),
-            ("Output".into(), tokens(totals.output)),
-            ("Cached".into(), tokens(totals.cached)),
-            ("Models".into(), totals.models.to_string()),
+            (tr("Input").into(), tokens(totals.input)),
+            (tr("Output").into(), tokens(totals.output)),
+            (tr("Cached").into(), tokens(totals.cached)),
+            (tr("Models").into(), totals.models.to_string()),
         ],
     });
     if totals.cost > 0. {
@@ -206,7 +209,7 @@ pub(crate) fn parse(
         shares.truncate(5);
         if !shares.is_empty() {
             sections.push(Section::Shares {
-                title: "Spend by model".into(),
+                title: tr("Spend by model").into(),
                 shares,
             });
         }

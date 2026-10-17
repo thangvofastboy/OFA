@@ -4,6 +4,7 @@
 //! daily USD spend as best-effort enrichment. Inference keys are refused by
 //! this API. This is the platform's prepaid billing, separate from the Grok
 //! consumer subscription; there is no local sign-in to find.
+use crate::i18n::{tr, trk};
 
 use crate::{
     Error, Result,
@@ -28,14 +29,18 @@ static META: Meta = Meta::new("xai", "xAI")
         Setting::new(
             "api_key",
             &["XAI_MANAGEMENT_API_KEY"],
-            "A Management API key from https://console.x.ai under Settings > Management \
+            trk(
+                "A Management API key from https://console.x.ai under Settings > Management \
              Keys, with billing read access. Inference API keys are not accepted.",
+            ),
         ),
         Setting::new(
             "team_id",
             &["XAI_TEAM_ID"],
-            "The xAI team ID to bill against, shown in the xAI Console URL and team \
+            trk(
+                "The xAI team ID to bill against, shown in the xAI Console URL and team \
              settings. The Management key must belong to this team.",
+            ),
         ),
     ]);
 
@@ -110,7 +115,7 @@ pub(crate) fn parse(balance: &str, usage: Option<&str>, today: NaiveDate) -> Res
         .ok_or_else(invalid)?;
     // Adding zero turns an empty ledger's -0 into 0.
     let balance = Balance::new(
-        "Prepaid balance",
+        tr("Prepaid balance"),
         -cents / 100. + 0.,
         Unit::Currency("USD".into()),
     );
@@ -121,9 +126,9 @@ pub(crate) fn parse(balance: &str, usage: Option<&str>, today: NaiveDate) -> Res
             "Last 30 days"
         };
         Section::Facts {
-            title: "Spend".into(),
+            title: tr("Spend").into(),
             facts: vec![
-                ("Today".into(), usd(spend.today)),
+                (tr("Today").into(), usd(spend.today)),
                 (label.into(), usd(spend.total)),
             ],
         }

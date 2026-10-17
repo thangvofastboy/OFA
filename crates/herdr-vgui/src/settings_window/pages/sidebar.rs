@@ -5,6 +5,7 @@ use crate::{
     config::{
         Config, DeviceFooter, LayoutMode, SelectMode, SidebarOverrides, preferences::Preference,
     },
+    i18n::{tr, trk},
     settings_window::{
         inputs::{DropdownField, NumberField},
         sidebar::SidebarIntent,
@@ -14,7 +15,7 @@ use crate::{
 use gpui::{prelude::*, *};
 use std::ops::RangeInclusive;
 
-const TINT_HINT: &str = "Tints the host header, its workspaces, worktrees and agents.";
+const TINT_HINT: &str = trk("Tints the host header, its workspaces, worktrees and agents.");
 
 /// The four spacing numbers the page edits. The old sidebar gap became the
 /// terminal's left padding, on the Theme page.
@@ -58,19 +59,21 @@ impl Spacing {
 
     fn title(self) -> &'static str {
         match self {
-            Self::Indent => "Indent",
-            Self::RowPadding => "Row padding",
-            Self::RowGap => "Row gap",
-            Self::HostGap => "Host gap",
+            Self::Indent => tr("Indent"),
+            Self::RowPadding => tr("Row padding"),
+            Self::RowGap => tr("Row gap"),
+            Self::HostGap => tr("Host gap"),
         }
     }
 
     fn description(self) -> &'static str {
         match self {
-            Self::Indent => "Pixels each nesting level steps in.",
-            Self::RowPadding => "Vertical padding around a row's text. No effect on card layouts.",
-            Self::RowGap => "Space between a row's status dot and its label.",
-            Self::HostGap => "Space between a host header's parts.",
+            Self::Indent => tr("Pixels each nesting level steps in."),
+            Self::RowPadding => {
+                tr("Vertical padding around a row's text. No effect on card layouts.")
+            }
+            Self::RowGap => tr("Space between a row's status dot and its label."),
+            Self::HostGap => tr("Space between a host header's parts."),
         }
     }
 
@@ -151,23 +154,27 @@ impl SettingsWindow {
             .relative()
             .flex()
             .flex_col()
-            .child(ui::section(theme, "Layout", None))
+            .child(ui::section(theme, tr("Layout"), None))
             .child(
-                ui::row(theme, "sidebar-layout", "Layout preset")
+                ui::row(theme, "sidebar-layout", tr("Layout preset"))
                     .tag(ui::Source::Local)
-                    .description("Row shape and density; spacing below starts from the preset.")
+                    .description(tr(
+                        "Row shape and density; spacing below starts from the preset.",
+                    ))
                     .control(self.layout_dropdown(ready, cx)),
             )
             .child(
-                ui::row(theme, "sidebar-select", "Selection marks")
-                    .description("What selecting a workspace highlights beyond its own row.")
+                ui::row(theme, "sidebar-select", tr("Selection marks"))
+                    .description(tr(
+                        "What selecting a workspace highlights beyond its own row.",
+                    ))
                     .control(ui::segmented(
                         theme,
                         "sidebar-select-control",
                         &[
-                            (SelectMode::Row, "Row"),
-                            (SelectMode::Group, "Host group"),
-                            (SelectMode::GroupDim, "Group, dim others"),
+                            (SelectMode::Row, tr("Row")),
+                            (SelectMode::Group, tr("Host group")),
+                            (SelectMode::GroupDim, tr("Group, dim others")),
                         ],
                         Some(self.config.sidebar_style.select),
                         ready,
@@ -179,18 +186,18 @@ impl SettingsWindow {
                     )),
             )
             .child(
-                ui::row(theme, "sidebar-device-footer", "Device footer")
-                    .description(
+                ui::row(theme, "sidebar-device-footer", tr("Device footer"))
+                    .description(tr(
                         "The device picker and its buttons. Auto shows it with two or more \
                          devices.",
-                    )
+                    ))
                     .control(ui::segmented(
                         theme,
                         "sidebar-device-footer-control",
                         &[
-                            (DeviceFooter::Always, "Always"),
-                            (DeviceFooter::Auto, "Auto"),
-                            (DeviceFooter::Never, "Never"),
+                            (DeviceFooter::Always, tr("Always")),
+                            (DeviceFooter::Auto, tr("Auto")),
+                            (DeviceFooter::Never, tr("Never")),
                         ],
                         Some(self.config.sidebar_style.device_footer),
                         ready,
@@ -202,8 +209,8 @@ impl SettingsWindow {
                     )),
             )
             .child(
-                ui::row(theme, "sidebar-show-agents", "Show agents")
-                    .description("List running agents under their workspace.")
+                ui::row(theme, "sidebar-show-agents", tr("Show agents"))
+                    .description(tr("List running agents under their workspace."))
                     .control(
                         ui::toggle(
                             theme,
@@ -218,8 +225,8 @@ impl SettingsWindow {
                     ),
             )
             .child(
-                ui::row(theme, "sidebar-show-search", "Show search")
-                    .description("The search field above the workspaces.")
+                ui::row(theme, "sidebar-show-search", tr("Show search"))
+                    .description(tr("The search field above the workspaces."))
                     .control(self.preference_toggle(
                         "sidebar-show-search-toggle",
                         self.config.show_sidebar_search,
@@ -228,22 +235,26 @@ impl SettingsWindow {
                     )),
             )
             .child(
-                ui::row(theme, "sidebar-repository-icons", "Show repository icons")
-                    .description(
-                        "The repository owner's avatar at the start of each workspace row.",
-                    )
-                    .control(self.preference_toggle(
-                        "sidebar-repository-icons-toggle",
-                        self.config.show_repository_icons,
-                        Preference::ShowRepositoryIcons(!self.config.show_repository_icons),
-                        cx,
-                    )),
+                ui::row(
+                    theme,
+                    "sidebar-repository-icons",
+                    tr("Show repository icons"),
+                )
+                .description(tr(
+                    "The repository owner's avatar at the start of each workspace row.",
+                ))
+                .control(self.preference_toggle(
+                    "sidebar-repository-icons-toggle",
+                    self.config.show_repository_icons,
+                    Preference::ShowRepositoryIcons(!self.config.show_repository_icons),
+                    cx,
+                )),
             )
             .child(
-                ui::row(theme, "sidebar-device-icons", "Show device icons")
-                    .description(
+                ui::row(theme, "sidebar-device-icons", tr("Show device icons"))
+                    .description(tr(
                         "A mark before each device's name: this machine, a cloud provider or SSH.",
-                    )
+                    ))
                     .control(self.preference_toggle(
                         "sidebar-device-icons-toggle",
                         self.config.show_device_icons,
@@ -251,12 +262,12 @@ impl SettingsWindow {
                         cx,
                     )),
             )
-            .child(ui::section(theme, "Spacing", None));
+            .child(ui::section(theme, tr("Spacing"), None));
         for spacing in Spacing::ALL {
             page = page.child(self.spacing_row(spacing, ready, cx));
         }
         page = page.child(
-            ui::section(theme, "Host colours", None)
+            ui::section(theme, tr("Host colours"), None)
                 .relative()
                 .debug_selector(|| "sidebar-host-colours".into())
                 .child(super::super::search::track_bounds(
@@ -271,14 +282,14 @@ impl SettingsWindow {
                     .py(px(6.))
                     .text_size(px(12.))
                     .text_color(rgb(theme.muted))
-                    .child("Connect to a host to give it a colour."),
+                    .child(tr("Connect to a host to give it a colour.")),
             );
         }
         let mut tinted = false;
         for (index, (host, color, hint)) in rows.into_iter().enumerate() {
             let hint = if hint.is_empty() && !tinted {
                 tinted = true;
-                TINT_HINT
+                tr(TINT_HINT)
             } else {
                 hint
             };
@@ -324,7 +335,7 @@ impl SettingsWindow {
         let mode = self.config.layout.mode;
         let options: Vec<SharedString> = LayoutMode::ALL
             .iter()
-            .map(|mode| SharedString::from(mode.label()))
+            .map(|mode| SharedString::from(tr(mode.label())))
             .collect();
         let selected = LayoutMode::ALL
             .iter()
@@ -335,7 +346,7 @@ impl SettingsWindow {
         ui::dropdown(
             &self.theme,
             FIELD.selector(),
-            mode.label(),
+            tr(mode.label()),
             false,
             ready,
             self.dropdown.as_ref().filter(|open| open.field == FIELD),

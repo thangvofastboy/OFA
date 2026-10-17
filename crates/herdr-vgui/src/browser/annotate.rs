@@ -5,6 +5,8 @@
 //! bounded, stripped of control characters, and marked as quoted data in the
 //! prompt, which is pasted into an agent's terminal.
 use super::{Location, Tab};
+#[cfg(any(target_os = "macos", windows))]
+use crate::i18n::{tr, trf};
 use crate::notifications::safe_text;
 use serde::Deserialize;
 use std::{path::PathBuf, sync::Arc};
@@ -345,14 +347,13 @@ impl Anchor {
             Self::Element { tag, text, .. } if text.is_empty() => format!("<{tag}>"),
             Self::Element { tag, text, .. } => format!("<{tag}> {}", line(text, 60)),
             Self::Selection { quote, .. } => format!("\u{201c}{}\u{201d}", line(quote, 60)),
-            Self::Region { rect, .. } => format!(
+            Self::Region { rect, .. } => trf(
                 "Region {}\u{00d7}{}",
-                rect.width.round(),
-                rect.height.round()
+                &[&rect.width.round(), &rect.height.round()],
             ),
-            Self::Page => "Whole page".into(),
-            Self::Sent { summary, .. } if summary.is_empty() => "Page result".into(),
-            Self::Sent { summary, .. } => format!("Page result: {}", line(summary, 60)),
+            Self::Page => tr("Whole page").into(),
+            Self::Sent { summary, .. } if summary.is_empty() => tr("Page result").into(),
+            Self::Sent { summary, .. } => trf("Page result: {}", &[&line(summary, 60)]),
         }
     }
 

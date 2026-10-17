@@ -6,6 +6,7 @@
 //! The key is bound to a region: International (`api.moonshot.ai`, USD) by
 //! default, or China mainland (`api.moonshot.cn`, CNY) with `region =
 //! "china"`. Kimi Code subscriptions are a separate provider (`kimi`).
+use crate::i18n::{tr, trk};
 
 use crate::{
     Result,
@@ -30,17 +31,19 @@ static META: Meta = Meta::new("moonshot", "Moonshot / Kimi Open Platform")
         Setting::new(
             "api_key",
             &["MOONSHOT_API_KEY", "MOONSHOT_KEY"],
-            "A Moonshot / Kimi Open Platform API key, from \
+            trk("A Moonshot / Kimi Open Platform API key, from \
              https://platform.moonshot.ai/console/api-keys (International) or \
              https://platform.moonshot.cn/console/api-keys (China mainland). Use a key \
-             issued for the region set below.",
+             issued for the region set below."),
         ),
         Setting::new(
             "region",
             &["MOONSHOT_REGION"],
-            "Which platform issued the key: \"international\" (the default, \
+            trk(
+                "Which platform issued the key: \"international\" (the default, \
              api.moonshot.ai, balances in USD) or \"china\" (api.moonshot.cn, balances \
              in CNY).",
+            ),
         ),
     ]);
 
@@ -103,17 +106,21 @@ pub(crate) fn parse(body: &str, region: Region) -> Result<Report> {
     let unit = || Unit::Currency(region.currency().into());
     let text = |amount: f64| Balance::new("", amount, unit()).amount_text();
     let mut facts = vec![
-        ("Voucher".to_owned(), text(data.voucher_balance)),
-        ("Cash".to_owned(), text(data.cash_balance)),
+        (tr("Voucher").to_owned(), text(data.voucher_balance)),
+        (tr("Cash").to_owned(), text(data.cash_balance)),
     ];
     if data.cash_balance < 0. {
-        facts.push(("In deficit".to_owned(), text(data.cash_balance.abs())));
+        facts.push((tr("In deficit").to_owned(), text(data.cash_balance.abs())));
     }
     Ok(
         Report::new(Provider(&Moonshot), Account::default(), Vec::new())
-            .with_balances([Balance::new("Available", data.available_balance, unit())])
+            .with_balances([Balance::new(
+                tr("Available"),
+                data.available_balance,
+                unit(),
+            )])
             .with_sections([Section::Facts {
-                title: "Balance".into(),
+                title: tr("Balance").into(),
                 facts,
             }]),
     )

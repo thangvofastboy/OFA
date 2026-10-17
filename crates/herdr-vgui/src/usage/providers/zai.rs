@@ -12,6 +12,7 @@
 //! Not ported: CodexBar takes a key file's first line, but the probe hands
 //! a file back whole, so the file must hold only the key; and the hourly
 //! token chart, which the panel has no chart for.
+use crate::i18n::{tr, trk};
 
 use crate::{
     Error, Result,
@@ -54,47 +55,55 @@ static META: Meta = Meta::new("zai", "z.ai / GLM")
         Setting::new(
             "api_key",
             &["Z_AI_API_KEY"],
-            "A z.ai API key from https://z.ai/manage-apikey/apikey-list, or for BigModel \
+            trk(
+                "A z.ai API key from https://z.ai/manage-apikey/apikey-list, or for BigModel \
              China one from https://bigmodel.cn/usercenter/proj-mgmt/apikeys.",
+            ),
         ),
         Setting::new(
             "region",
             &[],
-            "\"global\" for api.z.ai (the default) or \"bigmodel-cn\" for \
+            trk(
+                "\"global\" for api.z.ai (the default) or \"bigmodel-cn\" for \
              open.bigmodel.cn, the China mainland GLM Coding Plan.",
+            ),
         ),
         Setting::new(
             "api_host",
             &["Z_AI_API_HOST"],
-            "An HTTPS host that replaces the region's API host, e.g. a proxy.",
+            trk("An HTTPS host that replaces the region's API host, e.g. a proxy."),
         ),
         Setting::new(
             "quota_url",
             &["Z_AI_QUOTA_URL"],
-            "A full HTTPS URL that replaces the quota endpoint.",
+            trk("A full HTTPS URL that replaces the quota endpoint."),
         ),
         Setting::new(
             "balance_url",
             &["Z_AI_BALANCE_URL"],
-            "A full HTTPS URL that replaces the BigModel China balance endpoint.",
+            trk("A full HTTPS URL that replaces the BigModel China balance endpoint."),
         ),
         Setting::new(
             "usage_scope",
             &[],
-            "\"personal\" (the default) or \"team\" for BigModel team usage, which also \
+            trk(
+                "\"personal\" (the default) or \"team\" for BigModel team usage, which also \
              needs organization and project.",
+            ),
         ),
         Setting::new(
             "organization",
             &["Z_AI_BIGMODEL_ORGANIZATION"],
-            "For team usage: open https://bigmodel.cn/coding-plan/team/usage-stats, pick \
+            trk(
+                "For team usage: open https://bigmodel.cn/coding-plan/team/usage-stats, pick \
              the team, and in Developer Tools > Network copy the Bigmodel-Organization \
              request header of the quota/limit request.",
+            ),
         ),
         Setting::new(
             "project",
             &["Z_AI_BIGMODEL_PROJECT"],
-            "For team usage: the Bigmodel-Project request header of the same request.",
+            trk("For team usage: the Bigmodel-Project request header of the same request."),
         ),
     ]);
 
@@ -318,7 +327,7 @@ pub(crate) fn parse(body: &str, now: SystemTime) -> Result<Report> {
         facts.push((label.into(), first.detail()));
     }
     if credits {
-        facts.push(("Quota rate".into(), quota_rate(now)));
+        facts.push((tr("Quota rate").into(), quota_rate(now)));
     }
     let mut sections = Vec::new();
     if let Some(mcp) = mcp {
@@ -328,7 +337,7 @@ pub(crate) fn parse(body: &str, now: SystemTime) -> Result<Report> {
         } else {
             sections.push(Section::Limit(window));
         }
-        facts.push(("MCP quota".into(), mcp.detail()));
+        facts.push((tr("MCP quota").into(), mcp.detail()));
         facts.extend(
             mcp.usage_details
                 .iter()
@@ -341,7 +350,7 @@ pub(crate) fn parse(body: &str, now: SystemTime) -> Result<Report> {
         sections.insert(
             0,
             Section::Facts {
-                title: "Quota details".into(),
+                title: tr("Quota details").into(),
                 facts,
             },
         );
@@ -365,9 +374,9 @@ fn quota_rate(now: SystemTime) -> String {
     let now = chrono::DateTime::<Utc>::from(now);
     let weekday = !matches!(now.weekday(), Weekday::Sat | Weekday::Sun);
     if weekday && (6..10).contains(&now.hour()) {
-        "Peak".into()
+        tr("Peak").into()
     } else {
-        "Off-peak".into()
+        tr("Off-peak").into()
     }
 }
 
@@ -383,7 +392,7 @@ pub(crate) fn parse_balance(body: &str) -> Option<Balance> {
         .or(data.balance)
         .filter(|value| value.is_finite())?;
     Some(Balance::new(
-        "Account balance",
+        tr("Account balance"),
         amount,
         Unit::Currency("CNY".into()),
     ))
@@ -409,7 +418,10 @@ pub(crate) fn parse_tokens(body: &str) -> Option<Section> {
                 .filter(|value| *value > 0.)
                 .map(|value| value as u64)
                 .fold(0_u64, u64::saturating_add);
-            (model.model_name.unwrap_or_else(|| "Unknown".into()), tokens)
+            (
+                model.model_name.unwrap_or_else(|| tr("Unknown").into()),
+                tokens,
+            )
         })
         .filter(|(_, tokens)| *tokens > 0)
         .collect();
@@ -418,7 +430,7 @@ pub(crate) fn parse_tokens(body: &str) -> Option<Section> {
     }
     totals.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
     Some(Section::Facts {
-        title: "Tokens, last 30 days".into(),
+        title: tr("Tokens, last 30 days").into(),
         facts: totals
             .into_iter()
             .take(20)
@@ -540,7 +552,7 @@ impl Limit {
             (None, Some(length)) if length == WEEK => Kind::Weekly,
             (None, Some(length)) if length == DAY => Kind::Daily,
             (None, Some(length)) => Kind::Named(format!("{}-hour", length.as_secs() / 3600)),
-            (None, None) => Kind::Named("Quota".into()),
+            (None, None) => Kind::Named(tr("Quota").into()),
         };
         Window::new(kind, self.used(), reset, length)
     }

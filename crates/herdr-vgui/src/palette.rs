@@ -1,3 +1,4 @@
+use crate::i18n::{tr, trf, trk};
 use crate::{
     Error, HerdrWindow, OwnedNavigationTarget, Result,
     controls::{COMMANDS, Command},
@@ -87,11 +88,11 @@ impl Filter {
 
     fn label(self) -> &'static str {
         match self {
-            Self::All => "All",
-            Self::Navigation => "Navigation",
-            Self::Commands => "Commands",
-            Self::Projects => "Projects",
-            Self::Notes => "Notes",
+            Self::All => trk("All"),
+            Self::Navigation => trk("Navigation"),
+            Self::Commands => trk("Commands"),
+            Self::Projects => trk("Projects"),
+            Self::Notes => trk("Notes"),
         }
     }
 
@@ -577,7 +578,10 @@ impl HerdrWindow {
                 })
             });
         search.update(cx, |input, cx| {
-            input.set_placeholder("Search workspaces, commands, agents, and projects...", cx);
+            input.set_placeholder(
+                tr("Search workspaces, commands, agents, and projects..."),
+                cx,
+            );
             input.set_frameless(cx);
             input.set_appearance(render::search_font(&self.config.ui), self.theme.clone(), cx);
             window.focus(&input.focus, cx);
@@ -675,12 +679,14 @@ impl HerdrWindow {
                     _ => true,
                 })
                 .map(|info| {
-                    Entry::new(
-                        info.label.into(),
+                    // The English name stays searchable beside the translation.
+                    Entry::with_keywords(
+                        tr(info.label).into(),
                         self.keymap().primary(info.command).into(),
-                        "GUI action",
+                        tr("GUI action"),
                         Action::Native(info.command),
                         None,
+                        info.label,
                     )
                 }),
         );
@@ -732,7 +738,7 @@ impl HerdrWindow {
                                 .unwrap_or(&command.command_id)
                                 .clone(),
                             detail,
-                            "Herdr command",
+                            tr("Herdr command"),
                             Action::Configured(command.command_id.clone(), command.action),
                             None,
                         )
@@ -742,8 +748,8 @@ impl HerdrWindow {
         entries.extend(palette.projects.projects.iter().map(|project| {
             let mut entry = Entry::new(
                 project.label.clone(),
-                format!("Local  {}", project.path.display()),
-                "Project",
+                trf("Local  {}", &[&project.path.display()]),
+                tr("Project"),
                 Action::Project(project.clone()),
                 None,
             );

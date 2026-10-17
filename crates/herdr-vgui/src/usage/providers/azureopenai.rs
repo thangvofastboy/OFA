@@ -6,6 +6,7 @@
 //! API, 1 on dated versions) and shows the model that answered. Azure spend
 //! needs Azure Resource Manager credentials, which CodexBar does not read
 //! either. There is no local sign-in to detect.
+use crate::i18n::{tr, trk};
 
 use crate::{
     Error, Result,
@@ -32,26 +33,34 @@ static META: Meta = Meta::new("azureopenai", "Azure OpenAI")
         Setting::new(
             "api_key",
             &["AZURE_OPENAI_API_KEY"],
-            "An Azure OpenAI resource key: in the Azure portal open the Azure OpenAI \
+            trk(
+                "An Azure OpenAI resource key: in the Azure portal open the Azure OpenAI \
              resource, then Resource Management > Keys and Endpoint, and copy KEY 1.",
+            ),
         ),
         Setting::new(
             "endpoint",
             &["AZURE_OPENAI_ENDPOINT"],
-            "The resource endpoint from the same Keys and Endpoint page, e.g. \
+            trk(
+                "The resource endpoint from the same Keys and Endpoint page, e.g. \
              https://my-resource.openai.azure.com. Only HTTPS is accepted.",
+            ),
         ),
         Setting::new(
             "deployment",
             &["AZURE_OPENAI_DEPLOYMENT_NAME"],
-            "The deployment name to check, as listed under Deployments in Azure AI \
+            trk(
+                "The deployment name to check, as listed under Deployments in Azure AI \
              Foundry (https://ai.azure.com), e.g. chat-prod.",
+            ),
         ),
         Setting::new(
             "api_version",
             &["AZURE_OPENAI_API_VERSION"],
-            "Optional. \"v1\" for the OpenAI-compatible v1 API, or a dated API version. \
+            trk(
+                "Optional. \"v1\" for the OpenAI-compatible v1 API, or a dated API version. \
              Defaults to 2024-10-21.",
+            ),
         ),
     ]);
 
@@ -180,20 +189,20 @@ impl Target {
 pub(crate) fn parse(body: &str, target: &Target) -> Result<Report> {
     let completion: Completion = json(body)?;
     let mut facts = vec![
-        ("Resource".to_owned(), target.host.clone()),
-        ("Deployment".to_owned(), target.deployment.clone()),
+        (tr("Resource").to_owned(), target.host.clone()),
+        (tr("Deployment").to_owned(), target.deployment.clone()),
     ];
     if let Some(model) = completion.model.filter(|model| !model.trim().is_empty()) {
-        facts.push(("Model".into(), model.trim().to_owned()));
+        facts.push((tr("Model").into(), model.trim().to_owned()));
     }
-    facts.push(("API version".into(), target.version.clone()));
+    facts.push((tr("API version").into(), target.version.clone()));
     let account = Account {
         email: None,
         plan: Some(format!("Deployment: {}", target.deployment)),
     };
     Ok(
         Report::new(Provider(&Azureopenai), account, Vec::new()).with_sections([Section::Facts {
-            title: "Deployment reachable".into(),
+            title: tr("Deployment reachable").into(),
             facts,
         }]),
     )

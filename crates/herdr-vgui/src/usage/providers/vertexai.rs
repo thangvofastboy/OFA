@@ -16,6 +16,7 @@
 //! token by running `gcloud auth application-default print-access-token`,
 //! a command that prints the token, or which would need request signing.
 //! Token costs from Claude Code's logs are not read either.
+use crate::i18n::{tr, trk};
 
 use crate::{
     Result,
@@ -50,10 +51,12 @@ static META: Meta = Meta::new("vertexai", "Vertex AI")
             "GCLOUD_PROJECT",
             "CLOUDSDK_CORE_PROJECT",
         ],
-        "The Google Cloud project id whose Vertex AI quotas to read, when gcloud has none \
+        trk(
+            "The Google Cloud project id whose Vertex AI quotas to read, when gcloud has none \
          set (`gcloud config set project PROJECT_ID`). Sign in with `gcloud auth \
          application-default login`; the account needs Cloud Monitoring read access \
          (roles/monitoring.viewer) on the project.",
+        ),
     )]);
 
 impl Service for Vertexai {
@@ -197,11 +200,11 @@ fn series(probe: &mut Probe, token: &Secret, project: &str, filter: &str) -> Res
 
 pub(crate) fn report(email: Option<String>, project: Option<String>, peak: Option<f64>) -> Report {
     let windows = peak
-        .map(|peak| Window::new(Kind::Named("Peak quota".into()), peak, None, None))
+        .map(|peak| Window::new(Kind::Named(tr("Peak quota").into()), peak, None, None))
         .into_iter()
         .collect();
     let facts = vec![(
-        "Project".to_owned(),
+        tr("Project").to_owned(),
         project.unwrap_or_else(|| "Not set: run `gcloud config set project PROJECT_ID`".into()),
     )];
     Report::new(

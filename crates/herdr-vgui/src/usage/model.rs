@@ -3,6 +3,7 @@
 //! resets, and whatever else the agent's service reports.
 
 use super::service::Service;
+use crate::i18n::{tr, trf};
 use herdr_client::ConnectTarget;
 use std::{
     any::Any,
@@ -103,6 +104,18 @@ impl Kind {
         }
     }
 
+    /// The title as the panel shows it, in the interface language; [`Self::title`]
+    /// stays in English for what is sent outside the window.
+    pub fn shown(&self) -> &str {
+        match self {
+            Self::Session => tr("Session"),
+            Self::Daily => tr("Daily"),
+            Self::Weekly => tr("Weekly"),
+            Self::Monthly => tr("Monthly"),
+            Self::Named(name) => name,
+        }
+    }
+
     /// How long the window usually runs, for judging its pace.
     pub fn length(&self) -> Option<Duration> {
         match self {
@@ -175,11 +188,11 @@ impl Window {
             (Kind::Named(name), _) => name.clone(),
             (_, Some(left)) => countdown(left),
             (Kind::Session, None) => "5h".into(),
-            (Kind::Daily, None) => "day".into(),
-            (Kind::Weekly, None) => "wk".into(),
-            (Kind::Monthly, None) => "mo".into(),
+            (Kind::Daily, None) => tr("day").into(),
+            (Kind::Weekly, None) => tr("wk").into(),
+            (Kind::Monthly, None) => tr("mo").into(),
         };
-        format!("{}% used {suffix}", self.percent())
+        trf("{}% used {}", &[&self.percent(), &suffix])
     }
 
     /// Nothing until a hundredth of the window has passed: an early estimate
@@ -207,15 +220,15 @@ impl Pace {
     pub fn describe(&self, used: f32) -> String {
         let margin = self.expected - used;
         let standing = if margin >= 0.5 {
-            format!("{}% in reserve", margin.round())
+            trf("{}% in reserve", &[&margin.round()])
         } else if margin <= -0.5 {
-            format!("{}% in deficit", (-margin).round())
+            trf("{}% in deficit", &[&(-margin).round()])
         } else {
-            "On pace".into()
+            tr("On pace").into()
         };
         let outlook = self.runs_out.map_or_else(
-            || "Lasts until reset".into(),
-            |left| format!("Runs out in {}", countdown(left)),
+            || tr("Lasts until reset").into(),
+            |left| trf("Runs out in {}", &[&countdown(left)]),
         );
         format!("{standing} · {outlook}")
     }
@@ -306,10 +319,9 @@ impl Balance {
 
     pub fn text(&self) -> String {
         match self.total {
-            Some(total) => format!(
+            Some(total) => trf(
                 "{} of {}",
-                self.amount_text(),
-                amount_text(total, &self.unit)
+                &[&self.amount_text(), &amount_text(total, &self.unit)],
             ),
             None => self.amount_text(),
         }

@@ -5,6 +5,7 @@ use super::{
     segment_budgets,
 };
 use crate::config::{AgentLayout, AgentToken, Rows, SpaceLayout, SpaceToken, TokenStyle};
+use crate::i18n::tr;
 use gpui::SharedString;
 use herdr_client::protocol::{AgentStatus, ClientShellAgent, ClientShellSnapshot};
 use std::collections::HashMap;
@@ -105,10 +106,10 @@ pub(super) fn agent_rows(
     });
     let state_text = state_label(
         agent,
-        match agent.agent_status {
+        tr(match agent.agent_status {
             AgentStatus::Unknown => "idle",
             status => status_text(status),
-        },
+        }),
     );
     let tokens = token_values(&agent.tokens);
     let mut strings = HashMap::new();
@@ -160,7 +161,7 @@ pub(super) fn space_rows(
     let mut rows = resolve_rows(&layout.rows, |token| {
         Some(match token {
             SpaceToken::StateIcon => TokenKind::StateIcon,
-            SpaceToken::StateText => text(status_text(context.status), TextRole::Status),
+            SpaceToken::StateText => text(tr(status_text(context.status)), TextRole::Status),
             SpaceToken::Workspace => text(context.label, TextRole::Workspace),
             SpaceToken::Branch | SpaceToken::GitStatus if context.indented => return None,
             SpaceToken::Branch => text(context.branch?, TextRole::Secondary),

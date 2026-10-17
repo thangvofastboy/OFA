@@ -5,6 +5,7 @@
 #[cfg(any(test, all(feature = "integration-test", target_os = "macos")))]
 use super::parse::parse;
 use crate::Error;
+use crate::i18n::{tr, trk};
 use serde::Deserialize;
 use std::path::Path;
 
@@ -97,9 +98,9 @@ impl MergeMethod {
     /// The confirming button's label, as GitHub words it.
     pub(crate) fn action(self) -> &'static str {
         match self {
-            Self::Merge => "Create a merge commit",
-            Self::Squash => "Squash and merge",
-            Self::Rebase => "Rebase and merge",
+            Self::Merge => tr("Create a merge commit"),
+            Self::Squash => tr("Squash and merge"),
+            Self::Rebase => tr("Rebase and merge"),
         }
     }
 }
@@ -149,14 +150,14 @@ pub(crate) enum MergeState {
 impl MergeState {
     pub(crate) fn label(self) -> &'static str {
         match self {
-            Self::Clean => "No merge conflicts",
-            Self::Dirty => "Merge conflicts",
-            Self::Behind => "Branch behind base",
-            Self::Blocked => "Merge blocked",
-            Self::Unstable => "Checks need attention",
-            Self::Draft => "Not ready for review",
-            Self::HasHooks => "Merge hooks required",
-            Self::Unknown => "Merge status unavailable",
+            Self::Clean => trk("No merge conflicts"),
+            Self::Dirty => trk("Merge conflicts"),
+            Self::Behind => trk("Branch behind base"),
+            Self::Blocked => trk("Merge blocked"),
+            Self::Unstable => trk("Checks need attention"),
+            Self::Draft => trk("Not ready for review"),
+            Self::HasHooks => trk("Merge hooks required"),
+            Self::Unknown => trk("Merge status unavailable"),
         }
     }
 }
@@ -192,10 +193,10 @@ pub(crate) enum ReviewDecision {
 impl ReviewDecision {
     pub(crate) fn label(self) -> &'static str {
         match self {
-            Self::Approved => "Approved",
-            Self::ChangesRequested => "Changes requested",
-            Self::ReviewRequired => "Review required",
-            Self::None => "No review decision",
+            Self::Approved => trk("Approved"),
+            Self::ChangesRequested => trk("Changes requested"),
+            Self::ReviewRequired => trk("Review required"),
+            Self::None => trk("No review decision"),
         }
     }
 }
@@ -294,6 +295,18 @@ impl Outcome {
     pub(super) const ALL: [Self; 4] = [Self::Passed, Self::Failed, Self::Pending, Self::Skipped];
 }
 
+impl Outcome {
+    /// The outcome as the checks summary shows it.
+    fn label(self) -> &'static str {
+        match self {
+            Self::Passed => tr("passed"),
+            Self::Failed => tr("failed"),
+            Self::Pending => tr("pending"),
+            Self::Skipped => tr("skipped"),
+        }
+    }
+}
+
 impl std::fmt::Display for Outcome {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str(match self {
@@ -367,10 +380,10 @@ impl PullRequest {
 
     pub fn lifecycle(&self) -> &'static str {
         match self.state {
-            State::Merged => "Merged",
-            State::Closed => "Closed",
-            _ if self.is_draft => "Draft",
-            _ => "Open",
+            State::Merged => trk("Merged"),
+            State::Closed => trk("Closed"),
+            _ if self.is_draft => trk("Draft"),
+            _ => trk("Open"),
         }
     }
 
@@ -388,13 +401,13 @@ impl PullRequest {
             counts[check.outcome() as usize] += 1;
         }
         if counts.iter().all(|count| *count == 0) {
-            return "No checks reported".into();
+            return tr("No checks reported").into();
         }
         Outcome::ALL
             .into_iter()
             .map(|outcome| (counts[outcome as usize], outcome))
             .filter(|(count, _)| *count > 0)
-            .map(|(count, label)| format!("{count} {label}"))
+            .map(|(count, outcome)| format!("{count} {}", outcome.label()))
             .collect::<Vec<_>>()
             .join(" / ")
     }

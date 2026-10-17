@@ -10,9 +10,9 @@ use crate::{
 /// The name the Icons row gives one of herdr-vgui's own icon sets.
 pub(in crate::settings_window) fn icon_label(icons: StatusIcons) -> &'static str {
     match icons {
-        StatusIcons::Solid => "Solid",
-        StatusIcons::Tiles => "Tiles",
-        StatusIcons::Rail => "Edge rail",
+        StatusIcons::Solid => tr("Solid"),
+        StatusIcons::Tiles => tr("Tiles"),
+        StatusIcons::Rail => tr("Edge rail"),
     }
 }
 

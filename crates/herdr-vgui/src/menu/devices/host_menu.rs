@@ -3,6 +3,7 @@
 //! distribution's only offers its removal (see `wsl`). Local is always
 //! present, and an explicit socket is not in the catalog.
 use super::setup;
+use crate::i18n::{tr, trf, trk};
 use crate::{
     HerdrWindow,
     config::{Config, KeybindingSource},
@@ -29,20 +30,20 @@ enum Action {
 }
 
 const SSH_ACTIONS: &[(Action, &str)] = &[
-    (Action::Rename, "Rename…"),
-    (Action::ServerKeybindings, "Use server keybindings"),
-    (Action::ForwardPort, "Forward port…"),
-    (Action::Theme, "Terminal theme…"),
-    (Action::Remove, "Remove device…"),
+    (Action::Rename, trk("Rename…")),
+    (Action::ServerKeybindings, trk("Use server keybindings")),
+    (Action::ForwardPort, trk("Forward port…")),
+    (Action::Theme, trk("Terminal theme…")),
+    (Action::Remove, trk("Remove device…")),
 ];
 
 /// Port forwards, server keybindings, and the terminal theme go through the
 /// SSH profile, which a cloud device does not have.
 #[cfg(feature = "cloud")]
 const CLOUD_ACTIONS: &[(Action, &str)] = &[
-    (Action::Rename, "Rename…"),
-    (Action::ProviderSettings, "Cloud device settings…"),
-    (Action::Remove, "Remove device…"),
+    (Action::Rename, trk("Rename…")),
+    (Action::ProviderSettings, trk("Cloud device settings…")),
+    (Action::Remove, trk("Remove device…")),
 ];
 
 /// The saved entry the menu acts on.
@@ -434,7 +435,7 @@ impl HerdrWindow {
         match result {
             Err(error) => {
                 self.menu.removing_devices.remove(id);
-                self.local_error = Some(format!("Remove {label}: {error}"));
+                self.local_error = Some(trf("Remove {}: {}", &[&label, &error]));
             }
             // The catalog watcher drops the device, and a filter or selection
             // on it falls back to Local, as for any removal. The header keeps
@@ -451,8 +452,9 @@ impl HerdrWindow {
                     "GitHub sign-in cleanup"
                 );
                 if let Err(error) = forgotten {
-                    self.local_error = Some(format!(
-                        "Removed {label}, but could not delete its GitHub sign-in: {error}"
+                    self.local_error = Some(trf(
+                        "Removed {}, but could not delete its GitHub sign-in: {}",
+                        &[&label, &error],
                     ));
                 }
             }
@@ -604,7 +606,7 @@ impl HerdrWindow {
                                 .debug_selector(move || format!("host-menu-label-{index}"))
                                 .min_w_0()
                                 .truncate()
-                                .child(label),
+                                .child(tr(label)),
                         )
                         .when_some(
                             device_theme.clone().filter(|_| action == Action::Theme),
@@ -647,7 +649,7 @@ impl HerdrWindow {
                             .pb(px(4.))
                             .text_size(px(self.config.ui.size * 0.85))
                             .text_color(rgb(theme.muted))
-                            .child(format!("Using local keybindings: {error}")),
+                            .child(trf("Using local keybindings: {}", &[&error])),
                     );
                 }
             }
@@ -670,7 +672,7 @@ impl HerdrWindow {
             .child(
                 div()
                     .font_weight(FontWeight::SEMIBOLD)
-                    .child("Remove device"),
+                    .child(tr("Remove device")),
             )
             .child(
                 div()
@@ -691,7 +693,7 @@ impl HerdrWindow {
                             self.config.ui.size + 2.,
                             host.forget_github,
                         ))
-                        .child("Also delete its GitHub sign-in from this computer")
+                        .child(tr("Also delete its GitHub sign-in from this computer"))
                         .on_click(cx.listener(|this, _, _, cx| {
                             if let Some(host) = &mut this.menu.host {
                                 host.forget_github = !host.forget_github;
@@ -710,7 +712,7 @@ impl HerdrWindow {
                             .id("remove-device-cancel")
                             .p(px(6.))
                             .cursor_pointer()
-                            .child("Cancel")
+                            .child(tr("Cancel"))
                             .on_click(cx.listener(|this, _, window, cx| {
                                 tracing::info!(category = "device_remove", "Remove cancelled");
                                 this.dismiss_menu(window, cx)
@@ -725,7 +727,7 @@ impl HerdrWindow {
                             .bg(rgb(theme.active))
                             .text_color(crate::menu::danger(theme))
                             .cursor_pointer()
-                            .child("Remove")
+                            .child(tr("Remove"))
                             .on_click(cx.listener(|this, _, window, cx| {
                                 this.confirm_remove_device(window, cx)
                             })),
@@ -753,7 +755,7 @@ impl HerdrWindow {
                     .min_w_0()
                     .text_size(px(self.config.ui.size * 1.35))
                     .font_weight(FontWeight::SEMIBOLD)
-                    .child("Rename device"),
+                    .child(tr("Rename device")),
             )
             .child(
                 div()
@@ -764,7 +766,7 @@ impl HerdrWindow {
                     .cursor_pointer()
                     .rounded(px(crate::config::corners::CONTROL))
                     .hover(|s| s.bg(rgb(theme.active)))
-                    .child("Close")
+                    .child(tr("Close"))
                     .on_click(cx.listener(|this, _, window, cx| this.dismiss_menu(window, cx))),
             );
         let body = div()
@@ -779,16 +781,20 @@ impl HerdrWindow {
                     .text_color(rgb(theme.muted))
                     .child(format!("{} · {}", host.target, host.session)),
             )
-            .child(div().flex().flex_col().gap(px(6.)).child("Name").when_some(
-                host.input.clone(),
-                |field, input| {
-                    if host.renaming {
-                        field.child(div().child(input.read(cx).text().to_owned()))
-                    } else {
-                        field.child(input)
-                    }
-                },
-            ))
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(6.))
+                    .child(tr("Name"))
+                    .when_some(host.input.clone(), |field, input| {
+                        if host.renaming {
+                            field.child(div().child(input.read(cx).text().to_owned()))
+                        } else {
+                            field.child(input)
+                        }
+                    }),
+            )
             .when_some(host.error.clone(), |body, error| {
                 body.child(div().text_color(crate::menu::danger(theme)).child(error))
             });
@@ -814,7 +820,11 @@ impl HerdrWindow {
                         })
                     })
                     .when(!ready, |button| button.text_color(rgb(theme.muted)))
-                    .child(if ready { "Rename" } else { "Renaming…" })
+                    .child(if ready {
+                        tr("Rename")
+                    } else {
+                        tr("Renaming…")
+                    })
                     .on_click(
                         cx.listener(|this, _, window, cx| this.submit_rename_device(window, cx)),
                     ),
@@ -843,17 +853,19 @@ fn rename(saved: &Saved, label: &str) -> crate::Result<()> {
 /// host's Herdr running, a cloud device leaves its machine at the provider.
 fn removal_note(host: &HostMenu) -> String {
     match host.saved {
-        Saved::Ssh { .. } => format!(
+        Saved::Ssh { .. } => trf(
             "Remove {} ({} · {}) from this computer? Herdr keeps running on that host.",
-            host.label, host.target, host.session
+            &[&host.label, &host.target, &host.session],
         ),
         #[cfg(feature = "cloud")]
-        Saved::Cloud { provider, .. } => format!(
+        Saved::Cloud { provider, .. } => trf(
             "Remove {} ({}) from this computer? The {} {} itself is left as it is.",
-            host.label,
-            host.target,
-            crate::cloud::name(provider),
-            crate::cloud::noun(provider),
+            &[
+                &host.label,
+                &host.target,
+                &crate::cloud::name(provider),
+                &crate::cloud::noun(provider),
+            ],
         ),
     }
 }

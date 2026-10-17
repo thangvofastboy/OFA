@@ -2,6 +2,7 @@
 //! comes from the diff, so the prompt marks it as data, and inline code
 //! survives backticks in it.
 use super::diff::{Anchor, Side};
+use crate::i18n::trf;
 use crate::notifications::safe_text;
 
 /// Queued notes at once, as for page annotations.
@@ -51,7 +52,7 @@ impl Note {
             Anchor::Line {
                 path, side, number, ..
             } => match side {
-                Side::Removed => format!("{path}:{number} (removed)"),
+                Side::Removed => trf("{}:{} (removed)", &[path, number]),
                 Side::Added | Side::Unchanged => format!("{path}:{number}"),
             },
         }

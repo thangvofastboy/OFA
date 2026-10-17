@@ -5,6 +5,7 @@
 //! alone: never line numbers, `+`/`-` signs, or hunk headers. The gutter
 //! beside the code takes notes instead.
 use super::{Review, rows::Numbers};
+use crate::i18n::tr;
 use crate::{
     HerdrWindow,
     browser::TabId,
@@ -303,7 +304,7 @@ impl HerdrWindow {
             return false;
         };
         cx.write_to_clipboard(ClipboardItem::new_string(text));
-        self.show_flash(Flash::success("Copied to clipboard"), cx);
+        self.show_flash(Flash::success(tr("Copied to clipboard")), cx);
         true
     }
 
@@ -390,7 +391,7 @@ impl HerdrWindow {
         else {
             return;
         };
-        self.copy_review_text(path, "Path copied", cx);
+        self.copy_review_text(path, tr("Path copied"), cx);
     }
 
     /// Copies the hunk whose header is line `header` of `file`, as a patch
@@ -410,7 +411,7 @@ impl HerdrWindow {
             return;
         };
         let text = hunk_text(lines, header);
-        self.copy_review_text(text, "Hunk copied", cx);
+        self.copy_review_text(text, tr("Hunk copied"), cx);
     }
 }
 

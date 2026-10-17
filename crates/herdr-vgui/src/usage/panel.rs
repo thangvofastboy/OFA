@@ -5,7 +5,11 @@
 use super::{
     Access, KeychainGrants, Reading, model::Provider, render::ago, service::Service, ui::Ui,
 };
-use crate::{menu::Page, window::HerdrWindow};
+use crate::{
+    i18n::{tr, trf},
+    menu::Page,
+    window::HerdrWindow,
+};
 use gpui::{prelude::*, *};
 use std::time::{Instant, SystemTime};
 
@@ -99,16 +103,16 @@ impl HerdrWindow {
         let updated = entry
             .and_then(|entry| entry.updated)
             .map(|at| {
-                format!(
+                trf(
                     "Updated {} ago",
-                    ago(now.duration_since(at).unwrap_or_default())
+                    &[&ago(now.duration_since(at).unwrap_or_default())],
                 )
             })
             .unwrap_or_else(|| {
                 if self.usage.busy() {
-                    "Updating…".into()
+                    tr("Updating…").into()
                 } else {
-                    "Not updated yet".into()
+                    tr("Not updated yet").into()
                 }
             });
         let host = self
@@ -196,7 +200,7 @@ impl HerdrWindow {
             .child(self.usage_action(
                 "usage-refresh-row",
                 "icons/refresh.svg",
-                "Refresh",
+                tr("Refresh"),
                 cx.listener(|this, _, _, cx| {
                     this.usage.refresh(Instant::now());
                     cx.notify();
@@ -206,7 +210,7 @@ impl HerdrWindow {
                 self.usage_action(
                     "usage-dashboard",
                     "icons/chart.svg",
-                    "Usage Dashboard",
+                    tr("Usage Dashboard"),
                     move |_, _, cx| cx.open_url(url),
                 )
             }))
@@ -214,7 +218,7 @@ impl HerdrWindow {
                 self.usage_action(
                     "usage-status",
                     "icons/pulse.svg",
-                    "Status Page",
+                    tr("Status Page"),
                     move |_, _, cx| cx.open_url(url),
                 )
             }));
@@ -302,19 +306,21 @@ impl HerdrWindow {
         let name = provider.name();
         let (text, label) = match access {
             Access::Needed => (
-                format!(
-                    "{name}'s sign-in is kept in the macOS Keychain, so reading it makes macOS ask \
+                trf(
+                    "{}'s sign-in is kept in the macOS Keychain, so reading it makes macOS ask \
                      for permission. Choose Always Allow to see these numbers at launch without \
-                     being asked again."
+                     being asked again.",
+                    &[&name],
                 ),
-                "Allow Keychain Access",
+                tr("Allow Keychain Access"),
             ),
             Access::Denied => (
-                format!(
-                    "macOS was not allowed to share {name}'s sign-in. Try again to have macOS \
-                     ask once more."
+                trf(
+                    "macOS was not allowed to share {}'s sign-in. Try again to have macOS \
+                     ask once more.",
+                    &[&name],
                 ),
-                "Try Again",
+                tr("Try Again"),
             ),
         };
         div()
@@ -377,12 +383,12 @@ impl HerdrWindow {
 /// Where each of the provider's settings goes and how to find its value.
 fn setup(service: &dyn Service, ui: &Ui) -> AnyElement {
     ui.block()
-        .child(ui.heading("Set up"))
+        .child(ui.heading(tr("Set up")))
         .children(service.meta().settings.iter().map(|setting| {
             let variables = if setting.env.is_empty() {
                 String::new()
             } else {
-                format!(" or {}", setting.env.join(", "))
+                trf(" or {}", &[&setting.env.join(", ")])
             };
             div()
                 .flex()
@@ -394,7 +400,7 @@ fn setup(service: &dyn Service, ui: &Ui) -> AnyElement {
                     service.meta().id,
                     setting.name
                 ))
-                .child(div().text_color(ui.muted()).child(setting.help))
+                .child(div().text_color(ui.muted()).child(tr(setting.help)))
         }))
         .into_any_element()
 }

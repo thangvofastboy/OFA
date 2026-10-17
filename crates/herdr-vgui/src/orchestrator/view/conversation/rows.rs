@@ -7,6 +7,7 @@
 
 use super::{Entry, Summary, entries, summary, thread_key};
 use crate::{
+    i18n::{tr, trk},
     orchestrator::view::look::{GREEN, MAGENTA, RED},
     pr_actions::{Comment, CommentKind, Review},
     release_notes::{self, Line},
@@ -214,7 +215,7 @@ impl Rows {
         }
         if let Some(comments) = comments {
             rows.push(wide(if comments.is_empty() {
-                Piece::Notice("No comments yet.".into())
+                Piece::Notice(tr("No comments yet.").into())
             } else {
                 Piece::Summary(summary(comments))
             }));
@@ -256,9 +257,9 @@ impl Rows {
             return;
         };
         let verdict = review.and_then(|review| match review.kind {
-            CommentKind::Review(Review::Approved) => Some(("approved", GREEN)),
-            CommentKind::Review(Review::ChangesRequested) => Some(("changes requested", RED)),
-            CommentKind::Review(Review::Dismissed) => Some(("dismissed", MAGENTA)),
+            CommentKind::Review(Review::Approved) => Some((trk("approved"), GREEN)),
+            CommentKind::Review(Review::ChangesRequested) => Some((trk("changes requested"), RED)),
+            CommentKind::Review(Review::Dismissed) => Some((trk("dismissed"), MAGENTA)),
             _ => None,
         });
         rows.push(Row {

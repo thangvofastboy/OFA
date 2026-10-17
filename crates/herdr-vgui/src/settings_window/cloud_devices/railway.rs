@@ -3,6 +3,7 @@
 //! (which fills the path), then set up the VM (installing Herdr after
 //! approval) and save the device with that key. Setup runs as a job in the main window, which shows progress in the
 //! device picker; reads and removals run through `cloud::worker`.
+use crate::i18n::tr;
 
 use super::super::{Section, SettingsWindow};
 use super::input;
@@ -329,14 +330,14 @@ impl SettingsWindow {
         let mut about = self
             .control_card("Railway")
             .debug_selector(|| "cloud-railway-card".into())
-            .child(
-                self.control_note("Temporary VM from railway.new, created with the SSH key below."),
-            );
+            .child(self.control_note(tr(
+                "Temporary VM from railway.new, created with the SSH key below.",
+            )));
         if let Some(reason) = crate::cloud::unavailable() {
             about = about.child(self.control_note(reason));
         }
         let mut key = self
-            .control_card("SSH key")
+            .control_card(tr("SSH key"))
             .debug_selector(|| "cloud-railway-key".into())
             .child(
                 div()
@@ -369,7 +370,7 @@ impl SettingsWindow {
                     Some(overview) => location_note(&overview.new_key_directory, &name),
                     None => "Checking where the key goes…".to_owned(),
                 };
-                key.child(self.cloud_field("Key name", card.name.clone().into()))
+                key.child(self.cloud_field(tr("Key name"), card.name.clone().into()))
                     .child(self.control_note(note))
                     .child(div().flex().justify_end().child(self.railway_button(
                         "cloud-railway-generate",
@@ -380,9 +381,9 @@ impl SettingsWindow {
                     )))
             }
             KeySource::Existing => key
-                .child(self.cloud_field("Private key path", card.path.clone().into()))
+                .child(self.cloud_field(tr("Private key path"), card.path.clone().into()))
                 .child(self.control_note(
-                    "The file is never changed or deleted. A passphrase-protected key needs its .pub file beside it and a loaded SSH agent.",
+                    tr("The file is never changed or deleted. A passphrase-protected key needs its .pub file beside it and a loaded SSH agent."),
                 ))
                 .child(self.railway_button(
                     "cloud-railway-browse",
@@ -396,7 +397,7 @@ impl SettingsWindow {
             .child(
                 self.control_switch(
                     "cloud-railway-install",
-                    "Install Herdr on the VM when missing",
+                    tr("Install Herdr on the VM when missing"),
                     card.install,
                     ready,
                 )
@@ -420,10 +421,10 @@ impl SettingsWindow {
             key = key.child(div().min_w_0().child(message.clone()));
         }
         let mut devices = self
-            .control_card("Railway devices")
+            .control_card(tr("Railway devices"))
             .debug_selector(|| "cloud-railway-devices".into());
         if card.devices().is_empty() {
-            devices = devices.child(self.control_note("None yet."));
+            devices = devices.child(self.control_note(tr("None yet.")));
         }
         for (index, device) in card.devices().iter().enumerate() {
             let detail = format!(

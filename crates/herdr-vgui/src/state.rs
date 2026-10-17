@@ -1,3 +1,4 @@
+use crate::i18n::tr;
 use herdr_client::{
     ClientEvent, Method, SurfaceImages,
     protocol::{ClientShellSnapshot, PaneSurfaceFrame, ServerMessage},
@@ -29,12 +30,12 @@ impl ConnectionStatus {
 impl std::fmt::Display for ConnectionStatus {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str(match self {
-            Self::Connecting => "Connecting...",
-            Self::StartingDaemon => "Starting Herdr server...",
-            Self::AwaitingSnapshot => "Connected; waiting for snapshot",
-            Self::Connected => "Connected",
-            Self::Disconnected => "Disconnected",
-            Self::Detached => "Detached (daemon still running)",
+            Self::Connecting => tr("Connecting..."),
+            Self::StartingDaemon => tr("Starting Herdr server..."),
+            Self::AwaitingSnapshot => tr("Connected; waiting for snapshot"),
+            Self::Connected => tr("Connected"),
+            Self::Disconnected => tr("Disconnected"),
+            Self::Detached => tr("Detached (daemon still running)"),
         })
     }
 }
@@ -660,7 +661,7 @@ impl LiveState {
                         .flatten();
                     activation.failed = activation.revision.is_none();
                     if activation.failed {
-                        self.error = Some("Invalid surface activation acknowledgement".into());
+                        self.error = Some(tr("Invalid surface activation acknowledgement").into());
                     }
                 }
                 if let Some(error) = response.get("error")

@@ -1,4 +1,5 @@
 use super::*;
+use crate::i18n::{tr, trf};
 use crate::{config::corners, fonts::StyledFont};
 
 /// Prefer just below the selection, flip above it at the bottom edge, and
@@ -125,7 +126,7 @@ impl HerdrWindow {
                         .size(px(16.))
                         .text_color(rgb(theme.subtext())),
                 )
-                .child(div().min_w_0().truncate().child("Annotate")),
+                .child(div().min_w_0().truncate().child(tr("Annotate"))),
         };
         Some(
             div()
@@ -146,11 +147,11 @@ impl HerdrWindow {
         let theme = &self.theme;
         let queued = self.terminal_notes.queued.len();
         let hint = if queued > 0 {
-            format!("{queued} queued · Enter to send")
+            trf("{} queued · Enter to send", &[&queued])
         } else if composer.target.is_none() {
-            "Copies to clipboard".into()
+            tr("Copies to clipboard").into()
         } else {
-            "Enter to send".into()
+            tr("Enter to send").into()
         };
         let button = |id: &'static str, label: &'static str, primary: bool| {
             div()
@@ -214,7 +215,7 @@ impl HerdrWindow {
                                     .min_w_0()
                                     .truncate()
                                     .font_weight(FontWeight::SEMIBOLD)
-                                    .child("Note to agent"),
+                                    .child(tr("Note to agent")),
                             )
                             .child(
                                 div()
@@ -266,12 +267,12 @@ impl HerdrWindow {
                                     .text_color(rgb(theme.subtext()))
                                     .child(hint),
                             )
-                            .child(button("terminal-note-queue", "Queue", false).on_click(
+                            .child(button("terminal-note-queue", tr("Queue"), false).on_click(
                                 cx.listener(|this, _, window, cx| {
                                     this.add_terminal_note(false, window, cx)
                                 }),
                             ))
-                            .child(button("terminal-note-send", "Send", true).on_click(
+                            .child(button("terminal-note-send", tr("Send"), true).on_click(
                                 cx.listener(|this, _, window, cx| {
                                     this.add_terminal_note(true, window, cx)
                                 }),

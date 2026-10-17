@@ -7,6 +7,7 @@
 //! lookup only leaves the monthly row unsized when the credits response
 //! omits the grant. CodexBar also accepts a bare session token; here the
 //! cookie is pasted as `name=value`.
+use crate::i18n::{tr, trk};
 
 use crate::{
     Result,
@@ -54,10 +55,12 @@ static META: Meta = Meta::new("commandcode", "Command Code")
     .settings(&[Setting::new(
         "cookie",
         &[],
-        "Sign in to https://commandcode.ai, open Developer Tools > Application > Cookies \
+        trk(
+            "Sign in to https://commandcode.ai, open Developer Tools > Application > Cookies \
          for https://commandcode.ai, and copy the session cookie: \
          __Secure-better-auth.session_token (or __Secure-commandcode_prod_.session_token, \
          whichever is present). Paste it as \"name=value\".",
+        ),
     )]);
 
 impl Service for Commandcode {
@@ -148,13 +151,13 @@ pub(crate) fn parse(credits: &str, subscription: Option<&str>) -> Result<Report>
         windows.push(Window::new(Kind::Monthly, used, period_end, Some(MONTH)));
     }
     let usd = || Unit::Currency("USD".into());
-    let left = Balance::new("Monthly credits left", remaining.max(0.), usd());
+    let left = Balance::new(tr("Monthly credits left"), remaining.max(0.), usd());
     let mut balances = vec![match total {
         Some(total) => left.out_of(total),
         None => left,
     }];
     if purchased > 0. {
-        balances.push(Balance::new("Purchased credits", purchased, usd()));
+        balances.push(Balance::new(tr("Purchased credits"), purchased, usd()));
     }
     let plan_name = match (plan, known) {
         (Some((_, name, _)), _) => Some((*name).to_owned()),

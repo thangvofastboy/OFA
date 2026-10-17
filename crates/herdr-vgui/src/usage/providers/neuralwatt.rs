@@ -4,6 +4,7 @@
 //! The subscription's kWh allowance is the monthly window, prepaid USD
 //! credits (which never reset) are a balance, and a per-key spending
 //! allowance is an extra limit. Everything CodexBar reads is ported.
+use crate::i18n::{tr, trf, trk};
 
 use crate::{
     Result,
@@ -29,13 +30,13 @@ static META: Meta = Meta::new("neuralwatt", "Neuralwatt")
         Setting::new(
             "api_key",
             &["NEURALWATT_API_KEY"],
-            "A Neuralwatt API key, created or copied at \
-             https://portal.neuralwatt.com/dashboard.",
+            trk("A Neuralwatt API key, created or copied at \
+             https://portal.neuralwatt.com/dashboard."),
         ),
         Setting::new(
             "base_url",
             &["NEURALWATT_API_URL"],
-            "Optional HTTPS API URL for a proxy. Defaults to https://api.neuralwatt.com.",
+            trk("Optional HTTPS API URL for a proxy. Defaults to https://api.neuralwatt.com."),
         ),
     ]);
 
@@ -97,7 +98,7 @@ fn parse(body: &str) -> Result<Report> {
         .and_then(|at| Timestamp::Text(at).time());
     let kind = match subscription.billing_interval.as_deref() {
         Some(interval) if interval.to_lowercase().starts_with("year") => {
-            Kind::Named("Yearly".into())
+            Kind::Named(tr("Yearly").into())
         }
         _ => Kind::Monthly,
     };
@@ -110,7 +111,7 @@ fn parse(body: &str) -> Result<Report> {
     let windows: Vec<Window> = match (consumed, included) {
         (Some(consumed), Some(included)) => {
             facts.push((
-                "Energy".to_owned(),
+                tr("Energy").to_owned(),
                 format!("{} / {} kWh", plain(consumed), plain(included)),
             ));
             vec![Window::new(kind, consumed / included * 100., end, length)]
@@ -130,9 +131,9 @@ fn parse(body: &str) -> Result<Report> {
     };
     let allowance = allowance_used.map(|used| {
         Section::Limit(Window::new(
-            Kind::Named(format!(
+            Kind::Named(trf(
                 "Key {}",
-                words(allowance.period.as_deref().unwrap_or("allowance"))
+                &[&words(allowance.period.as_deref().unwrap_or("allowance"))],
             )),
             used,
             None,
@@ -143,14 +144,20 @@ fn parse(body: &str) -> Result<Report> {
     if let Some(month) = quota.usage.and_then(|usage| usage.current_month) {
         let mut spend = format!("${:.2}", month.cost_usd.unwrap_or(0.));
         if let Some(requests) = month.requests {
-            spend.push_str(&format!(" · {} requests", group(requests)));
+            spend.push_str(&trf(" · {} requests", &[&group(requests)]));
         }
-        facts.push(("This month".into(), spend));
+        facts.push((tr("This month").into(), spend));
     }
     if let Some(total) = total {
         facts.push((
-            "Credits used".into(),
-            format!("${:.2} of ${total:.2}", used.unwrap_or(0.)),
+            tr("Credits used").into(),
+            trf(
+                "{} of {}",
+                &[
+                    &format!("${:.2}", used.unwrap_or(0.)),
+                    &format!("${total:.2}"),
+                ],
+            ),
         ));
     }
 
@@ -166,13 +173,14 @@ fn parse(body: &str) -> Result<Report> {
         windows,
     )
     .with_balances(
-        remaining.map(|left| Balance::new("Prepaid credits", left, Unit::Currency("USD".into()))),
+        remaining
+            .map(|left| Balance::new(tr("Prepaid credits"), left, Unit::Currency("USD".into()))),
     )
     .with_sections(
         allowance
             .into_iter()
             .chain((!facts.is_empty()).then(|| Section::Facts {
-                title: "Usage".into(),
+                title: tr("Usage").into(),
                 facts,
             })),
     ))

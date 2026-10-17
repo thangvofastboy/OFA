@@ -9,6 +9,7 @@
 //! setting takes a `name=value` header, since a secret is never inspected),
 //! and CodexBar's persisted session cache. Allowances only exist on Business
 //! and Enterprise workspaces; others show that instead of windows.
+use crate::i18n::{tr, trk};
 
 use crate::{
     Result,
@@ -45,17 +46,21 @@ static META: Meta = Meta::new("notion", "Notion AI")
         Setting::new(
             "cookie",
             &[],
-            "Your Notion session cookie. Sign in at https://app.notion.com, open Developer \
+            trk(
+                "Your Notion session cookie. Sign in at https://app.notion.com, open Developer \
              Tools > Application > Cookies for https://app.notion.com (or notion.so), copy \
              the token_v2 cookie and paste it as \"token_v2=value\" (add \
              \"; notion_user_id=value\" for accounts signed in to several users).",
+            ),
         ),
         Setting::new(
             "workspace_id",
             &[],
-            "The workspace (space) ID to read, dashed or not, for accounts in several \
+            trk(
+                "The workspace (space) ID to read, dashed or not, for accounts in several \
              workspaces. Defaults to the first Business or Enterprise workspace. It is the \
              x-notion-space-id header of requests in Developer Tools > Network.",
+            ),
         ),
     ]);
 
@@ -243,7 +248,7 @@ pub(crate) fn parse(
         let length = window.window.as_deref().and_then(window_length);
         let kind = match length {
             Some(length) if length <= ROLLING => Kind::Session,
-            _ => Kind::Named("Rolling".into()),
+            _ => Kind::Named(tr("Rolling").into()),
         };
         let resets_at = status
             .resets_in_seconds
@@ -271,12 +276,12 @@ pub(crate) fn parse(
         .as_deref()
         .filter(|name| !name.trim().is_empty())
     {
-        facts.push(("Workspace".into(), name.trim().to_owned()));
+        facts.push((tr("Workspace").into(), name.trim().to_owned()));
     }
     if not_applicable {
         facts.push((
-            "Allowance".into(),
-            "Not tracked; allowances apply to Business and Enterprise workspaces".into(),
+            tr("Allowance").into(),
+            tr("Not tracked; allowances apply to Business and Enterprise workspaces").into(),
         ));
     }
     if let Some(enforcement) = status
@@ -284,7 +289,7 @@ pub(crate) fn parse(
         .as_deref()
         .filter(|enforcement| !enforcement.trim().is_empty())
     {
-        facts.push(("Enforcement".into(), title_case(enforcement)));
+        facts.push((tr("Enforcement").into(), title_case(enforcement)));
     }
     let account = Account {
         email,

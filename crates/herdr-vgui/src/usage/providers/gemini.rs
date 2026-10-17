@@ -13,6 +13,7 @@
 //! comes from `google_accounts.json` and a Workspace account is recognised by
 //! a non-Gmail address; and the consumer-tier migration guidance, which here
 //! is the usual rejected sign-in.
+use crate::i18n::{tr, trf, trk};
 
 use crate::{
     Error, Result,
@@ -69,15 +70,17 @@ static META: Meta = Meta::new("gemini", "Gemini")
         Setting::new(
             "client_id",
             &["GEMINI_OAUTH_CLIENT_ID"],
-            "The Gemini CLI's OAuth client id, used to refresh an expired sign-in. \
+            trk(
+                "The Gemini CLI's OAuth client id, used to refresh an expired sign-in. \
              Normally found in the installed CLI (OAUTH_CLIENT_ID in \
              @google/gemini-cli-core/dist/src/code_assist/oauth2.js); set it only when \
              the CLI is not on the host's PATH.",
+            ),
         ),
         Setting::new(
             "client_secret",
             &["GEMINI_OAUTH_CLIENT_SECRET"],
-            "The matching OAUTH_CLIENT_SECRET from the same file.",
+            trk("The matching OAUTH_CLIENT_SECRET from the same file."),
         ),
     ]);
 
@@ -226,10 +229,10 @@ impl CodeAssist {
                     domain != "gmail.com" && domain != "googlemail.com"
                 });
         match self.tier.as_deref()? {
-            "standard-tier" => Some("Paid".into()),
+            "standard-tier" => Some(tr("Paid").into()),
             "free-tier" if workspace => Some("Workspace".into()),
-            "free-tier" => Some("Free".into()),
-            "legacy-tier" => Some("Legacy".into()),
+            "free-tier" => Some(tr("Free").into()),
+            "legacy-tier" => Some(tr("Legacy").into()),
             _ => None,
         }
     }
@@ -323,12 +326,12 @@ pub(crate) fn parse(body: &str, email: Option<String>, plan: Option<String>) -> 
         .collect();
     let facts = models
         .iter()
-        .map(|(id, fraction, _)| (id.clone(), format!("{}% left", (fraction * 100.).round())))
+        .map(|(id, fraction, _)| (id.clone(), trf("{}% left", &[&(fraction * 100.).round()])))
         .collect();
     Ok(
         Report::new(Provider(&Gemini), Account { email, plan }, windows).with_sections([
             Section::Facts {
-                title: "Models".into(),
+                title: tr("Models").into(),
                 facts,
             },
         ]),

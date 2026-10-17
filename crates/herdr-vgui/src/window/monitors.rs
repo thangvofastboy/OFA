@@ -3,6 +3,7 @@
 //! hosts it watches.
 
 use super::{Flash, HerdrWindow};
+use crate::i18n::trf;
 use gpui::Context;
 
 impl HerdrWindow {
@@ -111,13 +112,13 @@ impl HerdrWindow {
         let (changed, restored) = self.checkpoints.poll();
         for restored in restored {
             let flash = match restored.result {
-                Ok(()) => Flash::success(format!(
+                Ok(()) => Flash::success(trf(
                     "Restored a checkpoint of {}",
-                    restored.checkout.branch
+                    &[&restored.checkout.branch],
                 )),
-                Err(error) => Flash::warning(format!(
+                Err(error) => Flash::warning(trf(
                     "Checkpoint not restored: {}",
-                    crate::checkpoint::describe(&error)
+                    &[&crate::checkpoint::describe(&error)],
                 )),
             };
             self.show_flash(flash, cx);

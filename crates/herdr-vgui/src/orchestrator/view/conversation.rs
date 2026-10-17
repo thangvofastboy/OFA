@@ -16,6 +16,7 @@ use super::{
 };
 use crate::{
     config::{corners, mix},
+    i18n::{tr, trf, trk},
     pr_actions::{self, Comment, CommentKind, Review},
     pull_request::State,
     release_notes,
@@ -161,12 +162,12 @@ pub(super) fn ago(at: &str, now: chrono::DateTime<chrono::Utc>) -> String {
         .map(|at| at.with_timezone(&chrono::Utc));
     match super::look::age(at, now) {
         age if age.is_empty() || age == "now" => age,
-        age => format!("{age} ago"),
+        age => trf("{} ago", &[&age]),
     }
 }
 
-fn plural(count: usize, one: &str, many: &str) -> String {
-    format!("{count} {}", if count == 1 { one } else { many })
+fn plural(count: usize, one: &'static str, many: &'static str) -> String {
+    format!("{count} {}", tr(if count == 1 { one } else { many }))
 }
 
 /// Avatars by URL: `None` while being read or when none could be.
@@ -216,7 +217,7 @@ impl OrchestratorView {
     pub(super) fn render_conversation(&mut self, cx: &mut Context<Self>) -> AnyElement {
         let (notice, comments) = if self.request.token.is_none() {
             (
-                Some("Sign in to GitHub to read the conversation.".to_owned()),
+                Some(tr("Sign in to GitHub to read the conversation.").to_owned()),
                 None,
             )
         } else if let Some(error) = self.pr.comments_error() {
@@ -230,7 +231,7 @@ impl OrchestratorView {
                 .and_then(|detail| self.item(&detail.key))
                 .and_then(|item| self.lookup_problem(item));
             (
-                Some(problem.unwrap_or_else(|| "Reading the conversation\u{2026}".to_owned())),
+                Some(problem.unwrap_or_else(|| tr("Reading the conversation\u{2026}").to_owned())),
                 None,
             )
         };
@@ -273,18 +274,18 @@ impl OrchestratorView {
                 .px_3()
                 .py(px(6.))
                 .bg(rgb(look.theme.surface))
-                .child(self.header(comment, "commented", None)),
+                .child(self.header(comment, tr("commented"), None)),
             Piece::Reviewed {
                 lead,
                 verdict,
                 threads,
             } => {
                 let action = if *threads == 0 {
-                    "reviewed".to_owned()
+                    tr("reviewed").to_owned()
                 } else {
-                    format!(
+                    trf(
                         "reviewed \u{00b7} {}",
-                        plural(*threads, "comment", "comments")
+                        &[&plural(*threads, trk("comment"), trk("comments"))],
                     )
                 };
                 div().pt(px(6.)).child(self.header(lead, &action, *verdict))
@@ -303,7 +304,9 @@ impl OrchestratorView {
                     &look.theme,
                     &look.mono,
                 )),
-            Piece::Empty => div().p_3().child(look.muted("No description provided.")),
+            Piece::Empty => div()
+                .p_3()
+                .child(look.muted(tr("No description provided."))),
             Piece::Composer => self.render_composer(cx),
         };
         let content = self
@@ -365,15 +368,25 @@ impl OrchestratorView {
     fn render_summary(&self, summary: &Summary) -> Div {
         let look = &self.look;
         let badges = [
-            (summary.approved, "approved", "approved", GREEN),
+            (summary.approved, trk("approved"), trk("approved"), GREEN),
             (
                 summary.changes_requested,
-                "requested changes",
-                "requested changes",
+                trk("requested changes"),
+                trk("requested changes"),
                 RED,
             ),
-            (summary.open_threads, "open thread", "open threads", YELLOW),
-            (summary.resolved_threads, "resolved", "resolved", BLUE),
+            (
+                summary.open_threads,
+                trk("open thread"),
+                trk("open threads"),
+                YELLOW,
+            ),
+            (
+                summary.resolved_threads,
+                trk("resolved"),
+                trk("resolved"),
+                BLUE,
+            ),
         ];
         div()
             .flex()
@@ -392,10 +405,12 @@ impl OrchestratorView {
                     .map(|(count, one, many, hue)| look.badge(plural(count, one, many), hue)),
             )
             .child(div().flex_1())
-            .child(look.muted(format!(
+            .child(look.muted(trf(
                 "{} from {}",
-                plural(summary.comments, "comment", "comments"),
-                plural(summary.people, "person", "people")
+                &[
+                    &plural(summary.comments, trk("comment"), trk("comments")),
+                    &plural(summary.people, trk("person"), trk("people")),
+                ],
             )))
     }
 
@@ -411,12 +426,12 @@ impl OrchestratorView {
                 "{} \u{00b7} ",
                 plural(
                     usize::try_from(*replies).unwrap_or(usize::MAX),
-                    "reply",
-                    "replies"
+                    trk("reply"),
+                    trk("replies")
                 )
             );
         }
-        detail.push_str("Show");
+        detail.push_str(tr("Show"));
         div().child(
             div()
                 .id("orchestrator-thread-folded")
@@ -430,7 +445,7 @@ impl OrchestratorView {
                 .text_size(look.small())
                 .cursor_pointer()
                 .child(div().text_color(rgb(look.hue(GREEN))).child("\u{2713}"))
-                .child(div().text_color(rgb(theme.subtext())).child("Resolved"))
+                .child(div().text_color(rgb(theme.subtext())).child(tr("Resolved")))
                 .child(self.path(path))
                 .child(div().flex_1())
                 .child(look.muted(detail))
@@ -452,9 +467,9 @@ impl OrchestratorView {
             return div();
         };
         let (state, hue) = if *resolved {
-            ("resolved", GREEN)
+            (tr("resolved"), GREEN)
         } else {
-            ("open", YELLOW)
+            (tr("open"), YELLOW)
         };
         div()
             .px_3()
@@ -468,8 +483,8 @@ impl OrchestratorView {
             .when(*replies > 0, |el| {
                 el.child(look.muted(plural(
                     usize::try_from(*replies).unwrap_or(usize::MAX),
-                    "reply",
-                    "replies",
+                    trk("reply"),
+                    trk("replies"),
                 )))
             })
             .child(look.badge(state, hue))
@@ -495,9 +510,9 @@ impl OrchestratorView {
                     .child(self.comment.clone()),
             )
             .child(match busy {
-                Some(label) => look.muted(label).into_any_element(),
+                Some(label) => look.muted(tr(label)).into_any_element(),
                 None => look
-                    .button("orchestrator-comment-send", "Comment", false)
+                    .button("orchestrator-comment-send", tr("Comment"), false)
                     .on_click(cx.listener(|this, _, _, cx| this.post_comment(cx)))
                     .into_any_element(),
             })
@@ -532,11 +547,13 @@ impl OrchestratorView {
                         .border_color(rgb(look.theme.active))
                         .text_size(look.tiny())
                         .text_color(rgb(look.theme.muted))
-                        .child("bot"),
+                        .child(tr("bot")),
                 )
             })
             .child(look.muted(action.to_owned()).min_w_0().truncate())
-            .when_some(verdict, |el, (text, hue)| el.child(look.badge(text, hue)))
+            .when_some(verdict, |el, (text, hue)| {
+                el.child(look.badge(tr(text), hue))
+            })
             .child(div().flex_1())
             .child(
                 look.muted(ago(&comment.created_at, chrono::Utc::now()))

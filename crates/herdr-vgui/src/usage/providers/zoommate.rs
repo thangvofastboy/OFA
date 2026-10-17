@@ -9,6 +9,7 @@
 //! response next to the bearer and so would bring the credential back; the
 //! 30-day `credits/history` dashboard; and CodexBar's per-host narrowing of
 //! the parent-domain cookies, since the probe takes one cookie header.
+use crate::i18n::{tr, trk};
 
 use crate::{
     Error, Result,
@@ -39,19 +40,23 @@ static META: Meta = Meta::new("zoommate", "ZoomMate")
         Setting::new(
             "cookie",
             &[],
-            "Your Zoom session cookies. Sign in at https://zoommate.zoom.us, open Developer \
+            trk(
+                "Your Zoom session cookies. Sign in at https://zoommate.zoom.us, open Developer \
              Tools > Application > Cookies for https://zoommate.zoom.us (Zoom's sign-in \
              cookies such as _zm_ssid, _zm_lang and cf_clearance live on zoom.us), and \
              paste them all as \"name=value; name2=value2\". They are exchanged for a \
              short-lived token on every refresh.",
+            ),
         ),
         Setting::new(
             "token",
             &[],
-            "A bearer token instead of cookies: on https://zoommate.zoom.us open Developer \
+            trk(
+                "A bearer token instead of cookies: on https://zoommate.zoom.us open Developer \
              Tools > Network, reload the AI credit usage page, select the credits/status \
              request and copy its Authorization header without \"Bearer \". It expires \
              after about an hour.",
+            ),
         ),
     ]);
 
@@ -145,26 +150,26 @@ pub(crate) fn parse(body: &str) -> Result<Report> {
         )]
     };
     let balance = if unlimited {
-        Balance::new("Credits used", used, Unit::Count("credits".into()))
+        Balance::new(tr("Credits used"), used, Unit::Count(tr("credits").into()))
     } else {
         let left = status.remaining_credit.unwrap_or(cap - used).max(0.);
-        Balance::new("Credits left", left, Unit::Count("credits".into())).out_of(cap)
+        Balance::new(tr("Credits left"), left, Unit::Count(tr("credits").into())).out_of(cap)
     };
     let mut facts = Vec::new();
     if unlimited {
-        facts.push(("Budget".into(), "Unlimited".into()));
+        facts.push((tr("Budget").into(), tr("Unlimited").into()));
     }
     if let Some(overage) = status.overage_credit.filter(|overage| *overage > 0.) {
-        facts.push(("Overage".into(), format!("{overage:.2} credits")));
+        facts.push((tr("Overage").into(), format!("{overage:.2} credits")));
     }
     if status.is_quota_available == Some(false) {
-        facts.push(("Quota".into(), "Exhausted".into()));
+        facts.push((tr("Quota").into(), tr("Exhausted").into()));
     }
     Ok(
         Report::new(Provider(&Zoommate), Account::default(), windows)
             .with_balances([balance])
             .with_sections((!facts.is_empty()).then(|| Section::Facts {
-                title: "Credits".into(),
+                title: tr("Credits").into(),
                 facts,
             })),
     )

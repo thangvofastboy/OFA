@@ -6,6 +6,7 @@
 //! CodexBar; otherwise Chrome/Safari cookies are tried for Cloud, then NaN.
 //! CodexBar's per-tenant keychain cache of imported sessions is not ported:
 //! cookies are read again on each refresh.
+use crate::i18n::{tr, trf, trk};
 
 use crate::{
     Error, Result,
@@ -50,18 +51,22 @@ static META: Meta = Meta::new("helmcode", "Helmcode")
         Setting::new(
             "cookie",
             &[],
-            "The dashboard session. Sign in to https://cloud.helmcode.com/dashboard (or \
+            trk(
+                "The dashboard session. Sign in to https://cloud.helmcode.com/dashboard (or \
              https://cloud.nan.builders/dashboard for NaN Builders), open Developer Tools > \
              Network, reload, and copy the Cookie request header of a request to \
              cloud-api.helmcode.com (or cloud-api.nan.builders). Developer Tools > \
              Application > Cookies lists the same cookies. Paste it as \
              \"name=value; name2=value2\".",
+            ),
         ),
         Setting::new(
             "tenant",
             &[],
-            "Which dashboard a pasted cookie belongs to: \"helmcode\" (default) or \
+            trk(
+                "Which dashboard a pasted cookie belongs to: \"helmcode\" (default) or \
              \"nanBuilders\".",
+            ),
         ),
     ]);
 
@@ -177,13 +182,12 @@ fn parse(quota: &str, premium: bool, credits: Option<&str>, tenant: &str) -> Res
             resets_at,
             length,
         ));
-        let mut tokens = format!(
+        let mut tokens = trf(
             "{} / {} tokens",
-            group(model.tokens_used as i64),
-            group(model.cap as i64)
+            &[&group(model.tokens_used as i64), &group(model.cap as i64)],
         );
         if let Some(credit) = model.credit_tokens.filter(|credit| *credit > 0) {
-            tokens.push_str(&format!(" · {} credit-funded", group(credit as i64)));
+            tokens.push_str(&trf(" · {} credit-funded", &[&group(credit as i64)]));
         }
         facts.push((model.model.clone(), tokens));
     }
@@ -197,7 +201,7 @@ fn parse(quota: &str, premium: bool, credits: Option<&str>, tenant: &str) -> Res
     )
     .with_balances(credits.and_then(prepaid))
     .with_sections((!facts.is_empty()).then(|| Section::Facts {
-        title: "Model quotas".into(),
+        title: tr("Model quotas").into(),
         facts,
     })))
 }
@@ -214,7 +218,7 @@ fn prepaid(body: &str) -> Option<Balance> {
         return None;
     }
     Some(Balance::new(
-        "Prepaid balance",
+        tr("Prepaid balance"),
         (micros as f64 / 1e6).max(0.),
         Unit::Currency(currency),
     ))

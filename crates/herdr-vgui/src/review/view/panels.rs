@@ -3,6 +3,7 @@
 //! says otherwise with the header's icons; a note being written always shows
 //! the notes, so the composer is never hidden.
 use super::Review;
+use crate::i18n::tr;
 use crate::{HerdrWindow, browser::TabId};
 use gpui::{prelude::*, *};
 use std::{cell::Cell, rc::Rc};
@@ -90,9 +91,9 @@ impl HerdrWindow {
             Panel::Files => (
                 "review-toggle-files",
                 "icons/panel-left.svg",
-                "Changed files",
+                tr("Changed files"),
             ),
-            Panel::Notes => ("review-toggle-notes", "icons/panel-right.svg", "Notes"),
+            Panel::Notes => ("review-toggle-notes", "icons/panel-right.svg", tr("Notes")),
         };
         let count = match panel {
             // Only notes the agent does not have yet.

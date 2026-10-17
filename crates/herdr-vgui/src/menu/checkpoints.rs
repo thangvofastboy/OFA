@@ -3,6 +3,7 @@
 //! confirmation that says what restoring replaces.
 
 use super::Page;
+use crate::i18n::{tr, trf};
 use crate::{
     HerdrWindow,
     checkpoint::{Checkout, Listing, age, host_for},
@@ -121,25 +122,24 @@ impl HerdrWindow {
         if let Some(checkpoint) = confirming {
             body = body
                 .child(
-                    line(format!(
+                    line(trf(
                         "Restore \u{201c}{}\u{201d} from {}?",
-                        checkpoint.label,
-                        age(checkpoint.created, now)
+                        &[&checkpoint.label, &age(checkpoint.created, now)],
                     ))
                     .font_weight(FontWeight::SEMIBOLD),
                 )
-                .child(line(format!(
+                .child(line(trf(
                     "Files in this checkout go back to how they were then, and {} moves back to the commit it was on. Files created since are removed; ignored files are left alone.",
-                    view.checkout.branch
+                    &[&view.checkout.branch],
                 )))
                 .child(
-                    line("The current state is saved as a checkpoint first, so this can be undone.".into())
+                    line(tr("The current state is saved as a checkpoint first, so this can be undone.").into())
                         .text_color(muted),
                 );
             if self.checkpoint_agent_working() {
                 body = body.child(
                     line(
-                        "An agent in this workspace is still working and may keep changing files."
+                        tr("An agent in this workspace is still working and may keep changing files.")
                             .into(),
                     )
                     .debug_selector(|| "checkpoints-agent-working".into())
@@ -149,7 +149,7 @@ impl HerdrWindow {
         } else {
             match &view.listing {
                 Listing::Loading => {
-                    body = body.child(line("Loading checkpoints...".into()).text_color(muted));
+                    body = body.child(line(tr("Loading checkpoints...").into()).text_color(muted));
                 }
                 Listing::Failed(error) => {
                     body = body.child(
@@ -161,9 +161,9 @@ impl HerdrWindow {
                 Listing::Ready(list) if list.is_empty() => {
                     body = body.child(
                         line(if self.config.agent_checkpoints {
-                            "No checkpoints yet. One is taken each time an agent here starts or finishes a turn.".into()
+                            tr("No checkpoints yet. One is taken each time an agent here starts or finishes a turn.").into()
                         } else {
-                            "No checkpoints. Checkpoint agent turns is off in Settings > General.".into()
+                            tr("No checkpoints. Checkpoint agent turns is off in Settings > General.").into()
                         })
                         .text_color(muted),
                     );
@@ -203,9 +203,9 @@ impl HerdrWindow {
                     .border_color(rgb(theme.active))
                     .hover(|button| button.bg(rgb(theme.active)))
                     .child(if confirming.is_some() {
-                        "Cancel"
+                        tr("Cancel")
                     } else {
-                        "Close"
+                        tr("Close")
                     })
                     .on_click(cx.listener(|this, _, window, cx| {
                         cx.stop_propagation();
@@ -224,7 +224,11 @@ impl HerdrWindow {
                 button("checkpoints-restore")
                     .border_color(danger)
                     .text_color(danger)
-                    .child(if armed { "Restore" } else { "Restoring..." })
+                    .child(if armed {
+                        tr("Restore")
+                    } else {
+                        tr("Restoring...")
+                    })
                     .when(!armed, |button| {
                         button.opacity(0.4).cursor(CursorStyle::OperationNotAllowed)
                     })
@@ -268,7 +272,7 @@ impl HerdrWindow {
                                 div()
                                     .text_size(px(font.size * 1.35))
                                     .font_weight(FontWeight::SEMIBOLD)
-                                    .child("Checkpoints"),
+                                    .child(tr("Checkpoints")),
                             )
                             .child(
                                 div().truncate().text_color(muted).child(format!(

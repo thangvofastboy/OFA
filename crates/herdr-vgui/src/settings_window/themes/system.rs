@@ -189,7 +189,8 @@ impl SettingsWindow {
                 let (value, theme) = match result {
                     Ok(loaded) => loaded,
                     Err(error) => {
-                        this.error = Some(format!("Apply system appearance: {error}"));
+                        this.error =
+                            Some(crate::i18n::trf("Apply system appearance: {}", &[&error]));
                         cx.notify();
                         return;
                     }

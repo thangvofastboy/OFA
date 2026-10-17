@@ -26,8 +26,8 @@ impl Mode {
 
     pub(super) fn label(self) -> &'static str {
         match self {
-            Self::Symbols => "Symbols",
-            Self::Files => "Files",
+            Self::Symbols => crate::i18n::trk("Symbols"),
+            Self::Files => crate::i18n::trk("Files"),
         }
     }
 }

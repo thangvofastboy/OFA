@@ -5,6 +5,7 @@
 use super::{OrchestratorView, look::agent_icon};
 use crate::{
     config::{corners, mix},
+    i18n::{tr, trf, trk},
     orchestrator::{
         Action, DispatchRequest, Item, Notice, SourceKey,
         actions::valid_model,
@@ -62,36 +63,39 @@ impl Confirm {
     fn text(&self) -> (String, String, &'static str) {
         match self {
             Self::Stop { agent, .. } => (
-                format!("Stop {agent}?"),
-                "Sends Esc, then Ctrl-C to the agent. The worktree is kept.".into(),
-                "Stop",
+                trf("Stop {}?", &[agent]),
+                tr("Sends Esc, then Ctrl-C to the agent. The worktree is kept.").into(),
+                trk("Stop"),
             ),
             Self::Remove { branch, .. } if branch.is_empty() => (
-                "Remove run?".into(),
-                "Forgets this failed run. It has no worktree to remove.".into(),
-                "Remove",
+                tr("Remove run?").into(),
+                tr("Forgets this failed run. It has no worktree to remove.").into(),
+                trk("Remove"),
             ),
             Self::Remove { branch, .. } => (
-                "Remove worktree?".into(),
-                format!(
-                    "Removes the checkout of {branch}, discarding uncommitted changes. Committed work stays on the branch."
+                tr("Remove worktree?").into(),
+                trf(
+                    "Removes the checkout of {}, discarding uncommitted changes. Committed work stays on the branch.",
+                    &[branch],
                 ),
-                "Remove",
+                trk("Remove"),
             ),
             Self::Merge { method, target } => (
-                format!("{} #{}?", method.action(), target.number),
-                format!(
+                format!("{} #{}?", tr(method.action()), target.number),
+                trf(
                     "Merges pull request #{} at head commit {}; GitHub refuses if the branch moved since.",
-                    target.number,
-                    target.head().get(..12).unwrap_or(target.head()),
+                    &[
+                        &target.number,
+                        &target.head().get(..12).unwrap_or(target.head()),
+                    ],
                 ),
-                "Merge",
+                trk("Merge"),
             ),
             Self::DeleteBead { id, .. } => (
-                format!("Delete {id} permanently?"),
-                "Runs bd delete --force. This cannot be undone and removes it for everyone using this .beads."
+                trf("Delete {} permanently?", &[id]),
+                tr("Runs bd delete --force. This cannot be undone and removes it for everyone using this .beads.")
                     .into(),
-                "Delete",
+                trk("Delete"),
             ),
         }
     }
@@ -190,9 +194,13 @@ impl OrchestratorView {
                 input
             })
         };
-        let branch = field("Branch name", &branch_name, cx);
-        let extra = field("Extra instructions, appended verbatim (optional)", "", cx);
-        let model = field("Agent default", "", cx);
+        let branch = field(tr("Branch name"), &branch_name, cx);
+        let extra = field(
+            tr("Extra instructions, appended verbatim (optional)"),
+            "",
+            cx,
+        );
+        let model = field(tr("Agent default"), "", cx);
         let kind = self
             .snapshot
             .installed
@@ -236,25 +244,27 @@ impl OrchestratorView {
                     .as_ref()
                     .is_some_and(|agents| agents.contains(kind))
         }) else {
-            dialog.problem = Some("Pick an agent installed on this host.");
+            dialog.problem = Some(tr("Pick an agent installed on this host."));
             cx.notify();
             return;
         };
         let branch = dialog.branch.read(cx).text().trim().to_owned();
         if !prompt::valid_branch(&branch) {
-            dialog.problem = Some("That branch name is not one Git accepts.");
+            dialog.problem = Some(tr("That branch name is not one Git accepts."));
             cx.notify();
             return;
         }
         let extra = dialog.extra.read(cx).text().to_owned();
         if extra.len() > MAX_EXTRA {
-            dialog.problem = Some("Extra instructions are limited to 16 KiB.");
+            dialog.problem = Some(tr("Extra instructions are limited to 16 KiB."));
             cx.notify();
             return;
         }
         let model = dialog.model.read(cx).text().trim().to_owned();
         if !model.is_empty() && !valid_model(&model) {
-            dialog.problem = Some("A model name has no spaces and does not start with a dash.");
+            dialog.problem = Some(tr(
+                "A model name has no spaces and does not start with a dash.",
+            ));
             cx.notify();
             return;
         }
@@ -347,7 +357,7 @@ impl OrchestratorView {
         let look = &self.look;
         let notice = self.notice.as_ref()?;
         let (hue, text) = match &notice.outcome {
-            Ok(text) => (super::look::GREEN, (*text).to_owned()),
+            Ok(text) => (super::look::GREEN, tr(text).to_owned()),
             Err(error) => (super::look::RED, error.to_string()),
         };
         Some(
@@ -432,7 +442,7 @@ impl OrchestratorView {
                     .gap_2()
                     .child(div().flex_1())
                     .child(
-                        look.button("orchestrator-confirm-cancel", "Cancel", false)
+                        look.button("orchestrator-confirm-cancel", tr("Cancel"), false)
                             .on_click(cx.listener(|this, _, window, cx| {
                                 this.close_overlays(window, cx);
                             })),
@@ -466,7 +476,7 @@ impl OrchestratorView {
             .find(|item| item.key.canonical() == dialog.item);
         let host = match &self.request.target {
             herdr_client::ConnectTarget::Ssh { target, .. } => target.clone(),
-            _ => "this machine".into(),
+            _ => tr("this machine").into(),
         };
         let section = |title: &'static str, body: AnyElement| {
             div()
@@ -511,7 +521,11 @@ impl OrchestratorView {
                     .when(on, |el| el.bg(rgb(theme.background)))
                     .text_size(look.small())
                     .text_color(rgb(if on { theme.foreground } else { theme.muted }))
-                    .child(name)
+                    .child(if index.is_none() {
+                        tr("built-in").to_owned()
+                    } else {
+                        name
+                    })
                     .on_click(cx.listener(move |this, _, _, cx| {
                         if let Some(dialog) = &mut this.dialog {
                             dialog.profile = index;
@@ -531,13 +545,13 @@ impl OrchestratorView {
                 if dialog.host == self.snapshot.installed_endpoint
                     && self.snapshot.installed_error.is_some()
                 {
-                    "Could not discover agents. Select the host to retry."
+                    tr("Could not discover agents. Select the host to retry.")
                 } else if self.snapshot.installed.is_none()
                     || dialog.host != self.snapshot.installed_endpoint
                 {
-                    "Looking for installed agents\u{2026}"
+                    tr("Looking for installed agents\u{2026}")
                 } else {
-                    "No supported agent is installed on this host."
+                    tr("No supported agent is installed on this host.")
                 },
             )
             .into_any_element()
@@ -588,12 +602,12 @@ impl OrchestratorView {
                             .text_size(px(look.ui.size + 3.))
                             .font_weight(FontWeight::SEMIBOLD)
                             .child(if dialog.review {
-                                "Review with agent"
+                                tr("Review with agent")
                             } else {
-                                "Dispatch agent"
+                                tr("Dispatch agent")
                             }),
                     )
-                    .child(look.chip(format!("on {host}")))
+                    .child(look.chip(trf("on {}", &[&host])))
                     .child(
                         look.icon_button("orchestrator-dialog-close", "icons/close.svg")
                             .on_click(cx.listener(|this, _, window, cx| {
@@ -602,15 +616,21 @@ impl OrchestratorView {
                     ),
             )
             .when_some(item, |el, item| el.child(item_line(look, item)))
-            .child(section("PROMPT", segmented.into_any_element()))
-            .child(section("AGENT", tiles))
+            .child(section(tr("PROMPT"), segmented.into_any_element()))
+            .child(section(tr("AGENT"), tiles))
             .when_some(self.render_hosts(dialog, cx), |el, hosts| {
-                el.child(section("HOST", hosts))
+                el.child(section(tr("HOST"), hosts))
             })
-            .child(section("MODEL", field(&dialog.model).into_any_element()))
-            .child(section("BRANCH", field(&dialog.branch).into_any_element()))
             .child(section(
-                "EXTRA INSTRUCTIONS",
+                tr("MODEL"),
+                field(&dialog.model).into_any_element(),
+            ))
+            .child(section(
+                tr("BRANCH"),
+                field(&dialog.branch).into_any_element(),
+            ))
+            .child(section(
+                tr("EXTRA INSTRUCTIONS"),
                 field(&dialog.extra).into_any_element(),
             ))
             .when_some(dialog.problem, |el, problem| {
@@ -627,13 +647,13 @@ impl OrchestratorView {
                     .gap_2()
                     .child(div().flex_1())
                     .child(
-                        look.button("orchestrator-dialog-cancel", "Cancel", false)
+                        look.button("orchestrator-dialog-cancel", tr("Cancel"), false)
                             .on_click(cx.listener(|this, _, window, cx| {
                                 this.close_overlays(window, cx);
                             })),
                     )
                     .child(
-                        look.button("orchestrator-dialog-dispatch", "Dispatch", true)
+                        look.button("orchestrator-dialog-dispatch", tr("Dispatch"), true)
                             .on_click(
                                 cx.listener(|this, _, window, cx| this.submit_dispatch(window, cx)),
                             ),
@@ -685,7 +705,7 @@ fn danger(look: &super::Look, label: &'static str) -> Stateful<Div> {
         .cursor_pointer()
         .text_color(rgb(look.theme.text_on(fill)))
         .text_size(look.small())
-        .child(label)
+        .child(tr(label))
 }
 
 fn item_line(look: &super::Look, item: &Item) -> Div {

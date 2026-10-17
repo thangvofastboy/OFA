@@ -19,6 +19,7 @@ use super::{
     model::Outcome,
     store::{Entry, Store, View},
 };
+use crate::i18n::{tr, trf};
 use chrono::{DateTime, DurationRound as _, Local, TimeDelta};
 use std::{
     cell::{Ref, RefCell},
@@ -513,8 +514,9 @@ impl Cache {
         if view.value.is_some()
             && let Some(message) = view.message.take()
         {
-            view.message = Some(format!(
-                "Refresh unavailable, showing the last result. {message}"
+            view.message = Some(trf(
+                "Refresh unavailable, showing the last result. {}",
+                &[&message],
             ));
         }
     }
@@ -542,13 +544,14 @@ pub(super) fn paused(wait: Duration, reason: Option<&str>, now: DateTime<Local>)
         .ok()
         .and_then(|wait| now.checked_add_signed(wait))
         .map(|at| at.duration_round_up(TimeDelta::minutes(1)).unwrap_or(at));
-    let when = resume.map_or("later".to_owned(), |at| {
-        format!("at {}", at.format("%H:%M"))
+    let when = resume.map_or(tr("later").to_owned(), |at| {
+        trf("at {}", &[&at.format("%H:%M")])
     });
     match reason {
-        Some(reason) => format!("{reason} GitHub requests paused; retrying {when}."),
-        None => format!(
-            "GitHub requests paused after an authentication or rate-limit error; retrying {when}."
+        Some(reason) => trf("{} GitHub requests paused; retrying {}.", &[&reason, &when]),
+        None => trf(
+            "GitHub requests paused after an authentication or rate-limit error; retrying {}.",
+            &[&when],
         ),
     }
 }

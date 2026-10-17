@@ -2,6 +2,7 @@
 //! its toolbar where the terminal would be.
 
 use super::{store, tab_label};
+use crate::i18n::{tr, trf};
 use crate::{
     HerdrWindow,
     browser::{
@@ -216,7 +217,7 @@ impl HerdrWindow {
                             .size(px(13.))
                             .text_color(rgb(color)),
                     )
-                    .child("Annotate")
+                    .child(tr("Annotate"))
                     .when(enabled, |button| {
                         button
                             .cursor_pointer()
@@ -237,12 +238,13 @@ impl HerdrWindow {
         let page: Option<AnyView> = None;
         let failure = self.browser.failed.get(&id).cloned();
         let placeholder: SharedString = match (&failure, loaded) {
-            (Some(message), _) => format!("Could not show this page: {message}").into(),
-            (None, false) => "Type an address above and press Return.".into(),
+            (Some(message), _) => trf("Could not show this page: {}", &[message]).into(),
+            (None, false) => tr("Type an address above and press Return.").into(),
             (None, true) if !crate::browser::EMBEDDED => {
-                "This build cannot show pages in the window; open it in the system browser.".into()
+                tr("This build cannot show pages in the window; open it in the system browser.")
+                    .into()
             }
-            (None, true) => "Loading\u{2026}".into(),
+            (None, true) => tr("Loading\u{2026}").into(),
         };
         let toolbar = div()
             .debug_selector(move || slot.selector("browser-toolbar"))
@@ -474,7 +476,7 @@ impl HerdrWindow {
     ) {
         let text = self.group_address(group, cx).read(cx).text().to_owned();
         let Ok(url) = WebUrl::from_typed(&text) else {
-            self.show_flash(Flash::warning("Not an http or https address"), cx);
+            self.show_flash(Flash::warning(tr("Not an http or https address")), cx);
             return;
         };
         self.visit(group, id, Location::Web { url }, window, cx);

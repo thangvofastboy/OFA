@@ -3,6 +3,7 @@
 //! filtered by what the field holds.
 
 use super::{Discovery, Source};
+use crate::i18n::{tr, trf};
 use crate::{
     HerdrWindow,
     progress::{self, Progress},
@@ -23,21 +24,21 @@ impl HerdrWindow {
         let text = setup.fields[0].read(cx).text().to_owned();
         let completion = self.device_completion(setup, &text);
         let status = if discovery.awaiting_local_network {
-            "Waiting for macOS to allow Herdr on your local network…".into()
+            tr("Waiting for macOS to allow Herdr on your local network…").into()
         } else if discovery.searching() {
-            format!("Searching {}…", sources(&discovery.pending))
+            trf("Searching {}…", &[&sources(&discovery.pending)])
         } else {
             match completion.unsaved {
-                0 => "Search finished. No devices found.".into(),
-                1 => "Search finished. Found 1 device.".into(),
-                count => format!("Search finished. Found {count} devices."),
+                0 => tr("Search finished. No devices found.").into(),
+                1 => tr("Search finished. Found 1 device.").into(),
+                count => trf("Search finished. Found {} devices.", &[&count]),
             }
         };
         let mut header = div()
             .flex()
             .items_center()
             .gap(px(8.))
-            .child(div().flex_none().child("Nearby devices"))
+            .child(div().flex_none().child(tr("Nearby devices")))
             .child(
                 div()
                     .debug_selector(|| "device-discovery-status".into())
@@ -58,7 +59,7 @@ impl HerdrWindow {
                     .cursor_pointer()
                     .rounded(px(crate::config::corners::CONTROL))
                     .hover(|s| s.bg(rgb(theme.active)))
-                    .child("Search again")
+                    .child(tr("Search again"))
                     .on_click(cx.listener(|this, _, _, cx| this.start_device_discovery(cx))),
             );
         }
@@ -194,7 +195,7 @@ pub(super) fn sources(sources: &[Source]) -> String {
     match names.as_slice() {
         [] => String::new(),
         [one] => (*one).to_owned(),
-        [first, second] => format!("{first} and {second}"),
-        [rest @ .., last] => format!("{}, and {last}", rest.join(", ")),
+        [first, second] => trf("{} and {}", &[first, second]),
+        [rest @ .., last] => trf("{}, and {}", &[&rest.join(", "), last]),
     }
 }

@@ -3,6 +3,7 @@
 use super::{SettingsWindow, on_value, ui};
 use crate::{
     config::{Axis, Side, preferences::Preference},
+    i18n::{tr, trk},
     settings_window::inputs::NumberField,
 };
 use gpui::{prelude::*, *};
@@ -21,10 +22,18 @@ pub(in crate::settings_window) fn padding_ids(
     side: Side,
 ) -> (&'static str, &'static str, &'static str) {
     match (axis, side) {
-        (Axis::X, Side::Start) => ("theme-padding-left", "terminal-padding-left", "Left"),
-        (Axis::X, Side::End) => ("theme-padding-right", "terminal-padding-right", "Right"),
-        (Axis::Y, Side::Start) => ("theme-padding-top", "terminal-padding-top", "Top"),
-        (Axis::Y, Side::End) => ("theme-padding-bottom", "terminal-padding-bottom", "Bottom"),
+        (Axis::X, Side::Start) => ("theme-padding-left", "terminal-padding-left", trk("Left")),
+        (Axis::X, Side::End) => (
+            "theme-padding-right",
+            "terminal-padding-right",
+            trk("Right"),
+        ),
+        (Axis::Y, Side::Start) => ("theme-padding-top", "terminal-padding-top", trk("Top")),
+        (Axis::Y, Side::End) => (
+            "theme-padding-bottom",
+            "terminal-padding-bottom",
+            trk("Bottom"),
+        ),
     }
 }
 
@@ -35,12 +44,12 @@ impl SettingsWindow {
             .flex()
             .flex_col()
             .child(
-                ui::section(theme, "Window", Some(ui::Source::Local))
+                ui::section(theme, tr("Window"), Some(ui::Source::Local))
                     .debug_selector(|| "settings-window-section".into()),
             )
             .child(self.render_backdrop_controls(cx))
             .child(
-                ui::section(theme, "Terminal padding", Some(ui::Source::Local))
+                ui::section(theme, tr("Terminal padding"), Some(ui::Source::Local))
                     .debug_selector(|| "settings-terminal-padding".into()),
             )
             .children(PADDING_SIDES.map(|(axis, side)| self.padding_row(axis, side, cx)))
@@ -51,11 +60,11 @@ impl SettingsWindow {
         let (row, _, title) = padding_ids(axis, side);
         let value = self.number_value(field, self.config.terminal_padding.axis(axis).side(side));
         let view = cx.entity().downgrade();
-        ui::row(&self.theme, row, title)
+        ui::row(&self.theme, row, tr(title))
             .when(axis == Axis::X && side == Side::Start, |row| {
-                row.description(
+                row.description(tr(
                     "Beside the sidebar. A deprecated sidebar_gap stands in while unset.",
-                )
+                ))
             })
             .control(ui::number(
                 &self.theme,

@@ -3,6 +3,7 @@
 //! and Safari when Charm Hyper is listed in `show_providers`) and falling
 //! back to an API key from the config or `HYPER_API_KEY`, as CodexBar's Auto
 //! mode does. The service reports only a balance: no plan, limit, or reset.
+use crate::i18n::{tr, trk};
 
 use crate::{
     Error, Result,
@@ -27,15 +28,19 @@ static META: Meta = Meta::new("hyper", "Charm Hyper")
         Setting::new(
             "api_key",
             &["HYPER_API_KEY"],
-            "A Charm Hyper API key from https://hyper.charm.land. Used when no browser \
+            trk(
+                "A Charm Hyper API key from https://hyper.charm.land. Used when no browser \
              session is available or the session has expired.",
+            ),
         ),
         Setting::new(
             "cookie",
             &[],
-            "Sign in at https://hyper.charm.land, open Developer Tools > Application > \
+            trk(
+                "Sign in at https://hyper.charm.land, open Developer Tools > Application > \
              Cookies > https://hyper.charm.land, and copy every cookie there as one \
              \"name=value; name2=value2\" header.",
+            ),
         ),
     ]);
 
@@ -103,8 +108,8 @@ pub(crate) fn parse(body: &str, source: Source) -> Result<Report> {
         email: None,
         plan: Some(
             match source {
-                Source::Session => "Browser session",
-                Source::Key => "API key",
+                Source::Session => tr("Browser session"),
+                Source::Key => tr("API key"),
             }
             .into(),
         ),

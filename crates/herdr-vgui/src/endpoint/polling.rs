@@ -2,6 +2,7 @@
 //! the selected surface, and probing sessions.
 use super::{ACTIVATION_TIMEOUT, LOCAL, Redraw};
 use crate::HerdrWindow;
+use crate::i18n::{tr, trf};
 use gpui::{ClipboardItem, Context};
 use herdr_client::RemoteHost;
 use std::time::Instant;
@@ -23,7 +24,7 @@ impl HerdrWindow {
             cx.write_to_clipboard(ClipboardItem::new_string(text));
         }
         if self.config.clipboard_toast.enabled {
-            self.show_flash(crate::window::Flash::success("copied to clipboard"), cx);
+            self.show_flash(crate::window::Flash::success(tr("copied to clipboard")), cx);
         }
         true
     }
@@ -35,7 +36,7 @@ impl HerdrWindow {
         self.flush_pending_input(cx);
         if let Some(error) = self.catalog.poll_write() {
             crate::storage_warning::warn_storage_failure("Save host selection", &error);
-            self.local_error = Some(format!("Save host selection: {error}"));
+            self.local_error = Some(trf("Save host selection: {}", &[&error]));
             cx.notify();
         }
         if let Some(result) = self.catalog.poll() {
@@ -48,7 +49,7 @@ impl HerdrWindow {
                     self.reconcile_devices(update.hosts, update.wsl, cx);
                 }
                 Err(error) => {
-                    self.local_error = Some(format!("Host catalog: {error}"));
+                    self.local_error = Some(trf("Host catalog: {}", &[&error]));
                     cx.notify();
                 }
             }
@@ -179,7 +180,7 @@ impl HerdrWindow {
                     self.sent_focus = None;
                 }
                 Err(error) => {
-                    self.local_error = Some(format!("Activate: {error}"));
+                    self.local_error = Some(trf("Activate: {}", &[&error]));
                     self.activation_deadline = Some(Instant::now());
                 }
             }
@@ -199,9 +200,9 @@ impl HerdrWindow {
             .is_some_and(|deadline| Instant::now() >= deadline)
             || self.live.activation.as_ref().is_some_and(|a| a.failed)
         {
-            let mut error = format!(
+            let mut error = trf(
                 "{}: surface activation failed or timed out",
-                self.endpoints[self.selected_endpoint].label
+                &[&self.endpoints[self.selected_endpoint].label],
             );
             if let Some(reason) = &self.live.error {
                 error.push_str(&format!(": {reason}"));

@@ -194,9 +194,9 @@ impl SettingsWindow {
                 .text_color(rgb(self.theme.subtext()))
                 .text_size(px(10.))
                 .child(if palette.is_some() {
-                    "Unavailable"
+                    tr("Unavailable")
                 } else {
-                    "Loading..."
+                    tr("Loading...")
                 }),
         }
     }

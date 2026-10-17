@@ -3,6 +3,7 @@
 
 use super::{MergeMethod, PullRequest, Result, State, clean, fetch::OUTPUT_LIMIT};
 use crate::Error;
+use crate::i18n::tr;
 
 pub(super) fn parse_graphql(
     response: serde_json::Value,
@@ -46,7 +47,7 @@ pub(super) fn parse_graphql(
     if let Some(pr) = &mut result {
         if incomplete {
             pr.checks_summary
-                .push_str(" (first 100; more checks exist)");
+                .push_str(tr(" (first 100; more checks exist)"));
         }
         let repository = &response["data"]["repository"];
         pr.merge_methods = MergeMethod::ALL

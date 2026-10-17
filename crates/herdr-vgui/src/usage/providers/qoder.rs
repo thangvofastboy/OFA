@@ -4,6 +4,7 @@
 //!
 //! Not ported from CodexBar: parsing a pasted cURL or HTTP request capture to
 //! pick the site. The `site` setting chooses qoder.com.cn instead.
+use crate::i18n::{tr, trk};
 
 use crate::{
     Result,
@@ -30,16 +31,20 @@ static META: Meta = Meta::new("qoder", "Qoder")
         Setting::new(
             "cookie",
             &[],
-            "Your Qoder browser session. Sign in at https://qoder.com/account/usage (or \
+            trk(
+                "Your Qoder browser session. Sign in at https://qoder.com/account/usage (or \
              https://qoder.com.cn/account/usage), open Developer Tools > Application > \
              Cookies for qoder.com (or qoder.com.cn), and copy every cookie of the site as \
              one header: \"name=value; name2=value2\".",
+            ),
         ),
         Setting::new(
             "site",
             &[],
-            "Which Qoder site the account belongs to: \"global\" for qoder.com (the \
+            trk(
+                "Which Qoder site the account belongs to: \"global\" for qoder.com (the \
              default) or \"china\" for qoder.com.cn.",
+            ),
         ),
     ]);
 
@@ -105,16 +110,16 @@ pub(crate) fn parse(body: &str, china: bool) -> Result<Report> {
         _ => 100.,
     };
     let resets_at = usage.next_reset_at.as_ref().and_then(Timestamp::time);
-    let window = Window::new(Kind::Named("Credits".into()), percent, resets_at, None);
+    let window = Window::new(Kind::Named(tr("Credits").into()), percent, resets_at, None);
     let account = Account {
         email: None,
         plan: china.then(|| "qoder.com.cn".to_owned()),
     };
     Ok(
         Report::new(Provider(&Qoder), account, vec![window]).with_balances([Balance::new(
-            "Credits left",
+            tr("Credits left"),
             remaining,
-            Unit::Count("credits".into()),
+            Unit::Count(tr("credits").into()),
         )
         .out_of(total)]),
     )

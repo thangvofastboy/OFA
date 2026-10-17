@@ -6,7 +6,7 @@ use crate::{
     agent_skill::{AgentSkill, Choice},
     config::{ClipboardToast, Feature, UpdateChannel, preferences::Preference},
     herdr_settings::Edit,
-    i18n::{Language, tr},
+    i18n::{Language, tr, trk},
 };
 use gpui::{prelude::*, *};
 
@@ -38,11 +38,15 @@ impl SettingsWindow {
         let beta = self.config.updates.channel == UpdateChannel::Beta;
         let installed = AgentSkill::choice(cx) == Some(Choice::Installed);
         let (skill_id, skill_label, choice) = if installed {
-            ("general-browser-skill-remove", "Remove", Choice::Declined)
+            (
+                "general-browser-skill-remove",
+                tr("Remove"),
+                Choice::Declined,
+            )
         } else {
             (
                 "general-browser-skill-install",
-                "Install",
+                tr("Install"),
                 Choice::Installed,
             )
         };
@@ -64,10 +68,10 @@ impl SettingsWindow {
                         }),
                     )),
             )
-            .child(ui::section(theme, "Interface", None))
+            .child(ui::section(theme, tr("Interface"), None))
             .child(
-                ui::row(theme, "general-ports", "Show listening ports")
-                    .description("Port chips on workspaces with a dev server.")
+                ui::row(theme, "general-ports", tr("Show listening ports"))
+                    .description(tr("Port chips on workspaces with a dev server."))
                     .control(self.preference_toggle(
                         "general-ports-toggle",
                         self.config.show_listening_ports,
@@ -76,8 +80,8 @@ impl SettingsWindow {
                     )),
             )
             .child(
-                ui::row(theme, "general-checkpoints", "Checkpoint agent turns")
-                    .description("Snapshot the worktree after each agent turn.")
+                ui::row(theme, "general-checkpoints", tr("Checkpoint agent turns"))
+                    .description(tr("Snapshot the worktree after each agent turn."))
                     .control(self.preference_toggle(
                         "general-checkpoints-toggle",
                         self.config.agent_checkpoints,
@@ -86,8 +90,10 @@ impl SettingsWindow {
                     )),
             )
             .child(
-                ui::row(theme, "general-smooth-scroll", "Smooth scrolling")
-                    .description("Scroll terminal history between rows; off steps whole rows.")
+                ui::row(theme, "general-smooth-scroll", tr("Smooth scrolling"))
+                    .description(tr(
+                        "Scroll terminal history between rows; off steps whole rows.",
+                    ))
                     .control(self.preference_toggle(
                         "general-smooth-scroll-toggle",
                         self.config.smooth_scroll,
@@ -95,14 +101,16 @@ impl SettingsWindow {
                         cx,
                     )),
             )
-            .child(ui::section(theme, "Features", None))
+            .child(ui::section(theme, tr("Features"), None))
             .children(self.feature_rows(cx))
-            .child(ui::section(theme, "Clipboard", None))
+            .child(ui::section(theme, tr("Clipboard"), None))
             .child(
                 self.gate_shared(
-                    ui::row(theme, "general-copy-on-select", "Copy on select")
+                    ui::row(theme, "general-copy-on-select", tr("Copy on select"))
                         .tag(ui::Source::Shared)
-                        .description("Off: \u{2318}C / Ctrl-C copies the highlighted selection."),
+                        .description(tr(
+                            "Off: \u{2318}C / Ctrl-C copies the highlighted selection.",
+                        )),
                 )
                 .control(
                     ui::toggle(theme, "general-copy-on-select-toggle", copy, ready).when(
@@ -116,38 +124,42 @@ impl SettingsWindow {
                 ),
             )
             .child(
-                ui::row(theme, "general-copied-toast", "Copied notification")
+                ui::row(theme, "general-copied-toast", tr("Copied notification"))
                     .tag(ui::Source::Local)
                     .control(self.override_dropdown(
                         DropdownField::ClipboardEnabled,
                         on_off(base.0),
-                        &["On", "Off"],
+                        &[trk("On"), trk("Off")],
                         overrides.enabled().map(|on| usize::from(!on)),
                         cx,
                     )),
             )
             .child(
-                ui::row(theme, "general-clipboard-position", "Notification position")
-                    .tag(ui::Source::Local)
-                    .control(self.override_dropdown(
-                        DropdownField::ClipboardPosition,
-                        base_position,
-                        &position_names,
-                        position,
-                        cx,
-                    )),
+                ui::row(
+                    theme,
+                    "general-clipboard-position",
+                    tr("Notification position"),
+                )
+                .tag(ui::Source::Local)
+                .control(self.override_dropdown(
+                    DropdownField::ClipboardPosition,
+                    base_position,
+                    &position_names,
+                    position,
+                    cx,
+                )),
             )
-            .child(ui::section(theme, "Worktrees", None))
+            .child(ui::section(theme, tr("Worktrees"), None))
             .child(
                 ui::row(
                     theme,
                     "general-merged-worktrees",
-                    "Remove worktrees of merged PRs",
+                    tr("Remove worktrees of merged PRs"),
                 )
-                .description(
+                .description(tr(
                     "Deletes a clean linked worktree and closes its workspace once its PR is \
                      merged. The focused workspace asks first.",
-                )
+                ))
                 .control(self.preference_toggle(
                     "general-merged-worktrees-toggle",
                     merged,
@@ -155,30 +167,30 @@ impl SettingsWindow {
                     cx,
                 )),
             )
-            .child(ui::section(theme, "Browser skill", None))
+            .child(ui::section(theme, tr("Browser skill"), None))
             .child(
                 ui::row(
                     theme,
                     "general-browser-skill",
-                    "Teach local agents to use browser tabs",
+                    tr("Teach local agents to use browser tabs"),
                 )
                 .description(if installed {
-                    "Installed in ~/.claude and ~/.agents, kept up to date."
+                    tr("Installed in ~/.claude and ~/.agents, kept up to date.")
                 } else {
-                    "Not installed."
+                    tr("Not installed.")
                 })
                 .control(
                     ui::button(theme, skill_id, skill_label, true)
                         .on_click(cx.listener(move |this, _, _, cx| this.save_skill(choice, cx))),
                 ),
             )
-            .child(ui::section(theme, "Updates", None))
+            .child(ui::section(theme, tr("Updates"), None))
             .child(
-                ui::row(theme, "general-update-beta", "Install beta releases")
-                    .description(
+                ui::row(theme, "general-update-beta", tr("Install beta releases"))
+                    .description(tr(
                         "Betas ship before they are promoted to stable. Turning this off never \
                          downgrades; Homebrew installations always follow stable.",
-                    )
+                    ))
                     .control(self.preference_toggle(
                         "general-update-beta-toggle",
                         beta,
@@ -201,8 +213,8 @@ impl SettingsWindow {
             .map(|&feature| {
                 let id = feature.setting_id();
                 let on = features.enabled(feature);
-                ui::row(&self.theme, id, feature.label())
-                    .description(feature.description())
+                ui::row(&self.theme, id, tr(feature.label()))
+                    .description(tr(feature.description()))
                     .control(self.preference_toggle(
                         format!("{id}-toggle"),
                         on,

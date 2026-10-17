@@ -8,6 +8,7 @@ use super::{
     plan::MAX_LANES,
     state::{LaneState, Stage, agent_status, seed},
 };
+use crate::i18n::{tr, trf};
 use crate::{
     HerdrWindow,
     icons::AgentIcon,
@@ -63,8 +64,9 @@ impl HerdrWindow {
                 .filter(|lane| lane.state == LaneState::Running)
                 .count();
             let total = fan_out.lanes.len();
-            let text = format!(
-                "Fan-out: {running} of {total} agent(s) prompted. Compare them from the workspace menu."
+            let text = trf(
+                "Fan-out: {} of {} agent(s) prompted. Compare them from the workspace menu.",
+                &[&running, &total],
             );
             let flash = if running == total {
                 Flash::success(text)
@@ -79,7 +81,7 @@ impl HerdrWindow {
             if open {
                 self.dismiss_menu(window, cx);
             }
-            self.show_flash(Flash::success("Kept one lane; removed the others"), cx);
+            self.show_flash(Flash::success(tr("Kept one lane; removed the others")), cx);
             self.teleport_follow = Some(Follow::new(endpoint, workspace));
             return;
         }
@@ -200,13 +202,13 @@ impl HerdrWindow {
         let (primary, armed) = match &fan_out.stage {
             Stage::Compose(installed) => {
                 body = body.child(
-                    line(format!(
+                    line(trf(
                         "Each agent gets its own new worktree from {}, then the same prompt.",
-                        fan_out
+                        &[&fan_out
                             .origin
                             .base
                             .strip_prefix("refs/heads/")
-                            .unwrap_or(&fan_out.origin.base)
+                            .unwrap_or(&fan_out.origin.base)],
                     ))
                     .text_color(muted),
                 );
@@ -223,7 +225,8 @@ impl HerdrWindow {
                                 rgb(theme.active).into(),
                             ))
                             .child(
-                                line("Looking for installed agents...".into()).text_color(muted),
+                                line(tr("Looking for installed agents...").into())
+                                    .text_color(muted),
                             );
                     }
                     Some(Err(error)) => {
@@ -235,17 +238,17 @@ impl HerdrWindow {
                     }
                     Some(Ok(kinds)) if kinds.is_empty() => {
                         body = body.child(
-                            line(format!(
+                            line(trf(
                                 "No supported agent is installed on {}.",
-                                fan_out.origin.endpoint_label
+                                &[&fan_out.origin.endpoint_label],
                             ))
                             .text_color(danger),
                         );
                     }
                     Some(Ok(kinds)) => {
-                        body = body.child(line(format!(
-                            "Agents · {} of {MAX_LANES}",
-                            fan_out.picks.total()
+                        body = body.child(line(trf(
+                            "Agents · {} of {}",
+                            &[&fan_out.picks.total(), &MAX_LANES],
                         )));
                         for (index, kind) in kinds.iter().copied().enumerate() {
                             let count = fan_out.picks.count(kind);
@@ -309,9 +312,9 @@ impl HerdrWindow {
                 body = body.children(self.render_fan_out_spread(fan_out, cx));
                 let lanes = fan_out.picks.total();
                 let label = match (lanes, fan_out.host_count()) {
-                    (0 | 1, _) => "Start agent".to_owned(),
-                    (lanes, 0 | 1) => format!("Start {lanes} agents"),
-                    (lanes, hosts) => format!("Start {lanes} agents on {hosts} hosts"),
+                    (0 | 1, _) => tr("Start agent").to_owned(),
+                    (lanes, 0 | 1) => trf("Start {} agents", &[&lanes]),
+                    (lanes, hosts) => trf("Start {} agents on {} hosts", &[&lanes, &hosts]),
                 };
                 (label, fan_out.not_ready(prompt).is_none())
             }
@@ -357,7 +360,7 @@ impl HerdrWindow {
                     let mut changes = match (&lane.checkout, lane.stats) {
                         (None, _) => None,
                         (Some(_), Some(stats)) => Some(stats.summary()),
-                        (Some(_), None) if comparing => Some("Reading changes...".to_owned()),
+                        (Some(_), None) if comparing => Some(tr("Reading changes...").to_owned()),
                         (Some(_), None) => None,
                     };
                     // A host that could not be read says so; any changes
@@ -365,8 +368,8 @@ impl HerdrWindow {
                     let unread = lane.unread.as_ref().filter(|_| lane.checkout.is_some());
                     if let Some(unread) = unread {
                         changes = Some(match lane.stats {
-                            Some(stats) => format!("{} · not updated: {unread}", stats.summary()),
-                            None => format!("Changes not read: {unread}"),
+                            Some(stats) => trf("{} · not updated: {}", &[&stats.summary(), unread]),
+                            None => trf("Changes not read: {}", &[unread]),
                         });
                     }
                     let winner = matches!(
@@ -432,14 +435,14 @@ impl HerdrWindow {
                                     }),
                             )
                             .when(actionable, |row| {
-                                row.child(small("fan-out-open", index).child("Open").on_click(
+                                row.child(small("fan-out-open", index).child(tr("Open")).on_click(
                                     cx.listener(move |this, _, window, cx| {
                                         cx.stop_propagation();
                                         this.open_fan_out_lane(index, window, cx);
                                     }),
                                 ))
                                 .child(
-                                    small("fan-out-keep", index).child("Keep").on_click(
+                                    small("fan-out-keep", index).child(tr("Keep")).on_click(
                                         cx.listener(move |this, _, _, cx| {
                                             cx.stop_propagation();
                                             if let Some(fan_out) = &mut this.fan_out {
@@ -456,28 +459,29 @@ impl HerdrWindow {
                 match fan_out.stage {
                     Stage::Launching => {
                         body = body.child(
-                            line("Closing this dialog does not stop the launch.".into())
+                            line(tr("Closing this dialog does not stop the launch.").into())
                                 .text_color(muted),
                         );
-                        ("Starting...".to_owned(), false)
+                        (tr("Starting...").to_owned(), false)
                     }
                     Stage::Compare => {
                         body = body.child(
-                            line("Keep the lane you prefer to remove the others.".into())
+                            line(tr("Keep the lane you prefer to remove the others.").into())
                                 .text_color(muted),
                         );
-                        ("Keep...".to_owned(), false)
+                        (tr("Keep...").to_owned(), false)
                     }
                     Stage::Confirm(winner) => {
                         let others = fan_out.doomed(winner).len();
                         body = body.child(
-                            line(format!(
-                                "Removes the other {others} worktree(s) and their uncommitted changes. Their branches stay, with any commits."
+                            line(trf(
+                                "Removes the other {} worktree(s) and their uncommitted changes. Their branches stay, with any commits.",
+                                &[&others],
                             ))
                             .debug_selector(|| "fan-out-confirm".into())
                             .text_color(danger),
                         );
-                        (format!("Remove {others} other(s)"), true)
+                        (trf("Remove {} other(s)", &[&others]), true)
                     }
                     _ => {
                         body = body.child(progress::bar(
@@ -486,7 +490,7 @@ impl HerdrWindow {
                             crate::menu::accent(theme).into(),
                             rgb(theme.active).into(),
                         ));
-                        ("Removing...".to_owned(), false)
+                        (tr("Removing...").to_owned(), false)
                     }
                 }
             }
@@ -509,11 +513,11 @@ impl HerdrWindow {
                 .cursor_pointer()
         };
         let dismiss = match fan_out.stage {
-            Stage::Compose(_) => "Cancel",
-            Stage::Confirm(_) => "Back",
+            Stage::Compose(_) => tr("Cancel"),
+            Stage::Confirm(_) => tr("Back"),
             // Work under way carries on; closing only hides it.
-            _ if fan_out.busy() => "Hide",
-            _ => "Close",
+            _ if fan_out.busy() => tr("Hide"),
+            _ => tr("Close"),
         };
         div()
             .flex()
@@ -544,11 +548,11 @@ impl HerdrWindow {
                                 div()
                                     .text_size(px(font.size * 1.35))
                                     .font_weight(FontWeight::SEMIBOLD)
-                                    .child("Fan out prompt"),
+                                    .child(tr("Fan out prompt")),
                             )
-                            .child(div().truncate().text_color(muted).child(format!(
+                            .child(div().truncate().text_color(muted).child(trf(
                                 "{} on {}",
-                                fan_out.origin.repo_label, fan_out.origin.endpoint_label
+                                &[&fan_out.origin.repo_label, &fan_out.origin.endpoint_label],
                             ))),
                     ),
             )

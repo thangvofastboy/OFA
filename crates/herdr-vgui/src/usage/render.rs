@@ -9,7 +9,7 @@ use super::{
     model::{Severity, Window as Limit},
     panel::PANEL_GAP,
 };
-use crate::{config::status_bar::Detail, window::HerdrWindow};
+use crate::{config::status_bar::Detail, i18n::tr, window::HerdrWindow};
 use gpui::{prelude::*, *};
 use std::{
     cell::Cell,
@@ -67,7 +67,7 @@ impl HerdrWindow {
                     .min_w_0()
                     .truncate()
                     .text_color(rgb(theme.muted))
-                    .child("Usage unavailable")
+                    .child(tr("Usage unavailable"))
                     .tooltip(move |_, cx| {
                         let text = error.clone();
                         cx.new(|_| Hint {
@@ -285,7 +285,7 @@ fn meter(window: &Limit, theme: &crate::config::Theme) -> impl IntoElement {
 
 pub(super) fn ago(elapsed: Duration) -> String {
     match elapsed.as_secs() {
-        0..60 => "less than a minute".into(),
+        0..60 => tr("less than a minute").into(),
         seconds => super::model::countdown(Duration::from_secs(seconds - seconds % 60)),
     }
 }

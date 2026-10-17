@@ -4,6 +4,7 @@
 //! finds no local sign-in: the `gk` CLI fallback and CLI session discovery
 //! are not supported there either, and there is no OAuth refresh, so an
 //! expired token has to be replaced by hand.
+use crate::i18n::{tr, trf, trk};
 
 use crate::{
     Result,
@@ -26,16 +27,18 @@ static META: Meta = Meta::new("gitkraken", "GitKraken AI")
         Setting::new(
             "token",
             &["GITKRAKEN_API_TOKEN"],
-            "A GitKraken account session access token. Sign in at \
+            trk("A GitKraken account session access token. Sign in at \
              https://gitkraken.dev/account#ai-usage, open Developer Tools > Network, \
              select the successful ai-tasks/usage request, and copy only the value after \
-             \"Bearer \" in its Authorization header. Replace it when it expires.",
+             \"Bearer \" in its Authorization header. Replace it when it expires."),
         ),
         Setting::new(
             "org_id",
             &["GITKRAKEN_ORG_ID"],
-            "Optional organization ID: the gk-org-id header of the same request, to read \
+            trk(
+                "Optional organization ID: the gk-org-id header of the same request, to read \
              that organization's shared pool.",
+            ),
         ),
     ]);
 
@@ -77,23 +80,26 @@ pub(crate) fn parse(body: &str) -> Result<Report> {
     let pool = data
         .organization
         .and_then(|organization| Quota::new(organization.used, organization.limit));
-    let mut facts = vec![("Personal".to_owned(), personal.describe())];
+    let mut facts = vec![(tr("Personal").to_owned(), personal.describe())];
     let mut windows = Vec::new();
     if let Some(used) = personal.percent() {
         windows.push(Window::new(Kind::Weekly, used, Some(resets_at), Some(WEEK)));
     }
     if let Some(pool) = &pool {
-        facts.push(("Shared pool".into(), pool.describe()));
+        facts.push((tr("Shared pool").into(), pool.describe()));
         if let Some(shared) = data
             .shared_used
             .filter(|shared| shared.is_finite() && *shared >= 0. && *shared <= pool.used)
         {
-            facts.push(("Your shared usage".into(), credits(shared)));
-            facts.push(("Rest of organization".into(), credits(pool.used - shared)));
+            facts.push((tr("Your shared usage").into(), credits(shared)));
+            facts.push((
+                tr("Rest of organization").into(),
+                credits(pool.used - shared),
+            ));
         }
         if let Some(used) = pool.percent() {
             windows.push(Window::new(
-                Kind::Named("Shared pool".into()),
+                Kind::Named(tr("Shared pool").into()),
                 used,
                 Some(resets_at),
                 Some(WEEK),
@@ -103,7 +109,7 @@ pub(crate) fn parse(body: &str) -> Result<Report> {
     Ok(
         Report::new(Provider(&Gitkraken), Account::default(), windows).with_sections([
             Section::Facts {
-                title: "Weekly usage".into(),
+                title: tr("Weekly usage").into(),
                 facts,
             },
         ]),
@@ -111,7 +117,7 @@ pub(crate) fn parse(body: &str) -> Result<Report> {
 }
 
 fn credits(value: f64) -> String {
-    format!("{} credits", count(value))
+    trf("{} credits", &[&count(value)])
 }
 
 /// A limit of zero is no allowance and -1 unlimited; neither has a percent.
@@ -135,11 +141,11 @@ impl Quota {
     fn describe(&self) -> String {
         let used = count(self.used);
         if self.limit > 0. {
-            format!("{used} / {} credits used", count(self.limit))
+            trf("{} / {} credits used", &[&used, &count(self.limit)])
         } else if self.limit == -1. {
-            format!("{used} credits used · Unlimited")
+            trf("{} credits used · Unlimited", &[&used])
         } else {
-            format!("{used} credits used · No allowance")
+            trf("{} credits used · No allowance", &[&used])
         }
     }
 }

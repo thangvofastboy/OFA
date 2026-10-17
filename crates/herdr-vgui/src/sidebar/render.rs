@@ -17,6 +17,7 @@ use super::{
     visible_workspace_entries, wash,
     workspaces::{displayed_workspace_status, workspace_badge, workspace_label, workspace_note},
 };
+use crate::i18n::{tr, trk};
 use crate::{
     Command, HerdrWindow, NavigationTarget,
     config::{FontConfig, Theme},
@@ -628,9 +629,9 @@ impl HerdrWindow {
                     .text_color(rgb(theme.muted))
                     .truncate()
                     .child(label_text(if filtered {
-                        "no matching agents"
+                        tr("no matching agents")
                     } else {
-                        "no agents"
+                        tr("no agents")
                     })),
             );
         }
@@ -673,7 +674,11 @@ impl HerdrWindow {
                             .and_then(|heading| self.search_heading(heading, look, window, cx))
                             .unwrap_or_else(|| {
                                 header(
-                                    if devices { "devices" } else { "spaces" },
+                                    if devices {
+                                        trk("devices")
+                                    } else {
+                                        trk("spaces")
+                                    },
                                     font,
                                     theme,
                                     look,
@@ -711,7 +716,7 @@ impl HerdrWindow {
                                     .id("new-workspace")
                                     .cursor_pointer()
                                     .hover(|s| s.text_color(rgb(theme.foreground)))
-                                    .child("new")
+                                    .child(tr("new"))
                                     .on_click(cx.listener(|this, _, window, cx| {
                                         this.command(Command::Workspace, window, cx)
                                     })),
@@ -722,7 +727,7 @@ impl HerdrWindow {
                                     .debug_selector(|| "sidebar-menu".into())
                                     .cursor_pointer()
                                     .hover(|s| s.text_color(rgb(theme.foreground)))
-                                    .child(label_text("menu"))
+                                    .child(label_text(tr("menu")))
                                     .on_click(cx.listener(
                                         |this, event: &ClickEvent, window, cx| {
                                             this.menu.anchor = event.position();
@@ -773,7 +778,7 @@ impl HerdrWindow {
                             .min_h_0()
                             .overflow_hidden()
                             .child(
-                                header("agents", font, theme, look)
+                                header(trk("agents"), font, theme, look)
                                     .justify_between()
                                     .child(agents_sort(self, cx)),
                             )
@@ -927,6 +932,6 @@ pub(super) fn header(
         .child(
             div()
                 .debug_selector(|| format!("header-label-{label}"))
-                .child(label_text(&look.header_label(label))),
+                .child(label_text(&look.header_label(tr(label)))),
         )
 }

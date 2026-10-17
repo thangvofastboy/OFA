@@ -26,6 +26,7 @@ pub(crate) use look::Look;
 pub(crate) use rows::LiveAgent;
 
 use super::{Item, Notice, Request, Service, Snapshot};
+use crate::i18n::{tr, trk};
 use crate::search_input::{self, SearchInput};
 use gpui::{prelude::*, *};
 use rows::{Filters, ItemRow, RunLine, Runs, Sort, Tab};
@@ -108,11 +109,11 @@ impl DetailTab {
 
     pub(crate) fn label(self) -> &'static str {
         match self {
-            Self::Conversation => "Conversation",
-            Self::Checks => "Checks",
-            Self::Description => "Description",
-            Self::Agent => "Agent",
-            Self::Details => "Details",
+            Self::Conversation => trk("Conversation"),
+            Self::Checks => trk("Checks"),
+            Self::Description => trk("Description"),
+            Self::Agent => trk("Agent"),
+            Self::Details => trk("Details"),
         }
     }
 }
@@ -191,7 +192,7 @@ impl OrchestratorView {
     pub(crate) fn new(request: Request, look: Look, cx: &mut Context<Self>) -> Self {
         let search = cx.new(|cx| {
             let mut input = SearchInput::new(cx);
-            input.set_placeholder("Filter: title, id, author, label, body\u{2026}", cx);
+            input.set_placeholder(tr("Filter: title, id, author, label, body\u{2026}"), cx);
             input.set_frameless(cx);
             input.set_appearance(look.ui.clone(), look.theme.clone(), cx);
             input
@@ -203,13 +204,13 @@ impl OrchestratorView {
         });
         let message = cx.new(|cx| {
             let mut input = SearchInput::new(cx);
-            input.set_placeholder("Send a message to the agent\u{2026}", cx);
+            input.set_placeholder(tr("Send a message to the agent\u{2026}"), cx);
             input.set_appearance(look.ui.clone(), look.theme.clone(), cx);
             input
         });
         let comment = cx.new(|cx| {
             let mut input = SearchInput::new(cx);
-            input.set_placeholder("Leave a comment\u{2026}", cx);
+            input.set_placeholder(tr("Leave a comment\u{2026}"), cx);
             input.set_appearance(look.ui.clone(), look.theme.clone(), cx);
             input
         });

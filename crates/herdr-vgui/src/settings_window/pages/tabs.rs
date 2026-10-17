@@ -3,6 +3,7 @@ use super::{SettingsWindow, on_value, ui};
 use crate::{
     config::preferences::Preference,
     herdr_settings::{Edit, TabBarPosition},
+    i18n::{tr, trf},
     settings_window::remote_history::HostState,
 };
 use gpui::{prelude::*, *};
@@ -18,15 +19,15 @@ impl SettingsWindow {
         let mut page = div()
             .flex()
             .flex_col()
-            .child(ui::section(theme, "Tab bar", Some(ui::Source::Shared)))
+            .child(ui::section(theme, tr("Tab bar"), Some(ui::Source::Shared)))
             .child(
-                self.gate_shared(ui::row(theme, "tabs-position", "Position"))
+                self.gate_shared(ui::row(theme, "tabs-position", tr("Position")))
                     .control(ui::segmented(
                         theme,
                         "tabs-position-control",
                         &[
-                            (TabBarPosition::Top, "Top"),
-                            (TabBarPosition::Bottom, "Bottom"),
+                            (TabBarPosition::Top, tr("Top")),
+                            (TabBarPosition::Bottom, tr("Bottom")),
                         ],
                         position,
                         ready,
@@ -36,44 +37,54 @@ impl SettingsWindow {
                     )),
             )
             .child(
-                self.gate_shared(ui::row(theme, "tabs-hide-single", "Hide with a single tab"))
-                    .control(
-                        ui::toggle(theme, "tabs-hide-single-toggle", hide, ready).when(
-                            ready,
-                            |toggle| {
-                                toggle.on_click(cx.listener(move |this, _, _, cx| {
-                                    this.save_shared(Edit::HideSingleTabBar(!hide), cx)
-                                }))
-                            },
-                        ),
-                    ),
-            )
-            .child(ui::section(theme, "Closing", None))
-            .child(
-                ui::row(theme, "tabs-confirm-tab", "Confirm before closing a tab").control(
-                    self.preference_toggle(
-                        "tabs-confirm-tab-toggle",
-                        self.config.confirm_close_tab,
-                        Preference::ConfirmCloseTab(!self.config.confirm_close_tab),
-                        cx,
+                self.gate_shared(ui::row(
+                    theme,
+                    "tabs-hide-single",
+                    tr("Hide with a single tab"),
+                ))
+                .control(
+                    ui::toggle(theme, "tabs-hide-single-toggle", hide, ready).when(
+                        ready,
+                        |toggle| {
+                            toggle.on_click(cx.listener(move |this, _, _, cx| {
+                                this.save_shared(Edit::HideSingleTabBar(!hide), cx)
+                            }))
+                        },
                     ),
                 ),
             )
+            .child(ui::section(theme, tr("Closing"), None))
             .child(
-                ui::row(theme, "tabs-confirm-pane", "Confirm before closing a pane").control(
-                    self.preference_toggle(
-                        "tabs-confirm-pane-toggle",
-                        self.config.confirm_close_pane,
-                        Preference::ConfirmClosePane(!self.config.confirm_close_pane),
-                        cx,
-                    ),
-                ),
+                ui::row(
+                    theme,
+                    "tabs-confirm-tab",
+                    tr("Confirm before closing a tab"),
+                )
+                .control(self.preference_toggle(
+                    "tabs-confirm-tab-toggle",
+                    self.config.confirm_close_tab,
+                    Preference::ConfirmCloseTab(!self.config.confirm_close_tab),
+                    cx,
+                )),
+            )
+            .child(
+                ui::row(
+                    theme,
+                    "tabs-confirm-pane",
+                    tr("Confirm before closing a pane"),
+                )
+                .control(self.preference_toggle(
+                    "tabs-confirm-pane-toggle",
+                    self.config.confirm_close_pane,
+                    Preference::ConfirmClosePane(!self.config.confirm_close_pane),
+                    cx,
+                )),
             )
             .child(
                 ui::row(
                     theme,
                     "tabs-confirm-workspace",
-                    "Confirm before closing a workspace",
+                    tr("Confirm before closing a workspace"),
                 )
                 .control(self.preference_toggle(
                     "tabs-confirm-workspace-toggle",
@@ -82,10 +93,12 @@ impl SettingsWindow {
                     cx,
                 )),
             )
-            .child(ui::section(theme, "Panes", None))
+            .child(ui::section(theme, tr("Panes"), None))
             .child(
-                ui::row(theme, "tabs-focus-follows-mouse", "Focus follows mouse")
-                    .description("The pointer chooses the active pane within a split terminal tab.")
+                ui::row(theme, "tabs-focus-follows-mouse", tr("Focus follows mouse"))
+                    .description(tr(
+                        "The pointer chooses the active pane within a split terminal tab.",
+                    ))
                     .control(self.preference_toggle(
                         "tabs-focus-follows-mouse-toggle",
                         self.config.focus_follows_mouse,
@@ -93,19 +106,19 @@ impl SettingsWindow {
                         cx,
                     )),
             )
-            .child(ui::section(theme, "Session restore", None))
+            .child(ui::section(theme, tr("Session restore"), None))
             .child(
                 self.gate_shared(
                     ui::row(
                         theme,
                         "tabs-pane-history",
-                        "Restore scrollback after Herdr restarts",
+                        tr("Restore scrollback after Herdr restarts"),
                     )
                     .tag(ui::Source::Shared)
-                    .description(
+                    .description(tr(
                         "Experimental. Herdr saves pane output to session-history.json and \
                          replays it when the daemon restarts.",
-                    ),
+                    )),
                 )
                 .control(
                     ui::toggle(theme, "tabs-pane-history-toggle", history, ready).when(
@@ -128,12 +141,10 @@ impl SettingsWindow {
             let enabled = open && settled;
             let target = host.target.clone();
             let note = match &host.state {
-                HostState::Loading => "Reading host config\u{2026}".to_owned(),
-                HostState::Saving(_) => "Saving host config\u{2026}".to_owned(),
-                HostState::Failed(error) => {
-                    format!("{error}. Reload configuration to try again.")
-                }
-                HostState::Ready(_) => "Each SSH host keeps its own setting.".to_owned(),
+                HostState::Loading => tr("Reading host config\u{2026}").to_owned(),
+                HostState::Saving(_) => tr("Saving host config\u{2026}").to_owned(),
+                HostState::Failed(error) => trf("{}. Reload configuration to try again.", &[error]),
+                HostState::Ready(_) => tr("Each SSH host keeps its own setting.").to_owned(),
             };
             let id = format!("tabs-pane-history-host-{index}");
             page = page.child(

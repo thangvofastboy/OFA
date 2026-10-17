@@ -2,6 +2,7 @@
 //! Beads children under their parents, pull requests, and runs grouped by
 //! what needs the user first. Pure, so it is tested without a window.
 
+use crate::i18n::trk;
 use crate::orchestrator::{Backend, HerdrSession, Item, Provider, Run, RunState};
 use herdr_client::protocol::AgentStatus;
 use std::{
@@ -22,9 +23,9 @@ impl Tab {
 
     pub(crate) fn label(self) -> &'static str {
         match self {
-            Self::Issues => "Issues",
-            Self::PullRequests => "Pull requests",
-            Self::Runs => "Runs",
+            Self::Issues => trk("Issues"),
+            Self::PullRequests => trk("Pull requests"),
+            Self::Runs => trk("Runs"),
         }
     }
 }
@@ -50,11 +51,11 @@ impl Sort {
 
     pub(crate) fn label(self) -> &'static str {
         match self {
-            Self::Updated => "Recently updated",
-            Self::Newest => "Newest",
-            Self::Oldest => "Oldest",
-            Self::Priority => "Priority",
-            Self::Title => "Title",
+            Self::Updated => trk("Recently updated"),
+            Self::Newest => trk("Newest"),
+            Self::Oldest => trk("Oldest"),
+            Self::Priority => trk("Priority"),
+            Self::Title => trk("Title"),
         }
     }
 
@@ -116,13 +117,13 @@ pub(crate) enum Status {
 impl Status {
     pub(crate) fn label(self) -> &'static str {
         match self {
-            Self::Starting => "starting",
-            Self::Working => "working",
-            Self::NeedsInput => "needs input",
-            Self::Idle => "idle",
-            Self::Done => "done",
-            Self::Failed => "failed",
-            Self::Stopped => "stopped",
+            Self::Starting => trk("starting"),
+            Self::Working => trk("working"),
+            Self::NeedsInput => trk("needs input"),
+            Self::Idle => trk("idle"),
+            Self::Done => trk("done"),
+            Self::Failed => trk("failed"),
+            Self::Stopped => trk("stopped"),
         }
     }
 
@@ -167,10 +168,10 @@ pub(crate) enum Group {
 impl Group {
     pub(crate) fn label(self) -> &'static str {
         match self {
-            Self::Attention => "NEEDS YOU",
-            Self::Working => "WORKING",
-            Self::Idle => "IDLE",
-            Self::Finished => "FINISHED",
+            Self::Attention => trk("NEEDS YOU"),
+            Self::Working => trk("WORKING"),
+            Self::Idle => trk("IDLE"),
+            Self::Finished => trk("FINISHED"),
         }
     }
 }

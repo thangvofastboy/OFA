@@ -2,6 +2,7 @@
 //! live state before drawing, and the search that narrows the list.
 
 use super::history::Counts;
+use crate::i18n::tr;
 use crate::{endpoint::Endpoint, state::LiveState, usage::Host};
 use herdr_client::{ConnectTarget, protocol::AgentStatus};
 
@@ -232,7 +233,7 @@ fn order(status: AgentStatus) -> u8 {
 /// How a device is reached, as its row's second line says it.
 pub(crate) fn address(target: &ConnectTarget) -> String {
     match target {
-        ConnectTarget::Local => "this machine".to_owned(),
+        ConnectTarget::Local => tr("this machine").to_owned(),
         ConnectTarget::Session { name, .. } => format!("session {name}"),
         ConnectTarget::Socket(path) => path.display().to_string(),
         ConnectTarget::Ssh { target, .. } => format!("ssh {target}"),

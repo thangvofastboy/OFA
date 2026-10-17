@@ -6,6 +6,7 @@
 //!
 //! Everything CodexBar reads is ported. CodexBar imports no browser cookies
 //! for Sakana; the automatic import here is an addition.
+use crate::i18n::{tr, trk};
 
 use crate::{
     Error, Result,
@@ -28,11 +29,13 @@ static META: Meta = Meta::new("sakana", "Sakana AI")
     .settings(&[Setting::new(
         "cookie",
         &["SAKANA_COOKIE"],
-        "Sign in to https://console.sakana.ai, open Developer Tools > Application > \
+        trk(
+            "Sign in to https://console.sakana.ai, open Developer Tools > Application > \
          Cookies for https://console.sakana.ai, and copy every cookie there (the \
          sign-in session cookies are required). Paste them as \"name=value; \
          name2=value2\"; the Cookie header of a request to console.sakana.ai/billing \
          in the Network tab also works.",
+        ),
     )]);
 
 impl Service for Sakana {
@@ -186,7 +189,7 @@ fn pay_as_you_go(html: &str) -> Option<(Vec<Balance>, Vec<Section>)> {
         .flatten()
         .next()?;
     let usd = || Unit::Currency("USD".into());
-    let mut balances = vec![Balance::new("Credit balance", balance, usd())];
+    let mut balances = vec![Balance::new(tr("Credit balance"), balance, usd())];
     let usage = nodes
         .iter()
         .position(|node| matches!(node, Node::Text(text) if text == "Usage"))
@@ -209,11 +212,11 @@ fn pay_as_you_go(html: &str) -> Option<(Vec<Balance>, Vec<Section>)> {
         });
     let mut sections = Vec::new();
     if let Some(spent) = usage {
-        balances.push(Balance::new("Pay-as-you-go usage", spent, usd()));
+        balances.push(Balance::new(tr("Pay-as-you-go usage"), spent, usd()));
         if let Some(range) = range {
             sections.push(Section::Facts {
-                title: "Pay as you go".into(),
-                facts: vec![("Usage period".into(), range)],
+                title: tr("Pay as you go").into(),
+                facts: vec![(tr("Usage period").into(), range)],
             });
         }
     }

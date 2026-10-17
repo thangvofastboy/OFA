@@ -1,3 +1,4 @@
+use crate::i18n::tr;
 use crate::{
     HerdrWindow, close_modal::CloseConfirmation, menu::Page, pane_move::Destination,
     search_input::SearchInput,
@@ -152,20 +153,22 @@ impl Action {
 
     fn label(self, target: &Target) -> &'static str {
         match self {
-            Self::Rename => "Rename",
-            Self::SplitRight => "Split Right",
-            Self::SplitDown => "Split Down",
-            Self::Swap => "Swap with Focused Pane",
-            Self::Zoom if target.zoomed => "Unzoom",
-            Self::Zoom => "Zoom",
-            Self::MoveToNewTab => "Move to New Tab",
-            Self::MoveToNewWorkspace => "Move to New Workspace",
-            Self::MoveTo => "Move to\u{2026}",
-            Self::EditScrollback => "Open Scrollback in Editor",
-            Self::RightClick if target.right_click_passthrough => "Open This Menu on Right-Click",
-            Self::RightClick => "Send Right-Clicks to Pane",
-            Self::Processes => "Processes",
-            Self::Close => "Close",
+            Self::Rename => tr("Rename"),
+            Self::SplitRight => tr("Split Right"),
+            Self::SplitDown => tr("Split Down"),
+            Self::Swap => tr("Swap with Focused Pane"),
+            Self::Zoom if target.zoomed => tr("Unzoom"),
+            Self::Zoom => tr("Zoom"),
+            Self::MoveToNewTab => tr("Move to New Tab"),
+            Self::MoveToNewWorkspace => tr("Move to New Workspace"),
+            Self::MoveTo => tr("Move to\u{2026}"),
+            Self::EditScrollback => tr("Open Scrollback in Editor"),
+            Self::RightClick if target.right_click_passthrough => {
+                tr("Open This Menu on Right-Click")
+            }
+            Self::RightClick => tr("Send Right-Clicks to Pane"),
+            Self::Processes => tr("Processes"),
+            Self::Close => tr("Close"),
         }
     }
 }
@@ -410,7 +413,7 @@ impl HerdrWindow {
                 let input = cx.new(SearchInput::new);
                 input.update(cx, |input, cx| {
                     input.set_appearance(self.config.ui.clone(), self.theme.clone(), cx);
-                    input.set_placeholder("Pane name (blank clears)", cx);
+                    input.set_placeholder(tr("Pane name (blank clears)"), cx);
                     input.set_text_selected(&target.label, cx);
                     window.focus(&input.focus, cx);
                 });
@@ -711,11 +714,15 @@ impl HerdrWindow {
             body =
                 body.p(px(8.))
                     .gap(px(12.))
-                    .child(div().font_weight(FontWeight::SEMIBOLD).child("Rename pane"))
+                    .child(
+                        div()
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .child(tr("Rename pane")),
+                    )
                     .child(
                         div()
                             .text_color(rgb(self.theme.subtext()))
-                            .child("Leave blank to clear the custom label."),
+                            .child(tr("Leave blank to clear the custom label.")),
                     )
                     .when_some(pane.input.clone(), |body, input| {
                         if pane.pending.is_some() {
@@ -734,7 +741,7 @@ impl HerdrWindow {
                                     .id("pane-rename-cancel")
                                     .p(px(6.))
                                     .cursor_pointer()
-                                    .child("Cancel")
+                                    .child(tr("Cancel"))
                                     .on_click(cx.listener(|this, _, window, cx| {
                                         this.dismiss_menu(window, cx)
                                     })),
@@ -747,9 +754,9 @@ impl HerdrWindow {
                                     .bg(rgb(self.theme.active))
                                     .cursor_pointer()
                                     .child(if pane.pending.is_some() {
-                                        "Renaming..."
+                                        tr("Renaming...")
                                     } else {
-                                        "Rename"
+                                        tr("Rename")
                                     })
                                     .on_click(cx.listener(|this, _, window, cx| {
                                         this.submit_pane_rename(window, cx)

@@ -97,7 +97,10 @@ impl HerdrWindow {
                     .px(px(10.))
                     .py(px(6.))
                     .text_color(rgb(theme.muted))
-                    .child(format!("Outline \u{00b7} {}", text.outline.len())),
+                    .child(crate::i18n::trf(
+                        "Outline \u{00b7} {}",
+                        &[&text.outline.len()],
+                    )),
             )
             .child(
                 uniform_list(
@@ -190,9 +193,9 @@ impl HerdrWindow {
             .child(
                 button(
                     if view.outline {
-                        "Hide Outline"
+                        crate::i18n::tr("Hide Outline")
                     } else {
-                        "Outline"
+                        crate::i18n::tr("Outline")
                     },
                     "code-outline-toggle",
                 )
@@ -204,7 +207,7 @@ impl HerdrWindow {
                 })),
             )
             .child(
-                button("Open in Editor", "code-open-editor").on_click(
+                button(crate::i18n::tr("Open in Editor"), "code-open-editor").on_click(
                     cx.listener(move |this, _, _, cx| this.open_code_view_in_editor(id, cx)),
                 ),
             )
@@ -219,7 +222,7 @@ impl HerdrWindow {
             State::Loading => div()
                 .p_3()
                 .text_color(rgb(theme.muted))
-                .child("Reading file\u{2026}")
+                .child(crate::i18n::tr("Reading file\u{2026}"))
                 .into_any_element(),
             State::Failed(error) => div()
                 .debug_selector(|| "code-error".into())

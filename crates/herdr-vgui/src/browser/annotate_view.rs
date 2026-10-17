@@ -6,6 +6,7 @@ use super::{
     PostedFrom, TabId,
     annotate::{self, Anchor, MAX_NOTES, Note, Rect, Report},
 };
+use crate::i18n::tr;
 use crate::{
     HerdrWindow,
     motion::{self, ENTER, Toggle},
@@ -61,7 +62,7 @@ impl Annotations {
         }
         let input = cx.new(|cx| {
             let mut input = SearchInput::new(cx);
-            input.set_placeholder("Describe the change\u{2026}", cx);
+            input.set_placeholder(tr("Describe the change\u{2026}"), cx);
             input
         });
         tab.input = Some(input.clone());
@@ -197,7 +198,7 @@ impl HerdrWindow {
         if notes.armed {
             self.arm_page(id);
             self.show_flash(
-                Flash::success("Click an element or select text to note it"),
+                Flash::success(tr("Click an element or select text to note it")),
                 cx,
             );
         } else {
@@ -295,7 +296,7 @@ impl HerdrWindow {
             Some(index) => notes.notes[index].anchor = note.anchor,
             None if notes.notes.len() >= MAX_NOTES => {
                 self.show_flash(
-                    Flash::warning("Clear sent notes or remove some before adding more"),
+                    Flash::warning(tr("Clear sent notes or remove some before adding more")),
                     cx,
                 );
                 return;
@@ -303,7 +304,7 @@ impl HerdrWindow {
             None => notes.notes.push(note),
         }
         self.show_flash(
-            Flash::success("The page added a result; send it to the agent"),
+            Flash::success(tr("The page added a result; send it to the agent")),
             cx,
         );
         cx.notify();
@@ -320,7 +321,7 @@ impl HerdrWindow {
         if self.tab_notes(id).notes.len() >= MAX_NOTES {
             self.reveal_page(id);
             self.show_flash(
-                Flash::warning("Clear sent notes or remove some before adding more"),
+                Flash::warning(tr("Clear sent notes or remove some before adding more")),
                 cx,
             );
             return;
@@ -463,7 +464,7 @@ impl HerdrWindow {
                 return;
             };
             let Some(edited) = Note::new(anchor, &text) else {
-                self.show_flash(Flash::warning("Write what should change first"), cx);
+                self.show_flash(Flash::warning(tr("Write what should change first")), cx);
                 return;
             };
             let notes = self.tab_notes(id);
@@ -482,7 +483,7 @@ impl HerdrWindow {
         };
         let Some(mut note) = Note::new(draft.anchor.clone(), &text) else {
             self.tab_notes(id).pending = Some(draft);
-            self.show_flash(Flash::warning("Write what should change first"), cx);
+            self.show_flash(Flash::warning(tr("Write what should change first")), cx);
             return;
         };
         note.image = draft.image;

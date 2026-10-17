@@ -6,6 +6,7 @@
 //! not running unless a URL is configured. Everything CodexBar reads is
 //! ported; its "open dashboard" link follows the configured URL, which a
 //! fixed dashboard link cannot, so none is given.
+use crate::i18n::{tr, trk};
 
 use crate::{
     Error, Result,
@@ -29,9 +30,11 @@ pub(crate) struct Wayfinder;
 static META: Meta = Meta::new("wayfinder", "Wayfinder").settings(&[Setting::new(
     "base_url",
     &["WAYFINDER_GATEWAY_URL"],
-    "The Wayfinder gateway, started with `wayfinder-router serve`. Defaults to \
+    trk(
+        "The Wayfinder gateway, started with `wayfinder-router serve`. Defaults to \
          http://127.0.0.1:8088; another URL must be HTTPS, or plain HTTP on a loopback \
          address.",
+    ),
 )]);
 
 impl Service for Wayfinder {
@@ -90,17 +93,17 @@ fn parse(health: &str, models: &str, savings: &str, metrics: Option<&str>) -> Re
     let savings: Savings = json(savings)?;
     let missing = health.missing_keys.map_or(0, |keys| keys.len());
     let status = if health.offline {
-        "Offline mode".to_owned()
+        tr("Offline mode").to_owned()
     } else if models.dry_run {
-        "Dry run".to_owned()
+        tr("Dry run").to_owned()
     } else if health.status == "degraded" {
         match missing {
-            0 => "Degraded".to_owned(),
-            1 => "Degraded, 1 key missing".to_owned(),
+            0 => tr("Degraded").to_owned(),
+            1 => tr("Degraded, 1 key missing").to_owned(),
             count => format!("Degraded, {count} keys missing"),
         }
     } else {
-        "Local gateway".to_owned()
+        tr("Local gateway").to_owned()
     };
     let model_count = match models.models.len() {
         1 => "1 model".to_owned(),
@@ -116,10 +119,10 @@ fn parse(health: &str, models: &str, savings: &str, metrics: Option<&str>) -> Re
 
     let mut routes: Vec<(String, Route)> = savings.by_route.into_iter().collect();
     routes.sort_by(|a, b| b.1.requests.cmp(&a.1.requests).then_with(|| a.0.cmp(&b.0)));
-    let mut facts = vec![("Gateway".to_owned(), gateway)];
+    let mut facts = vec![(tr("Gateway").to_owned(), gateway)];
     if savings.requests > 0 && !routes.is_empty() {
         facts.push((
-            "Routed".into(),
+            tr("Routed").into(),
             routes
                 .iter()
                 .take(5)
@@ -142,13 +145,13 @@ fn parse(health: &str, models: &str, savings: &str, metrics: Option<&str>) -> Re
             (true, true) => format!("<$0.01 · {relative}"),
             (true, false) => format!("${:.2} · {relative}", savings.saved),
         };
-        facts.push(("Saved, last 30 days".into(), text));
+        facts.push((tr("Saved, last 30 days").into(), text));
     }
     if let Some(latency) = metrics.and_then(average_decision_ms) {
-        facts.push(("Avg decision".into(), format!("{latency:.1} ms")));
+        facts.push((tr("Avg decision").into(), format!("{latency:.1} ms")));
     }
     let shares = (savings.requests > 0).then(|| Section::Shares {
-        title: "Requests by route, last 30 days".into(),
+        title: tr("Requests by route, last 30 days").into(),
         shares: routes
             .iter()
             .take(5)
@@ -170,14 +173,14 @@ fn parse(health: &str, models: &str, savings: &str, metrics: Option<&str>) -> Re
     )
     .with_balances((saved && savings.priced).then(|| {
         Balance::new(
-            "Saved, last 30 days",
+            tr("Saved, last 30 days"),
             savings.saved,
             Unit::Currency("USD".into()),
         )
     }))
     .with_sections(
         [Section::Facts {
-            title: "Usage".into(),
+            title: tr("Usage").into(),
             facts,
         }]
         .into_iter()

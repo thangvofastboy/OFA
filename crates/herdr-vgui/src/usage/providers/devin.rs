@@ -7,6 +7,7 @@
 //! read, so both must be copied from the browser. A token pasted with its
 //! `Bearer ` prefix (as `DEVIN_AUTHORIZATION` holds it) is not accepted,
 //! since the probe cannot strip a prefix from a secret.
+use crate::i18n::{tr, trk};
 
 use crate::{
     Error, Result,
@@ -31,17 +32,21 @@ static META: Meta = Meta::new("devin", "Devin")
         Setting::new(
             "token",
             &["DEVIN_BEARER_TOKEN"],
-            "Sign in to https://app.devin.ai, open your organization's Usage & Limits \
+            trk(
+                "Sign in to https://app.devin.ai, open your organization's Usage & Limits \
              page, then in Developer Tools > Network select the successful \
              billing/quota/usage request and copy its Authorization request header \
              without the leading \"Bearer \". The value is a browser session token and \
              expires with that session.",
+            ),
         ),
         Setting::new(
             "organization",
             &["DEVIN_ORGANIZATION", "DEVIN_ORG"],
-            "The x-cog-org-id request header of the same request (an org-… or org_… \
+            trk(
+                "The x-cog-org-id request header of the same request (an org-… or org_… \
              id). An organization slug or its app.devin.ai URL also works.",
+            ),
         ),
     ]);
 
@@ -195,14 +200,16 @@ pub(crate) fn parse(body: &str, organization: &str) -> Result<Report> {
         Account { email: None, plan },
         daily.into_iter().chain(weekly).collect(),
     )
-    .with_balances(
-        overage.map(|amount| {
-            Balance::new("Extra usage balance", amount, Unit::Currency("USD".into()))
-        }),
-    )
+    .with_balances(overage.map(|amount| {
+        Balance::new(
+            tr("Extra usage balance"),
+            amount,
+            Unit::Currency("USD".into()),
+        )
+    }))
     .with_sections([Section::Facts {
-        title: "Organization".into(),
-        facts: vec![("Name".into(), organization.to_owned())],
+        title: tr("Organization").into(),
+        facts: vec![(tr("Name").into(), organization.to_owned())],
     }]))
 }
 

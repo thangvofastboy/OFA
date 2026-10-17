@@ -5,6 +5,7 @@ use super::{SettingsWindow, on_value, ui};
 use crate::{
     config::{Config, ThemeName},
     contrast::{Contrast, luminance},
+    i18n::{tr, trf},
     settings_window::themes::{Choice, FOLLOW, Scope},
 };
 use gpui::{prelude::*, *};
@@ -56,12 +57,12 @@ impl SettingsWindow {
             .flex()
             .flex_col()
             .min_w_0()
-            .child(ui::section(theme, "Mode", None))
+            .child(ui::section(theme, tr("Mode"), None))
             .child(mode_row)
             .children(side_row)
             .child(follow_row)
             .child(contrast_row)
-            .child(ui::section(theme, "Themes", None))
+            .child(ui::section(theme, tr("Themes"), None))
             .child(source_row)
             .child(div().mt(px(8.)).child(search))
             .children(open_file)
@@ -97,15 +98,17 @@ impl SettingsWindow {
         } else {
             Mode::Dark
         };
-        ui::row(&self.theme, "theme-mode", "Appearance")
-            .description("Light, dark, or follow the system. Pick a theme below to change it.")
+        ui::row(&self.theme, "theme-mode", tr("Appearance"))
+            .description(tr(
+                "Light, dark, or follow the system. Pick a theme below to change it.",
+            ))
             .control(ui::segmented(
                 &self.theme,
                 "theme-mode-control",
                 &[
-                    (Mode::Light, "Light"),
-                    (Mode::Dark, "Dark"),
-                    (Mode::System, "System"),
+                    (Mode::Light, tr("Light")),
+                    (Mode::Dark, tr("Dark")),
+                    (Mode::System, tr("System")),
                 ],
                 Some(selected),
                 true,
@@ -125,16 +128,18 @@ impl SettingsWindow {
     fn theme_side_row(&self, cx: &mut Context<Self>) -> Option<ui::Row> {
         let value = self.drafted_theme();
         ThemeName::follows_system(value).then(|| {
-            ui::row(&self.theme, "theme-side", "Editing")
-                .description(format!(
+            ui::row(&self.theme, "theme-side", tr("Editing"))
+                .description(trf(
                     "Which side of the pair the themes below change. Light: {} \u{b7} Dark: {}",
-                    ThemeName::side(value, true),
-                    ThemeName::side(value, false)
+                    &[
+                        &ThemeName::side(value, true),
+                        &ThemeName::side(value, false),
+                    ],
                 ))
                 .control(ui::segmented(
                     &self.theme,
                     "theme-side-control",
-                    &[(true, "Light"), (false, "Dark")],
+                    &[(true, tr("Light")), (false, tr("Dark"))],
                     Some(self.themes.editing_light),
                     true,
                     on_value(cx, |this, light, window, cx| {
@@ -148,9 +153,11 @@ impl SettingsWindow {
 
     fn theme_follow_row(&self, cx: &mut Context<Self>) -> ui::Row {
         let following = self.config.theme == FOLLOW;
-        ui::row(&self.theme, "theme-follow", "Follow Herdr's theme")
+        ui::row(&self.theme, "theme-follow", tr("Follow Herdr's theme"))
             .tag(ui::Source::Shared)
-            .description("Use the theme set in Herdr's own config instead of a GUI choice.")
+            .description(tr(
+                "Use the theme set in Herdr's own config instead of a GUI choice.",
+            ))
             .control(
                 ui::toggle(&self.theme, "theme-follow-toggle", following, true).on_click(
                     cx.listener(move |this, _, _, cx| {
@@ -176,8 +183,8 @@ impl SettingsWindow {
 
     fn theme_contrast_row(&self, cx: &mut Context<Self>) -> ui::Row {
         let high = self.config.contrast == Contrast::High;
-        ui::row(&self.theme, "theme-contrast", "High contrast")
-            .description("Raise text and marker contrast on every theme.")
+        ui::row(&self.theme, "theme-contrast", tr("High contrast"))
+            .description(tr("Raise text and marker contrast on every theme."))
             .control(
                 ui::toggle(&self.theme, "theme-contrast-toggle", high, true).on_click(cx.listener(
                     move |this, _, _, cx| {
@@ -199,17 +206,17 @@ impl SettingsWindow {
             (false, _) => Library::Herdr,
         };
         let note = if Scope::Herdr.editable() {
-            "Ghostty themes apply to this app; Herdr themes are shared."
+            tr("Ghostty themes apply to this app; Herdr themes are shared.")
         } else {
-            "Shared Herdr themes are read-only on this platform."
+            tr("Shared Herdr themes are read-only on this platform.")
         };
-        ui::row(&self.theme, "theme-source", "Source")
+        ui::row(&self.theme, "theme-source", tr("Source"))
             .description(note)
             .control(ui::segmented(
                 &self.theme,
                 "theme-source-control",
                 &[
-                    (Library::All, "All"),
+                    (Library::All, tr("All")),
                     (Library::Ghostty, "Ghostty"),
                     (Library::Herdr, "Herdr"),
                 ],
@@ -233,7 +240,7 @@ impl SettingsWindow {
     fn theme_open_file(&self, cx: &mut Context<Self>) -> Option<Div> {
         let path = theme_file(self.edited_theme())?;
         Some(div().mt(px(8.)).flex().child(
-            ui::button(&self.theme, "theme-open-file", "Open theme file", true).on_click(
+            ui::button(&self.theme, "theme-open-file", tr("Open theme file"), true).on_click(
                 cx.listener(move |_, _, _, cx| super::open_path(false, path.clone(), cx)),
             ),
         ))

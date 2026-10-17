@@ -2,6 +2,7 @@
 //! viewed and takes a note on the whole file, and the line that stands for
 //! its lines while they are unread, binary, or too large to read unasked.
 use super::{Review, rows::mark_slot};
+use crate::i18n::{tr, trf};
 use crate::{
     HerdrWindow,
     browser::TabId,
@@ -80,7 +81,7 @@ impl HerdrWindow {
             .text_color(rgb(theme.muted))
             .font_weight(FontWeight::NORMAL)
             .child(crate::toggles::checkbox(theme, 12., viewed))
-            .child("Viewed")
+            .child(tr("Viewed"))
             .on_click(cx.listener(move |this, _, _, cx| {
                 cx.stop_propagation();
                 this.toggle_review_viewed(id, file, cx);
@@ -167,23 +168,23 @@ impl HerdrWindow {
         };
         let reading = review.reading.contains(&file);
         let (text, action) = match &entry.body {
-            _ if reading => ("Reading\u{2026}".to_owned(), None),
-            Body::Pending => ("Reading\u{2026}".to_owned(), None),
-            Body::Binary => ("Binary file not shown".to_owned(), None),
+            _ if reading => (tr("Reading\u{2026}").to_owned(), None),
+            Body::Pending => (tr("Reading\u{2026}").to_owned(), None),
+            Body::Binary => (tr("Binary file not shown").to_owned(), None),
             Body::Large => (
                 match counts(entry) {
                     Some((added, removed)) => {
-                        format!("Large change not shown: {added} {removed} lines")
+                        trf("Large change not shown: {} {} lines", &[&added, &removed])
                     }
-                    None => "Large file not shown".to_owned(),
+                    None => tr("Large file not shown").to_owned(),
                 },
-                Some("Load diff"),
+                Some(tr("Load diff")),
             ),
-            Body::Failed(why) => (why.clone(), Some("Try again")),
+            Body::Failed(why) => (why.clone(), Some(tr("Try again"))),
             Body::Loaded(lines) if lines.truncated => {
-                (format!("Cut short after {} lines", lines.len()), None)
+                (trf("Cut short after {} lines", &[&lines.len()]), None)
             }
-            Body::Loaded(_) => ("No changes to show".to_owned(), None),
+            Body::Loaded(_) => (tr("No changes to show").to_owned(), None),
         };
         div()
             .id(("review-placeholder", file))

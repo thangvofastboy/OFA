@@ -1,6 +1,7 @@
 //! The picker paints ranked rows; ranking and input live elsewhere.
 
 use super::{CodeSearch, Mode, Status, rank};
+use crate::i18n::{tr, trf};
 use crate::{HerdrWindow, code_index::Change, config::Theme};
 use gpui::{prelude::*, *};
 use std::time::SystemTime;
@@ -9,19 +10,20 @@ use std::time::SystemTime;
 fn age(modified: Option<SystemTime>) -> Option<String> {
     let seconds = SystemTime::now().duration_since(modified?).ok()?.as_secs();
     Some(match seconds {
-        0..60 => "just now".into(),
-        60..3600 => format!("{}m ago", seconds / 60),
-        3600..86_400 => format!("{}h ago", seconds / 3600),
-        _ => format!("{}d ago", seconds / 86_400),
+        0..60 => tr("just now").into(),
+        60..3600 => trf("{}m ago", &[&(seconds / 60)]),
+        3600..86_400 => trf("{}h ago", &[&(seconds / 3600)]),
+        _ => trf("{}d ago", &[&(seconds / 86_400)]),
     })
 }
 
 /// What a changed file's row says under its path.
 fn changed_detail(change: &Change) -> String {
-    let what = if change.new { "New" } else { "Changed" };
-    match age(change.modified) {
-        Some(age) => format!("{what} {age}"),
-        None => what.into(),
+    match (age(change.modified), change.new) {
+        (Some(age), true) => trf("New {}", &[&age]),
+        (Some(age), false) => trf("Changed {}", &[&age]),
+        (None, true) => tr("New").into(),
+        (None, false) => tr("Changed").into(),
     }
 }
 
@@ -31,7 +33,7 @@ fn change_badge(theme: &Theme, change: &Change) -> Div {
     match change.counts {
         _ if change.new => badge
             .text_color(rgb(crate::menu::online(theme)))
-            .child("new"),
+            .child(tr("new")),
         Some((added, removed)) => badge
             .child(
                 div()
@@ -43,7 +45,7 @@ fn change_badge(theme: &Theme, change: &Change) -> Div {
                     .text_color(crate::menu::danger(theme))
                     .child(format!("\u{2212}{removed}")),
             ),
-        None => badge.text_color(rgb(theme.muted)).child("binary"),
+        None => badge.text_color(rgb(theme.muted)).child(tr("binary")),
     }
 }
 
@@ -56,7 +58,9 @@ impl HerdrWindow {
         });
         let summary = match (&code.status, counted) {
             (Status::Failed(_), _) => String::new(),
-            (Status::Locating, _) | (Status::Indexing, None) => "Reading the checkout...".into(),
+            (Status::Locating, _) | (Status::Indexing, None) => {
+                tr("Reading the checkout...").into()
+            }
             (_, Some(count)) => {
                 let shown = code.hits.len();
                 let more = if shown == rank::MAX_HITS { "+" } else { "" };
@@ -64,8 +68,8 @@ impl HerdrWindow {
                     .index
                     .as_ref()
                     .filter(|index| index.truncated())
-                    .map_or("", |_| " (checkout too large, some left out)");
-                format!("{shown}{more} of {count}{partial}")
+                    .map_or("", |_| tr(" (checkout too large, some left out)"));
+                trf("{} of {}", &[&format!("{shown}{more}"), &count]) + partial
             }
             (Status::Ready, None) => String::new(),
         };
@@ -90,8 +94,8 @@ impl HerdrWindow {
                             .text_size(px(self.config.ui.size * 1.35))
                             .font_weight(FontWeight::SEMIBOLD)
                             .child(match code.mode {
-                                Mode::Symbols => "Go to Symbol",
-                                Mode::Files => "Go to File",
+                                Mode::Symbols => tr("Go to Symbol"),
+                                Mode::Files => tr("Go to File"),
                             }),
                     )
                     .child(
@@ -122,7 +126,7 @@ impl HerdrWindow {
                             .cursor_pointer()
                             .when(mode == code.mode, |tab| tab.bg(rgb(theme.active)))
                             .hover(|tab| tab.bg(rgb(theme.active)))
-                            .child(mode.label())
+                            .child(tr(mode.label()))
                             .on_click(cx.listener(move |this, _, window, cx| {
                                 this.set_code_search_mode(mode, window, cx);
                             }))
@@ -155,7 +159,7 @@ impl HerdrWindow {
                 let file = index.files().get(symbol.file)?;
                 let changed = index
                     .change(symbol.file)
-                    .map_or("", |_| "  \u{00b7} changed");
+                    .map_or("", |_| tr("  \u{00b7} changed"));
                 let badge = div()
                     .text_color(rgb(theme.muted))
                     .child(symbol.kind.label());
@@ -219,8 +223,8 @@ impl HerdrWindow {
             Status::Failed(error) => Some(error.clone()),
             Status::Locating | Status::Indexing if code.index.is_none() => None,
             _ if code.hits.is_empty() && code.rank_task.is_none() => Some(match code.mode {
-                Mode::Symbols => "No matching symbols.".into(),
-                Mode::Files => "No matching files.".into(),
+                Mode::Symbols => tr("No matching symbols.").into(),
+                Mode::Files => tr("No matching files.").into(),
             }),
             _ => None,
         };
@@ -268,9 +272,9 @@ impl HerdrWindow {
                     .border_color(rgb(theme.active))
                     .text_color(rgb(theme.muted))
                     .child(if cfg!(target_os = "macos") {
-                        "↑ / ↓ navigate · Tab symbols/files · Enter editor · ⌘Enter viewer · Esc cancel"
+                        tr("↑ / ↓ navigate · Tab symbols/files · Enter editor · ⌘Enter viewer · Esc cancel")
                     } else {
-                        "↑ / ↓ navigate · Tab symbols/files · Enter editor · Ctrl-Enter viewer · Esc cancel"
+                        tr("↑ / ↓ navigate · Tab symbols/files · Enter editor · Ctrl-Enter viewer · Esc cancel")
                     }),
             )
     }

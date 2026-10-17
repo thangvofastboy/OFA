@@ -10,6 +10,7 @@ use super::{
     groups::{GroupId, Layout, Pick, Shown, Slot},
     view::store,
 };
+use crate::i18n::tr;
 use crate::{HerdrWindow, NavigationTarget, search_input::SearchInput};
 use gpui::{prelude::*, *};
 use std::{collections::hash_map::Entry, time::Instant};
@@ -863,7 +864,7 @@ impl HerdrWindow {
             .or_insert_with(|| {
                 let input = cx.new(|cx| {
                     let mut input = SearchInput::new(cx);
-                    input.set_placeholder("Enter an address", cx);
+                    input.set_placeholder(tr("Enter an address"), cx);
                     input
                 });
                 (input, None)

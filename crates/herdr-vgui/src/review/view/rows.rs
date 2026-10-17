@@ -10,6 +10,7 @@ use super::{
     selection::{Press, Selection},
 };
 use crate::browser::TabId;
+use crate::i18n::{tr, trf};
 use crate::{
     HerdrWindow,
     config::Theme,
@@ -502,13 +503,14 @@ impl HerdrWindow {
         };
         let reading = review.expanding.contains(&(file, header));
         let label = if reading {
-            "Reading\u{2026}".to_owned()
+            tr("Reading\u{2026}").to_owned()
         } else {
             let count = gap.len();
-            format!(
-                "\u{2195} {count} more line{}",
-                if count == 1 { "" } else { "s" }
-            )
+            if count == 1 {
+                tr("\u{2195} 1 more line").to_owned()
+            } else {
+                trf("\u{2195} {} more lines", &[&count])
+            }
         };
         div()
             .id(ElementId::named_usize(

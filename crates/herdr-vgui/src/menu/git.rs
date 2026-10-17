@@ -2,6 +2,7 @@
 //! for the focused local checkout, plus review, comment, and merge for its
 //! open pull request.
 use super::{Page, accent, danger};
+use crate::i18n::{tr, trf};
 use crate::{
     HerdrWindow,
     dialog_input::DialogInput,
@@ -36,22 +37,18 @@ impl Row {
 /// Stats as the titlebar and the popup header both show them.
 pub(super) fn summary(status: Option<Status>) -> String {
     let Some(status) = status else {
-        return "Checking working tree...".into();
+        return tr("Checking working tree...").into();
     };
     if !status.dirty() {
-        return "No uncommitted changes".into();
+        return tr("No uncommitted changes").into();
     }
     let mut parts = vec![format!("+{} -{}", status.additions, status.deletions)];
     if status.untracked > 0 {
-        parts.push(format!(
-            "{} untracked {}",
-            status.untracked,
-            if status.untracked == 1 {
-                "entry"
-            } else {
-                "entries"
-            }
-        ));
+        parts.push(if status.untracked == 1 {
+            trf("{} untracked entry", &[&status.untracked])
+        } else {
+            trf("{} untracked entries", &[&status.untracked])
+        });
     }
     parts.join(", ")
 }
@@ -215,6 +212,22 @@ impl HerdrWindow {
         rows
     }
 
+    /// A row's label as painted; `git_rows` keeps the English one, which
+    /// also names the row's element.
+    fn git_row_text(&self, row: Row) -> String {
+        match row {
+            Row::Commit => tr("Commit...").into(),
+            Row::Push => tr("Push").into(),
+            Row::PullRequest => match self.git_open_pull_request() {
+                Some(pr) => trf("Open pull request #{}", &[&pr.number]),
+                None => tr("Create pull request").into(),
+            },
+            Row::Review => tr("Checks and comments").into(),
+            Row::Comment => tr("Comment...").into(),
+            Row::Merge => tr("Merge...").into(),
+        }
+    }
+
     pub(super) fn activate_git_row(
         &mut self,
         row: Row,
@@ -330,9 +343,9 @@ impl HerdrWindow {
             div()
                 .flex_1()
                 .min_w_0()
-                .child("Not yet committed")
+                .child(tr("Not yet committed"))
                 .when(status.untracked > 0, |label| {
-                    label.child(format!(" ({} untracked)", status.untracked))
+                    label.child(trf(" ({} untracked)", &[&status.untracked]))
                 }),
         )
         .child(
@@ -439,16 +452,24 @@ impl HerdrWindow {
                         .px(px(8.))
                         .pb(px(8.))
                         .child(if pr.is_draft {
-                            "Draft — not ready for review"
+                            tr("Draft — not ready for review")
                         } else {
-                            "Ready for review"
+                            tr("Ready for review")
                         }),
                 );
             }
             for (selector, heading, label) in [
-                ("git-menu-pr-review", "Review", pr.review().to_owned()),
-                ("git-menu-pr-merge", "Merge", pr.merge_status().to_owned()),
-                ("git-menu-pr-checks", "Checks", pr.checks_summary.clone()),
+                ("git-menu-pr-review", tr("Review"), pr.review().to_owned()),
+                (
+                    "git-menu-pr-merge",
+                    tr("Merge"),
+                    pr.merge_status().to_owned(),
+                ),
+                (
+                    "git-menu-pr-checks",
+                    tr("Checks"),
+                    pr.checks_summary.clone(),
+                ),
             ] {
                 panel = panel.child(
                     div()
@@ -494,7 +515,7 @@ impl HerdrWindow {
                                     },
                                 ),
                         )
-                        .child("Loading pull request..."),
+                        .child(tr("Loading pull request...")),
                 );
             }
             panel = panel.child(self.render_git_summary());
@@ -540,7 +561,7 @@ impl HerdrWindow {
                             .flex_none()
                             .text_color(rgb(theme.muted)),
                     )
-                    .child(label)
+                    .child(self.git_row_text(row))
                     .on_click(cx.listener(move |this, _, window, cx| {
                         cx.stop_propagation();
                         this.activate_git_row(row, window, cx);
@@ -572,7 +593,7 @@ impl HerdrWindow {
                         .pb(px(8.))
                         .cursor_pointer()
                         .text_color(accent(theme))
-                        .child("Open in browser")
+                        .child(tr("Open in browser"))
                         .on_click(cx.listener(move |this, _, window, cx| {
                             cx.stop_propagation();
                             cx.open_url(&url);
@@ -619,7 +640,7 @@ impl HerdrWindow {
             .child(
                 div()
                     .text_color(rgb(theme.subtext()))
-                    .child("Stages every change in the checkout, then commits."),
+                    .child(tr("Stages every change in the checkout, then commits.")),
             )
             .child(
                 div()
@@ -684,7 +705,7 @@ impl HerdrWindow {
                                 div()
                                     .text_size(px(font.size * 1.35))
                                     .font_weight(FontWeight::SEMIBOLD)
-                                    .child("Commit"),
+                                    .child(tr("Commit")),
                             )
                             .when_some(self.git.tracked(), |header, input| {
                                 header.child(
@@ -710,7 +731,7 @@ impl HerdrWindow {
                         button("git-commit-cancel")
                             .border_color(rgb(theme.active))
                             .hover(|button| button.bg(rgb(theme.active)))
-                            .child("Cancel")
+                            .child(tr("Cancel"))
                             .on_click(cx.listener(|this, _, window, cx| {
                                 cx.stop_propagation();
                                 this.dismiss_menu(window, cx);
@@ -726,7 +747,7 @@ impl HerdrWindow {
                             .when(armed, |button| button.bg(rgb(theme.active)))
                             .text_color(rgb(if armed { theme.foreground } else { theme.muted }))
                             .hover(|button| button.bg(rgb(theme.active)))
-                            .child("Commit")
+                            .child(tr("Commit"))
                             .on_click(cx.listener(|this, _, _, cx| {
                                 cx.stop_propagation();
                                 this.submit_git_commit(cx);

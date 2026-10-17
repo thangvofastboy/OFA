@@ -8,6 +8,7 @@ use super::{
     error::script,
     model::{Backend, Workspace},
 };
+use crate::i18n::trk;
 use crate::teleport::{
     self, AgentKind, Envelope, FreshOrigin, Host, HostRepositories, HostSnapshot, SnapshotResult,
     WorkspaceCreated, WorktreeCreated,
@@ -85,11 +86,11 @@ impl Action {
     /// What the user reads once it succeeded.
     fn done(&self) -> &'static str {
         match self {
-            Self::Dispatch(_) => "Agent started",
-            Self::Stop { .. } => "Agent stopped",
-            Self::Send { .. } => "Message sent",
-            Self::Remove { .. } => "Run removed",
-            Self::DeleteBead { .. } => "Bead deleted",
+            Self::Dispatch(_) => trk("Agent started"),
+            Self::Stop { .. } => trk("Agent stopped"),
+            Self::Send { .. } => trk("Message sent"),
+            Self::Remove { .. } => trk("Run removed"),
+            Self::DeleteBead { .. } => trk("Bead deleted"),
         }
     }
 }

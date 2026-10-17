@@ -4,6 +4,7 @@ use crate::{
     config::{Config, Theme, ThemeName},
     contrast::Contrast,
     herdr_settings::{self, Edit},
+    i18n::{tr, trf},
     search_input::{Changed, SearchInput},
 };
 use gpui::{prelude::*, *};
@@ -356,7 +357,10 @@ impl SettingsWindow {
             return;
         }
         if !choice.scope.editable() {
-            self.status = Some("Shared Herdr themes are read-only on this platform. Choose This app or Follow Herdr instead.".into());
+            self.status = Some(
+                tr("Shared Herdr themes are read-only on this platform. Choose This app or Follow Herdr instead.")
+                    .into(),
+            );
             cx.notify();
             return;
         }
@@ -451,7 +455,7 @@ impl SettingsWindow {
                                 this.theme_load_failed = true;
                                 this.closing = None;
                                 this.flushing = false;
-                                this.error = Some(format!("Load theme: {error}"));
+                                this.error = Some(trf("Load theme: {}", &[&error]));
                             }
                         }
                     }

@@ -3,6 +3,7 @@
 //! on the probed host. Synthetic is API-key only, so everything CodexBar
 //! reads is ported: the five-hour, weekly-token, and hourly-search lanes, the
 //! weekly credit budget, and the generic quota shapes CodexBar falls back to.
+use crate::i18n::{tr, trk};
 
 use crate::{
     Result,
@@ -26,8 +27,8 @@ static META: Meta = Meta::new("synthetic", "Synthetic")
     .settings(&[Setting::new(
         "api_key",
         &["SYNTHETIC_API_KEY"],
-        "A Synthetic API key, created as described in \
-         https://dev.synthetic.new/docs/api/getting-started.",
+        trk("A Synthetic API key, created as described in \
+         https://dev.synthetic.new/docs/api/getting-started."),
     )]);
 
 impl Service for Synthetic {
@@ -151,7 +152,7 @@ pub(crate) fn parse(body: &str) -> Result<Report> {
         (slot(&["weeklyTokenLimit"]), Some(Kind::Weekly)),
         (
             slot(&["search", "hourly"]),
-            Some(Kind::Named("Search hourly".into())),
+            Some(Kind::Named(tr("Search hourly").into())),
         ),
     ];
     let quotas: Vec<(Quota, Option<Kind>)> = if slots.iter().any(|(slot, _)| slot.is_some()) {
@@ -189,7 +190,7 @@ pub(crate) fn parse(body: &str) -> Result<Report> {
         .find_map(|(quota, _)| quota.credits)
         .map(|(used, limit)| {
             Balance::new(
-                "Weekly credits left",
+                tr("Weekly credits left"),
                 (limit - used).max(0.),
                 Unit::Currency("USD".into()),
             )
@@ -229,7 +230,7 @@ impl Quota {
             _ => Kind::Named(self.label.unwrap_or_else(|| format!("Quota {}", index + 1))),
         });
         let length = self.length.or_else(|| match &kind {
-            Kind::Named(name) if name == "Search hourly" => Some(Duration::from_secs(3600)),
+            Kind::Named(name) if name == tr("Search hourly") => Some(Duration::from_secs(3600)),
             _ => None,
         });
         Window::new(kind, self.used, self.resets_at, length)

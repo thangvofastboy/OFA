@@ -2,6 +2,7 @@
 //! own toolbars draw them. Only the look differs; every platform walks the
 //! same focus trail (`endpoint::history`).
 
+use crate::i18n::{tr, trk};
 use crate::{HerdrWindow, config::corners, endpoint::Step, titlebar::SIDEBAR_TOGGLE_INSET};
 use gpui::{prelude::*, *};
 
@@ -81,8 +82,8 @@ impl HerdrWindow {
             let enabled = self.can_travel(step);
             let (frame, radius) = style.button();
             let (id, label) = match step {
-                Step::Back => ("titlebar-back", "Back"),
-                Step::Forward => ("titlebar-forward", "Forward"),
+                Step::Back => ("titlebar-back", trk("Back")),
+                Step::Forward => ("titlebar-forward", trk("Forward")),
             };
             let (hover, pressed) = match style {
                 Style::Segmented => (0x14, 0x24),
@@ -123,7 +124,7 @@ impl HerdrWindow {
                         .active(move |button| button.bg(wash(ink, pressed)))
                         .tooltip(move |_, cx| {
                             cx.new(|_| crate::usage::Hint {
-                                text: label.into(),
+                                text: tr(label).into(),
                                 foreground: ink,
                                 surface,
                             })

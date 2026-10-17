@@ -4,6 +4,7 @@
 //! monthly window; spend is a balance, and routed providers are listed by
 //! cost. CodexBar's per-provider cost chart is shown as shares. Everything
 //! CodexBar reads is ported.
+use crate::i18n::{tr, trf, trk};
 
 use crate::{
     Result,
@@ -29,14 +30,16 @@ static META: Meta = Meta::new("clawrouter", "ClawRouter")
         Setting::new(
             "api_key",
             &["CLAWROUTER_API_KEY"],
-            "A ClawRouter policy API key, created at \
-             https://clawrouter.openclaw.ai/dashboard/access.",
+            trk("A ClawRouter policy API key, created at \
+             https://clawrouter.openclaw.ai/dashboard/access."),
         ),
         Setting::new(
             "base_url",
             &["CLAWROUTER_BASE_URL"],
-            "Optional HTTPS service root or /v1 URL of another ClawRouter deployment. \
+            trk(
+                "Optional HTTPS service root or /v1 URL of another ClawRouter deployment. \
              Defaults to https://clawrouter.openclaw.ai.",
+            ),
         ),
     ]);
 
@@ -87,25 +90,29 @@ fn parse(body: &str) -> Result<Report> {
     let mut balances = Vec::new();
     let mut facts = vec![
         (
-            "Requests".to_owned(),
-            format!(
+            tr("Requests").to_owned(),
+            trf(
                 "{} · {} succeeded · {} failed",
-                group(summary.request_count),
-                group(summary.success_count),
-                group(summary.error_count)
+                &[
+                    &group(summary.request_count),
+                    &group(summary.success_count),
+                    &group(summary.error_count),
+                ],
             ),
         ),
         (
-            "Tokens".to_owned(),
-            format!(
+            tr("Tokens").to_owned(),
+            trf(
                 "{} · {} input · {} output",
-                group(summary.total_tokens),
-                group(summary.input_tokens),
-                group(summary.output_tokens)
+                &[
+                    &group(summary.total_tokens),
+                    &group(summary.input_tokens),
+                    &group(summary.output_tokens),
+                ],
             ),
         ),
-        ("Actual cost".to_owned(), format!("${actual:.6}")),
-        ("Budget ledger".to_owned(), budget.ledger.clone()),
+        (tr("Actual cost").to_owned(), format!("${actual:.6}")),
+        (tr("Budget ledger").to_owned(), budget.ledger.clone()),
     ];
     match (spent, limit) {
         (Some(spent), Some(limit)) => {
@@ -119,17 +126,18 @@ fn parse(body: &str) -> Result<Report> {
                 ));
             }
             balances.push(
-                Balance::new("Spent this month", spent, Unit::Currency("USD".into())).out_of(limit),
+                Balance::new(tr("Spent this month"), spent, Unit::Currency("USD".into()))
+                    .out_of(limit),
             );
             let mut text = format!("${spent:.6} / ${limit:.2}");
             if let Some(remaining) = remaining {
-                text.push_str(&format!(" · ${remaining:.6} remaining"));
+                text.push_str(&trf(" · {} remaining", &[&format!("${remaining:.6}")]));
             }
-            facts.push(("Monthly budget".into(), text));
+            facts.push((tr("Monthly budget").into(), text));
         }
         _ if actual > 0. => {
             balances.push(Balance::new(
-                "Spent this month",
+                tr("Spent this month"),
                 actual,
                 Unit::Currency("USD".into()),
             ));
@@ -144,20 +152,22 @@ fn parse(body: &str) -> Result<Report> {
     let routed = providers.iter().take(SHOWN_PROVIDERS).map(|provider| {
         (
             name(&provider.provider).to_owned(),
-            format!(
-                "{} requests · ${:.6} · {} tokens",
-                group(provider.request_count),
-                dollars(provider.actual_cost_micros),
-                group(provider.total_tokens)
+            trf(
+                "{} requests · {} · {} tokens",
+                &[
+                    &group(provider.request_count),
+                    &format!("${:.6}", dollars(provider.actual_cost_micros)),
+                    &group(provider.total_tokens),
+                ],
             ),
         )
     });
     let routed = Section::Facts {
-        title: "Routed providers".into(),
+        title: tr("Routed providers").into(),
         facts: routed.collect(),
     };
     let shares = (total > 0).then(|| Section::Shares {
-        title: "Provider cost".into(),
+        title: tr("Provider cost").into(),
         shares: providers
             .iter()
             .take(SHOWN_PROVIDERS)
@@ -170,12 +180,12 @@ fn parse(body: &str) -> Result<Report> {
             .collect(),
     });
     let account = Account {
-        email: Some(format!("{} routed providers", providers.len())),
+        email: Some(trf("{} routed providers", &[&providers.len()])),
         plan: Some(
             if budget.configured {
-                "Managed monthly budget"
+                tr("Managed monthly budget")
             } else {
-                "Unmetered"
+                tr("Unmetered")
             }
             .into(),
         ),
@@ -184,7 +194,7 @@ fn parse(body: &str) -> Result<Report> {
         .with_balances(balances)
         .with_sections(
             [Section::Facts {
-                title: "Usage".into(),
+                title: tr("Usage").into(),
                 facts,
             }]
             .into_iter()
@@ -195,7 +205,7 @@ fn parse(body: &str) -> Result<Report> {
 
 fn name(provider: &str) -> &str {
     match provider.trim() {
-        "" => "Unknown",
+        "" => tr("Unknown"),
         name => name,
     }
 }

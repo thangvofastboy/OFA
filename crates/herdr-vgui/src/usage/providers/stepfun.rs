@@ -8,6 +8,7 @@
 //! from a response's `Set-Cookie` header that the probe does not return, and
 //! deriving the Oasis-Webid from the token's JWT claims, which would mean
 //! decoding the secret here. The web id is therefore its own setting.
+use crate::i18n::{tr, trk};
 
 use crate::{
     Error, Result,
@@ -35,22 +36,28 @@ static META: Meta = Meta::new("stepfun", "StepFun")
         Setting::new(
             "token",
             &["STEPFUN_TOKEN"],
-            "Your StepFun Oasis-Token. Sign in at https://platform.stepfun.com, open \
+            trk(
+                "Your StepFun Oasis-Token. Sign in at https://platform.stepfun.com, open \
              Developer Tools > Application > Cookies for platform.stepfun.com, and copy the \
              value of the Oasis-Token cookie. Set webid too.",
+            ),
         ),
         Setting::new(
             "webid",
             &[],
-            "The value of the Oasis-Webid cookie next to Oasis-Token on \
+            trk(
+                "The value of the Oasis-Webid cookie next to Oasis-Token on \
              platform.stepfun.com. StepFun rejects a token sent with another device's web id.",
+            ),
         ),
         Setting::new(
             "cookie",
             &[],
-            "Instead of token and webid: sign in at https://platform.stepfun.com, open \
+            trk(
+                "Instead of token and webid: sign in at https://platform.stepfun.com, open \
              Developer Tools > Application > Cookies for platform.stepfun.com, and copy the \
              Oasis-Token and Oasis-Webid cookies as \"Oasis-Token=…; Oasis-Webid=…\".",
+            ),
         ),
     ]);
 
@@ -122,7 +129,7 @@ pub(crate) fn parse(body: &str, plan: Option<String>) -> Result<Report> {
                     .as_ref()
                     .and_then(Timestamp::time);
                 Some(Window::new(
-                    Kind::Named("Credit".into()),
+                    Kind::Named(tr("Credit").into()),
                     (1. - left) * 100.,
                     resets_at,
                     resets_at.map(|_| MONTH),

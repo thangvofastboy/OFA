@@ -9,6 +9,7 @@
 //! refuses falls back to the legacy, undocumented credit-grants balance, as
 //! CodexBar's opt-in fallback does. There is no local sign-in: the Codex CLI's
 //! ChatGPT sign-in is the separate Codex provider.
+use crate::i18n::{tr, trf, trk};
 
 use crate::{
     Error, Result,
@@ -56,27 +57,31 @@ static META: Meta = Meta::new("openai", "OpenAI")
         Setting::new(
             "api_key",
             &["OPENAI_ADMIN_KEY", "OPENAI_API_KEY"],
-            "An organization Admin API key (sk-admin-...), created by an organization owner \
+            trk(
+                "An organization Admin API key (sk-admin-...), created by an organization owner \
              at https://platform.openai.com/settings/organization/admin-keys. Project and \
              service-account keys cannot read organization usage.",
+            ),
         ),
         Setting::new(
             "project_id",
             &["OPENAI_PROJECT_ID"],
-            "Optional. A project ID (proj_...) from \
+            trk("Optional. A project ID (proj_...) from \
              https://platform.openai.com/settings/organization/projects to limit spend and \
-             usage to that project.",
+             usage to that project."),
         ),
         Setting::new(
             "history_days",
             &["OPENAI_HISTORY_DAYS"],
-            "Optional. How many days of spend to total, 1 to 365. Defaults to 30.",
+            trk("Optional. How many days of spend to total, 1 to 365. Defaults to 30."),
         ),
         Setting::new(
             "balance_fallback",
             &["OPENAI_ALLOW_BALANCE_FALLBACK"],
-            "Optional. Set to 1 to show the legacy prepaid credit balance when the key \
+            trk(
+                "Optional. Set to 1 to show the legacy prepaid credit balance when the key \
              cannot read organization usage (older user API keys). Ignored with project_id.",
+            ),
         ),
     ]);
 
@@ -134,7 +139,7 @@ impl Service for Openai {
             .child(ui.rule())
             .child(
                 ui.block()
-                    .child(ui.heading("Daily spend"))
+                    .child(ui.heading(tr("Daily spend")))
                     .children(daily.days.iter().map(|(label, cost)| {
                         let fill = if max > 0. {
                             (cost / max * 100.) as f32
@@ -314,9 +319,9 @@ impl Tally {
         };
         let total = spend(since(days));
         let label = if days == 1 {
-            "Spend today".to_owned()
+            tr("Spend today").to_owned()
         } else {
-            format!("Spend, last {days} days")
+            trf("Spend, last {} days", &[&days])
         };
         let mut lines: HashMap<&str, f64> = HashMap::new();
         let mut models: HashMap<&str, u64> = HashMap::new();
@@ -334,26 +339,26 @@ impl Tally {
             }
         }
         let mut sections = vec![Section::Facts {
-            title: "Spend".into(),
+            title: tr("Spend").into(),
             facts: vec![
-                ("Today".into(), usd(spend(today))),
-                ("Last 7 days".into(), usd(spend(since(7)))),
+                (tr("Today").into(), usd(spend(today))),
+                (tr("Last 7 days").into(), usd(spend(since(7)))),
             ],
         }];
         if requests > 0 || input + output > 0 {
             sections.push(Section::Facts {
-                title: "Completions".into(),
+                title: tr("Completions").into(),
                 facts: vec![
-                    ("Requests".into(), count(requests)),
-                    ("Input tokens".into(), count(input)),
-                    ("Cached input tokens".into(), count(cached)),
-                    ("Output tokens".into(), count(output)),
+                    (tr("Requests").into(), count(requests)),
+                    (tr("Input tokens").into(), count(input)),
+                    (tr("Cached input tokens").into(), count(cached)),
+                    (tr("Output tokens").into(), count(output)),
                 ],
             });
         }
-        sections.extend(shares("Spend by line item", lines.into_iter()));
+        sections.extend(shares(tr("Spend by line item"), lines.into_iter()));
         sections.extend(shares(
-            "Tokens by model",
+            tr("Tokens by model"),
             models
                 .into_iter()
                 .map(|(model, tokens)| (model, tokens as f64)),
@@ -433,26 +438,33 @@ pub(crate) fn parse_grants(body: &str, now: i64) -> Result<Report> {
         })
         .min();
     let available = grants.total_available.max(0.);
-    let mut balance = Balance::new("API credits left", available, Unit::Currency("USD".into()));
+    let mut balance = Balance::new(
+        tr("API credits left"),
+        available,
+        Unit::Currency("USD".into()),
+    );
     if grants.total_granted > 0. {
         balance = balance.out_of(grants.total_granted);
     }
-    let mut facts = vec![("Used".to_owned(), usd(grants.total_used))];
+    let mut facts = vec![(tr("Used").to_owned(), usd(grants.total_used))];
     if let Some(expiry) = expiry
         .and_then(|at| at.duration_since(SystemTime::UNIX_EPOCH).ok())
         .and_then(|since| i64::try_from(since.as_secs()).ok())
         .and_then(|secs| chrono::DateTime::from_timestamp(secs, 0))
     {
-        facts.push(("Next expiry".into(), expiry.format("%Y-%m-%d").to_string()));
+        facts.push((
+            tr("Next expiry").into(),
+            expiry.format("%Y-%m-%d").to_string(),
+        ));
     }
     let account = Account {
         email: None,
-        plan: Some("API balance".into()),
+        plan: Some(tr("API balance").into()),
     };
     Ok(Report::new(Provider(&Openai), account, Vec::new())
         .with_balances([balance])
         .with_sections([Section::Facts {
-            title: "Credit grants".into(),
+            title: tr("Credit grants").into(),
             facts,
         }]))
 }

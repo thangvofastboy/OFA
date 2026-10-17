@@ -3,6 +3,7 @@
 //! `BIFROST_API_KEY`, here or on the probed host) at the configured
 //! `base_url`. No admin credential is used. Everything CodexBar reads is
 //! ported; the per-budget list and model rows are shown as facts.
+use crate::i18n::{tr, trf, trk};
 
 use crate::{
     Error, Result,
@@ -29,15 +30,19 @@ static META: Meta = Meta::new("bifrost", "Bifrost").settings(&[
     Setting::new(
         "api_key",
         &["BIFROST_API_KEY"],
-        "Your Bifrost virtual key (vk-…), from the gateway's Virtual Keys page. It is \
+        trk(
+            "Your Bifrost virtual key (vk-…), from the gateway's Virtual Keys page. It is \
              sent as the x-bf-vk header to base_url only.",
+        ),
     ),
     Setting::new(
         "base_url",
         &["BIFROST_BASE_URL"],
-        "Your Bifrost gateway's URL, e.g. https://bifrost.example.com. Bifrost has no \
+        trk(
+            "Your Bifrost gateway's URL, e.g. https://bifrost.example.com. Bifrost has no \
              public host. It must be HTTPS unless it is on localhost, a private network, \
              or a .local host.",
+        ),
     ),
 ]);
 
@@ -86,7 +91,7 @@ pub(crate) fn parse(body: &str, now: SystemTime) -> Result<Report> {
     for (index, config) in root.provider_configs.iter().enumerate() {
         let name =
             text(config.provider.as_ref()).map_or_else(|| (index + 1).to_string(), str::to_owned);
-        scopes.push((Some(format!("Provider {name}")), &config.limits));
+        scopes.push((Some(trf("Provider {}", &[&name])), &config.limits));
     }
     for (index, config) in root.model_configs.iter().enumerate() {
         let model =
@@ -95,7 +100,7 @@ pub(crate) fn parse(body: &str, now: SystemTime) -> Result<Report> {
             Some(provider) => format!("{provider} · {model}"),
             None => model,
         };
-        scopes.push((Some(format!("Model {name}")), &config.limits));
+        scopes.push((Some(trf("Model {}", &[&name])), &config.limits));
     }
 
     let mut budgets: Vec<Budget> = Vec::new();
@@ -151,14 +156,14 @@ pub(crate) fn parse(body: &str, now: SystemTime) -> Result<Report> {
         for limit in selected {
             for (dimension, max, used, reset, last) in [
                 (
-                    "Tokens",
+                    tr("Tokens"),
                     limit.token_max_limit,
                     limit.token_current_usage,
                     &limit.token_reset_duration,
                     &limit.token_last_reset,
                 ),
                 (
-                    "Requests",
+                    tr("Requests"),
                     limit.request_max_limit,
                     limit.request_current_usage,
                     &limit.request_reset_duration,
@@ -188,7 +193,7 @@ pub(crate) fn parse(body: &str, now: SystemTime) -> Result<Report> {
                         timing.resets_at,
                         timing.length,
                     ))),
-                    None => unknown_limits.push((title, "Unavailable".to_owned())),
+                    None => unknown_limits.push((title, tr("Unavailable").to_owned())),
                 }
             }
         }
@@ -211,8 +216,15 @@ pub(crate) fn parse(body: &str, now: SystemTime) -> Result<Report> {
     let first = budgets.iter().find(|budget| budget.scope.is_none());
     let balance = first.map(|budget| {
         let label = budget.timing.label.map_or_else(
-            || if budget.limit > 0. { "Budget" } else { "Spend" }.to_owned(),
-            str::to_owned,
+            || {
+                if budget.limit > 0. {
+                    tr("Budget")
+                } else {
+                    tr("Spend")
+                }
+                .to_owned()
+            },
+            |label| tr(label).to_owned(),
         );
         let balance = Balance::new(label, budget.used, Unit::Currency("USD".into()));
         if budget.limit > 0. {
@@ -226,7 +238,7 @@ pub(crate) fn parse(body: &str, now: SystemTime) -> Result<Report> {
     sections.extend(rate_limits);
     if !unknown_limits.is_empty() {
         sections.push(Section::Facts {
-            title: "Rate limits".into(),
+            title: tr("Rate limits").into(),
             facts: unknown_limits,
         });
     }
@@ -234,8 +246,8 @@ pub(crate) fn parse(body: &str, now: SystemTime) -> Result<Report> {
         sections.insert(
             0,
             Section::Facts {
-                title: "Virtual key".into(),
-                facts: vec![("Status".into(), "Inactive".into())],
+                title: tr("Virtual key").into(),
+                facts: vec![(tr("Status").into(), tr("Inactive").into())],
             },
         );
     }
@@ -244,7 +256,7 @@ pub(crate) fn parse(body: &str, now: SystemTime) -> Result<Report> {
     }
     if budgets.len() > 1 || budgets.iter().any(|budget| budget.scope.is_some()) {
         sections.push(Section::Facts {
-            title: "Budgets".into(),
+            title: tr("Budgets").into(),
             facts: budgets.iter().take(24).map(Budget::fact).collect(),
         });
     }
@@ -271,7 +283,7 @@ impl Budget<'_> {
     fn title(&self) -> String {
         [
             self.scope.as_deref(),
-            Some(self.source.as_deref().unwrap_or("Budget")),
+            Some(self.source.as_deref().unwrap_or(tr("Budget"))),
         ]
         .into_iter()
         .flatten()
@@ -285,7 +297,7 @@ impl Budget<'_> {
             (Some("Weekly"), None, None) => Kind::Weekly,
             (Some("Monthly"), None, None) => Kind::Monthly,
             (label, _, _) => Kind::Named(
-                [Some(self.title()), label.map(str::to_owned)]
+                [Some(self.title()), label.map(|label| tr(label).to_owned())]
                     .into_iter()
                     .flatten()
                     .collect::<Vec<_>>()
@@ -313,7 +325,7 @@ impl Budget<'_> {
         };
         if let Some(period) = self.timing.label {
             value.push_str(" · ");
-            value.push_str(period);
+            value.push_str(tr(period));
         }
         (label, value)
     }
@@ -343,12 +355,12 @@ impl Timing {
             start.checked_add(Duration::try_from_secs_f64(cycles * seconds).ok()?)
         });
         let label = match raw {
-            Some("1h") => Some("Hourly"),
-            Some("1d") => Some("Daily"),
-            Some("1w") => Some("Weekly"),
-            Some("1M") => Some("Monthly"),
-            Some("1Q") => Some("Quarterly"),
-            Some("1Y") => Some("Yearly"),
+            Some("1h") => Some(trk("Hourly")),
+            Some("1d") => Some(trk("Daily")),
+            Some("1w") => Some(trk("Weekly")),
+            Some("1M") => Some(trk("Monthly")),
+            Some("1Q") => Some(trk("Quarterly")),
+            Some("1Y") => Some(trk("Yearly")),
             _ => None,
         };
         Self {
@@ -420,7 +432,7 @@ fn models(rows: &[ModelUsage]) -> Option<Section> {
         .iter()
         .map(|row| {
             (
-                text(row.model.as_ref()).unwrap_or("Model"),
+                text(row.model.as_ref()).unwrap_or(tr("Model")),
                 row.total_cost.unwrap_or(0.),
                 row.total_tokens.unwrap_or(0.),
             )
@@ -442,15 +454,21 @@ fn models(rows: &[ModelUsage]) -> Option<Section> {
         .map(|(model, cost, tokens)| {
             (
                 model_name(model),
-                format!("${cost:.2} · {} tokens", token_count(*tokens)),
+                trf(
+                    "{} · {} tokens",
+                    &[&format!("${cost:.2}"), &token_count(*tokens)],
+                ),
             )
         })
         .collect();
     if rows.len() > TOP_MODELS {
-        facts.push(("Other models".into(), (rows.len() - TOP_MODELS).to_string()));
+        facts.push((
+            tr("Other models").into(),
+            (rows.len() - TOP_MODELS).to_string(),
+        ));
     }
     Some(Section::Facts {
-        title: "Models".into(),
+        title: tr("Models").into(),
         facts,
     })
 }

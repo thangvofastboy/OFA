@@ -1,6 +1,7 @@
 //! The section list and the footer: grouped sections under a search box, and
 //! the save status line.
 use super::*;
+use crate::i18n::{tr, trf, trk};
 
 impl SettingsWindow {
     pub(super) fn navigation(&self, cx: &mut Context<Self>) -> Stateful<Div> {
@@ -87,7 +88,7 @@ impl SettingsWindow {
             .pb(px(4.))
             .text_size(px(10.))
             .text_color(rgb(self.theme.subtext()))
-            .child(group.label().to_uppercase())
+            .child(tr(group.label()).to_uppercase())
     }
 
     fn navigation_row(
@@ -127,7 +128,7 @@ impl SettingsWindow {
                         theme.subtext()
                     })),
             )
-            .child(section.label())
+            .child(tr(section.label()))
             .on_click(
                 cx.listener(move |this, _, window, cx| this.select_section(section, window, cx)),
             )
@@ -135,9 +136,9 @@ impl SettingsWindow {
 
     fn pending_drafts(&self) -> Vec<&'static str> {
         [
-            (self.theme_dirty(), "theme"),
-            (self.layout_intent.is_some(), "layout"),
-            (self.sidebar_dirty(), "sidebar"),
+            (self.theme_dirty(), trk("theme")),
+            (self.layout_intent.is_some(), trk("layout")),
+            (self.sidebar_dirty(), trk("sidebar")),
         ]
         .into_iter()
         .filter_map(|(dirty, name)| dirty.then_some(name))
@@ -149,7 +150,7 @@ impl SettingsWindow {
         if let Some(error) = &self.error {
             error.clone()
         } else if self.loading {
-            "Loading preferences...".into()
+            tr("Loading preferences...").into()
         } else if let Some(status) = &self.status {
             status.clone()
         } else if pending.is_empty() {
@@ -157,14 +158,15 @@ impl SettingsWindow {
                 // Its account fields are a form with their own Save button.
                 #[cfg(feature = "cloud")]
                 Section::CloudDevices => {
-                    "Account fields save with Save; sign-in and removal apply at once.".into()
+                    tr("Account fields save with Save; sign-in and removal apply at once.").into()
                 }
-                _ => "All changes saved.".into(),
+                _ => tr("All changes saved.").into(),
             }
         } else {
-            format!(
+            let names: Vec<&str> = pending.into_iter().map(tr).collect();
+            trf(
                 "Unsaved: {} — saved when this window closes",
-                pending.join(", ")
+                &[&names.join(", ")],
             )
         }
     }
@@ -199,16 +201,21 @@ impl SettingsWindow {
             )
             .when(!pending.is_empty(), |footer| {
                 footer.child(
-                    self.control_choice("settings-footer-save", "Save now", false, !self.busy())
-                        .debug_selector(|| "settings-footer-save".into())
-                        .flex_none()
-                        .px(px(10.))
-                        .py(px(3.))
-                        .on_click(cx.listener(|this, _, _, cx| this.save_pending_drafts(cx))),
+                    self.control_choice(
+                        "settings-footer-save",
+                        tr("Save now"),
+                        false,
+                        !self.busy(),
+                    )
+                    .debug_selector(|| "settings-footer-save".into())
+                    .flex_none()
+                    .px(px(10.))
+                    .py(px(3.))
+                    .on_click(cx.listener(|this, _, _, cx| this.save_pending_drafts(cx))),
                 )
             })
             .child(
-                self.control_choice("settings-footer-reload", "Reload", false, true)
+                self.control_choice("settings-footer-reload", tr("Reload"), false, true)
                     .debug_selector(|| "settings-footer-reload".into())
                     .flex_none()
                     .px(px(10.))

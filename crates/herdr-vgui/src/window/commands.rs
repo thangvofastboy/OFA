@@ -3,6 +3,7 @@
 //! navigation and its projection are still in flight.
 
 use super::{Flash, HerdrWindow};
+use crate::i18n::{tr, trf};
 use crate::{
     app::InitialAppearance,
     config::{Config, FONT_SIZE_RANGE, FONT_SIZE_STEP, LayoutMode},
@@ -99,7 +100,7 @@ impl HerdrWindow {
             return false;
         }
         let queued =
-            self.request_focus_change("Navigate", Some((&target).into()), |handle, boot| {
+            self.request_focus_change(tr("Navigate"), Some((&target).into()), |handle, boot| {
                 match target {
                     NavigationTarget::Workspace(id) => handle.focus_workspace(boot, id),
                     NavigationTarget::Tab(id) => handle.focus_tab(boot, id),
@@ -398,7 +399,7 @@ impl HerdrWindow {
             }
             Command::EditScrollback if !self.live.supports_edit_scrollback => {
                 self.show_flash(
-                    Flash::warning("Opening scrollback needs a newer Herdr daemon"),
+                    Flash::warning(tr("Opening scrollback needs a newer Herdr daemon")),
                     cx,
                 );
                 return;
@@ -433,7 +434,7 @@ impl HerdrWindow {
             Command::ClearPane if !self.live.supports_pane_clear => {
                 // Older daemons do not advertise `pane.clear`. Say so rather than
                 // typing `clear` into the pane, which could reach a running program.
-                self.local_error = Some("Clear Pane needs a newer Herdr daemon.".into());
+                self.local_error = Some(tr("Clear Pane needs a newer Herdr daemon.").into());
                 cx.notify();
                 return;
             }
@@ -515,7 +516,7 @@ impl HerdrWindow {
                 return;
             }
             Command::MoveTabPrevious | Command::MoveTabNext if !self.live.supports_tab_move => {
-                self.local_error = Some("Moving tabs needs a newer Herdr daemon.".into());
+                self.local_error = Some(tr("Moving tabs needs a newer Herdr daemon.").into());
                 cx.notify();
                 return;
             }
@@ -605,8 +606,8 @@ impl HerdrWindow {
             this.update(cx, |this, cx| {
                 let flash = match result {
                     Ok(paths) => Flash::success(match paths.as_slice() {
-                        [path] => format!("Installed the browser skill at {}", path.display()),
-                        _ => format!("Installed the browser skill in {} places", paths.len()),
+                        [path] => trf("Installed the browser skill at {}", &[&path.display()]),
+                        _ => trf("Installed the browser skill in {} places", &[&paths.len()]),
                     }),
                     Err(error) => Flash::warning(error.to_string()),
                 };
@@ -646,12 +647,12 @@ impl HerdrWindow {
         };
         div()
             .debug_selector(|| "agent-skill-offer".into())
-            .child(div().p(px(8.)).child("Let agents show you pages?"))
+            .child(div().p(px(8.)).child(tr("Let agents show you pages?")))
             .child(div().p(px(8.)).child(
-                "Agents in your panes can open pages and HTML drafts in browser tabs here, and read the notes you pin on them. A skill teaches them how.",
+                tr("Agents in your panes can open pages and HTML drafts in browser tabs here, and read the notes you pin on them. A skill teaches them how."),
             ))
             .child(div().p(px(8.)).text_color(rgb(theme.muted)).child(
-                "Install writes herdr-vgui-browser/SKILL.md into ~/.claude/skills and ~/.agents/skills, whichever exist, and keeps it up to date. A skill of that name you wrote yourself is left alone. Remove it any time in Settings.",
+                tr("Install writes herdr-vgui-browser/SKILL.md into ~/.claude/skills and ~/.agents/skills, whichever exist, and keeps it up to date. A skill of that name you wrote yourself is left alone. Remove it any time in Settings."),
             ))
             .child(
                 div()
@@ -659,13 +660,13 @@ impl HerdrWindow {
                     .flex_wrap()
                     .gap(px(8.))
                     .p(px(8.))
-                    .child(button("agent-skill-install", "Install", true).on_click(cx.listener(
+                    .child(button("agent-skill-install", tr("Install"), true).on_click(cx.listener(
                         |this, _, window, cx| {
                             cx.stop_propagation();
                             this.install_browser_skill(window, cx);
                         },
                     )))
-                    .child(button("agent-skill-decline", "Not now", false).on_click(cx.listener(
+                    .child(button("agent-skill-decline", tr("Not now"), false).on_click(cx.listener(
                         |this, _, window, cx| {
                             cx.stop_propagation();
                             this.dismiss_menu(window, cx);

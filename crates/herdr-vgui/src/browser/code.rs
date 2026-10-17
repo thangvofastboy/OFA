@@ -11,6 +11,7 @@
 //! empty. The server is the one at `[code] url`, or the one the app starts
 //! (see [`crate::code_server::launcher`]).
 use super::{GroupId, Location, Pick, Scope, Store, TabId, WebUrl, view::store};
+use crate::i18n::tr;
 use crate::{
     HerdrWindow,
     code_server::{self, Launcher, Server, Startup},
@@ -81,18 +82,18 @@ impl HerdrWindow {
         cx: &mut Context<Self>,
     ) {
         let Some((scope, workspace)) = self.browser_key() else {
-            self.show_flash(Flash::warning("Open a workspace first"), cx);
+            self.show_flash(Flash::warning(tr("Open a workspace first")), cx);
             return;
         };
         let startup = Launcher::startup(cx, &self.config.code);
         if !super::EMBEDDED {
-            self.show_flash(Flash::warning("This build cannot show pages"), cx);
+            self.show_flash(Flash::warning(tr("This build cannot show pages")), cx);
             return;
         }
         if !startup.offered(&self.config.code) {
             let why = match startup {
-                Startup::Finding => "Still looking for VS Code",
-                _ => "Set the VS Code server in Settings",
+                Startup::Finding => tr("Still looking for VS Code"),
+                _ => tr("Set the VS Code server in Settings"),
             };
             self.show_flash(Flash::warning(why), cx);
             return;
@@ -102,7 +103,7 @@ impl HerdrWindow {
         });
         let Some(id) = Store::update(cx, |store| store.open_code_tab(scope, &workspace, location))
         else {
-            self.show_flash(Flash::warning("Too many browser tabs are open"), cx);
+            self.show_flash(Flash::warning(tr("Too many browser tabs are open")), cx);
             return;
         };
         // A workspace has one VS Code tab: asked for again, it moves to the

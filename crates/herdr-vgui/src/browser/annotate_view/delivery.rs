@@ -5,6 +5,7 @@ use super::{
     super::{Tab, annotate},
     screenshots::save_screenshots,
 };
+use crate::i18n::tr;
 use crate::{HerdrWindow, window::Flash};
 use gpui::{prelude::*, *};
 use std::{path::PathBuf, sync::Arc};
@@ -47,7 +48,7 @@ impl HerdrWindow {
             this.update(cx, |this, cx| {
                 let paths = paths.unwrap_or_else(|error| {
                     tracing::warn!(%error, "Could not save note screenshots");
-                    this.show_flash(Flash::warning("Screenshots could not be saved"), cx);
+                    this.show_flash(Flash::warning(tr("Screenshots could not be saved")), cx);
                     Vec::new()
                 });
                 let text = annotate::prompt(&tab, &notes, &paths, &reload);
@@ -62,7 +63,7 @@ impl HerdrWindow {
         let (_, notes) = self.notes_round(tab);
         self.with_notes_prompt(tab, notes, save_screenshots, cx, |this, text, cx| {
             cx.write_to_clipboard(ClipboardItem::new_string(text));
-            this.show_flash(Flash::success("Notes copied"), cx);
+            this.show_flash(Flash::success(tr("Notes copied")), cx);
         });
     }
 
@@ -82,7 +83,7 @@ impl HerdrWindow {
     ) {
         let Some(pending) = self.tab_notes(tab.id).sending.start() else {
             self.show_flash(
-                Flash::warning("The previous notes are still pending delivery"),
+                Flash::warning(tr("The previous notes are still pending delivery")),
                 cx,
             );
             return;

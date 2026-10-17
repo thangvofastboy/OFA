@@ -2,6 +2,7 @@
 //! for a list of matching rows, and picking one opens its page at that row.
 use super::{SettingsWindow, catalog, ui};
 use crate::config::ThemeName;
+use crate::i18n::tr;
 use gpui::{prelude::*, *};
 use std::collections::HashMap;
 
@@ -138,7 +139,7 @@ impl SettingsWindow {
             return div()
                 .debug_selector(|| "settings-search-empty".into())
                 .text_color(rgb(theme.subtext()))
-                .child("No settings match.");
+                .child(tr("No settings match."));
         }
         div().flex().flex_col().children(
             results
@@ -151,16 +152,16 @@ impl SettingsWindow {
                     let mut row = ui::row(
                         theme,
                         id.clone(),
-                        format!("{} \u{203a} {}", entry.section.label(), entry.title),
+                        format!("{} \u{203a} {}", tr(entry.section.label()), tr(entry.title)),
                     );
                     if !entry.description.is_empty() {
-                        row = row.description(entry.description);
+                        row = row.description(tr(entry.description));
                     }
                     row.control(
                         div()
                             .text_size(px(10.))
                             .text_color(rgb(theme.subtext()))
-                            .child(entry.section.label()),
+                            .child(tr(entry.section.label())),
                     )
                     .into_element()
                     .id(ElementId::Name(id.into()))

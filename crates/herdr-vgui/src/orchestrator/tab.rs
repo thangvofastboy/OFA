@@ -7,6 +7,7 @@ use super::{Event, LiveAgent, LiveBranch, Look, OrchestratorView, Request, Timin
 use crate::{
     HerdrWindow, NavigationTarget,
     browser::{Location, OrchestratorRepo, Pick, Slot, Store, Tab, TabId, WebUrl},
+    i18n::tr,
     window::Flash,
 };
 use gpui::{prelude::*, *};
@@ -43,7 +44,7 @@ impl HerdrWindow {
     /// already open.
     pub(crate) fn open_orchestrator(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some((_, workspace)) = self.browser_key() else {
-            self.show_flash(Flash::warning("Open a workspace first"), cx);
+            self.show_flash(Flash::warning(tr("Open a workspace first")), cx);
             return;
         };
         let checkout = self.focused_checkout();
@@ -63,14 +64,17 @@ impl HerdrWindow {
         let target = &self.endpoints[self.selected_endpoint].connection.target;
         if matches!(target, ConnectTarget::Socket(_) | ConnectTarget::Wsl { .. }) {
             self.show_flash(
-                Flash::warning("The orchestrator needs a local or SSH host"),
+                Flash::warning(tr("The orchestrator needs a local or SSH host")),
                 cx,
             );
             return;
         }
         let scope = crate::browser::scope(&self.endpoints[self.selected_endpoint]);
         let Some(repo) = checkout.and_then(|path| OrchestratorRepo::new(path).ok()) else {
-            self.show_flash(Flash::warning("This workspace has no folder to read"), cx);
+            self.show_flash(
+                Flash::warning(tr("This workspace has no folder to read")),
+                cx,
+            );
             return;
         };
         let existing = cx.try_global::<Store>().and_then(|store| {
@@ -90,7 +94,7 @@ impl HerdrWindow {
             })
         });
         let Some(id) = opened else {
-            self.show_flash(Flash::warning("Too many tabs are open"), cx);
+            self.show_flash(Flash::warning(tr("Too many tabs are open")), cx);
             return;
         };
         self.dismiss_menu(window, cx);

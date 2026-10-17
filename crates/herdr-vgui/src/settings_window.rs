@@ -39,6 +39,7 @@ use crate::{
     config::{Config, Theme, corners, mix},
     fonts::StyledFont,
     herdr_settings,
+    i18n::{tr, trf},
 };
 use gpui::{prelude::*, *};
 
@@ -104,7 +105,7 @@ fn open_with(
         WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(bounds)),
             window_min_size: Some(size(px(680.), px(560.))),
-            titlebar: Some(crate::titlebar::options("Settings")),
+            titlebar: Some(crate::titlebar::options(tr("Settings"))),
             app_owns_titlebar_drag: cfg!(target_os = "macos"),
             ..Default::default()
         },
@@ -271,7 +272,9 @@ impl SettingsWindow {
             }
         });
         let nav_search = cx.new(crate::search_input::SearchInput::new);
-        nav_search.update(cx, |input, cx| input.set_placeholder("Search settings", cx));
+        nav_search.update(cx, |input, cx| {
+            input.set_placeholder(tr("Search settings"), cx)
+        });
         let search_changed = cx.subscribe(
             &nav_search,
             |this, input, _: &crate::search_input::Changed, cx| {
@@ -445,7 +448,7 @@ impl SettingsWindow {
             );
             match shared.theme(light) {
                 Ok(theme) => self.theme = theme.with_contrast(self.config.contrast),
-                Err(error) => self.error = Some(format!("Apply system appearance: {error}")),
+                Err(error) => self.error = Some(trf("Apply system appearance: {}", &[&error])),
             }
         }
         // The theme browser owns its unsaved preview; changing system chrome
@@ -558,7 +561,7 @@ impl SettingsWindow {
             return true;
         }
         self.closing = Some(window.window_handle());
-        self.status = Some("Finishing preferences before closing...".into());
+        self.status = Some(tr("Finishing preferences before closing...").into());
         self.theme_load_failed = false;
         self.drive_theme_intent(cx);
         false
@@ -732,9 +735,9 @@ impl Render for SettingsWindow {
                                     .line_height(px(26.))
                                     .font_weight(FontWeight::SEMIBOLD)
                                     .child(if searching.is_some() {
-                                        "Results"
+                                        tr("Results")
                                     } else {
-                                        self.section.label()
+                                        tr(self.section.label())
                                     }),
                             )
                             .child(div().mb(px(16.)).when_some(

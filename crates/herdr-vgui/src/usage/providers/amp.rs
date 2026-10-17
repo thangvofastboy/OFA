@@ -8,6 +8,7 @@
 //!
 //! Not ported: CodexBar reads the CLI's standard error when standard output
 //! is empty; the probe discards standard error, so such a report is missed.
+use crate::i18n::{tr, trf, trk};
 
 use crate::{
     Error, Result,
@@ -35,17 +36,19 @@ static META: Meta = Meta::new("amp", "Amp")
         Setting::new(
             "api_key",
             &["AMP_API_KEY"],
-            "An Amp access token, created in Amp's settings at \
+            trk("An Amp access token, created in Amp's settings at \
              https://ampcode.com/settings. Not needed when the Amp CLI is installed and \
-             signed in on the host (`amp login`).",
+             signed in on the host (`amp login`)."),
         ),
         Setting::new(
             "cookie",
             &[],
-            "Your ampcode.com browser session, used when neither the CLI nor a token is \
+            trk(
+                "Your ampcode.com browser session, used when neither the CLI nor a token is \
              available; it shows Amp Free only. Sign in at https://ampcode.com, open \
              Developer Tools → Application → Cookies → https://ampcode.com, and copy the \
              `session` cookie as \"session=value\".",
+            ),
         ),
     ]);
 
@@ -187,14 +190,14 @@ pub(crate) fn parse_report(text: &str, now: SystemTime) -> Result<Report> {
         ));
         if let Some(orb) = subscription.orb_used {
             windows.push(Window::new(
-                Kind::Named("Orb usage".into()),
+                Kind::Named(tr("Orb usage").into()),
                 orb,
                 Some(subscription.resets_at),
                 subscription.length,
             ));
         }
         if let Some(agent) = subscription.agent_remaining {
-            facts.push(("Agent".to_owned(), format!("${agent:.2}")));
+            facts.push((tr("Agent").to_owned(), format!("${agent:.2}")));
         }
         if let Some(hours) = subscription.orb_hours_remaining {
             let hours = if hours > 0. && hours < 1. {
@@ -202,26 +205,26 @@ pub(crate) fn parse_report(text: &str, now: SystemTime) -> Result<Report> {
             } else {
                 format!("{}h", hours.max(0.).floor())
             };
-            facts.push(("Orb (a1.small hours)".to_owned(), hours));
+            facts.push((tr("Orb (a1.small hours)").to_owned(), hours));
         }
     }
     let usd = || Unit::Currency("USD".into());
     let balances = individual
-        .map(|amount| Balance::new("Individual credits", amount, usd()))
+        .map(|amount| Balance::new(tr("Individual credits"), amount, usd()))
         .into_iter()
         .chain(
             workspaces
                 .into_iter()
-                .map(|(name, amount)| Balance::new(format!("Workspace {name}"), amount, usd())),
+                .map(|(name, amount)| Balance::new(trf("Workspace {}", &[&name]), amount, usd())),
         );
     let sections = [
         (!facts.is_empty()).then(|| Section::Facts {
-            title: "Monthly allowances".into(),
+            title: tr("Monthly allowances").into(),
             facts,
         }),
         organization.map(|organization| Section::Facts {
-            title: "Account".into(),
-            facts: vec![("Organization".into(), organization)],
+            title: tr("Account").into(),
+            facts: vec![(tr("Organization").into(), organization)],
         }),
     ];
     Ok(Report::new(

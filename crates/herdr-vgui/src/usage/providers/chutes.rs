@@ -6,6 +6,7 @@
 //! CodexBar. Chutes' payloads are loosely shaped, so fields are matched by
 //! normalized name against CodexBar's candidate lists. Everything CodexBar
 //! reads is ported.
+use crate::i18n::{tr, trk};
 
 use crate::{
     Error, Result,
@@ -39,13 +40,13 @@ static META: Meta = Meta::new("chutes", "Chutes")
         Setting::new(
             "api_key",
             &["CHUTES_API_KEY"],
-            "A Chutes API key (cpk_…), created as described at \
-             https://chutes.ai/docs/getting-started/authentication.",
+            trk("A Chutes API key (cpk_…), created as described at \
+             https://chutes.ai/docs/getting-started/authentication."),
         ),
         Setting::new(
             "base_url",
             &["CHUTES_API_URL"],
-            "Optional HTTPS management API URL. Defaults to https://api.chutes.ai.",
+            trk("Optional HTTPS management API URL. Defaults to https://api.chutes.ai."),
         ),
     ]);
 
@@ -594,7 +595,7 @@ fn report(parsed: Parsed) -> Report {
         (quota, window)
     });
     let mut rest = parsed.fallback.iter().map(|quota| {
-        let kind = Kind::Named(quota.label.clone().unwrap_or_else(|| "Quota".into()));
+        let kind = Kind::Named(quota.label.clone().unwrap_or_else(|| tr("Quota").into()));
         (quota, quota.window(kind, None, None))
     });
     let shown: Vec<(&Quota, Window)> = match (rolling, monthly) {
@@ -605,11 +606,11 @@ fn report(parsed: Parsed) -> Report {
     };
     let facts: Vec<(String, String)> = shown
         .iter()
-        .filter_map(|(quota, window)| Some((window.kind.title().to_owned(), quota.amounts()?)))
+        .filter_map(|(quota, window)| Some((window.kind.shown().to_owned(), quota.amounts()?)))
         .collect();
     let plan = parsed.plan.or_else(|| match parsed.active {
-        Some(false) => Some("No active subscription".into()),
-        None if shown.is_empty() => Some("No usage data".into()),
+        Some(false) => Some(tr("No active subscription").into()),
+        None if shown.is_empty() => Some(tr("No usage data").into()),
         _ => None,
     });
     Report::new(
@@ -618,7 +619,7 @@ fn report(parsed: Parsed) -> Report {
         shown.into_iter().map(|(_, window)| window).collect(),
     )
     .with_sections((!facts.is_empty()).then(|| Section::Facts {
-        title: "Quota".into(),
+        title: tr("Quota").into(),
         facts,
     }))
 }

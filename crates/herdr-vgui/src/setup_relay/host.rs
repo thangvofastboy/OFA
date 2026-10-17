@@ -258,7 +258,10 @@ pub(super) fn relay(
         Err(error) => {
             // Say so in the pane rather than leave it to a bare disconnect.
             let mut stream = stream;
-            let message = format!("Herdr could not start the setup: {error}\r\n");
+            let message = format!(
+                "{}\r\n",
+                crate::i18n::trf("Herdr could not start the setup: {}", &[&error])
+            );
             let _ = Frame::Output(message.into_bytes()).write(&mut stream);
             let _ = Frame::Exit(NOT_STARTED).write(&mut stream);
             return Err(error.into());

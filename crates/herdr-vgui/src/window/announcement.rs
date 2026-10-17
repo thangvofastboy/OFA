@@ -2,6 +2,7 @@
 //! notices over the top-right of the terminal area. Dismissing asks the daemon to mark it seen,
 //! so every client of that daemon stops showing it.
 use super::HerdrWindow;
+use crate::i18n::trf;
 use crate::{notifications::safe_text, state::AnnouncementDismissal};
 use gpui::{prelude::*, *};
 use herdr_client::Method;
@@ -18,7 +19,10 @@ impl HerdrWindow {
         let accent = theme.ink(theme.palette[4]);
         let (version, id) = (announcement.version.clone(), announcement.id.clone());
         let caption = if announcement.preview {
-            format!("Herdr {} · preview", safe_text(&announcement.version, 64))
+            trf(
+                "Herdr {} · preview",
+                &[&safe_text(&announcement.version, 64)],
+            )
         } else {
             format!("Herdr {}", safe_text(&announcement.version, 64))
         };
@@ -99,9 +103,9 @@ impl HerdrWindow {
     pub(crate) fn dismiss_announcement(&mut self, version: &str, id: &str, cx: &mut Context<Self>) {
         let endpoint = &self.endpoints[self.selected_endpoint];
         let Ok(mut inbox) = endpoint.connection.inbox.try_lock() else {
-            self.local_error = Some(format!(
+            self.local_error = Some(trf(
                 "Dismiss announcement: {}",
-                crate::Error::ConnectionBusy
+                &[&crate::Error::ConnectionBusy],
             ));
             cx.notify();
             return;
@@ -134,7 +138,7 @@ impl HerdrWindow {
                 Ok(request) => Some(request),
                 Err(error) => {
                     drop(inbox);
-                    self.local_error = Some(format!("Dismiss announcement: {error}"));
+                    self.local_error = Some(trf("Dismiss announcement: {}", &[&error]));
                     cx.notify();
                     return;
                 }

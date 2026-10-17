@@ -7,6 +7,7 @@
 //! convention project discovery already uses.
 
 use super::{Action, Entry, Palette, projects};
+use crate::i18n::{tr, trf};
 use crate::{Error, pull_request::run};
 use std::{
     fs,
@@ -228,18 +229,18 @@ fn new_project_entry(roots: &[String], query: &str) -> Option<Entry> {
     let plan = plan(roots, query).ok().flatten()?;
     let (label, detail) = match &plan.source {
         Source::Folder => (
-            format!("Create folder \"{}\"", plan.label),
-            format!("New project in {}", plan.path.display()),
+            trf("Create folder \"{}\"", &[&plan.label]),
+            trf("New project in {}", &[&plan.path.display()]),
         ),
         Source::Clone { url } => (
-            format!("Clone \"{}\"", plan.label),
-            format!("git clone {url} into {}", plan.path.display()),
+            trf("Clone \"{}\"", &[&plan.label]),
+            trf("git clone {} into {}", &[url, &plan.path.display()]),
         ),
     };
     Some(Entry::with_keywords(
         label,
         detail,
-        "Project",
+        tr("Project"),
         Action::NewProject(plan),
         None,
         // The raw query, so the row is offered for exactly what was typed.

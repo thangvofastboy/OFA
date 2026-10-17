@@ -5,6 +5,7 @@
 
 use super::{Entry, Filter, Selection, search};
 use crate::HerdrWindow;
+use crate::i18n::trk;
 use gpui::{Context, Keystroke, Modifiers};
 use herdr_client::protocol::AgentStatus;
 use std::collections::{BTreeMap, HashMap};
@@ -30,11 +31,11 @@ impl AgentFilter {
 
     pub(super) fn label(self) -> &'static str {
         match self {
-            Self::All => "All agents",
-            Self::Blocked => "Blocked",
-            Self::Working => "Working",
-            Self::Idle => "Idle",
-            Self::Done => "Done",
+            Self::All => trk("All agents"),
+            Self::Blocked => trk("Blocked"),
+            Self::Working => trk("Working"),
+            Self::Idle => trk("Idle"),
+            Self::Done => trk("Done"),
         }
     }
 

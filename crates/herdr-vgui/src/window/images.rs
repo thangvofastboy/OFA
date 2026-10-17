@@ -6,6 +6,7 @@ use super::{
     HerdrWindow,
     image_source::{self, PreparedImage, Source},
 };
+use crate::i18n::{tr, trf};
 use crate::{Error, terminal::InputTarget};
 use gpui::{ClipboardEntry, ClipboardItem, Context, Task};
 use herdr_client::{
@@ -48,10 +49,10 @@ impl Drop for PendingImage {
 
 impl HerdrWindow {
     fn report_image_error(&mut self, error: &Error, cx: &mut Context<Self>) {
-        self.local_error = Some(format!("Image not sent: {error}"));
+        self.local_error = Some(trf("Image not sent: {}", &[&error]));
         self.local_transfer_notice(
-            "Image discarded",
-            format!("{error} Nothing was uploaded or pasted."),
+            tr("Image discarded"),
+            trf("{} Nothing was uploaded or pasted.", &[&error]),
             cx,
         );
     }
@@ -322,9 +323,9 @@ impl HerdrWindow {
                     .iter()
                     .any(|image| image.kind == PreparationKind::Image && image.preparing))
         {
-            self.local_error = Some(format!(
+            self.local_error = Some(trf(
                 "Image not sent: {}",
-                herdr_client::Error::ClipboardImageBusy
+                &[&herdr_client::Error::ClipboardImageBusy],
             ));
             cx.notify();
             return;
@@ -348,7 +349,7 @@ impl HerdrWindow {
         } {
             Ok(upload) => upload,
             Err(error) => {
-                self.local_error = Some(format!("Image not sent: {error}"));
+                self.local_error = Some(trf("Image not sent: {}", &[&error]));
                 cx.notify();
                 return;
             }
@@ -433,8 +434,8 @@ impl HerdrWindow {
                     match result {
                         Err(error) => this.report_image_error(&Error::Client(error), cx),
                         Ok(true) => this.local_transfer_notice(
-                            "Image resized for upload",
-                            "The image was recompressed or downscaled to 16 MiB or less and queued for upload. The original is unchanged.".into(),
+                            tr("Image resized for upload"),
+                            tr("The image was recompressed or downscaled to 16 MiB or less and queued for upload. The original is unchanged.").into(),
                             cx,
                         ),
                         Ok(false) => {}

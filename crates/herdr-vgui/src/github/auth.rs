@@ -9,6 +9,7 @@ use super::{
     http::oauth, log, profile, save, store::save_github_cli, token_reply, valid_token,
 };
 use crate::Error;
+use crate::i18n::tr;
 use secrecy::{ExposeSecret, SecretString};
 use std::{
     sync::{Arc, mpsc},
@@ -111,7 +112,7 @@ impl Auth {
         self.failed = false;
         // A host's first load is routine; the main account keeps its notice.
         self.message = (self.account == Account::Main)
-            .then(|| "Checking GitHub account under the updated credential policy...".into());
+            .then(|| tr("Checking GitHub account under the updated credential policy...").into());
         // Drain old workers before reloading, so rapid policy changes stay bounded.
         // Neither a late profile nor an accepted write can restore the old session.
         true
@@ -133,7 +134,7 @@ impl Auth {
             Err(error) => {
                 tracing::error!(category = "github_worker", error_kind = ?error.kind(), "Could not start GitHub profile worker");
                 self.failed = true;
-                self.message = Some("Could not start GitHub profile worker.".into());
+                self.message = Some(tr("Could not start GitHub profile worker.").into());
             }
         }
     }
@@ -172,9 +173,9 @@ impl Auth {
             }),
             message: Some(
                 if waiting {
-                    "Open GitHub and enter this code. Waiting for authorization..."
+                    tr("Open GitHub and enter this code. Waiting for authorization...")
                 } else {
-                    SETUP_MESSAGE
+                    tr(SETUP_MESSAGE)
                 }
                 .into(),
             ),
@@ -187,7 +188,7 @@ impl Auth {
         Self {
             incoming: Some(incoming),
             initialized: true,
-            message: Some("Requesting GitHub sign-in code...".into()),
+            message: Some(tr("Requesting GitHub sign-in code...").into()),
             ..Self::default()
         }
     }
@@ -228,7 +229,7 @@ impl Auth {
                 self.flow = None;
                 self.committing = false;
                 self.failed = true;
-                self.message = Some("Could not start GitHub authentication worker.".into());
+                self.message = Some(tr("Could not start GitHub authentication worker.").into());
             }
         }
     }
@@ -246,9 +247,9 @@ impl Auth {
         // The plaintext opt-in only exists where a private file can be kept
         // private, so platforms without one must not be told to set it.
         self.message = Some(if super::store::FILE {
-            "No secure credential store configured. To accept unencrypted token storage, set [github] allow_plaintext_credentials = true and reload GUI config. Otherwise use GH_TOKEN / GITHUB_TOKEN.".into()
+            tr("No secure credential store configured. To accept unencrypted token storage, set [github] allow_plaintext_credentials = true and reload GUI config. Otherwise use GH_TOKEN / GITHUB_TOKEN.").into()
         } else {
-            "No GitHub credential store is available on this platform. Sign in by setting GH_TOKEN or GITHUB_TOKEN.".into()
+            tr("No GitHub credential store is available on this platform. Sign in by setting GH_TOKEN or GITHUB_TOKEN.").into()
         });
         true
     }
@@ -269,7 +270,7 @@ impl Auth {
                     category = "github_signin",
                     "No GitHub OAuth client ID is configured"
                 );
-                self.message = Some(SETUP_MESSAGE.into());
+                self.message = Some(tr(SETUP_MESSAGE).into());
                 return;
             }
             Err(error) => {
@@ -283,7 +284,7 @@ impl Auth {
         self.signed_out = false;
         self.github_cli = false;
         self.profile_incoming = None;
-        self.message = Some("Requesting GitHub sign-in code...".into());
+        self.message = Some(tr("Requesting GitHub sign-in code...").into());
         tracing::info!(
             category = "github_signin",
             store = ?self.store,
@@ -371,7 +372,7 @@ impl Auth {
         self.profile_incoming = None;
         // The worker may save the marker, so it is not cancelled midway.
         self.committing = true;
-        self.message = Some("Checking GitHub CLI sign-in...".into());
+        self.message = Some(tr("Checking GitHub CLI sign-in...").into());
         tracing::info!(
             category = "github_signin",
             store = ?self.store,
@@ -416,7 +417,7 @@ impl Auth {
         self.profile_incoming = None;
         // The worker may save the token, so it is not cancelled midway.
         self.committing = true;
-        self.message = Some("Checking the token with GitHub...".into());
+        self.message = Some(tr("Checking the token with GitHub...").into());
         tracing::info!(
             category = "github_signin",
             store = ?self.store,
@@ -433,7 +434,7 @@ impl Auth {
         self.cancelled = true;
         self.failed = false;
         self.flow = None;
-        self.message = Some("GitHub sign-in cancelled.".into());
+        self.message = Some(tr("GitHub sign-in cancelled.").into());
     }
     pub fn sign_out(&mut self) {
         self.credential_cleanup = true;
@@ -457,7 +458,7 @@ impl Auth {
         }
         self.signout_pending = true;
         self.cancelled = false;
-        self.message = Some("Signed out locally. Removing saved GitHub credential...".into());
+        self.message = Some(tr("Signed out locally. Removing saved GitHub credential...").into());
     }
     pub fn poll(&mut self) -> bool {
         let store = self.store;
@@ -629,7 +630,7 @@ impl Auth {
                                 device: Arc::new(device),
                             });
                             self.message = Some(
-                                "Open GitHub and enter this code. Waiting for authorization..."
+                                tr("Open GitHub and enter this code. Waiting for authorization...")
                                     .into(),
                             );
                         }
@@ -649,7 +650,7 @@ impl Auth {
                             {
                                 self.committing = true;
                                 self.credential_cleanup = true;
-                                self.message = Some("Saving GitHub credential...".into());
+                                self.message = Some(tr("Saving GitHub credential...").into());
                                 tracing::info!(
                                     category = "github_signin",
                                     store = ?self.store,
@@ -665,7 +666,8 @@ impl Auth {
                                     "GitHub authorized after the device code expired"
                                 );
                                 self.failed = true;
-                                self.message = Some("GitHub code expired. Sign in again.".into());
+                                self.message =
+                                    Some(tr("GitHub code expired. Sign in again.").into());
                             }
                             self.flow = None;
                         }
@@ -674,10 +676,10 @@ impl Auth {
                             self.committing = false;
                             let github_cli = std::mem::take(&mut self.stopping_github_cli);
                             self.message = Some(match self.account {
-                                Account::Main if github_cli => "Stopped using GitHub CLI authentication. GitHub CLI stays signed in; run `gh auth logout` to sign it out. Environment tokens are suppressed until app restart.",
-                                Account::Main => "Signed out for this app session. Saved credential removed. Environment tokens are suppressed until app restart; GitHub grants are not revoked.",
-                                Account::Host(_) => "Signed out of this device's account. Saved credential removed; GitHub grants are not revoked. Pull requests here use your main account.",
-                                Account::Additional(_) => "Signed out of this account. Saved credential removed; GitHub grants are not revoked. Its repositories use your main account.",
+                                Account::Main if github_cli => tr("Stopped using GitHub CLI authentication. GitHub CLI stays signed in; run `gh auth logout` to sign it out. Environment tokens are suppressed until app restart."),
+                                Account::Main => tr("Signed out for this app session. Saved credential removed. Environment tokens are suppressed until app restart; GitHub grants are not revoked."),
+                                Account::Host(_) => tr("Signed out of this device's account. Saved credential removed; GitHub grants are not revoked. Pull requests here use your main account."),
+                                Account::Additional(_) => tr("Signed out of this account. Saved credential removed; GitHub grants are not revoked. Its repositories use your main account."),
                             }.into());
                         }
                         Ok(Reply::Pasted(profile)) => {
@@ -699,7 +701,7 @@ impl Auth {
                         }
                         Ok(Reply::Authenticated(token)) => {
                             self.committing = false;
-                            self.message = Some("Loading GitHub profile...".into());
+                            self.message = Some(tr("Loading GitHub profile...").into());
                             self.load_profile_with(Some(token), load);
                         }
                         Err(error) => {
@@ -732,7 +734,7 @@ impl Auth {
                 );
                 self.flow = None;
                 self.failed = true;
-                self.message = Some("GitHub code expired. Sign in again.".into());
+                self.message = Some(tr("GitHub code expired. Sign in again.").into());
                 return true;
             }
             if now >= flow.next {

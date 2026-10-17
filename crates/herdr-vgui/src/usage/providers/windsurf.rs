@@ -14,6 +14,7 @@
 //! and the answer is binary, so it is asked with Connect's JSON encoding
 //! instead, which Connect servers accept alongside protobuf. A cache stored
 //! as a UTF-16 blob, which CodexBar also decodes, is not read.
+use crate::i18n::{tr, trk};
 
 use crate::{
     Error, Result,
@@ -44,7 +45,8 @@ static META: Meta = Meta::new("windsurf", "Windsurf")
     .settings(&[Setting::new(
         "session",
         &[],
-        "The windsurf.com session bundle, for live quota. Sign in at \
+        trk(
+            "The windsurf.com session bundle, for live quota. Sign in at \
          https://windsurf.com/profile in Chrome, open Developer Tools → Application → \
          Local Storage → https://windsurf.com (or https://app.devin.ai), and copy the values \
          of devin_session_token, devin_auth1_token, devin_account_id, and \
@@ -52,6 +54,7 @@ static META: Meta = Meta::new("windsurf", "Windsurf")
          {\"devin_session_token\": \"…\", \"devin_auth1_token\": \"…\", \
          \"devin_account_id\": \"…\", \"devin_primary_org_id\": \"…\"}. Without it, the \
          plan the Windsurf editor cached at its last launch is shown.",
+        ),
     )]);
 
 impl Service for Windsurf {
@@ -232,9 +235,9 @@ fn report(
         .map(|plan| plan.trim().to_owned())
         .filter(|plan| !plan.is_empty());
     let ends = plan_end.map(|end| Section::Facts {
-        title: "Plan".into(),
+        title: tr("Plan").into(),
         facts: vec![(
-            "Renews".into(),
+            tr("Renews").into(),
             chrono::DateTime::<chrono::Utc>::from(end)
                 .format("%b %-d, %Y")
                 .to_string(),

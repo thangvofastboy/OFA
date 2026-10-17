@@ -5,6 +5,7 @@
 
 use super::model::{Balance, Pace, Report, Section, Severity, Window as Limit, countdown};
 use crate::config::Theme;
+use crate::i18n::trf;
 use gpui::{prelude::*, *};
 use std::time::SystemTime;
 
@@ -68,13 +69,13 @@ impl Ui {
                     .flex()
                     .justify_between()
                     .gap(px(8.))
-                    .child(self.heading(format!("{} {}% left", limit.kind.title(), limit.left())))
+                    .child(self.heading(trf("{} {}% left", &[&limit.kind.shown(), &limit.left()])))
                     .children(limit.resets_in(self.now).map(|left| {
                         div()
                             .flex_none()
                             .text_size(self.small())
                             .text_color(self.muted())
-                            .child(format!("Resets in {}", countdown(left)))
+                            .child(trf("Resets in {}", &[&countdown(left)]))
                     })),
             )
             .child(self.bar(100. - limit.used, limit.used, pace))

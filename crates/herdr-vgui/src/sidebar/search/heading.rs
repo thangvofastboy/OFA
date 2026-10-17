@@ -4,6 +4,7 @@
 //! is a row's highlight, with the same inset and padding, so the label, the
 //! query, and the rows under it all start at the same x.
 
+use crate::i18n::{tr, trk};
 use crate::{
     HerdrWindow,
     config::corners,
@@ -24,15 +25,15 @@ pub(in crate::sidebar) enum Heading {
 impl Heading {
     fn label(self) -> &'static str {
         match self {
-            Self::Spaces => "spaces",
-            Self::DeviceTree => "devices",
+            Self::Spaces => trk("spaces"),
+            Self::DeviceTree => trk("devices"),
         }
     }
 
     fn placeholder(self) -> &'static str {
         match self {
-            Self::Spaces => "Devices, worktrees, branches, notes",
-            Self::DeviceTree => "Search devices and agents",
+            Self::Spaces => tr("Devices, worktrees, branches, notes"),
+            Self::DeviceTree => tr("Search devices and agents"),
         }
     }
 
@@ -76,7 +77,7 @@ impl HerdrWindow {
         let placeholder = if open {
             heading.placeholder().to_owned()
         } else {
-            look.header_label(heading.label())
+            look.header_label(tr(heading.label()))
         };
         input.update(cx, |input, cx| input.set_placeholder(&placeholder, cx));
         let magnifier = || {

@@ -4,6 +4,7 @@
 //! CodexBar this sums each log row's decimal `cost` over the 30 days ai&
 //! retains, following the cursors for at most 10 pages. There is no local
 //! sign-in, and CodexBar reads no cookies for ai&.
+use crate::i18n::{tr, trk};
 
 use crate::{
     Result,
@@ -28,8 +29,10 @@ static META: Meta = Meta::new("aiand", "ai&")
     .settings(&[Setting::new(
         "api_key",
         &["AIAND_API_KEY"],
-        "An ai& API key (starts with sk-), created at https://console.aiand.com under \
+        trk(
+            "An ai& API key (starts with sk-), created at https://console.aiand.com under \
          Settings > API Keys > Create. Keys are shown only once.",
+        ),
     )]);
 
 impl Service for Aiand {
@@ -105,9 +108,9 @@ impl Tally {
     pub(crate) fn report(self) -> Report {
         let balance = self.currency.map(|currency| {
             let label = if self.complete {
-                "Spend, last 30 days"
+                tr("Spend, last 30 days")
             } else {
-                "Spend, last 30 days (partial)"
+                tr("Spend, last 30 days (partial)")
             };
             Balance::new(
                 label,

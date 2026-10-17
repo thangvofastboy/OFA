@@ -5,6 +5,7 @@ use super::{
     Link, Port,
     tunnel::{self, Key},
 };
+use crate::i18n::{tr, trf};
 use crate::{
     browser::WebUrl,
     config::Theme,
@@ -161,9 +162,9 @@ pub(crate) fn close_button(
     cx: &mut Context<HerdrWindow>,
 ) -> Stateful<Div> {
     let (muted, foreground, surface) = (theme.muted, theme.foreground, theme.surface);
-    let hint = SharedString::from(format!(
+    let hint = SharedString::from(trf(
         "Close the SSH tunnel to {}:{}",
-        key.target, key.port
+        &[&key.target, &key.port],
     ));
     let key = key.clone();
     div()
@@ -190,7 +191,7 @@ pub(crate) fn close_button(
             cx.stop_propagation();
             if this.tunnels.close(&key) {
                 this.show_flash(
-                    Flash::success(format!("Closed the SSH tunnel to :{}", key.port)),
+                    Flash::success(trf("Closed the SSH tunnel to :{}", &[&key.port])),
                     cx,
                 );
                 cx.notify();
@@ -201,16 +202,19 @@ pub(crate) fn close_button(
 /// `node listening on *:3000` over what clicking does.
 fn hint(port: &Port, link: Option<&Link>) -> String {
     let process = if port.process.is_empty() {
-        "A process"
+        tr("A process")
     } else {
         port.process.as_str()
     };
     let action = match link {
-        Some(Link::Page(url)) => format!("Open {}", url.as_str()),
-        Some(Link::Tunnel(key)) => format!("Open through an SSH tunnel to {}", key.target),
-        None => "Not reachable from this machine".into(),
+        Some(Link::Page(url)) => trf("Open {}", &[&url.as_str()]),
+        Some(Link::Tunnel(key)) => trf("Open through an SSH tunnel to {}", &[&key.target]),
+        None => tr("Not reachable from this machine").into(),
     };
-    format!("{process} listening on {}\n{action}", port.address())
+    trf(
+        "{} listening on {}\n{}",
+        &[&process, &port.address(), &action],
+    )
 }
 
 impl HerdrWindow {
@@ -232,7 +236,7 @@ impl HerdrWindow {
         }
         let Some(preferred) = self.tunnels.begin(&key) else {
             self.show_flash(
-                Flash::warning("A tunnel to that port is already opening"),
+                Flash::warning(tr("A tunnel to that port is already opening")),
                 cx,
             );
             return;
@@ -256,7 +260,7 @@ impl HerdrWindow {
                     if this.tunnels.fail(&key) {
                         // The display boundary for a failed tunnel.
                         this.show_flash(
-                            Flash::warning(format!("Could not open :{}: {error}", key.port)),
+                            Flash::warning(trf("Could not open :{}: {}", &[&key.port, &error])),
                             cx,
                         );
                     }

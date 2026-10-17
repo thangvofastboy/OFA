@@ -3,6 +3,7 @@
 //! the premium weekly allowance, and the key's own all-time spend.
 //! Publishable keys cannot read plan state. As in CodexBar, there is no local
 //! sign-in or dashboard cookie to find.
+use crate::i18n::{tr, trk};
 
 use crate::{
     Result,
@@ -24,8 +25,10 @@ static META: Meta = Meta::new("devpass", "DevPass")
     .settings(&[Setting::new(
         "api_key",
         &["DEVPASS_API_KEY"],
-        "A regular LLM Gateway API key from https://devpass.llmgateway.io/dashboard. \
+        trk(
+            "A regular LLM Gateway API key from https://devpass.llmgateway.io/dashboard. \
          Publishable keys cannot read plan usage.",
+        ),
     )]);
 
 impl Service for Devpass {
@@ -47,23 +50,23 @@ pub(crate) fn parse(body: &str) -> Result<Report> {
     let data = json::<Envelope>(body)?.data.ok_or_else(invalid)?;
     let key_used = money(&data.usage)?;
     let key_limit = data.limit.as_deref().map(money).transpose()?;
-    let mut key_facts = vec![("All-time key usage".into(), usd(key_used))];
+    let mut key_facts = vec![(tr("All-time key usage").into(), usd(key_used))];
     if let Some(limit) = key_limit {
-        key_facts.push(("Key spending limit".into(), usd(limit)));
+        key_facts.push((tr("Key spending limit").into(), usd(limit)));
     }
     let key_section = Section::Facts {
-        title: "API key (all time)".into(),
+        title: tr("API key (all time)").into(),
         facts: key_facts,
     };
     let plan = match data.dev_plan.as_str() {
         "none" => {
-            let mut spend = Balance::new("Key usage (all time)", key_used, usd_unit());
+            let mut spend = Balance::new(tr("Key usage (all time)"), key_used, usd_unit());
             if let Some(limit) = key_limit {
                 spend = spend.out_of(limit);
             }
             let account = Account {
                 email: None,
-                plan: Some("Pay as you go".into()),
+                plan: Some(tr("Pay as you go").into()),
             };
             return Ok(Report::new(Provider(&Devpass), account, Vec::new())
                 .with_balances([spend])
@@ -104,15 +107,15 @@ pub(crate) fn parse(body: &str) -> Result<Report> {
         ));
     }
     let credits = Section::Facts {
-        title: "DevPass credits".into(),
+        title: tr("DevPass credits").into(),
         facts: vec![
             (
-                "Cycle used".into(),
+                tr("Cycle used").into(),
                 format!("{} / {}", usd(used), usd(limit)),
             ),
-            ("Cycle remaining".into(), usd(remaining)),
+            (tr("Cycle remaining").into(), usd(remaining)),
             (
-                "Premium weekly".into(),
+                tr("Premium weekly").into(),
                 format!("{} / {}", usd(weekly_used), usd(weekly_limit)),
             ),
         ],
@@ -122,7 +125,7 @@ pub(crate) fn parse(body: &str) -> Result<Report> {
         plan: Some(plan.into()),
     };
     Ok(Report::new(Provider(&Devpass), account, windows)
-        .with_balances([Balance::new("Plan credits left", remaining, usd_unit()).out_of(limit)])
+        .with_balances([Balance::new(tr("Plan credits left"), remaining, usd_unit()).out_of(limit)])
         .with_sections([credits, key_section]))
 }
 

@@ -12,6 +12,7 @@ use super::{
 use crate::{
     config::{corners, mix},
     fonts::StyledFont,
+    i18n::{tr, trf},
     orchestrator::{Access, Item, Owner},
     release_notes,
 };
@@ -63,8 +64,12 @@ impl OrchestratorView {
         let look = &self.look;
         let theme = &look.theme;
         let (list, list_icon, list_tab) = match item.pull_request {
-            Some(_) => ("Pull requests", "icons/git-branch.svg", Tab::PullRequests),
-            None => ("Issues", "icons/note.svg", Tab::Issues),
+            Some(_) => (
+                tr("Pull requests"),
+                "icons/git-branch.svg",
+                Tab::PullRequests,
+            ),
+            None => (tr("Issues"), "icons/note.svg", Tab::Issues),
         };
         let repo = self
             .snapshot
@@ -111,7 +116,7 @@ impl OrchestratorView {
                         el.child(
                             look.button(
                                 "orchestrator-detail-dispatch",
-                                "Dispatch agent",
+                                tr("Dispatch agent"),
                                 runs == 0,
                             )
                             .on_click(cx.listener(
@@ -123,15 +128,21 @@ impl OrchestratorView {
                     })
                     .when(writable && pull_request, |el| {
                         el.child(
-                            look.button("orchestrator-detail-review", "Review with agent", true)
-                                .on_click(cx.listener(move |this, _, window, cx| {
+                            look.button(
+                                "orchestrator-detail-review",
+                                tr("Review with agent"),
+                                true,
+                            )
+                            .on_click(cx.listener(
+                                move |this, _, window, cx| {
                                     this.open_review(review_key.clone(), window, cx);
-                                })),
+                                },
+                            )),
                         )
                     })
                     .when(self.mergeable(), |el| {
                         el.child(
-                            look.button("orchestrator-detail-merge", "Merge \u{25be}", false)
+                            look.button("orchestrator-detail-merge", tr("Merge \u{25be}"), false)
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     this.merge_open = !this.merge_open;
                                     cx.notify();
@@ -170,15 +181,15 @@ impl OrchestratorView {
                         )
                     })
                     .when_some(item.parent_id.clone(), |el, parent| {
-                        el.child(look.muted(format!("child of {parent}")))
+                        el.child(look.muted(trf("child of {}", &[&parent])))
                     }),
             )
             .child(div().flex().gap_4().children(
                 DetailTab::tabs(pull_request).iter().copied().map(|tab| {
                     let on = tab == active;
                     let label = match tab {
-                        DetailTab::Agent if runs > 0 => format!("{}  {runs}", tab.label()),
-                        _ => tab.label().to_owned(),
+                        DetailTab::Agent if runs > 0 => format!("{}  {runs}", tr(tab.label())),
+                        _ => tr(tab.label()).to_owned(),
                     };
                     div()
                         .id(SharedString::from(format!(
@@ -284,7 +295,7 @@ impl OrchestratorView {
         let look = &self.look;
         let body = item.description.as_deref().unwrap_or("");
         let content = if body.trim().is_empty() {
-            look.muted("No description.").into_any_element()
+            look.muted(tr("No description.")).into_any_element()
         } else {
             let lines = self.description.lines(body);
             release_notes::render("orchestrator-description", &lines, &look.theme, &look.mono)
@@ -345,39 +356,39 @@ impl OrchestratorView {
             .gap_2()
             .border_l_1()
             .border_color(rgb(theme.active))
-            .child(look.label("OVERVIEW"))
-            .child(row("Source", text(source)))
+            .child(look.label(tr("OVERVIEW")))
+            .child(row(tr("Source"), text(source)))
             .child(row(
-                "Status",
+                tr("Status"),
                 look.badge(item.state.replace('_', " "), look.state_hue(&item.state))
                     .into_any_element(),
             ))
             .when_some(item.priority, |el, priority| {
                 el.child(row(
-                    "Priority",
+                    tr("Priority"),
                     look.badge(format!("P{priority}"), look.priority_hue(priority))
                         .into_any_element(),
                 ))
             })
             .when_some(item.parent_id.clone(), |el, parent| {
-                el.child(row("Parent", look.mono(parent).into_any_element()))
+                el.child(row(tr("Parent"), look.mono(parent).into_any_element()))
             })
             .when(!item.blocked_by.is_empty(), |el| {
                 el.child(row(
-                    "Blocked by",
+                    tr("Blocked by"),
                     look.mono(item.blocked_by.join(", ")).into_any_element(),
                 ))
             })
             .when_some(item.author.clone(), |el, author| {
-                el.child(row("Author", text(author)))
+                el.child(row(tr("Author"), text(author)))
             })
             .child(row(
-                "Updated",
-                text(format!("{} ago", age(item.updated_at, now))),
+                tr("Updated"),
+                text(trf("{} ago", &[&age(item.updated_at, now)])),
             ))
             .when(!item.labels.is_empty(), |el| {
                 el.child(row(
-                    "Labels",
+                    tr("Labels"),
                     div()
                         .flex()
                         .flex_wrap()
@@ -388,7 +399,7 @@ impl OrchestratorView {
             })
             .when_some(item_runs.first().copied(), |el, latest| {
                 el.child(div().h_2())
-                    .child(look.label("LATEST RUN"))
+                    .child(look.label(tr("LATEST RUN")))
                     .child(self.run_card_small(runs, latest, cx))
             })
             .into_any_element()
@@ -412,11 +423,11 @@ impl OrchestratorView {
             .flex_col()
             .gap_3();
         if item_runs.is_empty() {
-            column = column.child(look.muted("No agent has worked on this yet."));
+            column = column.child(look.muted(tr("No agent has worked on this yet.")));
         }
         for (position, row) in item_runs.iter().enumerate() {
             if position == 1 {
-                column = column.child(look.label("EARLIER RUNS"));
+                column = column.child(look.label(tr("EARLIER RUNS")));
             }
             column = column.child(self.run_card(runs, *row, position == 0, cx));
         }
@@ -425,7 +436,7 @@ impl OrchestratorView {
                 div()
                     .text_size(look.small())
                     .text_color(rgb(theme.muted))
-                    .child("Status comes from each host's Herdr snapshot. Runs started by agent-launcher are shown here; it alone updates them."),
+                    .child(tr("Status comes from each host's Herdr snapshot. Runs started by agent-launcher are shown here; it alone updates them.")),
             )
             .into_any_element()
     }
@@ -440,7 +451,7 @@ impl OrchestratorView {
             .workspace
             .as_ref()
             .and_then(|workspace| workspace.host.clone())
-            .unwrap_or_else(|| "local".into());
+            .unwrap_or_else(|| tr("local").into());
         let branch = run
             .workspace
             .as_ref()
@@ -491,7 +502,7 @@ impl OrchestratorView {
                             ))
                             .child(div().flex_1())
                             .child(look.dot(color, 8.))
-                            .child(div().text_color(rgb(color)).child(row.status.label()))
+                            .child(div().text_color(rgb(color)).child(tr(row.status.label())))
                             .child(look.muted(age(run.started(), chrono::Utc::now()))),
                     )
                     .when(!branch.is_empty(), |el| {
@@ -526,26 +537,26 @@ impl OrchestratorView {
         let look = &self.look;
         let theme = &look.theme;
         let mut rows: Vec<(&'static str, String)> = vec![
-            ("Key", item.key.canonical()),
-            ("Identifier", item.identifier.clone()),
-            ("State", item.state.clone()),
+            (tr("Key"), item.key.canonical()),
+            (tr("Identifier"), item.identifier.clone()),
+            (tr("State"), item.state.clone()),
         ];
         if let Some(url) = &item.url {
             rows.push(("URL", url.clone()));
         }
         if let Some(pr) = &item.pull_request {
-            rows.push(("Base", format!("{} @ {}", pr.base_ref, pr.base_sha)));
-            rows.push(("Head", format!("{} @ {}", pr.head_ref, pr.head_sha)));
+            rows.push((tr("Base"), format!("{} @ {}", pr.base_ref, pr.base_sha)));
+            rows.push((tr("Head"), format!("{} @ {}", pr.head_ref, pr.head_sha)));
             if let Some(head) = &pr.head_repository {
-                rows.push(("Head repository", head.clone()));
+                rows.push((tr("Head repository"), head.clone()));
             }
         }
         if let Some(activity) = item.activity {
             let count =
                 |value: Option<u64>| value.map_or_else(|| "\u{2014}".to_owned(), |v| v.to_string());
-            rows.push(("Comments", count(activity.comments)));
-            rows.push(("Review comments", count(activity.review_comments)));
-            rows.push(("Commits", count(activity.commits)));
+            rows.push((tr("Comments"), count(activity.comments)));
+            rows.push((tr("Review comments"), count(activity.review_comments)));
+            rows.push((tr("Commits"), count(activity.commits)));
         }
         let time = |value: Option<chrono::DateTime<chrono::Utc>>| {
             value.map_or_else(|| "\u{2014}".to_owned(), |value| value.to_rfc3339())
@@ -553,8 +564,8 @@ impl OrchestratorView {
         let deletable = item.key.source.provider == crate::orchestrator::Provider::Beads
             && self.snapshot.access == Some(Access::ReadWrite);
         let (source, id) = (item.key.source.clone(), item.key.native_id.clone());
-        rows.push(("Created", time(item.created_at)));
-        rows.push(("Updated", time(item.updated_at)));
+        rows.push((tr("Created"), time(item.created_at)));
+        rows.push((tr("Updated"), time(item.updated_at)));
         div()
             .id("orchestrator-details")
             .flex_1()
@@ -580,7 +591,7 @@ impl OrchestratorView {
             .when(deletable, |el| {
                 el.child(div().h_4()).child(
                     div().flex().child(
-                        look.button("orchestrator-delete-bead", "Delete bead\u{2026}", false)
+                        look.button("orchestrator-delete-bead", tr("Delete bead\u{2026}"), false)
                             .text_color(rgb(look.hue(super::look::RED)))
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.ask(
@@ -628,7 +639,7 @@ impl OrchestratorView {
             .gap_2()
             .when(live, |el| {
                 el.child(
-                    look.button(("orchestrator-card-open", index), "Open pane", true)
+                    look.button(("orchestrator-card-open", index), tr("Open pane"), true)
                         .on_click(cx.listener(move |this, _, _, cx| this.open_run(index, cx))),
                 )
             })
@@ -645,11 +656,11 @@ impl OrchestratorView {
                         .child(self.message.clone()),
                 )
                 .child(
-                    look.button(("orchestrator-card-send", index), "Send", false)
+                    look.button(("orchestrator-card-send", index), tr("Send"), false)
                         .on_click(cx.listener(|this, _, _, cx| this.send_message(cx))),
                 )
                 .child(
-                    look.button(("orchestrator-card-stop", index), "Stop", false)
+                    look.button(("orchestrator-card-stop", index), tr("Stop"), false)
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.ask(
                                 Confirm::Stop {

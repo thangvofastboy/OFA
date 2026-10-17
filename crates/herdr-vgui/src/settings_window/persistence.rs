@@ -4,6 +4,7 @@ use super::{Section, SettingsWindow, layouts, themes};
 use crate::{
     config::{Config, FontFace, Theme},
     herdr_settings::{self, Edit},
+    i18n::{tr, trf},
 };
 use gpui::*;
 
@@ -224,7 +225,7 @@ impl SettingsWindow {
                 Err(error) if config.theme == "Follow Herdr" => return Err(error),
                 Err(error) => (
                     None,
-                    Some(format!("Load shared settings: {error}")),
+                    Some(trf("Load shared settings: {}", &[&error])),
                     config.theme(light)?,
                 ),
             };
@@ -275,8 +276,9 @@ impl SettingsWindow {
                 }
             }
             Err(error) => {
-                self.error = Some(format!(
-                    "Could not reload settings; keeping current preferences: {error}"
+                self.error = Some(trf(
+                    "Could not reload settings; keeping current preferences: {}",
+                    &[&error],
                 ))
             }
         }
@@ -460,13 +462,19 @@ impl SettingsWindow {
                 if !this.saving {
                     this.status = match (saved.is_ok(), reloaded) {
                         (true, true) => None,
-                        (true, false) => Some("Saved; could not reload current preferences".into()),
-                        (false, true) => Some("Save failed; reloaded current preferences".into()),
-                        (false, false) => Some("Save failed; reload before editing again".into()),
+                        (true, false) => {
+                            Some(tr("Saved; could not reload current preferences").into())
+                        }
+                        (false, true) => {
+                            Some(tr("Save failed; reloaded current preferences").into())
+                        }
+                        (false, false) => {
+                            Some(tr("Save failed; reload before editing again").into())
+                        }
                     };
                 }
                 if let Err(error) = &saved {
-                    this.error = Some(format!("Save settings: {error}"));
+                    this.error = Some(trf("Save settings: {}", &[error]));
                 }
                 let _ = this.source.update(cx, |source, _| {
                     // The source's guarded file watcher owns applying changes.
@@ -487,7 +495,8 @@ impl SettingsWindow {
                             )
                             && !this.saving
                         {
-                            this.status = Some(format!("Saved; daemon reload not queued: {error}"));
+                            this.status =
+                                Some(trf("Saved; daemon reload not queued: {}", &[&error]));
                         }
                     }
                 });

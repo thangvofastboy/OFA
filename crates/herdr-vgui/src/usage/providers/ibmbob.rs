@@ -6,6 +6,7 @@
 //! each team's budget is read from its instance's regional host, which must
 //! be under `bob.ibm.com` before the key is sent there. Bob has no local
 //! sign-in that CodexBar reads.
+use crate::i18n::{tr, trf, trk};
 
 use crate::{
     Result,
@@ -31,14 +32,18 @@ static META: Meta = Meta::new("ibmbob", "IBM Bob")
         Setting::new(
             "api_key",
             &["BOBSHELL_API_KEY"],
-            "An IBM Bob API key that can read subscription usage, created at \
+            trk(
+                "An IBM Bob API key that can read subscription usage, created at \
              https://bob.ibm.com (the same key Bob Shell uses as BOBSHELL_API_KEY).",
+            ),
         ),
         Setting::new(
             "token",
             &[],
-            "Instead of an API key, an IBM Cloud bearer token (a JWT) for your Bob account. \
+            trk(
+                "Instead of an API key, an IBM Cloud bearer token (a JWT) for your Bob account. \
              It is sent as \"Authorization: Bearer <token>\".",
+            ),
         ),
     ]);
 
@@ -212,7 +217,7 @@ pub(crate) fn report(teams: &[Team]) -> Result<Report> {
         .map(|limit| Window::new(Kind::Monthly, used / limit * 100., resets_at, Some(MONTH)))
         .into_iter()
         .collect();
-    let mut balance = Balance::new("Bobcoins used", used, Unit::Count("Bobcoins".into()));
+    let mut balance = Balance::new(tr("Bobcoins used"), used, Unit::Count("Bobcoins".into()));
     if let Some(limit) = limit {
         balance = balance.out_of(limit);
     }
@@ -231,8 +236,8 @@ pub(crate) fn report(teams: &[Team]) -> Result<Report> {
                 format!("{} · {}", team.instance, team.team)
             };
             let value = match team.limit {
-                Some(limit) => format!("{} / {} Bobcoins", plain(team.used), plain(limit)),
-                None => format!("{} Bobcoins used", plain(team.used)),
+                Some(limit) => trf("{} / {} Bobcoins", &[&plain(team.used), &plain(limit)]),
+                None => trf("{} Bobcoins used", &[&plain(team.used)]),
             };
             (label, value)
         })
@@ -247,7 +252,7 @@ pub(crate) fn report(teams: &[Team]) -> Result<Report> {
     )
     .with_balances([balance])
     .with_sections([Section::Facts {
-        title: "Bobcoin usage".into(),
+        title: tr("Bobcoin usage").into(),
         facts,
     }]))
 }

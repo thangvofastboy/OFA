@@ -2,6 +2,7 @@
 //! UI thread, and the local workspace that carries a setup needing prompts.
 
 use super::{Page, discover::Discovery, setup};
+use crate::i18n::{tr, trf};
 use crate::{
     HerdrWindow, NavigationTarget,
     search_input::{Changed, SearchInput},
@@ -91,30 +92,35 @@ impl Offer {
 
     pub(super) fn question(self, target: &str) -> String {
         match self {
-            Self::Install => {
-                format!("Herdr was not detected on {target}. Should we install it?")
-            }
-            Self::Update => {
-                format!("The Herdr on {target} is too old for this app. Should we update it?")
-            }
-            Self::Terminal => format!(
-                "Setting up {target} needs your input, such as an SSH password or host key. Continue in a local terminal?"
+            Self::Install => trf(
+                "Herdr was not detected on {}. Should we install it?",
+                &[&target],
             ),
-            Self::Restart => format!(
-                "Restart the Herdr server on {target}? A local terminal asks you to confirm."
+            Self::Update => trf(
+                "The Herdr on {} is too old for this app. Should we update it?",
+                &[&target],
             ),
-            Self::InstallKey => format!(
-                "{target} accepted none of your SSH keys. Install your key there? A local terminal runs ssh-copy-id, which asks for the password once, then saves the device."
+            Self::Terminal => trf(
+                "Setting up {} needs your input, such as an SSH password or host key. Continue in a local terminal?",
+                &[&target],
+            ),
+            Self::Restart => trf(
+                "Restart the Herdr server on {}? A local terminal asks you to confirm.",
+                &[&target],
+            ),
+            Self::InstallKey => trf(
+                "{} accepted none of your SSH keys. Install your key there? A local terminal runs ssh-copy-id, which asks for the password once, then saves the device.",
+                &[&target],
             ),
         }
     }
 
     fn action(self) -> &'static str {
         match self {
-            Self::Install => "Install",
-            Self::Update => "Update",
-            Self::Terminal | Self::Restart => "Open terminal",
-            Self::InstallKey => "Set up key login",
+            Self::Install => tr("Install"),
+            Self::Update => tr("Update"),
+            Self::Terminal | Self::Restart => tr("Open terminal"),
+            Self::InstallKey => tr("Set up key login"),
         }
     }
 }
@@ -144,7 +150,11 @@ impl HerdrWindow {
             input.update(cx, |input, cx| {
                 input.set_appearance(self.config.ui.clone(), self.theme.clone(), cx);
                 input.set_placeholder(
-                    ["user@hostname or SSH alias", "The SSH target", "default"][index],
+                    [
+                        tr("user@hostname or SSH alias"),
+                        tr("The SSH target"),
+                        "default",
+                    ][index],
                     cx,
                 );
             });
@@ -249,11 +259,11 @@ impl HerdrWindow {
             .flex_1()
             .min_h_0().overflow_y_scroll().p(px(16.)).flex().flex_col().gap(px(12.))
             .child(div().flex_none().text_color(rgb(theme.subtext()))
-                .child("Herdr checks the host over SSH and saves the device. If Herdr is missing or SSH needs your input, setup continues in a local workspace."));
+                .child(tr("Herdr checks the host over SSH and saves the device. If Herdr is missing or SSH needs your input, setup continues in a local workspace.")));
         for (index, (label, field)) in [
-            "SSH target",
-            "Label (optional)",
-            "Remote session (optional)",
+            tr("SSH target"),
+            tr("Label (optional)"),
+            tr("Remote session (optional)"),
         ]
         .into_iter()
         .zip(&setup.fields)
@@ -287,21 +297,21 @@ impl HerdrWindow {
         }
         let status = match &setup.step {
             Step::Form => None,
-            Step::Checking(request) => Some(format!("Checking Herdr on {}…", request.target())),
+            Step::Checking(request) => Some(trf("Checking Herdr on {}…", &[&request.target()])),
             Step::AwaitingLocalNetwork(request) => {
                 Some(super::local_network::waiting_status(request.target()))
             }
-            Step::Saving(request, HostProbe::Stopped) => Some(format!(
+            Step::Saving(request, HostProbe::Stopped) => Some(trf(
                 "Herdr is installed on {} but not running. Starting it…",
-                request.target()
+                &[&request.target()],
             )),
-            Step::Saving(request, _) => Some(format!(
+            Step::Saving(request, _) => Some(trf(
                 "Herdr is running on {}. Saving the device…",
-                request.target()
+                &[&request.target()],
             )),
             Step::Saved => None,
             Step::FetchingKey(request) => {
-                Some(format!("Fetching the host key of {}…", request.target()))
+                Some(trf("Fetching the host key of {}…", &[&request.target()]))
             }
             Step::TrustKey(request, key) => {
                 body = body.child(self.render_host_key(request.target(), key));
@@ -309,9 +319,9 @@ impl HerdrWindow {
             }
             Step::Confirm(request, offer) => Some(offer.question(request.target())),
             Step::Verifying(request, _) => {
-                Some(format!("Checking {} is not saved yet…", request.target()))
+                Some(trf("Checking {} is not saved yet…", &[&request.target()]))
             }
-            Step::Opening(..) => Some("Opening a local workspace…".into()),
+            Step::Opening(..) => Some(tr("Opening a local workspace…").into()),
         };
         if let Some(status) = status {
             body = body.child(
@@ -346,7 +356,7 @@ impl HerdrWindow {
             .flex()
             .justify_end()
             .gap(px(8.));
-        let cancel = button("device-setup-cancel", "Cancel".into(), true)
+        let cancel = button("device-setup-cancel", tr("Cancel").into(), true)
             .on_click(cx.listener(|this, _, _, cx| this.cancel_device_step(cx)));
         footer = match &setup.step {
             Step::Confirm(_, offer) => footer.child(cancel).child(
@@ -358,7 +368,7 @@ impl HerdrWindow {
                 .child(cancel),
             // Enter does not trust a key: only this button does.
             Step::TrustKey(..) => footer.child(cancel).child(
-                button("device-setup-trust", "Trust key".into(), true)
+                button("device-setup-trust", tr("Trust key").into(), true)
                     .on_click(cx.listener(|this, _, _, cx| this.trust_host_key(cx))),
             ),
             step => {
@@ -366,7 +376,12 @@ impl HerdrWindow {
                 footer.child(
                     button(
                         "device-setup-submit",
-                        if ready { "Add device" } else { "Checking…" }.into(),
+                        if ready {
+                            tr("Add device")
+                        } else {
+                            tr("Checking…")
+                        }
+                        .into(),
                         ready,
                     )
                     .on_click(cx.listener(|this, _, _, cx| this.submit_device_setup(cx))),
@@ -484,7 +499,7 @@ impl HerdrWindow {
             Err(error) => {
                 tracing::warn!(category = "device_setup", "Could not claim device");
                 if !self.refuse_duplicate(&error, cx) {
-                    self.set_device_error(Some(format!("Check {}: {error}", request.target())));
+                    self.set_device_error(Some(trf("Check {}: {}", &[&request.target(), &error])));
                     if let Some(form) = &mut self.menu.device_setup {
                         form.step = Step::Confirm(request, Offer::Terminal);
                     }
@@ -530,16 +545,16 @@ impl HerdrWindow {
                     if let HostProbe::SshFailed(failure) = probe
                         && offer != Offer::InstallKey
                     {
-                        self.set_device_error(Some(format!(
-                            "SSH to {}: {failure}",
-                            request.target()
+                        self.set_device_error(Some(trf(
+                            "SSH to {}: {}",
+                            &[&request.target(), &failure],
                         )));
                     }
                     offer
                 }
             },
             Err(error) => {
-                self.set_device_error(Some(format!("Check {}: {error}", request.target())));
+                self.set_device_error(Some(trf("Check {}: {}", &[&request.target(), &error])));
                 Offer::Terminal
             }
         };
@@ -676,7 +691,7 @@ impl HerdrWindow {
                     "Device setup verification failed"
                 );
                 if !self.refuse_duplicate(&error, cx) {
-                    self.set_device_error(Some(format!("Open a local workspace: {error}")));
+                    self.set_device_error(Some(trf("Open a local workspace: {}", &[&error])));
                     if let Some(form) = &mut self.menu.device_setup {
                         form.step = Step::Confirm(request, offer);
                     }
@@ -718,7 +733,7 @@ impl HerdrWindow {
             Ok(space) => form.step = Step::Opening(request, space),
             Err(error) => {
                 form.step = Step::Confirm(request, offer);
-                self.set_device_error(Some(format!("Open a local workspace: {error}")));
+                self.set_device_error(Some(trf("Open a local workspace: {}", &[&error])));
             }
         }
         cx.notify();
@@ -760,7 +775,7 @@ impl HerdrWindow {
             {
                 form.step = Step::Confirm(request.clone(), space.offer);
             }
-            this.set_device_error(Some(format!("Open a local workspace: {error}")));
+            this.set_device_error(Some(trf("Open a local workspace: {}", &[&error])));
             cx.notify();
         };
         let current = local.live.status.is_connected()
@@ -797,7 +812,7 @@ impl HerdrWindow {
             .flatten()
             .filter(|(workspace, pane)| !workspace.is_empty() && !pane.is_empty());
         let Some((workspace, pane)) = created else {
-            return fail(self, "Unexpected daemon response".into(), cx);
+            return fail(self, tr("Unexpected daemon response").into(), cx);
         };
         let (workspace, pane) = (workspace.to_owned(), pane.to_owned());
         let sent = local

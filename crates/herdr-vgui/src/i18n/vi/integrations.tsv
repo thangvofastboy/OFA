@@ -1,1 +1,209 @@
 # integrations: English<TAB>Tiếng Việt, one label per line.
+# Orchestrator
+Conversation	Hội thoại
+Checks	Kiểm tra
+Description	Mô tả
+Agent	Agent
+Details	Chi tiết
+Filter: title, id, author, label, body…	Lọc: tiêu đề, id, tác giả, nhãn, nội dung…
+Send a message to the agent…	Gửi tin nhắn cho agent…
+Leave a comment…	Viết bình luận…
+Agent started	Đã khởi động agent
+Agent stopped	Đã dừng agent
+Message sent	Đã gửi tin nhắn
+Run removed	Đã xóa lượt chạy
+Bead deleted	Đã xóa bead
+Orchestrator	Điều phối
+Could not open a new window	Không thể mở cửa sổ mới
+{} ago	{} trước
+Sign in to GitHub to read the conversation.	Đăng nhập GitHub để đọc hội thoại.
+Reading the conversation…	Đang đọc hội thoại…
+commented	đã bình luận
+reviewed	đã xem xét
+reviewed · {}	đã xem xét · {}
+comment	bình luận
+comments	bình luận
+No description provided.	Không có mô tả.
+approved	đã chấp thuận
+requested changes	yêu cầu thay đổi
+open thread	luồng đang mở
+open threads	luồng đang mở
+resolved	đã giải quyết
+{} from {}	{} từ {}
+person	người
+people	người
+reply	trả lời
+replies	trả lời
+Resolved	Đã giải quyết
+open	mở
+Comment	Bình luận
+bot	bot
+{} · updated {} ago{}	{} · cập nhật {} trước{}
+unknown	không rõ
+ · {} comments	 · {} bình luận
+Blocked by {}	Bị chặn bởi {}
+Dispatch agent	Giao cho agent
+Open the item	Mở mục
+local	cục bộ
+{} on {}	{} trên {}
+Open agent	Mở agent
+Stop {}?	Dừng {}?
+Sends Esc, then Ctrl-C to the agent. The worktree is kept.	Gửi Esc, rồi Ctrl-C tới agent. Worktree được giữ lại.
+Remove run?	Xóa lượt chạy?
+Forgets this failed run. It has no worktree to remove.	Bỏ qua lượt chạy thất bại này. Nó không có worktree nào để xóa.
+Remove worktree?	Xóa worktree?
+Removes the checkout of {}, discarding uncommitted changes. Committed work stays on the branch.	Xóa bản checkout của {}, bỏ các thay đổi chưa commit. Phần đã commit vẫn nằm trên nhánh.
+Merges pull request #{} at head commit {}; GitHub refuses if the branch moved since.	Merge pull request #{} tại commit đầu {}; GitHub sẽ từ chối nếu nhánh đã thay đổi từ đó.
+Merge	Merge
+Delete {} permanently?	Xóa vĩnh viễn {}?
+Runs bd delete --force. This cannot be undone and removes it for everyone using this .beads.	Chạy bd delete --force. Không thể hoàn tác và sẽ xóa nó với mọi người dùng .beads này.
+Branch name	Tên nhánh
+Extra instructions, appended verbatim (optional)	Hướng dẫn thêm, nối nguyên văn (không bắt buộc)
+Agent default	Mặc định của agent
+Pick an agent installed on this host.	Chọn một agent đã cài trên máy chủ này.
+That branch name is not one Git accepts.	Git không chấp nhận tên nhánh này.
+Extra instructions are limited to 16 KiB.	Hướng dẫn thêm giới hạn 16 KiB.
+A model name has no spaces and does not start with a dash.	Tên model không có khoảng trắng và không bắt đầu bằng dấu gạch ngang.
+this machine	máy này
+built-in	tích hợp sẵn
+Could not discover agents. Select the host to retry.	Không thể tìm agent. Chọn máy chủ để thử lại.
+Looking for installed agents…	Đang tìm agent đã cài…
+No supported agent is installed on this host.	Máy chủ này chưa cài agent nào được hỗ trợ.
+Review with agent	Xem xét bằng agent
+on {}	trên {}
+PROMPT	PROMPT
+AGENT	AGENT
+HOST	MÁY CHỦ
+MODEL	MODEL
+BRANCH	NHÁNH
+EXTRA INSTRUCTIONS	HƯỚNG DẪN THÊM
+Dispatch	Giao việc
+TITLE	TIÊU ĐỀ
+AUTHOR	TÁC GIẢ
+STATE	TRẠNG THÁI
+TITLE · AUTHOR · BRANCH	TIÊU ĐỀ · TÁC GIẢ · NHÁNH
+ACTIVITY	HOẠT ĐỘNG
+open issues	issue đang mở
+pull requests	pull request
+runs	lượt chạy
+No {} yet	Chưa có {}
+No {} match “{}”	Không có {} khớp “{}”
+Clear filter	Xóa bộ lọc
+fork	fork
+Not listed (closed or filtered)	Không có trong danh sách (đã đóng hoặc bị lọc)
+Pull requests	Pull request
+Issues	Issue
+Merge ▾	Merge ▾
+child of {}	con của {}
+No description.	Không có mô tả.
+OVERVIEW	TỔNG QUAN
+Source	Nguồn
+Status	Trạng thái
+Priority	Độ ưu tiên
+Parent	Cha
+Blocked by	Bị chặn bởi
+Author	Tác giả
+Updated	Cập nhật
+Labels	Nhãn
+LATEST RUN	LƯỢT CHẠY MỚI NHẤT
+No agent has worked on this yet.	Chưa có agent nào làm việc này.
+EARLIER RUNS	CÁC LƯỢT CHẠY TRƯỚC
+Status comes from each host's Herdr snapshot. Runs started by agent-launcher are shown here; it alone updates them.	Trạng thái lấy từ ảnh chụp Herdr của từng máy chủ. Các lượt chạy do agent-launcher khởi động được hiển thị ở đây; chỉ nó mới cập nhật chúng.
+Key	Khóa
+Identifier	Định danh
+State	Trạng thái
+Base	Gốc
+Head	Đầu
+Head repository	Kho mã đầu
+Comments	Bình luận
+Review comments	Bình luận review
+Commits	Commit
+Created	Tạo lúc
+Delete bead…	Xóa bead…
+Open pane	Mở ô
+Send	Gửi
+Reading the repository…	Đang đọc kho mã…
+syncing…	đang đồng bộ…
+first {}	{} đầu tiên
+sign in	đăng nhập
+not supported yet	chưa được hỗ trợ
+failed	thất bại
+Has agent	Có agent
+Blocked	Bị chặn
+Mine	Của tôi
+Active	Đang hoạt động
+Shared data is schema {}; this herdr-vgui understands up to {}. Read-only until updated.	Dữ liệu chung dùng schema {}; herdr-vgui này chỉ hiểu tới {}. Chỉ đọc cho tới khi cập nhật.
+{} has more than {} items; the newest are shown and not cached.	{} có hơn {} mục; chỉ hiển thị các mục mới nhất và không lưu bộ nhớ đệm.
+synced now	vừa đồng bộ
+synced {} ago	đồng bộ {} trước
+No comments yet.	Chưa có bình luận.
+changes requested	yêu cầu thay đổi
+dismissed	đã bỏ qua
+Sign in to GitHub to read the checks.	Đăng nhập GitHub để đọc các kiểm tra.
+Reading the checks…	Đang đọc các kiểm tra…
+CHECKS · {}	KIỂM TRA · {}
+REVIEW	REVIEW
+MERGE	MERGE
+GitHub reports no such pull request.	GitHub báo không có pull request này.
+This repository allows no merge method.	Kho mã này không cho phép cách merge nào.
+Runs	Lượt chạy
+Recently updated	Cập nhật gần đây
+Newest	Mới nhất
+Oldest	Cũ nhất
+Title	Tiêu đề
+starting	đang khởi động
+working	đang làm việc
+needs input	cần nhập liệu
+idle	rảnh
+done	xong
+stopped	đã dừng
+NEEDS YOU	CẦN BẠN
+WORKING	ĐANG LÀM VIỆC
+IDLE	RẢNH
+FINISHED	ĐÃ XONG
+The orchestrator needs a local or SSH host	Điều phối cần một máy chủ cục bộ hoặc SSH
+This workspace has no folder to read	Không gian làm việc này không có thư mục để đọc
+# Cloud devices
+Cloud devices are unavailable on Windows.	Thiết bị đám mây không khả dụng trên Windows.
+Creating…	Đang tạo…
+Connecting…	Đang kết nối…
+Starting…	Đang khởi động…
+Building ({})…	Đang dựng ({})…
+Checking for Herdr…	Đang kiểm tra Herdr…
+Installing Herdr…	Đang cài Herdr…
+Create a Boat sandbox in Settings	Tạo sandbox Boat trong Cài đặt
+Create or attach a Coder workspace	Tạo hoặc gắn một workspace Coder
+Create a Daytona sandbox in Settings	Tạo sandbox Daytona trong Cài đặt
+Set up a Railway VM in Settings	Thiết lập VM Railway trong Cài đặt
+Contacting {}…	Đang liên hệ {}…
+{} {} ready	{1} {0} đã sẵn sàng
+{} is ready. Choose it in the device picker to start working.	{} đã sẵn sàng. Chọn nó trong bộ chọn thiết bị để bắt đầu làm việc.
+{} {} setup failed	Thiết lập {1} {0} thất bại
+Use 1 to 64 letters, digits, dots, underscores or hyphens, not starting with a dot or hyphen and not ending in .pub.	Dùng 1 đến 64 chữ cái, chữ số, dấu chấm, gạch dưới hoặc gạch ngang, không bắt đầu bằng dấu chấm hay gạch ngang và không kết thúc bằng .pub.
+Herdr could not start the setup: {}	Herdr không thể bắt đầu thiết lập: {}
+# Integrations
+The host or integration list changed. Refresh before installing.	Máy chủ hoặc danh sách tích hợp đã thay đổi. Hãy làm mới trước khi cài.
+The selected daemon changed or disconnected. Refresh to load integrations. An already queued install may have completed on the previous host.	Daemon đã chọn đã thay đổi hoặc ngắt kết nối. Làm mới để tải các tích hợp. Một lượt cài đã xếp hàng có thể đã hoàn tất trên máy chủ trước.
+No selected host	Chưa chọn máy chủ
+Daemon host: {}	Máy chủ daemon: {}
+Install updates agent configuration on this daemon's host, not necessarily this computer. No integrations are installed automatically.	Cài đặt sẽ cập nhật cấu hình agent trên máy chủ của daemon này, không nhất thiết là máy tính này. Không có tích hợp nào được cài tự động.
+Working on the selected daemon...	Đang xử lý trên daemon đã chọn...
+Refresh integrations	Làm mới tích hợp
+No integrations reported by this daemon.	Daemon này không báo tích hợp nào.
+No matching integrations.	Không có tích hợp phù hợp.
+Not installed	Chưa cài
+Outdated	Đã cũ
+Agent not available on this host	Agent không có trên máy chủ này
+Reinstall	Cài lại
+Installation not supported by this daemon	Daemon này không hỗ trợ cài đặt
+# Config labels
+Open space menus on hover	Mở menu không gian khi di chuột
+Open a space's menu when the pointer rests on its sidebar row, without a right click. Moving the pointer anywhere but into that menu closes it again.	Mở menu của một không gian khi con trỏ dừng trên hàng của nó ở thanh bên, không cần nhấp chuột phải. Di con trỏ ra bất kỳ đâu ngoài menu đó sẽ đóng nó lại.
+Normal	Bình thường
+Compact	Gọn
+Comfortable	Thoáng
+Normal Rounded	Bình thường bo tròn
+Compact Rounded	Gọn bo tròn
+Comfortable Rounded	Thoáng bo tròn
+Minimal	Tối giản
+Devices	Thiết bị

@@ -4,6 +4,7 @@ use super::{
     HerdrWindow, LiveState, NavigationTarget, WheelAccumulator, connection::ConnectionBridge,
     state::ConnectionStatus,
 };
+use crate::i18n::{tr, trf, trk};
 use gpui::Context;
 use herdr_client::{ClientHandle, ConnectOptions, ConnectTarget, SshFailure, VersionMismatch};
 use std::{
@@ -354,7 +355,7 @@ impl Endpoint {
                 self.live
                     .error
                     .clone()
-                    .unwrap_or_else(|| "connection lost".into()),
+                    .unwrap_or_else(|| tr("connection lost").into()),
             );
             changed = Redraw::Window;
         }
@@ -390,24 +391,24 @@ impl Endpoint {
 
     pub fn status(&self) -> &'static str {
         if !self.enabled {
-            "disabled"
+            trk("disabled")
         } else if self.detached {
-            "detached"
+            trk("detached")
         } else if let Some(mismatch) = &self.version_mismatch {
             // A refused handshake is an outage too, but says what fixes it.
             match mismatch {
-                VersionMismatch::DaemonOutdated { .. } => "Herdr update needed",
-                VersionMismatch::ClientOutdated { .. } => "app update needed",
+                VersionMismatch::DaemonOutdated { .. } => trk("Herdr update needed"),
+                VersionMismatch::ClientOutdated { .. } => trk("app update needed"),
             }
         } else if self.outage.is_some() {
             // Before `live`: a stopped handle can precede its disconnect state.
-            "reconnecting"
+            trk("reconnecting")
         } else if self.live.status.is_connected() {
-            "online"
+            trk("online")
         } else if self.live.error.is_some() {
-            "reconnecting"
+            trk("reconnecting")
         } else {
-            "connecting"
+            trk("connecting")
         }
     }
 }
@@ -524,7 +525,7 @@ impl HerdrWindow {
         }
         self.catalog.choose(id);
         if let Some(error) = self.catalog.poll_write() {
-            self.local_error = Some(format!("Save host selection: {error}"));
+            self.local_error = Some(trf("Save host selection: {}", &[&error]));
             cx.notify();
         }
         true
@@ -567,7 +568,7 @@ impl HerdrWindow {
         self.reconnect(cx);
         // After the reconnect: resetting the connection clears the error slot.
         if let Some(error) = self.catalog.poll_write() {
-            self.local_error = Some(format!("Save host selection: {error}"));
+            self.local_error = Some(trf("Save host selection: {}", &[&error]));
         }
         cx.notify();
     }
@@ -616,7 +617,7 @@ impl HerdrWindow {
         }
         // After the reconnect: resetting the connection clears the error slot.
         if let Some(error) = self.catalog.poll_write() {
-            self.local_error = Some(format!("Save host selection: {error}"));
+            self.local_error = Some(trf("Save host selection: {}", &[&error]));
         }
         cx.notify();
     }
@@ -635,7 +636,8 @@ impl HerdrWindow {
                 .is_connected()
             && !self.endpoints[self.selected_endpoint].live.supports_surface
         {
-            self.local_error = Some("Current endpoint does not support surface switching".into());
+            self.local_error =
+                Some(tr("Current endpoint does not support surface switching").into());
             cx.notify();
             return false;
         }

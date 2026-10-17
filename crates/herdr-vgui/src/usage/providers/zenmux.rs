@@ -3,6 +3,7 @@
 //! seven-day flow quotas, and the pay-as-you-go balance. Standard inference
 //! keys are refused by these endpoints. ZenMux has no local sign-in to find,
 //! and CodexBar reads no cookies for it either.
+use crate::i18n::{tr, trk};
 
 use crate::{
     Error, Result,
@@ -24,8 +25,10 @@ static META: Meta = Meta::new("zenmux", "ZenMux")
     .settings(&[Setting::new(
         "api_key",
         &["ZENMUX_MANAGEMENT_API_KEY"],
-        "A Management API key created at https://zenmux.ai/platform/management. \
+        trk(
+            "A Management API key created at https://zenmux.ai/platform/management. \
          Normal inference API keys are rejected by the usage endpoints.",
+        ),
     )]);
 
 impl Service for Zenmux {
@@ -68,7 +71,7 @@ pub(crate) fn parse(subscription: &str, balance: Option<&str>) -> Result<Report>
         };
         if let (Some(used), Some(max)) = (quota.used_flows, quota.max_flows) {
             flows.push((
-                kind.title().to_owned(),
+                kind.shown().to_owned(),
                 format!("{} / {} flows", plain(used), plain(max)),
             ));
         }
@@ -103,7 +106,7 @@ pub(crate) fn parse(subscription: &str, balance: Option<&str>) -> Result<Report>
         .and_then(Timestamp::time)
     {
         flows.push((
-            "Plan expires".into(),
+            tr("Plan expires").into(),
             chrono::DateTime::<chrono::Utc>::from(expires)
                 .format("%Y-%m-%d")
                 .to_string(),
@@ -120,12 +123,12 @@ pub(crate) fn parse(subscription: &str, balance: Option<&str>) -> Result<Report>
         })
         .and_then(|balance| balance.total_credits)
         .filter(|credits| credits.is_finite())
-        .map(|credits| Balance::new("PAYG balance", credits, Unit::Currency("USD".into())));
+        .map(|credits| Balance::new(tr("PAYG balance"), credits, Unit::Currency("USD".into())));
     Ok(
         Report::new(Provider(&Zenmux), Account { email: None, plan }, windows)
             .with_balances(balances)
             .with_sections((!flows.is_empty()).then(|| Section::Facts {
-                title: "Quota".into(),
+                title: tr("Quota").into(),
                 facts: flows,
             })),
     )

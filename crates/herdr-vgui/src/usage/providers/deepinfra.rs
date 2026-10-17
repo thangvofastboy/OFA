@@ -2,6 +2,7 @@
 //! `DEEPINFRA_API_KEY`/`DEEPINFRA_TOKEN` here or on the probed host) from
 //! DeepInfra's documented billing endpoints. DeepInfra is API-only, so there
 //! is no agent sign-in to find; everything CodexBar reads is ported.
+use crate::i18n::{tr, trk};
 
 use crate::{
     Error, Result,
@@ -27,8 +28,10 @@ static META: Meta = Meta::new("deepinfra", "DeepInfra")
     .settings(&[Setting::new(
         "api_key",
         &["DEEPINFRA_API_KEY", "DEEPINFRA_TOKEN"],
-        "A DeepInfra API key from https://deepinfra.com/dash/api_keys, without a \
+        trk(
+            "A DeepInfra API key from https://deepinfra.com/dash/api_keys, without a \
          \"Bearer \" prefix. It must be allowed to read billing data.",
+        ),
     )]);
 
 impl Service for Deepinfra {
@@ -74,18 +77,18 @@ pub(crate) fn parse(checklist: &str, usage: &str) -> Result<Report> {
     };
     let usd = || Unit::Currency("USD".into());
     let mut balances = vec![if balance > 0. {
-        Balance::new("Owed", balance, usd())
+        Balance::new(tr("Owed"), balance, usd())
     } else {
-        Balance::new("Available", 0. - balance, usd())
+        Balance::new(tr("Available"), 0. - balance, usd())
     }];
     balances.push(match checklist.limit.filter(|limit| *limit > 0.) {
-        Some(limit) => Balance::new("Billing cycle spend", recent, usd()).out_of(limit),
-        None => Balance::new("Spent this month", month_cost, usd()),
+        Some(limit) => Balance::new(tr("Billing cycle spend"), recent, usd()).out_of(limit),
+        None => Balance::new(tr("Spent this month"), month_cost, usd()),
     });
     let mut facts = Vec::new();
     if checklist.limit.is_some_and(|limit| limit > 0.) {
         facts.push((
-            "Spent this month".to_owned(),
+            tr("Spent this month").to_owned(),
             Balance::new("", month_cost, usd()).amount_text(),
         ));
     }
@@ -94,11 +97,11 @@ pub(crate) fn parse(checklist: &str, usage: &str) -> Result<Report> {
             .suspend_reason
             .map(|reason| reason.trim().to_owned())
             .filter(|reason| !reason.is_empty())
-            .unwrap_or_else(|| "Suspended".into());
-        facts.push(("Suspended".into(), reason));
+            .unwrap_or_else(|| tr("Suspended").into());
+        facts.push((tr("Suspended").into(), reason));
     }
     let sections = (!facts.is_empty()).then(|| Section::Facts {
-        title: "Account".into(),
+        title: tr("Account").into(),
         facts,
     });
     Ok(

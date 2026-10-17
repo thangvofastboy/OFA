@@ -6,6 +6,7 @@
 //! longer knows it. An inference API key is not a console session, so none
 //! is read, as in CodexBar. TypeSafe reports no quota or reset, so there
 //! are only balances.
+use crate::i18n::{tr, trk};
 
 use crate::{
     Error, Result,
@@ -38,10 +39,12 @@ static META: Meta = Meta::new("typesafe", "TypeSafe")
     .settings(&[Setting::new(
         "cookie",
         &[],
-        "Sign in at https://console.typesafe.ai/settings/billing, open Developer Tools > \
+        trk(
+            "Sign in at https://console.typesafe.ai/settings/billing, open Developer Tools > \
          Application > Cookies > https://console.typesafe.ai, and copy every cookie there \
          as one \"name=value; name2=value2\" header. An inference API key does not work \
          here.",
+        ),
     )]);
 
 impl Service for Typesafe {
@@ -251,7 +254,7 @@ pub(crate) fn parse(body: &str) -> Result<Report> {
         .filter(|plan| !plan.is_empty())
         .map(|plan| {
             if plan == "free_plan" {
-                "Free".to_owned()
+                tr("Free").to_owned()
             } else {
                 plan.split(['_', '-'])
                     .filter(|part| !part.is_empty())
@@ -263,7 +266,7 @@ pub(crate) fn parse(body: &str) -> Result<Report> {
     let usd = || Unit::Currency("USD".into());
     let spent_label = match &cycle {
         Some(cycle) => format!("Spent ({cycle})"),
-        None => "Spent".into(),
+        None => tr("Spent").into(),
     };
     let active: Vec<(String, String)> = billing
         .credits
@@ -277,7 +280,7 @@ pub(crate) fn parse(body: &str) -> Result<Report> {
             let expires = Timestamp::Text(credit.expires_at?).time()?;
             let expires = chrono::DateTime::<chrono::Utc>::from(expires).format("%b %-d");
             Some((
-                "Credit".to_owned(),
+                tr("Credit").to_owned(),
                 format!(
                     "{} of {}, expires {expires}",
                     trimmed(remaining),
@@ -290,7 +293,7 @@ pub(crate) fn parse(body: &str) -> Result<Report> {
         let shown = MAX_CREDIT_ROWS - 1;
         let mut credits = active[..shown].to_vec();
         credits.push((
-            "Additional credits".to_owned(),
+            tr("Additional credits").to_owned(),
             (active.len() - shown).to_string(),
         ));
         credits
@@ -298,13 +301,13 @@ pub(crate) fn parse(body: &str) -> Result<Report> {
         active
     };
     let sections = (!credits.is_empty()).then(|| Section::Facts {
-        title: "Credits".into(),
+        title: tr("Credits").into(),
         facts: credits,
     });
     let account = Account { email: None, plan };
     Ok(Report::new(Provider(&Typesafe), account, Vec::new())
         .with_balances([
-            Balance::new("Balance", balance, usd()),
+            Balance::new(tr("Balance"), balance, usd()),
             Balance::new(spent_label, spent, usd()),
         ])
         .with_sections(sections))

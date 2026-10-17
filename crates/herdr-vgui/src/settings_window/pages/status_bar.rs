@@ -7,10 +7,17 @@ use crate::config::{
     preferences::Preference,
     status_bar::{Button, Detail, Edit},
 };
+use crate::i18n::{tr, trk};
 use gpui::{prelude::*, *};
 
-const DETAILS: [(Detail, &str); 2] = [(Detail::Detailed, "Detailed"), (Detail::Compact, "Compact")];
-const STYLES: [(Button, &str); 2] = [(Button::Label, "With label"), (Button::Icon, "Icon only")];
+const DETAILS: [(Detail, &str); 2] = [
+    (Detail::Detailed, trk("Detailed")),
+    (Detail::Compact, trk("Compact")),
+];
+const STYLES: [(Button, &str); 2] = [
+    (Button::Label, trk("With label")),
+    (Button::Icon, trk("Icon only")),
+];
 
 /// A status bar button row: its id, title, current value and edit.
 struct ButtonRow {
@@ -35,7 +42,7 @@ impl SettingsWindow {
                 id: "status-theme",
                 toggle: "status-theme-toggle",
                 style: "status-theme-style",
-                title: "Theme",
+                title: trk("Theme"),
                 current: items.theme,
                 edit: Edit::Theme,
             },
@@ -43,7 +50,7 @@ impl SettingsWindow {
                 id: "status-shortcuts",
                 toggle: "status-shortcuts-toggle",
                 style: "status-shortcuts-style",
-                title: "Shortcuts",
+                title: trk("Shortcuts"),
                 current: items.shortcuts,
                 edit: Edit::Shortcuts,
             },
@@ -51,7 +58,7 @@ impl SettingsWindow {
                 id: "status-report-issue",
                 toggle: "status-report-issue-toggle",
                 style: "status-report-issue-style",
-                title: "Report issue",
+                title: trk("Report issue"),
                 current: items.report_issue,
                 edit: Edit::ReportIssue,
             },
@@ -59,14 +66,14 @@ impl SettingsWindow {
         div()
             .flex()
             .flex_col()
-            .child(ui::section(theme, "Items", Some(ui::Source::Local)))
+            .child(ui::section(theme, tr("Items"), Some(ui::Source::Local)))
             .child(
-                ui::row(theme, "status-usage", "Usage")
-                    .description(
+                ui::row(theme, "status-usage", tr("Usage"))
+                    .description(tr(
                         "Plan usage for signed-in AI services. Compact shows each service's \
                          tightest limit as one share; Detailed adds a meter and its two \
                          tightest windows.",
-                    )
+                    ))
                     .control(self.detail_control(
                         "status-usage-detail",
                         items.usage,
@@ -83,8 +90,10 @@ impl SettingsWindow {
                     ),
             )
             .child(
-                ui::row(theme, "status-system-load", "CPU and memory")
-                    .description("Hiding CPU and memory also removes them from sidebar host rows.")
+                ui::row(theme, "status-system-load", tr("CPU and memory"))
+                    .description(tr(
+                        "Hiding CPU and memory also removes them from sidebar host rows.",
+                    ))
                     .control(self.detail_control(
                         "status-system-load-detail",
                         items.system_load,
@@ -100,20 +109,24 @@ impl SettingsWindow {
                     )),
             )
             .child(
-                ui::row(theme, "status-network-quality", "Network latency and loss")
-                    .description(
-                        "Times one TCP connect to 1.1.1.1:443 every 15 seconds from this \
+                ui::row(
+                    theme,
+                    "status-network-quality",
+                    tr("Network latency and loss"),
+                )
+                .description(tr(
+                    "Times one TCP connect to 1.1.1.1:443 every 15 seconds from this \
                          machine, about a megabyte a day.",
-                    )
-                    .control(self.preference_toggle(
-                        "status-network-quality-toggle",
-                        network_quality,
-                        Preference::ShowNetworkQuality(!network_quality),
-                        cx,
-                    )),
+                ))
+                .control(self.preference_toggle(
+                    "status-network-quality-toggle",
+                    network_quality,
+                    Preference::ShowNetworkQuality(!network_quality),
+                    cx,
+                )),
             )
             .child(
-                ui::row(theme, "status-keep-awake", "Keep display awake").control(
+                ui::row(theme, "status-keep-awake", tr("Keep display awake")).control(
                     self.preference_toggle(
                         "status-keep-awake-toggle",
                         keep_awake,
@@ -124,10 +137,10 @@ impl SettingsWindow {
             )
             .children(buttons.map(|button| self.button_row(button, cx)))
             .child(
-                self.control_note(
+                self.control_note(tr(
                     "Listening ports are under General. The version stays, since it says when \
                      an update is ready.",
-                )
+                ))
                 .mt(px(10.))
                 .text_size(px(11.)),
             )
@@ -145,7 +158,7 @@ impl SettingsWindow {
         ui::segmented(
             &self.theme,
             id,
-            &DETAILS,
+            &DETAILS.map(|(detail, label)| (detail, tr(label))),
             shown.then_some(current),
             shown,
             on_value(cx, move |this, detail, _, cx| {
@@ -166,11 +179,11 @@ impl SettingsWindow {
         } = button;
         let shown = current.shown();
         let toggled = if shown { Button::Hidden } else { Button::Label };
-        ui::row(&self.theme, id, title)
+        ui::row(&self.theme, id, tr(title))
             .control(ui::segmented(
                 &self.theme,
                 style,
-                &STYLES,
+                &STYLES.map(|(style, label)| (style, tr(label))),
                 shown.then_some(current),
                 shown,
                 on_value(cx, move |this, choice, _, cx| {

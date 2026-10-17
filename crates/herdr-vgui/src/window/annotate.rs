@@ -6,6 +6,7 @@
 //! terminal: its key handler steps aside while the field has focus.
 
 use super::{Flash, HerdrWindow};
+use crate::i18n::{tr, trf};
 use crate::{
     Error,
     agent_notes::Origin,
@@ -93,7 +94,10 @@ impl HerdrWindow {
             if self.terminal_notes.offer.is_some() {
                 self.open_terminal_annotation_offer(window, cx);
             } else {
-                self.show_flash(Flash::warning("Select terminal text to annotate it"), cx);
+                self.show_flash(
+                    Flash::warning(tr("Select terminal text to annotate it")),
+                    cx,
+                );
             }
             return;
         };
@@ -110,36 +114,45 @@ impl HerdrWindow {
             return;
         };
         let Some(surface) = &self.live.surface else {
-            self.show_flash(Flash::warning("Select terminal text to annotate it"), cx);
+            self.show_flash(
+                Flash::warning(tr("Select terminal text to annotate it")),
+                cx,
+            );
             return;
         };
         let Some(pane_id) = selection.pane_id().map(str::to_owned) else {
-            self.show_flash(Flash::warning("Only text in a pane can be annotated"), cx);
+            self.show_flash(
+                Flash::warning(tr("Only text in a pane can be annotated")),
+                cx,
+            );
             return;
         };
         let quote =
             match selection.text(surface, self.cell_width, self.config.terminal.line_height()) {
                 Ok(quote) if !quote.trim().is_empty() => quote,
                 Ok(_) => {
-                    self.show_flash(Flash::warning("Select terminal text to annotate it"), cx);
+                    self.show_flash(
+                        Flash::warning(tr("Select terminal text to annotate it")),
+                        cx,
+                    );
                     return;
                 }
                 Err(Error::SelectionOffscreen) => {
                     self.show_flash(
-                        Flash::warning("Scroll so the whole selection shows, then annotate it"),
+                        Flash::warning(tr("Scroll so the whole selection shows, then annotate it")),
                         cx,
                     );
                     return;
                 }
                 Err(error) => {
-                    self.show_flash(Flash::warning(format!("Cannot annotate: {error}")), cx);
+                    self.show_flash(Flash::warning(trf("Cannot annotate: {}", &[&error])), cx);
                     return;
                 }
             };
         let (target, place) = destination(&snapshot, &pane_id);
         let input = cx.new(SearchInput::new);
         input.update(cx, |input, cx| {
-            input.set_placeholder("Message to agent\u{2026}", cx);
+            input.set_placeholder(tr("Message to agent\u{2026}"), cx);
             input.set_frameless(cx);
             let mut font = self.config.ui.clone();
             font.size = font.size.max(14.);
@@ -232,8 +245,9 @@ impl HerdrWindow {
             Some(note) => {
                 if self.terminal_notes.queued.len() >= MAX_NOTES {
                     self.show_flash(
-                        Flash::warning(format!(
-                            "{MAX_NOTES} notes are queued; clear the field and press Enter to send them"
+                        Flash::warning(trf(
+                            "{} notes are queued; clear the field and press Enter to send them",
+                            &[&MAX_NOTES],
                         )),
                         cx,
                     );
@@ -244,7 +258,7 @@ impl HerdrWindow {
             }
             None if send && !self.terminal_notes.queued.is_empty() => {}
             None => {
-                self.show_flash(Flash::warning("Write a note before adding it"), cx);
+                self.show_flash(Flash::warning(tr("Write a note before adding it")), cx);
                 return;
             }
         }
@@ -255,9 +269,13 @@ impl HerdrWindow {
         } else {
             let count = self.terminal_notes.queued.len();
             self.show_flash(
-                Flash::success(format!(
-                    "{count} note{} queued; Enter on the next one sends them",
-                    if count == 1 { "" } else { "s" }
+                Flash::success(trf(
+                    if count == 1 {
+                        "{} note queued; Enter on the next one sends them"
+                    } else {
+                        "{} notes queued; Enter on the next one sends them"
+                    },
+                    &[&count],
                 )),
                 cx,
             );
@@ -300,7 +318,9 @@ impl HerdrWindow {
             );
             if stale {
                 self.show_flash(
-                    Flash::warning("Notes whose original daemon is not selected were copied"),
+                    Flash::warning(tr(
+                        "Notes whose original daemon is not selected were copied",
+                    )),
                     cx,
                 );
             }

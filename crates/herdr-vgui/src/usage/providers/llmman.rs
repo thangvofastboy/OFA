@@ -14,6 +14,7 @@
 //! daemon instead, nor be sent where the remote host's `LLMMAN_HOST` points.
 //! `LLMMAN_HOST` is read on the probed host, which is this app's environment
 //! when the host is this machine, as in CodexBar.
+use crate::i18n::{tr, trf, trk};
 
 use crate::{
     Error, Result,
@@ -39,15 +40,17 @@ static META: Meta = Meta::new("llmman", "llmman").settings(&[
     Setting::new(
         "base_url",
         &[],
-        "The llmman serve address, when not http://127.0.0.1:17434. A host without a \
+        trk(
+            "The llmman serve address, when not http://127.0.0.1:17434. A host without a \
              scheme uses HTTP on port 17434, e.g. localhost:18000. Plain HTTP is allowed \
              only for loopback, private-network, and .local hosts; others need HTTPS. \
              Without it, LLMMAN_HOST on the probed host is used when set.",
+        ),
     ),
     Setting::new(
         "api_key",
         &["LLMMAN_API_KEY"],
-        "Only when the daemon was started with LLMMAN_API_KEYS: one of those keys.",
+        trk("Only when the daemon was started with LLMMAN_API_KEYS: one of those keys."),
     ),
 ]);
 
@@ -212,7 +215,7 @@ pub(crate) fn parse(body: &str, keyed: bool, version: Option<String>) -> Result<
 
     let windows = if node.memory > 0 {
         vec![Window::new(
-            Kind::Named("Memory".into()),
+            Kind::Named(tr("Memory").into()),
             in_use as f64 / node.memory as f64 * 100.,
             None,
             None,
@@ -222,16 +225,16 @@ pub(crate) fn parse(body: &str, keyed: bool, version: Option<String>) -> Result<
     };
 
     let mut summary = vec![
-        ("Loaded".to_owned(), count(&node.loaded)),
-        ("Stored".to_owned(), count(&node.stored)),
+        (tr("Loaded").to_owned(), count(&node.loaded)),
+        (tr("Stored").to_owned(), count(&node.stored)),
     ];
     if node.memory > 0 {
         summary.push((
-            "Memory".to_owned(),
-            format!("{} of {}", size(in_use), size(node.memory)),
+            tr("Memory").to_owned(),
+            trf("{} of {}", &[&size(in_use), &size(node.memory)]),
         ));
     }
-    summary.extend(version.map(|version| ("Version".to_owned(), version)));
+    summary.extend(version.map(|version| (tr("Version").to_owned(), version)));
 
     let mut loaded: Vec<_> = node.loaded.iter().filter(|(name, _)| label(name)).collect();
     loaded.sort_by(|(a, a_size), (b, b_size)| b_size.cmp(a_size).then_with(|| a.cmp(b)));
@@ -241,14 +244,18 @@ pub(crate) fn parse(body: &str, keyed: bool, version: Option<String>) -> Result<
         .map(|(name, weight)| (name.clone(), size(*weight)))
         .collect();
 
-    let plan = if keyed { "API key" } else { "Local daemon" };
+    let plan = if keyed {
+        tr("API key")
+    } else {
+        tr("Local daemon")
+    };
     let mut sections = vec![Section::Facts {
-        title: "Daemon".into(),
+        title: tr("Daemon").into(),
         facts: summary,
     }];
     if !models.is_empty() {
         sections.push(Section::Facts {
-            title: "Loaded models".into(),
+            title: tr("Loaded models").into(),
             facts: models,
         });
     }

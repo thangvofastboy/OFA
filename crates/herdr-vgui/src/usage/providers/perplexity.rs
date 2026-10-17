@@ -8,6 +8,7 @@
 //! as CodexBar does. Not ported: CodexBar reassembles a session cookie split
 //! into numbered chunks into one value; here chunks are sent as they are,
 //! which the site's own session library also accepts.
+use crate::i18n::{tr, trf, trk};
 
 use crate::{
     Error, Result,
@@ -52,16 +53,20 @@ static META: Meta = Meta::new("perplexity", "Perplexity")
         Setting::new(
             "cookie",
             &["PERPLEXITY_COOKIE"],
-            "The perplexity.ai web session. Sign in at https://www.perplexity.ai, open \
+            trk(
+                "The perplexity.ai web session. Sign in at https://www.perplexity.ai, open \
              Developer Tools → Application → Cookies → https://www.perplexity.ai, copy the \
              session cookie (__Secure-next-auth.session-token, or __Secure-authjs.session-token \
              on newer sign-ins), and paste it as \"name=value\".",
+            ),
         ),
         Setting::new(
             "session_token",
             &["PERPLEXITY_SESSION_TOKEN"],
-            "Alternatively, only the value of that session cookie; each session cookie name \
+            trk(
+                "Alternatively, only the value of that session cookie; each session cookie name \
              is tried in turn.",
+            ),
         ),
     ]);
 
@@ -135,17 +140,22 @@ pub(crate) fn parse(body: &str, now: SystemTime) -> Result<Report> {
     };
     let pool = |label: &str, used: f64, total: f64| {
         (total > 0.).then(|| {
-            Balance::new(label, (total - used).max(0.), Unit::Count("credits".into())).out_of(total)
+            Balance::new(
+                label,
+                (total - used).max(0.),
+                Unit::Count(tr("credits").into()),
+            )
+            .out_of(total)
         })
     };
     let balances = [
-        pool("Bonus credits", promo_used, promo),
-        pool("Purchased credits", purchased_used, purchased),
+        pool(tr("Bonus credits"), promo_used, promo),
+        pool(tr("Purchased credits"), purchased_used, purchased),
     ];
     let whole = |value: f64| group(value.round() as i64);
     let mut facts = vec![(
-        "Credits".to_owned(),
-        format!("{} of {}", whole(recurring_used), whole(recurring)),
+        tr("Credits").to_owned(),
+        trf("{} of {}", &[&whole(recurring_used), &whole(recurring)]),
     )];
     let expiry = credits
         .credit_grants
@@ -155,7 +165,7 @@ pub(crate) fn parse(body: &str, now: SystemTime) -> Result<Report> {
         .min();
     if let Some(expiry) = expiry {
         facts.push((
-            "Bonus expires".to_owned(),
+            tr("Bonus expires").to_owned(),
             chrono::DateTime::<chrono::Utc>::from(expiry)
                 .format("%b %-d, %Y")
                 .to_string(),
@@ -171,7 +181,7 @@ pub(crate) fn parse(body: &str, now: SystemTime) -> Result<Report> {
     )
     .with_balances(balances.into_iter().flatten())
     .with_sections([Section::Facts {
-        title: "Credits".into(),
+        title: tr("Credits").into(),
         facts,
     }]))
 }

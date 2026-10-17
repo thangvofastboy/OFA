@@ -2,6 +2,7 @@
 //! probes summarized in a tooltip.
 
 use super::{INTERVAL, LATENCY_PROBES, Reading, TARGET, WINDOW, probe::Outcome};
+use crate::i18n::{tr, trf};
 use crate::{config::Theme, window::HerdrWindow};
 use gpui::{prelude::*, *};
 use std::time::Duration;
@@ -32,7 +33,7 @@ impl HerdrWindow {
                     graded(milliseconds, LATENCY_WARN_MS, LATENCY_CRITICAL_MS, theme),
                 )
             }
-            None => colored("offline".into(), theme.ink(theme.palette[1])),
+            None => colored(tr("offline").into(), theme.ink(theme.palette[1])),
         };
         let loss = reading.loss_percent().map(|loss| {
             colored(
@@ -97,34 +98,37 @@ fn tooltip(
 
 pub(super) fn details(reading: &Reading) -> String {
     let window_minutes = WINDOW as u64 * INTERVAL.as_secs() / 60;
-    let mut lines = vec![format!(
-        "TCP connect to {TARGET} from this machine every {} s",
-        INTERVAL.as_secs()
+    let mut lines = vec![trf(
+        "TCP connect to {} from this machine every {} s",
+        &[&TARGET, &INTERVAL.as_secs()],
     )];
     match reading.latest() {
         Some(Outcome::Reply(round_trip)) => {
-            lines.push(format!("Last: {:.0} ms", millis(round_trip)));
+            lines.push(trf("Last: {} ms", &[&format!("{:.0}", millis(round_trip))]));
         }
-        Some(Outcome::Lost(kind)) => lines.push(format!("Last: no connection ({kind})")),
+        Some(Outcome::Lost(kind)) => lines.push(trf("Last: no connection ({})", &[&kind])),
         None => {}
     }
     if let Some(latency) = reading.latency() {
-        lines.push(format!(
-            "Median {:.0} ms of the last {LATENCY_PROBES} probes",
-            millis(latency)
+        lines.push(trf(
+            "Median {} ms of the last {} probes",
+            &[&format!("{:.0}", millis(latency)), &LATENCY_PROBES],
         ));
     }
     if let Some((min, max)) = reading.range() {
-        lines.push(format!(
-            "Range {:.0}–{:.0} ms over up to {window_minutes} min",
-            millis(min),
-            millis(max)
+        lines.push(trf(
+            "Range {}–{} ms over up to {} min",
+            &[
+                &format!("{:.0}", millis(min)),
+                &format!("{:.0}", millis(max)),
+                &window_minutes,
+            ],
         ));
     }
     if let Some(loss) = reading.loss_percent() {
-        lines.push(format!(
-            "Loss {loss:.0}% of {} probes over up to {window_minutes} min",
-            reading.probes()
+        lines.push(trf(
+            "Loss {}% of {} probes over up to {} min",
+            &[&format!("{loss:.0}"), &reading.probes(), &window_minutes],
         ));
     }
     lines.join("\n")
