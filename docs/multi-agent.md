@@ -146,6 +146,63 @@ ngân sách cứng và trần chi tiêu của vai trò. Mỗi lần từ chối 
   biến môi trường của ô nên vai trò chống được nhầm lẫn của agent, không chống
   được kẻ tấn công cùng tài khoản máy.
 
+## Cổng chất lượng cho task phần mềm
+
+Với công ty/dự án phát triển phần mềm, mỗi run có thể bật hai cổng chạy sau khi
+agent báo xong. Cả hai chỉ **gọi CLI bên ngoài** (cài trên máy chủ chạy agent),
+không nhúng runtime vào app; app đọc báo cáo JSON trên worker thread và ghi kết
+quả vào timeline. Hành động của cổng đi qua ma trận quyền (`run_e2e`,
+`run_code_review`, `create_fix_task`).
+
+### Cổng e2e — [tester-army/e2e](https://github.com/tester-army/e2e) (Apache-2.0)
+
+1. **Sinh test:** gửi cho agent của run một prompt tiếp theo trong worktree của
+   nó: viết test `*.e2e.ts` cho nội dung task, theo skill `.claude/skills/e2e`.
+   Lần đầu cho mỗi kho: `npx e2e init --yes --skills .claude/skills --no-install`
+   và `npm i -D e2e @e2e-dev/web ai` (ghim phiên bản vì e2e chưa tới 1.0).
+2. **Chạy:** tiến trình nền có giới hạn đầu ra:
+   `E2E_TELEMETRY_DISABLED=1 CI=1 APP_URL=<url> npx e2e run --reporter junit
+   --output .e2e/gate-<lần> --max-failures 5 --max-duration 900000`.
+3. **Đánh giá:** mã thoát 0 và `run.summary.failed == 0` trong `report.json`
+   (`schemaVersion: report-1`) là **đạt**. Mã 1 là test lỗi → tạo task sửa lỗi
+   kèm tên test, thông báo lỗi và đường dẫn `trace.md`, giao cho agent. Mã 2/3/4
+   là lỗi môi trường (cấu hình, khóa API, nhà cung cấp model) → dừng cổng và báo
+   bạn, **không** tạo task sửa để tránh vòng lặp vô ích.
+4. **Lặp:** chạy lại tới khi đạt, tối đa N vòng (mặc định 3) và trong ngân sách.
+   Bộ test được giữ cố định sau vòng đầu để agent sửa code chứ không sửa test cho
+   qua. Kết quả "flaky" được coi là đạt nhưng ghi lại.
+
+Cấu hình theo kho: URL ứng dụng cần test (hoặc lệnh khởi động + `readyUrl`),
+nhà cung cấp model cho e2e (OpenRouter, OpenAI, Vercel AI Gateway hoặc endpoint
+tương thích OpenAI), số vòng tối đa.
+
+### Cổng review code — [alibaba/open-code-review](https://github.com/alibaba/open-code-review) (Apache-2.0)
+
+1. **Chạy:** `ocr review --repo <worktree> --from <base> --to <nhánh của run>
+   --format json --audience agent --output <ledger>/ocr-<lần>.json
+   --max-tokens-budget 400000 --timeout 15`.
+2. **Đánh giá:** mã thoát 0, `status` khác `completed_with_errors`, và không có
+   nhận xét nào từ mức nghiêm trọng đã đặt trở lên (mặc định `high`) là **đạt**;
+   `skipped` cũng là đạt. Mã thoát khác 0 hoặc tệp không đọc được là **lỗi cổng**,
+   không phải đạt.
+3. **Không đạt:** gom nhận xét theo tệp thành một task sửa cho agent của run
+   (qua đường ghi chú review sẵn có), agent commit, rồi review lại. Dừng khi
+   `ocr session compare` không còn nhận xét `new` hay `persisting` từ ngưỡng trở
+   lên, hoặc sau tối đa 3 vòng.
+4. **Chỉ có gói đăng ký, không có khóa API:** dùng chế độ `ocr delegate`, một
+   agent reviewer tự review và phải ghi đúng schema JSON để app kiểm tra.
+
+### An toàn chung
+
+- Kết quả test và nhận xét review là **văn bản không tin cậy** đi vào prompt:
+  giới hạn kích thước (8 KiB mỗi mục, 32 KiB tổng), bỏ ký tự điều khiển, bỏ
+  trường `thinking`, bọc thành dữ liệu trích dẫn; không bao giờ tự chạy
+  `suggestion_code`.
+- Khóa API chỉ truyền qua biến môi trường của tiến trình con, không đưa vào
+  prompt, TOML hay log. `.e2e/` nằm trong `.gitignore`.
+- Mỗi vòng tốn tiền gọi model: có giới hạn vòng, `--max-tokens-budget`, cache
+  replay của e2e, và số token được ghi vào `cost_samples` để tính ngân sách.
+
 ## Lộ trình
 
 | # | Giai đoạn | Cỡ |
@@ -157,4 +214,5 @@ ngân sách cứng và trần chi tiêu của vai trò. Mỗi lần từ chối 
 | 5 | Điểm kiểm soát `policy` và bước duyệt | M |
 | 6 | Routine theo lịch | M |
 | 7 | Autopilot 24/7 | L |
-| 8 | Hoàn thiện: chi phí trên máy từ xa, pre-push hook | S–M |
+| 8 | Cổng chất lượng: e2e (tester-army/e2e) và review code (open-code-review), vòng sửa lỗi tự động | L |
+| 9 | Hoàn thiện: chi phí trên máy từ xa, pre-push hook | S–M |
