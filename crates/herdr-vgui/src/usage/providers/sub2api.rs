@@ -177,8 +177,8 @@ fn parse(body: &str) -> Result<Report> {
         for (requests, tokens, total) in [
             (tr("Today requests"), tr("Today tokens"), &totals.today),
             (
-                tr("Requests, all time"),
-                tr("Tokens, all time"),
+                tr("All time requests"),
+                tr("All time tokens"),
                 &totals.total,
             ),
         ] {
