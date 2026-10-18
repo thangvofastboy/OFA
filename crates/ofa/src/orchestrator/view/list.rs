@@ -224,6 +224,9 @@ impl OrchestratorView {
                 .gap_2()
                 .pl(px(f32::from(row.depth) * 18.))
                 .child(div().flex_none().w(px(10.)).children(expander))
+                .when(self.unread(item), |el| {
+                    el.child(look.dot(theme.primary(), 6.))
+                })
                 .child(
                     look.mono(item.identifier.clone())
                         .flex_none()
@@ -232,7 +235,13 @@ impl OrchestratorView {
                 .when_some(item.priority, |el, priority| {
                     el.child(look.badge(format!("P{priority}"), look.priority_hue(priority)))
                 })
-                .child(div().min_w_0().truncate().child(item.title.clone()))
+                .child(
+                    div()
+                        .min_w_0()
+                        .truncate()
+                        .when(self.unread(item), |el| el.font_weight(FontWeight::SEMIBOLD))
+                        .child(item.title.clone()),
+                )
                 .children(
                     item.labels
                         .iter()
@@ -314,7 +323,12 @@ impl OrchestratorView {
                 .min_w_0()
                 .flex()
                 .flex_col()
-                .child(div().truncate().child(item.title.clone()))
+                .child(
+                    div()
+                        .truncate()
+                        .when(self.unread(item), |el| el.font_weight(FontWeight::SEMIBOLD))
+                        .child(item.title.clone()),
+                )
                 .child(
                     div()
                         .flex()

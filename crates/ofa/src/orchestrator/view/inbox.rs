@@ -271,6 +271,14 @@ impl OrchestratorView {
                         },
                     ))
                     .child(toggle(
+                        "orchestrator-unread",
+                        tr("Unread"),
+                        self.unread_only,
+                        |this| {
+                            this.unread_only = !this.unread_only;
+                        },
+                    ))
+                    .child(toggle(
                         "orchestrator-blocked",
                         tr("Blocked"),
                         filters.blocked,
@@ -294,6 +302,14 @@ impl OrchestratorView {
                             this.mine = !this.mine;
                         }))
                     })
+                    .child(toggle(
+                        "orchestrator-pr-unread",
+                        tr("Unread"),
+                        self.unread_only,
+                        |this| {
+                            this.unread_only = !this.unread_only;
+                        },
+                    ))
                     .child(toggle(
                         "orchestrator-pr-has-run",
                         tr("Has agent"),

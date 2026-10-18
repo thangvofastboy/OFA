@@ -164,3 +164,13 @@ rough token size for each, and `ofa docs section FILE TITLE` prints one
 section, so an agent reads the table of contents first and then only what it
 needs. Nothing is indexed or stored, no model is called, and paths cannot
 leave the repository.
+
+## Unread items
+
+An issue or pull request is unread when it changed after you last opened it,
+or appeared since you last looked. Unread rows show a dot and a bold title, the
+Unread filter keeps only them, and the preview's Mark unread (or Mark read)
+sets it by hand. The first time a repository is opened, what is already listed
+counts as read, so the backlog does not all start unread. What you have seen is
+kept per repository in OFA's state folder and never leaves the machine. It is
+separate from Herdr's activity dots, which stay the daemon's.

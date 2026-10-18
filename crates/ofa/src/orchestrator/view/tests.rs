@@ -16,6 +16,7 @@ mod markdown;
 mod rows;
 mod sessions;
 mod skills;
+mod unread;
 
 fn at(value: &str) -> DateTime<Utc> {
     DateTime::parse_from_rfc3339(value)

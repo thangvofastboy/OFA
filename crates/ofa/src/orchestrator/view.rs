@@ -22,6 +22,7 @@ mod quality;
 mod rows;
 mod skills;
 mod timeline;
+mod unread;
 
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
@@ -170,6 +171,10 @@ pub(crate) struct OrchestratorView {
     ready_labels: Vec<String>,
     /// The Skills tab: which bundled skills are on, and the last failure.
     skills: Selection,
+    /// Items the user opened, and the repository they were read for.
+    seen: crate::orchestrator::seen::Seen,
+    seen_repo: Option<uuid::Uuid>,
+    unread_only: bool,
     skills_error: Option<String>,
     skills_open: Option<crate::skill_library::Category>,
     issue_rows: Vec<ItemRow>,
@@ -270,6 +275,9 @@ impl OrchestratorView {
             board: Vec::new(),
             ready_labels: vec!["ready".to_owned()],
             skills: Selection::default(),
+            seen: Default::default(),
+            seen_repo: None,
+            unread_only: false,
             skills_error: None,
             skills_open: None,
             issue_rows: Vec::new(),
@@ -316,6 +324,7 @@ impl OrchestratorView {
             self.snapshot = snapshot;
             self.reconcile_agents();
             self.refresh_rows();
+            self.sync_seen(cx);
             self.follow_pull_request();
             changed = true;
         }
@@ -542,6 +551,15 @@ impl OrchestratorView {
             listed = items.iter().chain(&self.stand_ins).cloned().collect();
             listed.as_slice()
         };
+        if self.unread_only {
+            let seen = &self.seen;
+            let unread = |row: &ItemRow| {
+                let item = &items[row.item];
+                seen.is_unread(&item.key.canonical(), unread::updated(item))
+            };
+            self.issue_rows.retain(unread);
+            self.pull_request_rows.retain(unread);
+        }
         self.run_lines = rows::run_lines(&runs, titled, &self.query, self.active_runs);
         self.board = board::board(
             items,
@@ -671,6 +689,7 @@ impl OrchestratorView {
             return;
         };
         let pull_request = item.pull_request.is_some();
+        self.mark_item(&key, true, cx);
         self.detail = Some(Detail {
             key,
             tab: match (self.tab, pull_request) {

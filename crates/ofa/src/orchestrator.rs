@@ -20,6 +20,7 @@ mod model;
 mod naming;
 mod prompt;
 mod repo;
+mod seen;
 mod service;
 mod store;
 mod tab;
