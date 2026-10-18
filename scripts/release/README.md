@@ -379,6 +379,33 @@ waits for approval, approve it and confirm the platform jobs execute, then push
 another contributor commit and check approval is required again. Offline tests
 cover job eligibility and credential declarations, not GitHub's approval service.
 
+## AppImage and Windows installer
+
+Two more formats are built from the same files as the other packages, outside the
+signed release asset set (`artifact-manifest.py` does not list them, so they are
+not published, attested, or offered to the updater). The `Installers` workflow
+(manual dispatch) builds both and keeps them as 7-day workflow artifacts.
+
+- **AppImage**, `Herdr-VERSION-TARGET.AppImage` for x86_64 and aarch64:
+  `package-appimage.py` repackages `Herdr-VERSION-TARGET.tar.gz`, as the `.deb`
+  does. It bundles no libraries, so it needs the `.deb`'s system libraries (glibc
+  2.39 or newer, ALSA, FreeType, Fontconfig, xcb, xkbcommon, the Vulkan loader).
+  `install-appimagetool.sh` installs the pinned appimagetool and runtime after
+  checking their digests, and `desktop-file-utils` is required. Locally:
+  `just appimage 20261018.1`.
+- **Windows installer**, `Herdr-VERSION-TARGET-setup.exe` for x86_64 and aarch64:
+  `package-windows-installer.py` runs NSIS (`windows/ofa-installer.nsi`). It
+  installs for the current user only (no administrator prompt) under
+  `%LOCALAPPDATA%\Programs\OFA`, adds a Start menu shortcut and an uninstaller,
+  and never touches the user's configuration. `/S` installs silently. It is not
+  Authenticode-signed, so SmartScreen warns. The executable itself carries no
+  embedded icon yet (the shortcut and the uninstall entry use `ofa.ico`); that
+  needs a resource-compiling build step, which `build.rs` deliberately avoids.
+  Locally, with NSIS on `PATH`: `just windows-installer 20261018.1`.
+
+Adding either to a release means listing it in `artifact-manifest.py`, the
+`attest` and `publish` jobs, `verify-release.sh`, and the tests together.
+
 ## Local Validation
 
 ```sh

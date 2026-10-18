@@ -2,8 +2,8 @@
 Type=Application
 Name=OFA
 Comment=Native client for an existing local Herdr daemon
-Exec=OFA
-Icon=OFA
+Exec=ofa
+Icon=ofa
 Terminal=false
 Categories=Development;
 StartupWMClass=io.github.thangvofastboy.ofa
