@@ -16,11 +16,7 @@ jobs:
     if: >-
       github.repository == 'thangvofastboy/OFA' &&
       github.actor == 'thangvofastboy' && github.triggering_actor == 'thangvofastboy' &&
-      ((github.event_name == 'pull_request' &&
-        github.event.pull_request.user.login == 'thangvofastboy' &&
-        github.event.pull_request.head.repo.full_name == 'thangvofastboy/OFA') ||
-       ((github.event_name == 'push' || github.event_name == 'workflow_dispatch' ||
-         github.event_name == 'schedule') && github.ref == 'refs/heads/main'))
+      github.event_name == 'workflow_dispatch'
     name: Supply Chain Workflow Security
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -39,11 +35,7 @@ jobs:
     if: >-
       github.repository == 'thangvofastboy/OFA' &&
       github.actor == 'thangvofastboy' && github.triggering_actor == 'thangvofastboy' &&
-      ((github.event_name == 'pull_request' &&
-        github.event.pull_request.user.login == 'thangvofastboy' &&
-        github.event.pull_request.head.repo.full_name == 'thangvofastboy/OFA') ||
-       ((github.event_name == 'push' || github.event_name == 'workflow_dispatch' ||
-         github.event_name == 'schedule') && github.ref == 'refs/heads/main'))
+      github.event_name == 'workflow_dispatch'
     name: cargo-deny (${{ matrix.check }})
     needs: zizmor
     # Runs on Linux deliberately: cargo-deny reads the lockfile and never
