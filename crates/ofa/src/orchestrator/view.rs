@@ -6,6 +6,7 @@
 //! It never blocks: the [`Service`] worker does the I/O, and the host pushes
 //! the theme, live agent statuses, and the GitHub account from its tick.
 
+mod board;
 mod conversation;
 mod detail;
 mod dispatch;
@@ -161,6 +162,10 @@ pub(crate) struct OrchestratorView {
     preview_width: f32,
     focus: FocusHandle,
     scroll: UniformListScrollHandle,
+    /// The Board tab's columns, one list of cards per `board::Lane`.
+    board: Vec<Vec<board::Card>>,
+    /// Labels that put an issue in the Board's Ready column.
+    ready_labels: Vec<String>,
     issue_rows: Vec<ItemRow>,
     pull_request_rows: Vec<ItemRow>,
     run_lines: Vec<RunLine>,
@@ -256,6 +261,8 @@ impl OrchestratorView {
             preview_width: PREVIEW_DEFAULT,
             focus: cx.focus_handle(),
             scroll: UniformListScrollHandle::new(),
+            board: Vec::new(),
+            ready_labels: vec!["ready".to_owned()],
             issue_rows: Vec::new(),
             pull_request_rows: Vec::new(),
             run_lines: Vec::new(),
@@ -527,6 +534,14 @@ impl OrchestratorView {
             listed.as_slice()
         };
         self.run_lines = rows::run_lines(&runs, titled, &self.query, self.active_runs);
+        self.board = board::board(
+            items,
+            &runs,
+            &self.query,
+            self.filters,
+            &self.ready_labels,
+            self.sort,
+        );
         if self.selected.is_none() || !self.selection_listed() {
             self.selected = self.keys().into_iter().next();
         }
@@ -554,6 +569,13 @@ impl OrchestratorView {
                     RunLine::Group { .. } => None,
                 })
                 .collect(),
+            // Column by column, so the arrow keys walk the board.
+            Tab::Board => self
+                .board
+                .iter()
+                .flatten()
+                .map(|card| items[card.item].key.canonical())
+                .collect(),
         }
     }
 
@@ -574,6 +596,10 @@ impl OrchestratorView {
     }
 
     fn select_tab(&mut self, tab: Tab, cx: &mut Context<Self>) {
+        if tab == Tab::Board {
+            // The labels the active company's autopilot treats as ready.
+            self.ready_labels = crate::company::active(cx).autopilot.ready_labels.clone();
+        }
         self.tab = tab;
         self.selected = None;
         self.sort_open = false;
@@ -613,6 +639,8 @@ impl OrchestratorView {
             Tab::Runs => self.run_lines.iter().position(
                 |line| matches!(line, RunLine::Run(row) if self.snapshot.runs[row.run].id == key),
             ),
+            // The board scrolls by column, not by line.
+            Tab::Board => None,
         }
         .unwrap_or(0)
     }

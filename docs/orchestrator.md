@@ -58,6 +58,17 @@ An accepted launch, transport failure, or agent-readiness timeout is never
 replayed. Waiting happens on the action worker and observes cancellation;
 permanent failures retain the normal failed-run recording and worktree cleanup.
 
+## Board
+
+The Board tab lays the same issues, runs and pull requests out as read-only
+Kanban lanes: Backlog, Ready, Building, Attention, Review and Done. Nothing is
+stored; a card's lane is derived each refresh. Done is closed or merged;
+Building is a working run or an `in_progress` item; Attention is a run that
+needs input or failed; Review is an idle or finished run, or a pull request
+with no run; Ready carries one of the autopilot `ready_labels` (default
+`ready`) with no blockers. Everything else is Backlog. The search box, filters
+and sort apply to the cards as they do to the list.
+
 ## Personas and context
 
 The dispatch dialog can put one of the bundled personas (`src/personas.rs`,

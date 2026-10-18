@@ -47,6 +47,7 @@ impl OrchestratorView {
                 ],
             ),
             Tab::Runs => (self.run_lines.len(), &[]),
+            Tab::Board => return self.render_board(cx),
         };
         let list = if count == 0 {
             self.render_empty(cx).into_any_element()
@@ -73,12 +74,13 @@ impl OrchestratorView {
             .into_any_element()
     }
 
-    fn render_empty(&self, cx: &mut Context<Self>) -> impl IntoElement {
+    pub(super) fn render_empty(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let look = &self.look;
         let what = match self.tab {
             Tab::Issues => tr("open issues"),
             Tab::PullRequests => tr("pull requests"),
             Tab::Runs => tr("runs"),
+            Tab::Board => tr("cards"),
         };
         let loading = self.snapshot.error.is_none()
             && (self.snapshot.repo.is_none()
@@ -121,6 +123,8 @@ impl OrchestratorView {
             Tab::Issues => self.render_issue_row(index, cx),
             Tab::PullRequests => self.render_pull_request_row(index, cx),
             Tab::Runs => self.render_run_line(index, cx),
+            // The board draws its own cards, never as list rows.
+            Tab::Board => div().into_any_element(),
         }
     }
 

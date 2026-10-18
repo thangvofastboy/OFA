@@ -188,6 +188,7 @@ impl OrchestratorView {
             self.issue_rows.len(),
             self.pull_request_rows.len(),
             self.snapshot.runs.len(),
+            self.board.iter().map(Vec::len).sum(),
         ];
         div()
             .flex_none()
@@ -309,6 +310,19 @@ impl OrchestratorView {
                     self.active_runs,
                     |this| {
                         this.active_runs = !this.active_runs;
+                    },
+                ));
+            }
+            Tab::Board => {
+                row = row.child(toggle(
+                    "orchestrator-board-beads",
+                    "Beads",
+                    filters.provider == Some(Provider::Beads),
+                    |this| {
+                        this.filters.provider = match this.filters.provider {
+                            Some(Provider::Beads) => None,
+                            _ => Some(Provider::Beads),
+                        };
                     },
                 ));
             }

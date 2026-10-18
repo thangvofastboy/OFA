@@ -383,3 +383,9 @@ Not connected since OFA started	Chưa kết nối từ khi OFA khởi động
 Connected now	Đang kết nối
 Last seen {} seconds ago	Thấy lần cuối {} giây trước
 Last seen {} minutes ago	Thấy lần cuối {} phút trước
+BACKLOG	TỒN ĐỌNG
+READY	SẴN SÀNG
+BUILDING	ĐANG LÀM
+DONE	XONG
+cards	thẻ
+Board	Bảng
