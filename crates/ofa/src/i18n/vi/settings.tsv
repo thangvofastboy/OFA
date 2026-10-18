@@ -524,3 +524,12 @@ Merge method	Cách merge
 ready, agent	ready, agent
 Pre-push guard	Chặn push (pre-push)
 Installs a hook in each agent run's worktree on this machine that refuses pushes to protected branches unless the member's role may push any branch. An agent can skip a hook with --no-verify, so keep GitHub branch protection on.	Cài một hook vào worktree của từng run trên máy này, từ chối push lên nhánh được bảo vệ trừ khi vai trò của thành viên được push mọi nhánh. Agent có thể bỏ qua hook bằng --no-verify, nên vẫn hãy bật branch protection của GitHub.
+Auto (by role and task)	Tự động (theo vai trò và công việc)
+Manual: only what is set here	Thủ công: chỉ dùng những gì đặt ở đây
+Auto: unset settings fit the role and task	Tự động: mục chưa đặt được chọn theo vai trò và công việc
+Mode and effort	Chế độ và mức nỗ lực
+Auto picks the model, effort, skills, and Claude profile for the member's role and task; a value set here always wins.	Chế độ tự động chọn model, mức nỗ lực, skill và profile Claude theo vai trò và công việc của thành viên; giá trị đặt ở đây luôn được ưu tiên.
+Claude profile	Profile Claude
+A claude-swap profile name, or auto for the one with the most quota left.	Tên profile claude-swap, hoặc auto để dùng profile còn nhiều hạn mức nhất.
+Skills	Skill
+auto, or skill names separated by commas.	auto, hoặc tên các skill cách nhau bằng dấu phẩy.

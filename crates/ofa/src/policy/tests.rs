@@ -30,6 +30,7 @@ pub(super) fn company() -> Company {
         persona: None,
         reports_to: None,
         role: role.to_owned(),
+        tuning: Default::default(),
     };
     Company {
         agents: vec![

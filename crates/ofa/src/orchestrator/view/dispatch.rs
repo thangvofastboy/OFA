@@ -327,6 +327,8 @@ impl OrchestratorView {
         };
         let request = DispatchRequest {
             item_key: dialog.item.clone(),
+            config_dir: None,
+            effort: None,
             kind,
             model: (!model.is_empty()).then_some(model),
             prompt: text,
@@ -340,6 +342,7 @@ impl OrchestratorView {
                 .routine
                 .as_ref()
                 .map(|applied| applied.routine().to_owned()),
+            tuning: None,
         };
         match host {
             // The window knows the other host and sets the request up for it.

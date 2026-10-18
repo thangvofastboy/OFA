@@ -214,6 +214,27 @@ fn member(member: &company::Member) -> Value {
         "kind": member.kind.map(|kind| kind.name()),
         "model": member.model,
         "host": member.host,
+        "tuning": tuning(&member.tuning),
+    })
+}
+
+/// A member's tuning as JSON: each setting is `null` when unset, `"auto"`
+/// when picked for the work, else its value.
+fn tuning(tuning: &company::Tuning) -> Value {
+    fn setting<T>(setting: &company::Setting<T>, show: impl Fn(&T) -> Value) -> Value {
+        match setting {
+            company::Setting::Unset => Value::Null,
+            company::Setting::Auto => json!("auto"),
+            company::Setting::Fixed(value) => show(value),
+        }
+    }
+    json!({
+        "mode": tuning.mode.key(),
+        "ai": setting(&tuning.ai, |kind| json!(kind.name())),
+        "model": setting(&tuning.model, |model| json!(model)),
+        "effort": setting(&tuning.effort, |effort| json!(effort.key())),
+        "skills": setting(&tuning.skills, |skills| json!(skills)),
+        "profile": setting(&tuning.profile, |profile| json!(profile)),
     })
 }
 

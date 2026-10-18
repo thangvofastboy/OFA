@@ -1,0 +1,98 @@
+//! A profile's isolated session directory, which Claude Code reads as its
+//! `CLAUDE_CONFIG_DIR`, and getting it ready through claude-swap.
+use super::{Error, Result, profiles_dir};
+use crate::company::valid_name;
+use std::{
+    path::{Path, PathBuf},
+    process::{Command, Stdio},
+};
+
+/// A session directory that holds a login.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct SessionDir(pub(crate) PathBuf);
+
+/// Where claude-swap keeps `profile`'s session, whether or not it exists.
+pub(crate) fn session_dir(home: &Path, profile: &str) -> Result<PathBuf> {
+    if !valid_name(profile) {
+        return Err(Error::BadName {
+            profile: profile.to_owned(),
+        });
+    }
+    Ok(profiles_dir(home).join(".sessions").join(profile))
+}
+
+/// Makes `profile`'s session ready and returns it. A session that already
+/// holds credentials is used as it is: claude-swap's `run` rewrites them from
+/// the profile, which would replace a token a running agent has refreshed
+/// with an older one. Blocks while `swap.js` runs.
+pub(crate) fn prepare(home: &Path, profile: &str, swap_js: Option<&Path>) -> Result<SessionDir> {
+    let dir = session_dir(home, profile)?;
+    if !profiles_dir(home).join(format!("{profile}.json")).is_file() {
+        return Err(Error::NoProfile {
+            profile: profile.to_owned(),
+        });
+    }
+    if dir.join(".credentials.json").is_file() {
+        return Ok(SessionDir(dir));
+    }
+    let swap_js = swap_js.ok_or(Error::NotInstalled)?;
+    // `run NAME -- true` prepares the session, runs nothing, and syncs back.
+    let output = Command::new("node")
+        .arg(swap_js)
+        .args(["run", profile, "--", "true"])
+        .stdin(Stdio::null())
+        .output()
+        .map_err(|source| Error::Run {
+            path: swap_js.to_owned(),
+            source,
+        })?;
+    if !output.status.success() {
+        let detail = String::from_utf8_lossy(&output.stderr);
+        return Err(Error::Prepare {
+            profile: profile.to_owned(),
+            detail: detail.trim().chars().take(300).collect(),
+        });
+    }
+    Ok(SessionDir(dir))
+}
+
+/// The most directory entries one search looks at.
+const MAX_ENTRIES: usize = 4000;
+/// How deep under the plugins directory a search goes.
+const MAX_DEPTH: usize = 8;
+
+/// claude-swap's `swap.js`: the file `CLAUDE_SWAP_JS` names, else one found
+/// under Claude Code's plugins directory next to a `.claude-plugin` manifest.
+/// Blocks on a bounded directory walk.
+pub(crate) fn find_swap_js(home: &Path, from_env: Option<&Path>) -> Option<PathBuf> {
+    if let Some(path) = from_env {
+        return path.is_file().then(|| path.to_owned());
+    }
+    let mut seen = 0;
+    search(&home.join(".claude").join("plugins"), 0, &mut seen)
+}
+
+fn search(dir: &Path, depth: usize, seen: &mut usize) -> Option<PathBuf> {
+    if depth > MAX_DEPTH {
+        return None;
+    }
+    let candidate = dir.join("swap.js");
+    if candidate.is_file() && dir.join(".claude-plugin").join("plugin.json").is_file() {
+        return Some(candidate);
+    }
+    let mut subdirectories = Vec::new();
+    for entry in std::fs::read_dir(dir).ok()?.flatten() {
+        *seen += 1;
+        if *seen > MAX_ENTRIES {
+            return None;
+        }
+        // A symlink is not followed, so a loop cannot trap the walk.
+        if entry.file_type().is_ok_and(|kind| kind.is_dir()) {
+            subdirectories.push(entry.path());
+        }
+    }
+    subdirectories.sort();
+    subdirectories
+        .into_iter()
+        .find_map(|sub| search(&sub, depth + 1, seen))
+}

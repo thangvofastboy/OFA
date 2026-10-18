@@ -1,7 +1,7 @@
 //! The Companies page's repositories, roles, and members.
 use super::{CompaniesPage, Field, picker::Target};
 use crate::{
-    company::{Company, Edit, PushScope, RoleFlag},
+    company::{self, Company, Edit, PushScope, RoleFlag},
     i18n::{tr, trk},
     personas,
     settings_window::ui,
@@ -264,6 +264,10 @@ impl CompaniesPage {
                 .collect();
         let kinds: Vec<(Option<String>, String)> =
             std::iter::once((None, tr("Any agent").to_owned()))
+                .chain(std::iter::once((
+                    Some(company::AUTO.to_owned()),
+                    tr("Auto (by role and task)").to_owned(),
+                )))
                 .chain(
                     AgentKind::ALL
                         .iter()
@@ -294,9 +298,49 @@ impl CompaniesPage {
                 || tr("No persona").to_owned(),
                 |persona| tr(persona.name).to_owned(),
             );
-            let kind_label = member
-                .kind
-                .map_or_else(|| tr("Any agent").to_owned(), |kind| kind.name().to_owned());
+            let kind_label = match (member.kind, &member.tuning.ai) {
+                (Some(kind), _) => kind.name().to_owned(),
+                (None, company::Setting::Auto) => tr("Auto (by role and task)").to_owned(),
+                (None, _) => tr("Any agent").to_owned(),
+            };
+            let modes: Vec<(Option<String>, String)> = vec![
+                (None, tr("Manual: only what is set here").to_owned()),
+                (
+                    Some(company::AUTO.to_owned()),
+                    tr("Auto: unset settings fit the role and task").to_owned(),
+                ),
+            ];
+            let mode_label = match member.tuning.mode {
+                company::Mode::Manual => tr("Manual: only what is set here"),
+                company::Mode::Auto => tr("Auto: unset settings fit the role and task"),
+            }
+            .to_owned();
+            let efforts: Vec<(Option<String>, String)> = [
+                (None, tr("Agent default").to_owned()),
+                (Some(company::AUTO.to_owned()), tr("Auto").to_owned()),
+            ]
+            .into_iter()
+            .chain(
+                company::Effort::ALL
+                    .iter()
+                    .map(|effort| (Some(effort.key().to_owned()), effort.key().to_owned())),
+            )
+            .collect();
+            let effort_label = match &member.tuning.effort {
+                company::Setting::Unset => tr("Agent default").to_owned(),
+                company::Setting::Auto => tr("Auto").to_owned(),
+                company::Setting::Fixed(effort) => effort.key().to_owned(),
+            };
+            let profile_text = match &member.tuning.profile {
+                company::Setting::Unset => None,
+                company::Setting::Auto => Some(company::AUTO.to_owned()),
+                company::Setting::Fixed(name) => Some(name.clone()),
+            };
+            let skills_text = match &member.tuning.skills {
+                company::Setting::Unset => None,
+                company::Setting::Auto => Some(company::AUTO.to_owned()),
+                company::Setting::Fixed(names) => Some(names.join(", ")),
+            };
             section = section.child(
                 div()
                     .id(("companies-member", index))
@@ -372,6 +416,62 @@ impl CompaniesPage {
                             format!("companies-member-model-edit-{index}"),
                             Field::MemberModel(id.clone()),
                             member.model.as_deref(),
+                            true,
+                            cx,
+                        )),
+                    )
+                    .child(
+                        ui::row(
+                            theme,
+                            format!("companies-member-tuning-{index}"),
+                            tr("Mode and effort"),
+                        )
+                        .description(tr(
+                            "Auto picks the model, effort, skills, and Claude profile for the member's role and task; a value set here always wins.",
+                        ))
+                        .control(self.choice_button(
+                            format!("companies-member-mode-{index}").into(),
+                            Target::MemberMode(id.clone()),
+                            mode_label,
+                            modes,
+                            cx,
+                        ))
+                        .control(self.choice_button(
+                            format!("companies-member-effort-{index}").into(),
+                            Target::MemberEffort(id.clone()),
+                            effort_label,
+                            efforts,
+                            cx,
+                        )),
+                    )
+                    .child(
+                        ui::row(
+                            theme,
+                            format!("companies-member-profile-{index}"),
+                            tr("Claude profile"),
+                        )
+                        .description(tr(
+                            "A claude-swap profile name, or auto for the one with the most quota left.",
+                        ))
+                        .control(self.text_control(
+                            format!("companies-member-profile-edit-{index}"),
+                            Field::MemberProfile(id.clone()),
+                            profile_text.as_deref(),
+                            true,
+                            cx,
+                        )),
+                    )
+                    .child(
+                        ui::row(
+                            theme,
+                            format!("companies-member-skills-{index}"),
+                            tr("Skills"),
+                        )
+                        .description(tr("auto, or skill names separated by commas."))
+                        .control(self.text_control(
+                            format!("companies-member-skills-edit-{index}"),
+                            Field::MemberSkills(id.clone()),
+                            skills_text.as_deref(),
                             true,
                             cx,
                         )),

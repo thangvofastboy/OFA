@@ -324,7 +324,6 @@ Marked ready for review	Đã đánh dấu sẵn sàng review
 Quality gates started	Đã bắt đầu cổng chất lượng
 Looking up pull request #{} to merge it	Đang tra cứu pull request #{} để merge
 Supervised	Có giám sát
-Auto	Tự động
 Autopilot	Autopilot
 Supervised · {} waiting · {} repositories synced	Có giám sát · {} đang chờ · đã đồng bộ {} kho mã
 Auto · {} waiting · {} repositories synced	Tự động · {} đang chờ · đã đồng bộ {} kho mã

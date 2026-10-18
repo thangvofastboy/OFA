@@ -35,6 +35,8 @@ pub(in crate::settings_window) enum Field {
     MemberHost(String),
     MemberModel(String),
     MemberName(String),
+    MemberProfile(String),
+    MemberSkills(String),
     Name,
     NewCompany,
     NewMember,
@@ -617,6 +619,31 @@ pub(in crate::settings_window) fn edit_for(
             field: company::MemberField::Model,
             value: optional(),
         },
+        Field::MemberProfile(id) => Edit::Member {
+            id: id.clone(),
+            field: company::MemberField::Profile,
+            value: optional().filter(|name| name == company::AUTO || company::valid_name(name)),
+        },
+        Field::MemberSkills(id) => {
+            let value = optional();
+            let plain = |names: &str| {
+                names
+                    .split(',')
+                    .map(str::trim)
+                    .all(|name| name.is_empty() || company::valid_name(name))
+            };
+            if value
+                .as_deref()
+                .is_some_and(|text| text != company::AUTO && !plain(text))
+            {
+                return None;
+            }
+            Edit::Member {
+                id: id.clone(),
+                field: company::MemberField::Skills,
+                value,
+            }
+        }
         Field::MemberHost(id) => Edit::Member {
             id: id.clone(),
             field: company::MemberField::Host,

@@ -128,6 +128,7 @@ fn the_template_wins_over_the_member() {
         persona: Some("code-reviewer"),
         reports_to: None,
         role: "lead".into(),
+        tuning: Default::default(),
     });
     let mut nightly = routine("nightly", "0 2 * * *");
     nightly.template.member = Some("ada".into());

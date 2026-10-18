@@ -70,6 +70,12 @@ pub enum Problem {
     },
     #[error("{id:?} is not a valid identifier: use lowercase letters, digits, and dashes")]
     InvalidId { id: String },
+    #[error("Member {member:?} names {field} {value:?}, which is not a plain name")]
+    InvalidName {
+        member: String,
+        field: &'static str,
+        value: String,
+    },
     #[error("Member {member:?} names model {model:?}, which is not a model name an agent accepts")]
     InvalidModel { member: String, model: String },
     #[error("The organization chart has a reporting cycle through {member:?}")]

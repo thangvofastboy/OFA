@@ -154,25 +154,34 @@ impl RoleFlag {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum MemberField {
+    Effort,
     Host,
     Kind,
+    Mode,
     Model,
     Name,
     Persona,
+    Profile,
     ReportsTo,
     Role,
+    /// `auto`, or a comma-separated list of skill names.
+    Skills,
 }
 
 impl MemberField {
     pub(crate) fn key(self) -> &'static str {
         match self {
+            Self::Effort => "effort",
             Self::Host => "host",
             Self::Kind => "kind",
+            Self::Mode => "mode",
             Self::Model => "model",
             Self::Name => "name",
             Self::Persona => "persona",
+            Self::Profile => "profile",
             Self::ReportsTo => "reports_to",
             Self::Role => "role",
+            Self::Skills => "skills",
         }
     }
 }
@@ -306,6 +315,29 @@ pub(crate) fn apply(document: &mut DocumentMut, edit: &Edit) -> Result<(), Misfi
                 }
             }
             remove_entry(members, id)?;
+        }
+        Edit::Member {
+            id,
+            field: MemberField::Skills,
+            value,
+        } => {
+            let member = entry(array(root, "agents")?, id)?;
+            let text = value
+                .as_deref()
+                .map(str::trim)
+                .filter(|text| !text.is_empty());
+            match text {
+                // `auto` is a word; anything else is the list of names.
+                Some(text) if text != super::tuning::AUTO => {
+                    let names: toml_edit::Array = text
+                        .split(',')
+                        .map(str::trim)
+                        .filter(|name| !name.is_empty())
+                        .collect();
+                    member.insert("skills", toml_edit::value(names));
+                }
+                other => set_text(member, "skills", other),
+            }
         }
         Edit::Member { id, field, value } => {
             set_text(

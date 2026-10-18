@@ -5,7 +5,8 @@
 //! private here.
 use super::{DispatchRequest, Item, Snapshot, naming, prompt};
 use crate::{
-    company::{Company, RepoRef},
+    agent_pick::{Tuned, Work},
+    company::{Company, RepoRef, Tuning},
     teleport::AgentKind,
 };
 use std::path::Path;
@@ -47,8 +48,11 @@ pub(crate) fn dispatch_request(
         persona,
         context: Some(&context),
     };
+    let tuning = tuning(snapshot, item, &assignment);
     DispatchRequest {
         item_key: item.key.canonical(),
+        config_dir: None,
+        effort: None,
         kind: assignment.kind,
         model: assignment.model.filter(|model| super::valid_model(model)),
         prompt: prompt::compose_framed(item, None, "", framing),
@@ -59,5 +63,36 @@ pub(crate) fn dispatch_request(
         member: assignment.member.map(str::to_owned),
         persona: assignment.persona.map(str::to_owned),
         routine: None,
+        tuning,
     }
+}
+
+/// What the worker needs to settle the member's tuning, when the member has
+/// any setting beyond a plain AI and model: a mode, an effort, skills, a
+/// profile, or an automatic AI or model.
+fn tuning(snapshot: &Snapshot, item: &Item, assignment: &Assignment<'_>) -> Option<Box<Tuned>> {
+    let member = assignment.company.member(assignment.member?)?;
+    let tuning = &member.tuning;
+    let plain = *tuning == Tuning::default();
+    if plain {
+        return None;
+    }
+    let reviewer = assignment
+        .company
+        .roles
+        .iter()
+        .find(|role| role.id == member.role)
+        .is_some_and(|role| role.permissions.review && !role.permissions.dispatch);
+    Some(Box::new(Tuned {
+        home: crate::config::home().ok(),
+        installed: snapshot.installed.as_deref().cloned().unwrap_or_default(),
+        member: member.clone(),
+        work: Work {
+            labels: item.labels.clone(),
+            persona: assignment.persona.map(str::to_owned),
+            reviewer,
+            role: member.role.clone(),
+            title: item.title.clone(),
+        },
+    }))
 }

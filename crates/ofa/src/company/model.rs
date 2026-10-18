@@ -122,6 +122,9 @@ pub(crate) struct Member {
     pub(crate) reports_to: Option<String>,
     /// A role's id, checked to exist.
     pub(crate) role: String,
+    /// Which AI, model, effort, skills, and Claude profile the agent runs
+    /// with, by hand or picked for the work.
+    pub(crate) tuning: super::tuning::Tuning,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]

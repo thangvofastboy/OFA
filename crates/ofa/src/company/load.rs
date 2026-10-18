@@ -5,6 +5,7 @@ use super::{
     fields::{Fields, MAX_LONG_TEXT},
     model::*,
     permissions::{Action, PermissionLevel, PermissionTable},
+    tuning::{AUTO, Setting},
     validate,
 };
 use crate::teleport::AgentKind;
@@ -277,8 +278,13 @@ fn member(table: &dyn TableLike, prefix: String) -> Result<Member, Problem> {
                 })?,
         ),
     };
+    let mut ai = Setting::Unset;
     let kind = match fields.text("kind")? {
         None => None,
+        Some(kind) if kind == AUTO => {
+            ai = Setting::Auto;
+            None
+        }
         Some(kind) => Some(
             AgentKind::parse(&kind).ok_or_else(|| Problem::UnknownAgent {
                 member: id.clone(),
@@ -286,14 +292,24 @@ fn member(table: &dyn TableLike, prefix: String) -> Result<Member, Problem> {
             })?,
         ),
     };
+    let mut model_setting = Setting::Unset;
+    let model = match fields.text("model")? {
+        Some(model) if model == AUTO => {
+            model_setting = Setting::Auto;
+            None
+        }
+        other => other,
+    };
+    let tuning = super::tuning::parse(&mut fields, &id, ai, model_setting)?;
     let member = Member {
         name: fields.text("name")?.unwrap_or_else(|| id.clone()),
         role: fields.required("role")?,
         reports_to: fields.text("reports_to")?,
-        model: fields.text("model")?,
+        model,
         host: fields.text("host")?,
         persona,
         kind,
+        tuning,
         id,
     };
     fields.finish()?;

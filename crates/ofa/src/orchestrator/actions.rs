@@ -8,6 +8,8 @@ use super::{
     error::script,
     model::{Backend, Workspace},
 };
+use crate::agent_pick::Tuned;
+use crate::company::Effort;
 use crate::i18n::trk;
 use crate::ledger::{NewEntry, RepoLedger, RunMeta, TimelineKind, excerpt};
 use crate::policy::{Grant, Intent};
@@ -20,6 +22,7 @@ use herdr_client::{ConnectTarget, shell_quote};
 use std::{path::PathBuf, sync::atomic::AtomicBool};
 
 mod start;
+mod tune;
 
 /// How long `herdr agent start` may wait for the agent to be ready.
 const AGENT_START_TIMEOUT_MS: &str = "90000";
@@ -50,6 +53,11 @@ pub(crate) struct Elsewhere {
 pub(crate) struct DispatchRequest {
     /// The canonical key of the item the agent works on.
     pub(crate) item_key: String,
+    /// The session directory a claude-swap profile gives the agent's Claude
+    /// as `CLAUDE_CONFIG_DIR`; settled by tuning, never set by a caller.
+    pub(crate) config_dir: Option<PathBuf>,
+    /// Passed to Claude Code as `--effort`; settled by tuning.
+    pub(crate) effort: Option<Effort>,
     pub(crate) kind: AgentKind,
     /// Passed to the agent as `--model`, when chosen.
     pub(crate) model: Option<String>,
@@ -69,6 +77,9 @@ pub(crate) struct DispatchRequest {
     pub(crate) persona: Option<String>,
     /// The scheduled routine the dispatch came from, for the run's timeline.
     pub(crate) routine: Option<String>,
+    /// The member's tuning settings to settle on the worker, when the
+    /// member leaves any to be picked or names a profile, effort, or skills.
+    pub(crate) tuning: Option<Box<Tuned>>,
 }
 
 #[derive(Clone, Debug)]
@@ -162,7 +173,7 @@ pub(crate) fn perform(
     let actor = grant.actor().name();
     match action {
         Action::Dispatch(request) => {
-            let run = dispatch(site, request, cancelled)?;
+            let (run, tuned) = dispatch(site, request, cancelled)?;
             let (host, worktree) = checkout(site, request, &run);
             let member = grant
                 .actor()
@@ -190,13 +201,19 @@ pub(crate) fn perform(
                     worktree,
                     routine: request.routine.clone(),
                 };
+                let (agent, model) = (run.agent.clone(), run.model.clone());
                 let run = run.id;
                 let mut payload = serde_json::json!({
                     "item": request.item_key,
-                    "agent": request.kind.name(),
-                    "model": request.model,
+                    "agent": agent,
+                    "model": model,
                     "branch": request.branch,
                 });
+                if let Some(tuned) = &tuned {
+                    payload["effort"] = tuned.effort.map(Effort::key).into();
+                    payload["profile"] = tuned.profile.clone().into();
+                    payload["skills"] = tuned.skills.clone().into();
+                }
                 if let Some(routine) = &request.routine {
                     payload["routine"] = routine.as_str().into();
                 }
@@ -443,7 +460,31 @@ struct Destination {
 }
 
 /// Starts the run `request` asks for; its id once the agent has its prompt.
-fn dispatch(site: &Site, request: &DispatchRequest, cancelled: &AtomicBool) -> Result<Run> {
+fn dispatch(
+    site: &Site,
+    request: &DispatchRequest,
+    cancelled: &AtomicBool,
+) -> Result<(Run, Option<tune::Applied>)> {
+    // Settle the member's tuning first: it may change the AI and the model.
+    let tuned = request
+        .tuning
+        .as_deref()
+        .map(|tuned| {
+            let host = request
+                .elsewhere
+                .as_ref()
+                .map_or(&site.host, |elsewhere| &elsewhere.destination.place.host);
+            tune::apply(host, tuned, request)
+        })
+        .transpose()?;
+    let settled;
+    let request = match &tuned {
+        Some(applied) => {
+            settled = applied.clone().into_request(request);
+            &settled
+        }
+        None => request,
+    };
     let mut store = Store::open(&site.database)?;
     let name = agent_name();
     let now = Utc::now();
@@ -508,7 +549,7 @@ fn dispatch(site: &Site, request: &DispatchRequest, cancelled: &AtomicBool) -> R
             Err(error) => return Err(error),
         }
     }
-    outcome.map(|()| run)
+    outcome.map(|()| (run, tuned))
 }
 
 fn destination(
@@ -695,9 +736,30 @@ fn launch(
         "--timeout",
         AGENT_START_TIMEOUT_MS,
     ];
-    let model = request.model.as_deref().filter(|model| valid_model(model));
-    if let Some(model) = model {
-        start.extend(["--", "--model", model]);
+    // The profile's session is the agent's `CLAUDE_CONFIG_DIR`, exported in
+    // the pane's shell before the agent starts there.
+    if let Some(dir) = &request.config_dir {
+        let line = format!(
+            "export CLAUDE_CONFIG_DIR={}",
+            shell_quote(&dir.to_string_lossy())
+        );
+        herdr(
+            host,
+            &["pane", "run", &herdr_session.pane_id, &line],
+            "Selecting the Claude profile",
+            cancelled,
+        )?;
+    }
+    let mut agent_flags: Vec<&str> = Vec::new();
+    if let Some(model) = request.model.as_deref().filter(|model| valid_model(model)) {
+        agent_flags.extend(["--model", model]);
+    }
+    if let Some(effort) = request.effort.filter(|_| request.kind == AgentKind::Claude) {
+        agent_flags.extend(["--effort", effort.key()]);
+    }
+    if !agent_flags.is_empty() {
+        start.push("--");
+        start.extend(agent_flags);
     }
     start::agent(
         host,

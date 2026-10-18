@@ -7,6 +7,7 @@ mod beads;
 mod full_listing;
 mod github;
 mod gitlab;
+mod headless_tuning;
 mod incremental;
 mod keys;
 mod location;

@@ -13,7 +13,9 @@ use gpui::{prelude::*, *};
 pub(super) enum Target {
     /// Which table the gate settings edit: the company's, or a repository's.
     GateScope,
+    MemberEffort(String),
     MemberKind(String),
+    MemberMode(String),
     MemberManager(String),
     MemberPersona(String),
     MemberRole(String),
@@ -159,7 +161,9 @@ impl CompaniesPage {
                 cx.notify();
                 return;
             }
+            Target::MemberEffort(id) => member(id, MemberField::Effort),
             Target::MemberKind(id) => member(id, MemberField::Kind),
+            Target::MemberMode(id) => member(id, MemberField::Mode),
             Target::MemberManager(id) => member(id, MemberField::ReportsTo),
             Target::MemberPersona(id) => member(id, MemberField::Persona),
             Target::MemberRole(id) => member(id, MemberField::Role),

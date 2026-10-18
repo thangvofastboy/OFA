@@ -131,6 +131,10 @@ persona = "code-reviewer" # các khoá sau ghi đè thành viên
 kind = "claude"
 model = "opus"
 host = "builder"          # ID hoặc nhãn host
+mode = "auto"             # manual (mặc định) | auto: mục chưa đặt được chọn theo vai trò và việc
+effort = "high"           # auto | low | medium | high | xhigh | max (chỉ Claude)
+skills = ["loop"]         # auto | danh sách skill (chỉ Claude)
+profile = "work"          # auto | tên profile claude-swap (chỉ Claude, máy này)
 
 [guard]                   # giai đoạn 9, xem "Hoàn thiện"
 pre_push = true           # mặc định false; [repos."<kho>".guard] ghi đè
@@ -511,3 +515,57 @@ dữ liệu thô, `classify` chấm độ ưu tiên và rủi ro, `decide` chọ
 - Câu trả lời chỉ được hiển thị hoặc lưu, không bao giờ được thực thi. Tối đa
   8 KiB, quá 60 giây thì dừng.
 - Chưa nối vào autopilot: việc chấm điểm đề xuất trong hàng chờ duyệt để sau.
+
+## Tinh chỉnh từng agent và nhiều tài khoản Claude
+
+Mỗi thành viên có thể cố định hoặc để OFA tự chọn AI (`kind`), `model`,
+`effort`, `skills` và `profile` Claude cho hợp vai trò và việc được giao.
+Mỗi mục có ba trạng thái: **đặt tay** (giá trị cụ thể, luôn thắng), **để trống**
+(mặc định của agent) và **`auto`**. `mode = "auto"` coi mọi mục để trống là
+`auto`; `mode = "manual"` (mặc định) chỉ dùng những gì đã viết. Một thành viên
+không đặt gì thêm hoạt động đúng như trước.
+
+Tự chọn là heuristic theo từ khoá, không gọi model (`agent_pick.rs`):
+
+- **Mức công việc** từ tiêu đề, nhãn, vai trò và persona: có từ nặng (architect,
+  design, migration, refactor, security, performance...) là *nặng*; có từ nhẹ
+  (typo, docs, readme, rename, chore, lint...) là *nhẹ*; còn lại là *thường*.
+- **Model và effort** (chỉ Claude): nhẹ → `haiku`/`low`, thường →
+  `sonnet`/`medium`, nặng → `opus`/`high`. Vai trò chỉ review (có quyền review,
+  không dispatch) được tăng một bậc effort.
+- **AI**: AI đầu tiên cài trên máy chủ theo thứ tự khai báo; không có thì dùng AI
+  mặc định của dispatch.
+- **Skills**: skill cài trong `~/.claude/skills` có tên trùng một từ của việc,
+  hoặc mô tả trùng hai từ; tối đa 3. Prompt được thêm một dòng nêu các skill đó.
+- **Profile**: profile claude-swap bật còn nhiều hạn mức nhất (dùng 5 giờ thấp
+  nhất, rồi 7 ngày, rồi tên). Profile vừa giao cho agent khác trong 30 phút bị
+  xếp sau, để các agent dispatch cùng lúc rải ra nhiều tài khoản.
+
+### Profile Claude (claude-swap)
+
+[claude-swap](https://github.com/thangvofastboy/claude-swap) giữ nhiều tài khoản
+Claude thành profile trong `~/.config/claude-cli-profiles` và chạy Claude Code
+dưới một profile bằng thư mục `CLAUDE_CONFIG_DIR` riêng (`.sessions/<tên>`). OFA
+dùng đúng cơ chế đó cho từng agent, nên hai agent có thể cùng hoặc khác profile.
+
+- OFA chỉ đọc tên profile, danh sách `disabled` và bộ nhớ đệm hạn mức
+  (`.usage-cache.json`); **không bao giờ mở tệp profile**, vì đó là thông tin
+  đăng nhập.
+- Khi dispatch, OFA `export CLAUDE_CONFIG_DIR=<phiên của profile>` trong pane
+  rồi mới khởi động agent. Phiên chưa có đăng nhập được chuẩn bị bằng
+  `node swap.js run <tên> -- true`; tìm `swap.js` theo `CLAUDE_SWAP_JS`, hoặc
+  dưới `~/.claude/plugins` cạnh `.claude-plugin/plugin.json`.
+- Phiên đã có `.credentials.json` được dùng nguyên trạng, vì `run` của claude-swap
+  ghi đè đăng nhập bằng bản trong profile và sẽ thay token vừa được làm mới của
+  agent đang chạy bằng bản cũ. Token làm mới trong phiên chỉ được claude-swap
+  đồng bộ ngược khi một phiên `run` kết thúc; chạy `/profile repair <tên>` khi
+  không agent nào dùng profile đó.
+- Chỉ áp dụng cho agent Claude chạy trên **máy này**: host SSH, cloud và AI khác
+  bỏ qua `profile`, `effort`, `skills`.
+- Áp dụng cho dispatch của autopilot. Hộp thoại dispatch tay vẫn dùng đúng những
+  gì bạn chọn trong hộp thoại.
+
+Cài đặt ở Settings › Công ty › Thành viên (chế độ, effort, profile, skill; AI để
+`Auto`; model gõ `auto`) hoặc trong tệp công ty. Lệnh `ofa company show --json`
+liệt kê phần `tuning` của từng thành viên; mỗi dispatch ghi effort, profile và
+skill đã chọn vào timeline của run.
