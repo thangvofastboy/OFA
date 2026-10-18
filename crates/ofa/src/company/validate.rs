@@ -113,6 +113,23 @@ pub(crate) fn company(company: &Company) -> Result<(), Problem> {
             });
         }
     }
+    let mut edges = HashSet::new();
+    for handoff in &company.handoffs {
+        let bad = |reason: &'static str| Problem::BadHandoff {
+            from: handoff.from.clone(),
+            to: handoff.to.clone(),
+            reason,
+        };
+        if !members.contains(handoff.from.as_str()) || !members.contains(handoff.to.as_str()) {
+            return Err(bad("both must be members"));
+        }
+        if handoff.from == handoff.to {
+            return Err(bad("a member cannot hand off to itself"));
+        }
+        if !edges.insert((handoff.from.as_str(), handoff.to.as_str())) {
+            return Err(bad("it is listed twice"));
+        }
+    }
     let mut routines = HashSet::new();
     for routine in &company.routines {
         if !routines.insert(routine.name.as_str()) {

@@ -80,6 +80,20 @@ pub(crate) fn built_in(item: &Item) -> String {
     )
 }
 
+/// What a reviewer taking over `branch` is asked: read the work, report, and
+/// leave it unchanged. The issue's own text is fenced as untrusted data.
+pub(crate) fn compose_handoff(item: &Item, branch: &str, persona: Option<&Persona>) -> String {
+    let nonce = nonce();
+    let description = bounded(item.description.as_deref().unwrap_or(""), MAX_DESCRIPTION);
+    let prompt = format!(
+        "Review the work another agent did on branch {branch} for this issue. The branch is checked out here. Compare it with the base branch (git diff origin/HEAD...HEAD), read the changes, and run the project's tests if that is quick. Report what is correct, what is wrong or missing, and the changes you would ask for. Do not rewrite the work or commit.\n\nIdentifier: {}\nTitle: {}\nDescription: {}",
+        item.identifier,
+        fence(&item.title, &nonce),
+        fence(description, &nonce),
+    );
+    personas::with_role(persona, &prompt)
+}
+
 /// A marker an issue's author cannot predict, so their text cannot close
 /// the fence early.
 pub(crate) fn nonce() -> String {

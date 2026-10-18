@@ -23,6 +23,7 @@ pub(crate) const MAX_COMPANIES: usize = 64;
 const MAX_MEMBERS: usize = 256;
 const MAX_ROLES: usize = 64;
 const MAX_REPOS: usize = 128;
+const MAX_HANDOFFS: usize = 64;
 const MAX_ROUTINES: usize = 64;
 const MAX_GLOBS: usize = 32;
 pub(crate) const MAX_LABELS: usize = 16;
@@ -140,6 +141,19 @@ pub(crate) fn parse_document(slug: &str, document: &DocumentMut) -> Result<Compa
         company
             .agents
             .push(member(table, format!("agents[{index}]"))?);
+    }
+    for (index, table) in top
+        .tables("handoffs", MAX_HANDOFFS)?
+        .into_iter()
+        .enumerate()
+    {
+        let mut fields = Fields::new(table, format!("handoffs[{index}]"));
+        let handoff = Handoff {
+            from: fields.required("from")?,
+            to: fields.required("to")?,
+        };
+        fields.finish()?;
+        company.handoffs.push(handoff);
     }
     for (index, table) in top
         .tables("routines", MAX_ROUTINES)?

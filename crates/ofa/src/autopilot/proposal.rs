@@ -20,6 +20,15 @@ pub(crate) enum Step {
     },
     /// Run the repository's quality gates on run `run`.
     RunGates { repo: String, run: String },
+    /// Start `member`'s agent to review the work of run `run`, on its
+    /// `branch`, for `item`.
+    Handoff {
+        repo: String,
+        run: String,
+        item: String,
+        branch: String,
+        member: String,
+    },
     /// Mark run `run`'s work ready for review.
     MarkReady { repo: String, run: String },
     /// Merge pull request `number`, whose head is the run's `branch`, by
@@ -62,6 +71,9 @@ impl Proposal {
         match &self.step {
             Step::Dispatch { repo, item, .. } => format!("dispatch|{repo}|{item}"),
             Step::RunGates { repo, run } => format!("gates|{repo}|{run}"),
+            Step::Handoff {
+                repo, run, member, ..
+            } => format!("handoff|{repo}|{run}|{member}"),
             Step::MarkReady { repo, run } => format!("ready|{repo}|{run}"),
             Step::Merge { repo, run, .. } => format!("merge|{repo}|{run}"),
             Step::Routine { routine, due } => format!("routine|{routine}|{}", due.timestamp()),
@@ -73,6 +85,7 @@ impl Proposal {
         match self.step {
             Step::Dispatch { .. } => trk("Dispatch"),
             Step::RunGates { .. } => trk("Run gates"),
+            Step::Handoff { .. } => trk("Hand off to review"),
             Step::MarkReady { .. } => trk("Mark ready for review"),
             Step::Merge { .. } => trk("Merge"),
             Step::Routine { .. } => trk("Routine dispatch"),
@@ -83,6 +96,7 @@ impl Proposal {
     pub(crate) fn repo(&self) -> Option<&str> {
         match &self.step {
             Step::Dispatch { repo, .. }
+            | Step::Handoff { repo, .. }
             | Step::RunGates { repo, .. }
             | Step::MarkReady { repo, .. }
             | Step::Merge { repo, .. } => Some(repo),
@@ -92,7 +106,7 @@ impl Proposal {
 
     pub(crate) fn member(&self) -> Option<&str> {
         match &self.step {
-            Step::Dispatch { member, .. } => Some(member),
+            Step::Dispatch { member, .. } | Step::Handoff { member, .. } => Some(member),
             _ => None,
         }
     }
@@ -109,7 +123,7 @@ impl Proposal {
     /// needs the user: a routine only opens a dialog to confirm in.
     pub(crate) fn actions(&self) -> Option<&'static [Action]> {
         match self.step {
-            Step::Dispatch { .. } => Some(&[Action::Dispatch]),
+            Step::Dispatch { .. } | Step::Handoff { .. } => Some(&[Action::Dispatch]),
             Step::RunGates { .. } => {
                 Some(&[Action::RunChecks, Action::RunE2e, Action::RunCodeReview])
             }
@@ -121,6 +135,9 @@ impl Proposal {
 
     /// Whether it starts new agent work, which the hard budget pauses.
     pub(crate) fn dispatches(&self) -> bool {
-        matches!(self.step, Step::Dispatch { .. } | Step::Routine { .. })
+        matches!(
+            self.step,
+            Step::Dispatch { .. } | Step::Handoff { .. } | Step::Routine { .. }
+        )
     }
 }

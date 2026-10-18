@@ -24,6 +24,8 @@ pub(crate) struct Company {
     pub(crate) goal: Option<String>,
     /// Safeguards every repository has unless its rule overrides them.
     pub(crate) guard: super::guard::GuardTable,
+    /// Who takes over a run's work when its agent finishes.
+    pub(crate) handoffs: Vec<Handoff>,
     /// True only for the implicit company, which no file backs.
     pub(crate) implicit: bool,
     pub(crate) name: String,
@@ -36,6 +38,14 @@ pub(crate) struct Company {
     pub(crate) routines: Vec<Routine>,
     /// The file's stem, which names the company on the command line.
     pub(crate) slug: String,
+}
+
+/// An edge between two members: when `from`'s agent finishes a run, `to`
+/// is proposed to review its branch.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Handoff {
+    pub(crate) from: String,
+    pub(crate) to: String,
 }
 
 /// A repository the company works in, by checkout path or remote.

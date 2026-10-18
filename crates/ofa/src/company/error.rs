@@ -50,6 +50,12 @@ pub enum Problem {
     // keep-sorted start
     #[error("{field} is a negative or non-finite amount")]
     Amount { field: String },
+    #[error("Handoff {from:?} to {to:?}: {reason}")]
+    BadHandoff {
+        from: String,
+        to: String,
+        reason: &'static str,
+    },
     #[error("Member {member:?} is listed more than once")]
     DuplicateMember { member: String },
     #[error("Repository {repo:?} is listed more than once")]

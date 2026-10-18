@@ -37,8 +37,8 @@ pub(crate) use model::{
     Activity, Checkpoint, HerdrSession, Item, ItemKey, Owner, Provider, PullRequest, Run, RunState,
     SourceKey,
 };
-pub(crate) use naming::LiveBranch;
-pub(crate) use prompt::{fence_from, nonce};
+pub(crate) use naming::{LiveBranch, review_branch};
+pub(crate) use prompt::{compose_handoff, fence_from, nonce};
 #[cfg(all(test, unix))]
 pub(crate) use service::SourceStatus;
 pub(crate) use service::{Notice, Request, Service, Snapshot, SyncState, Timing};

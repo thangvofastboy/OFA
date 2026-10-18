@@ -49,7 +49,7 @@ pub(crate) use guard::pre_push;
 pub(crate) use load::{MAX_LABELS, directory, file, load_all, load_file};
 pub(crate) use model::Permissions;
 #[cfg(test)]
-pub(crate) use model::{BranchGlob, Budgets, DispatchTemplate, Role};
+pub(crate) use model::{BranchGlob, Budgets, DispatchTemplate, Handoff, Role};
 pub(crate) use model::{
     BudgetPeriod, CatchUp, Company, DEFAULT_SLUG, MAX_CONCURRENT, MAX_SNOOZE_MINUTES, Member,
     MergeMethod, PushScope, RepoRef, RepoRule, Routine, expand, is_path, level,

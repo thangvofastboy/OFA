@@ -39,7 +39,14 @@ pub(super) fn execute(
             item,
             member,
             persona,
-        } => dispatch(company, repo, item, member, persona.as_deref(), cx),
+        } => dispatch(company, repo, item, member, persona.as_deref(), None, cx),
+        Step::Handoff {
+            repo,
+            item,
+            branch,
+            member,
+            ..
+        } => dispatch(company, repo, item, member, None, Some(branch), cx),
         Step::MarkReady { repo, run } => mark_ready(company, repo, run, cx),
         Step::RunGates { run, .. } => run_gates(run, cx),
         Step::Merge {
@@ -111,6 +118,7 @@ fn dispatch(
     item: &str,
     member: &str,
     persona: Option<&str>,
+    handoff: Option<&str>,
     cx: &mut App,
 ) -> Result<Outcome, Error> {
     let snapshot = synced(repo, cx)?;
@@ -145,7 +153,7 @@ fn dispatch(
         .and_then(crate::personas::find)
         .map(|found| found.id)
         .or(who.persona);
-    let request = dispatch_request(
+    let mut request = dispatch_request(
         &snapshot,
         found,
         Assignment {
@@ -158,6 +166,15 @@ fn dispatch(
             home: home.as_deref(),
         },
     );
+    if let Some(branch) = handoff {
+        request.prompt = crate::orchestrator::compose_handoff(
+            found,
+            branch,
+            persona.and_then(crate::personas::find),
+        );
+        request.branch = crate::orchestrator::review_branch(found);
+        request.base = Some(branch.to_owned());
+    }
     let subject = snapshot.repo.as_ref().map(|info| Subject::Run {
         repo: info.repository.id(),
         run: item.to_owned(),

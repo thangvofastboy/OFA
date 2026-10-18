@@ -8,6 +8,7 @@ mod chart;
 mod editing;
 mod gates;
 mod guard;
+mod handoffs;
 mod levels;
 mod loading;
 mod routines;

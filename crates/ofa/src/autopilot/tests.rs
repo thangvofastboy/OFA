@@ -11,6 +11,7 @@ mod approve;
 mod auto;
 mod budget;
 mod dedupe;
+mod handoff;
 mod plan_cases;
 mod stop;
 
@@ -114,6 +115,7 @@ pub(super) fn run(id: &str, item: &Item, branch: &str) -> RunFacts {
         id: id.into(),
         item_key: item.key.canonical(),
         branch: Some(branch.into()),
+        member: None,
         owned: true,
         live: true,
         finished: false,

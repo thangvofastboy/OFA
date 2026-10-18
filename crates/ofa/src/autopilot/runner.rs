@@ -303,10 +303,10 @@ fn repo_facts(
                 .and_then(|session| agents.get(&session.pane_id).copied());
             let (live, finished) = activity(run.state, status);
             let owned = run.owner == Owner::HerdrGpui;
-            let review = owned
+            let meta = owned
                 .then(|| store.meta(Some(repo), &run.id).ok().flatten())
-                .flatten()
-                .map(|meta| meta.review);
+                .flatten();
+            let review = meta.as_ref().map(|meta| meta.review);
             let gates = if owned && finished && review == Some(ReviewState::Running) {
                 progress(store, repo, &run.id, &kinds)
             } else {
@@ -319,6 +319,7 @@ fn repo_facts(
                     .workspace
                     .as_ref()
                     .map(|workspace| workspace.branch.clone()),
+                member: meta.and_then(|meta| meta.meta.member_id),
                 owned,
                 live,
                 finished,

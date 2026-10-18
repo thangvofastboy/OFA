@@ -314,6 +314,28 @@ sang giờ mùa hè không chạy, phút lặp lại khi lùi giờ chỉ chạy
   biến môi trường của ô nên vai trò chống được nhầm lẫn của agent, không chống
   được kẻ tấn công cùng tài khoản máy.
 
+## Chuyển giao giữa các thành viên (handoff)
+
+Kiểu "đội" của openrig: một thành viên làm xong thì thành viên khác nhận phần
+tiếp theo. Khai báo cạnh trong file công ty:
+
+```toml
+[[handoffs]]
+from = "ada"   # người build
+to = "bob"     # người review (vai trò phải có quyền dispatch)
+```
+
+Khi run của OFA do `from` làm xong (agent rảnh, và các cổng chất lượng đã qua
+nếu có bật), autopilot **đề xuất** một bước "Chuyển sang review": khởi động
+agent của `to` trong một worktree mới tách từ nhánh của run, với lời nhắc đọc
+diff so với nhánh gốc, chạy test nếu nhanh, báo cái đúng, cái sai và thay đổi
+nên yêu cầu, **không viết lại hay commit**. Tiêu đề và mô tả issue được bọc như
+dữ liệu không đáng tin. Bước này là một `dispatch` nên đi qua `policy::authorize`,
+ma trận quyền, ngân sách cứng và hạn mức chạy song song như mọi dispatch; ở chế
+độ có giám sát nó nằm trong hàng đợi chờ bạn duyệt. Mỗi cạnh chỉ đề xuất một
+lần cho mỗi run, và không đề xuất nếu `to` đã có run trên cùng issue. Một
+đội khởi chạy cùng lúc nhiều thành viên trên một issue đã có sẵn ở fan-out.
+
 ## Cổng chất lượng cho task phần mềm
 
 Với công ty/dự án phát triển phần mềm, mỗi run có thể bật ba cổng chạy sau khi

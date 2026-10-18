@@ -10,6 +10,7 @@ fn brief(proposals: &[Proposal]) -> Vec<String> {
                 let number = item.rsplit(':').next().unwrap_or_default();
                 format!("dispatch #{number} {member}")
             }
+            Step::Handoff { run, member, .. } => format!("handoff {run} {member}"),
             Step::RunGates { run, .. } => format!("gates {run}"),
             Step::MarkReady { run, .. } => format!("ready {run}"),
             Step::Merge {
