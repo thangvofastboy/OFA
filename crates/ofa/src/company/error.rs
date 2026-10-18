@@ -50,6 +50,8 @@ pub enum Problem {
     // keep-sorted start
     #[error("{field} is a negative or non-finite amount")]
     Amount { field: String },
+    #[error("The assistant names model {model:?}, which is not a model name an agent accepts")]
+    InvalidAssistantModel { model: String },
     #[error("Member {member:?} is listed more than once")]
     DuplicateMember { member: String },
     #[error("Repository {repo:?} is listed more than once")]

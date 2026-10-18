@@ -3,6 +3,7 @@
 //! CLI already drives workspaces, tabs, panes, agents, and notifications;
 //! these cover what only this client knows or draws.
 mod app;
+mod assist;
 mod autopilot;
 mod browser;
 mod company;
@@ -20,6 +21,7 @@ use super::CliError;
 pub(crate) use super::args::Args;
 pub use crate::control::{Cursor, EventKind, FontSize, Script, Size, Sound, Switch};
 pub use app::{AppCommand, UiCommand, WindowCommand};
+pub use assist::AssistCommand;
 pub use autopilot::AutopilotCommand;
 pub use browser::{BrowserCommand, Placement};
 pub use company::{CompanyCommand, OrgCommand};
@@ -106,6 +108,8 @@ pub enum ControlCommand {
     Company(CompanyCommand),
     Org(OrgCommand),
     Routine(RoutineCommand),
+    /// Ask the company's helper model to prepare data, answered here.
+    Assist(AssistCommand),
     Autopilot(AutopilotCommand),
     Pr(PrCommand),
     Host(HostCommand),
@@ -233,6 +237,10 @@ pub const FAMILIES: &[(&str, &str)] = &[
     (
         "routine",
         "Scheduled routines: list them, or open one's dispatch dialog",
+    ),
+    (
+        "assist",
+        "Ask the company's helper model to condense, classify, decide, or summarize",
     ),
     (
         "autopilot",
@@ -413,6 +421,7 @@ fn command(family: &'static str, args: &mut Args) -> Result<ControlCommand, CliE
         "company" => ControlCommand::Company(company::company(args)?),
         "org" => ControlCommand::Org(company::org(args)?),
         "routine" => ControlCommand::Routine(routine::routine(args)?),
+        "assist" => ControlCommand::Assist(assist::assist(args)?),
         "autopilot" => ControlCommand::Autopilot(autopilot::autopilot(args)?),
         "pr" => ControlCommand::Pr(hosts::pr(args)?),
         "host" => ControlCommand::Host(hosts::host(args)?),

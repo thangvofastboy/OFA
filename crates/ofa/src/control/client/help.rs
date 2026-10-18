@@ -118,6 +118,9 @@ fn family(name: &str) -> &'static str {
         "routine" => {
             "ofa routine [list] [--company SLUG]\n    The scheduled routines of the chosen company, or of SLUG: schedule\n    (minute hour day-of-month month day-of-week, local time), whether it\n    is on, when it runs next, and when it last came due. Runs here;\n    OFA need not run. Exits 4 when the company has no routines.\nofa routine run NAME [--company SLUG]\n    Open the routine's dispatch dialog in OFA, filled in from the\n    routine, in the workspace of its repository (else the caller's). The\n    user confirms the dispatch there; nothing starts on its own."
         }
+        "assist" => {
+            "ofa assist condense|classify|decide|summarize [--company SLUG]\n    Ask the chosen company's helper model (Haiku unless its [assistant]\n    table names another) to prepare the text on standard input for you:\n    condense raw output down to what matters, classify its priority and\n    risk, decide among listed candidates, or summarize a run or gate\n    result. Terminal escapes are stripped and secrets masked before the\n    text leaves this machine, and the model gets no tools. Off unless the\n    company file sets `enabled = true` under [assistant]. Runs here, through\n    your own `claude` command; OFA need not run."
+        }
         "autopilot" => {
             "ofa autopilot [status]\n    The chosen company's autopilot mode (off, supervised, or auto), how many\n    proposals wait for approval, and its last plan. Runs here; OFA\n    need not run.\nofa autopilot queue\n    The proposals waiting for approval, each with its reason, member,\n    repository, and issue. Runs here. Exits 4 when none waits. Approving\n    or rejecting happens only in OFA's Autopilot window.\nofa autopilot stop\n    Emergency stop: turn every company's autopilot off in the running\n    OFA at once and clear the waiting proposals."
         }

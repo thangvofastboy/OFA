@@ -14,6 +14,8 @@ pub(crate) const DEFAULT_SLUG: &str = "default";
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct Company {
     pub(crate) agents: Vec<Member>,
+    /// The helper model that filters and classifies for the main agent.
+    pub(crate) assistant: super::assistant::AssistantPolicy,
     pub(crate) autopilot: AutopilotPolicy,
     pub(crate) budgets: Budgets,
     /// The quality gates every repository has unless its rule overrides them.

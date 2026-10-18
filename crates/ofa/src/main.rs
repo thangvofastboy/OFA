@@ -9,6 +9,7 @@ mod app;
 #[cfg(any(target_os = "macos", test))]
 mod app_badge;
 mod app_icon;
+mod assist;
 mod autopilot;
 mod avatars;
 mod backdrop;

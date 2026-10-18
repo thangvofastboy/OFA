@@ -10,6 +10,7 @@
 //! `autopilot` plans from the `[autopilot]` policy.
 
 mod active;
+mod assistant;
 mod budget;
 mod edit;
 mod error;
@@ -28,6 +29,8 @@ mod validate;
 mod tests;
 
 pub(crate) use active::{Companies, active, all, read_choice, skipped, state_path, write_choice};
+#[cfg(test)]
+pub(crate) use assistant::AssistantPolicy;
 #[cfg(test)]
 pub(crate) use budget::period_start;
 pub(crate) use budget::{BudgetState, current_period_start, state as budget_state};

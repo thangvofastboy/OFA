@@ -23,6 +23,8 @@ pub enum Error {
         source: io::Error,
     },
     #[error(transparent)]
+    Assist(#[from] crate::assist::Error),
+    #[error(transparent)]
     Backdrop(#[from] crate::backdrop::Error),
     #[cfg(feature = "boat")]
     #[error(transparent)]

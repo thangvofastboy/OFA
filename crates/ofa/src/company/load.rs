@@ -104,6 +104,9 @@ pub(crate) fn parse_document(slug: &str, document: &DocumentMut) -> Result<Compa
     if let Some(table) = top.table("budgets")? {
         company.budgets = budgets(table)?;
     }
+    if let Some(table) = top.table("assistant")? {
+        company.assistant = super::assistant::parse(table)?;
+    }
     if let Some(table) = top.table("autopilot")? {
         company.autopilot = autopilot(table)?;
     }

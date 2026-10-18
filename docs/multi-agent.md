@@ -135,6 +135,10 @@ host = "builder"          # ID hoặc nhãn host
 [guard]                   # giai đoạn 9, xem "Hoàn thiện"
 pre_push = true           # mặc định false; [repos."<kho>".guard] ghi đè
 
+[assistant]               # model phụ lọc/phân loại/tóm tắt cho model chính
+enabled = false           # mặc định tắt: dữ liệu gửi tới nhà cung cấp model
+model = "haiku"           # mặc định haiku
+
 [autopilot]               # chính sách của autopilot có giám sát
 max_concurrent = 2        # 0–32; chỉ đề xuất dispatch khi ít agent hơn
 allow_merge = false       # đề xuất merge run đã Approved
@@ -489,3 +493,21 @@ chối rõ ràng: "Quality gates on another host are not supported yet".
 | 7 | Autopilot 24/7 | L |
 | 8 | Cổng chất lượng: e2e (tester-army/e2e) và review code (open-code-review), vòng sửa lỗi tự động | L |
 | 9 | Hoàn thiện: chi phí trên máy từ xa (SSH), pre-push hook tuỳ chọn; còn lại: cổng trên host từ xa, WSL/cloud, hook trên host từ xa | S–M |
+
+## Model phụ (assistant)
+
+Một model nhỏ (mặc định Haiku) làm việc nhẹ cho model chính: `condense` rút gọn
+dữ liệu thô, `classify` chấm độ ưu tiên và rủi ro, `decide` chọn trong danh sách
+ứng viên, `summarize` tóm tắt kết quả run/gate. Agent trong pane gọi
+`ofa assist TASK` với văn bản trên stdin (`docs/cli.md`).
+
+- **Tắt mặc định, bật theo từng công ty** (`[assistant] enabled = true`), vì dữ
+  liệu rời máy tới nhà cung cấp model. Chạy qua lệnh `claude` của chính bạn, nên
+  OFA không giữ API key và không thêm HTTP client.
+- Trước khi gửi: bỏ escape terminal và ký tự điều khiển, che các dạng bí mật
+  quen thuộc (token GitHub/GitLab/Slack/AWS, `password=`, `Bearer ...`), cắt còn
+  tối đa 48 KiB (giữ phần cuối). Model không có công cụ nào, chạy ở thư mục tạm,
+  không lưu phiên; đầu vào được đánh dấu là dữ liệu không tin cậy.
+- Câu trả lời chỉ được hiển thị hoặc lưu, không bao giờ được thực thi. Tối đa
+  8 KiB, quá 60 giây thì dừng.
+- Chưa nối vào autopilot: việc chấm điểm đề xuất trong hàng chờ duyệt để sau.

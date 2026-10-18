@@ -1,6 +1,7 @@
 use super::*;
 use control::BrowserCommand;
 
+mod assist_commands;
 mod autopilot_commands;
 mod company_commands;
 mod control_commands;
