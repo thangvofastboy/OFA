@@ -126,6 +126,8 @@ pub(crate) struct Context<'a> {
     pub(crate) blockers: Vec<Related<'a>>,
     /// Written by the user for the repository, not by an issue's author.
     pub(crate) repo_goal: Option<&'a str>,
+    /// What earlier agent runs recorded about the repository.
+    pub(crate) lessons: Vec<String>,
 }
 
 /// A parent or blocker: the synced item when listed, else only the
@@ -153,12 +155,14 @@ impl<'a> Context<'a> {
             parent: item.parent_id.as_deref().map(find),
             blockers: item.blocked_by.iter().map(|id| find(id)).collect(),
             repo_goal: None,
+            lessons: Vec::new(),
         }
     }
 
     pub(crate) fn is_empty(&self) -> bool {
         self.parent.is_none()
             && self.blockers.is_empty()
+            && self.lessons.is_empty()
             && self.repo_goal.is_none_or(|goal| goal.trim().is_empty())
     }
 }
@@ -201,6 +205,23 @@ pub(crate) fn context(context: &Context<'_>) -> Option<String> {
         parts.push(format!(
             "Repository goal (set by the user): {}",
             bounded(goal.trim(), MAX_EXTRA)
+        ));
+    }
+    if !context.lessons.is_empty() {
+        let list = context
+            .lessons
+            .iter()
+            .map(|lesson| format!("- {lesson}"))
+            .collect::<Vec<_>>()
+            .join("\n");
+        parts.push(format!(
+            "Lessons from earlier runs here: {}",
+            fence_from(
+                "earlier agent runs",
+                "advice that may be out of date",
+                &list,
+                &nonce
+            )
         ));
     }
     if let Some(parent) = context.parent {

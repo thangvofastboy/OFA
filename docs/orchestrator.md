@@ -144,3 +144,23 @@ commands in Claude Code once on: `/redteam` attacks a plan as a critic, a rival
 and a skeptic, `/premortem` assumes the project failed in six months and works
 back to the causes, and `/tripwire` finds the single most fragile point and a
 signal that trips early. `ofa skills` does the same from a terminal.
+
+## Lessons and the docs outline
+
+Agents start every run knowing nothing. Two small features carry what is
+worth keeping across runs without spending many tokens.
+
+`ofa lessons add TEXT` records one line (at most 240 characters) about the
+repository the command runs in. Recording the same lesson again raises its
+confidence from 50% toward 90%. Each new dispatch carries the lessons at 50%
+or more, at most eight and 1,500 characters, after the issue and its context,
+fenced as untrusted advice: any agent can write a lesson, so none can give
+orders. `ofa lessons` lists them and `ofa lessons forget NUMBER|--all` drops
+them. They are kept per repository in OFA's state folder, never in the
+repository, and never sent anywhere.
+
+`ofa docs outline` prints the headings of the repository's Markdown with a
+rough token size for each, and `ofa docs section FILE TITLE` prints one
+section, so an agent reads the table of contents first and then only what it
+needs. Nothing is indexed or stored, no model is called, and paths cannot
+leave the repository.

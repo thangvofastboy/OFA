@@ -7,9 +7,11 @@ mod assist;
 mod autopilot;
 mod browser;
 mod company;
+mod docs;
 mod gate;
 mod guard;
 mod hosts;
+mod lessons;
 mod persona;
 mod remote;
 mod review;
@@ -27,9 +29,11 @@ pub use assist::AssistCommand;
 pub use autopilot::AutopilotCommand;
 pub use browser::{BrowserCommand, Placement};
 pub use company::{CompanyCommand, OrgCommand};
+pub use docs::DocsCommand;
 pub use gate::GateCommand;
 pub use guard::GuardCommand;
 pub use hosts::{CloudCommand, HostCommand, PortsCommand, PrCommand};
+pub use lessons::{LessonPick, LessonsCommand};
 pub use persona::PersonaCommand;
 pub use remote::RemoteCommand;
 #[cfg(test)]
@@ -163,6 +167,8 @@ pub enum ControlCommand {
     },
     Integrations(IntegrationsCommand),
     Skills(SkillsCommand),
+    Lessons(LessonsCommand),
+    Docs(DocsCommand),
 }
 
 /// The words that start a control command, with a one-line summary each,
@@ -286,6 +292,14 @@ pub const FAMILIES: &[(&str, &str)] = &[
     ("update", "Check for an app update; never installs"),
     ("diagnostics", "Write a redacted bundle for a bug report"),
     ("integrations", "Agent integrations and the agent skill"),
+    (
+        "docs",
+        "Outline the repository's Markdown, or print one section",
+    ),
+    (
+        "lessons",
+        "What earlier runs learned about this repository: list, add, forget",
+    ),
     (
         "skills",
         "Bundled skills: list, turn on or off by skill or category",
@@ -519,6 +533,8 @@ fn command(family: &'static str, args: &mut Args) -> Result<ControlCommand, CliE
             }
         }
         "integrations" => ControlCommand::Integrations(settings::integrations(args)?),
+        "docs" => ControlCommand::Docs(docs::docs(args)?),
+        "lessons" => ControlCommand::Lessons(lessons::lessons(args)?),
         "skills" => ControlCommand::Skills(skills::skills(args)?),
         _ => return Err(CliError::UnknownOption(family.into())),
     })

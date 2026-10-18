@@ -2,10 +2,7 @@
 pub use crate::updater::UpdateError;
 use daemon::daemon_error_message;
 pub use github::{GitHubAccountsError, GitHubJsonError};
-use std::{
-    io,
-    path::{Path, PathBuf},
-};
+use std::{io, path::PathBuf};
 pub use theme::ThemeParseError;
 
 #[cfg(any(target_os = "macos", windows))]
@@ -221,6 +218,8 @@ pub enum Error {
     DispatchBusy,
     #[error("{0} cannot be reached by script. Choose another host.")]
     DispatchHostUnavailable(String),
+    #[error(transparent)]
+    DocOutline(#[from] crate::doc_outline::Error),
     #[error("keybindings: {keystroke:?} is bound to both {first} and {second}")]
     DuplicateKeystroke {
         keystroke: String,
@@ -507,6 +506,8 @@ pub enum Error {
     },
     #[error(transparent)]
     Ledger(#[from] crate::ledger::Error),
+    #[error(transparent)]
+    Lessons(#[from] crate::lessons::Error),
     #[error("File not found: {}", path.display())]
     LinkedFileMissing { path: PathBuf },
     #[error("This link names a file on another computer, {host}. It is not opened from here.")]
@@ -978,18 +979,10 @@ pub enum Error {
     // keep-sorted end
 }
 
-impl Error {
-    pub(crate) fn at_path(self, path: &Path) -> Self {
-        Self::Path {
-            path: path.to_owned(),
-            source: Box::new(self),
-        }
-    }
-}
-
 mod config;
 mod daemon;
 mod github;
+mod path;
 mod theme;
 
 #[cfg(test)]

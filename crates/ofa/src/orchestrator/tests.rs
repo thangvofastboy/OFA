@@ -13,6 +13,7 @@ mod keys;
 mod location;
 mod naming;
 mod prompt;
+mod prompt_lessons;
 mod prompt_persona;
 mod repo;
 mod retry;

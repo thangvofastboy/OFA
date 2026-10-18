@@ -431,6 +431,8 @@ pub(crate) fn run(invocation: Invocation) -> ExitCode {
         ControlCommand::Diagnostics { output } => local::diagnostics(&output),
         ControlCommand::Integrations(command) => settings::integrations(command, &context),
         ControlCommand::Skills(command) => local::skills(command),
+        ControlCommand::Lessons(command) => local::lessons(command),
+        ControlCommand::Docs(command) => local::docs(command),
     };
     finish(result, context.json)
 }

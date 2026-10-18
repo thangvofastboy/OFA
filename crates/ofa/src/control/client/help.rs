@@ -188,6 +188,12 @@ fn family(name: &str) -> &'static str {
         "integrations" => {
             "ofa integrations [list]\n    The agent integrations Herdr offers the window's host. Install them\n    from OFA's integrations settings.\nofa integrations install-skill\n    Install or update the agent skill for Claude Code and other agents.\n    Runs here; OFA need not run."
         }
+        "docs" => {
+            "ofa docs [outline] [FILE...] [--repo PATH]\n    The headings of the repository's Markdown files (all, or the FILEs), each\n    with a rough token size, so you read the outline before the text.\nofa docs section FILE TITLE\n    Print one section (at most 16 KiB) of a Markdown file in the repository.\n    Runs here; OFA need not run."
+        }
+        "lessons" => {
+            "ofa lessons [list] [--repo PATH]\n    What earlier runs learned about this repository, most confident first.\nofa lessons add TEXT\n    Record one short lesson (one line, at most 240 characters); recording it\n    again raises its confidence. Confident lessons go into new dispatches.\nofa lessons forget NUMBER|--all\n    Drop a lesson by its number in `list`, or all. Runs here; OFA need not run."
+        }
         "skills" => {
             "ofa skills [list]\n    The bundled skills with their category and whether each is on.\nofa skills enable|disable SKILL\nofa skills enable|disable --category ID\n    Install or remove a skill, or every skill of a category, under the\n    agent folders. Nothing is on until chosen. Runs here; OFA need not run."
         }
