@@ -222,6 +222,19 @@ export PATH
         Ok(output)
     }
 
+    /// [`Host::capture`] within the caller's own output and idle bounds,
+    /// for periodic work that must stay smaller than a query.
+    pub(crate) fn capture_bounded(
+        &self,
+        body: &str,
+        limits: ScriptLimits,
+        cancelled: &AtomicBool,
+    ) -> herdr_client::Result<Vec<u8>> {
+        let mut output = Vec::new();
+        self.stream(body, &[][..], &mut output, limits, cancelled)?;
+        Ok(output)
+    }
+
     /// The script line running `herdr_cli` with `args`, each quoted.
     pub(crate) fn herdr_line(args: &[&str]) -> String {
         let command = args

@@ -35,6 +35,7 @@ fn ledger(dir: &Path) -> std::path::PathBuf {
                 at,
                 model: "opus".into(),
                 cwd: None,
+                host: None,
                 repo: Some(repo),
                 run: Some(run.into()),
                 tokens: Tokens::default(),

@@ -70,6 +70,7 @@ mod git;
 mod github;
 mod group_menu;
 mod group_terminals;
+mod guard;
 mod herdr_settings;
 mod i18n;
 mod icon_font_notice;

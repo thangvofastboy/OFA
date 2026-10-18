@@ -1,7 +1,7 @@
 //! Deciding and recording: every denial joins the run's timeline as a
 //! `denied` entry with its reason, and a user who goes on past the hard
 //! budget leaves a `budget_warn` entry.
-use super::{Actor, Context, Denied, Grant, Intent, authorize};
+use super::{Actor, Context, Denied, Grant, Intent, authorize, authorize_push};
 use crate::ledger::{self, NewEntry, ReviewState, Store, Subject, TimelineKind};
 use std::path::{Path, PathBuf};
 use uuid::Uuid;
@@ -36,6 +36,30 @@ pub(crate) fn check_with(
     };
     let payload = serde_json::json!({ "intent": intent.key(), "reason": reason });
     record(subject, NewEntry::now(kind, &actor.name(), payload));
+    outcome
+}
+
+/// [`authorize_push`] for the pre-push hook, handing a denial to `record`
+/// for the context's subject.
+pub(crate) fn check_push_with(
+    context: &Context,
+    member: Option<&str>,
+    record: impl FnOnce(Subject, NewEntry),
+) -> Result<Grant, Denied> {
+    let outcome = authorize_push(context, member);
+    if let (Err(denied), Some(subject)) = (&outcome, context.subject.clone()) {
+        let actor = member.map_or(Actor::User, |member| Actor::Member(member.to_owned()));
+        let payload = serde_json::json!({
+            "intent": Intent::PushBranch.key(),
+            "reason": denied.to_string(),
+            "branch": context.branch,
+            "via": "pre-push hook",
+        });
+        record(
+            subject,
+            NewEntry::now(TimelineKind::Denied, &actor.name(), payload),
+        );
+    }
     outcome
 }
 

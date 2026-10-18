@@ -373,6 +373,8 @@ pub enum Error {
     GitPullRequestTitle,
     #[error("Git worker stopped. Retry the operation.")]
     GitWorker,
+    #[error(transparent)]
+    Guard(#[from] crate::guard::Error),
     #[error("Oversized GIF, WebP, and animated PNG images cannot be resized safely.")]
     ImageAnimationResize,
     #[error("Could not decode the oversized image.")]

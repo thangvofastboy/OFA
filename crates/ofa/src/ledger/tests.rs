@@ -3,6 +3,7 @@ use super::*;
 mod autopilot;
 mod cost;
 mod handle;
+mod hosts;
 mod migrate;
 mod review;
 mod routine_fires;

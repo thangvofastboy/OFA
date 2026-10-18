@@ -20,6 +20,7 @@ fn ledger(dir: &Path) -> std::path::PathBuf {
         at: Utc::now() - chrono::Duration::days(days),
         model: model.into(),
         cwd: None,
+        host: None,
         repo: Some(repo()),
         run: run.map(str::to_owned),
         tokens: Tokens {

@@ -109,10 +109,6 @@ pub(crate) enum Intent {
         expect(dead_code, reason = "agent pull requests arrive in a later phase")
     )]
     OpenPr,
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "agent pushes arrive in a later phase")
-    )]
     PushBranch,
     Review(Verdict),
     RunCodeReview,

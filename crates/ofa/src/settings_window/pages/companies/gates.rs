@@ -100,12 +100,41 @@ impl CompaniesPage {
                 self.gate_text(&repo, GateField::PinnedVersion, tr("e2e version"), &gates, cx)
                     .description(tr("The version the setup instructions install.")),
             )
+            .child(self.pre_push_switch(company, &repo, company::pre_push(company, rule), cx))
             .child(self.mode_row(company, &repo, gates.review_mode, cx))
             .child(
                 self.gate_text(&repo, GateField::ReviewEnv, tr("Review keys"), &gates, cx)
                     .description(tr(
                         "Names of environment variables passed to ocr; the values come from your environment.",
                     )),
+            )
+    }
+
+    /// The managed pre-push hook, `[guard] pre_push`, for the same scope.
+    fn pre_push_switch(
+        &self,
+        company: &Company,
+        repo: &Option<String>,
+        on: bool,
+        cx: &mut Context<Self>,
+    ) -> ui::Row {
+        let slug = company.slug.clone();
+        let repo = repo.clone();
+        let id = "companies-guard-pre-push";
+        ui::row(&self.theme, id, tr("Pre-push guard"))
+            .description(tr(
+                "Installs a hook in each agent run's worktree on this machine that refuses pushes to protected branches unless the member's role may push any branch. An agent can skip a hook with --no-verify, so keep GitHub branch protection on.",
+            ))
+            .control(
+                ui::toggle(&self.theme, format!("{id}-toggle"), on, true).on_click(cx.listener(
+                    move |this, _, _, cx| {
+                        let edit = Edit::PrePush {
+                            repo: repo.clone(),
+                            on: Some(!on),
+                        };
+                        this.submit(&slug, edit, cx);
+                    },
+                )),
             )
     }
 

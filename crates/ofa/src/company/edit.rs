@@ -16,6 +16,7 @@ use toml_edit::{ArrayOfTables, DocumentMut, Item, Table, TableLike, value};
 
 mod autopilot;
 mod gates;
+mod guard;
 
 pub(crate) use autopilot::AutopilotField;
 pub(crate) use gates::GateField;
@@ -56,6 +57,12 @@ pub(crate) enum Edit {
     },
     GithubAccount(Option<String>),
     Goal(Option<String>),
+    /// The managed pre-push hook of the company, or of `repo`'s rule;
+    /// `None` removes the setting so it falls through.
+    PrePush {
+        repo: Option<String>,
+        on: Option<bool>,
+    },
     Member {
         id: String,
         field: MemberField,
@@ -337,6 +344,7 @@ pub(crate) fn apply(document: &mut DocumentMut, edit: &Edit) -> Result<(), Misfi
         Edit::Autopilot { field, value } => {
             autopilot::apply(root, *field, value.as_deref())?;
         }
+        Edit::PrePush { repo, on } => guard::apply(root, repo.as_deref(), *on)?,
     }
     Ok(())
 }

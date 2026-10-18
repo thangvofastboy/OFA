@@ -20,10 +20,10 @@ mod record;
 #[allow(clippy::unwrap_used)]
 mod tests;
 
-pub(crate) use authorize::authorize;
+pub(crate) use authorize::{authorize, authorize_push};
 pub use error::Denied;
 pub(crate) use glob::glob_matches;
 pub(crate) use model::{Actor, Context, Grant, Intent, Verdict, Warning, main_checkout};
 #[cfg(test)]
 pub(crate) use record::read_review;
-pub(crate) use record::{Gate, check, check_with};
+pub(crate) use record::{Gate, check, check_push_with, check_with};

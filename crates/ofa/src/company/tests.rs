@@ -6,6 +6,7 @@ mod budget_period;
 mod chart;
 mod editing;
 mod gates;
+mod guard;
 mod levels;
 mod loading;
 mod routines;

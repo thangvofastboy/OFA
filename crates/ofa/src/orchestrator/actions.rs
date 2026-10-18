@@ -163,17 +163,31 @@ pub(crate) fn perform(
     match action {
         Action::Dispatch(request) => {
             let run = dispatch(site, request, cancelled)?;
+            let (host, worktree) = checkout(site, request, &run);
+            let member = grant
+                .actor()
+                .member()
+                .map(str::to_owned)
+                .or_else(|| request.member.clone());
+            if host.is_none()
+                && let Some(worktree) = &worktree
+            {
+                let guarded = crate::guard::RunRef {
+                    company: Some(grant.company().to_owned()),
+                    member: member.clone(),
+                    repo: site.ledger.as_ref().map(RepoLedger::repo),
+                    run: run.id.clone(),
+                };
+                crate::guard::install_for_dispatch(&guarded, std::path::Path::new(worktree));
+            }
             if let Some(ledger) = &site.ledger {
                 let meta = RunMeta {
                     branch: Some(request.branch.clone()),
                     company: Some(grant.company().to_owned()),
-                    member_id: grant
-                        .actor()
-                        .member()
-                        .map(str::to_owned)
-                        .or_else(|| request.member.clone()),
+                    host,
+                    member_id: member,
                     persona: request.persona.clone(),
-                    worktree: local_worktree(site, request, &run),
+                    worktree,
                     routine: request.routine.clone(),
                 };
                 let run = run.id;
@@ -252,20 +266,33 @@ pub(crate) fn perform(
     Ok(action.done())
 }
 
-/// Where `run`'s checkout is on this machine, as its agent's working
-/// directory names it, for attributing transcript costs; `None` for a run
-/// on another host.
-fn local_worktree(site: &Site, request: &DispatchRequest, run: &Run) -> Option<String> {
+/// The SSH destination `run`'s agent works on (`None` for this machine)
+/// and its checkout there, as its agent's working directory names it, for
+/// attributing transcript costs. A cloud machine's checkout is not
+/// recorded: no transcript scan reaches it.
+fn checkout(site: &Site, request: &DispatchRequest, run: &Run) -> (Option<String>, Option<String>) {
     let target = request
         .elsewhere
         .as_ref()
         .map_or(&site.target, |elsewhere| &elsewhere.target);
-    if !matches!(target, ConnectTarget::Local | ConnectTarget::Session { .. }) {
-        return None;
+    let Some(path) = run
+        .workspace
+        .as_ref()
+        .and_then(|workspace| workspace.path.as_ref())
+    else {
+        return (None, None);
+    };
+    match target {
+        ConnectTarget::Local | ConnectTarget::Session { .. } => {
+            let path = std::fs::canonicalize(path).unwrap_or_else(|_| path.clone());
+            (None, Some(path.to_string_lossy().into_owned()))
+        }
+        ConnectTarget::Ssh { target, .. } => (
+            Some(target.clone()),
+            Some(path.to_string_lossy().into_owned()),
+        ),
+        _ => (None, None),
     }
-    let path = run.workspace.as_ref()?.path.as_ref()?;
-    let path = std::fs::canonicalize(path).unwrap_or_else(|_| path.clone());
-    Some(path.to_string_lossy().into_owned())
 }
 
 /// Records what `actor` did to `run` in the timeline, when one is kept.

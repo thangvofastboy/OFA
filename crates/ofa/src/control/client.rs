@@ -381,6 +381,7 @@ pub(crate) fn run(invocation: Invocation) -> ExitCode {
             crate::control::protocol::work::WorkOp::Gate { run, gate },
         ),
         ControlCommand::Budget => local::budget(),
+        ControlCommand::Guard(command) => local::guard(command),
         ControlCommand::Cost { run, repo, since } => {
             local::cost(run.as_deref(), repo.as_deref(), since)
         }

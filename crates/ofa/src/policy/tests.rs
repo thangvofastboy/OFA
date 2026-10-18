@@ -8,6 +8,7 @@ use std::{path::PathBuf, sync::Arc};
 mod checks;
 mod glob;
 mod order;
+mod push;
 mod record;
 
 /// A company working in `/src/shop`, whose `main` and `release/*` are

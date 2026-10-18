@@ -162,15 +162,37 @@ impl HerdrWindow {
                         .children(account.plan.map(|plan| div().text_size(small).child(plan))),
                 ),
         );
-        // Spend is read from this machine's transcripts, so it is shown
-        // only while the window looks at this machine.
-        let local = self
+        // Spend is read from each machine's own transcripts: this
+        // machine's while the window looks at it, and an SSH host's, read
+        // there for the runs dispatched to it, while it looks at that host.
+        let host = self
             .endpoints
             .get(self.selected_endpoint)
-            .is_some_and(|endpoint| {
-                crate::ledger::host_of(&endpoint.connection.target) == Some(super::Host::Local)
-            });
-        if let Some(spend) = crate::cost::spend().filter(|_| local) {
+            .and_then(|endpoint| crate::ledger::host_of(&endpoint.connection.target));
+        let usd = |spend: crate::cost::Spend| {
+            (
+                crate::cost::usd(spend.today.cost_micro_usd),
+                crate::cost::usd(spend.month.cost_micro_usd),
+            )
+        };
+        let text = match &host {
+            Some(super::Host::Local) => crate::cost::spend().map(usd).map(|(today, month)| {
+                trf(
+                    "Spend (est., this machine): {} today · {} this month",
+                    &[&today, &month],
+                )
+            }),
+            Some(super::Host::Ssh(destination)) => crate::cost::remote_spend(destination)
+                .map(usd)
+                .map(|(today, month)| {
+                    trf(
+                        "Spend (est., remote {}): {} today · {} this month",
+                        &[destination, &today, &month],
+                    )
+                }),
+            _ => None,
+        };
+        if let Some(text) = text {
             view = view.child(
                 div()
                     .debug_selector(|| "usage-spend".into())
@@ -179,13 +201,7 @@ impl HerdrWindow {
                     .truncate()
                     .text_size(small)
                     .text_color(rgb(theme.muted))
-                    .child(trf(
-                        "Spend (est., this machine): {} today · {} this month",
-                        &[
-                            &crate::cost::usd(spend.today.cost_micro_usd),
-                            &crate::cost::usd(spend.month.cost_micro_usd),
-                        ],
-                    )),
+                    .child(text),
             );
         }
         // A sign-in waiting on Keychain access is explained below instead.

@@ -27,6 +27,9 @@ pub(super) struct Timeline {
     entries: Vec<Entry>,
     /// What the run's agents spent, as the cost scanner last recorded it.
     cost: Option<CostTotals>,
+    /// The SSH host the run's agent works on, whose transcripts its cost
+    /// was read from; `None` for this machine.
+    host: Option<String>,
     /// The run's review state, for the review bar; `None` while unknown.
     pub(super) review: Option<ReviewState>,
     error: Option<String>,
@@ -84,6 +87,7 @@ impl OrchestratorView {
         let reading = ledger.timeline(query, cx);
         let costing = ledger.cost(
             CostFilter {
+                host: None,
                 repo: Some(repo),
                 run: Some(run.clone()),
                 since: None,
@@ -102,7 +106,9 @@ impl OrchestratorView {
                 // A cost that cannot be read leaves the chip out; the
                 // timeline's own error says what is wrong with the ledger.
                 timeline.cost = cost.ok().filter(|cost| cost.samples > 0);
-                timeline.review = meta.ok().flatten().map(|meta| meta.review);
+                let meta = meta.ok().flatten();
+                timeline.host = meta.as_ref().and_then(|meta| meta.meta.host.clone());
+                timeline.review = meta.map(|meta| meta.review);
                 match result {
                     Ok(entries) => {
                         timeline.entries = entries;
@@ -170,13 +176,23 @@ impl OrchestratorView {
                             .bg(rgb(theme.active))
                             .text_size(look.small())
                             .text_color(rgb(theme.foreground))
-                            .child(trf(
-                                "{} est. · {} tokens",
-                                &[
-                                    &crate::cost::usd(cost.cost_micro_usd),
-                                    &crate::cost::tokens(cost.tokens.total()),
-                                ],
-                            ))
+                            .child(match &timeline.host {
+                                None => trf(
+                                    "{} est. · {} tokens",
+                                    &[
+                                        &crate::cost::usd(cost.cost_micro_usd),
+                                        &crate::cost::tokens(cost.tokens.total()),
+                                    ],
+                                ),
+                                Some(host) => trf(
+                                    "{} est. · {} tokens · remote {}",
+                                    &[
+                                        &crate::cost::usd(cost.cost_micro_usd),
+                                        &crate::cost::tokens(cost.tokens.total()),
+                                        host,
+                                    ],
+                                ),
+                            })
                     })),
             )
             .when(dropped > 0, |el| {

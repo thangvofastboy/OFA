@@ -8,6 +8,7 @@ fn sample(key: &str, run: Option<&str>, model: &str, input: u64, cost: i64) -> C
         at: chrono::Utc::now(),
         model: model.into(),
         cwd: Some("/wt/a".into()),
+        host: None,
         repo: run.map(|_| repo()),
         run: run.map(str::to_owned),
         tokens: Tokens {
@@ -147,9 +148,12 @@ fn run_worktrees_are_listed_and_claim_unattributed_samples() {
     store
         .record_scan(&[sample("k1", None, "m", 1, 1)], &[])
         .unwrap();
-    assert_eq!(store.unattributed_cwds(10).unwrap(), ["/wt/a"]);
-    assert_eq!(store.attribute_cwd("/wt/a", &worktrees[0]).unwrap(), 1);
-    assert!(store.unattributed_cwds(10).unwrap().is_empty());
+    assert_eq!(store.unattributed_cwds(None, 10).unwrap(), ["/wt/a"]);
+    assert_eq!(
+        store.attribute_cwd(None, "/wt/a", &worktrees[0]).unwrap(),
+        1
+    );
+    assert!(store.unattributed_cwds(None, 10).unwrap().is_empty());
     let meta = store.meta(Some(repo()), "r1").unwrap().unwrap();
     assert_eq!(meta.meta.worktree.as_deref(), Some("/wt/a"));
 }

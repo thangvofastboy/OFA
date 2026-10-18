@@ -134,11 +134,14 @@ impl NewEntry {
 pub(crate) struct RunMeta {
     pub(crate) branch: Option<String>,
     pub(crate) company: Option<String>,
+    /// The SSH destination the run's agent works on; `None` for this
+    /// machine.
+    pub(crate) host: Option<String>,
     pub(crate) member_id: Option<String>,
     pub(crate) persona: Option<String>,
     pub(crate) routine: Option<String>,
-    /// The run's checkout on this machine, which agent transcripts name as
-    /// their working directory; `None` for a run on another host.
+    /// The run's checkout, which agent transcripts name as their working
+    /// directory: a path on `host` when it is set, else on this machine.
     pub(crate) worktree: Option<String>,
 }
 

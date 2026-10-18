@@ -522,3 +522,5 @@ Propose merges	Đề xuất merge
 Proposes merging a run's pull request once its review is approved.	Đề xuất merge pull request của run khi review đã được duyệt.
 Merge method	Cách merge
 ready, agent	ready, agent
+Pre-push guard	Chặn push (pre-push)
+Installs a hook in each agent run's worktree on this machine that refuses pushes to protected branches unless the member's role may push any branch. An agent can skip a hook with --no-verify, so keep GitHub branch protection on.	Cài một hook vào worktree của từng run trên máy này, từ chối push lên nhánh được bảo vệ trừ khi vai trò của thành viên được push mọi nhánh. Agent có thể bỏ qua hook bằng --no-verify, nên vẫn hãy bật branch protection của GitHub.

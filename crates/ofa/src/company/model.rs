@@ -20,6 +20,8 @@ pub(crate) struct Company {
     pub(crate) gates: super::gates::GateTable,
     pub(crate) github_account: Option<String>,
     pub(crate) goal: Option<String>,
+    /// Safeguards every repository has unless its rule overrides them.
+    pub(crate) guard: super::guard::GuardTable,
     /// True only for the implicit company, which no file backs.
     pub(crate) implicit: bool,
     pub(crate) name: String,
@@ -40,6 +42,8 @@ pub(crate) struct RepoRule {
     /// Gate settings for this repository, over the company's.
     pub(crate) gates: super::gates::GateTable,
     pub(crate) goal: Option<String>,
+    /// Safeguards for this repository, over the company's.
+    pub(crate) guard: super::guard::GuardTable,
     /// As written: `~/src/shop`, `/abs/path`, `github.com/owner/repo`, or
     /// `owner/repo`.
     pub(crate) path_or_remote: String,

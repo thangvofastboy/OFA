@@ -178,7 +178,7 @@ impl Store {
         self.connection
             .query_row(
                 "SELECT repo_uuid, branch, company, member_id, persona, routine, review_state, \
-                 worktree \
+                 worktree, host \
                  FROM run_meta WHERE run_id = ?1 AND (?2 IS NULL OR repo_uuid = ?2) \
                  ORDER BY updated_at DESC LIMIT 1",
                 params![run, repo],
@@ -196,7 +196,7 @@ impl Store {
         self.connection
             .query_row(
                 "SELECT repo_uuid, branch, company, member_id, persona, routine, review_state, \
-                 worktree \
+                 worktree, host \
                  FROM run_meta WHERE repo_uuid = ?1 AND branch = ?2 \
                  ORDER BY updated_at DESC LIMIT 1",
                 params![repo.hyphenated().to_string(), branch],
@@ -216,11 +216,13 @@ fn save_meta(
 ) -> Result<()> {
     connection.execute(
         "INSERT INTO run_meta (repo_uuid, run_id, branch, company, member_id, persona, \
-         routine, worktree, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9) \
+         routine, worktree, host, updated_at) \
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10) \
          ON CONFLICT(repo_uuid, run_id) DO UPDATE SET branch = excluded.branch, \
          company = excluded.company, member_id = excluded.member_id, \
          persona = excluded.persona, routine = excluded.routine, \
          worktree = COALESCE(excluded.worktree, run_meta.worktree), \
+         host = CASE WHEN excluded.worktree IS NULL THEN run_meta.host ELSE excluded.host END, \
          updated_at = excluded.updated_at",
         params![
             repo.hyphenated().to_string(),
@@ -231,6 +233,7 @@ fn save_meta(
             meta.persona,
             meta.routine,
             meta.worktree,
+            meta.host,
             at.timestamp_millis(),
         ],
     )?;
@@ -319,6 +322,7 @@ fn meta_from_row(row: &Row<'_>) -> Result<StoredMeta> {
         meta: RunMeta {
             branch: row.get(1)?,
             company: row.get(2)?,
+            host: row.get(8)?,
             member_id: row.get(3)?,
             persona: row.get(4)?,
             routine: row.get(5)?,

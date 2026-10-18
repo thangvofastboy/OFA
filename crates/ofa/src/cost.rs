@@ -1,5 +1,6 @@
-//! Estimated spend of the agents on this machine, per run: Claude Code and
-//! Codex transcripts are scanned incrementally ([`scan`]), their tokens
+//! Estimated spend of the agents, per run: Claude Code and Codex
+//! transcripts on this machine and on the SSH hosts runs were dispatched to
+//! ([`remote`]) are scanned incrementally ([`scan`]), their tokens
 //! priced from a bundled, overridable list ([`pricing`]), attributed to the
 //! dispatched run whose worktree they ran in ([`attribute`]), and recorded in
 //! OFA's ledger by a background thread ([`worker`]).
@@ -10,6 +11,7 @@
 mod attribute;
 mod error;
 mod pricing;
+mod remote;
 mod scan;
 mod worker;
 
@@ -18,7 +20,7 @@ mod worker;
 mod tests;
 
 pub use error::{Error, Result};
-pub(crate) use worker::{install, refresh, spend};
+pub(crate) use worker::{Spend, install, refresh, remote_spend, spend};
 
 /// `micro` millionths of a dollar as the user reads it: "$1.23", "<$0.01".
 pub(crate) fn usd(micro: i64) -> String {

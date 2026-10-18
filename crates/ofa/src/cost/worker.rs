@@ -1,18 +1,20 @@
 //! The cost scanner's thread: about once a minute it reads what the agents'
-//! transcripts gained, prices and attributes it, records it in the ledger
-//! with a connection of its own, and publishes today's and this month's
-//! spend for the window to show. It never touches the UI thread; a wake-up
-//! mailbox of one lets the window ask for an early scan.
+//! transcripts gained, on this machine and on the SSH hosts runs were
+//! dispatched to ([`super::remote`]), prices and attributes it, records it
+//! in the ledger with a connection of its own, and publishes today's and
+//! this month's spend for the window to show. It never touches the UI
+//! thread; a wake-up mailbox of one lets the window ask for an early scan.
 use super::{
     Result,
     attribute::{self, Repositories},
     pricing::{self, Pricing},
+    remote::{self, REMOTE_LIMITS},
     scan::{self, Source, Transcript},
 };
-use crate::ledger::{CostFilter, CostSample, CostTotals, Store};
+use crate::ledger::{CostFilter, CostSample, CostTotals, HostScope, Store};
 use chrono::{DateTime, Datelike, Local, NaiveTime, Utc};
 use std::{
-    collections::BTreeSet,
+    collections::{BTreeMap, BTreeSet},
     path::{Path, PathBuf},
     sync::{
         Mutex, OnceLock,
@@ -60,7 +62,7 @@ pub(crate) struct Scan {
     pub(crate) unpriced: BTreeSet<String>,
 }
 
-/// Estimated spend on this machine since local midnight and since the
+/// Estimated spend on one machine since local midnight and since the
 /// first of the local month.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Spend {
@@ -68,8 +70,16 @@ pub(crate) struct Spend {
     pub(crate) month: CostTotals,
 }
 
+/// What the last scan published: this machine's spend, and each scanned
+/// SSH host's by destination.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+struct Published {
+    local: Spend,
+    remote: BTreeMap<String, Spend>,
+}
+
 static WAKE: OnceLock<SyncSender<()>> = OnceLock::new();
-static SPEND: Mutex<Option<Spend>> = Mutex::new(None);
+static SPEND: Mutex<Option<Published>> = Mutex::new(None);
 
 /// Starts the scanner beside the app's ledger. Only the normal app calls
 /// it, after [`crate::ledger::install`]; without a ledger it does nothing.
@@ -100,13 +110,23 @@ pub(crate) fn refresh() {
     }
 }
 
-/// The spend the last scan found, if one finished.
+/// This machine's spend the last scan found, if one finished.
 pub(crate) fn spend() -> Option<Spend> {
-    SPEND.lock().ok().and_then(|spend| *spend)
+    SPEND
+        .lock()
+        .ok()
+        .and_then(|spend| spend.as_ref().map(|published| published.local))
+}
+
+/// The spend the last scan found on the SSH destination `host`, if it
+/// scanned that host lately.
+pub(crate) fn remote_spend(host: &str) -> Option<Spend> {
+    SPEND.lock().ok()?.as_ref()?.remote.get(host).copied()
 }
 
 fn work(path: &Path, woken: &Receiver<()>) {
     let mut repositories = Repositories::default();
+    let mut rotation = 0;
     let mut store: Option<Store> = None;
     let mut warned = false;
     let mut wait = FIRST_SCAN;
@@ -136,8 +156,17 @@ fn work(path: &Path, woken: &Receiver<()>) {
         });
         let outcome = pricing.and_then(|pricing| {
             let done = scan(open, &roots(), &pricing, &mut repositories, &LIMITS)?;
-            let spend = spend_now(open, Local::now())?;
-            Ok((done, spend))
+            let hosts = scan_remote(open, &pricing, &mut rotation);
+            let now = Local::now();
+            let mut published = Published {
+                local: spend_now(open, now, Some(HostScope::Local))?,
+                remote: BTreeMap::new(),
+            };
+            for host in hosts {
+                let spend = spend_now(open, now, Some(HostScope::Remote(host.clone())))?;
+                published.remote.insert(host, spend);
+            }
+            Ok((done, published))
         });
         match outcome {
             Ok((done, spend)) => {
@@ -155,6 +184,30 @@ fn work(path: &Path, woken: &Receiver<()>) {
             }
         }
     }
+}
+
+/// Scans the SSH hosts due this tick; a host that fails is logged and
+/// tried again on its next turn. Returns the hosts with recent runs, whose
+/// spend is published.
+fn scan_remote(store: &mut Store, pricing: &Pricing, rotation: &mut usize) -> Vec<String> {
+    let hosts = match remote::due_hosts(store, &REMOTE_LIMITS, Utc::now(), rotation) {
+        Ok(hosts) => hosts,
+        Err(error) => {
+            tracing::warn!(%error, "Cannot list the hosts with remote runs");
+            return Vec::new();
+        }
+    };
+    for host in &hosts {
+        match remote::scan_host(store, host, pricing, &REMOTE_LIMITS, &mut remote::ssh) {
+            Ok(done) => {
+                if done.added > 0 || done.skipped > 0 {
+                    tracing::debug!(?done, "Scanned remote agent transcripts for costs");
+                }
+            }
+            Err(error) => tracing::info!(%error, host, "Remote cost scan failed"),
+        }
+    }
+    hosts
 }
 
 /// The transcript folders of this machine's agents.
@@ -253,6 +306,7 @@ pub(crate) fn scan(
                     at: usage.at.unwrap_or_else(Utc::now),
                     model: usage.model,
                     cwd: usage.cwd,
+                    host: None,
                     repo,
                     run: run.map(|run| run.run.clone()),
                     tokens: usage.tokens,
@@ -264,17 +318,22 @@ pub(crate) fn scan(
     }
     // Lines read before their run's dispatch was recorded join it now.
     if !worktrees.is_empty() {
-        for cwd in store.unattributed_cwds(REATTRIBUTE)? {
+        for cwd in store.unattributed_cwds(None, REATTRIBUTE)? {
             if let Some(worktree) = attribute::run_for(&cwd, &worktrees) {
-                done.reattributed += store.attribute_cwd(&cwd, worktree)?;
+                done.reattributed += store.attribute_cwd(None, &cwd, worktree)?;
             }
         }
     }
     Ok(done)
 }
 
-/// Spend since local midnight and the first of the local month before `now`.
-pub(crate) fn spend_now(store: &Store, now: DateTime<Local>) -> Result<Spend> {
+/// Spend on the machines `host` covers since local midnight and the first
+/// of the local month before `now`.
+pub(crate) fn spend_now(
+    store: &Store,
+    now: DateTime<Local>,
+    host: Option<HostScope>,
+) -> Result<Spend> {
     let since = |date: chrono::NaiveDate| {
         date.and_time(NaiveTime::MIN)
             .and_local_timezone(Local)
@@ -285,6 +344,7 @@ pub(crate) fn spend_now(store: &Store, now: DateTime<Local>) -> Result<Spend> {
     let month = today.with_day(1).unwrap_or(today);
     let totals = |since| {
         store.cost_totals(&CostFilter {
+            host: host.clone(),
             since,
             ..CostFilter::default()
         })

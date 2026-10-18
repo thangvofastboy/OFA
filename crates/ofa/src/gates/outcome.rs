@@ -64,7 +64,9 @@ pub(crate) enum EnvError {
     NotSetUp,
     #[error("This run has no worktree on this machine to check")]
     NoWorktree,
-    #[error("Quality gates run only on this machine for now; this run is on another host")]
+    #[error(
+        "Quality gates on another host are not supported yet: e2e and ocr run on this machine, and this run is on another host"
+    )]
     Remote,
     #[error("Could not read the {tool} report {}", path.display())]
     Report {

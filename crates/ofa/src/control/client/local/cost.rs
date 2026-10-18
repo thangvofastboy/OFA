@@ -12,6 +12,8 @@ use uuid::Uuid;
 
 /// The most models and runs listed.
 const MAX_ROWS: usize = 50;
+/// The host column of this machine's runs; others name their SSH host.
+const LOCAL_HOST: &str = "local";
 
 #[derive(Serialize)]
 struct Report<'a> {
@@ -49,6 +51,7 @@ pub(super) fn read(
     since: Option<NaiveDate>,
 ) -> crate::Result<Output> {
     let filter = CostFilter {
+        host: None,
         repo,
         run: run.map(str::to_owned),
         since: since.map(local_midnight),
@@ -86,7 +89,7 @@ fn local_midnight(day: NaiveDate) -> DateTime<Utc> {
 }
 
 fn text(report: &Report<'_>) -> String {
-    let mut text = String::from("Estimated spend (list prices, local transcripts)");
+    let mut text = String::from("Estimated spend (list prices, agent transcripts)");
     if let Some(since) = report.since {
         let _ = write!(text, "  since {since}");
     }
@@ -111,10 +114,11 @@ fn text(report: &Report<'_>) -> String {
         text.push_str("\nruns");
         for run in report.runs {
             let name = run.run.as_deref().unwrap_or("unattributed");
+            let host = run.host.as_deref().unwrap_or(LOCAL_HOST);
             let branch = run.branch.as_deref().unwrap_or("");
             let _ = write!(
                 text,
-                "\n  {name:<36}  {branch:<24}  {}",
+                "\n  {name:<36}  {host:<20}  {branch:<24}  {}",
                 amount(&run.totals)
             );
         }

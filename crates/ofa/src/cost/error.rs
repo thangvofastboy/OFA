@@ -29,6 +29,14 @@ pub enum Error {
         #[source]
         source: io::Error,
     },
+    #[error("Could not read the agent transcripts on {host}")]
+    Remote {
+        host: String,
+        #[source]
+        source: herdr_client::Error,
+    },
+    #[error("{host} answered the transcript read with output OFA does not understand")]
+    RemoteOutput { host: String },
     #[error("Could not start the cost scanner")]
     Worker(#[source] io::Error),
     // keep-sorted end

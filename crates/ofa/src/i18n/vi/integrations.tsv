@@ -353,3 +353,6 @@ Run {} was approved and pull request #{} is open; the company allows merge propo
 Routine dispatch	Dispatch theo routine
 Autopilot planned	Autopilot đã lập kế hoạch
 Autopilot proposal decided	Đã quyết định đề xuất của autopilot
+# Push guard and remote spend
+{} est. · {} tokens · remote {}	{} ước tính · {} token · máy từ xa {}
+Spend (est., remote {}): {} today · {} this month	Chi phí (ước tính, máy từ xa {}): {} hôm nay · {} tháng này

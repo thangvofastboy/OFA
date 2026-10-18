@@ -64,7 +64,9 @@ pub enum Refusal {
     NotFound(String),
     #[error("Run {0} was started by another application; gates type into OFA's own runs only")]
     NotOwned(String),
-    #[error("Quality gates run only on this machine for now; this run is on another host")]
+    #[error(
+        "Quality gates on another host are not supported yet: e2e and ocr run on this machine, and this run is on another host"
+    )]
     Remote,
     // keep-sorted end
 }

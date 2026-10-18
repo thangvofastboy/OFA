@@ -4,6 +4,7 @@ use std::path::Path;
 
 mod attribution;
 mod prices;
+mod remote_hosts;
 mod scanner;
 mod transcripts;
 

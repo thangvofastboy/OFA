@@ -105,6 +105,16 @@ CREATE TABLE autopilot_proposals (
 CREATE INDEX autopilot_proposals_status_idx ON autopilot_proposals(company, status, id);
 CREATE INDEX autopilot_proposals_key_idx ON autopilot_proposals(company, dedupe_key, id);
 "#,
+    // 3 → 4: the host a run's agent works on (an SSH destination; NULL is
+    // this machine), and the host each cost sample's transcript was read on,
+    // so remote worktree paths never attribute this machine's transcripts.
+    r#"
+ALTER TABLE run_meta ADD COLUMN host TEXT;
+CREATE INDEX run_meta_host_idx ON run_meta(host, updated_at);
+
+ALTER TABLE cost_samples ADD COLUMN host TEXT;
+CREATE INDEX cost_samples_host_idx ON cost_samples(host, run_id, cwd);
+"#,
 ];
 
 /// The newest schema this build reads and writes.

@@ -208,7 +208,7 @@ fn spend_counts_today_and_this_month_in_local_time() {
     old = old.replace("2026-10-17T08:00:00.000Z", &at(400));
     write(&fixture.claude.join("p/s.jsonl"), &[today, old]);
     fixture.scan(&LIMITS);
-    let spend = spend_now(&fixture.store, now).unwrap();
+    let spend = spend_now(&fixture.store, now, None).unwrap();
     assert_eq!(spend.today.cost_micro_usd, 4_000_000);
     assert_eq!(spend.month.cost_micro_usd, 4_000_000);
 }

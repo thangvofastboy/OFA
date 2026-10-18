@@ -7,6 +7,7 @@ mod autopilot;
 mod browser;
 mod company;
 mod gate;
+mod guard;
 mod hosts;
 mod persona;
 mod review;
@@ -23,6 +24,7 @@ pub use autopilot::AutopilotCommand;
 pub use browser::{BrowserCommand, Placement};
 pub use company::{CompanyCommand, OrgCommand};
 pub use gate::GateCommand;
+pub use guard::GuardCommand;
 pub use hosts::{CloudCommand, HostCommand, PortsCommand, PrCommand};
 pub use persona::PersonaCommand;
 #[cfg(test)]
@@ -75,6 +77,8 @@ pub enum ControlCommand {
     Gate(GateCommand),
     /// The active company's spend against its budgets, answered here.
     Budget,
+    /// The optional pre-push guard of agent worktrees, answered here.
+    Guard(GuardCommand),
     /// Estimated agent spend from OFA's ledger, answered here.
     Cost {
         run: Option<String>,
@@ -192,11 +196,15 @@ pub const FAMILIES: &[(&str, &str)] = &[
     ),
     (
         "cost",
-        "Estimated agent spend per run, from local transcripts",
+        "Estimated agent spend per run, from agent transcripts here and on SSH hosts",
     ),
     (
         "budget",
         "The active company's spend against its soft and hard budgets",
+    ),
+    (
+        "guard",
+        "The optional pre-push guard of agent worktrees: status, or check a push",
     ),
     ("notes", "Notes kept on worktrees"),
     (
@@ -367,6 +375,7 @@ fn command(family: &'static str, args: &mut Args) -> Result<ControlCommand, CliE
             review::budget(args)?;
             ControlCommand::Budget
         }
+        "guard" => ControlCommand::Guard(guard::guard(args)?),
         "cost" => ControlCommand::Cost {
             repo: args.option("--repo")?.map(Into::into),
             run: args

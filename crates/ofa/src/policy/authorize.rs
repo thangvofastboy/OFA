@@ -116,6 +116,56 @@ pub(crate) fn authorize(context: &Context, actor: &Actor, intent: Intent) -> Res
     ))
 }
 
+/// Whether the agent of a run may push `context.branch` from its own shell,
+/// as the optional pre-push hook asks: `member` is the run's member, if it
+/// has one. The hook has no dialog, so the matrix's `push_branch` level
+/// refuses only at `deny`; what decides is the role's push scope. A member
+/// whose role pushes nothing is refused any branch, one with `unprotected`
+/// the company's protected branches, and a run with no member may push
+/// any branch but a protected one; only `any` pushes a protected branch.
+pub(crate) fn authorize_push(context: &Context, member: Option<&str>) -> Result<Grant, Denied> {
+    let company = &*context.company;
+    let repo = RepoRef {
+        path: context.repo_path.as_deref(),
+        remote: context.repo_remote.as_deref(),
+    };
+    let rule = company.repo_rule(&repo, context.home.as_deref());
+    let action = Action::PushBranch;
+    if company::level(company, rule, action) == PermissionLevel::Deny {
+        return Err(Denied::Forbidden {
+            action: action.key(),
+        });
+    }
+    let scope = match member {
+        Some(member) => {
+            let (member, permissions) = role(company, member)?;
+            if !Needs::Push.held(permissions) {
+                return Err(Denied::RoleLacks {
+                    member: member.to_owned(),
+                    permission: Needs::Push.verb(),
+                });
+            }
+            permissions.push
+        }
+        None => PushScope::Unprotected,
+    };
+    if let Some(branch) = context.branch.as_deref()
+        && protected(rule, branch)
+        && scope != PushScope::Any
+    {
+        return Err(Denied::Protected {
+            branch: branch.to_owned(),
+        });
+    }
+    let actor = member.map_or(Actor::User, |member| Actor::Member(member.to_owned()));
+    Ok(Grant::new(
+        actor,
+        company.slug.clone(),
+        Intent::PushBranch,
+        None,
+    ))
+}
+
 /// The matrix: `deny` refuses anyone; `confirm` lets the user through,
 /// whose dialog was the confirmation, and holds anyone else for one.
 fn level(

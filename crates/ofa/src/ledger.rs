@@ -30,7 +30,7 @@ mod tests;
 pub(crate) use autopilot::MAX_PROPOSAL_BYTES;
 pub(crate) use autopilot::{MAX_PENDING, NewProposal, ProposalStatus, StoredProposal};
 pub(crate) use cost::{
-    CostFilter, CostSample, CostTotals, Cursor, ModelCost, RunCost, Tokens, Worktree,
+    CostFilter, CostSample, CostTotals, Cursor, HostScope, ModelCost, RunCost, Tokens, Worktree,
 };
 pub use error::{Error, Result};
 #[cfg(test)]
@@ -139,6 +139,11 @@ pub(crate) struct RepoLedger {
 impl RepoLedger {
     pub(crate) fn new(handle: LedgerHandle, repo: Uuid) -> Self {
         Self { handle, repo }
+    }
+
+    /// The repository's UUID, as its runs are keyed.
+    pub(crate) fn repo(&self) -> Uuid {
+        self.repo
     }
 
     pub(crate) fn record(&self, run: &str, entry: NewEntry) {

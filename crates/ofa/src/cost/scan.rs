@@ -148,18 +148,7 @@ fn modified_millis(metadata: &fs::Metadata) -> Option<i64> {
 /// Reads at most `limit` bytes of `transcript` past `cursor`. A file that
 /// shrank, such as one rewritten, is read again from its start.
 pub(crate) fn read(transcript: &Transcript, cursor: Option<&Cursor>, limit: u64) -> Result<Chunk> {
-    let restart = cursor.is_none_or(|cursor| cursor.offset > transcript.len);
-    let (start, mut state) = match cursor {
-        Some(cursor) if !restart => (
-            cursor.offset,
-            cursor
-                .state
-                .as_deref()
-                .and_then(|state| serde_json::from_str(state).ok())
-                .unwrap_or_default(),
-        ),
-        _ => (0, LineState::default()),
-    };
+    let (start, state) = resume(transcript, cursor);
     let fail = |source| Error::Read {
         path: transcript.path.clone(),
         source,
@@ -168,7 +157,37 @@ pub(crate) fn read(transcript: &Transcript, cursor: Option<&Cursor>, limit: u64)
     file.seek(SeekFrom::Start(start)).map_err(fail)?;
     let mut buffer = Vec::new();
     file.take(limit).read_to_end(&mut buffer).map_err(fail)?;
+    parse(transcript, "", start, state, &buffer, limit)
+}
 
+/// Where a read of `transcript` past `cursor` starts, and the state its
+/// lines carry over: the start of a file that shrank, or never read.
+pub(crate) fn resume(transcript: &Transcript, cursor: Option<&Cursor>) -> (u64, LineState) {
+    match cursor {
+        Some(cursor) if cursor.offset <= transcript.len => (
+            cursor.offset,
+            cursor
+                .state
+                .as_deref()
+                .and_then(|state| serde_json::from_str(state).ok())
+                .unwrap_or_default(),
+        ),
+        _ => (0, LineState::default()),
+    }
+}
+
+/// The whole lines of `buffer`, the bytes of `transcript` from `start` read
+/// with at most `limit`, wherever they were read: on this machine, or
+/// fetched from another host. `origin` prefixes the keys of lines no
+/// response id names, so two hosts' files at one path stay apart.
+pub(crate) fn parse(
+    transcript: &Transcript,
+    origin: &str,
+    start: u64,
+    mut state: LineState,
+    buffer: &[u8],
+    limit: u64,
+) -> Result<Chunk> {
     let mut read = Chunk::default();
     let mut consumed = 0;
     let file_time = transcript
@@ -193,7 +212,7 @@ pub(crate) fn read(transcript: &Transcript, cursor: Option<&Cursor>, limit: u64)
             Line::Usage(mut usage) => {
                 if usage.dedupe_key.is_empty() {
                     usage.dedupe_key = format!(
-                        "{}:{}:{offset}",
+                        "{origin}{}:{}:{offset}",
                         transcript.source.name(),
                         transcript.path.display()
                     );

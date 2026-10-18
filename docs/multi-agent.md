@@ -131,6 +131,9 @@ kind = "claude"
 model = "opus"
 host = "builder"          # ID hoặc nhãn host
 
+[guard]                   # giai đoạn 9, xem "Hoàn thiện"
+pre_push = true           # mặc định false; [repos."<kho>".guard] ghi đè
+
 [autopilot]               # chính sách của autopilot có giám sát
 max_concurrent = 2        # 0–32; chỉ đề xuất dispatch khi ít agent hơn
 allow_merge = false       # đề xuất merge run đã Approved
@@ -150,10 +153,10 @@ trạng thái; `ofa company use SLUG` ghi tệp này và app đang chạy tự t
 
 | Bảng | Nội dung |
 |---|---|
-| `run_meta` | run, kho mã, công ty, thành viên, persona, routine, trạng thái duyệt |
+| `run_meta` | run, kho mã, công ty, thành viên, persona, routine, trạng thái duyệt, worktree và host SSH chạy agent (trống là máy này) |
 | `timeline` | sự kiện theo run: dispatch, prompt, điểm khôi phục, ghi chú review, kết luận, merge, bị từ chối, cảnh báo/tạm dừng ngân sách, bật/tắt autopilot |
-| `cost_samples` | token vào/ra/cache và chi phí ước tính theo run và model |
-| `scan_cursor` | vị trí đã quét của từng tệp transcript |
+| `cost_samples` | token vào/ra/cache và chi phí ước tính theo run, model và host đọc được transcript |
+| `scan_cursor` | vị trí đã quét của từng tệp transcript; tệp trên host từ xa có khoá `ssh:HOST:ĐƯỜNG_DẪN` |
 | `routine_fires` | lịch sử chạy routine |
 | `autopilot_state` | autopilot của từng công ty: chế độ (`off`/`supervised`), lý do dừng |
 | `autopilot_proposals` | hàng chờ duyệt: trạng thái `pending`/`approved`/`rejected`/`expired`/`failed`, thời điểm tạo và quyết định, công ty, khoá chống trùng, đề xuất dạng JSON (tối đa 4 KiB), kết quả |
@@ -168,7 +171,8 @@ Approved → Merged`, chuyển trạng thái bằng hàm thuần `review::transi
 | `company/` | model, nạp và kiểm tra, sửa TOML, cây tổ chức, công ty đang chọn |
 | `policy/` | `Actor`, `Intent`, `authorize() -> Result<Grant, Denied>` |
 | `ledger/` | store, migration, timeline, trạng thái duyệt, chi phí |
-| `cost/` | quét `~/.claude/projects/**/*.jsonl` và `~/.codex/sessions`, gán cho run, bảng giá |
+| `cost/` | quét `~/.claude/projects/**/*.jsonl` và `~/.codex/sessions` trên máy này và trên host SSH có run, gán cho run, bảng giá |
+| `guard/` | pre-push hook tuỳ chọn cho worktree của run: sinh hook, cài/gỡ theo worktree, `ofa guard check-push` |
 | `personas/` | ~12 persona lập trình đóng gói sẵn (từ agency-agents, MIT) |
 | `routines/` | bộ phân tích cron 5 trường, bộ lập lịch theo timer GPUI |
 | `autopilot/` | `plan()` thuần, hàng chờ duyệt, runner 30 giây, service orchestrator không cần view |
@@ -199,7 +203,8 @@ ngân sách cứng và trần chi tiêu của vai trò. Mỗi lần từ chối 
 
 `company`, `org`, `persona`, `cost`, `budget`, `timeline RUN`,
 `review verdict approve|changes --run ID`, `task dispatch ITEM --member NAME`,
-`routine`, `autopilot [status]|queue|stop`. Mọi lệnh có `--json` và
+`routine`, `autopilot [status]|queue|stop`, `guard [status]|check-push`.
+Mọi lệnh có `--json` và
 `--window`. `autopilot status` và `queue` đọc tệp công ty và ledger ngay tại
 chỗ; `autopilot stop` qua socket điều khiển, chạy ngay. Không có lệnh duyệt
 hay bật autopilot: duyệt chỉ trong app, chế độ đặt trong Cài đặt › Công ty.
@@ -286,7 +291,8 @@ sang giờ mùa hè không chạy, phút lặp lại khi lùi giờ chỉ chạy
     ngân sách, quyết định) nằm trong ledger dưới run `autopilot:<slug>`.
 - **Giới hạn cần biết:** agent tự `git push` từ shell của nó nên app không chặn
   tuyệt đối được. Giảm thiểu bằng chính sách trong prompt, pre-push hook tuỳ chọn
-  theo từng worktree, và branch protection của GitHub. Danh tính agent dựa trên
+  theo từng worktree (xem "Hoàn thiện"; `git push --no-verify` bỏ qua được
+  hook), và branch protection của GitHub. Danh tính agent dựa trên
   biến môi trường của ô nên vai trò chống được nhầm lẫn của agent, không chống
   được kẻ tấn công cùng tài khoản máy.
 
@@ -348,7 +354,8 @@ env = ["OPENAI_API_KEY"]
 Trạng thái hiện tại: cổng tự chạy khi agent của một run (do OFA
 dispatch, trên máy này) chuyển từ đang làm sang rảnh lần đầu, hoặc khi bấm
 **Run gates** trên thanh cổng của tab Agent; e2e chạy trước rồi tới review.
-Cổng chạy trên host từ xa, chế độ `delegate`, `ocr session compare` (hiện chỉ
+Cổng chạy trên host từ xa **chưa được hỗ trợ**: run trên host khác bị từ
+chối với lỗi "not supported yet" (xem "Hoàn thiện"). Chế độ `delegate`, `ocr session compare` (hiện chỉ
 so số nhận xét giữa các vòng) và ghi token của cổng vào `cost_samples` còn để
 sau. `ofa gate status --run ID` đọc trạng thái từ ledger;
 `ofa gate run e2e|review --run ID` chạy qua app.
@@ -380,6 +387,86 @@ sau. `ofa gate status --run ID` đọc trạng thái từ ledger;
 - Mỗi vòng tốn tiền gọi model: có giới hạn vòng, `--max-tokens-budget`, cache
   replay của e2e, và số token được ghi vào `cost_samples` để tính ngân sách.
 
+## Hoàn thiện (giai đoạn 9)
+
+### Chi phí trên máy từ xa
+
+- Run dispatch tới host SSH (kể cả "chạy ở host khác" của dispatch) ghi
+  `run_meta.host` (đích SSH) và `run_meta.worktree` (đường dẫn worktree trên
+  host đó), qua migration 3 → 4. Worktree cục bộ có `host` trống; việc gán chi
+  phí cục bộ chỉ xét worktree có `host` trống, nên đường dẫn trùng nhau giữa
+  hai máy không bao giờ gán nhầm.
+- Worker chi phí (`cost/remote.rs`, cùng luồng nền với quét cục bộ, không bao
+  giờ trên UI thread) mỗi lượt hỏi tối đa 4 host có run hoạt động trong 3
+  ngày qua, xoay vòng giữa các host. Mỗi host hai script qua cơ chế host
+  script của Teleport: một lần liệt kê transcript sửa trong 3 ngày (tối đa
+  2000 tệp, mới nhất trước, `stat` dạng GNU rồi BSD), rồi một lần đọc phần
+  tăng thêm của các tệp đã đổi từ con trỏ (tối đa 32 tệp, 1 MiB mỗi tệp,
+  4 MiB mỗi host). Mỗi script có giới hạn đầu ra và hạn chót 45 giây; host
+  lỗi được ghi log và thử lại lượt sau.
+- Byte đọc về được phân tích đúng như transcript cục bộ (`cost/scan`), con
+  trỏ lưu trong `scan_cursor` với khoá `ssh:HOST:ĐƯỜNG_DẪN`, mẫu chi phí mang
+  `host`, và được gán cho run theo tiền tố worktree trên chính host đó.
+- Chi phí từ xa hiện như chi phí cục bộ: chip chi phí của run (kèm nhãn
+  "remote HOST"), ngân sách công ty, `ofa cost` (thêm cột host: `local` hoặc
+  đích SSH). Dòng "this machine" của bảng Usage vẫn chỉ tính máy này; khi cửa
+  sổ đang xem một host SSH, bảng hiện "Spend (est., remote HOST)".
+- Chưa làm: host WSL (Teleport không chạy host script vào WSL, và orchestrator
+  không dispatch tới WSL) và máy cloud (`run_meta` không ghi worktree của
+  chúng).
+
+### Cổng chất lượng trên host từ xa
+
+Chưa hỗ trợ. Chạy e2e trên host từ xa cần khởi động ứng dụng ở đó, chờ
+`ready_url` từ phía host, chuyển biến môi trường chứa khoá API qua SSH và lấy
+báo cáo về; phần đó lớn hơn phạm vi giai đoạn này. Run trên host khác bị từ
+chối rõ ràng: "Quality gates on another host are not supported yet".
+
+### Pre-push hook tuỳ chọn
+
+- Bật bằng `[guard] pre_push = true` trong tệp công ty, hoặc
+  `[repos."<kho>".guard]` cho từng kho (kho ghi đè công ty; mặc định tắt).
+  Cài đặt › Công ty có công tắc "Pre-push guard" theo cùng phạm vi với mục
+  cổng chất lượng.
+- Mỗi worktree của run do OFA dispatch **trên máy này** nhận hook ngay khi
+  dispatch xong (trên luồng của dispatch), và một luồng nền (`herdr-guard`,
+  mỗi phút, tối đa 64 worktree mới nhất) giữ hook khớp với tệp công ty: cài
+  khi bật, viết lại khi nhánh bảo vệ hay vai trò đổi, gỡ khi tắt.
+- Cách cài: `git config --local extensions.worktreeConfig true` (cấu hình
+  chung của kho phải bật mở rộng này để Git đọc cấu hình riêng của worktree)
+  rồi `git config --worktree core.hooksPath <git-dir của worktree>/ofa-guard`.
+  Không bao giờ ghi vào `.git/hooks` dùng chung; worktree chính không được
+  cài; `core.hooksPath` người dùng đã đặt ở bất kỳ phạm vi nào được giữ
+  nguyên, và việc cài bị từ chối, ghi log và hiện trong `ofa guard status`
+  (`foreign`). Kho đặt `core.bare = true` hay `core.worktree` trong cấu hình
+  chung cũng bị từ chối. Hook trong `.git/hooks` của kho vẫn chạy qua stub
+  chuyển tiếp, và `pre-push` của kho chạy sau khi hook của OFA cho qua.
+- Thư mục `ofa-guard` gồm `pre-push` (mang dấu `# ofa-managed-hook`),
+  `guard.json` (run, kho, công ty, thành viên, cùng ảnh chụp nhánh bảo vệ và
+  phạm vi push) và `protected` (mẫu `case` của POSIX sh sinh từ glob). Chỉ tệp
+  mang dấu mới bị viết lại hay xoá. Git xoá thư mục cùng worktree; tắt cài
+  đặt thì luồng nền gỡ `core.hooksPath` (chỉ khi nó trỏ tới thư mục này) và
+  thư mục. `extensions.worktreeConfig` được để lại.
+- Quyết định: hook gọi `ofa guard check-push` (đường dẫn tuyệt đối của tệp
+  thực thi lúc cài) với các dòng ref trên stdin. Lệnh này đánh giá
+  `Intent::PushBranch` qua `policy::authorize_push` với tệp công ty hiện tại,
+  với tư cách thành viên của run: vai trò `push = "none"` không push được
+  nhánh nào, `unprotected` không push được nhánh bảo vệ, chỉ `any` push được
+  nhánh bảo vệ; run không có thành viên không push được nhánh bảo vệ; mức
+  `push_branch = "deny"` của ma trận chặn mọi push (hook không có hộp thoại
+  nên `confirm` không chặn). Mỗi lần từ chối ghi mục `denied` vào timeline của
+  run (ghi thẳng vào ledger, không cần app chạy). Đọc tệp công ty lỗi thì
+  dùng ảnh chụp trong `guard.json`.
+- Không có tệp thực thi `ofa`, hook tự quyết bằng `protected` với cùng ngữ
+  nghĩa glob như `policy/glob.rs`: mẫu chỉ có wildcard đơn kèm số `/` phải
+  khớp nên khớp đúng như policy; `**/` được mở thành hai mẫu; glob trộn `**`
+  với wildcard đơn khớp rộng hơn (từ chối nhiều hơn, không bao giờ ít hơn);
+  glob chứa ký tự Git cấm trong tên nhánh không khớp nhánh nào. Trường hợp
+  này không ghi timeline, chỉ in ra lỗi của hook.
+- **Hook chỉ là rào mềm:** agent có thể bỏ qua bằng `git push --no-verify`
+  hay tự đổi cấu hình Git. Vẫn nên bật branch protection của GitHub.
+- Chưa làm: hook cho worktree trên host từ xa.
+
 ## Lộ trình
 
 | # | Giai đoạn | Cỡ |
@@ -392,4 +479,4 @@ sau. `ofa gate status --run ID` đọc trạng thái từ ledger;
 | 6 | Routine theo lịch | M |
 | 7 | Autopilot 24/7 | L |
 | 8 | Cổng chất lượng: e2e (tester-army/e2e) và review code (open-code-review), vòng sửa lỗi tự động | L |
-| 9 | Hoàn thiện: chi phí trên máy từ xa, pre-push hook | S–M |
+| 9 | Hoàn thiện: chi phí trên máy từ xa (SSH), pre-push hook tuỳ chọn; còn lại: cổng trên host từ xa, WSL/cloud, hook trên host từ xa | S–M |

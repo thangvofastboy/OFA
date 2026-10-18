@@ -110,6 +110,9 @@ pub(crate) fn parse_document(slug: &str, document: &DocumentMut) -> Result<Compa
     if let Some(table) = top.table("gates")? {
         company.gates = super::gates::parse(table, "gates")?;
     }
+    if let Some(table) = top.table("guard")? {
+        company.guard = super::guard::parse(table, "guard")?;
+    }
     if let Some(repos) = top.table("repos")? {
         if repos.len() > MAX_REPOS {
             return Err(Problem::TooMany {
@@ -227,6 +230,10 @@ fn repo(key: &str, table: &dyn TableLike, prefix: String) -> Result<RepoRule, Pr
         gates: match fields.table("gates")? {
             Some(table) => super::gates::parse(table, &format!("{prefix}.gates"))?,
             None => super::gates::GateTable::default(),
+        },
+        guard: match fields.table("guard")? {
+            Some(table) => super::guard::parse(table, &format!("{prefix}.guard"))?,
+            None => super::guard::GuardTable::default(),
         },
     };
     fields.finish()?;
