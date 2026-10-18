@@ -56,6 +56,9 @@ pub(crate) struct RepoRule {
     pub(crate) goal: Option<String>,
     /// Safeguards for this repository, over the company's.
     pub(crate) guard: super::guard::GuardTable,
+    /// The Linear team key (such as `ENG`) whose open issues the orchestrator
+    /// lists for this repository, read with `LINEAR_API_KEY`.
+    pub(crate) linear_team: Option<String>,
     /// As written: `~/src/shop`, `/abs/path`, `github.com/owner/repo`, or
     /// `owner/repo`.
     pub(crate) path_or_remote: String,

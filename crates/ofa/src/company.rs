@@ -29,7 +29,9 @@ mod validate;
 #[allow(clippy::unwrap_used)]
 mod tests;
 
-pub(crate) use active::{Companies, active, all, read_choice, skipped, state_path, write_choice};
+pub(crate) use active::{
+    Companies, active, all, linear_rules, read_choice, skipped, state_path, write_choice,
+};
 #[cfg(test)]
 pub(crate) use assistant::AssistantPolicy;
 #[cfg(test)]

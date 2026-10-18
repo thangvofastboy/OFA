@@ -24,6 +24,7 @@ fn the_dialog_picks_a_persona_and_switches_context_off(cx: &mut TestAppContext) 
         workspace_id: "w1".into(),
         token: None,
         data_root: Some(dir.path().join("data")),
+        linear_rules: Vec::new(),
         timing: Timing::default(),
     };
     let config = crate::config::Config::default();

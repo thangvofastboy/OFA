@@ -235,6 +235,7 @@ fn repo(key: &str, table: &dyn TableLike, prefix: String) -> Result<RepoRule, Pr
     let rule = RepoRule {
         path_or_remote: key.trim().to_owned(),
         goal: fields.text_up_to("goal", MAX_LONG_TEXT)?,
+        linear_team: linear_team(&mut fields)?,
         protected: fields
             .strings("protected", MAX_GLOBS)?
             .unwrap_or_default()
@@ -256,6 +257,23 @@ fn repo(key: &str, table: &dyn TableLike, prefix: String) -> Result<RepoRule, Pr
     };
     fields.finish()?;
     Ok(rule)
+}
+
+/// A Linear team key: a few letters or digits, as Linear shows it.
+fn linear_team(fields: &mut Fields<'_>) -> Result<Option<String>, Problem> {
+    let Some(text) = fields.text("linear_team")? else {
+        return Ok(None);
+    };
+    let team = text.trim().to_ascii_uppercase();
+    if (1..=16).contains(&team.len()) && team.bytes().all(|b| b.is_ascii_alphanumeric()) {
+        Ok(Some(team))
+    } else {
+        Err(Problem::UnknownValue {
+            field: fields.field("linear_team"),
+            value: text,
+            expected: "a Linear team key such as ENG",
+        })
+    }
 }
 
 fn role(table: &dyn TableLike, prefix: String) -> Result<Role, Problem> {

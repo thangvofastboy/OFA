@@ -232,6 +232,7 @@ fn the_board_tab_draws_its_columns_and_a_click_selects_a_card(cx: &mut gpui::Tes
         workspace_id: "w1".into(),
         token: None,
         data_root: Some(dir.path().join("data")),
+        linear_rules: Vec::new(),
         timing: Timing::default(),
     };
     let config = crate::config::Config::default();

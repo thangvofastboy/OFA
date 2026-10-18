@@ -120,11 +120,13 @@ impl OrchestratorView {
                             .into_any_element(),
                         Provider::Beads => look.badge("bd", MAGENTA).into_any_element(),
                         Provider::Gitlab => look.badge("gl", RED).into_any_element(),
+                        Provider::Linear => look.badge("ln", BLUE).into_any_element(),
                     })
                     .child(match provider {
                         Provider::Github => "GitHub",
                         Provider::Beads => "Beads",
                         Provider::Gitlab => "GitLab",
+                        Provider::Linear => "Linear",
                     })
                     .child(look.dot(color, 6.))
                     .child(div().text_color(rgb(theme.muted)).child(text))
@@ -516,6 +518,7 @@ fn provider_name(provider: Provider) -> &'static str {
         Provider::Github => "GitHub",
         Provider::Beads => "Beads",
         Provider::Gitlab => "GitLab",
+        Provider::Linear => "Linear",
     }
 }
 

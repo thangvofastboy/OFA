@@ -10,6 +10,7 @@ mod gitlab;
 mod headless_tuning;
 mod incremental;
 mod keys;
+mod linear;
 mod location;
 mod naming;
 mod prompt;

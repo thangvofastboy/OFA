@@ -46,6 +46,7 @@ fn view(
         workspace_id: "w1".into(),
         token: None,
         data_root: Some(dir.path().join("data")),
+        linear_rules: Vec::new(),
         timing: Timing::default(),
     };
     let config = crate::config::Config::default();

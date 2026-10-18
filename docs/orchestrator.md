@@ -174,3 +174,26 @@ sets it by hand. The first time a repository is opened, what is already listed
 counts as read, so the backlog does not all start unread. What you have seen is
 kept per repository in OFA's state folder and never leaves the machine. It is
 separate from Herdr's activity dots, which stay the daemon's.
+
+## Linear
+
+A repository rule in the company file may name a Linear team:
+
+```toml
+[repos."~/src/shop"]
+linear_team = "ENG"
+```
+
+The orchestrator then lists that team's open issues (backlog, unstarted and
+started states) beside the repository's own, read through Linear's GraphQL API
+with the key in `LINEAR_API_KEY`. The key is read from the environment only,
+never saved, and sent only to `api.linear.app` over HTTPS. Issues keep their
+Linear identifiers (such as `ENG-12`), priority (urgent is P0), labels, parent,
+and `blocks` relations. A missing key shows "sign in" on the source, and a
+refused one asks you to replace it.
+
+Linear issues are read only. They are listed, filtered, and marked read or
+unread like the others, but they cannot be dispatched, and the autopilot never
+picks them up: runs are stored in the database agent-launcher shares, which has
+no Linear rows, and OFA does not write rows the other application cannot read.
+The listing is kept in memory and read again on each sync.

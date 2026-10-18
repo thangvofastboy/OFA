@@ -25,3 +25,19 @@ fn handoff_edges_are_read_and_checked() {
         assert!(parse(&text(bad)).is_err(), "{bad}");
     }
 }
+
+#[test]
+fn a_repository_rule_may_name_a_linear_team() {
+    let team = |value: &str| {
+        parse(&format!(
+            "name = \"S\"\n[repos.\"~/a\"]\nlinear_team = \"{value}\"\n"
+        ))
+    };
+    let company = team(" eng ").unwrap();
+    assert_eq!(company.repos[0].linear_team.as_deref(), Some("ENG"));
+    for bad in ["E N", "ENG-1", "waytoolongforateamkey"] {
+        assert!(team(bad).is_err(), "{bad:?}");
+    }
+    let none = parse("name = \"S\"\n[repos.\"~/a\"]\n").unwrap();
+    assert_eq!(none.repos[0].linear_team, None);
+}

@@ -188,6 +188,15 @@ impl OrchestratorView {
         let Some(found) = self.item(&item) else {
             return;
         };
+        if found.key.source.provider == crate::orchestrator::Provider::Linear {
+            self.notice = Some(super::Notice {
+                outcome: Err(std::sync::Arc::new(
+                    crate::orchestrator::Error::LinearReadOnly,
+                )),
+            });
+            cx.notify();
+            return;
+        }
         let branch_name = match (&found.pull_request, review) {
             (Some(_), true) => crate::orchestrator::naming::review_branch(found),
             _ => crate::orchestrator::naming::branch(found),
