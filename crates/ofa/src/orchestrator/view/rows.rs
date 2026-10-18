@@ -17,10 +17,17 @@ pub(crate) enum Tab {
     PullRequests,
     Runs,
     Board,
+    Skills,
 }
 
 impl Tab {
-    pub(crate) const ALL: [Self; 4] = [Self::Issues, Self::PullRequests, Self::Runs, Self::Board];
+    pub(crate) const ALL: [Self; 5] = [
+        Self::Issues,
+        Self::PullRequests,
+        Self::Runs,
+        Self::Board,
+        Self::Skills,
+    ];
 
     pub(crate) fn label(self) -> &'static str {
         match self {
@@ -28,6 +35,7 @@ impl Tab {
             Self::PullRequests => trk("Pull requests"),
             Self::Runs => trk("Runs"),
             Self::Board => trk("Board"),
+            Self::Skills => trk("Skills"),
         }
     }
 }

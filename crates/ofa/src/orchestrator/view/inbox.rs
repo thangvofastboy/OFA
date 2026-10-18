@@ -20,8 +20,7 @@ impl OrchestratorView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let preview = self
-            .preview_open
+        let preview = (self.preview_open && self.tab != Tab::Skills)
             .then(|| self.render_preview_pane(window, cx));
         div()
             .flex_1()
@@ -189,6 +188,7 @@ impl OrchestratorView {
             self.pull_request_rows.len(),
             self.snapshot.runs.len(),
             self.board.iter().map(Vec::len).sum(),
+            self.skills.enabled_count(),
         ];
         div()
             .flex_none()
@@ -313,6 +313,7 @@ impl OrchestratorView {
                     },
                 ));
             }
+            Tab::Skills => {}
             Tab::Board => {
                 row = row.child(toggle(
                     "orchestrator-board-beads",

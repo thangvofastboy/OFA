@@ -15,6 +15,7 @@ mod host_badges;
 mod markdown;
 mod rows;
 mod sessions;
+mod skills;
 
 fn at(value: &str) -> DateTime<Utc> {
     DateTime::parse_from_rfc3339(value)

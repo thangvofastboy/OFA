@@ -188,6 +188,9 @@ fn family(name: &str) -> &'static str {
         "integrations" => {
             "ofa integrations [list]\n    The agent integrations Herdr offers the window's host. Install them\n    from OFA's integrations settings.\nofa integrations install-skill\n    Install or update the agent skill for Claude Code and other agents.\n    Runs here; OFA need not run."
         }
+        "skills" => {
+            "ofa skills [list]\n    The bundled skills with their category and whether each is on.\nofa skills enable|disable SKILL\nofa skills enable|disable --category ID\n    Install or remove a skill, or every skill of a category, under the\n    agent folders. Nothing is on until chosen. Runs here; OFA need not run."
+        }
         _ => "",
     }
 }

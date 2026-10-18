@@ -125,3 +125,20 @@ Its token is looked up once per view on the worker, and again on Refresh:
 Merge requests are not listed yet. They would need `PullRequest`-like
 metadata in the shared schema, which is a contract change for both
 applications, and OFA has no native GitLab sign-in.
+
+## Skills
+
+The Skills tab lists the bundled agent skills by category: code quality,
+testing, planning, security, context and tokens, onboarding, and critique.
+Each skill has a switch, and each category has one that turns all of its skills
+on or off. A skill that is on is written to `~/.claude/skills` and
+`~/.agents/skills`; one that is off is removed. Only files OFA wrote are ever
+replaced or removed, and nothing is on until chosen, because every installed
+skill puts its description into every agent's context.
+
+The skills come from Everything Claude Code (MIT, see
+`skills/library/NOTICE.md`). Three are written for OFA and run as slash
+commands in Claude Code once on: `/redteam` attacks a plan as a critic, a rival
+and a skeptic, `/premortem` assumes the project failed in six months and works
+back to the causes, and `/tripwire` finds the single most fragile point and a
+signal that trips early. `ofa skills` does the same from a terminal.

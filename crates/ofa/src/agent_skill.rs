@@ -61,9 +61,12 @@ fn file(root: &Path) -> PathBuf {
 }
 
 fn install_error(path: &Path) -> impl FnOnce(std::io::Error) -> crate::Error + '_ {
-    move |source| crate::Error::SkillInstall {
-        path: path.to_owned(),
-        source,
+    move |source| {
+        crate::skill_library::Error::Write {
+            path: path.to_owned(),
+            source,
+        }
+        .into()
     }
 }
 
@@ -92,10 +95,11 @@ pub(crate) fn install(home: &Path, text: &str) -> crate::Result<Vec<PathBuf>> {
         placed.push(path);
     }
     if placed.is_empty() {
-        return Err(crate::Error::SkillInstall {
+        return Err(crate::skill_library::Error::Write {
             path: home.join(ROOTS[0]),
             source: std::io::ErrorKind::NotFound.into(),
-        });
+        }
+        .into());
     }
     Ok(placed)
 }
@@ -320,7 +324,9 @@ mod tests {
         let home = tempfile::tempdir().unwrap();
         assert!(matches!(
             install(home.path(), SKILL),
-            Err(crate::Error::SkillInstall { .. })
+            Err(crate::Error::SkillLibrary(
+                crate::skill_library::Error::Write { .. }
+            ))
         ));
         assert!(!agents_present(home.path()));
         std::fs::create_dir(home.path().join(".agents")).unwrap();

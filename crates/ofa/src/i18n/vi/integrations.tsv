@@ -389,3 +389,15 @@ BUILDING	ĐANG LÀM
 DONE	XONG
 cards	thẻ
 Board	Bảng
+Skills	Skill
+skills	skill
+Skills are installed for Claude Code when on. Each one adds its description to every agent's context, so turn on only what you use.	Skill bật sẽ được cài cho Claude Code. Mỗi skill thêm mô tả vào ngữ cảnh của mọi agent, nên chỉ bật những gì bạn dùng.
+Turn off all	Tắt tất cả
+Turn on all	Bật tất cả
+Code quality	Chất lượng mã
+Testing	Kiểm thử
+Planning	Lập kế hoạch
+Security	Bảo mật
+Context and tokens	Ngữ cảnh và token
+Onboarding	Làm quen dự án
+Critique	Phản biện

@@ -20,6 +20,7 @@ mod preview;
 mod pull;
 mod quality;
 mod rows;
+mod skills;
 mod timeline;
 
 #[cfg(test)]
@@ -33,6 +34,7 @@ pub(crate) use rows::LiveAgent;
 use super::{Item, Notice, Request, Service, Snapshot};
 use crate::i18n::{tr, trk};
 use crate::search_input::{self, SearchInput};
+use crate::skill_library::Selection;
 use gpui::{prelude::*, *};
 use rows::{Filters, ItemRow, RunLine, Runs, Sort, Tab};
 use std::{collections::HashSet, sync::Arc};
@@ -166,6 +168,9 @@ pub(crate) struct OrchestratorView {
     board: Vec<Vec<board::Card>>,
     /// Labels that put an issue in the Board's Ready column.
     ready_labels: Vec<String>,
+    /// The Skills tab: which bundled skills are on, and the last failure.
+    skills: Selection,
+    skills_error: Option<String>,
     issue_rows: Vec<ItemRow>,
     pull_request_rows: Vec<ItemRow>,
     run_lines: Vec<RunLine>,
@@ -263,6 +268,8 @@ impl OrchestratorView {
             scroll: UniformListScrollHandle::new(),
             board: Vec::new(),
             ready_labels: vec!["ready".to_owned()],
+            skills: Selection::default(),
+            skills_error: None,
             issue_rows: Vec::new(),
             pull_request_rows: Vec::new(),
             run_lines: Vec::new(),
@@ -576,6 +583,7 @@ impl OrchestratorView {
                 .flatten()
                 .map(|card| items[card.item].key.canonical())
                 .collect(),
+            Tab::Skills => Vec::new(),
         }
     }
 
@@ -599,6 +607,9 @@ impl OrchestratorView {
         if tab == Tab::Board {
             // The labels the active company's autopilot treats as ready.
             self.ready_labels = crate::company::active(cx).autopilot.ready_labels.clone();
+        }
+        if tab == Tab::Skills {
+            self.load_skills(cx);
         }
         self.tab = tab;
         self.selected = None;
@@ -640,7 +651,7 @@ impl OrchestratorView {
                 |line| matches!(line, RunLine::Run(row) if self.snapshot.runs[row.run].id == key),
             ),
             // The board scrolls by column, not by line.
-            Tab::Board => None,
+            Tab::Board | Tab::Skills => None,
         }
         .unwrap_or(0)
     }

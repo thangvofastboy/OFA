@@ -12,6 +12,7 @@ mod persona_commands;
 mod remote_commands;
 mod review_verdict;
 mod routine_commands;
+mod skills_commands;
 mod timeline;
 
 #[test]

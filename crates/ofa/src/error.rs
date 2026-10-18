@@ -789,12 +789,8 @@ pub enum Error {
     #[cfg(unix)]
     #[error("The device setup needs a terminal.")]
     SetupRelayTerminal,
-    #[error("Could not install the agent skill at {}: {source}", path.display())]
-    SkillInstall {
-        path: PathBuf,
-        #[source]
-        source: io::Error,
-    },
+    #[error(transparent)]
+    SkillLibrary(#[from] crate::skill_library::Error),
     #[error("Audio playback cancelled")]
     SoundCancelled,
     #[error("Sound configuration exceeds 1 MiB")]

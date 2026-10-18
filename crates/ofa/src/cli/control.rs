@@ -15,6 +15,7 @@ mod remote;
 mod review;
 mod routine;
 mod settings;
+mod skills;
 mod tabs;
 mod work;
 
@@ -39,6 +40,7 @@ pub use settings::{
     CaffeineCommand, ConfigCommand, IntegrationsCommand, KeybindsCommand, SoundCommand,
     ThemeCommand, UpdateCommand,
 };
+pub use skills::{SkillTarget, SkillsCommand};
 use std::ffi::OsString;
 pub use tabs::{CodeCommand, FileAt, Items, OrchestratorCommand, TabCommand};
 pub use work::{CheckpointCommand, FanOut, NotesCommand, WaitFor};
@@ -160,6 +162,7 @@ pub enum ControlCommand {
         output: std::path::PathBuf,
     },
     Integrations(IntegrationsCommand),
+    Skills(SkillsCommand),
 }
 
 /// The words that start a control command, with a one-line summary each,
@@ -283,6 +286,10 @@ pub const FAMILIES: &[(&str, &str)] = &[
     ("update", "Check for an app update; never installs"),
     ("diagnostics", "Write a redacted bundle for a bug report"),
     ("integrations", "Agent integrations and the agent skill"),
+    (
+        "skills",
+        "Bundled skills: list, turn on or off by skill or category",
+    ),
 ];
 
 /// Whether `args` are a control command asking for JSON, whose errors,
@@ -512,6 +519,7 @@ fn command(family: &'static str, args: &mut Args) -> Result<ControlCommand, CliE
             }
         }
         "integrations" => ControlCommand::Integrations(settings::integrations(args)?),
+        "skills" => ControlCommand::Skills(skills::skills(args)?),
         _ => return Err(CliError::UnknownOption(family.into())),
     })
 }
