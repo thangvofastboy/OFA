@@ -8,6 +8,9 @@
   const MAX_SAVED = 12;
   const TEXT = {
     en: {
+      settings: "Settings", appearance: "Appearance", palette: "Theme", language: "Language", done: "Done",
+      modeAuto: "Auto", modeLight: "Light", modeDark: "Dark",
+      pal_teal: "Teal", pal_indigo: "Indigo", pal_sunset: "Sunset", pal_forest: "Forest", pal_rose: "Rose",
       pairTitle: "Pair this phone", pairHelp: "On your computer, run `ofa remote open` and enter the six digits OFA shows.",
       code: "Code", name: "Name this phone", pair: "Pair", overview: "Overview", queue: "Queue", agents: "Agents",
       stop: "Emergency stop", stopHelp: "Turns every autopilot off and clears what waits for approval.",
@@ -21,6 +24,9 @@
       offline: "Offline", live: "Connected", locked: "Too many tries. Wait a minute.", expired: "Pair this phone again.",
     },
     vi: {
+      settings: "Cài đặt", appearance: "Giao diện", palette: "Chủ đề", language: "Ngôn ngữ", done: "Xong",
+      modeAuto: "Tự động", modeLight: "Sáng", modeDark: "Tối",
+      pal_teal: "Lục lam", pal_indigo: "Chàm", pal_sunset: "Hoàng hôn", pal_forest: "Rừng", pal_rose: "Hồng",
       pairTitle: "Ghép đôi điện thoại này", pairHelp: "Trên máy tính, chạy `ofa remote open` rồi nhập sáu số OFA hiển thị.",
       code: "Mã", name: "Đặt tên cho điện thoại", pair: "Ghép đôi", overview: "Tổng quan", queue: "Hàng chờ", agents: "Agent",
       stop: "Dừng khẩn cấp", stopHelp: "Tắt mọi autopilot và xóa các đề xuất đang chờ duyệt.",
@@ -34,14 +40,91 @@
       offline: "Mất kết nối", live: "Đã kết nối", locked: "Thử quá nhiều lần. Chờ một phút.", expired: "Hãy ghép đôi lại.",
     },
   };
-  const lang = (navigator.language || "en").toLowerCase().startsWith("vi") ? "vi" : "en";
-  const t = (key) => TEXT[lang][key] || TEXT.en[key] || key;
+  const PREFS = "ofa.remote.prefs";
+  const PALETTES = { teal: "#0f766e", indigo: "#4338ca", sunset: "#c2410c", forest: "#166534", rose: "#be185d" };
+  const ICONS = {
+    check: "M20 6 9 17l-5-5", x: "M18 6 6 18M6 6l12 12", open: "M14 3h7v7M10 14 21 3M21 14v7H3V3h7",
+    bookmark: "M6 3h12v18l-6-4-6 4z", trash: "M3 6h18M8 6V3h8v3M6 6l1 15h10l1-15",
+    stop: "M8 2h8l6 6v8l-6 6H8l-6-6V8zM9 9h6v6H9z", phone: "M7 2h10v20H7zM11 18h2",
+    home: "M3 11 12 3l9 8M5 10v11h14V10", list: "M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01",
+    cpu: "M6 6h12v12H6zM9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4",
+    link: "M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1",
+    settings: "M4 6h10M18 6h2M4 12h2M10 12h10M4 18h12M20 18h0M14 4v4M6 10v4M16 16v4",
+    sun: "M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10M12 1v2M12 21v2M4 4l1.5 1.5M18.5 18.5 20 20M1 12h2M21 12h2M4 20l1.5-1.5M18.5 5.5 20 4",
+    moon: "M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10z", globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18",
+    auto: "M12 3a9 9 0 1 0 0 18zM12 3v18", logout: "M9 3H4v18h5M16 17l5-5-5-5M21 12H9",
+  };
+  function icon(name) {
+    const node = document.createElement("i");
+    node.dataset.i = name;
+    fill(node);
+    return node;
+  }
+  function fill(node) {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("aria-hidden", "true");
+    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    path.setAttribute("d", ICONS[node.dataset.i] || "");
+    svg.append(path);
+    node.replaceChildren(svg);
+  }
+  function prefs() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(PREFS) || "{}");
+      return {
+        mode: ["auto", "light", "dark"].includes(saved.mode) ? saved.mode : "auto",
+        palette: saved.palette in PALETTES ? saved.palette : "teal",
+        lang: ["auto", "en", "vi"].includes(saved.lang) ? saved.lang : "auto",
+      };
+    } catch (_) { return { mode: "auto", palette: "teal", lang: "auto" }; }
+  }
+  function keepPrefs(next) { try { localStorage.setItem(PREFS, JSON.stringify(next)); } catch (_) { /* private mode */ } }
   const $ = (id) => document.getElementById(id);
+  let current = prefs();
+  let lang = "en";
+  const t = (key) => TEXT[lang][key] || TEXT.en[key] || key;
   let approveAllowed = false;
   let timer = null;
 
-  for (const node of document.querySelectorAll("[data-t]")) node.textContent = t(node.dataset.t);
-  document.documentElement.lang = lang;
+  function applyPrefs() {
+    const root = document.documentElement;
+    lang = current.lang === "auto" ? ((navigator.language || "en").toLowerCase().startsWith("vi") ? "vi" : "en") : current.lang;
+    root.lang = lang;
+    current.mode === "auto" ? root.removeAttribute("data-theme") : root.setAttribute("data-theme", current.mode);
+    root.setAttribute("data-palette", current.palette);
+    const dark = current.mode === "dark" || (current.mode === "auto" && matchMedia("(prefers-color-scheme: dark)").matches);
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", dark ? "#0e131b" : "#f6f5f1");
+    for (const node of document.querySelectorAll("[data-t]")) node.textContent = t(node.dataset.t);
+    for (const node of document.querySelectorAll("[data-t-label]")) node.setAttribute("aria-label", t(node.dataset.tLabel));
+    for (const node of document.querySelectorAll("[data-mode]")) node.setAttribute("aria-pressed", String(node.dataset.mode === current.mode));
+    for (const node of document.querySelectorAll("[data-lang]")) node.setAttribute("aria-pressed", String(node.dataset.lang === current.lang));
+    for (const node of document.querySelectorAll("[data-palette-name]")) node.setAttribute("aria-pressed", String(node.dataset.paletteName === current.palette));
+  }
+  function choose(change) { current = { ...current, ...change }; keepPrefs(current); applyPrefs(); drawAll(); if (!$("home").hidden) refresh(); }
+
+  for (const node of document.querySelectorAll("i[data-i]")) fill(node);
+  const swatches = $("palettes");
+  for (const name of Object.keys(PALETTES)) {
+    const button = element("button", "btn-accent");
+    button.dataset.paletteName = name;
+    const dot = element("span", "dot");
+    dot.style.setProperty("--sw", PALETTES[name]);
+    button.append(dot, element("span", null, ""));
+    button.lastChild.dataset.t = "pal_" + name;
+    button.addEventListener("click", () => choose({ palette: name }));
+    swatches.append(button);
+  }
+  for (const node of document.querySelectorAll("[data-mode]")) node.addEventListener("click", () => choose({ mode: node.dataset.mode }));
+  for (const node of document.querySelectorAll("[data-lang]")) node.addEventListener("click", () => choose({ lang: node.dataset.lang }));
+  let before = "pair";
+  $("open-settings").addEventListener("click", () => {
+    if (!$("settings").hidden) { $("close-settings").click(); return; }
+    before = $("home").hidden ? "pair" : "home";
+    $("pair").hidden = true; $("home").hidden = true; $("settings").hidden = false;
+  });
+  $("close-settings").addEventListener("click", () => { $("settings").hidden = true; $(before).hidden = false; });
 
   function token() { try { return localStorage.getItem(TOKEN); } catch (_) { return null; } }
   function keep(value) {
@@ -72,11 +155,11 @@
       if (item.url === location.origin) {
         card.append(element("span", "badge working", t("thisOne")));
       } else {
-        const link = element("a", null, t("open"));
+        const link = labelled("a", "btn btn-blue", "open", t("open"));
         link.href = item.url;
         buttons.append(link);
       }
-      const remove = element("button", null, t("removeSaved"));
+      const remove = labelled("button", "btn-red", "trash", t("removeSaved"));
       remove.addEventListener("click", () => { keepSaved(saved().filter((other) => other.url !== item.url)); drawAll(); });
       buttons.append(remove);
       card.append(buttons);
@@ -89,7 +172,7 @@
     $("saved-pair").hidden = saved().length === 0;
     const here = saved().some((item) => item.url === location.origin);
     $("bookmark-save").disabled = here;
-    $("bookmark-save").textContent = here ? t("saved") : t("bookmark");
+    $("bookmark-label").textContent = here ? t("saved") : t("bookmark");
   }
 
   function phoneName() {
@@ -137,6 +220,12 @@
     return node;
   }
 
+  function labelled(tag, className, name, text) {
+    const node = element(tag, className);
+    node.append(icon(name), element("span", null, text));
+    return node;
+  }
+
   function row(list, label, value) {
     list.append(element("dt", null, label), element("dd", null, value === null || value === undefined || value === "" ? "—" : String(value)));
   }
@@ -176,10 +265,10 @@
       const meta = [item.repo, item.member, item.persona].filter(Boolean).join(" · ");
       if (meta) card.append(element("div", "muted", meta));
       const buttons = element("div", "row");
-      const approve = element("button", null, t("approve"));
+      const approve = labelled("button", "btn-green", "check", t("approve"));
       approve.disabled = !approveAllowed;
       approve.addEventListener("click", () => { if (confirm(t("confirmApprove"))) decide(item.id, true); });
-      const reject = element("button", null, t("reject"));
+      const reject = labelled("button", "btn-red", "x", t("reject"));
       reject.addEventListener("click", () => decide(item.id, false));
       buttons.append(approve, reject);
       card.append(buttons);
@@ -247,6 +336,7 @@
   const linked = new URLSearchParams(location.hash.slice(1)).get("code");
   if (linked !== null) history.replaceState(null, "", location.pathname);
   $("bookmark-name").value = location.host;
+  applyPrefs();
   show(token() ? "home" : "pair");
   if (linked !== null && /^[0-9]{6}$/.test(linked)) {
     $("code").value = linked;

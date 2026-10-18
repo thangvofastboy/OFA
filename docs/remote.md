@@ -100,3 +100,11 @@ prompt cho agent.
 App native iOS/Android, relay qua Internet, TLS, và gửi prompt hay xem terminal từ
 điện thoại. Điện thoại không thể quét mã của máy tính ngược lại: mã QR chỉ đi từ
 máy tính sang điện thoại.
+
+## Appearance
+
+The gear in the phone page's header opens Settings: light, dark or follow the
+system; five colour themes (teal, indigo, sunset, forest, rose); and English,
+Vietnamese or follow the browser. Choices live in the phone's `localStorage`
+only. Buttons carry an icon and a role colour: green approves, red rejects or
+stops, blue opens, purple bookmarks, amber forgets.

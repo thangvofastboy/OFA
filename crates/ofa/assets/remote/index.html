@@ -18,6 +18,7 @@
   <img src="/icon.svg" alt="" width="28" height="28">
   <h1>OFA</h1>
   <span id="status" role="status"></span>
+  <button id="open-settings" class="icon btn-slate" aria-label="Settings" data-t-label="settings"><i data-i="settings"></i></button>
 </header>
 
 <main id="pair" hidden>
@@ -28,7 +29,7 @@
     <input id="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required>
     <label for="name" data-t="name">Name this phone</label>
     <input id="name" maxlength="40" placeholder="My phone">
-    <button type="submit" class="primary" data-t="pair">Pair</button>
+    <button type="submit" class="primary btn-accent"><i data-i="phone"></i><span data-t="pair">Pair</span></button>
   </form>
   <p id="pair-error" class="error" role="alert"></p>
   <section id="saved-pair" hidden>
@@ -39,17 +40,17 @@
 
 <main id="home" hidden>
   <nav aria-label="Sections">
-    <button data-tab="overview" class="tab" aria-selected="true" data-t="overview">Overview</button>
-    <button data-tab="queue" class="tab" data-t="queue">Queue</button>
-    <button data-tab="agents" class="tab" data-t="agents">Agents</button>
-    <button data-tab="connections" class="tab" data-t="connections">Connections</button>
+    <button data-tab="overview" class="tab tab-overview" aria-selected="true"><i data-i="home"></i><span data-t="overview">Overview</span></button>
+    <button data-tab="queue" class="tab tab-queue"><i data-i="list"></i><span data-t="queue">Queue</span></button>
+    <button data-tab="agents" class="tab tab-agents"><i data-i="cpu"></i><span data-t="agents">Agents</span></button>
+    <button data-tab="connections" class="tab tab-connections"><i data-i="link"></i><span data-t="connections">Connections</span></button>
   </nav>
 
   <section id="tab-overview">
     <dl id="overview"></dl>
-    <button id="stop" class="danger" data-t="stop">Emergency stop</button>
+    <button id="stop" class="danger btn-red"><i data-i="stop"></i><span data-t="stop">Emergency stop</span></button>
     <p class="muted" data-t="stopHelp">Turns every autopilot off and clears what waits for approval.</p>
-    <button id="forget" class="link" data-t="forget">Forget this phone</button>
+    <button id="forget" class="link btn-amber"><i data-i="logout"></i><span data-t="forget">Forget this phone</span></button>
   </section>
 
   <section id="tab-queue" hidden>
@@ -68,11 +69,31 @@
     <form id="bookmark-form" autocomplete="off">
       <label for="bookmark-name" data-t="bookmarkName">Name</label>
       <input id="bookmark-name" maxlength="40">
-      <button type="submit" class="primary" id="bookmark-save" data-t="bookmark">Bookmark this connection</button>
+      <button type="submit" class="primary btn-purple" id="bookmark-save"><i data-i="bookmark"></i><span id="bookmark-label" data-t="bookmark">Bookmark this connection</span></button>
     </form>
     <h2 data-t="savedTitle">Saved connections</h2>
     <ul id="connections" class="cards"></ul>
   </section>
+</main>
+
+
+<main id="settings" hidden>
+  <h2 data-t="settings">Settings</h2>
+  <h3 data-t="appearance">Appearance</h3>
+  <div class="seg" id="mode-seg" role="group">
+    <button data-mode="auto" class="btn-slate"><i data-i="auto"></i><span data-t="modeAuto">Auto</span></button>
+    <button data-mode="light" class="btn-amber"><i data-i="sun"></i><span data-t="modeLight">Light</span></button>
+    <button data-mode="dark" class="btn-indigo"><i data-i="moon"></i><span data-t="modeDark">Dark</span></button>
+  </div>
+  <h3 data-t="palette">Theme</h3>
+  <div class="swatches" id="palettes" role="group"></div>
+  <h3 data-t="language">Language</h3>
+  <div class="seg" id="lang-seg" role="group">
+    <button data-lang="auto" class="btn-slate"><i data-i="auto"></i><span data-t="modeAuto">Auto</span></button>
+    <button data-lang="en" class="btn-blue"><i data-i="globe"></i><span>English</span></button>
+    <button data-lang="vi" class="btn-green"><i data-i="globe"></i><span>Tiếng Việt</span></button>
+  </div>
+  <button id="close-settings" class="primary btn-accent"><i data-i="check"></i><span data-t="done">Done</span></button>
 </main>
 
 <p id="message" role="alert" hidden></p>
