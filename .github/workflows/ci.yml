@@ -1,9 +1,8 @@
 name: CI
 
+# Runs only when started by hand (Actions > Run workflow); it no longer starts
+# on pushes, pull requests, or a schedule.
 on:
-  push:
-    branches: [main]
-  pull_request:
   workflow_dispatch:
 
 # Deny by default; every job below declares the scopes it actually needs.

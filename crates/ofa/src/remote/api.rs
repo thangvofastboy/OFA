@@ -179,7 +179,9 @@ impl Api {
             .header("authorization")
             .and_then(|value| value.strip_prefix("Bearer "))
             .map(str::trim);
-        let Some(device) = token.and_then(|token| self.store.authenticate(token)) else {
+        let Some(device) =
+            token.and_then(|token| self.store.authenticate(token, now, request.peer))
+        else {
             self.fail(now);
             return error(401, "unauthorized", "Pair this phone again");
         };

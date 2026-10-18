@@ -375,3 +375,11 @@ New pairing code	Tạo mã ghép đôi mới
 PAIRED PHONES	ĐIỆN THOẠI ĐÃ GHÉP
 No phone is paired.	Chưa ghép điện thoại nào.
 Remove all phones	Gỡ mọi điện thoại
+OFA listens on this machine only, so a phone cannot reach it. Set bind to this machine's network or Tailscale address in the settings file.	OFA chỉ lắng nghe trên chính máy này nên điện thoại không truy cập được. Hãy đặt bind là địa chỉ mạng hoặc Tailscale của máy trong tệp cài đặt.
+Scan with the phone's camera, or enter the code:	Quét bằng camera điện thoại, hoặc nhập mã:
+Revoke	Thu hồi
+Revoke all phones	Thu hồi mọi điện thoại
+Not connected since OFA started	Chưa kết nối từ khi OFA khởi động
+Connected now	Đang kết nối
+Last seen {} seconds ago	Thấy lần cuối {} giây trước
+Last seen {} minutes ago	Thấy lần cuối {} phút trước

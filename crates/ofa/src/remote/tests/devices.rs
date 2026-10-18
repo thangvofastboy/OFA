@@ -19,8 +19,12 @@ fn a_right_code_pairs_once_and_the_token_is_not_stored() {
         .unwrap();
     assert_eq!(token.len(), 64);
     assert_eq!(device.name, "Myphone");
-    assert_eq!(store.authenticate(&token).unwrap().id, device.id);
-    assert!(store.authenticate("0".repeat(64).as_str()).is_none());
+    assert_eq!(store.authenticate(&token, now, None).unwrap().id, device.id);
+    assert!(
+        store
+            .authenticate("0".repeat(64).as_str(), now, None)
+            .is_none()
+    );
     // The code works once.
     assert!(matches!(
         store.redeem(&code.digits, "again", now, 1),
@@ -35,7 +39,10 @@ fn a_right_code_pairs_once_and_the_token_is_not_stored() {
     assert!(file.contains(&device.id));
     // A new store reads the same phone back and still accepts its token.
     let again = Store::open(Some(dir.path().to_owned()));
-    assert_eq!(again.authenticate(&token).unwrap().name, "Myphone");
+    assert_eq!(
+        again.authenticate(&token, now, None).unwrap().name,
+        "Myphone"
+    );
 }
 
 #[test]
@@ -99,7 +106,7 @@ fn devices_are_limited_and_can_be_removed() {
     let (token, device) = tokens.remove(0);
     assert!(store.revoke(&device.id));
     assert!(!store.revoke(&device.id));
-    assert!(store.authenticate(&token).is_none());
+    assert!(store.authenticate(&token, now, None).is_none());
     assert_eq!(store.revoke_all(), MAX_DEVICES - 1);
     assert!(store.devices().is_empty());
 }
@@ -129,4 +136,51 @@ fn a_damaged_file_holds_no_devices() {
             .devices()
             .is_empty()
     );
+}
+
+#[test]
+fn a_phone_is_seen_when_it_authenticates_and_forgotten_when_revoked() {
+    use crate::remote::devices::{CONNECTED_WITHIN, Seen};
+    let (store, _dir) = store();
+    let now = Instant::now();
+    let code = store.begin_pairing(now).unwrap();
+    let (token, device) = store.redeem(&code.digits, "Pixel", now, 1).unwrap();
+    let before = store.presence();
+    assert_eq!(
+        (before.len(), before[0].seen),
+        (1, None),
+        "not seen until it asks"
+    );
+    let peer: std::net::IpAddr = "100.101.102.103".parse().unwrap();
+    let later = now + Duration::from_secs(30);
+    assert!(store.authenticate(&token, later, Some(peer)).is_some());
+    let seen = store.presence()[0].seen;
+    assert_eq!(
+        seen,
+        Some(Seen {
+            at: later,
+            peer: Some(peer)
+        })
+    );
+    // A wrong token notes nothing.
+    assert!(
+        store
+            .authenticate("bad", later + Duration::from_secs(5), None)
+            .is_none()
+    );
+    assert_eq!(store.presence()[0].seen, seen);
+    assert!(CONNECTED_WITHIN <= Duration::from_secs(60));
+    store.revoke(&device.id);
+    assert!(store.presence().is_empty());
+    assert!(store.authenticate(&token, later, Some(peer)).is_none());
+}
+
+#[test]
+fn the_new_code_screen_state_never_includes_a_token() {
+    let (store, _dir) = store();
+    let now = Instant::now();
+    let code = store.begin_pairing(now).unwrap();
+    let (token, _) = store.redeem(&code.digits, "p", now, 1).unwrap();
+    let shown = format!("{:?}", store.presence());
+    assert!(!shown.contains(&token));
 }

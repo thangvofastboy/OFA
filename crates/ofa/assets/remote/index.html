@@ -31,6 +31,10 @@
     <button type="submit" class="primary" data-t="pair">Pair</button>
   </form>
   <p id="pair-error" class="error" role="alert"></p>
+  <section id="saved-pair" hidden>
+    <h2 data-t="savedTitle">Saved connections</h2>
+    <ul id="connections-pair" class="cards"></ul>
+  </section>
 </main>
 
 <main id="home" hidden>
@@ -38,6 +42,7 @@
     <button data-tab="overview" class="tab" aria-selected="true" data-t="overview">Overview</button>
     <button data-tab="queue" class="tab" data-t="queue">Queue</button>
     <button data-tab="agents" class="tab" data-t="agents">Agents</button>
+    <button data-tab="connections" class="tab" data-t="connections">Connections</button>
   </nav>
 
   <section id="tab-overview">
@@ -56,6 +61,17 @@
   <section id="tab-agents" hidden>
     <ul id="agents" class="cards"></ul>
     <p id="agents-empty" class="muted" hidden data-t="agentsEmpty">No workspaces are shown.</p>
+  </section>
+
+  <section id="tab-connections" hidden>
+    <p class="muted" data-t="bookmarkHelp">Save this connection to find it again from another OFA address. The address bar keeps no code or token, so you can also bookmark this page in the browser or add it to the home screen.</p>
+    <form id="bookmark-form" autocomplete="off">
+      <label for="bookmark-name" data-t="bookmarkName">Name</label>
+      <input id="bookmark-name" maxlength="40">
+      <button type="submit" class="primary" id="bookmark-save" data-t="bookmark">Bookmark this connection</button>
+    </form>
+    <h2 data-t="savedTitle">Saved connections</h2>
+    <ul id="connections" class="cards"></ul>
   </section>
 </main>
 

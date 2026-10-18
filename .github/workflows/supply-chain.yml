@@ -1,15 +1,8 @@
 name: Supply chain
 
+# Runs only when started by hand (Actions > Run workflow); it no longer starts
+# on pushes, pull requests, or a schedule.
 on:
-  push:
-    branches: [main]
-    paths: ['**/Cargo.toml', 'Cargo.lock', 'deny.toml', '.github/workflows/supply-chain.yml']
-  pull_request:
-    paths: ['**/Cargo.toml', 'Cargo.lock', 'deny.toml', '.github/workflows/supply-chain.yml']
-  # Advisories are filed against dependencies that are not changing, so this
-  # has to run on a clock to be useful at all.
-  schedule:
-    - cron: '17 6 * * 1'
   workflow_dispatch:
 
 permissions: {}

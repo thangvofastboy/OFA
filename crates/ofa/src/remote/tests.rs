@@ -7,4 +7,5 @@ mod devices;
 mod e2e;
 mod http;
 mod phone;
+mod qr;
 mod report;

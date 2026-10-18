@@ -23,6 +23,8 @@ fn status_reads_the_files_and_never_shows_a_secret() {
     assert!(on.enabled && on.allow_approve);
     assert_eq!(on.url.as_deref(), Some("http://192.168.1.9:7878"));
     assert_eq!(on.devices, 1);
+    assert_eq!(on.phones[0].name, "p");
+    assert!(on.describe().contains("  p ("));
     let text = format!("{} {}", on.describe(), serde_json::to_string(&on).unwrap());
     assert!(!text.contains(&token) && !text.contains(&code.digits));
 

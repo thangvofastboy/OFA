@@ -40,6 +40,8 @@ pub(crate) struct Request {
     pub(crate) method: Method,
     /// The path without its query.
     pub(crate) path: String,
+    /// Who connected, when the socket says.
+    pub(crate) peer: Option<std::net::IpAddr>,
 }
 
 impl Request {
@@ -189,6 +191,7 @@ pub(crate) fn read_request(
         headers,
         method,
         path,
+        peer: None,
     })
 }
 
@@ -319,8 +322,9 @@ fn connection(mut stream: TcpStream, handler: &Handler) {
     let _ = stream.set_read_timeout(Some(READ_STEP));
     let _ = stream.set_write_timeout(Some(WRITE_TIME));
     let deadline = Instant::now() + REQUEST_TIME;
+    let peer = stream.peer_addr().ok().map(|address| address.ip());
     let response = match read_request(&mut stream, deadline) {
-        Ok(request) => handler(&request),
+        Ok(request) => handler(&Request { peer, ..request }),
         Err(error) => match error.status() {
             Some(status) => plain(status),
             None => return,

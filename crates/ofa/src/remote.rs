@@ -29,6 +29,7 @@ mod devices;
 mod http;
 mod panel;
 mod pump;
+mod qr;
 mod report;
 
 #[cfg(test)]
@@ -48,17 +49,11 @@ use std::{net::SocketAddr, path::PathBuf};
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     // keep-sorted start
+    #[error("{host:?} is not a host name remote control accepts")]
+    BadHost { host: String },
     #[error("Cannot listen on {addr} for remote control")]
     Bind {
         addr: SocketAddr,
-        #[source]
-        source: std::io::Error,
-    },
-    #[error("{host:?} is not a host name remote control accepts")]
-    BadHost { host: String },
-    #[error("Cannot read {}", path.display())]
-    ConfigRead {
-        path: PathBuf,
         #[source]
         source: std::io::Error,
     },
@@ -68,16 +63,22 @@ pub enum Error {
         #[source]
         source: toml::de::Error,
     },
+    #[error("Cannot read {}", path.display())]
+    ConfigRead {
+        path: PathBuf,
+        #[source]
+        source: std::io::Error,
+    },
     #[error("Remote control may listen on at most {limit} devices")]
     DeviceLimit { limit: usize },
+    #[error("Remote control needs a state directory")]
+    NoStateDirectory,
     #[error("The pairing code is wrong or expired")]
     NotPaired,
     #[error(
         "Remote control binds {addr}, which is a public or wildcard address; use this machine, a private network, or Tailscale"
     )]
     PublicBind { addr: std::net::IpAddr },
-    #[error("Remote control needs a state directory")]
-    NoStateDirectory,
     #[error("Cannot get random bytes for a pairing")]
     Random(#[source] getrandom::Error),
     #[error("Cannot save {}", path.display())]

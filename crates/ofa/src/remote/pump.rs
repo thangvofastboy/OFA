@@ -219,6 +219,13 @@ fn pump(calls: Receiver<Job>, cx: &mut App) {
     .detach();
 }
 
+/// The link a phone's camera opens to pair: the address with the code in the
+/// fragment, which a browser never sends to the server and which is gone from
+/// the address bar as soon as the page pairs.
+pub(crate) fn pairing_url(settings: &Settings, digits: &str) -> String {
+    format!("{}/#code={digits}", url(settings))
+}
+
 /// A phone-readable description of where remote control listens.
 pub(crate) fn url(settings: &Settings) -> String {
     match settings.address() {

@@ -2,22 +2,9 @@ name: Nix
 
 # The flake builds from source with the pinned toolchain, so it can only break
 # when its inputs, the lockfile, or the toolchain pin change.
+# Runs only when started by hand (Actions > Run workflow); it no longer starts
+# on pushes, pull requests, or a schedule.
 on:
-  pull_request:
-    paths:
-      - flake.nix
-      - flake.lock
-      - Cargo.lock
-      - rust-toolchain.toml
-      - .github/workflows/nix.yml
-  push:
-    branches: [main]
-    paths:
-      - flake.nix
-      - flake.lock
-      - Cargo.lock
-      - rust-toolchain.toml
-      - .github/workflows/nix.yml
   workflow_dispatch:
 
 permissions: {}

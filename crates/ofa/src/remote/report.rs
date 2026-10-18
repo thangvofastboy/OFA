@@ -9,12 +9,22 @@ use std::path::Path;
 pub(crate) struct Report {
     pub(crate) allow_approve: bool,
     pub(crate) devices: usize,
+    /// Each paired phone by name and the day it paired, never its token.
+    pub(crate) phones: Vec<Phone>,
     pub(crate) enabled: bool,
     /// The settings file, when its place is known.
     pub(crate) file: Option<String>,
     /// Why the settings are not usable, when they are not.
     pub(crate) problem: Option<String>,
     pub(crate) url: Option<String>,
+}
+
+#[derive(Debug, Serialize, PartialEq, Eq)]
+pub(crate) struct Phone {
+    pub(crate) id: String,
+    pub(crate) name: String,
+    /// Unix seconds when it paired.
+    pub(crate) paired: i64,
 }
 
 impl Report {
@@ -31,12 +41,22 @@ impl Report {
             Some(path) => Settings::load(path),
             None => Ok(Settings::default()),
         };
-        let devices = Store::open(state).devices().len();
+        let phones: Vec<Phone> = Store::open(state)
+            .devices()
+            .into_iter()
+            .map(|device| Phone {
+                id: device.id,
+                name: device.name,
+                paired: device.created,
+            })
+            .collect();
+        let devices = phones.len();
         let file = settings.map(|path| path.display().to_string());
         match loaded {
             Ok(settings) => Self {
                 allow_approve: settings.allow_approve,
                 devices,
+                phones,
                 enabled: settings.enabled,
                 file,
                 problem: None,
@@ -45,6 +65,7 @@ impl Report {
             Err(error) => Self {
                 allow_approve: false,
                 devices,
+                phones,
                 enabled: false,
                 file,
                 problem: Some(describe_error(&error)),
@@ -69,6 +90,9 @@ impl Report {
             (None, None) => lines.push("Remote control is off".to_owned()),
         }
         lines.push(format!("Paired phones: {}", self.devices));
+        for phone in &self.phones {
+            lines.push(format!("  {} ({})", phone.name, phone.id));
+        }
         if let Some(file) = &self.file {
             lines.push(format!("Settings: {file}"));
         }

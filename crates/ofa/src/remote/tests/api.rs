@@ -102,6 +102,7 @@ fn request(
         headers,
         method,
         path: path.to_owned(),
+        peer: None,
     }
 }
 
@@ -181,6 +182,7 @@ fn a_wrong_host_gets_nothing_not_even_the_page() {
         headers: Vec::new(),
         method: Method::Get,
         path: "/".into(),
+        peer: None,
     };
     assert_eq!(f.send(&missing).0, 403);
 }
@@ -440,4 +442,16 @@ fn a_phone_can_forget_itself() {
     assert_eq!((status, body["unpaired"].as_bool()), (200, Some(true)));
     assert_eq!(f.get("/api/overview", &token).0, 401);
     assert!(f.store.devices().is_empty());
+}
+
+#[test]
+fn the_peer_that_asked_is_noted_with_the_phone() {
+    let f = fixture(false);
+    let token = f.pair();
+    let mut asked = request(Method::Get, "/api/overview", HOST, Some(&token), None);
+    asked.peer = Some("192.168.1.77".parse().unwrap());
+    assert_eq!(f.send(&asked).0, 200);
+    let seen = f.store.presence()[0].seen.unwrap();
+    assert_eq!(seen.peer, asked.peer);
+    assert_eq!(seen.at, f.now);
 }

@@ -28,8 +28,12 @@ Internet. Mặc định `127.0.0.1` chỉ truy cập được từ chính máy t
 ## Ghép đôi
 
 1. Chạy `ofa remote open` (hoặc mở cửa sổ từ app) và bấm **Tạo mã ghép đôi mới**.
-2. Trên điện thoại mở `http://<bind>:<port>` (cùng mạng hoặc cùng tailnet).
-3. Nhập mã sáu số hiện trong cửa sổ OFA và đặt tên cho điện thoại.
+2. **Quét mã QR** trong cửa sổ bằng camera điện thoại (cùng mạng hoặc cùng tailnet).
+   Trang mở ra và tự ghép đôi. Hoặc mở `http://<bind>:<port>` rồi nhập tay mã sáu số.
+
+Mã QR chứa đường dẫn `http://<bind>:<port>/#code=<sáu số>`. Mã nằm sau dấu `#`, trình
+duyệt không gửi phần đó lên máy chủ, và trang xóa nó khỏi thanh địa chỉ ngay khi ghép,
+nên một dấu trang hay đường dẫn chia sẻ sau đó không còn chứa mã.
 
 Mã chỉ hiện trong cửa sổ OFA, không bao giờ in ra dòng lệnh để agent không đọc
 được; có hiệu lực hai phút và năm lần thử. Điện thoại nhận một token ngẫu nhiên
@@ -38,6 +42,25 @@ Mã chỉ hiện trong cửa sổ OFA, không bao giờ in ra dòng lệnh để
 hoặc tất cả trong cửa sổ, hoặc bấm **Quên điện thoại này** trên điện thoại.
 
 Có thể "Thêm vào màn hình chính" để dùng như app.
+
+## Dấu trang và kết nối đã lưu (trên điện thoại)
+
+Sau khi ghép đôi, địa chỉ trang sạch (không mã, không token), nên đánh dấu trang trong
+trình duyệt hay thêm vào màn hình chính đều mở lại đúng kết nối: token nằm trong
+`localStorage` của địa chỉ đó. Tab **Kết nối** còn lưu danh sách các địa chỉ OFA
+(tên và đường dẫn) để mở lại từ nơi khác, ví dụ máy ở nhà và máy ở cơ quan. Mỗi địa
+chỉ là một origin riêng với token riêng; danh sách chỉ giữ tên và đường dẫn, không
+giữ token.
+
+## Danh sách điện thoại trên máy tính
+
+Cửa sổ **Điều khiển từ xa** liệt kê mọi điện thoại đã ghép: tên, ngày ghép, và
+**Đang kết nối** (có yêu cầu trong 15 giây gần đây, kèm địa chỉ nguồn), hoặc "Thấy
+lần cuối ... trước", hoặc "Chưa kết nối từ khi OFA khởi động". Bấm **Thu hồi** để gỡ
+một điện thoại, hoặc **Thu hồi mọi điện thoại**: token mất hiệu lực ngay, lần yêu cầu
+kế tiếp của điện thoại đó bị từ chối và nó trở về màn hình ghép đôi. Trạng thái "đã
+thấy" chỉ nằm trong bộ nhớ, không lưu xuống đĩa. `ofa remote status` liệt kê tên các
+điện thoại (không có token); thu hồi chỉ làm trong cửa sổ.
 
 ## Điện thoại làm được gì
 
@@ -75,4 +98,5 @@ prompt cho agent.
 ## Chưa có
 
 App native iOS/Android, relay qua Internet, TLS, và gửi prompt hay xem terminal từ
-điện thoại.
+điện thoại. Điện thoại không thể quét mã của máy tính ngược lại: mã QR chỉ đi từ
+máy tính sang điện thoại.

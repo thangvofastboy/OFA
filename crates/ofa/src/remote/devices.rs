@@ -8,6 +8,8 @@ use super::{Error, Result};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{
+    collections::HashMap,
+    net::IpAddr,
     path::PathBuf,
     sync::{Mutex, MutexGuard, PoisonError},
     time::{Duration, Instant},
@@ -47,10 +49,28 @@ struct Pairing {
     tries: u8,
 }
 
+/// When a paired phone last made a request in this run, and from where.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Seen {
+    pub(crate) at: Instant,
+    pub(crate) peer: Option<IpAddr>,
+}
+
+/// A paired phone and whether it has been heard from since OFA started.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Presence {
+    pub(crate) device: Device,
+    pub(crate) seen: Option<Seen>,
+}
+
+/// A phone that made a request within this long counts as connected.
+pub(crate) const CONNECTED_WITHIN: Duration = Duration::from_secs(15);
+
 #[derive(Default)]
 struct Inner {
     devices: Vec<Device>,
     pairing: Option<Pairing>,
+    seen: HashMap<String, Seen>,
 }
 
 pub(crate) struct Store {
@@ -113,7 +133,7 @@ impl Store {
             path,
             inner: Mutex::new(Inner {
                 devices: devices.into_iter().take(MAX_DEVICES).collect(),
-                pairing: None,
+                ..Inner::default()
             }),
         }
     }
@@ -207,30 +227,55 @@ impl Store {
         Ok((token, device))
     }
 
-    /// The device `token` belongs to.
-    pub(crate) fn authenticate(&self, token: &str) -> Option<Device> {
+    /// The device `token` belongs to, noted as seen at `now` from `peer`.
+    pub(crate) fn authenticate(
+        &self,
+        token: &str,
+        now: Instant,
+        peer: Option<IpAddr>,
+    ) -> Option<Device> {
         let wanted = digest(token);
-        self.lock()
+        let mut inner = self.lock();
+        let device = inner
             .devices
             .iter()
             .find(|device| same(device.token_sha256.as_bytes(), wanted.as_bytes()))
-            .cloned()
+            .cloned()?;
+        inner.seen.insert(device.id.clone(), Seen { at: now, peer });
+        Some(device)
     }
 
     pub(crate) fn devices(&self) -> Vec<Device> {
         self.lock().devices.clone()
     }
 
-    /// Forgets device `id`; whether it was paired.
+    /// Every paired phone with when it was last heard from in this run.
+    pub(crate) fn presence(&self) -> Vec<Presence> {
+        let inner = self.lock();
+        inner
+            .devices
+            .iter()
+            .map(|device| Presence {
+                device: device.clone(),
+                seen: inner.seen.get(&device.id).copied(),
+            })
+            .collect()
+    }
+
+    /// Forgets device `id`, which stops its token working at once; whether it
+    /// was paired.
     pub(crate) fn revoke(&self, id: &str) -> bool {
         let mut inner = self.lock();
         let before = inner.devices.len();
         inner.devices.retain(|device| device.id != id);
+        inner.seen.remove(id);
         inner.devices.len() != before
     }
 
     pub(crate) fn revoke_all(&self) -> usize {
-        std::mem::take(&mut self.lock().devices).len()
+        let mut inner = self.lock();
+        inner.seen.clear();
+        std::mem::take(&mut inner.devices).len()
     }
 }
 

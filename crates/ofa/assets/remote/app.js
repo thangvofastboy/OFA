@@ -4,6 +4,8 @@
 // run here.
 (function () {
   const TOKEN = "ofa.remote.token";
+  const SAVED = "ofa.remote.saved";
+  const MAX_SAVED = 12;
   const TEXT = {
     en: {
       pairTitle: "Pair this phone", pairHelp: "On your computer, run `ofa remote open` and enter the six digits OFA shows.",
@@ -11,6 +13,9 @@
       stop: "Emergency stop", stopHelp: "Turns every autopilot off and clears what waits for approval.",
       forget: "Forget this phone", queueEmpty: "Nothing waits for approval.", agentsEmpty: "No workspaces are shown.",
       approveOff: "Approving from a phone is off. Set allow_approve = true in ofa-remote.toml to turn it on.",
+      connections: "Connections", savedTitle: "Saved connections", bookmark: "Bookmark this connection",
+      bookmarkName: "Name", bookmarkHelp: "Save this connection to find it again from another OFA address. The address bar keeps no code or token, so you can also bookmark this page in the browser or add it to the home screen.",
+      open: "Open", removeSaved: "Remove", thisOne: "This connection", savedNone: "Nothing saved yet.", saved: "Saved",
       approve: "Approve", reject: "Reject", confirmStop: "Turn every autopilot off?", confirmApprove: "Approve this proposal?",
       company: "Company", mode: "Autopilot", waiting: "Waiting", plan: "Last plan", phone: "This phone",
       offline: "Offline", live: "Connected", locked: "Too many tries. Wait a minute.", expired: "Pair this phone again.",
@@ -21,6 +26,9 @@
       stop: "Dừng khẩn cấp", stopHelp: "Tắt mọi autopilot và xóa các đề xuất đang chờ duyệt.",
       forget: "Quên điện thoại này", queueEmpty: "Không có gì chờ duyệt.", agentsEmpty: "Chưa có workspace nào.",
       approveOff: "Duyệt từ điện thoại đang tắt. Đặt allow_approve = true trong ofa-remote.toml để bật.",
+      connections: "Kết nối", savedTitle: "Kết nối đã lưu", bookmark: "Lưu kết nối này",
+      bookmarkName: "Tên", bookmarkHelp: "Lưu kết nối này để mở lại từ địa chỉ OFA khác. Thanh địa chỉ không giữ mã hay token, nên bạn cũng có thể đánh dấu trang này trong trình duyệt hoặc thêm vào màn hình chính.",
+      open: "Mở", removeSaved: "Xóa", thisOne: "Kết nối này", savedNone: "Chưa lưu kết nối nào.", saved: "Đã lưu",
       approve: "Duyệt", reject: "Từ chối", confirmStop: "Tắt mọi autopilot?", confirmApprove: "Duyệt đề xuất này?",
       company: "Công ty", mode: "Autopilot", waiting: "Đang chờ", plan: "Kế hoạch gần nhất", phone: "Điện thoại này",
       offline: "Mất kết nối", live: "Đã kết nối", locked: "Thử quá nhiều lần. Chờ một phút.", expired: "Hãy ghép đôi lại.",
@@ -39,6 +47,59 @@
   function keep(value) {
     try { value ? localStorage.setItem(TOKEN, value) : localStorage.removeItem(TOKEN); } catch (_) { /* private mode */ }
   }
+  // Saved connections: other OFA addresses to open again. Each address is its
+  // own origin with its own token, so this keeps only a name and a link.
+  function saved() {
+    try {
+      const list = JSON.parse(localStorage.getItem(SAVED) || "[]");
+      return Array.isArray(list) ? list.filter((item) => item && typeof item.name === "string" && typeof item.url === "string" && /^https?:\/\//.test(item.url)).slice(0, MAX_SAVED) : [];
+    } catch (_) { return []; }
+  }
+  function keepSaved(list) { try { localStorage.setItem(SAVED, JSON.stringify(list.slice(0, MAX_SAVED))); } catch (_) { /* private mode */ } }
+  function saveConnection(name) {
+    const url = location.origin;
+    const rest = saved().filter((item) => item.url !== url);
+    keepSaved([{ name: (name || location.host).slice(0, 40), url }, ...rest]);
+  }
+  function drawConnections(list) {
+    list.replaceChildren();
+    const items = saved();
+    if (items.length === 0) { list.append(element("li", "muted", t("savedNone"))); }
+    for (const item of items) {
+      const card = element("li", "card");
+      card.append(element("h3", null, item.name), element("div", "muted", item.url));
+      const buttons = element("div", "row");
+      if (item.url === location.origin) {
+        card.append(element("span", "badge working", t("thisOne")));
+      } else {
+        const link = element("a", null, t("open"));
+        link.href = item.url;
+        buttons.append(link);
+      }
+      const remove = element("button", null, t("removeSaved"));
+      remove.addEventListener("click", () => { keepSaved(saved().filter((other) => other.url !== item.url)); drawAll(); });
+      buttons.append(remove);
+      card.append(buttons);
+      list.append(card);
+    }
+  }
+  function drawAll() {
+    drawConnections($("connections"));
+    drawConnections($("connections-pair"));
+    $("saved-pair").hidden = saved().length === 0;
+    const here = saved().some((item) => item.url === location.origin);
+    $("bookmark-save").disabled = here;
+    $("bookmark-save").textContent = here ? t("saved") : t("bookmark");
+  }
+
+  function phoneName() {
+    const agent = navigator.userAgent || "";
+    if (/iPad/.test(agent)) return "iPad";
+    if (/iPhone/.test(agent)) return "iPhone";
+    if (/Android/.test(agent)) return "Android phone";
+    return "Phone";
+  }
+
   function say(text) {
     const box = $("message");
     box.textContent = text || "";
@@ -65,6 +126,7 @@
     $("pair").hidden = view !== "pair";
     $("home").hidden = view !== "home";
     clearInterval(timer);
+    drawAll();
     if (view === "home") { refresh(); timer = setInterval(() => { if (!document.hidden) refresh(); }, 4000); }
   }
 
@@ -146,12 +208,21 @@
   $("pair-form").addEventListener("submit", async (event) => {
     event.preventDefault();
     $("pair-error").textContent = "";
+    await pairWith($("code").value.trim(), $("name").value.trim());
+  });
+  async function pairWith(code, name) {
     try {
-      const data = await call("/api/pair", { code: $("code").value.trim(), name: $("name").value.trim() });
+      const data = await call("/api/pair", { code, name: name || phoneName() });
       keep(data.token);
+      saveConnection(name);
       $("code").value = "";
       show("home");
     } catch (error) { $("pair-error").textContent = error.message; }
+  }
+  $("bookmark-form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    saveConnection($("bookmark-name").value.trim());
+    drawAll();
   });
   $("stop").addEventListener("click", async () => {
     if (!confirm(t("confirmStop"))) return;
@@ -171,5 +242,14 @@
     });
   }
 
+  // A pairing link carries the code in the fragment. Take it out of the
+  // address bar at once, so a bookmark or a shared link never holds it.
+  const linked = new URLSearchParams(location.hash.slice(1)).get("code");
+  if (linked !== null) history.replaceState(null, "", location.pathname);
+  $("bookmark-name").value = location.host;
   show(token() ? "home" : "pair");
+  if (linked !== null && /^[0-9]{6}$/.test(linked)) {
+    $("code").value = linked;
+    pairWith(linked, "");
+  }
 })();

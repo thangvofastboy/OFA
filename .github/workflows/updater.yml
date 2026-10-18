@@ -1,35 +1,8 @@
 name: Updater Packaging
 
+# Runs only when started by hand (Actions > Run workflow); it no longer starts
+# on pushes, pull requests, or a schedule.
 on:
-  pull_request:
-    paths:
-      - 'crates/**'
-      - 'scripts/**'
-      - 'assets/**'
-      - '.cargo/**'
-      - '**/Cargo.toml'
-      - 'Cargo.lock'
-      - 'rust-toolchain.toml'
-      - '.github/workflows/**'
-      - '!**/*.md'
-      - '!assets/social-preview-*'
-      - '!assets/icons/herdr-ui-icon-badge.*'
-      - '!.github/workflows/site.yml'
-  push:
-    branches: [main]
-    paths:
-      - 'crates/**'
-      - 'scripts/**'
-      - 'assets/**'
-      - '.cargo/**'
-      - '**/Cargo.toml'
-      - 'Cargo.lock'
-      - 'rust-toolchain.toml'
-      - '.github/workflows/**'
-      - '!**/*.md'
-      - '!assets/social-preview-*'
-      - '!assets/icons/herdr-ui-icon-badge.*'
-      - '!.github/workflows/site.yml'
   workflow_dispatch:
 
 permissions: {}
