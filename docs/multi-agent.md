@@ -54,7 +54,7 @@ cho từng loại hành động một trong ba mức:
 | `deny` | Không bao giờ làm |
 
 Các hành động: `dispatch` (giao việc), `send_prompt`, `create_fix_task`,
-`run_e2e`, `run_code_review`, `push_branch`, `open_pr`, `merge`, `close_issue`,
+`run_checks`, `run_e2e`, `run_code_review`, `push_branch`, `open_pr`, `merge`, `close_issue`,
 `stop_agent`, `delete_worktree`, `spend_over_soft_budget`. Mặc định an toàn:
 đọc và chạy kiểm tra là `auto`, ghi ra ngoài (push, PR, merge, xóa) là `confirm`.
 Autopilot ở chế độ **có giám sát** (xem "Chế độ tự chạy") không tự làm hành
@@ -66,6 +66,7 @@ xác nhận bằng chính lần duyệt đó. Chế độ `auto` chỉ tự duy�
 ```toml
 [permissions]
 dispatch = "auto"
+run_checks = "auto"
 run_e2e = "auto"
 run_code_review = "auto"
 create_fix_task = "auto"
@@ -315,11 +316,21 @@ sang giờ mùa hè không chạy, phút lặp lại khi lùi giờ chỉ chạy
 
 ## Cổng chất lượng cho task phần mềm
 
-Với công ty/dự án phát triển phần mềm, mỗi run có thể bật hai cổng chạy sau khi
-agent báo xong. Cả hai chỉ **gọi CLI bên ngoài** (cài trên máy chủ chạy agent),
+Với công ty/dự án phát triển phần mềm, mỗi run có thể bật ba cổng chạy sau khi
+agent báo xong: lệnh kiểm tra của chính kho (`checks`), e2e và review code. Hai cổng sau chỉ **gọi CLI bên ngoài** (cài trên máy chủ chạy agent),
 không nhúng runtime vào app; app đọc báo cáo JSON trên worker thread và ghi kết
-quả vào timeline. Hành động của cổng đi qua ma trận quyền (`run_e2e`,
-`run_code_review`, `create_fix_task`).
+quả vào timeline. Hành động của cổng đi qua ma trận quyền (`run_checks`,
+`run_e2e`, `run_code_review`, `create_fix_task`).
+
+### Cổng checks — lệnh kiểm tra của chính kho
+
+Chạy `command` (qua `sh -c`, hoặc `cmd /C` trên Windows) trong worktree của run,
+giới hạn 20 phút và 256 KiB đầu ra mỗi luồng, với môi trường tối thiểu (không
+truyền biến nào của bạn). Thoát `0` là đạt. Mã khác `0` là trượt: phần cuối đầu
+ra được trích, làm sạch và bọc như dữ liệu không đáng tin trong task sửa lỗi gửi
+lại cho agent của run, kèm lời dặn không sửa lệnh, không bỏ hay xoá test. Mã 126
+hoặc 127 (không chạy được lệnh) là lỗi môi trường: cổng dừng và báo bạn, không
+nhờ agent sửa. Cổng không tốn token nên không tính vào ngân sách.
 
 ### Cổng e2e — [tester-army/e2e](https://github.com/tester-army/e2e) (Apache-2.0)
 
@@ -344,7 +355,7 @@ nhà cung cấp model cho e2e (OpenRouter, OpenAI, Vercel AI Gateway hoặc endp
 tương thích OpenAI), số vòng tối đa.
 
 Bảng `[gates]` của công ty là mặc định, `[repos."<kho>".gates]` ghi đè từng
-khoá nó đặt. `e2e` và `code_review` là công tắc hoặc bảng có `enabled` (TOML
+khoá nó đặt. `checks`, `e2e` và `code_review` là công tắc hoặc bảng có `enabled` (TOML
 không cho một khoá vừa là giá trị vừa là bảng). Biến môi trường chỉ ghi
 **tên**; giá trị lấy từ môi trường của bạn và chỉ truyền cho tiến trình con:
 
@@ -353,6 +364,10 @@ không cho một khoá vừa là giá trị vừa là bảng). Biến môi trư�
 max_rounds = 3            # 1–10
 severity = "high"         # info | low | medium | high | critical
 code_review = true
+
+[gates.checks]
+enabled = true
+command = "cargo fmt --check && cargo test"   # shell chạy trong worktree
 
 [gates.e2e]
 enabled = true
@@ -370,12 +385,12 @@ env = ["OPENAI_API_KEY"]
 
 Trạng thái hiện tại: cổng tự chạy khi agent của một run (do OFA
 dispatch, trên máy này) chuyển từ đang làm sang rảnh lần đầu, hoặc khi bấm
-**Run gates** trên thanh cổng của tab Agent; e2e chạy trước rồi tới review.
+**Run gates** trên thanh cổng của tab Agent; checks chạy trước, rồi e2e, rồi review.
 Cổng chạy trên host từ xa **chưa được hỗ trợ**: run trên host khác bị từ
 chối với lỗi "not supported yet" (xem "Hoàn thiện"). Chế độ `delegate`, `ocr session compare` (hiện chỉ
 so số nhận xét giữa các vòng) và ghi token của cổng vào `cost_samples` còn để
 sau. `ofa gate status --run ID` đọc trạng thái từ ledger;
-`ofa gate run e2e|review --run ID` chạy qua app.
+`ofa gate run checks|e2e|review --run ID` chạy qua app.
 
 ### Cổng review code — [alibaba/open-code-review](https://github.com/alibaba/open-code-review) (Apache-2.0)
 

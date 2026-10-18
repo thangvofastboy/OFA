@@ -38,7 +38,7 @@ impl CompaniesPage {
                     .text_size(px(11.))
                     .text_color(rgb(theme.subtext()))
                     .child(tr(
-                        "When a run's agent finishes, its work must pass these gates. A failed gate sends the agent a fix task and runs again, up to the round limit. The tools are external commands on this machine: npx e2e and ocr.",
+                        "When a run's agent finishes, its work must pass these gates. A failed gate sends the agent a fix task and runs again, up to the round limit. The checks are your own command; the other tools are external commands on this machine: npx e2e and ocr.",
                     )),
             )
             .child(
@@ -53,6 +53,20 @@ impl CompaniesPage {
                             .unwrap_or_else(|| tr("Whole company").to_owned()),
                         choices,
                         cx,
+                    )),
+            )
+            .child(self.gate_switch(
+                company,
+                &repo,
+                GateField::Checks,
+                gates.checks,
+                tr("Repository checks"),
+                cx,
+            ))
+            .child(
+                self.gate_text(&repo, GateField::ChecksCommand, tr("Check command"), &gates, cx)
+                    .description(tr(
+                        "Run by the shell in the run's worktree, for example cargo fmt --check && cargo test. Exit 0 passes; any other code sends its output to the agent as a fix task.",
                     )),
             )
             .child(self.gate_switch(
@@ -150,6 +164,7 @@ impl CompaniesPage {
         let slug = company.slug.clone();
         let repo = repo.clone();
         let id = match field {
+            GateField::Checks => "companies-gates-checks",
             GateField::E2e => "companies-gates-e2e",
             _ => "companies-gates-review",
         };
@@ -178,6 +193,7 @@ impl CompaniesPage {
         let setup = &gates.e2e_setup;
         let value = match field {
             GateField::MaxRounds => Some(gates.max_rounds.to_string()),
+            GateField::ChecksCommand => gates.checks_command.clone(),
             GateField::AppUrl => setup.app_url.clone(),
             GateField::StartCommand => setup.start_command.clone(),
             GateField::ReadyUrl => setup.ready_url.clone(),
@@ -271,6 +287,8 @@ impl CompaniesPage {
 fn key(field: GateField) -> &'static str {
     match field {
         GateField::AppUrl => "app-url",
+        GateField::Checks => "checks",
+        GateField::ChecksCommand => "checks-command",
         GateField::CodeReview => "code-review",
         GateField::E2e => "e2e",
         GateField::E2eEnv => "e2e-env",
@@ -289,6 +307,7 @@ pub(super) fn placeholder(field: GateField) -> &'static str {
     match field {
         GateField::AppUrl | GateField::ReadyUrl => "http://localhost:3000",
         GateField::StartCommand => "npm run dev",
+        GateField::ChecksCommand => "cargo fmt --check && cargo test",
         GateField::E2eEnv | GateField::ReviewEnv => "OPENROUTER_API_KEY, OPENAI_API_KEY",
         GateField::PinnedVersion => "0.4.2",
         GateField::MaxRounds => "3",

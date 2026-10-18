@@ -58,6 +58,8 @@ pub(crate) enum EnvError {
     NoAppUrl,
     #[error("The run's base commit could not be found in its worktree")]
     NoBase,
+    #[error("The check command was not found; set command in the company's [gates.checks]")]
+    NoChecksCommand,
     #[error("The application did not answer at {url} within {seconds} seconds")]
     NotReady { url: String, seconds: u64 },
     #[error("e2e is not set up in this repository yet")]

@@ -100,6 +100,7 @@ actions! {
     Dispatch "dispatch" Auto trk("Dispatch a task");
     SendPrompt "send_prompt" Auto trk("Send a prompt");
     CreateFixTask "create_fix_task" Auto trk("Create a fix task");
+    RunChecks "run_checks" Auto trk("Run the repository's checks");
     RunE2e "run_e2e" Auto trk("Run end-to-end tests");
     RunCodeReview "run_code_review" Auto trk("Run a code review");
     PushBranch "push_branch" Confirm trk("Push a branch");

@@ -216,6 +216,7 @@ fn needs(intent: Intent, own_run: bool) -> Option<Needs> {
         | Intent::Comment
         | Intent::DeleteWorktree
         | Intent::OpenPr
+        | Intent::RunChecks
         | Intent::RunCodeReview
         | Intent::RunE2e
         | Intent::Stop => None,

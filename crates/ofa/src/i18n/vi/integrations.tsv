@@ -294,7 +294,6 @@ Gate passed	Cổng đạt
 Gate failed	Cổng không đạt
 Gate error	Lỗi cổng
 Quality gates	Cổng chất lượng
-When a run's agent finishes, its work must pass these gates. A failed gate sends the agent a fix task and runs again, up to the round limit. The tools are external commands on this machine: npx e2e and ocr.	Khi agent của một run xong việc, kết quả phải qua các cổng này. Cổng không đạt sẽ gửi cho agent một task sửa rồi chạy lại, tới giới hạn số vòng. Các công cụ là lệnh bên ngoài trên máy này: npx e2e và ocr.
 A repository's settings override the company's for that repository.	Cài đặt của một kho mã ghi đè cài đặt của công ty cho kho đó.
 End-to-end tests	Test end-to-end
 Fix rounds	Số vòng sửa

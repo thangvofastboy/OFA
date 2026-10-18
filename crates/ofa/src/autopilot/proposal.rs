@@ -110,7 +110,9 @@ impl Proposal {
     pub(crate) fn actions(&self) -> Option<&'static [Action]> {
         match self.step {
             Step::Dispatch { .. } => Some(&[Action::Dispatch]),
-            Step::RunGates { .. } => Some(&[Action::RunE2e, Action::RunCodeReview]),
+            Step::RunGates { .. } => {
+                Some(&[Action::RunChecks, Action::RunE2e, Action::RunCodeReview])
+            }
             Step::MarkReady { .. } => Some(&[]),
             Step::Merge { .. } => Some(&[Action::Merge]),
             Step::Routine { .. } => None,

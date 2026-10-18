@@ -1,6 +1,7 @@
 use super::*;
 use std::path::PathBuf;
 
+mod checks;
 mod controller;
 mod decide;
 mod report;
