@@ -50,8 +50,6 @@ pub enum Problem {
     // keep-sorted start
     #[error("{field} is a negative or non-finite amount")]
     Amount { field: String },
-    #[error("The assistant names model {model:?}, which is not a model name an agent accepts")]
-    InvalidAssistantModel { model: String },
     #[error("Member {member:?} is listed more than once")]
     DuplicateMember { member: String },
     #[error("Repository {repo:?} is listed more than once")]
@@ -62,6 +60,8 @@ pub enum Problem {
     DuplicateRoutine { routine: String },
     #[error("{field} is empty")]
     Empty { field: String },
+    #[error("The assistant names model {model:?}, which is not a model name an agent accepts")]
+    InvalidAssistantModel { model: String },
     #[error("Routine {routine:?} has an invalid schedule")]
     InvalidCron {
         routine: String,
@@ -70,14 +70,14 @@ pub enum Problem {
     },
     #[error("{id:?} is not a valid identifier: use lowercase letters, digits, and dashes")]
     InvalidId { id: String },
+    #[error("Member {member:?} names model {model:?}, which is not a model name an agent accepts")]
+    InvalidModel { member: String, model: String },
     #[error("Member {member:?} names {field} {value:?}, which is not a plain name")]
     InvalidName {
         member: String,
         field: &'static str,
         value: String,
     },
-    #[error("Member {member:?} names model {model:?}, which is not a model name an agent accepts")]
-    InvalidModel { member: String, model: String },
     #[error("The organization chart has a reporting cycle through {member:?}")]
     ReportingCycle { member: String },
     #[error("The soft budget is above the hard budget")]
