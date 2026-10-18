@@ -258,7 +258,16 @@ jobs:
         with:
           key: release-${{ matrix.arch }}
           save-if: ${{ github.ref == 'refs/heads/main' }}
+      # Full LTO in one codegen unit doubles the build; this job only proves
+      # the optimized executable links and answers its CLI, so it trades the
+      # shipped profile's size for a pull-request-friendly build time.
       - name: Build optimized native executable
+        env:
+          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
+          CARGO_PROFILE_RELEASE_LTO: "thin"
         run: cargo build --locked --release -p ofa
       - name: Exercise release executable without opening a window
+        env:
+          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
+          CARGO_PROFILE_RELEASE_LTO: "thin"
         run: cargo test --locked --release -p ofa --test cli

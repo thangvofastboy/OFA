@@ -111,3 +111,12 @@ ureq                 = "3"
 uuid                 = { features = ["serde", "v4", "v5"], version = "1" }
 windows-sys          = { features = ["Win32_Foundation", "Win32_System_Pipes"], version = "0.61.2" }
 zeroize              = "=1.9.0"
+
+# Shipped builds favour a smaller, faster executable over build time: one
+# codegen unit with whole-program LTO lets LLVM inline across GPUI and this
+# crate, and stripping debug info drops the standard library's DWARF. Symbol
+# names stay, so panic backtraces in logs remain readable.
+[profile.release]
+codegen-units = 1
+lto           = "fat"
+strip         = "debuginfo"
