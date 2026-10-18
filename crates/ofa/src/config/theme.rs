@@ -330,6 +330,12 @@ impl Theme {
         "Dracula",
         "Catppuccin Mocha",
         "Catppuccin Latte",
+        "Tokyo Night",
+        "Gruvbox Dark",
+        "Monokai",
+        "GitHub Light",
+        "One Dark",
+        "Rose Pine",
     ];
 
     /// The theme's primary accent, used for selection colors that must read as
@@ -441,6 +447,54 @@ impl Theme {
                 [
                     0x5c5f77, 0xd20f39, 0x40a02b, 0xdf8e1d, 0x1e66f5, 0xea76cb, 0x179299, 0xacb0be,
                     0x6c6f85, 0xd20f39, 0x40a02b, 0xdf8e1d, 0x1e66f5, 0xea76cb, 0x179299, 0xbcc0cc,
+                ],
+            ),
+            "Tokyo Night" => (
+                0x1a1b26,
+                0xc0caf5,
+                [
+                    0x15161e, 0xf7768e, 0x9ece6a, 0xe0af68, 0x7aa2f7, 0xbb9af7, 0x7dcfff, 0xa9b1d6,
+                    0x414868, 0xf7768e, 0x9ece6a, 0xe0af68, 0x7aa2f7, 0xbb9af7, 0x7dcfff, 0xc0caf5,
+                ],
+            ),
+            "Gruvbox Dark" => (
+                0x282828,
+                0xebdbb2,
+                [
+                    0x282828, 0xcc241d, 0x98971a, 0xd79921, 0x458588, 0xb16286, 0x689d6a, 0xa89984,
+                    0x928374, 0xfb4934, 0xb8bb26, 0xfabd2f, 0x83a598, 0xd3869b, 0x8ec07c, 0xebdbb2,
+                ],
+            ),
+            "Monokai" => (
+                0x272822,
+                0xf8f8f2,
+                [
+                    0x272822, 0xf92672, 0xa6e22e, 0xf4bf75, 0x66d9ef, 0xae81ff, 0xa1efe4, 0xf8f8f2,
+                    0x75715e, 0xf92672, 0xa6e22e, 0xf4bf75, 0x66d9ef, 0xae81ff, 0xa1efe4, 0xf9f8f5,
+                ],
+            ),
+            "GitHub Light" => (
+                0xffffff,
+                0x24292f,
+                [
+                    0x24292f, 0xcf222e, 0x116329, 0x4d2d00, 0x0969da, 0x8250df, 0x1b7c83, 0x6e7781,
+                    0x57606a, 0xa40e26, 0x1a7f37, 0x633c01, 0x218bff, 0xa475f9, 0x3192aa, 0x8c959f,
+                ],
+            ),
+            "One Dark" => (
+                0x282c34,
+                0xd7dae0,
+                [
+                    0x282c34, 0xe06c75, 0x98c379, 0xe5c07b, 0x61afef, 0xc678dd, 0x56b6c2, 0xd7dae0,
+                    0x5c6370, 0xe06c75, 0x98c379, 0xe5c07b, 0x61afef, 0xc678dd, 0x56b6c2, 0xffffff,
+                ],
+            ),
+            "Rose Pine" => (
+                0x191724,
+                0xe0def4,
+                [
+                    0x26233a, 0xeb6f92, 0x9ccfd8, 0xf6c177, 0x31748f, 0xc4a7e7, 0xebbcba, 0xe0def4,
+                    0x6e6a86, 0xeb6f92, 0x9ccfd8, 0xf6c177, 0x31748f, 0xc4a7e7, 0xebbcba, 0xe0def4,
                 ],
             ),
             _ => return None,
