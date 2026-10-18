@@ -181,7 +181,10 @@ Approved → Merged`, chuyển trạng thái bằng hàm thuần `review::transi
 `policy::authorize` kiểm tra lần lượt: kho mã được phép → mức quyền của hành
 động (`auto`/`confirm`/`deny`) → quyền của vai trò →
 nhánh được bảo vệ → bước duyệt đã Approved (với merge) → số agent song song →
-ngân sách cứng và trần chi tiêu của vai trò. Mỗi lần từ chối được ghi vào timeline.
+ngân sách cứng, giới hạn mỗi run (`per_run_hard_usd`: run đã tiêu từ mức đó trở
+lên thì agent và autopilot bị từ chối hành động tốn token, người dùng vẫn tiếp
+tục được kèm cảnh báo; số liệu cập nhật khoảng 30 giây một lần) và trần chi tiêu
+của vai trò. Mỗi lần từ chối được ghi vào timeline.
 
 ## Giao diện
 

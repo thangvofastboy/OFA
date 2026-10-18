@@ -52,7 +52,7 @@ pub(crate) use model::{
 };
 pub(crate) use org::rows;
 pub(crate) use permissions::{Action, PermissionLevel};
-pub(crate) use spend::{Spend, spend};
+pub(crate) use spend::{Spend, run_spend, spend};
 pub(crate) use validate::{slug_for, valid_id};
 
 /// `error` and each of its sources, joined for display.

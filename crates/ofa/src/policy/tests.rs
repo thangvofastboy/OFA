@@ -10,6 +10,7 @@ mod glob;
 mod order;
 mod push;
 mod record;
+mod run_budget;
 
 /// A company working in `/src/shop`, whose `main` and `release/*` are
 /// protected, with a lead who may do anything but push to protected

@@ -10,6 +10,7 @@ mod guard;
 mod levels;
 mod loading;
 mod routines;
+mod run_spend;
 
 /// A company file using every table, with comments an edit must keep.
 pub(super) const FULL: &str = r#"# The shop's agents.

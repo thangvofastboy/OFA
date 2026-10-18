@@ -256,6 +256,16 @@ fn budget(
         BudgetState::OverSoft => level(company, rule, Action::SpendOverSoftBudget, user)?,
         BudgetState::Unknown | BudgetState::Within => {}
     }
+    // A run past its own limit, like a company past its hard budget, goes
+    // on only at the user's say, with a warning. A dispatch has no run yet.
+    if let (Some(cap), Some(spend)) = (budgets.per_run_hard_usd, context.run_spend)
+        && spend >= cap
+    {
+        if !user {
+            return Err(Denied::RunBudget { spend, cap });
+        }
+        warning = warning.or(Some(Warning::OverRunBudget { spend, cap }));
+    }
     if let Some((member, permissions)) = role
         && let (Some(cap), Some(spent)) = (permissions.spend_cap_usd, context.member_spend)
         && spent >= cap

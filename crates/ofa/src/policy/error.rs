@@ -31,6 +31,8 @@ pub enum Denied {
         member: String,
         permission: &'static str,
     },
+    #[error("This run spent ${spend:.2}, at or past the company's per-run limit of ${cap:.2}")]
+    RunBudget { spend: f64, cap: f64 },
     #[error("Member {member:?} reached its role's spend cap of ${cap:.2}")]
     SpendCap { member: String, cap: f64 },
     #[error("No member {member:?} in this company")]

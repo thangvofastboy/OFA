@@ -35,7 +35,7 @@ pub(crate) use cost::{
 pub use error::{Error, Result};
 #[cfg(test)]
 pub(crate) use handle::read_timeline;
-pub(crate) use handle::{LedgerHandle, read_company_cost};
+pub(crate) use handle::{LedgerHandle, read_company_cost, read_company_run_costs};
 #[cfg(test)]
 pub(crate) use migrate::SCHEMA_VERSION;
 pub(crate) use review::{ReviewEvent, ReviewState, transition};

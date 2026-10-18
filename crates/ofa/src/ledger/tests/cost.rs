@@ -166,3 +166,37 @@ fn reading_costs_from_a_missing_ledger_is_zero_and_creates_nothing() {
     assert_eq!(totals, CostTotals::default());
     assert!(!path.exists());
 }
+
+#[test]
+fn company_run_costs_sum_each_run_of_the_company_most_expensive_first() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut store = Store::open(&dir.path().join("ledger.sqlite3")).unwrap();
+    let meta = |company: &str| RunMeta {
+        company: Some(company.into()),
+        ..RunMeta::default()
+    };
+    store.save_meta(repo(), "r1", &meta("shop")).unwrap();
+    store.save_meta(repo(), "r2", &meta("shop")).unwrap();
+    store.save_meta(repo(), "r3", &meta("other")).unwrap();
+    store
+        .record_scan(
+            &[
+                sample("a", Some("r1"), "m", 1, 100),
+                sample("b", Some("r1"), "m", 1, 50),
+                sample("c", Some("r2"), "m", 1, 400),
+                sample("d", Some("r3"), "m", 1, 900),
+                sample("e", None, "m", 1, 700),
+            ],
+            &[],
+        )
+        .unwrap();
+    assert_eq!(
+        store.company_run_costs("shop", 10).unwrap(),
+        vec![
+            (repo(), "r2".to_owned(), 400),
+            (repo(), "r1".to_owned(), 150)
+        ]
+    );
+    assert_eq!(store.company_run_costs("shop", 1).unwrap().len(), 1);
+    assert!(store.company_run_costs("none", 10).unwrap().is_empty());
+}

@@ -184,6 +184,19 @@ pub(crate) fn read_company_cost(
     }
 }
 
+/// What each run of the company `slug` spent in all, most expensive first,
+/// at most `limit`; none when nothing was recorded yet. Blocks.
+pub(crate) fn read_company_run_costs(
+    path: &Path,
+    slug: &str,
+    limit: usize,
+) -> Result<Vec<(Uuid, String, i64)>> {
+    match Store::open_read(path)? {
+        Some(store) => store.company_run_costs(slug, limit),
+        None => Ok(Vec::new()),
+    }
+}
+
 fn work(path: &Path, writes: Receiver<Write>) {
     let mut store: Option<Store> = None;
     let mut warned = false;

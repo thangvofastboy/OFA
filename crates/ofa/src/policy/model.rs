@@ -181,6 +181,8 @@ pub(crate) struct Context {
     pub(crate) repo_remote: Option<String>,
     /// The run's review state, for the review gate; `None` when unknown.
     pub(crate) review: Option<ReviewState>,
+    /// What the run acted on has spent in all, when known.
+    pub(crate) run_spend: Option<f64>,
     /// The company's spend in its budget period, when known.
     pub(crate) spend: Option<f64>,
     /// Whose timeline a denial is recorded in.
@@ -202,6 +204,7 @@ pub(crate) fn main_checkout(common: &str) -> PathBuf {
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Warning {
     OverHardBudget { spend: f64, hard: f64 },
+    OverRunBudget { spend: f64, cap: f64 },
 }
 
 impl fmt::Display for Warning {
@@ -210,6 +213,10 @@ impl fmt::Display for Warning {
             Self::OverHardBudget { spend, hard } => write!(
                 f,
                 "The company spent ${spend:.2}, at or past its hard budget of ${hard:.2}"
+            ),
+            Self::OverRunBudget { spend, cap } => write!(
+                f,
+                "This run spent ${spend:.2}, at or past its limit of ${cap:.2}"
             ),
         }
     }
