@@ -73,6 +73,9 @@ fn family(name: &str) -> &'static str {
         "timeline" => {
             "herdr-vgui timeline RUN [--repo PATH] [--after SEQ] [--limit N]\n    What herdr-vgui recorded for the run with ID RUN (as `orchestrator`\n    shows it): dispatch, prompts, checkpoints, review notes, merge, stop.\n    The newest N entries (default 50, at most 200), oldest first; with\n    --after, the N entries after sequence number SEQ, so `next` in the\n    JSON continues. --repo keeps only the run in PATH's repository.\n    Runs here; herdr-vgui need not run. Exits 4 when there are none."
         }
+        "cost" => {
+            "herdr-vgui cost [--run ID] [--repo PATH] [--since YYYY-MM-DD]\n    Estimated spend of the agents on this machine, from the Claude Code and\n    Codex transcripts herdr-vgui scanned into its ledger: the total, each\n    model, and each run (dispatched runs are matched by their worktree;\n    the rest are unattributed, per repository). --run keeps one run,\n    --repo the runs of PATH's repository, --since the days from that\n    local date. List-price estimates, not invoices; override prices in\n    pricing.toml beside config-gpui.toml. Runs here; herdr-vgui need not\n    run. Exits 4 when nothing was recorded."
+        }
         "review" => {
             "herdr-vgui review [open]\n    Open the review of the caller's workspace's uncommitted changes."
         }
@@ -96,6 +99,12 @@ fn family(name: &str) -> &'static str {
         }
         "persona" => {
             "herdr-vgui persona [list]\n    The bundled agent personas: id, name, and summary. The orchestrator's\n    dispatch dialog and the fan-out dialog can put one ahead of a prompt.\nherdr-vgui persona show ID\n    Print a persona's role text, as an agent receives it. Exits 5 for an\n    unknown ID. Both run here; herdr-vgui need not run."
+        }
+        "company" => {
+            "herdr-vgui company [list]\n    The company profiles in companies/ beside config-gpui.toml, and which\n    one agents work for (`default`, the implicit company, when none is\n    chosen).\nherdr-vgui company show [SLUG]\n    A company's repositories, goal, roles, members, budgets, and\n    permission levels; the chosen one without SLUG. Exits 5 for an\n    unknown SLUG.\nherdr-vgui company use SLUG\n    Work for SLUG (or `default`) from now on. A running herdr-vgui\n    follows within seconds. All run here; herdr-vgui need not run."
+        }
+        "org" => {
+            "herdr-vgui org [list] [--company SLUG]\n    The organization chart of the chosen company, or of SLUG: each member\n    under the one it reports to, with its role, persona, and agent. Runs\n    here; herdr-vgui need not run. Exits 4 when the company has no members."
         }
         "pr" => {
             "herdr-vgui pr [status]|checks\n    The pull request of the caller's workspace's branch, as herdr-vgui last\n    looked it up (selected host only; sign in to GitHub first). Exits 4\n    when there is none.\nherdr-vgui pr comments\n    Its review comments (the workspace must be the focused one).\nherdr-vgui pr open\n    Open it in a browser tab."

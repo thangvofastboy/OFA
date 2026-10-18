@@ -59,6 +59,8 @@ fn dispatch_send_and_stop_are_recorded_in_the_run_timeline() {
         .unwrap()
         .unwrap();
     assert_eq!(meta.meta.branch.as_deref(), Some("377-icons"));
+    // A local run's checkout, which cost attribution matches transcripts to.
+    assert_eq!(meta.meta.worktree.as_deref(), Some("/tmp/wt/377-icons"));
 }
 
 #[test]

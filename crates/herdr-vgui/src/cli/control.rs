@@ -4,6 +4,7 @@
 //! these cover what only this client knows or draws.
 mod app;
 mod browser;
+mod company;
 mod hosts;
 mod persona;
 mod settings;
@@ -15,6 +16,7 @@ pub(crate) use super::args::Args;
 pub use crate::control::{Cursor, EventKind, FontSize, Script, Size, Sound, Switch};
 pub use app::{AppCommand, UiCommand, WindowCommand};
 pub use browser::{BrowserCommand, Placement};
+pub use company::{CompanyCommand, OrgCommand};
 pub use hosts::{CloudCommand, HostCommand, PortsCommand, PrCommand};
 pub use persona::PersonaCommand;
 pub use settings::{
@@ -60,6 +62,14 @@ pub enum ControlCommand {
         limit: usize,
     },
     Review,
+    /// Estimated agent spend from herdr-vgui's ledger, answered here.
+    Cost {
+        run: Option<String>,
+        /// A checkout whose repository the spend must belong to.
+        repo: Option<std::path::PathBuf>,
+        /// The first local day counted.
+        since: Option<chrono::NaiveDate>,
+    },
     Notes(NotesCommand),
     /// Every kind of note the user sent this pane: page, review, terminal.
     Feedback {
@@ -76,6 +86,8 @@ pub enum ControlCommand {
     },
     FanOut(FanOut),
     Persona(PersonaCommand),
+    Company(CompanyCommand),
+    Org(OrgCommand),
     Pr(PrCommand),
     Host(HostCommand),
     Cloud(CloudCommand),
@@ -156,6 +168,10 @@ pub const FAMILIES: &[(&str, &str)] = &[
         "What happened to an agent run: dispatch, prompts, checkpoints, merge",
     ),
     ("review", "Open the review of the uncommitted changes"),
+    (
+        "cost",
+        "Estimated agent spend per run, from local transcripts",
+    ),
     ("notes", "Notes kept on worktrees"),
     (
         "feedback",
@@ -175,6 +191,11 @@ pub const FAMILIES: &[(&str, &str)] = &[
         "Send one prompt to several agents, each in its own worktree",
     ),
     ("persona", "Bundled agent personas: list them, or print one"),
+    (
+        "company",
+        "Company profiles: list, show, or choose the one agents work for",
+    ),
+    ("org", "A company's organization chart"),
     ("pr", "The pull request of the caller's branch"),
     ("host", "List the window's hosts, or show one"),
     ("cloud", "Saved cloud machines, and adding one"),
@@ -313,6 +334,24 @@ fn command(family: &'static str, args: &mut Args) -> Result<ControlCommand, CliE
             tabs::open_only(args)?;
             ControlCommand::Review
         }
+        "cost" => ControlCommand::Cost {
+            repo: args.option("--repo")?.map(Into::into),
+            run: args
+                .text_option("--run")?
+                .map(|run| {
+                    Some(run)
+                        .filter(|run| run.chars().count() <= crate::ledger::MAX_RUN_CHARS)
+                        .ok_or(CliError::InvalidValue("--run"))
+                })
+                .transpose()?,
+            since: args
+                .text_option("--since")?
+                .map(|day| {
+                    chrono::NaiveDate::parse_from_str(&day, "%Y-%m-%d")
+                        .map_err(|_| CliError::InvalidValue("--since"))
+                })
+                .transpose()?,
+        },
         "notes" => ControlCommand::Notes(work::notes(args)?),
         "feedback" => ControlCommand::Feedback {
             wait: wait_option(args, "--wait")?,
@@ -329,6 +368,8 @@ fn command(family: &'static str, args: &mut Args) -> Result<ControlCommand, CliE
         },
         "fan-out" => ControlCommand::FanOut(work::fan_out(args)?),
         "persona" => ControlCommand::Persona(persona::persona(args)?),
+        "company" => ControlCommand::Company(company::company(args)?),
+        "org" => ControlCommand::Org(company::org(args)?),
         "pr" => ControlCommand::Pr(hosts::pr(args)?),
         "host" => ControlCommand::Host(hosts::host(args)?),
         "cloud" => ControlCommand::Cloud(hosts::cloud(args)?),

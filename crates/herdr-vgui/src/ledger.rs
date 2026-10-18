@@ -1,5 +1,5 @@
-//! herdr-vgui's own ledger: per-run timelines, review states, and (in later
-//! phases) costs, routines, and autopilot state, in
+//! herdr-vgui's own ledger: per-run timelines, review states, token costs,
+//! and (in later phases) routines and autopilot state, in
 //! `<state dir>/ledger.sqlite3`.
 //!
 //! It is deliberately separate from the shared per-repository database the
@@ -12,6 +12,7 @@
 //! user's ledger; code that records takes it from [`global`] and does
 //! nothing without one.
 
+mod cost;
 mod error;
 mod handle;
 mod migrate;
@@ -23,6 +24,9 @@ mod timeline;
 #[allow(clippy::unwrap_used)]
 mod tests;
 
+pub(crate) use cost::{
+    CostFilter, CostSample, CostTotals, Cursor, ModelCost, RunCost, Tokens, Worktree,
+};
 pub use error::{Error, Result};
 pub(crate) use handle::LedgerHandle;
 #[cfg(test)]

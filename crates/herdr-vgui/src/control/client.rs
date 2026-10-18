@@ -367,6 +367,9 @@ pub(crate) fn run(invocation: Invocation) -> ExitCode {
             limit,
         } => local::timeline(&run, repo.as_deref(), after, limit),
         ControlCommand::Review => tabs::review(&context),
+        ControlCommand::Cost { run, repo, since } => {
+            local::cost(run.as_deref(), repo.as_deref(), since)
+        }
         ControlCommand::Notes(command) => work::notes(command, &context),
         ControlCommand::Feedback { wait } => browser::feedback(wait, &context),
         ControlCommand::Checkpoint(command) => work::checkpoint(command, &context),
@@ -376,6 +379,8 @@ pub(crate) fn run(invocation: Invocation) -> ExitCode {
         }
         ControlCommand::FanOut(fan_out) => work::fan_out(fan_out, &context),
         ControlCommand::Persona(command) => local::persona(&command),
+        ControlCommand::Company(command) => local::company(&command),
+        ControlCommand::Org(command) => local::org(&command),
         ControlCommand::Pr(command) => hosts::pr(command, &context),
         ControlCommand::Host(command) => hosts::host(command, &context),
         ControlCommand::Cloud(command) => hosts::cloud(command, &context),

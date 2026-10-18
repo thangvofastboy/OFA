@@ -20,6 +20,7 @@ use herdr_client::protocol::{
 };
 
 mod agent_order;
+mod company_switcher;
 mod hierarchy;
 mod host_mark;
 mod row_text;

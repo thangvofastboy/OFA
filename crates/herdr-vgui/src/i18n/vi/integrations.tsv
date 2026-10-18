@@ -256,3 +256,6 @@ Technical Writer	Người viết tài liệu kỹ thuật
 Accurate developer docs, guides, and references with tested examples	Tài liệu, hướng dẫn và tham chiếu chính xác cho lập trình viên, ví dụ đã chạy thử
 Test Automation Engineer	Kỹ sư tự động hoá kiểm thử
 Deterministic, isolated tests that cover failure paths	Kiểm thử tất định, độc lập, bao phủ cả nhánh lỗi
+# Cost tracking
+{} est. · {} tokens	{} ước tính · {} token
+Spend (est., this machine): {} today · {} this month	Chi phí (ước tính, máy này): {} hôm nay · {} tháng này

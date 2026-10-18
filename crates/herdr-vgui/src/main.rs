@@ -40,6 +40,7 @@ mod code_server;
 mod code_view;
 #[cfg(feature = "coder")]
 mod coder;
+mod company;
 mod config;
 mod config_diagnostic;
 mod connection;
@@ -48,6 +49,7 @@ mod contrast;
 mod control;
 mod controls;
 mod copy_mode;
+mod cost;
 mod daemon;
 #[cfg(feature = "daytona")]
 mod daytona;

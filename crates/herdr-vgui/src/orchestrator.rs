@@ -25,7 +25,7 @@ mod tab;
 mod view;
 mod window;
 
-pub(crate) use actions::{Action, DispatchRequest};
+pub(crate) use actions::{Action, DispatchRequest, valid_model};
 pub(crate) use error::{Error, Result};
 pub(crate) use location::{Repository, database_path};
 pub(crate) use model::Backend;

@@ -130,6 +130,9 @@ pub(crate) struct RunMeta {
     pub(crate) member_id: Option<String>,
     pub(crate) persona: Option<String>,
     pub(crate) routine: Option<String>,
+    /// The run's checkout on this machine, which agent transcripts name as
+    /// their working directory; `None` for a run on another host.
+    pub(crate) worktree: Option<String>,
 }
 
 /// One recorded entry. `seq` only grows, so it is a cursor for reading on.

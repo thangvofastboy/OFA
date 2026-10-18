@@ -5,7 +5,7 @@
 use super::{OrchestratorView, look::age};
 use crate::{
     i18n::{tr, trf},
-    ledger::{self, Entry, NewEntry, Query, Subject, TimelineKind, actor},
+    ledger::{self, CostFilter, CostTotals, Entry, NewEntry, Query, Subject, TimelineKind, actor},
 };
 use gpui::{prelude::*, *};
 use std::time::{Duration, Instant};
@@ -22,6 +22,8 @@ pub(super) struct Timeline {
     /// The run `entries` are of.
     loaded: Option<String>,
     entries: Vec<Entry>,
+    /// What the run's agents spent, as the cost scanner last recorded it.
+    cost: Option<CostTotals>,
     error: Option<String>,
     reading: Option<Task<()>>,
     read_at: Option<Instant>,
@@ -53,12 +55,24 @@ impl OrchestratorView {
             limit: SHOWN,
         };
         let reading = ledger.timeline(query, cx);
+        let costing = ledger.cost(
+            CostFilter {
+                repo: Some(repo),
+                run: Some(run.clone()),
+                since: None,
+            },
+            cx,
+        );
         timeline.read_at = Some(Instant::now());
         timeline.reading = Some(cx.spawn(async move |this, cx| {
             let result = reading.await;
+            let cost = costing.await;
             this.update(cx, |this, cx| {
                 let timeline = &mut this.timeline;
                 timeline.reading = None;
+                // A cost that cannot be read leaves the chip out; the
+                // timeline's own error says what is wrong with the ledger.
+                timeline.cost = cost.ok().filter(|cost| cost.samples > 0);
                 match result {
                     Ok(entries) => {
                         timeline.entries = entries;
@@ -104,18 +118,43 @@ impl OrchestratorView {
         let theme = &look.theme;
         let timeline = &self.timeline;
         let dropped = ledger::global().map_or(0, ledger::LedgerHandle::dropped);
+        let current = timeline.loaded.is_some() && timeline.loaded == timeline.wanted;
         let mut column = div()
             .flex()
             .flex_col()
             .gap_1()
-            .child(look.label(tr("TIMELINE")))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .gap_2()
+                    .child(look.label(tr("TIMELINE")))
+                    .children(timeline.cost.filter(|_| current).map(|cost| {
+                        div()
+                            .id("run-cost")
+                            .debug_selector(|| "run-cost".into())
+                            .flex_none()
+                            .px_2()
+                            .rounded_md()
+                            .bg(rgb(theme.active))
+                            .text_size(look.small())
+                            .text_color(rgb(theme.foreground))
+                            .child(trf(
+                                "{} est. · {} tokens",
+                                &[
+                                    &crate::cost::usd(cost.cost_micro_usd),
+                                    &crate::cost::tokens(cost.tokens.total()),
+                                ],
+                            ))
+                    })),
+            )
             .when(dropped > 0, |el| {
                 el.child(look.muted(trf(
                     "{} timeline entries could not be recorded.",
                     &[&dropped],
                 )))
             });
-        let current = timeline.loaded.is_some() && timeline.loaded == timeline.wanted;
         if let Some(error) = timeline.error.as_ref().filter(|_| current) {
             return column.child(look.muted(trf("Cannot read the timeline: {}", &[error])));
         }

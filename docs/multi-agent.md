@@ -36,7 +36,7 @@ struct Company { slug, name, github_account, repos: Vec<RepoRule>, roles: Vec<Ro
 struct RepoRule { path_or_remote, protected: Vec<BranchGlob>, goal: Option<String> }
 struct Role { id, name, permissions: Permissions }
 struct Permissions { dispatch: bool, review: bool, push: PushScope, merge: bool,
-    spend_cap_usd: Option<Decimal> }
+    spend_cap_usd: Option<f64> }
 struct Member { id, name, role, reports_to: Option<MemberId>, persona, kind: AgentKind,
     model: Option<String>, host: Option<HostId> }
 struct Budgets { soft_usd, hard_usd, period, per_run_hard_usd }
@@ -77,6 +77,58 @@ merge = "auto"   # ghi đè cho riêng kho này
 Khi nạp, tệp được kiểm tra: sơ đồ tổ chức không có vòng, vai trò được tham chiếu
 phải tồn tại, model hợp lệ. Chưa có công ty nào thì app dùng ngầm công ty
 "Mặc định", nên hành vi hiện tại không đổi.
+
+Tệp nằm ở `<thư mục cấu hình>/herdr/companies/<slug>.toml`; slug là chữ thường,
+số, `-` và `_`, và `default` dành cho công ty ngầm. Khoá lạ bị từ chối để lỗi gõ
+không bị bỏ qua âm thầm. Vai trò và thành viên là mảng bảng:
+
+```toml
+name = "Shop"
+goal = "Ship a fast storefront"
+
+[budgets]
+soft_usd = 50
+hard_usd = 100
+period = "month"          # day | week | month
+per_run_hard_usd = 5
+
+[repos."~/src/shop"]
+goal = "Checkout must stay fast"
+protected = ["main", "release/*"]
+
+[[roles]]
+id = "lead"
+name = "Tech lead"
+dispatch = true
+review = true
+push = "unprotected"      # none | unprotected | any
+merge = true
+spend_cap_usd = 20
+
+[[agents]]
+id = "ada"
+name = "Ada"
+role = "lead"
+reports_to = "bob"        # id của thành viên khác
+persona = "code-reviewer" # id persona đóng gói sẵn
+kind = "claude"
+model = "opus"
+
+[[routines]]              # chỉ là dữ liệu tới giai đoạn 6
+name = "nightly"
+cron = "0 2 * * *"
+prompt = "Triage new issues"
+
+[autopilot]               # chỉ là dữ liệu tới giai đoạn 7
+max_concurrent = 2
+allow_merge = false
+merge_method = "squash"
+ready_labels = ["ready"]
+```
+
+Mục tiêu của kho (hoặc của công ty, nếu kho không đặt) được thêm vào phần ngữ
+cảnh của prompt dispatch. Công ty đang chọn lưu trong `company.json` ở thư mục
+trạng thái; `herdr-vgui company use SLUG` ghi tệp này và app đang chạy tự theo.
 
 **Ledger** — `herdr-vgui/ledger.sqlite3` (WAL, migration riêng):
 

@@ -15,6 +15,7 @@ pub(super) enum Section {
     Notifications,
     Integrations,
     Plugins,
+    Companies,
     #[cfg(feature = "cloud")]
     CloudDevices,
     Configuration,
@@ -60,6 +61,7 @@ impl Section {
         Self::Notifications,
         Self::Integrations,
         Self::Plugins,
+        Self::Companies,
         #[cfg(feature = "cloud")]
         Self::CloudDevices,
         Self::Configuration,
@@ -77,6 +79,7 @@ impl Section {
             Self::Notifications => trk("Notifications"),
             Self::Integrations => trk("Integrations"),
             Self::Plugins => trk("Plugins"),
+            Self::Companies => trk("Companies"),
             #[cfg(feature = "cloud")]
             Self::CloudDevices => trk("Cloud devices"),
             Self::Configuration => trk("Configuration"),
@@ -94,6 +97,9 @@ impl Section {
             )),
             Self::Integrations => Some(tr("Agents Herdr can launch and track.")),
             Self::Plugins => Some(tr("Show what your plugins report in the sidebar.")),
+            Self::Companies => Some(tr(
+                "Organize agents into companies with roles, budgets, and permission levels.",
+            )),
             #[cfg(feature = "cloud")]
             Self::CloudDevices => Some(tr(
                 "Create machines from your cloud accounts and use them as devices.",
@@ -109,7 +115,7 @@ impl Section {
         match self {
             Self::Theme | Self::Sidebar | Self::Fonts | Self::StatusBar => Group::Appearance,
             Self::General | Self::Tabs | Self::Code | Self::Notifications => Group::Behaviour,
-            Self::Integrations | Self::Plugins => Group::Connect,
+            Self::Integrations | Self::Plugins | Self::Companies => Group::Connect,
             #[cfg(feature = "cloud")]
             Self::CloudDevices => Group::Connect,
             Self::Configuration => Group::Advanced,
@@ -128,6 +134,7 @@ impl Section {
             Self::Notifications => "icons/bell.svg",
             Self::Integrations => "icons/agent-generic.svg",
             Self::Plugins => "icons/plug.svg",
+            Self::Companies => "icons/user.svg",
             #[cfg(feature = "cloud")]
             Self::CloudDevices => "icons/globe.svg",
             Self::Configuration => "icons/file.svg",

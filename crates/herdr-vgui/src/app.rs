@@ -351,6 +351,12 @@ pub(crate) fn run() -> std::process::ExitCode {
     } else {
         crate::palette::Frecency::default()
     };
+    // Nor with the user's companies, whose files they would follow.
+    let companies = if mode == LaunchMode::Normal {
+        crate::company::Companies::load()
+    } else {
+        crate::company::Companies::default()
+    };
     // Nor with where the user's worktrees went.
     let dispatch_history = if mode == LaunchMode::Normal {
         crate::dispatch::History::load()
@@ -369,6 +375,7 @@ pub(crate) fn run() -> std::process::ExitCode {
             worktree_notes.install(cx);
             palette_frecency.install(cx);
             dispatch_history.install(cx);
+            companies.install(cx);
             agent_skill.install_global(cx);
             keychain_grants.install(cx);
             // Only the user's own app answers agents; native test modes stay private.
@@ -376,6 +383,7 @@ pub(crate) fn run() -> std::process::ExitCode {
                 crate::control::install(cx);
                 // Nor do they record into the user's run timelines.
                 crate::ledger::install();
+                crate::cost::install();
                 crate::window::system_notifications::install(cx);
                 // Nor do they start VS Code.
                 crate::code_server::Launcher::install(cx);

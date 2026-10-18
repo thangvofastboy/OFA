@@ -25,7 +25,7 @@ pub(crate) struct StoredMeta {
 }
 
 pub(crate) struct Store {
-    connection: Connection,
+    pub(super) connection: Connection,
 }
 
 impl Store {
@@ -177,7 +177,8 @@ impl Store {
         let repo = repo.map(|repo| repo.hyphenated().to_string());
         self.connection
             .query_row(
-                "SELECT repo_uuid, branch, company, member_id, persona, routine, review_state \
+                "SELECT repo_uuid, branch, company, member_id, persona, routine, review_state, \
+                 worktree \
                  FROM run_meta WHERE run_id = ?1 AND (?2 IS NULL OR repo_uuid = ?2) \
                  ORDER BY updated_at DESC LIMIT 1",
                 params![run, repo],
@@ -197,10 +198,11 @@ fn save_meta(
 ) -> Result<()> {
     connection.execute(
         "INSERT INTO run_meta (repo_uuid, run_id, branch, company, member_id, persona, \
-         routine, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8) \
+         routine, worktree, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9) \
          ON CONFLICT(repo_uuid, run_id) DO UPDATE SET branch = excluded.branch, \
          company = excluded.company, member_id = excluded.member_id, \
          persona = excluded.persona, routine = excluded.routine, \
+         worktree = COALESCE(excluded.worktree, run_meta.worktree), \
          updated_at = excluded.updated_at",
         params![
             repo.hyphenated().to_string(),
@@ -210,6 +212,7 @@ fn save_meta(
             meta.member_id,
             meta.persona,
             meta.routine,
+            meta.worktree,
             at.timestamp_millis(),
         ],
     )?;
@@ -301,6 +304,7 @@ fn meta_from_row(row: &Row<'_>) -> Result<StoredMeta> {
             member_id: row.get(3)?,
             persona: row.get(4)?,
             routine: row.get(5)?,
+            worktree: row.get(7)?,
         },
         review: review_state(row.get(6)?)?,
     })

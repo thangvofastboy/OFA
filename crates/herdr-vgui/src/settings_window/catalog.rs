@@ -401,6 +401,18 @@ pub(super) const CATALOG: &[Entry] = &[
         trk("Sidebar values"),
         trk("Show a value a plugin reports as its own sidebar row."),
     ),
+    entry(
+        Section::Companies,
+        "companies-list",
+        trk("Companies"),
+        trk("Which company agents work for, and its file."),
+    ),
+    entry(
+        Section::Companies,
+        "companies-new",
+        trk("New company"),
+        trk("Creates a company file beside the GUI configuration."),
+    ),
     #[cfg(feature = "cloud")]
     entry(
         Section::CloudDevices,

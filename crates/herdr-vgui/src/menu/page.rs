@@ -27,6 +27,8 @@ pub(crate) enum Page {
     Checkpoints,
     /// Go to Symbol and Go to File over the focused pane's checkout.
     CodeSearch,
+    /// The sidebar's company switcher: which company agents work for.
+    Company,
     ConfirmClose,
     Devices,
     /// Picks a saved SSH device's terminal theme.
@@ -133,6 +135,7 @@ impl Page {
         matches!(
             self,
             Self::Workspace
+                | Self::Company
                 | Self::Tab
                 | Self::RenameTab
                 | Self::Group

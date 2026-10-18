@@ -2,7 +2,7 @@
 //! bounded queue, so recording never waits: when the queue is full the entry
 //! is dropped and counted. Reads run on the GPUI background executor, each
 //! with a connection of its own.
-use super::{Entry, NewEntry, Query, Result, RunMeta, Store, Subject};
+use super::{CostFilter, CostTotals, Entry, NewEntry, Query, Result, RunMeta, Store, Subject};
 use std::{
     path::{Path, PathBuf},
     sync::{
@@ -113,6 +113,23 @@ impl LedgerHandle {
             .spawn(async move { read_timeline(&path, &query) })
     }
 
+    /// Sums the samples `filter` selects on the background executor.
+    pub(crate) fn cost(
+        &self,
+        filter: CostFilter,
+        cx: &gpui::App,
+    ) -> gpui::Task<Result<CostTotals>> {
+        let path = self.inner.path.clone();
+        cx.background_executor()
+            .spawn(async move { read_cost(&path, &filter) })
+    }
+
+    /// The ledger file, which other workers, such as the cost scanner, open
+    /// with connections of their own.
+    pub(crate) fn path(&self) -> &Path {
+        &self.inner.path
+    }
+
     /// Waits until every write queued before it was applied. Blocks.
     #[cfg(test)]
     pub(crate) fn flush(&self) -> bool {
@@ -127,6 +144,14 @@ pub(crate) fn read_timeline(path: &Path, query: &Query) -> Result<Vec<Entry>> {
     match Store::open_read(path)? {
         Some(store) => store.timeline(query),
         None => Ok(Vec::new()),
+    }
+}
+
+/// The sums `filter` selects; zero when nothing was recorded yet. Blocks.
+pub(crate) fn read_cost(path: &Path, filter: &CostFilter) -> Result<CostTotals> {
+    match Store::open_read(path)? {
+        Some(store) => store.cost_totals(filter),
+        None => Ok(CostTotals::default()),
     }
 }
 

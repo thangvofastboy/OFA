@@ -162,6 +162,32 @@ impl HerdrWindow {
                         .children(account.plan.map(|plan| div().text_size(small).child(plan))),
                 ),
         );
+        // Spend is read from this machine's transcripts, so it is shown
+        // only while the window looks at this machine.
+        let local = self
+            .endpoints
+            .get(self.selected_endpoint)
+            .is_some_and(|endpoint| {
+                crate::ledger::host_of(&endpoint.connection.target) == Some(super::Host::Local)
+            });
+        if let Some(spend) = crate::cost::spend().filter(|_| local) {
+            view = view.child(
+                div()
+                    .debug_selector(|| "usage-spend".into())
+                    .px(px(8.))
+                    .pb(px(4.))
+                    .truncate()
+                    .text_size(small)
+                    .text_color(rgb(theme.muted))
+                    .child(trf(
+                        "Spend (est., this machine): {} today · {} this month",
+                        &[
+                            &crate::cost::usd(spend.today.cost_micro_usd),
+                            &crate::cost::usd(spend.month.cost_micro_usd),
+                        ],
+                    )),
+            );
+        }
         // A sign-in waiting on Keychain access is explained below instead.
         let errors = reading
             .filter(|r| r.access.is_none())
@@ -203,6 +229,7 @@ impl HerdrWindow {
                 tr("Refresh"),
                 cx.listener(|this, _, _, cx| {
                     this.usage.refresh(Instant::now());
+                    crate::cost::refresh();
                     cx.notify();
                 }),
             ))

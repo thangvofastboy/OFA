@@ -1,7 +1,9 @@
 use super::*;
 use control::BrowserCommand;
 
+mod company_commands;
 mod control_commands;
+mod cost;
 mod persona_commands;
 mod timeline;
 

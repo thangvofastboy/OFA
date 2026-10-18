@@ -3,6 +3,7 @@
 
 mod agents;
 mod cell;
+mod company;
 mod device_drag;
 mod host_row;
 mod hover;
@@ -53,6 +54,7 @@ pub(crate) use metrics::LABEL_WIDTH;
 pub(crate) use view::cached as cached_view;
 
 use agents::agents_sort;
+use company::company_switcher;
 use metrics::*;
 use row::{RowBadge, first_text};
 use workspaces::visible_workspace_entries;

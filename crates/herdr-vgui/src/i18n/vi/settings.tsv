@@ -398,3 +398,78 @@ Loading theme... Esc to cancel.	Đang tải chủ đề... Esc để hủy.
 Hover or Up / Down to preview. Enter or click a theme to save.	Di chuột hoặc dùng Lên / Xuống để xem trước. Enter hoặc nhấp vào chủ đề để lưu.
 Reload theme: {}	Tải lại chủ đề: {}
 Save GUI config: {}	Lưu cấu hình GUI: {}
+# Companies: organization chart, roles, budgets, permission matrix.
+No push	Không push
+Unprotected	Nhánh không bảo vệ
+Any branch	Mọi nhánh
+Day	Ngày
+Week	Tuần
+Month	Tháng
+Deny	Từ chối
+Dispatch a task	Giao việc
+Send a prompt	Gửi prompt
+Create a fix task	Tạo task sửa lỗi
+Run end-to-end tests	Chạy test e2e
+Run a code review	Chạy review code
+Push a branch	Push nhánh
+Open a pull request	Mở pull request
+Close an issue	Đóng issue
+Stop an agent	Dừng agent
+Delete a worktree	Xóa worktree
+Spend over the soft budget	Chi vượt ngân sách mềm
+Companies	Công ty
+Which company agents work for, and its file.	Công ty mà các agent đang làm việc cho, và tệp của nó.
+New company	Công ty mới
+Creates a company file beside the GUI configuration.	Tạo tệp công ty cạnh cấu hình GUI.
+Organization chart	Sơ đồ tổ chức
+No members yet.	Chưa có thành viên.
+Soft budget	Ngân sách mềm
+Past it, the sidebar's company switcher shows an amber dot.	Khi vượt mức này, bộ chuyển công ty ở thanh bên hiện chấm vàng.
+Hard budget	Ngân sách cứng
+Recorded now; enforced once the approval policy arrives.	Hiện chỉ ghi lại; sẽ được áp dụng khi có chính sách duyệt.
+Per-run limit	Giới hạn mỗi run
+Spend this period	Chi tiêu kỳ này
+${} · over the soft budget	${} · vượt ngân sách mềm
+Not tracked per company yet.	Chưa theo dõi theo từng công ty.
+Whole company	Cả công ty
+Applies to	Áp dụng cho
+A repository's levels override the company's for that repository.	Mức của một kho mã ghi đè mức của công ty cho riêng kho đó.
+From the company	Theo công ty
+Repositories	Kho mã
+Checkout path or remote; dispatches there use this goal.	Đường dẫn checkout hoặc remote; việc giao ở đó dùng mục tiêu này.
+Protected branches	Nhánh được bảo vệ
+Repository goal	Mục tiêu của kho
+Add repository	Thêm kho mã
+Roles	Vai trò
+May	Được phép
+Spend cap	Trần chi tiêu
+Add role	Thêm vai trò
+Members	Thành viên
+Any agent	Agent bất kỳ
+Nobody	Không ai
+Role and manager	Vai trò và người quản lý
+Persona and agent	Persona và agent
+Host	Máy chủ
+Add a role first; a member's role is required.	Hãy thêm vai trò trước; thành viên bắt buộc có vai trò.
+Add member	Thêm thành viên
+Not set	Chưa đặt
+Companies are unavailable in this window.	Không dùng được công ty trong cửa sổ này.
+Used while no company is chosen; changes nothing.	Dùng khi chưa chọn công ty nào; không thay đổi gì.
+{} · {} member(s) · {} repo(s)	{} · {} thành viên · {} kho mã
+Use	Dùng
+Open TOML	Mở TOML
+Confirm delete	Xác nhận xóa
+Goal	Mục tiêu
+Added to every dispatch prompt unless a repository sets its own.	Được thêm vào mọi prompt giao việc, trừ khi kho mã có mục tiêu riêng.
+GitHub account	Tài khoản GitHub
+Company name	Tên công ty
+~/src/repo or github.com/owner/repo	~/src/repo hoặc github.com/owner/repo
+main, release/*	main, release/*
+Role name	Tên vai trò
+Member name	Tên thành viên
+Amount in USD, empty for none	Số tiền USD, để trống nếu không có
+Permissions	Quyền
+The default company uses these levels. Create a company to change them.	Công ty mặc định dùng các mức này. Hãy tạo công ty để thay đổi.
+Organize agents into companies with roles, budgets, and permission levels.	Tổ chức agent thành các công ty với vai trò, ngân sách và mức quyền.
+Company	Công ty
+Manage companies…	Quản lý công ty…

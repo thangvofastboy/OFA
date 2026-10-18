@@ -299,7 +299,18 @@ impl OrchestratorView {
                 prompt::compose_review_framed(item, pr, remote, profile, &extra, persona)
             }
             _ => {
-                let context = prompt::Context::resolve(item, &self.snapshot.items);
+                let company = crate::company::active(cx);
+                let home = crate::config::home().ok();
+                let repo = self.snapshot.repo.as_ref();
+                let goal = company.goal_for(
+                    &crate::company::RepoRef {
+                        path: repo.map(|info| std::path::Path::new(info.main_root.as_str())),
+                        remote,
+                    },
+                    home.as_deref(),
+                );
+                let mut context = prompt::Context::resolve(item, &self.snapshot.items);
+                context.repo_goal = goal;
                 let framing = prompt::Framing {
                     persona,
                     context: dialog.context.then_some(&context),

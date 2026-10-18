@@ -1,0 +1,347 @@
+//! A company as the app uses it: validated, with every name resolved to a
+//! domain type. `load` builds it from `companies/<slug>.toml`; nothing here
+//! reads or writes files.
+
+use super::permissions::{Action, PermissionLevel, PermissionTable};
+use crate::{i18n::trk, teleport::AgentKind};
+use std::path::{Path, PathBuf};
+
+/// The slug of the implicit company the app uses while none is configured.
+pub(crate) const DEFAULT_SLUG: &str = "default";
+
+/// One company: its repositories, roles, members, budgets, and the data
+/// later phases act on (routines, autopilot).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct Company {
+    pub(crate) agents: Vec<Member>,
+    pub(crate) autopilot: AutopilotPolicy,
+    pub(crate) budgets: Budgets,
+    pub(crate) github_account: Option<String>,
+    pub(crate) goal: Option<String>,
+    /// True only for the implicit company, which no file backs.
+    pub(crate) implicit: bool,
+    pub(crate) name: String,
+    pub(crate) permissions: PermissionTable,
+    pub(crate) repos: Vec<RepoRule>,
+    pub(crate) roles: Vec<Role>,
+    pub(crate) routines: Vec<Routine>,
+    /// The file's stem, which names the company on the command line.
+    pub(crate) slug: String,
+}
+
+/// A repository the company works in, by checkout path or remote.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct RepoRule {
+    pub(crate) goal: Option<String>,
+    /// As written: `~/src/shop`, `/abs/path`, `github.com/owner/repo`, or
+    /// `owner/repo`.
+    pub(crate) path_or_remote: String,
+    pub(crate) permissions: PermissionTable,
+    pub(crate) protected: Vec<BranchGlob>,
+}
+
+/// A branch pattern: `*` matches any run of characters, `?` one
+/// character. Matching is the `policy` phase's; here it is data.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct BranchGlob(pub(crate) String);
+
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Role {
+    pub(crate) id: String,
+    pub(crate) name: String,
+    pub(crate) permissions: Permissions,
+}
+
+/// What a member holding the role may do, whatever the matrix allows.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct Permissions {
+    pub(crate) dispatch: bool,
+    pub(crate) merge: bool,
+    pub(crate) push: PushScope,
+    pub(crate) review: bool,
+    pub(crate) spend_cap_usd: Option<f64>,
+}
+
+/// Which branches a role may push.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum PushScope {
+    #[default]
+    None,
+    /// Any branch no protected glob matches.
+    Unprotected,
+    Any,
+}
+
+impl PushScope {
+    pub(crate) const ALL: [Self; 3] = [Self::None, Self::Unprotected, Self::Any];
+
+    pub(crate) fn key(self) -> &'static str {
+        match self {
+            Self::None => "none",
+            Self::Unprotected => "unprotected",
+            Self::Any => "any",
+        }
+    }
+
+    pub(crate) fn parse(text: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|scope| scope.key() == text)
+    }
+
+    pub(crate) fn label(self) -> &'static str {
+        match self {
+            Self::None => trk("No push"),
+            Self::Unprotected => trk("Unprotected"),
+            Self::Any => trk("Any branch"),
+        }
+    }
+}
+
+/// An agent in the company's organization chart.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Member {
+    pub(crate) host: Option<String>,
+    pub(crate) id: String,
+    pub(crate) kind: Option<AgentKind>,
+    pub(crate) model: Option<String>,
+    pub(crate) name: String,
+    /// A bundled persona's id, checked against [`crate::personas`].
+    pub(crate) persona: Option<&'static str>,
+    pub(crate) reports_to: Option<String>,
+    /// A role's id, checked to exist.
+    pub(crate) role: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct Budgets {
+    pub(crate) hard_usd: Option<f64>,
+    pub(crate) per_run_hard_usd: Option<f64>,
+    pub(crate) period: BudgetPeriod,
+    pub(crate) soft_usd: Option<f64>,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum BudgetPeriod {
+    Day,
+    Week,
+    #[default]
+    Month,
+}
+
+impl BudgetPeriod {
+    pub(crate) const ALL: [Self; 3] = [Self::Day, Self::Week, Self::Month];
+
+    pub(crate) fn key(self) -> &'static str {
+        match self {
+            Self::Day => "day",
+            Self::Week => "week",
+            Self::Month => "month",
+        }
+    }
+
+    pub(crate) fn parse(text: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|period| period.key() == text)
+    }
+
+    pub(crate) fn label(self) -> &'static str {
+        match self {
+            Self::Day => trk("Day"),
+            Self::Week => trk("Week"),
+            Self::Month => trk("Month"),
+        }
+    }
+}
+
+/// A scheduled dispatch. Data only until Phase 6 adds the scheduler, which
+/// parses `cron`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Routine {
+    pub(crate) cron: String,
+    pub(crate) enabled: bool,
+    pub(crate) name: String,
+    pub(crate) template: DispatchTemplate,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct DispatchTemplate {
+    pub(crate) member: Option<String>,
+    pub(crate) prompt: String,
+    pub(crate) repo: Option<String>,
+}
+
+/// How the autopilot may run. Data only until Phase 7.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct AutopilotPolicy {
+    pub(crate) allow_merge: bool,
+    pub(crate) max_concurrent: u32,
+    pub(crate) merge_method: MergeMethod,
+    pub(crate) ready_labels: Vec<String>,
+}
+
+impl Default for AutopilotPolicy {
+    fn default() -> Self {
+        Self {
+            allow_merge: false,
+            max_concurrent: 2,
+            merge_method: MergeMethod::default(),
+            ready_labels: vec!["ready".to_owned()],
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum MergeMethod {
+    Merge,
+    #[default]
+    Squash,
+    Rebase,
+}
+
+impl MergeMethod {
+    pub(crate) const ALL: [Self; 3] = [Self::Merge, Self::Squash, Self::Rebase];
+
+    pub(crate) fn key(self) -> &'static str {
+        match self {
+            Self::Merge => "merge",
+            Self::Squash => "squash",
+            Self::Rebase => "rebase",
+        }
+    }
+
+    pub(crate) fn parse(text: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|method| method.key() == text)
+    }
+}
+
+/// A repository as a caller knows it: its main checkout and its remote's
+/// URL, either of which a [`RepoRule`] may name.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct RepoRef<'a> {
+    pub(crate) path: Option<&'a Path>,
+    pub(crate) remote: Option<&'a str>,
+}
+
+impl Company {
+    /// The company the app uses while none is configured: no repositories,
+    /// roles, or members, and every action at its default level, so the app
+    /// behaves as it did before companies existed.
+    pub(crate) fn implicit() -> Self {
+        Self {
+            implicit: true,
+            name: "Default".to_owned(),
+            slug: DEFAULT_SLUG.to_owned(),
+            ..Self::default()
+        }
+    }
+
+    /// The name to show: the implicit company's in the interface language.
+    pub(crate) fn display_name(&self) -> &str {
+        if self.implicit {
+            crate::i18n::tr("Default")
+        } else {
+            &self.name
+        }
+    }
+
+    /// The first rule naming `repo`, by checkout path or by remote.
+    pub(crate) fn repo_rule(&self, repo: &RepoRef<'_>, home: Option<&Path>) -> Option<&RepoRule> {
+        self.repos.iter().find(|rule| rule.names(repo, home))
+    }
+
+    /// The goal a dispatch in `repo` carries: the repository's own, else the
+    /// company's.
+    pub(crate) fn goal_for(&self, repo: &RepoRef<'_>, home: Option<&Path>) -> Option<&str> {
+        self.repo_rule(repo, home)
+            .and_then(|rule| rule.goal.as_deref())
+            .or(self.goal.as_deref())
+            .filter(|goal| !goal.trim().is_empty())
+    }
+
+    pub(crate) fn role(&self, id: &str) -> Option<&Role> {
+        self.roles.iter().find(|role| role.id == id)
+    }
+
+    pub(crate) fn member(&self, id: &str) -> Option<&Member> {
+        self.agents.iter().find(|member| member.id == id)
+    }
+}
+
+/// The level of `action` in `repo` for `company`: the repository's
+/// override, else the company's table, else the action's default.
+pub(crate) fn level(company: &Company, repo: Option<&RepoRule>, action: Action) -> PermissionLevel {
+    repo.and_then(|rule| rule.permissions.get(action))
+        .or_else(|| company.permissions.get(action))
+        .unwrap_or_else(|| action.default_level())
+}
+
+impl RepoRule {
+    /// Whether this rule names `repo`. A rule starting with `/` or `~` is a
+    /// checkout path; anything else is a remote, compared without scheme,
+    /// user, `.git`, or case, and `owner/repo` matches on any host.
+    pub(crate) fn names(&self, repo: &RepoRef<'_>, home: Option<&Path>) -> bool {
+        let written = self.path_or_remote.trim();
+        if is_path(written) {
+            let Some(rule) = expand(written, home) else {
+                return false;
+            };
+            return repo
+                .path
+                .is_some_and(|path| trim_path(path) == trim_path(&rule));
+        }
+        let Some(remote) = repo.remote.map(normalize_remote) else {
+            return false;
+        };
+        let rule = normalize_remote(written);
+        if rule.is_empty() {
+            return false;
+        }
+        remote == rule || (rule.matches('/').count() == 1 && remote.ends_with(&format!("/{rule}")))
+    }
+}
+
+pub(crate) fn is_path(written: &str) -> bool {
+    written.starts_with('/') || written.starts_with('~') || Path::new(written).is_absolute()
+}
+
+/// `~` and `~/...` under `home`; other paths as written.
+fn expand(written: &str, home: Option<&Path>) -> Option<PathBuf> {
+    match written.strip_prefix('~') {
+        Some("") => home.map(Path::to_owned),
+        Some(rest) => rest
+            .strip_prefix('/')
+            .and_then(|rest| home.map(|home| home.join(rest))),
+        None => Some(PathBuf::from(written)),
+    }
+}
+
+fn trim_path(path: &Path) -> PathBuf {
+    path.components().collect()
+}
+
+/// `https://user@GitHub.com/Owner/Repo.git` and `git@github.com:owner/repo`
+/// both as `github.com/owner/repo`.
+pub(crate) fn normalize_remote(remote: &str) -> String {
+    let mut text = remote.trim();
+    if let Some((_, rest)) = text.split_once("://") {
+        text = rest;
+    }
+    if let Some((user, rest)) = text.split_once('@')
+        && !user.contains('/')
+    {
+        text = rest;
+    }
+    let text = text.trim_end_matches('/');
+    let text = text.strip_suffix(".git").unwrap_or(text);
+    // scp-like `host:owner/repo`, but not `host:22/owner/repo` style ports.
+    let text = match text.split_once(':') {
+        Some((host, rest)) if !host.contains('/') => {
+            let digits = rest.len() - rest.trim_start_matches(|c: char| c.is_ascii_digit()).len();
+            let rest = match rest[digits..].strip_prefix('/') {
+                Some(path) if digits > 0 => path,
+                _ => rest,
+            };
+            format!("{host}/{}", rest.trim_start_matches('/'))
+        }
+        _ => text.to_owned(),
+    };
+    text.to_lowercase()
+}

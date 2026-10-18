@@ -1,5 +1,7 @@
 //! Commands this process answers from the app's files and its own code,
 //! whether or not herdr-vgui runs.
+mod company;
+mod cost;
 mod diagnostics;
 mod logs;
 mod persona;
@@ -8,6 +10,8 @@ mod search;
 mod timeline;
 
 use super::Output;
+pub(super) use company::{company, org};
+pub(super) use cost::cost;
 pub(super) use diagnostics::diagnostics;
 pub(super) use logs::logs;
 pub(super) use persona::persona;

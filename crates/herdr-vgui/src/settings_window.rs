@@ -78,6 +78,18 @@ pub(crate) fn open(source: WeakEntity<HerdrWindow>, cx: &mut App) {
     });
 }
 
+/// Opens Settings on the Companies page.
+pub(crate) fn open_companies(source: WeakEntity<HerdrWindow>, cx: &mut App) {
+    open(source, cx);
+    cx.defer(|cx| {
+        if let Some(handle) = cx.default_global::<SettingsWindowHandle>().window {
+            let _ = handle.update(cx, |view, window, cx| {
+                view.select_section(Section::Companies, window, cx);
+            });
+        }
+    });
+}
+
 fn open_with(
     source: WeakEntity<HerdrWindow>,
     cx: &mut App,
@@ -156,6 +168,8 @@ struct SettingsWindow {
     controls: controls::Controls,
     plugins: controls::plugins::Plugins,
     code: controls::code::CodeSettings,
+    /// The Companies page, made when it is first shown.
+    companies: Option<Entity<pages::CompaniesPage>>,
     /// The open override dropdown, if any; its list renders inside its button.
     dropdown: Option<ui::Dropdown>,
     /// The number field being typed into, if any.
@@ -296,6 +310,7 @@ impl SettingsWindow {
             controls: controls::Controls::new(cx),
             plugins: controls::plugins::Plugins::new(cx),
             code: Default::default(),
+            companies: None,
             dropdown: None,
             number_edit: None,
             number_preview: None,
@@ -666,6 +681,7 @@ impl Render for SettingsWindow {
                 Section::Theme => self.render_theme(window, cx),
                 Section::Integrations => self.render_integration_controls(cx),
                 Section::Plugins => self.render_plugin_controls(cx),
+                Section::Companies => self.render_companies(cx),
                 Section::Code => self.render_code_controls(window, cx),
                 #[cfg(feature = "cloud")]
                 Section::CloudDevices => self.render_cloud_devices(cx),

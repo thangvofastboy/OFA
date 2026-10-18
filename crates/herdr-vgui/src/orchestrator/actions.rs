@@ -122,8 +122,10 @@ pub(crate) fn perform(
             if let Some(ledger) = &site.ledger {
                 let meta = RunMeta {
                     branch: Some(request.branch.clone()),
+                    worktree: local_worktree(site, request, &run),
                     ..RunMeta::default()
                 };
+                let run = run.id;
                 let payload = serde_json::json!({
                     "item": request.item_key,
                     "agent": request.kind.name(),
@@ -172,6 +174,22 @@ pub(crate) fn perform(
         Action::DeleteBead { source, id } => beads::delete(&site.host, source, id, cancelled)?,
     }
     Ok(action.done())
+}
+
+/// Where `run`'s checkout is on this machine, as its agent's working
+/// directory names it, for attributing transcript costs; `None` for a run
+/// on another host.
+fn local_worktree(site: &Site, request: &DispatchRequest, run: &Run) -> Option<String> {
+    let target = request
+        .elsewhere
+        .as_ref()
+        .map_or(&site.target, |elsewhere| &elsewhere.target);
+    if !matches!(target, ConnectTarget::Local | ConnectTarget::Session { .. }) {
+        return None;
+    }
+    let path = run.workspace.as_ref()?.path.as_ref()?;
+    let path = std::fs::canonicalize(path).unwrap_or_else(|_| path.clone());
+    Some(path.to_string_lossy().into_owned())
 }
 
 /// Records what the user did to `run` in the timeline, when one is kept.
@@ -322,7 +340,7 @@ struct Destination {
 }
 
 /// Starts the run `request` asks for; its id once the agent has its prompt.
-fn dispatch(site: &Site, request: &DispatchRequest, cancelled: &AtomicBool) -> Result<String> {
+fn dispatch(site: &Site, request: &DispatchRequest, cancelled: &AtomicBool) -> Result<Run> {
     let mut store = Store::open(&site.database)?;
     let name = agent_name();
     let now = Utc::now();
@@ -387,7 +405,7 @@ fn dispatch(site: &Site, request: &DispatchRequest, cancelled: &AtomicBool) -> R
             Err(error) => return Err(error),
         }
     }
-    outcome.map(|()| run.id)
+    outcome.map(|()| run)
 }
 
 fn destination(

@@ -1,0 +1,164 @@
+use super::*;
+use crate::ledger::{CostFilter, CostSample, Cursor, Tokens, Worktree};
+
+fn sample(key: &str, run: Option<&str>, model: &str, input: u64, cost: i64) -> CostSample {
+    CostSample {
+        source: "claude",
+        dedupe_key: key.into(),
+        at: chrono::Utc::now(),
+        model: model.into(),
+        cwd: Some("/wt/a".into()),
+        repo: run.map(|_| repo()),
+        run: run.map(str::to_owned),
+        tokens: Tokens {
+            input,
+            ..Tokens::default()
+        },
+        cost_micro_usd: cost,
+    }
+}
+
+#[test]
+fn a_sample_seen_again_keeps_its_larger_counts_and_is_not_added_twice() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut store = Store::open(&dir.path().join("ledger.sqlite3")).unwrap();
+    let cursor = Cursor {
+        offset: 42,
+        modified_at: Some(7),
+        state: Some("{}".into()),
+    };
+    let added = store
+        .record_scan(
+            &[
+                sample("k1", Some("r1"), "m", 10, 100),
+                sample("k1", Some("r1"), "m", 30, 300),
+            ],
+            &[("/t.jsonl".into(), cursor.clone())],
+        )
+        .unwrap();
+    assert_eq!(added, 1);
+    assert_eq!(
+        store
+            .record_scan(&[sample("k1", Some("r1"), "m", 20, 200)], &[])
+            .unwrap(),
+        0
+    );
+    let totals = store.cost_totals(&CostFilter::default()).unwrap();
+    assert_eq!(
+        (totals.samples, totals.tokens.input, totals.cost_micro_usd),
+        (1, 30, 300)
+    );
+    assert_eq!(store.cursors().unwrap().get("/t.jsonl"), Some(&cursor));
+}
+
+#[test]
+fn sums_filter_by_run_repository_and_time_and_group_by_model_and_run() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("ledger.sqlite3");
+    let mut store = Store::open(&path).unwrap();
+    let mut old = sample("k0", Some("r1"), "cheap", 1, 1);
+    old.at -= chrono::Duration::days(30);
+    store
+        .record_scan(
+            &[
+                old,
+                sample("k1", Some("r1"), "dear", 10, 1_000),
+                sample("k2", Some("r2"), "cheap", 5, 50),
+                sample("k3", None, "cheap", 7, 70),
+            ],
+            &[],
+        )
+        .unwrap();
+    let run = |run: &str| CostFilter {
+        run: Some(run.into()),
+        ..CostFilter::default()
+    };
+    assert_eq!(store.cost_totals(&run("r1")).unwrap().cost_micro_usd, 1_001);
+    assert_eq!(store.cost_totals(&run("")).unwrap().cost_micro_usd, 70);
+    let in_repo = CostFilter {
+        repo: Some(repo()),
+        ..CostFilter::default()
+    };
+    assert_eq!(store.cost_totals(&in_repo).unwrap().samples, 3);
+    let recent = CostFilter {
+        since: Some(chrono::Utc::now() - chrono::Duration::days(1)),
+        ..CostFilter::default()
+    };
+    assert_eq!(store.cost_totals(&recent).unwrap().cost_micro_usd, 1_120);
+
+    let models = store.cost_by_model(&CostFilter::default(), 10).unwrap();
+    let names: Vec<_> = models.iter().map(|m| m.model.as_str()).collect();
+    assert_eq!(names, ["dear", "cheap"]);
+    assert_eq!(models[1].totals.samples, 3);
+
+    let runs = store.cost_by_run(&CostFilter::default(), 10).unwrap();
+    let found: Vec<_> = runs
+        .iter()
+        .map(|r| (r.repo, r.run.as_deref(), r.totals.cost_micro_usd))
+        .collect();
+    assert_eq!(
+        found,
+        [
+            (Some(repo()), Some("r1"), 1_001),
+            (None, None, 70),
+            (Some(repo()), Some("r2"), 50),
+        ]
+    );
+    assert_eq!(
+        store.cost_by_run(&CostFilter::default(), 1).unwrap().len(),
+        1
+    );
+    // Readers see the same through a read-only connection.
+    let reader = Store::open_read(&path).unwrap().unwrap();
+    assert_eq!(reader.cost_totals(&run("r2")).unwrap().cost_micro_usd, 50);
+}
+
+#[test]
+fn run_worktrees_are_listed_and_claim_unattributed_samples() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut store = Store::open(&dir.path().join("ledger.sqlite3")).unwrap();
+    let meta = RunMeta {
+        branch: Some("b".into()),
+        worktree: Some("/wt/a".into()),
+        ..RunMeta::default()
+    };
+    store.save_meta(repo(), "r1", &meta).unwrap();
+    store.save_meta(repo(), "r2", &RunMeta::default()).unwrap();
+    // Metadata saved again without a worktree keeps the one it had.
+    store
+        .save_meta(
+            repo(),
+            "r1",
+            &RunMeta {
+                branch: Some("b".into()),
+                ..RunMeta::default()
+            },
+        )
+        .unwrap();
+    let worktrees = store.worktrees().unwrap();
+    assert_eq!(
+        worktrees,
+        [Worktree {
+            repo: repo(),
+            run: "r1".into(),
+            path: "/wt/a".into()
+        }]
+    );
+    store
+        .record_scan(&[sample("k1", None, "m", 1, 1)], &[])
+        .unwrap();
+    assert_eq!(store.unattributed_cwds(10).unwrap(), ["/wt/a"]);
+    assert_eq!(store.attribute_cwd("/wt/a", &worktrees[0]).unwrap(), 1);
+    assert!(store.unattributed_cwds(10).unwrap().is_empty());
+    let meta = store.meta(Some(repo()), "r1").unwrap().unwrap();
+    assert_eq!(meta.meta.worktree.as_deref(), Some("/wt/a"));
+}
+
+#[test]
+fn reading_costs_from_a_missing_ledger_is_zero_and_creates_nothing() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("ledger.sqlite3");
+    let totals = crate::ledger::handle::read_cost(&path, &CostFilter::default()).unwrap();
+    assert_eq!(totals, CostTotals::default());
+    assert!(!path.exists());
+}

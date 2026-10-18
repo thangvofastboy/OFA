@@ -84,6 +84,7 @@ Every command accepts:
 | `orchestrator [--repo PATH]` | The orchestrator of your checkout, or of PATH |
 | `orchestrator items\|issues\|prs` | What it last synced, from its local database (no app needed) |
 | `timeline RUN [--repo PATH] [--after SEQ] [--limit N]` | What herdr-vgui recorded for an agent run: dispatch, prompts, checkpoints, review notes, merge, stop. The newest entries, or those after SEQ; `next` in `--json` continues. Exits 4 when there are none (no app needed) |
+| `cost [--run ID] [--repo PATH] [--since YYYY-MM-DD]` | Estimated agent spend on this machine from Claude Code and Codex transcripts: the total, each model, and each run (matched by its worktree; the rest unattributed, per repository). List-price estimates; override prices in `pricing.toml` beside `config-gpui.toml`. Exits 4 when nothing was recorded (no app needed) |
 | `review` | The review of your workspace's uncommitted changes |
 
 ### Worktrees and agents
@@ -102,6 +103,9 @@ Every command accepts:
 | `teleport --to HOST` | Open the teleport dialog for your linked worktree, reviewing HOST; you confirm there |
 | `fan-out PROMPT [--agent KIND[:N]]...` | Open the fan-out dialog prefilled; you start it there |
 | `persona [list]`, `persona show ID` | The bundled agent personas, or one's role text as an agent receives it (no app needed) |
+| `company [list]`, `company show [SLUG]` | The company profiles in `companies/` beside `config-gpui.toml`, which one agents work for, and one's repositories, goal, roles, members, budgets, and permission levels (no app needed) |
+| `company use SLUG` | Work for SLUG, or `default` for the implicit company; a running app follows within seconds (no app needed) |
+| `org [list] [--company SLUG]` | The chosen company's organization chart, each member under its manager (no app needed) |
 
 ### Hosts
 

@@ -7,7 +7,7 @@ use super::{
     agents::Indicators,
     agents_sort,
     cell::{Cell, Fold, RowContext, RowData, WorkspaceRow, layout_for},
-    label_text,
+    company_switcher, label_text,
     layout::{self, SidebarLook},
     line_height,
     reorder::{self, Plan},
@@ -683,7 +683,9 @@ impl HerdrWindow {
                                     theme,
                                     look,
                                 )
-                            }),
+                                .justify_between()
+                            })
+                            .children(company_switcher(self, cx)),
                     )
                     // The wrapper clips the pinned header as the next host's
                     // pushes it up, so it never paints over the title above.

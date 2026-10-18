@@ -72,6 +72,21 @@ CREATE TABLE autopilot_state (
     updated_at INTEGER NOT NULL
 );
 "#,
+    // 1 → 2: run worktrees for cost attribution, per-sample provenance and
+    // de-duplication, and a scanner's per-file carry-over state.
+    r#"
+ALTER TABLE run_meta ADD COLUMN worktree TEXT;
+CREATE INDEX run_meta_worktree_idx ON run_meta(worktree);
+
+ALTER TABLE cost_samples ADD COLUMN source TEXT NOT NULL DEFAULT '';
+ALTER TABLE cost_samples ADD COLUMN cwd TEXT;
+ALTER TABLE cost_samples ADD COLUMN dedupe_key TEXT;
+CREATE UNIQUE INDEX cost_samples_dedupe_idx ON cost_samples(dedupe_key);
+CREATE INDEX cost_samples_at_idx ON cost_samples(at);
+CREATE INDEX cost_samples_unattributed_idx ON cost_samples(run_id, cwd);
+
+ALTER TABLE scan_cursor ADD COLUMN state_json TEXT;
+"#,
 ];
 
 /// The newest schema this build reads and writes.

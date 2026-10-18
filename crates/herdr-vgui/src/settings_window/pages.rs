@@ -1,5 +1,6 @@
 //! The behaviour pages: one module per Settings page, each rebuilt from the
 //! shared row and control builders in `ui`.
+pub(in crate::settings_window) mod companies;
 mod configuration;
 mod fonts;
 mod general;
@@ -12,6 +13,7 @@ mod window;
 
 use super::{SettingsWindow, inputs::DropdownField, ui};
 use crate::i18n::{tr, trk};
+pub(super) use companies::CompaniesPage;
 pub(super) use fonts::size_control;
 use gpui::{prelude::*, *};
 pub(super) use sidebar::Spacing;

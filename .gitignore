@@ -29,3 +29,6 @@ mise.local.toml
 
 # Wrangler local state for the site Worker.
 .wrangler/
+
+# Python bytecode from running the repo scripts.
+__pycache__/

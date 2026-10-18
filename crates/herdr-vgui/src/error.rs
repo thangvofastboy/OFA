@@ -100,6 +100,8 @@ pub enum Error {
     #[cfg(feature = "coder")]
     #[error(transparent)]
     Coder(#[from] crate::coder::Error),
+    #[error(transparent)]
+    Company(#[from] crate::company::Error),
     #[error("{0}")]
     Config(#[source] config_loader::ConfigError),
     #[error("{source}")]
@@ -137,6 +139,8 @@ pub enum Error {
         "Controlling a running herdr-vgui needs a Unix socket, which this platform build does not provide"
     )]
     ControlUnsupported,
+    #[error(transparent)]
+    Cost(#[from] crate::cost::Error),
     #[error("Missing credential directory.")]
     CredentialDirectory,
     #[error("Cannot access private credential file.")]

@@ -395,6 +395,7 @@ impl HerdrWindow {
                         | Page::Host
                         | Page::RemoveDevice
                         | Page::RemoveWsl
+                        | Page::Company
                 ),
                 |panel| {
                     let room = (viewport.width - px(24.)).max(px(0.));
@@ -414,7 +415,7 @@ impl HerdrWindow {
                         } else if page == Page::PaneProcesses {
                             // Name, command, pid, CPU and memory columns.
                             560.
-                        } else if matches!(page, Page::Group | Page::MovePane) {
+                        } else if matches!(page, Page::Group | Page::MovePane | Page::Company) {
                             240.
                         } else {
                             360.
@@ -638,6 +639,8 @@ impl HerdrWindow {
             panel = panel.child(self.render_tab_menu(cx));
         } else if page == Page::Group {
             panel = self.render_group_menu(panel, cx);
+        } else if page == Page::Company {
+            panel = panel.child(self.render_company_menu(cx));
         } else if page == Page::MovePane {
             panel = self.render_move_picker(panel, cx);
         } else if matches!(
