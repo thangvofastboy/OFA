@@ -1,6 +1,6 @@
 # Orchestrator
 
-The Orchestrator tab (`crates/herdr-vgui/src/orchestrator/`) lists a
+The Orchestrator tab (`crates/ofa/src/orchestrator/`) lists a
 repository's issues, pull requests, and the agent runs dispatched for them,
 and dispatches new ones through the Herdr CLI. User-facing behavior is in the
 crate README's "Orchestrator" section; this page is for working on it.
@@ -17,7 +17,7 @@ and who may write what. In short:
   the canonical git common dir>/state.sqlite3`. Repositories on SSH hosts are
   keyed by `ssh://<destination><git common dir>` and live on this machine.
 - A run's row, events, and `herdr_sessions` row are written only by its
-  `runs.owner` (`agent-launcher` or `herdr-vgui`). herdr-vgui never stops,
+  `runs.owner` (`agent-launcher` or `herdr-gpui`, the value this client writes). OFA never stops,
   messages, removes, or recovers agent-launcher's runs, and never takes its
   `runtime.lock`.
 - Either application may replace a source's issues, but only with a complete
@@ -37,7 +37,7 @@ agent-launcher wrote it and check that migration keeps its rows.
 | `github.rs`, `gitlab.rs`, `beads.rs` | The sources: a full listing each. GitHub reads only what changed since the last sync, with a full listing again every 30 minutes; GitLab lists its open issues in full on every sync. |
 | `service.rs` | The worker thread per open view: sync, reload, and the action queue. |
 | `actions.rs` | Dispatch, stop, send, remove, delete: each on its own thread. |
-| `prompt.rs` | Prompt profiles, agent-launcher's built-in and review prompts, and herdr-vgui's framing: a persona's role ahead, parent and blocker context after. |
+| `prompt.rs` | Prompt profiles, agent-launcher's built-in and review prompts, and OFA's framing: a persona's role ahead, parent and blocker context after. |
 | `naming.rs` | agent-launcher's branch names, and runs found from branches. |
 | `view/` | The view entity: inbox, preview, item pages, dialogs. Pure row logic is in `view/rows.rs`. |
 | `tab.rs` | Hosting the view in a tab: opening, restoring, the tick, and events. |
@@ -61,7 +61,7 @@ permanent failures retain the normal failed-run recording and worktree cleanup.
 ## Personas and context
 
 The dispatch dialog can put one of the bundled personas (`src/personas.rs`,
-`herdr-vgui persona list`) ahead of the prompt as a "Your role" section. It
+`ofa persona list`) ahead of the prompt as a "Your role" section. It
 never replaces the profile or built-in prompt, whose instructions and
 safeguards follow in full. For work on an issue, the dialog also adds the
 item's parent issue and the issues blocking it, looked up among the synced
@@ -113,4 +113,4 @@ Its token is looked up once per view on the worker, and again on Refresh:
 
 Merge requests are not listed yet. They would need `PullRequest`-like
 metadata in the shared schema, which is a contract change for both
-applications, and herdr-vgui has no native GitLab sign-in.
+applications, and OFA has no native GitLab sign-in.

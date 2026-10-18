@@ -44,7 +44,7 @@ class ReleaseTargets(unittest.TestCase):
         sections = re.split(r"^  ([a-z-]+):\n", workflow.split("\njobs:\n", 1)[1], flags=re.M)
         jobs = dict(zip(sections[1::2], sections[2::2]))
         for job in jobs.values():
-            self.assertIn("github.repository == 'thangvofastboy/herdr-vgui'", job)
+            self.assertIn("github.repository == 'thangvofastboy/OFA'", job)
         self.assertIn("    needs: [checks, windows, commits]\n", jobs["checks-passed"])
         self.assertIn('test "$COMMITS" = success || exit 1', jobs["checks-passed"])
         self.assertIn('test "$RESULT" = success && test "$WINDOWS" = success', jobs["checks-passed"])
@@ -92,8 +92,8 @@ class ReleaseTargets(unittest.TestCase):
         self.assertEqual(re.findall(r"- runner: (\S+)\n            target: (\S+)", linux), [
             ("ubuntu-24.04", "x86_64-unknown-linux-gnu"),
             ("ubuntu-24.04-arm", "aarch64-unknown-linux-gnu")])
-        for command in ('cargo build --locked --release -p herdr-vgui --target "$TARGET"',
-                        'cargo test --locked --release -p herdr-vgui --test cli --target "$TARGET"',
+        for command in ('cargo build --locked --release -p ofa --target "$TARGET"',
+                        'cargo test --locked --release -p ofa --test cli --target "$TARGET"',
                         'cargo clippy --locked --workspace --all-targets --all-features -- -D warnings',
                         'cargo test --locked --workspace --all-features',
                         'test "$(rustc -vV | sed -n \'s/^host: //p\')" = "$TARGET"',
@@ -111,8 +111,8 @@ class ReleaseTargets(unittest.TestCase):
         self.assertEqual(re.findall(r"- runner: (\S+)\n            target: (\S+)", windows), [
             ("windows-2025", "x86_64-pc-windows-msvc"),
             ("windows-11-arm", "aarch64-pc-windows-msvc")])
-        for command in ('cargo build --locked --release -p herdr-vgui --target "$TARGET"',
-                        'cargo test --locked --release -p herdr-vgui --test cli --target "$TARGET"',
+        for command in ('cargo build --locked --release -p ofa --target "$TARGET"',
+                        'cargo test --locked --release -p ofa --test cli --target "$TARGET"',
                         'cargo clippy --locked --workspace --all-targets --all-features -- -D warnings',
                         'cargo test --locked -p herdr-protocol -p herdr-client',
                         'test "$(rustc -vV | sed -n \'s/^host: //p\')" = "$TARGET"',
@@ -149,7 +149,7 @@ class ReleaseTargets(unittest.TestCase):
             self.assertIn("ref: ${{ " + ref + " }}", job)
             self.assertIn("persist-credentials: false", job)
         for name in ("audit", "validate", "sign", "attest", "publish", "homebrew"):
-            for condition in ("github.repository == 'thangvofastboy/herdr-vgui'", "github.ref == 'refs/heads/main'",
+            for condition in ("github.repository == 'thangvofastboy/OFA'", "github.ref == 'refs/heads/main'",
                               "github.actor == 'thangvofastboy'", "github.triggering_actor == 'thangvofastboy'"):
                 self.assertIn(condition, jobs[name])
         for name in ("sign", "attest", "publish"):
@@ -201,7 +201,7 @@ class ReleaseTargets(unittest.TestCase):
                          ["workflow_dispatch"])
         self.assertIn("group: manual-release\n", promote)
         for name, job in promotion.items():
-            for condition in ("github.repository == 'thangvofastboy/herdr-vgui'", "github.ref == 'refs/heads/main'",
+            for condition in ("github.repository == 'thangvofastboy/OFA'", "github.ref == 'refs/heads/main'",
                               "github.actor == 'thangvofastboy'", "github.triggering_actor == 'thangvofastboy'"):
                 self.assertIn(condition, job, name)
             if name != "homebrew":
@@ -250,7 +250,7 @@ class SbomMerge(unittest.TestCase):
     def generate(self, components):
         documents = [{
             "bomFormat": "CycloneDX", "specVersion": "1.5",
-            "metadata": {"component": {"bom-ref": "herdr", "name": "herdr-vgui"}},
+            "metadata": {"component": {"bom-ref": "herdr", "name": "ofa"}},
             "components": [component],
             "dependencies": [{"ref": "herdr", "dependsOn": ["libloading"]},
                              {"ref": "libloading", "dependsOn": []}],
@@ -333,9 +333,9 @@ class ReleaseSecurity(unittest.TestCase):
               for extension in ("tar.gz", "deb", "rpm", "pkg.tar.zst")),
             "Herdr-20260920.1-x86_64-pc-windows-msvc.zip",
             "Herdr-20260920.1-aarch64-pc-windows-msvc.zip",
-            "herdr-vgui-20260920.1-macos-universal.app.tar.gz",
-            "herdr-vgui-20260920.1-x86_64-unknown-linux-gnu-update.tar.gz",
-            "herdr-vgui-20260920.1-aarch64-unknown-linux-gnu-update.tar.gz",
+            "ofa-20260920.1-macos-universal.app.tar.gz",
+            "ofa-20260920.1-x86_64-unknown-linux-gnu-update.tar.gz",
+            "ofa-20260920.1-aarch64-unknown-linux-gnu-update.tar.gz",
             "update-manifest.json", "update-manifest.sig", "package-manifest.json", "package-manifest.sig"})
         self.assertEqual(len((self.path / "SHA256SUMS").read_text().splitlines()), 95)
         self.assertEqual(len(self.run_manifest("names").splitlines()), 96)
@@ -441,7 +441,7 @@ elif [[ $1 == attestation && $2 == verify ]]; then
     [[ "$*" == *"--source-ref refs/heads/main"* ]]
     [[ "$*" == *"--source-digest 0000000000000000000000000000000000000001"* ]]
     [[ "$*" == *"--signer-digest 0000000000000000000000000000000000000001"* ]]
-    [[ "$*" == *"--cert-identity https://github.com/thangvofastboy/herdr-vgui/.github/workflows/release.yml@refs/heads/main"* ]]
+    [[ "$*" == *"--cert-identity https://github.com/thangvofastboy/OFA/.github/workflows/release.yml@refs/heads/main"* ]]
     if [[ ${FAIL_ARM_ATTEST:-0} == 1 && $3 == *aarch64-unknown-linux-gnu.tar.gz ]]; then exit 1; fi
     exit "${FAIL_ATTEST:-0}"
 else
@@ -452,7 +452,7 @@ fi
 set -eu
 [[ $1 == verify-blob ]]
 printf '%s\\n' "${!#}" >> "$COSIGN_LOG"
-[[ "$*" == *"--certificate-identity https://github.com/thangvofastboy/herdr-vgui/.github/workflows/release.yml@refs/heads/main"* ]]
+[[ "$*" == *"--certificate-identity https://github.com/thangvofastboy/OFA/.github/workflows/release.yml@refs/heads/main"* ]]
 [[ "$*" == *"--certificate-oidc-issuer https://token.actions.githubusercontent.com"* ]]
 [[ "$*" == *"--certificate-github-workflow-sha 0000000000000000000000000000000000000001"* ]]
 if [[ ${FAIL_ARM_COSIGN:-0} == 1 && ${!#} == *aarch64-unknown-linux-gnu.tar.gz ]]; then exit 1; fi

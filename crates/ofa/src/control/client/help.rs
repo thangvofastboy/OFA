@@ -1,0 +1,201 @@
+//! Usage text for every control command.
+use crate::cli::control::FAMILIES;
+
+const COMMON: &str = "\
+Every command accepts --json, printing one JSON document, and --window ID,
+acting in that window (IDs come from `window list`). By default a command
+acts in the window showing the caller's workspace (HERDR_WORKSPACE_ID), and
+exits 5 when no window shows it; outside Herdr, in the frontmost window.
+Exit status: 0 done, 1 refused, 2 invalid arguments, 3 OFA not running,
+4 nothing yet (no notes, no event), 5 not found, 6 busy (a dialog is open),
+7 timed out, 8 unsupported on this platform or by this app version.";
+
+const BROWSER: &str = "\
+ofa browser open URL|FILE [--workspace ID] [--no-focus] [--beside|--tab]
+    Show a web address, or a local HTML file, in a browser tab of the running
+    OFA. The tab joins the caller's own workspace (HERDR_WORKSPACE_ID),
+    or the frontmost one outside Herdr. Showing the same page again from the
+    same pane reuses and reloads its tab. Bare hosts such as localhost:3000
+    are accepted. A file is served with the other files in its folder.
+    A file opened from a Herdr pane goes in a split next to that terminal,
+    which stays in view and keeps the keyboard; a web address takes a tab of
+    the group in use. --beside and --tab choose instead.
+ofa browser reload
+    Reload the pages this pane opened, for example after editing the file.
+ofa browser feedback [--wait SECONDS]
+    Print the notes the user sent about this pane's pages and have not been
+    delivered yet. With --wait, wait up to SECONDS (at most 600) for them.
+    Notes are otherwise typed into this pane as a prompt once it is idle.
+ofa browser list
+    List page tabs with their IDs.
+ofa browser close|back|forward|text TAB
+    Close a page tab, go back or forward in it, or print its visible text.
+ofa browser navigate TAB URL
+    Load another web address in a page tab.
+ofa browser screenshot TAB PATH
+    Save a PNG of the page (macOS).
+ofa browser skill
+    Print the agent skill that explains these commands.
+ofa browser example
+    Print an example explainer page built on the kit OFA serves to local
+    pages at /.herdr/kit.css and /.herdr/kit.js.
+Exit status: 0 done, 1 refused, 2 invalid arguments, 3 OFA not running,
+4 no notes (feedback), 5 no such tab or workspace, 6 busy, 7 timed out,
+8 unsupported on this platform.";
+
+fn family(name: &str) -> &'static str {
+    match name {
+        "status" => {
+            "ofa status\n    Whether OFA runs, its version, protocol, windows, and hosts.\n    Exits 3 when it does not run."
+        }
+        "skill" => "ofa skill\n    Print the agent skill describing these commands.",
+        "app" => {
+            "ofa app focus|hide|quit\n    Bring the app forward, hide it, or quit it. Quitting leaves Herdr\n    and its terminals running."
+        }
+        "window" => {
+            "ofa window [list]\n    The app's windows, with IDs for --window.\nofa window new [--session NAME]\n    Open another window: of the caller's own Herdr session, of a named\n    local session, or outside Herdr of the frontmost window's host.\nofa window focus ID\nofa window fullscreen [on|off|toggle]\nofa window size [WIDTHxHEIGHT]\n    Print the window's size, or resize it. Windows cannot be moved.\nofa window detach|reconnect\n    Detach from, or reconnect to, the window's selected host."
+        }
+        "ui" => {
+            "ofa ui sidebar [on|off|toggle]\nofa ui statusbar [on|off|toggle]\nofa ui font-size +|-|reset|POINTS\n    For this window and session; settings are changed with `config`."
+        }
+        "tab" => {
+            "ofa tab [list]\n    The app's own tabs: pages, code, reviews, the orchestrator, Devices.\n    Terminal tabs belong to Herdr: use `herdr tab`.\nofa tab focus|close ID\n    Show a tab, switching to its workspace, or close it."
+        }
+        "code" => {
+            "ofa code open FILE[:LINE]\n    Show a local file read-only in a code tab, at LINE.\nofa code edit FILE[:LINE]\n    Open it in your terminal editor ($VISUAL, $EDITOR) in a new pane."
+        }
+        "devices" => {
+            "ofa devices [open]\n    Open the Devices overview tab in the caller's workspace."
+        }
+        "orchestrator" => {
+            "ofa orchestrator [open] [--repo PATH]\n    Open the orchestrator of the caller's checkout, or of PATH.\nofa orchestrator items|issues|prs [--repo PATH]\n    List what it last synced, from its local database (no network).\n    Runs here; OFA need not run. Exits 4 before its first sync."
+        }
+        "timeline" => {
+            "ofa timeline RUN [--repo PATH] [--after SEQ] [--limit N]\n    What OFA recorded for the run with ID RUN (as `orchestrator`\n    shows it): dispatch, prompts, checkpoints, review notes, merge, stop.\n    The newest N entries (default 50, at most 200), oldest first; with\n    --after, the N entries after sequence number SEQ, so `next` in the\n    JSON continues. --repo keeps only the run in PATH's repository.\n    Runs here; OFA need not run. Exits 4 when there are none."
+        }
+        "cost" => {
+            "ofa cost [--run ID] [--repo PATH] [--since YYYY-MM-DD]\n    Estimated spend of the agents on this machine, from the Claude Code and\n    Codex transcripts OFA scanned into its ledger: the total, each\n    model, and each run (dispatched runs are matched by their worktree;\n    the rest are unattributed, per repository). --run keeps one run,\n    --repo the runs of PATH's repository, --since the days from that\n    local date. List-price estimates, not invoices; override prices in\n    pricing.toml beside config-gpui.toml. Runs here; OFA need not\n    run. Exits 4 when nothing was recorded."
+        }
+        "review" => {
+            "ofa review [open]\n    Open the review of the caller's workspace's uncommitted changes.\nofa review verdict approve|changes|ready --run ID [--repo PATH] [--note TEXT]\n    Record a verdict on the run with ID RUN in OFA's ledger: ready\n    hands its work to review, approve or changes judge it. From a Herdr\n    pane in a run's worktree you act as that run's member and need a role\n    with review; a run's own agent may only mark it ready. The company's\n    policy decides; a refusal is recorded in the run's timeline and exits 1,\n    as does a verdict the run's review state cannot take. --repo keeps only\n    the run in PATH's repository. Runs here; OFA need not run."
+        }
+        "gate" => {
+            "ofa gate status --run ID [--repo PATH]\n    Where each quality gate of the run stands: pending, running, fixing,\n    passed, failed (round n of N, with its findings), or error, as\n    OFA's ledger last recorded it. --repo keeps only the run in\n    PATH's repository. Runs here; OFA need not run. Exits 4 when no\n    gate has run on it.\nofa gate run e2e|review --run ID\n    Start the end-to-end tests (npx e2e) or the code review (ocr) on the\n    run in OFA, as its Run gates button does: a failure sends the\n    run's agent a fix task and runs the gate again, up to the company's\n    max_rounds. The company's policy decides each step; one its matrix\n    sets to confirm waits for the user in the app. The run must be listed\n    by an orchestrator of the window and be on this machine."
+        }
+        "budget" => {
+            "ofa budget [status]\n    The chosen company's estimated spend in its budget period (day, week,\n    or month, from local midnight), against its soft and hard budgets.\n    Past the hard budget agents may not start new work. Runs here;\n    OFA need not run. Exits 4 when the company sets no budget."
+        }
+        "notes" => {
+            "ofa notes [list]\n    Every worktree note, most recently edited first.\nofa notes get|clear\nofa notes set TEXT...\n    The note on the caller's checkout (its repository and branch), or the\n    focused workspace's outside a Herdr pane. Notes are one line of at most\n    500 characters. `list` and `get` exit 4 when there is none."
+        }
+        "feedback" => {
+            "ofa feedback [--wait SECONDS]\n    Notes the user sent this pane: page, review, and terminal notes that\n    were not typed into it. Exits 4 when there are none."
+        }
+        "checkpoint" => {
+            "ofa checkpoint [list]\n    The current directory's checkout's checkpoints, newest first.\nofa checkpoint create [LABEL...]\n    Take one now.\nofa checkpoint diff CHECKPOINT [CHECKPOINT]\n    What changed between two, or since one in the working tree (untracked\n    files included).\n    These run here, on the current branch; OFA need not run.\nofa checkpoint restore [CHECKPOINT]\n    Open the caller's checkout's checkpoints dialog in OFA with\n    CHECKPOINT chosen; the user confirms the restore there."
+        }
+        "scripts" => {
+            "ofa scripts [list]\n    The current directory's repository's worktree scripts\n    (.herdr/worktree.toml). Runs here; OFA need not run.\nofa scripts setup|run\n    Run one in a new tab of the caller's workspace (setup: linked worktrees\n    only). OFA asks before running a script it has not seen. The\n    archive script runs only when a worktree is removed in OFA."
+        }
+        "teleport" => {
+            "ofa teleport --to HOST\n    Open the teleport dialog for the caller's linked worktree, reviewing\n    HOST (a host ID or label). The user confirms the move there."
+        }
+        "fan-out" => {
+            "ofa fan-out PROMPT... [--agent KIND[:COUNT]]...\n    Open the fan-out dialog for the caller's repository with PROMPT and\n    these agents (claude, codex, ...; at most 6 in all) chosen once the\n    host's agents are known. The user starts it there."
+        }
+        "persona" => {
+            "ofa persona [list]\n    The bundled agent personas: id, name, and summary. The orchestrator's\n    dispatch dialog and the fan-out dialog can put one ahead of a prompt.\nofa persona show ID\n    Print a persona's role text, as an agent receives it. Exits 5 for an\n    unknown ID. Both run here; OFA need not run."
+        }
+        "company" => {
+            "ofa company [list]\n    The company profiles in companies/ beside config-gpui.toml, and which\n    one agents work for (`default`, the implicit company, when none is\n    chosen).\nofa company show [SLUG]\n    A company's repositories, goal, roles, members, budgets, and\n    permission levels; the chosen one without SLUG. Exits 5 for an\n    unknown SLUG.\nofa company use SLUG\n    Work for SLUG (or `default`) from now on. A running OFA\n    follows within seconds. All run here; OFA need not run."
+        }
+        "org" => {
+            "ofa org [list] [--company SLUG]\n    The organization chart of the chosen company, or of SLUG: each member\n    under the one it reports to, with its role, persona, and agent. Runs\n    here; OFA need not run. Exits 4 when the company has no members."
+        }
+        "routine" => {
+            "ofa routine [list] [--company SLUG]\n    The scheduled routines of the chosen company, or of SLUG: schedule\n    (minute hour day-of-month month day-of-week, local time), whether it\n    is on, when it runs next, and when it last came due. Runs here;\n    OFA need not run. Exits 4 when the company has no routines.\nofa routine run NAME [--company SLUG]\n    Open the routine's dispatch dialog in OFA, filled in from the\n    routine, in the workspace of its repository (else the caller's). The\n    user confirms the dispatch there; nothing starts on its own."
+        }
+        "autopilot" => {
+            "ofa autopilot [status]\n    The chosen company's autopilot mode (off or supervised), how many\n    proposals wait for approval, and its last plan. Runs here; OFA\n    need not run.\nofa autopilot queue\n    The proposals waiting for approval, each with its reason, member,\n    repository, and issue. Runs here. Exits 4 when none waits. Approving\n    or rejecting happens only in OFA's Autopilot window.\nofa autopilot stop\n    Emergency stop: turn every company's autopilot off in the running\n    OFA at once and clear the waiting proposals."
+        }
+        "pr" => {
+            "ofa pr [status]|checks\n    The pull request of the caller's workspace's branch, as OFA last\n    looked it up (selected host only; sign in to GitHub first). Exits 4\n    when there is none.\nofa pr comments\n    Its review comments (the workspace must be the focused one).\nofa pr open\n    Open it in a browser tab."
+        }
+        "host" => {
+            "ofa host [list]\n    The window's hosts and their status. Herdr's `machine` command\n    manages saved hosts.\nofa host select ID\n    Show that host in the window, as choosing it in the sidebar does."
+        }
+        "cloud" => {
+            "ofa cloud [list]\n    Saved cloud machines (OFA need not run).\nofa cloud add\n    Open the settings that add a machine. A machine is never created or\n    destroyed from the command line."
+        }
+        "ports" => {
+            "ofa ports [list]\n    Ports the caller's workspace's processes listen on, and forwards.\n    Listening ports are known only while show_listening_ports is on.\nofa ports forward|unforward PORT\n    Forward a port of the workspace's SSH host to this machine, or stop.\nofa ports open PORT\n    Show localhost:PORT in a browser tab, forwarding it first if remote."
+        }
+        "processes" => {
+            "ofa processes [--pane ID]\n    The processes under a pane (default HERDR_PANE_ID), with CPU and\n    memory. Runs here; OFA need not run."
+        }
+        "usage" => "ofa usage\n    AI plan usage on the window's selected host.",
+        "system" => "ofa system\n    The window's selected host's load, when OFA samples it.",
+        "search" => {
+            "ofa search symbol|file QUERY... [--limit N]\n    Go to Symbol or Go to File over the current directory's checkout,\n    printing paths relative to its root. Runs here; OFA need not run."
+        }
+        "config" => {
+            "ofa config [path]\n    The settings files.\nofa config get KEY\n    The setting's value, as TOML: your override, else the default.\nofa config set KEY VALUE\nofa config unset KEY\n    Change a setting in config-gpui.local.toml. VALUE is read as TOML\n    (14, true, [\"a\"], { show = true }), else as text. A value or key\n    OFA would not load is refused and the file left as it was.\n    A running OFA applies the change at once. KEY is dotted, such\n    as terminal.size. Unsetting a key that is not set exits 4.\nofa config check\n    Report settings that do not load and unknown keys, and, when OFA\n    runs, fonts that are not installed; exits 1 when there are any.\nofa config reload\n    Reread Herdr's config and this app's.\nOnly reload needs OFA running."
+        }
+        "theme" => {
+            "ofa theme [list]\n    The themes there are; * marks the selected one.\nofa theme set NAME...\n    Choose and save a theme, or light:NAME,dark:NAME to follow the\n    system appearance. Saved even when OFA is not running."
+        }
+        "font" => {
+            "ofa font [list]\n    The installed font families.\nofa font set NAME...\nofa font reset\n    The font of every face; reset goes back to the default.\nThese need OFA running, which knows the installed fonts."
+        }
+        "keybinds" => {
+            "ofa keybinds [list]\n    The window's shortcuts.\nofa keybinds check\n    Herdr's custom commands this client cannot reach; exits 1 if any."
+        }
+        "caffeine" => {
+            "ofa caffeine [status]\nofa caffeine on|off|toggle [--for 90s|30m|2h]\n    Keep the display and the machine awake. With --for (at most 24h),\n    caffeine turns off then, unless it was changed in the meantime."
+        }
+        "sound" => {
+            "ofa sound [list]\n    The notification sounds.\nofa sound play [done|request]\n    Play one now, from the file Herdr's sound settings name or the\n    built-in one."
+        }
+        "bell" => "ofa bell\n    Ring the system bell, as a terminal bell does.",
+        "events" => {
+            "ofa events [--after CURSOR] [--wait SECONDS] [--kind KIND]... [--follow]\n    What happened since CURSOR, the INSTANCE:SEQ the last call printed:\n    windows and tabs opening and closing, notes, and host status. A cursor\n    from an earlier app run gets everything this run kept. --follow keeps\n    printing until interrupted. Kinds:\n    window_opened, window_closed, window_focused, tab_opened, tab_closed,\n    feedback, note, host."
+        }
+        "wait" => {
+            "ofa wait feedback|window|online|tab-closed ID [--timeout SECONDS]\n    Wait (default 60, at most 600 seconds). Exits 4 when time runs out."
+        }
+        "run" => {
+            "ofa run COMMAND\n    Run an app command by its [keybindings] name, as the command palette\n    does, for example toggle_sidebar. See `commands`."
+        }
+        "commands" => "ofa commands\n    The commands `run` accepts, with their shortcuts.",
+        "logs" => {
+            "ofa logs [--lines N] [--path]\n    The app's latest log records (default 100, at most 5000), or the log file's path.\n    Runs here; OFA need not run. Exits 4 when there is no log yet."
+        }
+        "update" => {
+            "ofa update [status]\nofa update check\n    Ask for the latest release. Never downloads or installs. Local\n    builds report updates as off."
+        }
+        "diagnostics" => {
+            "ofa diagnostics bundle PATH\n    Write build information, settings diagnostics, your settings\n    overrides, and recent logs to a new file at PATH for a bug report,\n    with home paths shortened and secret-looking values redacted. Read\n    it before sharing. Never replaces an existing file. Runs here."
+        }
+        "integrations" => {
+            "ofa integrations [list]\n    The agent integrations Herdr offers the window's host. Install them\n    from OFA's integrations settings.\nofa integrations install-skill\n    Install or update the agent skill for Claude Code and other agents.\n    Runs here; OFA need not run."
+        }
+        _ => "",
+    }
+}
+
+/// Usage for one family, or the list of families.
+pub(super) fn usage(name: Option<&str>) -> String {
+    match name {
+        Some("browser") => BROWSER.to_owned(),
+        Some(name) => format!("{}\n\n{COMMON}", family(name)),
+        None => {
+            let mut text = String::from("ofa COMMAND ... [--json] [--window ID]\n\n");
+            for (name, summary) in FAMILIES {
+                text.push_str(&format!("  {name:<14}{summary}\n"));
+            }
+            text.push_str("\nRun `ofa COMMAND --help` for one command's usage.\n\n");
+            text.push_str(COMMON);
+            text
+        }
+    }
+}

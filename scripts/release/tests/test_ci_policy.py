@@ -46,13 +46,13 @@ def condition_matches(job, context):
 class CiPolicy(unittest.TestCase):
     def context(self, **overrides):
         return {
-            "github.repository": "thangvofastboy/herdr-vgui",
+            "github.repository": "thangvofastboy/OFA",
             "github.event_name": "pull_request",
             "github.ref": "refs/pull/456/merge",
             "github.actor": "larry0x",
             "github.triggering_actor": "larry0x",
             "github.event.pull_request.user.login": "larry0x",
-            "github.event.pull_request.head.repo.full_name": "larry0x/herdr-vgui",
+            "github.event.pull_request.head.repo.full_name": "larry0x/ofa",
             "needs.commits.outputs.code": "true",
             **overrides,
         }
@@ -71,7 +71,7 @@ class CiPolicy(unittest.TestCase):
         context = self.context(**{
             "github.actor": "thangvofastboy", "github.triggering_actor": "thangvofastboy",
             "github.event.pull_request.user.login": "thangvofastboy",
-            "github.event.pull_request.head.repo.full_name": "thangvofastboy/herdr-vgui",
+            "github.event.pull_request.head.repo.full_name": "thangvofastboy/OFA",
         })
         for job in PR_JOBS:
             self.assertTrue(condition_matches(job, context), job)
@@ -95,7 +95,7 @@ class CiPolicy(unittest.TestCase):
     def test_other_repositories_cannot_run_jobs(self):
         for event in ("pull_request", "push", "workflow_dispatch"):
             context = self.context(**{
-                "github.repository": "larry0x/herdr-vgui", "github.event_name": event,
+                "github.repository": "larry0x/ofa", "github.event_name": event,
                 "github.ref": "refs/heads/main", "github.actor": "thangvofastboy",
                 "github.triggering_actor": "thangvofastboy",
             })

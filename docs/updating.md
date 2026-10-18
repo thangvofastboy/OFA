@@ -64,8 +64,8 @@ assert len(der) == 44 and der[:12].hex() == "302a300506032b6570032100"
 print(der[12:].hex())
 PY
 )"
-gh variable set HERDR_UPDATE_PUBLIC_KEY --repo thangvofastboy/herdr-vgui --body "$public"
-gh secret set HERDR_UPDATE_SIGNING_KEY --repo thangvofastboy/herdr-vgui --env release < "$work/private.pem"
+gh variable set HERDR_UPDATE_PUBLIC_KEY --repo thangvofastboy/ofa --body "$public"
+gh secret set HERDR_UPDATE_SIGNING_KEY --repo thangvofastboy/ofa --env release < "$work/private.pem"
 # Securely back up the private key in encrypted storage before leaving this shell.
 ```
 
@@ -84,7 +84,7 @@ verification.
 
 ## Authentication Contract
 
-The source of truth is `crates/herdr-vgui/src/updater/release.rs`. Release assets
+The source of truth is `crates/ofa/src/updater/release.rs`. Release assets
 include `update-manifest.json` and `update-manifest.sig`. Example JSON, formatted
 here only for readability:
 
@@ -95,7 +95,7 @@ here only for readability:
   "assets": [
     {
       "target": "universal-apple-darwin",
-      "name": "herdr-vgui-20260920.1-macos-universal.app.tar.gz",
+      "name": "ofa-20260920.1-macos-universal.app.tar.gz",
       "size": 123456,
       "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
     }
@@ -113,7 +113,7 @@ here only for readability:
   CI uses `--require-all-targets`, requiring all three archives before signing.
 - Supported targets are `universal-apple-darwin`, `x86_64-unknown-linux-gnu`, and
   `aarch64-unknown-linux-gnu`. Linux updater names are
-  `herdr-vgui-VERSION-TARGET-update.tar.gz`, distinct from the manual-install
+  `ofa-VERSION-TARGET-update.tar.gz`, distinct from the manual-install
   `Herdr-VERSION-TARGET.tar.gz` trees containing desktop files, icons, licenses,
   and third-party notices. The manual archives require the external
   [Linux desktop/runtime dependencies](../README.md#linux-builds).
@@ -132,10 +132,10 @@ standalone clients can still update. A package updater never substitutes a
 standalone archive when package metadata is absent.
 
 The client discovers the latest stable release through
-`https://api.github.com/repos/thangvofastboy/herdr-vgui/releases/latest`, which GitHub
+`https://api.github.com/repos/thangvofastboy/OFA/releases/latest`, which GitHub
 never resolves to a prerelease. With `[updates] channel = "beta"` (Settings >
 General > Install beta releases) it instead reads the ten newest releases from
-`https://api.github.com/repos/thangvofastboy/herdr-vgui/releases?per_page=10` and picks the
+`https://api.github.com/repos/thangvofastboy/OFA/releases?per_page=10` and picks the
 highest calendar version among published releases of either kind, ignoring drafts
 and non-calendar tags; that listing is bounded at 4 MiB. A beta carries the same
 signed manifest as any release, so the channel changes which release is offered,
@@ -162,10 +162,10 @@ parent directories; commands refuse to overwrite existing outputs.
 
 ```sh
 python3 scripts/update-manifest.py package-macos dist/Herdr.app \
-  dist/herdr-vgui-20260920.1-macos-universal.app.tar.gz
-python3 scripts/update-manifest.py package-linux path/to/herdr-vgui \
+  dist/ofa-20260920.1-macos-universal.app.tar.gz
+python3 scripts/update-manifest.py package-linux path/to/ofa \
   x86_64-unknown-linux-gnu 20260920.1 \
-  dist/herdr-vgui-20260920.1-x86_64-unknown-linux-gnu-update.tar.gz
+  dist/ofa-20260920.1-x86_64-unknown-linux-gnu-update.tar.gz
 # Package the aarch64 Linux archive too before requiring all release targets:
 python3 scripts/update-manifest.py create dist 20260920.1 --require-all-targets
 python3 scripts/update-manifest.py create dist 20260920.1 --packages
@@ -176,7 +176,7 @@ HERDR_UPDATE_PUBLIC_KEY="$public" python3 scripts/update-manifest.py check-key \
 
 `package-macos APP ARCHIVE` requires an actual directory named `Herdr.app`, and
 stores all entries beneath that single root. `package-linux BINARY TARGET VERSION
-DESTINATION` stores exactly one regular file named `herdr-vgui-VERSION-TARGET`,
+DESTINATION` stores exactly one regular file named `ofa-VERSION-TARGET`,
 mode 0755. It rejects symlink inputs.
 
 Both commands use Python `tarfile` USTAR format inside gzip, with no PAX or GNU
@@ -328,7 +328,7 @@ a stalled HTTP read can delay cancellation until its request deadline (up to ten
 minutes for an archive). No cancelled download is installed.
 
 Standalone Linux installation requires an ordinary user-owned executable under `HOME`, such
-as `~/.local/bin/herdr-vgui`, with safe ancestor permissions. Root, system locations,
+as `~/.local/bin/ofa`, with safe ancestor permissions. Root, system locations,
 symlinked paths, hard-linked binaries, and known package-container environments
 are refused. Supported archive targets are x86_64 GNU and aarch64 GNU Linux.
 On macOS the app must be user-owned and its parent writable without elevation;
@@ -349,14 +349,14 @@ new version is confirmed working; cleanup is manual.
 
 For an executable under `/usr` (excluding `/usr/local`), the worker queries
 `dpkg-query --search`, `rpm -qf`, and `pacman -Qoq`. Exactly one must identify
-`herdr-vgui` as the owner of that executable. The installed format, not the distro
+`ofa` as the owner of that executable. The installed format, not the distro
 name or the presence of a tool, selects the signed package for this architecture.
 Unknown or ambiguous ownership is reported with manual-install guidance.
 
 **Download** stages and verifies the matching package in a private temporary
 directory. **Install Update** rechecks ownership, signature, size, and SHA-256,
 then uses `/usr/bin/pkexec` to invoke the fixed, root-owned
-`/usr/bin/herdr-vgui --herdr-install-package-root` entry point. After authorization,
+`/usr/bin/ofa --herdr-install-package-root` entry point. After authorization,
 that helper independently authenticates the request's signed manifest, opens the
 user's staging directory and regular files without following symlinks, and copies
 the package into a private root-owned directory under `/var/cache`. The copied
@@ -390,14 +390,14 @@ QA on Debian/Ubuntu, Fedora, and Arch.
 ## Homebrew Casks
 
 A macOS installation is treated as Homebrew-managed only when Homebrew's own
-records point at the running bundle: `<prefix>/Caskroom/herdr-vgui/<version>/Herdr.app`
+records point at the running bundle: `<prefix>/Caskroom/ofa/<version>/Herdr.app`
 must be a symlink to it. `HOMEBREW_PREFIX`, then `/opt/homebrew`, then `/usr/local`
 are consulted; `PATH` is not, so a writable directory earlier in it cannot decide
 what the app executes. The prefix and `brew` itself must be owned by this user or
 root and writable by no one else.
 
 Such an installation replaces download-and-install with `brew upgrade --cask
-herdr-vgui`, run with a minimal environment (`HOME`, a `PATH` rooted at the
+ofa`, run with a minimal environment (`HOME`, a `PATH` rooted at the
 detected prefix, no inherited variables) and no terminal, so anything that wants
 an answer fails instead of hanging. Homebrew keeps its receipts correct and
 verifies the cask's own SHA-256; this path therefore does not perform the signed
@@ -441,7 +441,7 @@ the ordinary test suite uses fake Homebrew processes instead.
 ## Native QA
 
 `just run` enables the QA menu automatically. With Cargo, enable it with
-`cargo run --locked --release -p herdr-vgui --features qa-menu`.
+`cargo run --locked --release -p ofa --features qa-menu`.
 Default Cargo builds and published releases omit this menu.
 
 The GPUI **QA > Show app update available** action presents safe synthetic

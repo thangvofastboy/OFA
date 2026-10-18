@@ -13,7 +13,7 @@ fail() { printf '%s\n' "$*" >&2; exit 1; }
 have() { command -v "$1" >/dev/null 2>&1; }
 
 root=$(git rev-parse --show-toplevel)
-tools=${HERDR_CI_TOOLS:-${XDG_DATA_HOME:-$HOME/.local/share}/herdr-vgui/ci-tools}
+tools=${HERDR_CI_TOOLS:-${XDG_DATA_HOME:-$HOME/.local/share}/ofa/ci-tools}
 git_cliff_version=2.12.0 # Matches the release workflow's changelog job.
 # Tools pinned into $tools count as installed even before the developer adds
 # the directory to PATH, so reruns never download them again.

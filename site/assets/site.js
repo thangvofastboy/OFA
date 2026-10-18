@@ -1,4 +1,4 @@
-// Page behaviour for the herdr-vgui site. Runs at the end of <body>, before
+// Page behaviour for the OFA site. Runs at the end of <body>, before
 // kit.js mounts the [data-hm-app] renderings on DOMContentLoaded.
 (function () {
   // `?draft` shows placeholders for the film and screenshots that have not been
@@ -43,7 +43,7 @@
     };
     box(0, 0, 34, H - 1, 'herdr · default');
     put(2, 2, 'LOCAL', 't-d');
-    put(2, 3, '▾ herdr-vgui', 't-h');
+    put(2, 3, '▾ ofa', 't-h');
     put(4, 4, '● sidebar-polish', 't-sel'); g[4][4] = ['●', 't-w t-sel'];
     put(4, 5, '● agent/412-ports'); g[5][4] = ['●', 't-r'];
     put(4, 6, '● windows-ci'); g[6][4] = ['●', 't-g'];
@@ -61,13 +61,13 @@
       ['● Read src/sidebar/rows.rs', 't-w'], ['● Update rows.rs', 't-w'], ['    +    .gap(px(6.))', 't-g'], ['    -    .gap(px(10.))', 't-r'],
       ['● Bash just ci', 't-w'], ['  ⎿ test result: ok', 't-d'], ['', ''], ['✶ Thinking…', 't-w'],
     ].forEach(([s, c], i) => put(37, 2 + i, s, c));
-    box(96, 0, 54, H - 1, 'zsh · herdr-vgui');
+    box(96, 0, 54, H - 1, 'zsh · ofa');
     [
-      ['herdr-vgui main ❯ just run', 't-c'], ['   Compiling herdr-vgui', 't-d'], ['    Finished release', 't-g'], ['', ''],
-      ['herdr-vgui main ❯ gh pr checks', 't-c'], ['✓ Format, lint, and test', 't-g'], ['✓ windows', 't-g'], ['● release-dry-run', 't-w'], ['', ''],
-      ['herdr-vgui main ❯ █', 't-c'],
+      ['OFA main ❯ just run', 't-c'], ['   Compiling ofa', 't-d'], ['    Finished release', 't-g'], ['', ''],
+      ['OFA main ❯ gh pr checks', 't-c'], ['✓ Format, lint, and test', 't-g'], ['✓ windows', 't-g'], ['● release-dry-run', 't-w'], ['', ''],
+      ['OFA main ❯ █', 't-c'],
     ].forEach(([s, c], i) => put(99, 2 + i, s, c));
-    put(0, H - 1, ' NORMAL ', 't-sel'); put(9, H - 1, ' herdr-vgui ▸ sidebar-polish   3 agents · 1 blocked', 't-d');
+    put(0, H - 1, ' NORMAL ', 't-sel'); put(9, H - 1, ' OFA ▸ sidebar-polish   3 agents · 1 blocked', 't-d');
     const esc = (ch) => ch === '<' ? '&lt;' : ch === '&' ? '&amp;' : ch;
     document.getElementById('tui').innerHTML = g.map(row => {
       let out = '', cur = null, buf = '';
@@ -127,7 +127,7 @@
 <span class="t-b">└───────────────────────────</span>`, g: 'terminal' },
     { k: 'Devices', t: 'Every machine at a glance', p: 'Both clients keep local and saved SSH machines together. The window adds Coder and Daytona workspaces, WSL, per-host load and a two-hour activity view.',
       v: ['more', 'Both · more in the window'], tl: 'Saved SSH machines', tui: `<span class="t-d">LOCAL</span>
-<span class="t-h">▾ herdr-vgui</span>
+<span class="t-h">▾ OFA</span>
   <span class="t-w">●</span> sidebar-polish
   <span class="t-r">●</span> agent/412-ports
 <span class="t-d">BUILD-BOX · SSH</span>
@@ -170,7 +170,7 @@ copy notes across by hand.</span>`, g: 'terminal' },
       <div><div class="eyebrow">${r.k}</div><h3>${r.t}</h3><p>${r.p}</p><span class="verdict ${r.v[0]}">${r.v[0] === 'only' ? '◐' : '●●'} ${r.v[1]}</span></div>
       <div><div class="side-lbl"><span>herdr TUI</span><span>${r.tl}</span></div>
         ${r.tui ? `<div class="mini-tui"><pre>${r.tui}</pre></div>` : `<div class="mini-tui empty"><b>—</b><div>${r.tl}.<br>The daemon keeps running the agents either way.</div></div>`}</div>
-      <div><div class="side-lbl"><span>herdr-vgui</span><span>${r.v[0] === 'both' ? 'Same data' : 'Built in'}</span></div>
+      <div><div class="side-lbl"><span>OFA</span><span>${r.v[0] === 'both' ? 'Same data' : 'Built in'}</span></div>
         <div class="mini-gpui" aria-hidden="true"><div class="scaler" data-fit-width="780" data-fit-max="0.5"><div data-hm-app="${r.g}" data-no-sidebar></div></div></div></div>
     </div>`).join('');
 
@@ -261,7 +261,7 @@ copy notes across by hand.</span>`, g: 'terminal' },
   // The unauthenticated API allows 60 requests an hour per IP, so the count is
   // kept in sessionStorage; on any failure the button just reads "GitHub".
   (function () {
-    const KEY = 'herdr-vgui-stars', TTL = 10 * 60 * 1000;
+    const KEY = 'ofa-stars', TTL = 10 * 60 * 1000;
     const show = (n) => {
       if (typeof n !== 'number' || !isFinite(n)) return;
       document.getElementById('stars-n').textContent =
@@ -274,7 +274,7 @@ copy notes across by hand.</span>`, g: 'terminal' },
       const c = JSON.parse(sessionStorage.getItem(KEY) || 'null');
       if (c && Date.now() - c.t < TTL) return show(c.n);
     } catch {}
-    fetch('https://api.github.com/repos/thangvofastboy/herdr-vgui', { headers: { Accept: 'application/vnd.github+json' } })
+    fetch('https://api.github.com/repos/thangvofastboy/OFA', { headers: { Accept: 'application/vnd.github+json' } })
       .then(r => (r.ok ? r.json() : null))
       .then(d => {
         if (!d || typeof d.stargazers_count !== 'number') return;

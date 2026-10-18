@@ -18,7 +18,7 @@ done
 [[ $MACOS_SIGNING_IDENTITY == 'Developer ID Application: '* ]] || fail 'A Developer ID Application identity is required'
 command -v jq >/dev/null || fail 'jq required'
 out=$(cd -- "$3" && pwd)/Herdr-$1-universal-apple-darwin.dmg
-update=${out%/*}/herdr-vgui-$1-macos-universal.app.tar.gz
+update=${out%/*}/ofa-$1-macos-universal.app.tar.gz
 new_output "$out"
 new_output "$update"
 umask 077

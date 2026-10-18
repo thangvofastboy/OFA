@@ -1,5 +1,5 @@
 #!/bin/sh
-# Installs the latest stable herdr-vgui release on Linux through the system
+# Installs the latest stable OFA release on Linux through the system
 # package manager (APT, DNF or pacman), served at https://herdrui.dev/install.sh:
 #
 #   curl -fsSL https://herdrui.dev/install.sh | sh
@@ -10,7 +10,7 @@
 # result, so later updates come from the app's App Updates panel.
 set -eu
 
-repo=thangvofastboy/herdr-vgui
+repo=thangvofastboy/OFA
 
 fail() {
   printf 'herdr-ui install: %s\n' "$1" >&2
@@ -19,7 +19,7 @@ fail() {
 
 case $(uname -s) in
   Linux) ;;
-  Darwin) fail 'on macOS, run: brew install penso/tap/herdr-vgui' ;;
+  Darwin) fail 'on macOS, run: brew install penso/tap/ofa' ;;
   *) fail "unsupported system $(uname -s); see https://github.com/$repo#install" ;;
 esac
 
@@ -78,7 +78,7 @@ case $ext in
   pkg.tar.zst) $sudo pacman -U --noconfirm "$tmp/$file" ;;
 esac
 
-printf 'Installed herdr-vgui %s. Start it from your applications menu or run: herdr-vgui\n' "$version"
+printf 'Installed OFA %s. Start it from your applications menu or run: OFA\n' "$version"
 if ! command -v herdr >/dev/null 2>&1; then
-  printf 'herdr-vgui needs the Herdr daemon, which is not on PATH. Install it from https://herdr.dev/\n'
+  printf 'OFA needs the Herdr daemon, which is not on PATH. Install it from https://herdr.dev/\n'
 fi

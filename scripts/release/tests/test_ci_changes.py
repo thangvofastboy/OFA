@@ -43,7 +43,7 @@ class CiChanges(unittest.TestCase):
         ).strip()
 
     def test_documentation_and_setup_skip_native_jobs(self):
-        for path in ("setup.sh", "README.md", "crates/herdr-vgui/README.md",
+        for path in ("setup.sh", "README.md", "crates/ofa/README.md",
                      "scripts/release/README.md", "assets/social-preview-dark.png",
                      "assets/social-preview-light.svg", "assets/icons/herdr-ui-icon-badge.png",
                      "assets/icons/herdr-ui-icon-badge.svg", "site/index.html",
@@ -52,7 +52,7 @@ class CiChanges(unittest.TestCase):
             self.assertEqual(self.detect(), "code=false", path)
 
     def test_build_inputs_trigger_native_jobs(self):
-        for path in ("crates/herdr-vgui/src/main.rs", "Cargo.lock", "Cargo.toml",
+        for path in ("crates/ofa/src/main.rs", "Cargo.lock", "Cargo.toml",
                      "assets/icon.png", "assets/icons/herdr-ui-icon-clean.png",
                      ".cargo/config.toml", "rust-toolchain.toml",
                      "scripts/release/build.sh", ".github/workflows/ci.yml"):

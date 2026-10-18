@@ -6,7 +6,7 @@ run *args:
     #!/usr/bin/env bash
     set -euo pipefail
     if [ "$(uname -s)" != Darwin ]; then
-        exec cargo run --locked --release -p herdr-vgui --features qa-menu -- {{args}}
+        exec cargo run --locked --release -p ofa --features qa-menu -- {{args}}
     fi
     {{just_executable()}} bundle release qa-menu
     # Open the bundle instead of executing its binary: macOS asks for Local
@@ -27,7 +27,7 @@ run-debug *args:
     #!/usr/bin/env bash
     set -euo pipefail
     if [ "$(uname -s)" != Darwin ]; then
-        exec cargo run --locked -p herdr-vgui -- {{args}}
+        exec cargo run --locked -p ofa -- {{args}}
     fi
     {{just_executable()}} bundle debug
     exec target/debug/Herdr.app/Contents/MacOS/Herdr {{args}}
@@ -54,17 +54,17 @@ test-live binary:
 
 # Opens a real native window; requires an active desktop. Uses an isolated daemon.
 test-gui binary:
-    HERDR_TEST_BINARY="{{binary}}" cargo test --locked -p herdr-vgui --features integration-test --test live_gui -- --ignored --nocapture --test-threads=1
+    HERDR_TEST_BINARY="{{binary}}" cargo test --locked -p ofa --features integration-test --test live_gui -- --ignored --nocapture --test-threads=1
 
 # Explicit opt-in: reads the real code signature and Homebrew records of an
 # installed app. Never discovers an installation on its own.
 test-update bundle:
-    HERDR_TEST_BUNDLE="{{bundle}}" cargo test --locked -p herdr-vgui updater::install::tests::signing::installed_bundle -- --ignored --nocapture
-    HERDR_TEST_BUNDLE="{{bundle}}" cargo test --locked -p herdr-vgui updater::brew::tests::the_real_cask -- --ignored --nocapture
+    HERDR_TEST_BUNDLE="{{bundle}}" cargo test --locked -p ofa updater::install::tests::signing::installed_bundle -- --ignored --nocapture
+    HERDR_TEST_BUNDLE="{{bundle}}" cargo test --locked -p ofa updater::brew::tests::the_real_cask -- --ignored --nocapture
 
 # Really upgrades the installed app through Homebrew; restart it afterwards.
 test-brew-upgrade bundle expected:
-    HERDR_TEST_BUNDLE="{{bundle}}" HERDR_TEST_BREW_EXPECTED="{{expected}}" HERDR_TEST_BREW_UPGRADE=1 cargo test --locked -p herdr-vgui updater::brew::tests::homebrew_really_installs -- --ignored --nocapture
+    HERDR_TEST_BUNDLE="{{bundle}}" HERDR_TEST_BREW_EXPECTED="{{expected}}" HERDR_TEST_BREW_UPGRADE=1 cargo test --locked -p ofa updater::brew::tests::homebrew_really_installs -- --ignored --nocapture
 
 # Repeat the Linux suite under CPU pressure in a container, where scheduling
 # races reproduce that a fast machine hides. Needs Docker; nothing else.
@@ -73,16 +73,16 @@ stress-linux iterations="30" cpus="0.5" filter="":
 
 # Native font/glyph regression across repeated frames and sizes; no daemon needed.
 test-sidebar:
-    cargo test --locked -p herdr-vgui --features integration-test --test live_gui native_sidebar -- --ignored --nocapture --test-threads=1
+    cargo test --locked -p ofa --features integration-test --test live_gui native_sidebar -- --ignored --nocapture --test-threads=1
 
 # Native hover/scroll CPU scene budget in milliseconds, calibrated for this machine.
 test-perf budget="30":
-    cargo build --locked --release -p herdr-vgui --features integration-test
-    HERDR_PERF_P95_MS="{{budget}}" target/release/herdr-vgui --performance-test
+    cargo build --locked --release -p ofa --features integration-test
+    HERDR_PERF_P95_MS="{{budget}}" target/release/ofa --performance-test
 
 # Compare UI variants written as GPUI code in `file` (the built-in demo when
 # empty) in a native window. "Send to agent" types the notes into the calling
-# Herdr pane through the running herdr-vgui, else writes `feedback`; `capture` gets
+# Herdr pane through the running OFA, else writes `feedback`; `capture` gets
 # a PNG of the window once it has drawn. Debug build, no daemon. The process
 # left running is the app itself, so its PID is the one to stop.
 # See .claude/skills/gpui-mockup.
@@ -94,26 +94,26 @@ mockup file="" feedback="" capture="":
     file="$(absolute "$1")"
     feedback="$(absolute "$2")"
     capture="$(absolute "$3")"
-    HERDR_MOCKUP_FILE="$file" cargo build --locked -p herdr-vgui --features mockup
+    HERDR_MOCKUP_FILE="$file" cargo build --locked -p ofa --features mockup
     args=(--mockup)
     if [ -n "$feedback" ]; then args+=(--feedback "$feedback"); fi
     if [ -n "$capture" ]; then args+=(--capture "$capture"); fi
-    exec target/debug/herdr-vgui "${args[@]}"
+    exec target/debug/ofa "${args[@]}"
 
 build-release:
-    cargo build --locked --release -p herdr-vgui
+    cargo build --locked --release -p ofa
 
 # Compile and install the release executable into Cargo's bin directory.
 [unix]
 install:
-    cargo install --locked --force --path crates/herdr-vgui --bin herdr-vgui
+    cargo install --locked --force --path crates/ofa --bin OFA
 
 # Only installation bypasses the POSIX shell used by the other recipes.
 [windows]
 [extension(".cmd")]
 install:
     #!cmd.exe /c
-    cargo install --locked --force --path crates/herdr-vgui --bin herdr-vgui
+    cargo install --locked --force --path crates/ofa --bin OFA
 
 # Regenerate circular Linux artwork on any platform (Python standard library).
 icons-linux:
@@ -134,13 +134,13 @@ bundle profile="release" features="":
         *) echo "Unknown profile: {{profile}} (release or debug)" >&2; exit 2 ;;
     esac
     app=target/{{profile}}/Herdr.app
-    cargo build --locked $flags --target-dir target -p herdr-vgui --features "{{features}}"
+    cargo build --locked $flags --target-dir target -p ofa --features "{{features}}"
     mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
-    cp target/{{profile}}/herdr-vgui "$app/Contents/MacOS/Herdr"
+    cp target/{{profile}}/ofa "$app/Contents/MacOS/Herdr"
     cp assets/macos/Info.plist "$app/Contents/Info.plist"
     # LaunchServices and the Dock cache icons by bundle ID, so every worktree
     # build sharing the release ID competed with the installed app's icon.
-    plutil -replace CFBundleIdentifier -string io.github.thangvofastboy.herdr-vgui.dev "$app/Contents/Info.plist"
+    plutil -replace CFBundleIdentifier -string io.github.thangvofastboy.ofa.dev "$app/Contents/Info.plist"
     icons=$(python3 scripts/release/build-icon.py macos "$app/Contents/MacOS/Herdr")
     cp "${icons%$'\n'*}" "$app/Contents/Resources/Herdr.icns"
     cp "${icons##*$'\n'}" "$app/Contents/Resources/Assets.car"
@@ -148,12 +148,12 @@ bundle profile="release" features="":
     # The linker's ad-hoc signature names the bare executable and binds no
     # Info.plist, so services that trust the bundle ID refuse the app:
     # notification authorization fails without a prompt. Ad-hoc sign the
-    # assembled bundle so its identity is io.github.thangvofastboy.herdr-vgui.dev.
+    # assembled bundle so its identity is io.github.thangvofastboy.ofa.dev.
     codesign --force --sign - "$app"
 
 # Link the actual optimized application and exercise its CLI without a desktop.
 test-build: build-release
-    cargo test --locked --release -p herdr-vgui --test cli
+    cargo test --locked --release -p ofa --test cli
 
 # Fail on source files over 1,000 lines.
 check-file-size:

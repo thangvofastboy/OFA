@@ -2,13 +2,13 @@
 
 ## Supported Versions
 
-herdr-vgui is pre-1.0 and has no published releases yet. Only the current
+OFA is pre-1.0 and has no published releases yet. Only the current
 `main` branch receives fixes. Pin a commit if you need a stable reference.
 
 ## Reporting a Vulnerability
 
 Report privately through GitHub's
-[security advisory form](https://github.com/thangvofastboy/herdr-vgui/security/advisories/new).
+[security advisory form](https://github.com/thangvofastboy/OFA/security/advisories/new).
 Please do not open a public issue for a suspected vulnerability.
 
 Include the affected commit, your macOS and Rust versions, what an attacker
@@ -33,7 +33,7 @@ In scope:
   entry used by signed release builds (development builds use the private file
   store instead). The [README](README.md#native-github-sign-in) documents credential
   precedence, requested scope, and the limits of memory erasure.
-- Anything in `crates/herdr-vgui` that lets terminal content escape its pane:
+- Anything in `crates/ofa` that lets terminal content escape its pane:
   unintended command execution, clipboard or notification writes, or path
   handling from daemon-supplied strings.
 
@@ -70,12 +70,12 @@ bash scripts/verify-release.sh --version v20260920.1
 
 # Basic provenance check (the script also pins workflow, main ref, and tag SHA)
 gh attestation verify Herdr-20260920.1-universal-apple-darwin.dmg \
-  --repo thangvofastboy/herdr-vgui
+  --repo thangvofastboy/OFA
 ```
 
 The verification script requires Python 3.11+, `gh`, and cosign 2.x. It requires
 the exact workflow identity
-`https://github.com/thangvofastboy/herdr-vgui/.github/workflows/release.yml@refs/heads/main`,
+`https://github.com/thangvofastboy/OFA/.github/workflows/release.yml@refs/heads/main`,
 GitHub's OIDC issuer, and the commit identified by the lightweight `vYYYYMMDD.COUNTER` tag.
 Use `--sha FULL_COMMIT_SHA` to pin a separately reviewed source commit rather
 than trusting the current tag mapping. These are manual **main-branch** runs;
@@ -92,7 +92,7 @@ The in-app updater separately authenticates `update-manifest.json` with the
 embedded Ed25519 public key and raw `update-manifest.sig`. Sigstore sidecars
 `update-manifest.json.sig` and `update-manifest.sig.sig` are separate signatures,
 not the updater's trust anchor. Linux manual `Herdr-VERSION-TARGET.tar.gz` archives
-include desktop files and notices; `herdr-vgui-VERSION-TARGET-update.tar.gz`
+include desktop files and notices; `ofa-VERSION-TARGET-update.tar.gz`
 contains only the replacement executable. See [App Updates](docs/updating.md)
 for key configuration, archive validation, and native QA requirements.
 
@@ -125,7 +125,7 @@ for every base artifact, and checks the full actual signing fingerprint from
 
 - Release execution is gated by [zizmor](https://docs.zizmor.sh) in the distinct
   `Release Workflow Security` job before validation/builds. Only manual dispatches
-  on `main` in `thangvofastboy/herdr-vgui`, with both actor and rerun actor `penso`, qualify.
+  on `main` in `thangvofastboy/OFA`, with both actor and rerun actor `penso`, qualify.
   CI's required `Workflow Security` check remains a separate check.
 - Every action is pinned to a commit SHA; Dependabot updates them with a
   seven-day cooldown so an automated PR cannot pull in a freshly compromised

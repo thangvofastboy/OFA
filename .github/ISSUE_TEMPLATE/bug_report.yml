@@ -1,5 +1,5 @@
 name: Bug Report
-description: Report a bug or unexpected behavior in herdr-vgui
+description: Report a bug or unexpected behavior in OFA
 title: "[Bug]: "
 labels:
   - bug
@@ -7,14 +7,14 @@ body:
   - type: markdown
     attributes:
       value: |
-        Help us reproduce the problem in the native herdr-vgui client.
+        Help us reproduce the problem in the native OFA client.
         Redact secrets, private paths, and confidential terminal content from logs and screenshots.
   - type: checkboxes
     id: preflight
     attributes:
       label: Preflight checklist
       options:
-        - label: I have searched [existing issues](https://github.com/thangvofastboy/herdr-vgui/issues) for duplicates.
+        - label: I have searched [existing issues](https://github.com/thangvofastboy/OFA/issues) for duplicates.
           required: true
   - type: textarea
     id: actual
@@ -39,7 +39,7 @@ body:
   - type: input
     id: version
     attributes:
-      label: Running herdr-vgui version
+      label: Running ofa version
       description: Copy the version shown at the right of the GUI status bar. The Report issue button prefills this field. For source builds, also include the commit if known.
       placeholder: "20260920.1 (release) or dev (local build)"
     validations:

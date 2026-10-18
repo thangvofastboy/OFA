@@ -1,0 +1,273 @@
+# chrome: English<TAB>Tiếng Việt, one label per line.
+Native client for an existing local Herdr daemon.	Ứng dụng gốc cho một daemon Herdr cục bộ có sẵn.
+An independent project, not affiliated with or endorsed by herdr.dev.	Dự án độc lập, không liên kết hay được bảo trợ bởi herdr.dev.
+Version {}	Phiên bản {}
+Website	Trang web
+Close pane?	Đóng ô?
+Close tab?	Đóng tab?
+This terminates the pane and its running processes. This cannot be undone.	Thao tác này kết thúc ô và các tiến trình đang chạy trong đó. Không thể hoàn tác.
+This terminates every pane and running process in this tab. This cannot be undone.	Thao tác này kết thúc mọi ô và tiến trình đang chạy trong tab. Không thể hoàn tác.
+Do not ask again	Không hỏi lại
+Close pane	Đóng ô
+Close tab	Đóng tab
+Symbols	Ký hiệu
+Files	Tệp
+{}m ago	{} phút trước
+{}h ago	{} giờ trước
+{}d ago	{} ngày trước
+New {}	Mới {}
+Changed {}	Đã đổi {}
+Changed	Đã đổi
+new	mới
+binary	nhị phân
+Reading the checkout...	Đang đọc checkout...
+ (checkout too large, some left out)	 (checkout quá lớn, đã bỏ bớt một phần)
+{} of {}	{} / {}
+Go to Symbol	Đi tới ký hiệu
+Go to File	Đi tới tệp
+  · changed	  · đã đổi
+No matching symbols.	Không có ký hiệu nào khớp.
+No matching files.	Không có tệp nào khớp.
+↑ / ↓ navigate · Tab symbols/files · Enter editor · ⌘Enter viewer · Esc cancel	↑ / ↓ di chuyển · Tab ký hiệu/tệp · Enter trình soạn thảo · ⌘Enter trình xem · Esc hủy
+↑ / ↓ navigate · Tab symbols/files · Enter editor · Ctrl-Enter viewer · Esc cancel	↑ / ↓ di chuyển · Tab ký hiệu/tệp · Enter trình soạn thảo · Ctrl-Enter trình xem · Esc hủy
+Go to a function, type, or module...	Đi tới hàm, kiểu hoặc module...
+Go to a file, or file:line...	Đi tới tệp, hoặc tệp:dòng...
+Outline · {}	Dàn ý · {}
+Hide Outline	Ẩn dàn ý
+Outline	Dàn ý
+Open in Editor	Mở trong trình soạn thảo
+Reading file…	Đang đọc tệp…
+Too many tabs are open	Đang mở quá nhiều tab
+Open Notification Target	Mở đích của thông báo
+Logs	Log
+New Window	Cửa sổ mới
+New Workspace	Không gian mới
+New Worktree	Worktree mới
+Open Worktree	Mở worktree
+Delete Worktree Checkout	Xóa checkout của worktree
+Worktree Notes	Ghi chú worktree
+Edit Worktree Note	Sửa ghi chú worktree
+Previous Workspace	Không gian trước
+Next Workspace	Không gian tiếp theo
+Focus Workspace 1	Chuyển tới không gian 1
+Focus Workspace 2	Chuyển tới không gian 2
+Focus Workspace 3	Chuyển tới không gian 3
+Focus Workspace 4	Chuyển tới không gian 4
+Focus Workspace 5	Chuyển tới không gian 5
+Focus Workspace 6	Chuyển tới không gian 6
+Focus Workspace 7	Chuyển tới không gian 7
+Focus Workspace 8	Chuyển tới không gian 8
+Focus Workspace 9	Chuyển tới không gian 9
+Rename Workspace	Đổi tên không gian
+Close Workspace	Đóng không gian
+New Tab	Tab mới
+Split Right	Chia sang phải
+Split Down	Chia xuống dưới
+Next Tab	Tab tiếp theo
+Previous Tab	Tab trước
+Move Tab Left	Chuyển tab sang trái
+Move Tab Right	Chuyển tab sang phải
+Rename Tab	Đổi tên tab
+Focus Left	Chuyển sang trái
+Focus Right	Chuyển sang phải
+Focus Up	Chuyển lên trên
+Focus Down	Chuyển xuống dưới
+Next Pane	Ô tiếp theo
+Previous Pane	Ô trước
+Last Pane	Ô gần nhất
+Swap Pane Left	Đổi chỗ ô sang trái
+Swap Pane Right	Đổi chỗ ô sang phải
+Swap Pane Up	Đổi chỗ ô lên trên
+Swap Pane Down	Đổi chỗ ô xuống dưới
+Resize Pane Left	Thu ô sang trái
+Resize Pane Right	Nới ô sang phải
+Resize Pane Up	Thu ô lên trên
+Resize Pane Down	Nới ô xuống dưới
+Resize Mode	Chế độ đổi kích thước
+Rename Pane	Đổi tên ô
+Move Pane…	Di chuyển ô…
+Toggle Pane Zoom	Bật/tắt phóng to ô
+Clear Pane	Xóa ô
+Find	Tìm
+Find Next	Tìm tiếp
+Find Previous	Tìm trước
+Copy Mode	Chế độ sao chép
+Annotate Selection for the Agent	Ghi chú vùng chọn cho agent
+Open Scrollback in Editor	Mở lịch sử cuộn trong trình soạn thảo
+Close Pane	Đóng ô
+Close Tab	Đóng tab
+Reopen Closed Tab	Mở lại tab đã đóng
+Focus Tab 1	Chuyển tới tab 1
+Focus Tab 2	Chuyển tới tab 2
+Focus Tab 3	Chuyển tới tab 3
+Focus Tab 4	Chuyển tới tab 4
+Focus Tab 5	Chuyển tới tab 5
+Focus Tab 6	Chuyển tới tab 6
+Focus Tab 7	Chuyển tới tab 7
+Focus Tab 8	Chuyển tới tab 8
+Focus Tab 9	Chuyển tới tab 9
+Previous Agent	Agent trước
+Next Agent	Agent tiếp theo
+Focus Agent 1	Chuyển tới agent 1
+Focus Agent 2	Chuyển tới agent 2
+Focus Agent 3	Chuyển tới agent 3
+Focus Agent 4	Chuyển tới agent 4
+Focus Agent 5	Chuyển tới agent 5
+Focus Agent 6	Chuyển tới agent 6
+Focus Agent 7	Chuyển tới agent 7
+Focus Agent 8	Chuyển tới agent 8
+Focus Agent 9	Chuyển tới agent 9
+Toggle Sidebar	Bật/tắt thanh bên
+Toggle Status Bar	Bật/tắt thanh trạng thái
+Toggle Zen Mode	Bật/tắt chế độ Zen
+Devices Overview	Tổng quan thiết bị
+Increase Font Size	Tăng cỡ chữ
+Decrease Font Size	Giảm cỡ chữ
+Reset Font Size	Đặt lại cỡ chữ
+Reload Config	Tải lại cấu hình
+Keyboard Shortcuts	Phím tắt
+Themes	Chủ đề
+Go To	Đi tới
+Command Palette	Bảng lệnh
+Resume Palette	Mở lại bảng lệnh
+Detach	Tách
+Reconnect	Kết nối lại
+About OFA	Giới thiệu OFA
+New Browser Tab	Tab trình duyệt mới
+Open Orchestrator	Mở Orchestrator
+Install Browser Skill for Agents	Cài skill trình duyệt cho agent
+Split Editor	Chia trình soạn thảo
+Open VS Code	Mở VS Code
+Toggle Full Screen	Bật/tắt toàn màn hình
+Cycle Through Windows	Chuyển qua các cửa sổ
+Close Window	Đóng cửa sổ
+The editor did not open: {}	Trình soạn thảo không mở được: {}
+Menu	Menu
+Layout	Bố cục
+Check for Updates...	Kiểm tra cập nhật...
+Hide OFA	Ẩn OFA
+Hide Others	Ẩn ứng dụng khác
+Show All	Hiện tất cả
+Quit OFA	Thoát OFA
+File	Tệp
+New Worktree...	Worktree mới...
+Go to Symbol...	Đi tới ký hiệu...
+Go to File...	Đi tới tệp...
+Close Pane...	Đóng ô...
+Close Tab...	Đóng tab...
+View	Xem
+Terminal	Terminal
+Split Vertically (Right)	Chia dọc (sang phải)
+Split Horizontally (Down)	Chia ngang (xuống dưới)
+Window	Cửa sổ
+Minimize	Thu nhỏ
+The selected connection changed. Reopen the palette.	Kết nối đã chọn vừa thay đổi. Hãy mở lại bảng lệnh.
+All agents	Tất cả agent
+blocked	bị chặn
+Workspace	Không gian
+Tab	Tab
+Note	Ghi chú
+Directory	Thư mục
+Branch	Nhánh
+Path	Đường dẫn
+Tabs	Tab
+Create folder "{}"	Tạo thư mục "{}"
+New project in {}	Dự án mới trong {}
+Clone "{}"	Clone "{}"
+git clone {} into {}	git clone {} vào {}
+Project	Dự án
+↑↓ / Tab / ⌃N ⌃P move · ⌃Tab filter · ↵ select · Esc close	↑↓ / Tab / ⌃N ⌃P di chuyển · ⌃Tab lọc · ↵ chọn · Esc đóng
+↑↓ / Tab / ⌃N ⌃P move · ⌃Tab filter · ⌥B/W/I/D/A status · ⌥P preview · ↵ select · Esc close	↑↓ / Tab / ⌃N ⌃P di chuyển · ⌃Tab lọc · ⌥B/W/I/D/A trạng thái · ⌥P xem trước · ↵ chọn · Esc đóng
+Last seen {}	Lần cuối thấy {}
+Not on screen. Press Enter to go there and watch it live.	Không ở trên màn hình. Nhấn Enter để tới đó và xem trực tiếp.
+Loading local projects...	Đang tải dự án cục bộ...
+No matching results. Try a shorter search.	Không có kết quả khớp. Hãy thử tìm ngắn hơn.
+Opening local project... Esc to dismiss.	Đang mở dự án cục bộ... Esc để bỏ qua.
+Navigation	Điều hướng
+Commands	Lệnh
+Projects	Dự án
+Search workspaces, commands, agents, and projects...	Tìm không gian, lệnh, agent và dự án...
+GUI action	Thao tác giao diện
+Herdr command	Lệnh Herdr
+Local  {}	Cục bộ  {}
+Moving the pane failed: {}	Di chuyển ô thất bại: {}
+Moved to {}	Đã chuyển tới {}
+Moved to {} with {} warning(s): {}	Đã chuyển tới {} với {} cảnh báo: {}
+Move pane to {}	Chuyển ô tới {}
+Checking the repository and the pane's program…	Đang kiểm tra kho mã và chương trình của ô…
+Move	Di chuyển
+Branch {}, in a new worktree	Nhánh {}, trong worktree mới
+A new branch from {}, which is in use there	Nhánh mới từ {}, nhánh đó đang được dùng ở đó
+A new branch from this commit	Nhánh mới từ commit này
+A new tab in {}, fast-forwarded to this commit first	Tab mới trong {}, được fast-forward tới commit này trước
+A new tab in {}	Tab mới trong {}
+Into {}	Vào {}
+{} unpushed commit(s), {} changed file(s), {} untracked	{} commit chưa push, {} tệp thay đổi, {} chưa theo dõi
+The changes are copied: this checkout keeps them. The pane here closes once it runs there.	Các thay đổi được sao chép: checkout này vẫn giữ chúng. Ô ở đây sẽ đóng khi nó chạy ở bên kia.
+Starting	Đang bắt đầu
+Closing this menu does not stop the move.	Đóng menu này không dừng việc di chuyển.
+Moving…	Đang di chuyển…
+Moving pane…	Đang di chuyển ô…
+Move pane to	Chuyển ô tới
+Asked 1 process to quit.	Đã yêu cầu 1 tiến trình thoát.
+Asked {} processes to quit.	Đã yêu cầu {} tiến trình thoát.
+{} had already exited.	{} đã thoát từ trước.
+{} no longer under this pane, left running.	{} không còn thuộc ô này, được để chạy tiếp.
+{} could not be signalled.	Không gửi tín hiệu được tới {}.
+Processes	Tiến trình
+Processes in {}	Tiến trình trong {}
+Listing processes…	Đang liệt kê tiến trình…
+foreground	tiền cảnh
+{} more not shown	Còn {} mục không hiển thị
+Ending processes…	Đang kết thúc tiến trình…
+End Process…	Kết thúc tiến trình…
+End 1 Process…	Kết thúc 1 tiến trình…
+End {} Processes…	Kết thúc {} tiến trình…
+End 1 process?	Kết thúc 1 tiến trình?
+End {} processes?	Kết thúc {} tiến trình?
+Each is asked to quit (SIGTERM), and may lose unsaved work. Processes they started keep running unless chosen too.	Mỗi tiến trình được yêu cầu thoát (SIGTERM) và có thể mất dữ liệu chưa lưu. Các tiến trình do chúng khởi chạy vẫn chạy tiếp, trừ khi bạn cũng chọn chúng.
+End Process	Kết thúc tiến trình
+End {} Processes	Kết thúc {} tiến trình
+Swap with Focused Pane	Đổi chỗ với ô đang chọn
+Unzoom	Bỏ phóng to
+Zoom	Phóng to
+Move to New Tab	Chuyển sang tab mới
+Move to New Workspace	Chuyển sang không gian mới
+Move to…	Chuyển tới…
+Open This Menu on Right-Click	Mở menu này khi nhấn chuột phải
+Send Right-Clicks to Pane	Gửi nhấn chuột phải tới ô
+Pane name (blank clears)	Tên ô (để trống để xóa)
+Rename pane	Đổi tên ô
+Leave blank to clear the custom label.	Để trống để xóa nhãn tùy chỉnh.
+Renaming...	Đang đổi tên...
+What's new	Có gì mới
+In-app updates unavailable: {}	Không dùng được cập nhật trong ứng dụng: {}
+Check GitHub for a new app release.	Kiểm tra GitHub xem có bản phát hành mới không.
+Checking for updates...	Đang kiểm tra cập nhật...
+You are running the latest available release.	Bạn đang dùng bản phát hành mới nhất.
+A new app release is available.	Đã có bản phát hành mới.
+Downloading: {} bytes received (size unknown)	Đang tải: đã nhận {} byte (chưa rõ kích thước)
+Download complete. Verifying the update...	Đã tải xong. Đang xác minh bản cập nhật...
+Downloading: {} / {} bytes ({}%)	Đang tải: {} / {} byte ({}%)
+Download verified. Install when you are ready; system packages may ask for administrator authentication.	Đã xác minh bản tải về. Cài đặt khi bạn sẵn sàng; gói hệ thống có thể yêu cầu quyền quản trị.
+Preparing installation and restart. Herdr will quit when the update is ready.	Đang chuẩn bị cài đặt và khởi động lại. Ứng dụng sẽ thoát khi bản cập nhật sẵn sàng.
+A new app release is available. Homebrew will install it, refreshing its package metadata if needed.	Đã có bản phát hành mới. Homebrew sẽ cài nó, làm mới thông tin gói nếu cần.
+Installed {}. Restart to finish; your daemon and terminal sessions stay running.	Đã cài {}. Khởi động lại để hoàn tất; daemon và các phiên terminal vẫn chạy.
+Starting the updated app...	Đang khởi động ứng dụng đã cập nhật...
+Cancelling update... Waiting for current I/O to finish or time out.	Đang hủy cập nhật... Chờ thao tác I/O hiện tại xong hoặc hết thời gian.
+Update failed: {}	Cập nhật thất bại: {}
+Not yet known	Chưa biết
+App Updates	Cập nhật ứng dụng
+Updates from GitHub	Cập nhật từ GitHub
+Current version	Phiên bản hiện tại
+Latest version	Phiên bản mới nhất
+Downloads are verified before installation. Your daemon and terminal sessions stay running.	Bản tải về được xác minh trước khi cài đặt. Daemon và các phiên terminal vẫn chạy.
+QA preview	Xem trước QA
+Synthetic update state only. No network or installation is performed. Close or Escape dismisses this preview.	Chỉ là trạng thái cập nhật giả lập. Không có kết nối mạng hay cài đặt nào. Đóng hoặc nhấn Escape để bỏ bản xem trước.
+Manual Releases	Bản phát hành thủ công
+Release Notes	Ghi chú phát hành
+Check for Updates	Kiểm tra cập nhật
+Download	Tải về
+Install Update	Cài bản cập nhật
+Update with Homebrew	Cập nhật bằng Homebrew
+Restart	Khởi động lại

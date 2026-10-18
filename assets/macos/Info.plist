@@ -2,9 +2,9 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-    <key>CFBundleName</key><string>herdr-vgui</string>
-    <key>CFBundleDisplayName</key><string>herdr-vgui</string>
-    <key>CFBundleIdentifier</key><string>io.github.thangvofastboy.herdr-vgui</string>
+    <key>CFBundleName</key><string>OFA</string>
+    <key>CFBundleDisplayName</key><string>OFA</string>
+    <key>CFBundleIdentifier</key><string>io.github.thangvofastboy.ofa</string>
     <key>CFBundleExecutable</key><string>Herdr</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleIconFile</key><string>Herdr.icns</string>
@@ -13,9 +13,9 @@
     <key>CFBundleVersion</key><string>1</string>
     <key>NSAutoFillRequiresTextContentTypeForOneTimeCodeOnMac</key><true/>
     <key>NSHighResolutionCapable</key><true/>
-    <key>NSMicrophoneUsageDescription</key><string>Programs running in herdr-vgui terminals are allowed to request access to the microphone.</string>
-    <key>NSPhotoLibraryUsageDescription</key><string>Programs running in herdr-vgui terminals are allowed to request access to your photo library.</string>
-    <key>NSLocalNetworkUsageDescription</key><string>herdr-vgui finds computers on your local network that offer SSH, and connects to the devices you add over SSH.</string>
+    <key>NSMicrophoneUsageDescription</key><string>Programs running in OFA terminals are allowed to request access to the microphone.</string>
+    <key>NSPhotoLibraryUsageDescription</key><string>Programs running in OFA terminals are allowed to request access to your photo library.</string>
+    <key>NSLocalNetworkUsageDescription</key><string>OFA finds computers on your local network that offer SSH, and connects to the devices you add over SSH.</string>
     <key>NSBonjourServices</key>
     <array>
         <string>_ssh._tcp</string>

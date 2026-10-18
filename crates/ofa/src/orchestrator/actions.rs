@@ -1,0 +1,693 @@
+//! What the user asks the orchestrator to do: dispatch an agent, stop it,
+//! send it text, remove its worktree, or delete a bead. Each runs on its own
+//! short-lived thread with its own database connection, so a slow agent
+//! start never holds up syncing, and writes only runs OFA owns.
+
+use super::{
+    Error, HerdrSession, Owner, Result, Run, RunState, SourceKey, Store, beads,
+    error::script,
+    model::{Backend, Workspace},
+};
+use crate::i18n::trk;
+use crate::ledger::{NewEntry, RepoLedger, RunMeta, TimelineKind, excerpt};
+use crate::policy::{Grant, Intent};
+use crate::teleport::{
+    self, AgentKind, Envelope, FreshOrigin, Host, HostRepositories, HostSnapshot, SnapshotResult,
+    WorkspaceCreated, WorktreeCreated,
+};
+use chrono::Utc;
+use herdr_client::{ConnectTarget, shell_quote};
+use std::{path::PathBuf, sync::atomic::AtomicBool};
+
+mod start;
+
+/// How long `herdr agent start` may wait for the agent to be ready.
+const AGENT_START_TIMEOUT_MS: &str = "90000";
+
+/// Where actions run: the repository's host and the shared database.
+#[derive(Clone)]
+pub(crate) struct Site {
+    pub(crate) host: Host,
+    pub(crate) target: ConnectTarget,
+    pub(crate) main_root: String,
+    pub(crate) database: PathBuf,
+    /// Where the repository's run timelines are recorded, when the app keeps
+    /// them; OFA's own ledger, never the shared database.
+    pub(crate) ledger: Option<RepoLedger>,
+}
+
+/// Another connected host to start the agent on, set up as smart dispatch
+/// and fan-out do: the repository found or cloned there, the base commit
+/// shipped when it lacks it.
+#[derive(Clone, Debug)]
+pub(crate) struct Elsewhere {
+    pub(crate) origin: FreshOrigin,
+    pub(crate) destination: HostRepositories,
+    pub(crate) target: ConnectTarget,
+}
+
+#[derive(Clone, Debug)]
+pub(crate) struct DispatchRequest {
+    /// The canonical key of the item the agent works on.
+    pub(crate) item_key: String,
+    pub(crate) kind: AgentKind,
+    /// Passed to the agent as `--model`, when chosen.
+    pub(crate) model: Option<String>,
+    pub(crate) prompt: String,
+    pub(crate) branch: String,
+    /// The Herdr workspace of the repository, whose worktree list gets the
+    /// new checkout.
+    pub(crate) workspace_id: String,
+    /// What the branch starts from; the main checkout's `HEAD` when `None`.
+    pub(crate) base: Option<String>,
+    /// Another host to start on; the repository's own when `None`.
+    pub(crate) elsewhere: Option<Elsewhere>,
+    /// The company member the run works as, when the actor is not one,
+    /// such as the user approving an autopilot proposal for a member.
+    pub(crate) member: Option<String>,
+    /// The bundled persona the prompt was framed with, for the run's record.
+    pub(crate) persona: Option<String>,
+    /// The scheduled routine the dispatch came from, for the run's timeline.
+    pub(crate) routine: Option<String>,
+}
+
+#[derive(Clone, Debug)]
+pub(crate) enum Action {
+    Dispatch(Box<DispatchRequest>),
+    /// Interrupt a run's agent.
+    Stop {
+        run: String,
+    },
+    /// Type `text` to a run's agent as a prompt.
+    Send {
+        run: String,
+        text: String,
+    },
+    /// Type a quality gate's fix task to a run's agent; `entry` is the
+    /// timeline payload recorded once it was typed.
+    FixTask {
+        run: String,
+        text: String,
+        entry: serde_json::Value,
+    },
+    /// Remove a run's worktree and forget the run.
+    Remove {
+        run: String,
+    },
+    /// Delete a bead for good.
+    DeleteBead {
+        source: SourceKey,
+        id: String,
+    },
+}
+
+impl Action {
+    /// What the user reads once it succeeded.
+    fn done(&self) -> &'static str {
+        match self {
+            Self::Dispatch(_) => trk("Agent started"),
+            Self::Stop { .. } => trk("Agent stopped"),
+            Self::Send { .. } => trk("Message sent"),
+            Self::FixTask { .. } => trk("Fix task sent"),
+            Self::Remove { .. } => trk("Run removed"),
+            Self::DeleteBead { .. } => trk("Bead deleted"),
+        }
+    }
+
+    /// What the policy is asked to allow. Deleting a bead closes its issue
+    /// for good.
+    pub(crate) fn intent(&self) -> Intent {
+        match self {
+            Self::Dispatch(_) => Intent::Dispatch,
+            Self::Stop { .. } => Intent::Stop,
+            Self::Send { .. } => Intent::SendPrompt,
+            Self::FixTask { .. } => Intent::CreateFixTask,
+            Self::Remove { .. } => Intent::DeleteWorktree,
+            Self::DeleteBead { .. } => Intent::CloseIssue,
+        }
+    }
+
+    /// The run it acts on, if it acts on one.
+    pub(crate) fn run(&self) -> Option<&str> {
+        match self {
+            Self::Stop { run }
+            | Self::Send { run, .. }
+            | Self::FixTask { run, .. }
+            | Self::Remove { run } => Some(run),
+            Self::Dispatch(_) | Self::DeleteBead { .. } => None,
+        }
+    }
+}
+
+/// Whether `model` is a name an agent's `--model` could take: no spaces,
+/// controls, or leading dash, so it cannot become another option.
+pub(crate) fn valid_model(model: &str) -> bool {
+    !model.is_empty()
+        && model.len() <= 128
+        && !model.starts_with('-')
+        && model
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | '/' | ':' | '@'))
+}
+
+/// Runs `action` to completion, as `grant` allows; the success text, or
+/// why it failed.
+pub(crate) fn perform(
+    site: &Site,
+    grant: &Grant,
+    action: &Action,
+    cancelled: &AtomicBool,
+) -> Result<&'static str> {
+    grant.require(action.intent())?;
+    let actor = grant.actor().name();
+    match action {
+        Action::Dispatch(request) => {
+            let run = dispatch(site, request, cancelled)?;
+            if let Some(ledger) = &site.ledger {
+                let meta = RunMeta {
+                    branch: Some(request.branch.clone()),
+                    company: Some(grant.company().to_owned()),
+                    member_id: grant
+                        .actor()
+                        .member()
+                        .map(str::to_owned)
+                        .or_else(|| request.member.clone()),
+                    persona: request.persona.clone(),
+                    worktree: local_worktree(site, request, &run),
+                    routine: request.routine.clone(),
+                };
+                let run = run.id;
+                let mut payload = serde_json::json!({
+                    "item": request.item_key,
+                    "agent": request.kind.name(),
+                    "model": request.model,
+                    "branch": request.branch,
+                });
+                if let Some(routine) = &request.routine {
+                    payload["routine"] = routine.as_str().into();
+                }
+                let entry = NewEntry::now(TimelineKind::Dispatched, &actor, payload);
+                ledger.dispatched(&run, meta, entry);
+            }
+        }
+        Action::Stop { run } => {
+            let (mut store, mut found, session, host) = own_run(site, run)?;
+            for key in ["esc", "ctrl+c"] {
+                herdr(
+                    &host,
+                    &["agent", "send-keys", &session.pane_id, key],
+                    "Stopping the agent",
+                    cancelled,
+                )?;
+            }
+            found.state = RunState::Cancelled;
+            found.updated_at = Utc::now();
+            store.update_run(&found, Some(&session))?;
+            note(
+                site,
+                run,
+                &actor,
+                TimelineKind::Stopped,
+                serde_json::json!({}),
+            );
+        }
+        Action::Send { run, text } => {
+            let (_, _, session, host) = own_run(site, run)?;
+            herdr(
+                &host,
+                &["agent", "prompt", &session.pane_id, text],
+                "Sending the message",
+                cancelled,
+            )?;
+            let payload = serde_json::json!({ "text": excerpt(text) });
+            note(site, run, &actor, TimelineKind::Prompted, payload);
+        }
+        Action::FixTask { run, text, entry } => {
+            let (_, _, session, host) = own_run(site, run)?;
+            herdr(
+                &host,
+                &["agent", "prompt", &session.pane_id, text],
+                "Sending the fix task",
+                cancelled,
+            )?;
+            note(
+                site,
+                run,
+                &actor,
+                TimelineKind::FixTaskCreated,
+                entry.clone(),
+            );
+        }
+        Action::Remove { run } => {
+            let (mut store, found, session) = owned(site, run)?;
+            // A run with no session, such as one that failed before its
+            // worktree was made, has nothing on a host to remove.
+            if let (Some(workspace), Some(session)) = (&found.workspace, &session) {
+                remove_worktree(site, session, workspace, cancelled)?;
+            }
+            store.delete_run(&found.id)?;
+        }
+        Action::DeleteBead { source, id } => beads::delete(&site.host, source, id, cancelled)?,
+    }
+    Ok(action.done())
+}
+
+/// Where `run`'s checkout is on this machine, as its agent's working
+/// directory names it, for attributing transcript costs; `None` for a run
+/// on another host.
+fn local_worktree(site: &Site, request: &DispatchRequest, run: &Run) -> Option<String> {
+    let target = request
+        .elsewhere
+        .as_ref()
+        .map_or(&site.target, |elsewhere| &elsewhere.target);
+    if !matches!(target, ConnectTarget::Local | ConnectTarget::Session { .. }) {
+        return None;
+    }
+    let path = run.workspace.as_ref()?.path.as_ref()?;
+    let path = std::fs::canonicalize(path).unwrap_or_else(|_| path.clone());
+    Some(path.to_string_lossy().into_owned())
+}
+
+/// Records what `actor` did to `run` in the timeline, when one is kept.
+fn note(site: &Site, run: &str, actor: &str, kind: TimelineKind, payload: serde_json::Value) {
+    if let Some(ledger) = &site.ledger {
+        ledger.record(run, NewEntry::now(kind, actor, payload));
+    }
+}
+
+/// A run OFA owns, with its session and the host its agent is on,
+/// read fresh from the database.
+fn own_run(site: &Site, id: &str) -> Result<(Store, Run, HerdrSession, Host)> {
+    let (store, run, session) = owned(site, id)?;
+    let session = session.ok_or_else(|| Error::RunNotFound(id.to_owned()))?;
+    let host = host_of(site, &session)?;
+    Ok((store, run, session, host))
+}
+
+/// A run OFA owns and its session, if it has one, read fresh.
+fn owned(site: &Site, id: &str) -> Result<(Store, Run, Option<HerdrSession>)> {
+    let store = Store::open(&site.database)?;
+    let run = store
+        .runs()?
+        .into_iter()
+        .find(|run| run.id == id)
+        .ok_or_else(|| Error::RunNotFound(id.to_owned()))?;
+    if run.owner != Owner::HerdrGpui {
+        return Err(Error::NotOwner(id.to_owned()));
+    }
+    let session = store
+        .sessions()?
+        .into_iter()
+        .find(|session| session.run_id == id);
+    Ok((store, run, session))
+}
+
+/// The host a session's agent is on: the repository's own unless the run was
+/// dispatched elsewhere.
+fn host_of(site: &Site, session: &HerdrSession) -> Result<Host> {
+    if (session.host.clone(), session.session.clone()) == place(&site.target) {
+        return Ok(site.host.clone());
+    }
+    Host::new(&target_of(session)).map_err(|_| Error::UnsupportedHost)
+}
+
+/// The target a session's host and Herdr session name.
+pub(super) fn target_of(session: &HerdrSession) -> ConnectTarget {
+    match (&session.host, &session.session) {
+        (Some(destination), session) => ConnectTarget::Ssh {
+            target: destination.clone(),
+            session: session.clone().unwrap_or_else(|| "default".into()),
+        },
+        (None, Some(name)) => ConnectTarget::Session {
+            name: name.clone(),
+            development: false,
+        },
+        (None, None) => ConnectTarget::Local,
+    }
+}
+
+fn herdr(
+    host: &Host,
+    args: &[&str],
+    operation: &'static str,
+    cancelled: &AtomicBool,
+) -> Result<Vec<u8>> {
+    host.capture(&Host::herdr_line(args), cancelled)
+        .map_err(script(operation))
+}
+
+/// A run's worktree, removed on the host its session lives on. Herdr's
+/// `worktree remove` addresses the workspace the worktree was made for, and
+/// Herdr forgets a workspace whose last pane has exited, so the workspace id
+/// recorded at dispatch goes stale once the run's pane is gone. A workspace
+/// the snapshot still lists goes through Herdr, which also closes its panes;
+/// a gone one has its recorded checkout removed with git, which only the
+/// workspace could have asked Herdr to do.
+fn remove_worktree(
+    site: &Site,
+    session: &HerdrSession,
+    workspace: &Workspace,
+    cancelled: &AtomicBool,
+) -> Result<()> {
+    const READING: &str = "Reading the workspaces";
+    const REMOVING: &str = "Removing the worktree";
+    let host = host_of(site, session)?;
+    let alive = host_snapshot(&host, READING, cancelled)?;
+    if alive.workspace(&workspace.id).is_some() {
+        herdr(
+            &host,
+            &[
+                "worktree",
+                "remove",
+                "--workspace",
+                &workspace.id,
+                "--force",
+            ],
+            REMOVING,
+            cancelled,
+        )?;
+        return Ok(());
+    }
+    // Without the workspace only its checkout could remain; a run without
+    // a recorded one has nothing on the host to remove.
+    let Some(path) = workspace.path.as_deref() else {
+        return Ok(());
+    };
+    let body = format!(
+        "path={path}\n\
+         [ -d \"$path\" ] || exit 0\n\
+         common=$(git -C \"$path\" rev-parse --git-common-dir 2>/dev/null) || exit 1\n\
+         git --git-dir=\"$common\" worktree remove --force \"$path\"\n",
+        path = shell_quote(&path.to_string_lossy()),
+    );
+    host.capture(&body, cancelled).map_err(script(REMOVING))?;
+    Ok(())
+}
+
+/// The SSH destination and Herdr session a target names, as sessions record.
+pub(super) fn place(target: &ConnectTarget) -> (Option<String>, Option<String>) {
+    match target {
+        ConnectTarget::Ssh { target, session } => (Some(target.clone()), Some(session.clone())),
+        ConnectTarget::Session { name, .. } => (None, Some(name.clone())),
+        _ => (None, None),
+    }
+}
+
+/// The longest name Herdr's `agent start` accepts. A name must also start
+/// with a lowercase letter and hold only lowercase letters, digits, `-`, or `_`.
+const MAX_AGENT_NAME_LEN: usize = 32;
+
+/// A Herdr agent name no other application or run uses.
+pub(super) fn agent_name() -> String {
+    const PREFIX: &str = "ofa-";
+    // A UUID's simple form is 32 hex digits, so the slice stays in range.
+    let hex = uuid::Uuid::new_v4().simple().to_string();
+    format!("{PREFIX}{}", &hex[..MAX_AGENT_NAME_LEN - PREFIX.len()])
+}
+
+/// Where the new worktree goes: the host, its target, the workspace whose
+/// repository gets it, and the base commit.
+struct Destination {
+    host: Host,
+    target: ConnectTarget,
+    workspace_id: String,
+    commit: String,
+    prepared: Option<teleport::Prepared>,
+}
+
+/// Starts the run `request` asks for; its id once the agent has its prompt.
+fn dispatch(site: &Site, request: &DispatchRequest, cancelled: &AtomicBool) -> Result<Run> {
+    let mut store = Store::open(&site.database)?;
+    let name = agent_name();
+    let now = Utc::now();
+    let mut run = Run {
+        id: uuid::Uuid::new_v4().hyphenated().to_string(),
+        item_key: request.item_key.clone(),
+        workspace: None,
+        agent: request.kind.name().to_owned(),
+        model: request.model.clone(),
+        state: RunState::Provisioning,
+        message: None,
+        session_id: Some(name.clone()),
+        started_at: now,
+        updated_at: now,
+        owner: Owner::HerdrGpui,
+    };
+    store.save_run(&run, None)?;
+    let mut created: Option<(Host, String)> = None;
+    let outcome = destination(site, request, cancelled).and_then(|destination| {
+        let outcome = launch(
+            &destination,
+            request,
+            &name,
+            &mut run,
+            &mut store,
+            &mut created,
+            cancelled,
+        );
+        // The new branch keeps the shipped commit; its reference can go.
+        if let Some(prepared) = &destination.prepared {
+            prepared.finish(&AtomicBool::new(false));
+        }
+        outcome
+    });
+    if let Err(error) = &outcome {
+        // Undo the checkout of a run that never got going; the branch stays.
+        // A checkout that would not go keeps its session, which names the
+        // host, so Remove can try again; one that went is no longer the run's.
+        let mut kept = None;
+        if let Some((host, workspace)) = created {
+            let removed = herdr(
+                &host,
+                &["worktree", "remove", "--workspace", &workspace, "--force"],
+                "Removing the worktree",
+                &AtomicBool::new(false),
+            );
+            if removed.is_ok() {
+                run.workspace = None;
+            } else {
+                kept = store
+                    .sessions()?
+                    .into_iter()
+                    .find(|session| session.run_id == run.id);
+            }
+        }
+        run.state = RunState::Failed;
+        run.message = Some(error.to_string().chars().take(500).collect());
+        run.updated_at = Utc::now();
+        // A run removed meanwhile stays removed; the failure is still told.
+        match store.update_run(&run, kept.as_ref()) {
+            Ok(()) | Err(Error::RunNotFound(_)) => {}
+            Err(error) => return Err(error),
+        }
+    }
+    outcome.map(|()| run)
+}
+
+fn destination(
+    site: &Site,
+    request: &DispatchRequest,
+    cancelled: &AtomicBool,
+) -> Result<Destination> {
+    let base = request.base.as_deref().unwrap_or("HEAD");
+    if let Some(elsewhere) = &request.elsewhere {
+        let commit =
+            teleport::base_commit(&elsewhere.origin, base, cancelled).map_err(Error::Teleport)?;
+        let prepared = teleport::prepare(
+            &elsewhere.origin,
+            &elsewhere.destination,
+            &commit,
+            &mut |_| {},
+            cancelled,
+        )
+        .map_err(Error::Teleport)?;
+        return Ok(Destination {
+            host: elsewhere.destination.place.host.clone(),
+            target: elsewhere.target.clone(),
+            workspace_id: prepared.repository.workspace_id.clone(),
+            commit,
+            prepared: Some(prepared),
+        });
+    }
+    let body = format!(
+        "git -C {} rev-parse --verify --quiet {}\n",
+        shell_quote(&site.main_root),
+        shell_quote(&format!("{base}^{{commit}}")),
+    );
+    let commit = site
+        .host
+        .capture(&body, cancelled)
+        .map_err(script("Reading the base commit"))?;
+    let commit = String::from_utf8_lossy(&commit).trim().to_owned();
+    if commit.len() < 40 || !commit.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+        return Err(Error::Output {
+            operation: "Reading the base commit",
+        });
+    }
+    Ok(Destination {
+        host: site.host.clone(),
+        target: site.target.clone(),
+        workspace_id: parent_workspace(site, &request.workspace_id, cancelled)?,
+        commit,
+        prepared: None,
+    })
+}
+
+/// The host's workspaces, tabs, and panes, as `herdr api snapshot` reports
+/// them.
+fn host_snapshot(
+    host: &Host,
+    operation: &'static str,
+    cancelled: &AtomicBool,
+) -> Result<HostSnapshot> {
+    let output = herdr(host, &["api", "snapshot"], operation, cancelled)?;
+    serde_json::from_slice::<Envelope<SnapshotResult>>(&output)
+        .map(|envelope| envelope.result.snapshot)
+        .map_err(|source| Error::OutputJson { operation, source })
+}
+
+/// The workspace new worktrees of `workspace_id`'s repository are created
+/// from. Herdr creates them only from a repository's parent workspace, so a
+/// view opened in a linked worktree goes through its parent, opening one on
+/// the main checkout when none is.
+fn parent_workspace(site: &Site, workspace_id: &str, cancelled: &AtomicBool) -> Result<String> {
+    const READING: &str = "Reading the workspaces";
+    const OPENING: &str = "Opening the repository";
+    let snapshot = host_snapshot(&site.host, READING, cancelled)?;
+    if let Some(parent) = parent_of(&snapshot, workspace_id) {
+        return Ok(parent.to_owned());
+    }
+    let output = herdr(
+        &site.host,
+        &[
+            "workspace",
+            "create",
+            "--cwd",
+            &site.main_root,
+            "--no-focus",
+        ],
+        OPENING,
+        cancelled,
+    )?;
+    Ok(
+        serde_json::from_slice::<Envelope<WorkspaceCreated>>(&output)
+            .map_err(|source| Error::OutputJson {
+                operation: OPENING,
+                source,
+            })?
+            .result
+            .workspace
+            .workspace_id,
+    )
+}
+
+/// `workspace_id` unless it is a linked worktree, else an open parent
+/// workspace of its repository; `None` when no parent is open. A workspace
+/// the snapshot lacks is passed through for Herdr to report.
+pub(super) fn parent_of<'a>(snapshot: &'a HostSnapshot, workspace_id: &'a str) -> Option<&'a str> {
+    let Some(linked) = snapshot
+        .workspace(workspace_id)
+        .and_then(|workspace| workspace.worktree.as_ref())
+        .filter(|tree| tree.is_linked_worktree)
+    else {
+        return Some(workspace_id);
+    };
+    snapshot
+        .workspaces
+        .iter()
+        .find(|workspace| {
+            workspace
+                .worktree
+                .as_ref()
+                .is_some_and(|tree| tree.repo_key == linked.repo_key && !tree.is_linked_worktree)
+        })
+        .map(|workspace| workspace.workspace_id.as_str())
+}
+
+fn launch(
+    destination: &Destination,
+    request: &DispatchRequest,
+    name: &str,
+    run: &mut Run,
+    store: &mut Store,
+    created_workspace: &mut Option<(Host, String)>,
+    cancelled: &AtomicBool,
+) -> Result<()> {
+    let host = &destination.host;
+    let output = herdr(
+        host,
+        &[
+            "worktree",
+            "create",
+            "--workspace",
+            &destination.workspace_id,
+            "--branch",
+            &request.branch,
+            "--base",
+            &destination.commit,
+            "--no-focus",
+        ],
+        "Creating the worktree",
+        cancelled,
+    )?;
+    let created = serde_json::from_slice::<Envelope<WorktreeCreated>>(&output)
+        .map_err(|source| Error::OutputJson {
+            operation: "Creating the worktree",
+            source,
+        })?
+        .result;
+    *created_workspace = Some((host.clone(), created.workspace.workspace_id.clone()));
+    let (ssh, session) = place(&destination.target);
+    run.workspace = Some(Workspace {
+        backend: Backend::Herdr,
+        id: created.workspace.workspace_id.clone(),
+        host: ssh.clone(),
+        path: Some(created.worktree.path.clone().into()),
+        branch: request.branch.clone(),
+    });
+    run.state = RunState::Starting;
+    run.updated_at = Utc::now();
+    let herdr_session = HerdrSession {
+        run_id: run.id.clone(),
+        host: ssh,
+        session,
+        workspace_id: created.workspace.workspace_id,
+        pane_id: created.root_pane.pane_id,
+        agent_name: name.to_owned(),
+        updated_at: run.updated_at,
+    };
+    store.update_run(run, Some(&herdr_session))?;
+    let mut start = vec![
+        "agent",
+        "start",
+        name,
+        "--kind",
+        request.kind.name(),
+        "--pane",
+        &herdr_session.pane_id,
+        "--timeout",
+        AGENT_START_TIMEOUT_MS,
+    ];
+    let model = request.model.as_deref().filter(|model| valid_model(model));
+    if let Some(model) = model {
+        start.extend(["--", "--model", model]);
+    }
+    start::agent(
+        host,
+        &start,
+        &herdr_session.pane_id,
+        created.root_pane.terminal_id.as_deref(),
+        cancelled,
+    )?;
+    // The pane is the target: a name could match an agent started elsewhere.
+    herdr(
+        host,
+        &["agent", "prompt", &herdr_session.pane_id, &request.prompt],
+        "Sending the prompt",
+        cancelled,
+    )?;
+    run.state = RunState::Running;
+    run.updated_at = Utc::now();
+    store.update_run(run, Some(&herdr_session))?;
+    Ok(())
+}

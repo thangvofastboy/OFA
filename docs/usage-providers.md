@@ -5,9 +5,9 @@ host, and clicking one opens its panel. The service selected in the panel
 comes first, followed by those closest to their limits. Narrowing the window
 hides segments that no longer fit; the panel still lists every available
 service. Compact mode leaves room for more services. Each service is a
-*provider*: one module in `crates/herdr-vgui/src/usage/providers/` with a
+*provider*: one module in `crates/ofa/src/usage/providers/` with a
 unit struct implementing `Service`, listed once in
-`crates/herdr-vgui/src/usage/registry.rs`. Providers are ported from
+`crates/ofa/src/usage/registry.rs`. Providers are ported from
 [CodexBar](https://github.com/steipete/CodexBar) (MIT), whose
 `docs/<id>.md` and `Sources/CodexBarCore/Providers/<Name>/` document each
 service's sign-in, endpoints, and response shapes.

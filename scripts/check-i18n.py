@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Checks the interface translations of crates/herdr-vgui.
+"""Checks the interface translations of crates/ofa.
 
 Every string literal passed to `tr(`, `trf(` or `trk(` must have an entry in
-crates/herdr-vgui/src/i18n/vi/*.tsv whose placeholders match. A key listed in
+crates/ofa/src/i18n/vi/*.tsv whose placeholders match. A key listed in
 two files must translate the same way in both.
 
     python3 scripts/check-i18n.py            # check, exit 1 on problems
@@ -15,7 +15,7 @@ import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-SOURCE = ROOT / "crates" / "herdr-vgui" / "src"
+SOURCE = ROOT / "crates" / "ofa" / "src"
 TABLES = SOURCE / "i18n" / "vi"
 CALL = re.compile(r'(?<![\w.])(?:crate::i18n::|i18n::)?(trf|trk|tr)\(\s*(r#*)?"')
 PLACEHOLDER = re.compile(r"\{\{|\}\}|\{(\d*)\}")

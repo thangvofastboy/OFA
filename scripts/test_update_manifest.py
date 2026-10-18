@@ -44,10 +44,10 @@ class PackagingTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             updater.version("20260920.18446744073709551616")
         self.assertEqual(updater.asset_name("20260920.3", updater.TARGETS[0]),
-                         "herdr-vgui-20260920.3-macos-universal.app.tar.gz")
+                         "ofa-20260920.3-macos-universal.app.tar.gz")
         for target in updater.LINUX_TARGETS:
             self.assertEqual(updater.asset_name("20260920.3", target),
-                             f"herdr-vgui-20260920.3-{target}-update.tar.gz")
+                             f"ofa-20260920.3-{target}-update.tar.gz")
 
     def test_macos_ustar_permissions_symlinks_and_stable_bytes(self):
         (self.app / "link").symlink_to("Herdr")
@@ -132,7 +132,7 @@ class PackagingTests(unittest.TestCase):
             with tarfile.open(archive_path) as archive:
                 members = archive.getmembers()
                 self.assertEqual(len(members), 1)
-                self.assertEqual(members[0].name, f"herdr-vgui-20260920.3-{target}")
+                self.assertEqual(members[0].name, f"ofa-20260920.3-{target}")
                 self.assertEqual(members[0].mode, 0o755)
                 self.assertTrue(members[0].isreg())
                 self.assertEqual(archive.extractfile(members[0]).read(), self.binary.read_bytes())
@@ -148,7 +148,7 @@ class PackagingTests(unittest.TestCase):
             name = updater.asset_name(release, target)
             (self.root / name).write_bytes(b"abc")
             expected.append(dict(target=target, name=name, size=3, sha256=hashlib.sha256(b"abc").hexdigest()))
-        for name in ("herdr-vgui-20260920.2-macos-universal.app.tar.gz", "herdr-vgui-20260920.3-unknown.tar.gz", "Herdr-20260920.3-x86_64-unknown-linux-gnu.tar.gz", "unrelated.zip"):
+        for name in ("ofa-20260920.2-macos-universal.app.tar.gz", "ofa-20260920.3-unknown.tar.gz", "Herdr-20260920.3-x86_64-unknown-linux-gnu.tar.gz", "unrelated.zip"):
             (self.root / name).write_bytes(b"ignored")
         raw = updater.create(self.root, release)
         self.assertEqual(raw, json.dumps(dict(schema=1, version=release, assets=expected), separators=(",", ":")).encode())

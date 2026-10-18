@@ -1,5 +1,5 @@
 {
-  description = "herdr-vgui: a native GPUI client for an existing local Herdr daemon";
+  description = "ofa: a native GPUI client for an existing local Herdr daemon";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
@@ -51,7 +51,7 @@
           ];
         in
         rustPlatform.buildRustPackage {
-          pname = "herdr-vgui";
+          pname = "ofa";
           version = "0-unstable-${lib.substring 0 8 (self.lastModifiedDate or "19700101")}";
           src = lib.fileset.toSource {
             root = ./.;
@@ -63,19 +63,19 @@
               ./assets
               # The agent skill is compiled into the executable.
               ./skills
-              ./scripts/release/io.github.thangvofastboy.herdr-vgui.desktop
+              ./scripts/release/io.github.thangvofastboy.ofa.desktop
             ];
           };
           cargoLock.lockFile = ./Cargo.lock;
           cargoBuildFlags = [
             "-p"
-            "herdr-vgui"
+            "ofa"
           ];
           # The optimized CLI suite the release workflow runs; the rest of the
           # workspace suite needs a desktop or a live daemon.
           cargoTestFlags = [
             "-p"
-            "herdr-vgui"
+            "ofa"
             "--test"
             "cli"
           ];
@@ -94,19 +94,19 @@
           # No updater key is embedded, so this build never replaces itself;
           # Nix owns the store path and upgrades come from the flake.
           postInstall = ''
-            install -Dm644 scripts/release/io.github.thangvofastboy.herdr-vgui.desktop \
-              $out/share/applications/io.github.thangvofastboy.herdr-vgui.desktop
+            install -Dm644 scripts/release/io.github.thangvofastboy.ofa.desktop \
+              $out/share/applications/io.github.thangvofastboy.ofa.desktop
             install -Dm644 assets/icons/herdr-linux.svg \
-              $out/share/icons/hicolor/scalable/apps/herdr-vgui.svg
+              $out/share/icons/hicolor/scalable/apps/ofa.svg
           '';
           postFixup = ''
-            patchelf --add-rpath ${lib.makeLibraryPath runtimeLibraries} $out/bin/herdr-vgui
+            patchelf --add-rpath ${lib.makeLibraryPath runtimeLibraries} $out/bin/ofa
           '';
           meta = {
             description = "Native GPUI client for an existing local Herdr daemon";
             homepage = "https://herdrui.dev";
             license = lib.licenses.asl20;
-            mainProgram = "herdr-vgui";
+            mainProgram = "ofa";
             platforms = systems;
           };
         };
@@ -114,10 +114,10 @@
     {
       packages = forAllSystems (pkgs: {
         default = package pkgs;
-        herdr-vgui = package pkgs;
+        OFA = package pkgs;
       });
       overlays.default = final: _prev: {
-        herdr-vgui = self.packages.${final.stdenv.hostPlatform.system}.default;
+        OFA = self.packages.${final.stdenv.hostPlatform.system}.default;
       };
     };
 }

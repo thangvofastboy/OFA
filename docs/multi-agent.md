@@ -1,6 +1,6 @@
 # Định hướng multi-agent
 
-herdr-vgui chuyển trọng tâm sang **điều phối nhiều agent**: không chỉ hiển thị
+OFA chuyển trọng tâm sang **điều phối nhiều agent**: không chỉ hiển thị
 terminal của daemon Herdr, mà tổ chức các agent thành một "công ty" có sơ đồ,
 vai trò, ngân sách, quy trình duyệt và chế độ tự chạy. Mọi thứ chạy cục bộ trong
 ứng dụng; daemon Herdr vẫn sở hữu tiến trình agent và terminal.
@@ -15,7 +15,7 @@ Tài liệu này là kế hoạch triển khai. Mỗi giai đoạn build, test v
 - **Không đụng vào cơ sở dữ liệu của agent-launcher.** `orchestrator/store.rs`
   ghi `state.sqlite3` theo hợp đồng chung (`docs/orchestrator.md`). Dữ liệu mới
   (timeline, chi phí, trạng thái duyệt, autopilot) nằm trong **ledger riêng** của
-  herdr-vgui, khoá theo `runs.id` và UUID của kho mã.
+  OFA, khoá theo `runs.id` và UUID của kho mã.
 - **Một điểm kiểm soát duy nhất.** Mọi hành động agent do app thực hiện
   (dispatch, gửi prompt, merge) phải có một `Grant` từ `policy::authorize`.
   `orchestrator/actions.rs::perform` và `pr_actions.rs` không biên dịch được nếu
@@ -29,7 +29,7 @@ Tài liệu này là kế hoạch triển khai. Mỗi giai đoạn build, test v
 bằng `toml_edit` để giữ comment. Công ty đang chọn lưu qua `state_file.rs`.
 
 ```rust
-// crates/herdr-vgui/src/company/model.rs
+// crates/ofa/src/company/model.rs
 struct Company { slug, name, github_account, repos: Vec<RepoRule>, roles: Vec<Role>,
     agents: Vec<Member>, budgets: Budgets, routines: Vec<Routine>,
     autopilot: AutopilotPolicy, goal: Option<String> }
@@ -144,9 +144,9 @@ ledger, nên sửa tệp không bao giờ bật autopilot.
 
 Mục tiêu của kho (hoặc của công ty, nếu kho không đặt) được thêm vào phần ngữ
 cảnh của prompt dispatch. Công ty đang chọn lưu trong `company.json` ở thư mục
-trạng thái; `herdr-vgui company use SLUG` ghi tệp này và app đang chạy tự theo.
+trạng thái; `ofa company use SLUG` ghi tệp này và app đang chạy tự theo.
 
-**Ledger** — `herdr-vgui/ledger.sqlite3` (WAL, migration riêng):
+**Ledger** — `ofa/ledger.sqlite3` (WAL, migration riêng):
 
 | Bảng | Nội dung |
 |---|---|
@@ -231,7 +231,7 @@ sang giờ mùa hè không chạy, phút lặp lại khi lùi giờ chỉ chạy
 - Run đã dispatch từ routine mang tên routine trong `run_meta.routine` và
   trong payload của mục `dispatched` trên timeline.
 - `routine_fires.outcome` là `due`, `caught_up` hoặc `manual` (Run now trong
-  Cài đặt › Công ty, hay `herdr-vgui routine run NAME`).
+  Cài đặt › Công ty, hay `ofa routine run NAME`).
 - Cài đặt › Công ty có mục Routine: thêm, sửa, xoá, bật/tắt, lịch được kiểm
   tra khi lưu và có xem trước lần chạy kế tiếp, cùng nút **Run now**.
 - Dòng lệnh: `routine [list]` đọc tệp công ty và `routine_fires` ngay tại chỗ;
@@ -264,7 +264,7 @@ sang giờ mùa hè không chạy, phút lặp lại khi lùi giờ chỉ chạy
     được phép, chưa có run) được giao cho thành viên có quyền dispatch (thành
     viên có persona trùng một nhãn, dạng `frontend-developer` hoặc
     `persona:frontend-developer`, được ưu tiên; còn lại lần lượt), trong số
-    chỗ `max_concurrent` trừ số agent đang làm; run do herdr-vgui dispatch mà
+    chỗ `max_concurrent` trừ số agent đang làm; run do OFA dispatch mà
     agent đã xong được đề xuất chạy cổng (nếu bật) rồi đánh dấu sẵn sàng
     review; run Approved được đề xuất merge khi `allow_merge`; routine đến giờ
     được đề xuất mở hộp thoại dispatch. Mỗi đề xuất có lý do đọc được. Đề xuất
@@ -279,7 +279,7 @@ sang giờ mùa hè không chạy, phút lặp lại khi lùi giờ chỉ chạy
     timeline của autopilot.
   - *Ngân sách:* vượt ngân sách cứng thì ngừng đề xuất dispatch và routine
     mới (ghi `budget_pause` một lần), vẫn đề xuất review/merge việc đã làm.
-  - *Dừng khẩn cấp* (cửa sổ, chip, `herdr-vgui autopilot stop`): tắt chế độ
+  - *Dừng khẩn cấp* (cửa sổ, chip, `ofa autopilot stop`): tắt chế độ
     của mọi công ty ngay, dừng đồng bộ, cho các đề xuất đang chờ hết hạn. Merge
     đã gửi tới GitHub vẫn hoàn tất ở đó.
   - Timeline của autopilot (bật/tắt, tóm tắt mỗi lần kế hoạch đổi, tạm dừng
@@ -345,13 +345,13 @@ mode = "api"              # api | delegate (delegate chưa hỗ trợ)
 env = ["OPENAI_API_KEY"]
 ```
 
-Trạng thái hiện tại: cổng tự chạy khi agent của một run (do herdr-vgui
+Trạng thái hiện tại: cổng tự chạy khi agent của một run (do OFA
 dispatch, trên máy này) chuyển từ đang làm sang rảnh lần đầu, hoặc khi bấm
 **Run gates** trên thanh cổng của tab Agent; e2e chạy trước rồi tới review.
 Cổng chạy trên host từ xa, chế độ `delegate`, `ocr session compare` (hiện chỉ
 so số nhận xét giữa các vòng) và ghi token của cổng vào `cost_samples` còn để
-sau. `herdr-vgui gate status --run ID` đọc trạng thái từ ledger;
-`herdr-vgui gate run e2e|review --run ID` chạy qua app.
+sau. `ofa gate status --run ID` đọc trạng thái từ ledger;
+`ofa gate run e2e|review --run ID` chạy qua app.
 
 ### Cổng review code — [alibaba/open-code-review](https://github.com/alibaba/open-code-review) (Apache-2.0)
 

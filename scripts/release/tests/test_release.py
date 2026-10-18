@@ -43,7 +43,7 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual(first, self.run_script("render-cask.sh", "20260920.3", "ab" * 32).stdout)
         self.assertIn('version "20260920.3"', first)
         self.assertIn('sha256 "' + "ab" * 32 + '"', first)
-        self.assertIn("thangvofastboy/herdr-vgui/releases/download/v#{version}/Herdr-#{version}-universal-apple-darwin.dmg", first)
+        self.assertIn("thangvofastboy/OFA/releases/download/v#{version}/Herdr-#{version}-universal-apple-darwin.dmg", first)
         # Symbol form, not the deprecated string comparison. Cask `depends_on
         # macos:` always parses with comparator ">=", so this still means
         # "Sonoma or newer" and does not pin an exact release.
@@ -63,27 +63,27 @@ class ReleaseTests(unittest.TestCase):
                     base = f"Herdr-20260920.3-{target}/"
                     files = {m.name: m for m in archive.getmembers() if m.isfile()}
                     self.assertEqual(set(files), {base + p for p in [
-                        "bin/herdr-vgui", "share/applications/io.github.thangvofastboy.herdr-vgui.desktop",
-                        "share/icons/hicolor/scalable/apps/herdr-vgui.svg",
-                        "share/licenses/herdr-vgui/LICENSE-APACHE", "share/licenses/herdr-vgui/NOTICE.md",
-                        "share/licenses/herdr-vgui/LICENSE", "share/licenses/herdr-vgui/NOTICE",
-                        "share/licenses/herdr-vgui/LICENSE-octicons",
-                        "share/licenses/herdr-vgui/THIRD-PARTY-NOTICES.txt",
-                        "share/licenses/herdr-vgui/SOUND-NOTICE.md",
+                        "bin/ofa", "share/applications/io.github.thangvofastboy.ofa.desktop",
+                        "share/icons/hicolor/scalable/apps/ofa.svg",
+                        "share/licenses/ofa/LICENSE-APACHE", "share/licenses/ofa/NOTICE.md",
+                        "share/licenses/ofa/LICENSE", "share/licenses/ofa/NOTICE",
+                        "share/licenses/ofa/LICENSE-octicons",
+                        "share/licenses/ofa/THIRD-PARTY-NOTICES.txt",
+                        "share/licenses/ofa/SOUND-NOTICE.md",
                     ]})
-                    self.assertEqual(files[base + "bin/herdr-vgui"].mode & 0o777, 0o755)
-                    self.assertEqual(archive.extractfile(base + "bin/herdr-vgui").read(), binary.read_bytes())
-                    self.assertEqual(archive.extractfile(base + "share/icons/hicolor/scalable/apps/herdr-vgui.svg").read(), (ROOT / "assets/icons/herdr-linux.svg").read_bytes())
-                    self.assertEqual(archive.extractfile(base + "share/licenses/herdr-vgui/THIRD-PARTY-NOTICES.txt").read(), self.notices.read_bytes())
-                    for source in ("LICENSE", "NOTICE", "assets/icons/LICENSE-octicons", "crates/herdr-protocol/NOTICE.md", "crates/herdr-vgui/SOUND-NOTICE.md"):
-                        self.assertEqual(archive.extractfile(base + "share/licenses/herdr-vgui/" + Path(source).name).read(), (ROOT / source).read_bytes())
+                    self.assertEqual(files[base + "bin/ofa"].mode & 0o777, 0o755)
+                    self.assertEqual(archive.extractfile(base + "bin/ofa").read(), binary.read_bytes())
+                    self.assertEqual(archive.extractfile(base + "share/icons/hicolor/scalable/apps/ofa.svg").read(), (ROOT / "assets/icons/herdr-linux.svg").read_bytes())
+                    self.assertEqual(archive.extractfile(base + "share/licenses/ofa/THIRD-PARTY-NOTICES.txt").read(), self.notices.read_bytes())
+                    for source in ("LICENSE", "NOTICE", "assets/icons/LICENSE-octicons", "crates/herdr-protocol/NOTICE.md", "crates/ofa/SOUND-NOTICE.md"):
+                        self.assertEqual(archive.extractfile(base + "share/licenses/ofa/" + Path(source).name).read(), (ROOT / source).read_bytes())
                 # The updater ships the same binary, without changing the manual tree.
-                update = self.work / f"herdr-vgui-20260920.3-{target}-update.tar.gz"
+                update = self.work / f"ofa-20260920.3-{target}-update.tar.gz"
                 subprocess.run(["python3", str(ROOT / "scripts/update-manifest.py"), "package-linux",
                                 str(binary), target, "20260920.3", str(update)], check=True,
                                env=self.env, capture_output=True)
                 with tarfile.open(update) as archive:
-                    self.assertEqual(archive.getnames(), [f"herdr-vgui-20260920.3-{target}"])
+                    self.assertEqual(archive.getnames(), [f"ofa-20260920.3-{target}"])
                     self.assertEqual(archive.extractfile(archive.getmembers()[0]).read(), binary.read_bytes())
                 self.run_script("package-linux.sh", "20260920.3", target, binary, self.work, self.notices, success=False)
         self.run_script("package-linux.sh", "20260920.3", "bad-target", binary, self.work, self.notices, success=False)
@@ -104,15 +104,15 @@ class ReleaseTests(unittest.TestCase):
         with zipfile.ZipFile(output) as archive:
             self.assertIsNone(archive.testzip())
             self.assertEqual(set(archive.namelist()), {base + p for p in [
-                "herdr-vgui.exe", "licenses/LICENSE", "licenses/NOTICE", "licenses/LICENSE-octicons",
+                "ofa.exe", "licenses/LICENSE", "licenses/NOTICE", "licenses/LICENSE-octicons",
                 "licenses/LICENSE-APACHE", "licenses/NOTICE.md", "licenses/SOUND-NOTICE.md",
                 "licenses/THIRD-PARTY-NOTICES.txt",
             ]})
             self.assertEqual({info.date_time for info in archive.infolist()}, {(1980, 1, 1, 0, 0, 0)})
-            self.assertEqual(archive.read(base + "herdr-vgui.exe"), binary.read_bytes())
+            self.assertEqual(archive.read(base + "ofa.exe"), binary.read_bytes())
             self.assertEqual(archive.read(base + "licenses/THIRD-PARTY-NOTICES.txt"), self.notices.read_bytes())
             for source in ("LICENSE", "NOTICE", "assets/icons/LICENSE-octicons", "crates/herdr-protocol/LICENSE-APACHE",
-                           "crates/herdr-protocol/NOTICE.md", "crates/herdr-vgui/SOUND-NOTICE.md"):
+                           "crates/herdr-protocol/NOTICE.md", "crates/ofa/SOUND-NOTICE.md"):
                 self.assertEqual(archive.read(base + "licenses/" + Path(source).name), (ROOT / source).read_bytes())
         before = output.read_bytes()
         result = self.run_windows("20260920.3", target, binary, self.work, self.notices, success=False)
@@ -186,7 +186,7 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual((app / "Contents/Resources/THIRD-PARTY-NOTICES.txt").read_bytes(), self.notices.read_bytes())
         self.assertEqual((app / "Contents/Resources/Herdr.icns").read_bytes(), (ROOT / "assets/icons/Herdr.icns").read_bytes())
         self.assertEqual((app / "Contents/Resources/Assets.car").read_bytes(), (ROOT / "assets/icons/Herdr.car").read_bytes())
-        for source in ("LICENSE", "NOTICE", "assets/icons/LICENSE-octicons", "crates/herdr-protocol/NOTICE.md", "crates/herdr-vgui/SOUND-NOTICE.md"):
+        for source in ("LICENSE", "NOTICE", "assets/icons/LICENSE-octicons", "crates/herdr-protocol/NOTICE.md", "crates/ofa/SOUND-NOTICE.md"):
             self.assertEqual((app / "Contents/Resources" / Path(source).name).read_bytes(), (ROOT / source).read_bytes())
         self.run_script("package-macos.sh", "20260920.3", arm, intel, self.work, self.notices, success=False)
 
@@ -196,9 +196,9 @@ class ReleaseTests(unittest.TestCase):
         fixture = self.work / "packaging checkout"
         for path in ["scripts/release/common.sh", "scripts/release/package-macos.sh",
                      "scripts/release/package-linux.sh", "scripts/release/build-icon.py",
-                     "scripts/release/io.github.thangvofastboy.herdr-vgui.desktop", "assets/macos/Info.plist",
+                     "scripts/release/io.github.thangvofastboy.ofa.desktop", "assets/macos/Info.plist",
                       "LICENSE", "NOTICE", "assets/icons/LICENSE-octicons",
-                      "crates/herdr-vgui/SOUND-NOTICE.md",
+                      "crates/ofa/SOUND-NOTICE.md",
                      "crates/herdr-protocol/LICENSE-APACHE", "crates/herdr-protocol/NOTICE.md"]:
             destination = fixture / path
             destination.parent.mkdir(parents=True, exist_ok=True)
@@ -217,7 +217,7 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual((self.work / "Herdr.app/Contents/Resources/Assets.car").read_bytes(), (fixture / "assets/icons/Herdr-worktree.car").read_bytes())
         result = self.run_script("package-linux.sh", "20260920.3", "aarch64-unknown-linux-gnu", arm, self.work, self.notices)
         with tarfile.open(result.stdout.strip()) as archive:
-            self.assertEqual(archive.extractfile("Herdr-20260920.3-aarch64-unknown-linux-gnu/share/icons/hicolor/scalable/apps/herdr-vgui.svg").read(), (fixture / "assets/icons/herdr-linux-worktree.svg").read_bytes())
+            self.assertEqual(archive.extractfile("Herdr-20260920.3-aarch64-unknown-linux-gnu/share/icons/hicolor/scalable/apps/ofa.svg").read(), (fixture / "assets/icons/herdr-linux-worktree.svg").read_bytes())
 
     def test_missing_malformed_conflicting_identity_fails_closed(self):
         binary = self.work / "binary"
@@ -241,7 +241,7 @@ class ReleaseTests(unittest.TestCase):
             APPLE_API_ISSUER_ID="dummy", MACOS_SIGNING_IDENTITY="Developer ID Application: Dummy",
         )
         output = self.work / "Herdr-20260920.3-universal-apple-darwin.dmg"
-        update = self.work / "herdr-vgui-20260920.3-macos-universal.app.tar.gz"
+        update = self.work / "ofa-20260920.3-macos-universal.app.tar.gz"
         for response in ['{"status":"Invalid"}', '{"status":"In Progress"}', '{}', 'not json',
                          '{"status":"Invalid"}\n{"status":"Accepted"}', '{"status":"Accepted"}']:
             with self.subTest(response=response):

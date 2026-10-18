@@ -20,9 +20,9 @@ ARCHES = {"x86_64-unknown-linux-gnu": "amd64", "aarch64-unknown-linux-gnu": "arm
 # (nfpm packager, published extension)
 FORMATS = (("deb", "deb"), ("rpm", "rpm"), ("archlinux", "pkg.tar.zst"))
 TREE = {
-    "bin/herdr-vgui", "share/applications/io.github.thangvofastboy.herdr-vgui.desktop",
-    "share/icons/hicolor/scalable/apps/herdr-vgui.svg",
-    *(f"share/licenses/herdr-vgui/{name}" for name in (
+    "bin/ofa", "share/applications/io.github.thangvofastboy.ofa.desktop",
+    "share/icons/hicolor/scalable/apps/ofa.svg",
+    *(f"share/licenses/ofa/{name}" for name in (
         "LICENSE", "NOTICE", "LICENSE-octicons", "LICENSE-APACHE", "NOTICE.md",
         "SOUND-NOTICE.md", "THIRD-PARTY-NOTICES.txt")),
 }
@@ -79,10 +79,10 @@ def config(version, target, root, mtime):
         "src": str(root / relative),
         "dst": f"/usr/{relative}",
         "type": "file",
-        "file_info": {"mode": 0o755 if relative == "bin/herdr-vgui" else 0o644, "mtime": mtime},
+        "file_info": {"mode": 0o755 if relative == "bin/ofa" else 0o644, "mtime": mtime},
     } for relative in sorted(TREE)]
     return {
-        "name": "herdr-vgui",
+        "name": "ofa",
         "arch": ARCHES[target],
         "platform": "linux",
         "version": version,
@@ -92,14 +92,14 @@ def config(version, target, root, mtime):
         "section": "devel",
         "priority": "optional",
         "maintainer": MAINTAINER,
-        "vendor": "herdr-vgui",
+        "vendor": "ofa",
         "homepage": "https://herdrui.dev",
         "license": "Apache-2.0",
         "description": "Native GPUI client for an existing local Herdr daemon.\n"
                        "Herdr itself is not included and must be installed separately.",
         "contents": contents,
         # Keep the build machine's hostname out of the published RPM header.
-        "rpm": {"buildhost": "herdr-vgui-release"},
+        "rpm": {"buildhost": "ofa-release"},
         "archlinux": {"packager": MAINTAINER},
         "overrides": {packager: {"depends": DEPENDS[packager], "recommends": RECOMMENDS[packager]}
                       for packager, _ in FORMATS},

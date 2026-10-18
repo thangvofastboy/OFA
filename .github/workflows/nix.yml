@@ -29,11 +29,11 @@ concurrency:
 jobs:
   build:
     if: >-
-      github.repository == 'thangvofastboy/herdr-vgui' &&
+      github.repository == 'thangvofastboy/OFA' &&
       github.actor == 'thangvofastboy' && github.triggering_actor == 'thangvofastboy' &&
       ((github.event_name == 'pull_request' &&
         github.event.pull_request.user.login == 'thangvofastboy' &&
-        github.event.pull_request.head.repo.full_name == 'thangvofastboy/herdr-vgui') ||
+        github.event.pull_request.head.repo.full_name == 'thangvofastboy/OFA') ||
        ((github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
         github.ref == 'refs/heads/main'))
     name: Nix flake (${{ matrix.runner }})
@@ -56,6 +56,6 @@ jobs:
           nix build -L --print-out-paths
       - name: Run the built executable's CLI without a desktop
         run: |
-          ./result/bin/herdr-vgui --help >/dev/null
-          test -f result/share/applications/io.github.thangvofastboy.herdr-vgui.desktop
-          if ldd result/bin/herdr-vgui | grep 'not found'; then exit 1; fi
+          ./result/bin/ofa --help >/dev/null
+          test -f result/share/applications/io.github.thangvofastboy.ofa.desktop
+          if ldd result/bin/ofa | grep 'not found'; then exit 1; fi

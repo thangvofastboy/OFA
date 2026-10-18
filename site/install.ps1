@@ -1,11 +1,11 @@
-# Installs the latest stable herdr-vgui release for the current user on Windows,
+# Installs the latest stable OFA release for the current user on Windows,
 # served at https://herdrui.dev/install.ps1:
 #
 #   irm https://herdrui.dev/install.ps1 | iex
 #
 # It downloads the zip for this machine from GitHub Releases, checks it against
-# the release's published SHA-256, installs herdr-vgui.exe under
-# %LOCALAPPDATA%\Programs\herdr-vgui, adds that directory to the user PATH, and
+# the release's published SHA-256, installs OFA.exe under
+# %LOCALAPPDATA%\Programs\ofa, adds that directory to the user PATH, and
 # creates a Start menu shortcut. It never installs, starts or upgrades the Herdr
 # daemon. Windows builds are experimental and never update themselves: run this
 # again to update.
@@ -14,12 +14,12 @@
   $ProgressPreference = 'SilentlyContinue'
   [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
-  $repo = 'thangvofastboy/herdr-vgui'
+  $repo = 'thangvofastboy/OFA'
   $os = [Runtime.InteropServices.RuntimeInformation]::OSArchitecture
   $arch = switch ($os) {
     'X64' { 'x86_64' }
     'Arm64' { 'aarch64' }
-    default { throw "herdr-vgui has no Windows build for $os" }
+    default { throw "OFA has no Windows build for $os" }
   }
 
   # The latest release is always the newest stable one; betas are prereleases.
@@ -27,13 +27,13 @@
   if ($tag -notmatch '^v([1-9][0-9]{7}\.[1-9][0-9]*)$') { throw "Unexpected latest release tag: $tag" }
   $version = $Matches[1]
 
-  $dest = Join-Path $env:LOCALAPPDATA 'Programs\herdr-vgui'
-  $exe = Join-Path $dest 'herdr-vgui.exe'
+  $dest = Join-Path $env:LOCALAPPDATA 'Programs\ofa'
+  $exe = Join-Path $dest 'ofa.exe'
   # Windows will not overwrite a running executable, so an update needs the
   # installed app closed. Check before downloading and again before copying.
   $assertNotRunning = {
-    $running = Get-Process -Name 'herdr-vgui' -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe }
-    if ($running) { throw "herdr-vgui is running from $exe. Quit it, then run this command again; your Herdr sessions keep running." }
+    $running = Get-Process -Name 'ofa' -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe }
+    if ($running) { throw "OFA is running from $exe. Quit it, then run this command again; your Herdr sessions keep running." }
   }
   & $assertNotRunning
 
@@ -62,17 +62,17 @@
   $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
   if (-not (($userPath -split ';') -contains $dest)) {
     [Environment]::SetEnvironmentVariable('Path', (@($userPath, $dest) | Where-Object { $_ }) -join ';', 'User')
-    Write-Host "Added $dest to your user PATH; open a new terminal to use herdr-vgui."
+    Write-Host "Added $dest to your user PATH; open a new terminal to use OFA."
   }
 
-  $shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) 'herdr-vgui.lnk'
+  $shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) 'ofa.lnk'
   $link = (New-Object -ComObject WScript.Shell).CreateShortcut($shortcut)
   $link.TargetPath = $exe
   $link.WorkingDirectory = $dest
   $link.Save()
 
-  Write-Host "Installed herdr-vgui $version to $exe. Start it from the Start menu (herdr-vgui) or run: herdr-vgui"
+  Write-Host "Installed OFA $version to $exe. Start it from the Start menu (ofa) or run: ofa"
   if (-not (Get-Command herdr -ErrorAction SilentlyContinue)) {
-    Write-Host 'herdr-vgui needs the Herdr daemon, which is not on PATH. Install it from https://herdr.dev/'
+    Write-Host 'OFA needs the Herdr daemon, which is not on PATH. Install it from https://herdr.dev/'
   }
 }

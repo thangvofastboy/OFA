@@ -29,11 +29,11 @@ cd "$root"
 [[ -z "$(git status --porcelain --untracked-files=all)" ]] || fail 'Release requires a clean working tree (including untracked files)'
 [[ "$(git symbolic-ref --quiet --short HEAD)" == main ]] || fail 'Check out main before releasing'
 case "$(git remote get-url origin)" in
-    git@github.com:thangvofastboy/herdr-vgui.git|https://github.com/thangvofastboy/herdr-vgui.git|https://github.com/thangvofastboy/herdr-vgui|ssh://git@github.com/thangvofastboy/herdr-vgui.git) ;;
-    *) fail 'origin must be thangvofastboy/herdr-vgui on github.com' ;;
+    git@github.com:thangvofastboy/OFA.git|https://github.com/thangvofastboy/OFA.git|https://github.com/thangvofastboy/OFA|ssh://git@github.com/thangvofastboy/OFA.git) ;;
+    *) fail 'origin must be thangvofastboy/OFA on github.com' ;;
 esac
 export GH_HOST=github.com
-repo=thangvofastboy/herdr-vgui
+repo=thangvofastboy/OFA
 [[ "$(gh api user --jq .login)" == thangvofastboy ]] || fail 'Only thangvofastboy may dispatch a release'
 sha=$(git rev-parse HEAD)
 [[ "$(gh api "repos/$repo/git/ref/heads/main" --jq .object.sha)" == "$sha" ]] || fail 'HEAD does not match origin main on GitHub; no fetch or checkout was performed'

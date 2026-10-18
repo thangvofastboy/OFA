@@ -1,13 +1,13 @@
 ---
 name: gpui-mockup
-description: Explore visual directions for a herdr-vgui UI element as real GPUI code. Write 3–4 variants in one Rust file, show them side by side in a native mockup window in the user's own theme and fonts, capture the window to check your work, and iterate on the picks and notes the user sends back. Use instead of the HTML `mockup` skill when the design is for this app, so the variant the user picks is the code that ships.
+description: Explore visual directions for an OFA UI element as real GPUI code. Write 3–4 variants in one Rust file, show them side by side in a native mockup window in the user's own theme and fonts, capture the window to check your work, and iterate on the picks and notes the user sends back. Use instead of the HTML `mockup` skill when the design is for this app, so the variant the user picks is the code that ships.
 disable-model-invocation: true
-argument-hint: <what to mock up: a row, tab, popup, panel, or screen of herdr-vgui>
+argument-hint: <what to mock up: a row, tab, popup, panel, or screen of ofa>
 ---
 
 # GPUI mockup
 
-Build several variants of a herdr-vgui UI element as GPUI code, compile them
+Build several variants of an OFA UI element as GPUI code, compile them
 into the app's dev-only `--mockup` window, check a capture yourself, and
 iterate with the user until they settle on one. Then move it into the real
 module.
@@ -31,7 +31,7 @@ style details.
    dir=$(mktemp -d /tmp/gpui-mockup.XXXXXX)
    ```
    Write `$dir/mockup.rs`, starting from
-   `crates/herdr-vgui/src/mockup/demo.rs`, the built-in example. The rules are
+   `crates/ofa/src/mockup/demo.rs`, the built-in example. The rules are
    under [Writing variants](#writing-variants).
 4. **Build and open it** in the background, keeping the log:
    ```sh
@@ -62,7 +62,7 @@ style details.
      variant and `0` shows all. `Esc` leaves a note field.
 
    Where the notes go: in a Herdr pane (`HERDR_PANE_ID` is set) with Herdr
-   GPUI running, Send hands them to herdr-vgui, which types them into your
+   GPUI running, Send hands them to OFA, which types them into your
    pane as your next prompt once you are idle, the way browser page notes
    arrive. If no agent is detected, the app keeps them for `browser feedback`
    and reports that. If the app cannot accept the send (including an older
@@ -81,7 +81,7 @@ style details.
    ```
    It prints the notes and exits 0, or exits 4 if none arrived. With `0`
    seconds it only checks. In a Herdr pane it waits through
-   `herdr-vgui browser feedback --wait`, which takes the notes instead of
+   `ofa browser feedback --wait`, which takes the notes instead of
    letting them be typed into your pane, so they arrive once. It also watches
    the fallback file while waiting, including with an older running app.
    Each file send is consumed: the file is moved to `feedback.md.N`, so the next
@@ -182,5 +182,5 @@ Once the user settles on a direction:
   the variants instead, or use the HTML `mockup` skill.
 - `--capture` uses GPUI's renderer readback, which works on macOS. Elsewhere it
   reports `capture failed`.
-- `just mockup` writes `target/debug/herdr-vgui` with the `mockup` feature
+- `just mockup` writes `target/debug/ofa` with the `mockup` feature
   enabled. `just run-debug` and tests rebuild their own binaries.

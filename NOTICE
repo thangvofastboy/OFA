@@ -1,7 +1,7 @@
-herdr-vgui
+ofa
 Copyright 2026 Fabien Penso
 
-This product includes software developed as part of the herdr-vgui project,
+This product includes software developed as part of the OFA project,
 licensed under the Apache License, Version 2.0. The full license text is in
 LICENSE at the root of this repository.
 
@@ -12,10 +12,10 @@ made to them are recorded in crates/herdr-protocol/NOTICE.md. No upstream
 NOTICE file was present at the revision used.
 
 The native GitHub integration's Arbor references and attribution are recorded
-in crates/herdr-vgui/GITHUB-NOTICE.md.
+in crates/ofa/GITHUB-NOTICE.md.
 
 The shared settings schema, defaults, theme palettes, and status indicators in
-crates/herdr-vgui/src/herdr_settings.rs, src/herdr_settings/, and src/sidebar/agents.rs
+crates/ofa/src/herdr_settings.rs, src/herdr_settings/, and src/sidebar/agents.rs
 are adapted from Herdr (https://github.com/herdrdev/herdr), Apache-2.0,
 revision 8ac9542757292f7a8d42a2d532bc6a8a33c7ffce: src/config/{model,sound,theme}.rs,
 src/app/{state,mod}.rs, and src/client/shell.rs. Adaptations include native RGB
@@ -23,7 +23,7 @@ palette projection, bounded parsing, conflict-aware atomic persistence, and
 GPUI indicator rendering. No upstream NOTICE file was present at that revision.
 
 The notification policy and bundled audio assets adapted or copied from Herdr
-are attributed in crates/herdr-vgui/SOUND-NOTICE.md (Apache-2.0).
+are attributed in crates/ofa/SOUND-NOTICE.md (Apache-2.0).
 Specifically, assets/sounds/done.mp3 and assets/sounds/request.mp3 are unmodified
 copies from https://github.com/herdrdev/herdr at revision
 8ac9542757292f7a8d42a2d532bc6a8a33c7ffce. The sound configuration, notification
@@ -31,11 +31,11 @@ validation/timing policy, and system-player selection are adapted from that
 revision, with bounded workers, native focus, and cancellation added. No upstream
 NOTICE or separate audio license was present; the root Apache-2.0 license applies.
 
-The agent personas in crates/herdr-vgui/assets/personas/ are adapted from
+The agent personas in crates/ofa/assets/personas/ are adapted from
 agency-agents (https://github.com/msitarzewski/agency-agents) at revision
 652b2692f8d8ec2b1f1a38e559073e287dfdc469, licensed under the MIT License
 (Copyright (c) 2025 AgentLand Contributors). The files used, the changes made,
-and the full license text are in crates/herdr-vgui/assets/personas/NOTICE.md.
+and the full license text are in crates/ofa/assets/personas/NOTICE.md.
 
 The application icons in assets/icons/herdr-ui-icon-clean.svg and
 herdr-icon-square-clean.svg, their PNG exports, Herdr.icns, and Herdr.car use a ram path

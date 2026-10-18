@@ -79,6 +79,10 @@ class RuleTests(unittest.TestCase):
     KNOWN_VIOLATIONS = {
         # A 94-character subject, merged after the rule and shipped in v20261005.1.
         "2f0347d1b3f078d3e190f4f124ef0c530713753c",
+        # Subjects of 81-84 characters, already pushed on this fork's branch.
+        "9b7bd1e2a1d5133fa34cf573b09624c87369180c",
+        "ae0ce53a81075abd7bb0d1fa782d66564181dab7",
+        "bdae2b80922055c45da64c97b44c2172a6d4ce38",
     }
 
     def test_this_repository_already_obeys_every_rule(self):

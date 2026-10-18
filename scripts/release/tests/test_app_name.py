@@ -1,5 +1,5 @@
 """macOS shows an unbundled process under its executable name, so every
-macOS launch path must present the bundle named Herdr, not herdr-vgui."""
+macOS launch path must present the bundle named Herdr, not OFA."""
 import json
 from pathlib import Path
 import plistlib
@@ -13,10 +13,12 @@ ROOT = Path(__file__).resolve().parents[3]
 
 
 class AppNameTests(unittest.TestCase):
-    def test_bundle_plist_names_the_app_herdr(self):
+    def test_bundle_plist_names_the_app_ofa(self):
         info = plistlib.loads((ROOT / "assets/macos/Info.plist").read_bytes())
-        for key in ("CFBundleName", "CFBundleDisplayName", "CFBundleExecutable"):
-            self.assertEqual(info[key], "Herdr", key)
+        for key in ("CFBundleName", "CFBundleDisplayName"):
+            self.assertEqual(info[key], "OFA", key)
+        # The packaging scripts still build Contents/MacOS/Herdr.
+        self.assertEqual(info["CFBundleExecutable"], "Herdr")
 
     @unittest.skipUnless(sys.platform == "darwin", "assetutil requires macOS")
     def test_asset_catalogs_contain_the_plist_icon_name(self):
@@ -41,7 +43,7 @@ class AppNameTests(unittest.TestCase):
         for recipe, profile in (("run", "release"), ("run-debug", "debug")):
             body = re.search(rf"(?m)^{re.escape(recipe)} \*args:\n((?:[ \t]+.*\n|\n)+)", justfile)
             self.assertIsNotNone(body, recipe)
-            self.assertNotIn(f"target/{profile}/herdr-vgui", body.group(1))
+            self.assertNotIn(f"target/{profile}/ofa", body.group(1))
             if recipe == "run":
                 # Opened through LaunchServices, so macOS asks for Local
                 # Network access instead of denying it to a shell's child.
@@ -59,8 +61,8 @@ class AppNameTests(unittest.TestCase):
         body = re.search(r'(?m)^bundle profile="release" features="":\n((?:[ \t]+.*\n|\n)+)', justfile)
         self.assertIsNotNone(body)
         for expected in (
-            'cargo build --locked $flags --target-dir target -p herdr-vgui --features "{{features}}"',
-            'cp target/{{profile}}/herdr-vgui "$app/Contents/MacOS/Herdr"',
+            'cargo build --locked $flags --target-dir target -p ofa --features "{{features}}"',
+            'cp target/{{profile}}/ofa "$app/Contents/MacOS/Herdr"',
             'cp assets/macos/Info.plist "$app/Contents/Info.plist"',
             '"$app/Contents/Resources/Herdr.icns"',
             '"$app/Contents/Resources/Assets.car"',

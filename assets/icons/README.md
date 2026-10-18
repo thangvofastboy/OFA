@@ -30,13 +30,13 @@ Assets are checked in, so ordinary builds do not require Swift, librsvg, or Xcod
 ### Linux desktops
 
 The tarball, Debian, RPM, Arch, and Nix packages install the circular SVG at
-`share/icons/hicolor/scalable/apps/herdr-vgui.svg`. The circle and transparent
+`share/icons/hicolor/scalable/apps/ofa.svg`. The circle and transparent
 margins are part of the artwork: the desktop need not mask a square image.
 The ram is smaller and centered, retaining the full silhouette inside the circle
 rather than cropping the macOS composition. The circle is 896px across on a
 1024px canvas, with 64px margins.
-The desktop entry uses `Icon=herdr-vgui`; its filename and `StartupWMClass` match
-the app's `io.github.thangvofastboy.herdr-vgui` identity for Wayland and X11 window association.
+The desktop entry uses `Icon=ofa`; its filename and `StartupWMClass` match
+the app's `io.github.thangvofastboy.ofa` identity for Wayland and X11 window association.
 Linked-worktree packages select the circular red `herdr-linux-worktree.svg`
 instead, installed at the same scalable icon path.
 
@@ -58,7 +58,7 @@ To try the artwork locally without rebuilding or reinstalling the executable:
 
 ```sh
 install -Dm644 assets/icons/herdr-linux.svg \
-  ~/.local/share/icons/hicolor/scalable/apps/herdr-vgui.svg
+  ~/.local/share/icons/hicolor/scalable/apps/ofa.svg
 gtk-update-icon-cache --force --ignore-theme-index ~/.local/share/icons/hicolor
 ```
 
@@ -137,7 +137,7 @@ failed or working connection to its server.
 
 Each `agent-<label>.svg` is named after Herdr's canonical `agent_label`
 identifier in `src/detect/mod.rs`, not an editable display label. The
-`agent_icons!` table in `crates/herdr-vgui/src/icons.rs` is the only mapping;
+`agent_icons!` table in `crates/ofa/src/icons.rs` is the only mapping;
 its test checks that every label Herdr emits has its own mark. Unknown, empty,
 and missing identities use `agent-generic.svg`.
 

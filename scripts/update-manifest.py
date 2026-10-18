@@ -51,7 +51,7 @@ def asset_name(release, target):
     if target not in TARGETS:
         raise ValueError("unsupported target")
     suffix = "macos-universal.app" if target == TARGETS[0] else f"{target}-update"
-    return f"herdr-vgui-{release}-{suffix}.tar.gz"
+    return f"ofa-{release}-{suffix}.tar.gz"
 
 
 def package(entries, destination, linux=False):
@@ -133,7 +133,7 @@ def package_macos(app, destination):
 
 def package_linux(binary, target, release, destination):
     version(release)
-    name = f"herdr-vgui-{release}-{target}"
+    name = f"ofa-{release}-{target}"
     if target not in LINUX_TARGETS:
         raise ValueError("package-linux requires a supported Linux target")
     package([(Path(binary), name)], destination, linux=True)

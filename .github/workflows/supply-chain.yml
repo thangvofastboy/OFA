@@ -21,11 +21,11 @@ concurrency:
 jobs:
   zizmor:
     if: >-
-      github.repository == 'thangvofastboy/herdr-vgui' &&
+      github.repository == 'thangvofastboy/OFA' &&
       github.actor == 'thangvofastboy' && github.triggering_actor == 'thangvofastboy' &&
       ((github.event_name == 'pull_request' &&
         github.event.pull_request.user.login == 'thangvofastboy' &&
-        github.event.pull_request.head.repo.full_name == 'thangvofastboy/herdr-vgui') ||
+        github.event.pull_request.head.repo.full_name == 'thangvofastboy/OFA') ||
        ((github.event_name == 'push' || github.event_name == 'workflow_dispatch' ||
          github.event_name == 'schedule') && github.ref == 'refs/heads/main'))
     name: Supply Chain Workflow Security
@@ -44,11 +44,11 @@ jobs:
 
   cargo-deny:
     if: >-
-      github.repository == 'thangvofastboy/herdr-vgui' &&
+      github.repository == 'thangvofastboy/OFA' &&
       github.actor == 'thangvofastboy' && github.triggering_actor == 'thangvofastboy' &&
       ((github.event_name == 'pull_request' &&
         github.event.pull_request.user.login == 'thangvofastboy' &&
-        github.event.pull_request.head.repo.full_name == 'thangvofastboy/herdr-vgui') ||
+        github.event.pull_request.head.repo.full_name == 'thangvofastboy/OFA') ||
        ((github.event_name == 'push' || github.event_name == 'workflow_dispatch' ||
          github.event_name == 'schedule') && github.ref == 'refs/heads/main'))
     name: cargo-deny (${{ matrix.check }})

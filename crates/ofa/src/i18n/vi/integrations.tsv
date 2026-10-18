@@ -1,0 +1,355 @@
+# integrations: English<TAB>Tiếng Việt, one label per line.
+# Orchestrator
+Conversation	Hội thoại
+Checks	Kiểm tra
+Description	Mô tả
+Agent	Agent
+Details	Chi tiết
+Filter: title, id, author, label, body…	Lọc: tiêu đề, id, tác giả, nhãn, nội dung…
+Send a message to the agent…	Gửi tin nhắn cho agent…
+Leave a comment…	Viết bình luận…
+Agent started	Đã khởi động agent
+Agent stopped	Đã dừng agent
+Message sent	Đã gửi tin nhắn
+Run removed	Đã xóa lượt chạy
+Bead deleted	Đã xóa bead
+Orchestrator	Điều phối
+Could not open a new window	Không thể mở cửa sổ mới
+{} ago	{} trước
+Sign in to GitHub to read the conversation.	Đăng nhập GitHub để đọc hội thoại.
+Reading the conversation…	Đang đọc hội thoại…
+commented	đã bình luận
+reviewed	đã xem xét
+reviewed · {}	đã xem xét · {}
+comment	bình luận
+comments	bình luận
+No description provided.	Không có mô tả.
+approved	đã chấp thuận
+requested changes	yêu cầu thay đổi
+open thread	luồng đang mở
+open threads	luồng đang mở
+resolved	đã giải quyết
+{} from {}	{} từ {}
+person	người
+people	người
+reply	trả lời
+replies	trả lời
+Resolved	Đã giải quyết
+open	mở
+Comment	Bình luận
+bot	bot
+{} · updated {} ago{}	{} · cập nhật {} trước{}
+unknown	không rõ
+ · {} comments	 · {} bình luận
+Blocked by {}	Bị chặn bởi {}
+Dispatch agent	Giao cho agent
+Open the item	Mở mục
+local	cục bộ
+{} on {}	{} trên {}
+Open agent	Mở agent
+Stop {}?	Dừng {}?
+Sends Esc, then Ctrl-C to the agent. The worktree is kept.	Gửi Esc, rồi Ctrl-C tới agent. Worktree được giữ lại.
+Remove run?	Xóa lượt chạy?
+Forgets this failed run. It has no worktree to remove.	Bỏ qua lượt chạy thất bại này. Nó không có worktree nào để xóa.
+Remove worktree?	Xóa worktree?
+Removes the checkout of {}, discarding uncommitted changes. Committed work stays on the branch.	Xóa bản checkout của {}, bỏ các thay đổi chưa commit. Phần đã commit vẫn nằm trên nhánh.
+Merges pull request #{} at head commit {}; GitHub refuses if the branch moved since.	Merge pull request #{} tại commit đầu {}; GitHub sẽ từ chối nếu nhánh đã thay đổi từ đó.
+Merge	Merge
+Delete {} permanently?	Xóa vĩnh viễn {}?
+Runs bd delete --force. This cannot be undone and removes it for everyone using this .beads.	Chạy bd delete --force. Không thể hoàn tác và sẽ xóa nó với mọi người dùng .beads này.
+Branch name	Tên nhánh
+Extra instructions, appended verbatim (optional)	Hướng dẫn thêm, nối nguyên văn (không bắt buộc)
+Agent default	Mặc định của agent
+Pick an agent installed on this host.	Chọn một agent đã cài trên máy chủ này.
+That branch name is not one Git accepts.	Git không chấp nhận tên nhánh này.
+Extra instructions are limited to 16 KiB.	Hướng dẫn thêm giới hạn 16 KiB.
+A model name has no spaces and does not start with a dash.	Tên model không có khoảng trắng và không bắt đầu bằng dấu gạch ngang.
+this machine	máy này
+built-in	tích hợp sẵn
+Could not discover agents. Select the host to retry.	Không thể tìm agent. Chọn máy chủ để thử lại.
+Looking for installed agents…	Đang tìm agent đã cài…
+No supported agent is installed on this host.	Máy chủ này chưa cài agent nào được hỗ trợ.
+Review with agent	Xem xét bằng agent
+on {}	trên {}
+PROMPT	PROMPT
+AGENT	AGENT
+HOST	MÁY CHỦ
+MODEL	MODEL
+BRANCH	NHÁNH
+EXTRA INSTRUCTIONS	HƯỚNG DẪN THÊM
+Dispatch	Giao việc
+TITLE	TIÊU ĐỀ
+AUTHOR	TÁC GIẢ
+STATE	TRẠNG THÁI
+TITLE · AUTHOR · BRANCH	TIÊU ĐỀ · TÁC GIẢ · NHÁNH
+ACTIVITY	HOẠT ĐỘNG
+open issues	issue đang mở
+pull requests	pull request
+runs	lượt chạy
+No {} yet	Chưa có {}
+No {} match “{}”	Không có {} khớp “{}”
+Clear filter	Xóa bộ lọc
+fork	fork
+Not listed (closed or filtered)	Không có trong danh sách (đã đóng hoặc bị lọc)
+Pull requests	Pull request
+Issues	Issue
+Merge ▾	Merge ▾
+child of {}	con của {}
+No description.	Không có mô tả.
+OVERVIEW	TỔNG QUAN
+Source	Nguồn
+Status	Trạng thái
+Priority	Độ ưu tiên
+Parent	Cha
+Blocked by	Bị chặn bởi
+Author	Tác giả
+Updated	Cập nhật
+Labels	Nhãn
+LATEST RUN	LƯỢT CHẠY MỚI NHẤT
+No agent has worked on this yet.	Chưa có agent nào làm việc này.
+EARLIER RUNS	CÁC LƯỢT CHẠY TRƯỚC
+Status comes from each host's Herdr snapshot. Runs started by agent-launcher are shown here; it alone updates them.	Trạng thái lấy từ ảnh chụp Herdr của từng máy chủ. Các lượt chạy do agent-launcher khởi động được hiển thị ở đây; chỉ nó mới cập nhật chúng.
+Key	Khóa
+Identifier	Định danh
+State	Trạng thái
+Base	Gốc
+Head	Đầu
+Head repository	Kho mã đầu
+Comments	Bình luận
+Review comments	Bình luận review
+Commits	Commit
+Created	Tạo lúc
+Delete bead…	Xóa bead…
+Open pane	Mở ô
+Send	Gửi
+Reading the repository…	Đang đọc kho mã…
+syncing…	đang đồng bộ…
+first {}	{} đầu tiên
+sign in	đăng nhập
+not supported yet	chưa được hỗ trợ
+failed	thất bại
+Has agent	Có agent
+Blocked	Bị chặn
+Mine	Của tôi
+Active	Đang hoạt động
+Shared data is schema {}; this OFA understands up to {}. Read-only until updated.	Dữ liệu chung dùng schema {}; OFA này chỉ hiểu tới {}. Chỉ đọc cho tới khi cập nhật.
+{} has more than {} items; the newest are shown and not cached.	{} có hơn {} mục; chỉ hiển thị các mục mới nhất và không lưu bộ nhớ đệm.
+synced now	vừa đồng bộ
+synced {} ago	đồng bộ {} trước
+No comments yet.	Chưa có bình luận.
+changes requested	yêu cầu thay đổi
+dismissed	đã bỏ qua
+Sign in to GitHub to read the checks.	Đăng nhập GitHub để đọc các kiểm tra.
+Reading the checks…	Đang đọc các kiểm tra…
+CHECKS · {}	KIỂM TRA · {}
+REVIEW	REVIEW
+MERGE	MERGE
+GitHub reports no such pull request.	GitHub báo không có pull request này.
+This repository allows no merge method.	Kho mã này không cho phép cách merge nào.
+Runs	Lượt chạy
+Recently updated	Cập nhật gần đây
+Newest	Mới nhất
+Oldest	Cũ nhất
+Title	Tiêu đề
+starting	đang khởi động
+working	đang làm việc
+needs input	cần nhập liệu
+idle	rảnh
+done	xong
+stopped	đã dừng
+NEEDS YOU	CẦN BẠN
+WORKING	ĐANG LÀM VIỆC
+IDLE	RẢNH
+FINISHED	ĐÃ XONG
+The orchestrator needs a local or SSH host	Điều phối cần một máy chủ cục bộ hoặc SSH
+This workspace has no folder to read	Không gian làm việc này không có thư mục để đọc
+# Cloud devices
+Cloud devices are unavailable on Windows.	Thiết bị đám mây không khả dụng trên Windows.
+Creating…	Đang tạo…
+Connecting…	Đang kết nối…
+Starting…	Đang khởi động…
+Building ({})…	Đang dựng ({})…
+Checking for Herdr…	Đang kiểm tra Herdr…
+Installing Herdr…	Đang cài Herdr…
+Create a Boat sandbox in Settings	Tạo sandbox Boat trong Cài đặt
+Create or attach a Coder workspace	Tạo hoặc gắn một workspace Coder
+Create a Daytona sandbox in Settings	Tạo sandbox Daytona trong Cài đặt
+Set up a Railway VM in Settings	Thiết lập VM Railway trong Cài đặt
+Contacting {}…	Đang liên hệ {}…
+{} {} ready	{1} {0} đã sẵn sàng
+{} is ready. Choose it in the device picker to start working.	{} đã sẵn sàng. Chọn nó trong bộ chọn thiết bị để bắt đầu làm việc.
+{} {} setup failed	Thiết lập {1} {0} thất bại
+Use 1 to 64 letters, digits, dots, underscores or hyphens, not starting with a dot or hyphen and not ending in .pub.	Dùng 1 đến 64 chữ cái, chữ số, dấu chấm, gạch dưới hoặc gạch ngang, không bắt đầu bằng dấu chấm hay gạch ngang và không kết thúc bằng .pub.
+Herdr could not start the setup: {}	Herdr không thể bắt đầu thiết lập: {}
+# Integrations
+The host or integration list changed. Refresh before installing.	Máy chủ hoặc danh sách tích hợp đã thay đổi. Hãy làm mới trước khi cài.
+The selected daemon changed or disconnected. Refresh to load integrations. An already queued install may have completed on the previous host.	Daemon đã chọn đã thay đổi hoặc ngắt kết nối. Làm mới để tải các tích hợp. Một lượt cài đã xếp hàng có thể đã hoàn tất trên máy chủ trước.
+No selected host	Chưa chọn máy chủ
+Daemon host: {}	Máy chủ daemon: {}
+Install updates agent configuration on this daemon's host, not necessarily this computer. No integrations are installed automatically.	Cài đặt sẽ cập nhật cấu hình agent trên máy chủ của daemon này, không nhất thiết là máy tính này. Không có tích hợp nào được cài tự động.
+Working on the selected daemon...	Đang xử lý trên daemon đã chọn...
+Refresh integrations	Làm mới tích hợp
+No integrations reported by this daemon.	Daemon này không báo tích hợp nào.
+No matching integrations.	Không có tích hợp phù hợp.
+Not installed	Chưa cài
+Outdated	Đã cũ
+Agent not available on this host	Agent không có trên máy chủ này
+Reinstall	Cài lại
+Installation not supported by this daemon	Daemon này không hỗ trợ cài đặt
+# Config labels
+Open space menus on hover	Mở menu không gian khi di chuột
+Open a space's menu when the pointer rests on its sidebar row, without a right click. Moving the pointer anywhere but into that menu closes it again.	Mở menu của một không gian khi con trỏ dừng trên hàng của nó ở thanh bên, không cần nhấp chuột phải. Di con trỏ ra bất kỳ đâu ngoài menu đó sẽ đóng nó lại.
+Normal	Bình thường
+Compact	Gọn
+Comfortable	Thoáng
+Normal Rounded	Bình thường bo tròn
+Compact Rounded	Gọn bo tròn
+Comfortable Rounded	Thoáng bo tròn
+Minimal	Tối giản
+Devices	Thiết bị
+TIMELINE	DÒNG THỜI GIAN
+{} timeline entries could not be recorded.	Không ghi được {} mục dòng thời gian.
+Cannot read the timeline: {}	Không đọc được dòng thời gian: {}
+The timeline is not kept in this window.	Cửa sổ này không lưu dòng thời gian.
+Nothing recorded for this run yet.	Chưa có gì được ghi cho lượt chạy này.
+Dispatched	Đã giao việc
+Checkpoint taken	Đã tạo điểm khôi phục
+Review notes sent	Đã gửi ghi chú review
+Review verdict	Kết luận review
+Denied	Bị từ chối
+Budget warning	Cảnh báo ngân sách
+Paused for budget	Tạm dừng vì ngân sách
+Autopilot on	Bật autopilot
+Autopilot off	Tắt autopilot
+{} notes	{} ghi chú
+# Personas
+PERSONA	PERSONA
+No persona	Không dùng persona
+Include parent and blocker issues	Kèm issue cha và các issue chặn
+This item has no parent or blockers.	Mục này không có issue cha hay issue chặn.
+Its parent issue	Issue cha của nó
+{} blocking issue(s)	{} issue chặn
+Its parent and {} blocking issue(s)	Issue cha và {} issue chặn
+Give lanes personas	Gán persona cho từng lane
+Role ahead of the prompt	Vai trò đặt trước prompt
+API Designer	Nhà thiết kế API
+Contract-first APIs: consistent, versioned, bounded, and safe to retry	API theo hợp đồng trước: nhất quán, có phiên bản, có giới hạn, gọi lại an toàn
+Backend Architect	Kiến trúc sư backend
+Server-side design: data models, contracts, reliability, and observability	Thiết kế phía máy chủ: mô hình dữ liệu, hợp đồng, độ tin cậy và khả năng quan sát
+Code Reviewer	Người review mã
+Specific, prioritized review of correctness, security, and maintainability	Review cụ thể, có ưu tiên về tính đúng, bảo mật và khả năng bảo trì
+Database Optimizer	Chuyên gia tối ưu cơ sở dữ liệu
+Schemas, indexes, query plans, and safe reversible migrations	Lược đồ, chỉ mục, kế hoạch truy vấn và migration an toàn, đảo ngược được
+DevOps Automator	Kỹ sư tự động hoá DevOps
+Reproducible CI/CD, infrastructure as code, and safe deployments	CI/CD tái lập được, hạ tầng dưới dạng mã và triển khai an toàn
+Frontend Developer	Lập trình viên frontend
+Accessible, responsive, fast user interfaces and components	Giao diện và component nhanh, đáp ứng, dễ tiếp cận
+Minimal Change Engineer	Kỹ sư thay đổi tối thiểu
+The smallest diff that solves the task, ideal for legacy code	Diff nhỏ nhất giải quyết được việc, hợp với mã cũ
+Mobile App Builder	Lập trình viên ứng dụng di động
+Native-feeling iOS and Android apps that work offline	Ứng dụng iOS và Android cảm giác như gốc, chạy được khi ngoại tuyến
+Performance Engineer	Kỹ sư hiệu năng
+Measure, profile, fix the bottleneck, and prove the improvement	Đo, profile, sửa điểm nghẽn và chứng minh mức cải thiện
+Security Engineer	Kỹ sư bảo mật
+Threat modeling and secure code review with concrete fixes	Mô hình hoá mối đe doạ và review mã bảo mật kèm cách sửa cụ thể
+Technical Writer	Người viết tài liệu kỹ thuật
+Accurate developer docs, guides, and references with tested examples	Tài liệu, hướng dẫn và tham chiếu chính xác cho lập trình viên, ví dụ đã chạy thử
+Test Automation Engineer	Kỹ sư tự động hoá kiểm thử
+Deterministic, isolated tests that cover failure paths	Kiểm thử tất định, độc lập, bao phủ cả nhánh lỗi
+# Cost tracking
+{} est. · {} tokens	{} ước tính · {} token
+Spend (est., this machine): {} today · {} this month	Chi phí (ước tính, máy này): {} hôm nay · {} tháng này
+# Review gate
+Mark ready for review	Sẵn sàng để duyệt
+Approve	Duyệt
+Request changes	Yêu cầu sửa
+Running	Đang chạy
+Needs review	Cần duyệt
+Info	Thông tin
+Low	Thấp
+Medium	Trung bình
+High	Cao
+Critical	Nghiêm trọng
+Delegate to an agent	Giao cho một agent
+You declined the step	Bạn đã từ chối bước này
+E2E tests	Test E2E
+needs you	cần bạn
+running {}/{}	đang chạy {}/{}
+fixing {}/{}	đang sửa {}/{}
+failed {}/{}	không đạt {}/{}
+error	lỗi
+{} round {}/{}	{} vòng {}/{}
+{} passed in round {}	{} đạt ở vòng {}
+{}: {} findings in round {}/{}	{}: {} phát hiện ở vòng {}/{}
+{}: fix task with {} findings	{}: task sửa với {} phát hiện
+Fix task sent	Đã gửi task sửa
+GATES	CỔNG
+Run gates	Chạy cổng
+{} asks to: {}	{} xin phép: {}
+Decline	Từ chối
+Set up e2e in this repository first. Run these commands in its checkout and commit the result; OFA never installs packages itself.	Hãy cài đặt e2e cho kho mã này trước. Chạy các lệnh sau trong bản checkout của nó rồi commit kết quả; OFA không bao giờ tự cài gói.
+Quality gates passed	Đã qua các cổng chất lượng
+Gate started	Cổng đã bắt đầu
+Gate passed	Cổng đạt
+Gate failed	Cổng không đạt
+Gate error	Lỗi cổng
+Quality gates	Cổng chất lượng
+When a run's agent finishes, its work must pass these gates. A failed gate sends the agent a fix task and runs again, up to the round limit. The tools are external commands on this machine: npx e2e and ocr.	Khi agent của một run xong việc, kết quả phải qua các cổng này. Cổng không đạt sẽ gửi cho agent một task sửa rồi chạy lại, tới giới hạn số vòng. Các công cụ là lệnh bên ngoài trên máy này: npx e2e và ocr.
+A repository's settings override the company's for that repository.	Cài đặt của một kho mã ghi đè cài đặt của công ty cho kho đó.
+End-to-end tests	Test end-to-end
+Fix rounds	Số vòng sửa
+At most this many runs of each gate, from 1 to 10.	Mỗi cổng chạy tối đa ngần này lần, từ 1 đến 10.
+Application URL	URL ứng dụng
+The address the end-to-end tests open.	Địa chỉ mà test end-to-end mở.
+Start command	Lệnh khởi động
+Starts the application in the run's worktree before the tests, and stops it after.	Khởi động ứng dụng trong worktree của run trước khi test, và dừng nó sau đó.
+Ready URL	URL sẵn sàng
+Answers once the started application is up.	Trả lời khi ứng dụng đã khởi động xong.
+Model provider keys	Khóa nhà cung cấp model
+Names of environment variables passed to e2e, such as OPENROUTER_API_KEY. Only names are saved; the values come from your environment.	Tên các biến môi trường truyền cho e2e, như OPENROUTER_API_KEY. Chỉ lưu tên; giá trị lấy từ môi trường của bạn.
+e2e version	Phiên bản e2e
+The version the setup instructions install.	Phiên bản mà hướng dẫn cài đặt sẽ cài.
+Review keys	Khóa cho review
+Names of environment variables passed to ocr; the values come from your environment.	Tên các biến môi trường truyền cho ocr; giá trị lấy từ môi trường của bạn.
+Review threshold	Ngưỡng review
+Review comments at or above it fail the gate.	Nhận xét review từ mức này trở lên làm cổng không đạt.
+Review mode	Chế độ review
+Delegating to a reviewer agent, for a subscription without an API key, is not supported yet.	Chưa hỗ trợ giao cho một agent reviewer (dành cho gói đăng ký không có khóa API).
+Autopilot supervised · {} waiting	Autopilot có giám sát · {} đang chờ
+Autopilot stopped	Đã dừng autopilot
+Opened the routine's dispatch dialog; confirm it there	Đã mở hộp thoại dispatch của routine; hãy xác nhận ở đó
+Starting {} on {}	Đang khởi động {} cho {}
+Marked ready for review	Đã đánh dấu sẵn sàng review
+Quality gates started	Đã bắt đầu cổng chất lượng
+Looking up pull request #{} to merge it	Đang tra cứu pull request #{} để merge
+Supervised	Có giám sát
+Autopilot	Autopilot
+Supervised · {} waiting · {} repositories synced	Có giám sát · {} đang chờ · đã đồng bộ {} kho mã
+Autopilot · {}	Autopilot · {}
+The autopilot only proposes. Nothing runs until you approve it here; each approval acts as you, through the company's permissions.	Autopilot chỉ đề xuất. Không gì chạy cho tới khi bạn duyệt ở đây; mỗi lần duyệt hành động với tư cách của bạn, qua quyền của công ty.
+Approve selected ({})	Duyệt mục đã chọn ({})
+Reject all	Từ chối tất cả
+Emergency stop	Dừng khẩn cấp
+Member: {}	Thành viên: {}
+Persona: {}	Persona: {}
+Repository: {}	Kho mã: {}
+Unreadable proposal	Đề xuất không đọc được
+Rejected	Đã từ chối
+Failed	Thất bại
+Reject	Từ chối
+WAITING	ĐANG CHỜ
+Nothing waits for your approval.	Không có gì chờ bạn duyệt.
+The autopilot needs OFA's ledger, which this window does not keep.	Autopilot cần ledger của OFA, mà cửa sổ này không có.
+OUTCOMES	KẾT QUẢ
+RECENT DECISIONS	QUYẾT ĐỊNH GẦN ĐÂY
+{} is open, unblocked, and labelled {}; {} of {} agent slots are free.	{} đang mở, không bị chặn và có nhãn {}; còn trống {} trên {} chỗ cho agent.
+{} takes it: their persona {} matches a label.	{} nhận việc: persona {} khớp với một nhãn.
+{} takes it, next in turn among members who may dispatch.	{} nhận việc, theo lượt trong các thành viên được giao việc.
+Routine {} came due at {}.	Routine {} đến giờ lúc {}.
+The agent of run {} on {} finished; its quality gates have not run yet.	Agent của run {} trên {} đã xong; cổng chất lượng chưa chạy.
+The agent of run {} on {} finished and its quality gates passed.	Agent của run {} trên {} đã xong và đã qua cổng chất lượng.
+The agent of run {} on {} finished; no quality gate is on here.	Agent của run {} trên {} đã xong; kho này không bật cổng chất lượng nào.
+Run {} was approved and pull request #{} is open; the company allows merge proposals ({}).	Run {} đã được duyệt và pull request #{} đang mở; công ty cho phép đề xuất merge ({}).
+Routine dispatch	Dispatch theo routine
+Autopilot planned	Autopilot đã lập kế hoạch
+Autopilot proposal decided	Đã quyết định đề xuất của autopilot

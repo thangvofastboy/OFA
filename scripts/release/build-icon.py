@@ -46,7 +46,7 @@ def main():
     # Desktop shells need not supply their own shape mask or PNG fallback.
     else:
         name = "herdr-linux-worktree.svg" if worktree == b"1" else "herdr-linux.svg"
-        print(icons / name, "share/icons/hicolor/scalable/apps/herdr-vgui.svg", sep="\n")
+        print(icons / name, "share/icons/hicolor/scalable/apps/ofa.svg", sep="\n")
 
 
 if __name__ == "__main__":

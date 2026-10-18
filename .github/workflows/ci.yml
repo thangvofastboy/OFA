@@ -23,7 +23,7 @@ jobs:
   # release environments remain the credential boundary, not the scanner.
   zizmor:
     if: >-
-      github.repository == 'thangvofastboy/herdr-vgui' &&
+      github.repository == 'thangvofastboy/OFA' &&
       (github.event_name == 'pull_request' ||
        ((github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
         github.actor == 'thangvofastboy' && github.triggering_actor == 'thangvofastboy' &&
@@ -46,7 +46,7 @@ jobs:
   # release defect. Local commits are caught earlier by `just hooks`.
   commits:
     if: >-
-      github.repository == 'thangvofastboy/herdr-vgui' &&
+      github.repository == 'thangvofastboy/OFA' &&
       (github.event_name == 'pull_request' ||
        ((github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
         github.actor == 'thangvofastboy' && github.triggering_actor == 'thangvofastboy' &&
@@ -88,7 +88,7 @@ jobs:
   checks:
     if: >-
       needs.commits.outputs.code == 'true' &&
-      github.repository == 'thangvofastboy/herdr-vgui' &&
+      github.repository == 'thangvofastboy/OFA' &&
       (github.event_name == 'pull_request' ||
        ((github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
         github.actor == 'thangvofastboy' && github.triggering_actor == 'thangvofastboy' &&
@@ -155,7 +155,7 @@ jobs:
   windows:
     if: >-
       needs.commits.outputs.code == 'true' &&
-      github.repository == 'thangvofastboy/herdr-vgui' &&
+      github.repository == 'thangvofastboy/OFA' &&
       (github.event_name == 'pull_request' ||
        ((github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
         github.actor == 'thangvofastboy' && github.triggering_actor == 'thangvofastboy' &&
@@ -197,7 +197,7 @@ jobs:
     needs: [checks, windows, commits]
     if: >-
       always() &&
-      github.repository == 'thangvofastboy/herdr-vgui' &&
+      github.repository == 'thangvofastboy/OFA' &&
       (github.event_name == 'pull_request' ||
        ((github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
         github.actor == 'thangvofastboy' && github.triggering_actor == 'thangvofastboy' &&
@@ -223,7 +223,7 @@ jobs:
   build:
     if: >-
       needs.commits.outputs.code == 'true' &&
-      github.repository == 'thangvofastboy/herdr-vgui' &&
+      github.repository == 'thangvofastboy/OFA' &&
       github.ref == 'refs/heads/main' &&
       (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
       github.actor == 'thangvofastboy' && github.triggering_actor == 'thangvofastboy'
@@ -259,6 +259,6 @@ jobs:
           key: release-${{ matrix.arch }}
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Build optimized native executable
-        run: cargo build --locked --release -p herdr-vgui
+        run: cargo build --locked --release -p ofa
       - name: Exercise release executable without opening a window
-        run: cargo test --locked --release -p herdr-vgui --test cli
+        run: cargo test --locked --release -p ofa --test cli
