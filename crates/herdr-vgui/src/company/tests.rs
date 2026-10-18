@@ -1,10 +1,12 @@
 use super::*;
 use std::path::Path;
 
+mod budget_period;
 mod chart;
 mod editing;
 mod levels;
 mod loading;
+mod routines;
 
 /// A company file using every table, with comments an edit must keep.
 pub(super) const FULL: &str = r#"# The shop's agents.

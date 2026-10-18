@@ -385,13 +385,14 @@ impl FanOut {
         None
     }
 
-    /// Start every lane. `seed` names the branches; see [`plan::lanes`].
-    /// `destination` describes another host lanes go to.
+    /// Start every lane, as `grant` allows. `seed` names the branches; see
+    /// [`plan::lanes`]. `destination` describes another host lanes go to.
     pub(super) fn launch(
         &mut self,
         prompt: &str,
         seed: u64,
         destination: impl Fn(&str) -> Option<HostRepositories>,
+        grant: crate::policy::Grant,
     ) -> bool {
         if self.not_ready(prompt).is_some() {
             return false;
@@ -438,7 +439,7 @@ impl FanOut {
             let report = |report| {
                 let _ = sender.send(Event::Report(report));
             };
-            job::launch(&request, &report, &cancelled);
+            job::launch(&grant, &request, &report, &cancelled);
             let _ = sender.send(Event::Launched);
         });
         self.stage = Stage::Launching;

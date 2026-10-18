@@ -9,7 +9,8 @@ use super::{
     model::{Backend, Workspace},
 };
 use crate::i18n::trk;
-use crate::ledger::{NewEntry, RepoLedger, RunMeta, TimelineKind, actor, excerpt};
+use crate::ledger::{NewEntry, RepoLedger, RunMeta, TimelineKind, excerpt};
+use crate::policy::{Grant, Intent};
 use crate::teleport::{
     self, AgentKind, Envelope, FreshOrigin, Host, HostRepositories, HostSnapshot, SnapshotResult,
     WorkspaceCreated, WorktreeCreated,
@@ -61,6 +62,8 @@ pub(crate) struct DispatchRequest {
     pub(crate) base: Option<String>,
     /// Another host to start on; the repository's own when `None`.
     pub(crate) elsewhere: Option<Elsewhere>,
+    /// The scheduled routine the dispatch came from, for the run's timeline.
+    pub(crate) routine: Option<String>,
 }
 
 #[derive(Clone, Debug)]
@@ -97,6 +100,26 @@ impl Action {
             Self::DeleteBead { .. } => trk("Bead deleted"),
         }
     }
+
+    /// What the policy is asked to allow. Deleting a bead closes its issue
+    /// for good.
+    pub(crate) fn intent(&self) -> Intent {
+        match self {
+            Self::Dispatch(_) => Intent::Dispatch,
+            Self::Stop { .. } => Intent::Stop,
+            Self::Send { .. } => Intent::SendPrompt,
+            Self::Remove { .. } => Intent::DeleteWorktree,
+            Self::DeleteBead { .. } => Intent::CloseIssue,
+        }
+    }
+
+    /// The run it acts on, if it acts on one.
+    pub(crate) fn run(&self) -> Option<&str> {
+        match self {
+            Self::Stop { run } | Self::Send { run, .. } | Self::Remove { run } => Some(run),
+            Self::Dispatch(_) | Self::DeleteBead { .. } => None,
+        }
+    }
 }
 
 /// Whether `model` is a name an agent's `--model` could take: no spaces,
@@ -110,29 +133,39 @@ pub(crate) fn valid_model(model: &str) -> bool {
             .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | '/' | ':' | '@'))
 }
 
-/// Runs `action` to completion; the success text, or why it failed.
+/// Runs `action` to completion, as `grant` allows; the success text, or
+/// why it failed.
 pub(crate) fn perform(
     site: &Site,
+    grant: &Grant,
     action: &Action,
     cancelled: &AtomicBool,
 ) -> Result<&'static str> {
+    grant.require(action.intent())?;
+    let actor = grant.actor().name();
     match action {
         Action::Dispatch(request) => {
             let run = dispatch(site, request, cancelled)?;
             if let Some(ledger) = &site.ledger {
                 let meta = RunMeta {
                     branch: Some(request.branch.clone()),
+                    company: Some(grant.company().to_owned()),
+                    member_id: grant.actor().member().map(str::to_owned),
                     worktree: local_worktree(site, request, &run),
+                    routine: request.routine.clone(),
                     ..RunMeta::default()
                 };
                 let run = run.id;
-                let payload = serde_json::json!({
+                let mut payload = serde_json::json!({
                     "item": request.item_key,
                     "agent": request.kind.name(),
                     "model": request.model,
                     "branch": request.branch,
                 });
-                let entry = NewEntry::now(TimelineKind::Dispatched, actor::USER, payload);
+                if let Some(routine) = &request.routine {
+                    payload["routine"] = routine.as_str().into();
+                }
+                let entry = NewEntry::now(TimelineKind::Dispatched, &actor, payload);
                 ledger.dispatched(&run, meta, entry);
             }
         }
@@ -149,7 +182,13 @@ pub(crate) fn perform(
             found.state = RunState::Cancelled;
             found.updated_at = Utc::now();
             store.update_run(&found, Some(&session))?;
-            note(site, run, TimelineKind::Stopped, serde_json::json!({}));
+            note(
+                site,
+                run,
+                &actor,
+                TimelineKind::Stopped,
+                serde_json::json!({}),
+            );
         }
         Action::Send { run, text } => {
             let (_, _, session, host) = own_run(site, run)?;
@@ -160,7 +199,7 @@ pub(crate) fn perform(
                 cancelled,
             )?;
             let payload = serde_json::json!({ "text": excerpt(text) });
-            note(site, run, TimelineKind::Prompted, payload);
+            note(site, run, &actor, TimelineKind::Prompted, payload);
         }
         Action::Remove { run } => {
             let (mut store, found, session) = owned(site, run)?;
@@ -192,10 +231,10 @@ fn local_worktree(site: &Site, request: &DispatchRequest, run: &Run) -> Option<S
     Some(path.to_string_lossy().into_owned())
 }
 
-/// Records what the user did to `run` in the timeline, when one is kept.
-fn note(site: &Site, run: &str, kind: TimelineKind, payload: serde_json::Value) {
+/// Records what `actor` did to `run` in the timeline, when one is kept.
+fn note(site: &Site, run: &str, actor: &str, kind: TimelineKind, payload: serde_json::Value) {
     if let Some(ledger) = &site.ledger {
-        ledger.record(run, NewEntry::now(kind, actor::USER, payload));
+        ledger.record(run, NewEntry::now(kind, actor, payload));
     }
 }
 

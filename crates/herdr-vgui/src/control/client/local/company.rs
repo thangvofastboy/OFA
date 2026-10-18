@@ -17,7 +17,7 @@ pub(super) struct Places {
 }
 
 impl Places {
-    fn find() -> crate::Result<Self> {
+    pub(super) fn find() -> crate::Result<Self> {
         Ok(Self {
             dir: company::directory()?,
             state: company::state_path(),
@@ -30,7 +30,7 @@ impl Places {
 
     /// The company `slug`, the implicit one for `default`, or the chosen
     /// one without a slug (implicit when the choice is gone).
-    fn company(&self, slug: Option<&str>) -> crate::Result<Company> {
+    pub(super) fn company(&self, slug: Option<&str>) -> crate::Result<Company> {
         let (slug, chosen) = match slug {
             Some(slug) => (slug.to_owned(), false),
             None => match self.choice() {
@@ -176,6 +176,7 @@ fn shown(company: &Company) -> Value {
         "implicit": company.implicit,
         "github_account": company.github_account,
         "goal": company.goal,
+        "review_gate": company.review_gate,
         "permissions": levels(None),
         "repos": company.repos.iter().map(|rule| json!({
             "path_or_remote": rule.path_or_remote,
@@ -223,6 +224,9 @@ fn describe(company: &Company) -> String {
     }
     if let Some(account) = &company.github_account {
         lines.push(format!("GitHub account: {account}"));
+    }
+    if company.review_gate {
+        lines.push("Merging needs an approved review".to_owned());
     }
     for rule in &company.repos {
         let protected: Vec<&str> = rule.protected.iter().map(|glob| glob.0.as_str()).collect();

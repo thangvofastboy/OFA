@@ -315,6 +315,7 @@ impl HerdrWindow {
                 view.set_github(token, login, cx);
             });
         }
+        self.deliver_routines(window, cx);
     }
 
     /// Every agent and workspace branch on a connected host, rebuilt only
@@ -518,7 +519,7 @@ impl HerdrWindow {
         crate::dispatch::History::update(cx, |history| history.record(&label, endpoint));
         request.elsewhere = Some(elsewhere);
         if let Some(view) = self.orchestrator_view(id).cloned() {
-            view.update(cx, |view, _| view.dispatch_elsewhere(request));
+            view.update(cx, |view, cx| view.dispatch_elsewhere(request, cx));
         }
     }
 

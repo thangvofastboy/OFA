@@ -4,7 +4,7 @@ use super::*;
 /// reply is `completion`.
 fn finish(actions: &mut Actions, action: Action, completion: crate::Result<Outcome>) {
     actions
-        .start(action, &[MergeMethod::Squash], token())
+        .start(action, &[MergeMethod::Squash], token(), gate())
         .unwrap();
     actions.waiting = None;
     actions.busy = true;

@@ -7,7 +7,7 @@ use crate::{
     config::{corners, mix},
     i18n::{tr, trf, trk},
     orchestrator::{
-        Action, DispatchRequest, Item, Notice, SourceKey,
+        Action, DispatchRequest, Item, SourceKey,
         actions::valid_model,
         prompt::{self, MAX_EXTRA},
     },
@@ -18,8 +18,11 @@ use crate::{
 use gpui::{prelude::*, *};
 
 mod persona;
+mod routine;
 #[cfg(test)]
 mod tests;
+
+pub(super) use routine::Waiting;
 
 /// The dispatch dialog's choices.
 pub(crate) struct Dialog {
@@ -40,6 +43,8 @@ pub(crate) struct Dialog {
     problem: Option<&'static str>,
     /// A read-only review of a pull request rather than work on an issue.
     review: bool,
+    /// The scheduled routine the dialog was filled from.
+    routine: Option<routine::Applied>,
 }
 
 /// A destructive action waiting for the user to confirm it.
@@ -224,8 +229,10 @@ impl OrchestratorView {
             host: None,
             problem: None,
             review,
+            routine: None,
         });
         self.select_agent_host(cx);
+        self.apply_routine(cx);
         window.focus(&focus, cx);
         cx.notify();
     }
@@ -327,6 +334,10 @@ impl OrchestratorView {
             workspace_id: self.request.workspace_id.clone(),
             base: None,
             elsewhere: None,
+            routine: dialog
+                .routine
+                .as_ref()
+                .map(|applied| applied.routine().to_owned()),
         };
         match host {
             // The window knows the other host and sets the request up for it.
@@ -334,24 +345,11 @@ impl OrchestratorView {
                 request: Box::new(request),
                 endpoint,
             }),
-            None => self.act(Action::Dispatch(Box::new(request))),
+            None => self.act(Action::Dispatch(Box::new(request)), cx),
         }
         self.dialog = None;
         window.focus(&self.focus, cx);
         cx.notify();
-    }
-
-    /// Hands `action` to the worker, or says why it could not take it.
-    pub(super) fn act(&mut self, action: Action) {
-        let taken = self
-            .service
-            .as_ref()
-            .is_some_and(|service| service.act(action));
-        if !taken {
-            self.notice = Some(Notice {
-                outcome: Err(std::sync::Arc::new(crate::orchestrator::Error::Busy)),
-            });
-        }
     }
 
     /// Sends the message field's text to the newest run of the open item.
@@ -371,7 +369,7 @@ impl OrchestratorView {
         if text.is_empty() {
             return;
         }
-        self.act(Action::Send { run, text });
+        self.act(Action::Send { run, text }, cx);
         self.message.update(cx, |input, cx| input.clear(cx));
     }
 
@@ -483,7 +481,7 @@ impl OrchestratorView {
                                 }
                                 confirm => {
                                     if let Some(action) = confirm.action() {
-                                        this.act(action);
+                                        this.act(action, cx);
                                     }
                                 }
                             }

@@ -158,8 +158,20 @@ fn set_up_host(
 
 /// Resolve the base commit, set up every host, then create every lane's
 /// worktree one at a time, since concurrent `git worktree add` runs contend
-/// for a repository's ref locks, and start the agents side by side.
-pub(crate) fn launch(request: &Request, report: &(impl Fn(Report) + Sync), cancelled: &AtomicBool) {
+/// for a repository's ref locks, and start the agents side by side, as
+/// `grant` allows.
+pub(crate) fn launch(
+    grant: &crate::policy::Grant,
+    request: &Request,
+    report: &(impl Fn(Report) + Sync),
+    cancelled: &AtomicBool,
+) {
+    if let Err(denied) = grant.require(crate::policy::Intent::Dispatch) {
+        for index in 0..request.lanes.len() {
+            report(Report::Lane(index, Progress::Failed(denied.clone().into())));
+        }
+        return;
+    }
     let commit = match teleport::base_commit(&request.origin, &request.base, cancelled) {
         Ok(commit) => commit,
         Err(error) => {

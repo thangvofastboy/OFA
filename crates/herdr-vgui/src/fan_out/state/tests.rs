@@ -18,6 +18,16 @@ fn origin() -> Origin {
     }
 }
 
+/// The user's permission to dispatch, as the dialog obtains it.
+fn grant() -> crate::policy::Grant {
+    crate::policy::authorize(
+        &crate::policy::Context::default(),
+        &crate::policy::Actor::User,
+        crate::policy::Intent::Dispatch,
+    )
+    .unwrap()
+}
+
 /// A fan-out whose host work is never started: events are fed by hand.
 fn idle() -> FanOut {
     let (sender, events) = mpsc::channel();
@@ -91,7 +101,7 @@ fn launch_needs_the_agent_list_a_prompt_and_a_pick() {
     assert_eq!(fan_out.not_ready("go"), None);
     fan_out.stage = Stage::Compose(Some(Err("no".into())));
     assert!(
-        !fan_out.launch("go", 1, |_| None),
+        !fan_out.launch("go", 1, |_| None, grant()),
         "a failed lookup cannot launch"
     );
     assert!(fan_out.composing());

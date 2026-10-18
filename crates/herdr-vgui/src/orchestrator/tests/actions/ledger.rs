@@ -19,7 +19,7 @@ fn dispatch_send_and_stop_are_recorded_in_the_run_timeline() {
     let mut site = site(dir.path(), "");
     site.ledger = Some(RepoLedger::new(handle.clone(), uuid::Uuid::nil()));
     let cancelled = AtomicBool::new(false);
-    perform(&site, &Action::Dispatch(Box::new(request())), &cancelled).unwrap();
+    act(&site, &Action::Dispatch(Box::new(request())), &cancelled).unwrap();
     let run = Store::open(&site.database)
         .unwrap()
         .runs()
@@ -27,7 +27,7 @@ fn dispatch_send_and_stop_are_recorded_in_the_run_timeline() {
         .remove(0)
         .id;
     let text = "y".repeat(500);
-    perform(
+    act(
         &site,
         &Action::Send {
             run: run.clone(),
@@ -36,7 +36,7 @@ fn dispatch_send_and_stop_are_recorded_in_the_run_timeline() {
         &cancelled,
     )
     .unwrap();
-    perform(&site, &Action::Stop { run: run.clone() }, &cancelled).unwrap();
+    act(&site, &Action::Stop { run: run.clone() }, &cancelled).unwrap();
     assert!(handle.flush());
 
     let entries = timeline(&path, &run);
@@ -70,7 +70,7 @@ fn a_dispatch_that_fails_records_nothing() {
     let handle = LedgerHandle::start(path.clone()).unwrap();
     let mut site = site(dir.path(), "agent start");
     site.ledger = Some(RepoLedger::new(handle.clone(), uuid::Uuid::nil()));
-    perform(
+    act(
         &site,
         &Action::Dispatch(Box::new(request())),
         &AtomicBool::new(false),

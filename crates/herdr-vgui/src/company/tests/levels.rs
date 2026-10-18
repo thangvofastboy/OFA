@@ -160,28 +160,19 @@ fn goals_prefer_the_repository_then_the_company() {
 
 #[test]
 fn budget_states_warn_from_the_soft_budget() {
-    let budgets = model::Budgets {
+    let budgets = Budgets {
         soft_usd: Some(10.),
         hard_usd: Some(20.),
-        ..model::Budgets::default()
+        ..Budgets::default()
     };
-    assert_eq!(budget_state(&budgets, None), budget::BudgetState::Unknown);
-    assert_eq!(
-        budget_state(&budgets, Some(5.)),
-        budget::BudgetState::Within
-    );
-    assert_eq!(
-        budget_state(&budgets, Some(10.)),
-        budget::BudgetState::OverSoft
-    );
-    assert_eq!(
-        budget_state(&budgets, Some(25.)),
-        budget::BudgetState::OverHard
-    );
+    assert_eq!(budget_state(&budgets, None), BudgetState::Unknown);
+    assert_eq!(budget_state(&budgets, Some(5.)), BudgetState::Within);
+    assert_eq!(budget_state(&budgets, Some(10.)), BudgetState::OverSoft);
+    assert_eq!(budget_state(&budgets, Some(25.)), BudgetState::OverHard);
     assert!(budget_state(&budgets, Some(10.)).warns());
     assert_eq!(
-        budget_state(&model::Budgets::default(), Some(99.)),
-        budget::BudgetState::Unknown
+        budget_state(&Budgets::default(), Some(99.)),
+        BudgetState::Unknown
     );
 }
 

@@ -1,6 +1,7 @@
-//! Where a company's spend stands against its budgets. Phase 4 only warns
-//! past the soft budget; enforcing the hard budget is the `policy` phase's.
-use super::model::{Budgets, Company};
+//! Where a company's spend stands against its budgets, and when a budget's
+//! period began. `policy::authorize` enforces the hard budget.
+use super::model::{BudgetPeriod, Budgets};
+use chrono::{DateTime, Datelike, Days, Local, NaiveTime, TimeZone, Utc};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum BudgetState {
@@ -30,15 +31,45 @@ pub(crate) fn state(budgets: &Budgets, spend: Option<f64>) -> BudgetState {
 }
 
 impl BudgetState {
+    /// The word `budget --json` names it by.
+    pub(crate) fn key(self) -> &'static str {
+        match self {
+            Self::Unknown => "unknown",
+            Self::Within => "within",
+            Self::OverSoft => "over_soft",
+            Self::OverHard => "over_hard",
+        }
+    }
+
     /// Whether the soft-budget warning shows.
     pub(crate) fn warns(self) -> bool {
         matches!(self, Self::OverSoft | Self::OverHard)
     }
 }
 
-/// The company's spend in its budget's current period, once per-run cost
-/// tracking can attribute runs to companies. Until then nothing is known,
-/// so no warning shows.
-pub(crate) fn spend(_company: &Company) -> Option<f64> {
-    None
+/// When the budget period holding `now` began: local midnight today, on
+/// this week's Monday, or on the first of this month.
+pub(crate) fn period_start<Tz: TimeZone>(
+    period: BudgetPeriod,
+    now: &DateTime<Tz>,
+) -> DateTime<Utc> {
+    let today = now.date_naive();
+    let day = match period {
+        BudgetPeriod::Day => today,
+        BudgetPeriod::Week => today
+            .checked_sub_days(Days::new(u64::from(today.weekday().num_days_from_monday())))
+            .unwrap_or(today),
+        BudgetPeriod::Month => today.with_day(1).unwrap_or(today),
+    };
+    let midnight = day.and_time(NaiveTime::MIN);
+    // A midnight a clock change skips starts at the first instant after it.
+    now.timezone()
+        .from_local_datetime(&midnight)
+        .earliest()
+        .map_or_else(|| midnight.and_utc(), |at| at.with_timezone(&Utc))
+}
+
+/// [`period_start`] in the machine's time zone, now.
+pub(crate) fn current_period_start(period: BudgetPeriod) -> DateTime<Utc> {
+    period_start(period, &Local::now())
 }

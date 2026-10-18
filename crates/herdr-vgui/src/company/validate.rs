@@ -113,6 +113,30 @@ pub(crate) fn company(company: &Company) -> Result<(), Problem> {
             });
         }
     }
+    let mut routines = HashSet::new();
+    for routine in &company.routines {
+        if !routines.insert(routine.name.as_str()) {
+            return Err(Problem::DuplicateRoutine {
+                routine: routine.name.clone(),
+            });
+        }
+        let template = &routine.template;
+        let unknown = |field: &'static str, value: &str| Problem::UnknownRoutineChoice {
+            routine: routine.name.clone(),
+            field,
+            value: value.to_owned(),
+        };
+        if let Some(member) = &template.member
+            && !members.contains(member.as_str())
+        {
+            return Err(unknown("member", member));
+        }
+        if let Some(model) = &template.model
+            && !crate::orchestrator::valid_model(model)
+        {
+            return Err(unknown("model", model));
+        }
+    }
     if let Some(member) = super::org::cycle(company) {
         return Err(Problem::ReportingCycle {
             member: member.to_owned(),

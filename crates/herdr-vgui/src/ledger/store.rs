@@ -189,6 +189,24 @@ impl Store {
     }
 }
 
+impl Store {
+    /// The metadata of the run most recently dispatched on `branch` of
+    /// `repo`, as a merge of that branch finds its run.
+    pub(crate) fn meta_on_branch(&self, repo: Uuid, branch: &str) -> Result<Option<StoredMeta>> {
+        self.connection
+            .query_row(
+                "SELECT repo_uuid, branch, company, member_id, persona, routine, review_state, \
+                 worktree \
+                 FROM run_meta WHERE repo_uuid = ?1 AND branch = ?2 \
+                 ORDER BY updated_at DESC LIMIT 1",
+                params![repo.hyphenated().to_string(), branch],
+                |row| Ok(meta_from_row(row)),
+            )
+            .optional()?
+            .transpose()
+    }
+}
+
 fn save_meta(
     connection: &Connection,
     repo: Uuid,

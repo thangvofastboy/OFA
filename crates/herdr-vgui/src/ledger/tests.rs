@@ -4,6 +4,7 @@ mod cost;
 mod handle;
 mod migrate;
 mod review;
+mod routine_fires;
 mod store;
 
 fn repo() -> Uuid {

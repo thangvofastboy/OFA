@@ -91,7 +91,7 @@ impl CompaniesPage {
         let theme = &self.theme;
         let budgets = &company.budgets;
         let amount = |value: Option<f64>| value.map(|value| format!("${value:.2}"));
-        let spend = company::spend(company);
+        let spend = company::spend(company, cx);
         let state = company::budget_state(budgets, spend);
         let periods: Vec<(BudgetPeriod, &'static str)> = BudgetPeriod::ALL
             .iter()

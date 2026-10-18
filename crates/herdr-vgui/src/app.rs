@@ -384,6 +384,8 @@ pub(crate) fn run() -> std::process::ExitCode {
                 // Nor do they record into the user's run timelines.
                 crate::ledger::install();
                 crate::cost::install();
+                crate::routines::install(cx);
+                crate::company::Spend::install(cx);
                 crate::window::system_notifications::install(cx);
                 // Nor do they start VS Code.
                 crate::code_server::Launcher::install(cx);

@@ -97,6 +97,7 @@ pub(crate) fn parse_document(slug: &str, document: &DocumentMut) -> Result<Compa
             Some(table) => permissions(table, "permissions")?,
             None => PermissionTable::default(),
         },
+        review_gate: top.flag("review_gate")?.unwrap_or(false),
         slug: slug.to_owned(),
         ..Company::default()
     };
@@ -281,17 +282,48 @@ fn member(table: &dyn TableLike, prefix: String) -> Result<Member, Problem> {
 
 fn routine(table: &dyn TableLike, prefix: String) -> Result<Routine, Problem> {
     let mut fields = Fields::new(table, prefix);
+    let name = fields.required("name")?;
+    let cron = fields.required("cron")?;
+    let cron = crate::routines::Schedule::parse(&cron).map_err(|source| Problem::InvalidCron {
+        routine: name.clone(),
+        source,
+    })?;
+    let unknown = |field: &'static str, value: String| Problem::UnknownRoutineChoice {
+        routine: name.clone(),
+        field,
+        value,
+    };
+    let persona = match fields.text("persona")? {
+        None => None,
+        Some(persona) => Some(
+            crate::personas::find(&persona)
+                .map(|found| found.id)
+                .ok_or_else(|| unknown("persona", persona))?,
+        ),
+    };
+    let kind = match fields.text("kind")? {
+        None => None,
+        Some(kind) => Some(AgentKind::parse(&kind).ok_or_else(|| unknown("agent", kind))?),
+    };
     let routine = Routine {
-        name: fields.required("name")?,
-        cron: fields.required("cron")?,
+        cron,
         enabled: fields.flag("enabled")?.unwrap_or(false),
+        catch_up: fields
+            .choice("catch_up", "skip or once", CatchUp::parse)?
+            .unwrap_or_default(),
         template: DispatchTemplate {
             prompt: fields
                 .text_up_to("prompt", MAX_LONG_TEXT)?
                 .unwrap_or_default(),
+            issue: fields.text("issue")?,
             member: fields.text("member")?,
+            model: fields.text("model")?,
+            host: fields.text("host")?,
             repo: fields.text("repo")?,
+            persona,
+            kind,
         },
+        name,
     };
     fields.finish()?;
     Ok(routine)

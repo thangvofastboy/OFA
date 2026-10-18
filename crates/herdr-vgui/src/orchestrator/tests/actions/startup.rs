@@ -6,7 +6,7 @@ fn busy_new_shell_keeps_its_worktree_and_sends_exactly_one_prompt_when_ready() {
     let site = site(dir.path(), "");
     std::fs::write(dir.path().join("home/busy"), "2\n").unwrap();
     assert_eq!(
-        perform(
+        act(
             &site,
             &Action::Dispatch(Box::new(request())),
             &AtomicBool::new(false),
@@ -45,7 +45,7 @@ fn a_missing_or_replaced_terminal_cannot_receive_a_retried_launch() {
             serde_json::json!({"result": {"pane": pane}}).to_string(),
         )
         .unwrap();
-        let error = perform(
+        let error = act(
             &site,
             &Action::Dispatch(Box::new(request())),
             &AtomicBool::new(false),

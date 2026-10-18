@@ -113,6 +113,22 @@ impl LedgerHandle {
             .spawn(async move { read_timeline(&path, &query) })
     }
 
+    /// A run's metadata and review state on the background executor.
+    pub(crate) fn meta(
+        &self,
+        repo: Uuid,
+        run: String,
+        cx: &gpui::App,
+    ) -> gpui::Task<Result<Option<super::StoredMeta>>> {
+        let path = self.inner.path.clone();
+        cx.background_executor().spawn(async move {
+            match Store::open_read(&path)? {
+                Some(store) => store.meta(Some(repo), &run),
+                None => Ok(None),
+            }
+        })
+    }
+
     /// Sums the samples `filter` selects on the background executor.
     pub(crate) fn cost(
         &self,
@@ -151,6 +167,19 @@ pub(crate) fn read_timeline(path: &Path, query: &Query) -> Result<Vec<Entry>> {
 pub(crate) fn read_cost(path: &Path, filter: &CostFilter) -> Result<CostTotals> {
     match Store::open_read(path)? {
         Some(store) => store.cost_totals(filter),
+        None => Ok(CostTotals::default()),
+    }
+}
+
+/// What runs of the company `slug` spent from `since`; zero when nothing
+/// was recorded yet. Blocks.
+pub(crate) fn read_company_cost(
+    path: &Path,
+    slug: &str,
+    since: chrono::DateTime<chrono::Utc>,
+) -> Result<CostTotals> {
+    match Store::open_read(path)? {
+        Some(store) => store.company_cost(slug, since),
         None => Ok(CostTotals::default()),
     }
 }

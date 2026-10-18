@@ -71,9 +71,10 @@ impl OrchestratorView {
         if text.is_empty() {
             return;
         }
+        let gate = crate::policy::Gate::user(self.policy_context(None, cx));
         if self
             .pr
-            .start(pr_actions::Action::Comment(text), &methods, token)
+            .start(pr_actions::Action::Comment(text), &methods, token, gate)
             .is_ok()
         {
             self.comment.update(cx, |input, cx| input.clear(cx));
@@ -104,9 +105,22 @@ impl OrchestratorView {
             return;
         };
         let methods = pr.merge_methods.clone();
+        // The merged branch's run decides the review gate; the branch merged
+        // into decides whether it is protected.
+        let subject = self
+            .snapshot
+            .repo
+            .as_ref()
+            .map(|info| crate::ledger::Subject::Branch {
+                repo: info.repository.id(),
+                branch: pr.head_ref_name.clone(),
+            });
+        let mut context = self.policy_context(subject, cx);
+        context.branch = Some(pr.base_ref_name.clone());
+        let gate = crate::policy::Gate::user(context);
         let _ = self
             .pr
-            .start(pr_actions::Action::Merge(method), &methods, token);
+            .start(pr_actions::Action::Merge(method), &methods, token, gate);
         cx.notify();
     }
 

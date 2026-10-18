@@ -5,9 +5,9 @@
 //! Each company is `<config dir>/herdr/companies/<slug>.toml`, beside
 //! `config-gpui.toml`, edited with `toml_edit` so comments survive. With no
 //! company configured, or none chosen, the app works for an implicit
-//! "Default" company that changes nothing. Later phases enforce what is
-//! only data here: `policy` the permission levels and budgets, `routines`
-//! and `autopilot` their tables.
+//! "Default" company that changes nothing. `policy` enforces the permission
+//! levels, roles, and budgets; later phases act on `routines` and
+//! `autopilot`.
 
 mod active;
 mod budget;
@@ -18,6 +18,7 @@ mod load;
 mod model;
 mod org;
 mod permissions;
+mod spend;
 mod validate;
 
 #[cfg(test)]
@@ -25,15 +26,24 @@ mod validate;
 mod tests;
 
 pub(crate) use active::{Companies, active, all, read_choice, skipped, state_path, write_choice};
-pub(crate) use budget::{spend, state as budget_state};
-pub(crate) use edit::{BudgetField, Edit, MemberField, RoleFlag, create, delete, edit_file};
+#[cfg(test)]
+pub(crate) use budget::period_start;
+pub(crate) use budget::{BudgetState, current_period_start, state as budget_state};
+pub(crate) use edit::{
+    BudgetField, Edit, MemberField, RoleFlag, RoutineField, create, delete, edit_file,
+};
 pub use error::{Error, Problem, Result};
 pub(crate) use load::{directory, file, load_all, load_file};
+pub(crate) use model::Permissions;
+#[cfg(test)]
+pub(crate) use model::{BranchGlob, Budgets, DispatchTemplate, Role};
 pub(crate) use model::{
-    BudgetPeriod, Company, DEFAULT_SLUG, Member, PushScope, RepoRef, RepoRule, level,
+    BudgetPeriod, CatchUp, Company, DEFAULT_SLUG, Member, PushScope, RepoRef, RepoRule, Routine,
+    level,
 };
 pub(crate) use org::rows;
 pub(crate) use permissions::{Action, PermissionLevel};
+pub(crate) use spend::{Spend, spend};
 pub(crate) use validate::{slug_for, valid_id};
 
 /// `error` and each of its sources, joined for display.

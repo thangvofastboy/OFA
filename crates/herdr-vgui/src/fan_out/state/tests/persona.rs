@@ -84,7 +84,7 @@ fn launched_lanes_carry_their_personas() {
     assert!(fan_out.set_persona(0, Some("test-automation-engineer")));
     // Work is cancelled at once, so the launch thread does nothing real.
     fan_out.work.store(true, Ordering::Release);
-    assert!(fan_out.launch("go", 1, |_| None));
+    assert!(fan_out.launch("go", 1, |_| None, grant()));
     let personas: Vec<_> = fan_out.lanes.iter().map(|lane| lane.lane.persona).collect();
     assert_eq!(personas, [Some("test-automation-engineer"), None]);
     assert_eq!(fan_out.prompt, "go", "the shared prompt stays as written");

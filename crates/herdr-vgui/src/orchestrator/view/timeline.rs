@@ -5,7 +5,10 @@
 use super::{OrchestratorView, look::age};
 use crate::{
     i18n::{tr, trf},
-    ledger::{self, CostFilter, CostTotals, Entry, NewEntry, Query, Subject, TimelineKind, actor},
+    ledger::{
+        self, CostFilter, CostTotals, Entry, NewEntry, Query, ReviewState, Subject, TimelineKind,
+        actor,
+    },
 };
 use gpui::{prelude::*, *};
 use std::time::{Duration, Instant};
@@ -24,9 +27,25 @@ pub(super) struct Timeline {
     entries: Vec<Entry>,
     /// What the run's agents spent, as the cost scanner last recorded it.
     cost: Option<CostTotals>,
+    /// The run's review state, for the review bar; `None` while unknown.
+    pub(super) review: Option<ReviewState>,
     error: Option<String>,
     reading: Option<Task<()>>,
     read_at: Option<Instant>,
+}
+
+impl Timeline {
+    /// Reads the run again at the next tick, after this view recorded in it.
+    pub(super) fn stale(&mut self) {
+        self.read_at = None;
+    }
+
+    /// The run whose entries are loaded, while it is still the one wanted.
+    pub(super) fn current_run(&self) -> Option<&str> {
+        self.loaded
+            .as_deref()
+            .filter(|run| self.wanted.as_deref() == Some(*run))
+    }
 }
 
 impl OrchestratorView {
@@ -63,16 +82,19 @@ impl OrchestratorView {
             },
             cx,
         );
+        let meta = ledger.meta(repo, run.clone(), cx);
         timeline.read_at = Some(Instant::now());
         timeline.reading = Some(cx.spawn(async move |this, cx| {
             let result = reading.await;
             let cost = costing.await;
+            let meta = meta.await;
             this.update(cx, |this, cx| {
                 let timeline = &mut this.timeline;
                 timeline.reading = None;
                 // A cost that cannot be read leaves the chip out; the
                 // timeline's own error says what is wrong with the ledger.
                 timeline.cost = cost.ok().filter(|cost| cost.samples > 0);
+                timeline.review = meta.ok().flatten().map(|meta| meta.review);
                 match result {
                     Ok(entries) => {
                         timeline.entries = entries;

@@ -3,7 +3,7 @@
 //! role, manager, persona, and agent, and the matrix's scope.
 use super::CompaniesPage;
 use crate::{
-    company::{Edit, MemberField},
+    company::{Edit, MemberField, RoutineField},
     config::corners,
 };
 use gpui::{prelude::*, *};
@@ -15,6 +15,8 @@ pub(super) enum Target {
     MemberManager(String),
     MemberPersona(String),
     MemberRole(String),
+    /// A routine's member, persona, or agent, by the routine's name.
+    Routine(String, RoutineField),
     /// Which table the matrix edits: the company's, or a repository's.
     Scope,
 }
@@ -154,6 +156,11 @@ impl CompaniesPage {
             Target::MemberManager(id) => member(id, MemberField::ReportsTo),
             Target::MemberPersona(id) => member(id, MemberField::Persona),
             Target::MemberRole(id) => member(id, MemberField::Role),
+            Target::Routine(name, field) => Edit::Routine {
+                name: name.clone(),
+                field: *field,
+                value: value.clone(),
+            },
         };
         let slug = self.current(cx).slug.clone();
         self.submit(&slug, edit, cx);

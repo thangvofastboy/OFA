@@ -7,6 +7,7 @@
 mod matrix;
 mod people;
 mod picker;
+mod routines;
 
 use super::super::{SettingsWindow, ui};
 use crate::{
@@ -33,10 +34,12 @@ pub(in crate::settings_window) enum Field {
     NewMember,
     NewRepo,
     NewRole,
+    NewRoutine,
     RepoGoal(String),
     RepoProtected(String),
     RoleName(String),
     RoleSpendCap(String),
+    Routine(String, company::RoutineField),
 }
 
 struct Editing {
@@ -517,6 +520,8 @@ fn placeholder(field: &Field) -> &'static str {
         Field::RepoProtected(_) => tr("main, release/*"),
         Field::NewRole => tr("Role name"),
         Field::NewMember => tr("Member name"),
+        Field::NewRoutine => tr("Routine name"),
+        Field::Routine(_, field) => routines::placeholder(*field),
         Field::BudgetAmount(_) | Field::RoleSpendCap(_) => tr("Amount in USD, empty for none"),
         _ => "",
     }
@@ -609,6 +614,8 @@ pub(in crate::settings_window) fn edit_for(
             field: *field,
             amount: amount()?,
         },
+        Field::NewRoutine => routines::new_routine(text, company)?,
+        Field::Routine(name, field) => routines::edit_for(name, *field, text, company)?,
     })
 }
 
@@ -648,6 +655,7 @@ impl Render for CompaniesPage {
             .child(self.render_members(&company, cx))
             .child(self.render_org(&company))
             .child(self.render_budgets(&company, cx))
+            .child(self.render_routines(&company, cx))
             .child(ui::section(theme, tr("Permissions"), None))
             .child(self.render_scope(&company, cx))
             .child(self.render_matrix(&company, true, cx))

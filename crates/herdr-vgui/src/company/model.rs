@@ -23,6 +23,9 @@ pub(crate) struct Company {
     pub(crate) name: String,
     pub(crate) permissions: PermissionTable,
     pub(crate) repos: Vec<RepoRule>,
+    /// Whether a merge needs the run's review Approved first. Off unless
+    /// the file turns it on, so merging works as it did before.
+    pub(crate) review_gate: bool,
     pub(crate) roles: Vec<Role>,
     pub(crate) routines: Vec<Routine>,
     /// The file's stem, which names the company on the command line.
@@ -40,8 +43,8 @@ pub(crate) struct RepoRule {
     pub(crate) protected: Vec<BranchGlob>,
 }
 
-/// A branch pattern: `*` matches any run of characters, `?` one
-/// character. Matching is the `policy` phase's; here it is data.
+/// A branch pattern: `*` matches any run of characters but `/`, `**` any
+/// run at all, `?` one character; [`crate::policy::glob_matches`] matches it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct BranchGlob(pub(crate) String);
 
@@ -151,20 +154,70 @@ impl BudgetPeriod {
     }
 }
 
-/// A scheduled dispatch. Data only until Phase 6 adds the scheduler, which
-/// parses `cron`.
+/// A scheduled dispatch. When `cron` comes due the app offers the dispatch
+/// dialog filled in from `template`; the user still confirms it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Routine {
-    pub(crate) cron: String,
+    pub(crate) catch_up: CatchUp,
+    pub(crate) cron: crate::routines::Schedule,
     pub(crate) enabled: bool,
     pub(crate) name: String,
     pub(crate) template: DispatchTemplate,
 }
 
+/// What a routine does about the times it came due while the app was closed.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum CatchUp {
+    /// Nothing: they are skipped.
+    #[default]
+    Skip,
+    /// It comes due once when the app opens.
+    Once,
+}
+
+impl CatchUp {
+    pub(crate) const ALL: [Self; 2] = [Self::Skip, Self::Once];
+
+    pub(crate) fn key(self) -> &'static str {
+        match self {
+            Self::Skip => "skip",
+            Self::Once => "once",
+        }
+    }
+
+    pub(crate) fn parse(text: &str) -> Option<Self> {
+        Self::ALL
+            .into_iter()
+            .find(|catch_up| catch_up.key() == text)
+    }
+
+    pub(crate) fn label(self) -> &'static str {
+        match self {
+            Self::Skip => trk("Skip missed runs"),
+            Self::Once => trk("Run once on open"),
+        }
+    }
+}
+
+/// What a routine's dispatch dialog starts with. Unset choices come from
+/// `member`, then from the dialog's own defaults.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct DispatchTemplate {
+    /// Another host to start on, by host ID or label.
+    pub(crate) host: Option<String>,
+    /// The item to work on: `#123`, `label:NAME`, or words its title holds.
+    /// Without one, the user picks the item.
+    pub(crate) issue: Option<String>,
+    pub(crate) kind: Option<AgentKind>,
+    /// A member's id, whose agent, model, persona, and host apply.
     pub(crate) member: Option<String>,
+    pub(crate) model: Option<String>,
+    /// A bundled persona's id, checked against [`crate::personas`].
+    pub(crate) persona: Option<&'static str>,
+    /// Instructions appended to the item's prompt.
     pub(crate) prompt: String,
+    /// The repository, by checkout path or remote; the focused workspace's
+    /// when unset.
     pub(crate) repo: Option<String>,
 }
 
@@ -262,6 +315,10 @@ impl Company {
 
     pub(crate) fn member(&self, id: &str) -> Option<&Member> {
         self.agents.iter().find(|member| member.id == id)
+    }
+
+    pub(crate) fn routine(&self, name: &str) -> Option<&Routine> {
+        self.routines.iter().find(|routine| routine.name == name)
     }
 }
 

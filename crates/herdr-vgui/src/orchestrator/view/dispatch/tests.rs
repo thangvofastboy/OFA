@@ -7,6 +7,7 @@ use gpui::{AppContext, TestAppContext};
 use std::sync::Arc;
 
 mod persona;
+mod routine;
 
 #[gpui::test]
 fn destination_inventory_reconciles_selection_and_ignores_other_hosts(cx: &mut TestAppContext) {
@@ -41,6 +42,7 @@ fn destination_inventory_reconciles_selection_and_ignores_other_hosts(cx: &mut T
                 host: Some("remote".into()),
                 problem: None,
                 review: false,
+                routine: None,
             });
             view.select_agent_host(cx);
             assert!(view.dialog.as_ref().unwrap().kind.is_none());

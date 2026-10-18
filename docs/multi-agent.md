@@ -85,6 +85,7 @@ không bị bỏ qua âm thầm. Vai trò và thành viên là mảng bảng:
 ```toml
 name = "Shop"
 goal = "Ship a fast storefront"
+review_gate = true        # merge chỉ khi run đã Approved (mặc định false)
 
 [budgets]
 soft_usd = 50
@@ -114,10 +115,19 @@ persona = "code-reviewer" # id persona đóng gói sẵn
 kind = "claude"
 model = "opus"
 
-[[routines]]              # chỉ là dữ liệu tới giai đoạn 6
+[[routines]]              # giai đoạn 6, xem "Routine theo lịch"
 name = "nightly"
-cron = "0 2 * * *"
+cron = "0 2 * * *"        # phút giờ ngày tháng thứ, giờ địa phương
+enabled = true            # mặc định false
+catch_up = "once"         # skip (mặc định) | once
+repo = "~/src/shop"       # đường dẫn hoặc remote; trống = workspace đang chọn
+issue = "label:ready"     # "#123", "label:TÊN" hoặc từ trong tiêu đề
 prompt = "Triage new issues"
+member = "ada"            # agent, model, persona, host lấy từ thành viên
+persona = "code-reviewer" # các khoá sau ghi đè thành viên
+kind = "claude"
+model = "opus"
+host = "builder"          # ID hoặc nhãn host
 
 [autopilot]               # chỉ là dữ liệu tới giai đoạn 7
 max_concurrent = 2
@@ -180,6 +190,39 @@ ngân sách cứng và trần chi tiêu của vai trò. Mỗi lần từ chối 
 `review verdict approve|changes --run ID`, `task dispatch ITEM --member NAME`,
 `routine`, `autopilot status|stop|start`. Mọi lệnh có `--json` và `--window`.
 `autopilot stop` chạy ngay; `autopilot start` chỉ mở hộp thoại xác nhận.
+
+## Routine theo lịch
+
+`routines/` gồm bộ phân tích cron 5 trường tự viết (`*`, danh sách, khoảng,
+bước, tên `JAN`/`MON`, Chủ nhật là 0 hoặc 7, và `@hourly`, `@daily`,
+`@weekly`, `@monthly`, `@yearly`) và bộ lập lịch là một timer GPUI cấp app.
+Như Vixie cron, khi cả ngày trong tháng lẫn thứ đều bị giới hạn thì ngày khớp
+một trong hai. Giờ là giờ địa phương và an toàn với DST: phút bị nhảy qua khi
+sang giờ mùa hè không chạy, phút lặp lại khi lùi giờ chỉ chạy một lần (lần
+đầu). Việc tìm lần chạy kế tiếp có giới hạn (tám năm).
+
+- Timer ngủ tới routine bật kế tiếp của công ty đang chọn (tối đa một phút,
+  để thấy chỉnh sửa và việc đổi công ty). Khi tới giờ, app ghi `routine_fires`
+  trên background executor, khoá theo phút đã lên lịch trong một giao dịch
+  `IMMEDIATE`, nên một phút không bao giờ chạy hai lần, kể cả sau khi khởi
+  động lại hay khi có hai tiến trình. Không có ledger thì không có routine.
+- Giai đoạn này chưa có autopilot, nên routine tới giờ chỉ hiện một thẻ
+  "Routine X is due" trong cửa sổ chính; nút **Open dispatch** mở orchestrator
+  của kho mã routine chỉ tới, rồi mở hộp thoại dispatch trên issue khớp
+  `issue` với agent, model, persona, chỉ dẫn và host điền sẵn. Không có issue
+  khớp (hoặc routine không đặt `issue`) thì một dải thông báo nhờ bạn chọn
+  mục; hộp thoại của mục đó được điền sẵn. Người dùng luôn xác nhận.
+- Lần chạy bị lỡ khi app đóng được bỏ qua. `catch_up = "once"` cho routine
+  chạy một lần khi mở app, ở phút bị lỡ gần nhất, nếu phút đó sau lần chạy
+  theo lịch cuối cùng đã ghi; routine chưa từng chạy thì không bù.
+- Run đã dispatch từ routine mang tên routine trong `run_meta.routine` và
+  trong payload của mục `dispatched` trên timeline.
+- `routine_fires.outcome` là `due`, `caught_up` hoặc `manual` (Run now trong
+  Cài đặt › Công ty, hay `herdr-vgui routine run NAME`).
+- Cài đặt › Công ty có mục Routine: thêm, sửa, xoá, bật/tắt, lịch được kiểm
+  tra khi lưu và có xem trước lần chạy kế tiếp, cùng nút **Run now**.
+- Dòng lệnh: `routine [list]` đọc tệp công ty và `routine_fires` ngay tại chỗ;
+  `routine run NAME` qua socket điều khiển chỉ mở hộp thoại đã điền sẵn.
 
 ## Chế độ tự chạy 24/7 (autopilot)
 

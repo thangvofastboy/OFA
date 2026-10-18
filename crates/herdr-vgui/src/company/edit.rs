@@ -27,6 +27,11 @@ pub(crate) enum Edit {
         id: String,
         name: String,
     },
+    /// A routine, disabled until switched on.
+    AddRoutine {
+        name: String,
+        cron: String,
+    },
     Budget {
         field: BudgetField,
         amount: Option<f64>,
@@ -51,6 +56,7 @@ pub(crate) enum Edit {
     RemoveMember(String),
     RemoveRepo(String),
     RemoveRole(String),
+    RemoveRoutine(String),
     RepoGoal {
         repo: String,
         goal: Option<String>,
@@ -75,6 +81,16 @@ pub(crate) enum Edit {
     RoleSpendCap {
         id: String,
         cap: Option<f64>,
+    },
+    /// A routine's setting, by the routine's name; `None` removes it.
+    Routine {
+        name: String,
+        field: RoutineField,
+        value: Option<String>,
+    },
+    RoutineEnabled {
+        name: String,
+        enabled: bool,
     },
 }
 
@@ -133,6 +149,39 @@ impl MemberField {
             Self::Persona => "persona",
             Self::ReportsTo => "reports_to",
             Self::Role => "role",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum RoutineField {
+    CatchUp,
+    Cron,
+    Host,
+    Issue,
+    Kind,
+    Member,
+    Model,
+    Name,
+    Persona,
+    Prompt,
+    Repo,
+}
+
+impl RoutineField {
+    pub(crate) fn key(self) -> &'static str {
+        match self {
+            Self::CatchUp => "catch_up",
+            Self::Cron => "cron",
+            Self::Host => "host",
+            Self::Issue => "issue",
+            Self::Kind => "kind",
+            Self::Member => "member",
+            Self::Model => "model",
+            Self::Name => "name",
+            Self::Persona => "persona",
+            Self::Prompt => "prompt",
+            Self::Repo => "repo",
         }
     }
 }
@@ -241,6 +290,24 @@ pub(crate) fn apply(document: &mut DocumentMut, edit: &Edit) -> Result<(), Misfi
                 value.as_deref(),
             );
         }
+        Edit::AddRoutine { name, cron } => {
+            let mut table = Table::new();
+            table.insert("name", value(name.trim()));
+            table.insert("cron", value(cron.trim()));
+            table.insert("enabled", value(false));
+            array(root, "routines")?.push(table);
+        }
+        Edit::RemoveRoutine(name) => {
+            let routines = array(root, "routines")?;
+            let index = position_by(routines, "name", name).ok_or(Misfit)?;
+            routines.remove(index);
+        }
+        Edit::Routine { name, field, value } => {
+            set_text(routine(root, name)?, field.key(), value.as_deref());
+        }
+        Edit::RoutineEnabled { name, enabled } => {
+            routine(root, name)?["enabled"] = value(*enabled);
+        }
         Edit::Budget { field, amount } => {
             set_amount(child_table(root, "budgets")?, field.key(), *amount)
         }
@@ -304,9 +371,21 @@ fn array<'a>(root: &'a mut Table, key: &str) -> Result<&'a mut ArrayOfTables, Mi
 }
 
 fn position(array: &ArrayOfTables, id: &str) -> Option<usize> {
+    position_by(array, "id", id)
+}
+
+/// The first table whose `key` holds `wanted`.
+fn position_by(array: &ArrayOfTables, key: &str, wanted: &str) -> Option<usize> {
     array
         .iter()
-        .position(|table| table.get("id").and_then(Item::as_str) == Some(id))
+        .position(|table| table.get(key).and_then(Item::as_str) == Some(wanted))
+}
+
+/// The routine named `name`.
+fn routine<'a>(root: &'a mut Table, name: &str) -> Result<&'a mut Table, Misfit> {
+    let routines = array(root, "routines")?;
+    let index = position_by(routines, "name", name).ok_or(Misfit)?;
+    routines.get_mut(index).ok_or(Misfit)
 }
 
 fn entry<'a>(array: &'a mut ArrayOfTables, id: &str) -> Result<&'a mut Table, Misfit> {

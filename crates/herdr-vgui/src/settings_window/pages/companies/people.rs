@@ -17,7 +17,7 @@ const ROLE_FLAGS: [(RoleFlag, &str); 3] = [
 
 impl CompaniesPage {
     /// A button that asks for a new entry's name, or its field when asked.
-    fn add_row(
+    pub(super) fn add_row(
         &self,
         id: &'static str,
         title: &'static str,
@@ -46,7 +46,12 @@ impl CompaniesPage {
         )
     }
 
-    fn remove_button(&self, id: String, edit: Edit, cx: &mut Context<Self>) -> Stateful<Div> {
+    pub(super) fn remove_button(
+        &self,
+        id: String,
+        edit: Edit,
+        cx: &mut Context<Self>,
+    ) -> Stateful<Div> {
         let slug = self.current(cx).slug.clone();
         ui::button(&self.theme, id, tr("Remove"), true).on_click(cx.listener(
             move |this, _, _, cx| {

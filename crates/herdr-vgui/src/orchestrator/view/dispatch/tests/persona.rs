@@ -51,6 +51,7 @@ fn the_dialog_picks_a_persona_and_switches_context_off(cx: &mut TestAppContext) 
                 host: None,
                 problem: None,
                 review: false,
+                routine: None,
             });
             cx.notify();
         })

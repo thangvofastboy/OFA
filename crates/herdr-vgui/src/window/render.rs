@@ -31,6 +31,7 @@ impl HerdrWindow {
         }
         let mut cards = self.config_diagnostic_cards(cx);
         cards.extend(self.announcement_card(cx));
+        cards.extend(self.routine_card(cx));
         if cards.is_empty() {
             return None;
         }

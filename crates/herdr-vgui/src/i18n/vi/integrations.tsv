@@ -259,3 +259,9 @@ Deterministic, isolated tests that cover failure paths	Kiểm thử tất địn
 # Cost tracking
 {} est. · {} tokens	{} ước tính · {} token
 Spend (est., this machine): {} today · {} this month	Chi phí (ước tính, máy này): {} hôm nay · {} tháng này
+# Review gate
+Mark ready for review	Sẵn sàng để duyệt
+Approve	Duyệt
+Request changes	Yêu cầu sửa
+Running	Đang chạy
+Needs review	Cần duyệt

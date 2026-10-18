@@ -8,6 +8,7 @@
 //! pointed at that checkout; the user confirms them there.
 mod flows;
 mod notes;
+mod routine;
 #[cfg(test)]
 mod tests;
 
@@ -36,6 +37,9 @@ pub(super) fn serve(call: Call<WorkOp>, incoming: socket::Incoming, _: &mut Watc
         }),
         WorkOp::FanOut(request) => in_free_window(&caller, cx, |view, window, cx| {
             flows::fan_out(view, &caller, request, window, cx)
+        }),
+        WorkOp::Routine { name, company } => in_free_window(&caller, cx, |view, window, cx| {
+            routine::open(view, &caller, &name, company.as_deref(), window, cx)
         }),
     };
     incoming.respond(response);

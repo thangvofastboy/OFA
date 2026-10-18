@@ -33,6 +33,36 @@ impl HerdrWindow {
         changed
     }
 
+    /// The user's check for an action on the followed pull request: the
+    /// active company, the repository by its main checkout and GitHub
+    /// remote, the branch it merges into, and its run's timeline.
+    fn pr_gate(&self, cx: &App) -> crate::policy::Gate {
+        let company = crate::company::active(cx);
+        let input = self.git_input();
+        let common = input.as_ref().and_then(|input| input.repo_key.clone());
+        let pr = self.git_open_pull_request();
+        let subject = common.as_deref().zip(pr.as_ref()).and_then(|(common, pr)| {
+            Some(crate::ledger::Subject::Branch {
+                repo: crate::ledger::repository_id(&crate::usage::Host::Local, common)?,
+                branch: pr.head_ref_name.clone(),
+            })
+        });
+        let context = crate::policy::Context {
+            branch: pr.as_ref().map(|pr| pr.base_ref_name.clone()),
+            home: crate::config::home().ok(),
+            repo_path: common.as_deref().map(crate::policy::main_checkout),
+            repo_remote: self
+                .pr_actions
+                .target()
+                .map(|target| format!("github.com/{}/{}", target.owner, target.repo)),
+            spend: crate::company::spend(&company, cx),
+            company,
+            subject,
+            ..crate::policy::Context::default()
+        };
+        crate::policy::Gate::user(context)
+    }
+
     /// The token that reads the followed pull request's repository.
     pub(crate) fn pr_token(&self) -> Option<std::sync::Arc<secrecy::SecretString>> {
         let tokens = self.pr_tokens()?;
@@ -89,7 +119,11 @@ impl HerdrWindow {
         let result = self
             .pr_token()
             .ok_or(crate::Error::GitHubAuthentication)
-            .and_then(|token| self.pr_actions.start(Action::Comment(body), &[], token));
+            .and_then(|token| {
+                let gate = self.pr_gate(cx);
+                self.pr_actions
+                    .start(Action::Comment(body), &[], token, gate)
+            });
         match result {
             Ok(()) => {
                 self.menu.error = None;
@@ -116,8 +150,9 @@ impl HerdrWindow {
                 .map(|pr| pr.merge_methods.clone())
                 .unwrap_or_default();
             let token = self.pr_token().ok_or(crate::Error::GitHubAuthentication)?;
+            let gate = self.pr_gate(cx);
             self.pr_actions
-                .start(Action::Merge(method), &allowed, token)
+                .start(Action::Merge(method), &allowed, token, gate)
         })();
         match result {
             Ok(()) => {

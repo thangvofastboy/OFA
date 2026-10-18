@@ -39,7 +39,7 @@ fn dispatch_from_a_linked_worktree_uses_the_open_parent() {
         snapshot(&[("w1", true), ("w2", false)]),
     )
     .unwrap();
-    perform(
+    act(
         &site,
         &Action::Dispatch(Box::new(request())),
         &AtomicBool::new(false),
@@ -57,7 +57,7 @@ fn dispatch_without_an_open_parent_opens_the_main_checkout() {
     let dir = tempfile::tempdir().unwrap();
     let site = site(dir.path(), "");
     std::fs::write(dir.path().join("home/snapshot"), snapshot(&[("w1", true)])).unwrap();
-    perform(
+    act(
         &site,
         &Action::Dispatch(Box::new(request())),
         &AtomicBool::new(false),

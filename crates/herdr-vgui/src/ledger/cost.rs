@@ -240,6 +240,20 @@ impl Store {
             .query_row(&sql, filter_params(filter), |row| totals(row, 0))?)
     }
 
+    /// The samples of runs dispatched for the company `slug`, from `since`.
+    pub(crate) fn company_cost(&self, slug: &str, since: DateTime<Utc>) -> Result<CostTotals> {
+        let sql = format!(
+            "SELECT {SUMS} FROM cost_samples c JOIN run_meta m \
+             ON m.repo_uuid = c.repo_uuid AND m.run_id = c.run_id \
+             WHERE m.company = ?1 AND c.at >= ?2"
+        );
+        Ok(self
+            .connection
+            .query_row(&sql, params![slug, since.timestamp_millis()], |row| {
+                totals(row, 0)
+            })?)
+    }
+
     /// Sums per model, most expensive first, at most `limit`.
     pub(crate) fn cost_by_model(
         &self,

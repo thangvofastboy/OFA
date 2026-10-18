@@ -1,5 +1,5 @@
 //! herdr-vgui's own ledger: per-run timelines, review states, token costs,
-//! and (in later phases) routines and autopilot state, in
+//! routine fires, and (in a later phase) autopilot state, in
 //! `<state dir>/ledger.sqlite3`.
 //!
 //! It is deliberately separate from the shared per-repository database the
@@ -17,6 +17,7 @@ mod error;
 mod handle;
 mod migrate;
 mod review;
+mod routines;
 mod store;
 mod timeline;
 
@@ -28,15 +29,14 @@ pub(crate) use cost::{
     CostFilter, CostSample, CostTotals, Cursor, ModelCost, RunCost, Tokens, Worktree,
 };
 pub use error::{Error, Result};
-pub(crate) use handle::LedgerHandle;
 #[cfg(test)]
 pub(crate) use handle::read_timeline;
+pub(crate) use handle::{LedgerHandle, read_company_cost};
 #[cfg(test)]
 pub(crate) use migrate::SCHEMA_VERSION;
-#[cfg(test)]
-pub(crate) use review::ReviewEvent;
-pub(crate) use review::ReviewState;
-pub(crate) use store::Store;
+pub(crate) use review::{ReviewEvent, ReviewState, transition};
+pub(crate) use routines::{FireOutcome, LastFire};
+pub(crate) use store::{Store, StoredMeta};
 pub(crate) use timeline::{
     Entry, MAX_ROWS, MAX_RUN_CHARS, NewEntry, Query, RunMeta, Subject, TimelineKind, actor, excerpt,
 };

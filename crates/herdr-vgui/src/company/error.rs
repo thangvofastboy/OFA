@@ -56,8 +56,16 @@ pub enum Problem {
     DuplicateRepo { repo: String },
     #[error("Role {role:?} is listed more than once")]
     DuplicateRole { role: String },
+    #[error("Routine {routine:?} is listed more than once")]
+    DuplicateRoutine { routine: String },
     #[error("{field} is empty")]
     Empty { field: String },
+    #[error("Routine {routine:?} has an invalid schedule")]
+    InvalidCron {
+        routine: String,
+        #[source]
+        source: crate::routines::CronError,
+    },
     #[error("{id:?} is not a valid identifier: use lowercase letters, digits, and dashes")]
     InvalidId { id: String },
     #[error("Member {member:?} names model {model:?}, which is not a model name an agent accepts")]
@@ -87,6 +95,12 @@ pub enum Problem {
     UnknownPersona { member: String, persona: String },
     #[error("Member {member:?} has role {role:?}, which is not defined")]
     UnknownRole { member: String, role: String },
+    #[error("Routine {routine:?} names {field} {value:?}, which does not exist")]
+    UnknownRoutineChoice {
+        routine: String,
+        field: &'static str,
+        value: String,
+    },
     #[error("{field} is {value:?}, expected one of {expected}")]
     UnknownValue {
         field: String,

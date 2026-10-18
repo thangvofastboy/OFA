@@ -8,7 +8,10 @@
 //! comment is a duplicate and a repeated merge is a different decision. A
 //! merge names the head commit the user saw, so GitHub refuses it if the
 //! branch moved since. Remote text is cleaned and bounded before display.
+//! Every comment and merge first passes `policy` on the worker, which may
+//! read the run's review state from the ledger there.
 use crate::i18n::{tr, trf};
+use crate::policy::{Gate, Grant, Intent};
 use crate::{
     Error,
     pull_request::{MergeMethod, PullRequest, State, clean},
@@ -149,6 +152,14 @@ pub(crate) enum Action {
 }
 
 impl Action {
+    /// What the policy is asked to allow.
+    pub(crate) fn intent(&self) -> Intent {
+        match self {
+            Self::Comment(_) => Intent::Comment,
+            Self::Merge(_) => Intent::Merge,
+        }
+    }
+
     pub fn running_label(&self) -> &'static str {
         match self {
             Self::Comment(_) => tr("Posting comment..."),
@@ -234,7 +245,8 @@ pub(crate) struct Comment {
 
 enum Job {
     Conversation,
-    Run(Action),
+    /// An action, with the check it must pass first.
+    Run(Action, Box<Gate>),
 }
 
 enum Completion {
@@ -366,12 +378,14 @@ impl Actions {
     }
 
     /// Queue an explicit comment or merge. Validation happens here, so a
-    /// refused request never reaches the worker.
+    /// refused request never reaches the worker; `gate` is checked there,
+    /// before anything is sent.
     pub fn start(
         &mut self,
         action: Action,
         allowed: &[MergeMethod],
         token: Arc<SecretString>,
+        gate: Gate,
     ) -> crate::Result<()> {
         if self.running.is_some() {
             return Err(Error::PrActionBusy);
@@ -402,7 +416,7 @@ impl Actions {
         self.error = None;
         self.outcome = None;
         self.running = Some(action.clone());
-        self.waiting = Some((target, Job::Run(action), token));
+        self.waiting = Some((target, Job::Run(action, Box::new(gate)), token));
         Ok(())
     }
 
@@ -507,11 +521,21 @@ fn spawn(current: Arc<AtomicU64>) -> crate::Result<Worker> {
                     Job::Conversation => {
                         Completion::Conversation(conversation(&target, &token, cancelled))
                     }
-                    Job::Run(action) => {
-                        Completion::Action(perform(&target, action, |context, query, variables| {
-                            crate::github::mutation(context, &token, query, variables, API_TIMEOUT)
-                        }))
-                    }
+                    Job::Run(action, gate) => Completion::Action(
+                        gate.check(action.intent())
+                            .map_err(Error::from)
+                            .and_then(|grant| {
+                                perform(&target, &grant, action, |context, query, variables| {
+                                    crate::github::mutation(
+                                        context,
+                                        &token,
+                                        query,
+                                        variables,
+                                        API_TIMEOUT,
+                                    )
+                                })
+                            }),
+                    ),
                 };
                 if outgoing.send((generation, target, completion)).is_err() {
                     break;
@@ -539,13 +563,16 @@ fn conversation(
     parse_conversation(&response, target)
 }
 
-/// Run one mutation through `send`, exactly once. The transport is injected
-/// so tests can prove what is sent and that a failure is not retried.
+/// Run one mutation through `send`, exactly once, as `grant` allows. The
+/// transport is injected so tests can prove what is sent and that a failure
+/// is not retried.
 pub(super) fn perform(
     target: &Target,
+    grant: &Grant,
     action: Action,
     mut send: impl FnMut(&'static str, &str, Value) -> crate::Result<Value>,
 ) -> crate::Result<Outcome> {
+    grant.require(action.intent())?;
     match action {
         Action::Comment(body) => {
             let response = send(

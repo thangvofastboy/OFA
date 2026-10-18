@@ -23,7 +23,7 @@ fn remove_goes_through_herdr_while_the_workspace_lives() {
     let dir = tempfile::tempdir().unwrap();
     let site = site(dir.path(), "");
     let cancelled = AtomicBool::new(false);
-    perform(&site, &Action::Dispatch(Box::new(request())), &cancelled).unwrap();
+    act(&site, &Action::Dispatch(Box::new(request())), &cancelled).unwrap();
     let id = Store::open(&site.database)
         .unwrap()
         .runs()
@@ -31,7 +31,7 @@ fn remove_goes_through_herdr_while_the_workspace_lives() {
         .remove(0)
         .id;
 
-    perform(&site, &Action::Remove { run: id }, &cancelled).unwrap();
+    act(&site, &Action::Remove { run: id }, &cancelled).unwrap();
 
     let calls = calls(dir.path());
     assert_eq!(
@@ -52,7 +52,7 @@ fn remove_falls_back_to_git_once_the_workspace_is_gone() {
     let dir = tempfile::tempdir().unwrap();
     let site = site(dir.path(), "");
     let cancelled = AtomicBool::new(false);
-    perform(&site, &Action::Dispatch(Box::new(request())), &cancelled).unwrap();
+    act(&site, &Action::Dispatch(Box::new(request())), &cancelled).unwrap();
     // The checkout dispatch recorded does not exist; point the run at a real
     // linked worktree of the test repository.
     let checkout = dir.path().join("wt");
@@ -75,7 +75,7 @@ fn remove_falls_back_to_git_once_the_workspace_is_gone() {
     let id = run_pointing_at(&site, Some(checkout.clone()));
     workspace_gone(dir.path());
 
-    perform(&site, &Action::Remove { run: id }, &cancelled).unwrap();
+    act(&site, &Action::Remove { run: id }, &cancelled).unwrap();
 
     let calls = calls(dir.path());
     assert_eq!(calls.last().unwrap(), "api snapshot");
@@ -106,11 +106,11 @@ fn remove_without_a_recorded_checkout_only_forgets_the_run() {
     let dir = tempfile::tempdir().unwrap();
     let site = site(dir.path(), "");
     let cancelled = AtomicBool::new(false);
-    perform(&site, &Action::Dispatch(Box::new(request())), &cancelled).unwrap();
+    act(&site, &Action::Dispatch(Box::new(request())), &cancelled).unwrap();
     let id = run_pointing_at(&site, None);
     workspace_gone(dir.path());
 
-    perform(&site, &Action::Remove { run: id }, &cancelled).unwrap();
+    act(&site, &Action::Remove { run: id }, &cancelled).unwrap();
 
     let calls = calls(dir.path());
     assert_eq!(calls.last().unwrap(), "api snapshot");
@@ -128,11 +128,11 @@ fn remove_when_the_checkout_is_already_gone_only_forgets_the_run() {
     let dir = tempfile::tempdir().unwrap();
     let site = site(dir.path(), "");
     let cancelled = AtomicBool::new(false);
-    perform(&site, &Action::Dispatch(Box::new(request())), &cancelled).unwrap();
+    act(&site, &Action::Dispatch(Box::new(request())), &cancelled).unwrap();
     let id = run_pointing_at(&site, Some(dir.path().join("missing")));
     workspace_gone(dir.path());
 
-    perform(&site, &Action::Remove { run: id }, &cancelled).unwrap();
+    act(&site, &Action::Remove { run: id }, &cancelled).unwrap();
 
     assert!(
         Store::open(&site.database)
@@ -148,14 +148,14 @@ fn remove_reports_a_checkout_git_cannot_remove() {
     let dir = tempfile::tempdir().unwrap();
     let site = site(dir.path(), "");
     let cancelled = AtomicBool::new(false);
-    perform(&site, &Action::Dispatch(Box::new(request())), &cancelled).unwrap();
+    act(&site, &Action::Dispatch(Box::new(request())), &cancelled).unwrap();
     // A directory git does not know, so the fallback fails instead of
     // silently forgetting a checkout that is still there.
     std::fs::create_dir_all(dir.path().join("leftover")).unwrap();
     let id = run_pointing_at(&site, Some(dir.path().join("leftover")));
     workspace_gone(dir.path());
 
-    let error = perform(&site, &Action::Remove { run: id }, &cancelled).unwrap_err();
+    let error = act(&site, &Action::Remove { run: id }, &cancelled).unwrap_err();
     assert!(matches!(
         error,
         Error::Script {

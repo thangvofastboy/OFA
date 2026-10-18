@@ -436,7 +436,9 @@ impl OrchestratorView {
             column = column.child(self.run_card(runs, *row, position == 0, cx));
         }
         if !item_runs.is_empty() {
-            column = column.child(self.render_timeline());
+            column = column
+                .children(self.render_review_bar(cx))
+                .child(self.render_timeline());
         }
         column
             .child(

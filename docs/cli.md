@@ -86,6 +86,8 @@ Every command accepts:
 | `timeline RUN [--repo PATH] [--after SEQ] [--limit N]` | What herdr-vgui recorded for an agent run: dispatch, prompts, checkpoints, review notes, merge, stop. The newest entries, or those after SEQ; `next` in `--json` continues. Exits 4 when there are none (no app needed) |
 | `cost [--run ID] [--repo PATH] [--since YYYY-MM-DD]` | Estimated agent spend on this machine from Claude Code and Codex transcripts: the total, each model, and each run (matched by its worktree; the rest unattributed, per repository). List-price estimates; override prices in `pricing.toml` beside `config-gpui.toml`. Exits 4 when nothing was recorded (no app needed) |
 | `review` | The review of your workspace's uncommitted changes |
+| `review verdict approve\|changes\|ready --run ID [--repo PATH] [--note TEXT]` | Record a verdict on a run in herdr-vgui's ledger, moving its review state (`ready` hands it to review). From a Herdr pane in a run's worktree you act as that run's company member, whose role needs `review`; a run's own agent may only mark it ready. The company's policy decides, and a refusal is recorded in the run's timeline and exits 1 (no app needed) |
+| `budget [status]` | The chosen company's estimated spend in its budget period against its soft and hard budgets; past the hard budget agents may not start new work. Exits 4 when the company sets no budget (no app needed) |
 
 ### Worktrees and agents
 
@@ -106,6 +108,8 @@ Every command accepts:
 | `company [list]`, `company show [SLUG]` | The company profiles in `companies/` beside `config-gpui.toml`, which one agents work for, and one's repositories, goal, roles, members, budgets, and permission levels (no app needed) |
 | `company use SLUG` | Work for SLUG, or `default` for the implicit company; a running app follows within seconds (no app needed) |
 | `org [list] [--company SLUG]` | The chosen company's organization chart, each member under its manager (no app needed) |
+| `routine [list] [--company SLUG]` | The chosen company's scheduled routines: schedule, on or off, next run, and when each last came due (no app needed; exits 4 with none) |
+| `routine run NAME [--company SLUG]` | Open the routine's dispatch dialog, filled in, in its repository's workspace (else yours); you confirm the dispatch there |
 
 ### Hosts
 
@@ -180,7 +184,8 @@ herdr-vgui wait window            # also waits for the app to start
 
 Commands never bypass a confirmation. Restoring a checkpoint, teleporting a
 worktree, fanning out a prompt, running a worktree script the app has not
-seen, and adding a cloud machine open the app's own dialog (archiving a
+seen, running a routine, and adding a cloud machine open the app's own
+dialog (archiving a
 worktree has no command at all), already pointed
 at your checkout, and the user confirms there. Nothing here installs,
 starts, stops, or upgrades Herdr, and `update` never installs the app.

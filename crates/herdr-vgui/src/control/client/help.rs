@@ -77,7 +77,10 @@ fn family(name: &str) -> &'static str {
             "herdr-vgui cost [--run ID] [--repo PATH] [--since YYYY-MM-DD]\n    Estimated spend of the agents on this machine, from the Claude Code and\n    Codex transcripts herdr-vgui scanned into its ledger: the total, each\n    model, and each run (dispatched runs are matched by their worktree;\n    the rest are unattributed, per repository). --run keeps one run,\n    --repo the runs of PATH's repository, --since the days from that\n    local date. List-price estimates, not invoices; override prices in\n    pricing.toml beside config-gpui.toml. Runs here; herdr-vgui need not\n    run. Exits 4 when nothing was recorded."
         }
         "review" => {
-            "herdr-vgui review [open]\n    Open the review of the caller's workspace's uncommitted changes."
+            "herdr-vgui review [open]\n    Open the review of the caller's workspace's uncommitted changes.\nherdr-vgui review verdict approve|changes|ready --run ID [--repo PATH] [--note TEXT]\n    Record a verdict on the run with ID RUN in herdr-vgui's ledger: ready\n    hands its work to review, approve or changes judge it. From a Herdr\n    pane in a run's worktree you act as that run's member and need a role\n    with review; a run's own agent may only mark it ready. The company's\n    policy decides; a refusal is recorded in the run's timeline and exits 1,\n    as does a verdict the run's review state cannot take. --repo keeps only\n    the run in PATH's repository. Runs here; herdr-vgui need not run."
+        }
+        "budget" => {
+            "herdr-vgui budget [status]\n    The chosen company's estimated spend in its budget period (day, week,\n    or month, from local midnight), against its soft and hard budgets.\n    Past the hard budget agents may not start new work. Runs here;\n    herdr-vgui need not run. Exits 4 when the company sets no budget."
         }
         "notes" => {
             "herdr-vgui notes [list]\n    Every worktree note, most recently edited first.\nherdr-vgui notes get|clear\nherdr-vgui notes set TEXT...\n    The note on the caller's checkout (its repository and branch), or the\n    focused workspace's outside a Herdr pane. Notes are one line of at most\n    500 characters. `list` and `get` exit 4 when there is none."
@@ -105,6 +108,9 @@ fn family(name: &str) -> &'static str {
         }
         "org" => {
             "herdr-vgui org [list] [--company SLUG]\n    The organization chart of the chosen company, or of SLUG: each member\n    under the one it reports to, with its role, persona, and agent. Runs\n    here; herdr-vgui need not run. Exits 4 when the company has no members."
+        }
+        "routine" => {
+            "herdr-vgui routine [list] [--company SLUG]\n    The scheduled routines of the chosen company, or of SLUG: schedule\n    (minute hour day-of-month month day-of-week, local time), whether it\n    is on, when it runs next, and when it last came due. Runs here;\n    herdr-vgui need not run. Exits 4 when the company has no routines.\nherdr-vgui routine run NAME [--company SLUG]\n    Open the routine's dispatch dialog in herdr-vgui, filled in from the\n    routine, in the workspace of its repository (else the caller's). The\n    user confirms the dispatch there; nothing starts on its own."
         }
         "pr" => {
             "herdr-vgui pr [status]|checks\n    The pull request of the caller's workspace's branch, as herdr-vgui last\n    looked it up (selected host only; sign in to GitHub first). Exits 4\n    when there is none.\nherdr-vgui pr comments\n    Its review comments (the workspace must be the focused one).\nherdr-vgui pr open\n    Open it in a browser tab."

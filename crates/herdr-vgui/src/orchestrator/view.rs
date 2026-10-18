@@ -9,6 +9,7 @@
 mod conversation;
 mod detail;
 mod dispatch;
+mod gate;
 mod hosts;
 mod inbox;
 mod list;
@@ -188,6 +189,8 @@ pub(crate) struct OrchestratorView {
     detached: bool,
     /// The open run's timeline, from herdr-vgui's ledger.
     timeline: timeline::Timeline,
+    /// A scheduled routine waiting for its dispatch dialog.
+    routine: Option<dispatch::Waiting>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -267,6 +270,7 @@ impl OrchestratorView {
             hosts: Arc::default(),
             detached: false,
             timeline: timeline::Timeline::default(),
+            routine: None,
             _subscriptions: vec![subscription],
         }
     }
@@ -379,8 +383,8 @@ impl OrchestratorView {
     }
 
     /// Starts a dispatch the window set up for another host.
-    pub(crate) fn dispatch_elsewhere(&mut self, request: super::DispatchRequest) {
-        self.act(super::Action::Dispatch(Box::new(request)));
+    pub(crate) fn dispatch_elsewhere(&mut self, request: super::DispatchRequest, cx: &App) {
+        self.act(super::Action::Dispatch(Box::new(request)), cx);
     }
 
     pub(crate) fn set_look(&mut self, look: Look, cx: &mut Context<Self>) {
@@ -834,6 +838,7 @@ impl Render for OrchestratorView {
                 }),
             )
             .children(notice)
+            .children(self.render_routine_banner(cx))
             .child(body)
             .children(merge_menu)
             .children(overlay)

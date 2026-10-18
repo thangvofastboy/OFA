@@ -130,7 +130,7 @@ impl HerdrWindow {
 
     /// `footer` spans the card under its text, for a control the lines cannot
     /// carry.
-    fn render_diagnostic_card(
+    pub(crate) fn render_diagnostic_card(
         &self,
         selector: &'static str,
         label: String,

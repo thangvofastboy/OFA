@@ -96,8 +96,8 @@ pub(crate) struct Request {
 enum Command {
     /// Sync every source now, reading GitHub as `token`.
     Refresh(Option<Tokens>),
-    /// Do what the user asked, on a thread of its own.
-    Act(Action),
+    /// Do what the user asked, as the policy allowed, on a thread of its own.
+    Act(crate::policy::Grant, Action),
     /// An action finished: read the database again, and sync when it changed
     /// a source.
     Acted { resync: bool },
@@ -219,8 +219,8 @@ impl Service {
 
     /// Asks for `action`. A full queue means the worker is behind; the user
     /// is told, and nothing is queued silently.
-    pub(crate) fn act(&self, action: Action) -> bool {
-        self.commands.try_send(Command::Act(action)).is_ok()
+    pub(crate) fn act(&self, grant: crate::policy::Grant, action: Action) -> bool {
+        self.commands.try_send(Command::Act(grant, action)).is_ok()
     }
 
     /// Asks for pull request `number`'s status; a full queue drops it.
@@ -306,7 +306,7 @@ impl Worker {
                     self.sync(token.as_ref());
                     next_sync = Instant::now() + sync;
                 }
-                Ok(Command::Act(action)) => self.act(action),
+                Ok(Command::Act(grant, action)) => self.act(grant, action),
                 Ok(Command::LoadPullRequest(number)) => self.load_pull_request(number),
                 Ok(Command::LoadAgents { endpoint, target }) => {
                     self.snapshot.installed_endpoint = endpoint;
@@ -342,7 +342,7 @@ impl Worker {
     }
 
     /// Starts `action` on a thread of its own, at most [`MAX_ACTIONS`] at once.
-    fn act(&mut self, action: Action) {
+    fn act(&mut self, grant: crate::policy::Grant, action: Action) {
         let Some(site) = self.site.clone() else {
             self.notice(Err(Arc::new(Error::NotARepository)));
             return;
@@ -370,7 +370,8 @@ impl Worker {
             self.actions.clone(),
         );
         let spawned = spawn_action(move |cancelled| {
-            let outcome = super::actions::perform(&site, &action, cancelled).map_err(Arc::new);
+            let outcome =
+                super::actions::perform(&site, &grant, &action, cancelled).map_err(Arc::new);
             push(&notices, Notice { outcome });
             actions.fetch_sub(1, Ordering::SeqCst);
             let _ = commands.try_send(Command::Acted { resync });

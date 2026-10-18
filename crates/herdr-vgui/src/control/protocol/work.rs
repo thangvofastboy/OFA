@@ -26,6 +26,13 @@ pub(crate) enum WorkOp {
     Teleport { host: String },
     /// Open the fan-out dialog with this prompt and these agents.
     FanOut(FanOutRequest),
+    /// Open a routine's filled-in dispatch dialog: of the company named, else
+    /// the active one. The user confirms it there.
+    Routine {
+        name: String,
+        #[serde(default)]
+        company: Option<String>,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

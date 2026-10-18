@@ -1,6 +1,6 @@
 ---
 name: herdr-vgui-browser
-description: "Open a browser tab in herdr-vgui to show the user a web page or an HTML file you wrote, beside the terminal you run in, and get back the notes and picks the user sends. Use whenever the user asks to open, start, or show a browser tab, a page, a preview, or a mockup, or asks you to explain, demo, or visualize how something works, or to mock up UI variants to choose from, while you run inside Herdr (HERDR_ENV=1 is set in your environment); prefer it there over other browser skills, over opening Safari or another system browser, and over long text explanations of a flow. Also use it, inside Herdr, for anything herdr-vgui itself shows or keeps rather than the herdr daemon: show a file at a line, open a review of your changes, keep a note on a worktree, take or diff a checkpoint, check your branch's pull request and CI, forward or open a port, list or focus the app's windows and tabs, wait for a tab to close or the user's notes to arrive, change a herdr-vgui setting, theme, or font, or keep the machine awake."
+description: "Open a browser tab in herdr-vgui to show the user a web page or an HTML file you wrote, beside the terminal you run in, and get back the notes and picks the user sends. Use whenever the user asks to open, start, or show a browser tab, a page, a preview, or a mockup, or asks you to explain, demo, or visualize how something works, or to mock up UI variants to choose from, while you run inside Herdr (HERDR_ENV=1 is set in your environment); prefer it there over other browser skills, over opening Safari or another system browser, and over long text explanations of a flow. Also use it, inside Herdr, for anything herdr-vgui itself shows or keeps rather than the herdr daemon: show a file at a line, open a review of your changes, approve a run or ask for changes as its reviewer, keep a note on a worktree, take or diff a checkpoint, check your branch's pull request and CI, forward or open a port, list or focus the app's windows and tabs, wait for a tab to close or the user's notes to arrive, change a herdr-vgui setting, theme, or font, or keep the machine awake."
 ---
 <!-- herdr-vgui-managed-skill v1: herdr-vgui keeps this file up to date. Edit a copy under another name to keep your changes. -->
 
@@ -207,6 +207,8 @@ for what only herdr-vgui shows or keeps.
 | --- | --- |
 | Show a file at a line, read-only | `herdr-vgui code open src/main.rs:42` |
 | Open the review of your uncommitted changes | `herdr-vgui review` |
+| Approve a run you reviewed, ask for changes, or hand your own run to review | `herdr-vgui review verdict approve --run ID --note "LGTM"`, `herdr-vgui review verdict ready --run ID` |
+| Check the company's spend before starting more work | `herdr-vgui budget` |
 | Get notes the user sent this pane (pages, reviews, terminals) | `herdr-vgui feedback --wait 600` |
 | Keep a note on this worktree (repository and branch) | `herdr-vgui notes set waiting on CI` |
 | Save the working tree before a risky change, and compare later | `herdr-vgui checkpoint create before refactor`, `herdr-vgui checkpoint diff ID` |

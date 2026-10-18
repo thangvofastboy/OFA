@@ -624,6 +624,8 @@ pub enum Error {
         #[source]
         source: Box<Error>,
     },
+    #[error(transparent)]
+    Policy(#[from] crate::policy::Denied),
     #[cfg(target_os = "macos")]
     #[error("The page that opened a popup is no longer in a window")]
     PopupOpener,

@@ -473,3 +473,38 @@ The default company uses these levels. Create a company to change them.	Công ty
 Organize agents into companies with roles, budgets, and permission levels.	Tổ chức agent thành các công ty với vai trò, ngân sách và mức quyền.
 Company	Công ty
 Manage companies…	Quản lý công ty…
+Skip missed runs	Bỏ qua lần đã lỡ
+Run once on open	Chạy một lần khi mở
+Routine {}: looking for {}…	Routine {}: đang tìm {}…
+Routine {}: nothing open matches {}. Pick an item and choose Dispatch; the dialog starts filled in.	Routine {}: không có mục đang mở nào khớp {}. Hãy chọn một mục rồi bấm Giao việc; hộp thoại sẽ được điền sẵn.
+Routine {}: pick an item and choose Dispatch; the dialog starts filled in.	Routine {}: hãy chọn một mục rồi bấm Giao việc; hộp thoại sẽ được điền sẵn.
+in {} d {} h	sau {} ngày {} giờ
+in {} h {} min	sau {} giờ {} phút
+in {} min	sau {} phút
+Routine {} is due	Đến giờ chạy routine {}
+Missed at {} while herdr-vgui was closed	Đã lỡ lúc {} khi herdr-vgui đóng
+Scheduled for {}	Đặt lịch lúc {}
+{} more routines are waiting	Còn {} routine khác đang chờ
+Open dispatch	Mở hộp thoại giao việc
+Routines	Routine
+When a routine of the active company comes due, herdr-vgui offers its dispatch dialog filled in; nothing starts until you confirm it.	Khi một routine của công ty đang chọn đến giờ, herdr-vgui mở sẵn hộp thoại giao việc đã điền; không có gì chạy cho tới khi bạn xác nhận.
+Add routine	Thêm routine
+Next run {}	Lần chạy tới {}
+Never runs	Không bao giờ chạy
+Run now	Chạy ngay
+No member	Không có thành viên
+`herdr-vgui routine run NAME` opens it by this name.	`herdr-vgui routine run NAME` mở routine theo tên này.
+Schedule	Lịch
+Minute, hour, day of month, month, day of week, in local time; for example 0 9 * * 1-5.	Phút, giờ, ngày trong tháng, tháng, thứ trong tuần, theo giờ địa phương; ví dụ 0 9 * * 1-5.
+Repository	Kho mã
+Checkout path or remote; the focused workspace's repository when not set.	Đường dẫn checkout hoặc remote; để trống thì dùng kho của workspace đang chọn.
+Issue	Issue
+An item number such as #123, label:NAME, or words in the title; you pick the item when not set.	Số của mục như #123, label:TÊN, hoặc từ trong tiêu đề; để trống thì bạn tự chọn mục.
+Instructions	Chỉ dẫn
+Appended to the item's prompt.	Được thêm vào cuối prompt của mục.
+Member, persona, and agent	Thành viên, persona và agent
+Missed runs	Lần chạy bị lỡ
+Runs due while herdr-vgui was closed.	Các lần đến giờ khi herdr-vgui đang đóng.
+0 9 * * 1-5	0 9 * * 1-5
+label:ready or #123	label:ready hoặc #123
+Routine name	Tên routine

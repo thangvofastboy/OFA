@@ -7,6 +7,8 @@ mod browser;
 mod company;
 mod hosts;
 mod persona;
+mod review;
+mod routine;
 mod settings;
 mod tabs;
 mod work;
@@ -19,6 +21,10 @@ pub use browser::{BrowserCommand, Placement};
 pub use company::{CompanyCommand, OrgCommand};
 pub use hosts::{CloudCommand, HostCommand, PortsCommand, PrCommand};
 pub use persona::PersonaCommand;
+#[cfg(test)]
+pub use review::MAX_NOTE;
+pub use review::ReviewCommand;
+pub use routine::RoutineCommand;
 pub use settings::{
     CaffeineCommand, ConfigCommand, IntegrationsCommand, KeybindsCommand, SoundCommand,
     ThemeCommand, UpdateCommand,
@@ -61,7 +67,9 @@ pub enum ControlCommand {
         after: Option<i64>,
         limit: usize,
     },
-    Review,
+    Review(ReviewCommand),
+    /// The active company's spend against its budgets, answered here.
+    Budget,
     /// Estimated agent spend from herdr-vgui's ledger, answered here.
     Cost {
         run: Option<String>,
@@ -88,6 +96,7 @@ pub enum ControlCommand {
     Persona(PersonaCommand),
     Company(CompanyCommand),
     Org(OrgCommand),
+    Routine(RoutineCommand),
     Pr(PrCommand),
     Host(HostCommand),
     Cloud(CloudCommand),
@@ -167,10 +176,17 @@ pub const FAMILIES: &[(&str, &str)] = &[
         "timeline",
         "What happened to an agent run: dispatch, prompts, checkpoints, merge",
     ),
-    ("review", "Open the review of the uncommitted changes"),
+    (
+        "review",
+        "Open the review of the uncommitted changes, or give a run a verdict",
+    ),
     (
         "cost",
         "Estimated agent spend per run, from local transcripts",
+    ),
+    (
+        "budget",
+        "The active company's spend against its soft and hard budgets",
     ),
     ("notes", "Notes kept on worktrees"),
     (
@@ -196,6 +212,10 @@ pub const FAMILIES: &[(&str, &str)] = &[
         "Company profiles: list, show, or choose the one agents work for",
     ),
     ("org", "A company's organization chart"),
+    (
+        "routine",
+        "Scheduled routines: list them, or open one's dispatch dialog",
+    ),
     ("pr", "The pull request of the caller's branch"),
     ("host", "List the window's hosts, or show one"),
     ("cloud", "Saved cloud machines, and adding one"),
@@ -330,9 +350,10 @@ fn command(family: &'static str, args: &mut Args) -> Result<ControlCommand, CliE
                 .filter(|run| run.chars().count() <= crate::ledger::MAX_RUN_CHARS)
                 .ok_or(CliError::InvalidValue("RUN"))?,
         },
-        "review" => {
-            tabs::open_only(args)?;
-            ControlCommand::Review
+        "review" => ControlCommand::Review(review::review(args)?),
+        "budget" => {
+            review::budget(args)?;
+            ControlCommand::Budget
         }
         "cost" => ControlCommand::Cost {
             repo: args.option("--repo")?.map(Into::into),
@@ -370,6 +391,7 @@ fn command(family: &'static str, args: &mut Args) -> Result<ControlCommand, CliE
         "persona" => ControlCommand::Persona(persona::persona(args)?),
         "company" => ControlCommand::Company(company::company(args)?),
         "org" => ControlCommand::Org(company::org(args)?),
+        "routine" => ControlCommand::Routine(routine::routine(args)?),
         "pr" => ControlCommand::Pr(hosts::pr(args)?),
         "host" => ControlCommand::Host(hosts::host(args)?),
         "cloud" => ControlCommand::Cloud(hosts::cloud(args)?),

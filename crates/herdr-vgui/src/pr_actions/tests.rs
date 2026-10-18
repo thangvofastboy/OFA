@@ -9,6 +9,20 @@ fn target() -> Target {
     Target::try_from(&fixture().unwrap()).unwrap()
 }
 
+/// The user's check in a company that allows everything.
+fn gate() -> Gate {
+    Gate::user(crate::policy::Context::default())
+}
+
+fn grant(intent: Intent) -> Grant {
+    crate::policy::authorize(
+        &crate::policy::Context::default(),
+        &crate::policy::Actor::User,
+        intent,
+    )
+    .unwrap()
+}
+
 fn token() -> Arc<SecretString> {
     Arc::new("fixture-token".into())
 }
@@ -48,6 +62,7 @@ fn a_merge_sends_one_mutation_naming_the_seen_head_and_is_not_retried() {
     let mut sent = Vec::new();
     let result = perform(
         &target,
+        &grant(Intent::Merge),
         Action::Merge(MergeMethod::Squash),
         |context, query, variables| {
             sent.push((context, query.to_owned(), variables));
@@ -97,6 +112,7 @@ fn a_posted_comment_is_a_success_even_when_its_link_is_unexpected() {
         |url: &str| json!({"data": {"addComment": {"commentEdge": {"node": {"url": url}}}}});
     let outcome = perform(
         &target,
+        &grant(Intent::Comment),
         Action::Comment("Looks good".into()),
         |context, _, variables| {
             sends += 1;
@@ -208,13 +224,13 @@ fn the_conversation_keeps_markdown_and_only_github_avatars() {
 fn actions_are_validated_before_they_are_queued_and_never_overlap() {
     let mut actions = Actions::default();
     assert!(matches!(
-        actions.start(Action::Comment("hi".into()), &[], token()),
+        actions.start(Action::Comment("hi".into()), &[], token(), gate()),
         Err(Error::PrActionTarget)
     ));
     let mut actions = tracked();
     for body in ["", "   ", &"x".repeat(BODY_LIMIT + 1)] {
         assert!(matches!(
-            actions.start(Action::Comment(body.into()), &[], token()),
+            actions.start(Action::Comment(body.into()), &[], token(), gate()),
             Err(Error::PrCommentBody)
         ));
     }
@@ -222,7 +238,8 @@ fn actions_are_validated_before_they_are_queued_and_never_overlap() {
         actions.start(
             Action::Merge(MergeMethod::Rebase),
             &[MergeMethod::Squash],
-            token()
+            token(),
+            gate()
         ),
         Err(Error::PrMergeMethod)
     ));
@@ -232,11 +249,12 @@ fn actions_are_validated_before_they_are_queued_and_never_overlap() {
             Action::Merge(MergeMethod::Squash),
             &[MergeMethod::Squash],
             token(),
+            gate(),
         )
         .unwrap();
     assert_eq!(actions.running(), Some(&Action::Merge(MergeMethod::Squash)));
     assert!(matches!(
-        actions.start(Action::Comment("again".into()), &[], token()),
+        actions.start(Action::Comment("again".into()), &[], token(), gate()),
         Err(Error::PrActionBusy)
     ));
     assert!(matches!(
@@ -251,13 +269,13 @@ fn a_comment_is_trimmed_and_a_queued_read_yields_to_it() {
     actions.load_comments(token()).unwrap();
     assert!(actions.loading());
     actions
-        .start(Action::Comment("  ship it  ".into()), &[], token())
+        .start(Action::Comment("  ship it  ".into()), &[], token(), gate())
         .unwrap();
     assert!(!actions.loading());
     assert_eq!(actions.running(), Some(&Action::Comment("ship it".into())));
     assert!(matches!(
         actions.waiting,
-        Some((_, Job::Run(Action::Comment(ref body)), _)) if body == "ship it"
+        Some((_, Job::Run(Action::Comment(ref body), _), _)) if body == "ship it"
     ));
 }
 
@@ -297,12 +315,13 @@ fn a_running_action_keeps_its_place_when_the_pull_request_changes() {
             Action::Merge(MergeMethod::Merge),
             &MergeMethod::ALL,
             token(),
+            gate(),
         )
         .unwrap();
     actions.track(None);
     assert!(actions.running().is_some());
     assert!(
-        matches!(actions.waiting, Some((_, Job::Run(_), _))),
+        matches!(actions.waiting, Some((_, Job::Run(..), _))),
         "an explicit action is not dropped"
     );
 }
@@ -311,7 +330,7 @@ fn a_running_action_keeps_its_place_when_the_pull_request_changes() {
 fn a_lost_worker_reports_instead_of_resending() {
     let mut actions = tracked();
     actions
-        .start(Action::Comment("hello".into()), &[], token())
+        .start(Action::Comment("hello".into()), &[], token(), gate())
         .unwrap();
     // Simulate the request reaching a worker that then died.
     actions.waiting = None;
@@ -343,7 +362,7 @@ fn a_closed_pull_request_can_be_read_but_never_written() {
         Action::Merge(MergeMethod::Merge),
     ] {
         assert!(matches!(
-            actions.start(action, &[MergeMethod::Merge], token()),
+            actions.start(action, &[MergeMethod::Merge], token(), gate()),
             Err(Error::PrActionTarget)
         ));
     }

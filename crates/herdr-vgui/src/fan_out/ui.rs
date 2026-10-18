@@ -135,18 +135,42 @@ impl HerdrWindow {
             .into_iter()
             .filter_map(|endpoint| self.dispatch_destination(&endpoint))
             .collect();
+        let checked = self.fan_out.as_ref().map(|fan_out| {
+            let company = crate::company::active(cx);
+            let context = crate::policy::Context {
+                home: crate::config::home().ok(),
+                repo_path: Some(crate::policy::main_checkout(&fan_out.origin.repo_key)),
+                spend: crate::company::spend(&company, cx),
+                company,
+                ..crate::policy::Context::default()
+            };
+            crate::policy::check(
+                &context,
+                &crate::policy::Actor::User,
+                crate::policy::Intent::Dispatch,
+            )
+        });
         let Some(fan_out) = &mut self.fan_out else {
             return;
         };
         match fan_out.stage {
             Stage::Compose(_) => {
+                let grant = match checked {
+                    Some(Ok(grant)) => grant,
+                    Some(Err(denied)) => {
+                        fan_out.error = Some(denied.to_string());
+                        cx.notify();
+                        return;
+                    }
+                    None => return,
+                };
                 let destination = |endpoint: &str| {
                     destinations
                         .iter()
                         .find(|found| found.place.endpoint_id == endpoint)
                         .cloned()
                 };
-                if fan_out.launch(&prompt, seed(), destination) {
+                if fan_out.launch(&prompt, seed(), destination, grant) {
                     // The prompt is sent; the comparison takes the keyboard.
                     self.menu.input = None;
                 }

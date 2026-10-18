@@ -17,7 +17,7 @@ use super::{
 };
 #[cfg(unix)]
 use super::{socket, socket_path};
-use crate::cli::control::{BrowserCommand, ControlCommand, Invocation};
+use crate::cli::control::{BrowserCommand, ControlCommand, Invocation, ReviewCommand};
 use serde::Serialize;
 use std::{
     io::{IsTerminal as _, Write as _},
@@ -366,7 +366,14 @@ pub(crate) fn run(invocation: Invocation) -> ExitCode {
             after,
             limit,
         } => local::timeline(&run, repo.as_deref(), after, limit),
-        ControlCommand::Review => tabs::review(&context),
+        ControlCommand::Review(ReviewCommand::Open) => tabs::review(&context),
+        ControlCommand::Review(ReviewCommand::Verdict {
+            verdict,
+            run,
+            repo,
+            note,
+        }) => local::verdict(verdict, &run, repo.as_deref(), note.as_deref()),
+        ControlCommand::Budget => local::budget(),
         ControlCommand::Cost { run, repo, since } => {
             local::cost(run.as_deref(), repo.as_deref(), since)
         }
@@ -381,6 +388,7 @@ pub(crate) fn run(invocation: Invocation) -> ExitCode {
         ControlCommand::Persona(command) => local::persona(&command),
         ControlCommand::Company(command) => local::company(&command),
         ControlCommand::Org(command) => local::org(&command),
+        ControlCommand::Routine(command) => local::routine(command, &context),
         ControlCommand::Pr(command) => hosts::pr(command, &context),
         ControlCommand::Host(command) => hosts::host(command, &context),
         ControlCommand::Cloud(command) => hosts::cloud(command, &context),

@@ -1,14 +1,34 @@
 use super::*;
 use crate::orchestrator::actions::{Action, DispatchRequest, Site, perform};
+use crate::policy::{Actor, Context, Grant, authorize};
 use crate::teleport::{AgentKind, Host};
 use herdr_client::ConnectTarget;
 use std::{os::unix::fs::PermissionsExt, path::Path, process::Command, sync::atomic::AtomicBool};
 
 mod agent_name;
+mod grant;
 mod ledger;
 mod parent;
 mod remove;
 mod startup;
+
+/// The user's grant for `action` in the implicit company.
+fn grant_for(action: &Action) -> Grant {
+    authorize(
+        &Context {
+            company: std::sync::Arc::new(crate::company::Company::implicit()),
+            ..Context::default()
+        },
+        &Actor::User,
+        action.intent(),
+    )
+    .unwrap()
+}
+
+/// Performs `action` as the user, as the view does once the policy agreed.
+fn act(site: &Site, action: &Action, cancelled: &AtomicBool) -> Result<&'static str> {
+    perform(site, &grant_for(action), action, cancelled)
+}
 
 /// A home whose `herdr` logs each call and answers as Herdr would. A call
 /// whose arguments contain `$FAIL` exits 1. Its snapshot is `$HOME/snapshot`
@@ -127,6 +147,7 @@ fn request() -> DispatchRequest {
         workspace_id: "w1".into(),
         base: None,
         elsewhere: None,
+        routine: None,
     }
 }
 
@@ -142,7 +163,7 @@ fn calls(dir: &Path) -> Vec<String> {
 fn dispatch_creates_the_worktree_starts_the_agent_and_records_the_run() {
     let dir = tempfile::tempdir().unwrap();
     let site = site(dir.path(), "");
-    let done = perform(
+    let done = act(
         &site,
         &Action::Dispatch(Box::new(request())),
         &AtomicBool::new(false),
@@ -190,7 +211,7 @@ fn dispatch_creates_the_worktree_starts_the_agent_and_records_the_run() {
 fn a_failed_start_removes_the_worktree_and_records_why() {
     let dir = tempfile::tempdir().unwrap();
     let site = site(dir.path(), "agent start");
-    let error = perform(
+    let error = act(
         &site,
         &Action::Dispatch(Box::new(request())),
         &AtomicBool::new(false),
@@ -221,12 +242,12 @@ fn stop_and_remove_act_on_own_runs_only() {
     let dir = tempfile::tempdir().unwrap();
     let site = site(dir.path(), "");
     let cancelled = AtomicBool::new(false);
-    perform(&site, &Action::Dispatch(Box::new(request())), &cancelled).unwrap();
+    act(&site, &Action::Dispatch(Box::new(request())), &cancelled).unwrap();
     let id = Store::open(&site.database).unwrap().runs().unwrap()[0]
         .id
         .clone();
 
-    perform(&site, &Action::Stop { run: id.clone() }, &cancelled).unwrap();
+    act(&site, &Action::Stop { run: id.clone() }, &cancelled).unwrap();
     let calls_now = calls(dir.path());
     assert_eq!(
         &calls_now[calls_now.len() - 2..],
@@ -239,7 +260,7 @@ fn stop_and_remove_act_on_own_runs_only() {
         .remove(0);
     assert_eq!(run.state, RunState::Cancelled);
 
-    perform(&site, &Action::Remove { run: id.clone() }, &cancelled).unwrap();
+    act(&site, &Action::Remove { run: id.clone() }, &cancelled).unwrap();
     assert_eq!(
         calls(dir.path()).last().unwrap(),
         "worktree remove --workspace w9 --force"
@@ -274,7 +295,7 @@ fn stop_and_remove_act_on_own_runs_only() {
         },
     ] {
         assert!(matches!(
-            perform(&site, &action, &cancelled),
+            act(&site, &action, &cancelled),
             Err(Error::NotOwner(_))
         ));
     }
@@ -291,7 +312,7 @@ fn a_chosen_model_reaches_the_agent_and_the_run() {
     let site = site(dir.path(), "");
     let mut with_model = request();
     with_model.model = Some("claude-opus-5-5".into());
-    perform(
+    act(
         &site,
         &Action::Dispatch(Box::new(with_model)),
         &AtomicBool::new(false),

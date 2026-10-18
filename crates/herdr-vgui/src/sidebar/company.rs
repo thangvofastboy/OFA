@@ -12,6 +12,8 @@ use gpui::{prelude::*, *};
 
 /// The amber of the soft-budget chip, before contrast adjustment.
 const BUDGET_AMBER: u32 = 0xd9a441;
+/// The red of the chip once the hard budget is reached.
+const BUDGET_RED: u32 = 0xd9534f;
 
 /// The switcher, or nothing while the implicit company is the only one.
 pub(super) fn company_switcher(
@@ -23,7 +25,11 @@ pub(super) fn company_switcher(
     }
     let theme = &window.theme;
     let active = company::active(cx);
-    let warns = company::budget_state(&active.budgets, company::spend(&active)).warns();
+    let state = company::budget_state(&active.budgets, company::spend(&active, cx));
+    let (chip, selector) = match state {
+        company::BudgetState::OverHard => (BUDGET_RED, "company-budget-chip-hard"),
+        _ => (BUDGET_AMBER, "company-budget-chip"),
+    };
     Some(
         div()
             .id("company-switcher")
@@ -44,14 +50,14 @@ pub(super) fn company_switcher(
                     .truncate()
                     .child(label_text(active.display_name())),
             )
-            .when(warns, |switcher| {
+            .when(state.warns(), |switcher| {
                 switcher.child(
                     div()
-                        .debug_selector(|| "company-budget-chip".into())
+                        .debug_selector(move || selector.into())
                         .flex_none()
                         .size(px(7.))
                         .rounded_full()
-                        .bg(rgb(theme.ink(BUDGET_AMBER))),
+                        .bg(rgb(theme.ink(chip))),
                 )
             })
             .on_click(cx.listener(|this, event: &ClickEvent, window, cx| {

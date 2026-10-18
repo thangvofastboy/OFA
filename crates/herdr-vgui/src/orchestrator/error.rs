@@ -75,6 +75,8 @@ pub enum Error {
     Github(#[source] Box<crate::Error>),
     #[error(transparent)]
     Gitlab(#[from] super::gitlab::Error),
+    #[error(transparent)]
+    Policy(#[from] crate::policy::Denied),
     #[error("Cancelled")]
     Cancelled,
     #[error("Could not start the orchestrator's worker: {0}")]

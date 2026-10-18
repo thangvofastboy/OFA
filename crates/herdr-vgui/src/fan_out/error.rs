@@ -48,6 +48,8 @@ pub(crate) enum Error {
     AgentMissing { agent: &'static str, host: String },
     #[error("Fan-out cancelled")]
     Cancelled,
+    #[error(transparent)]
+    Policy(#[from] crate::policy::Denied),
 }
 
 pub(crate) type Result<T, E = Error> = std::result::Result<T, E>;
