@@ -387,6 +387,7 @@ pub(crate) fn run() -> std::process::ExitCode {
                 crate::guard::install();
                 crate::routines::install(cx);
                 crate::autopilot::install(cx);
+                crate::remote::install(cx);
                 crate::company::Spend::install(cx);
                 crate::window::system_notifications::install(cx);
                 // Nor do they start VS Code.

@@ -9,6 +9,7 @@ mod cost;
 mod gate_commands;
 mod guard_commands;
 mod persona_commands;
+mod remote_commands;
 mod review_verdict;
 mod routine_commands;
 mod timeline;

@@ -358,3 +358,20 @@ Autopilot proposal decided	Đã quyết định đề xuất của autopilot
 # Push guard and remote spend
 {} est. · {} tokens · remote {}	{} ước tính · {} token · máy từ xa {}
 Spend (est., remote {}): {} today · {} this month	Chi phí (ước tính, máy từ xa {}): {} hôm nay · {} tháng này
+None of those proposals is waiting any more	Không còn đề xuất nào trong số đó đang chờ
+Remote control	Điều khiển từ xa
+Remote control is starting.	Điều khiển từ xa đang khởi động.
+STATUS	TRẠNG THÁI
+Listening on {}	Đang lắng nghe tại {}
+Off. Set enabled = true in {} and restart OFA.	Đang tắt. Đặt enabled = true trong {} rồi khởi động lại OFA.
+Off. The settings file could not be located.	Đang tắt. Không xác định được tệp cài đặt.
+Open that address on your phone, over the same network or Tailscale, and enter the code below. There is no encryption on a plain network.	Mở địa chỉ đó trên điện thoại, cùng mạng hoặc qua Tailscale, rồi nhập mã bên dưới. Mạng thường không được mã hóa.
+This phone may approve proposals (allow_approve is on).	Điện thoại được phép duyệt đề xuất (allow_approve đang bật).
+Phones can watch and reject but not approve (allow_approve is off).	Điện thoại chỉ xem và từ chối được, không duyệt được (allow_approve đang tắt).
+PAIRING	GHÉP ĐÔI
+Valid for {} more seconds, and five tries.	Còn hiệu lực {} giây nữa, và năm lần thử.
+No pairing is open.	Chưa mở ghép đôi nào.
+New pairing code	Tạo mã ghép đôi mới
+PAIRED PHONES	ĐIỆN THOẠI ĐÃ GHÉP
+No phone is paired.	Chưa ghép điện thoại nào.
+Remove all phones	Gỡ mọi điện thoại

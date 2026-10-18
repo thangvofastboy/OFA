@@ -159,6 +159,10 @@ def main():
     ico = io.BytesIO()
     master.save(ico, "ICO", sizes=[(s, s) for s in (16, 24, 32, 48, 64, 128, 256)])
     write(ASSETS / "ofa.ico", ico.getvalue())
+    # The phone web app's install icons (crates/ofa/src/remote/assets.rs).
+    for pixels in (192, 512):
+        pwa = render("tile", "stable", pixels, inset=pixels // 16)
+        write(ASSETS / f"ofa-pwa-{pixels}.png", png_bytes(pwa))
 
 
 if __name__ == "__main__":

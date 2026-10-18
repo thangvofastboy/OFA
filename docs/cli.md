@@ -115,6 +115,8 @@ Every command accepts:
 | `routine [list] [--company SLUG]` | The chosen company's scheduled routines: schedule, on or off, next run, and when each last came due (no app needed; exits 4 with none) |
 | `routine run NAME [--company SLUG]` | Open the routine's dispatch dialog, filled in, in its repository's workspace (else yours); you confirm the dispatch there |
 | `assist condense\|classify\|decide\|summarize [--company SLUG]` | Ask the company's helper model (Haiku by default, only when `[assistant] enabled = true`) to prepare the text on standard input; escapes are stripped and secrets masked first, and the model gets no tools (no app needed) |
+| `remote [status]` | Whether remote control from a phone is on, where OFA listens, whether a phone may approve, and how many phones are paired (no app needed; never prints a code or token) |
+| `remote open` | Open the app's remote-control window, where a phone is paired with a code only that window shows, and removed |
 | `autopilot [status]` | The chosen company's autopilot mode (`off`, `supervised`, or `auto`), how many proposals wait for approval, and its last plan (no app needed) |
 | `autopilot queue` | The proposals waiting for approval, each with its reason, member, persona, repository, and issue (no app needed; exits 4 with none) |
 | `autopilot stop` | Emergency stop: the running app turns every company's autopilot off at once and clears the waiting proposals |

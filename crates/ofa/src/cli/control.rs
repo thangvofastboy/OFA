@@ -11,6 +11,7 @@ mod gate;
 mod guard;
 mod hosts;
 mod persona;
+mod remote;
 mod review;
 mod routine;
 mod settings;
@@ -29,6 +30,7 @@ pub use gate::GateCommand;
 pub use guard::GuardCommand;
 pub use hosts::{CloudCommand, HostCommand, PortsCommand, PrCommand};
 pub use persona::PersonaCommand;
+pub use remote::RemoteCommand;
 #[cfg(test)]
 pub use review::MAX_NOTE;
 pub use review::ReviewCommand;
@@ -111,6 +113,8 @@ pub enum ControlCommand {
     /// Ask the company's helper model to prepare data, answered here.
     Assist(AssistCommand),
     Autopilot(AutopilotCommand),
+    /// Remote control from a phone: status answered here, or the window.
+    Remote(RemoteCommand),
     Pr(PrCommand),
     Host(HostCommand),
     Cloud(CloudCommand),
@@ -245,6 +249,10 @@ pub const FAMILIES: &[(&str, &str)] = &[
     (
         "autopilot",
         "The supervised autopilot: status, waiting proposals, emergency stop",
+    ),
+    (
+        "remote",
+        "Remote control from a phone: status, and the window that pairs one",
     ),
     ("pr", "The pull request of the caller's branch"),
     ("host", "List the window's hosts, or show one"),
@@ -423,6 +431,7 @@ fn command(family: &'static str, args: &mut Args) -> Result<ControlCommand, CliE
         "routine" => ControlCommand::Routine(routine::routine(args)?),
         "assist" => ControlCommand::Assist(assist::assist(args)?),
         "autopilot" => ControlCommand::Autopilot(autopilot::autopilot(args)?),
+        "remote" => ControlCommand::Remote(remote::remote(args)?),
         "pr" => ControlCommand::Pr(hosts::pr(args)?),
         "host" => ControlCommand::Host(hosts::host(args)?),
         "cloud" => ControlCommand::Cloud(hosts::cloud(args)?),

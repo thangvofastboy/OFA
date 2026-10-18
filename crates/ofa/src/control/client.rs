@@ -399,6 +399,7 @@ pub(crate) fn run(invocation: Invocation) -> ExitCode {
         ControlCommand::Routine(command) => local::routine(command, &context),
         ControlCommand::Assist(command) => local::assist(&command),
         ControlCommand::Autopilot(command) => local::autopilot(command, &context),
+        ControlCommand::Remote(command) => local::remote(command, &context),
         ControlCommand::Pr(command) => hosts::pr(command, &context),
         ControlCommand::Host(command) => hosts::host(command, &context),
         ControlCommand::Cloud(command) => hosts::cloud(command, &context),

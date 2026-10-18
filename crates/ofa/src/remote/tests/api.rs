@@ -1,0 +1,443 @@
+use crate::remote::{
+    api::{Api, Backend, Failure, host_allowed},
+    config::Settings,
+    devices::Store,
+    http::{Method, Request},
+};
+use serde_json::{Value, json};
+use std::{
+    sync::{Arc, Mutex},
+    time::{Duration, Instant},
+};
+
+const HOST: &str = "127.0.0.1:7878";
+
+/// Records what the phone asked and answers from fixed data.
+#[derive(Default)]
+struct Stub {
+    calls: Mutex<Vec<String>>,
+    failure: Mutex<Option<Failure>>,
+}
+
+impl Stub {
+    fn answer(&self, name: &str, value: Value) -> Result<Value, Failure> {
+        self.calls.lock().unwrap().push(name.to_owned());
+        match self.failure.lock().unwrap().take() {
+            Some(failure) => Err(failure),
+            None => Ok(value),
+        }
+    }
+}
+
+impl Backend for Stub {
+    fn agents(&self) -> Result<Value, Failure> {
+        self.answer("agents", json!({ "workspaces": [] }))
+    }
+
+    fn decide(&self, ids: &[i64], approve: bool) -> Result<Value, Failure> {
+        self.answer(
+            &format!("decide {ids:?} {approve}"),
+            json!({ "accepted": ids.len() }),
+        )
+    }
+
+    fn overview(&self) -> Result<Value, Failure> {
+        self.answer(
+            "overview",
+            json!({ "company": "Shop", "mode": "supervised" }),
+        )
+    }
+
+    fn queue(&self) -> Result<Value, Failure> {
+        self.answer("queue", json!({ "items": [] }))
+    }
+
+    fn stop(&self) -> Result<Value, Failure> {
+        self.answer("stop", json!({ "message": "stopped" }))
+    }
+}
+
+struct Fixture {
+    api: Api,
+    now: Instant,
+    stub: Arc<Stub>,
+    store: Arc<Store>,
+    _dir: tempfile::TempDir,
+}
+
+fn fixture(approve: bool) -> Fixture {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Arc::new(Store::open(Some(dir.path().to_owned())));
+    let stub = Arc::new(Stub::default());
+    let settings = Settings {
+        allow_approve: approve,
+        ..Settings::default()
+    };
+    Fixture {
+        api: Api::new(settings, store.clone(), stub.clone()),
+        now: Instant::now(),
+        stub,
+        store,
+        _dir: dir,
+    }
+}
+
+fn request(
+    method: Method,
+    path: &str,
+    host: &str,
+    token: Option<&str>,
+    body: Option<&str>,
+) -> Request {
+    let mut headers = vec![("host".to_owned(), host.to_owned())];
+    if let Some(token) = token {
+        headers.push(("authorization".to_owned(), format!("Bearer {token}")));
+    }
+    if body.is_some() || method == Method::Post {
+        headers.push(("content-type".to_owned(), "application/json".to_owned()));
+        headers.push(("x-ofa-remote".to_owned(), "1".to_owned()));
+    }
+    Request {
+        body: body.unwrap_or("").as_bytes().to_vec(),
+        headers,
+        method,
+        path: path.to_owned(),
+    }
+}
+
+impl Fixture {
+    fn send(&self, request: &Request) -> (u16, Value) {
+        let response = self.api.handle(request, self.now, 1_700_000_000);
+        let body = serde_json::from_slice(&response.body).unwrap_or(Value::Null);
+        (response.status, body)
+    }
+
+    fn get(&self, path: &str, token: &str) -> (u16, Value) {
+        self.send(&request(Method::Get, path, HOST, Some(token), None))
+    }
+
+    fn post(&self, path: &str, token: &str, body: &str) -> (u16, Value) {
+        self.send(&request(Method::Post, path, HOST, Some(token), Some(body)))
+    }
+
+    /// Pairs a phone through the API and returns its token.
+    fn pair(&self) -> String {
+        let code = self.store.begin_pairing(self.now).unwrap();
+        let body = json!({ "code": code.digits, "name": "Test phone" }).to_string();
+        let (status, answer) =
+            self.send(&request(Method::Post, "/api/pair", HOST, None, Some(&body)));
+        assert_eq!(status, 200, "{answer}");
+        answer["token"].as_str().unwrap().to_owned()
+    }
+}
+
+#[test]
+fn only_permitted_hosts_on_the_listening_port_are_served() {
+    let settings = Settings {
+        allowed_hosts: vec!["Mac.tail1234.ts.net".into()],
+        ..Settings::default()
+    };
+    for ok in [
+        "127.0.0.1:7878",
+        "localhost:7878",
+        "LOCALHOST:7878",
+        "192.168.1.5:7878",
+        "100.101.102.103:7878",
+        "[::1]:7878",
+        "[fd7a:115c:a1e0::1]:7878",
+        "mac.tail1234.ts.net:7878",
+    ] {
+        assert!(host_allowed(&settings, ok), "{ok}");
+    }
+    for bad in [
+        "evil.example:7878",
+        "127.0.0.1",
+        "127.0.0.1:80",
+        "127.0.0.1:7878:1",
+        "8.8.8.8:7878",
+        "[::1",
+        "[2001:db8::1]:7878",
+        "",
+        "127.0.0.1.evil.example:7878",
+        "[::1]7878",
+    ] {
+        assert!(!host_allowed(&settings, bad), "{bad:?}");
+    }
+}
+
+#[test]
+fn a_wrong_host_gets_nothing_not_even_the_page() {
+    let f = fixture(false);
+    for path in ["/", "/api/overview", "/api/pair"] {
+        let (status, body) = f.send(&request(Method::Get, path, "evil.example:7878", None, None));
+        assert_eq!(
+            (status, body["error"].as_str()),
+            (403, Some("host")),
+            "{path}"
+        );
+    }
+    let missing = Request {
+        body: Vec::new(),
+        headers: Vec::new(),
+        method: Method::Get,
+        path: "/".into(),
+    };
+    assert_eq!(f.send(&missing).0, 403);
+}
+
+#[test]
+fn the_page_and_its_files_are_public_and_locked_down() {
+    let f = fixture(false);
+    for (path, kind) in [
+        ("/", "text/html"),
+        ("/app.js", "text/javascript"),
+        ("/app.css", "text/css"),
+        ("/manifest.webmanifest", "application/manifest+json"),
+        ("/icon.svg", "image/svg+xml"),
+        ("/icon-192.png", "image/png"),
+        ("/icon-512.png", "image/png"),
+    ] {
+        let response = f
+            .api
+            .handle(&request(Method::Get, path, HOST, None, None), f.now, 0);
+        assert_eq!(response.status, 200, "{path}");
+        let header = |name: &str| {
+            response
+                .headers
+                .iter()
+                .find(|(key, _)| *key == name)
+                .map(|(_, value)| value.as_str())
+        };
+        assert!(header("Content-Type").unwrap().starts_with(kind), "{path}");
+        assert!(
+            header("Content-Security-Policy")
+                .unwrap()
+                .contains("default-src 'none'")
+        );
+        assert_eq!(header("X-Content-Type-Options"), Some("nosniff"));
+        assert!(!response.body.is_empty());
+    }
+    assert_eq!(
+        f.send(&request(Method::Post, "/", HOST, None, Some("{}")))
+            .0,
+        405
+    );
+    assert_eq!(
+        f.send(&request(Method::Get, "/secret", HOST, None, None)).0,
+        404
+    );
+}
+
+#[test]
+fn every_api_call_but_pairing_needs_a_paired_phones_token() {
+    let f = fixture(false);
+    for path in ["/api/overview", "/api/queue", "/api/agents"] {
+        let (status, body) = f.get(path, "nope");
+        assert_eq!(
+            (status, body["error"].as_str()),
+            (401, Some("unauthorized")),
+            "{path}"
+        );
+    }
+    assert_eq!(
+        f.send(&request(Method::Get, "/api/overview", HOST, None, None))
+            .0,
+        401
+    );
+    assert_eq!(f.post("/api/stop", "nope", "{}").0, 401);
+    assert!(
+        f.stub.calls.lock().unwrap().is_empty(),
+        "nothing reached the app"
+    );
+    let token = f.pair();
+    let (status, overview) = f.get("/api/overview", &token);
+    assert_eq!(status, 200);
+    assert_eq!(overview["company"], "Shop");
+    assert_eq!(overview["device"], "Test phone");
+    assert_eq!(overview["approve"], false);
+    assert_eq!(f.get("/api/queue", &token).0, 200);
+    assert_eq!(f.get("/api/agents", &token).0, 200);
+    assert_eq!(f.get("/api/missing", &token).0, 404);
+}
+
+#[test]
+fn state_changing_calls_need_json_and_the_custom_header() {
+    let f = fixture(true);
+    let token = f.pair();
+    let mut bare = request(Method::Post, "/api/stop", HOST, Some(&token), Some("{}"));
+    bare.headers.retain(|(name, _)| name != "x-ofa-remote");
+    assert_eq!(f.send(&bare).0, 400);
+    let mut form = request(Method::Post, "/api/stop", HOST, Some(&token), Some("{}"));
+    form.headers.retain(|(name, _)| name != "content-type");
+    form.headers.push((
+        "content-type".into(),
+        "application/x-www-form-urlencoded".into(),
+    ));
+    assert_eq!(f.send(&form).0, 400);
+    assert!(f.stub.calls.lock().unwrap().is_empty());
+    assert_eq!(f.post("/api/stop", &token, "{}").0, 200);
+    assert_eq!(f.get("/api/stop", &token).0, 405);
+    assert_eq!(f.post("/api/overview", &token, "{}").0, 405);
+}
+
+#[test]
+fn approving_needs_the_setting_but_rejecting_and_stopping_do_not() {
+    let f = fixture(false);
+    let token = f.pair();
+    let (status, body) = f.post("/api/decide", &token, r#"{"ids":[3],"approve":true}"#);
+    assert_eq!(
+        (status, body["error"].as_str()),
+        (403, Some("approvals_disabled"))
+    );
+    assert!(f.stub.calls.lock().unwrap().is_empty());
+    assert_eq!(
+        f.post("/api/decide", &token, r#"{"ids":[3,3,2],"approve":false}"#)
+            .0,
+        200
+    );
+    assert_eq!(f.post("/api/stop", &token, "{}").0, 200);
+    assert_eq!(
+        *f.stub.calls.lock().unwrap(),
+        vec!["decide [2, 3] false".to_owned(), "stop".to_owned()]
+    );
+    let allowed = fixture(true);
+    let token = allowed.pair();
+    assert_eq!(
+        allowed
+            .post("/api/decide", &token, r#"{"ids":[7],"approve":true}"#)
+            .0,
+        200
+    );
+    assert_eq!(allowed.get("/api/overview", &token).1["approve"], true);
+}
+
+#[test]
+fn decisions_are_validated_before_the_app_hears_of_them() {
+    let f = fixture(true);
+    let token = f.pair();
+    let many = format!(
+        r#"{{"ids":{:?},"approve":false}}"#,
+        (1..=51).collect::<Vec<i32>>()
+    );
+    for body in [
+        "{}",
+        r#"{"ids":[],"approve":false}"#,
+        r#"{"ids":[1]}"#,
+        r#"{"approve":true}"#,
+        r#"{"ids":[0],"approve":false}"#,
+        r#"{"ids":[-4],"approve":false}"#,
+        r#"{"ids":["1"],"approve":false}"#,
+        r#"{"ids":[1.5],"approve":false}"#,
+        "[1]",
+        "not json",
+        &many,
+    ] {
+        let (status, _) = f.post("/api/decide", &token, body);
+        assert_eq!(status, 400, "{body}");
+    }
+    assert!(f.stub.calls.lock().unwrap().is_empty());
+}
+
+#[test]
+fn the_apps_failures_become_statuses() {
+    let f = fixture(true);
+    let token = f.pair();
+    for (failure, status, code) in [
+        (Failure::Busy, 503, "busy"),
+        (Failure::Unavailable, 504, "unavailable"),
+        (Failure::Refused("No".repeat(300)), 409, "refused"),
+    ] {
+        *f.stub.failure.lock().unwrap() = Some(failure);
+        let (got, body) = f.get("/api/queue", &token);
+        assert_eq!((got, body["error"].as_str()), (status, Some(code)));
+        assert!(body["message"].as_str().unwrap().chars().count() <= 200);
+    }
+}
+
+#[test]
+fn pairing_checks_the_code_and_a_wrong_phone_learns_nothing() {
+    let f = fixture(false);
+    let code = f.store.begin_pairing(f.now).unwrap();
+    let wrong = if code.digits == "123456" {
+        "654321"
+    } else {
+        "123456"
+    };
+    let (status, body) = f.send(&request(
+        Method::Post,
+        "/api/pair",
+        HOST,
+        None,
+        Some(&json!({ "code": wrong, "name": "x" }).to_string()),
+    ));
+    assert_eq!((status, body["error"].as_str()), (401, Some("bad_code")));
+    assert!(body.get("token").is_none());
+    for body in [
+        "{}",
+        r#"{"code":5}"#,
+        "[]",
+        "",
+        r#"{"code":"1234567890123"}"#,
+    ] {
+        let (status, _) = f.send(&request(Method::Post, "/api/pair", HOST, None, Some(body)));
+        assert_eq!(status, 400, "{body:?}");
+    }
+    assert_eq!(
+        f.send(&request(Method::Get, "/api/pair", HOST, None, None))
+            .0,
+        405
+    );
+    assert!(f.store.devices().is_empty());
+}
+
+#[test]
+fn ten_failures_close_the_door_for_a_minute() {
+    let f = fixture(false);
+    let token = f.pair();
+    for _ in 0..10 {
+        assert_eq!(f.get("/api/overview", "bad").0, 401);
+    }
+    assert_eq!(
+        f.get("/api/overview", &token).0,
+        429,
+        "even a good token waits"
+    );
+    let code = f.store.begin_pairing(f.now).unwrap();
+    let body = json!({ "code": code.digits, "name": "x" }).to_string();
+    assert_eq!(
+        f.send(&request(Method::Post, "/api/pair", HOST, None, Some(&body)))
+            .0,
+        429
+    );
+    let later = f.now + Duration::from_secs(61);
+    let response = f.api.handle(
+        &request(Method::Get, "/api/overview", HOST, Some(&token), None),
+        later,
+        0,
+    );
+    assert_eq!(response.status, 200);
+}
+
+#[test]
+fn failures_spread_over_more_than_a_minute_do_not_lock() {
+    let f = fixture(false);
+    for step in 0..12 {
+        let at = f.now + Duration::from_secs(step * 10);
+        let response = f.api.handle(
+            &request(Method::Get, "/api/queue", HOST, Some("bad"), None),
+            at,
+            0,
+        );
+        assert_eq!(response.status, 401, "step {step}");
+    }
+}
+
+#[test]
+fn a_phone_can_forget_itself() {
+    let f = fixture(false);
+    let token = f.pair();
+    let (status, body) = f.post("/api/unpair", &token, "{}");
+    assert_eq!((status, body["unpaired"].as_bool()), (200, Some(true)));
+    assert_eq!(f.get("/api/overview", &token).0, 401);
+    assert!(f.store.devices().is_empty());
+}

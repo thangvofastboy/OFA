@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#111827">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="OFA">
+<title>OFA Remote</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<header>
+  <img src="/icon.svg" alt="" width="28" height="28">
+  <h1>OFA</h1>
+  <span id="status" role="status"></span>
+</header>
+
+<main id="pair" hidden>
+  <h2 data-t="pairTitle">Pair this phone</h2>
+  <p data-t="pairHelp">On your computer, run <code>ofa remote open</code> and enter the six digits OFA shows.</p>
+  <form id="pair-form" autocomplete="off">
+    <label for="code" data-t="code">Code</label>
+    <input id="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required>
+    <label for="name" data-t="name">Name this phone</label>
+    <input id="name" maxlength="40" placeholder="My phone">
+    <button type="submit" class="primary" data-t="pair">Pair</button>
+  </form>
+  <p id="pair-error" class="error" role="alert"></p>
+</main>
+
+<main id="home" hidden>
+  <nav aria-label="Sections">
+    <button data-tab="overview" class="tab" aria-selected="true" data-t="overview">Overview</button>
+    <button data-tab="queue" class="tab" data-t="queue">Queue</button>
+    <button data-tab="agents" class="tab" data-t="agents">Agents</button>
+  </nav>
+
+  <section id="tab-overview">
+    <dl id="overview"></dl>
+    <button id="stop" class="danger" data-t="stop">Emergency stop</button>
+    <p class="muted" data-t="stopHelp">Turns every autopilot off and clears what waits for approval.</p>
+    <button id="forget" class="link" data-t="forget">Forget this phone</button>
+  </section>
+
+  <section id="tab-queue" hidden>
+    <ul id="queue" class="cards"></ul>
+    <p id="queue-empty" class="muted" hidden data-t="queueEmpty">Nothing waits for approval.</p>
+    <p id="approve-off" class="muted" hidden data-t="approveOff">Approving from a phone is off. Set allow_approve = true in ofa-remote.toml to turn it on.</p>
+  </section>
+
+  <section id="tab-agents" hidden>
+    <ul id="agents" class="cards"></ul>
+    <p id="agents-empty" class="muted" hidden data-t="agentsEmpty">No workspaces are shown.</p>
+  </section>
+</main>
+
+<p id="message" role="alert" hidden></p>
+<script src="/app.js"></script>
+</body>
+</html>
