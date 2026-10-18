@@ -51,6 +51,10 @@ pub(super) fn serve(call: Call<WorkOp>, incoming: socket::Incoming, _: &mut Watc
             crate::remote::open_panel(view.theme.clone(), view.config.ui.clone(), cx);
             Response::done("Opened the remote-control window in OFA")
         }),
+        WorkOp::SyncOpen => in_window(&caller, cx, |view, _, cx| {
+            crate::config_sync::open_panel(view.theme.clone(), view.config.ui.clone(), cx);
+            Response::done("Opened the sync window in OFA")
+        }),
     };
     incoming.respond(response);
 }

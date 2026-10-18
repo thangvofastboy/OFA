@@ -18,6 +18,7 @@ mod review;
 mod routine;
 mod settings;
 mod skills;
+mod sync;
 mod tabs;
 mod work;
 
@@ -46,6 +47,7 @@ pub use settings::{
 };
 pub use skills::{SkillTarget, SkillsCommand};
 use std::ffi::OsString;
+pub use sync::SyncCommand;
 pub use tabs::{CodeCommand, FileAt, Items, OrchestratorCommand, TabCommand};
 pub use work::{CheckpointCommand, FanOut, NotesCommand, WaitFor};
 
@@ -169,6 +171,7 @@ pub enum ControlCommand {
     Skills(SkillsCommand),
     Lessons(LessonsCommand),
     Docs(DocsCommand),
+    Sync(SyncCommand),
 }
 
 /// The words that start a control command, with a one-line summary each,
@@ -292,6 +295,10 @@ pub const FAMILIES: &[(&str, &str)] = &[
     ("update", "Check for an app update; never installs"),
     ("diagnostics", "Write a redacted bundle for a bug report"),
     ("integrations", "Agent integrations and the agent skill"),
+    (
+        "sync",
+        "Company files and Supabase: status, and the window that pushes or pulls",
+    ),
     (
         "docs",
         "Outline the repository's Markdown, or print one section",
@@ -533,6 +540,7 @@ fn command(family: &'static str, args: &mut Args) -> Result<ControlCommand, CliE
             }
         }
         "integrations" => ControlCommand::Integrations(settings::integrations(args)?),
+        "sync" => ControlCommand::Sync(sync::sync(args)?),
         "docs" => ControlCommand::Docs(docs::docs(args)?),
         "lessons" => ControlCommand::Lessons(lessons::lessons(args)?),
         "skills" => ControlCommand::Skills(skills::skills(args)?),

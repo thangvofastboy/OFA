@@ -48,7 +48,7 @@ pub(crate) use gates::{
     E2eSetup, Gates, MAX_ROUNDS, ReviewMode, Severity, gates, valid_env_name, valid_version,
 };
 pub(crate) use guard::pre_push;
-pub(crate) use load::{MAX_LABELS, directory, file, load_all, load_file};
+pub(crate) use load::{MAX_COMPANIES, MAX_LABELS, directory, file, load_all, load_file};
 pub(crate) use model::Permissions;
 #[cfg(test)]
 pub(crate) use model::{BranchGlob, Budgets, DispatchTemplate, Handoff, Role};
@@ -61,6 +61,12 @@ pub(crate) use permissions::{Action, PermissionLevel};
 pub(crate) use spend::{Spend, capped_members, member_spend, run_spend, spend};
 pub(crate) use tuning::{AUTO, Effort, Mode, Setting, Tuning, valid_name};
 pub(crate) use validate::{slug_for, valid_id};
+
+/// Whether `text` is a valid company file for `slug`, as one read from a
+/// file would be.
+pub(crate) fn check_text(slug: &str, text: &str) -> Result<()> {
+    load::parse_text(slug, text, std::path::Path::new(slug)).map(drop)
+}
 
 /// `error` and each of its sources, joined for display.
 pub(crate) fn describe(error: &dyn std::error::Error) -> String {
