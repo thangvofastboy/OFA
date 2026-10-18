@@ -276,13 +276,16 @@ pub(crate) fn set_mode(slug: &str, mode: AutopilotMode, cx: &mut App) -> Result<
         }
     });
     if previous != mode {
-        let (kind, reason) = if mode.proposes() {
-            (
+        let (kind, reason) = match mode {
+            AutopilotMode::Off => (TimelineKind::AutopilotOff, "Turned off"),
+            AutopilotMode::Supervised => (
                 TimelineKind::AutopilotOn,
                 "Supervised: proposals wait for approval",
-            )
-        } else {
-            (TimelineKind::AutopilotOff, "Turned off")
+            ),
+            AutopilotMode::Auto => (
+                TimelineKind::AutopilotOn,
+                "Auto: proposals at the auto level run without approval",
+            ),
         };
         record(slug, kind, reason);
     }

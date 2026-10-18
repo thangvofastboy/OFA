@@ -8,6 +8,7 @@ use plan::{AutopilotInput, DueRoutine, GateProgress, RepoFacts, RunFacts};
 use std::{collections::HashSet, sync::Arc};
 
 mod approve;
+mod auto;
 mod budget;
 mod dedupe;
 mod plan_cases;

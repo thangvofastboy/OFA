@@ -23,7 +23,11 @@ impl HerdrWindow {
         let theme = &self.theme;
         let hover = theme.active;
         let label = if mode.proposes() {
-            trf("Autopilot supervised · {} waiting", &[&waiting])
+            if mode.acts() {
+                trf("Autopilot auto · {} waiting", &[&waiting])
+            } else {
+                trf("Autopilot supervised · {} waiting", &[&waiting])
+            }
         } else {
             tr("Autopilot off").to_owned()
         };

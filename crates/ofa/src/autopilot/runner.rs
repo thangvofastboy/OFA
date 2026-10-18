@@ -402,6 +402,7 @@ fn apply(gathered: Gathered, cx: &mut App) {
         record(&slug, TimelineKind::AutopilotPlan, &summary);
     }
     cx.refresh_windows();
+    super::auto::run(&slug, cx);
 }
 
 /// Reads the active company's queue again, off the UI thread.

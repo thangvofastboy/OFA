@@ -1,6 +1,6 @@
-//! How far a company's autopilot goes. Only two modes exist: off, and
-//! supervised, where it plans and proposes but the user approves every
-//! action. A fully automatic mode is not implemented.
+//! How far a company's autopilot goes: off; supervised, where it plans and
+//! proposes and the user approves every action; and auto, where it also
+//! carries out the proposals whose permission level is `auto`.
 use crate::i18n::trk;
 use serde::Serialize;
 
@@ -11,16 +11,20 @@ pub(crate) enum AutopilotMode {
     Off,
     /// Plans and queues proposals; nothing runs until the user approves it.
     Supervised,
+    /// Plans, then carries out on its own each proposal whose every action
+    /// the company's matrix sets to `auto`; the rest wait for the user.
+    Auto,
 }
 
 impl AutopilotMode {
-    pub(crate) const ALL: [Self; 2] = [Self::Off, Self::Supervised];
+    pub(crate) const ALL: [Self; 3] = [Self::Off, Self::Supervised, Self::Auto];
 
     /// The name the ledger stores, a storage contract.
     pub(crate) fn key(self) -> &'static str {
         match self {
             Self::Off => "off",
             Self::Supervised => "supervised",
+            Self::Auto => "auto",
         }
     }
 
@@ -37,7 +41,13 @@ impl AutopilotMode {
         match self {
             Self::Off => trk("Off"),
             Self::Supervised => trk("Supervised"),
+            Self::Auto => trk("Auto"),
         }
+    }
+
+    /// Whether it carries out `auto`-level proposals without approval.
+    pub(crate) fn acts(self) -> bool {
+        self == Self::Auto
     }
 
     /// Whether it plans and proposes.

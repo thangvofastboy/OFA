@@ -57,10 +57,11 @@ Các hành động: `dispatch` (giao việc), `send_prompt`, `create_fix_task`,
 `run_e2e`, `run_code_review`, `push_branch`, `open_pr`, `merge`, `close_issue`,
 `stop_agent`, `delete_worktree`, `spend_over_soft_budget`. Mặc định an toàn:
 đọc và chạy kiểm tra là `auto`, ghi ra ngoài (push, PR, merge, xóa) là `confirm`.
-Autopilot hiện chỉ có chế độ **có giám sát** (xem "Chế độ tự chạy"): nó không
-tự làm hành động nào, kể cả ở mức `auto`; mọi đề xuất vào hàng chờ duyệt và chỉ
-chạy khi bạn duyệt, với tư cách người dùng, nên `deny` vẫn chặn và `confirm`
-được coi là đã xác nhận bằng chính lần duyệt đó.
+Autopilot ở chế độ **có giám sát** (xem "Chế độ tự chạy") không tự làm hành
+động nào, kể cả ở mức `auto`: mọi đề xuất vào hàng chờ duyệt và chỉ chạy khi bạn
+duyệt, với tư cách người dùng, nên `deny` vẫn chặn và `confirm` được coi là đã
+xác nhận bằng chính lần duyệt đó. Chế độ `auto` chỉ tự duyệt đề xuất có mọi hành
+động ở mức `auto`.
 
 ```toml
 [permissions]
@@ -142,7 +143,7 @@ ready_labels = ["ready"]  # rỗng = không issue nào sẵn sàng
 snooze_minutes = 60       # đề xuất bị từ chối vắng mặt bấy lâu (tối đa 10080)
 ```
 
-Chế độ của autopilot (`off` hoặc `supervised`) **không** nằm trong tệp: nó ở
+Chế độ của autopilot (`off`, `supervised` hoặc `auto`) **không** nằm trong tệp: nó ở
 ledger, nên sửa tệp không bao giờ bật autopilot.
 
 Mục tiêu của kho (hoặc của công ty, nếu kho không đặt) được thêm vào phần ngữ
@@ -253,12 +254,17 @@ sang giờ mùa hè không chạy, phút lặp lại khi lùi giờ chỉ chạy
 - Rào chắn: số agent song song tối đa, ngân sách cứng (vượt thì tạm dừng
   autopilot, không dispatch mới), danh sách kho được phép, nhánh được bảo vệ,
   nút dừng khẩn cấp, nhật ký đầy đủ.
-- **Trạng thái hiện tại: chỉ chế độ có giám sát.** Chế độ tự động hoàn toàn
-  (tự làm hành động mức `auto` không cần duyệt) **chưa được triển khai**. Ở
-  chế độ `supervised`, autopilot chỉ lập kế hoạch và đề xuất; mỗi dispatch,
-  prompt, task sửa lỗi, merge, push hay PR nó đề xuất vào hàng chờ duyệt và chỉ
-  chạy sau khi bạn duyệt trong app (từng mục hoặc "Approve selected"), với tư
-  cách `Actor::User` qua `policy::authorize`.
+- **Hai chế độ bật được: `supervised` và `auto`.** Ở `supervised`, autopilot chỉ
+  lập kế hoạch và đề xuất; mỗi dispatch, prompt, task sửa lỗi, merge, push hay PR
+  nó đề xuất vào hàng chờ duyệt và chỉ chạy sau khi bạn duyệt trong app (từng mục
+  hoặc "Approve selected"), với tư cách `Actor::User` qua `policy::authorize`.
+  - *Chế độ `auto`* (`autopilot/auto.rs`): sau mỗi lần lập kế hoạch, đề xuất nào
+    có **mọi hành động ở mức `auto`** trong ma trận quyền (của kho nếu có, không
+    thì của công ty) được tự duyệt và chạy theo đúng đường duyệt bên dưới, nên vai
+    trò, ngân sách, nhánh được bảo vệ, cổng review và `max_concurrent` vẫn chặn.
+    Hành động ở `confirm` hoặc `deny` (mặc định của `merge`) vẫn nằm trong hàng
+    chờ; routine đến giờ luôn chờ vì nó chỉ mở hộp thoại để bạn xác nhận. Nút dừng
+    khẩn cấp và vượt ngân sách cứng dừng cả hai chế độ.
   - *Đồng bộ không cần view:* khi chế độ khác `off`, app chạy `Service` của
     orchestrator cho các kho mà công ty đang chọn ghi bằng đường dẫn (tối đa 8;
     kho chỉ ghi bằng remote không có checkout để đồng bộ), dừng ngay khi tắt

@@ -114,7 +114,7 @@ Every command accepts:
 | `org [list] [--company SLUG]` | The chosen company's organization chart, each member under its manager (no app needed) |
 | `routine [list] [--company SLUG]` | The chosen company's scheduled routines: schedule, on or off, next run, and when each last came due (no app needed; exits 4 with none) |
 | `routine run NAME [--company SLUG]` | Open the routine's dispatch dialog, filled in, in its repository's workspace (else yours); you confirm the dispatch there |
-| `autopilot [status]` | The chosen company's autopilot mode (`off` or `supervised`), how many proposals wait for approval, and its last plan (no app needed) |
+| `autopilot [status]` | The chosen company's autopilot mode (`off`, `supervised`, or `auto`), how many proposals wait for approval, and its last plan (no app needed) |
 | `autopilot queue` | The proposals waiting for approval, each with its reason, member, persona, repository, and issue (no app needed; exits 4 with none) |
 | `autopilot stop` | Emergency stop: the running app turns every company's autopilot off at once and clears the waiting proposals |
 

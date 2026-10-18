@@ -1,7 +1,7 @@
 //! What the supervised autopilot proposes: one step, why, and what it is
 //! about. A proposal is data in the approval queue; only the user's approval
 //! carries it out, as the user.
-use crate::{i18n::trk, ledger::excerpt};
+use crate::{company::Action, i18n::trk, ledger::excerpt};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
@@ -101,6 +101,19 @@ impl Proposal {
         match &self.step {
             Step::Dispatch { persona, .. } => persona.as_deref(),
             _ => None,
+        }
+    }
+
+    /// The matrix actions the step takes, all of which must be `auto` for
+    /// the autopilot to carry it out unasked. `None` for a step that always
+    /// needs the user: a routine only opens a dialog to confirm in.
+    pub(crate) fn actions(&self) -> Option<&'static [Action]> {
+        match self.step {
+            Step::Dispatch { .. } => Some(&[Action::Dispatch]),
+            Step::RunGates { .. } => Some(&[Action::RunE2e, Action::RunCodeReview]),
+            Step::MarkReady { .. } => Some(&[]),
+            Step::Merge { .. } => Some(&[Action::Merge]),
+            Step::Routine { .. } => None,
         }
     }
 

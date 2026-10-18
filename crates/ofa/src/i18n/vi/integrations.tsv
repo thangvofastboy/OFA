@@ -316,6 +316,7 @@ Review comments at or above it fail the gate.	Nhận xét review từ mức này
 Review mode	Chế độ review
 Delegating to a reviewer agent, for a subscription without an API key, is not supported yet.	Chưa hỗ trợ giao cho một agent reviewer (dành cho gói đăng ký không có khóa API).
 Autopilot supervised · {} waiting	Autopilot có giám sát · {} đang chờ
+Autopilot auto · {} waiting	Autopilot tự động · {} đang chờ
 Autopilot stopped	Đã dừng autopilot
 Opened the routine's dispatch dialog; confirm it there	Đã mở hộp thoại dispatch của routine; hãy xác nhận ở đó
 Starting {} on {}	Đang khởi động {} cho {}
@@ -323,8 +324,10 @@ Marked ready for review	Đã đánh dấu sẵn sàng review
 Quality gates started	Đã bắt đầu cổng chất lượng
 Looking up pull request #{} to merge it	Đang tra cứu pull request #{} để merge
 Supervised	Có giám sát
+Auto	Tự động
 Autopilot	Autopilot
 Supervised · {} waiting · {} repositories synced	Có giám sát · {} đang chờ · đã đồng bộ {} kho mã
+Auto · {} waiting · {} repositories synced	Tự động · {} đang chờ · đã đồng bộ {} kho mã
 Autopilot · {}	Autopilot · {}
 The autopilot only proposes. Nothing runs until you approve it here; each approval acts as you, through the company's permissions.	Autopilot chỉ đề xuất. Không gì chạy cho tới khi bạn duyệt ở đây; mỗi lần duyệt hành động với tư cách của bạn, qua quyền của công ty.
 Approve selected ({})	Duyệt mục đã chọn ({})

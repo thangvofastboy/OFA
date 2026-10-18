@@ -28,7 +28,7 @@ impl CompaniesPage {
                     .text_size(px(11.))
                     .text_color(rgb(theme.subtext()))
                     .child(tr(
-                        "Supervised: the autopilot plans and proposes dispatches, gates, reviews, merges, and due routines; nothing runs until you approve it in the Autopilot window. A fully automatic mode is not available.",
+                        "Supervised: the autopilot plans and proposes dispatches, gates, reviews, merges, and due routines; nothing runs until you approve it in the Autopilot window. Auto: the same, but proposals whose actions are all set to auto in the permission matrix run on their own; the rest still wait for you.",
                     )),
             )
             .child(self.autopilot_mode_row(company, cx))
