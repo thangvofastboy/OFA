@@ -62,6 +62,11 @@ kinds! {
     AutopilotOn => "autopilot_on",
     AutopilotOff => "autopilot_off",
     Stopped => "stopped",
+    GateStarted => "gate_started",
+    GatePassed => "gate_passed",
+    GateFailed => "gate_failed",
+    GateError => "gate_error",
+    FixTaskCreated => "fix_task",
 }
 
 impl TimelineKind {
@@ -162,6 +167,10 @@ impl Entry {
                 crate::i18n::trf("{} notes", &[&notes])
             }
             TimelineKind::ReviewVerdict => payload.get("verdict")?.as_str()?.to_owned(),
+            TimelineKind::GateStarted
+            | TimelineKind::GatePassed
+            | TimelineKind::GateFailed
+            | TimelineKind::FixTaskCreated => gate_summary(self.kind, payload)?,
             _ => payload.get("reason")?.as_str()?.to_owned(),
         };
         let line: String = text
@@ -171,6 +180,27 @@ impl Entry {
             .collect();
         Some(crate::notifications::safe_text(&line, SUMMARY_CHARS))
     }
+}
+
+/// A gate entry's line: which gate, its round, and what it found.
+fn gate_summary(kind: TimelineKind, payload: &serde_json::Value) -> Option<String> {
+    let gate = payload.get("gate")?.as_str()?;
+    let round = payload.get("round")?.as_u64()?;
+    let rounds = payload
+        .get("max_rounds")
+        .and_then(serde_json::Value::as_u64);
+    let rounds = rounds.unwrap_or(round);
+    let findings = payload.get("findings").and_then(serde_json::Value::as_u64);
+    let findings = findings.unwrap_or_default();
+    Some(match kind {
+        TimelineKind::GateStarted => crate::i18n::trf("{} round {}/{}", &[&gate, &round, &rounds]),
+        TimelineKind::GatePassed => crate::i18n::trf("{} passed in round {}", &[&gate, &round]),
+        TimelineKind::GateFailed => crate::i18n::trf(
+            "{}: {} findings in round {}/{}",
+            &[&gate, &findings, &round, &rounds],
+        ),
+        _ => crate::i18n::trf("{}: fix task with {} findings", &[&gate, &findings]),
+    })
 }
 
 /// Which entries a read returns: of one run, in one repository or any.

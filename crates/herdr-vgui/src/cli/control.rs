@@ -5,6 +5,7 @@
 mod app;
 mod browser;
 mod company;
+mod gate;
 mod hosts;
 mod persona;
 mod review;
@@ -19,6 +20,7 @@ pub use crate::control::{Cursor, EventKind, FontSize, Script, Size, Sound, Switc
 pub use app::{AppCommand, UiCommand, WindowCommand};
 pub use browser::{BrowserCommand, Placement};
 pub use company::{CompanyCommand, OrgCommand};
+pub use gate::GateCommand;
 pub use hosts::{CloudCommand, HostCommand, PortsCommand, PrCommand};
 pub use persona::PersonaCommand;
 #[cfg(test)]
@@ -68,6 +70,7 @@ pub enum ControlCommand {
         limit: usize,
     },
     Review(ReviewCommand),
+    Gate(GateCommand),
     /// The active company's spend against its budgets, answered here.
     Budget,
     /// Estimated agent spend from herdr-vgui's ledger, answered here.
@@ -179,6 +182,10 @@ pub const FAMILIES: &[(&str, &str)] = &[
     (
         "review",
         "Open the review of the uncommitted changes, or give a run a verdict",
+    ),
+    (
+        "gate",
+        "A run's quality gates: their state, or run e2e tests or a code review",
     ),
     (
         "cost",
@@ -351,6 +358,7 @@ fn command(family: &'static str, args: &mut Args) -> Result<ControlCommand, CliE
                 .ok_or(CliError::InvalidValue("RUN"))?,
         },
         "review" => ControlCommand::Review(review::review(args)?),
+        "gate" => ControlCommand::Gate(gate::gate(args)?),
         "budget" => {
             review::budget(args)?;
             ControlCommand::Budget

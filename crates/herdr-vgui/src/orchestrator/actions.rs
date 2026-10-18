@@ -78,6 +78,13 @@ pub(crate) enum Action {
         run: String,
         text: String,
     },
+    /// Type a quality gate's fix task to a run's agent; `entry` is the
+    /// timeline payload recorded once it was typed.
+    FixTask {
+        run: String,
+        text: String,
+        entry: serde_json::Value,
+    },
     /// Remove a run's worktree and forget the run.
     Remove {
         run: String,
@@ -96,6 +103,7 @@ impl Action {
             Self::Dispatch(_) => trk("Agent started"),
             Self::Stop { .. } => trk("Agent stopped"),
             Self::Send { .. } => trk("Message sent"),
+            Self::FixTask { .. } => trk("Fix task sent"),
             Self::Remove { .. } => trk("Run removed"),
             Self::DeleteBead { .. } => trk("Bead deleted"),
         }
@@ -108,6 +116,7 @@ impl Action {
             Self::Dispatch(_) => Intent::Dispatch,
             Self::Stop { .. } => Intent::Stop,
             Self::Send { .. } => Intent::SendPrompt,
+            Self::FixTask { .. } => Intent::CreateFixTask,
             Self::Remove { .. } => Intent::DeleteWorktree,
             Self::DeleteBead { .. } => Intent::CloseIssue,
         }
@@ -116,7 +125,10 @@ impl Action {
     /// The run it acts on, if it acts on one.
     pub(crate) fn run(&self) -> Option<&str> {
         match self {
-            Self::Stop { run } | Self::Send { run, .. } | Self::Remove { run } => Some(run),
+            Self::Stop { run }
+            | Self::Send { run, .. }
+            | Self::FixTask { run, .. }
+            | Self::Remove { run } => Some(run),
             Self::Dispatch(_) | Self::DeleteBead { .. } => None,
         }
     }
@@ -200,6 +212,22 @@ pub(crate) fn perform(
             )?;
             let payload = serde_json::json!({ "text": excerpt(text) });
             note(site, run, &actor, TimelineKind::Prompted, payload);
+        }
+        Action::FixTask { run, text, entry } => {
+            let (_, _, session, host) = own_run(site, run)?;
+            herdr(
+                &host,
+                &["agent", "prompt", &session.pane_id, text],
+                "Sending the fix task",
+                cancelled,
+            )?;
+            note(
+                site,
+                run,
+                &actor,
+                TimelineKind::FixTaskCreated,
+                entry.clone(),
+            );
         }
         Action::Remove { run } => {
             let (mut store, found, session) = owned(site, run)?;

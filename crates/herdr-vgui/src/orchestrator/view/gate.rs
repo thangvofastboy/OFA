@@ -51,6 +51,16 @@ impl OrchestratorView {
     /// Asks the policy for `action` on the user's behalf, then hands it to
     /// the worker, or says why it could not go.
     pub(super) fn act(&mut self, action: Action, cx: &App) {
+        if let Err(error) = self.act_as(action, &Actor::User, cx) {
+            self.notice = Some(Notice {
+                outcome: Err(Arc::new(error)),
+            });
+        }
+    }
+
+    /// Asks the policy for `action` by `actor`, then hands it to the
+    /// worker; why it could not go otherwise.
+    pub(super) fn act_as(&mut self, action: Action, actor: &Actor, cx: &App) -> Result<(), Error> {
         // A dispatch has no run yet; a denial joins its item's timeline.
         let subject = match (&action, action.run()) {
             (_, Some(run)) => self.run_subject(run),
@@ -58,22 +68,12 @@ impl OrchestratorView {
             _ => None,
         };
         let context = self.policy_context(subject, cx);
-        let error = match policy::check(&context, &Actor::User, action.intent()) {
-            Ok(grant) => {
-                let taken = self
-                    .service
-                    .as_ref()
-                    .is_some_and(|service| service.act(grant, action));
-                if taken {
-                    return;
-                }
-                Error::Busy
-            }
-            Err(denied) => Error::Policy(denied),
-        };
-        self.notice = Some(Notice {
-            outcome: Err(Arc::new(error)),
-        });
+        let grant = policy::check(&context, actor, action.intent())?;
+        let taken = self
+            .service
+            .as_ref()
+            .is_some_and(|service| service.act(grant, action));
+        if taken { Ok(()) } else { Err(Error::Busy) }
     }
 
     /// Records the user's `verdict` on `run` once the policy allows it; the

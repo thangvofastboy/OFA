@@ -14,6 +14,10 @@ use std::{
 };
 use toml_edit::{ArrayOfTables, DocumentMut, Item, Table, TableLike, value};
 
+mod gates;
+
+pub(crate) use gates::GateField;
+
 /// One change to a company file.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Edit {
@@ -37,6 +41,12 @@ pub(crate) enum Edit {
         amount: Option<f64>,
     },
     BudgetPeriod(BudgetPeriod),
+    /// A gate setting of the company, or of `repo`'s rule; `None` removes it.
+    Gate {
+        repo: Option<String>,
+        field: GateField,
+        value: Option<String>,
+    },
     GithubAccount(Option<String>),
     Goal(Option<String>),
     Member {
@@ -313,6 +323,9 @@ pub(crate) fn apply(document: &mut DocumentMut, edit: &Edit) -> Result<(), Misfi
         }
         Edit::BudgetPeriod(period) => {
             child_table(root, "budgets")?.insert("period", value(period.key()));
+        }
+        Edit::Gate { repo, field, value } => {
+            gates::apply(root, repo.as_deref(), *field, value.as_deref())?;
         }
     }
     Ok(())

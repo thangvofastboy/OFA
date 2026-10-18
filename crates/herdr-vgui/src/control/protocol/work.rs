@@ -33,6 +33,13 @@ pub(crate) enum WorkOp {
         #[serde(default)]
         company: Option<String>,
     },
+    /// Start one quality gate on a run of a repository the window's
+    /// orchestrator shows, as its Run gates button does; a step the
+    /// company's matrix sets to `confirm` waits for the user there.
+    Gate {
+        run: String,
+        gate: crate::gates::GateKind,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

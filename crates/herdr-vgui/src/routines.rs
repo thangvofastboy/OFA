@@ -43,12 +43,12 @@ pub enum Error {
     NoWindow,
     #[error("The window shows no workspace to dispatch from; open one first")]
     NoWorkspace,
-    #[error("The orchestrator needs a local or SSH host")]
-    Unsupported,
     #[error("No company {slug:?}; `herdr-vgui company list` names them")]
     UnknownCompany { slug: String },
     #[error("Company {company:?} has no routine {name:?}; `herdr-vgui routine list` names them")]
     UnknownRoutine { company: String, name: String },
+    #[error("The orchestrator needs a local or SSH host")]
+    Unsupported,
     #[error("No workspace in this window shows repository {repo:?}; open one there first")]
     WorkspaceNotFound { repo: String },
     // keep-sorted end

@@ -7,6 +7,7 @@
 //! Flows that change things for real only open the app's own dialog, already
 //! pointed at that checkout; the user confirms them there.
 mod flows;
+mod gate;
 mod notes;
 mod routine;
 #[cfg(test)]
@@ -41,6 +42,9 @@ pub(super) fn serve(call: Call<WorkOp>, incoming: socket::Incoming, _: &mut Watc
         WorkOp::Routine { name, company } => in_free_window(&caller, cx, |view, window, cx| {
             routine::open(view, &caller, &name, company.as_deref(), window, cx)
         }),
+        WorkOp::Gate { run, gate } => {
+            in_window(&caller, cx, |view, _, cx| gate::run(view, &run, gate, cx))
+        }
     };
     incoming.respond(response);
 }

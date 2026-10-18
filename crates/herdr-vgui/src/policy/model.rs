@@ -96,13 +96,6 @@ impl Verdict {
 /// What the actor wants to do. Most map onto an [`Action`] of the
 /// permission matrix; a comment and a review verdict have no level.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "fix tasks, quality gates, and agent pushes and pull requests arrive in later phases"
-    )
-)]
 pub(crate) enum Intent {
     // keep-sorted start
     CloseIssue,
@@ -111,7 +104,15 @@ pub(crate) enum Intent {
     DeleteWorktree,
     Dispatch,
     Merge,
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "agent pull requests arrive in a later phase")
+    )]
     OpenPr,
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "agent pushes arrive in a later phase")
+    )]
     PushBranch,
     Review(Verdict),
     RunCodeReview,

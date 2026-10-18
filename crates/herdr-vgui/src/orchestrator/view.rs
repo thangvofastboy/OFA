@@ -17,6 +17,7 @@ mod look;
 mod markdown;
 mod preview;
 mod pull;
+mod quality;
 mod rows;
 mod timeline;
 
@@ -25,6 +26,7 @@ mod timeline;
 mod tests;
 
 pub(crate) use look::Look;
+pub(crate) use quality::Refusal as GateRefusal;
 pub(crate) use rows::LiveAgent;
 
 use super::{Item, Notice, Request, Service, Snapshot};
@@ -191,6 +193,8 @@ pub(crate) struct OrchestratorView {
     timeline: timeline::Timeline,
     /// A scheduled routine waiting for its dispatch dialog.
     routine: Option<dispatch::Waiting>,
+    /// Each run's quality gates.
+    quality: quality::Quality,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -271,6 +275,7 @@ impl OrchestratorView {
             detached: false,
             timeline: timeline::Timeline::default(),
             routine: None,
+            quality: quality::Quality::default(),
             _subscriptions: vec![subscription],
         }
     }
@@ -310,6 +315,7 @@ impl OrchestratorView {
             changed = true;
         }
         self.refresh_timeline(cx);
+        self.poll_gates(cx);
         if changed {
             cx.notify();
         }

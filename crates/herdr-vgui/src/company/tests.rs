@@ -4,6 +4,7 @@ use std::path::Path;
 mod budget_period;
 mod chart;
 mod editing;
+mod gates;
 mod levels;
 mod loading;
 mod routines;

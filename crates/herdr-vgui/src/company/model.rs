@@ -16,6 +16,8 @@ pub(crate) struct Company {
     pub(crate) agents: Vec<Member>,
     pub(crate) autopilot: AutopilotPolicy,
     pub(crate) budgets: Budgets,
+    /// The quality gates every repository has unless its rule overrides them.
+    pub(crate) gates: super::gates::GateTable,
     pub(crate) github_account: Option<String>,
     pub(crate) goal: Option<String>,
     /// True only for the implicit company, which no file backs.
@@ -35,6 +37,8 @@ pub(crate) struct Company {
 /// A repository the company works in, by checkout path or remote.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct RepoRule {
+    /// Gate settings for this repository, over the company's.
+    pub(crate) gates: super::gates::GateTable,
     pub(crate) goal: Option<String>,
     /// As written: `~/src/shop`, `/abs/path`, `github.com/owner/repo`, or
     /// `owner/repo`.

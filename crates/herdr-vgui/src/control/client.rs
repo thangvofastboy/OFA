@@ -17,7 +17,7 @@ use super::{
 };
 #[cfg(unix)]
 use super::{socket, socket_path};
-use crate::cli::control::{BrowserCommand, ControlCommand, Invocation, ReviewCommand};
+use crate::cli::control::{BrowserCommand, ControlCommand, GateCommand, Invocation, ReviewCommand};
 use serde::Serialize;
 use std::{
     io::{IsTerminal as _, Write as _},
@@ -373,6 +373,13 @@ pub(crate) fn run(invocation: Invocation) -> ExitCode {
             repo,
             note,
         }) => local::verdict(verdict, &run, repo.as_deref(), note.as_deref()),
+        ControlCommand::Gate(GateCommand::Status { run, repo }) => {
+            local::gate_status(&run, repo.as_deref())
+        }
+        ControlCommand::Gate(GateCommand::Run { gate, run }) => context.act(
+            Request::Work,
+            crate::control::protocol::work::WorkOp::Gate { run, gate },
+        ),
         ControlCommand::Budget => local::budget(),
         ControlCommand::Cost { run, repo, since } => {
             local::cost(run.as_deref(), repo.as_deref(), since)

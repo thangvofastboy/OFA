@@ -6,6 +6,7 @@ use herdr_client::ConnectTarget;
 use std::{os::unix::fs::PermissionsExt, path::Path, process::Command, sync::atomic::AtomicBool};
 
 mod agent_name;
+mod fix_task;
 mod grant;
 mod ledger;
 mod parent;

@@ -265,3 +265,53 @@ Approve	Duyệt
 Request changes	Yêu cầu sửa
 Running	Đang chạy
 Needs review	Cần duyệt
+Info	Thông tin
+Low	Thấp
+Medium	Trung bình
+High	Cao
+Critical	Nghiêm trọng
+Delegate to an agent	Giao cho một agent
+You declined the step	Bạn đã từ chối bước này
+E2E tests	Test E2E
+needs you	cần bạn
+running {}/{}	đang chạy {}/{}
+fixing {}/{}	đang sửa {}/{}
+failed {}/{}	không đạt {}/{}
+error	lỗi
+{} round {}/{}	{} vòng {}/{}
+{} passed in round {}	{} đạt ở vòng {}
+{}: {} findings in round {}/{}	{}: {} phát hiện ở vòng {}/{}
+{}: fix task with {} findings	{}: task sửa với {} phát hiện
+Fix task sent	Đã gửi task sửa
+GATES	CỔNG
+Run gates	Chạy cổng
+{} asks to: {}	{} xin phép: {}
+Decline	Từ chối
+Set up e2e in this repository first. Run these commands in its checkout and commit the result; herdr-vgui never installs packages itself.	Hãy cài đặt e2e cho kho mã này trước. Chạy các lệnh sau trong bản checkout của nó rồi commit kết quả; herdr-vgui không bao giờ tự cài gói.
+Quality gates passed	Đã qua các cổng chất lượng
+Gate started	Cổng đã bắt đầu
+Gate passed	Cổng đạt
+Gate failed	Cổng không đạt
+Gate error	Lỗi cổng
+Quality gates	Cổng chất lượng
+When a run's agent finishes, its work must pass these gates. A failed gate sends the agent a fix task and runs again, up to the round limit. The tools are external commands on this machine: npx e2e and ocr.	Khi agent của một run xong việc, kết quả phải qua các cổng này. Cổng không đạt sẽ gửi cho agent một task sửa rồi chạy lại, tới giới hạn số vòng. Các công cụ là lệnh bên ngoài trên máy này: npx e2e và ocr.
+A repository's settings override the company's for that repository.	Cài đặt của một kho mã ghi đè cài đặt của công ty cho kho đó.
+End-to-end tests	Test end-to-end
+Fix rounds	Số vòng sửa
+At most this many runs of each gate, from 1 to 10.	Mỗi cổng chạy tối đa ngần này lần, từ 1 đến 10.
+Application URL	URL ứng dụng
+The address the end-to-end tests open.	Địa chỉ mà test end-to-end mở.
+Start command	Lệnh khởi động
+Starts the application in the run's worktree before the tests, and stops it after.	Khởi động ứng dụng trong worktree của run trước khi test, và dừng nó sau đó.
+Ready URL	URL sẵn sàng
+Answers once the started application is up.	Trả lời khi ứng dụng đã khởi động xong.
+Model provider keys	Khóa nhà cung cấp model
+Names of environment variables passed to e2e, such as OPENROUTER_API_KEY. Only names are saved; the values come from your environment.	Tên các biến môi trường truyền cho e2e, như OPENROUTER_API_KEY. Chỉ lưu tên; giá trị lấy từ môi trường của bạn.
+e2e version	Phiên bản e2e
+The version the setup instructions install.	Phiên bản mà hướng dẫn cài đặt sẽ cài.
+Review keys	Khóa cho review
+Names of environment variables passed to ocr; the values come from your environment.	Tên các biến môi trường truyền cho ocr; giá trị lấy từ môi trường của bạn.
+Review threshold	Ngưỡng review
+Review comments at or above it fail the gate.	Nhận xét review từ mức này trở lên làm cổng không đạt.
+Review mode	Chế độ review
+Delegating to a reviewer agent, for a subscription without an API key, is not supported yet.	Chưa hỗ trợ giao cho một agent reviewer (dành cho gói đăng ký không có khóa API).

@@ -40,6 +40,14 @@ impl Timeline {
         self.read_at = None;
     }
 
+    /// The loaded entries, oldest first, while they are the wanted run's.
+    pub(super) fn entries(&self) -> &[Entry] {
+        match self.current_run() {
+            Some(_) => &self.entries,
+            None => &[],
+        }
+    }
+
     /// The run whose entries are loaded, while it is still the one wanted.
     pub(super) fn current_run(&self) -> Option<&str> {
         self.loaded
@@ -235,6 +243,11 @@ fn label(kind: TimelineKind) -> &'static str {
         TimelineKind::AutopilotOn => tr("Autopilot on"),
         TimelineKind::AutopilotOff => tr("Autopilot off"),
         TimelineKind::Stopped => tr("Stopped"),
+        TimelineKind::GateStarted => tr("Gate started"),
+        TimelineKind::GatePassed => tr("Gate passed"),
+        TimelineKind::GateFailed => tr("Gate failed"),
+        TimelineKind::GateError => tr("Gate error"),
+        TimelineKind::FixTaskCreated => tr("Fix task sent"),
     }
 }
 

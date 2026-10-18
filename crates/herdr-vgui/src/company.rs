@@ -14,6 +14,7 @@ mod budget;
 mod edit;
 mod error;
 mod fields;
+mod gates;
 mod load;
 mod model;
 mod org;
@@ -30,9 +31,14 @@ pub(crate) use active::{Companies, active, all, read_choice, skipped, state_path
 pub(crate) use budget::period_start;
 pub(crate) use budget::{BudgetState, current_period_start, state as budget_state};
 pub(crate) use edit::{
-    BudgetField, Edit, MemberField, RoleFlag, RoutineField, create, delete, edit_file,
+    BudgetField, Edit, GateField, MemberField, RoleFlag, RoutineField, create, delete, edit_file,
 };
 pub use error::{Error, Problem, Result};
+#[cfg(test)]
+pub(crate) use gates::{DEFAULT_ROUNDS, GateTable};
+pub(crate) use gates::{
+    E2eSetup, Gates, MAX_ROUNDS, ReviewMode, Severity, gates, valid_env_name, valid_version,
+};
 pub(crate) use load::{directory, file, load_all, load_file};
 pub(crate) use model::Permissions;
 #[cfg(test)]

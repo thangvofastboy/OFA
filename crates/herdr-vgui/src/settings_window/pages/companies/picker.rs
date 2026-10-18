@@ -11,6 +11,8 @@ use gpui::{prelude::*, *};
 /// What a choice list sets.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum Target {
+    /// Which table the gate settings edit: the company's, or a repository's.
+    GateScope,
     MemberKind(String),
     MemberManager(String),
     MemberPersona(String),
@@ -149,6 +151,11 @@ impl CompaniesPage {
         let edit = match target {
             Target::Scope => {
                 self.scope = value;
+                cx.notify();
+                return;
+            }
+            Target::GateScope => {
+                self.gate_scope = value;
                 cx.notify();
                 return;
             }

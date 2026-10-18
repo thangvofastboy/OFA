@@ -271,6 +271,39 @@ Cấu hình theo kho: URL ứng dụng cần test (hoặc lệnh khởi động 
 nhà cung cấp model cho e2e (OpenRouter, OpenAI, Vercel AI Gateway hoặc endpoint
 tương thích OpenAI), số vòng tối đa.
 
+Bảng `[gates]` của công ty là mặc định, `[repos."<kho>".gates]` ghi đè từng
+khoá nó đặt. `e2e` và `code_review` là công tắc hoặc bảng có `enabled` (TOML
+không cho một khoá vừa là giá trị vừa là bảng). Biến môi trường chỉ ghi
+**tên**; giá trị lấy từ môi trường của bạn và chỉ truyền cho tiến trình con:
+
+```toml
+[gates]
+max_rounds = 3            # 1–10
+severity = "high"         # info | low | medium | high | critical
+code_review = true
+
+[gates.e2e]
+enabled = true
+app_url = "http://localhost:3000"
+start_command = "npm run dev"   # tuỳ chọn, chạy trong worktree, dừng sau test
+ready_url = "http://localhost:3000/health"
+env = ["OPENROUTER_API_KEY"]
+pinned_version = "0.4.2"
+
+[gates.code_review]
+enabled = true
+mode = "api"              # api | delegate (delegate chưa hỗ trợ)
+env = ["OPENAI_API_KEY"]
+```
+
+Trạng thái hiện tại: cổng tự chạy khi agent của một run (do herdr-vgui
+dispatch, trên máy này) chuyển từ đang làm sang rảnh lần đầu, hoặc khi bấm
+**Run gates** trên thanh cổng của tab Agent; e2e chạy trước rồi tới review.
+Cổng chạy trên host từ xa, chế độ `delegate`, `ocr session compare` (hiện chỉ
+so số nhận xét giữa các vòng) và ghi token của cổng vào `cost_samples` còn để
+sau. `herdr-vgui gate status --run ID` đọc trạng thái từ ledger;
+`herdr-vgui gate run e2e|review --run ID` chạy qua app.
+
 ### Cổng review code — [alibaba/open-code-review](https://github.com/alibaba/open-code-review) (Apache-2.0)
 
 1. **Chạy:** `ocr review --repo <worktree> --from <base> --to <nhánh của run>

@@ -99,6 +99,17 @@ pub enum Error {
     Teleport(#[source] crate::teleport::Error),
     #[error("The pull request changed since you confirmed; look at it again before merging")]
     PullRequestChanged,
+    /// A quality gate stopped without passing; `reason` is its own text.
+    #[error("The {gate} gate stopped: {reason}")]
+    GateStopped { gate: &'static str, reason: String },
+    #[error(transparent)]
+    GateRefused(#[from] super::GateRefusal),
+    #[error("The {gate} gate still fails after {rounds} rounds, with {findings} findings left")]
+    GateExhausted {
+        gate: &'static str,
+        rounds: u32,
+        findings: usize,
+    },
 }
 
 /// `map_err` adapter naming the host script that failed.

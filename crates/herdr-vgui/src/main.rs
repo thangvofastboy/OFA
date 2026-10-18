@@ -64,6 +64,7 @@ mod fan_out;
 mod find;
 mod font_picker;
 mod fonts;
+mod gates;
 mod git;
 mod github;
 mod group_menu;

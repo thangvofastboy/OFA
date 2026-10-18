@@ -4,6 +4,7 @@
 //! a typed [`Edit`] written off the UI thread by `company::edit_file`, which
 //! keeps the file's comments and refuses a change that would not load;
 //! "Open TOML" is the fallback for everything else.
+mod gates;
 mod matrix;
 mod people;
 mod picker;
@@ -24,6 +25,8 @@ use std::{path::PathBuf, sync::Arc};
 #[derive(Clone, Debug, PartialEq)]
 pub(in crate::settings_window) enum Field {
     BudgetAmount(company::BudgetField),
+    /// A gate setting of the company, or of a repository's rule.
+    Gate(Option<String>, company::GateField),
     GithubAccount,
     Goal,
     MemberHost(String),
@@ -57,6 +60,9 @@ pub(in crate::settings_window) struct CompaniesPage {
     /// The last edit's failure, shown above the page.
     error: Option<String>,
     font: FontConfig,
+    /// The repository whose gate settings the page edits; `None` is the
+    /// company's own.
+    gate_scope: Option<String>,
     /// Edits not yet written; controls stay usable, each edit applies to the
     /// file as it is when it runs.
     in_flight: usize,
@@ -77,6 +83,7 @@ impl CompaniesPage {
             editing: None,
             error: None,
             font,
+            gate_scope: None,
             in_flight: 0,
             pick: None,
             scope: None,
@@ -522,6 +529,7 @@ fn placeholder(field: &Field) -> &'static str {
         Field::NewMember => tr("Member name"),
         Field::NewRoutine => tr("Routine name"),
         Field::Routine(_, field) => routines::placeholder(*field),
+        Field::Gate(_, field) => gates::placeholder(*field),
         Field::BudgetAmount(_) | Field::RoleSpendCap(_) => tr("Amount in USD, empty for none"),
         _ => "",
     }
@@ -616,6 +624,7 @@ pub(in crate::settings_window) fn edit_for(
         },
         Field::NewRoutine => routines::new_routine(text, company)?,
         Field::Routine(name, field) => routines::edit_for(name, *field, text, company)?,
+        Field::Gate(repo, field) => gates::edit_for(repo, *field, text)?,
     })
 }
 
@@ -656,6 +665,7 @@ impl Render for CompaniesPage {
             .child(self.render_org(&company))
             .child(self.render_budgets(&company, cx))
             .child(self.render_routines(&company, cx))
+            .child(self.render_gates(&company, cx))
             .child(ui::section(theme, tr("Permissions"), None))
             .child(self.render_scope(&company, cx))
             .child(self.render_matrix(&company, true, cx))

@@ -207,6 +207,7 @@ for what only herdr-vgui shows or keeps.
 | --- | --- |
 | Show a file at a line, read-only | `herdr-vgui code open src/main.rs:42` |
 | Open the review of your uncommitted changes | `herdr-vgui review` |
+| See whether a run passed its quality gates (e2e tests, code review) | `herdr-vgui gate status --run ID` |
 | Approve a run you reviewed, ask for changes, or hand your own run to review | `herdr-vgui review verdict approve --run ID --note "LGTM"`, `herdr-vgui review verdict ready --run ID` |
 | Check the company's spend before starting more work | `herdr-vgui budget` |
 | Get notes the user sent this pane (pages, reviews, terminals) | `herdr-vgui feedback --wait 600` |

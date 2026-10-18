@@ -8,6 +8,12 @@ pub(super) const MAX_TEXT: usize = 256;
 /// The longest goal or prompt kept.
 pub(super) const MAX_LONG_TEXT: usize = 8 * 1024;
 
+/// A key that is either a switch or a table of settings.
+pub(super) enum Switch<'a> {
+    Flag(bool),
+    Table(&'a dyn TableLike),
+}
+
 pub(super) struct Fields<'a> {
     table: &'a dyn TableLike,
     prefix: String,
@@ -190,6 +196,22 @@ impl<'a> Fields<'a> {
                 expected: "a table",
             }),
         }
+    }
+
+    /// `true`/`false`, or a table.
+    pub(super) fn switch(&mut self, key: &'static str) -> Result<Option<Switch<'a>>, Problem> {
+        let Some(item) = self.get(key) else {
+            return Ok(None);
+        };
+        if let Some(on) = item.as_bool() {
+            return Ok(Some(Switch::Flag(on)));
+        }
+        item.as_table_like()
+            .map(|table| Some(Switch::Table(table)))
+            .ok_or_else(|| Problem::Type {
+                field: self.field(key),
+                expected: "true, false, or a table",
+            })
     }
 
     /// The tables of an array of tables, `[[key]]`, or of an inline array.

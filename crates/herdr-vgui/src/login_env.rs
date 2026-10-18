@@ -30,6 +30,22 @@ pub(crate) fn path() -> Option<OsString> {
     std::env::var_os("PATH")
 }
 
+/// The value of the environment variable `name` as the user's login shell
+/// sets it, else as this process has it. Blocking the first time on Unix,
+/// like [`apply`]: run it off the UI thread.
+pub(crate) fn var(name: &str) -> Option<OsString> {
+    #[cfg(unix)]
+    if let Some(value) = unix::resolve().and_then(|environment| {
+        environment
+            .iter()
+            .find(|(key, _)| key == name)
+            .map(|(_, value)| value.clone())
+    }) {
+        return Some(value);
+    }
+    std::env::var_os(name)
+}
+
 /// Adopts the login shell's `XDG_CONFIG_HOME` for a launch without one, such
 /// as from Finder or a desktop launcher, so the daemon a shell started, and
 /// the settings beside it, are found where the shell keeps them. Probing the

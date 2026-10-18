@@ -438,6 +438,7 @@ impl OrchestratorView {
         if !item_runs.is_empty() {
             column = column
                 .children(self.render_review_bar(cx))
+                .children(self.render_gate_bar(cx))
                 .child(self.render_timeline());
         }
         column
