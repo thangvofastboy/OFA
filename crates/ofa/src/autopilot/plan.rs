@@ -22,6 +22,8 @@ pub(crate) struct AutopilotInput<'a> {
     pub(crate) repos: &'a [RepoFacts],
     /// The company is at or past its hard budget: no new work is proposed.
     pub(crate) over_budget: bool,
+    /// Members who spent their role's cap, who are given no new work.
+    pub(crate) capped: &'a HashSet<String>,
     pub(crate) routines_due: &'a [DueRoutine],
     /// Keys of proposals the user decided lately, left alone a while.
     pub(crate) snoozed: &'a HashSet<String>,
@@ -106,12 +108,16 @@ pub(crate) fn plan(input: &AutopilotInput<'_>) -> Vec<Proposal> {
         .agents
         .iter()
         .filter(|member| {
-            company
-                .role(&member.role)
-                .is_some_and(|role| role.permissions.dispatch)
+            !input.capped.contains(&member.id)
+                && company
+                    .role(&member.role)
+                    .is_some_and(|role| role.permissions.dispatch)
         })
         .collect();
-    for (repo, run, to) in handoffs(company, &allowed) {
+    for (repo, run, to) in handoffs(company, &allowed)
+        .into_iter()
+        .filter(|(_, _, to)| !input.capped.contains(&to.id))
+    {
         if proposals.iter().filter(|p| p.dispatches()).count() >= free {
             break;
         }

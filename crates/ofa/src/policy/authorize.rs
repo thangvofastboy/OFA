@@ -104,7 +104,11 @@ pub(crate) fn authorize(context: &Context, actor: &Actor, intent: Intent) -> Res
         }
     }
     let warning = if intent.spends() {
-        budget(context, company, rule, user, role)?
+        let capped = match actor.member().or(context.on_behalf_of.as_deref()) {
+            Some(member) => Some(self::role(company, member)?),
+            None => None,
+        };
+        budget(context, company, rule, user, capped)?
     } else {
         None
     };
@@ -252,7 +256,7 @@ fn budget(
             if !user {
                 return Err(Denied::HardBudget { spend, hard });
             }
-            warning = Some(Warning::OverHardBudget { spend, hard });
+            warning = Some(Warning::HardBudget { spend, hard });
         }
         BudgetState::OverSoft => level(company, rule, Action::SpendOverSoftBudget, user)?,
         BudgetState::Unknown | BudgetState::Within => {}
@@ -265,16 +269,23 @@ fn budget(
         if !user {
             return Err(Denied::RunBudget { spend, cap });
         }
-        warning = warning.or(Some(Warning::OverRunBudget { spend, cap }));
+        warning = warning.or(Some(Warning::RunBudget { spend, cap }));
     }
     if let Some((member, permissions)) = role
         && let (Some(cap), Some(spent)) = (permissions.spend_cap_usd, context.member_spend)
         && spent >= cap
     {
-        return Err(Denied::SpendCap {
+        if !user {
+            return Err(Denied::SpendCap {
+                member: member.to_owned(),
+                cap,
+            });
+        }
+        warning = warning.or(Some(Warning::SpendCap {
             member: member.to_owned(),
+            spend: spent,
             cap,
-        });
+        }));
     }
     Ok(warning)
 }

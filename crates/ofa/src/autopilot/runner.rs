@@ -24,7 +24,7 @@ use chrono::{Duration as Span, Utc};
 use gpui::{App, AsyncApp, BorrowAppContext};
 use herdr_client::protocol::AgentStatus;
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     path::{Path, PathBuf},
     sync::Arc,
     time::{Duration, Instant},
@@ -134,6 +134,7 @@ fn tick(planned: &mut Option<Instant>, cx: &mut App) -> Option<Job> {
         == BudgetState::OverHard;
     Some(Job {
         agents: facts.agents,
+        capped: company::capped_members(&active, cx),
         company: active,
         home,
         over_budget,
@@ -146,6 +147,7 @@ fn tick(planned: &mut Option<Instant>, cx: &mut App) -> Option<Job> {
 /// What one plan needs, gathered on the UI thread from prepared state.
 struct Job {
     agents: HashMap<String, AgentStatus>,
+    capped: HashSet<String>,
     company: Arc<Company>,
     home: Option<PathBuf>,
     over_budget: bool,
@@ -211,6 +213,7 @@ impl Job {
             home: self.home.as_deref(),
             repos: &repos,
             over_budget: self.over_budget,
+            capped: &self.capped,
             routines_due: &self.routines_due,
             snoozed: &snoozed,
         };

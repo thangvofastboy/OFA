@@ -200,3 +200,59 @@ fn company_run_costs_sum_each_run_of_the_company_most_expensive_first() {
     assert_eq!(store.company_run_costs("shop", 1).unwrap().len(), 1);
     assert!(store.company_run_costs("none", 10).unwrap().is_empty());
 }
+
+#[test]
+fn company_member_costs_sum_each_member_in_the_period() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut store = Store::open(&dir.path().join("ledger.sqlite3")).unwrap();
+    let meta = |company: &str, member: Option<&str>| RunMeta {
+        company: Some(company.into()),
+        member_id: member.map(str::to_owned),
+        ..RunMeta::default()
+    };
+    store
+        .save_meta(repo(), "r1", &meta("shop", Some("ada")))
+        .unwrap();
+    store
+        .save_meta(repo(), "r2", &meta("shop", Some("ada")))
+        .unwrap();
+    store
+        .save_meta(repo(), "r3", &meta("shop", Some("bob")))
+        .unwrap();
+    store.save_meta(repo(), "r4", &meta("shop", None)).unwrap();
+    store
+        .save_meta(repo(), "r5", &meta("other", Some("ada")))
+        .unwrap();
+    store
+        .record_scan(
+            &[
+                sample("a", Some("r1"), "m", 10, 100),
+                sample("b", Some("r2"), "m", 20, 50),
+                sample("c", Some("r3"), "m", 20, 400),
+                sample("d", Some("r4"), "m", 20, 700),
+                sample("e", Some("r5"), "m", 20, 900),
+            ],
+            &[],
+        )
+        .unwrap();
+    let since = chrono::Utc::now() - chrono::Duration::days(1);
+    let mut found = store.company_member_costs("shop", since).unwrap();
+    found.sort();
+    assert_eq!(
+        found,
+        vec![("ada".to_owned(), 150), ("bob".to_owned(), 400)]
+    );
+    assert!(
+        store
+            .company_member_costs("none", since)
+            .unwrap()
+            .is_empty()
+    );
+    let later = chrono::Utc::now() + chrono::Duration::days(1);
+    assert!(
+        store
+            .company_member_costs("shop", later)
+            .unwrap()
+            .is_empty()
+    );
+}

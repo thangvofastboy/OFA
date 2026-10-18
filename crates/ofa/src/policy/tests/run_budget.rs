@@ -17,7 +17,7 @@ fn a_run_past_its_limit_stops_agents_and_warns_the_user() {
     let grant = authorize(&context, &Actor::User, Intent::SendPrompt).unwrap();
     assert_eq!(
         grant.warning(),
-        Some(&Warning::OverRunBudget { spend: 5., cap: 5. })
+        Some(&Warning::RunBudget { spend: 5., cap: 5. })
     );
     // Stopping or reviewing spends nothing, so the limit never blocks it.
     assert!(authorize(&context, &member("ada"), Intent::Stop).is_ok());

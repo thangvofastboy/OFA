@@ -184,6 +184,19 @@ pub(crate) fn read_company_cost(
     }
 }
 
+/// What each member's runs of the company `slug` spent from `since`; none
+/// when nothing was recorded yet. Blocks.
+pub(crate) fn read_company_member_costs(
+    path: &Path,
+    slug: &str,
+    since: chrono::DateTime<chrono::Utc>,
+) -> Result<Vec<(String, i64)>> {
+    match Store::open_read(path)? {
+        Some(store) => store.company_member_costs(slug, since),
+        None => Ok(Vec::new()),
+    }
+}
+
 /// What each run of the company `slug` spent in all, most expensive first,
 /// at most `limit`; none when nothing was recorded yet. Blocks.
 pub(crate) fn read_company_run_costs(

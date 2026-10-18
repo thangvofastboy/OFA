@@ -13,6 +13,7 @@ mod budget;
 mod dedupe;
 mod handoff;
 mod plan_cases;
+mod spend_cap;
 mod stop;
 
 pub(super) const REPO: &str = "/src/shop";
@@ -150,6 +151,7 @@ pub(super) fn plan_with(
         home: None,
         repos,
         over_budget,
+        capped: &HashSet::new(),
         routines_due,
         snoozed,
     })

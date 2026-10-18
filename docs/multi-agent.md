@@ -152,6 +152,16 @@ ready_labels = ["ready"]  # rỗng = không issue nào sẵn sàng
 snooze_minutes = 60       # đề xuất bị từ chối vắng mặt bấy lâu (tối đa 10080)
 ```
 
+`spend_cap_usd` của vai trò là mức một **thành viên** được tiêu trong kỳ ngân
+sách của công ty (tổng chi phí các run mà thành viên đó làm, đọc từ ledger, cập
+nhật mỗi 30 giây). Chạm mức này: autopilot ngừng đề xuất việc mới cho thành
+viên đó (kể cả nhận review qua handoff); agent tự hành động với tư cách thành
+viên bị từ chối; còn bạn dispatch cho thành viên đó thì chỉ nhận cảnh báo và
+vẫn đi tiếp được, như với ngân sách cứng. Chi phí của task sửa lỗi do cổng
+chất lượng gửi lại chưa tính vào hạn mức này khi đang gửi. Chi phí chưa biết
+(chưa tổng hợp xong) thì không chặn gì.
+
+
 Chế độ của autopilot (`off`, `supervised` hoặc `auto`) **không** nằm trong tệp: nó ở
 ledger, nên sửa tệp không bao giờ bật autopilot.
 

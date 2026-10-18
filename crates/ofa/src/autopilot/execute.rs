@@ -87,6 +87,17 @@ pub(super) fn context(
     subject: Option<Subject>,
     cx: &App,
 ) -> policy::Context {
+    for_member(company, snapshot, subject, None, cx)
+}
+
+/// [`context`] for work done as `member`, whose role's spend cap applies.
+pub(super) fn for_member(
+    company: &Arc<Company>,
+    snapshot: &Snapshot,
+    subject: Option<Subject>,
+    member: Option<&str>,
+    cx: &App,
+) -> policy::Context {
     let info = snapshot.repo.as_ref();
     policy::Context {
         home: crate::config::home().ok(),
@@ -94,6 +105,8 @@ pub(super) fn context(
         repo_remote: info
             .and_then(|info| info.remote.as_ref())
             .map(|remote| remote.url.clone()),
+        member_spend: member.and_then(|member| company::member_spend(company, member, cx)),
+        on_behalf_of: member.map(str::to_owned),
         spend: company::spend(company, cx),
         company: company.clone(),
         subject,
@@ -179,7 +192,8 @@ fn dispatch(
         repo: info.repository.id(),
         run: item.to_owned(),
     });
-    let grant = grant(&context(company, &snapshot, subject, cx), Intent::Dispatch)?;
+    let context = for_member(company, &snapshot, subject, Some(member), cx);
+    let grant = grant(&context, Intent::Dispatch)?;
     let taken = cx
         .try_global::<Autopilot>()
         .and_then(|autopilot| autopilot.workers.service(repo))

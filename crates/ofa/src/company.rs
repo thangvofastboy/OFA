@@ -56,7 +56,7 @@ pub(crate) use model::{
 };
 pub(crate) use org::rows;
 pub(crate) use permissions::{Action, PermissionLevel};
-pub(crate) use spend::{Spend, run_spend, spend};
+pub(crate) use spend::{Spend, capped_members, member_spend, run_spend, spend};
 pub(crate) use tuning::{AUTO, Effort, Mode, Setting, Tuning, valid_name};
 pub(crate) use validate::{slug_for, valid_id};
 
