@@ -48,10 +48,22 @@ pub(crate) enum Category {
     Context,
     Onboarding,
     Critique,
+    Agents,
+    Languages,
+    Frontend,
+    Mobile,
+    Data,
+    DevOps,
+    Design,
+    Marketing,
+    Business,
+    Finance,
+    Healthcare,
 }
 
 impl Category {
-    pub(crate) const ALL: [Self; 7] = [
+    /// The order the Skills tab lists them in.
+    pub(crate) const ALL: [Self; 18] = [
         Self::Quality,
         Self::Testing,
         Self::Planning,
@@ -59,6 +71,17 @@ impl Category {
         Self::Context,
         Self::Onboarding,
         Self::Critique,
+        Self::Agents,
+        Self::Languages,
+        Self::Frontend,
+        Self::Mobile,
+        Self::Data,
+        Self::DevOps,
+        Self::Design,
+        Self::Marketing,
+        Self::Business,
+        Self::Finance,
+        Self::Healthcare,
     ];
 
     pub(crate) fn id(self) -> &'static str {
@@ -70,6 +93,17 @@ impl Category {
             Self::Context => "context",
             Self::Onboarding => "onboarding",
             Self::Critique => "critique",
+            Self::Agents => "agents",
+            Self::Languages => "languages",
+            Self::Frontend => "frontend",
+            Self::Mobile => "mobile",
+            Self::Data => "data",
+            Self::DevOps => "devops",
+            Self::Design => "design",
+            Self::Marketing => "marketing",
+            Self::Business => "business",
+            Self::Finance => "finance",
+            Self::Healthcare => "healthcare",
         }
     }
 
@@ -82,6 +116,17 @@ impl Category {
             Self::Context => trk("Context and tokens"),
             Self::Onboarding => trk("Onboarding"),
             Self::Critique => trk("Critique"),
+            Self::Agents => trk("Agent orchestration"),
+            Self::Languages => trk("Languages and backend"),
+            Self::Frontend => trk("Frontend"),
+            Self::Mobile => trk("Mobile"),
+            Self::Data => trk("Data and research"),
+            Self::DevOps => trk("DevOps and infrastructure"),
+            Self::Design => trk("Design and media"),
+            Self::Marketing => trk("Marketing and SEO"),
+            Self::Business => trk("Business and operations"),
+            Self::Finance => trk("Finance and web3"),
+            Self::Healthcare => trk("Healthcare"),
         }
     }
 

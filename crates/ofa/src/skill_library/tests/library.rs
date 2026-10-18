@@ -43,6 +43,7 @@ fn a_category_switches_all_its_skills_and_reports_its_share() {
     assert_eq!(selection.share(Category::Testing), Share::Some);
     selection.set_category(Category::Testing, true);
     assert_eq!(selection.share(Category::Testing), Share::All);
+    assert!(selection.is_on("e2e-testing"));
     assert_eq!(selection.share(Category::Security), Share::None);
     selection.set_category(Category::Testing, false);
     assert_eq!(selection, Selection::default());
@@ -63,16 +64,18 @@ fn unknown_names_and_categories_are_refused() {
 fn apply_installs_what_is_on_and_removes_what_is_off() {
     let home = home();
     let mut selection = Selection::default();
-    selection.set_category(Category::Security, true);
-    assert_eq!(apply(home.path(), &selection).unwrap(), ["security-review"]);
-    let text = fs::read_to_string(skill(&home, "security-review")).unwrap();
-    assert!(text.starts_with("---\nname: security-review\n"));
+    selection.set_category(Category::Critique, true);
+    let installed = apply(home.path(), &selection).unwrap();
+    assert!(installed.contains(&"redteam") && installed.contains(&"tripwire"));
+    let text = fs::read_to_string(skill(&home, "redteam")).unwrap();
+    assert!(text.starts_with("---\nname: redteam\n"));
     assert!(text.contains(selection::MARKER));
+    assert!(!skill(&home, "tdd-workflow").exists());
 
-    selection.set_category(Category::Security, false);
+    selection.set_category(Category::Critique, false);
     assert!(apply(home.path(), &selection).unwrap().is_empty());
-    assert!(!skill(&home, "security-review").exists());
-    assert!(!skill(&home, "security-review").parent().unwrap().exists());
+    assert!(!skill(&home, "redteam").exists());
+    assert!(!skill(&home, "redteam").parent().unwrap().exists());
 }
 
 #[test]

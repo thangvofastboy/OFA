@@ -171,6 +171,7 @@ pub(crate) struct OrchestratorView {
     /// The Skills tab: which bundled skills are on, and the last failure.
     skills: Selection,
     skills_error: Option<String>,
+    skills_open: Option<crate::skill_library::Category>,
     issue_rows: Vec<ItemRow>,
     pull_request_rows: Vec<ItemRow>,
     run_lines: Vec<RunLine>,
@@ -270,6 +271,7 @@ impl OrchestratorView {
             ready_labels: vec!["ready".to_owned()],
             skills: Selection::default(),
             skills_error: None,
+            skills_open: None,
             issue_rows: Vec::new(),
             pull_request_rows: Vec::new(),
             run_lines: Vec::new(),

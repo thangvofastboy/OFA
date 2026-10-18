@@ -90,6 +90,7 @@ impl OrchestratorView {
             }))
             .children(Category::ALL.into_iter().map(|category| {
                 let share = self.skills.share(category);
+                let open = self.skills_open == Some(category);
                 let entries = ENTRIES.iter().filter(|entry| entry.category == category);
                 let total = ENTRIES.iter().filter(|e| e.category == category).count();
                 let on = ENTRIES
@@ -107,8 +108,19 @@ impl OrchestratorView {
                             .gap_2()
                             .child(
                                 div()
+                                    .id(("orchestrator-skill-heading", category as usize))
+                                    .flex()
+                                    .items_center()
+                                    .gap_1()
+                                    .cursor_pointer()
                                     .font_weight(FontWeight::SEMIBOLD)
-                                    .child(tr(category.label())),
+                                    .child(if open { "\u{25be}" } else { "\u{25b8}" })
+                                    .child(tr(category.label()))
+                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                        this.skills_open =
+                                            (this.skills_open != Some(category)).then_some(category);
+                                        cx.notify();
+                                    })),
                             )
                             .child(look.muted(format!("{on}/{total}")))
                             .child(div().flex_1())
@@ -127,7 +139,7 @@ impl OrchestratorView {
                                 })),
                             ),
                     )
-                    .children(entries.map(|entry| {
+                    .children(entries.filter(|_| open).map(|entry| {
                         let name = entry.name;
                         let on = self.skills.is_on(name);
                         let description: String =

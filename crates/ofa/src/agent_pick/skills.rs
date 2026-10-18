@@ -4,7 +4,7 @@ use super::rules::words;
 use std::{fs, path::Path};
 
 /// The most skills read.
-const MAX_SKILLS: usize = 128;
+const MAX_SKILLS: usize = 512;
 /// How much of a skill file is read for its description.
 const READ: u64 = 8 * 1024;
 
