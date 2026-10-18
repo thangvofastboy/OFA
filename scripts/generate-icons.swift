@@ -92,12 +92,13 @@ func match(_ pattern: String, in text: String) -> String {
 
 // macOS 26 and later redraw flattened .icns artwork with Liquid Glass lighting,
 // which visibly softens it in the Dock. An Icon Composer document gives the
-// system the vector ram and flat tile color to render sharply at every size.
+// system the vector mark and flat tile color to render sharply at every size.
 // actool compiles it to an asset catalog selected by CFBundleIconName.
 func compileAssetCatalog(_ sourceName: String, name: String, isWorktree: Bool) throws {
   let svg = try String(contentsOf: assets.appendingPathComponent(sourceName), encoding: .utf8)
-  let ram = match(#"<path id="ram" d="([^"]+)""#, in: svg)
-  let transform = match(##"<use href="#ram" transform="([^"]+)""##, in: svg)
+  let mark = match(#"<path id="mark" d="([^"]+)""#, in: svg)
+  let transform = match(##"<path id="mark" d="[^"]+" transform="([^"]+)""##, in: svg)
+  let agents = match(#"<path id="agents" d="([^"]+)""#, in: svg)
   let hex = { (hex: String) in
     let value = Int(hex.dropFirst(), radix: 16)!
     let color = NSColor(
@@ -106,7 +107,8 @@ func compileAssetCatalog(_ sourceName: String, name: String, isWorktree: Bool) t
     return isWorktree ? worktreeColor(color) : color
   }
   let tile = hex(match(##"<rect x="64" y="64" width="896" height="896" rx="192" fill="(#[0-9a-f]{6})""##, in: svg))
-  let fill = hex(match(##"<use href="#ram" [^>]*fill="(#[0-9a-f]{6})""##, in: svg))
+  let fill = hex(match(##"<path id="mark" [^>]*fill="(#[0-9a-f]{6})""##, in: svg))
+  let accent = hex(match(##"<path id="agents" d="[^"]+" fill="(#[0-9a-f]{6})""##, in: svg))
 
   // Both variants use the icon name Info.plist's CFBundleIconName selects.
   let document = temporary.appendingPathComponent("\(name)/Herdr.icon")
@@ -115,11 +117,12 @@ func compileAssetCatalog(_ sourceName: String, name: String, isWorktree: Bool) t
   // The system masks the full-bleed canvas, so crop to the source's 896px tile.
   let layer = """
     <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="64 64 896 896">
-      <path d="\(ram)" transform="\(transform)" fill="\(hexString(fill))" />
+      <path d="\(mark)" transform="\(transform)" fill="\(hexString(fill))" fill-rule="evenodd" />
+      <path d="\(agents)" fill="\(hexString(accent))" />
     </svg>
 
     """
-  try layer.write(to: document.appendingPathComponent("Assets/ram.svg"), atomically: true, encoding: .utf8)
+  try layer.write(to: document.appendingPathComponent("Assets/mark.svg"), atomically: true, encoding: .utf8)
   // Glass, specular highlights, translucency, and shadows stay off to keep the
   // flat artwork.
   let manifest: [String: Any] = [
@@ -129,7 +132,7 @@ func compileAssetCatalog(_ sourceName: String, name: String, isWorktree: Bool) t
     ],
     "groups": [
       [
-        "layers": [["glass": false, "image-name": "ram.svg", "name": "ram"]],
+        "layers": [["glass": false, "image-name": "mark.svg", "name": "mark"]],
         "shadow": ["kind": "none", "opacity": 0.5],
         "specular": false,
         "translucency": ["enabled": false, "value": 0.5],

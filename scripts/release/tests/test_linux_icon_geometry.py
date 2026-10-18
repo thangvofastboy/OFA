@@ -69,7 +69,7 @@ class LinuxIconGeometryTests(unittest.TestCase):
         for x, y in points:
             x, y = tx + sx * x, ty + sy * y
             self.assertLessEqual((x - cx)**2 + (y - cy)**2, radius**2,
-                                 f"Ram control point {(x, y)} escapes the circle")
+                                 f"Mark control point {(x, y)} escapes the circle")
 
     def test_both_shipped_icons_have_64px_margins_and_contain_the_entire_ram(self):
         for name in ("herdr-linux.svg", "herdr-linux-worktree.svg"):
@@ -80,8 +80,8 @@ class LinuxIconGeometryTests(unittest.TestCase):
         for tag, attribute, value in (
             ("circle", "r", "512"),
             ("circle", "cx", "540"),
-            ("path", "transform", "translate(400 792) scale(.15 -.15)"),
-            ("path", "transform", "translate(51 792) scale(.3 -.3)"),
+            ("path", "transform", "translate(300 0) scale(1 1)"),
+            ("path", "transform", "translate(0 0) scale(1.5 1.5)"),
             ("path", "d", "M 0 0 C 20000 0 20000 0 0 0 Z"),
         ):
             root = ET.parse(ASSETS / "herdr-linux.svg").getroot()

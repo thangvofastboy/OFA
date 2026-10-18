@@ -1,31 +1,34 @@
-# Herdr Icon
+# OFA Icon
 
-The application icons combine Herdr's ram and terminal prompt with flat ivory
-and graphite colors, without window controls, gradients, or shadows. The ram path is adapted from
-[Herdr's logo](https://github.com/herdrdev/herdr/blob/HEAD/assets/logo.svg),
-licensed under Apache-2.0. Changes include placement, scaling, flat colors,
-and the surrounding tile or circle. See the root [NOTICE](../../NOTICE)
-and [LICENSE](../../LICENSE) for distribution attribution and license terms.
-Transparent margins keep the artwork aligned with other desktop icons.
+The application icon is an open ring (the O of OFA) holding a terminal prompt,
+with three small nodes on the ring: agents orbiting the work. It uses flat
+ivory, navy, and teal colors, without window controls, gradients, or shadows,
+and stays readable at 16 px. Transparent margins keep the artwork aligned with
+other desktop icons. The artwork is original; see the root [NOTICE](../../NOTICE)
+for the one remaining asset that adapts Herdr's logo.
 
 | macOS / About box | Linux |
 | --- | --- |
-| <img src="herdr-ui-icon-clean.png" width="128" height="128" alt="Rounded Herdr icon"> | <img src="herdr-linux.svg" width="128" height="128" alt="Circular Herdr icon"> |
+| <img src="herdr-ui-icon-clean.png" width="128" height="128" alt="Rounded OFA icon"> | <img src="herdr-linux.svg" width="128" height="128" alt="Circular OFA icon"> |
 
-`herdr-ui-icon-clean.svg` is the rounded tile source artwork;
-`herdr-icon-square-clean.svg` is the legacy full-square variant. It remains an
-input to `scripts/generate-icons.swift`, which regenerates its normal and red
-PNG exports; Linux packaging no longer installs those square assets.
-The rounded 1024x1024 PNG export serves the About box; Linux packages install
-`herdr-linux.svg`, a circular composition of the same ram, as the scalable icon.
-On macOS, install the SVG renderer with
-`brew install librsvg` and Xcode 26 or later, then run `just icons` after
-changing the source SVG.
-The generator uses `rsvg-convert` to rasterize the vector artwork directly at
-each iconset resolution, rather than downsampling a PNG, and Apple's `iconutil`
-to package `Herdr.icns`. It also compiles `Herdr.car` (see below) and
-regenerates the PNG exports.
-Assets are checked in, so ordinary builds do not require Swift, librsvg, or Xcode.
+One set of shapes, `scripts/ofa_icon_art.py`, produces every export:
+
+- `python3 scripts/generate-linux-icons.py` (standard library only) writes the
+  SVGs: `herdr-linux.svg` and `herdr-linux-worktree.svg` (circular), the rounded
+  macOS tile `herdr-ui-icon-clean.svg`, the legacy full-square
+  `herdr-icon-square-clean.svg`, and `herdr-ui-icon-badge.svg`.
+- `python3 scripts/generate-raster-icons.py` (needs Pillow) writes the PNG
+  exports, `Herdr.icns` and `Herdr-worktree.icns` with Apple's per-resolution
+  margins, the README and site badge, and `ofa.ico` for Windows
+  (`just icons-raster`).
+- On macOS, `just icons` (Xcode 26 or later, `brew install librsvg`) renders the
+  same SVGs with Apple's tools and also compiles `Herdr.car`, which the checked-in
+  catalogs have not been regenerated for yet. The file names keep their
+  `Herdr` spelling because the bundle, tests, and updater refer to them.
+
+The "worktree" variant is a red build for linked worktrees, so a development
+build is never mistaken for the installed app.
+Assets are checked in, so ordinary builds do not require Python imaging libraries.
 
 ### Linux desktops
 
