@@ -315,3 +315,41 @@ Review threshold	Ngưỡng review
 Review comments at or above it fail the gate.	Nhận xét review từ mức này trở lên làm cổng không đạt.
 Review mode	Chế độ review
 Delegating to a reviewer agent, for a subscription without an API key, is not supported yet.	Chưa hỗ trợ giao cho một agent reviewer (dành cho gói đăng ký không có khóa API).
+Autopilot supervised · {} waiting	Autopilot có giám sát · {} đang chờ
+Autopilot stopped	Đã dừng autopilot
+Opened the routine's dispatch dialog; confirm it there	Đã mở hộp thoại dispatch của routine; hãy xác nhận ở đó
+Starting {} on {}	Đang khởi động {} cho {}
+Marked ready for review	Đã đánh dấu sẵn sàng review
+Quality gates started	Đã bắt đầu cổng chất lượng
+Looking up pull request #{} to merge it	Đang tra cứu pull request #{} để merge
+Supervised	Có giám sát
+Autopilot	Autopilot
+Supervised · {} waiting · {} repositories synced	Có giám sát · {} đang chờ · đã đồng bộ {} kho mã
+Autopilot · {}	Autopilot · {}
+The autopilot only proposes. Nothing runs until you approve it here; each approval acts as you, through the company's permissions.	Autopilot chỉ đề xuất. Không gì chạy cho tới khi bạn duyệt ở đây; mỗi lần duyệt hành động với tư cách của bạn, qua quyền của công ty.
+Approve selected ({})	Duyệt mục đã chọn ({})
+Reject all	Từ chối tất cả
+Emergency stop	Dừng khẩn cấp
+Member: {}	Thành viên: {}
+Persona: {}	Persona: {}
+Repository: {}	Kho mã: {}
+Unreadable proposal	Đề xuất không đọc được
+Rejected	Đã từ chối
+Failed	Thất bại
+Reject	Từ chối
+WAITING	ĐANG CHỜ
+Nothing waits for your approval.	Không có gì chờ bạn duyệt.
+The autopilot needs herdr-vgui's ledger, which this window does not keep.	Autopilot cần ledger của herdr-vgui, mà cửa sổ này không có.
+OUTCOMES	KẾT QUẢ
+RECENT DECISIONS	QUYẾT ĐỊNH GẦN ĐÂY
+{} is open, unblocked, and labelled {}; {} of {} agent slots are free.	{} đang mở, không bị chặn và có nhãn {}; còn trống {} trên {} chỗ cho agent.
+{} takes it: their persona {} matches a label.	{} nhận việc: persona {} khớp với một nhãn.
+{} takes it, next in turn among members who may dispatch.	{} nhận việc, theo lượt trong các thành viên được giao việc.
+Routine {} came due at {}.	Routine {} đến giờ lúc {}.
+The agent of run {} on {} finished; its quality gates have not run yet.	Agent của run {} trên {} đã xong; cổng chất lượng chưa chạy.
+The agent of run {} on {} finished and its quality gates passed.	Agent của run {} trên {} đã xong và đã qua cổng chất lượng.
+The agent of run {} on {} finished; no quality gate is on here.	Agent của run {} trên {} đã xong; kho này không bật cổng chất lượng nào.
+Run {} was approved and pull request #{} is open; the company allows merge proposals ({}).	Run {} đã được duyệt và pull request #{} đang mở; công ty cho phép đề xuất merge ({}).
+Routine dispatch	Dispatch theo routine
+Autopilot planned	Autopilot đã lập kế hoạch
+Autopilot proposal decided	Đã quyết định đề xuất của autopilot

@@ -57,8 +57,10 @@ Các hành động: `dispatch` (giao việc), `send_prompt`, `create_fix_task`,
 `run_e2e`, `run_code_review`, `push_branch`, `open_pr`, `merge`, `close_issue`,
 `stop_agent`, `delete_worktree`, `spend_over_soft_budget`. Mặc định an toàn:
 đọc và chạy kiểm tra là `auto`, ghi ra ngoài (push, PR, merge, xóa) là `confirm`.
-Autopilot chỉ tự làm những hành động ở mức `auto`; hành động ở mức `confirm`
-được xếp vào hàng chờ duyệt thay vì chặn cả autopilot.
+Autopilot hiện chỉ có chế độ **có giám sát** (xem "Chế độ tự chạy"): nó không
+tự làm hành động nào, kể cả ở mức `auto`; mọi đề xuất vào hàng chờ duyệt và chỉ
+chạy khi bạn duyệt, với tư cách người dùng, nên `deny` vẫn chặn và `confirm`
+được coi là đã xác nhận bằng chính lần duyệt đó.
 
 ```toml
 [permissions]
@@ -129,12 +131,16 @@ kind = "claude"
 model = "opus"
 host = "builder"          # ID hoặc nhãn host
 
-[autopilot]               # chỉ là dữ liệu tới giai đoạn 7
-max_concurrent = 2
-allow_merge = false
-merge_method = "squash"
-ready_labels = ["ready"]
+[autopilot]               # chính sách của autopilot có giám sát
+max_concurrent = 2        # 0–32; chỉ đề xuất dispatch khi ít agent hơn
+allow_merge = false       # đề xuất merge run đã Approved
+merge_method = "squash"   # merge | squash | rebase
+ready_labels = ["ready"]  # rỗng = không issue nào sẵn sàng
+snooze_minutes = 60       # đề xuất bị từ chối vắng mặt bấy lâu (tối đa 10080)
 ```
+
+Chế độ của autopilot (`off` hoặc `supervised`) **không** nằm trong tệp: nó ở
+ledger, nên sửa tệp không bao giờ bật autopilot.
 
 Mục tiêu của kho (hoặc của công ty, nếu kho không đặt) được thêm vào phần ngữ
 cảnh của prompt dispatch. Công ty đang chọn lưu trong `company.json` ở thư mục
@@ -149,7 +155,8 @@ trạng thái; `herdr-vgui company use SLUG` ghi tệp này và app đang chạy
 | `cost_samples` | token vào/ra/cache và chi phí ước tính theo run và model |
 | `scan_cursor` | vị trí đã quét của từng tệp transcript |
 | `routine_fires` | lịch sử chạy routine |
-| `autopilot_state` | autopilot của từng công ty: bật, lý do tạm dừng |
+| `autopilot_state` | autopilot của từng công ty: chế độ (`off`/`supervised`), lý do dừng |
+| `autopilot_proposals` | hàng chờ duyệt: trạng thái `pending`/`approved`/`rejected`/`expired`/`failed`, thời điểm tạo và quyết định, công ty, khoá chống trùng, đề xuất dạng JSON (tối đa 4 KiB), kết quả |
 
 Trạng thái duyệt: `Running → NeedsReview → ChangesRequested ⇄ NeedsReview →
 Approved → Merged`, chuyển trạng thái bằng hàm thuần `review::transition`.
@@ -164,7 +171,7 @@ Approved → Merged`, chuyển trạng thái bằng hàm thuần `review::transi
 | `cost/` | quét `~/.claude/projects/**/*.jsonl` và `~/.codex/sessions`, gán cho run, bảng giá |
 | `personas/` | ~12 persona lập trình đóng gói sẵn (từ agency-agents, MIT) |
 | `routines/` | bộ phân tích cron 5 trường, bộ lập lịch theo timer GPUI |
-| `autopilot/` | `plan()` thuần, runner 30 giây, service orchestrator không cần view |
+| `autopilot/` | `plan()` thuần, hàng chờ duyệt, runner 30 giây, service orchestrator không cần view |
 
 `policy::authorize` kiểm tra lần lượt: kho mã được phép → mức quyền của hành
 động (`auto`/`confirm`/`deny`) → quyền của vai trò →
@@ -174,22 +181,28 @@ ngân sách cứng và trần chi tiêu của vai trò. Mỗi lần từ chối 
 ## Giao diện
 
 - **Thanh bên:** bộ chuyển công ty, chấm trạng thái autopilot.
-- **Thanh trạng thái:** chip autopilot với nút **Dừng khẩn cấp** (một chạm),
-  chip ngân sách (vàng khi vượt mức mềm, đỏ khi vượt mức cứng).
+- **Thanh trạng thái:** chip autopilot ("Autopilot off" hoặc "Autopilot
+  supervised · N waiting", mở cửa sổ hàng chờ) với nút **Stop** dừng khẩn cấp
+  (một chạm), chip ngân sách (vàng khi vượt mức mềm, đỏ khi vượt mức cứng).
+- **Cửa sổ Autopilot:** hàng chờ duyệt của công ty đang chọn, kết quả và quyết
+  định gần đây, nút Dừng khẩn cấp.
 - **Tab "Công ty":** sơ đồ tổ chức, bảng run theo trạng thái duyệt, chi phí,
   routine, autopilot (bật bằng một hộp thoại xác nhận liệt kê các rào chắn).
 - **Orchestrator:** timeline, thanh duyệt, chi phí cho từng run; hộp thoại
   dispatch có chọn persona, thành viên và ngữ cảnh.
 - **Fan-out:** chọn persona cho từng lane.
 - **Cài đặt › Công ty:** kho mã, nhánh bảo vệ, vai trò, thành viên, ngân sách,
-  chính sách autopilot, tài khoản GitHub.
+  autopilot (chế độ, nhãn sẵn sàng, số agent cùng lúc, đề xuất merge, cách
+  merge, thời gian tạm hoãn), tài khoản GitHub.
 
 ## Dòng lệnh
 
 `company`, `org`, `persona`, `cost`, `budget`, `timeline RUN`,
 `review verdict approve|changes --run ID`, `task dispatch ITEM --member NAME`,
-`routine`, `autopilot status|stop|start`. Mọi lệnh có `--json` và `--window`.
-`autopilot stop` chạy ngay; `autopilot start` chỉ mở hộp thoại xác nhận.
+`routine`, `autopilot [status]|queue|stop`. Mọi lệnh có `--json` và
+`--window`. `autopilot status` và `queue` đọc tệp công ty và ledger ngay tại
+chỗ; `autopilot stop` qua socket điều khiển, chạy ngay. Không có lệnh duyệt
+hay bật autopilot: duyệt chỉ trong app, chế độ đặt trong Cài đặt › Công ty.
 
 ## Routine theo lịch
 
@@ -235,6 +248,42 @@ sang giờ mùa hè không chạy, phút lặp lại khi lùi giờ chỉ chạy
 - Rào chắn: số agent song song tối đa, ngân sách cứng (vượt thì tạm dừng
   autopilot, không dispatch mới), danh sách kho được phép, nhánh được bảo vệ,
   nút dừng khẩn cấp, nhật ký đầy đủ.
+- **Trạng thái hiện tại: chỉ chế độ có giám sát.** Chế độ tự động hoàn toàn
+  (tự làm hành động mức `auto` không cần duyệt) **chưa được triển khai**. Ở
+  chế độ `supervised`, autopilot chỉ lập kế hoạch và đề xuất; mỗi dispatch,
+  prompt, task sửa lỗi, merge, push hay PR nó đề xuất vào hàng chờ duyệt và chỉ
+  chạy sau khi bạn duyệt trong app (từng mục hoặc "Approve selected"), với tư
+  cách `Actor::User` qua `policy::authorize`.
+  - *Đồng bộ không cần view:* khi chế độ khác `off`, app chạy `Service` của
+    orchestrator cho các kho mà công ty đang chọn ghi bằng đường dẫn (tối đa 8;
+    kho chỉ ghi bằng remote không có checkout để đồng bộ), dừng ngay khi tắt
+    hoặc đổi công ty. Đăng nhập GitHub, workspace và trạng thái agent lấy từ
+    cửa sổ chính phía trước.
+  - *Lập kế hoạch* (`autopilot/plan.rs`, hàm thuần) mỗi 30 giây: issue sẵn
+    sàng (đang mở, không bị chặn, có một nhãn trong `ready_labels`, thuộc kho
+    được phép, chưa có run) được giao cho thành viên có quyền dispatch (thành
+    viên có persona trùng một nhãn, dạng `frontend-developer` hoặc
+    `persona:frontend-developer`, được ưu tiên; còn lại lần lượt), trong số
+    chỗ `max_concurrent` trừ số agent đang làm; run do herdr-vgui dispatch mà
+    agent đã xong được đề xuất chạy cổng (nếu bật) rồi đánh dấu sẵn sàng
+    review; run Approved được đề xuất merge khi `allow_merge`; routine đến giờ
+    được đề xuất mở hộp thoại dispatch. Mỗi đề xuất có lý do đọc được. Đề xuất
+    đang chờ không bị xếp lại; đề xuất đã từ chối, duyệt hoặc thất bại vắng
+    mặt `snooze_minutes`; đề xuất không còn đúng thì hết hạn.
+  - *Duyệt:* chuyển đề xuất từ `pending` sang `approved` trong ledger (chỉ một
+    quyết định thắng), rồi lấy `Grant` cho người dùng và gọi `perform`
+    (dispatch qua service không cần view), ghi verdict "ready" vào ledger,
+    chạy cổng trong view orchestrator đang mở kho đó (chưa mở thì báo lỗi),
+    hoặc merge qua `pr_actions` (tra cứu PR, kiểm tra đầu nhánh vẫn là nhánh
+    của run). Lỗi được hiện trong cửa sổ và ghi vào đề xuất (`failed`) cùng
+    timeline của autopilot.
+  - *Ngân sách:* vượt ngân sách cứng thì ngừng đề xuất dispatch và routine
+    mới (ghi `budget_pause` một lần), vẫn đề xuất review/merge việc đã làm.
+  - *Dừng khẩn cấp* (cửa sổ, chip, `herdr-vgui autopilot stop`): tắt chế độ
+    của mọi công ty ngay, dừng đồng bộ, cho các đề xuất đang chờ hết hạn. Merge
+    đã gửi tới GitHub vẫn hoàn tất ở đó.
+  - Timeline của autopilot (bật/tắt, tóm tắt mỗi lần kế hoạch đổi, tạm dừng
+    ngân sách, quyết định) nằm trong ledger dưới run `autopilot:<slug>`.
 - **Giới hạn cần biết:** agent tự `git push` từ shell của nó nên app không chặn
   tuyệt đối được. Giảm thiểu bằng chính sách trong prompt, pre-push hook tuỳ chọn
   theo từng worktree, và branch protection của GitHub. Danh tính agent dựa trên

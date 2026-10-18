@@ -5,7 +5,7 @@ use rusqlite::Connection;
 use std::path::Path;
 
 /// Each step brings the schema from its index to the next version.
-const STEPS: &[&str] = &[
+pub(super) const STEPS: &[&str] = &[
     // 0 → 1: run metadata and timelines, and the tables later phases fill.
     r#"
 CREATE TABLE run_meta (
@@ -86,6 +86,24 @@ CREATE INDEX cost_samples_at_idx ON cost_samples(at);
 CREATE INDEX cost_samples_unattributed_idx ON cost_samples(run_id, cwd);
 
 ALTER TABLE scan_cursor ADD COLUMN state_json TEXT;
+"#,
+    // 2 → 3: each company's autopilot mode by name, and the supervised
+    // autopilot's approval queue.
+    r#"
+ALTER TABLE autopilot_state ADD COLUMN mode TEXT NOT NULL DEFAULT 'off';
+
+CREATE TABLE autopilot_proposals (
+    id INTEGER PRIMARY KEY,
+    company TEXT NOT NULL,
+    dedupe_key TEXT NOT NULL,
+    status TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    decided_at INTEGER,
+    proposal_json TEXT NOT NULL,
+    outcome TEXT
+);
+CREATE INDEX autopilot_proposals_status_idx ON autopilot_proposals(company, status, id);
+CREATE INDEX autopilot_proposals_key_idx ON autopilot_proposals(company, dedupe_key, id);
 "#,
 ];
 

@@ -225,14 +225,24 @@ pub(crate) struct DispatchTemplate {
     pub(crate) repo: Option<String>,
 }
 
-/// How the autopilot may run. Data only until Phase 7.
+/// How the supervised autopilot plans. Whether it runs at all is the
+/// company's mode, kept in the ledger by `crate::autopilot`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct AutopilotPolicy {
+    /// Whether it proposes merging approved runs.
     pub(crate) allow_merge: bool,
     pub(crate) max_concurrent: u32,
     pub(crate) merge_method: MergeMethod,
+    /// An issue is ready with one of these labels; none means no issue is.
     pub(crate) ready_labels: Vec<String>,
+    /// How long a rejected proposal stays away before it may come back.
+    pub(crate) snooze_minutes: u32,
 }
+
+/// The longest a rejected proposal may be snoozed: a week.
+pub(crate) const MAX_SNOOZE_MINUTES: u32 = 7 * 24 * 60;
+/// The most agents the autopilot policy may allow at once.
+pub(crate) const MAX_CONCURRENT: u32 = 32;
 
 impl Default for AutopilotPolicy {
     fn default() -> Self {
@@ -241,6 +251,7 @@ impl Default for AutopilotPolicy {
             max_concurrent: 2,
             merge_method: MergeMethod::default(),
             ready_labels: vec!["ready".to_owned()],
+            snooze_minutes: 60,
         }
     }
 }
@@ -266,6 +277,14 @@ impl MergeMethod {
 
     pub(crate) fn parse(text: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|method| method.key() == text)
+    }
+
+    pub(crate) fn label(self) -> &'static str {
+        match self {
+            Self::Merge => trk("Merge commit"),
+            Self::Squash => trk("Squash"),
+            Self::Rebase => trk("Rebase"),
+        }
     }
 }
 
@@ -364,7 +383,7 @@ pub(crate) fn is_path(written: &str) -> bool {
 }
 
 /// `~` and `~/...` under `home`; other paths as written.
-fn expand(written: &str, home: Option<&Path>) -> Option<PathBuf> {
+pub(crate) fn expand(written: &str, home: Option<&Path>) -> Option<PathBuf> {
     match written.strip_prefix('~') {
         Some("") => home.map(Path::to_owned),
         Some(rest) => rest

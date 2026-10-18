@@ -4,6 +4,7 @@
 //! a typed [`Edit`] written off the UI thread by `company::edit_file`, which
 //! keeps the file's comments and refuses a change that would not load;
 //! "Open TOML" is the fallback for everything else.
+mod autopilot;
 mod gates;
 mod matrix;
 mod people;
@@ -24,6 +25,8 @@ use std::{path::PathBuf, sync::Arc};
 /// A text the page is asking for, and what saving it does.
 #[derive(Clone, Debug, PartialEq)]
 pub(in crate::settings_window) enum Field {
+    /// An `[autopilot]` setting written as text.
+    Autopilot(company::AutopilotField),
     BudgetAmount(company::BudgetField),
     /// A gate setting of the company, or of a repository's rule.
     Gate(Option<String>, company::GateField),
@@ -530,6 +533,7 @@ fn placeholder(field: &Field) -> &'static str {
         Field::NewRoutine => tr("Routine name"),
         Field::Routine(_, field) => routines::placeholder(*field),
         Field::Gate(_, field) => gates::placeholder(*field),
+        Field::Autopilot(field) => autopilot::placeholder(*field),
         Field::BudgetAmount(_) | Field::RoleSpendCap(_) => tr("Amount in USD, empty for none"),
         _ => "",
     }
@@ -625,6 +629,7 @@ pub(in crate::settings_window) fn edit_for(
         Field::NewRoutine => routines::new_routine(text, company)?,
         Field::Routine(name, field) => routines::edit_for(name, *field, text, company)?,
         Field::Gate(repo, field) => gates::edit_for(repo, *field, text)?,
+        Field::Autopilot(field) => autopilot::edit_for(*field, text)?,
     })
 }
 
@@ -666,6 +671,7 @@ impl Render for CompaniesPage {
             .child(self.render_budgets(&company, cx))
             .child(self.render_routines(&company, cx))
             .child(self.render_gates(&company, cx))
+            .child(self.render_autopilot(&company, cx))
             .child(ui::section(theme, tr("Permissions"), None))
             .child(self.render_scope(&company, cx))
             .child(self.render_matrix(&company, true, cx))

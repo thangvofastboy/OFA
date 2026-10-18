@@ -148,6 +148,8 @@ fn request() -> DispatchRequest {
         workspace_id: "w1".into(),
         base: None,
         elsewhere: None,
+        member: None,
+        persona: None,
         routine: None,
     }
 }

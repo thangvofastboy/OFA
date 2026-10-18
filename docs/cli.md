@@ -112,6 +112,9 @@ Every command accepts:
 | `org [list] [--company SLUG]` | The chosen company's organization chart, each member under its manager (no app needed) |
 | `routine [list] [--company SLUG]` | The chosen company's scheduled routines: schedule, on or off, next run, and when each last came due (no app needed; exits 4 with none) |
 | `routine run NAME [--company SLUG]` | Open the routine's dispatch dialog, filled in, in its repository's workspace (else yours); you confirm the dispatch there |
+| `autopilot [status]` | The chosen company's autopilot mode (`off` or `supervised`), how many proposals wait for approval, and its last plan (no app needed) |
+| `autopilot queue` | The proposals waiting for approval, each with its reason, member, persona, repository, and issue (no app needed; exits 4 with none) |
+| `autopilot stop` | Emergency stop: the running app turns every company's autopilot off at once and clears the waiting proposals |
 
 ### Hosts
 
@@ -189,7 +192,9 @@ worktree, fanning out a prompt, running a worktree script the app has not
 seen, running a routine, and adding a cloud machine open the app's own
 dialog (archiving a
 worktree has no command at all), already pointed
-at your checkout, and the user confirms there. Nothing here installs,
+at your checkout, and the user confirms there. The supervised autopilot's
+proposals are approved or rejected only in the app's Autopilot window;
+`autopilot` reads them and can stop the autopilot, never approve. Nothing here installs,
 starts, stops, or upgrades Herdr, and `update` never installs the app.
 
 Adding a device has no command either: the Add Device dialog runs it. Its

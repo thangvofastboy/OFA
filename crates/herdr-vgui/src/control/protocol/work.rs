@@ -40,6 +40,9 @@ pub(crate) enum WorkOp {
         run: String,
         gate: crate::gates::GateKind,
     },
+    /// Emergency stop: turn every company's autopilot off at once and clear
+    /// its waiting proposals. Nothing it proposed runs afterwards.
+    AutopilotStop,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

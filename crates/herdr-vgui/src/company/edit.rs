@@ -14,8 +14,10 @@ use std::{
 };
 use toml_edit::{ArrayOfTables, DocumentMut, Item, Table, TableLike, value};
 
+mod autopilot;
 mod gates;
 
+pub(crate) use autopilot::AutopilotField;
 pub(crate) use gates::GateField;
 
 /// One change to a company file.
@@ -30,6 +32,11 @@ pub(crate) enum Edit {
     AddRole {
         id: String,
         name: String,
+    },
+    /// An `[autopilot]` setting; `None` removes it so its default applies.
+    Autopilot {
+        field: AutopilotField,
+        value: Option<String>,
     },
     /// A routine, disabled until switched on.
     AddRoutine {
@@ -326,6 +333,9 @@ pub(crate) fn apply(document: &mut DocumentMut, edit: &Edit) -> Result<(), Misfi
         }
         Edit::Gate { repo, field, value } => {
             gates::apply(root, repo.as_deref(), *field, value.as_deref())?;
+        }
+        Edit::Autopilot { field, value } => {
+            autopilot::apply(root, *field, value.as_deref())?;
         }
     }
     Ok(())

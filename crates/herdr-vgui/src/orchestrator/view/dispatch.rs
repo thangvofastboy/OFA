@@ -334,6 +334,8 @@ impl OrchestratorView {
             workspace_id: self.request.workspace_id.clone(),
             base: None,
             elsewhere: None,
+            member: None,
+            persona: dialog.persona.map(str::to_owned),
             routine: dialog
                 .routine
                 .as_ref()

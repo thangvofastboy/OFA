@@ -67,6 +67,8 @@ kinds! {
     GateFailed => "gate_failed",
     GateError => "gate_error",
     FixTaskCreated => "fix_task",
+    AutopilotPlan => "autopilot_plan",
+    AutopilotDecision => "autopilot_decision",
 }
 
 impl TimelineKind {

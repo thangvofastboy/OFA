@@ -3,6 +3,7 @@
 //! CLI already drives workspaces, tabs, panes, agents, and notifications;
 //! these cover what only this client knows or draws.
 mod app;
+mod autopilot;
 mod browser;
 mod company;
 mod gate;
@@ -18,6 +19,7 @@ use super::CliError;
 pub(crate) use super::args::Args;
 pub use crate::control::{Cursor, EventKind, FontSize, Script, Size, Sound, Switch};
 pub use app::{AppCommand, UiCommand, WindowCommand};
+pub use autopilot::AutopilotCommand;
 pub use browser::{BrowserCommand, Placement};
 pub use company::{CompanyCommand, OrgCommand};
 pub use gate::GateCommand;
@@ -100,6 +102,7 @@ pub enum ControlCommand {
     Company(CompanyCommand),
     Org(OrgCommand),
     Routine(RoutineCommand),
+    Autopilot(AutopilotCommand),
     Pr(PrCommand),
     Host(HostCommand),
     Cloud(CloudCommand),
@@ -222,6 +225,10 @@ pub const FAMILIES: &[(&str, &str)] = &[
     (
         "routine",
         "Scheduled routines: list them, or open one's dispatch dialog",
+    ),
+    (
+        "autopilot",
+        "The supervised autopilot: status, waiting proposals, emergency stop",
     ),
     ("pr", "The pull request of the caller's branch"),
     ("host", "List the window's hosts, or show one"),
@@ -400,6 +407,7 @@ fn command(family: &'static str, args: &mut Args) -> Result<ControlCommand, CliE
         "company" => ControlCommand::Company(company::company(args)?),
         "org" => ControlCommand::Org(company::org(args)?),
         "routine" => ControlCommand::Routine(routine::routine(args)?),
+        "autopilot" => ControlCommand::Autopilot(autopilot::autopilot(args)?),
         "pr" => ControlCommand::Pr(hosts::pr(args)?),
         "host" => ControlCommand::Host(hosts::host(args)?),
         "cloud" => ControlCommand::Cloud(hosts::cloud(args)?),

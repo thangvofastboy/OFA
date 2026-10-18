@@ -6,8 +6,8 @@
 //! `config-gpui.toml`, edited with `toml_edit` so comments survive. With no
 //! company configured, or none chosen, the app works for an implicit
 //! "Default" company that changes nothing. `policy` enforces the permission
-//! levels, roles, and budgets; later phases act on `routines` and
-//! `autopilot`.
+//! levels, roles, and budgets; `routines` acts on the routines and
+//! `autopilot` plans from the `[autopilot]` policy.
 
 mod active;
 mod budget;
@@ -31,7 +31,8 @@ pub(crate) use active::{Companies, active, all, read_choice, skipped, state_path
 pub(crate) use budget::period_start;
 pub(crate) use budget::{BudgetState, current_period_start, state as budget_state};
 pub(crate) use edit::{
-    BudgetField, Edit, GateField, MemberField, RoleFlag, RoutineField, create, delete, edit_file,
+    AutopilotField, BudgetField, Edit, GateField, MemberField, RoleFlag, RoutineField, create,
+    delete, edit_file,
 };
 pub use error::{Error, Problem, Result};
 #[cfg(test)]
@@ -39,13 +40,13 @@ pub(crate) use gates::{DEFAULT_ROUNDS, GateTable};
 pub(crate) use gates::{
     E2eSetup, Gates, MAX_ROUNDS, ReviewMode, Severity, gates, valid_env_name, valid_version,
 };
-pub(crate) use load::{directory, file, load_all, load_file};
+pub(crate) use load::{MAX_LABELS, directory, file, load_all, load_file};
 pub(crate) use model::Permissions;
 #[cfg(test)]
 pub(crate) use model::{BranchGlob, Budgets, DispatchTemplate, Role};
 pub(crate) use model::{
-    BudgetPeriod, CatchUp, Company, DEFAULT_SLUG, Member, PushScope, RepoRef, RepoRule, Routine,
-    level,
+    BudgetPeriod, CatchUp, Company, DEFAULT_SLUG, MAX_CONCURRENT, MAX_SNOOZE_MINUTES, Member,
+    MergeMethod, PushScope, RepoRef, RepoRule, Routine, expand, is_path, level,
 };
 pub(crate) use org::rows;
 pub(crate) use permissions::{Action, PermissionLevel};

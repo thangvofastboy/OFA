@@ -24,7 +24,7 @@ const MAX_ROLES: usize = 64;
 const MAX_REPOS: usize = 128;
 const MAX_ROUTINES: usize = 64;
 const MAX_GLOBS: usize = 32;
-const MAX_LABELS: usize = 16;
+pub(crate) const MAX_LABELS: usize = 16;
 
 /// The directory holding company files, beside `config-gpui.toml`.
 pub(crate) fn directory() -> Result<PathBuf> {
@@ -185,7 +185,7 @@ fn autopilot(table: &dyn TableLike) -> Result<AutopilotPolicy, Problem> {
     let defaults = AutopilotPolicy::default();
     let policy = AutopilotPolicy {
         max_concurrent: fields
-            .count("max_concurrent", 32)?
+            .count("max_concurrent", MAX_CONCURRENT)?
             .unwrap_or(defaults.max_concurrent),
         allow_merge: fields.flag("allow_merge")?.unwrap_or(defaults.allow_merge),
         merge_method: fields
@@ -198,6 +198,9 @@ fn autopilot(table: &dyn TableLike) -> Result<AutopilotPolicy, Problem> {
         ready_labels: fields
             .strings("ready_labels", MAX_LABELS)?
             .unwrap_or(defaults.ready_labels),
+        snooze_minutes: fields
+            .count("snooze_minutes", MAX_SNOOZE_MINUTES)?
+            .unwrap_or(defaults.snooze_minutes),
     };
     fields.finish()?;
     Ok(policy)

@@ -1,5 +1,6 @@
 //! Commands this process answers from the app's files and its own code,
 //! whether or not herdr-vgui runs.
+mod autopilot;
 mod budget;
 mod company;
 mod cost;
@@ -14,6 +15,7 @@ mod search;
 mod timeline;
 
 use super::Output;
+pub(super) use autopilot::autopilot;
 pub(super) use budget::budget;
 pub(super) use company::{company, org};
 pub(super) use cost::cost;

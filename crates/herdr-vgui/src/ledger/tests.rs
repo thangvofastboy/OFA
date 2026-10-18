@@ -1,5 +1,6 @@
 use super::*;
 
+mod autopilot;
 mod cost;
 mod handle;
 mod migrate;

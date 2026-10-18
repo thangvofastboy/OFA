@@ -102,6 +102,7 @@ impl HerdrWindow {
                         )
                     }),
             )
+            .children(self.render_autopilot_chip(cx))
             .children(self.render_listening_ports(cx))
             .children(self.render_system_load())
             .children(self.render_network_quality(cx))

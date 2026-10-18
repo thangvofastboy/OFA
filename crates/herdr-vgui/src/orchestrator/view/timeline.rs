@@ -248,6 +248,8 @@ fn label(kind: TimelineKind) -> &'static str {
         TimelineKind::GateFailed => tr("Gate failed"),
         TimelineKind::GateError => tr("Gate error"),
         TimelineKind::FixTaskCreated => tr("Fix task sent"),
+        TimelineKind::AutopilotPlan => tr("Autopilot planned"),
+        TimelineKind::AutopilotDecision => tr("Autopilot proposal decided"),
     }
 }
 

@@ -20,6 +20,7 @@ fn a_new_ledger_has_every_table_wal_and_the_current_version() {
     drop(Store::open(&path).unwrap());
     let found = tables(&path);
     for table in [
+        "autopilot_proposals",
         "autopilot_state",
         "cost_samples",
         "routine_fires",

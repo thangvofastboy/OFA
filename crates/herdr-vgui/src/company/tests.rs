@@ -1,6 +1,7 @@
 use super::*;
 use std::path::Path;
 
+mod autopilot;
 mod budget_period;
 mod chart;
 mod editing;

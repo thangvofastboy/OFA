@@ -145,6 +145,22 @@ impl HerdrWindow {
 /// Runs `company`'s `routine` now, as Settings' Run now does: the frontmost
 /// main window opens its dispatch dialog, and the run is recorded.
 pub(crate) fn run_now(company: &str, routine: &str, cx: &mut App) -> Result<()> {
+    open_in_front(company, routine, cx)?;
+    super::scheduler::record_manual(company, routine, cx);
+    Ok(())
+}
+
+/// Opens the dispatch dialog of `company`'s due `routine` in the frontmost
+/// main window, as its notice's button does, for an approved autopilot
+/// proposal. The fire was recorded when it came due; the user confirms the
+/// dialog.
+pub(crate) fn open_due(company: &str, routine: &str, cx: &mut App) -> Result<()> {
+    open_in_front(company, routine, cx)?;
+    Scheduler::dismiss(company, routine, cx);
+    Ok(())
+}
+
+fn open_in_front(company: &str, routine: &str, cx: &mut App) -> Result<()> {
     let active = cx.active_window();
     let mut windows: Vec<WindowHandle<HerdrWindow>> = cx
         .windows()
@@ -158,7 +174,6 @@ pub(crate) fn run_now(company: &str, routine: &str, cx: &mut App) -> Result<()> 
             view.open_routine(Some(company), routine, None, window, cx)
         })
         .map_err(|_| Error::NoWindow)??;
-    super::scheduler::record_manual(company, routine, cx);
     // Forward, where the user confirms; outside the update above, since
     // activating a window updates it.
     cx.activate(true);

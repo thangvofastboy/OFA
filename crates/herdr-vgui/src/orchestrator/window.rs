@@ -159,4 +159,22 @@ impl HerdrWindow {
             view.start_gates(run, Some(gate), crate::policy::Actor::User, false, cx)
         }))
     }
+
+    /// Starts every gate on run `run` in the orchestrator view listing it,
+    /// for the user who approved it; `None` when no view of this window
+    /// lists the run.
+    pub(crate) fn start_all_gates(
+        &mut self,
+        run: &str,
+        cx: &mut Context<Self>,
+    ) -> Option<Result<(), super::GateRefusal>> {
+        let view = self
+            .orchestrator_views()
+            .into_iter()
+            .map(|(_, view)| view)
+            .find(|view| view.read(cx).lists_run(run))?;
+        Some(view.update(cx, |view, cx| {
+            view.start_gates(run, None, crate::policy::Actor::User, true, cx)
+        }))
+    }
 }

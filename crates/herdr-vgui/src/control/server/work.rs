@@ -6,6 +6,7 @@
 //! branch, never by workspace ID, which does not survive a daemon restart.
 //! Flows that change things for real only open the app's own dialog, already
 //! pointed at that checkout; the user confirms them there.
+mod autopilot;
 mod flows;
 mod gate;
 mod notes;
@@ -45,6 +46,7 @@ pub(super) fn serve(call: Call<WorkOp>, incoming: socket::Incoming, _: &mut Watc
         WorkOp::Gate { run, gate } => {
             in_window(&caller, cx, |view, _, cx| gate::run(view, &run, gate, cx))
         }
+        WorkOp::AutopilotStop => autopilot::stop(cx),
     };
     incoming.respond(response);
 }

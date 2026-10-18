@@ -62,6 +62,11 @@ pub(crate) struct DispatchRequest {
     pub(crate) base: Option<String>,
     /// Another host to start on; the repository's own when `None`.
     pub(crate) elsewhere: Option<Elsewhere>,
+    /// The company member the run works as, when the actor is not one,
+    /// such as the user approving an autopilot proposal for a member.
+    pub(crate) member: Option<String>,
+    /// The bundled persona the prompt was framed with, for the run's record.
+    pub(crate) persona: Option<String>,
     /// The scheduled routine the dispatch came from, for the run's timeline.
     pub(crate) routine: Option<String>,
 }
@@ -162,10 +167,14 @@ pub(crate) fn perform(
                 let meta = RunMeta {
                     branch: Some(request.branch.clone()),
                     company: Some(grant.company().to_owned()),
-                    member_id: grant.actor().member().map(str::to_owned),
+                    member_id: grant
+                        .actor()
+                        .member()
+                        .map(str::to_owned)
+                        .or_else(|| request.member.clone()),
+                    persona: request.persona.clone(),
                     worktree: local_worktree(site, request, &run),
                     routine: request.routine.clone(),
-                    ..RunMeta::default()
                 };
                 let run = run.id;
                 let mut payload = serde_json::json!({

@@ -1,5 +1,5 @@
 //! herdr-vgui's own ledger: per-run timelines, review states, token costs,
-//! routine fires, and (in a later phase) autopilot state, in
+//! routine fires, and each company's autopilot mode and approval queue, in
 //! `<state dir>/ledger.sqlite3`.
 //!
 //! It is deliberately separate from the shared per-repository database the
@@ -12,6 +12,7 @@
 //! user's ledger; code that records takes it from [`global`] and does
 //! nothing without one.
 
+mod autopilot;
 mod cost;
 mod error;
 mod handle;
@@ -25,6 +26,9 @@ mod timeline;
 #[allow(clippy::unwrap_used)]
 mod tests;
 
+#[cfg(test)]
+pub(crate) use autopilot::MAX_PROPOSAL_BYTES;
+pub(crate) use autopilot::{MAX_PENDING, NewProposal, ProposalStatus, StoredProposal};
 pub(crate) use cost::{
     CostFilter, CostSample, CostTotals, Cursor, ModelCost, RunCost, Tokens, Worktree,
 };

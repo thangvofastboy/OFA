@@ -31,8 +31,8 @@ pub(crate) use cron::Schedule;
 pub(crate) use describe::next_run;
 #[cfg(test)]
 pub(crate) use describe::relative;
-pub(crate) use notice::run_now;
-pub(crate) use prefill::{ItemQuery, Prefill, Staged};
+pub(crate) use notice::{open_due, run_now};
+pub(crate) use prefill::{ItemQuery, Prefill, Staged, workspace_for};
 pub(crate) use scheduler::{Scheduler, install, record_manual};
 
 /// Why a routine could not be opened.

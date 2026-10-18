@@ -175,7 +175,7 @@ fn repositories_name_their_workspace_by_path_or_name() {
     ];
     let home = Some(Path::new("/home/me"));
     let pick = |repo: &str| {
-        crate::routines::prefill::workspace_for(repo, &workspaces, home)
+        workspace_for(repo, &workspaces, home)
             .map(|(found, root)| (found.workspace_id.clone(), root))
     };
     assert_eq!(
@@ -193,7 +193,7 @@ fn repositories_name_their_workspace_by_path_or_name() {
     assert_eq!(pick("~/src/nowhere"), None);
     let mut focused = workspaces.clone();
     focused[0].focused = true;
-    let found = crate::routines::prefill::workspace_for("~/src/shop", &focused, home);
+    let found = workspace_for("~/src/shop", &focused, home);
     assert_eq!(
         found.map(|(found, _)| found.workspace_id.as_str()),
         Some("feature")

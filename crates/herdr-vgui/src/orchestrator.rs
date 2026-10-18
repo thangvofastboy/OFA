@@ -14,6 +14,7 @@ mod beads;
 mod error;
 mod github;
 mod gitlab;
+mod headless;
 mod location;
 mod model;
 mod naming;
@@ -27,6 +28,7 @@ mod window;
 
 pub(crate) use actions::{Action, DispatchRequest, valid_model};
 pub(crate) use error::{Error, Result};
+pub(crate) use headless::{Assignment, dispatch_request};
 pub(crate) use location::{Repository, database_path};
 pub(crate) use model::Backend;
 #[cfg(test)]
