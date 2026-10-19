@@ -36,7 +36,10 @@ pub(super) fn element(
                 .path("icons/note.svg")
                 .size(px(size))
                 .flex_none()
-                .text_color(rgb(theme.ink(theme.palette[4]))),
+                .text_color(rgb(crate::icons::tint_for(
+                    "icons/note.svg",
+                    theme.ink(theme.palette[4]),
+                ))),
         )
         .child(
             div()

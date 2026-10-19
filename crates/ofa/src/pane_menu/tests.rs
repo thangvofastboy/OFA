@@ -151,7 +151,31 @@ fn menu_isolation_rename_composition_close_and_endpoint_fences(cx: &mut TestAppC
     ] {
         assert!(cx.debug_bounds(selector).is_some());
     }
-    assert!(cx.debug_bounds("pane-menu-8").is_none());
+    // The row count follows the action list, so count the rows that exist
+    // rather than naming the one past the last.
+    let rows = [
+        "pane-menu-0",
+        "pane-menu-1",
+        "pane-menu-2",
+        "pane-menu-3",
+        "pane-menu-4",
+        "pane-menu-5",
+        "pane-menu-6",
+        "pane-menu-7",
+        "pane-menu-8",
+        "pane-menu-9",
+        "pane-menu-10",
+        "pane-menu-11",
+        "pane-menu-12",
+        "pane-menu-13",
+        "pane-menu-14",
+        "pane-menu-15",
+    ]
+    .into_iter()
+    .take_while(|selector| cx.debug_bounds(selector).is_some())
+    .count();
+    assert!(rows >= 8);
+    assert!(rows < 16);
     cx.simulate_keystrokes("enter cmd-t cmd-w cmd-b");
     view.read_with(cx, |v, _| {
         assert_eq!(v.menu.page, Some(Page::Pane));

@@ -23,7 +23,7 @@ impl CompaniesPage {
                 chart.child(
                     div()
                         .py(px(8.))
-                        .text_size(px(11.))
+                        .text_size(rems(11. / 16.))
                         .text_color(rgb(theme.subtext()))
                         .child(tr("No members yet.")),
                 )
@@ -67,7 +67,7 @@ impl CompaniesPage {
                             )
                             .child(
                                 div()
-                                    .text_size(px(10.))
+                                    .text_size(rems(10. / 16.))
                                     .px(px(5.))
                                     .rounded(px(crate::config::corners::SMALL))
                                     .border_1()
@@ -78,7 +78,7 @@ impl CompaniesPage {
                             .when(!detail.is_empty(), |row| {
                                 row.child(
                                     div()
-                                        .text_size(px(11.))
+                                        .text_size(rems(11. / 16.))
                                         .text_color(rgb(theme.subtext()))
                                         .child(detail.join(" \u{b7} ")),
                                 )

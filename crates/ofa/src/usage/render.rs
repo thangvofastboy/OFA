@@ -82,7 +82,10 @@ impl HerdrWindow {
         let refresh = svg()
             .path("icons/refresh.svg")
             .size(px(11.))
-            .text_color(rgb(theme.muted));
+            .text_color(rgb(crate::icons::tint_for(
+                "icons/refresh.svg",
+                theme.muted,
+            )));
         // Full-height segments wrap below the visible row when crowded.
         // Refresh stays outside that row, so it remains accessible.
         Some(
@@ -162,7 +165,10 @@ impl HerdrWindow {
                     .path(provider.icon())
                     .size(px(12.))
                     .flex_none()
-                    .text_color(rgb(theme.foreground)),
+                    .text_color(rgb(crate::icons::tint_for(
+                        provider.icon(),
+                        theme.foreground,
+                    ))),
             )
             .child(
                 canvas(|_, _, _| (), move |area, _, _, _| painted.set(area))
@@ -190,7 +196,7 @@ impl HerdrWindow {
                         .path("icons/lock.svg")
                         .size(px(11.))
                         .flex_none()
-                        .text_color(rgb(theme.muted)),
+                        .text_color(rgb(crate::icons::tint_for("icons/lock.svg", theme.muted))),
                 )
             });
         };

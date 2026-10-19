@@ -406,7 +406,7 @@ impl HerdrWindow {
                                     svg()
                                         .path("icons/close.svg")
                                         .size(px(12.))
-                                        .text_color(rgb(self.theme.foreground)),
+                                        .text_color(rgb(crate::icons::tint_for("icons/close.svg", self.theme.foreground))),
                                 )
                                 .on_click(cx.listener(move |this, _, _, cx| {
                                     cx.stop_propagation();

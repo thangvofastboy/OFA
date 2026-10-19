@@ -85,62 +85,60 @@ impl HerdrWindow {
                 .path("icons/search.svg")
                 .size(px(12.))
                 .flex_none()
-                .text_color(rgb(theme.muted))
+                .text_color(rgb(crate::icons::tint_for("icons/search.svg", theme.muted)))
         };
         // The frame's border sits inside the inset, so the padding gives up
         // its pixel and text lands where the rows' does.
         let padding = (look.density.padding() - 1.).max(0.);
-        let field = div()
-            .id(heading.selector())
-            .debug_selector(|| heading.selector().into())
-            .flex_1()
-            .min_w_0()
-            .h_full()
-            .flex()
-            .items_center()
-            .gap(px(look.density.gap()))
-            .px(px(padding))
-            .cursor(CursorStyle::IBeam)
-            .on_mouse_down(MouseButton::Left, move |_, window, cx| {
-                window.focus(&focus, cx);
-            })
-            .on_key_down(cx.listener(move |this, event, window, cx| match heading {
-                Heading::Spaces => this.sidebar_search_key(event, window, cx),
-                Heading::DeviceTree => this.device_tree_key(event, window, cx),
-            }))
-            .when(open, |field| field.child(magnifier()))
-            .child(
-                div()
-                    .debug_selector(move || format!("header-label-{}", heading.label()))
-                    .flex_1()
-                    .min_w_0()
-                    .child(input),
-            )
-            .when(!open, |field| field.child(magnifier()))
-            .when(typed, |field| {
-                field.child(
+        let field =
+            div()
+                .id(heading.selector())
+                .debug_selector(|| heading.selector().into())
+                .flex_1()
+                .min_w_0()
+                .h_full()
+                .flex()
+                .items_center()
+                .gap(px(look.density.gap()))
+                .px(px(padding))
+                .cursor(CursorStyle::IBeam)
+                .on_mouse_down(MouseButton::Left, move |_, window, cx| {
+                    window.focus(&focus, cx);
+                })
+                .on_key_down(cx.listener(move |this, event, window, cx| match heading {
+                    Heading::Spaces => this.sidebar_search_key(event, window, cx),
+                    Heading::DeviceTree => this.device_tree_key(event, window, cx),
+                }))
+                .when(open, |field| field.child(magnifier()))
+                .child(
                     div()
-                        .id("sidebar-search-clear")
-                        .debug_selector(|| "sidebar-search-clear".into())
-                        .flex_none()
-                        .size(px(20.))
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .rounded(px(corners::SMALL))
-                        .cursor_pointer()
-                        .hover(|style| style.bg(rgb(theme.active)))
-                        .on_click(cx.listener(move |this, _, window, cx| {
-                            this.clear_heading_search(heading, window, cx);
-                        }))
-                        .child(
-                            svg()
-                                .path("icons/x.svg")
-                                .size(px(12.))
-                                .text_color(rgb(theme.muted)),
-                        ),
+                        .debug_selector(move || format!("header-label-{}", heading.label()))
+                        .flex_1()
+                        .min_w_0()
+                        .child(input),
                 )
-            });
+                .when(!open, |field| field.child(magnifier()))
+                .when(typed, |field| {
+                    field.child(
+                        div()
+                            .id("sidebar-search-clear")
+                            .debug_selector(|| "sidebar-search-clear".into())
+                            .flex_none()
+                            .size(px(20.))
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .rounded(px(corners::SMALL))
+                            .cursor_pointer()
+                            .hover(|style| style.bg(rgb(theme.active)))
+                            .on_click(cx.listener(move |this, _, window, cx| {
+                                this.clear_heading_search(heading, window, cx);
+                            }))
+                            .child(svg().path("icons/x.svg").size(px(12.)).text_color(rgb(
+                                crate::icons::tint_for("icons/x.svg", theme.muted),
+                            ))),
+                    )
+                });
         Some(
             div()
                 .debug_selector(move || format!("header-{}", heading.label()))

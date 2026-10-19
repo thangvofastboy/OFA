@@ -350,7 +350,7 @@ impl HerdrWindow {
                             .path(icon)
                             .size(px(ICON_SIZE))
                             .flex_none()
-                            .text_color(rgb(theme.muted))
+                            .text_color(rgb(crate::icons::tint_for(icon, theme.muted)))
                             .into_any_element(),
                         None => div().size(px(ICON_SIZE)).flex_none().into_any_element(),
                     })

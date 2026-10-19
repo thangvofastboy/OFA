@@ -101,7 +101,7 @@ pub(crate) fn chips(
                 .path("icons/globe.svg")
                 .size(px(glyph))
                 .flex_none()
-                .text_color(rgb(muted)),
+                .text_color(rgb(crate::icons::tint_for("icons/globe.svg", muted))),
         )
         .children(listed.ports.iter().map(|port| {
             let link = port.link(listed.origin);
@@ -176,7 +176,7 @@ pub(crate) fn close_button(
             svg()
                 .path("icons/close.svg")
                 .size(px((glyph * 0.8).round()))
-                .text_color(rgb(muted)),
+                .text_color(rgb(crate::icons::tint_for("icons/close.svg", muted))),
         )
         .hover(|style| style.bg(rgb(surface)))
         .tooltip(move |_, cx| {

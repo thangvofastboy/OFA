@@ -60,6 +60,44 @@ impl HerdrWindow {
                 }
             }
         });
+        // Reads the Claude session off the UI thread, and repaints only when it changes.
+        let claude_timer = cx.background_executor().clone();
+        let claude_read = cx.background_executor().clone();
+        let home = crate::config::home().ok();
+        let claude_poll = cx.spawn(async move |this, cx| {
+            let Some(home) = home else { return };
+            loop {
+                claude_timer.timer(crate::claude_status::INTERVAL).await;
+                let home = home.clone();
+                let status = claude_read
+                    .spawn(async move { crate::claude_status::read(&home) })
+                    .await;
+                let changed = this.update(cx, |this, cx| {
+                    if this.claude != status {
+                        this.claude = status;
+                        cx.notify();
+                    }
+                });
+                if changed.is_err() {
+                    break;
+                }
+            }
+        });
+        // Checks Herdr and the plugins once, off the UI thread. A newer Herdr
+        // opens the dialog; the user still confirms before anything installs.
+        let dependency_check = cx.spawn_in(window, async move |this, cx| {
+            let report = cx
+                .background_executor()
+                .spawn(async { crate::dependencies::check() })
+                .await;
+            let _ = this.update_in(cx, |this, window, cx| {
+                let offer = report.herdr.is_some();
+                this.dependencies.report = Some(report);
+                if offer {
+                    this.open_dependencies(window, cx);
+                }
+            });
+        });
         let appearance = cx
             .try_global::<crate::app::InitialAppearance>()
             .cloned()
@@ -116,6 +154,8 @@ impl HerdrWindow {
             _activation: activation,
             _appearance: appearance_change,
             _browser_tabs: browser_tabs,
+            _claude_poll: claude_poll,
+            _dependency_check: dependency_check,
             _host_theme: host_theme,
             _poll: poll,
             _prefix_interceptor: prefix_interceptor,
@@ -137,6 +177,7 @@ impl HerdrWindow {
             catalog,
             cell_width: 9.,
             checkpoints: Default::default(),
+            claude: Default::default(),
             #[cfg(feature = "cloud")]
             cloud_jobs: Default::default(),
             code_indexes: Default::default(),
@@ -150,6 +191,7 @@ impl HerdrWindow {
             copy_mode: None,
             daemon_text: Default::default(),
             deliveries: Default::default(),
+            dependencies: Default::default(),
             detached_orchestrators: Default::default(),
             device_drag: None,
             device_filter: None,

@@ -32,6 +32,13 @@ pub(super) fn line_height(font: &FontConfig) -> f32 {
     font.size * 4. / 3.
 }
 
+/// Section headings and the New/Menu footer read slightly larger than rows.
+/// The boost stays inside the line height's 4/3 headroom, so rows keep their
+/// height.
+pub(super) fn label_size(font: &FontConfig) -> f32 {
+    font.size + 1.5
+}
+
 pub(super) fn sidebar_width(preferred: Option<f32>, window_width: f32) -> f32 {
     // Keep useful label space and reserve at least 240 logical pixels for the terminal.
     preferred

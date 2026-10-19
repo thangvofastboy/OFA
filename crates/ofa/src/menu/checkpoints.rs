@@ -260,7 +260,10 @@ impl HerdrWindow {
                             .path("icons/refresh.svg")
                             .size(px(16.))
                             .flex_none()
-                            .text_color(muted),
+                            .text_color(rgb(crate::icons::tint_for(
+                                "icons/refresh.svg",
+                                theme.muted,
+                            ))),
                     )
                     .child(
                         div()

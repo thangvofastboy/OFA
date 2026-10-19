@@ -105,11 +105,12 @@ impl HerdrWindow {
             .children(self.render_autopilot_chip(cx))
             .children(self.render_listening_ports(cx))
             .children(self.render_system_load())
+            .children(self.render_claude_status())
             .children(self.render_network_quality(cx))
             .children(self.caffeine_button(items.keep_awake, cx))
             .when(items.theme.shown(), |bar| {
                 bar.child(
-                    self.status_button("status-theme", glyph("icons/theme.svg", self.theme.foreground), tr("Theme"), items.theme)
+                    self.status_button("status-theme", glyph("icons/theme.svg", self.icon_tint(4, self.theme.foreground)), tr("Theme"), items.theme)
                         .on_click(cx.listener(|this, _, window, cx| {
                             this.open_theme_picker(window, cx);
                         })),
@@ -119,7 +120,7 @@ impl HerdrWindow {
                 bar.child(
                     self.status_button(
                         "status-keybinds",
-                        glyph("icons/keyboard.svg", self.theme.foreground),
+                        glyph("icons/keyboard.svg", self.icon_tint(6, self.theme.foreground)),
                         tr("Shortcuts"),
                         items.shortcuts,
                     )
@@ -288,7 +289,7 @@ impl HerdrWindow {
         let (icon, color) = match cup {
             Cup::On(_) => ("icons/coffee-full.svg", self.theme.primary()),
             Cup::Pending => ("icons/coffee.svg", self.theme.muted),
-            Cup::Off => ("icons/coffee.svg", self.theme.foreground),
+            Cup::Off => ("icons/coffee.svg", self.icon_tint(3, self.theme.foreground)),
         };
         let button = div()
             .id("status-caffeine")
@@ -346,6 +347,29 @@ impl HerdrWindow {
     }
 
     /// The report-issue button's ring, drawn rather than an SVG.
+    /// The Claude Code session last used: its model, effort, advisor and context.
+    fn render_claude_status(&self) -> Option<impl IntoElement> {
+        let label = self.claude.label()?;
+        Some(
+            div()
+                .id("status-claude")
+                .debug_selector(|| "status-claude".into())
+                .flex_none()
+                .whitespace_nowrap()
+                .px_2()
+                .h_full()
+                .flex()
+                .items_center()
+                .text_color(rgb(self.theme.muted))
+                .child(label),
+        )
+    }
+
+    /// A button icon's accent, or its plain color with `colorful_icons` off.
+    pub(crate) fn icon_tint(&self, slot: usize, plain: u32) -> u32 {
+        crate::icons::tint(self.config.colorful_icons, slot, plain)
+    }
+
     fn issue_ring(&self) -> AnyElement {
         div()
             .size(px(12.))
@@ -355,12 +379,12 @@ impl HerdrWindow {
             .justify_center()
             .rounded_full()
             .border_1()
-            .border_color(rgb(self.theme.foreground))
+            .border_color(rgb(self.icon_tint(5, self.theme.foreground)))
             .child(
                 div()
                     .size(px(3.))
                     .rounded_full()
-                    .bg(rgb(self.theme.foreground)),
+                    .bg(rgb(self.icon_tint(5, self.theme.foreground))),
             )
             .into_any_element()
     }
@@ -444,5 +468,5 @@ fn glyph(path: &'static str, color: u32) -> Svg {
         .path(path)
         .size(px(STATUS_GLYPH))
         .flex_none()
-        .text_color(rgb(color))
+        .text_color(crate::icons::tint_rgba(path, rgb(color)))
 }

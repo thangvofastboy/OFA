@@ -437,7 +437,7 @@ impl SettingsWindow {
                         .path(icon)
                         .flex_none()
                         .size(px(16.))
-                        .text_color(rgb(theme.ink(color))),
+                        .text_color(rgb(crate::icons::tint_for(icon, theme.ink(color)))),
                 )
                 .child(div().min_w_0().child(text))
                 .children(detail.map(|detail| div().text_color(rgb(theme.muted)).child(detail))),

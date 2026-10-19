@@ -241,11 +241,12 @@ pub(super) fn mark(row: Div, state: RowState, colors: (Rgba, Rgba), theme: &Them
 }
 
 pub(super) fn icon(path: impl Into<SharedString>, size: f32, color: u32) -> Svg {
+    let path: SharedString = path.into();
     svg()
-        .path(path)
+        .path(path.clone())
         .size(px(size))
         .flex_none()
-        .text_color(rgb(color))
+        .text_color(rgb(crate::icons::tint_for(&path, color)))
 }
 
 /// The status dot, or the pulse that replaces it while a checkout is deleted.

@@ -223,7 +223,7 @@ pub(in crate::settings_window) fn number(
         )));
     root.child(field).child(
         div()
-            .text_size(px(10.))
+            .text_size(rems(10. / 16.))
             .text_color(rgb(theme.muted))
             .child(format!(
                 "{} to {}",

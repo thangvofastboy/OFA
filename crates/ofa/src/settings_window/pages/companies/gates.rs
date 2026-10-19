@@ -35,7 +35,7 @@ impl CompaniesPage {
             .child(
                 div()
                     .py(px(4.))
-                    .text_size(px(11.))
+                    .text_size(rems(11. / 16.))
                     .text_color(rgb(theme.subtext()))
                     .child(tr(
                         "When a run's agent finishes, its work must pass these gates. A failed gate sends the agent a fix task and runs again, up to the round limit. The checks are your own command; the other tools are external commands on this machine: npx e2e and ocr.",

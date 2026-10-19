@@ -108,6 +108,10 @@ enum Action {
     EditScrollback,
     RightClick,
     Processes,
+    /// Wipes the pane's screen and history, as `Clear Pane` does for the focused one.
+    Clear,
+    /// Puts the pane's id on the clipboard, for the `herdr` CLI's pane commands.
+    CopyId,
     Close,
 }
 
@@ -141,7 +145,9 @@ impl Action {
                     "right_click": if target.right_click_passthrough { "herdr" } else { "pane" },
                 }),
             ),
+            Self::Clear => (Method::PaneClear, json!({"pane_id": target.pane})),
             Self::Rename
+            | Self::CopyId
             | Self::MoveToNewTab
             | Self::MoveToNewWorkspace
             | Self::MoveTo
@@ -168,12 +174,44 @@ impl Action {
             }
             Self::RightClick => tr("Send Right-Clicks to Pane"),
             Self::Processes => tr("Processes"),
+            Self::Clear => tr("Clear Pane"),
+            Self::CopyId => tr("Copy Pane ID"),
             Self::Close => tr("Close"),
+        }
+    }
+
+    /// The row's leading icon, an asset `icons::Icons` embeds.
+    fn icon(self) -> &'static str {
+        match self {
+            Self::Rename => "icons/pencil.svg",
+            Self::SplitRight | Self::SplitDown => "icons/split.svg",
+            Self::Swap => "icons/refresh.svg",
+            Self::Zoom => "icons/zoom.svg",
+            Self::MoveToNewTab | Self::MoveToNewWorkspace => "icons/plus.svg",
+            Self::MoveTo => "icons/external.svg",
+            Self::EditScrollback => "icons/file.svg",
+            Self::RightClick => "icons/more.svg",
+            Self::Processes => "icons/pulse.svg",
+            Self::Clear => "icons/trash.svg",
+            Self::CopyId => "icons/copy.svg",
+            Self::Close => "icons/x.svg",
+        }
+    }
+
+    /// The ANSI accent the icon takes when icons are colorful.
+    fn accent(self) -> usize {
+        match self {
+            Self::Rename | Self::EditScrollback => 3,
+            Self::SplitRight | Self::SplitDown | Self::Zoom => 4,
+            Self::Swap | Self::CopyId => 6,
+            Self::MoveToNewTab | Self::MoveToNewWorkspace | Self::MoveTo => 5,
+            Self::RightClick | Self::Processes => 2,
+            Self::Clear | Self::Close => 1,
         }
     }
 }
 
-const ACTIONS: [Action; 12] = [
+const ACTIONS: [Action; 14] = [
     Action::Rename,
     Action::SplitRight,
     Action::SplitDown,
@@ -185,6 +223,8 @@ const ACTIONS: [Action; 12] = [
     Action::EditScrollback,
     Action::RightClick,
     Action::Processes,
+    Action::Clear,
+    Action::CopyId,
     Action::Close,
 ];
 
@@ -204,6 +244,7 @@ impl PaneMenu {
                         && !(self.target.choices.is_empty() && self.target.devices.is_empty())
                 }
                 Action::Processes => self.daemon.is_some(),
+                Action::Clear => self.supports_clear,
                 _ => true,
             })
             .collect()
@@ -219,6 +260,8 @@ pub(super) struct PaneMenu {
     /// The daemon to ask for the pane's processes, when they run here.
     daemon: Option<crate::processes::Daemon>,
     processes: Option<processes::PaneProcesses>,
+    /// Whether the daemon advertises `pane.clear`; older ones lack it.
+    supports_clear: bool,
     /// Whether this endpoint's host can run `herdr pane move`.
     movable: bool,
     /// The move in flight, which keeps the menu from starting another.
@@ -287,6 +330,7 @@ impl HerdrWindow {
             error: None,
             daemon,
             processes: None,
+            supports_clear: self.live.supports_pane_clear,
             movable,
             moving: None,
             scroll: ScrollHandle::new(),
@@ -436,6 +480,10 @@ impl HerdrWindow {
                 }
             }
             Action::Processes => self.open_pane_processes(cx),
+            Action::CopyId => {
+                cx.write_to_clipboard(ClipboardItem::new_string(target.pane.clone()));
+                self.dismiss_menu(window, cx);
+            }
             Action::EditScrollback => {
                 let result = (|| {
                     if !self.live.supports_edit_scrollback {
@@ -683,6 +731,7 @@ impl HerdrWindow {
                         .debug_selector(move || format!("pane-menu-{index}"))
                         .min_h(px(self.config.ui.line_height() + 12.))
                         .px(px(8.))
+                        .gap(px(8.))
                         .flex()
                         .items_center()
                         .cursor_pointer()
@@ -690,6 +739,17 @@ impl HerdrWindow {
                             row.bg(rgb(self.theme.active))
                         })
                         .hover(|row| row.bg(rgb(self.theme.active)))
+                        .child(
+                            svg()
+                                .path(action.icon())
+                                .size(px(self.config.ui.size))
+                                .flex_none()
+                                .text_color(rgb(crate::icons::tint(
+                                    self.config.colorful_icons,
+                                    action.accent(),
+                                    self.theme.muted,
+                                ))),
+                        )
                         .child(
                             // One line: the panel widens to fit it, and a
                             // window too narrow for that ends it with "…".

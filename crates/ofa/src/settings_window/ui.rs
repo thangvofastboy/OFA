@@ -28,7 +28,7 @@ pub(in crate::settings_window) fn tag(theme: &Theme, source: Source) -> Div {
         Source::Local => (crate::i18n::tr("Local"), theme.ink(0xc9b26f)),
     };
     div()
-        .text_size(px(9.))
+        .text_size(rems(9. / 16.))
         .line_height(px(13.))
         .px(px(5.))
         .rounded(px(corners::SMALL))
@@ -52,7 +52,7 @@ pub(in crate::settings_window) fn section(
         .pb(px(6.))
         .border_b_1()
         .border_color(rgb(theme.active))
-        .text_size(px(11.))
+        .text_size(rems(11. / 16.))
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(rgb(theme.subtext()))
         .child(title.to_uppercase())
@@ -147,7 +147,7 @@ impl IntoElement for Row {
                             .flex()
                             .items_center()
                             .gap(px(6.))
-                            .text_size(px(12.))
+                            .text_size(rems(12. / 16.))
                             .font_weight(FontWeight::MEDIUM)
                             .child(self.title)
                             .children(self.tag.map(|source| {
@@ -157,7 +157,7 @@ impl IntoElement for Row {
                     .children(description.map(|text| {
                         div()
                             .debug_selector(move || desc_id.clone())
-                            .text_size(px(11.))
+                            .text_size(rems(11. / 16.))
                             .line_height(px(15.))
                             .text_color(rgb(theme.subtext()))
                             .child(text)

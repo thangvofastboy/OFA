@@ -542,6 +542,7 @@ pub(crate) fn fixture_window(window: &mut Window, cx: &mut Context<HerdrWindow>)
         )],
         selected_endpoint: 0,
         selection_epoch: 0,
+        claude: Default::default(),
         catalog: crate::endpoint::Catalog::new(&ConnectTarget::Socket(
             "/unused-layout-test.sock".into(),
         )),
@@ -652,6 +653,9 @@ pub(crate) fn fixture_window(window: &mut Window, cx: &mut Context<HerdrWindow>)
         _host_theme: HerdrWindow::observe_host_theme(cx),
         browser: crate::browser::Browser::new(cx),
         _browser_tabs: cx.observe_global::<crate::browser::Store>(|_, cx| cx.notify()),
+        _claude_poll: cx.spawn(async |_, _| {}),
+        _dependency_check: cx.spawn(async |_, _| {}),
+        dependencies: Default::default(),
         _worktree_notes: HerdrWindow::observe_worktree_notes(window, cx),
         prefix_armed: false,
         resize_mode: false,

@@ -159,7 +159,7 @@ impl SettingsWindow {
                     }
                     row.control(
                         div()
-                            .text_size(px(10.))
+                            .text_size(rems(10. / 16.))
                             .text_color(rgb(theme.subtext()))
                             .child(tr(entry.section.label())),
                     )

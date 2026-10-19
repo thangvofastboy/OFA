@@ -183,7 +183,7 @@ impl SettingsWindow {
                 .flex()
                 .items_center()
                 .gap(px(3.))
-                .child(div().text_size(px(10.)).child("Aa"))
+                .child(div().text_size(rems(10. / 16.)).child("Aa"))
                 .children(
                     theme.palette[..8]
                         .iter()
@@ -192,7 +192,7 @@ impl SettingsWindow {
             _ => thumbnail
                 .bg(rgb(self.theme.surface))
                 .text_color(rgb(self.theme.subtext()))
-                .text_size(px(10.))
+                .text_size(rems(10. / 16.))
                 .child(if palette.is_some() {
                     tr("Unavailable")
                 } else {

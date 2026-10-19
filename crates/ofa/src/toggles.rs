@@ -42,7 +42,7 @@ pub(crate) fn checkbox(theme: &Theme, size: f32, checked: bool) -> Div {
                 svg()
                     .path("icons/check.svg")
                     .size(px(size - 4.))
-                    .text_color(rgb(ink)),
+                    .text_color(rgb(crate::icons::tint_for("icons/check.svg", ink))),
             )
         })
         .when(!checked, |mark| mark.border_color(rgb(theme.muted)))

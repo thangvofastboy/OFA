@@ -92,7 +92,7 @@ pub(super) fn circle(mark: Mark<'_>, theme: &crate::config::Theme, accent: u32) 
             svg()
                 .path(path)
                 .size(px(14.))
-                .text_color(rgb(theme.foreground)),
+                .text_color(rgb(crate::icons::tint_for(path, theme.foreground))),
         ),
     };
     div()

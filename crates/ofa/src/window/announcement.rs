@@ -84,12 +84,9 @@ impl HerdrWindow {
                     .justify_center()
                     .cursor_pointer()
                     .hover(|s| s.bg(rgb(theme.active)))
-                    .child(
-                        svg()
-                            .path("icons/close.svg")
-                            .size(px(12.))
-                            .text_color(rgb(theme.foreground)),
-                    )
+                    .child(svg().path("icons/close.svg").size(px(12.)).text_color(rgb(
+                        crate::icons::tint_for("icons/close.svg", theme.foreground),
+                    )))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         cx.stop_propagation();
                         this.dismiss_announcement(&version, &id, cx);

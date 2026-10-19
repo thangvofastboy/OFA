@@ -28,6 +28,7 @@ pub(super) fn agents_sort(window: &HerdrWindow, cx: &mut Context<HerdrWindow>) -
         .flex_none()
         .min_w_0()
         .truncate()
+        .text_size(px(super::metrics::label_size(&window.config.sidebar)))
         .text_color(rgb(theme.muted))
         .when(view.is_none(), |sort| {
             sort.cursor_pointer()
@@ -372,7 +373,10 @@ fn status_icon(status: AgentStatus, font: &FontConfig, icons: StatusIcons, color
     let mark = svg()
         .path(crate::icons::status_icon(icons, status))
         .flex_none()
-        .text_color(rgb(color));
+        .text_color(crate::icons::tint_rgba(
+            crate::icons::status_icon(icons, status),
+            rgb(color),
+        ));
     let slot = div().flex_none().flex().items_center().justify_center();
     if icons != StatusIcons::Tiles {
         return slot.size(px(size)).child(mark.size(px(size)));

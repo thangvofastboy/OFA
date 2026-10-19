@@ -269,7 +269,12 @@ impl HerdrWindow {
                 .cursor_pointer()
                 .rounded(px(crate::config::corners::CONTROL))
                 .hover(|button| button.bg(rgb(theme.active)))
-                .child(svg().path(icon).size(px(12.)).text_color(rgb(theme.muted)))
+                .child(
+                    svg()
+                        .path(icon)
+                        .size(px(12.))
+                        .text_color(rgb(crate::icons::tint_for(icon, theme.muted))),
+                )
         };
         Some(
             div()
@@ -302,7 +307,7 @@ impl HerdrWindow {
                     svg()
                         .path("icons/search.svg")
                         .size(px(12.))
-                        .text_color(rgb(theme.muted)),
+                        .text_color(rgb(crate::icons::tint_for("icons/search.svg", theme.muted))),
                 )
                 .child(div().flex_1().min_w_0().child(search.input.clone()))
                 .child(div().flex_none().text_color(rgb(theme.muted)).child(status))

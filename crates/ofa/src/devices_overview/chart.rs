@@ -124,7 +124,14 @@ pub(super) fn activity(
                 } else {
                     "icons/chevron-down.svg"
                 })
-                .text_color(rgb(theme.muted)),
+                .text_color(rgb(crate::icons::tint_for(
+                    if lanes {
+                        "icons/chevron-up.svg"
+                    } else {
+                        "icons/chevron-down.svg"
+                    },
+                    theme.muted,
+                ))),
         )
         .on_click(cx.listener(move |this, _, _, cx| {
             if let Some(page) = this.devices_overview.pages.get_mut(&id) {

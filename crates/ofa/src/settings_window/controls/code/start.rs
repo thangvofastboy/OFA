@@ -180,7 +180,7 @@ impl SettingsWindow {
                     .path(icon)
                     .flex_none()
                     .size(px(16.))
-                    .text_color(rgb(self.theme.ink(color))),
+                    .text_color(rgb(crate::icons::tint_for(icon, self.theme.ink(color)))),
             )
             .child(div().min_w_0().child(text))
     }

@@ -290,7 +290,10 @@ impl HerdrWindow {
                                             })
                                             .flex_none()
                                             .size(px(ZOOM_ICON))
-                                            .text_color(rgb(text)),
+                                            .text_color(rgb(crate::icons::tint_for(
+                                                "icons/zoom.svg",
+                                                text,
+                                            ))),
                                     )
                                 }),
                         )
@@ -316,7 +319,10 @@ impl HerdrWindow {
                                             move || slot.selector(&format!("close-tab-icon-{id}"))
                                         })
                                         .size(px(12.))
-                                        .text_color(rgb(text)),
+                                        .text_color(rgb(crate::icons::tint_for(
+                                            "icons/close.svg",
+                                            text,
+                                        ))),
                                 )
                                 .on_mouse_down(MouseButton::Left, |_, _, cx| {
                                     cx.stop_propagation();
@@ -469,7 +475,10 @@ impl HerdrWindow {
                             .debug_selector(move || slot.selector("new-tab-icon"))
                             .size(px(14.))
                             // Quiet like the unselected tabs beside it.
-                            .text_color(rgb(self.theme.muted)),
+                            .text_color(rgb(crate::icons::tint_for(
+                                "icons/plus.svg",
+                                self.theme.muted,
+                            ))),
                     )
                     // A new Herdr tab opens in the group that asked for it;
                     // other kinds of tab are behind "…".
@@ -653,7 +662,7 @@ impl HerdrWindow {
                 svg()
                     .path(icon)
                     .size(px(14.))
-                    .text_color(rgb(self.theme.muted)),
+                    .text_color(rgb(crate::icons::tint_for(icon, self.theme.muted))),
             )
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .on_click(cx.listener(move |this, event, window, cx| {

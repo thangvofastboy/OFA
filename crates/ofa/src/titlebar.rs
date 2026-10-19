@@ -190,18 +190,24 @@ impl HerdrWindow {
                                 .path("icons/git-branch.svg")
                                 .size(px(14.))
                                 .flex_none()
-                                .text_color(rgb(if running {
-                                    theme.ink(theme.palette[3])
-                                } else {
-                                    theme.muted
-                                })),
+                                .text_color(rgb(crate::icons::tint_for(
+                                    "icons/git-branch.svg",
+                                    if running {
+                                        theme.ink(theme.palette[3])
+                                    } else {
+                                        theme.muted
+                                    },
+                                ))),
                         )
                         .child(
                             svg()
                                 .path("icons/chevron-down.svg")
                                 .size(px(12.))
                                 .flex_none()
-                                .text_color(rgb(theme.muted)),
+                                .text_color(rgb(crate::icons::tint_for(
+                                    "icons/chevron-down.svg",
+                                    theme.muted,
+                                ))),
                         )
                         .on_mouse_down(
                             MouseButton::Left,
@@ -339,7 +345,10 @@ impl HerdrWindow {
                                             svg()
                                                 .path("icons/github.svg")
                                                 .size(px(AVATAR))
-                                                .text_color(rgb(self.theme.foreground)),
+                                                .text_color(rgb(crate::icons::tint_for(
+                                                    "icons/github.svg",
+                                                    self.theme.foreground,
+                                                ))),
                                         ),
                                     }),
                             ),

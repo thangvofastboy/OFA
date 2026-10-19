@@ -397,11 +397,14 @@ impl HerdrWindow {
                     svg()
                         .path(icon)
                         .size(px(if step.is_none() { 12. } else { 14. }))
-                        .text_color(rgb(if step.is_none() || has_matches {
-                            theme.foreground
-                        } else {
-                            theme.muted
-                        })),
+                        .text_color(rgb(crate::icons::tint_for(
+                            icon,
+                            if step.is_none() || has_matches {
+                                theme.foreground
+                            } else {
+                                theme.muted
+                            },
+                        ))),
                 )
                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                 .on_click(cx.listener(move |this, _, window, cx| {

@@ -280,7 +280,7 @@ impl SettingsWindow {
                 div()
                     .debug_selector(|| "sidebar-host-colours-empty".into())
                     .py(px(6.))
-                    .text_size(px(12.))
+                    .text_size(rems(12. / 16.))
                     .text_color(rgb(theme.muted))
                     .child(tr("Connect to a host to give it a colour.")),
             );

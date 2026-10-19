@@ -348,7 +348,7 @@ impl HerdrWindow {
                     svg()
                         .path(source.icon())
                         .size(px(14.))
-                        .text_color(rgb(theme.foreground)),
+                        .text_color(rgb(crate::icons::tint_for(source.icon(), theme.foreground))),
                 );
             let trailing = match self.source_state(source, cx) {
                 State::None => None,
@@ -444,7 +444,10 @@ impl HerdrWindow {
                                     .flex_none()
                                     .path(crate::cloud::icon(provider))
                                     .size(px(24.))
-                                    .text_color(rgb(theme.foreground)),
+                                    .text_color(rgb(crate::icons::tint_for(
+                                        crate::cloud::icon(provider),
+                                        theme.foreground,
+                                    ))),
                             )
                             .child(div().font_weight(FontWeight::SEMIBOLD).child(name)),
                     )

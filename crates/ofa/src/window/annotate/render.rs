@@ -124,7 +124,10 @@ impl HerdrWindow {
                         .path("icons/note.svg")
                         .flex_none()
                         .size(px(16.))
-                        .text_color(rgb(theme.subtext())),
+                        .text_color(rgb(crate::icons::tint_for(
+                            "icons/note.svg",
+                            theme.subtext(),
+                        ))),
                 )
                 .child(div().min_w_0().truncate().child(tr("Annotate"))),
         };
@@ -206,7 +209,10 @@ impl HerdrWindow {
                                     .path("icons/note.svg")
                                     .flex_none()
                                     .size(px(16.))
-                                    .text_color(rgb(theme.subtext())),
+                                    .text_color(rgb(crate::icons::tint_for(
+                                        "icons/note.svg",
+                                        theme.subtext(),
+                                    ))),
                             )
                             .child(
                                 div()
@@ -229,12 +235,12 @@ impl HerdrWindow {
                                     .rounded_full()
                                     .cursor_pointer()
                                     .hover(|style| style.bg(rgb(theme.active)))
-                                    .child(
-                                        svg()
-                                            .path("icons/close.svg")
-                                            .size(px(13.))
-                                            .text_color(rgb(theme.subtext())),
-                                    )
+                                    .child(svg().path("icons/close.svg").size(px(13.)).text_color(
+                                        rgb(crate::icons::tint_for(
+                                            "icons/close.svg",
+                                            theme.subtext(),
+                                        )),
+                                    ))
                                     .on_click(cx.listener(|this, _, window, cx| {
                                         this.close_terminal_note(window, cx)
                                     })),

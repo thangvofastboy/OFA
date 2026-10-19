@@ -73,7 +73,10 @@ impl HerdrWindow {
                                 .path(AgentIcon::from_identity(Some(kind.name())).path())
                                 .size(px(14.))
                                 .flex_none()
-                                .text_color(rgb(theme.foreground)),
+                                .text_color(rgb(crate::icons::tint_for(
+                                    AgentIcon::from_identity(Some(kind.name())).path(),
+                                    theme.foreground,
+                                ))),
                         )
                         .child(div().flex_1().min_w_0().truncate().child(kind.name()))
                         .child(chip),

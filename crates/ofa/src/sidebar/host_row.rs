@@ -29,7 +29,12 @@ fn origin_mark(
         .debug_selector(move || id.clone())
         .size(px(size))
         .flex_none()
-        .child(svg().path(origin.icon()).size_full().text_color(rgb(color)))
+        .child(
+            svg()
+                .path(origin.icon())
+                .size_full()
+                .text_color(crate::icons::tint_rgba(origin.icon(), rgb(color))),
+        )
         .tooltip(move |_, cx| {
             cx.new(|_| crate::usage::Hint {
                 text: text.clone(),

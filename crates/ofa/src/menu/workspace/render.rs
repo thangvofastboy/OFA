@@ -309,11 +309,14 @@ impl HerdrWindow {
                         WorkspaceMenuAction::Dialog(action).icon(),
                         |header, icon| {
                             header.child(svg().path(icon).size(px(16.)).flex_none().text_color(
-                                if destructive {
-                                    danger
-                                } else {
-                                    rgb(theme.muted)
-                                },
+                                crate::icons::tint_rgba(
+                                    icon,
+                                    if destructive {
+                                        danger
+                                    } else {
+                                        rgb(theme.muted)
+                                    },
+                                ),
                             ))
                         },
                     )

@@ -86,7 +86,7 @@ impl SettingsWindow {
             .px(px(10.))
             .pt(px(10.))
             .pb(px(4.))
-            .text_size(px(10.))
+            .text_size(rems(10. / 16.))
             .text_color(rgb(self.theme.subtext()))
             .child(tr(group.label()).to_uppercase())
     }
@@ -122,11 +122,14 @@ impl SettingsWindow {
                     .path(section.icon())
                     .size(px(17.))
                     .flex_none()
-                    .text_color(rgb(if selected {
-                        theme.primary()
-                    } else {
-                        theme.subtext()
-                    })),
+                    .text_color(rgb(crate::icons::tint_for(
+                        section.icon(),
+                        if selected {
+                            theme.primary()
+                        } else {
+                            theme.subtext()
+                        },
+                    ))),
             )
             .child(tr(section.label()))
             .on_click(
@@ -183,7 +186,7 @@ impl SettingsWindow {
             .gap(px(12.))
             .border_t_1()
             .border_color(rgb(self.theme.active))
-            .text_size(px(11.))
+            .text_size(rems(11. / 16.))
             .when(!pending.is_empty() && self.error.is_none(), |footer| {
                 footer.child(
                     div()

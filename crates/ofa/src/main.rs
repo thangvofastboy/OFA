@@ -21,6 +21,7 @@ mod boat;
 mod browser;
 mod caffeine;
 mod checkpoint;
+mod claude_status;
 mod claude_swap;
 mod cli;
 mod close_modal;
@@ -59,6 +60,8 @@ mod cost;
 mod daemon;
 #[cfg(feature = "daytona")]
 mod daytona;
+mod dependencies;
+mod dependencies_panel;
 mod devices_overview;
 mod diagnostics;
 mod dialog_input;

@@ -91,6 +91,10 @@ pub(crate) struct HerdrWindow {
     pub(crate) _activation: Subscription,
     pub(crate) _appearance: Subscription,
     pub(crate) _browser_tabs: Subscription,
+    /// Keeps the background reader of the Claude session shown in the status bar.
+    pub(crate) _claude_poll: Task<()>,
+    /// The startup check for a newer Herdr and the plugins' list.
+    pub(crate) _dependency_check: Task<()>,
     pub(crate) _host_theme: Subscription,
     pub(crate) _poll: Task<()>,
     pub(crate) _prefix_interceptor: Subscription,
@@ -124,6 +128,8 @@ pub(crate) struct HerdrWindow {
     pub(crate) cell_width: f32,
     /// Snapshots of checkouts taken at agent turns, and the dialog listing them.
     pub(crate) checkpoints: crate::checkpoint::Checkpoints,
+    /// The Claude Code session the status bar shows; see `claude_status`.
+    pub(crate) claude: crate::claude_status::Status,
     /// Cloud machines being added; see `cloud::Jobs`.
     #[cfg(feature = "cloud")]
     pub(crate) cloud_jobs: crate::cloud::Jobs,
@@ -147,6 +153,8 @@ pub(crate) struct HerdrWindow {
     pub(crate) daemon_text: crate::release_notes::DaemonText,
     /// Notes waiting for their agents to be ready for them.
     pub(crate) deliveries: crate::agent_notes::Deliveries,
+    /// The startup dependency check's dialog; see `dependencies`.
+    pub(crate) dependencies: crate::dependencies::Dialog,
     /// Orchestrator views moved into windows of their own, by their old tab.
     pub(crate) detached_orchestrators:
         std::collections::HashMap<crate::browser::TabId, crate::orchestrator::Detached>,

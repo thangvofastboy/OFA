@@ -456,6 +456,7 @@ impl HerdrWindow {
                         | Page::Palette
                         | Page::CodeSearch
                         | Page::AppUpdate
+                        | Page::Dependencies
                         | Page::GitHub
                         | Page::AddDevice
                         | Page::AddWsl
@@ -527,6 +528,7 @@ impl HerdrWindow {
                 matches!(
                     page,
                     Page::AppUpdate
+                        | Page::Dependencies
                         | Page::AddDevice
                         | Page::AddWsl
                         | Page::RenameDevice
@@ -665,6 +667,8 @@ impl HerdrWindow {
             panel = panel.child(self.render_close_confirmation(cx));
         } else if page == Page::AppUpdate {
             panel = panel.child(self.render_app_update(window, cx));
+        } else if page == Page::Dependencies {
+            panel = panel.child(self.render_dependencies(cx));
         } else if page == Page::About {
             panel = panel.child(self.render_about(cx));
         } else if page == Page::AgentSkill {

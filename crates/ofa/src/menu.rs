@@ -85,7 +85,7 @@ fn action_icon(
                 .size(px(14.))
                 // GPUI skips SVG painting without an explicit color on the SVG;
                 // the parent's text color is not inherited by SVG painting.
-                .text_color(color)
+                .text_color(crate::icons::tint_rgba(path, color))
                 .group_hover("menu-action-icon", move |s| s.text_color(hover_color))
                 .debug_selector(move || selector.clone()),
         )

@@ -285,7 +285,10 @@ impl HerdrWindow {
                             .path("icons/search.svg")
                             .flex_none()
                             .size(px(12.))
-                            .text_color(rgb(theme.muted)),
+                            .text_color(rgb(crate::icons::tint_for(
+                                "icons/search.svg",
+                                theme.muted,
+                            ))),
                     )
                     .child(div().flex_1().min_w_0().child(review.filter.clone())),
             )
@@ -366,7 +369,14 @@ impl HerdrWindow {
                                     })
                                     .flex_none()
                                     .size(px(10.))
-                                    .text_color(rgb(theme.muted)),
+                                    .text_color(rgb(crate::icons::tint_for(
+                                        if closed {
+                                            "icons/chevron-right.svg"
+                                        } else {
+                                            "icons/chevron-down.svg"
+                                        },
+                                        theme.muted,
+                                    ))),
                             )
                             .child(div().min_w_0().truncate().child(label.clone()))
                             .on_click(cx.listener(move |this, _, window, cx| {
@@ -419,7 +429,10 @@ impl HerdrWindow {
                                         .path("icons/check.svg")
                                         .flex_none()
                                         .size(px(10.))
-                                        .text_color(rgb(theme.muted)),
+                                        .text_color(rgb(crate::icons::tint_for(
+                                            "icons/check.svg",
+                                            theme.muted,
+                                        ))),
                                 )
                             })
                             .child(counts(theme, entry))

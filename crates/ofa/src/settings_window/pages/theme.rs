@@ -3,7 +3,7 @@
 //! terminal padding.
 use super::{SettingsWindow, on_value, ui};
 use crate::{
-    config::{Config, ThemeName},
+    config::{Config, ThemeName, preferences::Preference},
     contrast::{Contrast, luminance},
     i18n::{tr, trf},
     settings_window::themes::{Choice, FOLLOW, Scope},
@@ -45,6 +45,7 @@ impl SettingsWindow {
         let side_row = self.theme_side_row(cx);
         let follow_row = self.theme_follow_row(cx);
         let contrast_row = self.theme_contrast_row(cx);
+        let colorful_row = self.theme_colorful_row(cx);
         let source_row = self.theme_source_row(cx);
         let search = self.render_theme_search(cx);
         let open_file = self.theme_open_file(cx);
@@ -62,6 +63,7 @@ impl SettingsWindow {
             .children(side_row)
             .child(follow_row)
             .child(contrast_row)
+            .child(colorful_row)
             .child(ui::section(theme, tr("Themes"), None))
             .child(source_row)
             .child(div().mt(px(8.)).child(search))
@@ -179,6 +181,20 @@ impl SettingsWindow {
                     }),
                 ),
             )
+    }
+
+    fn theme_colorful_row(&self, cx: &mut Context<Self>) -> ui::Row {
+        let colorful = self.config.colorful_icons;
+        ui::row(&self.theme, "theme-colorful", tr("Colorful icons"))
+            .description(tr(
+                "Accent colors from the theme on the status bar's and rail's icons.",
+            ))
+            .control(self.preference_toggle(
+                "theme-colorful-toggle",
+                colorful,
+                Preference::ColorfulIcons(!colorful),
+                cx,
+            ))
     }
 
     fn theme_contrast_row(&self, cx: &mut Context<Self>) -> ui::Row {

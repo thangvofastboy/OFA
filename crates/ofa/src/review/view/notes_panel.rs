@@ -145,12 +145,9 @@ impl HerdrWindow {
                             .cursor_pointer()
                             .rounded(px(crate::config::corners::CONTROL))
                             .hover(|s| s.bg(rgb(theme.active)))
-                            .child(
-                                svg()
-                                    .path("icons/close.svg")
-                                    .size(px(12.))
-                                    .text_color(rgb(theme.muted)),
-                            )
+                            .child(svg().path("icons/close.svg").size(px(12.)).text_color(rgb(
+                                crate::icons::tint_for("icons/close.svg", theme.muted),
+                            )))
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.remove_review_note(id, index, cx)
                             })),

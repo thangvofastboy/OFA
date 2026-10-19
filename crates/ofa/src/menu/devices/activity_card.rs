@@ -72,7 +72,10 @@ impl HerdrWindow {
                                 svg()
                                     .size(px(11.))
                                     .path("icons/arrow-right.svg")
-                                    .text_color(rgb(theme.subtext())),
+                                    .text_color(rgb(crate::icons::tint_for(
+                                        "icons/arrow-right.svg",
+                                        theme.subtext(),
+                                    ))),
                             ),
                     ),
             )

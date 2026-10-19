@@ -107,7 +107,10 @@ impl HerdrWindow {
                         .path(style.icon(step))
                         .size(px(if style == Style::Segmented { 14. } else { 16. }))
                         .flex_none()
-                        .text_color(rgb(if enabled { ink } else { theme.muted }))
+                        .text_color(rgb(crate::icons::tint_for(
+                            style.icon(step),
+                            if enabled { ink } else { theme.muted },
+                        )))
                         .when(!enabled, |icon| icon.opacity(0.5))
                         .when(step == Step::Back && style != Style::Fluent, |icon| {
                             icon.with_transformation(Transformation::rotate(radians(

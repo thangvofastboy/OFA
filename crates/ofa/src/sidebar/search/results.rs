@@ -77,7 +77,14 @@ impl HerdrWindow {
                     })
                     .size(px(indicators.width(font).max(12.)))
                     .flex_none()
-                    .text_color(rgb(theme.subtext()))
+                    .text_color(rgb(crate::icons::tint_for(
+                        match kind {
+                            Kind::Device => "icons/devices.svg",
+                            Kind::Note => "icons/note.svg",
+                            Kind::Worktree | Kind::Branch => "icons/git-branch.svg",
+                        },
+                        theme.subtext(),
+                    )))
                     .into_any_element(),
             };
             let target = hit.target.clone();

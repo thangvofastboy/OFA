@@ -116,11 +116,15 @@ impl HerdrWindow {
             .cursor_pointer()
             .when(on, |button| button.bg(rgb(theme.active)))
             .hover(|button| button.bg(rgb(theme.active)))
-            .child(svg().path(icon).size(px(14.)).text_color(rgb(if on {
-                theme.foreground
-            } else {
-                theme.muted
-            })))
+            .child(
+                svg()
+                    .path(icon)
+                    .size(px(14.))
+                    .text_color(rgb(crate::icons::tint_for(
+                        icon,
+                        if on { theme.foreground } else { theme.muted },
+                    ))),
+            )
             .tooltip(move |_, cx| {
                 cx.new(|_| crate::usage::Hint {
                     text: hint.into(),

@@ -26,7 +26,7 @@ impl CompaniesPage {
             .child(
                 div()
                     .py(px(4.))
-                    .text_size(px(11.))
+                    .text_size(rems(11. / 16.))
                     .text_color(rgb(theme.subtext()))
                     .child(tr(
                         "When a routine of the active company comes due, OFA offers its dispatch dialog filled in; nothing starts until you confirm it.",
