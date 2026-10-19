@@ -6,7 +6,7 @@
 use super::{
     Access, Error, HerdrSession, Item, Provider, Result, Run, SourceKey, Store,
     actions::{Action, Site},
-    beads, database_path, github, gitlab, linear,
+    beads, database_path, github, gitlab, jira, linear,
     location::database_path_in,
     naming,
     prompt::{self, Profile},
@@ -67,6 +67,7 @@ pub(super) fn retry_wait(error: &Error, cooldown: Option<Duration>) -> Duration 
         },
         Error::Gitlab(source) if source.needs_user() => HIDDEN_BACKOFF,
         Error::Gitlab(_) => BACKOFF,
+        Error::Jira(source) if source.needs_user() => HIDDEN_BACKOFF,
         Error::Linear(source) if source.needs_user() => HIDDEN_BACKOFF,
         _ => return BACKOFF,
     };
@@ -89,9 +90,10 @@ pub(crate) struct Request {
     /// The accounts GitHub is read with; each source uses the one that
     /// reads its repository's owner.
     pub(crate) token: Option<Tokens>,
-    /// The company's repository rules that name a Linear team, whose
-    /// issues are listed too for the repository such a rule matches.
-    pub(crate) linear_rules: Vec<crate::company::RepoRule>,
+    /// The company's repository rules that name a Linear team or a Jira
+    /// project, whose issues are listed too for the repository such a rule
+    /// matches.
+    pub(crate) tracker_rules: Vec<crate::company::RepoRule>,
     /// agent-launcher's data directory parent; `None` for the platform's.
     pub(crate) data_root: Option<PathBuf>,
     pub(crate) timing: Timing,
@@ -209,6 +211,7 @@ impl Service {
             resume: HashMap::new(),
             gitlab_token: None,
             linear_key: None,
+            jira_account: None,
             cooldown: None,
         };
         std::thread::Builder::new()
@@ -287,6 +290,7 @@ struct Worker {
     /// `glab auth login` is picked up without reopening the view.
     gitlab_token: Option<Option<SecretString>>,
     linear_key: Option<Option<SecretString>>,
+    jira_account: Option<Option<jira::Account>>,
     cooldown: Option<Duration>,
 }
 
@@ -308,6 +312,7 @@ impl Worker {
                     self.request.token = token;
                     self.gitlab_token = None;
                     self.linear_key = None;
+                    self.jira_account = None;
                     self.retry.clear();
                     let token = self.request.token.clone();
                     self.sync(token.as_ref());
@@ -447,17 +452,21 @@ impl Worker {
         };
         let store = Store::open(&path)?;
         self.snapshot.access = Some(store.access());
-        self.snapshot.sources = sources(&info, self.linear_team(&info).as_deref())
-            .into_iter()
-            .map(|(key, supported)| SourceStatus {
-                key,
-                state: if supported {
-                    SyncState::Syncing
-                } else {
-                    SyncState::Unsupported
-                },
-            })
-            .collect();
+        self.snapshot.sources = sources_with(
+            &info,
+            self.linear_team(&info).as_deref(),
+            self.jira_source(&info).as_ref(),
+        )
+        .into_iter()
+        .map(|(key, supported)| SourceStatus {
+            key,
+            state: if supported {
+                SyncState::Syncing
+            } else {
+                SyncState::Unsupported
+            },
+        })
+        .collect();
         self.site = Some(Site {
             host: host.clone(),
             target: self.request.target.clone(),
@@ -524,7 +533,12 @@ impl Worker {
         {
             self.snapshot.branches = Arc::new(branches);
         }
-        for (key, supported) in sources(&info, self.linear_team(&info).as_deref()) {
+        let tracked = sources_with(
+            &info,
+            self.linear_team(&info).as_deref(),
+            self.jira_source(&info).as_ref(),
+        );
+        for (key, supported) in tracked {
             if self.cancelled() {
                 return;
             }
@@ -663,6 +677,23 @@ impl Worker {
                     SyncState::Capped { count }
                 })
             }
+            Provider::Jira => {
+                let found = self.jira_account.get_or_insert_with(jira::account);
+                let cancelled = &self.cancelled;
+                let listing =
+                    jira::sync(key, found.as_ref(), &|| cancelled.load(Ordering::Relaxed))?;
+                let count = listing.items.len();
+                // Jira rows are not part of the shared database.
+                self.uncached.insert(key.clone(), listing.items);
+                Ok(if listing.complete {
+                    SyncState::Synced {
+                        at: Utc::now(),
+                        count,
+                    }
+                } else {
+                    SyncState::Capped { count }
+                })
+            }
             Provider::Gitlab => {
                 let token = self
                     .gitlab_token
@@ -709,11 +740,31 @@ impl Worker {
 
     /// The Linear team the company's rules give `info`'s repository.
     fn linear_team(&self, info: &RepoInfo) -> Option<String> {
-        if self.request.linear_rules.is_empty() {
+        self.tracker_rule(info)?.linear_team
+    }
+
+    /// The Jira project the company's rules give `info`'s repository, on
+    /// the site `JIRA_URL` names; `jira` stands for a site not named yet,
+    /// so the source still shows and says what is missing.
+    fn jira_source(&self, info: &RepoInfo) -> Option<SourceKey> {
+        let project = self.tracker_rule(info)?.jira_project?;
+        let host = match &self.jira_account {
+            Some(found) => found.as_ref().map(|account| account.host().to_owned()),
+            None => jira::site(),
+        };
+        Some(SourceKey {
+            provider: Provider::Jira,
+            host: host.unwrap_or_else(|| "jira".to_owned()),
+            repository: project,
+        })
+    }
+
+    fn tracker_rule(&self, info: &RepoInfo) -> Option<crate::company::RepoRule> {
+        if self.request.tracker_rules.is_empty() {
             return None;
         }
         let company = crate::company::Company {
-            repos: self.request.linear_rules.clone(),
+            repos: self.request.tracker_rules.clone(),
             ..Default::default()
         };
         let home = crate::config::home().ok();
@@ -724,9 +775,8 @@ impl Worker {
                     remote: info.remote.as_ref().map(|remote| remote.url.as_str()),
                 },
                 home.as_deref(),
-            )?
-            .linear_team
-            .clone()
+            )
+            .cloned()
     }
 
     fn set_state(&mut self, key: &SourceKey, state: SyncState) {
@@ -772,12 +822,22 @@ fn installed(host: Option<&Host>, cancelled: &AtomicBool) -> Result<Vec<AgentKin
 }
 
 /// The sources a repository has, and whether this build can read each.
+#[cfg(test)]
 pub(super) fn sources(info: &RepoInfo, linear_team: Option<&str>) -> Vec<(SourceKey, bool)> {
+    sources_with(info, linear_team, None)
+}
+
+/// [`sources`] with a Jira project's source after the others.
+pub(super) fn sources_with(
+    info: &RepoInfo,
+    linear_team: Option<&str>,
+    jira: Option<&SourceKey>,
+) -> Vec<(SourceKey, bool)> {
     let remote = info.remote.as_ref().map(|remote| {
         let supported = match remote.source.provider {
             Provider::Github => remote.source.host == "github.com",
             Provider::Gitlab => true,
-            Provider::Beads | Provider::Linear => false,
+            Provider::Beads | Provider::Jira | Provider::Linear => false,
         };
         (remote.source.clone(), supported)
     });
@@ -792,5 +852,6 @@ pub(super) fn sources(info: &RepoInfo, linear_team: Option<&str>) -> Vec<(Source
             };
             (key, true)
         }))
+        .chain(jira.map(|key| (key.clone(), true)))
         .collect()
 }

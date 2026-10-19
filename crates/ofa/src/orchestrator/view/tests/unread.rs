@@ -16,7 +16,7 @@ fn the_unread_filter_keeps_only_items_that_changed_since_they_were_seen(
         workspace_id: "w1".into(),
         token: None,
         data_root: Some(dir.path().join("data")),
-        linear_rules: Vec::new(),
+        tracker_rules: Vec::new(),
         timing: Timing::default(),
     };
     let config = crate::config::Config::default();

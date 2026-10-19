@@ -86,6 +86,14 @@ pub enum ControlCommand {
         repo: Option<std::path::PathBuf>,
         after: Option<i64>,
         limit: usize,
+        /// Keep only the entries that mention this text.
+        find: Option<String>,
+    },
+    /// What happened for a company since a day, answered here.
+    Digest {
+        company: Option<String>,
+        /// The first day counted; today when absent.
+        since: Option<chrono::NaiveDate>,
     },
     Review(ReviewCommand),
     Gate(GateCommand),
@@ -315,6 +323,10 @@ pub const FAMILIES: &[(&str, &str)] = &[
         "Bundled skills: list, turn on or off by skill or category",
     ),
     (
+        "digest",
+        "What happened for the company today: spend by member, runs, gates, waiting proposals",
+    ),
+    (
         "message",
         "Ask to type a line into another agent's pane; the user confirms in the app",
     ),
@@ -411,6 +423,7 @@ fn command(family: &'static str, args: &mut Args) -> Result<ControlCommand, CliE
         "orchestrator" => ControlCommand::Orchestrator(tabs::orchestrator(args)?),
         // Options first, so `--repo PATH` is never taken for the run.
         "timeline" => ControlCommand::Timeline {
+            find: args.text_option("--find")?,
             repo: args.option("--repo")?.map(Into::into),
             after: args.number("--after", 0..=i64::MAX)?,
             limit: args
@@ -437,6 +450,16 @@ fn command(family: &'static str, args: &mut Args) -> Result<ControlCommand, CliE
                         .ok_or(CliError::InvalidValue("--run"))
                 })
                 .transpose()?,
+            since: args
+                .text_option("--since")?
+                .map(|day| {
+                    chrono::NaiveDate::parse_from_str(&day, "%Y-%m-%d")
+                        .map_err(|_| CliError::InvalidValue("--since"))
+                })
+                .transpose()?,
+        },
+        "digest" => ControlCommand::Digest {
+            company: args.text_option("--company")?,
             since: args
                 .text_option("--since")?
                 .map(|day| {

@@ -4,8 +4,17 @@
 
 use super::Page;
 use crate::i18n::{tr, trf};
-use crate::{HerdrWindow, agent_message::AgentMessage, fonts::StyledFont};
+use crate::{
+    HerdrWindow,
+    agent_message::{
+        AgentMessage,
+        allow::Allowances,
+        log::{self, Outcome},
+    },
+    fonts::StyledFont,
+};
 use gpui::{prelude::*, *};
+use std::time::Instant;
 
 impl HerdrWindow {
     /// Shows the question for `message`; false when another page holds the
@@ -25,38 +34,71 @@ impl HerdrWindow {
         true
     }
 
+    /// Types `message` into its agent now, if the connection still shows
+    /// that agent.
+    pub(crate) fn deliver_agent_message(&self, message: &AgentMessage) -> crate::Result<()> {
+        if !self.input_ready() {
+            return Err(crate::Error::StaleConnection);
+        }
+        let snapshot = self
+            .live
+            .snapshot
+            .as_ref()
+            .ok_or(crate::Error::NotConnected)?;
+        message.check(snapshot)?;
+        let handle = self.endpoints[self.selected_endpoint]
+            .connection
+            .handle
+            .as_ref()
+            .ok_or(crate::Error::NotConnected)?;
+        handle.send_input(message.boot(), message.pane(), message.input())?;
+        Ok(())
+    }
+
     /// Types the message into its agent, or keeps the question open with
     /// the reason it could not be sent.
     pub(crate) fn confirm_agent_message(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(message) = &self.menu.agent_message else {
             return;
         };
-        let sent = (|| {
-            if !self.input_ready() {
-                return Err(crate::Error::StaleConnection);
+        match self.deliver_agent_message(message) {
+            Ok(()) => {
+                if let Some(message) = self.menu.agent_message.take() {
+                    log::record_in_background(message.entry(Outcome::Sent, None), cx);
+                    if message.allow_hour {
+                        cx.default_global::<Allowances>()
+                            .grant(&message, Instant::now());
+                    }
+                }
+                self.dismiss_menu(window, cx);
             }
-            let snapshot = self
-                .live
-                .snapshot
-                .as_ref()
-                .ok_or(crate::Error::NotConnected)?;
-            message.check(snapshot)?;
-            let handle = self.endpoints[self.selected_endpoint]
-                .connection
-                .handle
-                .as_ref()
-                .ok_or(crate::Error::NotConnected)?;
-            handle.send_input(message.boot(), message.pane(), message.input())?;
-            Ok(())
-        })();
-        match sent {
-            Ok(()) => self.dismiss_menu(window, cx),
             Err(error) => {
                 if let Some(message) = &mut self.menu.agent_message {
-                    message.error = Some(error.to_string());
+                    let note = error.to_string();
+                    log::record_in_background(
+                        message.entry(Outcome::Failed, Some(note.clone())),
+                        cx,
+                    );
+                    message.error = Some(note);
                 }
                 cx.notify();
             }
+        }
+    }
+
+    /// Records a question closed unanswered, as the window dismisses it.
+    pub(crate) fn decline_agent_message(&mut self, cx: &mut Context<Self>) {
+        if let Some(message) = self.menu.agent_message.take() {
+            log::record_in_background(message.entry(Outcome::Declined, None), cx);
+        }
+    }
+
+    pub(crate) fn toggle_message_allow(&mut self, cx: &mut Context<Self>) {
+        if let Some(message) = &mut self.menu.agent_message
+            && message.sender_pane().is_some()
+        {
+            message.allow_hour = !message.allow_hour;
+            cx.notify();
         }
     }
 
@@ -102,6 +144,26 @@ impl HerdrWindow {
             .child(div().p(px(8.)).text_color(rgb(theme.muted)).child(tr(
                 "It is typed into that agent's terminal and submitted. Send it only if you trust it.",
             )))
+            .when(message.sender_pane().is_some(), |panel| {
+                panel.child(
+                    div()
+                        .id("agent-message-allow")
+                        .debug_selector(|| "agent-message-allow".into())
+                        .flex()
+                        .items_center()
+                        .gap(px(8.))
+                        .px(px(8.))
+                        .cursor_pointer()
+                        .text_color(rgb(theme.muted))
+                        .child(crate::toggles::checkbox(
+                            theme,
+                            self.config.ui.size + 2.,
+                            message.allow_hour,
+                        ))
+                        .child(tr("Allow this agent to message that one for an hour"))
+                        .on_click(cx.listener(|this, _, _, cx| this.toggle_message_allow(cx))),
+                )
+            })
             .children(message.error.clone().map(|error| {
                 div()
                     .mx(px(8.))

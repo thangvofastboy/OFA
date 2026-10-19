@@ -1,6 +1,9 @@
 //! A message one agent asks OFA to type into another agent's pane. It is
 //! typed only after the user confirms it in the app's own dialog: another
 //! agent's words are untrusted input to this one.
+pub(crate) mod allow;
+pub(crate) mod log;
+
 use crate::notifications::{safe_text, unsafe_char};
 use herdr_client::protocol::{ClientPaneInputEvent, ClientShellAgent, ClientShellSnapshot};
 
@@ -25,10 +28,14 @@ pub enum Error {
 pub(crate) struct AgentMessage {
     boot: String,
     pane: String,
+    from_pane: Option<String>,
     pub(crate) from: Option<String>,
     pub(crate) to: String,
     pub(crate) text: String,
     pub(crate) error: Option<String>,
+    /// Whether confirming also allows this sender to message this agent
+    /// unasked for an hour.
+    pub(crate) allow_hour: bool,
 }
 
 impl AgentMessage {
@@ -64,12 +71,16 @@ impl AgentMessage {
         Ok(Self {
             boot: snapshot.boot_id.clone(),
             pane: target.pane_id.clone(),
+            from_pane: sender
+                .and_then(|pane| agent(snapshot, pane).ok())
+                .map(|agent| agent.pane_id.clone()),
             from: sender
                 .and_then(|pane| agent(snapshot, pane).ok())
                 .map(label),
             to: label(target),
             text,
             error: None,
+            allow_hour: false,
         })
     }
 
@@ -87,8 +98,18 @@ impl AgentMessage {
         &self.pane
     }
 
+    /// The sender's pane, when it is an agent of this boot.
+    pub(crate) fn sender_pane(&self) -> Option<&str> {
+        self.from_pane.as_deref()
+    }
+
     pub(crate) fn boot(&self) -> &str {
         &self.boot
+    }
+
+    /// What the log keeps of this message and what became of it.
+    pub(crate) fn entry(&self, outcome: log::Outcome, note: Option<String>) -> log::Entry {
+        log::Entry::new(self.from.as_deref(), &self.to, &self.text, outcome, note)
     }
 
     /// The text, named for its sender so the receiving agent knows it is not

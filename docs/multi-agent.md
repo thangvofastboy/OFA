@@ -78,6 +78,11 @@ delete_worktree = "deny"
 merge = "auto"   # ghi đè cho riêng kho này
 ```
 
+Để không bắt đầu từ tệp trống, `ofa company templates` liệt kê các mẫu (`dev`,
+`marketing`, `seo`) và `ofa company init MẪU --name TÊN` ghi một tệp công ty mới
+có sẵn vai trò, agent, một handoff và ngân sách để bạn sửa; lệnh không bao giờ
+ghi đè tệp có sẵn.
+
 Khi nạp, tệp được kiểm tra: sơ đồ tổ chức không có vòng, vai trò được tham chiếu
 phải tồn tại, model hợp lệ. Chưa có công ty nào thì app dùng ngầm công ty
 "Mặc định", nên hành vi hiện tại không đổi.
@@ -160,6 +165,9 @@ viên bị từ chối; còn bạn dispatch cho thành viên đó thì chỉ nh�
 vẫn đi tiếp được, như với ngân sách cứng. Chi phí của task sửa lỗi do cổng
 chất lượng gửi lại chưa tính vào hạn mức này khi đang gửi. Chi phí chưa biết
 (chưa tổng hợp xong) thì không chặn gì.
+
+Từ 80% hạn mức trở lên (chưa chạm), mọi dispatch cho thành viên đó, của bạn hay của
+agent, vẫn đi tiếp nhưng ghi một dòng cảnh báo `budget_warn` vào dòng thời gian.
 
 
 Chế độ của autopilot (`off`, `supervised` hoặc `auto`) **không** nằm trong tệp: nó ở

@@ -94,6 +94,11 @@ pub(crate) enum Edit {
         repo: String,
         goal: Option<String>,
     },
+    /// The Jira project key a repository's issues are listed from, or none.
+    RepoJira {
+        repo: String,
+        project: Option<String>,
+    },
     /// The Linear team key a repository's issues are listed from, or none.
     RepoLinear {
         repo: String,
@@ -333,6 +338,9 @@ pub(crate) fn apply(document: &mut DocumentMut, edit: &Edit) -> Result<(), Misfi
                 })
                 .ok_or(Misfit)?;
             edges.remove(index);
+        }
+        Edit::RepoJira { repo, project } => {
+            set_text(repo_table(root, repo)?, "jira_project", project.as_deref());
         }
         Edit::RepoLinear { repo, team } => {
             set_text(repo_table(root, repo)?, "linear_team", team.as_deref());
@@ -574,12 +582,16 @@ pub(crate) fn template(name: &str) -> String {
 /// Creates a company named `name` in `dir`, under a slug made from the name
 /// and not yet taken. Returns the slug and the file.
 pub(crate) fn create(dir: &Path, name: &str) -> Result<(String, PathBuf)> {
+    create_from(dir, name, &template(name))
+}
+
+/// [`create`] with the file's `text`, such as a template's.
+pub(crate) fn create_from(dir: &Path, name: &str, text: &str) -> Result<(String, PathBuf)> {
     let base = validate::slug_for(name);
     fs::create_dir_all(dir).map_err(|source| Error::Write {
         path: dir.to_owned(),
         source,
     })?;
-    let text = template(name);
     for n in 1..=load::MAX_COMPANIES {
         let slug = if n == 1 {
             base.clone()

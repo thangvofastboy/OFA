@@ -12,7 +12,8 @@ use std::path::Path;
 pub(in crate::control::client) fn lessons(command: LessonsCommand) -> crate::Result<Output> {
     let (LessonsCommand::Add { repo, .. }
     | LessonsCommand::Forget { repo, .. }
-    | LessonsCommand::List { repo }) = &command;
+    | LessonsCommand::List { repo }
+    | LessonsCommand::Search { repo, .. }) = &command;
     let folder = match repo {
         Some(repo) => repo.clone(),
         None => std::env::current_dir()?,
@@ -21,6 +22,7 @@ pub(in crate::control::client) fn lessons(command: LessonsCommand) -> crate::Res
     let mut found = lessons::load(id);
     match command {
         LessonsCommand::List { .. } => {}
+        LessonsCommand::Search { query, .. } => return describe(&found, Some(&query)),
         LessonsCommand::Add { text, .. } => {
             found.add(&text)?;
             lessons::save(id, &found)?;
@@ -33,7 +35,7 @@ pub(in crate::control::client) fn lessons(command: LessonsCommand) -> crate::Res
             lessons::save(id, &found)?;
         }
     }
-    describe(&found)
+    describe(&found, None)
 }
 
 fn repository_id(folder: &Path) -> crate::Result<uuid::Uuid> {
@@ -41,24 +43,34 @@ fn repository_id(folder: &Path) -> crate::Result<uuid::Uuid> {
     Ok(Repository::Local(common).id())
 }
 
-fn describe(found: &Lessons) -> crate::Result<Output> {
-    let text = if found.items().is_empty() {
-        "No lessons recorded for this repository".to_owned()
-    } else {
-        found
+fn describe(found: &Lessons, query: Option<&str>) -> crate::Result<Output> {
+    let rows = match query {
+        Some(query) => found.search(query),
+        None => found
             .items()
             .iter()
             .enumerate()
-            .map(|(at, lesson)| {
-                format!("{:>3}  {:>2}%  {}", at + 1, lesson.confidence, lesson.text)
+            .map(|(at, lesson)| (at + 1, lesson))
+            .collect(),
+    };
+    let text = if rows.is_empty() {
+        match query {
+            Some(_) => "No lesson matches".to_owned(),
+            None => "No lessons recorded for this repository".to_owned(),
+        }
+    } else {
+        rows.iter()
+            .map(|(number, lesson)| {
+                format!("{number:>3}  {:>2}%  {}", lesson.confidence, lesson.text)
             })
             .collect::<Vec<_>>()
             .join("\n")
     };
-    let data: Vec<_> = found
-        .items()
+    let data: Vec<_> = rows
         .iter()
-        .map(|lesson| json!({ "text": lesson.text, "confidence": lesson.confidence, "seen": lesson.seen }))
+        .map(|(number, lesson)| {
+            json!({ "number": number, "text": lesson.text, "confidence": lesson.confidence, "seen": lesson.seen })
+        })
         .collect();
     Output::data(text, &data)
 }

@@ -53,6 +53,8 @@ pub(crate) enum WorkOp {
     /// `to`, as a message from the caller's pane. Nothing is typed before
     /// they confirm.
     Message { to: String, text: String },
+    /// End every standing allowance to message without asking.
+    MessageRevoke,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

@@ -55,6 +55,7 @@ pub(super) fn serve(call: Call<WorkOp>, incoming: socket::Incoming, _: &mut Watc
         WorkOp::Message { to, text } => in_free_window(&caller, cx, |view, window, cx| {
             message::ask(view, &caller, &to, &text, window, cx)
         }),
+        WorkOp::MessageRevoke => message::revoke(cx),
         WorkOp::SyncOpen => in_window(&caller, cx, |view, _, cx| {
             crate::config_sync::open_panel(view.theme.clone(), view.config.ui.clone(), cx);
             Response::done("Opened the sync window in OFA")

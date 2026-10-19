@@ -83,7 +83,8 @@ Every command accepts:
 | `devices` | The Devices overview |
 | `orchestrator [--repo PATH]` | The orchestrator of your checkout, or of PATH |
 | `orchestrator items\|issues\|prs` | What it last synced, from its local database (no app needed) |
-| `timeline RUN [--repo PATH] [--after SEQ] [--limit N]` | What OFA recorded for an agent run: dispatch, prompts, checkpoints, review notes, merge, stop. The newest entries, or those after SEQ; `next` in `--json` continues. Exits 4 when there are none (no app needed) |
+| `digest [--company SLUG] [--since YYYY-MM-DD]` | What happened for the chosen company (or SLUG) from local midnight today or the date: estimated spend of each member, the runs' timeline entries counted by kind, and the proposals waiting for you (no app needed) |
+| `timeline RUN [--repo PATH] [--after SEQ] [--limit N] [--find TEXT]` | What OFA recorded for an agent run: dispatch, prompts, checkpoints, review notes, merge, stop. The newest entries, or those after SEQ; `next` in `--json` continues; `--find` keeps, of those, the entries whose kind, actor, or details hold TEXT. Exits 4 when there are none (no app needed) |
 | `cost [--run ID] [--repo PATH] [--since YYYY-MM-DD]` | Estimated agent spend from Claude Code and Codex transcripts, on this machine and on the SSH hosts runs were dispatched to: the total, each model, and each run with its host (`local` or the SSH destination; matched by its worktree, the rest unattributed, per repository and host). List-price estimates; override prices in `pricing.toml` beside `config-gpui.toml`. Exits 4 when nothing was recorded (no app needed) |
 | `review` | The review of your workspace's uncommitted changes |
 | `review verdict approve\|changes\|ready --run ID [--repo PATH] [--note TEXT]` | Record a verdict on a run in OFA's ledger, moving its review state (`ready` hands it to review). From a Herdr pane in a run's worktree you act as that run's company member, whose role needs `review`; a run's own agent may only mark it ready. The company's policy decides, and a refusal is recorded in the run's timeline and exits 1 (no app needed) |
@@ -110,6 +111,7 @@ Every command accepts:
 | `fan-out PROMPT [--agent KIND[:N]]...` | Open the fan-out dialog prefilled; you start it there |
 | `persona [list]`, `persona show ID` | The bundled agent personas, or one's role text as an agent receives it (no app needed) |
 | `company [list]`, `company show [SLUG]` | The company profiles in `companies/` beside `config-gpui.toml`, which one agents work for, and one's repositories, goal, roles, members, budgets, and permission levels (no app needed) |
+| `company templates`, `company init TEMPLATE [--name NAME]` | The starting companies (`dev`, `marketing`, `seo`), and a new company file written from one, never over an existing one (no app needed) |
 | `company use SLUG` | Work for SLUG, or `default` for the implicit company; a running app follows within seconds (no app needed) |
 | `org [list] [--company SLUG]` | The chosen company's organization chart, each member under its manager (no app needed) |
 | `routine [list] [--company SLUG]` | The chosen company's scheduled routines: schedule, on or off, next run, and when each last came due (no app needed; exits 4 with none) |
@@ -156,12 +158,17 @@ Every command accepts:
 | `sync open` | Open the sync window, where a push or pull shows what it will send or replace and waits for you to confirm; no command pushes or pulls by itself |
 | `docs [outline] [FILE...]` | The headings of the repository's Markdown, each with a rough token size, so an agent reads the outline before the text (no app needed) |
 | `docs section FILE TITLE` | One section of a Markdown file in the repository, at most 16 KiB; paths stay inside the repository (no app needed) |
-| `message send --to PANE TEXT...` | Ask to type one line (at most 500 characters) into the agent in pane `PANE`, named as coming from your pane. The app asks in its own dialog and types nothing until the user confirms; `PANE` must be an agent of the window's selected host, not your own |
+| `message send --to PANE TEXT...` | Ask to type one line (at most 500 characters) into the agent in pane `PANE`, named as coming from your pane. The app asks in its own dialog and types nothing until the user confirms (the user may allow a pair for an hour, at most six messages a minute); `PANE` must be an agent of the window's selected host, not your own |
+| `message log [--limit N]` | The newest N (default 20) messages agents asked for and what became of each: sent, auto, declined, failed, refused (no app needed) |
+| `message revoke` | End every standing allowance to message without asking |
 | `lessons [list]` | What earlier runs learned about this repository, most confident first (no app needed) |
+| `lessons search QUERY` | The lessons that mention QUERY, ignoring case, with their numbers in `list` (no app needed) |
 | `lessons add TEXT` | Record one line of at most 240 characters; recording it again raises its confidence |
 | `lessons forget NUMBER\|--all` | Drop a lesson by its number in `list`, or all of them |
 | `skills [list]` | The bundled skills with their category and whether each is on (no app needed) |
 | `skills enable\|disable SKILL` | Install or remove one bundled skill under `~/.claude/skills` and `~/.agents/skills` (no app needed) |
+| `skills packs` | The packs, each a set of categories for one kind of work: `developer`, `web`, `marketing`, `business`, `data` (no app needed) |
+| `skills enable\|disable --pack ID` | The same for every category of a pack |
 | `skills enable\|disable --category ID` | The same for every skill of a category: `quality`, `testing`, `planning`, `security`, `context`, `onboarding`, `critique`, `agents`, `languages`, `frontend`, `mobile`, `data`, `devops`, `design`, `marketing`, `business`, `finance`, `healthcare` |
 | `logs [--lines N] [--path]` | The app's log (no app needed) |
 | `diagnostics bundle PATH` | A redacted report for a bug (no app needed) |

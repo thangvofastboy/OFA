@@ -6,6 +6,7 @@
 //! every installed skill costs agents context.
 
 mod catalog;
+mod packs;
 mod selection;
 
 #[cfg(test)]
@@ -13,6 +14,7 @@ mod selection;
 mod tests;
 
 pub(crate) use catalog::ENTRIES;
+pub(crate) use packs::{PACKS, Pack};
 pub(crate) use selection::{Selection, Share, apply};
 
 use crate::i18n::trk;
@@ -26,6 +28,8 @@ pub enum Error {
     NoAgentFolder,
     #[error("There is no skill category {0:?}")]
     NoCategory(String),
+    #[error("There is no skill pack {0:?}")]
+    NoPack(String),
     #[error("There is no bundled skill {0:?}")]
     NoSkill(String),
     #[error("Could not install the agent skill at {}: {source}", path.display())]

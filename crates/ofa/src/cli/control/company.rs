@@ -7,6 +7,14 @@ pub enum CompanyCommand {
     List,
     /// One company's settings; the chosen one without a slug.
     Show(Option<String>),
+    /// Start a company from template `template`, called `name` or the
+    /// template's default.
+    Init {
+        template: String,
+        name: Option<String>,
+    },
+    /// The templates `init` knows.
+    Templates,
     /// Work for this company from now on.
     Use(String),
 }
@@ -23,6 +31,14 @@ pub(super) fn company(args: &mut Args) -> Result<CompanyCommand, CliError> {
     };
     Ok(match verb.to_str() {
         Some("list") => CompanyCommand::List,
+        Some("templates") => CompanyCommand::Templates,
+        Some("init") => {
+            let name = args.text_option("--name")?;
+            CompanyCommand::Init {
+                template: args.required_text("TEMPLATE")?,
+                name,
+            }
+        }
         Some("show") => CompanyCommand::Show(args.optional_text()?),
         Some("use") => CompanyCommand::Use(args.required_text("SLUG")?),
         _ => return Err(unknown("company", verb)),

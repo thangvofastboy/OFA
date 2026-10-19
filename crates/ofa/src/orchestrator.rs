@@ -15,6 +15,7 @@ mod error;
 mod github;
 mod gitlab;
 mod headless;
+mod jira;
 mod linear;
 mod location;
 mod model;

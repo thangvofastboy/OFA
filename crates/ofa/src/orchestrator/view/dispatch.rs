@@ -192,10 +192,12 @@ impl OrchestratorView {
         let Some(found) = self.item(&item) else {
             return;
         };
-        if found.key.source.provider == crate::orchestrator::Provider::Linear {
+        if found.key.source.provider.is_read_only() {
             self.notice = Some(super::Notice {
                 outcome: Err(std::sync::Arc::new(
-                    crate::orchestrator::Error::LinearReadOnly,
+                    crate::orchestrator::Error::ReadOnlySource {
+                        provider: super::inbox::provider_name(found.key.source.provider),
+                    },
                 )),
             });
             cx.notify();
@@ -332,6 +334,7 @@ impl OrchestratorView {
                 let mut context = prompt::Context::resolve(item, &self.snapshot.items);
                 context.repo_goal = goal;
                 context.lessons = self.lessons.clone();
+                context.earlier_attempts = prompt::earlier_attempts(item, &self.snapshot.runs);
                 let framing = prompt::Framing {
                     persona,
                     context: dialog.context.then_some(&context),

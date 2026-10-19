@@ -8,7 +8,7 @@ use crate::{
     company::{Company, Member, RepoRef},
     i18n::trf,
     ledger::{ProposalStatus, ReviewState},
-    orchestrator::{Item, Provider},
+    orchestrator::Item,
 };
 use chrono::{DateTime, Local, Utc};
 use std::{collections::HashSet, path::Path, sync::Arc};
@@ -343,7 +343,7 @@ fn ready_items<'a>(company: &Company, repos: &[&'a RepoFacts]) -> Vec<(&'a RepoF
         .flat_map(|repo| repo.items.iter().map(move |item| (*repo, item)))
         .filter(|(repo, item)| {
             open(item)
-                && item.key.source.provider != Provider::Linear
+                && !item.key.source.provider.is_read_only()
                 && item.pull_request.is_none()
                 && item.blocked_by.is_empty()
                 && ready_label(company, item).is_some()

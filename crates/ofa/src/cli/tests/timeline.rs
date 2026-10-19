@@ -28,6 +28,7 @@ fn timeline_takes_a_run_and_its_options_in_any_order() {
             repo: Some("/work/app".into()),
             after: Some(7),
             limit: 50,
+            find: None,
         }
     );
     assert_eq!(
@@ -39,6 +40,7 @@ fn timeline_takes_a_run_and_its_options_in_any_order() {
             repo: None,
             after: None,
             limit: 3,
+            find: None,
         }
     );
 }
@@ -77,5 +79,21 @@ fn timeline_help_documents_its_options() {
     assert_eq!(
         parse(&["timeline", "--help"]).unwrap().command,
         ControlCommand::Help(Some("timeline"))
+    );
+}
+
+#[test]
+fn timeline_find_keeps_text_to_search_for() {
+    assert_eq!(
+        parse(&["timeline", "run-1", "--find", "denied"])
+            .unwrap()
+            .command,
+        ControlCommand::Timeline {
+            run: "run-1".into(),
+            repo: None,
+            after: None,
+            limit: 50,
+            find: Some("denied".into()),
+        }
     );
 }

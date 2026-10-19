@@ -46,6 +46,7 @@ pub(crate) fn dispatch_request(
     context.lessons = repo
         .map(|info| crate::lessons::load(info.repository.id()).to_send())
         .unwrap_or_default();
+    context.earlier_attempts = prompt::earlier_attempts(item, &snapshot.runs);
     let persona = assignment.persona.and_then(crate::personas::find);
     let framing = prompt::Framing {
         persona,

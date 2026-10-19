@@ -225,7 +225,7 @@ impl HerdrWindow {
             workspace_id,
             token,
             data_root: None,
-            linear_rules: crate::company::linear_rules(cx),
+            tracker_rules: crate::company::tracker_rules(cx),
             timing: Timing::default(),
         };
         let look = self.look();

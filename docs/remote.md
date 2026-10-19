@@ -95,6 +95,16 @@ prompt cho agent.
   hash. Một agent đã chiếm được token (ví dụ đọc `localStorage` của trình duyệt) sẽ
   hành động như điện thoại: vì vậy `allow_approve` mặc định tắt.
 
+## Cảnh báo
+
+Trong Cài đặt của trang điện thoại, **Bật cảnh báo** làm trang báo khi có đề xuất
+mới trong hàng chờ hoặc một agent vừa ngừng làm việc: một dòng thông báo trong
+trang, số đếm trên tiêu đề tab và rung máy khi trang bị ẩn; nếu địa chỉ là https và
+bạn cho phép thì thêm thông báo hệ thống. Trang vẫn phải đang mở (trình duyệt di
+động có thể làm chậm hoặc tạm dừng trang nền): **không có thông báo đẩy** khi đã
+đóng trang, vì OFA không có máy chủ đẩy. Lựa chọn nằm trong `localStorage` của
+điện thoại.
+
 ## Chưa có
 
 App native iOS/Android, relay qua Internet, TLS, và gửi prompt hay xem terminal từ

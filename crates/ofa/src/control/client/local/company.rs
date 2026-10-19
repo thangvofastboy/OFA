@@ -82,7 +82,37 @@ pub(super) fn company_at(command: &CompanyCommand, places: &Places) -> crate::Re
             Output::data(describe(&company), &shown(&company))
         }
         CompanyCommand::Use(slug) => choose(places, slug),
+        CompanyCommand::Templates => {
+            let text = company::TEMPLATES
+                .iter()
+                .map(|template| format!("{:<12}{}", template.id, template.summary))
+                .collect::<Vec<_>>()
+                .join("\n");
+            let data: Vec<_> = company::TEMPLATES
+                .iter()
+                .map(|template| json!({ "id": template.id, "summary": template.summary }))
+                .collect();
+            Output::data(text, &data)
+        }
+        CompanyCommand::Init { template, name } => init(places, template, name.as_deref()),
     }
+}
+
+/// Writes a new company file from a template, never over an existing one.
+fn init(places: &Places, template: &str, name: Option<&str>) -> crate::Result<Output> {
+    let template = company::Template::parse(template)?;
+    let name = name
+        .map(str::to_owned)
+        .unwrap_or_else(|| format!("{} team", template.id));
+    let (slug, path) = company::create_from(&places.dir, &name, &template.text(&name))?;
+    Output::data(
+        format!(
+            "Created company {slug} from the {} template at {}.\nEdit it, then `ofa company use {slug}`.",
+            template.id,
+            path.display()
+        ),
+        &json!({ "slug": slug, "template": template.id, "path": path }),
+    )
 }
 
 fn list(places: &Places) -> crate::Result<Output> {

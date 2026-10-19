@@ -22,6 +22,7 @@ mod model;
 mod org;
 mod permissions;
 mod spend;
+mod templates;
 mod tuning;
 mod validate;
 
@@ -30,7 +31,7 @@ mod validate;
 mod tests;
 
 pub(crate) use active::{
-    Companies, active, all, linear_rules, read_choice, skipped, state_path, write_choice,
+    Companies, active, all, read_choice, skipped, state_path, tracker_rules, write_choice,
 };
 #[cfg(test)]
 pub(crate) use assistant::AssistantPolicy;
@@ -39,7 +40,7 @@ pub(crate) use budget::period_start;
 pub(crate) use budget::{BudgetState, current_period_start, state as budget_state};
 pub(crate) use edit::{
     AutopilotField, BudgetField, Edit, GateField, MemberField, RoleFlag, RoutineField, create,
-    delete, edit_file,
+    create_from, delete, edit_file,
 };
 pub use error::{Error, Problem, Result};
 #[cfg(test)]
@@ -59,6 +60,7 @@ pub(crate) use model::{
 pub(crate) use org::rows;
 pub(crate) use permissions::{Action, PermissionLevel};
 pub(crate) use spend::{Spend, capped_members, member_spend, run_spend, spend};
+pub(crate) use templates::{TEMPLATES, Template};
 pub(crate) use tuning::{AUTO, Effort, Mode, Setting, Tuning, valid_name};
 pub(crate) use validate::{slug_for, valid_id};
 

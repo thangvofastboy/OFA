@@ -43,3 +43,21 @@ fn skills_needs_a_target_and_knows_only_its_verbs() {
         })
     ));
 }
+
+#[test]
+fn skills_packs_lists_and_a_pack_is_a_target() {
+    assert_eq!(
+        parse(&["skills", "packs"]).unwrap().command,
+        ControlCommand::Skills(SkillsCommand::Packs)
+    );
+    assert_eq!(
+        parse(&["skills", "enable", "--pack", "marketing"])
+            .unwrap()
+            .command,
+        ControlCommand::Skills(SkillsCommand::Set {
+            on: true,
+            target: SkillTarget::Pack("marketing".into())
+        })
+    );
+    assert!(parse(&["skills", "enable", "--pack", "a", "--category", "b"]).is_err());
+}

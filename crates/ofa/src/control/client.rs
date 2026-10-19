@@ -365,7 +365,8 @@ pub(crate) fn run(invocation: Invocation) -> ExitCode {
             repo,
             after,
             limit,
-        } => local::timeline(&run, repo.as_deref(), after, limit),
+            find,
+        } => local::timeline(&run, repo.as_deref(), after, limit, find.as_deref()),
         ControlCommand::Review(ReviewCommand::Open) => tabs::review(&context),
         ControlCommand::Review(ReviewCommand::Verdict {
             verdict,
@@ -385,6 +386,7 @@ pub(crate) fn run(invocation: Invocation) -> ExitCode {
         ControlCommand::Cost { run, repo, since } => {
             local::cost(run.as_deref(), repo.as_deref(), since)
         }
+        ControlCommand::Digest { company, since } => local::digest(company.as_deref(), since),
         ControlCommand::Notes(command) => work::notes(command, &context),
         ControlCommand::Feedback { wait } => browser::feedback(wait, &context),
         ControlCommand::Checkpoint(command) => work::checkpoint(command, &context),

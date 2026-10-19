@@ -17,6 +17,8 @@ pub enum Error {
     },
     #[error("OFA has no configuration directory for companies")]
     NoConfigDirectory,
+    #[error("There is no company template {id:?}; `ofa company templates` names them")]
+    NoTemplate { id: String },
     #[error("No company named {slug:?}; `ofa company list` names them")]
     NotFound { slug: String },
     #[error("Could not parse {}", path.display())]

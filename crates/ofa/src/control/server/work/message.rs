@@ -3,10 +3,15 @@
 use super::{flows::bring_forward, not_found};
 use crate::{
     HerdrWindow,
-    agent_message::{AgentMessage, Error},
+    agent_message::{
+        AgentMessage, Error,
+        allow::Allowances,
+        log::{self, Entry, Outcome},
+    },
     control::protocol::{Caller, ErrorCode, Response},
 };
-use gpui::{Context, Window};
+use gpui::{App, Context, Window};
+use std::time::Instant;
 
 pub(super) fn ask(
     view: &mut HerdrWindow,
@@ -21,8 +26,36 @@ pub(super) fn ask(
     };
     let message = match AgentMessage::new(snapshot, caller.pane_id.as_deref(), to, text) {
         Ok(message) => message,
-        Err(error) => return Response::error(code(&error), error.to_string()),
+        Err(error) => {
+            let entry = Entry::new(
+                caller.pane_id.as_deref(),
+                to,
+                text,
+                Outcome::Refused,
+                Some(error.to_string()),
+            );
+            log::record_in_background(entry, cx);
+            return Response::error(code(&error), error.to_string());
+        }
     };
+    if cx
+        .default_global::<Allowances>()
+        .permits(&message, Instant::now())
+    {
+        return match view.deliver_agent_message(&message) {
+            Ok(()) => {
+                log::record_in_background(message.entry(Outcome::Auto, None), cx);
+                Response::done("Sent; an allowance given earlier covers this pair")
+            }
+            Err(error) => {
+                log::record_in_background(
+                    message.entry(Outcome::Failed, Some(error.to_string())),
+                    cx,
+                );
+                Response::error(ErrorCode::NotFound, error.to_string())
+            }
+        };
+    }
     if !view.ask_to_send_message(message, window, cx) {
         return Response::error(
             ErrorCode::WindowBusy,
@@ -38,4 +71,10 @@ fn code(error: &Error) -> ErrorCode {
         Error::NoAgent { .. } => ErrorCode::NotFound,
         Error::Empty | Error::TooLong { .. } | Error::ToSelf => ErrorCode::InvalidRequest,
     }
+}
+
+/// Ends every standing allowance to message without asking.
+pub(super) fn revoke(cx: &mut App) -> Response {
+    let ended = cx.default_global::<Allowances>().revoke_all(Instant::now());
+    Response::done(format!("Ended {ended} standing message allowances"))
 }

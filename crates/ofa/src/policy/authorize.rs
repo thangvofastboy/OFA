@@ -235,6 +235,9 @@ fn protected(rule: Option<&RepoRule>, branch: &str) -> bool {
     })
 }
 
+/// The share of a role's spend cap at which the warning starts.
+const NEAR_CAP: f64 = 0.8;
+
 /// Budgets for an intent that spends: past the hard budget only the user
 /// goes on, with a warning; past the soft one the matrix's
 /// `spend_over_soft_budget` level applies; then the role's spend cap.
@@ -273,19 +276,26 @@ fn budget(
     }
     if let Some((member, permissions)) = role
         && let (Some(cap), Some(spent)) = (permissions.spend_cap_usd, context.member_spend)
-        && spent >= cap
     {
-        if !user {
-            return Err(Denied::SpendCap {
+        if spent >= cap {
+            if !user {
+                return Err(Denied::SpendCap {
+                    member: member.to_owned(),
+                    cap,
+                });
+            }
+            warning = warning.or(Some(Warning::SpendCap {
                 member: member.to_owned(),
+                spend: spent,
                 cap,
-            });
+            }));
+        } else if spent >= cap * NEAR_CAP {
+            warning = warning.or(Some(Warning::SpendCapNear {
+                member: member.to_owned(),
+                spend: spent,
+                cap,
+            }));
         }
-        warning = warning.or(Some(Warning::SpendCap {
-            member: member.to_owned(),
-            spend: spent,
-            cap,
-        }));
     }
     Ok(warning)
 }

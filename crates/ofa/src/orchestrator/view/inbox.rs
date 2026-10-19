@@ -120,12 +120,14 @@ impl OrchestratorView {
                             .into_any_element(),
                         Provider::Beads => look.badge("bd", MAGENTA).into_any_element(),
                         Provider::Gitlab => look.badge("gl", RED).into_any_element(),
+                        Provider::Jira => look.badge("jr", BLUE).into_any_element(),
                         Provider::Linear => look.badge("ln", BLUE).into_any_element(),
                     })
                     .child(match provider {
                         Provider::Github => "GitHub",
                         Provider::Beads => "Beads",
                         Provider::Gitlab => "GitLab",
+                        Provider::Jira => "Jira",
                         Provider::Linear => "Linear",
                     })
                     .child(look.dot(color, 6.))
@@ -513,11 +515,12 @@ fn synced(at: chrono::DateTime<chrono::Utc>) -> String {
     }
 }
 
-fn provider_name(provider: Provider) -> &'static str {
+pub(super) fn provider_name(provider: Provider) -> &'static str {
     match provider {
         Provider::Github => "GitHub",
         Provider::Beads => "Beads",
         Provider::Gitlab => "GitLab",
+        Provider::Jira => "Jira",
         Provider::Linear => "Linear",
     }
 }

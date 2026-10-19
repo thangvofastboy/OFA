@@ -12,7 +12,7 @@
 //! issue, blockers, repository goal) after it, before the extra
 //! instructions. With neither, the text is agent-launcher's.
 
-use super::{Item, Provider, PullRequest};
+use super::{Item, Provider, PullRequest, Run, RunState};
 use crate::personas::{self, Persona};
 use std::path::Path;
 
@@ -29,6 +29,9 @@ const MAX_RELATED_TITLE: usize = 512;
 const MAX_RELATED_DESCRIPTION: usize = 4 * 1024;
 /// The most blockers a prompt names; the rest are counted.
 const MAX_BLOCKERS: usize = 8;
+/// Earlier failed runs of an issue a dispatch mentions, newest first.
+const MAX_ATTEMPTS: usize = 3;
+const MAX_ATTEMPT_MESSAGE: usize = 200;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Profile {
@@ -142,6 +145,8 @@ pub(crate) struct Context<'a> {
     pub(crate) repo_goal: Option<&'a str>,
     /// What earlier agent runs recorded about the repository.
     pub(crate) lessons: Vec<String>,
+    /// How earlier runs on the same issue ended badly, one line each.
+    pub(crate) earlier_attempts: Vec<String>,
 }
 
 /// A parent or blocker: the synced item when listed, else only the
@@ -170,6 +175,7 @@ impl<'a> Context<'a> {
             blockers: item.blocked_by.iter().map(|id| find(id)).collect(),
             repo_goal: None,
             lessons: Vec::new(),
+            earlier_attempts: Vec::new(),
         }
     }
 
@@ -177,8 +183,44 @@ impl<'a> Context<'a> {
         self.parent.is_none()
             && self.blockers.is_empty()
             && self.lessons.is_empty()
+            && self.earlier_attempts.is_empty()
             && self.repo_goal.is_none_or(|goal| goal.trim().is_empty())
     }
+}
+
+/// How the failed runs of `item` among `runs` ended, newest first: the
+/// agent, how it stopped, and the message it left, if any.
+pub(crate) fn earlier_attempts(item: &Item, runs: &[Run]) -> Vec<String> {
+    let key = item.key.canonical();
+    let mut failed: Vec<&Run> = runs
+        .iter()
+        .filter(|run| run.item_key == key)
+        .filter(|run| matches!(run.state, RunState::Failed | RunState::Disconnected))
+        .collect();
+    failed.sort_by_key(|run| std::cmp::Reverse(run.updated_at));
+    failed
+        .into_iter()
+        .take(MAX_ATTEMPTS)
+        .map(|run| {
+            let how = match run.state {
+                RunState::Disconnected => "lost its connection",
+                _ => "failed",
+            };
+            let message = run
+                .message
+                .as_deref()
+                .map(|message| message.split_whitespace().collect::<Vec<_>>().join(" "))
+                .filter(|message| !message.is_empty());
+            match message {
+                Some(message) => format!(
+                    "{} run {how}: {}",
+                    run.agent,
+                    bounded(&message, MAX_ATTEMPT_MESSAGE)
+                ),
+                None => format!("{} run {how}", run.agent),
+            }
+        })
+        .collect()
 }
 
 /// One related issue, fenced whole: its identifier, title, and description
@@ -233,6 +275,23 @@ pub(crate) fn context(context: &Context<'_>) -> Option<String> {
             fence_from(
                 "earlier agent runs",
                 "advice that may be out of date",
+                &list,
+                &nonce
+            )
+        ));
+    }
+    if !context.earlier_attempts.is_empty() {
+        let list = context
+            .earlier_attempts
+            .iter()
+            .map(|attempt| format!("- {attempt}"))
+            .collect::<Vec<_>>()
+            .join("\n");
+        parts.push(format!(
+            "Earlier attempts at this issue ended badly; try a different approach where they point to a cause: {}",
+            fence_from(
+                "earlier agent runs",
+                "a record that may be incomplete",
                 &list,
                 &nonce
             )

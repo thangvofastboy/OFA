@@ -52,7 +52,7 @@ fn the_cap_needs_a_member_and_spending_work() {
             .is_none()
     );
     let mut under = at_cap(Some("ada"));
-    under.member_spend = Some(19.99);
+    under.member_spend = Some(15.99);
     assert!(
         authorize(&under, &Actor::User, Intent::Dispatch)
             .unwrap()
@@ -63,4 +63,30 @@ fn the_cap_needs_a_member_and_spending_work() {
         authorize(&at_cap(Some("zed")), &Actor::User, Intent::Dispatch),
         Err(Denied::UnknownMember { .. })
     ));
+}
+
+#[test]
+fn nearing_the_cap_warns_user_and_agent_alike_without_stopping() {
+    let mut near = at_cap(Some("ada"));
+    near.member_spend = Some(16.);
+    let warned = Warning::SpendCapNear {
+        member: "ada".into(),
+        spend: 16.,
+        cap: 20.,
+    };
+    let grant = authorize(&near, &Actor::User, Intent::Dispatch).unwrap();
+    assert_eq!(grant.warning(), Some(&warned));
+    assert_eq!(
+        grant.warning().unwrap().to_string(),
+        "Member ada spent $16.00 of its role's cap of $20.00"
+    );
+    let grant = authorize(&near, &member("ada"), Intent::Dispatch).unwrap();
+    assert_eq!(grant.warning(), Some(&warned));
+    near.member_spend = Some(15.99);
+    assert!(
+        authorize(&near, &Actor::User, Intent::Dispatch)
+            .unwrap()
+            .warning()
+            .is_none()
+    );
 }

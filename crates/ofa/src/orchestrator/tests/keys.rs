@@ -48,7 +48,7 @@ fn providers_and_owners_round_trip_and_reject_unknown_words() {
     for owner in [Owner::AgentLauncher, Owner::HerdrGpui] {
         assert_eq!(owner.as_str().parse::<Owner>().unwrap(), owner);
     }
-    assert!(matches!("jira".parse::<Provider>(), Err(Error::Provider(word)) if word == "jira"));
+    assert!(matches!("svn".parse::<Provider>(), Err(Error::Provider(word)) if word == "svn"));
     assert!(matches!("tmux".parse::<Owner>(), Err(Error::Owner(word)) if word == "tmux"));
 }
 
