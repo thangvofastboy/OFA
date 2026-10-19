@@ -115,6 +115,11 @@ CREATE INDEX run_meta_host_idx ON run_meta(host, updated_at);
 ALTER TABLE cost_samples ADD COLUMN host TEXT;
 CREATE INDEX cost_samples_host_idx ON cost_samples(host, run_id, cwd);
 "#,
+    // 4 → 5: spend is summed per company and per member every half minute,
+    // which would otherwise scan every run's metadata.
+    r#"
+CREATE INDEX run_meta_company_idx ON run_meta(company, member_id);
+"#,
 ];
 
 /// The newest schema this build reads and writes.

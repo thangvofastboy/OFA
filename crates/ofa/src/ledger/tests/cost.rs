@@ -256,3 +256,27 @@ fn company_member_costs_sum_each_member_in_the_period() {
             .is_empty()
     );
 }
+
+#[test]
+fn company_spend_queries_use_the_company_index() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(&dir.path().join("ledger.sqlite3")).unwrap();
+    for sql in [
+        "SELECT 1 FROM cost_samples c JOIN run_meta m ON m.repo_uuid = c.repo_uuid AND m.run_id = c.run_id WHERE m.company = 'x' AND c.at >= 0",
+        "SELECT m.member_id FROM run_meta m WHERE m.company = 'x' AND m.member_id IS NOT NULL",
+    ] {
+        let plan: Vec<String> = store
+            .connection
+            .prepare(&format!("EXPLAIN QUERY PLAN {sql}"))
+            .unwrap()
+            .query_map([], |row| row.get::<_, String>(3))
+            .unwrap()
+            .map(Result::unwrap)
+            .collect();
+        assert!(
+            plan.iter()
+                .any(|step| step.contains("run_meta_company_idx")),
+            "{plan:?}"
+        );
+    }
+}

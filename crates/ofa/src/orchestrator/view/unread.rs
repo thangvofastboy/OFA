@@ -17,6 +17,26 @@ impl OrchestratorView {
         self.seen.is_unread(&item.key.canonical(), updated(item))
     }
 
+    /// Reads the repository's lessons off the UI thread, so a dispatch
+    /// never waits on the disk.
+    pub(super) fn reload_lessons(&mut self, cx: &mut Context<Self>) {
+        let Some(repo) = self.seen_repo else {
+            return;
+        };
+        let read = cx
+            .background_executor()
+            .spawn(async move { crate::lessons::load(repo).to_send() });
+        cx.spawn(async move |this, cx| {
+            let lessons = read.await;
+            let _ = this.update(cx, |this, _| {
+                if this.seen_repo == Some(repo) {
+                    this.lessons = lessons;
+                }
+            });
+        })
+        .detach();
+    }
+
     /// Loads the repository's seen items once per repository, counting what
     /// is listed on a first visit as seen.
     pub(super) fn sync_seen(&mut self, cx: &mut Context<Self>) {
@@ -27,6 +47,7 @@ impl OrchestratorView {
             return;
         }
         self.seen_repo = Some(repo);
+        self.reload_lessons(cx);
         let listed: Vec<_> = self
             .snapshot
             .items

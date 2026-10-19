@@ -33,6 +33,8 @@ pub(crate) const MAX_FILE: usize = 256 * 1024;
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     // keep-sorted start
+    #[error("The address in OFA_SUPABASE_URL must be https, or http to this machine")]
+    Address,
     #[error("Supabase refused the key; replace OFA_SUPABASE_KEY")]
     Authentication,
     #[error("Cannot read or write {}", path.display())]
@@ -41,28 +43,26 @@ pub enum Error {
         #[source]
         source: std::io::Error,
     },
-    #[error("{slug}.toml looks like it holds a secret; keep tokens in the environment")]
-    LooksSecret { slug: String },
-    #[error("Set OFA_SUPABASE_URL and OFA_SUPABASE_KEY to sync")]
-    NotConfigured,
-    #[error("Supabase has no table ofa_company_files; create it as docs/config-sync.md says")]
-    NoTable,
-    #[error("Supabase could not be reached: {0}")]
-    Network(#[source] Box<ureq::Error>),
-    #[error("The address in OFA_SUPABASE_URL must be https, or http to this machine")]
-    Address,
-    #[error("Supabase's answer could not be read: {0}")]
-    Read(#[source] std::io::Error),
     #[error("Supabase's answer is not the expected JSON: {0}")]
     Json(#[source] serde_json::Error),
-    #[error("Supabase's answer holds more or larger files than a sync takes")]
-    TooMuch,
+    #[error("{slug}.toml looks like it holds a secret; keep tokens in the environment")]
+    LooksSecret { slug: String },
+    #[error("Supabase could not be reached: {0}")]
+    Network(#[source] Box<ureq::Error>),
+    #[error("Supabase has no table ofa_company_files; create it as docs/config-sync.md says")]
+    NoTable,
+    #[error("Set OFA_SUPABASE_URL and OFA_SUPABASE_KEY to sync")]
+    NotConfigured,
+    #[error("Supabase's answer could not be read: {0}")]
+    Read(#[source] std::io::Error),
     #[error("The file {slug:?} from Supabase is not a company file: {reason}")]
     Rejected { slug: String, reason: String },
     #[error("Supabase request failed (HTTP {0})")]
     Status(u16),
     #[error("OFA_SUPABASE_KEY is not one an HTTP header can carry")]
     Token,
+    #[error("Supabase's answer holds more or larger files than a sync takes")]
+    TooMuch,
     // keep-sorted end
 }
 

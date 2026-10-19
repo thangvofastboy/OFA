@@ -185,6 +185,10 @@ impl OrchestratorView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if self.item(&item).is_none() {
+            return;
+        }
+        self.reload_lessons(cx);
         let Some(found) = self.item(&item) else {
             return;
         };
@@ -327,9 +331,7 @@ impl OrchestratorView {
                 );
                 let mut context = prompt::Context::resolve(item, &self.snapshot.items);
                 context.repo_goal = goal;
-                context.lessons = repo
-                    .map(|info| crate::lessons::load(info.repository.id()).to_send())
-                    .unwrap_or_default();
+                context.lessons = self.lessons.clone();
                 let framing = prompt::Framing {
                     persona,
                     context: dialog.context.then_some(&context),

@@ -174,6 +174,9 @@ pub(crate) struct OrchestratorView {
     /// Items the user opened, and the repository they were read for.
     seen: crate::orchestrator::seen::Seen,
     seen_repo: Option<uuid::Uuid>,
+    /// What earlier runs recorded for the open repository, read off the UI
+    /// thread for the prompts a dispatch sends.
+    lessons: Vec<String>,
     unread_only: bool,
     skills_error: Option<String>,
     skills_open: Option<crate::skill_library::Category>,
@@ -277,6 +280,7 @@ impl OrchestratorView {
             skills: Selection::default(),
             seen: Default::default(),
             seen_repo: None,
+            lessons: Vec::new(),
             unread_only: false,
             skills_error: None,
             skills_open: None,
