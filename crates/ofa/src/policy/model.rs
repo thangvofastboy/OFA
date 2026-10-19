@@ -111,6 +111,7 @@ pub(crate) enum Intent {
     OpenPr,
     PushBranch,
     Review(Verdict),
+    RunChecks,
     RunCodeReview,
     RunE2e,
     SendPrompt,
@@ -129,6 +130,7 @@ impl Intent {
             Self::Merge => Action::Merge,
             Self::OpenPr => Action::OpenPr,
             Self::PushBranch => Action::PushBranch,
+            Self::RunChecks => Action::RunChecks,
             Self::RunCodeReview => Action::RunCodeReview,
             Self::RunE2e => Action::RunE2e,
             Self::SendPrompt => Action::SendPrompt,
@@ -171,8 +173,12 @@ pub(crate) struct Context {
     pub(crate) home: Option<PathBuf>,
     /// Runs the company's agents have going now.
     pub(crate) live_runs: usize,
-    /// What the acting member spent in the budget period, when known.
+    /// What the acting member, or the one `on_behalf_of` names, spent in
+    /// the budget period, when known.
     pub(crate) member_spend: Option<f64>,
+    /// The member whose role's spend cap applies when the actor is the user
+    /// or the autopilot acting for them, as in a dispatch for a member.
+    pub(crate) on_behalf_of: Option<String>,
     /// Whether an agent acts on the run it is itself working in.
     pub(crate) own_run: bool,
     /// The repository's main checkout.
@@ -181,6 +187,8 @@ pub(crate) struct Context {
     pub(crate) repo_remote: Option<String>,
     /// The run's review state, for the review gate; `None` when unknown.
     pub(crate) review: Option<ReviewState>,
+    /// What the run acted on has spent in all, when known.
+    pub(crate) run_spend: Option<f64>,
     /// The company's spend in its budget period, when known.
     pub(crate) spend: Option<f64>,
     /// Whose timeline a denial is recorded in.
@@ -201,15 +209,35 @@ pub(crate) fn main_checkout(common: &str) -> PathBuf {
 /// Something the user may do but should know about.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Warning {
-    OverHardBudget { spend: f64, hard: f64 },
+    HardBudget {
+        spend: f64,
+        hard: f64,
+    },
+    RunBudget {
+        spend: f64,
+        cap: f64,
+    },
+    SpendCap {
+        member: String,
+        spend: f64,
+        cap: f64,
+    },
 }
 
 impl fmt::Display for Warning {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::OverHardBudget { spend, hard } => write!(
+            Self::HardBudget { spend, hard } => write!(
                 f,
                 "The company spent ${spend:.2}, at or past its hard budget of ${hard:.2}"
+            ),
+            Self::RunBudget { spend, cap } => write!(
+                f,
+                "This run spent ${spend:.2}, at or past its limit of ${cap:.2}"
+            ),
+            Self::SpendCap { member, spend, cap } => write!(
+                f,
+                "Member {member} spent ${spend:.2}, at or past its role's cap of ${cap:.2}"
             ),
         }
     }

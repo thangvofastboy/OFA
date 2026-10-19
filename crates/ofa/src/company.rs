@@ -10,6 +10,7 @@
 //! `autopilot` plans from the `[autopilot]` policy.
 
 mod active;
+mod assistant;
 mod budget;
 mod edit;
 mod error;
@@ -21,13 +22,18 @@ mod model;
 mod org;
 mod permissions;
 mod spend;
+mod tuning;
 mod validate;
 
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod tests;
 
-pub(crate) use active::{Companies, active, all, read_choice, skipped, state_path, write_choice};
+pub(crate) use active::{
+    Companies, active, all, linear_rules, read_choice, skipped, state_path, write_choice,
+};
+#[cfg(test)]
+pub(crate) use assistant::AssistantPolicy;
 #[cfg(test)]
 pub(crate) use budget::period_start;
 pub(crate) use budget::{BudgetState, current_period_start, state as budget_state};
@@ -42,18 +48,25 @@ pub(crate) use gates::{
     E2eSetup, Gates, MAX_ROUNDS, ReviewMode, Severity, gates, valid_env_name, valid_version,
 };
 pub(crate) use guard::pre_push;
-pub(crate) use load::{MAX_LABELS, directory, file, load_all, load_file};
+pub(crate) use load::{MAX_COMPANIES, MAX_LABELS, directory, file, load_all, load_file};
 pub(crate) use model::Permissions;
 #[cfg(test)]
-pub(crate) use model::{BranchGlob, Budgets, DispatchTemplate, Role};
+pub(crate) use model::{BranchGlob, Budgets, DispatchTemplate, Handoff, Role};
 pub(crate) use model::{
     BudgetPeriod, CatchUp, Company, DEFAULT_SLUG, MAX_CONCURRENT, MAX_SNOOZE_MINUTES, Member,
     MergeMethod, PushScope, RepoRef, RepoRule, Routine, expand, is_path, level,
 };
 pub(crate) use org::rows;
 pub(crate) use permissions::{Action, PermissionLevel};
-pub(crate) use spend::{Spend, spend};
+pub(crate) use spend::{Spend, capped_members, member_spend, run_spend, spend};
+pub(crate) use tuning::{AUTO, Effort, Mode, Setting, Tuning, valid_name};
 pub(crate) use validate::{slug_for, valid_id};
+
+/// Whether `text` is a valid company file for `slug`, as one read from a
+/// file would be.
+pub(crate) fn check_text(slug: &str, text: &str) -> Result<()> {
+    load::parse_text(slug, text, std::path::Path::new(slug)).map(drop)
+}
 
 /// `error` and each of its sources, joined for display.
 pub(crate) fn describe(error: &dyn std::error::Error) -> String {

@@ -26,12 +26,17 @@ impl OrchestratorView {
     pub(super) fn policy_context(&self, subject: Option<Subject>, cx: &App) -> policy::Context {
         let company = crate::company::active(cx);
         let repo = self.snapshot.repo.as_ref();
+        let run_spend = match &subject {
+            Some(Subject::Run { repo, run }) => crate::company::run_spend(*repo, run, cx),
+            _ => None,
+        };
         policy::Context {
             home: crate::config::home().ok(),
             repo_path: repo.map(|info| info.main_root.clone().into()),
             repo_remote: repo
                 .and_then(|info| info.remote.as_ref())
                 .map(|remote| remote.url.clone()),
+            run_spend,
             spend: crate::company::spend(&company, cx),
             company,
             subject,

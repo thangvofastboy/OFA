@@ -43,7 +43,7 @@ pub(super) fn gate(args: &mut Args) -> Result<GateCommand, CliError> {
             let gate = args
                 .verb()
                 .and_then(|word| word.to_str().and_then(GateKind::parse))
-                .ok_or(CliError::InvalidValue("e2e|review"))?;
+                .ok_or(CliError::InvalidValue("checks|e2e|review"))?;
             Ok(GateCommand::Run {
                 gate,
                 run: run.ok_or(CliError::MissingValue("--run"))?,

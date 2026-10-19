@@ -5,6 +5,7 @@ use super::{
     fields::{Fields, MAX_LONG_TEXT},
     model::*,
     permissions::{Action, PermissionLevel, PermissionTable},
+    tuning::{AUTO, Setting},
     validate,
 };
 use crate::teleport::AgentKind;
@@ -22,6 +23,7 @@ pub(crate) const MAX_COMPANIES: usize = 64;
 const MAX_MEMBERS: usize = 256;
 const MAX_ROLES: usize = 64;
 const MAX_REPOS: usize = 128;
+const MAX_HANDOFFS: usize = 64;
 const MAX_ROUTINES: usize = 64;
 const MAX_GLOBS: usize = 32;
 pub(crate) const MAX_LABELS: usize = 16;
@@ -104,6 +106,9 @@ pub(crate) fn parse_document(slug: &str, document: &DocumentMut) -> Result<Compa
     if let Some(table) = top.table("budgets")? {
         company.budgets = budgets(table)?;
     }
+    if let Some(table) = top.table("assistant")? {
+        company.assistant = super::assistant::parse(table)?;
+    }
     if let Some(table) = top.table("autopilot")? {
         company.autopilot = autopilot(table)?;
     }
@@ -136,6 +141,19 @@ pub(crate) fn parse_document(slug: &str, document: &DocumentMut) -> Result<Compa
         company
             .agents
             .push(member(table, format!("agents[{index}]"))?);
+    }
+    for (index, table) in top
+        .tables("handoffs", MAX_HANDOFFS)?
+        .into_iter()
+        .enumerate()
+    {
+        let mut fields = Fields::new(table, format!("handoffs[{index}]"));
+        let handoff = Handoff {
+            from: fields.required("from")?,
+            to: fields.required("to")?,
+        };
+        fields.finish()?;
+        company.handoffs.push(handoff);
     }
     for (index, table) in top
         .tables("routines", MAX_ROUTINES)?
@@ -217,6 +235,7 @@ fn repo(key: &str, table: &dyn TableLike, prefix: String) -> Result<RepoRule, Pr
     let rule = RepoRule {
         path_or_remote: key.trim().to_owned(),
         goal: fields.text_up_to("goal", MAX_LONG_TEXT)?,
+        linear_team: linear_team(&mut fields)?,
         protected: fields
             .strings("protected", MAX_GLOBS)?
             .unwrap_or_default()
@@ -238,6 +257,23 @@ fn repo(key: &str, table: &dyn TableLike, prefix: String) -> Result<RepoRule, Pr
     };
     fields.finish()?;
     Ok(rule)
+}
+
+/// A Linear team key: a few letters or digits, as Linear shows it.
+fn linear_team(fields: &mut Fields<'_>) -> Result<Option<String>, Problem> {
+    let Some(text) = fields.text("linear_team")? else {
+        return Ok(None);
+    };
+    let team = text.trim().to_ascii_uppercase();
+    if (1..=16).contains(&team.len()) && team.bytes().all(|b| b.is_ascii_alphanumeric()) {
+        Ok(Some(team))
+    } else {
+        Err(Problem::UnknownValue {
+            field: fields.field("linear_team"),
+            value: text,
+            expected: "a Linear team key such as ENG",
+        })
+    }
 }
 
 fn role(table: &dyn TableLike, prefix: String) -> Result<Role, Problem> {
@@ -274,8 +310,13 @@ fn member(table: &dyn TableLike, prefix: String) -> Result<Member, Problem> {
                 })?,
         ),
     };
+    let mut ai = Setting::Unset;
     let kind = match fields.text("kind")? {
         None => None,
+        Some(kind) if kind == AUTO => {
+            ai = Setting::Auto;
+            None
+        }
         Some(kind) => Some(
             AgentKind::parse(&kind).ok_or_else(|| Problem::UnknownAgent {
                 member: id.clone(),
@@ -283,14 +324,24 @@ fn member(table: &dyn TableLike, prefix: String) -> Result<Member, Problem> {
             })?,
         ),
     };
+    let mut model_setting = Setting::Unset;
+    let model = match fields.text("model")? {
+        Some(model) if model == AUTO => {
+            model_setting = Setting::Auto;
+            None
+        }
+        other => other,
+    };
+    let tuning = super::tuning::parse(&mut fields, &id, ai, model_setting)?;
     let member = Member {
         name: fields.text("name")?.unwrap_or_else(|| id.clone()),
         role: fields.required("role")?,
         reports_to: fields.text("reports_to")?,
-        model: fields.text("model")?,
+        model,
         host: fields.text("host")?,
         persona,
         kind,
+        tuning,
         id,
     };
     fields.finish()?;

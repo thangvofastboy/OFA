@@ -14,6 +14,8 @@ pub(crate) const DEFAULT_SLUG: &str = "default";
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct Company {
     pub(crate) agents: Vec<Member>,
+    /// The helper model that filters and classifies for the main agent.
+    pub(crate) assistant: super::assistant::AssistantPolicy,
     pub(crate) autopilot: AutopilotPolicy,
     pub(crate) budgets: Budgets,
     /// The quality gates every repository has unless its rule overrides them.
@@ -22,6 +24,8 @@ pub(crate) struct Company {
     pub(crate) goal: Option<String>,
     /// Safeguards every repository has unless its rule overrides them.
     pub(crate) guard: super::guard::GuardTable,
+    /// Who takes over a run's work when its agent finishes.
+    pub(crate) handoffs: Vec<Handoff>,
     /// True only for the implicit company, which no file backs.
     pub(crate) implicit: bool,
     pub(crate) name: String,
@@ -36,6 +40,14 @@ pub(crate) struct Company {
     pub(crate) slug: String,
 }
 
+/// An edge between two members: when `from`'s agent finishes a run, `to`
+/// is proposed to review its branch.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Handoff {
+    pub(crate) from: String,
+    pub(crate) to: String,
+}
+
 /// A repository the company works in, by checkout path or remote.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct RepoRule {
@@ -44,6 +56,9 @@ pub(crate) struct RepoRule {
     pub(crate) goal: Option<String>,
     /// Safeguards for this repository, over the company's.
     pub(crate) guard: super::guard::GuardTable,
+    /// The Linear team key (such as `ENG`) whose open issues the orchestrator
+    /// lists for this repository, read with `LINEAR_API_KEY`.
+    pub(crate) linear_team: Option<String>,
     /// As written: `~/src/shop`, `/abs/path`, `github.com/owner/repo`, or
     /// `owner/repo`.
     pub(crate) path_or_remote: String,
@@ -120,6 +135,9 @@ pub(crate) struct Member {
     pub(crate) reports_to: Option<String>,
     /// A role's id, checked to exist.
     pub(crate) role: String,
+    /// Which AI, model, effort, skills, and Claude profile the agent runs
+    /// with, by hand or picked for the work.
+    pub(crate) tuning: super::tuning::Tuning,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]

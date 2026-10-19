@@ -7,14 +7,19 @@ mod beads;
 mod full_listing;
 mod github;
 mod gitlab;
+mod headless_tuning;
 mod incremental;
 mod keys;
+mod linear;
 mod location;
 mod naming;
 mod prompt;
+mod prompt_handoff;
+mod prompt_lessons;
 mod prompt_persona;
 mod repo;
 mod retry;
+mod seen;
 /// The worker reads the repository through a host script, which only Unix
 /// hosts run; Windows reports `ScriptUnsupported`, as the app does there.
 #[cfg(unix)]

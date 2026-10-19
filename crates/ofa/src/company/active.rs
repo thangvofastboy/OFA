@@ -285,3 +285,13 @@ impl Companies {
         this
     }
 }
+
+/// The active company's repository rules that name a Linear team.
+pub(crate) fn linear_rules(cx: &App) -> Vec<super::RepoRule> {
+    active(cx)
+        .repos
+        .iter()
+        .filter(|rule| rule.linear_team.is_some())
+        .cloned()
+        .collect()
+}

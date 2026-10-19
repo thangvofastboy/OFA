@@ -43,20 +43,17 @@ fn discovers_sorted_names_and_loads_in_precedence_order() -> anyhow::Result<()> 
         theme: "alpha".into(),
         ..Config::default()
     };
-    assert_eq!(
-        config.available_themes_in(&directories)?,
-        vec![
-            "Alpha",
-            "alpha",
-            "Catppuccin Latte",
-            "Catppuccin Mocha",
-            "Default",
-            "Dracula",
-            "Follow Herdr",
-            "Nord",
-            "zebra",
-        ]
-    );
+    let names = config.available_themes_in(&directories)?;
+    let expected: std::collections::BTreeSet<&str> = Theme::BUILTIN_NAMES
+        .iter()
+        .copied()
+        .chain(["Alpha", "alpha", "Follow Herdr", "zebra"])
+        .collect();
+    assert_eq!(names.len(), expected.len());
+    assert!(names.iter().all(|name| expected.contains(name.as_str())));
+    assert_eq!(names[..2], ["Alpha", "alpha"]);
+    assert_eq!(names.last().map(String::as_str), Some("zebra"));
+
     assert_eq!(
         config
             .theme_with_directories(false, || Ok(directories.clone()))?

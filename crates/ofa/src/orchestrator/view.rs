@@ -6,6 +6,7 @@
 //! It never blocks: the [`Service`] worker does the I/O, and the host pushes
 //! the theme, live agent statuses, and the GitHub account from its tick.
 
+mod board;
 mod conversation;
 mod detail;
 mod dispatch;
@@ -19,7 +20,9 @@ mod preview;
 mod pull;
 mod quality;
 mod rows;
+mod skills;
 mod timeline;
+mod unread;
 
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
@@ -32,6 +35,7 @@ pub(crate) use rows::LiveAgent;
 use super::{Item, Notice, Request, Service, Snapshot};
 use crate::i18n::{tr, trk};
 use crate::search_input::{self, SearchInput};
+use crate::skill_library::Selection;
 use gpui::{prelude::*, *};
 use rows::{Filters, ItemRow, RunLine, Runs, Sort, Tab};
 use std::{collections::HashSet, sync::Arc};
@@ -161,6 +165,21 @@ pub(crate) struct OrchestratorView {
     preview_width: f32,
     focus: FocusHandle,
     scroll: UniformListScrollHandle,
+    /// The Board tab's columns, one list of cards per `board::Lane`.
+    board: Vec<Vec<board::Card>>,
+    /// Labels that put an issue in the Board's Ready column.
+    ready_labels: Vec<String>,
+    /// The Skills tab: which bundled skills are on, and the last failure.
+    skills: Selection,
+    /// Items the user opened, and the repository they were read for.
+    seen: crate::orchestrator::seen::Seen,
+    seen_repo: Option<uuid::Uuid>,
+    /// What earlier runs recorded for the open repository, read off the UI
+    /// thread for the prompts a dispatch sends.
+    lessons: Vec<String>,
+    unread_only: bool,
+    skills_error: Option<String>,
+    skills_open: Option<crate::skill_library::Category>,
     issue_rows: Vec<ItemRow>,
     pull_request_rows: Vec<ItemRow>,
     run_lines: Vec<RunLine>,
@@ -256,6 +275,15 @@ impl OrchestratorView {
             preview_width: PREVIEW_DEFAULT,
             focus: cx.focus_handle(),
             scroll: UniformListScrollHandle::new(),
+            board: Vec::new(),
+            ready_labels: vec!["ready".to_owned()],
+            skills: Selection::default(),
+            seen: Default::default(),
+            seen_repo: None,
+            lessons: Vec::new(),
+            unread_only: false,
+            skills_error: None,
+            skills_open: None,
             issue_rows: Vec::new(),
             pull_request_rows: Vec::new(),
             run_lines: Vec::new(),
@@ -300,6 +328,7 @@ impl OrchestratorView {
             self.snapshot = snapshot;
             self.reconcile_agents();
             self.refresh_rows();
+            self.sync_seen(cx);
             self.follow_pull_request();
             changed = true;
         }
@@ -526,7 +555,24 @@ impl OrchestratorView {
             listed = items.iter().chain(&self.stand_ins).cloned().collect();
             listed.as_slice()
         };
+        if self.unread_only {
+            let seen = &self.seen;
+            let unread = |row: &ItemRow| {
+                let item = &items[row.item];
+                seen.is_unread(&item.key.canonical(), unread::updated(item))
+            };
+            self.issue_rows.retain(unread);
+            self.pull_request_rows.retain(unread);
+        }
         self.run_lines = rows::run_lines(&runs, titled, &self.query, self.active_runs);
+        self.board = board::board(
+            items,
+            &runs,
+            &self.query,
+            self.filters,
+            &self.ready_labels,
+            self.sort,
+        );
         if self.selected.is_none() || !self.selection_listed() {
             self.selected = self.keys().into_iter().next();
         }
@@ -554,6 +600,14 @@ impl OrchestratorView {
                     RunLine::Group { .. } => None,
                 })
                 .collect(),
+            // Column by column, so the arrow keys walk the board.
+            Tab::Board => self
+                .board
+                .iter()
+                .flatten()
+                .map(|card| items[card.item].key.canonical())
+                .collect(),
+            Tab::Skills => Vec::new(),
         }
     }
 
@@ -574,6 +628,13 @@ impl OrchestratorView {
     }
 
     fn select_tab(&mut self, tab: Tab, cx: &mut Context<Self>) {
+        if tab == Tab::Board {
+            // The labels the active company's autopilot treats as ready.
+            self.ready_labels = crate::company::active(cx).autopilot.ready_labels.clone();
+        }
+        if tab == Tab::Skills {
+            self.load_skills(cx);
+        }
         self.tab = tab;
         self.selected = None;
         self.sort_open = false;
@@ -613,6 +674,8 @@ impl OrchestratorView {
             Tab::Runs => self.run_lines.iter().position(
                 |line| matches!(line, RunLine::Run(row) if self.snapshot.runs[row.run].id == key),
             ),
+            // The board scrolls by column, not by line.
+            Tab::Board | Tab::Skills => None,
         }
         .unwrap_or(0)
     }
@@ -630,6 +693,7 @@ impl OrchestratorView {
             return;
         };
         let pull_request = item.pull_request.is_some();
+        self.mark_item(&key, true, cx);
         self.detail = Some(Detail {
             key,
             tab: match (self.tab, pull_request) {

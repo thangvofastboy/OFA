@@ -57,38 +57,34 @@ class CiPolicy(unittest.TestCase):
             **overrides,
         }
 
-    def test_fork_pr_can_run_after_github_approval_or_owner_rerun(self):
-        # Approval does not rewrite actor/author/source repo. An owner rerun
-        # changes triggering_actor only; neither case may skip the PR checks.
-        for actor in ("larry0x", "thangvofastboy"):
-            context = self.context(**{"github.triggering_actor": actor})
-            for job in PR_JOBS:
-                with self.subTest(actor=actor, job=job):
-                    self.assertTrue(condition_matches(job, context))
-            self.assertFalse(condition_matches("build", context))
-
-    def test_owner_pr_still_runs_checks_but_not_release_build(self):
-        context = self.context(**{
+    def dispatch(self, **overrides):
+        return self.context(**{
+            "github.event_name": "workflow_dispatch", "github.ref": "refs/heads/topic",
             "github.actor": "thangvofastboy", "github.triggering_actor": "thangvofastboy",
-            "github.event.pull_request.user.login": "thangvofastboy",
-            "github.event.pull_request.head.repo.full_name": "thangvofastboy/OFA",
+            **overrides,
         })
-        for job in PR_JOBS:
-            self.assertTrue(condition_matches(job, context), job)
-        self.assertFalse(condition_matches("build", context))
 
-    def test_non_pr_events_require_owner_main_and_expected_event(self):
+    def test_owner_started_checks_run_on_any_branch_but_not_the_release_build(self):
+        for ref in ("refs/heads/topic", "refs/heads/main"):
+            context = self.dispatch(**{"github.ref": ref})
+            for job in PR_JOBS:
+                with self.subTest(job=job, ref=ref):
+                    self.assertTrue(condition_matches(job, context))
+            self.assertEqual(condition_matches("build", context), ref == "refs/heads/main")
+
+    def test_only_a_hand_started_run_by_the_owner_can_run_jobs(self):
         for event, ref, actor, triggering_actor in itertools.product(
-                ("push", "workflow_dispatch", "pull_request_target", "workflow_run"),
+                ("push", "workflow_dispatch", "pull_request", "pull_request_target", "workflow_run"),
                 ("refs/heads/main", "refs/heads/topic", "refs/tags/v1"),
                 ("thangvofastboy", "larry0x"), ("thangvofastboy", "larry0x")):
             context = self.context(**{
                 "github.event_name": event, "github.ref": ref,
                 "github.actor": actor, "github.triggering_actor": triggering_actor,
             })
-            allowed = (event in ("push", "workflow_dispatch") and ref == "refs/heads/main"
-                       and actor == "thangvofastboy" and triggering_actor == "thangvofastboy")
+            owner = (event == "workflow_dispatch" and actor == "thangvofastboy"
+                     and triggering_actor == "thangvofastboy")
             for job in JOBS:
+                allowed = owner and (job != "build" or ref == "refs/heads/main")
                 with self.subTest(job=job, context=context):
                     self.assertEqual(condition_matches(job, context), allowed)
 
@@ -104,7 +100,7 @@ class CiPolicy(unittest.TestCase):
 
     def test_path_selection_only_skips_platform_jobs(self):
         for code in ("false", ""):
-            context = self.context(**{"needs.commits.outputs.code": code})
+            context = self.dispatch(**{"needs.commits.outputs.code": code})
             for job in PR_JOBS:
                 self.assertEqual(condition_matches(job, context),
                                  job not in ("checks", "windows"), (job, code))
@@ -128,8 +124,8 @@ class CiPolicy(unittest.TestCase):
 
     def test_ci_has_no_privileged_trigger_or_credentials(self):
         triggers = WORKFLOW.split("\npermissions:", 1)[0]
-        self.assertEqual(re.findall(r"^  (\w+):", triggers, re.M),
-                         ["push", "pull_request", "workflow_dispatch"])
+        # CI starts only by hand: no push, pull_request, or schedule trigger.
+        self.assertEqual(re.findall(r"^  (\w+):", triggers, re.M), ["workflow_dispatch"])
         self.assertIn("\npermissions: {}\n", WORKFLOW)
         for name, job in JOBS.items():
             with self.subTest(job=name):

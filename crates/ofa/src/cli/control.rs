@@ -3,16 +3,22 @@
 //! CLI already drives workspaces, tabs, panes, agents, and notifications;
 //! these cover what only this client knows or draws.
 mod app;
+mod assist;
 mod autopilot;
 mod browser;
 mod company;
+mod docs;
 mod gate;
 mod guard;
 mod hosts;
+mod lessons;
 mod persona;
+mod remote;
 mod review;
 mod routine;
 mod settings;
+mod skills;
+mod sync;
 mod tabs;
 mod work;
 
@@ -20,13 +26,17 @@ use super::CliError;
 pub(crate) use super::args::Args;
 pub use crate::control::{Cursor, EventKind, FontSize, Script, Size, Sound, Switch};
 pub use app::{AppCommand, UiCommand, WindowCommand};
+pub use assist::AssistCommand;
 pub use autopilot::AutopilotCommand;
 pub use browser::{BrowserCommand, Placement};
 pub use company::{CompanyCommand, OrgCommand};
+pub use docs::DocsCommand;
 pub use gate::GateCommand;
 pub use guard::GuardCommand;
 pub use hosts::{CloudCommand, HostCommand, PortsCommand, PrCommand};
+pub use lessons::{LessonPick, LessonsCommand};
 pub use persona::PersonaCommand;
+pub use remote::RemoteCommand;
 #[cfg(test)]
 pub use review::MAX_NOTE;
 pub use review::ReviewCommand;
@@ -35,7 +45,9 @@ pub use settings::{
     CaffeineCommand, ConfigCommand, IntegrationsCommand, KeybindsCommand, SoundCommand,
     ThemeCommand, UpdateCommand,
 };
+pub use skills::{SkillTarget, SkillsCommand};
 use std::ffi::OsString;
+pub use sync::SyncCommand;
 pub use tabs::{CodeCommand, FileAt, Items, OrchestratorCommand, TabCommand};
 pub use work::{CheckpointCommand, FanOut, NotesCommand, WaitFor};
 
@@ -106,7 +118,11 @@ pub enum ControlCommand {
     Company(CompanyCommand),
     Org(OrgCommand),
     Routine(RoutineCommand),
+    /// Ask the company's helper model to prepare data, answered here.
+    Assist(AssistCommand),
     Autopilot(AutopilotCommand),
+    /// Remote control from a phone: status answered here, or the window.
+    Remote(RemoteCommand),
     Pr(PrCommand),
     Host(HostCommand),
     Cloud(CloudCommand),
@@ -152,6 +168,10 @@ pub enum ControlCommand {
         output: std::path::PathBuf,
     },
     Integrations(IntegrationsCommand),
+    Skills(SkillsCommand),
+    Lessons(LessonsCommand),
+    Docs(DocsCommand),
+    Sync(SyncCommand),
 }
 
 /// The words that start a control command, with a one-line summary each,
@@ -235,8 +255,16 @@ pub const FAMILIES: &[(&str, &str)] = &[
         "Scheduled routines: list them, or open one's dispatch dialog",
     ),
     (
+        "assist",
+        "Ask the company's helper model to condense, classify, decide, or summarize",
+    ),
+    (
         "autopilot",
         "The supervised autopilot: status, waiting proposals, emergency stop",
+    ),
+    (
+        "remote",
+        "Remote control from a phone: status, and the window that pairs one",
     ),
     ("pr", "The pull request of the caller's branch"),
     ("host", "List the window's hosts, or show one"),
@@ -267,6 +295,22 @@ pub const FAMILIES: &[(&str, &str)] = &[
     ("update", "Check for an app update; never installs"),
     ("diagnostics", "Write a redacted bundle for a bug report"),
     ("integrations", "Agent integrations and the agent skill"),
+    (
+        "sync",
+        "Company files and Supabase: status, and the window that pushes or pulls",
+    ),
+    (
+        "docs",
+        "Outline the repository's Markdown, or print one section",
+    ),
+    (
+        "lessons",
+        "What earlier runs learned about this repository: list, add, forget",
+    ),
+    (
+        "skills",
+        "Bundled skills: list, turn on or off by skill or category",
+    ),
 ];
 
 /// Whether `args` are a control command asking for JSON, whose errors,
@@ -413,7 +457,9 @@ fn command(family: &'static str, args: &mut Args) -> Result<ControlCommand, CliE
         "company" => ControlCommand::Company(company::company(args)?),
         "org" => ControlCommand::Org(company::org(args)?),
         "routine" => ControlCommand::Routine(routine::routine(args)?),
+        "assist" => ControlCommand::Assist(assist::assist(args)?),
         "autopilot" => ControlCommand::Autopilot(autopilot::autopilot(args)?),
+        "remote" => ControlCommand::Remote(remote::remote(args)?),
         "pr" => ControlCommand::Pr(hosts::pr(args)?),
         "host" => ControlCommand::Host(hosts::host(args)?),
         "cloud" => ControlCommand::Cloud(hosts::cloud(args)?),
@@ -494,6 +540,10 @@ fn command(family: &'static str, args: &mut Args) -> Result<ControlCommand, CliE
             }
         }
         "integrations" => ControlCommand::Integrations(settings::integrations(args)?),
+        "sync" => ControlCommand::Sync(sync::sync(args)?),
+        "docs" => ControlCommand::Docs(docs::docs(args)?),
+        "lessons" => ControlCommand::Lessons(lessons::lessons(args)?),
+        "skills" => ControlCommand::Skills(skills::skills(args)?),
         _ => return Err(CliError::UnknownOption(family.into())),
     })
 }

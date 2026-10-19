@@ -4,7 +4,7 @@
 //! environment of only what it needs. Values of the variables a company
 //! names come from the user's environment and go nowhere but the child.
 use super::{
-    EnvError, GateKind, Outcome,
+    EnvError, Finding, GateKind, Outcome,
     report::{self, e2e_verdict, review_verdict},
     sanitize::clean,
 };
@@ -87,6 +87,53 @@ pub(crate) struct Line {
     pub(crate) set: Vec<(&'static str, String)>,
     /// Variables passed through from the user's environment, by name.
     pub(crate) pass: Vec<String>,
+}
+
+/// The repository's own check command, run through the shell.
+pub(crate) fn checks_line(command: &str) -> Line {
+    let (tool, flag) = if cfg!(windows) {
+        ("cmd", "/C")
+    } else {
+        ("sh", "-c")
+    };
+    Line {
+        tool,
+        args: vec![flag.into(), command.into()],
+        set: vec![("CI", "1".to_owned())],
+        pass: Vec::new(),
+    }
+}
+
+/// Runs the check `command` in `worktree`. 0 passes, 126 (not executable)
+/// and 127 (not found) mean the shell could not run it, which no fix can
+/// repair, and any other code is a failure whose output goes to the fix task.
+pub(crate) fn run_checks(
+    command: &str,
+    worktree: &Path,
+    cancelled: &AtomicBool,
+) -> Result<Outcome, EnvError> {
+    let finished = match execute(&checks_line(command), worktree, RUN_LIMIT, cancelled) {
+        Err(EnvError::Missing { .. }) => return Err(EnvError::NoChecksCommand),
+        other => other?,
+    };
+    checks_verdict(command, &finished)
+}
+
+fn checks_verdict(command: &str, finished: &Finished) -> Result<Outcome, EnvError> {
+    match finished.code {
+        Some(0) => Ok(Outcome::Pass { flaky: 0 }),
+        Some(code @ 126) => Err(EnvError::Exit {
+            tool: "checks",
+            code,
+            output: finished.quoted(),
+        }),
+        Some(code) => Ok(Outcome::Fail(vec![Finding {
+            title: format!("`{command}` exited with code {code}"),
+            detail: finished.quoted(),
+            ..Finding::default()
+        }])),
+        None => Err(EnvError::Signal { tool: "checks" }),
+    }
 }
 
 /// The e2e run of round `round` against `app_url`.
@@ -183,6 +230,15 @@ fn attempt(grant: &Grant, job: &Job, cancelled: &AtomicBool) -> Result<Outcome, 
     // Coarse file times may round a fresh report's down.
     let since = SystemTime::now().checked_sub(Duration::from_secs(2));
     match job.kind {
+        GateKind::Checks => {
+            let command = job
+                .settings
+                .checks_command
+                .as_deref()
+                .filter(|command| !command.trim().is_empty())
+                .ok_or(EnvError::NoChecksCommand)?;
+            run_checks(command, worktree, cancelled)
+        }
         GateKind::E2e => {
             let setup = &job.settings.e2e_setup;
             let (_server, app_url) = start_app(setup, worktree, cancelled)?;

@@ -1,9 +1,9 @@
 name: CI
 
+# Runs only when the repository owner starts it by hand (Actions > Run
+# workflow) on any branch; it does not start on pushes, pull requests, or a
+# schedule. The release build job still requires main.
 on:
-  push:
-    branches: [main]
-  pull_request:
   workflow_dispatch:
 
 # Deny by default; every job below declares the scopes it actually needs.
@@ -24,10 +24,8 @@ jobs:
   zizmor:
     if: >-
       github.repository == 'thangvofastboy/OFA' &&
-      (github.event_name == 'pull_request' ||
-       ((github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
-        github.actor == 'thangvofastboy' && github.triggering_actor == 'thangvofastboy' &&
-        github.ref == 'refs/heads/main'))
+      github.event_name == 'workflow_dispatch' &&
+      github.actor == 'thangvofastboy' && github.triggering_actor == 'thangvofastboy'
     name: Workflow Security
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -47,10 +45,8 @@ jobs:
   commits:
     if: >-
       github.repository == 'thangvofastboy/OFA' &&
-      (github.event_name == 'pull_request' ||
-       ((github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
-        github.actor == 'thangvofastboy' && github.triggering_actor == 'thangvofastboy' &&
-        github.ref == 'refs/heads/main'))
+      github.event_name == 'workflow_dispatch' &&
+      github.actor == 'thangvofastboy' && github.triggering_actor == 'thangvofastboy'
     name: Commit messages
     needs: zizmor
     outputs:
@@ -89,10 +85,8 @@ jobs:
     if: >-
       needs.commits.outputs.code == 'true' &&
       github.repository == 'thangvofastboy/OFA' &&
-      (github.event_name == 'pull_request' ||
-       ((github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
-        github.actor == 'thangvofastboy' && github.triggering_actor == 'thangvofastboy' &&
-        github.ref == 'refs/heads/main'))
+      github.event_name == 'workflow_dispatch' &&
+      github.actor == 'thangvofastboy' && github.triggering_actor == 'thangvofastboy'
     name: Format, lint, and test (${{ matrix.runner }})
     needs: [zizmor, commits]
     strategy:
@@ -156,10 +150,8 @@ jobs:
     if: >-
       needs.commits.outputs.code == 'true' &&
       github.repository == 'thangvofastboy/OFA' &&
-      (github.event_name == 'pull_request' ||
-       ((github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
-        github.actor == 'thangvofastboy' && github.triggering_actor == 'thangvofastboy' &&
-        github.ref == 'refs/heads/main'))
+      github.event_name == 'workflow_dispatch' &&
+      github.actor == 'thangvofastboy' && github.triggering_actor == 'thangvofastboy'
     name: Windows check (${{ matrix.runner }})
     needs: [zizmor, commits]
     strategy:
@@ -198,10 +190,8 @@ jobs:
     if: >-
       always() &&
       github.repository == 'thangvofastboy/OFA' &&
-      (github.event_name == 'pull_request' ||
-       ((github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
-        github.actor == 'thangvofastboy' && github.triggering_actor == 'thangvofastboy' &&
-        github.ref == 'refs/heads/main'))
+      github.event_name == 'workflow_dispatch' &&
+      github.actor == 'thangvofastboy' && github.triggering_actor == 'thangvofastboy'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions: {}
@@ -225,7 +215,7 @@ jobs:
       needs.commits.outputs.code == 'true' &&
       github.repository == 'thangvofastboy/OFA' &&
       github.ref == 'refs/heads/main' &&
-      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+      github.event_name == 'workflow_dispatch' &&
       github.actor == 'thangvofastboy' && github.triggering_actor == 'thangvofastboy'
     name: Release (${{ matrix.runner }}, ${{ matrix.arch }})
     needs: [zizmor, commits]

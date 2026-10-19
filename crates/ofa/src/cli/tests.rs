@@ -1,15 +1,21 @@
 use super::*;
 use control::BrowserCommand;
 
+mod assist_commands;
 mod autopilot_commands;
 mod company_commands;
 mod control_commands;
 mod cost;
+mod docs_commands;
 mod gate_commands;
 mod guard_commands;
+mod lessons_commands;
 mod persona_commands;
+mod remote_commands;
 mod review_verdict;
 mod routine_commands;
+mod skills_commands;
+mod sync_commands;
 mod timeline;
 
 #[test]

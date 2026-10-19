@@ -58,6 +58,17 @@ An accepted launch, transport failure, or agent-readiness timeout is never
 replayed. Waiting happens on the action worker and observes cancellation;
 permanent failures retain the normal failed-run recording and worktree cleanup.
 
+## Board
+
+The Board tab lays the same issues, runs and pull requests out as read-only
+Kanban lanes: Backlog, Ready, Building, Attention, Review and Done. Nothing is
+stored; a card's lane is derived each refresh. Done is closed or merged;
+Building is a working run or an `in_progress` item; Attention is a run that
+needs input or failed; Review is an idle or finished run, or a pull request
+with no run; Ready carries one of the autopilot `ready_labels` (default
+`ready`) with no blockers. Everything else is Backlog. The search box, filters
+and sort apply to the cards as they do to the list.
+
 ## Personas and context
 
 The dispatch dialog can put one of the bundled personas (`src/personas.rs`,
@@ -114,3 +125,75 @@ Its token is looked up once per view on the worker, and again on Refresh:
 Merge requests are not listed yet. They would need `PullRequest`-like
 metadata in the shared schema, which is a contract change for both
 applications, and OFA has no native GitLab sign-in.
+
+## Skills
+
+The Skills tab lists the bundled agent skills in 18 categories, from code
+quality, testing and security to design, marketing and SEO, business
+operations, finance, and healthcare, so agents can serve more than code. Click
+a category to open it. Each skill has a switch, and each category has one that turns all of its skills
+on or off. A skill that is on is written to `~/.claude/skills` and
+`~/.agents/skills`; one that is off is removed. Only files OFA wrote are ever
+replaced or removed, and nothing is on until chosen, because every installed
+skill puts its description into every agent's context.
+
+The skills come from Everything Claude Code (see
+`skills/library/NOTICE.md`; only each skill's `SKILL.md` is bundled, not the
+scripts some of them mention). Three are written for OFA and run as slash
+commands in Claude Code once on: `/redteam` attacks a plan as a critic, a rival
+and a skeptic, `/premortem` assumes the project failed in six months and works
+back to the causes, and `/tripwire` finds the single most fragile point and a
+signal that trips early. `ofa skills` does the same from a terminal.
+
+## Lessons and the docs outline
+
+Agents start every run knowing nothing. Two small features carry what is
+worth keeping across runs without spending many tokens.
+
+`ofa lessons add TEXT` records one line (at most 240 characters) about the
+repository the command runs in. Recording the same lesson again raises its
+confidence from 50% toward 90%. Each new dispatch carries the lessons at 50%
+or more, at most eight and 1,500 characters, after the issue and its context,
+fenced as untrusted advice: any agent can write a lesson, so none can give
+orders. `ofa lessons` lists them and `ofa lessons forget NUMBER|--all` drops
+them. They are kept per repository in OFA's state folder, never in the
+repository, and never sent anywhere.
+
+`ofa docs outline` prints the headings of the repository's Markdown with a
+rough token size for each, and `ofa docs section FILE TITLE` prints one
+section, so an agent reads the table of contents first and then only what it
+needs. Nothing is indexed or stored, no model is called, and paths cannot
+leave the repository.
+
+## Unread items
+
+An issue or pull request is unread when it changed after you last opened it,
+or appeared since you last looked. Unread rows show a dot and a bold title, the
+Unread filter keeps only them, and the preview's Mark unread (or Mark read)
+sets it by hand. The first time a repository is opened, what is already listed
+counts as read, so the backlog does not all start unread. What you have seen is
+kept per repository in OFA's state folder and never leaves the machine. It is
+separate from Herdr's activity dots, which stay the daemon's.
+
+## Linear
+
+A repository rule in the company file may name a Linear team:
+
+```toml
+[repos."~/src/shop"]
+linear_team = "ENG"
+```
+
+The orchestrator then lists that team's open issues (backlog, unstarted and
+started states) beside the repository's own, read through Linear's GraphQL API
+with the key in `LINEAR_API_KEY`. The key is read from the environment only,
+never saved, and sent only to `api.linear.app` over HTTPS. Issues keep their
+Linear identifiers (such as `ENG-12`), priority (urgent is P0), labels, parent,
+and `blocks` relations. A missing key shows "sign in" on the source, and a
+refused one asks you to replace it.
+
+Linear issues are read only. They are listed, filtered, and marked read or
+unread like the others, but they cannot be dispatched, and the autopilot never
+picks them up: runs are stored in the database agent-launcher shares, which has
+no Linear rows, and OFA does not write rows the other application cannot read.
+The listing is kept in memory and read again on each sync.

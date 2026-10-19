@@ -246,7 +246,7 @@ fn the_hard_budget_stops_agents_and_warns_the_user() {
     let grant = authorize(&context, &Actor::User, Intent::Dispatch).unwrap();
     assert_eq!(
         grant.warning(),
-        Some(&Warning::OverHardBudget {
+        Some(&Warning::HardBudget {
             spend: 100.,
             hard: 100.
         })

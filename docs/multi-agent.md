@@ -54,17 +54,19 @@ cho từng loại hành động một trong ba mức:
 | `deny` | Không bao giờ làm |
 
 Các hành động: `dispatch` (giao việc), `send_prompt`, `create_fix_task`,
-`run_e2e`, `run_code_review`, `push_branch`, `open_pr`, `merge`, `close_issue`,
+`run_checks`, `run_e2e`, `run_code_review`, `push_branch`, `open_pr`, `merge`, `close_issue`,
 `stop_agent`, `delete_worktree`, `spend_over_soft_budget`. Mặc định an toàn:
 đọc và chạy kiểm tra là `auto`, ghi ra ngoài (push, PR, merge, xóa) là `confirm`.
-Autopilot hiện chỉ có chế độ **có giám sát** (xem "Chế độ tự chạy"): nó không
-tự làm hành động nào, kể cả ở mức `auto`; mọi đề xuất vào hàng chờ duyệt và chỉ
-chạy khi bạn duyệt, với tư cách người dùng, nên `deny` vẫn chặn và `confirm`
-được coi là đã xác nhận bằng chính lần duyệt đó.
+Autopilot ở chế độ **có giám sát** (xem "Chế độ tự chạy") không tự làm hành
+động nào, kể cả ở mức `auto`: mọi đề xuất vào hàng chờ duyệt và chỉ chạy khi bạn
+duyệt, với tư cách người dùng, nên `deny` vẫn chặn và `confirm` được coi là đã
+xác nhận bằng chính lần duyệt đó. Chế độ `auto` chỉ tự duyệt đề xuất có mọi hành
+động ở mức `auto`.
 
 ```toml
 [permissions]
 dispatch = "auto"
+run_checks = "auto"
 run_e2e = "auto"
 run_code_review = "auto"
 create_fix_task = "auto"
@@ -130,9 +132,17 @@ persona = "code-reviewer" # các khoá sau ghi đè thành viên
 kind = "claude"
 model = "opus"
 host = "builder"          # ID hoặc nhãn host
+mode = "auto"             # manual (mặc định) | auto: mục chưa đặt được chọn theo vai trò và việc
+effort = "high"           # auto | low | medium | high | xhigh | max (chỉ Claude)
+skills = ["loop"]         # auto | danh sách skill (chỉ Claude)
+profile = "work"          # auto | tên profile claude-swap (chỉ Claude, máy này)
 
 [guard]                   # giai đoạn 9, xem "Hoàn thiện"
 pre_push = true           # mặc định false; [repos."<kho>".guard] ghi đè
+
+[assistant]               # model phụ lọc/phân loại/tóm tắt cho model chính
+enabled = false           # mặc định tắt: dữ liệu gửi tới nhà cung cấp model
+model = "haiku"           # mặc định haiku
 
 [autopilot]               # chính sách của autopilot có giám sát
 max_concurrent = 2        # 0–32; chỉ đề xuất dispatch khi ít agent hơn
@@ -142,7 +152,17 @@ ready_labels = ["ready"]  # rỗng = không issue nào sẵn sàng
 snooze_minutes = 60       # đề xuất bị từ chối vắng mặt bấy lâu (tối đa 10080)
 ```
 
-Chế độ của autopilot (`off` hoặc `supervised`) **không** nằm trong tệp: nó ở
+`spend_cap_usd` của vai trò là mức một **thành viên** được tiêu trong kỳ ngân
+sách của công ty (tổng chi phí các run mà thành viên đó làm, đọc từ ledger, cập
+nhật mỗi 30 giây). Chạm mức này: autopilot ngừng đề xuất việc mới cho thành
+viên đó (kể cả nhận review qua handoff); agent tự hành động với tư cách thành
+viên bị từ chối; còn bạn dispatch cho thành viên đó thì chỉ nhận cảnh báo và
+vẫn đi tiếp được, như với ngân sách cứng. Chi phí của task sửa lỗi do cổng
+chất lượng gửi lại chưa tính vào hạn mức này khi đang gửi. Chi phí chưa biết
+(chưa tổng hợp xong) thì không chặn gì.
+
+
+Chế độ của autopilot (`off`, `supervised` hoặc `auto`) **không** nằm trong tệp: nó ở
 ledger, nên sửa tệp không bao giờ bật autopilot.
 
 Mục tiêu của kho (hoặc của công ty, nếu kho không đặt) được thêm vào phần ngữ
@@ -180,7 +200,10 @@ Approved → Merged`, chuyển trạng thái bằng hàm thuần `review::transi
 `policy::authorize` kiểm tra lần lượt: kho mã được phép → mức quyền của hành
 động (`auto`/`confirm`/`deny`) → quyền của vai trò →
 nhánh được bảo vệ → bước duyệt đã Approved (với merge) → số agent song song →
-ngân sách cứng và trần chi tiêu của vai trò. Mỗi lần từ chối được ghi vào timeline.
+ngân sách cứng, giới hạn mỗi run (`per_run_hard_usd`: run đã tiêu từ mức đó trở
+lên thì agent và autopilot bị từ chối hành động tốn token, người dùng vẫn tiếp
+tục được kèm cảnh báo; số liệu cập nhật khoảng 30 giây một lần) và trần chi tiêu
+của vai trò. Mỗi lần từ chối được ghi vào timeline.
 
 ## Giao diện
 
@@ -253,12 +276,17 @@ sang giờ mùa hè không chạy, phút lặp lại khi lùi giờ chỉ chạy
 - Rào chắn: số agent song song tối đa, ngân sách cứng (vượt thì tạm dừng
   autopilot, không dispatch mới), danh sách kho được phép, nhánh được bảo vệ,
   nút dừng khẩn cấp, nhật ký đầy đủ.
-- **Trạng thái hiện tại: chỉ chế độ có giám sát.** Chế độ tự động hoàn toàn
-  (tự làm hành động mức `auto` không cần duyệt) **chưa được triển khai**. Ở
-  chế độ `supervised`, autopilot chỉ lập kế hoạch và đề xuất; mỗi dispatch,
-  prompt, task sửa lỗi, merge, push hay PR nó đề xuất vào hàng chờ duyệt và chỉ
-  chạy sau khi bạn duyệt trong app (từng mục hoặc "Approve selected"), với tư
-  cách `Actor::User` qua `policy::authorize`.
+- **Hai chế độ bật được: `supervised` và `auto`.** Ở `supervised`, autopilot chỉ
+  lập kế hoạch và đề xuất; mỗi dispatch, prompt, task sửa lỗi, merge, push hay PR
+  nó đề xuất vào hàng chờ duyệt và chỉ chạy sau khi bạn duyệt trong app (từng mục
+  hoặc "Approve selected"), với tư cách `Actor::User` qua `policy::authorize`.
+  - *Chế độ `auto`* (`autopilot/auto.rs`): sau mỗi lần lập kế hoạch, đề xuất nào
+    có **mọi hành động ở mức `auto`** trong ma trận quyền (của kho nếu có, không
+    thì của công ty) được tự duyệt và chạy theo đúng đường duyệt bên dưới, nên vai
+    trò, ngân sách, nhánh được bảo vệ, cổng review và `max_concurrent` vẫn chặn.
+    Hành động ở `confirm` hoặc `deny` (mặc định của `merge`) vẫn nằm trong hàng
+    chờ; routine đến giờ luôn chờ vì nó chỉ mở hộp thoại để bạn xác nhận. Nút dừng
+    khẩn cấp và vượt ngân sách cứng dừng cả hai chế độ.
   - *Đồng bộ không cần view:* khi chế độ khác `off`, app chạy `Service` của
     orchestrator cho các kho mà công ty đang chọn ghi bằng đường dẫn (tối đa 8;
     kho chỉ ghi bằng remote không có checkout để đồng bộ), dừng ngay khi tắt
@@ -296,13 +324,45 @@ sang giờ mùa hè không chạy, phút lặp lại khi lùi giờ chỉ chạy
   biến môi trường của ô nên vai trò chống được nhầm lẫn của agent, không chống
   được kẻ tấn công cùng tài khoản máy.
 
+## Chuyển giao giữa các thành viên (handoff)
+
+Kiểu "đội" của openrig: một thành viên làm xong thì thành viên khác nhận phần
+tiếp theo. Khai báo cạnh trong file công ty:
+
+```toml
+[[handoffs]]
+from = "ada"   # người build
+to = "bob"     # người review (vai trò phải có quyền dispatch)
+```
+
+Khi run của OFA do `from` làm xong (agent rảnh, và các cổng chất lượng đã qua
+nếu có bật), autopilot **đề xuất** một bước "Chuyển sang review": khởi động
+agent của `to` trong một worktree mới tách từ nhánh của run, với lời nhắc đọc
+diff so với nhánh gốc, chạy test nếu nhanh, báo cái đúng, cái sai và thay đổi
+nên yêu cầu, **không viết lại hay commit**. Tiêu đề và mô tả issue được bọc như
+dữ liệu không đáng tin. Bước này là một `dispatch` nên đi qua `policy::authorize`,
+ma trận quyền, ngân sách cứng và hạn mức chạy song song như mọi dispatch; ở chế
+độ có giám sát nó nằm trong hàng đợi chờ bạn duyệt. Mỗi cạnh chỉ đề xuất một
+lần cho mỗi run, và không đề xuất nếu `to` đã có run trên cùng issue. Một
+đội khởi chạy cùng lúc nhiều thành viên trên một issue đã có sẵn ở fan-out.
+
 ## Cổng chất lượng cho task phần mềm
 
-Với công ty/dự án phát triển phần mềm, mỗi run có thể bật hai cổng chạy sau khi
-agent báo xong. Cả hai chỉ **gọi CLI bên ngoài** (cài trên máy chủ chạy agent),
+Với công ty/dự án phát triển phần mềm, mỗi run có thể bật ba cổng chạy sau khi
+agent báo xong: lệnh kiểm tra của chính kho (`checks`), e2e và review code. Hai cổng sau chỉ **gọi CLI bên ngoài** (cài trên máy chủ chạy agent),
 không nhúng runtime vào app; app đọc báo cáo JSON trên worker thread và ghi kết
-quả vào timeline. Hành động của cổng đi qua ma trận quyền (`run_e2e`,
-`run_code_review`, `create_fix_task`).
+quả vào timeline. Hành động của cổng đi qua ma trận quyền (`run_checks`,
+`run_e2e`, `run_code_review`, `create_fix_task`).
+
+### Cổng checks — lệnh kiểm tra của chính kho
+
+Chạy `command` (qua `sh -c`, hoặc `cmd /C` trên Windows) trong worktree của run,
+giới hạn 20 phút và 256 KiB đầu ra mỗi luồng, với môi trường tối thiểu (không
+truyền biến nào của bạn). Thoát `0` là đạt. Mã khác `0` là trượt: phần cuối đầu
+ra được trích, làm sạch và bọc như dữ liệu không đáng tin trong task sửa lỗi gửi
+lại cho agent của run, kèm lời dặn không sửa lệnh, không bỏ hay xoá test. Mã 126
+hoặc 127 (không chạy được lệnh) là lỗi môi trường: cổng dừng và báo bạn, không
+nhờ agent sửa. Cổng không tốn token nên không tính vào ngân sách.
 
 ### Cổng e2e — [tester-army/e2e](https://github.com/tester-army/e2e) (Apache-2.0)
 
@@ -327,7 +387,7 @@ nhà cung cấp model cho e2e (OpenRouter, OpenAI, Vercel AI Gateway hoặc endp
 tương thích OpenAI), số vòng tối đa.
 
 Bảng `[gates]` của công ty là mặc định, `[repos."<kho>".gates]` ghi đè từng
-khoá nó đặt. `e2e` và `code_review` là công tắc hoặc bảng có `enabled` (TOML
+khoá nó đặt. `checks`, `e2e` và `code_review` là công tắc hoặc bảng có `enabled` (TOML
 không cho một khoá vừa là giá trị vừa là bảng). Biến môi trường chỉ ghi
 **tên**; giá trị lấy từ môi trường của bạn và chỉ truyền cho tiến trình con:
 
@@ -336,6 +396,10 @@ không cho một khoá vừa là giá trị vừa là bảng). Biến môi trư�
 max_rounds = 3            # 1–10
 severity = "high"         # info | low | medium | high | critical
 code_review = true
+
+[gates.checks]
+enabled = true
+command = "cargo fmt --check && cargo test"   # shell chạy trong worktree
 
 [gates.e2e]
 enabled = true
@@ -353,12 +417,12 @@ env = ["OPENAI_API_KEY"]
 
 Trạng thái hiện tại: cổng tự chạy khi agent của một run (do OFA
 dispatch, trên máy này) chuyển từ đang làm sang rảnh lần đầu, hoặc khi bấm
-**Run gates** trên thanh cổng của tab Agent; e2e chạy trước rồi tới review.
+**Run gates** trên thanh cổng của tab Agent; checks chạy trước, rồi e2e, rồi review.
 Cổng chạy trên host từ xa **chưa được hỗ trợ**: run trên host khác bị từ
 chối với lỗi "not supported yet" (xem "Hoàn thiện"). Chế độ `delegate`, `ocr session compare` (hiện chỉ
 so số nhận xét giữa các vòng) và ghi token của cổng vào `cost_samples` còn để
 sau. `ofa gate status --run ID` đọc trạng thái từ ledger;
-`ofa gate run e2e|review --run ID` chạy qua app.
+`ofa gate run checks|e2e|review --run ID` chạy qua app.
 
 ### Cổng review code — [alibaba/open-code-review](https://github.com/alibaba/open-code-review) (Apache-2.0)
 
@@ -480,3 +544,75 @@ chối rõ ràng: "Quality gates on another host are not supported yet".
 | 7 | Autopilot 24/7 | L |
 | 8 | Cổng chất lượng: e2e (tester-army/e2e) và review code (open-code-review), vòng sửa lỗi tự động | L |
 | 9 | Hoàn thiện: chi phí trên máy từ xa (SSH), pre-push hook tuỳ chọn; còn lại: cổng trên host từ xa, WSL/cloud, hook trên host từ xa | S–M |
+
+## Model phụ (assistant)
+
+Một model nhỏ (mặc định Haiku) làm việc nhẹ cho model chính: `condense` rút gọn
+dữ liệu thô, `classify` chấm độ ưu tiên và rủi ro, `decide` chọn trong danh sách
+ứng viên, `summarize` tóm tắt kết quả run/gate. Agent trong pane gọi
+`ofa assist TASK` với văn bản trên stdin (`docs/cli.md`).
+
+- **Tắt mặc định, bật theo từng công ty** (`[assistant] enabled = true`), vì dữ
+  liệu rời máy tới nhà cung cấp model. Chạy qua lệnh `claude` của chính bạn, nên
+  OFA không giữ API key và không thêm HTTP client.
+- Trước khi gửi: bỏ escape terminal và ký tự điều khiển, che các dạng bí mật
+  quen thuộc (token GitHub/GitLab/Slack/AWS, `password=`, `Bearer ...`), cắt còn
+  tối đa 48 KiB (giữ phần cuối). Model không có công cụ nào, chạy ở thư mục tạm,
+  không lưu phiên; đầu vào được đánh dấu là dữ liệu không tin cậy.
+- Câu trả lời chỉ được hiển thị hoặc lưu, không bao giờ được thực thi. Tối đa
+  8 KiB, quá 60 giây thì dừng.
+- Chưa nối vào autopilot: việc chấm điểm đề xuất trong hàng chờ duyệt để sau.
+
+## Tinh chỉnh từng agent và nhiều tài khoản Claude
+
+Mỗi thành viên có thể cố định hoặc để OFA tự chọn AI (`kind`), `model`,
+`effort`, `skills` và `profile` Claude cho hợp vai trò và việc được giao.
+Mỗi mục có ba trạng thái: **đặt tay** (giá trị cụ thể, luôn thắng), **để trống**
+(mặc định của agent) và **`auto`**. `mode = "auto"` coi mọi mục để trống là
+`auto`; `mode = "manual"` (mặc định) chỉ dùng những gì đã viết. Một thành viên
+không đặt gì thêm hoạt động đúng như trước.
+
+Tự chọn là heuristic theo từ khoá, không gọi model (`agent_pick.rs`):
+
+- **Mức công việc** từ tiêu đề, nhãn, vai trò và persona: có từ nặng (architect,
+  design, migration, refactor, security, performance...) là *nặng*; có từ nhẹ
+  (typo, docs, readme, rename, chore, lint...) là *nhẹ*; còn lại là *thường*.
+- **Model và effort** (chỉ Claude): nhẹ → `haiku`/`low`, thường →
+  `sonnet`/`medium`, nặng → `opus`/`high`. Vai trò chỉ review (có quyền review,
+  không dispatch) được tăng một bậc effort.
+- **AI**: AI đầu tiên cài trên máy chủ theo thứ tự khai báo; không có thì dùng AI
+  mặc định của dispatch.
+- **Skills**: skill cài trong `~/.claude/skills` có tên trùng một từ của việc,
+  hoặc mô tả trùng hai từ; tối đa 3. Prompt được thêm một dòng nêu các skill đó.
+- **Profile**: profile claude-swap bật còn nhiều hạn mức nhất (dùng 5 giờ thấp
+  nhất, rồi 7 ngày, rồi tên). Profile vừa giao cho agent khác trong 30 phút bị
+  xếp sau, để các agent dispatch cùng lúc rải ra nhiều tài khoản.
+
+### Profile Claude (claude-swap)
+
+[claude-swap](https://github.com/thangvofastboy/claude-swap) giữ nhiều tài khoản
+Claude thành profile trong `~/.config/claude-cli-profiles` và chạy Claude Code
+dưới một profile bằng thư mục `CLAUDE_CONFIG_DIR` riêng (`.sessions/<tên>`). OFA
+dùng đúng cơ chế đó cho từng agent, nên hai agent có thể cùng hoặc khác profile.
+
+- OFA chỉ đọc tên profile, danh sách `disabled` và bộ nhớ đệm hạn mức
+  (`.usage-cache.json`); **không bao giờ mở tệp profile**, vì đó là thông tin
+  đăng nhập.
+- Khi dispatch, OFA `export CLAUDE_CONFIG_DIR=<phiên của profile>` trong pane
+  rồi mới khởi động agent. Phiên chưa có đăng nhập được chuẩn bị bằng
+  `node swap.js run <tên> -- true`; tìm `swap.js` theo `CLAUDE_SWAP_JS`, hoặc
+  dưới `~/.claude/plugins` cạnh `.claude-plugin/plugin.json`.
+- Phiên đã có `.credentials.json` được dùng nguyên trạng, vì `run` của claude-swap
+  ghi đè đăng nhập bằng bản trong profile và sẽ thay token vừa được làm mới của
+  agent đang chạy bằng bản cũ. Token làm mới trong phiên chỉ được claude-swap
+  đồng bộ ngược khi một phiên `run` kết thúc; chạy `/profile repair <tên>` khi
+  không agent nào dùng profile đó.
+- Chỉ áp dụng cho agent Claude chạy trên **máy này**: host SSH, cloud và AI khác
+  bỏ qua `profile`, `effort`, `skills`.
+- Áp dụng cho dispatch của autopilot. Hộp thoại dispatch tay vẫn dùng đúng những
+  gì bạn chọn trong hộp thoại.
+
+Cài đặt ở Settings › Công ty › Thành viên (chế độ, effort, profile, skill; AI để
+`Auto`; model gõ `auto`) hoặc trong tệp công ty. Lệnh `ofa company show --json`
+liệt kê phần `tuning` của từng thành viên; mỗi dispatch ghi effort, profile và
+skill đã chọn vào timeline của run.

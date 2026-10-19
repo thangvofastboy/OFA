@@ -348,6 +348,9 @@ impl OrchestratorView {
             crate::orchestrator::Provider::Gitlab => {
                 format!("GitLab \u{00b7} {}", item.key.source.repository)
             }
+            crate::orchestrator::Provider::Linear => {
+                format!("Linear \u{00b7} {}", item.key.source.repository)
+            }
         };
         div()
             .id("orchestrator-overview")

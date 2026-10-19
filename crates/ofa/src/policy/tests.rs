@@ -10,6 +10,8 @@ mod glob;
 mod order;
 mod push;
 mod record;
+mod run_budget;
+mod spend_cap;
 
 /// A company working in `/src/shop`, whose `main` and `release/*` are
 /// protected, with a lead who may do anything but push to protected
@@ -29,6 +31,7 @@ pub(super) fn company() -> Company {
         persona: None,
         reports_to: None,
         role: role.to_owned(),
+        tuning: Default::default(),
     };
     Company {
         agents: vec![

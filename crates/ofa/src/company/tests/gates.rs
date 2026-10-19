@@ -156,3 +156,23 @@ fn gate_edits_keep_the_file_loadable_and_switches_grow_into_tables() {
     );
     assert!(matches!(refused, Err(Error::Invalid { .. })));
 }
+
+#[test]
+fn the_checks_gate_takes_a_switch_or_a_command_table() {
+    let company = parse("name = \"S\"\n[gates]\nchecks = true\n").unwrap();
+    let resolved = gates(&company, None);
+    assert!(resolved.checks && resolved.checks_command.is_none());
+    let company = parse(
+        "name = \"S\"\n[gates.checks]\nenabled = true\ncommand = \"cargo test\"\n\n[repos.\"~/a\".gates.checks]\ncommand = \"make check\"\n",
+    )
+    .unwrap();
+    assert_eq!(
+        gates(&company, None).checks_command.as_deref(),
+        Some("cargo test")
+    );
+    let rule = rule(&company, "~/a");
+    let own = gates(&company, rule);
+    assert!(own.checks, "the repository keeps the company's switch");
+    assert_eq!(own.checks_command.as_deref(), Some("make check"));
+    assert!(parse("name = \"S\"\n[gates.checks]\nrun = \"x\"\n").is_err());
+}

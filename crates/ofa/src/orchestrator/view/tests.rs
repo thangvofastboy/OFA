@@ -6,6 +6,7 @@ use crate::orchestrator::{
 use chrono::{DateTime, Utc};
 use herdr_client::protocol::AgentStatus;
 
+mod board;
 mod clicks;
 mod conversation;
 mod conversation_list;
@@ -14,6 +15,8 @@ mod host_badges;
 mod markdown;
 mod rows;
 mod sessions;
+mod skills;
+mod unread;
 
 fn at(value: &str) -> DateTime<Utc> {
     DateTime::parse_from_rfc3339(value)

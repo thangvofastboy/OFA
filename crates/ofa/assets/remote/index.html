@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#111827">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="OFA">
+<title>OFA Remote</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<header>
+  <img src="/icon.svg" alt="" width="28" height="28">
+  <h1>OFA</h1>
+  <span id="status" role="status"></span>
+  <button id="open-settings" class="icon btn-slate" aria-label="Settings" data-t-label="settings"><i data-i="settings"></i></button>
+</header>
+
+<main id="pair" hidden>
+  <h2 data-t="pairTitle">Pair this phone</h2>
+  <p data-t="pairHelp">On your computer, run <code>ofa remote open</code> and enter the six digits OFA shows.</p>
+  <form id="pair-form" autocomplete="off">
+    <label for="code" data-t="code">Code</label>
+    <input id="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required>
+    <label for="name" data-t="name">Name this phone</label>
+    <input id="name" maxlength="40" placeholder="My phone">
+    <button type="submit" class="primary btn-accent"><i data-i="phone"></i><span data-t="pair">Pair</span></button>
+  </form>
+  <p id="pair-error" class="error" role="alert"></p>
+  <section id="saved-pair" hidden>
+    <h2 data-t="savedTitle">Saved connections</h2>
+    <ul id="connections-pair" class="cards"></ul>
+  </section>
+</main>
+
+<main id="home" hidden>
+  <nav aria-label="Sections">
+    <button data-tab="overview" class="tab tab-overview" aria-selected="true"><i data-i="home"></i><span data-t="overview">Overview</span></button>
+    <button data-tab="queue" class="tab tab-queue"><i data-i="list"></i><span data-t="queue">Queue</span></button>
+    <button data-tab="agents" class="tab tab-agents"><i data-i="cpu"></i><span data-t="agents">Agents</span></button>
+    <button data-tab="connections" class="tab tab-connections"><i data-i="link"></i><span data-t="connections">Connections</span></button>
+  </nav>
+
+  <section id="tab-overview">
+    <dl id="overview"></dl>
+    <button id="stop" class="danger btn-red"><i data-i="stop"></i><span data-t="stop">Emergency stop</span></button>
+    <p class="muted" data-t="stopHelp">Turns every autopilot off and clears what waits for approval.</p>
+    <button id="forget" class="link btn-amber"><i data-i="logout"></i><span data-t="forget">Forget this phone</span></button>
+  </section>
+
+  <section id="tab-queue" hidden>
+    <ul id="queue" class="cards"></ul>
+    <p id="queue-empty" class="muted" hidden data-t="queueEmpty">Nothing waits for approval.</p>
+    <p id="approve-off" class="muted" hidden data-t="approveOff">Approving from a phone is off. Set allow_approve = true in ofa-remote.toml to turn it on.</p>
+  </section>
+
+  <section id="tab-agents" hidden>
+    <ul id="agents" class="cards"></ul>
+    <p id="agents-empty" class="muted" hidden data-t="agentsEmpty">No workspaces are shown.</p>
+  </section>
+
+  <section id="tab-connections" hidden>
+    <p class="muted" data-t="bookmarkHelp">Save this connection to find it again from another OFA address. The address bar keeps no code or token, so you can also bookmark this page in the browser or add it to the home screen.</p>
+    <form id="bookmark-form" autocomplete="off">
+      <label for="bookmark-name" data-t="bookmarkName">Name</label>
+      <input id="bookmark-name" maxlength="40">
+      <button type="submit" class="primary btn-purple" id="bookmark-save"><i data-i="bookmark"></i><span id="bookmark-label" data-t="bookmark">Bookmark this connection</span></button>
+    </form>
+    <h2 data-t="savedTitle">Saved connections</h2>
+    <ul id="connections" class="cards"></ul>
+  </section>
+</main>
+
+
+<main id="settings" hidden>
+  <h2 data-t="settings">Settings</h2>
+  <h3 data-t="appearance">Appearance</h3>
+  <div class="seg" id="mode-seg" role="group">
+    <button data-mode="auto" class="btn-slate"><i data-i="auto"></i><span data-t="modeAuto">Auto</span></button>
+    <button data-mode="light" class="btn-amber"><i data-i="sun"></i><span data-t="modeLight">Light</span></button>
+    <button data-mode="dark" class="btn-indigo"><i data-i="moon"></i><span data-t="modeDark">Dark</span></button>
+  </div>
+  <h3 data-t="palette">Theme</h3>
+  <div class="swatches" id="palettes" role="group"></div>
+  <h3 data-t="language">Language</h3>
+  <div class="seg" id="lang-seg" role="group">
+    <button data-lang="auto" class="btn-slate"><i data-i="auto"></i><span data-t="modeAuto">Auto</span></button>
+    <button data-lang="en" class="btn-blue"><i data-i="globe"></i><span>English</span></button>
+    <button data-lang="vi" class="btn-green"><i data-i="globe"></i><span>Tiếng Việt</span></button>
+  </div>
+  <button id="close-settings" class="primary btn-accent"><i data-i="check"></i><span data-t="done">Done</span></button>
+</main>
+
+<p id="message" role="alert" hidden></p>
+<script src="/app.js"></script>
+</body>
+</html>

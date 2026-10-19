@@ -220,6 +220,8 @@ for what only OFA shows or keeps.
 | Block until something happens in the app | `ofa wait tab-closed ID --timeout 600`, `ofa events --follow` |
 | Read or change an OFA setting | `ofa config get KEY`, `ofa config set KEY VALUE` |
 | Keep the machine awake during a long job | `ofa caffeine on --for 2h` |
+| Read a repository's Markdown outline, then only the section you need | `ofa docs outline`, `ofa docs section docs/cli.md Exit codes` |
+| Leave a one-line lesson for the next agent on this repository, or read earlier ones | `ofa lessons add run cargo fmt before committing`, `ofa lessons` |
 | Check whether the app runs, and which windows and hosts it has | `ofa status` |
 
 Add `--json` to any command for machine-readable output; errors then come

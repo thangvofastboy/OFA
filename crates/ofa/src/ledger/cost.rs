@@ -313,6 +313,54 @@ impl Store {
             })?)
     }
 
+    /// What each member's runs for the company `slug` spent from `since`, as
+    /// member and micro-USD; runs without a member are left out.
+    pub(crate) fn company_member_costs(
+        &self,
+        slug: &str,
+        since: DateTime<Utc>,
+    ) -> Result<Vec<(String, i64)>> {
+        let mut statement = self.connection.prepare(
+            "SELECT m.member_id, COALESCE(SUM(c.cost_micro_usd), 0) \
+             FROM cost_samples c JOIN run_meta m \
+             ON m.repo_uuid = c.repo_uuid AND m.run_id = c.run_id \
+             WHERE m.company = ?1 AND m.member_id IS NOT NULL AND c.at >= ?2 \
+             GROUP BY m.member_id",
+        )?;
+        let rows = statement.query_map(params![slug, since.timestamp_millis()], |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?))
+        })?;
+        Ok(rows.collect::<std::result::Result<_, _>>()?)
+    }
+
+    /// What each run dispatched for the company `slug` spent in all, most
+    /// expensive first, at most `limit`, as repository, run, and micro-USD.
+    pub(crate) fn company_run_costs(
+        &self,
+        slug: &str,
+        limit: usize,
+    ) -> Result<Vec<(Uuid, String, i64)>> {
+        let mut statement = self.connection.prepare(
+            "SELECT c.repo_uuid, c.run_id, COALESCE(SUM(c.cost_micro_usd), 0) AS spent \
+             FROM cost_samples c JOIN run_meta m \
+             ON m.repo_uuid = c.repo_uuid AND m.run_id = c.run_id \
+             WHERE m.company = ?1 GROUP BY c.repo_uuid, c.run_id \
+             ORDER BY spent DESC LIMIT ?2",
+        )?;
+        let rows = statement.query_map(params![slug, count(limit as u64)], |row| {
+            Ok((
+                row.get::<_, String>(0)?,
+                row.get::<_, String>(1)?,
+                row.get::<_, i64>(2)?,
+            ))
+        })?;
+        rows.map(|row| {
+            let (repo, run, micro) = row?;
+            Ok((parse_repo(repo)?, run, micro))
+        })
+        .collect()
+    }
+
     /// Sums per model, most expensive first, at most `limit`.
     pub(crate) fn cost_by_model(
         &self,

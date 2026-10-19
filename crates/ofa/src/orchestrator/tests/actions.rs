@@ -12,6 +12,7 @@ mod ledger;
 mod parent;
 mod remove;
 mod startup;
+mod tuning;
 
 /// The user's grant for `action` in the implicit company.
 fn grant_for(action: &Action) -> Grant {
@@ -141,6 +142,8 @@ fn site(dir: &Path, fail: &str) -> Site {
 fn request() -> DispatchRequest {
     DispatchRequest {
         item_key: "github:github.com:penso/herdr-gpui:377".into(),
+        config_dir: None,
+        effort: None,
         kind: AgentKind::Claude,
         model: None,
         prompt: "Fix the icons; don't break 'quotes'.".into(),
@@ -151,6 +154,7 @@ fn request() -> DispatchRequest {
         member: None,
         persona: None,
         routine: None,
+        tuning: None,
     }
 }
 

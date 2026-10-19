@@ -47,6 +47,11 @@ pub(crate) struct Host {
 }
 
 impl Host {
+    /// Whether this host is the machine OFA runs on.
+    pub(crate) fn is_local(&self) -> bool {
+        self.route == Route::Local
+    }
+
     /// A host for `target`. Custom sockets are refused: the CLI could not be
     /// pointed at them without also trusting that socket's daemon identity.
     pub(crate) fn new(target: &ConnectTarget) -> Result<Self> {

@@ -104,10 +104,13 @@ impl OrchestratorView {
             .as_deref()
             .filter(|text| !text.trim().is_empty())
             .map(|text| self.preview_markdown.lines(text));
-        let writable = self.snapshot.access == Some(Access::ReadWrite);
+        let writable = self.snapshot.access == Some(Access::ReadWrite)
+            && item.key.source.provider != crate::orchestrator::Provider::Linear;
         let url = item.url.clone();
         let open_key = key.clone();
         let dispatch_key = key.clone();
+        let unread_key = key.clone();
+        let unread = self.unread(item);
         div()
             .flex()
             .flex_col()
@@ -211,6 +214,20 @@ impl OrchestratorView {
                             )),
                         )
                     })
+                    .child(
+                        look.button(
+                            "orchestrator-preview-unread",
+                            if unread {
+                                tr("Mark read")
+                            } else {
+                                tr("Mark unread")
+                            },
+                            false,
+                        )
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.mark_item(&unread_key, unread, cx)
+                        })),
+                    )
                     .child(
                         look.button("orchestrator-preview-open", tr("Details"), false)
                             .on_click(cx.listener(move |this, _, _, cx| {

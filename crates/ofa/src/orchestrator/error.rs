@@ -5,6 +5,8 @@ use std::path::PathBuf;
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
+    #[error(transparent)]
+    ClaudeSwap(#[from] crate::claude_swap::Error),
     #[error("No data directory is available for orchestrator state")]
     NoDataDirectory,
     #[error("Could not prepare {}: {source}", path.display())]
@@ -75,6 +77,10 @@ pub enum Error {
     Github(#[source] Box<crate::Error>),
     #[error(transparent)]
     Gitlab(#[from] super::gitlab::Error),
+    #[error("Linear issues are read only here: agent runs are not stored for them yet")]
+    LinearReadOnly,
+    #[error(transparent)]
+    Linear(#[from] super::linear::Error),
     #[error(transparent)]
     Policy(#[from] crate::policy::Denied),
     #[error("Cancelled")]

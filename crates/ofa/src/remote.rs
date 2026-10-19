@@ -1,0 +1,95 @@
+//! Remote control: a phone watches OFA and, if allowed, approves what the
+//! autopilot proposes, through a small web app (PWA) OFA serves itself.
+//!
+//! It is off unless `ofa-remote.toml` (beside `config-gpui.toml`) says
+//! `enabled = true`, and it only listens on this machine, a private network
+//! address, or a Tailscale address: a public or wildcard `bind` is refused at
+//! load. There is no relay and no TLS, so over a plain LAN the traffic is
+//! visible to that network; a Tailscale address is already encrypted.
+//!
+//! A phone pairs with a six-digit code that only the OFA window shows (opened
+//! with `ofa remote open`, never printed where an agent could read it), valid
+//! for two minutes and five tries, and receives a device token kept hashed on
+//! disk. Every request is checked for a permitted `Host` (DNS rebinding), and
+//! a state-changing one for a JSON content type and a custom header (CSRF).
+//! Failed pairings and tokens lock the door for a minute.
+//!
+//! - `config`: the settings file and which addresses are allowed.
+//! - `devices`: pairing codes, device tokens, and their file.
+//! - `http`: a small bounded HTTP/1.1 server, with no new dependency.
+//! - `api`: routes, authentication, and the [`Backend`] they call.
+//! - `assets`: the web app, embedded.
+//! - `pump`: the UI-thread side that answers the backend's calls.
+//! - `panel`: the window that shows the address and the pairing code.
+
+mod api;
+mod assets;
+mod config;
+mod devices;
+mod http;
+mod panel;
+mod pump;
+mod qr;
+mod report;
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests;
+
+pub(crate) use panel::open as open_panel;
+pub(crate) use pump::install;
+pub(crate) use report::Report;
+
+#[cfg(test)]
+use assets::has as assets_has;
+
+use std::{net::SocketAddr, path::PathBuf};
+
+/// Why remote control could not start or serve.
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    // keep-sorted start
+    #[error("{host:?} is not a host name remote control accepts")]
+    BadHost { host: String },
+    #[error("Cannot listen on {addr} for remote control")]
+    Bind {
+        addr: SocketAddr,
+        #[source]
+        source: std::io::Error,
+    },
+    #[error("{} is not valid remote-control settings", path.display())]
+    ConfigParse {
+        path: PathBuf,
+        #[source]
+        source: toml::de::Error,
+    },
+    #[error("Cannot read {}", path.display())]
+    ConfigRead {
+        path: PathBuf,
+        #[source]
+        source: std::io::Error,
+    },
+    #[error("Remote control may listen on at most {limit} devices")]
+    DeviceLimit { limit: usize },
+    #[error("Remote control needs a state directory")]
+    NoStateDirectory,
+    #[error("The pairing code is wrong or expired")]
+    NotPaired,
+    #[error(
+        "Remote control binds {addr}, which is a public or wildcard address; use this machine, a private network, or Tailscale"
+    )]
+    PublicBind { addr: std::net::IpAddr },
+    #[error("Cannot get random bytes for a pairing")]
+    Random(#[source] getrandom::Error),
+    #[error("Cannot save {}", path.display())]
+    StateWrite {
+        path: PathBuf,
+        #[source]
+        source: std::io::Error,
+    },
+    #[error("Port 0 is not a port")]
+    ZeroPort,
+    // keep-sorted end
+}
+
+pub type Result<T> = std::result::Result<T, Error>;

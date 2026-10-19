@@ -16,6 +16,7 @@ fn the_run_arrow_asks_to_open_the_run(cx: &mut TestAppContext) {
         workspace_id: "w1".into(),
         token: None,
         data_root: Some(dir.path().join("data")),
+        linear_rules: Vec::new(),
         timing: Timing::default(),
     };
     let config = crate::config::Config::default();

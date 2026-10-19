@@ -151,6 +151,22 @@ impl<'a> Fields<'a> {
         })
     }
 
+    /// A key that holds a word or a list of words; `None` when absent.
+    pub(super) fn text_or_strings(
+        &mut self,
+        key: &'static str,
+        limit: usize,
+    ) -> Result<Option<super::tuning::Either>, Problem> {
+        let is_list = self
+            .value(key, "a string or an array of strings")?
+            .is_some_and(Value::is_array);
+        if is_list {
+            Ok(self.strings(key, limit)?.map(super::tuning::Either::List))
+        } else {
+            Ok(self.text(key)?.map(super::tuning::Either::Text))
+        }
+    }
+
     /// An array of strings, blank ones dropped; `None` when absent.
     pub(super) fn strings(
         &mut self,

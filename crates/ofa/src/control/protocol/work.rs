@@ -43,6 +43,12 @@ pub(crate) enum WorkOp {
     /// Emergency stop: turn every company's autopilot off at once and clear
     /// its waiting proposals. Nothing it proposed runs afterwards.
     AutopilotStop,
+    /// Open the remote-control window, where a phone is paired and removed.
+    /// The pairing code appears only there, never in the answer.
+    RemoteOpen,
+    /// Open the window that pushes or pulls the company files; each
+    /// direction is confirmed there.
+    SyncOpen,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

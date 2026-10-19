@@ -88,7 +88,7 @@ Every command accepts:
 | `review` | The review of your workspace's uncommitted changes |
 | `review verdict approve\|changes\|ready --run ID [--repo PATH] [--note TEXT]` | Record a verdict on a run in OFA's ledger, moving its review state (`ready` hands it to review). From a Herdr pane in a run's worktree you act as that run's company member, whose role needs `review`; a run's own agent may only mark it ready. The company's policy decides, and a refusal is recorded in the run's timeline and exits 1 (no app needed) |
 | `gate status --run ID [--repo PATH]` | Where each quality gate of a run stands (end-to-end tests and code review): pending, running, fixing, passed, failed with its round and findings, or error, as OFA's ledger recorded it. Exits 4 when no gate has run on it (no app needed) |
-| `gate run e2e\|review --run ID` | Start one gate on a run an orchestrator of the window lists, as its Run gates button does: `npx e2e` or `ocr` runs in the run's worktree, and a failure sends the run's agent a fix task, up to the company's `max_rounds`. The company's policy decides each step, and one its matrix sets to `confirm` waits for you in the app. Runs on this machine only; a run on another host is refused as not supported yet |
+| `gate run checks\|e2e\|review --run ID` | Start one gate on a run an orchestrator of the window lists, as its Run gates button does: the repository's check command, `npx e2e` or `ocr` runs in the run's worktree, and a failure sends the run's agent a fix task, up to the company's `max_rounds`. The company's policy decides each step, and one its matrix sets to `confirm` waits for you in the app. Runs on this machine only; a run on another host is refused as not supported yet |
 | `guard [status] [--repo PATH]` | Where the optional pre-push guard stands in each linked worktree of PATH's repository (default: the current directory's): `installed`, `absent`, `foreign` (a `core.hooksPath` you set, which OFA never replaces), or `error`, whether the run's company turns it on (`[guard] pre_push`), and the OFA run working there. Exits 4 when there is no linked worktree (no app needed) |
 | `guard check-push --config PATH` | What the managed pre-push hook runs, with Git's ref lines on standard input: refuses a push to a protected branch unless the run's member has a role with `push = "any"` (a role with `push = "none"` pushes nothing), records the refusal in the run's timeline, and exits 1. A hook is advisory, since `git push --no-verify` skips it: keep GitHub branch protection on (no app needed) |
 | `budget [status]` | The chosen company's estimated spend in its budget period against its soft and hard budgets; past the hard budget agents may not start new work. Exits 4 when the company sets no budget (no app needed) |
@@ -114,7 +114,10 @@ Every command accepts:
 | `org [list] [--company SLUG]` | The chosen company's organization chart, each member under its manager (no app needed) |
 | `routine [list] [--company SLUG]` | The chosen company's scheduled routines: schedule, on or off, next run, and when each last came due (no app needed; exits 4 with none) |
 | `routine run NAME [--company SLUG]` | Open the routine's dispatch dialog, filled in, in its repository's workspace (else yours); you confirm the dispatch there |
-| `autopilot [status]` | The chosen company's autopilot mode (`off` or `supervised`), how many proposals wait for approval, and its last plan (no app needed) |
+| `assist condense\|classify\|decide\|summarize [--company SLUG]` | Ask the company's helper model (Haiku by default, only when `[assistant] enabled = true`) to prepare the text on standard input; escapes are stripped and secrets masked first, and the model gets no tools (no app needed) |
+| `remote [status]` | Whether remote control from a phone is on, where OFA listens, whether a phone may approve, and how many phones are paired (no app needed; never prints a code or token) |
+| `remote open` | Open the app's remote-control window, where a phone is paired with a code only that window shows, and removed |
+| `autopilot [status]` | The chosen company's autopilot mode (`off`, `supervised`, or `auto`), how many proposals wait for approval, and its last plan (no app needed) |
 | `autopilot queue` | The proposals waiting for approval, each with its reason, member, persona, repository, and issue (no app needed; exits 4 with none) |
 | `autopilot stop` | Emergency stop: the running app turns every company's autopilot off at once and clears the waiting proposals |
 
@@ -149,6 +152,16 @@ Every command accepts:
 | `update [status]`, `update check` | Never downloads or installs |
 | `integrations [list]` | What Herdr offers the selected host |
 | `integrations install-skill` | Install the agent skill (no app needed) |
+| `sync [status]` | Whether syncing the company files with Supabase is set up (`OFA_SUPABASE_URL` and `OFA_SUPABASE_KEY` in the environment) and how many company files are here; no app and no network needed, never prints the key |
+| `sync open` | Open the sync window, where a push or pull shows what it will send or replace and waits for you to confirm; no command pushes or pulls by itself |
+| `docs [outline] [FILE...]` | The headings of the repository's Markdown, each with a rough token size, so an agent reads the outline before the text (no app needed) |
+| `docs section FILE TITLE` | One section of a Markdown file in the repository, at most 16 KiB; paths stay inside the repository (no app needed) |
+| `lessons [list]` | What earlier runs learned about this repository, most confident first (no app needed) |
+| `lessons add TEXT` | Record one line of at most 240 characters; recording it again raises its confidence |
+| `lessons forget NUMBER\|--all` | Drop a lesson by its number in `list`, or all of them |
+| `skills [list]` | The bundled skills with their category and whether each is on (no app needed) |
+| `skills enable\|disable SKILL` | Install or remove one bundled skill under `~/.claude/skills` and `~/.agents/skills` (no app needed) |
+| `skills enable\|disable --category ID` | The same for every skill of a category: `quality`, `testing`, `planning`, `security`, `context`, `onboarding`, `critique`, `agents`, `languages`, `frontend`, `mobile`, `data`, `devops`, `design`, `marketing`, `business`, `finance`, `healthcare` |
 | `logs [--lines N] [--path]` | The app's log (no app needed) |
 | `diagnostics bundle PATH` | A redacted report for a bug (no app needed) |
 

@@ -294,7 +294,6 @@ Gate passed	Cổng đạt
 Gate failed	Cổng không đạt
 Gate error	Lỗi cổng
 Quality gates	Cổng chất lượng
-When a run's agent finishes, its work must pass these gates. A failed gate sends the agent a fix task and runs again, up to the round limit. The tools are external commands on this machine: npx e2e and ocr.	Khi agent của một run xong việc, kết quả phải qua các cổng này. Cổng không đạt sẽ gửi cho agent một task sửa rồi chạy lại, tới giới hạn số vòng. Các công cụ là lệnh bên ngoài trên máy này: npx e2e và ocr.
 A repository's settings override the company's for that repository.	Cài đặt của một kho mã ghi đè cài đặt của công ty cho kho đó.
 End-to-end tests	Test end-to-end
 Fix rounds	Số vòng sửa
@@ -316,6 +315,7 @@ Review comments at or above it fail the gate.	Nhận xét review từ mức này
 Review mode	Chế độ review
 Delegating to a reviewer agent, for a subscription without an API key, is not supported yet.	Chưa hỗ trợ giao cho một agent reviewer (dành cho gói đăng ký không có khóa API).
 Autopilot supervised · {} waiting	Autopilot có giám sát · {} đang chờ
+Autopilot auto · {} waiting	Autopilot tự động · {} đang chờ
 Autopilot stopped	Đã dừng autopilot
 Opened the routine's dispatch dialog; confirm it there	Đã mở hộp thoại dispatch của routine; hãy xác nhận ở đó
 Starting {} on {}	Đang khởi động {} cho {}
@@ -325,6 +325,7 @@ Looking up pull request #{} to merge it	Đang tra cứu pull request #{} để m
 Supervised	Có giám sát
 Autopilot	Autopilot
 Supervised · {} waiting · {} repositories synced	Có giám sát · {} đang chờ · đã đồng bộ {} kho mã
+Auto · {} waiting · {} repositories synced	Tự động · {} đang chờ · đã đồng bộ {} kho mã
 Autopilot · {}	Autopilot · {}
 The autopilot only proposes. Nothing runs until you approve it here; each approval acts as you, through the company's permissions.	Autopilot chỉ đề xuất. Không gì chạy cho tới khi bạn duyệt ở đây; mỗi lần duyệt hành động với tư cách của bạn, qua quyền của công ty.
 Approve selected ({})	Duyệt mục đã chọn ({})
@@ -356,3 +357,78 @@ Autopilot proposal decided	Đã quyết định đề xuất của autopilot
 # Push guard and remote spend
 {} est. · {} tokens · remote {}	{} ước tính · {} token · máy từ xa {}
 Spend (est., remote {}): {} today · {} this month	Chi phí (ước tính, máy từ xa {}): {} hôm nay · {} tháng này
+None of those proposals is waiting any more	Không còn đề xuất nào trong số đó đang chờ
+Remote control	Điều khiển từ xa
+Remote control is starting.	Điều khiển từ xa đang khởi động.
+STATUS	TRẠNG THÁI
+Listening on {}	Đang lắng nghe tại {}
+Off. Set enabled = true in {} and restart OFA.	Đang tắt. Đặt enabled = true trong {} rồi khởi động lại OFA.
+Off. The settings file could not be located.	Đang tắt. Không xác định được tệp cài đặt.
+Open that address on your phone, over the same network or Tailscale, and enter the code below. There is no encryption on a plain network.	Mở địa chỉ đó trên điện thoại, cùng mạng hoặc qua Tailscale, rồi nhập mã bên dưới. Mạng thường không được mã hóa.
+This phone may approve proposals (allow_approve is on).	Điện thoại được phép duyệt đề xuất (allow_approve đang bật).
+Phones can watch and reject but not approve (allow_approve is off).	Điện thoại chỉ xem và từ chối được, không duyệt được (allow_approve đang tắt).
+PAIRING	GHÉP ĐÔI
+Valid for {} more seconds, and five tries.	Còn hiệu lực {} giây nữa, và năm lần thử.
+No pairing is open.	Chưa mở ghép đôi nào.
+New pairing code	Tạo mã ghép đôi mới
+PAIRED PHONES	ĐIỆN THOẠI ĐÃ GHÉP
+No phone is paired.	Chưa ghép điện thoại nào.
+Remove all phones	Gỡ mọi điện thoại
+OFA listens on this machine only, so a phone cannot reach it. Set bind to this machine's network or Tailscale address in the settings file.	OFA chỉ lắng nghe trên chính máy này nên điện thoại không truy cập được. Hãy đặt bind là địa chỉ mạng hoặc Tailscale của máy trong tệp cài đặt.
+Scan with the phone's camera, or enter the code:	Quét bằng camera điện thoại, hoặc nhập mã:
+Revoke	Thu hồi
+Revoke all phones	Thu hồi mọi điện thoại
+Not connected since OFA started	Chưa kết nối từ khi OFA khởi động
+Connected now	Đang kết nối
+Last seen {} seconds ago	Thấy lần cuối {} giây trước
+Last seen {} minutes ago	Thấy lần cuối {} phút trước
+BACKLOG	TỒN ĐỌNG
+READY	SẴN SÀNG
+BUILDING	ĐANG LÀM
+DONE	XONG
+cards	thẻ
+Board	Bảng
+Skills	Skill
+skills	skill
+Skills are installed for Claude Code when on. Each one adds its description to every agent's context, so turn on only what you use.	Skill bật sẽ được cài cho Claude Code. Mỗi skill thêm mô tả vào ngữ cảnh của mọi agent, nên chỉ bật những gì bạn dùng.
+Turn off all	Tắt tất cả
+Turn on all	Bật tất cả
+Code quality	Chất lượng mã
+Testing	Kiểm thử
+Planning	Lập kế hoạch
+Security	Bảo mật
+Context and tokens	Ngữ cảnh và token
+Onboarding	Làm quen dự án
+Critique	Phản biện
+Agent orchestration	Điều phối agent
+Languages and backend	Ngôn ngữ và backend
+Frontend	Frontend
+Mobile	Di động
+Data and research	Dữ liệu và nghiên cứu
+DevOps and infrastructure	DevOps và hạ tầng
+Design and media	Thiết kế và media
+Marketing and SEO	Marketing và SEO
+Business and operations	Kinh doanh và vận hành
+Finance and web3	Tài chính và web3
+Healthcare	Y tế
+Unread	Chưa đọc
+Mark read	Đánh dấu đã đọc
+Mark unread	Đánh dấu chưa đọc
+Sync companies	Đồng bộ công ty
+Push to Supabase	Đẩy lên Supabase
+Pull from Supabase	Kéo từ Supabase
+Back	Quay lại
+Confirm	Xác nhận
+Cancel	Hủy
+Reading the company files	Đang đọc các file công ty
+Sending	Đang gửi
+Reading from Supabase	Đang đọc từ Supabase
+Writing the company files	Đang ghi các file công ty
+replaces yours	thay file của bạn
+new	mới
+same	giống nhau
+Sent {} company files.	Đã gửi {} file công ty.
+Wrote {} company files.	Đã ghi {} file công ty.
+Send {} company files to {}? Files there with the same name are replaced.	Gửi {} file công ty tới {}? File cùng tên ở đó sẽ bị thay.
+Bring {} company files from {}? {} of yours will be replaced; each is first copied to a .bak file.	Lấy {} file công ty từ {}? {} file của bạn sẽ bị thay; mỗi file được sao lưu sang .bak trước.
+Company files only: no tokens, pairing data or Herdr settings. Set OFA_SUPABASE_URL and OFA_SUPABASE_KEY in your environment; they are never saved.	Chỉ file công ty: không có token, dữ liệu ghép đôi hay cài đặt Herdr. Đặt OFA_SUPABASE_URL và OFA_SUPABASE_KEY trong môi trường; chúng không bao giờ được lưu.

@@ -6,7 +6,7 @@
 use super::{
     Access, Error, HerdrSession, Item, Provider, Result, Run, SourceKey, Store,
     actions::{Action, Site},
-    beads, database_path, github, gitlab,
+    beads, database_path, github, gitlab, linear,
     location::database_path_in,
     naming,
     prompt::{self, Profile},
@@ -67,6 +67,7 @@ pub(super) fn retry_wait(error: &Error, cooldown: Option<Duration>) -> Duration 
         },
         Error::Gitlab(source) if source.needs_user() => HIDDEN_BACKOFF,
         Error::Gitlab(_) => BACKOFF,
+        Error::Linear(source) if source.needs_user() => HIDDEN_BACKOFF,
         _ => return BACKOFF,
     };
     cooldown.map_or(floor, |wait| wait.max(floor))
@@ -88,6 +89,9 @@ pub(crate) struct Request {
     /// The accounts GitHub is read with; each source uses the one that
     /// reads its repository's owner.
     pub(crate) token: Option<Tokens>,
+    /// The company's repository rules that name a Linear team, whose
+    /// issues are listed too for the repository such a rule matches.
+    pub(crate) linear_rules: Vec<crate::company::RepoRule>,
     /// agent-launcher's data directory parent; `None` for the platform's.
     pub(crate) data_root: Option<PathBuf>,
     pub(crate) timing: Timing,
@@ -204,6 +208,7 @@ impl Service {
             uncached: HashMap::new(),
             resume: HashMap::new(),
             gitlab_token: None,
+            linear_key: None,
             cooldown: None,
         };
         std::thread::Builder::new()
@@ -281,6 +286,7 @@ struct Worker {
     /// The GitLab token, once looked up; Refresh looks again, so a new
     /// `glab auth login` is picked up without reopening the view.
     gitlab_token: Option<Option<SecretString>>,
+    linear_key: Option<Option<SecretString>>,
     cooldown: Option<Duration>,
 }
 
@@ -301,6 +307,7 @@ impl Worker {
                 Ok(Command::Refresh(token)) => {
                     self.request.token = token;
                     self.gitlab_token = None;
+                    self.linear_key = None;
                     self.retry.clear();
                     let token = self.request.token.clone();
                     self.sync(token.as_ref());
@@ -440,7 +447,7 @@ impl Worker {
         };
         let store = Store::open(&path)?;
         self.snapshot.access = Some(store.access());
-        self.snapshot.sources = sources(&info)
+        self.snapshot.sources = sources(&info, self.linear_team(&info).as_deref())
             .into_iter()
             .map(|(key, supported)| SourceStatus {
                 key,
@@ -517,7 +524,7 @@ impl Worker {
         {
             self.snapshot.branches = Arc::new(branches);
         }
-        for (key, supported) in sources(&info) {
+        for (key, supported) in sources(&info, self.linear_team(&info).as_deref()) {
             if self.cancelled() {
                 return;
             }
@@ -639,6 +646,23 @@ impl Worker {
                     count,
                 })
             }
+            Provider::Linear => {
+                let found = self.linear_key.get_or_insert_with(linear::key);
+                let cancelled = &self.cancelled;
+                let listing =
+                    linear::sync(key, found.as_ref(), &|| cancelled.load(Ordering::Relaxed))?;
+                let count = listing.items.len();
+                // Linear rows are not part of the shared database.
+                self.uncached.insert(key.clone(), listing.items);
+                Ok(if listing.complete {
+                    SyncState::Synced {
+                        at: Utc::now(),
+                        count,
+                    }
+                } else {
+                    SyncState::Capped { count }
+                })
+            }
             Provider::Gitlab => {
                 let token = self
                     .gitlab_token
@@ -681,6 +705,28 @@ impl Worker {
                 })
             }
         }
+    }
+
+    /// The Linear team the company's rules give `info`'s repository.
+    fn linear_team(&self, info: &RepoInfo) -> Option<String> {
+        if self.request.linear_rules.is_empty() {
+            return None;
+        }
+        let company = crate::company::Company {
+            repos: self.request.linear_rules.clone(),
+            ..Default::default()
+        };
+        let home = crate::config::home().ok();
+        company
+            .repo_rule(
+                &crate::company::RepoRef {
+                    path: Some(std::path::Path::new(&info.main_root)),
+                    remote: info.remote.as_ref().map(|remote| remote.url.as_str()),
+                },
+                home.as_deref(),
+            )?
+            .linear_team
+            .clone()
     }
 
     fn set_state(&mut self, key: &SourceKey, state: SyncState) {
@@ -726,17 +772,25 @@ fn installed(host: Option<&Host>, cancelled: &AtomicBool) -> Result<Vec<AgentKin
 }
 
 /// The sources a repository has, and whether this build can read each.
-pub(super) fn sources(info: &RepoInfo) -> Vec<(SourceKey, bool)> {
+pub(super) fn sources(info: &RepoInfo, linear_team: Option<&str>) -> Vec<(SourceKey, bool)> {
     let remote = info.remote.as_ref().map(|remote| {
         let supported = match remote.source.provider {
             Provider::Github => remote.source.host == "github.com",
             Provider::Gitlab => true,
-            Provider::Beads => false,
+            Provider::Beads | Provider::Linear => false,
         };
         (remote.source.clone(), supported)
     });
     remote
         .into_iter()
         .chain(info.beads_source().map(|key| (key, true)))
+        .chain(linear_team.map(|team| {
+            let key = SourceKey {
+                provider: Provider::Linear,
+                host: "linear.app".to_owned(),
+                repository: team.to_owned(),
+            };
+            (key, true)
+        }))
         .collect()
 }

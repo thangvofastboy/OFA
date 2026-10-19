@@ -202,7 +202,9 @@ impl GateLoop {
                         self.phase = Phase::CheckingSetup;
                         vec![Command::CheckSetup]
                     }
-                    GateKind::Review => self.ask(self.kind.intent(), Next::Run, &mut decide),
+                    GateKind::Checks | GateKind::Review => {
+                        self.ask(self.kind.intent(), Next::Run, &mut decide)
+                    }
                 }
             }
             (Phase::CheckingSetup, Event::SetupChecked(true)) => {

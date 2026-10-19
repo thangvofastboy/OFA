@@ -232,3 +232,10 @@ Remove without running	Gỡ mà không chạy
 Trusting the file also trusts its other scripts:	Tin cậy tệp này cũng là tin cậy các script khác trong đó:
 Scripts run with sh on {}, the daemon's host. Trust is remembered for {} there until the file changes.	Script chạy bằng sh trên {}, máy chủ của daemon. Sự tin cậy được ghi nhớ cho {} ở đó cho tới khi tệp thay đổi.
 Trust and run	Tin cậy và chạy
+Run the repository's checks	Chạy lệnh kiểm tra của kho
+Repository checks	Kiểm tra của kho
+Check command	Lệnh kiểm tra
+Run by the shell in the run's worktree, for example cargo fmt --check && cargo test. Exit 0 passes; any other code sends its output to the agent as a fix task.	Shell chạy trong worktree của run, ví dụ cargo fmt --check && cargo test. Thoát 0 là đạt; mã khác gửi đầu ra cho agent như một task sửa lỗi.
+When a run's agent finishes, its work must pass these gates. A failed gate sends the agent a fix task and runs again, up to the round limit. The checks are your own command; the other tools are external commands on this machine: npx e2e and ocr.	Khi agent của một run xong, việc của nó phải qua các cổng này. Cổng trượt sẽ gửi cho agent một task sửa lỗi rồi chạy lại, tối đa theo số vòng. Cổng checks là lệnh của bạn; các công cụ khác là lệnh ngoài trên máy này: npx e2e và ocr.
+Hand off to review	Chuyển sang review
+{} finished run {}; {} takes over to review {}.	{} đã xong run {}; {} nhận review nhánh {}.

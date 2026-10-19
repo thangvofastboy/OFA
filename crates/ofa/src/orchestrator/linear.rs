@@ -1,0 +1,311 @@
+//! A Linear team's open issues, read through Linear's GraphQL API.
+//!
+//! The key comes from `LINEAR_API_KEY` alone and goes to api.linear.app alone,
+//! over HTTPS. The listing is never written to the database agent-launcher
+//! shares, which has no Linear rows: it is kept in memory and read again on
+//! each sync. `native_id` and `identifier` are Linear's, such as `ENG-12`.
+
+use super::{Item, ItemKey, SourceKey};
+use chrono::{DateTime, Utc};
+use secrecy::{ExposeSecret, SecretString};
+use serde::Deserialize;
+use std::{io::Read, time::Duration};
+use zeroize::Zeroizing;
+
+const ENDPOINT: &str = "https://api.linear.app/graphql";
+pub(super) const MAX_OPEN: usize = 2_000;
+const TIMEOUT: Duration = Duration::from_secs(30);
+const LIMIT: u64 = 4 * 1024 * 1024;
+const KEY_VARIABLE: &str = "LINEAR_API_KEY";
+const QUERY: &str = "query($team: String!, $after: String) { \
+    issues(first: 100, after: $after, orderBy: createdAt, filter: { \
+    team: { key: { eq: $team } }, state: { type: { nin: [\"completed\", \"canceled\"] } } }) { \
+    pageInfo { hasNextPage endCursor } \
+    nodes { identifier title description url priority createdAt updatedAt \
+    state { type } labels { nodes { name } } creator { name } parent { identifier } \
+    inverseRelations(first: 20) { nodes { type issue { identifier } } } } } }";
+
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    #[error("Linear refused the key; replace LINEAR_API_KEY")]
+    Authentication,
+    #[error("Linear answered with an error: {0}")]
+    Graphql(String),
+    #[error("Linear's answer is not the expected JSON: {0}")]
+    Json(#[source] serde_json::Error),
+    #[error("Linear is read only with a key: set LINEAR_API_KEY")]
+    MissingKey,
+    #[error("Linear could not be reached: {0}")]
+    Network(#[source] Box<ureq::Error>),
+    #[error("Linear's rate limit was reached; it is read again later")]
+    RateLimit,
+    #[error("Linear's answer could not be read: {0}")]
+    Read(#[source] std::io::Error),
+    #[error("Linear's answer exceeded the size limit")]
+    Size,
+    #[error("Linear request failed (HTTP {0})")]
+    Status(u16),
+    #[error("LINEAR_API_KEY is not one an HTTP header can carry")]
+    Token,
+}
+
+impl Error {
+    /// A failure only the user can fix.
+    pub(crate) fn needs_user(&self) -> bool {
+        matches!(self, Self::Authentication | Self::MissingKey | Self::Token)
+    }
+}
+
+pub(crate) struct Listing {
+    pub(crate) items: Vec<Item>,
+    pub(crate) complete: bool,
+}
+
+/// The key, when set and shaped like one. Blocks the first time on Unix.
+pub(crate) fn key() -> Option<SecretString> {
+    valid(
+        crate::login_env::var(KEY_VARIABLE)?
+            .into_string()
+            .ok()?
+            .trim(),
+    )
+}
+
+/// A key is a short run of visible ASCII; anything else would corrupt the
+/// header or is not a key at all.
+pub(super) fn valid(value: &str) -> Option<SecretString> {
+    (!value.is_empty() && value.len() <= 256 && value.bytes().all(|b| b.is_ascii_graphic()))
+        .then(|| value.into())
+}
+
+/// Lists `source`'s team's open issues as `key`.
+pub(crate) fn sync(
+    source: &SourceKey,
+    key: Option<&SecretString>,
+    cancelled: &impl Fn() -> bool,
+) -> super::Result<Listing> {
+    let key = key.ok_or(Error::MissingKey)?;
+    let agent: ureq::Agent = ureq::Agent::config_builder()
+        .timeout_global(Some(TIMEOUT))
+        .max_redirects(0)
+        .http_status_as_error(false)
+        .build()
+        .into();
+    let mut fetch = |after: Option<String>| {
+        if cancelled() {
+            return Err(super::Error::Cancelled);
+        }
+        Ok(fetch_page(&agent, key, &source.repository, after)?)
+    };
+    full(source, &mut fetch)
+}
+
+/// Reads pages by cursor until Linear has no more, or [`MAX_OPEN`] issues.
+pub(super) fn full(
+    source: &SourceKey,
+    fetch: &mut impl FnMut(Option<String>) -> super::Result<Issues>,
+) -> super::Result<Listing> {
+    let mut items = Vec::new();
+    let mut after = None;
+    let mut complete = true;
+    loop {
+        let page = fetch(after)?;
+        items.extend(page.nodes.into_iter().map(|node| node.into_item(source)));
+        match page.page_info {
+            PageInfo {
+                has_next_page: true,
+                end_cursor: Some(cursor),
+            } => after = Some(cursor),
+            _ => break,
+        }
+        if items.len() >= MAX_OPEN {
+            complete = false;
+            break;
+        }
+    }
+    Ok(Listing { items, complete })
+}
+
+fn fetch_page(
+    agent: &ureq::Agent,
+    key: &SecretString,
+    team: &str,
+    after: Option<String>,
+) -> Result<Issues, Error> {
+    let body = serde_json::json!({
+        "query": QUERY,
+        "variables": { "team": team, "after": after },
+    });
+    let mut reply = agent
+        .post(ENDPOINT)
+        .header("User-Agent", "Herdr-GPUI")
+        .header("Authorization", authorization(key)?)
+        .content_type("application/json")
+        .send(body.to_string().into_bytes())
+        .map_err(|error| Error::Network(Box::new(error)))?;
+    let status = reply.status().as_u16();
+    let mut bytes = Vec::new();
+    reply
+        .body_mut()
+        .as_reader()
+        .take(LIMIT + 1)
+        .read_to_end(&mut bytes)
+        .map_err(Error::Read)?;
+    if bytes.len() as u64 > LIMIT {
+        return Err(Error::Size);
+    }
+    match status {
+        401 | 403 => Err(Error::Authentication),
+        429 => Err(Error::RateLimit),
+        _ => parse(&bytes, status),
+    }
+}
+
+/// An OAuth token needs `Bearer`; a personal key is sent as it is.
+pub(super) fn authorization(key: &SecretString) -> Result<ureq::http::HeaderValue, Error> {
+    let secret = key.expose_secret();
+    let text = Zeroizing::new(if secret.starts_with("lin_oauth_") {
+        format!("Bearer {secret}")
+    } else {
+        secret.to_owned()
+    });
+    let mut header = ureq::http::HeaderValue::from_str(&text).map_err(|_| Error::Token)?;
+    header.set_sensitive(true);
+    Ok(header)
+}
+
+/// The issues page in `bytes`, or why Linear gave none.
+pub(super) fn parse(bytes: &[u8], status: u16) -> Result<Issues, Error> {
+    let reply: Reply = serde_json::from_slice(bytes).map_err(|error| match status {
+        200 => Error::Json(error),
+        status => Error::Status(status),
+    })?;
+    if let Some(error) = reply.errors.and_then(|errors| errors.into_iter().next()) {
+        return Err(Error::Graphql(error.message.chars().take(200).collect()));
+    }
+    reply
+        .data
+        .map(|data| data.issues)
+        .ok_or(Error::Status(status))
+}
+
+#[derive(Deserialize)]
+struct Reply {
+    data: Option<Data>,
+    errors: Option<Vec<Failure>>,
+}
+
+#[derive(Deserialize)]
+struct Failure {
+    message: String,
+}
+
+#[derive(Deserialize)]
+struct Data {
+    issues: Issues,
+}
+
+#[derive(Deserialize)]
+pub(super) struct Issues {
+    #[serde(rename = "pageInfo")]
+    page_info: PageInfo,
+    nodes: Vec<Node>,
+}
+
+#[derive(Deserialize)]
+struct PageInfo {
+    #[serde(rename = "hasNextPage")]
+    has_next_page: bool,
+    #[serde(rename = "endCursor")]
+    end_cursor: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct Nodes<T> {
+    nodes: Vec<T>,
+}
+
+#[derive(Deserialize)]
+struct Named {
+    name: String,
+}
+
+#[derive(Deserialize)]
+struct Identified {
+    identifier: String,
+}
+
+#[derive(Deserialize)]
+struct State {
+    #[serde(rename = "type")]
+    kind: String,
+}
+
+#[derive(Deserialize)]
+struct Relation {
+    #[serde(rename = "type")]
+    kind: String,
+    issue: Identified,
+}
+
+#[derive(Deserialize)]
+struct Node {
+    identifier: String,
+    title: String,
+    description: Option<String>,
+    url: String,
+    priority: Option<u8>,
+    #[serde(rename = "createdAt")]
+    created_at: DateTime<Utc>,
+    #[serde(rename = "updatedAt")]
+    updated_at: DateTime<Utc>,
+    state: State,
+    labels: Nodes<Named>,
+    creator: Option<Named>,
+    parent: Option<Identified>,
+    #[serde(rename = "inverseRelations")]
+    inverse_relations: Nodes<Relation>,
+}
+
+impl Node {
+    fn into_item(self, source: &SourceKey) -> Item {
+        Item {
+            key: ItemKey {
+                source: source.clone(),
+                native_id: self.identifier.clone(),
+            },
+            identifier: self.identifier,
+            title: self.title,
+            description: self.description.filter(|body| !body.is_empty()),
+            // The list reads `open`, `in_progress` and `closed`.
+            state: match self.state.kind.as_str() {
+                "started" => "in_progress",
+                "completed" | "canceled" => "closed",
+                _ => "open",
+            }
+            .to_owned(),
+            url: Some(self.url),
+            author: self.creator.map(|person| person.name),
+            labels: self
+                .labels
+                .nodes
+                .into_iter()
+                .map(|label| label.name)
+                .collect(),
+            parent_id: self.parent.map(|parent| parent.identifier),
+            blocked_by: self
+                .inverse_relations
+                .nodes
+                .into_iter()
+                .filter(|relation| relation.kind == "blocks")
+                .map(|relation| relation.issue.identifier)
+                .collect(),
+            // Linear's 1 is urgent and 0 none; the list's P0 is most urgent.
+            priority: self.priority.filter(|p| *p > 0).map(|p| i64::from(p) - 1),
+            created_at: Some(self.created_at),
+            updated_at: Some(self.updated_at),
+            pull_request: None,
+            activity: None,
+        }
+    }
+}

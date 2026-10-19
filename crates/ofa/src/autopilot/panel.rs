@@ -121,10 +121,18 @@ impl Panel {
             .filter(|id| self.selected.contains(id))
             .collect();
         let status = if mode.proposes() {
-            trf(
-                "Supervised · {} waiting · {} repositories synced",
-                &[&waiting.len(), &autopilot.map_or(0, Autopilot::synced)],
-            )
+            let synced = autopilot.map_or(0, Autopilot::synced);
+            if mode.acts() {
+                trf(
+                    "Auto · {} waiting · {} repositories synced",
+                    &[&waiting.len(), &synced],
+                )
+            } else {
+                trf(
+                    "Supervised · {} waiting · {} repositories synced",
+                    &[&waiting.len(), &synced],
+                )
+            }
         } else {
             tr("Off").to_owned()
         };

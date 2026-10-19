@@ -8,7 +8,7 @@ use crate::{
     company::{Company, Member, RepoRef},
     i18n::trf,
     ledger::{ProposalStatus, ReviewState},
-    orchestrator::Item,
+    orchestrator::{Item, Provider},
 };
 use chrono::{DateTime, Local, Utc};
 use std::{collections::HashSet, path::Path, sync::Arc};
@@ -22,6 +22,8 @@ pub(crate) struct AutopilotInput<'a> {
     pub(crate) repos: &'a [RepoFacts],
     /// The company is at or past its hard budget: no new work is proposed.
     pub(crate) over_budget: bool,
+    /// Members who spent their role's cap, who are given no new work.
+    pub(crate) capped: &'a HashSet<String>,
     pub(crate) routines_due: &'a [DueRoutine],
     /// Keys of proposals the user decided lately, left alone a while.
     pub(crate) snoozed: &'a HashSet<String>,
@@ -43,6 +45,8 @@ pub(crate) struct RunFacts {
     pub(crate) id: String,
     pub(crate) item_key: String,
     pub(crate) branch: Option<String>,
+    /// The company member the run works as, from the ledger.
+    pub(crate) member: Option<String>,
     /// Dispatched by OFA, so its gates and review are the app's.
     pub(crate) owned: bool,
     /// Its agent is working.
@@ -104,11 +108,49 @@ pub(crate) fn plan(input: &AutopilotInput<'_>) -> Vec<Proposal> {
         .agents
         .iter()
         .filter(|member| {
-            company
-                .role(&member.role)
-                .is_some_and(|role| role.permissions.dispatch)
+            !input.capped.contains(&member.id)
+                && company
+                    .role(&member.role)
+                    .is_some_and(|role| role.permissions.dispatch)
         })
         .collect();
+    for (repo, run, to) in handoffs(company, &allowed)
+        .into_iter()
+        .filter(|(_, _, to)| !input.capped.contains(&to.id))
+    {
+        if proposals.iter().filter(|p| p.dispatches()).count() >= free {
+            break;
+        }
+        let (Some(branch), Some(found)) = (
+            run.branch.clone(),
+            repo.items
+                .iter()
+                .find(|item| item.key.canonical() == run.item_key),
+        ) else {
+            continue;
+        };
+        let reason = trf(
+            "{} finished run {}; {} takes over to review {}.",
+            &[
+                &run.member.as_deref().unwrap_or("?"),
+                &run.id.chars().take(8).collect::<String>(),
+                &to.name,
+                &branch,
+            ],
+        );
+        let step = Step::Handoff {
+            repo: repo.path.clone(),
+            run: run.id.clone(),
+            item: run.item_key.clone(),
+            branch,
+            member: to.id.clone(),
+        };
+        push(
+            &mut proposals,
+            input,
+            Proposal::new(step, reason, Some(issue(found))),
+        );
+    }
     let mut turn = 0;
     for (repo, item) in ready_items(company, &allowed) {
         if proposals.iter().filter(|p| p.dispatches()).count() >= free {
@@ -256,6 +298,43 @@ fn next_step(company: &Company, repo: &RepoFacts, run: &RunFacts) -> Option<Prop
     }
 }
 
+/// Finished runs of OFA's whose member has a handoff edge, with the member
+/// that takes over: once the gates passed or none is on, and unless that
+/// member already has a run on the same item.
+fn handoffs<'a>(
+    company: &'a Company,
+    repos: &[&'a RepoFacts],
+) -> Vec<(&'a RepoFacts, &'a RunFacts, &'a Member)> {
+    let mut found = Vec::new();
+    for repo in repos {
+        for run in &repo.runs {
+            let Some(from) = run.member.as_deref().filter(|_| {
+                run.owned
+                    && run.finished
+                    && !run.live
+                    && run.review == Some(ReviewState::Running)
+                    && (!repo.gates || run.gates == GateProgress::Passed)
+            }) else {
+                continue;
+            };
+            for edge in company.handoffs.iter().filter(|edge| edge.from == from) {
+                let taken = repo.runs.iter().any(|other| {
+                    other.item_key == run.item_key && other.member.as_deref() == Some(&edge.to)
+                });
+                let reviewer = company.member(&edge.to).filter(|member| {
+                    company
+                        .role(&member.role)
+                        .is_some_and(|role| role.permissions.dispatch)
+                });
+                if let (false, Some(reviewer)) = (taken, reviewer) {
+                    found.push((*repo, run, reviewer));
+                }
+            }
+        }
+    }
+    found
+}
+
 /// Ready issues of the allowed repositories, most urgent first: open,
 /// unblocked, labelled ready, and with no run recorded for them.
 fn ready_items<'a>(company: &Company, repos: &[&'a RepoFacts]) -> Vec<(&'a RepoFacts, &'a Item)> {
@@ -264,6 +343,7 @@ fn ready_items<'a>(company: &Company, repos: &[&'a RepoFacts]) -> Vec<(&'a RepoF
         .flat_map(|repo| repo.items.iter().map(move |item| (*repo, item)))
         .filter(|(repo, item)| {
             open(item)
+                && item.key.source.provider != Provider::Linear
                 && item.pull_request.is_none()
                 && item.blocked_by.is_empty()
                 && ready_label(company, item).is_some()

@@ -7,7 +7,8 @@
 //! outward action on its own: only the user's approval in the queue panel
 //! does, as the user, through `policy`.
 //!
-//! - `mode`: off or supervised, kept per company in the ledger.
+//! - `auto`: carrying out `auto`-level proposals unasked.
+//! - `mode`: off, supervised, or auto, kept per company in the ledger.
 //! - `plan`: the pure planner and the queue's de-duplication.
 //! - `proposal`: what a proposal holds.
 //! - `state`: the app global, modes, the queue as last read, emergency stop.
@@ -16,14 +17,17 @@
 //! - `decide`, `execute`, `merge`: approving and carrying out.
 //! - `panel`, `chip`: the queue window and the status bar chip.
 //!
-//! A fully automatic mode is not implemented.
+//! In `auto` mode `auto` carries out, as the user through `policy`, each
+//! proposal whose actions the company's matrix sets to `auto`.
 
+mod auto;
 mod chip;
 mod decide;
 mod execute;
 mod merge;
 mod mode;
 mod panel;
+mod phone;
 mod plan;
 mod proposal;
 mod runner;
@@ -36,6 +40,7 @@ mod tests;
 
 pub(crate) use mode::AutopilotMode;
 pub(crate) use panel::open as open_panel;
+pub(crate) use phone::{agents, decide_waiting, overview, queue, stop};
 pub(crate) use proposal::Proposal;
 pub(crate) use runner::install;
 #[cfg(test)]

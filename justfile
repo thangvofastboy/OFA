@@ -119,6 +119,10 @@ install:
 icons-linux:
     python3 scripts/generate-linux-icons.py
 
+# Regenerate the PNG, .icns and .ico exports on any platform (requires Pillow).
+icons-raster:
+    python3 scripts/generate-raster-icons.py
+
 # Regenerate all checked-in artwork on macOS (requires brew install librsvg).
 icons: icons-linux
     swift scripts/generate-icons.swift
@@ -150,6 +154,21 @@ bundle profile="release" features="":
     # notification authorization fails without a prompt. Ad-hoc sign the
     # assembled bundle so its identity is io.github.thangvofastboy.ofa.dev.
     codesign --force --sign - "$app"
+
+# Build an AppImage from the release executable (Linux; needs desktop-file-utils).
+appimage version target="x86_64-unknown-linux-gnu": build-release
+    #!/usr/bin/env bash
+    set -euo pipefail
+    mkdir -p dist
+    tools=target/appimage-tools
+    test -x "$tools/appimagetool" || bash scripts/release/install-appimagetool.sh "$tools"
+    python3 scripts/release/generate-notices.py target/release/THIRD-PARTY-NOTICES.txt
+    bash scripts/release/package-linux.sh "{{version}}" "{{target}}" target/release/ofa dist target/release/THIRD-PARTY-NOTICES.txt
+    python3 scripts/release/package-appimage.py "{{version}}" "{{target}}" "dist/Herdr-{{version}}-{{target}}.tar.gz" dist --tools "$tools"
+
+# Build the Windows installer from a release executable (needs NSIS on PATH).
+windows-installer version target="x86_64-pc-windows-msvc" binary="target/release/ofa.exe" notices="target/release/THIRD-PARTY-NOTICES.txt":
+    python3 scripts/release/package-windows-installer.py "{{version}}" "{{target}}" "{{binary}}" dist "{{notices}}"
 
 # Link the actual optimized application and exercise its CLI without a desktop.
 test-build: build-release

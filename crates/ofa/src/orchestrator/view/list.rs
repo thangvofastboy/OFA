@@ -47,6 +47,8 @@ impl OrchestratorView {
                 ],
             ),
             Tab::Runs => (self.run_lines.len(), &[]),
+            Tab::Board => return self.render_board(cx),
+            Tab::Skills => return self.render_skills(cx),
         };
         let list = if count == 0 {
             self.render_empty(cx).into_any_element()
@@ -73,12 +75,14 @@ impl OrchestratorView {
             .into_any_element()
     }
 
-    fn render_empty(&self, cx: &mut Context<Self>) -> impl IntoElement {
+    pub(super) fn render_empty(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let look = &self.look;
         let what = match self.tab {
             Tab::Issues => tr("open issues"),
             Tab::PullRequests => tr("pull requests"),
             Tab::Runs => tr("runs"),
+            Tab::Board => tr("cards"),
+            Tab::Skills => tr("skills"),
         };
         let loading = self.snapshot.error.is_none()
             && (self.snapshot.repo.is_none()
@@ -121,6 +125,8 @@ impl OrchestratorView {
             Tab::Issues => self.render_issue_row(index, cx),
             Tab::PullRequests => self.render_pull_request_row(index, cx),
             Tab::Runs => self.render_run_line(index, cx),
+            // The board draws its own cards, never as list rows.
+            Tab::Board | Tab::Skills => div().into_any_element(),
         }
     }
 
@@ -218,6 +224,9 @@ impl OrchestratorView {
                 .gap_2()
                 .pl(px(f32::from(row.depth) * 18.))
                 .child(div().flex_none().w(px(10.)).children(expander))
+                .when(self.unread(item), |el| {
+                    el.child(look.dot(theme.primary(), 6.))
+                })
                 .child(
                     look.mono(item.identifier.clone())
                         .flex_none()
@@ -226,7 +235,13 @@ impl OrchestratorView {
                 .when_some(item.priority, |el, priority| {
                     el.child(look.badge(format!("P{priority}"), look.priority_hue(priority)))
                 })
-                .child(div().min_w_0().truncate().child(item.title.clone()))
+                .child(
+                    div()
+                        .min_w_0()
+                        .truncate()
+                        .when(self.unread(item), |el| el.font_weight(FontWeight::SEMIBOLD))
+                        .child(item.title.clone()),
+                )
                 .children(
                     item.labels
                         .iter()
@@ -308,7 +323,12 @@ impl OrchestratorView {
                 .min_w_0()
                 .flex()
                 .flex_col()
-                .child(div().truncate().child(item.title.clone()))
+                .child(
+                    div()
+                        .truncate()
+                        .when(self.unread(item), |el| el.font_weight(FontWeight::SEMIBOLD))
+                        .child(item.title.clone()),
+                )
                 .child(
                     div()
                         .flex()
@@ -537,6 +557,7 @@ pub(super) fn source_mark(look: &Look, provider: Provider) -> AnyElement {
             .into_any_element(),
         Provider::Beads => look.badge("bd", MAGENTA).into_any_element(),
         Provider::Gitlab => look.badge("gl", RED).into_any_element(),
+        Provider::Linear => look.badge("ln", BLUE).into_any_element(),
     }
 }
 

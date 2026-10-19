@@ -1,5 +1,5 @@
-//! Changing a `[gates]` table, the company's or a repository's. The two
-//! gates' settings live in `[gates.e2e]` and `[gates.code_review]`; a gate
+//! Changing a `[gates]` table, the company's or a repository's. The
+//! gates' settings live in `[gates.checks]`, `[gates.e2e]` and `[gates.code_review]`; a gate
 //! written as a bare switch becomes a table with `enabled` once a setting
 //! joins it.
 use super::{Misfit, child_table, repo_table};
@@ -10,6 +10,8 @@ use toml_edit::{Item, Table, TableLike, value};
 pub(crate) enum GateField {
     // keep-sorted start
     AppUrl,
+    Checks,
+    ChecksCommand,
     CodeReview,
     E2e,
     E2eEnv,
@@ -28,6 +30,8 @@ impl GateField {
     fn place(self) -> (Option<&'static str>, &'static str) {
         match self {
             Self::AppUrl => (Some("e2e"), "app_url"),
+            Self::Checks => (Some("checks"), "enabled"),
+            Self::ChecksCommand => (Some("checks"), "command"),
             Self::CodeReview => (Some("code_review"), "enabled"),
             Self::E2e => (Some("e2e"), "enabled"),
             Self::E2eEnv => (Some("e2e"), "env"),
@@ -65,7 +69,9 @@ pub(super) fn apply(
         return Ok(());
     };
     let item = match field {
-        GateField::CodeReview | GateField::E2e => value(text.parse::<bool>().map_err(|_| Misfit)?),
+        GateField::Checks | GateField::CodeReview | GateField::E2e => {
+            value(text.parse::<bool>().map_err(|_| Misfit)?)
+        }
         GateField::MaxRounds => value(text.parse::<i64>().map_err(|_| Misfit)?),
         GateField::E2eEnv | GateField::ReviewEnv => {
             let names: toml_edit::Array = text

@@ -101,6 +101,13 @@ fn indented(text: &str, by: &str) -> String {
 fn item(kind: GateKind, finding: &Finding) -> String {
     let mut text = String::new();
     match kind {
+        GateKind::Checks => {
+            let _ = writeln!(text, "- Command: {}", one_line(&finding.title, 512));
+            let output = clean(&finding.detail, MAX_ITEM / 2);
+            if !output.trim().is_empty() {
+                let _ = writeln!(text, "  Output:\n{}", indented(output.trim_end(), "    "));
+            }
+        }
         GateKind::E2e => {
             let _ = writeln!(text, "- Test: {}", one_line(&finding.title, 512));
             let error = clean(&finding.detail, MAX_ITEM / 2);
@@ -151,7 +158,7 @@ pub(crate) fn render(kind: GateKind, findings: &[Finding]) -> String {
     let mut groups: BTreeMap<Option<String>, Vec<&Finding>> = BTreeMap::new();
     for finding in findings {
         let file = match kind {
-            GateKind::E2e => None,
+            GateKind::Checks | GateKind::E2e => None,
             GateKind::Review => finding.file.as_deref().map(|file| one_line(file, 512)),
         };
         groups.entry(file).or_default().push(finding);
@@ -188,6 +195,7 @@ pub(crate) fn render(kind: GateKind, findings: &[Finding]) -> String {
 /// The fix task for `findings` of `kind` in round `round` of `rounds`.
 pub(crate) fn fix_prompt(kind: GateKind, round: u32, rounds: u32, findings: &[Finding]) -> String {
     let (gate, source) = match kind {
+        GateKind::Checks => ("checks", "the repository's own check command"),
         GateKind::E2e => ("end-to-end tests", "an automated end-to-end test run"),
         GateKind::Review => ("code review", "an automated code review"),
     };
@@ -195,6 +203,9 @@ pub(crate) fn fix_prompt(kind: GateKind, round: u32, rounds: u32, findings: &[Fi
         "The {gate} quality gate failed on your work (round {round} of {rounds}). Fix the code so it passes, then commit.\n"
     );
     match kind {
+        GateKind::Checks => prompt.push_str(
+            "Fix the code so the command passes. Do not edit the command, skip or delete a test, or weaken a check to make it pass.\n",
+        ),
         GateKind::E2e => prompt.push_str(
             "Do not edit, add, rename, or delete any *.e2e.ts file: the tests stay fixed after the first round, so change the application code, not the tests.\n",
         ),

@@ -39,7 +39,14 @@ pub(super) fn execute(
             item,
             member,
             persona,
-        } => dispatch(company, repo, item, member, persona.as_deref(), cx),
+        } => dispatch(company, repo, item, member, persona.as_deref(), None, cx),
+        Step::Handoff {
+            repo,
+            item,
+            branch,
+            member,
+            ..
+        } => dispatch(company, repo, item, member, None, Some(branch), cx),
         Step::MarkReady { repo, run } => mark_ready(company, repo, run, cx),
         Step::RunGates { run, .. } => run_gates(run, cx),
         Step::Merge {
@@ -80,6 +87,17 @@ pub(super) fn context(
     subject: Option<Subject>,
     cx: &App,
 ) -> policy::Context {
+    for_member(company, snapshot, subject, None, cx)
+}
+
+/// [`context`] for work done as `member`, whose role's spend cap applies.
+pub(super) fn for_member(
+    company: &Arc<Company>,
+    snapshot: &Snapshot,
+    subject: Option<Subject>,
+    member: Option<&str>,
+    cx: &App,
+) -> policy::Context {
     let info = snapshot.repo.as_ref();
     policy::Context {
         home: crate::config::home().ok(),
@@ -87,6 +105,8 @@ pub(super) fn context(
         repo_remote: info
             .and_then(|info| info.remote.as_ref())
             .map(|remote| remote.url.clone()),
+        member_spend: member.and_then(|member| company::member_spend(company, member, cx)),
+        on_behalf_of: member.map(str::to_owned),
         spend: company::spend(company, cx),
         company: company.clone(),
         subject,
@@ -111,6 +131,7 @@ fn dispatch(
     item: &str,
     member: &str,
     persona: Option<&str>,
+    handoff: Option<&str>,
     cx: &mut App,
 ) -> Result<Outcome, Error> {
     let snapshot = synced(repo, cx)?;
@@ -145,7 +166,7 @@ fn dispatch(
         .and_then(crate::personas::find)
         .map(|found| found.id)
         .or(who.persona);
-    let request = dispatch_request(
+    let mut request = dispatch_request(
         &snapshot,
         found,
         Assignment {
@@ -158,11 +179,21 @@ fn dispatch(
             home: home.as_deref(),
         },
     );
+    if let Some(branch) = handoff {
+        request.prompt = crate::orchestrator::compose_handoff(
+            found,
+            branch,
+            persona.and_then(crate::personas::find),
+        );
+        request.branch = crate::orchestrator::review_branch(found);
+        request.base = Some(branch.to_owned());
+    }
     let subject = snapshot.repo.as_ref().map(|info| Subject::Run {
         repo: info.repository.id(),
         run: item.to_owned(),
     });
-    let grant = grant(&context(company, &snapshot, subject, cx), Intent::Dispatch)?;
+    let context = for_member(company, &snapshot, subject, Some(member), cx);
+    let grant = grant(&context, Intent::Dispatch)?;
     let taken = cx
         .try_global::<Autopilot>()
         .and_then(|autopilot| autopilot.workers.service(repo))

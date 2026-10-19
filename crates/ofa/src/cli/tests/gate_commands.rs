@@ -55,7 +55,7 @@ fn gate_refuses_what_it_cannot_take() {
     ));
     assert!(matches!(
         parse(&["gate", "run", "lint", "--run", "r1"]),
-        Err(CliError::InvalidValue("e2e|review"))
+        Err(CliError::InvalidValue("checks|e2e|review"))
     ));
     assert!(matches!(
         parse(&["gate", "run", "e2e"]),

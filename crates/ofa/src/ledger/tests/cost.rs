@@ -166,3 +166,117 @@ fn reading_costs_from_a_missing_ledger_is_zero_and_creates_nothing() {
     assert_eq!(totals, CostTotals::default());
     assert!(!path.exists());
 }
+
+#[test]
+fn company_run_costs_sum_each_run_of_the_company_most_expensive_first() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut store = Store::open(&dir.path().join("ledger.sqlite3")).unwrap();
+    let meta = |company: &str| RunMeta {
+        company: Some(company.into()),
+        ..RunMeta::default()
+    };
+    store.save_meta(repo(), "r1", &meta("shop")).unwrap();
+    store.save_meta(repo(), "r2", &meta("shop")).unwrap();
+    store.save_meta(repo(), "r3", &meta("other")).unwrap();
+    store
+        .record_scan(
+            &[
+                sample("a", Some("r1"), "m", 1, 100),
+                sample("b", Some("r1"), "m", 1, 50),
+                sample("c", Some("r2"), "m", 1, 400),
+                sample("d", Some("r3"), "m", 1, 900),
+                sample("e", None, "m", 1, 700),
+            ],
+            &[],
+        )
+        .unwrap();
+    assert_eq!(
+        store.company_run_costs("shop", 10).unwrap(),
+        vec![
+            (repo(), "r2".to_owned(), 400),
+            (repo(), "r1".to_owned(), 150)
+        ]
+    );
+    assert_eq!(store.company_run_costs("shop", 1).unwrap().len(), 1);
+    assert!(store.company_run_costs("none", 10).unwrap().is_empty());
+}
+
+#[test]
+fn company_member_costs_sum_each_member_in_the_period() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut store = Store::open(&dir.path().join("ledger.sqlite3")).unwrap();
+    let meta = |company: &str, member: Option<&str>| RunMeta {
+        company: Some(company.into()),
+        member_id: member.map(str::to_owned),
+        ..RunMeta::default()
+    };
+    store
+        .save_meta(repo(), "r1", &meta("shop", Some("ada")))
+        .unwrap();
+    store
+        .save_meta(repo(), "r2", &meta("shop", Some("ada")))
+        .unwrap();
+    store
+        .save_meta(repo(), "r3", &meta("shop", Some("bob")))
+        .unwrap();
+    store.save_meta(repo(), "r4", &meta("shop", None)).unwrap();
+    store
+        .save_meta(repo(), "r5", &meta("other", Some("ada")))
+        .unwrap();
+    store
+        .record_scan(
+            &[
+                sample("a", Some("r1"), "m", 10, 100),
+                sample("b", Some("r2"), "m", 20, 50),
+                sample("c", Some("r3"), "m", 20, 400),
+                sample("d", Some("r4"), "m", 20, 700),
+                sample("e", Some("r5"), "m", 20, 900),
+            ],
+            &[],
+        )
+        .unwrap();
+    let since = chrono::Utc::now() - chrono::Duration::days(1);
+    let mut found = store.company_member_costs("shop", since).unwrap();
+    found.sort();
+    assert_eq!(
+        found,
+        vec![("ada".to_owned(), 150), ("bob".to_owned(), 400)]
+    );
+    assert!(
+        store
+            .company_member_costs("none", since)
+            .unwrap()
+            .is_empty()
+    );
+    let later = chrono::Utc::now() + chrono::Duration::days(1);
+    assert!(
+        store
+            .company_member_costs("shop", later)
+            .unwrap()
+            .is_empty()
+    );
+}
+
+#[test]
+fn company_spend_queries_use_the_company_index() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(&dir.path().join("ledger.sqlite3")).unwrap();
+    for sql in [
+        "SELECT 1 FROM cost_samples c JOIN run_meta m ON m.repo_uuid = c.repo_uuid AND m.run_id = c.run_id WHERE m.company = 'x' AND c.at >= 0",
+        "SELECT m.member_id FROM run_meta m WHERE m.company = 'x' AND m.member_id IS NOT NULL",
+    ] {
+        let plan: Vec<String> = store
+            .connection
+            .prepare(&format!("EXPLAIN QUERY PLAN {sql}"))
+            .unwrap()
+            .query_map([], |row| row.get::<_, String>(3))
+            .unwrap()
+            .map(Result::unwrap)
+            .collect();
+        assert!(
+            plan.iter()
+                .any(|step| step.contains("run_meta_company_idx")),
+            "{plan:?}"
+        );
+    }
+}

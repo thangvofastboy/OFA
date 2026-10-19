@@ -4,7 +4,7 @@
 //!
 //! A company's `[gates]` table is the default; a repository's
 //! `[repos."<path or remote>".gates]` overrides only the settings it names.
-//! `e2e` and `code_review` are either a switch or a table with `enabled`
+//! `checks`, `e2e` and `code_review` are either a switch or a table with `enabled`
 //! and the gate's settings, since TOML cannot hold both under one key:
 //!
 //! ```toml
@@ -12,6 +12,10 @@
 //! max_rounds = 3
 //! severity = "high"
 //! code_review = true
+//!
+//! [gates.checks]
+//! enabled = true
+//! command = "cargo fmt --check && cargo test"   # run in the worktree by the shell
 //!
 //! [gates.e2e]
 //! enabled = true
@@ -138,6 +142,8 @@ impl ReviewMode {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct GateTable {
     pub(crate) app_url: Option<String>,
+    pub(crate) checks: Option<bool>,
+    pub(crate) checks_command: Option<String>,
     pub(crate) code_review: Option<bool>,
     pub(crate) e2e: Option<bool>,
     pub(crate) e2e_env: Option<Vec<String>>,
@@ -153,6 +159,9 @@ pub(crate) struct GateTable {
 /// The gates that apply in one repository, every setting resolved.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Gates {
+    pub(crate) checks: bool,
+    /// The repository's own check command, run through the shell.
+    pub(crate) checks_command: Option<String>,
     pub(crate) code_review: bool,
     pub(crate) e2e: bool,
     pub(crate) e2e_setup: E2eSetup,
@@ -182,7 +191,7 @@ pub(crate) struct E2eSetup {
 impl Gates {
     /// Whether any gate is on.
     pub(crate) fn any(&self) -> bool {
-        self.e2e || self.code_review
+        self.checks || self.e2e || self.code_review
     }
 }
 
@@ -191,6 +200,11 @@ impl GateTable {
     fn over(&self, base: &Self) -> Self {
         Self {
             app_url: self.app_url.clone().or_else(|| base.app_url.clone()),
+            checks: self.checks.or(base.checks),
+            checks_command: self
+                .checks_command
+                .clone()
+                .or_else(|| base.checks_command.clone()),
             code_review: self.code_review.or(base.code_review),
             e2e: self.e2e.or(base.e2e),
             e2e_env: self.e2e_env.clone().or_else(|| base.e2e_env.clone()),
@@ -213,6 +227,8 @@ impl GateTable {
     /// The settings, with defaults for those left out: both gates off.
     pub(crate) fn resolve(&self) -> Gates {
         Gates {
+            checks: self.checks.unwrap_or(false),
+            checks_command: self.checks_command.clone(),
             code_review: self.code_review.unwrap_or(false),
             e2e: self.e2e.unwrap_or(false),
             e2e_setup: E2eSetup {
@@ -270,6 +286,16 @@ pub(super) fn parse(table: &dyn TableLike, prefix: &str) -> Result<GateTable, Pr
             gates.e2e_env = env(&mut e2e)?;
             gates.pinned_version = version(&mut e2e)?;
             e2e.finish()?;
+        }
+    }
+    match fields.switch("checks")? {
+        None => {}
+        Some(Switch::Flag(on)) => gates.checks = Some(on),
+        Some(Switch::Table(table)) => {
+            let mut checks = Fields::new(table, format!("{prefix}.checks"));
+            gates.checks = checks.flag("enabled")?;
+            gates.checks_command = checks.text_up_to("command", MAX_COMMAND)?;
+            checks.finish()?;
         }
     }
     match fields.switch("code_review")? {

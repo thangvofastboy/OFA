@@ -16,16 +16,26 @@ pub(crate) enum Tab {
     Issues,
     PullRequests,
     Runs,
+    Board,
+    Skills,
 }
 
 impl Tab {
-    pub(crate) const ALL: [Self; 3] = [Self::Issues, Self::PullRequests, Self::Runs];
+    pub(crate) const ALL: [Self; 5] = [
+        Self::Issues,
+        Self::PullRequests,
+        Self::Runs,
+        Self::Board,
+        Self::Skills,
+    ];
 
     pub(crate) fn label(self) -> &'static str {
         match self {
             Self::Issues => trk("Issues"),
             Self::PullRequests => trk("Pull requests"),
             Self::Runs => trk("Runs"),
+            Self::Board => trk("Board"),
+            Self::Skills => trk("Skills"),
         }
     }
 }
@@ -59,7 +69,7 @@ impl Sort {
         }
     }
 
-    fn compare(self, left: &Item, right: &Item) -> Ordering {
+    pub(super) fn compare(self, left: &Item, right: &Item) -> Ordering {
         let tie = || left.key.canonical().cmp(&right.key.canonical());
         match self {
             Self::Updated => right.updated_at.cmp(&left.updated_at),
@@ -292,7 +302,7 @@ impl<'a> Runs<'a> {
     }
 
     /// The newest run of each item key.
-    fn latest(&self) -> HashMap<&'a str, RunRow> {
+    pub(super) fn latest(&self) -> HashMap<&'a str, RunRow> {
         let mut latest: HashMap<&str, RunRow> = HashMap::new();
         for (index, run) in self.runs.iter().enumerate() {
             let Some(status) = self.status(index) else {

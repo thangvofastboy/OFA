@@ -8,9 +8,12 @@ use plan::{AutopilotInput, DueRoutine, GateProgress, RepoFacts, RunFacts};
 use std::{collections::HashSet, sync::Arc};
 
 mod approve;
+mod auto;
 mod budget;
 mod dedupe;
+mod handoff;
 mod plan_cases;
+mod spend_cap;
 mod stop;
 
 pub(super) const REPO: &str = "/src/shop";
@@ -37,6 +40,7 @@ pub(super) fn company() -> Company {
         persona,
         reports_to: None,
         role: role.into(),
+        tuning: Default::default(),
     };
     Company {
         agents: vec![
@@ -112,6 +116,7 @@ pub(super) fn run(id: &str, item: &Item, branch: &str) -> RunFacts {
         id: id.into(),
         item_key: item.key.canonical(),
         branch: Some(branch.into()),
+        member: None,
         owned: true,
         live: true,
         finished: false,
@@ -146,6 +151,7 @@ pub(super) fn plan_with(
         home: None,
         repos,
         over_budget,
+        capped: &HashSet::new(),
         routines_due,
         snoozed,
     })

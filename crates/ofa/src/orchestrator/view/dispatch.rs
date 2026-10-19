@@ -185,9 +185,22 @@ impl OrchestratorView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if self.item(&item).is_none() {
+            return;
+        }
+        self.reload_lessons(cx);
         let Some(found) = self.item(&item) else {
             return;
         };
+        if found.key.source.provider == crate::orchestrator::Provider::Linear {
+            self.notice = Some(super::Notice {
+                outcome: Err(std::sync::Arc::new(
+                    crate::orchestrator::Error::LinearReadOnly,
+                )),
+            });
+            cx.notify();
+            return;
+        }
         let branch_name = match (&found.pull_request, review) {
             (Some(_), true) => crate::orchestrator::naming::review_branch(found),
             _ => crate::orchestrator::naming::branch(found),
@@ -318,6 +331,7 @@ impl OrchestratorView {
                 );
                 let mut context = prompt::Context::resolve(item, &self.snapshot.items);
                 context.repo_goal = goal;
+                context.lessons = self.lessons.clone();
                 let framing = prompt::Framing {
                     persona,
                     context: dialog.context.then_some(&context),
@@ -327,6 +341,8 @@ impl OrchestratorView {
         };
         let request = DispatchRequest {
             item_key: dialog.item.clone(),
+            config_dir: None,
+            effort: None,
             kind,
             model: (!model.is_empty()).then_some(model),
             prompt: text,
@@ -340,6 +356,7 @@ impl OrchestratorView {
                 .routine
                 .as_ref()
                 .map(|applied| applied.routine().to_owned()),
+            tuning: None,
         };
         match host {
             // The window knows the other host and sets the request up for it.

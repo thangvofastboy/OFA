@@ -1,0 +1,137 @@
+use super::*;
+use usage::from_state;
+
+fn profile(name: &str, five: Option<f64>, seven: Option<f64>, disabled: bool) -> Profile {
+    Profile {
+        disabled,
+        five_hour: five,
+        name: name.into(),
+        seven_day: seven,
+    }
+}
+
+#[test]
+fn usage_comes_from_the_cache_entry_keyed_by_the_profile() {
+    let cache = json!({
+        "work|a@x.com": {"limits": [["5 giờ", 42.5, "d"], ["7 ngày", 10, "d"]]},
+        "workshop|b@x.com": {"limits": [["5 giờ", 99, "d"]]},
+    });
+    let disabled = json!(["spare"]);
+    let work = from_state("work".into(), Some(&disabled), Some(&cache));
+    assert_eq!(
+        (work.five_hour, work.seven_day, work.disabled),
+        (Some(42.5), Some(10.), false)
+    );
+    let spare = from_state("spare".into(), Some(&disabled), Some(&cache));
+    assert!(spare.disabled && spare.five_hour.is_none());
+    let none = from_state("work".into(), None, None);
+    assert_eq!((none.five_hour, none.disabled), (None, false));
+}
+
+#[test]
+fn nonsense_percentages_are_clamped_or_ignored() {
+    let cache = json!({"p|e": {"limits": [["5 giờ", 400, "d"], ["7 ngày", "lots", "d"]]}});
+    let p = from_state("p".into(), None, Some(&cache));
+    assert_eq!((p.five_hour, p.seven_day), (Some(100.), None));
+}
+
+#[test]
+fn the_least_used_enabled_profile_wins_and_unknown_ranks_last() {
+    let all = [
+        profile("a", Some(60.), Some(1.), false),
+        profile("b", Some(20.), Some(50.), false),
+        profile("c", Some(5.), Some(1.), true),
+        profile("d", None, None, false),
+    ];
+    assert_eq!(least_used(&all, &[]).unwrap().name, "b");
+    assert_eq!(least_used(&all, &["b".into()]).unwrap().name, "a");
+    assert_eq!(
+        least_used(&all, &["a".into(), "b".into()]).unwrap().name,
+        "d"
+    );
+    assert!(least_used(&all[2..3], &[]).is_none());
+    // Equal use: the 7-day window, then the name, decide.
+    let tied = [
+        profile("y", Some(10.), Some(30.), false),
+        profile("x", Some(10.), Some(30.), false),
+        profile("z", Some(10.), Some(5.), false),
+    ];
+    assert_eq!(least_used(&tied, &[]).unwrap().name, "z");
+    assert_eq!(least_used(&tied[..2], &[]).unwrap().name, "x");
+}
+
+#[test]
+fn profiles_are_listed_from_files_without_reading_their_credentials() {
+    let home = tempfile::tempdir().unwrap();
+    let dir = profiles_dir(home.path());
+    fs::create_dir_all(&dir).unwrap();
+    // A profile file is never opened, so even unreadable JSON is fine here.
+    fs::write(dir.join("work.json"), "not json: secret").unwrap();
+    fs::write(dir.join("personal.json"), "{}").unwrap();
+    fs::write(dir.join(".current"), "work").unwrap();
+    fs::write(dir.join(".disabled.json"), r#"["personal"]"#).unwrap();
+    fs::write(dir.join("bad name.json"), "{}").unwrap();
+    let found = profiles(home.path());
+    let names: Vec<_> = found
+        .iter()
+        .map(|p| (p.name.as_str(), p.disabled))
+        .collect();
+    assert_eq!(names, [("personal", true), ("work", false)]);
+    assert!(profiles(&home.path().join("missing")).is_empty());
+}
+
+#[test]
+fn a_session_dir_refuses_names_that_could_escape() {
+    let home = Path::new("/h");
+    for bad in ["", "..", "../x", "a/b", ".hidden", "-x", "a b"] {
+        assert!(
+            matches!(session_dir(home, bad), Err(Error::BadName { .. })),
+            "{bad}"
+        );
+    }
+    assert_eq!(
+        session_dir(home, "work").unwrap(),
+        Path::new("/h/.config/claude-cli-profiles/.sessions/work")
+    );
+}
+
+#[test]
+fn a_session_with_credentials_is_used_as_it_is_and_a_missing_profile_is_refused() {
+    let home = tempfile::tempdir().unwrap();
+    let dir = profiles_dir(home.path());
+    fs::create_dir_all(dir.join(".sessions/work")).unwrap();
+    assert!(matches!(
+        prepare(home.path(), "work", None),
+        Err(Error::NoProfile { .. })
+    ));
+    fs::write(dir.join("work.json"), "{}").unwrap();
+    assert!(matches!(
+        prepare(home.path(), "work", None),
+        Err(Error::NotInstalled)
+    ));
+    fs::write(dir.join(".sessions/work/.credentials.json"), "{}").unwrap();
+    assert_eq!(
+        prepare(home.path(), "work", None).unwrap(),
+        SessionDir(dir.join(".sessions/work"))
+    );
+}
+
+#[test]
+fn swap_js_is_found_by_environment_or_next_to_its_plugin_manifest() {
+    let home = tempfile::tempdir().unwrap();
+    assert_eq!(find_swap_js(home.path(), None), None);
+    let plugin = home.path().join(".claude/plugins/cache/x/claude-swap/0.4");
+    fs::create_dir_all(plugin.join(".claude-plugin")).unwrap();
+    fs::write(plugin.join("swap.js"), "").unwrap();
+    // Without the manifest it is some other swap.js.
+    assert_eq!(find_swap_js(home.path(), None), None);
+    fs::write(plugin.join(".claude-plugin/plugin.json"), "{}").unwrap();
+    assert_eq!(
+        find_swap_js(home.path(), None),
+        Some(plugin.join("swap.js"))
+    );
+    let chosen = home.path().join("elsewhere.js");
+    assert_eq!(find_swap_js(home.path(), Some(&chosen)), None);
+    fs::write(&chosen, "").unwrap();
+    assert_eq!(find_swap_js(home.path(), Some(&chosen)), Some(chosen));
+}

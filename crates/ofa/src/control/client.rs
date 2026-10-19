@@ -397,7 +397,9 @@ pub(crate) fn run(invocation: Invocation) -> ExitCode {
         ControlCommand::Company(command) => local::company(&command),
         ControlCommand::Org(command) => local::org(&command),
         ControlCommand::Routine(command) => local::routine(command, &context),
+        ControlCommand::Assist(command) => local::assist(&command),
         ControlCommand::Autopilot(command) => local::autopilot(command, &context),
+        ControlCommand::Remote(command) => local::remote(command, &context),
         ControlCommand::Pr(command) => hosts::pr(command, &context),
         ControlCommand::Host(command) => hosts::host(command, &context),
         ControlCommand::Cloud(command) => hosts::cloud(command, &context),
@@ -428,6 +430,10 @@ pub(crate) fn run(invocation: Invocation) -> ExitCode {
         ControlCommand::Update(command) => settings::update(command, &context),
         ControlCommand::Diagnostics { output } => local::diagnostics(&output),
         ControlCommand::Integrations(command) => settings::integrations(command, &context),
+        ControlCommand::Skills(command) => local::skills(command),
+        ControlCommand::Lessons(command) => local::lessons(command),
+        ControlCommand::Docs(command) => local::docs(command),
+        ControlCommand::Sync(command) => local::sync(command, &context),
     };
     finish(result, context.json)
 }

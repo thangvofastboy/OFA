@@ -104,7 +104,11 @@ pub(crate) fn authorize(context: &Context, actor: &Actor, intent: Intent) -> Res
         }
     }
     let warning = if intent.spends() {
-        budget(context, company, rule, user, role)?
+        let capped = match actor.member().or(context.on_behalf_of.as_deref()) {
+            Some(member) => Some(self::role(company, member)?),
+            None => None,
+        };
+        budget(context, company, rule, user, capped)?
     } else {
         None
     };
@@ -216,6 +220,7 @@ fn needs(intent: Intent, own_run: bool) -> Option<Needs> {
         | Intent::Comment
         | Intent::DeleteWorktree
         | Intent::OpenPr
+        | Intent::RunChecks
         | Intent::RunCodeReview
         | Intent::RunE2e
         | Intent::Stop => None,
@@ -251,19 +256,36 @@ fn budget(
             if !user {
                 return Err(Denied::HardBudget { spend, hard });
             }
-            warning = Some(Warning::OverHardBudget { spend, hard });
+            warning = Some(Warning::HardBudget { spend, hard });
         }
         BudgetState::OverSoft => level(company, rule, Action::SpendOverSoftBudget, user)?,
         BudgetState::Unknown | BudgetState::Within => {}
+    }
+    // A run past its own limit, like a company past its hard budget, goes
+    // on only at the user's say, with a warning. A dispatch has no run yet.
+    if let (Some(cap), Some(spend)) = (budgets.per_run_hard_usd, context.run_spend)
+        && spend >= cap
+    {
+        if !user {
+            return Err(Denied::RunBudget { spend, cap });
+        }
+        warning = warning.or(Some(Warning::RunBudget { spend, cap }));
     }
     if let Some((member, permissions)) = role
         && let (Some(cap), Some(spent)) = (permissions.spend_cap_usd, context.member_spend)
         && spent >= cap
     {
-        return Err(Denied::SpendCap {
+        if !user {
+            return Err(Denied::SpendCap {
+                member: member.to_owned(),
+                cap,
+            });
+        }
+        warning = warning.or(Some(Warning::SpendCap {
             member: member.to_owned(),
+            spend: spent,
             cap,
-        });
+        }));
     }
     Ok(warning)
 }

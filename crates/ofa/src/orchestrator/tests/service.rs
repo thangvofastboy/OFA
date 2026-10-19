@@ -37,6 +37,7 @@ fn start(dir: &std::path::Path, checkout: String) -> Service {
         workspace_id: "w1".into(),
         token: None,
         data_root: Some(dir.join("data")),
+        linear_rules: Vec::new(),
         timing: Timing {
             reload: Duration::from_millis(20),
             sync: Duration::from_secs(3600),

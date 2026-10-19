@@ -1,34 +1,46 @@
 //! Commands this process answers from the app's files and its own code,
 //! whether or not OFA runs.
+mod assist;
 mod autopilot;
 mod budget;
 mod company;
 mod cost;
 mod diagnostics;
+mod docs;
 mod gate;
 mod guard;
+mod lessons;
 mod logs;
 mod persona;
 mod processes;
+mod remote;
 mod review;
 mod routine;
 mod search;
+mod skills;
+mod sync;
 mod timeline;
 
 use super::Output;
+pub(super) use assist::assist;
 pub(super) use autopilot::autopilot;
 pub(super) use budget::budget;
 pub(super) use company::{company, org};
 pub(super) use cost::cost;
 pub(super) use diagnostics::diagnostics;
+pub(super) use docs::docs;
 pub(super) use gate::gate_status;
 pub(super) use guard::guard;
+pub(super) use lessons::lessons;
 pub(super) use logs::logs;
 pub(super) use persona::persona;
 pub(super) use processes::processes;
+pub(super) use remote::remote;
 pub(super) use review::verdict;
 pub(super) use routine::routine;
 pub(super) use search::search;
+pub(super) use skills::skills;
+pub(super) use sync::sync;
 pub(super) use timeline::timeline;
 
 /// Every command `run` accepts, with its name and label.
