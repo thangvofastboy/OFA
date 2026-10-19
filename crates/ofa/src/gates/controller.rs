@@ -335,6 +335,7 @@ impl GateLoop {
                 let count = findings.len();
                 let mut payload = self.payload();
                 payload["findings"] = count.into();
+                payload["top"] = sanitize::top_titles(&findings, sanitize::TOP_COUNT).into();
                 if let Some(previous) = self.previous {
                     payload["previous"] = previous.into();
                 }

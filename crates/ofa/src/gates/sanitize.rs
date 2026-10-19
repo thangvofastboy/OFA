@@ -9,6 +9,10 @@ use std::{collections::BTreeMap, fmt::Write as _};
 
 /// The most bytes of one finding.
 pub(crate) const MAX_ITEM: usize = 8 * 1024;
+/// The most characters of one finding the timeline keeps.
+pub(crate) const TOP_CHARS: usize = 160;
+/// The most findings the timeline keeps of one failed round.
+pub(crate) const TOP_COUNT: usize = 3;
 /// The most bytes of all findings together.
 pub(crate) const MAX_TOTAL: usize = 32 * 1024;
 
@@ -150,6 +154,33 @@ fn item(kind: GateKind, finding: &Finding) -> String {
         }
     }
     cut(text, MAX_ITEM)
+}
+
+/// What the timeline keeps of a failed run: the first `count` findings, each
+/// one line of its title and the first line of its detail, at most
+/// [`TOP_CHARS`] characters.
+pub(crate) fn top_titles(findings: &[Finding], count: usize) -> Vec<String> {
+    findings
+        .iter()
+        .take(count)
+        .map(|finding| {
+            let first = finding
+                .detail
+                .lines()
+                .map(str::trim)
+                .find(|line| !line.is_empty())
+                .unwrap_or_default();
+            let text = if first.is_empty() {
+                finding.title.clone()
+            } else {
+                format!("{}: {first}", finding.title)
+            };
+            one_line(&text, TOP_CHARS * 4)
+                .chars()
+                .take(TOP_CHARS)
+                .collect()
+        })
+        .collect()
 }
 
 /// The findings as the task quotes them, grouped by file for a review,

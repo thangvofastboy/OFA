@@ -2,6 +2,7 @@ use super::*;
 
 mod autopilot;
 mod cost;
+mod gate_failure;
 mod handle;
 mod hosts;
 mod migrate;

@@ -85,3 +85,34 @@ fn setup_commands_pin_the_version_when_set() {
     assert_eq!(pinned[1], "npm i -D e2e@0.4.2 @e2e-dev/web ai");
     assert!(setup_commands(None)[1].starts_with("npm i -D e2e @e2e-dev/web"));
 }
+
+#[test]
+fn top_titles_keep_a_few_bounded_one_line_findings() {
+    use crate::gates::sanitize::{TOP_CHARS, top_titles};
+    let findings = [
+        Finding {
+            title: "cargo test".into(),
+            detail: "\n  thread 'a' panicked\nsecond line".into(),
+            ..Finding::default()
+        },
+        Finding {
+            title: "no detail".into(),
+            ..Finding::default()
+        },
+        Finding {
+            title: "x".repeat(900),
+            detail: "\u{1b}[31mred".into(),
+            ..Finding::default()
+        },
+        Finding {
+            title: "fourth".into(),
+            ..Finding::default()
+        },
+    ];
+    let top = top_titles(&findings, 3);
+    assert_eq!(top.len(), 3);
+    assert_eq!(top[0], "cargo test: thread 'a' panicked");
+    assert_eq!(top[1], "no detail");
+    assert!(top[2].chars().count() <= TOP_CHARS && !top[2].contains('\u{1b}'));
+    assert!(top_titles(&[], 3).is_empty());
+}
