@@ -15,6 +15,10 @@ pub enum LessonsCommand {
     List {
         repo: Option<PathBuf>,
     },
+    Search {
+        repo: Option<PathBuf>,
+        query: String,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -28,6 +32,10 @@ pub(super) fn lessons(args: &mut Args) -> Result<LessonsCommand, CliError> {
     let verb = args.verb();
     Ok(match verb.as_ref().map(|verb| verb.to_str()) {
         None | Some(Some("list")) => LessonsCommand::List { repo },
+        Some(Some("search")) => LessonsCommand::Search {
+            repo,
+            query: args.words()?.ok_or(CliError::InvalidValue("QUERY"))?,
+        },
         Some(Some("add")) => LessonsCommand::Add {
             repo,
             text: args.words()?.ok_or(CliError::InvalidValue("TEXT"))?,

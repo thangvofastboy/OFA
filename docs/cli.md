@@ -83,7 +83,7 @@ Every command accepts:
 | `devices` | The Devices overview |
 | `orchestrator [--repo PATH]` | The orchestrator of your checkout, or of PATH |
 | `orchestrator items\|issues\|prs` | What it last synced, from its local database (no app needed) |
-| `timeline RUN [--repo PATH] [--after SEQ] [--limit N]` | What OFA recorded for an agent run: dispatch, prompts, checkpoints, review notes, merge, stop. The newest entries, or those after SEQ; `next` in `--json` continues. Exits 4 when there are none (no app needed) |
+| `timeline RUN [--repo PATH] [--after SEQ] [--limit N] [--find TEXT]` | What OFA recorded for an agent run: dispatch, prompts, checkpoints, review notes, merge, stop. The newest entries, or those after SEQ; `next` in `--json` continues; `--find` keeps, of those, the entries whose kind, actor, or details hold TEXT. Exits 4 when there are none (no app needed) |
 | `cost [--run ID] [--repo PATH] [--since YYYY-MM-DD]` | Estimated agent spend from Claude Code and Codex transcripts, on this machine and on the SSH hosts runs were dispatched to: the total, each model, and each run with its host (`local` or the SSH destination; matched by its worktree, the rest unattributed, per repository and host). List-price estimates; override prices in `pricing.toml` beside `config-gpui.toml`. Exits 4 when nothing was recorded (no app needed) |
 | `review` | The review of your workspace's uncommitted changes |
 | `review verdict approve\|changes\|ready --run ID [--repo PATH] [--note TEXT]` | Record a verdict on a run in OFA's ledger, moving its review state (`ready` hands it to review). From a Herdr pane in a run's worktree you act as that run's company member, whose role needs `review`; a run's own agent may only mark it ready. The company's policy decides, and a refusal is recorded in the run's timeline and exits 1 (no app needed) |
@@ -160,6 +160,7 @@ Every command accepts:
 | `message log [--limit N]` | The newest N (default 20) messages agents asked for and what became of each: sent, auto, declined, failed, refused (no app needed) |
 | `message revoke` | End every standing allowance to message without asking |
 | `lessons [list]` | What earlier runs learned about this repository, most confident first (no app needed) |
+| `lessons search QUERY` | The lessons that mention QUERY, ignoring case, with their numbers in `list` (no app needed) |
 | `lessons add TEXT` | Record one line of at most 240 characters; recording it again raises its confidence |
 | `lessons forget NUMBER\|--all` | Drop a lesson by its number in `list`, or all of them |
 | `skills [list]` | The bundled skills with their category and whether each is on (no app needed) |

@@ -84,3 +84,19 @@ fn another_repository_or_a_missing_ledger_finds_nothing() {
     assert_eq!(output.status, crate::control::client::exit::NOTHING);
     assert!(!missing.exists());
 }
+
+#[test]
+fn find_keeps_matching_entries_and_the_cursor_of_what_was_read() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = ledger(dir.path());
+    let all = read(&path, "r1", None, None, 50).unwrap();
+    let found = read_matching(&path, "r1", None, None, 50, Some("PROMPTED")).unwrap();
+    assert_eq!(found.json["entries"].as_array().unwrap().len(), 1);
+    assert_eq!(found.json["entries"][0]["kind"], "prompted");
+    assert_eq!(found.json["next"], all.json["next"]);
+    let by_payload = read_matching(&path, "r1", None, None, 50, Some("377-ICONS")).unwrap();
+    assert_eq!(by_payload.json["entries"][0]["kind"], "dispatched");
+    let none = read_matching(&path, "r1", None, None, 50, Some("zzz")).unwrap();
+    assert_eq!(none.status, 4);
+    assert!(none.text.contains("match"));
+}

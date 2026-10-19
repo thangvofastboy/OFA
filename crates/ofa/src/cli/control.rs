@@ -86,6 +86,8 @@ pub enum ControlCommand {
         repo: Option<std::path::PathBuf>,
         after: Option<i64>,
         limit: usize,
+        /// Keep only the entries that mention this text.
+        find: Option<String>,
     },
     Review(ReviewCommand),
     Gate(GateCommand),
@@ -411,6 +413,7 @@ fn command(family: &'static str, args: &mut Args) -> Result<ControlCommand, CliE
         "orchestrator" => ControlCommand::Orchestrator(tabs::orchestrator(args)?),
         // Options first, so `--repo PATH` is never taken for the run.
         "timeline" => ControlCommand::Timeline {
+            find: args.text_option("--find")?,
             repo: args.option("--repo")?.map(Into::into),
             after: args.number("--after", 0..=i64::MAX)?,
             limit: args

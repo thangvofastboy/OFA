@@ -365,7 +365,8 @@ pub(crate) fn run(invocation: Invocation) -> ExitCode {
             repo,
             after,
             limit,
-        } => local::timeline(&run, repo.as_deref(), after, limit),
+            find,
+        } => local::timeline(&run, repo.as_deref(), after, limit, find.as_deref()),
         ControlCommand::Review(ReviewCommand::Open) => tabs::review(&context),
         ControlCommand::Review(ReviewCommand::Verdict {
             verdict,

@@ -95,6 +95,18 @@ impl Lessons {
         Ok(self.items.remove(number - 1))
     }
 
+    /// The lessons whose text holds `query`, ignoring case, with the numbers
+    /// `list` shows them by.
+    pub(crate) fn search(&self, query: &str) -> Vec<(usize, &Lesson)> {
+        let query = query.to_lowercase();
+        self.items
+            .iter()
+            .enumerate()
+            .filter(|(_, lesson)| lesson.text.to_lowercase().contains(&query))
+            .map(|(at, lesson)| (at + 1, lesson))
+            .collect()
+    }
+
     pub(crate) fn clear(&mut self) {
         self.items.clear();
     }

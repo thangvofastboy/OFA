@@ -45,3 +45,17 @@ fn lessons_refuses_a_missing_text_or_number() {
     assert!(parse(&["lessons", "forget", "x"]).is_err());
     assert!(parse(&["lessons", "wipe"]).is_err());
 }
+
+#[test]
+fn lessons_search_takes_the_words() {
+    assert_eq!(
+        parse(&["lessons", "search", "cargo", "fmt"])
+            .unwrap()
+            .command,
+        ControlCommand::Lessons(LessonsCommand::Search {
+            repo: None,
+            query: "cargo fmt".into(),
+        })
+    );
+    assert!(parse(&["lessons", "search"]).is_err());
+}
