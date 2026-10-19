@@ -29,6 +29,11 @@ pub(crate) enum Edit {
         name: String,
         role: String,
     },
+    /// An edge: when `from` finishes a run, `to` is proposed to review it.
+    AddHandoff {
+        from: String,
+        to: String,
+    },
     AddRepo(String),
     AddRole {
         id: String,
@@ -77,6 +82,10 @@ pub(crate) enum Edit {
         level: Option<PermissionLevel>,
     },
     /// Removes a member; whoever reported to it reports to its manager.
+    RemoveHandoff {
+        from: String,
+        to: String,
+    },
     RemoveMember(String),
     RemoveRepo(String),
     RemoveRole(String),
@@ -84,6 +93,11 @@ pub(crate) enum Edit {
     RepoGoal {
         repo: String,
         goal: Option<String>,
+    },
+    /// The Linear team key a repository's issues are listed from, or none.
+    RepoLinear {
+        repo: String,
+        team: Option<String>,
     },
     RepoProtected {
         repo: String,
@@ -303,7 +317,45 @@ pub(crate) fn apply(document: &mut DocumentMut, edit: &Edit) -> Result<(), Misfi
             table.insert("role", value(role.as_str()));
             array(root, "agents")?.push(table);
         }
+        Edit::AddHandoff { from, to } => {
+            let mut table = Table::new();
+            table.insert("from", value(from.trim()));
+            table.insert("to", value(to.trim()));
+            array(root, "handoffs")?.push(table);
+        }
+        Edit::RemoveHandoff { from, to } => {
+            let edges = array(root, "handoffs")?;
+            let index = edges
+                .iter()
+                .position(|edge| {
+                    edge.get("from").and_then(Item::as_str) == Some(from.as_str())
+                        && edge.get("to").and_then(Item::as_str) == Some(to.as_str())
+                })
+                .ok_or(Misfit)?;
+            edges.remove(index);
+        }
+        Edit::RepoLinear { repo, team } => {
+            set_text(repo_table(root, repo)?, "linear_team", team.as_deref());
+        }
         Edit::RemoveMember(id) => {
+            let mut none = ArrayOfTables::new();
+            let edges = root
+                .get_mut("handoffs")
+                .and_then(Item::as_array_of_tables_mut)
+                .unwrap_or(&mut none);
+            let mut at = 0;
+            while at < edges.len() {
+                let touches = edges.get(at).is_some_and(|edge| {
+                    ["from", "to"]
+                        .iter()
+                        .any(|key| edge.get(key).and_then(Item::as_str) == Some(id.as_str()))
+                });
+                if touches {
+                    edges.remove(at);
+                } else {
+                    at += 1;
+                }
+            }
             let members = array(root, "agents")?;
             let manager = entry(members, id)?
                 .get("reports_to")

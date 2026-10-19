@@ -28,6 +28,7 @@ fn the_page_lists_routines_with_their_controls(cx: &mut TestAppContext) {
         "companies-routine-who-0",
         "companies-routine-missed-1",
         "companies-routine-add",
+        "companies-handoff-new",
     ] {
         assert!(cx.debug_bounds(selector).is_some(), "no {selector}");
     }
@@ -79,4 +80,41 @@ fn routine_text_is_checked_before_it_is_saved() {
         })
     );
     assert_eq!(edit_for(&Field::NewRoutine, "nightly", &company), None);
+}
+
+#[test]
+fn a_handoff_needs_two_members_the_second_able_to_dispatch() {
+    use pages::companies::new_handoff;
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("shop.toml");
+    std::fs::write(
+        &path,
+        "name = \"Shop\"\n[[roles]]\nid = \"lead\"\ndispatch = true\n[[roles]]\nid = \"watch\"\n[[agents]]\nid = \"ada\"\nrole = \"lead\"\n[[agents]]\nid = \"bob\"\nrole = \"lead\"\n[[agents]]\nid = \"rex\"\nrole = \"watch\"\n[[handoffs]]\nfrom = \"ada\"\nto = \"bob\"\n",
+    )
+    .unwrap();
+    let company = company::load_file(&path).unwrap();
+    assert_eq!(
+        new_handoff(Some("bob"), Some("ada"), &company),
+        Some(Edit::AddHandoff {
+            from: "bob".into(),
+            to: "ada".into()
+        })
+    );
+    assert_eq!(
+        new_handoff(Some("ada"), Some("bob"), &company),
+        None,
+        "exists"
+    );
+    assert_eq!(
+        new_handoff(Some("ada"), Some("ada"), &company),
+        None,
+        "itself"
+    );
+    assert_eq!(
+        new_handoff(Some("ada"), Some("rex"), &company),
+        None,
+        "no dispatch"
+    );
+    assert_eq!(new_handoff(None, Some("bob"), &company), None);
+    assert_eq!(new_handoff(Some("zed"), Some("bob"), &company), None);
 }

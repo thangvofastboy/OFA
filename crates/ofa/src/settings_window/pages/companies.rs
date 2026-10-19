@@ -6,10 +6,14 @@
 //! "Open TOML" is the fallback for everything else.
 mod autopilot;
 mod gates;
+mod handoffs;
 mod matrix;
 mod people;
 mod picker;
 mod routines;
+
+#[cfg(test)]
+pub(in crate::settings_window) use handoffs::new_handoff;
 
 use super::super::{SettingsWindow, ui};
 use crate::{
@@ -44,6 +48,7 @@ pub(in crate::settings_window) enum Field {
     NewRole,
     NewRoutine,
     RepoGoal(String),
+    RepoLinear(String),
     RepoProtected(String),
     RoleName(String),
     RoleSpendCap(String),
@@ -68,6 +73,9 @@ pub(in crate::settings_window) struct CompaniesPage {
     /// The repository whose gate settings the page edits; `None` is the
     /// company's own.
     gate_scope: Option<String>,
+    /// The members the next handoff edge connects, picked before Add.
+    handoff_from: Option<String>,
+    handoff_to: Option<String>,
     /// Edits not yet written; controls stay usable, each edit applies to the
     /// file as it is when it runs.
     in_flight: usize,
@@ -89,6 +97,8 @@ impl CompaniesPage {
             error: None,
             font,
             gate_scope: None,
+            handoff_from: None,
+            handoff_to: None,
             in_flight: 0,
             pick: None,
             scope: None,
@@ -582,6 +592,10 @@ pub(in crate::settings_window) fn edit_for(
             repo: repo.clone(),
             goal: optional(),
         },
+        Field::RepoLinear(repo) => Edit::RepoLinear {
+            repo: repo.clone(),
+            team: optional(),
+        },
         Field::RepoProtected(repo) => Edit::RepoProtected {
             repo: repo.clone(),
             globs: text.split(',').map(|glob| glob.trim().to_owned()).collect(),
@@ -696,6 +710,7 @@ impl Render for CompaniesPage {
             .child(self.render_members(&company, cx))
             .child(self.render_org(&company))
             .child(self.render_budgets(&company, cx))
+            .child(self.render_handoffs(&company, cx))
             .child(self.render_routines(&company, cx))
             .child(self.render_gates(&company, cx))
             .child(self.render_autopilot(&company, cx))
