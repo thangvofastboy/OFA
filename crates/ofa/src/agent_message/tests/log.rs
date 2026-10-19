@@ -1,4 +1,3 @@
-use super::*;
 use crate::agent_message::log::{Entry, Log, MAX_ENTRIES, Outcome};
 
 #[test]
