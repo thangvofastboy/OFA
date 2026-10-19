@@ -3,6 +3,7 @@
 
 mod about;
 mod actions;
+mod agent_message;
 mod agent_notes;
 mod agent_pick;
 mod agent_skill;

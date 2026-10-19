@@ -9,6 +9,7 @@
 mod autopilot;
 mod flows;
 mod gate;
+mod message;
 mod notes;
 mod routine;
 #[cfg(test)]
@@ -50,6 +51,9 @@ pub(super) fn serve(call: Call<WorkOp>, incoming: socket::Incoming, _: &mut Watc
         WorkOp::RemoteOpen => in_window(&caller, cx, |view, _, cx| {
             crate::remote::open_panel(view.theme.clone(), view.config.ui.clone(), cx);
             Response::done("Opened the remote-control window in OFA")
+        }),
+        WorkOp::Message { to, text } => in_free_window(&caller, cx, |view, window, cx| {
+            message::ask(view, &caller, &to, &text, window, cx)
         }),
         WorkOp::SyncOpen => in_window(&caller, cx, |view, _, cx| {
             crate::config_sync::open_panel(view.theme.clone(), view.config.ui.clone(), cx);

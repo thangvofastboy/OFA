@@ -221,6 +221,7 @@ for what only OFA shows or keeps.
 | Read or change an OFA setting | `ofa config get KEY`, `ofa config set KEY VALUE` |
 | Keep the machine awake during a long job | `ofa caffeine on --for 2h` |
 | Read a repository's Markdown outline, then only the section you need | `ofa docs outline`, `ofa docs section docs/cli.md Exit codes` |
+| Ask the user to let you message another agent (they confirm in the app) | `ofa message send --to w_1:p2 review the diff on branch x` |
 | Leave a one-line lesson for the next agent on this repository, or read earlier ones | `ofa lessons add run cargo fmt before committing`, `ofa lessons` |
 | Check whether the app runs, and which windows and hosts it has | `ofa status` |
 

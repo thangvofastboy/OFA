@@ -15,6 +15,8 @@ pub(crate) enum Page {
     AddDevice,
     /// Picking a WSL distribution to save as a device.
     AddWsl,
+    /// Asks before typing another agent's message into an agent's pane.
+    AgentMessage,
     /// The one-time offer to install the agent skill for browser tabs.
     AgentSkill,
     /// The Linux window's application menu, from the native menu definitions.
