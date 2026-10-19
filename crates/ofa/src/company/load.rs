@@ -398,6 +398,9 @@ fn routine(table: &dyn TableLike, prefix: String) -> Result<Routine, Problem> {
         Some(kind) => Some(AgentKind::parse(&kind).ok_or_else(|| unknown("agent", kind))?),
     };
     let routine = Routine {
+        action: fields
+            .choice("action", "dispatch or digest", RoutineAction::parse)?
+            .unwrap_or_default(),
         cron,
         enabled: fields.flag("enabled")?.unwrap_or(false),
         catch_up: fields

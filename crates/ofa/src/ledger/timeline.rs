@@ -200,12 +200,30 @@ fn gate_summary(kind: TimelineKind, payload: &serde_json::Value) -> Option<Strin
     Some(match kind {
         TimelineKind::GateStarted => crate::i18n::trf("{} round {}/{}", &[&gate, &round, &rounds]),
         TimelineKind::GatePassed => crate::i18n::trf("{} passed in round {}", &[&gate, &round]),
-        TimelineKind::GateFailed => crate::i18n::trf(
-            "{}: {} findings in round {}/{}",
-            &[&gate, &findings, &round, &rounds],
-        ),
+        TimelineKind::GateFailed => {
+            let line = crate::i18n::trf(
+                "{}: {} findings in round {}/{}",
+                &[&gate, &findings, &round, &rounds],
+            );
+            match failure_top(payload).first() {
+                Some(first) => format!("{line} \u{2014} {first}"),
+                None => line,
+            }
+        }
         _ => crate::i18n::trf("{}: fix task with {} findings", &[&gate, &findings]),
     })
+}
+
+/// The first findings a failed gate entry kept, if its payload has them.
+pub(crate) fn failure_top(payload: &serde_json::Value) -> Vec<String> {
+    payload
+        .get("top")
+        .and_then(serde_json::Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(serde_json::Value::as_str)
+        .map(str::to_owned)
+        .collect()
 }
 
 /// Which entries a read returns: of one run, in one repository or any.

@@ -13,6 +13,7 @@ mod conversation_list;
 mod dialog;
 mod host_badges;
 mod markdown;
+mod retry;
 mod rows;
 mod sessions;
 mod skills;

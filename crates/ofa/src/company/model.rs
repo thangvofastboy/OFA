@@ -188,11 +188,37 @@ impl BudgetPeriod {
 /// dialog filled in from `template`; the user still confirms it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Routine {
+    pub(crate) action: RoutineAction,
     pub(crate) catch_up: CatchUp,
     pub(crate) cron: crate::routines::Schedule,
     pub(crate) enabled: bool,
     pub(crate) name: String,
     pub(crate) template: DispatchTemplate,
+}
+
+/// What a routine does when it comes due.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum RoutineAction {
+    /// Offers its filled-in dispatch dialog.
+    #[default]
+    Dispatch,
+    /// Shows the company's digest of the day instead; it dispatches nothing.
+    Digest,
+}
+
+impl RoutineAction {
+    const ALL: [Self; 2] = [Self::Dispatch, Self::Digest];
+
+    pub(crate) fn key(self) -> &'static str {
+        match self {
+            Self::Dispatch => "dispatch",
+            Self::Digest => "digest",
+        }
+    }
+
+    pub(crate) fn parse(text: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|action| action.key() == text)
+    }
 }
 
 /// What a routine does about the times it came due while the app was closed.

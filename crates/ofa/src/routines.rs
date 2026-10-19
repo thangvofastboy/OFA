@@ -39,6 +39,8 @@ pub(crate) use scheduler::{Scheduler, install, record_manual};
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     // keep-sorted start
+    #[error("Routine {name:?} shows a digest; it has no dispatch dialog")]
+    NotADispatch { name: String },
     #[error("No ofa window is open")]
     NoWindow,
     #[error("The window shows no workspace to dispatch from; open one first")]

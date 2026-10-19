@@ -1,6 +1,7 @@
 #![allow(clippy::unwrap_used)]
 use super::*;
 use crate::ledger::{CostSample, NewEntry, RunMeta, Store, Subject, TimelineKind, Tokens, actor};
+use chrono::Utc;
 use uuid::Uuid;
 
 fn repo() -> Uuid {

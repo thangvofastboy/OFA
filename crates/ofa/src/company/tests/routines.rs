@@ -176,3 +176,22 @@ fn routine_edits_keep_comments_and_are_checked() {
         Err(Error::Shape { .. })
     ));
 }
+
+#[test]
+fn a_routine_may_show_a_digest_instead_of_dispatching() {
+    use crate::company::RoutineAction;
+    let text = |action: &str| {
+        format!("name = \"S\"\n[[routines]]\nname = \"daily\"\ncron = \"0 18 * * *\"\n{action}\n")
+    };
+    let routine = |action: &str| parse(&text(action)).map(|c| c.routine("daily").unwrap().action);
+    assert_eq!(routine("").unwrap(), RoutineAction::Dispatch);
+    assert_eq!(
+        routine("action = \"dispatch\"").unwrap(),
+        RoutineAction::Dispatch
+    );
+    assert_eq!(
+        routine("action = \"digest\"").unwrap(),
+        RoutineAction::Digest
+    );
+    assert!(routine("action = \"email\"").is_err());
+}

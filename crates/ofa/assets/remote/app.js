@@ -20,7 +20,7 @@
       bookmarkName: "Name", bookmarkHelp: "Save this connection to find it again from another OFA address. The address bar keeps no code or token, so you can also bookmark this page in the browser or add it to the home screen.",
       open: "Open", removeSaved: "Remove", thisOne: "This connection", savedNone: "Nothing saved yet.", saved: "Saved",
       approve: "Approve", reject: "Reject", confirmStop: "Turn every autopilot off?", confirmApprove: "Approve this proposal?",
-      company: "Company", mode: "Autopilot", waiting: "Waiting", plan: "Last plan", phone: "This phone",
+      company: "Company", mode: "Autopilot", waiting: "Waiting", plan: "Last plan", digest: "Digest", phone: "This phone",
       offline: "Offline", live: "Connected", locked: "Too many tries. Wait a minute.", expired: "Pair this phone again.",
       alerts: "Alerts", alertsOn: "Turn on alerts", alertsOff: "Turn off alerts",
       alertsHelp: "While this page is open, a new proposal or an agent that stops working shows a message, a count in the tab title, and a vibration. System notifications also need a secure (https) address and your permission. There is no push when the page is closed.",
@@ -39,7 +39,7 @@
       bookmarkName: "Tên", bookmarkHelp: "Lưu kết nối này để mở lại từ địa chỉ OFA khác. Thanh địa chỉ không giữ mã hay token, nên bạn cũng có thể đánh dấu trang này trong trình duyệt hoặc thêm vào màn hình chính.",
       open: "Mở", removeSaved: "Xóa", thisOne: "Kết nối này", savedNone: "Chưa lưu kết nối nào.", saved: "Đã lưu",
       approve: "Duyệt", reject: "Từ chối", confirmStop: "Tắt mọi autopilot?", confirmApprove: "Duyệt đề xuất này?",
-      company: "Công ty", mode: "Autopilot", waiting: "Đang chờ", plan: "Kế hoạch gần nhất", phone: "Điện thoại này",
+      company: "Công ty", mode: "Autopilot", waiting: "Đang chờ", plan: "Kế hoạch gần nhất", digest: "Tóm tắt", phone: "Điện thoại này",
       offline: "Mất kết nối", live: "Đã kết nối", locked: "Thử quá nhiều lần. Chờ một phút.", expired: "Hãy ghép đôi lại.",
       alerts: "Cảnh báo", alertsOn: "Bật cảnh báo", alertsOff: "Tắt cảnh báo",
       alertsHelp: "Khi trang này đang mở, đề xuất mới hoặc agent vừa dừng làm việc sẽ hiện một thông báo, số đếm trên tiêu đề tab và rung máy. Thông báo hệ thống còn cần địa chỉ an toàn (https) và quyền của bạn. Không có thông báo đẩy khi đã đóng trang.",
@@ -278,7 +278,9 @@
   }
 
   function row(list, label, value) {
-    list.append(element("dt", null, label), element("dd", null, value === null || value === undefined || value === "" ? "—" : String(value)));
+    const cell = element("dd", null, value === null || value === undefined || value === "" ? "—" : String(value));
+    list.append(element("dt", null, label), cell);
+    return cell;
   }
 
   async function refresh() {
@@ -293,6 +295,7 @@
       row(list, t("mode"), overview.mode);
       row(list, t("waiting"), overview.waiting);
       row(list, t("plan"), overview.summary);
+      if (overview.digest) row(list, t("digest"), overview.digest).className = "digest";
       row(list, t("phone"), overview.device);
       drawQueue(queue.items || []);
       drawAgents(agents.workspaces || []);

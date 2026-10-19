@@ -73,6 +73,9 @@ fn family(name: &str) -> &'static str {
         "timeline" => {
             "ofa timeline RUN [--repo PATH] [--after SEQ] [--limit N] [--find TEXT]\n    What OFA recorded for the run with ID RUN (as `orchestrator`\n    shows it): dispatch, prompts, checkpoints, review notes, merge, stop.\n    The newest N entries (default 50, at most 200), oldest first; with\n    --after, the N entries after sequence number SEQ, so `next` in the\n    JSON continues. --repo keeps only the run in PATH's repository. --find\n    keeps, of those N, the entries whose kind, actor, or details hold TEXT.\n    Runs here; OFA need not run. Exits 4 when there are none."
         }
+        "retry" => {
+            "ofa retry RUN [--repo PATH]\n    Open the dispatch dialog again for the issue of the run with ID RUN,\n    which must have ended, in the orchestrator of the window that lists\n    it. The extra instructions start with what the run's failed quality\n    gates found, as OFA's ledger kept it; the branch name is one no other\n    branch has. OFA dispatches nothing until you confirm the dialog.\n    --repo keeps only the run in PATH's repository."
+        }
         "digest" => {
             "ofa digest [--company SLUG] [--since YYYY-MM-DD]\n    What happened for the chosen company (or SLUG) from local midnight today\n    (or the date): the estimated spend of each member, the runs'\n    timeline entries counted by kind (dispatched, merged, gates passed or\n    failed, denied, budget warnings), and the proposals waiting for you.\n    Runs here from OFA's ledger; OFA need not run."
         }

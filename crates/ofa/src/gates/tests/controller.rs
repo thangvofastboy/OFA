@@ -49,6 +49,23 @@ fn fail() -> Event {
     Event::Finished(Outcome::Fail(vec![finding("cart total")]))
 }
 
+#[test]
+fn a_failed_round_keeps_its_first_findings_for_the_timeline() {
+    let mut gate = reviewing(3);
+    let commands = gate.handle(fail(), allow);
+    let payload = commands
+        .iter()
+        .find_map(|command| match command {
+            Command::Record {
+                kind: TimelineKind::GateFailed,
+                payload,
+            } => Some(payload),
+            _ => None,
+        })
+        .unwrap();
+    assert_eq!(payload["top"], serde_json::json!(["cart total: boom"]));
+}
+
 /// A review loop past its first run.
 fn reviewing(max_rounds: u32) -> GateLoop {
     let mut gate = GateLoop::new(GateKind::Review, max_rounds, true);

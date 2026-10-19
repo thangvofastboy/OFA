@@ -5,7 +5,8 @@
 //! process or an earlier run already recorded is not offered again.
 use super::plan::{self, Slot};
 use crate::{
-    company::{CatchUp, Company},
+    company::{CatchUp, Company, RoutineAction},
+    digest::Digest,
     ledger::{FireOutcome, LastFire, Store},
 };
 use chrono::{DateTime, Local, Utc};
@@ -31,6 +32,8 @@ pub(crate) struct Due {
     pub(crate) routine: String,
     pub(crate) at: DateTime<Utc>,
     pub(crate) catch_up: bool,
+    /// The digest a `digest` routine shows, in place of a dispatch dialog.
+    pub(crate) report: Option<String>,
 }
 
 /// The routines waiting for the user, oldest first. Installed only by the
@@ -39,6 +42,8 @@ pub(crate) struct Due {
 #[derive(Default)]
 pub(crate) struct Scheduler {
     pending: Vec<Due>,
+    /// The newest digest a routine made, which the phone shows too.
+    latest_digest: Option<String>,
 }
 
 impl Global for Scheduler {}
@@ -46,12 +51,20 @@ impl Global for Scheduler {}
 impl Scheduler {
     /// Adds `due`, replacing an older notice of the same routine.
     pub(crate) fn offer(&mut self, due: Due) {
+        if let Some(report) = &due.report {
+            self.latest_digest = Some(report.clone());
+        }
         self.pending
             .retain(|old| old.company != due.company || old.routine != due.routine);
         if self.pending.len() >= MAX_PENDING {
             self.pending.remove(0);
         }
         self.pending.push(due);
+    }
+
+    /// The newest digest a routine made, as text.
+    pub(crate) fn latest_digest(cx: &App) -> Option<&str> {
+        cx.try_global::<Self>()?.latest_digest.as_deref()
     }
 
     pub(crate) fn pending(cx: &App) -> &[Due] {
@@ -134,18 +147,59 @@ async fn offer(path: &Path, company: &Arc<Company>, slots: Vec<Slot>, cx: &mut A
                 Store::open(&claim_path)?.claim_routine_fire(&slug, &routine, slot.at, outcome)
             })
             .await;
+        let digest = company
+            .routine(&slot.routine)
+            .is_some_and(|routine| routine.action == RoutineAction::Digest);
         match claimed {
-            Ok(true) => cx.update(|cx| {
-                cx.default_global::<Scheduler>().offer(Due {
-                    company: company.slug.clone(),
-                    routine: slot.routine,
-                    at: slot.at,
-                    catch_up: slot.catch_up,
+            Ok(true) => {
+                let report = if digest {
+                    read_digest(path, company, slot.at, cx).await
+                } else {
+                    None
+                };
+                if digest && report.is_none() {
+                    continue;
+                }
+                cx.update(|cx| {
+                    cx.default_global::<Scheduler>().offer(Due {
+                        company: company.slug.clone(),
+                        routine: slot.routine,
+                        at: slot.at,
+                        catch_up: slot.catch_up,
+                        report,
+                    });
+                    cx.refresh_windows();
                 });
-                cx.refresh_windows();
-            }),
+            }
             Ok(false) => tracing::debug!(routine = slot.routine, "Routine already fired"),
             Err(error) => tracing::warn!(%error, "Cannot record a routine fire"),
+        }
+    }
+}
+
+/// The company's digest of the day `at` falls on, read off the UI thread;
+/// `None` when the ledger cannot be read.
+async fn read_digest(
+    path: &Path,
+    company: &Arc<Company>,
+    at: DateTime<Utc>,
+    cx: &mut AsyncApp,
+) -> Option<String> {
+    let (read, slug, name) = (
+        path.to_owned(),
+        company.slug.clone(),
+        company.display_name().to_owned(),
+    );
+    let day = at.with_timezone(&Local).date_naive();
+    let digest = cx
+        .background_executor()
+        .spawn(async move { Digest::read(&read, &slug, &name, day) })
+        .await;
+    match digest {
+        Ok(digest) => Some(digest.text()),
+        Err(error) => {
+            tracing::warn!(%error, "Cannot read the digest");
+            None
         }
     }
 }

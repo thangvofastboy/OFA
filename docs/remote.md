@@ -95,6 +95,9 @@ prompt cho agent.
   hash. Một agent đã chiếm được token (ví dụ đọc `localStorage` của trình duyệt) sẽ
   hành động như điện thoại: vì vậy `allow_approve` mặc định tắt.
 
+Tab Tổng quan còn hiện dòng **Tóm tắt** khi một routine `action = "digest"` vừa chạy
+(xem `docs/multi-agent.md`); nó chỉ là bản mới nhất, trong bộ nhớ của app.
+
 ## Cảnh báo
 
 Trong Cài đặt của trang điện thoại, **Bật cảnh báo** làm trang báo khi có đề xuất

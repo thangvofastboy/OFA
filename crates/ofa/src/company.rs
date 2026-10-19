@@ -55,7 +55,7 @@ pub(crate) use model::Permissions;
 pub(crate) use model::{BranchGlob, Budgets, DispatchTemplate, Handoff, Role};
 pub(crate) use model::{
     BudgetPeriod, CatchUp, Company, DEFAULT_SLUG, MAX_CONCURRENT, MAX_SNOOZE_MINUTES, Member,
-    MergeMethod, PushScope, RepoRef, RepoRule, Routine, expand, is_path, level,
+    MergeMethod, PushScope, RepoRef, RepoRule, Routine, RoutineAction, expand, is_path, level,
 };
 pub(crate) use org::rows;
 pub(crate) use permissions::{Action, PermissionLevel};
