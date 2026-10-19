@@ -13,6 +13,9 @@ use gpui::{prelude::*, *};
 pub(super) enum Target {
     /// Which table the gate settings edit: the company's, or a repository's.
     GateScope,
+    /// The member an edge starts from or goes to, before it is added.
+    HandoffFrom,
+    HandoffTo,
     MemberEffort(String),
     MemberKind(String),
     MemberMode(String),
@@ -158,6 +161,16 @@ impl CompaniesPage {
             }
             Target::GateScope => {
                 self.gate_scope = value;
+                cx.notify();
+                return;
+            }
+            Target::HandoffFrom => {
+                self.handoff_from = value;
+                cx.notify();
+                return;
+            }
+            Target::HandoffTo => {
+                self.handoff_to = value;
                 cx.notify();
                 return;
             }

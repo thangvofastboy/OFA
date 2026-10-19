@@ -103,6 +103,23 @@ impl CompaniesPage {
                     .child(
                         ui::row(
                             theme,
+                            format!("companies-repo-linear-{index}"),
+                            tr("Linear team"),
+                        )
+                        .description(tr(
+                            "A Linear team key such as ENG, whose open issues are listed here too. Read with LINEAR_API_KEY.",
+                        ))
+                        .control(self.text_control(
+                            format!("companies-repo-linear-edit-{index}"),
+                            Field::RepoLinear(repo.clone()),
+                            rule.linear_team.as_deref(),
+                            true,
+                            cx,
+                        )),
+                    )
+                    .child(
+                        ui::row(
+                            theme,
                             format!("companies-repo-goal-{index}"),
                             tr("Repository goal"),
                         )

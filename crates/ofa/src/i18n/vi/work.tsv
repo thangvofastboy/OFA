@@ -239,3 +239,8 @@ Run by the shell in the run's worktree, for example cargo fmt --check && cargo t
 When a run's agent finishes, its work must pass these gates. A failed gate sends the agent a fix task and runs again, up to the round limit. The checks are your own command; the other tools are external commands on this machine: npx e2e and ocr.	Khi agent của một run xong, việc của nó phải qua các cổng này. Cổng trượt sẽ gửi cho agent một task sửa lỗi rồi chạy lại, tối đa theo số vòng. Cổng checks là lệnh của bạn; các công cụ khác là lệnh ngoài trên máy này: npx e2e và ocr.
 Hand off to review	Chuyển sang review
 {} finished run {}; {} takes over to review {}.	{} đã xong run {}; {} nhận review nhánh {}.
+Handoffs	Chuyển giao
+When the first member's run finishes and its gates pass, the autopilot proposes the second member to review it. Nothing starts until the proposal is approved.	Khi run của thành viên đầu xong và qua các cổng, autopilot đề xuất thành viên thứ hai review nó. Không gì chạy cho tới khi bạn duyệt đề xuất.
+Add handoff	Thêm chuyển giao
+Linear team	Team Linear
+A Linear team key such as ENG, whose open issues are listed here too. Read with LINEAR_API_KEY.	Mã team Linear, ví dụ ENG; các issue đang mở của team cũng được liệt kê ở đây. Đọc bằng LINEAR_API_KEY.

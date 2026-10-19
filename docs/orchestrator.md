@@ -131,7 +131,8 @@ applications, and OFA has no native GitLab sign-in.
 The Skills tab lists the bundled agent skills in 18 categories, from code
 quality, testing and security to design, marketing and SEO, business
 operations, finance, and healthcare, so agents can serve more than code. Click
-a category to open it. Each skill has a switch, and each category has one that turns all of its skills
+a category to open it, or type in the search box to list the skills whose
+name or description matches, across every category. Each skill has a switch, and each category has one that turns all of its skills
 on or off. A skill that is on is written to `~/.claude/skills` and
 `~/.agents/skills`; one that is off is removed. Only files OFA wrote are ever
 replaced or removed, and nothing is on until chosen, because every installed
@@ -177,7 +178,8 @@ separate from Herdr's activity dots, which stay the daemon's.
 
 ## Linear
 
-A repository rule in the company file may name a Linear team:
+A repository rule in the company file, or the Linear team field of the
+repository in Settings › Companies, names a Linear team:
 
 ```toml
 [repos."~/src/shop"]

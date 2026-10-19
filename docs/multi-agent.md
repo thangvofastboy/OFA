@@ -345,6 +345,8 @@ ma trận quyền, ngân sách cứng và hạn mức chạy song song như mọ
 độ có giám sát nó nằm trong hàng đợi chờ bạn duyệt. Mỗi cạnh chỉ đề xuất một
 lần cho mỗi run, và không đề xuất nếu `to` đã có run trên cùng issue. Một
 đội khởi chạy cùng lúc nhiều thành viên trên một issue đã có sẵn ở fan-out.
+Cạnh có thể thêm hoặc xoá trong Cài đặt › Công ty › Handoffs; xoá một thành viên
+cũng xoá các cạnh của họ.
 
 ## Cổng chất lượng cho task phần mềm
 
