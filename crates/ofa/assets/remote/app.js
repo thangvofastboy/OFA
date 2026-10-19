@@ -22,6 +22,9 @@
       approve: "Approve", reject: "Reject", confirmStop: "Turn every autopilot off?", confirmApprove: "Approve this proposal?",
       company: "Company", mode: "Autopilot", waiting: "Waiting", plan: "Last plan", phone: "This phone",
       offline: "Offline", live: "Connected", locked: "Too many tries. Wait a minute.", expired: "Pair this phone again.",
+      alerts: "Alerts", alertsOn: "Turn on alerts", alertsOff: "Turn off alerts",
+      alertsHelp: "While this page is open, a new proposal or an agent that stops working shows a message, a count in the tab title, and a vibration. System notifications also need a secure (https) address and your permission. There is no push when the page is closed.",
+      alertQueueOne: "New proposal", alertQueueMany: "{n} new proposals",
     },
     vi: {
       settings: "Cài đặt", appearance: "Giao diện", palette: "Chủ đề", language: "Ngôn ngữ", done: "Xong",
@@ -38,6 +41,9 @@
       approve: "Duyệt", reject: "Từ chối", confirmStop: "Tắt mọi autopilot?", confirmApprove: "Duyệt đề xuất này?",
       company: "Công ty", mode: "Autopilot", waiting: "Đang chờ", plan: "Kế hoạch gần nhất", phone: "Điện thoại này",
       offline: "Mất kết nối", live: "Đã kết nối", locked: "Thử quá nhiều lần. Chờ một phút.", expired: "Hãy ghép đôi lại.",
+      alerts: "Cảnh báo", alertsOn: "Bật cảnh báo", alertsOff: "Tắt cảnh báo",
+      alertsHelp: "Khi trang này đang mở, đề xuất mới hoặc agent vừa dừng làm việc sẽ hiện một thông báo, số đếm trên tiêu đề tab và rung máy. Thông báo hệ thống còn cần địa chỉ an toàn (https) và quyền của bạn. Không có thông báo đẩy khi đã đóng trang.",
+      alertQueueOne: "Đề xuất mới", alertQueueMany: "{n} đề xuất mới",
     },
   };
   const PREFS = "ofa.remote.prefs";
@@ -52,6 +58,7 @@
     settings: "M4 6h10M18 6h2M4 12h2M10 12h10M4 18h12M20 18h0M14 4v4M6 10v4M16 16v4",
     sun: "M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10M12 1v2M12 21v2M4 4l1.5 1.5M18.5 18.5 20 20M1 12h2M21 12h2M4 20l1.5-1.5M18.5 5.5 20 4",
     moon: "M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10z", globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18",
+    bell: "M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21h4",
     auto: "M12 3a9 9 0 1 0 0 18zM12 3v18", logout: "M9 3H4v18h5M16 17l5-5-5-5M21 12H9",
   };
   function icon(name) {
@@ -86,6 +93,49 @@
   const t = (key) => TEXT[lang][key] || TEXT.en[key] || key;
   let approveAllowed = false;
   let timer = null;
+  const ALERTS = "ofa.remote.alerts";
+  let seen = null;
+  let unread = 0;
+  function alertsOn() { try { return localStorage.getItem(ALERTS) === "1"; } catch (_) { return false; } }
+  function keepAlerts(on) {
+    try { on ? localStorage.setItem(ALERTS, "1") : localStorage.removeItem(ALERTS); } catch (_) { /* private mode */ }
+  }
+  function drawAlerts() {
+    const on = alertsOn();
+    $("alerts-toggle").setAttribute("aria-pressed", String(on));
+    $("alerts-label").textContent = on ? t("alertsOff") : t("alertsOn");
+  }
+  // A message in the page always; when the page is hidden also a count in
+  // the tab title, a vibration, and a system notification if one was allowed.
+  function ping(body) {
+    say(body);
+    if (!document.hidden) return;
+    unread += 1;
+    document.title = "(" + unread + ") OFA Remote";
+    if (navigator.vibrate) navigator.vibrate(150);
+    if (window.Notification && Notification.permission === "granted") {
+      try { new Notification("OFA", { body, tag: "ofa-remote" }); } catch (_) { /* not allowed here */ }
+    }
+  }
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) { unread = 0; document.title = "OFA Remote"; }
+  });
+  // Compares this look with the last: new proposals, and agents that were
+  // working and no longer are. The first look only records.
+  function watch(items, workspaces) {
+    const next = { ids: new Set(items.map((item) => item.id)), status: new Map(workspaces.map((workspace) => [workspace.label, workspace.status])) };
+    if (seen && alertsOn()) {
+      const fresh = items.filter((item) => !seen.ids.has(item.id));
+      const news = [];
+      if (fresh.length === 1) news.push(t("alertQueueOne") + ": " + fresh[0].label);
+      else if (fresh.length > 1) news.push(t("alertQueueMany").replace("{n}", String(fresh.length)));
+      for (const workspace of workspaces) {
+        if (seen.status.get(workspace.label) === "working" && workspace.status !== "working") news.push(workspace.label + ": " + workspace.status);
+      }
+      if (news.length > 0) ping(news.join(" · "));
+    }
+    seen = next;
+  }
 
   function applyPrefs() {
     const root = document.documentElement;
@@ -101,6 +151,7 @@
     for (const node of document.querySelectorAll("[data-mode]")) node.setAttribute("aria-pressed", String(node.dataset.mode === current.mode));
     for (const node of document.querySelectorAll("[data-lang]")) node.setAttribute("aria-pressed", String(node.dataset.lang === current.lang));
     for (const node of document.querySelectorAll("[data-palette-name]")) node.setAttribute("aria-pressed", String(node.dataset.paletteName === current.palette));
+    drawAlerts();
   }
   function choose(change) { current = { ...current, ...change }; keepPrefs(current); applyPrefs(); drawAll(); if (!$("home").hidden) refresh(); }
 
@@ -210,7 +261,7 @@
     $("home").hidden = view !== "home";
     clearInterval(timer);
     drawAll();
-    if (view === "home") { refresh(); timer = setInterval(() => { if (!document.hidden) refresh(); }, 4000); }
+    if (view === "home") { refresh(); timer = setInterval(() => { if (!document.hidden || alertsOn()) refresh(); }, 4000); }
   }
 
   function element(tag, className, text) {
@@ -245,6 +296,7 @@
       row(list, t("phone"), overview.device);
       drawQueue(queue.items || []);
       drawAgents(agents.workspaces || []);
+      watch(queue.items || [], agents.workspaces || []);
     } catch (error) {
       $("status").textContent = t("offline");
       $("status").className = "";
@@ -312,6 +364,14 @@
     event.preventDefault();
     saveConnection($("bookmark-name").value.trim());
     drawAll();
+  });
+  $("alerts-toggle").addEventListener("click", async () => {
+    const turnOn = !alertsOn();
+    keepAlerts(turnOn);
+    if (turnOn && window.isSecureContext && window.Notification && Notification.permission === "default") {
+      try { await Notification.requestPermission(); } catch (_) { /* the page still alerts */ }
+    }
+    drawAlerts();
   });
   $("stop").addEventListener("click", async () => {
     if (!confirm(t("confirmStop"))) return;
