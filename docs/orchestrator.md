@@ -160,6 +160,12 @@ orders. `ofa lessons` lists them and `ofa lessons forget NUMBER|--all` drops
 them. They are kept per repository in OFA's state folder, never in the
 repository, and never sent anywhere.
 
+When an issue is dispatched again after earlier runs on it failed (or lost
+their connection), the dispatch also names how the latest three ended: the
+agent and the message the run left, at most 200 characters each, fenced as
+an untrusted record. That is all OFA knows of a failure; it does not keep the
+gates' findings text.
+
 `ofa docs outline` prints the headings of the repository's Markdown with a
 rough token size for each, and `ofa docs section FILE TITLE` prints one
 section, so an agent reads the table of contents first and then only what it

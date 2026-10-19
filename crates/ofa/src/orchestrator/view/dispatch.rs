@@ -332,6 +332,7 @@ impl OrchestratorView {
                 let mut context = prompt::Context::resolve(item, &self.snapshot.items);
                 context.repo_goal = goal;
                 context.lessons = self.lessons.clone();
+                context.earlier_attempts = prompt::earlier_attempts(item, &self.snapshot.runs);
                 let framing = prompt::Framing {
                     persona,
                     context: dialog.context.then_some(&context),

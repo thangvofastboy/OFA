@@ -14,6 +14,7 @@ mod linear;
 mod location;
 mod naming;
 mod prompt;
+mod prompt_attempts;
 mod prompt_handoff;
 mod prompt_lessons;
 mod prompt_persona;
