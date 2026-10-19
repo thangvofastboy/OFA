@@ -56,6 +56,7 @@ impl HerdrWindow {
         {
             crate::agent_skill::AgentSkill::choose(crate::agent_skill::Choice::Declined, cx);
         }
+        self.decline_agent_message(cx);
         let return_focus = self
             .menu
             .application

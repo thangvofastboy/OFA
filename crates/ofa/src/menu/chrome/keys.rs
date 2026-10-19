@@ -329,6 +329,9 @@ impl HerdrWindow {
             "enter" if self.menu.page == Some(Page::AgentSkill) => {
                 self.install_browser_skill(window, cx);
             }
+            "space" if self.menu.page == Some(Page::AgentMessage) => {
+                self.toggle_message_allow(cx);
+            }
             "enter" if self.menu.page == Some(Page::AgentMessage) => {
                 self.confirm_agent_message(window, cx);
             }

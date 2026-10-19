@@ -431,3 +431,4 @@ A program in the terminal printed it. It opens in another application.	Một ch�
 another agent	một agent khác
 {} wants to message {}	{} muốn nhắn tin cho {}
 It is typed into that agent's terminal and submitted. Send it only if you trust it.	Nội dung sẽ được gõ vào terminal của agent đó và gửi đi. Chỉ gửi nếu bạn tin tưởng nó.
+Allow this agent to message that one for an hour	Cho agent này nhắn tin cho agent kia trong một giờ

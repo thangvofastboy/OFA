@@ -156,7 +156,9 @@ Every command accepts:
 | `sync open` | Open the sync window, where a push or pull shows what it will send or replace and waits for you to confirm; no command pushes or pulls by itself |
 | `docs [outline] [FILE...]` | The headings of the repository's Markdown, each with a rough token size, so an agent reads the outline before the text (no app needed) |
 | `docs section FILE TITLE` | One section of a Markdown file in the repository, at most 16 KiB; paths stay inside the repository (no app needed) |
-| `message send --to PANE TEXT...` | Ask to type one line (at most 500 characters) into the agent in pane `PANE`, named as coming from your pane. The app asks in its own dialog and types nothing until the user confirms; `PANE` must be an agent of the window's selected host, not your own |
+| `message send --to PANE TEXT...` | Ask to type one line (at most 500 characters) into the agent in pane `PANE`, named as coming from your pane. The app asks in its own dialog and types nothing until the user confirms (the user may allow a pair for an hour, at most six messages a minute); `PANE` must be an agent of the window's selected host, not your own |
+| `message log [--limit N]` | The newest N (default 20) messages agents asked for and what became of each: sent, auto, declined, failed, refused (no app needed) |
+| `message revoke` | End every standing allowance to message without asking |
 | `lessons [list]` | What earlier runs learned about this repository, most confident first (no app needed) |
 | `lessons add TEXT` | Record one line of at most 240 characters; recording it again raises its confidence |
 | `lessons forget NUMBER\|--all` | Drop a lesson by its number in `list`, or all of them |

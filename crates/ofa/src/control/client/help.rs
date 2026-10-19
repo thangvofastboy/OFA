@@ -201,7 +201,7 @@ fn family(name: &str) -> &'static str {
             "ofa skills [list]\n    The bundled skills with their category and whether each is on.\nofa skills enable|disable SKILL\nofa skills enable|disable --category ID\n    Install or remove a skill, or every skill of a category, under the\n    agent folders. Nothing is on until chosen. Runs here; OFA need not run."
         }
         "message" => {
-            "ofa message send --to PANE TEXT...\n    Ask the user to let OFA type TEXT (one line, at most 500 characters)\n    into the agent in pane PANE, named as coming from your pane. OFA asks in\n    its own dialog and types nothing until the user confirms; PANE must be an\n    agent's pane shown by the window's selected host, not your own."
+            "ofa message send --to PANE TEXT...\n    Ask the user to let OFA type TEXT (one line, at most 500 characters)\n    into the agent in pane PANE, named as coming from your pane. OFA asks in\n    its own dialog and types nothing until the user confirms; PANE must be an\n    agent's pane shown by the window's selected host, not your own. The user\n    may allow a pair for an hour; then messages go unasked, at most six a\n    minute.\nofa message log [--limit N]\n    The newest N (default 20) messages asked for, and what became of each.\n    Runs here; OFA need not run.\nofa message revoke\n    End every standing allowance."
         }
         _ => "",
     }

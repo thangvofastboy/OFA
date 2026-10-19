@@ -28,3 +28,20 @@ fn message_needs_a_verb_a_pane_and_text() {
     assert!(parse(&["message", "send", "--to", "p1"]).is_err());
     assert!(parse(&["message", "post"]).is_err());
 }
+
+#[test]
+fn message_log_and_revoke_parse() {
+    assert_eq!(
+        parse(&["message", "log"]).unwrap().command,
+        ControlCommand::Message(MessageCommand::Log { limit: None })
+    );
+    assert_eq!(
+        parse(&["message", "log", "--limit", "5"]).unwrap().command,
+        ControlCommand::Message(MessageCommand::Log { limit: Some(5) })
+    );
+    assert!(parse(&["message", "log", "--limit", "x"]).is_err());
+    assert_eq!(
+        parse(&["message", "revoke"]).unwrap().command,
+        ControlCommand::Message(MessageCommand::Revoke)
+    );
+}
