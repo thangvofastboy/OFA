@@ -6,6 +6,7 @@ use chrono::{DateTime, FixedOffset, LocalResult, NaiveDate, NaiveDateTime, TimeZ
 
 mod cron;
 mod describe;
+mod digest;
 mod plan;
 mod prefill;
 
@@ -86,6 +87,7 @@ pub(super) fn schedule(text: &str) -> Schedule {
 /// A company routine as a test sets it up.
 pub(super) fn routine(name: &str, cron: &str) -> crate::company::Routine {
     crate::company::Routine {
+        action: crate::company::RoutineAction::Dispatch,
         catch_up: crate::company::CatchUp::Skip,
         cron: schedule(cron),
         enabled: true,

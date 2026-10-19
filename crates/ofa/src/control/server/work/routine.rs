@@ -52,6 +52,7 @@ fn code(error: &Error) -> ErrorCode {
         | Error::WorkspaceNotFound { .. }
         | Error::NoWorkspace => ErrorCode::NotFound,
         Error::NoWindow => ErrorCode::NoWindow,
+        Error::NotADispatch { .. } => ErrorCode::InvalidRequest,
         Error::Unsupported => ErrorCode::Unsupported,
     }
 }

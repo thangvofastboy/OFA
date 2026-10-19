@@ -8,6 +8,9 @@ use chrono::Local;
 use gpui::{prelude::*, *};
 use std::sync::Arc;
 
+/// The most lines of a digest the card shows.
+const MAX_REPORT_LINES: usize = 12;
+
 impl HerdrWindow {
     /// The oldest routine waiting for the user, as a notice card.
     pub(crate) fn routine_card(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
@@ -22,14 +25,19 @@ impl HerdrWindow {
                 |company| company.display_name().to_owned(),
             );
         let time = due.at.with_timezone(&Local).format("%H:%M").to_string();
-        let mut lines = vec![
-            trf("Routine {} is due", &[&due.routine]),
-            if due.catch_up {
-                trf("Missed at {} while OFA was closed", &[&time])
-            } else {
-                trf("Scheduled for {}", &[&time])
-            },
-        ];
+        let mut lines = match &due.report {
+            Some(report) => std::iter::once(trf("Digest {} at {}", &[&due.routine, &time]))
+                .chain(report.lines().take(MAX_REPORT_LINES).map(str::to_owned))
+                .collect(),
+            None => vec![
+                trf("Routine {} is due", &[&due.routine]),
+                if due.catch_up {
+                    trf("Missed at {} while OFA was closed", &[&time])
+                } else {
+                    trf("Scheduled for {}", &[&time])
+                },
+            ],
+        };
         if more > 0 {
             lines.push(trf("{} more routines are waiting", &[&more]));
         }
@@ -57,14 +65,17 @@ impl HerdrWindow {
                 }
                 cx.notify();
             }));
-        let footer = div().pl(px(14.)).flex().child(button).into_any_element();
+        let footer = due
+            .report
+            .is_none()
+            .then(|| div().pl(px(14.)).flex().child(button).into_any_element());
         let (company_slug, routine) = (due.company, due.routine);
         Some(
             self.render_diagnostic_card(
                 "routine-due",
                 company,
                 &lines,
-                Some(footer),
+                footer,
                 move |_, cx| {
                     Scheduler::dismiss(&company_slug, &routine, cx);
                     cx.notify();
@@ -101,6 +112,11 @@ impl HerdrWindow {
             company: company.slug.clone(),
             name: name.to_owned(),
         })?;
+        if routine.action == crate::company::RoutineAction::Digest {
+            return Err(Error::NotADispatch {
+                name: routine.name.clone(),
+            });
+        }
         if !self.orchestrator_host() {
             return Err(Error::Unsupported);
         }

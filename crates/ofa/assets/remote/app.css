@@ -104,6 +104,7 @@ nav {
 dl { display: grid; grid-template-columns: max-content 1fr; gap: 8px 16px; margin: 0; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 16px; box-shadow: var(--shadow); }
 dt { color: var(--muted); }
 dd { margin: 0; overflow-wrap: anywhere; }
+dd.digest { white-space: pre-line; }
 .cards { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
 .card { background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: var(--r); padding: 14px 16px; overflow-wrap: anywhere; box-shadow: var(--shadow); }
 .card h3 { font-size: 16px; font-weight: 600; margin: 0 0 4px; color: var(--ink); }

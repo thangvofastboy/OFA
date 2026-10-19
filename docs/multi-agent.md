@@ -129,6 +129,7 @@ name = "nightly"
 cron = "0 2 * * *"        # phút giờ ngày tháng thứ, giờ địa phương
 enabled = true            # mặc định false
 catch_up = "once"         # skip (mặc định) | once
+action = "dispatch"       # dispatch (mặc định) | digest: chỉ hiện tóm tắt trong ngày, không mở hộp thoại
 repo = "~/src/shop"       # đường dẫn hoặc remote; trống = workspace đang chọn
 issue = "label:ready"     # "#123", "label:TÊN" hoặc từ trong tiêu đề
 prompt = "Triage new issues"
@@ -261,6 +262,12 @@ sang giờ mùa hè không chạy, phút lặp lại khi lùi giờ chỉ chạy
   `issue` với agent, model, persona, chỉ dẫn và host điền sẵn. Không có issue
   khớp (hoặc routine không đặt `issue`) thì một dải thông báo nhờ bạn chọn
   mục; hộp thoại của mục đó được điền sẵn. Người dùng luôn xác nhận.
+- `action = "digest"` biến routine thành báo cáo: tới giờ, app đọc ledger (cùng dữ
+  liệu với `ofa digest`: chi tiêu từng thành viên, số mục timeline theo loại, số đề
+  xuất đang chờ, tính từ nửa đêm của ngày đó) và hiện thẻ "Digest X" trong cửa sổ
+  chính, không có nút dispatch; trang điện thoại hiện bản mới nhất ở Tổng quan. Nó
+  không dispatch gì; `routine run` với routine như vậy bị từ chối. Routine vẫn phải
+  `enabled = true`.
 - Lần chạy bị lỡ khi app đóng được bỏ qua. `catch_up = "once"` cho routine
   chạy một lần khi mở app, ở phút bị lỡ gần nhất, nếu phút đó sau lần chạy
   theo lịch cuối cùng đã ghi; routine chưa từng chạy thì không bù.

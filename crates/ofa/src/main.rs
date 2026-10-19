@@ -62,6 +62,7 @@ mod daytona;
 mod devices_overview;
 mod diagnostics;
 mod dialog_input;
+mod digest;
 mod dispatch;
 mod doc_outline;
 mod editor;

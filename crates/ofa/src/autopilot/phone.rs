@@ -12,6 +12,8 @@ use std::collections::HashSet;
 
 /// The most characters of any text sent to the phone.
 const MAX_TEXT: usize = 300;
+/// The most characters of the latest digest sent to the phone.
+const DIGEST_CHARS: usize = 1000;
 /// The most proposals and workspaces listed.
 const MAX_ITEMS: usize = 100;
 
@@ -28,6 +30,7 @@ pub(crate) fn overview(cx: &App) -> Value {
         .map(short);
     json!({
         "company": short(company.display_name()),
+        "digest": crate::routines::Scheduler::latest_digest(cx).map(|text| text.chars().take(DIGEST_CHARS).collect::<String>()),
         "mode": mode(&company, cx).key(),
         "waiting": super::waiting(cx),
         "summary": summary,
