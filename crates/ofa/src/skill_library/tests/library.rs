@@ -101,3 +101,17 @@ fn without_an_agent_folder_nothing_is_installed() {
         Err(Error::NoAgentFolder)
     ));
 }
+
+#[test]
+fn a_search_matches_the_name_or_the_description_in_any_case() {
+    let entry = ENTRIES
+        .iter()
+        .find(|entry| entry.name == "tdd-workflow")
+        .unwrap();
+    assert!(entry.matches(""));
+    assert!(entry.matches("tdd"));
+    assert!(entry.matches("failing test first"));
+    assert!(!entry.matches("kubernetes"));
+    let hits = ENTRIES.iter().filter(|entry| entry.matches("seo")).count();
+    assert!(hits >= 1 && hits < ENTRIES.len());
+}

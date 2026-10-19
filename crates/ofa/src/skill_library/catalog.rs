@@ -8,6 +8,13 @@ pub(crate) struct Entry {
 }
 
 impl Entry {
+    /// Whether `query`, lowercased, is in the name or the description.
+    pub(crate) fn matches(&self, query: &str) -> bool {
+        query.is_empty()
+            || self.name.contains(query)
+            || self.description().to_lowercase().contains(query)
+    }
+
     /// The front matter's `description`, on its line or the indented lines
     /// after a `>` or `|` marker.
     pub(crate) fn description(&self) -> String {

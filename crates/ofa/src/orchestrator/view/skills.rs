@@ -67,6 +67,8 @@ impl OrchestratorView {
     pub(super) fn render_skills(&self, cx: &mut Context<Self>) -> AnyElement {
         let look = &self.look;
         let theme = &look.theme;
+        let query = self.query.trim().to_lowercase();
+        let searching = !query.is_empty();
         div()
             .id("orchestrator-skills")
             .debug_selector(|| "orchestrator-skills".into())
@@ -90,8 +92,14 @@ impl OrchestratorView {
             }))
             .children(Category::ALL.into_iter().map(|category| {
                 let share = self.skills.share(category);
-                let open = self.skills_open == Some(category);
-                let entries = ENTRIES.iter().filter(|entry| entry.category == category);
+                let open = searching || self.skills_open == Some(category);
+                let shown: Vec<_> = ENTRIES
+                    .iter()
+                    .filter(|entry| entry.category == category && entry.matches(&query))
+                    .collect();
+                if searching && shown.is_empty() {
+                    return div().hidden();
+                }
                 let total = ENTRIES.iter().filter(|e| e.category == category).count();
                 let on = ENTRIES
                     .iter()
@@ -139,7 +147,7 @@ impl OrchestratorView {
                                 })),
                             ),
                     )
-                    .children(entries.filter(|_| open).map(|entry| {
+                    .children(shown.into_iter().filter(|_| open).map(|entry| {
                         let name = entry.name;
                         let on = self.skills.is_on(name);
                         let description: String =
