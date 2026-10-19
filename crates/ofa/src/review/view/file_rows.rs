@@ -61,7 +61,14 @@ impl HerdrWindow {
                         "icons/chevron-down.svg"
                     })
                     .size(px(12.))
-                    .text_color(rgb(theme.muted)),
+                    .text_color(rgb(crate::icons::tint_for(
+                        if entry.folded {
+                            "icons/chevron-right.svg"
+                        } else {
+                            "icons/chevron-down.svg"
+                        },
+                        theme.muted,
+                    ))),
             )
             .on_click(cx.listener(move |this, _, _, cx| {
                 cx.stop_propagation();

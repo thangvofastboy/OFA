@@ -6,7 +6,7 @@ use crate::{
     i18n::{tr, trf},
     settings_window::ui,
 };
-use gpui::{Context, Div, ScrollStrategy, Window, div, prelude::*, px, rgb, uniform_list};
+use gpui::{Context, Div, ScrollStrategy, Window, div, prelude::*, px, rems, rgb, uniform_list};
 
 impl SettingsWindow {
     pub(in crate::settings_window) fn render_theme_search(&self, cx: &mut Context<Self>) -> Div {
@@ -45,7 +45,7 @@ impl SettingsWindow {
             .child(
                 div()
                     .debug_selector(|| "settings-theme-count".into())
-                    .text_size(px(11.))
+                    .text_size(rems(11. / 16.))
                     .text_color(rgb(theme.subtext()))
                     .child(format!(
                         "{} of {} themes{}",
@@ -180,7 +180,7 @@ impl SettingsWindow {
                                                         .debug_selector(move || {
                                                             format!("settings-theme-source-{index}")
                                                         })
-                                                        .text_size(px(10.))
+                                                        .text_size(rems(10. / 16.))
                                                         .text_color(rgb(this.theme.subtext()))
                                                         .truncate()
                                                         .child(format!("{source}{}", if draft { tr(" / Draft") } else if saved { tr(" / Saved") } else { "" })),

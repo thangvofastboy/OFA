@@ -84,6 +84,12 @@ pub(super) const CATALOG: &[Entry] = &[
     ),
     entry(
         Section::Theme,
+        "theme-colorful",
+        trk("Colorful icons"),
+        trk("Accent colors from the theme on the status bar's and rail's icons."),
+    ),
+    entry(
+        Section::Theme,
         "theme-source",
         trk("Source"),
         trk("Ghostty themes apply to this app; Herdr themes are shared."),

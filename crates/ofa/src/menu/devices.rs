@@ -264,7 +264,10 @@ impl HerdrWindow {
                                 svg()
                                     .path("icons/devices.svg")
                                     .size(px(16.))
-                                    .text_color(rgb(self.theme.foreground)),
+                                    .text_color(rgb(crate::icons::tint_for(
+                                        "icons/devices.svg",
+                                        self.theme.foreground,
+                                    ))),
                             )
                             // How many Coder workspaces are still being added,
                             // on the icon's corner so the label keeps its room.
@@ -306,7 +309,10 @@ impl HerdrWindow {
                             .path("icons/chevron-up.svg")
                             .size(px(12.))
                             .flex_none()
-                            .text_color(rgb(self.theme.muted)),
+                            .text_color(rgb(crate::icons::tint_for(
+                                "icons/chevron-up.svg",
+                                self.theme.muted,
+                            ))),
                     )
                     .child(
                         canvas(
@@ -354,7 +360,10 @@ impl HerdrWindow {
                         svg()
                             .path("icons/sessions.svg")
                             .size(px(18.))
-                            .text_color(rgb(self.theme.foreground)),
+                            .text_color(rgb(crate::icons::tint_for(
+                                "icons/sessions.svg",
+                                self.theme.foreground,
+                            ))),
                     )
                     .child(
                         canvas(
@@ -395,7 +404,10 @@ impl HerdrWindow {
                         svg()
                             .path("icons/settings.svg")
                             .size(px(18.))
-                            .text_color(rgb(self.theme.foreground)),
+                            .text_color(rgb(crate::icons::tint_for(
+                                "icons/settings.svg",
+                                self.theme.foreground,
+                            ))),
                     )
                     .on_click(cx.listener(|this, _, window, cx| {
                         this.command(Command::Settings, window, cx);
@@ -504,7 +516,10 @@ impl HerdrWindow {
                                                 .path("icons/devices.svg")
                                                 .size(px(16.))
                                                 .flex_none()
-                                                .text_color(rgb(self.theme.foreground)),
+                                                .text_color(rgb(crate::icons::tint_for(
+                                                    "icons/devices.svg",
+                                                    self.theme.foreground,
+                                                ))),
                                         )
                                     })
                                     .when(index > self.endpoints.len(), |row| {
@@ -513,11 +528,14 @@ impl HerdrWindow {
                                                 .path("icons/plus.svg")
                                                 .size(px(16.))
                                                 .flex_none()
-                                                .text_color(rgb(if enabled {
-                                                    self.theme.foreground
-                                                } else {
-                                                    self.theme.muted
-                                                })),
+                                                .text_color(rgb(crate::icons::tint_for(
+                                                    "icons/plus.svg",
+                                                    if enabled {
+                                                        self.theme.foreground
+                                                    } else {
+                                                        self.theme.muted
+                                                    },
+                                                ))),
                                         )
                                     })
                                     .child(

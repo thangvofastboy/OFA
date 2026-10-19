@@ -73,7 +73,7 @@ pub(crate) fn github_mark(color: u32) -> Svg {
     svg()
         .path("icons/github.svg")
         .flex_none()
-        .text_color(rgb(color))
+        .text_color(crate::icons::tint_rgba("icons/github.svg", rgb(color)))
 }
 /// What a row lists, which decides how its two lines are weighted: upstream
 /// keeps agent names bold throughout and reserves bold workspaces for the
@@ -685,7 +685,12 @@ fn agent_mark(
         .left_0()
         .top(px((line_height(font) - size) / 2.))
         .size(px(size))
-        .child(svg().path(icon.path()).size_full().text_color(rgb(color)))
+        .child(
+            svg()
+                .path(icon.path())
+                .size_full()
+                .text_color(crate::icons::tint_rgba(icon.path(), rgb(color))),
+        )
 }
 
 pub(crate) fn label_text(text: &str) -> impl IntoElement {

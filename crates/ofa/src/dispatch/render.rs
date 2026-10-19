@@ -354,7 +354,14 @@ impl HerdrWindow {
                     })
                     .size(px(12.))
                     .flex_none()
-                    .text_color(rgb(theme.muted)),
+                    .text_color(rgb(crate::icons::tint_for(
+                        if open {
+                            "icons/chevron-up.svg"
+                        } else {
+                            "icons/chevron-down.svg"
+                        },
+                        theme.muted,
+                    ))),
             );
         picker_view = picker_view.child(caption(tr("Other"), field.into_any_element()));
         if open {
@@ -424,7 +431,10 @@ impl HerdrWindow {
                     .path("icons/chevron-down.svg")
                     .size(px(10.))
                     .flex_none()
-                    .text_color(rgb(theme.muted)),
+                    .text_color(rgb(crate::icons::tint_for(
+                        "icons/chevron-down.svg",
+                        theme.muted,
+                    ))),
             );
         let first = picker.ranked().next().map(|c| c.endpoint_id.clone());
         let list = open.then(|| {

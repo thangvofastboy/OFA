@@ -32,6 +32,8 @@ pub(crate) enum Page {
     /// The sidebar's company switcher: which company agents work for.
     Company,
     ConfirmClose,
+    /// Offers a newer Herdr and the Claude plugins' updates, run on a click.
+    Dependencies,
     Devices,
     /// Picks a saved SSH device's terminal theme.
     DeviceTheme,

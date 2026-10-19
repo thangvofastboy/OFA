@@ -313,11 +313,14 @@ impl HerdrWindow {
                                     .path("icons/external.svg")
                                     .size(px(14.))
                                     .flex_none()
-                                    .text_color(rgb(if selected {
-                                        theme.foreground
-                                    } else {
-                                        theme.muted
-                                    })),
+                                    .text_color(rgb(crate::icons::tint_for(
+                                        "icons/external.svg",
+                                        if selected {
+                                            theme.foreground
+                                        } else {
+                                            theme.muted
+                                        },
+                                    ))),
                             ),
                     )
                     .child(
@@ -409,7 +412,10 @@ impl HerdrWindow {
                             .path("icons/git-branch.svg")
                             .size(px(14.))
                             .flex_none()
-                            .text_color(rgb(theme.muted)),
+                            .text_color(rgb(crate::icons::tint_for(
+                                "icons/git-branch.svg",
+                                theme.muted,
+                            ))),
                     )
                 })
                 .child(div().flex_1().min_w_0().child(note));

@@ -723,7 +723,10 @@ impl HerdrWindow {
                             .path("icons/teleport.svg")
                             .size(px(16.))
                             .flex_none()
-                            .text_color(muted),
+                            .text_color(rgb(crate::icons::tint_for(
+                                "icons/teleport.svg",
+                                theme.muted,
+                            ))),
                     )
                     .child(
                         div()

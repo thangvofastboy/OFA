@@ -42,7 +42,7 @@ impl SettingsWindow {
             .child(
                 div()
                     .min_w_0()
-                    .text_size(px(12.))
+                    .text_size(rems(12. / 16.))
                     .font_weight(FontWeight::MEDIUM)
                     .child(label.into()),
             )

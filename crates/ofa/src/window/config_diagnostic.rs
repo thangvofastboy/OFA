@@ -111,12 +111,9 @@ impl HerdrWindow {
                 div()
                     .debug_selector(|| "diagnostic-command-copy".into())
                     .flex_none()
-                    .child(
-                        svg()
-                            .path("icons/copy.svg")
-                            .size(px(12.))
-                            .text_color(rgb(self.theme.foreground)),
-                    ),
+                    .child(svg().path("icons/copy.svg").size(px(12.)).text_color(rgb(
+                        crate::icons::tint_for("icons/copy.svg", self.theme.foreground),
+                    ))),
             );
         // A row, so the chip keeps to its text and shrinks with the card. It
         // starts where the text does, past the accent dot and its gap.
@@ -184,12 +181,9 @@ impl HerdrWindow {
                     .justify_center()
                     .cursor_pointer()
                     .hover(|s| s.bg(rgb(self.theme.active)))
-                    .child(
-                        svg()
-                            .path("icons/close.svg")
-                            .size(px(12.))
-                            .text_color(rgb(self.theme.foreground)),
-                    )
+                    .child(svg().path("icons/close.svg").size(px(12.)).text_color(rgb(
+                        crate::icons::tint_for("icons/close.svg", self.theme.foreground),
+                    )))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         cx.stop_propagation();
                         dismiss(this, cx);

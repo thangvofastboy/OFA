@@ -176,7 +176,12 @@ fn render_controls(
             .cursor_pointer()
             .hover(move |style| style.bg(rgb(active)))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-            .child(svg().path(icon).size(px(14.)).text_color(rgb(foreground)))
+            .child(
+                svg()
+                    .path(icon)
+                    .size(px(14.))
+                    .text_color(rgb(crate::icons::tint_for(icon, foreground))),
+            )
     };
     div()
         .debug_selector(|| "window-controls".into())

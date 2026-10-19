@@ -351,11 +351,15 @@ impl HerdrWindow {
                         .path(crate::icons::AgentIcon::from_identity(agent.agent.as_deref()).path())
                         .size(px(AGENT_ICON.min(font.size + 1.)))
                         .flex_none()
-                        .text_color(rgb(if focused {
-                            theme.foreground
-                        } else {
-                            theme.muted
-                        })),
+                        .text_color(rgb(crate::icons::tint(
+                            self.config.colorful_icons,
+                            crate::icons::agent_slot(agent.agent.as_deref()),
+                            if focused {
+                                theme.foreground
+                            } else {
+                                theme.muted
+                            },
+                        ))),
                 )
                 .child(indicator(agent.agent_status, font, indicators))
                 .id(SharedString::from(key.clone()))
@@ -427,7 +431,11 @@ impl HerdrWindow {
             })
             .child(
                 rail_button("rail-new-workspace", font, look, theme)
-                    .text_color(rgb(theme.muted))
+                    .text_color(rgb(crate::icons::tint(
+                        self.config.colorful_icons,
+                        2,
+                        theme.muted,
+                    )))
                     .hover(|s| s.text_color(rgb(theme.foreground)))
                     .tooltip(hint.with(tr("New workspace")))
                     .on_click(cx.listener(|this, _, window, cx| {

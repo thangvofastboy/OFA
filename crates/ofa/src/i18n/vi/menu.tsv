@@ -432,3 +432,15 @@ another agent	một agent khác
 {} wants to message {}	{} muốn nhắn tin cho {}
 It is typed into that agent's terminal and submitted. Send it only if you trust it.	Nội dung sẽ được gõ vào terminal của agent đó và gửi đi. Chỉ gửi nếu bạn tin tưởng nó.
 Allow this agent to message that one for an hour	Cho agent này nhắn tin cho agent kia trong một giờ
+Updates available	Có bản cập nhật
+Herdr {} is available; you have {}.	Herdr {} đã có; bạn đang dùng {}.
+{} Claude Code plugins are installed and can be updated.	{} plugin Claude Code đã cài và có thể cập nhật.
+Later	Để sau
+Update Herdr	Cập nhật Herdr
+Update plugins	Cập nhật plugin
+Herdr is updated. Restart the Herdr daemon to run the new version.	Đã cập nhật Herdr. Khởi động lại daemon Herdr để dùng bản mới.
+{} plugins are updated. Restart Claude Code to use them.	Đã cập nhật {} plugin. Khởi động lại Claude Code để dùng.
+Copy Pane ID	Sao chép mã pane
+Colorful icons	Icon có màu
+Accent colors from the theme on the status bar's and rail's icons.	Màu nhấn của theme cho icon thanh trạng thái và thanh bên.
+This build has no update public key. Build with HERDR_UPDATE_PUBLIC_KEY set to the release key.	Bản build này không có khóa cập nhật công khai. Hãy build với HERDR_UPDATE_PUBLIC_KEY là khóa phát hành.

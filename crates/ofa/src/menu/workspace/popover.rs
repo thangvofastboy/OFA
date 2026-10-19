@@ -58,7 +58,7 @@ fn leading_icon(action: WorkspaceMenuAction, label: &'static str, color: Rgba) -
                     .path(icon)
                     .size(px(ICON_SIZE))
                     .flex_none()
-                    .text_color(color)
+                    .text_color(crate::icons::tint_rgba(icon, color))
                     .debug_selector(move || format!("workspace-menu-icon-{label}")),
             )
         })
@@ -252,7 +252,7 @@ impl HerdrWindow {
                         .path(icon)
                         .size(px(20.))
                         .flex_none()
-                        .text_color(ink)
+                        .text_color(crate::icons::tint_rgba(icon, ink))
                         .debug_selector(move || format!("workspace-menu-icon-{label}")),
                 )
             })

@@ -257,7 +257,7 @@ impl HerdrWindow {
                     .path(row.icon())
                     .size(px(16.))
                     .flex_none()
-                    .text_color(rgb(theme.muted)),
+                    .text_color(rgb(crate::icons::tint_for(row.icon(), theme.muted))),
             )
             .child(
                 div()

@@ -142,7 +142,7 @@ impl SettingsWindow {
                      an update is ready.",
                 ))
                 .mt(px(10.))
-                .text_size(px(11.)),
+                .text_size(rems(11. / 16.)),
             )
     }
 

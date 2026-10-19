@@ -120,6 +120,8 @@ pub struct Config {
     pub clipboard_toast: ClipboardToast,
     pub code: CodeConfig,
     pub coder: CoderConfig,
+    /// Accent colors on the chrome's icons; off draws them in the text colors.
+    pub colorful_icons: bool,
     pub confirm_close_pane: bool,
     pub confirm_close_tab: bool,
     /// Whether a workspace close shows its dialog when the check finds no
@@ -402,6 +404,7 @@ impl Default for Config {
             clipboard_toast: ClipboardToast::default(),
             code: CodeConfig::default(),
             coder: CoderConfig::default(),
+            colorful_icons: true,
             confirm_close_pane: true,
             confirm_close_tab: true,
             confirm_close_workspace: true,
@@ -469,6 +472,7 @@ struct Settings {
     clipboard_toast: ClipboardToastSettings,
     code: CodeConfig,
     coder: CoderConfig,
+    colorful_icons: Option<bool>,
     confirm_close_pane: Option<bool>,
     confirm_close_tab: Option<bool>,
     confirm_close_workspace: Option<bool>,
@@ -872,6 +876,7 @@ impl Config {
         }
         // keep-sorted start
         config.agent_checkpoints = settings.agent_checkpoints.unwrap_or(true);
+        config.colorful_icons = settings.colorful_icons.unwrap_or(true);
         config.confirm_close_pane = settings.confirm_close_pane.unwrap_or(true);
         config.confirm_close_tab = settings.confirm_close_tab.unwrap_or(true);
         config.confirm_close_workspace = settings.confirm_close_workspace.unwrap_or(true);
@@ -886,6 +891,7 @@ impl Config {
         config.show_sidebar_search = settings.show_sidebar_search.unwrap_or(true);
         config.show_system_load = settings.show_system_load.unwrap_or(true);
         config.smooth_scroll = settings.smooth_scroll.unwrap_or(true);
+        crate::icons::set_colorful(config.colorful_icons);
         // keep-sorted end
         config.status_bar = settings.status_bar;
         config.status_icons = settings.status_icons;

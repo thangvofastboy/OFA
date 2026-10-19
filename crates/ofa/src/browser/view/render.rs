@@ -53,67 +53,65 @@ impl HerdrWindow {
                     Some(Location::Devices) => "icons/devices.svg",
                     _ => GLOBE,
                 };
-                let tab = div()
-                    .id(SharedString::from(format!("browser-tab-{id}")))
-                    .debug_selector(move || slot.selector(&format!("browser-tab-{id}")))
-                    .pl(px(10.))
-                    .pr(px(3.))
-                    .py(px(2.))
-                    .min_w(px(crate::TAB_WIDTH))
-                    .map(|tab| self.grow_tab(tab, slot.id, &Pick::Page(id)))
-                    .border_r_1()
-                    .border_color(rgb(self.theme.active))
-                    .flex_none()
-                    .flex()
-                    .items_center()
-                    .gap(px(6.))
-                    .cursor_pointer()
-                    .bg(rgb(background))
-                    .text_color(rgb(text))
-                    // A page's own icon stands in for the globe.
-                    .child(match self.tab_favicon(id).filter(|_| icon == GLOBE) {
-                        Some(favicon) => img(favicon)
-                            .debug_selector(move || slot.selector(&format!("favicon-{id}")))
-                            .size(px(12.))
-                            .flex_none()
-                            .into_any_element(),
-                        None => svg()
-                            .path(icon)
-                            .size(px(12.))
-                            .flex_none()
-                            .text_color(rgb(text))
-                            .into_any_element(),
-                    })
-                    .child(tab_label(&tab.title))
-                    .child(
-                        div()
-                            .id("close-browser-tab")
-                            .debug_selector(move || {
-                                slot.selector(&format!("close-browser-tab-{id}"))
-                            })
-                            .size(px(18.))
-                            .flex_none()
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .rounded(px(crate::config::corners::CONTROL))
-                            .hover(move |s| s.bg(rgba((text << 8) | 0x24)))
-                            .child(
-                                svg()
-                                    .path("icons/close.svg")
-                                    .size(px(12.))
-                                    .text_color(rgb(text)),
-                            )
-                            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                            // Split, the page closes in its group alone.
-                            .on_click(cx.listener(move |this, _, window, cx| {
-                                cx.stop_propagation();
-                                this.close_strip_tab(Pick::Page(id), window, cx);
-                            })),
-                    )
-                    .on_click(cx.listener(move |this, _, window, cx| {
-                        this.show_browser_tab_in(Some(slot.id), id, window, cx);
-                    }));
+                let tab =
+                    div()
+                        .id(SharedString::from(format!("browser-tab-{id}")))
+                        .debug_selector(move || slot.selector(&format!("browser-tab-{id}")))
+                        .pl(px(10.))
+                        .pr(px(3.))
+                        .py(px(2.))
+                        .min_w(px(crate::TAB_WIDTH))
+                        .map(|tab| self.grow_tab(tab, slot.id, &Pick::Page(id)))
+                        .border_r_1()
+                        .border_color(rgb(self.theme.active))
+                        .flex_none()
+                        .flex()
+                        .items_center()
+                        .gap(px(6.))
+                        .cursor_pointer()
+                        .bg(rgb(background))
+                        .text_color(rgb(text))
+                        // A page's own icon stands in for the globe.
+                        .child(match self.tab_favicon(id).filter(|_| icon == GLOBE) {
+                            Some(favicon) => img(favicon)
+                                .debug_selector(move || slot.selector(&format!("favicon-{id}")))
+                                .size(px(12.))
+                                .flex_none()
+                                .into_any_element(),
+                            None => svg()
+                                .path(icon)
+                                .size(px(12.))
+                                .flex_none()
+                                .text_color(crate::icons::tint_rgba(icon, rgb(text)))
+                                .into_any_element(),
+                        })
+                        .child(tab_label(&tab.title))
+                        .child(
+                            div()
+                                .id("close-browser-tab")
+                                .debug_selector(move || {
+                                    slot.selector(&format!("close-browser-tab-{id}"))
+                                })
+                                .size(px(18.))
+                                .flex_none()
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .rounded(px(crate::config::corners::CONTROL))
+                                .hover(move |s| s.bg(rgba((text << 8) | 0x24)))
+                                .child(svg().path("icons/close.svg").size(px(12.)).text_color(
+                                    crate::icons::tint_rgba("icons/close.svg", rgb(text)),
+                                ))
+                                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                                // Split, the page closes in its group alone.
+                                .on_click(cx.listener(move |this, _, window, cx| {
+                                    cx.stop_propagation();
+                                    this.close_strip_tab(Pick::Page(id), window, cx);
+                                })),
+                        )
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            this.show_browser_tab_in(Some(slot.id), id, window, cx);
+                        }));
                 (id, tab)
             })
             .collect()
@@ -148,7 +146,12 @@ impl HerdrWindow {
                     .hover(|s| s.bg(rgb(self.theme.active)))
                     .on_click(cx.listener(move |this, _, window, cx| action(this, window, cx)))
             })
-            .child(svg().path(icon).size(px(14.)).text_color(rgb(color)))
+            .child(
+                svg()
+                    .path(icon)
+                    .size(px(14.))
+                    .text_color(crate::icons::tint_rgba(icon, rgb(color))),
+            )
     }
 
     /// The page with its toolbar, drawn in a group where the terminal would
@@ -169,66 +172,65 @@ impl HerdrWindow {
             _ => None,
         };
         #[cfg(any(target_os = "macos", windows))]
-        let (annotate_button, panel) = {
-            let annotating = self.browser.annotations.armed(id);
-            // The panel slides open and closed beside the page: its content
-            // keeps its width and the edge moves.
-            let shown = self
-                .browser
-                .annotations
-                .panel_shown(id, std::time::Instant::now());
-            let panel = (shown > 0.).then(|| {
-                div()
-                    .flex_none()
-                    .h_full()
-                    .w(px(self.notes_panel_width() * shown))
-                    .overflow_hidden()
-                    .child(self.render_annotations(tab, cx))
-                    .into_any_element()
-            });
-            let button = {
-                // Annotating needs the page itself, so a blank tab or a
-                // build without pages has nothing to annotate.
-                let enabled = loaded && crate::browser::EMBEDDED;
-                let color = if annotating {
-                    self.theme.text_on(self.theme.primary_wash())
-                } else if enabled {
-                    self.theme.foreground
-                } else {
-                    self.theme.muted
-                };
-                div()
-                    .id("browser-annotate")
-                    .debug_selector(move || slot.selector("browser-annotate"))
-                    .flex_none()
-                    .flex()
-                    .items_center()
-                    .gap(px(4.))
-                    .h(px(24.))
-                    .px(px(6.))
-                    .rounded(px(crate::config::corners::CONTROL))
-                    .when(annotating, |button| {
-                        button.bg(rgb(self.theme.primary_wash()))
-                    })
-                    .text_color(rgb(color))
-                    .child(
-                        svg()
-                            .path("icons/pencil.svg")
-                            .size(px(13.))
-                            .text_color(rgb(color)),
-                    )
-                    .child(tr("Annotate"))
-                    .when(enabled, |button| {
-                        button
-                            .cursor_pointer()
-                            .hover(|s| s.bg(rgb(self.theme.active)))
-                            .on_click(cx.listener(move |this, _, window, cx| {
-                                this.toggle_annotating(id, window, cx);
-                            }))
-                    })
+        let (annotate_button, panel) =
+            {
+                let annotating = self.browser.annotations.armed(id);
+                // The panel slides open and closed beside the page: its content
+                // keeps its width and the edge moves.
+                let shown = self
+                    .browser
+                    .annotations
+                    .panel_shown(id, std::time::Instant::now());
+                let panel = (shown > 0.).then(|| {
+                    div()
+                        .flex_none()
+                        .h_full()
+                        .w(px(self.notes_panel_width() * shown))
+                        .overflow_hidden()
+                        .child(self.render_annotations(tab, cx))
+                        .into_any_element()
+                });
+                let button =
+                    {
+                        // Annotating needs the page itself, so a blank tab or a
+                        // build without pages has nothing to annotate.
+                        let enabled = loaded && crate::browser::EMBEDDED;
+                        let color = if annotating {
+                            self.theme.text_on(self.theme.primary_wash())
+                        } else if enabled {
+                            self.theme.foreground
+                        } else {
+                            self.theme.muted
+                        };
+                        div()
+                            .id("browser-annotate")
+                            .debug_selector(move || slot.selector("browser-annotate"))
+                            .flex_none()
+                            .flex()
+                            .items_center()
+                            .gap(px(4.))
+                            .h(px(24.))
+                            .px(px(6.))
+                            .rounded(px(crate::config::corners::CONTROL))
+                            .when(annotating, |button| {
+                                button.bg(rgb(self.theme.primary_wash()))
+                            })
+                            .text_color(rgb(color))
+                            .child(svg().path("icons/pencil.svg").size(px(13.)).text_color(
+                                crate::icons::tint_rgba("icons/pencil.svg", rgb(color)),
+                            ))
+                            .child(tr("Annotate"))
+                            .when(enabled, |button| {
+                                button
+                                    .cursor_pointer()
+                                    .hover(|s| s.bg(rgb(self.theme.active)))
+                                    .on_click(cx.listener(move |this, _, window, cx| {
+                                        this.toggle_annotating(id, window, cx);
+                                    }))
+                            })
+                    };
+                (Some(button), panel)
             };
-            (Some(button), panel)
-        };
         // Linux builds show no pages, so there is nothing to annotate.
         #[cfg(not(any(target_os = "macos", windows)))]
         let (annotate_button, panel): (Option<Stateful<Div>>, Option<AnyElement>) = (None, None);

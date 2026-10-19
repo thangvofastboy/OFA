@@ -68,7 +68,7 @@ impl Look {
             .flex_none()
             .size(px(size))
             .path(path)
-            .text_color(rgb(color))
+            .text_color(crate::icons::tint_rgba(path, rgb(color)))
     }
 
     pub(crate) fn dot(&self, color: u32, size: f32) -> Div {

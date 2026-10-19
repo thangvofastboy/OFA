@@ -14,6 +14,8 @@ pub(crate) enum Preference {
     ShowListeningPorts(bool),
     ShowSidebarSearch(bool),
     ShowRepositoryIcons(bool),
+    /// `colorful_icons`: accent colors on the chrome's icons.
+    ColorfulIcons(bool),
     /// `status_icons`; `None` removes it, following Herdr's indicator style.
     StatusIcons(Option<StatusIcons>),
     ShowDeviceIcons(bool),
@@ -118,6 +120,7 @@ impl Config {
                 Preference::ShowRepositoryIcons(value) => {
                     (None, "show_repository_icons", Some(value.into()))
                 }
+                Preference::ColorfulIcons(value) => (None, "colorful_icons", Some(value.into())),
                 Preference::ShowDeviceIcons(value) => {
                     (None, "show_device_icons", Some(value.into()))
                 }

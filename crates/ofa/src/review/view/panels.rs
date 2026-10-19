@@ -115,11 +115,15 @@ impl HerdrWindow {
             .cursor_pointer()
             .when(shown, |button| button.bg(rgb(theme.active)))
             .hover(|button| button.bg(rgb(theme.active)))
-            .child(svg().path(icon).size(px(14.)).text_color(rgb(if shown {
-                theme.foreground
-            } else {
-                theme.muted
-            })))
+            .child(
+                svg()
+                    .path(icon)
+                    .size(px(14.))
+                    .text_color(rgb(crate::icons::tint_for(
+                        icon,
+                        if shown { theme.foreground } else { theme.muted },
+                    ))),
+            )
             .when_some(count, |button, count| {
                 button.child(
                     div()

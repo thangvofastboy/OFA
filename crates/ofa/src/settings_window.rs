@@ -672,8 +672,15 @@ impl SettingsWindow {
     }
 }
 
+/// Settings text is authored in rems, so one window rem size scales all of it
+/// with the UI font size. Sizes stay at their authored values when the UI size
+/// is at its default of 12.
+const BASE_UI_SIZE: f32 = 12.;
+
 impl Render for SettingsWindow {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        crate::icons::set_accents(&self.theme);
+        window.set_rem_size(px(16. * self.config.ui.size / BASE_UI_SIZE));
         let searching = self.search_results.clone();
         let content = match &searching {
             Some(_) => self.render_search_results(cx),

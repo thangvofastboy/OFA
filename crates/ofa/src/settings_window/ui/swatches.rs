@@ -98,7 +98,7 @@ pub(in crate::settings_window) fn swatch_row(
         .debug_selector(move || format!("host-colour-{index}-hex"))
         .w(px(92.))
         .flex_none()
-        .text_size(px(12.))
+        .text_size(rems(12. / 16.))
         .map(|hex| match hex_input {
             // A typed colour that does not parse keeps the field, outlined.
             Some((input, invalid)) => hex
@@ -143,7 +143,7 @@ pub(in crate::settings_window) fn swatch_row(
         .items_center()
         .gap(px(10.))
         .py(px(6.))
-        .text_size(px(13.))
+        .text_size(rems(13. / 16.))
         .text_color(rgb(theme.foreground))
         .child(
             div()
@@ -175,7 +175,7 @@ pub(in crate::settings_window) fn swatch_row(
                 .when(!hint.is_empty(), |col| {
                     col.child(
                         div()
-                            .text_size(px(11.))
+                            .text_size(rems(11. / 16.))
                             .text_color(rgb(theme.muted))
                             .child(hint),
                     )

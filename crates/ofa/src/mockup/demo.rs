@@ -46,7 +46,10 @@ fn agent_icon(look: &Look, size: f32) -> Svg {
         .flex_none()
         .size(px(size))
         .path(AgentIcon::Claude.path())
-        .text_color(rgb(look.theme.foreground))
+        .text_color(rgb(crate::icons::tint_for(
+            AgentIcon::Claude.path(),
+            look.theme.foreground,
+        )))
 }
 
 fn working(look: &Look) -> u32 {
@@ -180,7 +183,14 @@ impl Render for Expandable {
                             } else {
                                 "icons/chevron-down.svg"
                             })
-                            .text_color(rgb(theme.muted)),
+                            .text_color(rgb(crate::icons::tint_for(
+                                if self.open {
+                                    "icons/chevron-up.svg"
+                                } else {
+                                    "icons/chevron-down.svg"
+                                },
+                                theme.muted,
+                            ))),
                     ),
             )
             .when(self.open, |el| {

@@ -121,7 +121,10 @@ fn slot(
                     svg()
                         .path(crate::icons::status_icon(icons, status))
                         .size(px(diameter))
-                        .text_color(rgb(color)),
+                        .text_color(crate::icons::tint_rgba(
+                            crate::icons::status_icon(icons, status),
+                            rgb(color),
+                        )),
                 );
         }
         if cx.indicators.style == crate::herdr_settings::IndicatorStyle::Symbols {

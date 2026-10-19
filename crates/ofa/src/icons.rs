@@ -1,5 +1,70 @@
 use gpui::{AssetSource, SharedString};
-use std::borrow::Cow;
+use std::{
+    borrow::Cow,
+    sync::atomic::{AtomicBool, AtomicU32, Ordering},
+};
+
+/// Whether icons take their accent; `Config` sets it on every load, so a
+/// reload from Settings reaches every icon without threading a flag through.
+static COLORFUL: AtomicBool = AtomicBool::new(true);
+
+pub(crate) fn set_colorful(on: bool) {
+    COLORFUL.store(on, Ordering::Relaxed);
+}
+
+/// The chrome theme's six accents (ANSI red through cyan), as last rendered.
+/// Each window's render records its theme here, so icons paint in the colors
+/// on screen without threading the theme through every helper.
+static ACCENTS: [AtomicU32; 6] = [const { AtomicU32::new(0) }; 6];
+
+/// Records `theme`'s accents for the icons painted after this call.
+pub(crate) fn set_accents(theme: &crate::config::Theme) {
+    for (index, accent) in ACCENTS.iter().enumerate() {
+        accent.store(theme.ink(theme.palette[index + 1]), Ordering::Relaxed);
+    }
+}
+
+fn accent(slot: usize) -> u32 {
+    ACCENTS
+        .get(slot.wrapping_sub(1))
+        .map_or(0, |accent| accent.load(Ordering::Relaxed))
+}
+
+/// An icon's color: its accent blended into `plain` when colorful, else
+/// `plain`. The accent is fixed per asset path, so an icon keeps its color
+/// wherever it appears; blending keeps the state colors (selected, muted)
+/// distinguishable, which a full replacement would erase.
+pub(crate) fn tint_for(path: &str, plain: u32) -> u32 {
+    tint(COLORFUL.load(Ordering::Relaxed), slot_of(path), plain)
+}
+
+/// `tint_for` for colors that are already GPUI `Rgba`.
+pub(crate) fn tint_rgba(path: &str, plain: gpui::Rgba) -> gpui::Rgba {
+    if !COLORFUL.load(Ordering::Relaxed) {
+        return plain;
+    }
+    let accent = gpui::rgb(accent(slot_of(path)));
+    let share = ACCENT_SHARE as f32 / 100.;
+    let mix = |from: f32, to: f32| from + (to - from) * share;
+    gpui::Rgba {
+        r: mix(plain.r, accent.r),
+        g: mix(plain.g, accent.g),
+        b: mix(plain.b, accent.b),
+        a: plain.a,
+    }
+}
+
+/// `plain` with the accent in `slot` blended in, when `colorful`.
+pub(crate) fn tint(colorful: bool, slot: usize, plain: u32) -> u32 {
+    if colorful {
+        crate::config::mix(plain, accent(slot), ACCENT_SHARE)
+    } else {
+        plain
+    }
+}
+
+/// How much of an icon's color is its accent, in percent.
+const ACCENT_SHARE: u32 = 65;
 
 pub(super) struct Icons;
 
@@ -116,6 +181,20 @@ pub(crate) fn status_icon(
     STATUS_ICONS[set * 5 + status].0
 }
 
+/// A stable accent slot (ANSI red through cyan) for an agent identity, so each
+/// agent keeps its color across rows and sessions.
+pub(crate) fn agent_slot(identity: Option<&str>) -> usize {
+    slot_of(identity.unwrap_or_default())
+}
+
+/// The ANSI accent (red through cyan) that `text` hashes to.
+fn slot_of(text: &str) -> usize {
+    let hash = text.bytes().fold(0usize, |hash, byte| {
+        hash.wrapping_mul(31).wrapping_add(usize::from(byte))
+    });
+    1 + hash % 6
+}
+
 /// Shared working-tree marker, distinct from the daemon's activity dots.
 pub(super) fn uncommitted(theme: &crate::config::Theme, size: f32) -> gpui::Div {
     use gpui::{div, prelude::*, px, rgb, rgba, svg};
@@ -133,7 +212,10 @@ pub(super) fn uncommitted(theme: &crate::config::Theme, size: f32) -> gpui::Div 
             svg()
                 .path("icons/pencil.svg")
                 .size(px(size - 4.))
-                .text_color(rgb(theme.ink(theme.palette[3]))),
+                .text_color(rgb(tint_for(
+                    "icons/pencil.svg",
+                    theme.ink(theme.palette[3]),
+                ))),
         )
 }
 
@@ -155,7 +237,7 @@ pub(super) fn note(theme: &crate::config::Theme, size: f32) -> gpui::Div {
             svg()
                 .path("icons/note.svg")
                 .size(px(size - 4.))
-                .text_color(rgb(theme.ink(theme.palette[4]))),
+                .text_color(rgb(tint_for("icons/note.svg", theme.ink(theme.palette[4])))),
         )
 }
 
@@ -178,7 +260,7 @@ pub(super) fn teleported(theme: &crate::config::Theme, size: f32) -> gpui::Div {
             svg()
                 .path("icons/teleport.svg")
                 .size(px(size - 4.))
-                .text_color(color),
+                .text_color(tint_rgba("icons/teleport.svg", color)),
         )
 }
 

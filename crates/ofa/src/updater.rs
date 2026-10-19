@@ -228,7 +228,10 @@ impl Updater {
     pub(super) fn start(channel: UpdateChannel) -> Self {
         let mut updater = Self::default();
         updater.channel = channel;
-        let Some(key) = option_env!("HERDR_UPDATE_PUBLIC_KEY") else {
+        // Without the key at build time there is no command channel, so
+        // Check would do nothing; say so instead of leaving it silent.
+        let Some(key) = option_env!("HERDR_UPDATE_PUBLIC_KEY").filter(|key| !key.is_empty()) else {
+            updater.state = State::Disabled(tr("This build has no update public key. Build with HERDR_UPDATE_PUBLIC_KEY set to the release key.").into());
             return updater;
         };
         if release::parse_version(crate::APP_VERSION).is_none() || key.is_empty() {

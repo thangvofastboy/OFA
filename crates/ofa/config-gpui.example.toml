@@ -51,6 +51,9 @@ show_agents = true
 # Show the search field at the top of the sidebar, which finds devices,
 # worktrees, and branches. Also under Settings > Sidebar.
 show_sidebar_search = true
+# Draw the status bar's and sidebar rail's icons in accent colors from the
+# theme; false uses the text colors. Also under Settings > Theme.
+colorful_icons = true
 # Show the repository owner's avatar, or the GitHub mark, before each space's
 # name in the sidebar, in the layouts that draw one (not orca or minimal).
 # Also under Settings > Sidebar.

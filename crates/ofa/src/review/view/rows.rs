@@ -167,7 +167,7 @@ pub(super) fn copy_button(theme: &Theme, line_height: f32) -> Div {
             svg()
                 .path("icons/copy.svg")
                 .size(px(12.))
-                .text_color(rgb(theme.muted)),
+                .text_color(rgb(crate::icons::tint_for("icons/copy.svg", theme.muted))),
         )
 }
 

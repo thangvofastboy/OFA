@@ -60,6 +60,7 @@ impl HerdrWindow {
 
 impl Render for HerdrWindow {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        crate::icons::set_accents(&self.theme);
         self.restore_menu_focus(window, cx);
         self.sync_backdrop(window, cx);
         self.tick_chrome(window, cx);

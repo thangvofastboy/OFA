@@ -504,7 +504,10 @@ impl HerdrWindow {
                                 .path("icons/refresh.svg")
                                 .size(px(12.))
                                 .flex_none()
-                                .text_color(rgb(theme.muted))
+                                .text_color(rgb(crate::icons::tint_for(
+                                    "icons/refresh.svg",
+                                    theme.muted,
+                                )))
                                 .with_animation(
                                     "git-menu-pr-loading",
                                     Animation::new(std::time::Duration::from_secs(1)).repeat(),
@@ -559,7 +562,7 @@ impl HerdrWindow {
                             .path(row.icon())
                             .size(px(14.))
                             .flex_none()
-                            .text_color(rgb(theme.muted)),
+                            .text_color(rgb(crate::icons::tint_for(row.icon(), theme.muted))),
                     )
                     .child(self.git_row_text(row))
                     .on_click(cx.listener(move |this, _, window, cx| {
@@ -693,7 +696,10 @@ impl HerdrWindow {
                             .path(Row::Commit.icon())
                             .size(px(16.))
                             .flex_none()
-                            .text_color(rgb(theme.muted)),
+                            .text_color(rgb(crate::icons::tint_for(
+                                Row::Commit.icon(),
+                                theme.muted,
+                            ))),
                     )
                     .child(
                         div()

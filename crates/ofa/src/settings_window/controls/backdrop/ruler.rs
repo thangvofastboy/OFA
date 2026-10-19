@@ -124,7 +124,7 @@ impl SettingsWindow {
                 .flex()
                 .justify_center()
                 .cursor_pointer()
-                .text_size(px(11.))
+                .text_size(rems(11. / 16.))
                 .text_color(rgb(color))
                 .hover(move |style| style.text_color(rgb(hover)))
                 .on_click(cx.listener(move |this, _, _, cx| {
@@ -147,7 +147,7 @@ impl SettingsWindow {
                     .rounded(px(corners::SMALL))
                     .bg(accent)
                     .text_color(rgb(theme.text_on(on_accent)))
-                    .text_size(px(11.))
+                    .text_size(rems(11. / 16.))
                     .font_weight(FontWeight::SEMIBOLD)
                     .child(format!("{percent}%")),
             );

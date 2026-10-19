@@ -142,7 +142,10 @@ impl SettingsWindow {
                     .path("icons/chevron-down.svg")
                     .size(px(12.))
                     .flex_none()
-                    .text_color(rgb(self.theme.muted)),
+                    .text_color(rgb(crate::icons::tint_for(
+                        "icons/chevron-down.svg",
+                        self.theme.muted,
+                    ))),
             )
             .on_click(cx.listener(move |this, _, window, cx| {
                 this.open_control_font_picker(FontTarget::Face(face), window, cx);

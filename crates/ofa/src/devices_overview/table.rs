@@ -137,7 +137,14 @@ pub(super) fn devices(
                     } else {
                         "icons/chevron-right.svg"
                     })
-                    .text_color(rgb(theme.muted))
+                    .text_color(rgb(crate::icons::tint_for(
+                        if open {
+                            "icons/chevron-down.svg"
+                        } else {
+                            "icons/chevron-right.svg"
+                        },
+                        theme.muted,
+                    )))
                     .into_any_element(),
             ],
             slot.selector(&format!("devices-load-{}", device.id)),
@@ -234,7 +241,10 @@ fn agent_list(look: &Look, device: &Device, slot: Slot, cx: &mut Context<HerdrWi
                     .flex_none()
                     .size(px(13.))
                     .path(crate::icons::AgentIcon::from_identity(agent.identity.as_deref()).path())
-                    .text_color(rgb(theme.foreground)),
+                    .text_color(rgb(crate::icons::tint_for(
+                        crate::icons::AgentIcon::from_identity(agent.identity.as_deref()).path(),
+                        theme.foreground,
+                    ))),
             )
             .child(
                 div()

@@ -109,7 +109,10 @@ impl HerdrWindow {
                             svg()
                                 .path("icons/x.svg")
                                 .size(px(font.size * 0.85))
-                                .text_color(crate::menu::accent(theme)),
+                                .text_color(crate::icons::tint_rgba(
+                                    "icons/x.svg",
+                                    crate::menu::accent(theme),
+                                )),
                             TWITTER_URL,
                         ),
                     )

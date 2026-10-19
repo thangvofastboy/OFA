@@ -326,7 +326,7 @@ impl HerdrWindow {
                         svg()
                             .path(provider.icon())
                             .size(px(16.))
-                            .text_color(rgb(text)),
+                            .text_color(crate::icons::tint_rgba(provider.icon(), rgb(text))),
                     )
                     .child(div().max_w_full().truncate().child(provider.name()))
                     .on_click(cx.listener(move |this, _, _, cx| {
@@ -413,7 +413,7 @@ impl HerdrWindow {
                     .path(icon)
                     .size(px(14.))
                     .flex_none()
-                    .text_color(rgb(theme.foreground)),
+                    .text_color(rgb(crate::icons::tint_for(icon, theme.foreground))),
             )
             .child(label)
             .on_click(move |event, window, cx| {

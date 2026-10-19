@@ -178,6 +178,8 @@ pub enum Error {
     Daytona(#[from] crate::daytona::Error),
     #[error("Checkout lookup failed. Dismiss and reopen the menu.")]
     DeletionLookup,
+    #[error(transparent)]
+    Dependencies(#[from] crate::dependencies::Error),
     #[error("HEAD is detached. Check a branch out first.")]
     DetachedHead,
     #[error(

@@ -67,12 +67,9 @@ impl HerdrWindow {
                 .items_center()
                 .gap(px(8.))
                 .text_center()
-                .child(
-                    svg()
-                        .path("icons/error.svg")
-                        .size(px(32.))
-                        .text_color(rgb(theme.ink(theme.palette[1]))),
-                )
+                .child(svg().path("icons/error.svg").size(px(32.)).text_color(rgb(
+                    crate::icons::tint_for("icons/error.svg", theme.ink(theme.palette[1])),
+                )))
                 .child(
                     div()
                         .text_color(rgb(theme.foreground))

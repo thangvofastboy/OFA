@@ -394,7 +394,7 @@ impl CompaniesPage {
         list.child(new_row)
             .children(company::skipped(cx).into_iter().map(|problem| {
                 div()
-                    .text_size(px(11.))
+                    .text_size(rems(11. / 16.))
                     .text_color(rgb(theme.ink(0xd96b6b)))
                     .child(problem)
             }))
@@ -427,7 +427,7 @@ impl CompaniesPage {
         });
         row = row.control(if is_active {
             div()
-                .text_size(px(11.))
+                .text_size(rems(11. / 16.))
                 .text_color(rgb(theme.primary()))
                 .child(tr("Active"))
                 .into_any_element()
@@ -692,7 +692,7 @@ impl Render for CompaniesPage {
                 div()
                     .debug_selector(|| "companies-error".into())
                     .mt(px(12.))
-                    .text_size(px(11.))
+                    .text_size(rems(11. / 16.))
                     .text_color(rgb(theme.ink(0xd96b6b)))
                     .child(error)
             }))
@@ -703,7 +703,7 @@ impl Render for CompaniesPage {
                 .child(
                     div()
                         .py(px(8.))
-                        .text_size(px(11.))
+                        .text_size(rems(11. / 16.))
                         .text_color(rgb(theme.subtext()))
                         .child(tr("The default company uses these levels. Create a company to change them.")),
                 )

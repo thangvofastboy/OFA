@@ -7,7 +7,7 @@ use super::{
     agents::Indicators,
     agents_sort,
     cell::{Cell, Fold, RowContext, RowData, WorkspaceRow, layout_for},
-    company_switcher, label_text,
+    company_switcher, label_size, label_text,
     layout::{self, SidebarLook},
     line_height,
     reorder::{self, Plan},
@@ -711,6 +711,7 @@ impl HerdrWindow {
                             .items_center()
                             // Menu hugs the sidebar's edge, as in the terminal client.
                             .justify_between()
+                            .text_size(px(label_size(font)))
                             .text_color(rgb(theme.muted))
                             .gap(px(20.))
                             .child(
@@ -929,7 +930,7 @@ pub(super) fn header(
         .px(px(look.content_x()))
         .flex()
         .items_center()
-        .text_size(px(font.size))
+        .text_size(px(label_size(font)))
         .text_color(rgb(theme.muted))
         .child(
             div()

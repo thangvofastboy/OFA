@@ -209,39 +209,40 @@ impl HerdrWindow {
             }
             // The restore icon shows on the selected or hovered line only, so
             // a long list does not repeat it on every line.
-            row = row.child(
-                div()
-                    .id(("checkpoint-restore", index))
-                    .debug_selector(move || format!("checkpoint-restore-{index}"))
-                    .flex_none()
-                    .size(px(16.))
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .when(restorable, |button| {
-                        button
-                            .cursor_pointer()
-                            .when(!selected, |button| {
-                                button
-                                    .opacity(0.)
-                                    .group_hover(group, |button| button.opacity(1.))
-                            })
-                            .child(
-                                svg()
-                                    .path("icons/refresh.svg")
-                                    .size(px(14.))
-                                    .text_color(rgb(theme.foreground)),
-                            )
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                cx.stop_propagation();
-                                if let Some(view) = &mut this.checkpoints.view {
-                                    view.selected = Some(index);
-                                    view.confirming = Some(id.clone());
-                                }
-                                cx.notify();
-                            }))
-                    }),
-            );
+            row =
+                row.child(
+                    div()
+                        .id(("checkpoint-restore", index))
+                        .debug_selector(move || format!("checkpoint-restore-{index}"))
+                        .flex_none()
+                        .size(px(16.))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .when(restorable, |button| {
+                            button
+                                .cursor_pointer()
+                                .when(!selected, |button| {
+                                    button
+                                        .opacity(0.)
+                                        .group_hover(group, |button| button.opacity(1.))
+                                })
+                                .child(svg().path("icons/refresh.svg").size(px(14.)).text_color(
+                                    rgb(crate::icons::tint_for(
+                                        "icons/refresh.svg",
+                                        theme.foreground,
+                                    )),
+                                ))
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    cx.stop_propagation();
+                                    if let Some(view) = &mut this.checkpoints.view {
+                                        view.selected = Some(index);
+                                        view.confirming = Some(id.clone());
+                                    }
+                                    cx.notify();
+                                }))
+                        }),
+                );
             timeline = timeline.child(row.on_click(cx.listener(move |this, _, _, cx| {
                 if let Some(view) = &mut this.checkpoints.view {
                     view.selected = Some(index);

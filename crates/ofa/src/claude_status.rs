@@ -1,0 +1,196 @@
+//! The Claude Code session used last, for the status bar: its model, the effort
+//! set for that model, the advisor model, and the context the last reply held.
+//! Read from `~/.claude` on a background task, never on the UI thread.
+use serde::Deserialize;
+use std::{
+    collections::BTreeMap,
+    fs::{self, File},
+    io::{Read, Seek, SeekFrom},
+    path::{Path, PathBuf},
+    time::{Duration, SystemTime},
+};
+
+#[cfg(test)]
+mod tests;
+
+/// How often the session is read again; the status bar only repaints on a change.
+pub(crate) const INTERVAL: Duration = Duration::from_secs(5);
+/// The tail of a transcript read for its last main-thread reply. A reply's
+/// line is far smaller; the first line of the tail may be cut and is skipped.
+const TAIL: u64 = 256 * 1024;
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Status {
+    model: Option<String>,
+    effort: Option<String>,
+    advisor: Option<String>,
+    context: Option<u64>,
+}
+
+impl Status {
+    /// The status bar's text, or `None` when there is nothing to show.
+    pub(crate) fn label(&self) -> Option<String> {
+        let mut parts = Vec::new();
+        if let Some(model) = &self.model {
+            parts.push(pretty_model(model));
+        }
+        if let Some(effort) = &self.effort {
+            parts.push(effort.clone());
+        }
+        if let Some(advisor) = &self.advisor {
+            parts.push(format!("advisor {}", pretty_model(advisor)));
+        }
+        if let Some(context) = self.context {
+            parts.push(format!("ctx {}", tokens(context)));
+        }
+        (!parts.is_empty()).then(|| parts.join(" · "))
+    }
+}
+
+#[derive(Deserialize, Default)]
+#[serde(default, rename_all = "camelCase")]
+struct Settings {
+    model_settings: BTreeMap<String, ModelSetting>,
+    advisor_model: Option<String>,
+}
+
+#[derive(Deserialize, Default)]
+#[serde(default, rename_all = "camelCase")]
+struct ModelSetting {
+    effort_level: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct Line {
+    #[serde(rename = "type")]
+    kind: Option<String>,
+    #[serde(default, rename = "isSidechain")]
+    sidechain: bool,
+    message: Option<Message>,
+}
+
+#[derive(Deserialize)]
+struct Message {
+    model: Option<String>,
+    usage: Option<Usage>,
+}
+
+#[derive(Deserialize)]
+struct Usage {
+    input_tokens: Option<u64>,
+    cache_creation_input_tokens: Option<u64>,
+    cache_read_input_tokens: Option<u64>,
+}
+
+/// Reads the newest session under `home/.claude`. Missing files give an empty
+/// status, so a machine without Claude Code shows nothing.
+pub(crate) fn read(home: &Path) -> Status {
+    let claude = home.join(".claude");
+    let mut status = Status::default();
+    if let Some(transcript) = newest_transcript(&claude.join("projects"))
+        && let Some(last) = last_reply(&transcript)
+    {
+        status.model = last.model;
+        status.context = last.context;
+    }
+    let settings = fs::read_to_string(claude.join("settings.json"))
+        .ok()
+        .and_then(|text| serde_json::from_str::<Settings>(&text).ok())
+        .unwrap_or_default();
+    status.effort = status
+        .model
+        .as_ref()
+        .and_then(|model| settings.model_settings.get(model))
+        .and_then(|setting| setting.effort_level.clone());
+    status.advisor = settings.advisor_model;
+    status
+}
+
+/// The most recently written transcript, one directory level under `projects`.
+fn newest_transcript(projects: &Path) -> Option<PathBuf> {
+    let mut newest: Option<(SystemTime, PathBuf)> = None;
+    for project in fs::read_dir(projects).ok()?.flatten() {
+        let Ok(files) = fs::read_dir(project.path()) else {
+            continue;
+        };
+        for file in files.flatten() {
+            let path = file.path();
+            if path.extension().is_none_or(|ext| ext != "jsonl") {
+                continue;
+            }
+            let Ok(modified) = file.metadata().and_then(|meta| meta.modified()) else {
+                continue;
+            };
+            if newest.as_ref().is_none_or(|(time, _)| modified > *time) {
+                newest = Some((modified, path));
+            }
+        }
+    }
+    newest.map(|(_, path)| path)
+}
+
+struct Reply {
+    model: Option<String>,
+    context: Option<u64>,
+}
+
+/// The last main-thread assistant reply in the transcript's tail.
+fn last_reply(path: &Path) -> Option<Reply> {
+    let mut file = File::open(path).ok()?;
+    let len = file.metadata().ok()?.len();
+    file.seek(SeekFrom::Start(len.saturating_sub(TAIL))).ok()?;
+    let mut text = String::new();
+    file.read_to_string(&mut text).ok()?;
+    text.lines().rev().find_map(reply)
+}
+
+fn reply(line: &str) -> Option<Reply> {
+    let line: Line = serde_json::from_str(line).ok()?;
+    if line.kind.as_deref() != Some("assistant") || line.sidechain {
+        return None;
+    }
+    let message = line.message?;
+    let usage = message.usage?;
+    let context = [
+        usage.input_tokens,
+        usage.cache_creation_input_tokens,
+        usage.cache_read_input_tokens,
+    ]
+    .into_iter()
+    .flatten()
+    .fold(0u64, u64::saturating_add);
+    Some(Reply {
+        model: message.model,
+        context: Some(context),
+    })
+}
+
+/// `claude-sonnet-5-5` reads as `Sonnet 5.5`; a bare alias such as `fable` as `Fable`.
+pub(crate) fn pretty_model(id: &str) -> String {
+    let id = id.strip_prefix("claude-").unwrap_or(id);
+    let mut words: Vec<&str> = id.split('-').collect();
+    let mut version = Vec::new();
+    while words.len() > 1 && words.last().is_some_and(|word| word.parse::<u32>().is_ok()) {
+        version.insert(0, words.pop().unwrap_or_default());
+    }
+    let name = words.join(" ");
+    let mut name: Vec<char> = name.chars().collect();
+    if let Some(first) = name.first_mut() {
+        *first = first.to_ascii_uppercase();
+    }
+    let name: String = name.into_iter().collect();
+    if version.is_empty() {
+        name
+    } else {
+        format!("{name} {}", version.join("."))
+    }
+}
+
+/// `262123` reads as `262k`, and small counts as themselves.
+fn tokens(count: u64) -> String {
+    if count >= 1000 {
+        format!("{}k", (count + 500) / 1000)
+    } else {
+        count.to_string()
+    }
+}

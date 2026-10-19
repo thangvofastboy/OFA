@@ -294,7 +294,10 @@ impl HerdrWindow {
                                             )
                                             .size(px(14.))
                                             .flex_none()
-                                            .text_color(rgb(theme.foreground)),
+                                            .text_color(rgb(crate::icons::tint_for(
+                                                AgentIcon::from_identity(Some(kind.name())).path(),
+                                                theme.foreground,
+                                            ))),
                                     )
                                     .child(div().flex_1().min_w_0().truncate().child(kind.name()))
                                     .when(count > 0, |row| {
@@ -422,7 +425,11 @@ impl HerdrWindow {
                                     )
                                     .size(px(16.))
                                     .flex_none()
-                                    .text_color(rgb(theme.foreground)),
+                                    .text_color(rgb(crate::icons::tint_for(
+                                        AgentIcon::from_identity(Some(lane.lane.kind.name()))
+                                            .path(),
+                                        theme.foreground,
+                                    ))),
                             )
                             .child(
                                 div()
@@ -561,7 +568,10 @@ impl HerdrWindow {
                             .path("icons/fan-out.svg")
                             .size(px(16.))
                             .flex_none()
-                            .text_color(muted),
+                            .text_color(rgb(crate::icons::tint_for(
+                                "icons/fan-out.svg",
+                                theme.muted,
+                            ))),
                     )
                     .child(
                         div()

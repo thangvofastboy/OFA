@@ -24,7 +24,7 @@ impl CompaniesPage {
             .child(
                 div()
                     .py(px(4.))
-                    .text_size(px(11.))
+                    .text_size(rems(11. / 16.))
                     .text_color(rgb(theme.subtext()))
                     .child(tr(
                         "When the first member's run finishes and its gates pass, the autopilot proposes the second member to review it. Nothing starts until the proposal is approved.",
