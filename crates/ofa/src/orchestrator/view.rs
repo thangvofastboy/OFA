@@ -19,6 +19,7 @@ mod markdown;
 mod preview;
 mod pull;
 mod quality;
+mod retry;
 mod rows;
 mod skills;
 mod timeline;
@@ -30,6 +31,7 @@ mod tests;
 
 pub(crate) use look::Look;
 pub(crate) use quality::Refusal as GateRefusal;
+pub(crate) use retry::{MAX_NOTE, RetryRefusal};
 pub(crate) use rows::LiveAgent;
 
 use super::{Item, Notice, Request, Service, Snapshot};

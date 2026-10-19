@@ -89,6 +89,12 @@ pub enum ControlCommand {
         /// Keep only the entries that mention this text.
         find: Option<String>,
     },
+    /// Dispatch the issue of an ended run again, in the app's own dialog.
+    Retry {
+        run: String,
+        /// A checkout whose repository the run must belong to.
+        repo: Option<std::path::PathBuf>,
+    },
     /// What happened for a company since a day, answered here.
     Digest {
         company: Option<String>,
@@ -323,6 +329,10 @@ pub const FAMILIES: &[(&str, &str)] = &[
         "Bundled skills: list, turn on or off by skill or category",
     ),
     (
+        "retry",
+        "Dispatch the issue of an ended run again; the user confirms in the app",
+    ),
+    (
         "digest",
         "What happened for the company today: spend by member, runs, gates, waiting proposals",
     ),
@@ -457,6 +467,12 @@ fn command(family: &'static str, args: &mut Args) -> Result<ControlCommand, CliE
                         .map_err(|_| CliError::InvalidValue("--since"))
                 })
                 .transpose()?,
+        },
+        "retry" => ControlCommand::Retry {
+            repo: args.option("--repo")?.map(Into::into),
+            run: Some(args.required_text("RUN")?)
+                .filter(|run| run.chars().count() <= crate::ledger::MAX_RUN_CHARS)
+                .ok_or(CliError::InvalidValue("RUN"))?,
         },
         "digest" => ControlCommand::Digest {
             company: args.text_option("--company")?,

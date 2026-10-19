@@ -163,8 +163,15 @@ repository, and never sent anywhere.
 When an issue is dispatched again after earlier runs on it failed (or lost
 their connection), the dispatch also names how the latest three ended: the
 agent and the message the run left, at most 200 characters each, fenced as
-an untrusted record. That is all OFA knows of a failure; it does not keep the
-gates' findings text.
+an untrusted record.
+
+`ofa retry RUN` goes further for a run that has ended: it opens the dispatch
+dialog again for the run's issue, in the orchestrator that lists it, with the
+first findings of its failed quality gates (three per failed round, one line of
+at most 160 characters each, kept on the run's timeline) in the extra
+instructions and a branch name no other branch has. You read and edit the
+dialog, and nothing is dispatched until you confirm it. A run still working is
+refused.
 
 `ofa docs outline` prints the headings of the repository's Markdown with a
 rough token size for each, and `ofa docs section FILE TITLE` prints one

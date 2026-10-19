@@ -7,6 +7,7 @@ mod dialogs;
 mod identity;
 mod list_budget;
 mod message;
+mod retry;
 mod routine;
 
 /// A caller in workspace `workspace` of the fixture window's daemon.

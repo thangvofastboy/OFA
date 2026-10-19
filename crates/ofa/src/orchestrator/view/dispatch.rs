@@ -252,6 +252,34 @@ impl OrchestratorView {
         cx.notify();
     }
 
+    /// Starts the open dialog from an earlier attempt: `note` as its extra
+    /// instructions, and a branch name no other branch has.
+    pub(super) fn prefill_dialog(&mut self, note: &str, cx: &mut Context<Self>) {
+        let Some(dialog) = &self.dialog else {
+            return;
+        };
+        let branch =
+            super::retry::fresh_branch(dialog.branch.read(cx).text(), &self.snapshot.branches);
+        dialog
+            .branch
+            .update(cx, |input, cx| input.set_text_selected(&branch, cx));
+        if !note.is_empty() {
+            dialog
+                .extra
+                .update(cx, |input, cx| input.set_text_selected(note, cx));
+        }
+    }
+
+    /// The open dialog's branch name and extra instructions.
+    #[cfg(test)]
+    pub(super) fn dialog_texts(&self, cx: &App) -> Option<(String, String)> {
+        let dialog = self.dialog.as_ref()?;
+        Some((
+            dialog.branch.read(cx).text().to_owned(),
+            dialog.extra.read(cx).text().to_owned(),
+        ))
+    }
+
     pub(super) fn close_overlays(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let open = self.dialog.take().is_some() | self.confirm.take().is_some();
         if open {

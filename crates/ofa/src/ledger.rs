@@ -46,7 +46,8 @@ pub(crate) use review::{ReviewEvent, ReviewState, transition};
 pub(crate) use routines::{FireOutcome, LastFire};
 pub(crate) use store::{Store, StoredMeta};
 pub(crate) use timeline::{
-    Entry, MAX_ROWS, MAX_RUN_CHARS, NewEntry, Query, RunMeta, Subject, TimelineKind, actor, excerpt,
+    Entry, MAX_ROWS, MAX_RUN_CHARS, NewEntry, Query, RunMeta, Subject, TimelineKind, actor,
+    excerpt, failure_top,
 };
 
 use crate::orchestrator::Repository;

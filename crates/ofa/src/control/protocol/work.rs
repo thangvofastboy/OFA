@@ -55,6 +55,10 @@ pub(crate) enum WorkOp {
     Message { to: String, text: String },
     /// End every standing allowance to message without asking.
     MessageRevoke,
+    /// Open the dispatch dialog again for the issue of run `run`, in the
+    /// orchestrator that lists it, with `note` as its extra instructions.
+    /// The user confirms the dialog there.
+    Retry { run: String, note: String },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

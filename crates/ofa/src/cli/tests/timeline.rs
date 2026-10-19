@@ -97,3 +97,17 @@ fn timeline_find_keeps_text_to_search_for() {
         }
     );
 }
+
+#[test]
+fn retry_takes_a_run_and_a_repository() {
+    assert_eq!(
+        parse(&["retry", "run-1", "--repo", "/work/app"])
+            .unwrap()
+            .command,
+        ControlCommand::Retry {
+            run: "run-1".into(),
+            repo: Some("/work/app".into()),
+        }
+    );
+    assert!(parse(&["retry"]).is_err());
+}

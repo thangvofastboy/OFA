@@ -160,6 +160,34 @@ impl HerdrWindow {
         }))
     }
 
+    /// Opens the dispatch dialog again for the issue of run `run`, in the
+    /// view listing it, and brings that view forward; `None` when no view
+    /// of this window lists the run.
+    pub(crate) fn open_retry(
+        &mut self,
+        run: &str,
+        note: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<Result<(), super::RetryRefusal>> {
+        let (id, view) = self
+            .orchestrator_views()
+            .into_iter()
+            .find(|(_, view)| view.read(cx).lists_run(run))?;
+        let outcome = view.update(cx, |view, cx| view.retry_run(run, note, window, cx));
+        if outcome.is_ok() {
+            if self.orchestrators.contains_key(&id) {
+                self.show_browser_tab(id, window, cx);
+            } else if let Some(detached) = self.detached_orchestrators.get(&id) {
+                let handle = detached.window;
+                cx.defer(move |cx| {
+                    let _ = handle.update(cx, |_, window, _| window.activate_window());
+                });
+            }
+        }
+        Some(outcome)
+    }
+
     /// Starts every gate on run `run` in the orchestrator view listing it,
     /// for the user who approved it; `None` when no view of this window
     /// lists the run.
