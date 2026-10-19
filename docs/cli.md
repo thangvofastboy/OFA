@@ -110,6 +110,7 @@ Every command accepts:
 | `fan-out PROMPT [--agent KIND[:N]]...` | Open the fan-out dialog prefilled; you start it there |
 | `persona [list]`, `persona show ID` | The bundled agent personas, or one's role text as an agent receives it (no app needed) |
 | `company [list]`, `company show [SLUG]` | The company profiles in `companies/` beside `config-gpui.toml`, which one agents work for, and one's repositories, goal, roles, members, budgets, and permission levels (no app needed) |
+| `company templates`, `company init TEMPLATE [--name NAME]` | The starting companies (`dev`, `marketing`, `seo`), and a new company file written from one, never over an existing one (no app needed) |
 | `company use SLUG` | Work for SLUG, or `default` for the implicit company; a running app follows within seconds (no app needed) |
 | `org [list] [--company SLUG]` | The chosen company's organization chart, each member under its manager (no app needed) |
 | `routine [list] [--company SLUG]` | The chosen company's scheduled routines: schedule, on or off, next run, and when each last came due (no app needed; exits 4 with none) |

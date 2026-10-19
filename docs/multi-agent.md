@@ -78,6 +78,11 @@ delete_worktree = "deny"
 merge = "auto"   # ghi đè cho riêng kho này
 ```
 
+Để không bắt đầu từ tệp trống, `ofa company templates` liệt kê các mẫu (`dev`,
+`marketing`, `seo`) và `ofa company init MẪU --name TÊN` ghi một tệp công ty mới
+có sẵn vai trò, agent, một handoff và ngân sách để bạn sửa; lệnh không bao giờ
+ghi đè tệp có sẵn.
+
 Khi nạp, tệp được kiểm tra: sơ đồ tổ chức không có vòng, vai trò được tham chiếu
 phải tồn tại, model hợp lệ. Chưa có công ty nào thì app dùng ngầm công ty
 "Mặc định", nên hành vi hiện tại không đổi.

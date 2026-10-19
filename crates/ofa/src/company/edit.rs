@@ -574,12 +574,16 @@ pub(crate) fn template(name: &str) -> String {
 /// Creates a company named `name` in `dir`, under a slug made from the name
 /// and not yet taken. Returns the slug and the file.
 pub(crate) fn create(dir: &Path, name: &str) -> Result<(String, PathBuf)> {
+    create_from(dir, name, &template(name))
+}
+
+/// [`create`] with the file's `text`, such as a template's.
+pub(crate) fn create_from(dir: &Path, name: &str, text: &str) -> Result<(String, PathBuf)> {
     let base = validate::slug_for(name);
     fs::create_dir_all(dir).map_err(|source| Error::Write {
         path: dir.to_owned(),
         source,
     })?;
-    let text = template(name);
     for n in 1..=load::MAX_COMPANIES {
         let slug = if n == 1 {
             base.clone()

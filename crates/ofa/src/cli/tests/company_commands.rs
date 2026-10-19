@@ -81,3 +81,21 @@ fn org_takes_an_optional_company() {
     ));
     assert!(parse(&["org", "--company"]).is_err());
 }
+
+#[test]
+fn company_init_takes_a_template_and_a_name() {
+    assert_eq!(
+        parse(&["company", "templates"]).unwrap().command,
+        ControlCommand::Company(CompanyCommand::Templates)
+    );
+    assert_eq!(
+        parse(&["company", "init", "seo", "--name", "Acme"])
+            .unwrap()
+            .command,
+        ControlCommand::Company(CompanyCommand::Init {
+            template: "seo".into(),
+            name: Some("Acme".into()),
+        })
+    );
+    assert!(parse(&["company", "init"]).is_err());
+}
