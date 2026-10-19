@@ -13,6 +13,7 @@ pub(crate) enum Provider {
     Github,
     Gitlab,
     Beads,
+    Jira,
     Linear,
 }
 
@@ -22,8 +23,15 @@ impl Provider {
             Self::Github => "github",
             Self::Gitlab => "gitlab",
             Self::Beads => "beads",
+            Self::Jira => "jira",
             Self::Linear => "linear",
         }
+    }
+
+    /// Whether its issues are listed only: agent runs are not stored for
+    /// them in the database agent-launcher shares.
+    pub(crate) fn is_read_only(self) -> bool {
+        matches!(self, Self::Jira | Self::Linear)
     }
 }
 
@@ -35,6 +43,7 @@ impl FromStr for Provider {
             "github" => Ok(Self::Github),
             "gitlab" => Ok(Self::Gitlab),
             "beads" => Ok(Self::Beads),
+            "jira" => Ok(Self::Jira),
             "linear" => Ok(Self::Linear),
             other => Err(Error::Provider(other.to_owned())),
         }
@@ -127,7 +136,7 @@ impl Item {
     pub(crate) fn stand_in(key: ItemKey) -> Self {
         let number = key.native_id.strip_prefix("pr/").unwrap_or(&key.native_id);
         let identifier = match key.source.provider {
-            Provider::Beads | Provider::Linear => key.native_id.clone(),
+            Provider::Beads | Provider::Jira | Provider::Linear => key.native_id.clone(),
             _ => format!("#{number}"),
         };
         Self {

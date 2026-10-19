@@ -25,7 +25,7 @@ fn the_skills_tab_draws_the_library(cx: &mut gpui::TestAppContext) {
         workspace_id: "w1".into(),
         token: None,
         data_root: Some(dir.path().join("data")),
-        linear_rules: Vec::new(),
+        tracker_rules: Vec::new(),
         timing: Timing::default(),
     };
     let config = crate::config::Config::default();

@@ -19,7 +19,7 @@ fn a_long_conversation_draws_only_the_rows_in_view(cx: &mut TestAppContext) {
         workspace_id: "w1".into(),
         token: None,
         data_root: Some(dir.path().join("data")),
-        linear_rules: Vec::new(),
+        tracker_rules: Vec::new(),
         timing: Timing::default(),
     };
     let config = crate::config::Config::default();

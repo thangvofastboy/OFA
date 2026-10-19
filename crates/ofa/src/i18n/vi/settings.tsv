@@ -533,3 +533,5 @@ Claude profile	Profile Claude
 A claude-swap profile name, or auto for the one with the most quota left.	Tên profile claude-swap, hoặc auto để dùng profile còn nhiều hạn mức nhất.
 Skills	Skill
 auto, or skill names separated by commas.	auto, hoặc tên các skill cách nhau bằng dấu phẩy.
+Jira project	Dự án Jira
+A Jira project key such as ENG, whose open issues are listed here too. Read with JIRA_URL, JIRA_EMAIL and JIRA_API_TOKEN.	Mã dự án Jira như ENG, có các issue đang mở cũng được liệt kê ở đây. Đọc bằng JIRA_URL, JIRA_EMAIL và JIRA_API_TOKEN.

@@ -31,7 +31,7 @@ mod validate;
 mod tests;
 
 pub(crate) use active::{
-    Companies, active, all, linear_rules, read_choice, skipped, state_path, write_choice,
+    Companies, active, all, read_choice, skipped, state_path, tracker_rules, write_choice,
 };
 #[cfg(test)]
 pub(crate) use assistant::AssistantPolicy;

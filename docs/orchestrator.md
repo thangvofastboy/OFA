@@ -205,3 +205,30 @@ unread like the others, but they cannot be dispatched, and the autopilot never
 picks them up: runs are stored in the database agent-launcher shares, which has
 no Linear rows, and OFA does not write rows the other application cannot read.
 The listing is kept in memory and read again on each sync.
+
+## Jira
+
+A repository rule, or the Jira project field of the repository in Settings ›
+Companies, names a Jira Cloud project:
+
+```toml
+[repos."~/src/shop"]
+jira_project = "ENG"
+```
+
+The orchestrator then lists that project's issues that are not done, beside
+the repository's own, read through Jira's REST API v3 (`/rest/api/3/search/jql`).
+The account comes from the environment only and is never saved: `JIRA_URL`
+(an `https://` site address such as `https://acme.atlassian.net`, with no path
+or port), `JIRA_EMAIL` and `JIRA_API_TOKEN` (an Atlassian API token). The token
+is sent only to that site, over HTTPS, as Basic authentication. Issues keep
+their keys (such as `ENG-12`), priority (Highest is P0), labels, parent, and
+"is blocked by" links; the description is the document flattened to text. A
+missing account shows "sign in" on the source, and a refused one asks you to
+replace it.
+
+Like Linear's, Jira issues are read only: listed, filtered, and marked read or
+unread, never dispatched or picked up by the autopilot, and kept in memory.
+Notion is not supported: a database has no fixed issue shape to read.
+Jira Server and Data Center, which use another API and sign-in, are not
+supported either.

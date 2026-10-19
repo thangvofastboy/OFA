@@ -192,10 +192,12 @@ impl OrchestratorView {
         let Some(found) = self.item(&item) else {
             return;
         };
-        if found.key.source.provider == crate::orchestrator::Provider::Linear {
+        if found.key.source.provider.is_read_only() {
             self.notice = Some(super::Notice {
                 outcome: Err(std::sync::Arc::new(
-                    crate::orchestrator::Error::LinearReadOnly,
+                    crate::orchestrator::Error::ReadOnlySource {
+                        provider: super::inbox::provider_name(found.key.source.provider),
+                    },
                 )),
             });
             cx.notify();

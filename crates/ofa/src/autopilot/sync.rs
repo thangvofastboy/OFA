@@ -85,7 +85,7 @@ impl Workers {
                 workspace_id: String::new(),
                 token: tokens.cloned(),
                 data_root: None,
-                linear_rules: Vec::new(),
+                tracker_rules: Vec::new(),
                 timing: Timing::default(),
             };
             match Service::start(request) {

@@ -77,8 +77,10 @@ pub enum Error {
     Github(#[source] Box<crate::Error>),
     #[error(transparent)]
     Gitlab(#[from] super::gitlab::Error),
-    #[error("Linear issues are read only here: agent runs are not stored for them yet")]
-    LinearReadOnly,
+    #[error(transparent)]
+    Jira(#[from] super::jira::Error),
+    #[error("{provider} issues are read only here: agent runs are not stored for them yet")]
+    ReadOnlySource { provider: &'static str },
     #[error(transparent)]
     Linear(#[from] super::linear::Error),
     #[error(transparent)]

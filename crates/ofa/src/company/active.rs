@@ -286,12 +286,13 @@ impl Companies {
     }
 }
 
-/// The active company's repository rules that name a Linear team.
-pub(crate) fn linear_rules(cx: &App) -> Vec<super::RepoRule> {
+/// The active company's repository rules that name a Linear team or a Jira
+/// project.
+pub(crate) fn tracker_rules(cx: &App) -> Vec<super::RepoRule> {
     active(cx)
         .repos
         .iter()
-        .filter(|rule| rule.linear_team.is_some())
+        .filter(|rule| rule.linear_team.is_some() || rule.jira_project.is_some())
         .cloned()
         .collect()
 }

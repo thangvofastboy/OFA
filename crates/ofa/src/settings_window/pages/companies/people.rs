@@ -103,6 +103,23 @@ impl CompaniesPage {
                     .child(
                         ui::row(
                             theme,
+                            format!("companies-repo-jira-{index}"),
+                            tr("Jira project"),
+                        )
+                        .description(tr(
+                            "A Jira project key such as ENG, whose open issues are listed here too. Read with JIRA_URL, JIRA_EMAIL and JIRA_API_TOKEN.",
+                        ))
+                        .control(self.text_control(
+                            format!("companies-repo-jira-edit-{index}"),
+                            Field::RepoJira(repo.clone()),
+                            rule.jira_project.as_deref(),
+                            true,
+                            cx,
+                        )),
+                    )
+                    .child(
+                        ui::row(
+                            theme,
                             format!("companies-repo-linear-{index}"),
                             tr("Linear team"),
                         )

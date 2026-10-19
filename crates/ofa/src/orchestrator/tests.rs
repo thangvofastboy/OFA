@@ -9,6 +9,7 @@ mod github;
 mod gitlab;
 mod headless_tuning;
 mod incremental;
+mod jira;
 mod keys;
 mod linear;
 mod location;

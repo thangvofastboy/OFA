@@ -52,7 +52,7 @@ nào hay bọc lại giao diện TUI.
 | | Tính năng | Mô tả |
 | --- | --- | --- |
 | 🖥️ | **Terminal gốc** | Vẽ trực tiếp các ô terminal của daemon Herdr, kể cả chia ô; không thêm trình giả lập hay bọc TUI. |
-| 🧭 | **Bàn điều phối** | Hàng đợi việc từ GitHub, GitLab, Beads và Linear (chỉ đọc), tab Bảng, mục chưa đọc, giao việc cho agent. Xem [docs/orchestrator.md](docs/orchestrator.md). |
+| 🧭 | **Bàn điều phối** | Hàng đợi việc từ GitHub, GitLab, Beads, Linear và Jira (Linear và Jira chỉ đọc), tab Bảng, mục chưa đọc, giao việc cho agent. Xem [docs/orchestrator.md](docs/orchestrator.md). |
 | 🤖 | **Nhiều agent & autopilot** | Vai trò, agent, chuyển giao (`[[handoffs]]`), trần chi tiêu theo thành viên (`spend_cap_usd`) và chính sách cấp quyền. Xem [docs/multi-agent.md](docs/multi-agent.md). |
 | 🚦 | **Cổng kiểm tra** | Cổng `checks`, `e2e` và `code_review` chặn việc chưa đạt trước khi hoàn tất. |
 | 🧰 | **Thư viện 313 skill** | 18 nhóm (kinh doanh, SEO, thiết kế…), bật/tắt từng skill hoặc cả nhóm, có tìm kiếm; kèm lệnh `/redteam`, `/premortem`, `/tripwire`. |
@@ -68,7 +68,7 @@ nào hay bọc lại giao diện TUI.
 
 ```mermaid
 flowchart LR
-    src["GitHub · GitLab<br/>Beads · Linear"] --> queue["Hàng đợi<br/>việc"]
+    src["GitHub · GitLab · Beads<br/>Linear · Jira"] --> queue["Hàng đợi<br/>việc"]
     queue --> plan["Autopilot<br/>lập kế hoạch"]
     plan --> policy{"Chính sách<br/>& trần chi tiêu"}
     policy -->|cho phép| agent["Agent trong<br/>ô terminal"]

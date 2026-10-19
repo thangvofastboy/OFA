@@ -1,5 +1,9 @@
 use super::*;
-use crate::orchestrator::{repo::parse, repo::parse_remote_url, service::sources};
+use crate::orchestrator::{
+    repo::parse,
+    repo::parse_remote_url,
+    service::{sources, sources_with},
+};
 use herdr_client::ConnectTarget;
 
 #[test]
@@ -154,4 +158,20 @@ fn a_linear_team_adds_a_source_after_the_repositorys_own() {
     assert_eq!(found[1].0.repository, "ENG");
     assert!(found[1].1);
     assert_eq!(sources(&info, None).len(), 1);
+}
+
+#[test]
+fn a_jira_project_adds_a_source_after_the_others() {
+    let text = "common\t/r/.git\nmain\t/r\nremote\torigin\tgit@github.com:o/app.git\n";
+    let info = parse(&ConnectTarget::Local, text).unwrap();
+    let jira = SourceKey {
+        provider: Provider::Jira,
+        host: "acme.atlassian.net".into(),
+        repository: "ENG".into(),
+    };
+    let found = sources_with(&info, Some("OPS"), Some(&jira));
+    assert_eq!(found.len(), 3);
+    assert_eq!(found[1].0.provider, Provider::Linear);
+    assert_eq!(found[2], (jira, true));
+    assert_eq!(sources_with(&info, None, None).len(), 1);
 }
