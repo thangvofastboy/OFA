@@ -14,6 +14,7 @@
 
 mod autopilot;
 mod cost;
+mod digest;
 mod error;
 mod handle;
 mod migrate;
@@ -32,6 +33,7 @@ pub(crate) use autopilot::{MAX_PENDING, NewProposal, ProposalStatus, StoredPropo
 pub(crate) use cost::{
     CostFilter, CostSample, CostTotals, Cursor, HostScope, ModelCost, RunCost, Tokens, Worktree,
 };
+pub(crate) use digest::read_digest;
 pub use error::{Error, Result};
 #[cfg(test)]
 pub(crate) use handle::read_timeline;

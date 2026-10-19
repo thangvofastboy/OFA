@@ -6,6 +6,7 @@ mod autopilot_commands;
 mod company_commands;
 mod control_commands;
 mod cost;
+mod digest_commands;
 mod docs_commands;
 mod gate_commands;
 mod guard_commands;

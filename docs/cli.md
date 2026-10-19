@@ -83,6 +83,7 @@ Every command accepts:
 | `devices` | The Devices overview |
 | `orchestrator [--repo PATH]` | The orchestrator of your checkout, or of PATH |
 | `orchestrator items\|issues\|prs` | What it last synced, from its local database (no app needed) |
+| `digest [--company SLUG] [--since YYYY-MM-DD]` | What happened for the chosen company (or SLUG) from local midnight today or the date: estimated spend of each member, the runs' timeline entries counted by kind, and the proposals waiting for you (no app needed) |
 | `timeline RUN [--repo PATH] [--after SEQ] [--limit N] [--find TEXT]` | What OFA recorded for an agent run: dispatch, prompts, checkpoints, review notes, merge, stop. The newest entries, or those after SEQ; `next` in `--json` continues; `--find` keeps, of those, the entries whose kind, actor, or details hold TEXT. Exits 4 when there are none (no app needed) |
 | `cost [--run ID] [--repo PATH] [--since YYYY-MM-DD]` | Estimated agent spend from Claude Code and Codex transcripts, on this machine and on the SSH hosts runs were dispatched to: the total, each model, and each run with its host (`local` or the SSH destination; matched by its worktree, the rest unattributed, per repository and host). List-price estimates; override prices in `pricing.toml` beside `config-gpui.toml`. Exits 4 when nothing was recorded (no app needed) |
 | `review` | The review of your workspace's uncommitted changes |

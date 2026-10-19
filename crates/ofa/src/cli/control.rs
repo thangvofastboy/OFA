@@ -89,6 +89,12 @@ pub enum ControlCommand {
         /// Keep only the entries that mention this text.
         find: Option<String>,
     },
+    /// What happened for a company since a day, answered here.
+    Digest {
+        company: Option<String>,
+        /// The first day counted; today when absent.
+        since: Option<chrono::NaiveDate>,
+    },
     Review(ReviewCommand),
     Gate(GateCommand),
     /// The active company's spend against its budgets, answered here.
@@ -317,6 +323,10 @@ pub const FAMILIES: &[(&str, &str)] = &[
         "Bundled skills: list, turn on or off by skill or category",
     ),
     (
+        "digest",
+        "What happened for the company today: spend by member, runs, gates, waiting proposals",
+    ),
+    (
         "message",
         "Ask to type a line into another agent's pane; the user confirms in the app",
     ),
@@ -440,6 +450,16 @@ fn command(family: &'static str, args: &mut Args) -> Result<ControlCommand, CliE
                         .ok_or(CliError::InvalidValue("--run"))
                 })
                 .transpose()?,
+            since: args
+                .text_option("--since")?
+                .map(|day| {
+                    chrono::NaiveDate::parse_from_str(&day, "%Y-%m-%d")
+                        .map_err(|_| CliError::InvalidValue("--since"))
+                })
+                .transpose()?,
+        },
+        "digest" => ControlCommand::Digest {
+            company: args.text_option("--company")?,
             since: args
                 .text_option("--since")?
                 .map(|day| {
