@@ -222,6 +222,12 @@ pub(crate) enum Warning {
         spend: f64,
         cap: f64,
     },
+    /// Within a fifth of the role's cap, which has not been reached yet.
+    SpendCapNear {
+        member: String,
+        spend: f64,
+        cap: f64,
+    },
 }
 
 impl fmt::Display for Warning {
@@ -238,6 +244,10 @@ impl fmt::Display for Warning {
             Self::SpendCap { member, spend, cap } => write!(
                 f,
                 "Member {member} spent ${spend:.2}, at or past its role's cap of ${cap:.2}"
+            ),
+            Self::SpendCapNear { member, spend, cap } => write!(
+                f,
+                "Member {member} spent ${spend:.2} of its role's cap of ${cap:.2}"
             ),
         }
     }

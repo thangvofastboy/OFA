@@ -161,6 +161,9 @@ vẫn đi tiếp được, như với ngân sách cứng. Chi phí của task s�
 chất lượng gửi lại chưa tính vào hạn mức này khi đang gửi. Chi phí chưa biết
 (chưa tổng hợp xong) thì không chặn gì.
 
+Từ 80% hạn mức trở lên (chưa chạm), mọi dispatch cho thành viên đó, của bạn hay của
+agent, vẫn đi tiếp nhưng ghi một dòng cảnh báo `budget_warn` vào dòng thời gian.
+
 
 Chế độ của autopilot (`off`, `supervised` hoặc `auto`) **không** nằm trong tệp: nó ở
 ledger, nên sửa tệp không bao giờ bật autopilot.
