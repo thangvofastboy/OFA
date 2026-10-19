@@ -12,6 +12,7 @@ mod gate;
 mod guard;
 mod hosts;
 mod lessons;
+mod message;
 mod persona;
 mod remote;
 mod review;
@@ -35,6 +36,7 @@ pub use gate::GateCommand;
 pub use guard::GuardCommand;
 pub use hosts::{CloudCommand, HostCommand, PortsCommand, PrCommand};
 pub use lessons::{LessonPick, LessonsCommand};
+pub use message::MessageCommand;
 pub use persona::PersonaCommand;
 pub use remote::RemoteCommand;
 #[cfg(test)]
@@ -172,6 +174,7 @@ pub enum ControlCommand {
     Lessons(LessonsCommand),
     Docs(DocsCommand),
     Sync(SyncCommand),
+    Message(MessageCommand),
 }
 
 /// The words that start a control command, with a one-line summary each,
@@ -310,6 +313,10 @@ pub const FAMILIES: &[(&str, &str)] = &[
     (
         "skills",
         "Bundled skills: list, turn on or off by skill or category",
+    ),
+    (
+        "message",
+        "Ask to type a line into another agent's pane; the user confirms in the app",
     ),
 ];
 
@@ -544,6 +551,7 @@ fn command(family: &'static str, args: &mut Args) -> Result<ControlCommand, CliE
         "docs" => ControlCommand::Docs(docs::docs(args)?),
         "lessons" => ControlCommand::Lessons(lessons::lessons(args)?),
         "skills" => ControlCommand::Skills(skills::skills(args)?),
+        "message" => ControlCommand::Message(message::message(args)?),
         _ => return Err(CliError::UnknownOption(family.into())),
     })
 }

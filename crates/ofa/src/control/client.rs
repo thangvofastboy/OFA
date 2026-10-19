@@ -434,6 +434,7 @@ pub(crate) fn run(invocation: Invocation) -> ExitCode {
         ControlCommand::Lessons(command) => local::lessons(command),
         ControlCommand::Docs(command) => local::docs(command),
         ControlCommand::Sync(command) => local::sync(command, &context),
+        ControlCommand::Message(command) => local::message(command, &context),
     };
     finish(result, context.json)
 }

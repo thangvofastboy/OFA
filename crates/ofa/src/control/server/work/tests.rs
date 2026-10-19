@@ -6,6 +6,7 @@ mod autopilot;
 mod dialogs;
 mod identity;
 mod list_budget;
+mod message;
 mod routine;
 
 /// A caller in workspace `workspace` of the fixture window's daemon.

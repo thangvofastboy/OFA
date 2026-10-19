@@ -49,6 +49,10 @@ pub(crate) enum WorkOp {
     /// Open the window that pushes or pulls the company files; each
     /// direction is confirmed there.
     SyncOpen,
+    /// Ask the user in the app whether to type `text` into the agent in pane
+    /// `to`, as a message from the caller's pane. Nothing is typed before
+    /// they confirm.
+    Message { to: String, text: String },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

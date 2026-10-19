@@ -20,6 +20,8 @@ pub enum Error {
         source: io::Error,
     },
     #[error(transparent)]
+    AgentMessage(#[from] crate::agent_message::Error),
+    #[error(transparent)]
     Assist(#[from] crate::assist::Error),
     #[error(transparent)]
     Backdrop(#[from] crate::backdrop::Error),
