@@ -78,6 +78,12 @@ impl Selection {
         }
     }
 
+    pub(crate) fn set_pack(&mut self, pack: super::Pack, on: bool) {
+        for category in pack.categories {
+            self.set_category(*category, on);
+        }
+    }
+
     fn toggle(&mut self, name: &str, on: bool) {
         if on {
             self.enabled.insert(name.to_owned());

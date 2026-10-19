@@ -6,7 +6,7 @@ use super::{OrchestratorView, look::GREEN};
 use crate::{
     config::corners,
     i18n::tr,
-    skill_library::{self, Category, ENTRIES, Selection, Share},
+    skill_library::{self, Category, ENTRIES, PACKS, Pack, Selection, Share},
 };
 use gpui::{prelude::*, *};
 
@@ -17,6 +17,7 @@ const DESCRIPTION_CHARS: usize = 180;
 #[derive(Clone, Copy)]
 enum Change {
     Category(Category),
+    Pack(Pack),
     Skill(&'static str),
 }
 
@@ -34,11 +35,21 @@ impl OrchestratorView {
         .detach();
     }
 
+    fn pack_is_on(&self, pack: Pack) -> bool {
+        pack.categories
+            .iter()
+            .all(|category| self.skills.share(*category) == Share::All)
+    }
+
     fn change_skills(&mut self, change: Change, cx: &mut Context<Self>) {
         match change {
             Change::Category(category) => {
                 let on = self.skills.share(category) != Share::All;
                 self.skills.set_category(category, on);
+            }
+            Change::Pack(pack) => {
+                let on = !self.pack_is_on(pack);
+                self.skills.set_pack(pack, on);
             }
             Change::Skill(name) => {
                 let on = !self.skills.is_on(name);
@@ -84,6 +95,25 @@ impl OrchestratorView {
             .child(look.muted(tr(
                 "Skills are installed for Claude Code when on. Each one adds its description to every agent's context, so turn on only what you use.",
             )))
+            .child(
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .items_center()
+                    .gap_2()
+                    .child(look.muted(tr("Packs")))
+                    .children(PACKS.iter().enumerate().map(|(index, pack)| {
+                        let pack = *pack;
+                        look.toggle(
+                            ("orchestrator-skill-pack", index),
+                            tr(pack.label),
+                            self.pack_is_on(pack),
+                        )
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.change_skills(Change::Pack(pack), cx)
+                        }))
+                    })),
+            )
             .children(self.skills_error.clone().map(|error| {
                 div()
                     .text_size(look.small())
