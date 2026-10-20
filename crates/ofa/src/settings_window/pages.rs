@@ -4,6 +4,7 @@ pub(in crate::settings_window) mod companies;
 mod configuration;
 mod fonts;
 mod general;
+mod linear;
 pub(in crate::settings_window) mod notifications;
 mod sidebar;
 mod status_bar;

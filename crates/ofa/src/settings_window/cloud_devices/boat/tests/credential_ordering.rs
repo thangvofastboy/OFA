@@ -12,6 +12,7 @@ fn pending_credential_save_survives_refresh_and_blocks_replacement(cx: &mut Test
                 let config = crate::config::Config::default();
                 let theme = config.theme(false)?;
                 Ok(crate::settings_window::persistence::Loaded {
+                    linear_key: Default::default(),
                     config,
                     theme,
                     shared: None,

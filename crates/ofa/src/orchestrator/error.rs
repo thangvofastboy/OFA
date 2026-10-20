@@ -84,6 +84,8 @@ pub enum Error {
     #[error(transparent)]
     Linear(#[from] super::linear::Error),
     #[error(transparent)]
+    LinearAi(#[from] super::linear::AiError),
+    #[error(transparent)]
     Policy(#[from] crate::policy::Denied),
     #[error("Cancelled")]
     Cancelled,

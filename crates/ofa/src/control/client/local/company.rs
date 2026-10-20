@@ -94,6 +94,9 @@ pub(super) fn company_at(command: &CompanyCommand, places: &Places) -> crate::Re
                 .collect();
             Output::data(text, &data)
         }
+        CompanyCommand::Generate { description, name } => {
+            generate(places, description, name.as_deref())
+        }
         CompanyCommand::Init { template, name } => init(places, template, name.as_deref()),
     }
 }
@@ -112,6 +115,20 @@ fn init(places: &Places, template: &str, name: Option<&str>) -> crate::Result<Ou
             path.display()
         ),
         &json!({ "slug": slug, "template": template.id, "path": path }),
+    )
+}
+
+/// Asks Claude Code for a company and writes it, never over an existing
+/// one. Typing the command is the user's request to send the description.
+fn generate(places: &Places, description: &str, name: Option<&str>) -> crate::Result<Output> {
+    let (name, text) = company::generate(description, name, crate::orchestrator::linear::ask)?;
+    let (slug, path) = company::create_from(&places.dir, &name, &text)?;
+    Output::data(
+        format!(
+            "Created company {slug} at {}.\nReview it, then `ofa company use {slug}`.",
+            path.display()
+        ),
+        &json!({ "slug": slug, "path": path }),
     )
 }
 

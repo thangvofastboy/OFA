@@ -103,6 +103,9 @@ pub(crate) enum Intent {
     CreateFixTask,
     DeleteWorktree,
     Dispatch,
+    /// A change the user makes to an issue on Linear. Like `Comment` it has no
+    /// matrix row: only the user clicking for it asks.
+    LinearWrite,
     Merge,
     #[cfg_attr(
         not(test),
@@ -135,7 +138,7 @@ impl Intent {
             Self::RunE2e => Action::RunE2e,
             Self::SendPrompt => Action::SendPrompt,
             Self::Stop => Action::StopAgent,
-            Self::Comment | Self::Review(_) => return None,
+            Self::Comment | Self::LinearWrite | Self::Review(_) => return None,
         })
     }
 
@@ -155,6 +158,7 @@ impl Intent {
     pub(crate) fn key(self) -> &'static str {
         match self {
             Self::Comment => "comment",
+            Self::LinearWrite => "linear_write",
             Self::Review(verdict) => verdict.key(),
             intent => intent.action().map_or("", Action::key),
         }

@@ -158,6 +158,8 @@ struct SettingsWindow {
     loaded_config: Config,
     theme: Theme,
     shared: Option<herdr_settings::Settings>,
+    /// Whether a Linear key is set, read off the UI thread with the settings.
+    linear_key: crate::linear_key::Status,
     source: WeakEntity<HerdrWindow>,
     section: Section,
     /// Catalog indices matching the query in `nav_search`; the body shows
@@ -301,6 +303,7 @@ impl SettingsWindow {
             config,
             theme,
             shared,
+            linear_key: crate::linear_key::Status::default(),
             source,
             section: Section::Theme,
             search_results: None,
@@ -689,6 +692,7 @@ impl Render for SettingsWindow {
                 Section::Integrations => self.render_integration_controls(cx),
                 Section::Plugins => self.render_plugin_controls(cx),
                 Section::Companies => self.render_companies(cx),
+                Section::Linear => self.render_linear(cx),
                 Section::Code => self.render_code_controls(window, cx),
                 #[cfg(feature = "cloud")]
                 Section::CloudDevices => self.render_cloud_devices(cx),
