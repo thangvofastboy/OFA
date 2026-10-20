@@ -444,3 +444,14 @@ Move {} to {}?	Chuyển {} sang {}?
 Changes this issue on Linear. Nothing else is touched.	Đổi issue này trên Linear. Không thay đổi gì khác.
 Linear issue updated	Đã cập nhật issue Linear
 Linear needs an API key: save one in Settings or set LINEAR_API_KEY	Linear cần khóa API: lưu khóa trong Cài đặt hoặc đặt LINEAR_API_KEY
+New issue…	Issue mới…
+Find related	Tìm issue liên quan
+Summarize	Tóm tắt
+Asking Claude…	Đang hỏi Claude…
+No related issues found.	Không tìm thấy issue liên quan.
+Description (optional)	Mô tả (tùy chọn)
+New issue in {}	Issue mới trong {}
+A title is required.	Cần có tiêu đề.
+Send this issue to Claude Code?	Gửi issue này cho Claude Code?
+Its title and description go to the Claude Code session on this machine. You are asked once until OFA quits.	Tiêu đề và mô tả sẽ được gửi tới phiên Claude Code trên máy này. Bạn chỉ được hỏi một lần cho đến khi thoát OFA.
+Linear issue created	Đã tạo issue Linear

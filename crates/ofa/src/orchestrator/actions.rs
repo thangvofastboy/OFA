@@ -110,6 +110,12 @@ pub(crate) enum Action {
         source: SourceKey,
         id: String,
     },
+    /// Make an issue in the Linear team `source` names.
+    LinearCreate {
+        source: SourceKey,
+        title: String,
+        description: Option<String>,
+    },
     /// Move a Linear issue to its team's state of `kind`.
     LinearState {
         source: SourceKey,
@@ -148,6 +154,7 @@ impl Action {
             Self::FixTask { .. } => trk("Fix task sent"),
             Self::Remove { .. } => trk("Run removed"),
             Self::DeleteBead { .. } => trk("Bead deleted"),
+            Self::LinearCreate { .. } => trk("Linear issue created"),
             Self::LinearState { .. } => trk("Linear issue updated"),
         }
     }
@@ -162,7 +169,7 @@ impl Action {
             Self::FixTask { .. } => Intent::CreateFixTask,
             Self::Remove { .. } => Intent::DeleteWorktree,
             Self::DeleteBead { .. } => Intent::CloseIssue,
-            Self::LinearState { .. } => Intent::LinearWrite,
+            Self::LinearCreate { .. } | Self::LinearState { .. } => Intent::LinearWrite,
         }
     }
 
@@ -173,7 +180,10 @@ impl Action {
             | Self::Send { run, .. }
             | Self::FixTask { run, .. }
             | Self::Remove { run } => Some(run),
-            Self::Dispatch(_) | Self::DeleteBead { .. } | Self::LinearState { .. } => None,
+            Self::Dispatch(_)
+            | Self::DeleteBead { .. }
+            | Self::LinearCreate { .. }
+            | Self::LinearState { .. } => None,
         }
     }
 }
@@ -307,6 +317,16 @@ pub(crate) fn perform(
             store.delete_run(&found.id)?;
         }
         Action::DeleteBead { source, id } => beads::delete(&site.host, source, id, cancelled)?,
+        Action::LinearCreate {
+            source,
+            title,
+            description,
+        } => {
+            let key = super::linear::current_key(|| crate::linear_key::load().ok().flatten())
+                .ok_or(super::linear::Error::MissingKey)?;
+            let team = super::linear::team(&key, &source.repository)?;
+            super::linear::create_issue(&key, &team.id, title, description.as_deref())?;
+        }
         Action::LinearState { source, id, kind } => {
             let key = super::linear::current_key(|| crate::linear_key::load().ok().flatten())
                 .ok_or(super::linear::Error::MissingKey)?;

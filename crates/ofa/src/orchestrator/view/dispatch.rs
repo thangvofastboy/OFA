@@ -7,7 +7,7 @@ use crate::{
     config::{corners, mix},
     i18n::{tr, trf, trk},
     orchestrator::{
-        Action, DispatchRequest, Item, SourceKey,
+        Action, DispatchRequest, Item, LinearAsk, SourceKey,
         actions::{LinearKind, valid_model},
         prompt::{self, MAX_EXTRA},
     },
@@ -70,6 +70,12 @@ pub(crate) enum Confirm {
         identifier: String,
         kind: LinearKind,
     },
+    /// Sending a Linear issue's text to Claude Code, asked once per run of
+    /// the app; `item` is the issue's canonical key.
+    LinearAi {
+        ask: LinearAsk,
+        item: String,
+    },
     /// Merging the pull request and head commit shown when it was asked.
     Merge {
         method: MergeMethod,
@@ -126,6 +132,12 @@ impl Confirm {
                 tr("Changes this issue on Linear. Nothing else is touched.").into(),
                 trk("Move"),
             ),
+            Self::LinearAi { .. } => (
+                tr("Send this issue to Claude Code?").into(),
+                tr("Its title and description go to the Claude Code session on this machine. You are asked once until OFA quits.")
+                    .into(),
+                trk("Send"),
+            ),
             Self::DeleteBead { id, .. } => (
                 trf("Delete {} permanently?", &[id]),
                 tr("Runs bd delete --force. This cannot be undone and removes it for everyone using this .beads.")
@@ -144,7 +156,7 @@ impl Confirm {
             Self::LinearState {
                 source, id, kind, ..
             } => Some(Action::LinearState { source, id, kind }),
-            Self::Merge { .. } => None,
+            Self::LinearAi { .. } | Self::Merge { .. } => None,
         }
     }
 }
@@ -309,7 +321,9 @@ impl OrchestratorView {
     }
 
     pub(super) fn close_overlays(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
-        let open = self.dialog.take().is_some() | self.confirm.take().is_some();
+        let open = self.dialog.take().is_some()
+            | self.confirm.take().is_some()
+            | self.linear_create.take().is_some();
         if open {
             window.focus(&self.focus, cx);
             cx.notify();
@@ -492,10 +506,11 @@ impl OrchestratorView {
 
     /// The dialog or confirmation over the view, if one is open.
     pub(super) fn render_overlay(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let card = match (&self.dialog, &self.confirm) {
-            (Some(dialog), _) => self.render_dialog(dialog, cx),
-            (None, Some(confirm)) => self.render_confirm(confirm, cx),
-            (None, None) => return None,
+        let card = match (&self.dialog, &self.confirm, &self.linear_create) {
+            (Some(dialog), _, _) => self.render_dialog(dialog, cx),
+            (None, Some(confirm), _) => self.render_confirm(confirm, cx),
+            (None, None, Some(create)) => self.render_linear_create(create, cx),
+            (None, None, None) => return None,
         };
         let theme = &self.look.theme;
         let backdrop = (mix(theme.background, theme.foreground, 12) << 8) | 0xB0;
@@ -556,6 +571,10 @@ impl OrchestratorView {
                             match confirm.clone() {
                                 Confirm::Merge { method, target } => {
                                     this.merge(method, &target, cx)
+                                }
+                                Confirm::LinearAi { ask, item } => {
+                                    crate::orchestrator::linear::Consent::grant_session();
+                                    this.request_linear(ask, &item, cx);
                                 }
                                 confirm => {
                                     if let Some(action) = confirm.action() {
@@ -790,7 +809,7 @@ impl OrchestratorView {
     }
 }
 
-fn card(look: &super::Look) -> Div {
+pub(super) fn card(look: &super::Look) -> Div {
     let theme = &look.theme;
     div()
         .flex()

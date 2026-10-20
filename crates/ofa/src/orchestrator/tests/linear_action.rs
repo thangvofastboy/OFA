@@ -47,3 +47,32 @@ fn the_linear_write_intent_has_no_matrix_row_so_no_agent_holds_it() {
     assert!(Intent::LinearWrite.action().is_none());
     assert_eq!(Intent::LinearWrite.key(), "linear_write");
 }
+
+fn create() -> Action {
+    Action::LinearCreate {
+        source: SourceKey {
+            provider: Provider::Linear,
+            host: "linear.app".into(),
+            repository: "ENG".into(),
+        },
+        title: "Fix login".into(),
+        description: None,
+    }
+}
+
+#[test]
+fn creating_a_linear_issue_is_a_user_only_write_on_no_run() {
+    assert_eq!(create().intent(), Intent::LinearWrite);
+    assert_eq!(create().run(), None);
+}
+
+#[test]
+fn search_words_are_the_longest_distinct_title_words() {
+    use crate::orchestrator::service::keywords;
+    assert_eq!(
+        keywords("Fix the login redirect loop on login page"),
+        ["redirect", "login", "loop"]
+    );
+    assert!(keywords("a b to").is_empty());
+    assert_eq!(keywords("Đăng nhập lỗi"), ["đăng", "nhập"]);
+}

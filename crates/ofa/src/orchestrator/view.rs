@@ -217,6 +217,12 @@ pub(crate) struct OrchestratorView {
     routine: Option<dispatch::Waiting>,
     /// Each run's quality gates.
     quality: quality::Quality,
+    /// The new Linear issue dialog, while it is open.
+    linear_create: Option<linear_actions::Create>,
+    /// The number of the newest question asked about a Linear issue, and the
+    /// one still awaiting its answer.
+    linear_seq: u64,
+    linear_waiting: Option<u64>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -307,6 +313,9 @@ impl OrchestratorView {
             timeline: timeline::Timeline::default(),
             routine: None,
             quality: quality::Quality::default(),
+            linear_create: None,
+            linear_seq: 0,
+            linear_waiting: None,
             _subscriptions: vec![subscription],
         }
     }

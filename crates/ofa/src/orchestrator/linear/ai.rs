@@ -13,7 +13,10 @@ use serde::Deserialize;
 use std::{
     io::{Read, Write},
     process::{Command, Stdio},
-    sync::OnceLock,
+    sync::{
+        OnceLock,
+        atomic::{AtomicBool, Ordering},
+    },
     time::{Duration, Instant},
 };
 
@@ -28,7 +31,9 @@ const OUTPUT_LIMIT: u64 = 64 * 1024;
 const RELATED_LIMIT: usize = 10;
 
 #[derive(Debug, thiserror::Error)]
-pub(crate) enum Error {
+pub enum Error {
+    #[error("Claude Code is not installed or not signed in")]
+    Unavailable,
     #[error("Claude Code gave no usable answer")]
     NoAnswer,
     #[error("issue text may not be sent to Claude Code until the user agrees")]
@@ -44,13 +49,22 @@ pub(crate) enum Error {
 #[derive(Debug, Default)]
 pub(crate) struct Consent(bool);
 
+/// The agreement of this run of the app, shared by every orchestrator view.
+static SESSION_CONSENT: AtomicBool = AtomicBool::new(false);
+
 impl Consent {
-    pub(crate) fn granted(&self) -> bool {
-        self.0
+    /// What the user has agreed to so far in this run of the app.
+    pub(crate) fn session() -> Self {
+        Self(SESSION_CONSENT.load(Ordering::Relaxed))
     }
 
-    pub(crate) fn grant(&mut self) {
-        self.0 = true;
+    /// The user agreed: issue text may go to Claude Code until the app quits.
+    pub(crate) fn grant_session() {
+        SESSION_CONSENT.store(true, Ordering::Relaxed);
+    }
+
+    pub(crate) fn granted(&self) -> bool {
+        self.0
     }
 
     fn require(&self) -> Result<(), Error> {
