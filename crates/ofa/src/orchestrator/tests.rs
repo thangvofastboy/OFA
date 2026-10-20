@@ -13,6 +13,7 @@ mod jira;
 mod keys;
 mod linear;
 mod linear_write;
+mod linear_worker;
 mod location;
 mod naming;
 mod prompt;

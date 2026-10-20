@@ -12,7 +12,10 @@ use serde::Deserialize;
 use std::{io::Read, time::Duration};
 use zeroize::Zeroizing;
 
+mod worker;
 mod write;
+
+pub(crate) use worker::{LinearJob, LinearOutcome, start};
 
 pub(crate) use write::{
     Created, Team, WorkflowState, create_issue, search, set_state, state_of_kind, team,
