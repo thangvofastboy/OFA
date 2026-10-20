@@ -12,6 +12,7 @@ mod incremental;
 mod jira;
 mod keys;
 mod linear;
+mod linear_write;
 mod location;
 mod naming;
 mod prompt;

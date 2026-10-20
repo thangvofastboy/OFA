@@ -12,6 +12,14 @@ use serde::Deserialize;
 use std::{io::Read, time::Duration};
 use zeroize::Zeroizing;
 
+mod write;
+
+pub(crate) use write::{
+    Created, Team, WorkflowState, create_issue, search, set_state, state_of_kind, team,
+};
+#[cfg(test)]
+pub(crate) use write::{parse_changed, parse_created, parse_team, search_body};
+
 const ENDPOINT: &str = "https://api.linear.app/graphql";
 pub(super) const MAX_OPEN: usize = 2_000;
 const TIMEOUT: Duration = Duration::from_secs(30);
@@ -29,12 +37,16 @@ const QUERY: &str = "query($team: String!, $after: String) { \
 pub enum Error {
     #[error("Linear refused the key; replace LINEAR_API_KEY")]
     Authentication,
+    #[error("the issue title is empty")]
+    Empty,
     #[error("Linear answered with an error: {0}")]
     Graphql(String),
     #[error("Linear's answer is not the expected JSON: {0}")]
     Json(#[source] serde_json::Error),
     #[error("Linear is read only with a key: set LINEAR_API_KEY")]
     MissingKey,
+    #[error("this team has no workflow state of kind {0}")]
+    NoWorkflowState(String),
     #[error("Linear could not be reached: {0}")]
     Network(#[source] Box<ureq::Error>),
     #[error("Linear's rate limit was reached; it is read again later")]
@@ -47,6 +59,8 @@ pub enum Error {
     Status(u16),
     #[error("LINEAR_API_KEY is not one an HTTP header can carry")]
     Token,
+    #[error("Linear has no team with the key {0}")]
+    UnknownTeam(String),
 }
 
 impl Error {
@@ -93,12 +107,7 @@ pub(crate) fn sync(
     cancelled: &impl Fn() -> bool,
 ) -> super::Result<Listing> {
     let key = key.ok_or(Error::MissingKey)?;
-    let agent: ureq::Agent = ureq::Agent::config_builder()
-        .timeout_global(Some(TIMEOUT))
-        .max_redirects(0)
-        .http_status_as_error(false)
-        .build()
-        .into();
+    let agent = agent();
     let mut fetch = |after: Option<String>| {
         if cancelled() {
             return Err(super::Error::Cancelled);
@@ -134,6 +143,17 @@ pub(super) fn full(
     Ok(Listing { items, complete })
 }
 
+/// The HTTP client every Linear request uses: bounded time, no redirects (the
+/// key must reach api.linear.app alone), and statuses read by the caller.
+fn agent() -> ureq::Agent {
+    ureq::Agent::config_builder()
+        .timeout_global(Some(TIMEOUT))
+        .max_redirects(0)
+        .http_status_as_error(false)
+        .build()
+        .into()
+}
+
 fn fetch_page(
     agent: &ureq::Agent,
     key: &SecretString,
@@ -144,6 +164,20 @@ fn fetch_page(
         "query": QUERY,
         "variables": { "team": team, "after": after },
     });
+    let (status, bytes) = send(agent, key, &body)?;
+    match status {
+        401 | 403 => Err(Error::Authentication),
+        429 => Err(Error::RateLimit),
+        _ => parse(&bytes, status),
+    }
+}
+
+/// Posts one GraphQL request and reads the answer within [`LIMIT`].
+fn send(
+    agent: &ureq::Agent,
+    key: &SecretString,
+    body: &serde_json::Value,
+) -> Result<(u16, Vec<u8>), Error> {
     let mut reply = agent
         .post(ENDPOINT)
         .header("User-Agent", "Herdr-GPUI")
@@ -162,11 +196,7 @@ fn fetch_page(
     if bytes.len() as u64 > LIMIT {
         return Err(Error::Size);
     }
-    match status {
-        401 | 403 => Err(Error::Authentication),
-        429 => Err(Error::RateLimit),
-        _ => parse(&bytes, status),
-    }
+    Ok((status, bytes))
 }
 
 /// An OAuth token needs `Bearer`; a personal key is sent as it is.
