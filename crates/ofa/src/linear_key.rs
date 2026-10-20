@@ -56,3 +56,29 @@ pub(crate) fn save(key: &str) -> Result<(), Error> {
 pub(crate) fn clear() -> Result<(), Error> {
     save_entry(Store::Keyring, &ENTRY, None).map_err(unavailable)
 }
+
+/// Where the Linear key the app would use comes from, for the Settings row.
+/// Read off the UI thread: it touches the keyring and the login environment.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) enum Status {
+    /// `LINEAR_API_KEY` is set and valid; it wins over any saved key.
+    FromEnvironment,
+    Saved,
+    #[default]
+    Missing,
+    /// The keyring could not be read; the message says what to do instead.
+    Unavailable(String),
+}
+
+/// The status of the key the app would use right now.
+pub(crate) fn status() -> Status {
+    let env_set = crate::orchestrator::linear::current_key(|| None).is_some();
+    if env_set {
+        return Status::FromEnvironment;
+    }
+    match load() {
+        Ok(Some(_)) => Status::Saved,
+        Ok(None) => Status::Missing,
+        Err(error) => Status::Unavailable(error.to_string()),
+    }
+}

@@ -287,6 +287,7 @@ impl SettingsWindow {
             | Section::Integrations
             | Section::Plugins
             | Section::Companies
+            | Section::Linear
             | Section::Code => div(),
             #[cfg(feature = "cloud")]
             Section::CloudDevices => div(),

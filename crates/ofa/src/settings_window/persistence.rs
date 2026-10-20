@@ -13,6 +13,7 @@ pub(super) struct Loaded {
     pub(super) theme: Theme,
     pub(super) shared: Option<herdr_settings::Settings>,
     pub(super) error: Option<String>,
+    pub(super) linear_key: crate::linear_key::Status,
 }
 
 pub(super) type SaveCompletion =
@@ -234,6 +235,7 @@ impl SettingsWindow {
                 theme,
                 shared,
                 error,
+                linear_key: crate::linear_key::status(),
             })
         }
     }
@@ -266,6 +268,7 @@ impl SettingsWindow {
                     self.theme = theme;
                 }
                 self.shared = loaded.shared;
+                self.linear_key = loaded.linear_key;
                 self.error = loaded.error;
                 self.sync_code_field(cx);
                 // The saved volume reaches the shared sound worker now, not when

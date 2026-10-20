@@ -109,6 +109,7 @@ fn choose(view: &mut SettingsWindow, name: &str, cx: &mut Context<SettingsWindow
 
 pub(super) fn fixture() -> Loaded {
     Loaded {
+        linear_key: Default::default(),
         config: Config::default(),
         theme: Theme::default(),
         shared: None,
@@ -132,6 +133,7 @@ pub(super) fn skill_fixture(
 
 pub(super) fn skill_load() -> crate::Result<Loaded> {
     Ok(Loaded {
+        linear_key: Default::default(),
         config: Config::default(),
         theme: Default::default(),
         shared: None,

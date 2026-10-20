@@ -439,6 +439,18 @@ pub(super) const CATALOG: &[Entry] = &[
         trk("New company"),
         trk("Creates a company file beside the GUI configuration."),
     ),
+    entry(
+        Section::Linear,
+        "linear-key-status",
+        trk("API key"),
+        trk("Copy the key from Linear, then paste it here."),
+    ),
+    entry(
+        Section::Linear,
+        "linear-key-clear",
+        trk("Remove saved key"),
+        trk("Removes the key from the keyring. LINEAR_API_KEY is not changed."),
+    ),
     #[cfg(feature = "cloud")]
     entry(
         Section::CloudDevices,
