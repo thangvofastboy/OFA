@@ -15,6 +15,9 @@ pub struct UsageConfig {
     pub show_providers: Vec<String>,
     /// Provider ids never shown, even when detected.
     pub hide_providers: Vec<String>,
+    /// Whether every detected agent gets a tab: one whose sign-in was rejected,
+    /// or that is installed here but not signed in, says why instead of hiding.
+    pub show_detected: bool,
     /// Whether providers listed in `show_providers` that sign in with a web
     /// session may read it from Chrome or Safari. Reading Chrome's cookies
     /// asks for Keychain access once.
@@ -30,6 +33,7 @@ impl Default for UsageConfig {
             inline: true,
             show_providers: Vec::new(),
             hide_providers: Vec::new(),
+            show_detected: true,
             browser_cookies: true,
             providers: BTreeMap::new(),
         }

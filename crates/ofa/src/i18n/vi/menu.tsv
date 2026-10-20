@@ -444,3 +444,23 @@ Copy Pane ID	Sao chép mã pane
 Colorful icons	Icon có màu
 Accent colors from the theme on the status bar's and rail's icons.	Màu nhấn của theme cho icon thanh trạng thái và thanh bên.
 This build has no update public key. Build with HERDR_UPDATE_PUBLIC_KEY set to the release key.	Bản build này không có khóa cập nhật công khai. Hãy build với HERDR_UPDATE_PUBLIC_KEY là khóa phát hành.
+Herdr is not connected, so there is no terminal to install in. Run the command yourself.	Herdr chưa kết nối nên không có terminal để cài. Hãy tự chạy lệnh.
+Opening a terminal...	Đang mở terminal...
+Required	Bắt buộc
+Optional	Tùy chọn
+Ignore	Bỏ qua
+Open page	Mở trang
+Install now	Cài ngay
+Tools to install	Công cụ cần cài
+Not installed on this machine:	Chưa cài trên máy này:
+The daemon that owns your terminals; OFA is its window.	Daemon giữ các terminal của bạn; OFA là cửa sổ của nó.
+Worktrees, branches, checkpoints and repository status all use it.	Worktree, nhánh, checkpoint và trạng thái kho đều dùng git.
+Connects to remote devices.	Kết nối tới thiết bị từ xa.
+Pull requests and issues on GitHub.	Pull request và issue trên GitHub.
+Merge requests and issues on GitLab.	Merge request và issue trên GitLab.
+The editor that opens when you click a file path in a terminal.	Trình soạn thảo mở khi bạn bấm vào đường dẫn tệp trong terminal.
+The Claude line on the status bar, and plugin updates.	Dòng Claude trên thanh trạng thái và cập nhật plugin.
+A dashboard for end-to-end test runs, history and triage.	Bảng điều khiển cho các lần chạy test e2e, lịch sử và phân loại lỗi.
+The Tu tiên progress panel for Claude Code.	Bảng tiến trình Tu tiên cho Claude Code.
+Reviewer and tester agents and desktop notifications.	Agent review, agent test và thông báo trên màn hình.
+Switches between Claude accounts; OFA lists its profiles and their usage.	Chuyển giữa các tài khoản Claude; OFA liệt kê profile và mức dùng của chúng.

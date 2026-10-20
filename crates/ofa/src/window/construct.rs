@@ -86,14 +86,19 @@ impl HerdrWindow {
         // Checks Herdr and the plugins once, off the UI thread. A newer Herdr
         // opens the dialog; the user still confirms before anything installs.
         let dependency_check = cx.spawn_in(window, async move |this, cx| {
+            // The check runs commands and a network request, and may open a
+            // dialog over the window; a test window must stay as it was built.
+            if cfg!(test) {
+                return;
+            }
             let report = cx
                 .background_executor()
                 .spawn(async { crate::dependencies::check() })
                 .await;
             let _ = this.update_in(cx, |this, window, cx| {
-                let offer = report.herdr.is_some();
+                let update = report.herdr.is_some();
                 this.dependencies.report = Some(report);
-                if offer {
+                if update || !this.visible_missing().is_empty() {
                     this.open_dependencies(window, cx);
                 }
             });

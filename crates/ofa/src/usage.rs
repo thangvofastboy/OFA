@@ -7,6 +7,7 @@
 
 mod access;
 mod cookies;
+mod detect;
 mod icons;
 mod model;
 mod panel;
@@ -16,6 +17,7 @@ mod registry;
 mod render;
 mod service;
 mod settings;
+mod swap_panel;
 mod ui;
 mod values;
 
@@ -121,13 +123,15 @@ impl Entry {
 
 impl Entry {
     /// The providers the panel offers as tabs: those with numbers to show,
-    /// and those the config asked for, whose panel then says what to set up.
-    /// A detected sign-in that yields nothing, such as an account without a
-    /// plan, is left out.
+    /// those the config asked for, whose panel then says what to set up, and,
+    /// with `show_detected`, every detected agent: one whose sign-in was
+    /// rejected, or that is installed but not signed in, gets a tab saying so.
     pub fn tabs(&self, config: &UsageConfig) -> Vec<&Reading> {
         self.readings
             .iter()
-            .filter(|reading| has_numbers(reading) || config.shown(reading.provider))
+            .filter(|reading| {
+                has_numbers(reading) || config.shown(reading.provider) || config.show_detected
+            })
             .collect()
     }
 }
@@ -484,11 +488,21 @@ fn read(
         Host::Ssh(target) => Exec::Remote(Shell::connect(target)?),
         Host::Wsl(_) => return Err(crate::Error::WslHostUnsupported),
     };
+    // Folders of this machine's agents; a remote host's are not looked at.
+    let home = matches!(host, Host::Local)
+        .then(|| crate::config::home().ok())
+        .flatten();
     for provider in registry::all() {
         if config.hidden(provider) {
             continue;
         }
         let requested = config.shown(provider);
+        // Installed here, so it gets a tab saying what to set up. This reads
+        // nothing: only `requested` providers may touch a Keychain or cookies.
+        let installed = config.show_detected
+            && home
+                .as_deref()
+                .is_some_and(|home| detect::installed(home, provider.id()));
         let consent = match (
             requested,
             granted.contains(&provider),
@@ -508,7 +522,7 @@ fn read(
         );
         let answer = match provider.service().fetch(&mut probe) {
             Some(answer) => answer,
-            None if requested => Err(probe.missing()),
+            None if requested || installed => Err(probe.missing()),
             None => continue,
         };
         if !report(provider, answer) {

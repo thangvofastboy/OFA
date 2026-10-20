@@ -278,13 +278,21 @@ impl HerdrWindow {
                                     cx,
                                 );
                                 if focused {
-                                    window.paint_quad(fill(
-                                        Bounds::new(
-                                            point(origin.x + caret, bounds.top()),
-                                            size(px(1.), bounds.size.height),
-                                        ),
-                                        rgb(this.theme.foreground),
-                                    ));
+                                    let next = input.text[input.cursor()..]
+                                        .chars()
+                                        .next()
+                                        .map(|c| input.cursor() + c.len_utf8());
+                                    let glyph = next
+                                        .map_or(px(this.config.ui.size * 0.55), |next| {
+                                            line.x_for_index(next) - caret
+                                        });
+                                    crate::caret::paint(
+                                        window,
+                                        &this.theme,
+                                        point(origin.x + caret, bounds.top()),
+                                        bounds.size.height,
+                                        glyph,
+                                    );
                                 }
                                 if let Some(marked) = &input.marked {
                                     window.paint_quad(fill(

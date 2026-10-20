@@ -2,6 +2,7 @@
 //! previews the theme in the real Herdr windows, then the window backdrop and
 //! terminal padding.
 use super::{SettingsWindow, on_value, ui};
+use crate::settings_window::inputs::DropdownField;
 use crate::{
     config::{Config, ThemeName, preferences::Preference},
     contrast::{Contrast, luminance},
@@ -46,6 +47,7 @@ impl SettingsWindow {
         let follow_row = self.theme_follow_row(cx);
         let contrast_row = self.theme_contrast_row(cx);
         let colorful_row = self.theme_colorful_row(cx);
+        let cursor_rows = self.theme_cursor_rows(cx);
         let source_row = self.theme_source_row(cx);
         let search = self.render_theme_search(cx);
         let open_file = self.theme_open_file(cx);
@@ -64,6 +66,7 @@ impl SettingsWindow {
             .child(follow_row)
             .child(contrast_row)
             .child(colorful_row)
+            .children(cursor_rows)
             .child(ui::section(theme, tr("Themes"), None))
             .child(source_row)
             .child(div().mt(px(8.)).child(search))
@@ -181,6 +184,50 @@ impl SettingsWindow {
                     }),
                 ),
             )
+    }
+
+    /// Shape, color and thickness of the text cursor in OFA's own fields.
+    fn theme_cursor_rows(&self, cx: &mut Context<Self>) -> Vec<ui::Row> {
+        use super::{CURSOR_COLORS, CURSOR_SHAPES, CURSOR_WIDTHS};
+        let input = self.config.input;
+        let position = |choices: &[(&str, &str)], name: &str| {
+            choices.iter().position(|(value, _)| *value == name)
+        };
+        let shape = self.choice_dropdown(
+            DropdownField::CursorShape,
+            CURSOR_SHAPES,
+            position(CURSOR_SHAPES, input.cursor_shape.name()),
+            input.cursor_shape.name().to_owned(),
+            cx,
+        );
+        let color_name = input.cursor_color.name();
+        let color = self.choice_dropdown(
+            DropdownField::CursorColor,
+            CURSOR_COLORS,
+            position(CURSOR_COLORS, &color_name),
+            color_name.clone(),
+            cx,
+        );
+        let width_name = input.cursor_width.to_string();
+        let width = self.choice_dropdown(
+            DropdownField::CursorWidth,
+            CURSOR_WIDTHS,
+            position(CURSOR_WIDTHS, &width_name),
+            format!("{width_name} px"),
+            cx,
+        );
+        let theme = &self.theme;
+        vec![
+            ui::row(theme, "theme-cursor-shape", tr("Cursor shape"))
+                .description(tr("How the cursor looks in OFA's own text fields: search, rename and Settings."))
+                .control(shape),
+            ui::row(theme, "theme-cursor-color", tr("Cursor color"))
+                .description(tr("Theme follows the theme's cursor color; a #rrggbb color can be set as input.cursor_color in the config."))
+                .control(color),
+            ui::row(theme, "theme-cursor-width", tr("Cursor thickness"))
+                .description(tr("The width of a bar, or the height of an underline."))
+                .control(width),
+        ]
     }
 
     fn theme_colorful_row(&self, cx: &mut Context<Self>) -> ui::Row {

@@ -1,8 +1,16 @@
-//! The dialog that offers a newer Herdr and the installed Claude plugins'
-//! updates, each run only when its button is clicked.
+//! The startup dialog for what OFA works with: a newer Herdr, the installed
+//! Claude plugins, and the programs this machine lacks. Every action runs only
+//! when its button is clicked, and an install is typed into a terminal the
+//! user can watch.
 use crate::i18n::{tr, trf};
-use crate::{HerdrWindow, dependencies, menu::Page};
+use crate::{
+    HerdrWindow, NavigationTarget,
+    config::Config,
+    dependencies::{self, Missing, Need, Pending},
+    menu::Page,
+};
 use gpui::{prelude::*, *};
+use herdr_client::Method;
 
 impl HerdrWindow {
     /// Opens the dialog over the window, from the startup check or a menu.
@@ -12,6 +20,22 @@ impl HerdrWindow {
         }
         self.menu.page = Some(Page::Dependencies);
         cx.notify();
+    }
+
+    /// The missing tools that were not ignored.
+    pub(crate) fn visible_missing(&self) -> Vec<Missing> {
+        self.dependencies
+            .report
+            .as_ref()
+            .map(|report| {
+                report
+                    .missing
+                    .iter()
+                    .filter(|tool| !self.config.ignored_tools.iter().any(|id| id == tool.id))
+                    .cloned()
+                    .collect()
+            })
+            .unwrap_or_default()
     }
 
     fn start_dependency_action(
@@ -79,14 +103,160 @@ impl HerdrWindow {
         );
     }
 
+    /// Asks the local daemon for a workspace to install `id` in. The command is
+    /// typed in once the daemon answers, in [`Self::poll_tool_install`].
+    pub(super) fn start_tool_install(&mut self, id: &'static str, cx: &mut Context<Self>) {
+        let Some(command) = self
+            .visible_missing()
+            .into_iter()
+            .find(|tool| tool.id == id)
+            .and_then(|tool| tool.command)
+        else {
+            return;
+        };
+        if self.dependencies.pending.is_some() {
+            return;
+        }
+        let local = &self.endpoints[0];
+        let boot = local
+            .live
+            .snapshot
+            .as_ref()
+            .filter(|_| local.live.status.is_connected())
+            .map(|snapshot| snapshot.boot_id.clone());
+        let Some(boot) = boot else {
+            self.dependencies.message = Some(
+                tr("Herdr is not connected, so there is no terminal to install in. Run the command yourself.")
+                    .to_owned(),
+            );
+            return cx.notify();
+        };
+        let request = local.connection.request_dialog(
+            &boot,
+            Method::WorkspaceCreate,
+            serde_json::json!({"focus": true, "label": format!("Install {id}")}),
+        );
+        match request {
+            Ok(request) => {
+                self.dependencies.pending = Some(Pending {
+                    request,
+                    boot,
+                    command,
+                });
+                self.dependencies.message = Some(tr("Opening a terminal...").to_owned());
+            }
+            Err(error) => self.dependencies.message = Some(error.to_string()),
+        }
+        cx.notify();
+    }
+
+    /// Types the install command into the workspace the daemon created, then
+    /// shows it. The endpoint API has no method that starts a command in a
+    /// pane, so the command goes in as keystrokes and the user sees it run.
+    pub(crate) fn poll_tool_install(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(pending) = &self.dependencies.pending else {
+            return;
+        };
+        let local = &self.endpoints[0];
+        let Some((id, Some(result))) = &local.live.dialog_response else {
+            return;
+        };
+        if id != &pending.request {
+            return;
+        }
+        let outcome = result
+            .as_ref()
+            .map_err(|error| error.to_string())
+            .and_then(|response| match response.get("error") {
+                Some(error) => {
+                    let (code, message) = crate::menu::endpoint_error(error);
+                    Err(format!("{code}: {message}"))
+                }
+                None => Ok(response["result"].clone()),
+            });
+        let created = outcome.and_then(|result| {
+            let workspace = result["workspace"]["workspace_id"].as_str().unwrap_or("");
+            let pane = result["root_pane"]["pane_id"].as_str().unwrap_or("");
+            if result["type"] == "workspace_created" && !workspace.is_empty() && !pane.is_empty() {
+                Ok((workspace.to_owned(), pane.to_owned()))
+            } else {
+                Err(tr("Unexpected daemon response").to_owned())
+            }
+        });
+        let Some(pending) = self.dependencies.pending.take() else {
+            return;
+        };
+        let local_id = local.id.clone();
+        let typed = created.and_then(|(workspace, pane)| {
+            let handle = self.endpoints[0]
+                .connection
+                .handle
+                .as_ref()
+                .ok_or_else(|| crate::Error::NotConnected.to_string())?;
+            handle
+                .send_input(
+                    &pending.boot,
+                    &pane,
+                    [
+                        herdr_client::protocol::ClientPaneInputEvent::TextCommit(pending.command),
+                        crate::menu::enter_key(),
+                    ],
+                )
+                .map_err(|error| error.to_string())?;
+            Ok(workspace)
+        });
+        match typed {
+            Ok(workspace) => {
+                self.dependencies.message = None;
+                self.dismiss_menu(window, cx);
+                self.navigate_endpoint(&local_id, NavigationTarget::Workspace(&workspace), cx);
+            }
+            Err(error) => {
+                self.dependencies.message = Some(error);
+                cx.notify();
+            }
+        }
+    }
+
+    /// Stops offering `id`, and remembers that in the local config.
+    pub(super) fn ignore_tool(&mut self, id: &'static str, cx: &mut Context<Self>) {
+        if !self
+            .config
+            .ignored_tools
+            .iter()
+            .any(|ignored| ignored == id)
+        {
+            self.config.ignored_tools.push(id.to_owned());
+        }
+        let ids = self.config.ignored_tools.clone();
+        let save = cx
+            .background_executor()
+            .spawn(async move { Config::save_ignored_tools(&ids) });
+        cx.spawn(async move |this, cx| {
+            if let Err(error) = save.await {
+                let _ = this.update(cx, |this, cx| {
+                    this.dependencies.message = Some(error.to_string());
+                    cx.notify();
+                });
+            }
+        })
+        .detach();
+        cx.notify();
+    }
+
     pub(super) fn render_dependencies(&self, cx: &mut Context<Self>) -> Div {
         let theme = &self.theme;
         let report = self.dependencies.report.clone().unwrap_or_default();
-        let busy = self.dependencies.busy;
-        let button = |id: &'static str| {
+        let missing = self.visible_missing();
+        let busy = self.dependencies.busy || self.dependencies.pending.is_some();
+        let updates = report.herdr.is_some() || !report.plugins.is_empty();
+        let button = |id: SharedString| {
             div()
+                .debug_selector({
+                    let id = id.clone();
+                    move || id.to_string()
+                })
                 .id(id)
-                .debug_selector(move || id.into())
                 .px(px(12.))
                 .py(px(6.))
                 .rounded(px(crate::config::corners::CONTROL))
@@ -95,6 +265,70 @@ impl HerdrWindow {
                 .cursor_pointer()
                 .hover(|s| s.bg(rgb(theme.active)))
         };
+        let tools = missing.iter().map(|tool| {
+            let id = tool.id;
+            let need = match tool.need {
+                Need::Required => tr("Required"),
+                Need::Optional => tr("Optional"),
+            };
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(6.))
+                .p(px(10.))
+                .rounded(px(crate::config::corners::CONTROL))
+                .border_1()
+                .border_color(rgb(theme.active))
+                .child(
+                    div()
+                        .flex()
+                        .gap(px(8.))
+                        .items_baseline()
+                        .child(div().font_weight(FontWeight::SEMIBOLD).child(tool.name))
+                        .child(div().text_color(rgb(theme.muted)).child(need)),
+                )
+                .child(div().text_color(rgb(theme.subtext())).child(tr(tool.why)))
+                .when_some(tool.command.clone(), |row, command| {
+                    row.child(
+                        div()
+                            .px(px(8.))
+                            .py(px(4.))
+                            .rounded(px(crate::config::corners::SMALL))
+                            .bg(rgb(theme.active))
+                            .child(command),
+                    )
+                })
+                .child(
+                    div()
+                        .flex()
+                        .justify_end()
+                        .gap(px(8.))
+                        .child(
+                            button(format!("tool-ignore-{id}").into())
+                                .child(tr("Ignore"))
+                                .on_click(
+                                    cx.listener(move |this, _, _, cx| this.ignore_tool(id, cx)),
+                                ),
+                        )
+                        .when_some(tool.url, |row, url| {
+                            row.child(
+                                button(format!("tool-page-{id}").into())
+                                    .child(tr("Open page"))
+                                    .on_click(cx.listener(move |_, _, _, cx| cx.open_url(url))),
+                            )
+                        })
+                        .when(tool.command.is_some() && !busy, |row| {
+                            row.child(
+                                button(format!("tool-install-{id}").into())
+                                    .bg(rgb(theme.active))
+                                    .child(tr("Install now"))
+                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                        this.start_tool_install(id, cx)
+                                    })),
+                            )
+                        }),
+                )
+        });
         div()
             .p(px(12.))
             .flex()
@@ -105,7 +339,11 @@ impl HerdrWindow {
                 div()
                     .text_size(px(self.config.ui.size * 1.35))
                     .font_weight(FontWeight::SEMIBOLD)
-                    .child(tr("Updates available")),
+                    .child(if updates {
+                        tr("Updates available")
+                    } else {
+                        tr("Tools to install")
+                    }),
             )
             .when_some(report.herdr.clone(), |panel, herdr| {
                 panel.child(div().child(trf(
@@ -119,6 +357,15 @@ impl HerdrWindow {
                     &[&report.plugins.len()],
                 )))
             })
+            .when(!missing.is_empty(), |panel| {
+                panel
+                    .child(
+                        div()
+                            .text_color(rgb(theme.subtext()))
+                            .child(tr("Not installed on this machine:")),
+                    )
+                    .children(tools)
+            })
             .when_some(self.dependencies.message.clone(), |panel, message| {
                 panel.child(div().bg(rgb(theme.active)).p(px(8.)).child(message))
             })
@@ -128,13 +375,15 @@ impl HerdrWindow {
                     .justify_end()
                     .gap(px(8.))
                     .child(
-                        button("dependencies-later").child(tr("Later")).on_click(
-                            cx.listener(|this, _, window, cx| this.dismiss_menu(window, cx)),
-                        ),
+                        button("dependencies-later".into())
+                            .child(tr("Later"))
+                            .on_click(
+                                cx.listener(|this, _, window, cx| this.dismiss_menu(window, cx)),
+                            ),
                     )
                     .when(report.herdr.is_some() && !busy, |row| {
                         row.child(
-                            button("dependencies-herdr")
+                            button("dependencies-herdr".into())
                                 .child(tr("Update Herdr"))
                                 .on_click(
                                     cx.listener(|this, _, _, cx| this.start_herdr_update(cx)),
@@ -143,7 +392,7 @@ impl HerdrWindow {
                     })
                     .when(!report.plugins.is_empty() && !busy, |row| {
                         row.child(
-                            button("dependencies-plugins")
+                            button("dependencies-plugins".into())
                                 .child(tr("Update plugins"))
                                 .on_click(
                                     cx.listener(|this, _, _, cx| this.start_plugin_update(cx)),
@@ -153,3 +402,6 @@ impl HerdrWindow {
             )
     }
 }
+
+#[cfg(test)]
+mod tests;

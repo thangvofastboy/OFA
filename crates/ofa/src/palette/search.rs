@@ -33,8 +33,10 @@ pub(super) struct Fields {
 impl Fields {
     pub(super) fn new(name: &str, context: &str) -> Self {
         Self {
-            name: bounded(name).into(),
-            context: bounded(context).into(),
+            // Folded, so a query typed without Vietnamese marks still matches;
+            // one char stays one char, so match indices still fit the label.
+            name: crate::fold::fold(bounded(name)).as_str().into(),
+            context: crate::fold::fold(bounded(context)).as_str().into(),
         }
     }
 }
@@ -61,6 +63,7 @@ impl Query {
             .map_or(text.len(), |(start, _)| start);
         // Nucleo splits terms on spaces alone; a tab or newline is a separator too.
         let text = text[..end].split_whitespace().collect::<Vec<_>>().join(" ");
+        let text = crate::fold::fold(&text);
         let mut pattern = Pattern::parse(&text, CaseMatching::Ignore, Normalization::Smart);
         pattern.atoms.truncate(MAX_TERMS);
         Self(pattern)

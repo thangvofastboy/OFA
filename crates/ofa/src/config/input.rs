@@ -1,0 +1,43 @@
+//! `[input]`: the text cursor of OFA's own input fields.
+use crate::{
+    Result,
+    caret::{self, Caret, Color, Shape},
+};
+use serde::Deserialize;
+
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(default, deny_unknown_fields)]
+pub struct Input {
+    pub cursor_shape: Shape,
+    pub cursor_color: Color,
+    /// Thickness in logical pixels, 1 to 4.
+    pub cursor_width: u8,
+}
+
+impl Default for Input {
+    fn default() -> Self {
+        Self {
+            cursor_shape: Shape::default(),
+            cursor_color: Color::default(),
+            cursor_width: 1,
+        }
+    }
+}
+
+impl Input {
+    pub(super) fn validate(&self) -> Result<()> {
+        if !(1..=caret::MAX_WIDTH).contains(&self.cursor_width) {
+            return Err(caret::Error::Width(self.cursor_width).into());
+        }
+        Ok(())
+    }
+
+    /// The cursor the fields paint with.
+    pub(crate) fn caret(&self) -> Caret {
+        Caret {
+            shape: self.cursor_shape,
+            color: self.cursor_color,
+            width: self.cursor_width,
+        }
+    }
+}

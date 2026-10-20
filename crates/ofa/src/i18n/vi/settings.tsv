@@ -535,3 +535,18 @@ Skills	Skill
 auto, or skill names separated by commas.	auto, hoặc tên các skill cách nhau bằng dấu phẩy.
 Jira project	Dự án Jira
 A Jira project key such as ENG, whose open issues are listed here too. Read with JIRA_URL, JIRA_EMAIL and JIRA_API_TOKEN.	Mã dự án Jira như ENG, có các issue đang mở cũng được liệt kê ở đây. Đọc bằng JIRA_URL, JIRA_EMAIL và JIRA_API_TOKEN.
+Cursor shape	Kiểu con trỏ
+How the cursor looks in OFA's own text fields: search, rename and Settings.	Hình dạng con trỏ trong các ô nhập của OFA: tìm kiếm, đổi tên và Cài đặt.
+Cursor color	Màu con trỏ
+Theme follows the theme's cursor color; a #rrggbb color can be set as input.cursor_color in the config.	Theo theme là dùng màu con trỏ của theme; có thể đặt màu #rrggbb ở input.cursor_color trong cấu hình.
+Cursor thickness	Độ dày con trỏ
+The width of a bar, or the height of an underline.	Độ rộng của thanh, hoặc độ cao của gạch chân.
+Bar	Thanh
+Block	Khối
+Underline	Gạch chân
+Red	Đỏ
+Green	Xanh lá
+Yellow	Vàng
+Blue	Xanh dương
+Magenta	Tím
+Cyan	Xanh ngọc

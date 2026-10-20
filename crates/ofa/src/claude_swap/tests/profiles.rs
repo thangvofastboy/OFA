@@ -5,8 +5,11 @@ fn profile(name: &str, five: Option<f64>, seven: Option<f64>, disabled: bool) ->
     Profile {
         disabled,
         five_hour: five,
+        limits: Vec::new(),
         name: name.into(),
+        note: None,
         seven_day: seven,
+        updated: None,
     }
 }
 

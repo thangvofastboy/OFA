@@ -1,11 +1,12 @@
 //! A single-line, native-IME-aware input for searchable pickers.
 use std::ops::Range;
+use unicode_segmentation::UnicodeSegmentation;
 
 use gpui::{
     App, Bounds, ClipboardItem, ContentMask, Context, CursorStyle, EntityInputHandler,
     EventEmitter, FocusHandle, Focusable, KeyDownEvent, MouseButton, Pixels, Point, ShapedLine,
     TextAlign, TextRun, UTF16Selection, UnderlineStyle, Window, canvas, div, fill, point,
-    prelude::*, px, rgb, size,
+    prelude::*, px, rgb,
 };
 
 use crate::config::{Config, FontConfig, Theme};
@@ -95,19 +96,20 @@ impl Editing {
         }
     }
 
-    // Scalar boundaries keep this small input dependency-free and never split UTF-8.
+    // Grapheme boundaries, so a letter and its combining marks, such as a
+    // decomposed Vietnamese "ế", move and delete as one and UTF-8 is never split.
     fn previous(&self) -> usize {
         self.text[..self.cursor]
-            .char_indices()
+            .grapheme_indices(true)
             .next_back()
             .map_or(0, |(i, _)| i)
     }
 
     fn next(&self) -> usize {
         self.text[self.cursor..]
-            .chars()
+            .graphemes(true)
             .next()
-            .map_or(self.cursor, |ch| self.cursor + ch.len_utf8())
+            .map_or(self.cursor, |grapheme| self.cursor + grapheme.len())
     }
 
     fn replace(
@@ -672,13 +674,22 @@ impl Render for SearchInput {
                                 let _ =
                                     line.paint(origin, height, TextAlign::Left, None, window, cx);
                                 if input.focus.is_focused(window) {
-                                    window.paint_quad(fill(
-                                        Bounds::new(
-                                            point(origin.x + caret, bounds.top()),
-                                            size(px(1.), height),
-                                        ),
-                                        rgb(input.theme.cursor),
-                                    ));
+                                    // The character under the cursor sets a block's width;
+                                    // at the end of the text, a typical one does.
+                                    let next = input.edit.text[input.edit.cursor..]
+                                        .chars()
+                                        .next()
+                                        .map(|c| input.edit.cursor + c.len_utf8());
+                                    let glyph = next.map_or(px(input.font.size * 0.55), |next| {
+                                        line.x_for_index(input.shown(next)) - caret
+                                    });
+                                    crate::caret::paint(
+                                        window,
+                                        &input.theme,
+                                        point(origin.x + caret, bounds.top()),
+                                        height,
+                                        glyph,
+                                    );
                                 }
                             });
                             input.bounds = Some(bounds);
@@ -697,6 +708,7 @@ mod tests {
     use super::*;
 
     mod completion;
+    mod vietnamese;
 
     #[test]
     fn masked_offsets_count_characters_both_ways() {

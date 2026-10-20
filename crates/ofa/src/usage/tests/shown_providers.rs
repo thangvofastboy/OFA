@@ -70,8 +70,30 @@ fn panel_tabs_leave_out_sign_ins_with_nothing_to_show() {
             .map(|reading| reading.provider.id())
             .collect::<Vec<_>>()
     };
-    assert_eq!(tabs(&UsageConfig::default()), ["codex"]);
+    let quiet: UsageConfig = toml::from_str("show_detected = false").unwrap();
+    assert_eq!(tabs(&quiet), ["codex"]);
     // Asked for by the config: shown, so its panel can say what to set up.
-    let asked: UsageConfig = toml::from_str("show_providers = [\"cursor\"]").unwrap();
+    let asked: UsageConfig =
+        toml::from_str("show_detected = false\nshow_providers = [\"cursor\"]").unwrap();
     assert_eq!(tabs(&asked), ["codex", "cursor"]);
+}
+
+#[test]
+fn detected_agents_get_a_tab_by_default_so_a_rejected_sign_in_is_seen() {
+    let rejected = |id: &str| Reading {
+        provider: provider(id),
+        report: None,
+        error: Some(Error::UsageNoPlan.to_string()),
+        access: None,
+    };
+    let entry = super::super::Entry {
+        readings: vec![rejected("codex"), rejected("gemini")],
+        ..Default::default()
+    };
+    let shown: Vec<_> = entry
+        .tabs(&UsageConfig::default())
+        .iter()
+        .map(|reading| reading.provider.id())
+        .collect();
+    assert_eq!(shown, ["codex", "gemini"]);
 }

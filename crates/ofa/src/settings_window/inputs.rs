@@ -63,6 +63,9 @@ pub(in crate::settings_window) enum DropdownField {
     ClipboardPosition,
     ToastEnabled,
     ToastPosition,
+    CursorShape,
+    CursorColor,
+    CursorWidth,
 }
 
 impl DropdownField {
@@ -73,6 +76,9 @@ impl DropdownField {
             Self::ClipboardPosition => "general-clipboard-position-control",
             Self::ToastEnabled => "notif-show-control",
             Self::ToastPosition => "notif-position-control",
+            Self::CursorShape => "theme-cursor-shape-control",
+            Self::CursorColor => "theme-cursor-color-control",
+            Self::CursorWidth => "theme-cursor-width-control",
         }
     }
 }
@@ -117,6 +123,11 @@ impl SettingsWindow {
             cx.notify();
             return;
         }
+        if let Some((key, value)) = super::pages::cursor_choice(field, index) {
+            self.save_native(move || crate::config::Config::set_key(key, value), cx);
+            cx.notify();
+            return;
+        }
         let local = index.checked_sub(1);
         let flag = local.map(|choice| choice == 0);
         let edit = match field {
@@ -137,6 +148,12 @@ impl SettingsWindow {
             DropdownField::ToastPosition => Preference::NotificationPosition(
                 local.and_then(|i| TOAST_POSITIONS.get(i)).map(|(p, _)| *p),
             ),
+            // Saved above, by `cursor_choice`.
+            DropdownField::CursorShape
+            | DropdownField::CursorColor
+            | DropdownField::CursorWidth => {
+                return;
+            }
         };
         self.save_preference(edit, cx);
         cx.notify();

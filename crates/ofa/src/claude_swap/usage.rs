@@ -2,18 +2,24 @@
 //! from the files it keeps beside them.
 use super::profiles_dir;
 use serde_json::Value;
-use std::{fs, path::Path};
+use std::{
+    fs,
+    path::Path,
+    time::{Duration, SystemTime},
+};
 
 /// The most profiles read.
 const MAX_PROFILES: usize = 64;
 /// The largest state file read.
 const MAX_STATE: u64 = 1 << 20;
+/// The longest note kept; it is text another program wrote.
+const MAX_NOTE: usize = 200;
 /// claude-swap's labels for a quota window, which it uses as lookup keys.
 const LABEL_5H: &str = "5 giờ";
 const LABEL_7D: &str = "7 ngày";
 
 /// One profile and what is known of its quota.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct Profile {
     pub(crate) disabled: bool,
     /// Percent of the 5-hour window used, when the cache has it.
@@ -21,6 +27,12 @@ pub(crate) struct Profile {
     pub(crate) name: String,
     /// Percent of the 7-day window used, when the cache has it.
     pub(crate) seven_day: Option<f64>,
+    /// Every window the cache has, as claude-swap's label and percent used.
+    pub(crate) limits: Vec<(String, f64)>,
+    /// When claude-swap last read this profile's usage.
+    pub(crate) updated: Option<SystemTime>,
+    /// claude-swap's own remark, such as an expired token.
+    pub(crate) note: Option<String>,
 }
 
 /// The profiles under `home`, by name. Blocks. Reads only names and the
@@ -77,10 +89,33 @@ pub(super) fn from_state(name: String, disabled: Option<&Value>, cache: Option<&
             .filter(|pct| pct.is_finite())
             .map(|pct| pct.clamp(0., 100.))
     };
+    let limits = hit
+        .and_then(|hit| hit.get("limits")?.as_array())
+        .map(|rows| {
+            rows.iter()
+                .filter_map(|row| {
+                    let label = row.get(0)?.as_str()?;
+                    let used = row.get(1)?.as_f64().filter(|used| used.is_finite())?;
+                    Some((label.to_owned(), used.clamp(0., 100.)))
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    let updated = hit
+        .and_then(|hit| hit.get("at")?.as_f64())
+        .filter(|at| at.is_finite() && *at >= 0.)
+        .map(|at| SystemTime::UNIX_EPOCH + Duration::from_secs_f64(at));
+    let note = hit
+        .and_then(|hit| hit.get("note")?.as_str())
+        .map(|note| note.chars().take(MAX_NOTE).collect::<String>())
+        .filter(|note| !note.trim().is_empty());
     Profile {
         disabled: is_disabled,
         five_hour: limit(LABEL_5H),
         seven_day: limit(LABEL_7D),
+        limits,
+        updated,
+        note,
         name,
     }
 }

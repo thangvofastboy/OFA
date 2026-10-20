@@ -25,5 +25,6 @@ mod company_switcher;
 mod hierarchy;
 mod host_mark;
 mod row_text;
+mod search_vietnamese;
 mod statuses;
 mod sticky_hosts;

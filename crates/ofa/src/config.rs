@@ -19,6 +19,7 @@ mod files;
 mod font_weight;
 mod fonts;
 mod github;
+mod input;
 mod keybindings;
 mod layout;
 mod notifications;
@@ -59,6 +60,7 @@ pub use fonts::symbol_fallbacks;
 pub use fonts::{FONT_SIZE_RANGE, FONT_SIZE_STEP, FontConfig};
 pub use github::{GitHubAccount, GitHubConfig};
 pub(crate) use github::{MAX_ACCOUNTS, valid_account_id, valid_owner};
+pub use input::Input;
 pub use layout::{Density, Layout, LayoutMode, Style};
 pub(crate) use notifications::NotificationDelivery;
 pub use notifications::{
@@ -142,6 +144,10 @@ pub struct Config {
     /// none installed, so Private Use Area glyphs draw as missing-glyph boxes.
     /// Never set when the config names the terminal's `fallback` itself.
     pub(crate) icon_font_missing: bool,
+    /// Tools the startup dialog no longer offers to install, by tool id.
+    pub ignored_tools: Vec<String>,
+    /// The text cursor of OFA's own input fields.
+    pub input: Input,
     /// Whether a terminal selection stays highlighted, and readable by
     /// selection tools, after it is copied.
     pub keep_selection_after_copy: bool,
@@ -416,6 +422,8 @@ impl Default for Config {
             focus_follows_mouse: true,
             github: GitHubConfig::default(),
             icon_font_missing: false,
+            ignored_tools: Vec::new(),
+            input: Input::default(),
             keep_selection_after_copy: true,
             keybinding_overrides: BTreeMap::new(),
             keybindings: Keymap::default(),
@@ -483,6 +491,8 @@ struct Settings {
     features: Features,
     focus_follows_mouse: Option<bool>,
     github: GitHubConfig,
+    ignored_tools: Option<Vec<String>>,
+    input: Input,
     keep_selection_after_copy: Option<bool>,
     keybindings: BTreeMap<String, Binding>,
     language: crate::i18n::Language,
@@ -881,6 +891,7 @@ impl Config {
         config.confirm_close_tab = settings.confirm_close_tab.unwrap_or(true);
         config.confirm_close_workspace = settings.confirm_close_workspace.unwrap_or(true);
         config.focus_follows_mouse = settings.focus_follows_mouse.unwrap_or(true);
+        config.ignored_tools = settings.ignored_tools.unwrap_or_default();
         config.language = settings.language;
         config.remove_merged_worktrees = settings.remove_merged_worktrees.unwrap_or(false);
         config.show_agents = settings.show_agents.unwrap_or(true);
@@ -891,8 +902,12 @@ impl Config {
         config.show_sidebar_search = settings.show_sidebar_search.unwrap_or(true);
         config.show_system_load = settings.show_system_load.unwrap_or(true);
         config.smooth_scroll = settings.smooth_scroll.unwrap_or(true);
-        crate::icons::set_colorful(config.colorful_icons);
         // keep-sorted end
+        // Checked first, so a bad value never reaches the globals set below.
+        settings.input.validate()?;
+        config.input = settings.input;
+        crate::caret::set(config.input.caret());
+        crate::icons::set_colorful(config.colorful_icons);
         config.status_bar = settings.status_bar;
         config.status_icons = settings.status_icons;
         config.zen = settings.zen.try_into()?;

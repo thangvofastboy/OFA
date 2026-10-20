@@ -11,7 +11,11 @@ fn reports_a_terminal_left_without_an_icon_font() -> anyhow::Result<()> {
     let mut config = Config::parse("")?;
     config.resolve_fonts_with(without_nerd_fonts, |_| false);
     assert!(config.icon_font_missing);
-    assert_eq!(config.terminal.fallbacks.as_deref(), Some([].as_slice()));
+    // No icon font, so the cascade holds only the family that draws Vietnamese.
+    assert_eq!(
+        config.terminal.fallbacks.as_deref(),
+        Some(["Cascadia Mono".to_owned()].as_slice())
+    );
     Ok(())
 }
 
@@ -46,7 +50,10 @@ fn other_faces_without_icons_are_not_reported() -> anyhow::Result<()> {
     // Only the terminal draws prompts.
     let mut config = Config::parse("[terminal]\nfallback = []")?;
     config.resolve_fonts_with(without_nerd_fonts, |_| false);
-    assert_eq!(config.ui.fallbacks.as_deref(), Some([].as_slice()));
+    assert_eq!(
+        config.ui.fallbacks.as_deref(),
+        Some(["Cascadia Mono".to_owned()].as_slice())
+    );
     assert!(!config.icon_font_missing);
     Ok(())
 }

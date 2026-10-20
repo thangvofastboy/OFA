@@ -28,6 +28,9 @@ impl HerdrWindow {
         if self.open_menu(window, cx) {
             self.menu.anchor = anchor;
             self.menu.page = Some(Page::Usage(provider));
+            if provider.id() == "claude" {
+                self.load_swap_profiles(cx);
+            }
         }
     }
 
@@ -233,6 +236,11 @@ impl HerdrWindow {
         }
         if let Some(report) = reading.and_then(|r| r.report.as_ref()) {
             view = view.child(rule()).child(service.render(report, &ui, cx));
+            if provider.id() == "claude"
+                && let Some(profiles) = self.render_swap_profiles(&ui, cx)
+            {
+                view = view.child(rule()).child(profiles);
+            }
         } else if access.is_none() && !service.meta().settings.is_empty() {
             // Nothing to show yet: say what would sign it in.
             view = view.child(rule()).child(setup(service, &ui));
@@ -246,6 +254,7 @@ impl HerdrWindow {
                 cx.listener(|this, _, _, cx| {
                     this.usage.refresh(Instant::now());
                     crate::cost::refresh();
+                    this.load_swap_profiles(cx);
                     cx.notify();
                 }),
             ))
@@ -332,6 +341,9 @@ impl HerdrWindow {
                     .on_click(cx.listener(move |this, _, _, cx| {
                         cx.stop_propagation();
                         this.choose_usage(provider);
+                        if provider.id() == "claude" {
+                            this.load_swap_profiles(cx);
+                        }
                         cx.notify();
                     }))
             }))
