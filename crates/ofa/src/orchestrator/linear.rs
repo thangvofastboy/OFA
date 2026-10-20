@@ -71,6 +71,14 @@ pub(crate) fn key() -> Option<SecretString> {
     )
 }
 
+/// The environment key when it is valid after trimming, else the stored one.
+pub(crate) fn resolve_key_from(
+    env: Option<String>,
+    stored: Option<SecretString>,
+) -> Option<SecretString> {
+    env.as_deref().map(str::trim).and_then(valid).or(stored)
+}
+
 /// A key is a short run of visible ASCII; anything else would corrupt the
 /// header or is not a key at all.
 pub(super) fn valid(value: &str) -> Option<SecretString> {

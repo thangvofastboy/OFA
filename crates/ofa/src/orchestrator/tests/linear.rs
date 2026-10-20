@@ -1,6 +1,6 @@
 use super::*;
 use crate::orchestrator::linear;
-use secrecy::SecretString;
+use secrecy::{ExposeSecret, SecretString};
 
 fn source() -> SourceKey {
     SourceKey {
@@ -134,4 +134,17 @@ fn linear_has_its_own_provider_word_and_stand_in() {
     };
     assert_eq!(Item::stand_in(key.clone()).identifier, "ENG-9");
     assert_eq!(key.canonical().parse::<ItemKey>().unwrap(), key);
+}
+
+#[test]
+fn environment_key_wins_over_stored_key() {
+    let stored = linear::valid("stored-key");
+    let resolved = linear::resolve_key_from(Some("env-key".into()), stored);
+    assert_eq!(resolved.expect("key").expose_secret(), "env-key");
+}
+
+#[test]
+fn stored_key_is_used_when_environment_is_blank() {
+    let resolved = linear::resolve_key_from(Some("  ".into()), linear::valid("stored-key"));
+    assert_eq!(resolved.expect("key").expose_secret(), "stored-key");
 }
