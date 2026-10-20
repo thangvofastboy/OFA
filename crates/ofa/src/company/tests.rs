@@ -7,6 +7,7 @@ mod budget_period;
 mod chart;
 mod editing;
 mod gates;
+mod generate;
 mod guard;
 mod handoffs;
 mod levels;

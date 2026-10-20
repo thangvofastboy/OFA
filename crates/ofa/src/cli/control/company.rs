@@ -13,6 +13,12 @@ pub enum CompanyCommand {
         template: String,
         name: Option<String>,
     },
+    /// Have the assistant draft a company from `description`, called
+    /// `name` or the draft's own name.
+    Generate {
+        description: String,
+        name: Option<String>,
+    },
     /// The templates `init` knows.
     Templates,
     /// Work for this company from now on.
@@ -36,6 +42,13 @@ pub(super) fn company(args: &mut Args) -> Result<CompanyCommand, CliError> {
             let name = args.text_option("--name")?;
             CompanyCommand::Init {
                 template: args.required_text("TEMPLATE")?,
+                name,
+            }
+        }
+        Some("generate") => {
+            let name = args.text_option("--name")?;
+            CompanyCommand::Generate {
+                description: args.required_text("DESCRIPTION")?,
                 name,
             }
         }

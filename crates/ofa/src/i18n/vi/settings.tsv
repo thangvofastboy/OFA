@@ -562,3 +562,6 @@ Set LINEAR_API_KEY instead.	Hãy đặt LINEAR_API_KEY thay thế.
 Paste key	Dán khóa
 Remove saved key	Xóa khóa đã lưu
 Removes the key from the keyring. LINEAR_API_KEY is not changed.	Xóa khóa khỏi kho khóa. LINEAR_API_KEY không đổi.
+Generate with AI	Tạo bằng AI
+Describe the business and how it works; Claude drafts the roles and agents.	Mô tả nghiệp vụ và cách vận hành; Claude soạn các vai trò và agent.
+What the company does and how it works	Công ty làm gì và vận hành thế nào

@@ -99,3 +99,17 @@ fn company_init_takes_a_template_and_a_name() {
     );
     assert!(parse(&["company", "init"]).is_err());
 }
+
+#[test]
+fn company_generate_takes_a_description_and_a_name() {
+    assert_eq!(
+        parse(&["company", "generate", "a shoe shop", "--name", "Shoes"])
+            .unwrap()
+            .command,
+        ControlCommand::Company(CompanyCommand::Generate {
+            description: "a shoe shop".into(),
+            name: Some("Shoes".into()),
+        })
+    );
+    assert!(parse(&["company", "generate"]).is_err());
+}
