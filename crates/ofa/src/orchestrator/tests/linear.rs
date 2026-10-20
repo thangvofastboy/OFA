@@ -148,3 +148,9 @@ fn stored_key_is_used_when_environment_is_blank() {
     let resolved = linear::resolve_key_from(Some("  ".into()), linear::valid("stored-key"));
     assert_eq!(resolved.expect("key").expose_secret(), "stored-key");
 }
+
+#[test]
+fn padded_environment_key_is_trimmed_before_use() {
+    let resolved = linear::resolve_key_from(Some(" env-key\n".into()), None);
+    assert_eq!(resolved.expect("key").expose_secret(), "env-key");
+}
