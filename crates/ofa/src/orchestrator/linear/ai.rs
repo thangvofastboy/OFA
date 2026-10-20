@@ -21,9 +21,21 @@ use std::{
 };
 
 const PROGRAM: &str = "claude";
-/// `-p` answers once and exits; `--tools ""` removes every tool.
-const ARGS: [&str; 4] = ["-p", "--tools", "", "--no-session-persistence"];
-const TIMEOUT: Duration = Duration::from_secs(90);
+/// `-p` answers once and exits. `--tools ""` removes the built-in tools, and
+/// the two flags after it keep the user's own setup out: no MCP server (an
+/// issue's text could otherwise ask Claude to call a tool such as a Linear
+/// one) and no settings, so none of the user's hooks or plugins run on the
+/// issue text. `--bare` would do both but also drops the signed-in session.
+pub(crate) const ARGS: [&str; 7] = [
+    "-p",
+    "--tools",
+    "",
+    "--strict-mcp-config",
+    "--setting-sources",
+    "",
+    "--no-session-persistence",
+];
+const TIMEOUT: Duration = Duration::from_secs(180);
 /// Characters of an issue's description sent, and bytes of an answer read.
 const DESCRIPTION_LIMIT: usize = 2_000;
 const OUTPUT_LIMIT: u64 = 64 * 1024;
@@ -80,7 +92,10 @@ impl Consent {
 pub(crate) fn available() -> bool {
     static AVAILABLE: OnceLock<bool> = OnceLock::new();
     *AVAILABLE.get_or_init(|| {
-        Command::new(PROGRAM)
+        let mut command = Command::new(PROGRAM);
+        // An app started from the Dock has not the shell's PATH.
+        crate::login_env::apply(&mut command);
+        command
             .arg("--version")
             .stdin(Stdio::null())
             .stdout(Stdio::null())
@@ -88,6 +103,12 @@ pub(crate) fn available() -> bool {
             .status()
             .is_ok_and(|status| status.success())
     })
+}
+
+/// What Claude answers to `prompt`. For callers that send text the user typed
+/// themselves, so no consent is asked; run it off the UI thread.
+pub(crate) fn ask(prompt: &str) -> Result<String, Error> {
+    run(PROGRAM, prompt)
 }
 
 /// The identifiers in `candidates` that Claude finds related to `focus`,
@@ -175,7 +196,9 @@ pub(crate) fn parse_related(text: &str, candidates: &[Item]) -> Result<Vec<Strin
 /// Runs `program` with the prompt on stdin and returns what it printed. The
 /// prompt never goes through a shell. A run that exceeds [`TIMEOUT`] is killed.
 pub(crate) fn run(program: &str, prompt: &str) -> Result<String, Error> {
-    let mut child = Command::new(program)
+    let mut command = Command::new(program);
+    crate::login_env::apply(&mut command);
+    let mut child = command
         .args(ARGS)
         // A neutral directory, so Claude does not load a repository's
         // CLAUDE.md into the prompt it answers.

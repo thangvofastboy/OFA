@@ -453,5 +453,10 @@ Description (optional)	Mô tả (tùy chọn)
 New issue in {}	Issue mới trong {}
 A title is required.	Cần có tiêu đề.
 Send this issue to Claude Code?	Gửi issue này cho Claude Code?
-Its title and description go to the Claude Code session on this machine. You are asked once until OFA quits.	Tiêu đề và mô tả sẽ được gửi tới phiên Claude Code trên máy này. Bạn chỉ được hỏi một lần cho đến khi thoát OFA.
+Its title and description, and the titles of other issues in the team, go to the Claude Code session on this machine. You are asked once until OFA quits.	Tiêu đề và mô tả, cùng tiêu đề các issue khác trong team, sẽ được gửi tới phiên Claude Code trên máy này. Bạn chỉ được hỏi một lần cho đến khi thoát OFA.
 Linear issue created	Đã tạo issue Linear
+Search Linear	Tìm trên Linear
+Linear search	Tìm kiếm Linear
+Searching…	Đang tìm…
+No issues found.	Không tìm thấy issue nào.
+Claude Code is not installed or not signed in	Claude Code chưa được cài hoặc chưa đăng nhập

@@ -85,3 +85,15 @@ fn a_program_that_prints_json_is_read_and_one_that_fails_is_no_answer() {
     let error = linear::run(bad.to_str().expect("utf-8 path"), "prompt").expect_err("a failure");
     assert!(matches!(error, AiError::NoAnswer));
 }
+
+#[test]
+fn claude_runs_without_the_users_tools_mcp_servers_or_settings() {
+    let args = linear::ARGS;
+    assert!(args.contains(&"-p"));
+    assert!(args.contains(&"--strict-mcp-config"));
+    assert!(args.windows(2).any(|pair| pair == ["--tools", ""]));
+    assert!(
+        args.windows(2)
+            .any(|pair| pair == ["--setting-sources", ""])
+    );
+}

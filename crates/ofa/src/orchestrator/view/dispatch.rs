@@ -134,7 +134,7 @@ impl Confirm {
             ),
             Self::LinearAi { .. } => (
                 tr("Send this issue to Claude Code?").into(),
-                tr("Its title and description go to the Claude Code session on this machine. You are asked once until OFA quits.")
+                tr("Its title and description, and the titles of other issues in the team, go to the Claude Code session on this machine. You are asked once until OFA quits.")
                     .into(),
                 trk("Send"),
             ),
@@ -323,7 +323,8 @@ impl OrchestratorView {
     pub(super) fn close_overlays(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let open = self.dialog.take().is_some()
             | self.confirm.take().is_some()
-            | self.linear_create.take().is_some();
+            | self.linear_create.take().is_some()
+            | self.linear_search.take().is_some();
         if open {
             window.focus(&self.focus, cx);
             cx.notify();
@@ -506,11 +507,16 @@ impl OrchestratorView {
 
     /// The dialog or confirmation over the view, if one is open.
     pub(super) fn render_overlay(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let card = match (&self.dialog, &self.confirm, &self.linear_create) {
-            (Some(dialog), _, _) => self.render_dialog(dialog, cx),
-            (None, Some(confirm), _) => self.render_confirm(confirm, cx),
-            (None, None, Some(create)) => self.render_linear_create(create, cx),
-            (None, None, None) => return None,
+        let card = if let Some(dialog) = &self.dialog {
+            self.render_dialog(dialog, cx)
+        } else if let Some(confirm) = &self.confirm {
+            self.render_confirm(confirm, cx)
+        } else if let Some(create) = &self.linear_create {
+            self.render_linear_create(create, cx)
+        } else if let Some(seq) = self.linear_search {
+            self.render_linear_search(seq, cx)
+        } else {
+            return None;
         };
         let theme = &self.look.theme;
         let backdrop = (mix(theme.background, theme.foreground, 12) << 8) | 0xB0;
@@ -798,10 +804,24 @@ impl OrchestratorView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
-        match (key, self.dialog.is_some(), self.confirm.is_some()) {
-            ("escape", true, _) | ("escape", _, true) => self.close_overlays(window, cx),
-            ("enter", true, _) => {
+        match (
+            key,
+            self.dialog.is_some(),
+            self.confirm.is_some(),
+            self.linear_create.is_some(),
+        ) {
+            ("escape", true, _, _) | ("escape", _, true, _) | ("escape", _, _, true) => {
+                self.close_overlays(window, cx)
+            }
+            ("escape", false, false, false) if self.linear_search.is_some() => {
+                self.close_overlays(window, cx)
+            }
+            ("enter", true, _, _) => {
                 self.submit_dispatch(window, cx);
+                true
+            }
+            ("enter", false, false, true) => {
+                self.submit_linear_create(window, cx);
                 true
             }
             _ => false,

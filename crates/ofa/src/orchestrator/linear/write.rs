@@ -17,7 +17,7 @@ const SEARCH_LIMIT: u32 = 50;
 const NODE_FIELDS: &str = "identifier title description url priority createdAt updatedAt \
     state { type } labels { nodes { name } } creator { name } parent { identifier } \
     inverseRelations(first: 20) { nodes { type issue { identifier } } }";
-const TEAM_QUERY: &str = "query($team: String!) { teams(filter: { key: { eq: $team } }) { nodes { id states { nodes { id name type } } } } }";
+const TEAM_QUERY: &str = "query($team: String!) { teams(filter: { key: { eq: $team } }) { nodes { id states { nodes { id name type position } } } } }";
 const CREATE_MUTATION: &str = "mutation($teamId: String!, $title: String!, $description: String) { \
     issueCreate(input: { teamId: $teamId, title: $title, description: $description }) { \
     success issue { identifier url } } }";
@@ -26,16 +26,20 @@ const STATE_MUTATION: &str = "mutation($id: String!, $stateId: String!) { \
 
 /// One state of a team's workflow. `kind` is Linear's `type`, such as
 /// `started` or `completed`; names differ from team to team.
-#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+#[derive(Clone, Debug, Deserialize, PartialEq)]
 pub(crate) struct WorkflowState {
     pub(crate) id: String,
     pub(crate) name: String,
     #[serde(rename = "type")]
     pub(crate) kind: String,
+    /// Linear's order of the state in the workflow, so the earliest state of a
+    /// kind is the one chosen: `In Progress` before `In Review`.
+    #[serde(default)]
+    pub(crate) position: f64,
 }
 
 /// A team by its Linear id, with the states an issue of it can be in.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Team {
     pub(crate) id: String,
     pub(crate) states: Vec<WorkflowState>,
@@ -91,6 +95,29 @@ pub(crate) fn team(key: &SecretString, team_key: &str) -> Result<Team, Error> {
     parse_team(&bytes, status, team_key)
 }
 
+/// The id Linear gives the issue named `identifier` (such as `ENG-12`),
+/// which is what a change to it is made with.
+pub(crate) fn issue_id(key: &SecretString, identifier: &str) -> Result<String, Error> {
+    #[derive(Deserialize)]
+    struct Reply {
+        issue: Option<Found>,
+    }
+    #[derive(Deserialize)]
+    struct Found {
+        id: String,
+    }
+    let body = json!({
+        "query": "query($id: String!) { issue(id: $id) { id } }",
+        "variables": { "id": identifier },
+    });
+    let (status, bytes) = send(&agent(), key, &body)?;
+    refusal(status)?;
+    data::<Reply>(&bytes, status)?
+        .issue
+        .map(|found| found.id)
+        .ok_or_else(|| Error::UnknownIssue(identifier.to_owned()))
+}
+
 /// The state of `kind`, never one chosen by name, which differs between teams.
 pub(crate) fn state_of_kind<'a>(
     states: &'a [WorkflowState],
@@ -98,7 +125,8 @@ pub(crate) fn state_of_kind<'a>(
 ) -> Result<&'a WorkflowState, Error> {
     states
         .iter()
-        .find(|state| state.kind == kind)
+        .filter(|state| state.kind == kind)
+        .min_by(|a, b| a.position.total_cmp(&b.position))
         .ok_or_else(|| Error::NoWorkflowState(kind.to_owned()))
 }
 

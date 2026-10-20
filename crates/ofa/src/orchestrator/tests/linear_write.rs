@@ -85,3 +85,13 @@ fn search_covers_closed_issues_only_when_asked() {
     assert!(!query(true).contains("completed"));
     assert!(query(true).contains("containsIgnoreCase"));
 }
+
+#[test]
+fn the_earliest_state_of_a_kind_is_chosen() {
+    let json = r#"{"data":{"teams":{"nodes":[{"id":"t","states":{"nodes":[
+        {"id":"review","name":"In Review","type":"started","position":3.0},
+        {"id":"progress","name":"In Progress","type":"started","position":2.0}]}}]}}}"#;
+    let team = linear::parse_team(json.as_bytes(), 200, "ENG").expect("a team");
+    let state = linear::state_of_kind(&team.states, "started").expect("a started state");
+    assert_eq!(state.id, "progress");
+}

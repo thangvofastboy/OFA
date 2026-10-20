@@ -78,55 +78,6 @@ const MAX_ACTIONS: usize = 4;
 /// Outcomes kept for the view between its polls.
 const MAX_NOTICES: usize = 8;
 
-/// The words of `title` worth searching a team for, longest first: related
-/// issues share them, while the whole title only finds itself.
-pub(super) fn keywords(title: &str) -> Vec<String> {
-    let mut words: Vec<String> = Vec::new();
-    for word in title
-        .split(|c: char| !c.is_alphanumeric())
-        .filter(|word| word.chars().count() >= 4)
-    {
-        let word = word.to_lowercase();
-        if !words.contains(&word) {
-            words.push(word);
-        }
-    }
-    words.sort_by_key(|word| std::cmp::Reverse(word.chars().count()));
-    words.truncate(3);
-    words
-}
-
-/// Asks Claude `ask` about `focus`. Runs on its own thread.
-fn linear_ai(ask: LinearAsk, focus: &Item) -> Result<LinearReply> {
-    if !linear::available() {
-        return Err(linear::AiError::Unavailable.into());
-    }
-    let consent = linear::Consent::session();
-    match ask {
-        LinearAsk::Brief => Ok(LinearReply::Brief(linear::brief(&consent, focus)?)),
-        LinearAsk::Related => {
-            let key = linear::current_key(|| crate::linear_key::load().ok().flatten())
-                .ok_or(linear::Error::MissingKey)?;
-            let mut candidates: Vec<Item> = Vec::new();
-            for word in keywords(&focus.title) {
-                for item in linear::search(&key, &focus.key.source, &word, true)? {
-                    let known = candidates.iter().any(|seen| seen.key == item.key);
-                    if item.key != focus.key && !known {
-                        candidates.push(item);
-                    }
-                }
-            }
-            let named = linear::related(&consent, &candidates, focus)?;
-            let found = named
-                .iter()
-                .filter_map(|name| candidates.iter().find(|item| &item.identifier == name))
-                .cloned()
-                .collect();
-            Ok(LinearReply::Related(found))
-        }
-    }
-}
-
 /// Where the view's repository is and whom to read GitHub as.
 #[derive(Clone)]
 pub(crate) struct Request {
@@ -169,35 +120,24 @@ enum Command {
         ask: LinearAsk,
         item: Box<Item>,
     },
+    /// Search the issue's Linear team, closed issues too, on a thread of
+    /// its own.
+    LinearSearch {
+        seq: u64,
+        source: SourceKey,
+        text: String,
+    },
     /// Claude answered; show it.
     LinearAnswer(LinearAnswer),
+    /// Whether `claude` starts here, learned on a thread of its own.
+    ClaudeChecked(bool),
 }
 
-/// What the user asks Claude about a Linear issue.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum LinearAsk {
-    /// Which other issues of the team look related or duplicate.
-    Related,
-    /// A short summary.
-    Brief,
-}
+mod linear_ai;
 
-/// What Claude answered.
-#[derive(Clone, Debug)]
-pub(crate) enum LinearReply {
-    Related(Vec<Item>),
-    Brief(String),
-}
-
-/// The newest answer about a Linear issue. `seq` is the number the view gave
-/// the request, so an old answer is never taken for the awaited one.
-#[derive(Clone, Debug)]
-pub(crate) struct LinearAnswer {
-    pub(crate) seq: u64,
-    /// The canonical key of the issue asked about.
-    pub(crate) item: String,
-    pub(crate) result: Arc<Result<LinearReply>>,
-}
+#[cfg(test)]
+pub(super) use linear_ai::keywords;
+pub(crate) use linear_ai::{LinearAnswer, LinearAsk, LinearReply};
 
 /// A pull request looked up for the open item.
 #[derive(Clone, Debug)]
@@ -258,6 +198,8 @@ pub(crate) struct Snapshot {
     pub(crate) pull_request: Option<PullRequestLookup>,
     /// The newest answer Claude gave about a Linear issue.
     pub(crate) linear_ai: Option<LinearAnswer>,
+    /// Whether `claude` starts here; `None` until the check ends.
+    pub(crate) claude_available: Option<bool>,
     /// The repository's branches named for items, as each sync read them.
     pub(crate) branches: Arc<Vec<String>>,
 }
@@ -297,6 +239,7 @@ impl Service {
             resume: HashMap::new(),
             gitlab_token: None,
             linear_key: None,
+            linear_ai_busy: Arc::new(AtomicBool::new(false)),
             jira_account: None,
             cooldown: None,
         };
@@ -325,6 +268,13 @@ impl Service {
                 ask,
                 item: Box::new(item),
             })
+            .is_ok()
+    }
+
+    /// Searches a Linear team for `text`. False when the queue is full.
+    pub(crate) fn linear_search(&self, seq: u64, source: SourceKey, text: String) -> bool {
+        self.commands
+            .try_send(Command::LinearSearch { seq, source, text })
             .is_ok()
     }
 
@@ -387,6 +337,8 @@ struct Worker {
     /// `glab auth login` is picked up without reopening the view.
     gitlab_token: Option<Option<SecretString>>,
     linear_key: Option<Option<SecretString>>,
+    /// Set while a Claude question runs, so clicks cannot pile up processes.
+    linear_ai_busy: Arc<AtomicBool>,
     jira_account: Option<Option<jira::Account>>,
     cooldown: Option<Duration>,
 }
@@ -399,6 +351,14 @@ impl Worker {
             return;
         }
         let token = self.request.token.clone();
+        let checked = self.commands.clone();
+        // Starting `claude` takes a moment: learn it off this thread, so the
+        // view can turn its Claude buttons off when it is missing.
+        let _ = std::thread::Builder::new()
+            .name("herdr-claude-check".into())
+            .spawn(move || {
+                let _ = checked.send(Command::ClaudeChecked(linear::available()));
+            });
         self.sync(token.as_ref());
         let Timing { reload, sync } = self.request.timing;
         let mut next_sync = Instant::now() + sync;
@@ -418,8 +378,15 @@ impl Worker {
                 Ok(Command::Act(grant, action)) => self.act(grant, action),
                 Ok(Command::LoadPullRequest(number)) => self.load_pull_request(number),
                 Ok(Command::LinearAi { seq, ask, item }) => self.start_linear_ai(seq, ask, *item),
+                Ok(Command::LinearSearch { seq, source, text }) => {
+                    self.start_linear_search(seq, source, text);
+                }
                 Ok(Command::LinearAnswer(answer)) => {
                     self.snapshot.linear_ai = Some(answer);
+                    self.publish();
+                }
+                Ok(Command::ClaudeChecked(found)) => {
+                    self.snapshot.claude_available = Some(found);
                     self.publish();
                 }
                 Ok(Command::LoadAgents { endpoint, target }) => {
@@ -526,26 +493,6 @@ impl Worker {
             result: Arc::new(result),
         });
         self.publish();
-    }
-
-    /// Starts Claude on `item` on its own thread, which sends the answer back
-    /// as a command so the snapshot is changed only here.
-    fn start_linear_ai(&mut self, seq: u64, ask: LinearAsk, item: Item) {
-        let commands = self.commands.clone();
-        let spawned = std::thread::Builder::new()
-            .name("herdr-linear-ai".into())
-            .spawn(move || {
-                let answer = LinearAnswer {
-                    seq,
-                    item: item.key.canonical(),
-                    result: Arc::new(linear_ai(ask, &item)),
-                };
-                // The worker may have stopped; then nobody waits for it.
-                let _ = commands.send(Command::LinearAnswer(answer));
-            });
-        if let Err(error) = spawned {
-            self.notice(Err(Arc::new(Error::Worker(error))));
-        }
     }
 
     fn notice(&self, outcome: std::result::Result<&'static str, Arc<Error>>) {

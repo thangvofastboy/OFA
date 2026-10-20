@@ -222,7 +222,10 @@ pub(crate) struct OrchestratorView {
     /// The number of the newest question asked about a Linear issue, and the
     /// one still awaiting its answer.
     linear_seq: u64,
-    linear_waiting: Option<u64>,
+    /// The request awaiting its answer, and the issue it asks about.
+    linear_waiting: Option<(u64, String)>,
+    /// The Linear search whose results are open, by request number.
+    linear_search: Option<u64>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -316,6 +319,7 @@ impl OrchestratorView {
             linear_create: None,
             linear_seq: 0,
             linear_waiting: None,
+            linear_search: None,
             _subscriptions: vec![subscription],
         }
     }
@@ -777,13 +781,17 @@ impl OrchestratorView {
     }
 
     fn on_key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
-        if (self.dialog.is_some() || self.confirm.is_some())
+        if (self.dialog.is_some()
+            || self.confirm.is_some()
+            || self.linear_create.is_some()
+            || self.linear_search.is_some())
             && self.dialog_key(&event.keystroke.key, window, cx)
         {
             cx.stop_propagation();
             return;
         }
-        if self.dialog.is_some() {
+        // A dialog's fields take their own keys; none reaches the list.
+        if self.dialog.is_some() || self.linear_create.is_some() || self.linear_search.is_some() {
             return;
         }
         if self.comment.read(cx).focus.is_focused(window) {

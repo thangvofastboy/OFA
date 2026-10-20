@@ -15,11 +15,11 @@ use zeroize::Zeroizing;
 mod ai;
 mod write;
 
-pub(crate) use ai::{Consent, Error as AiError, available, brief, related};
 #[cfg(test)]
-pub(crate) use ai::{parse_related, run};
+pub(crate) use ai::{ARGS, parse_related, run};
+pub(crate) use ai::{Consent, Error as AiError, ask, available, brief, related};
 
-pub(crate) use write::{create_issue, search, set_state, state_of_kind, team};
+pub(crate) use write::{create_issue, issue_id, search, set_state, state_of_kind, team};
 #[cfg(test)]
 pub(crate) use write::{parse_changed, parse_created, parse_team, search_body};
 
@@ -62,6 +62,8 @@ pub enum Error {
     Status(u16),
     #[error("LINEAR_API_KEY is not one an HTTP header can carry")]
     Token,
+    #[error("Linear has no issue {0}")]
+    UnknownIssue(String),
     #[error("Linear has no team with the key {0}")]
     UnknownTeam(String),
 }

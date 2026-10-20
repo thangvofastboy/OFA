@@ -332,7 +332,8 @@ pub(crate) fn perform(
                 .ok_or(super::linear::Error::MissingKey)?;
             let team = super::linear::team(&key, &source.repository)?;
             let state = super::linear::state_of_kind(&team.states, kind.state_type())?;
-            super::linear::set_state(&key, id, &state.id)?;
+            let issue = super::linear::issue_id(&key, id)?;
+            super::linear::set_state(&key, &issue, &state.id)?;
         }
     }
     Ok(action.done())
