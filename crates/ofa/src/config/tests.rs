@@ -24,6 +24,7 @@ mod fonts;
 mod github;
 mod github_accounts;
 mod icon_font;
+mod input_cursor;
 mod keybindings;
 mod line_height;
 mod loading;
@@ -44,6 +45,7 @@ mod theme_files;
 mod themes;
 mod update_channel;
 mod usage_inline;
+mod vietnamese_fonts;
 mod zen;
 
 struct TempDirectory(PathBuf);

@@ -78,6 +78,15 @@ impl Config {
         Self::edit_key_at(&local, &daemon, key, Some(value)).map(drop)
     }
 
+    /// Saves the tool ids the startup dialog no longer offers.
+    pub(crate) fn save_ignored_tools(ids: &[String]) -> Result<()> {
+        let mut array = toml_edit::Array::new();
+        for id in ids {
+            array.push(id.as_str());
+        }
+        Self::set_key("ignored_tools", toml_edit::Value::Array(array))
+    }
+
     /// Removes `key` from the local overrides file; false when it was not set.
     pub(crate) fn unset_key(key: &str) -> Result<bool> {
         let daemon = daemon_config_path(herdr_client::local_var);

@@ -8,6 +8,10 @@ use std::{
     time::Duration,
 };
 
+pub(crate) mod tools;
+
+pub(crate) use tools::{Missing, Need};
+
 #[cfg(test)]
 mod tests;
 
@@ -23,6 +27,8 @@ pub(crate) struct Report {
     pub(crate) herdr: Option<HerdrUpdate>,
     /// Installed Claude Code plugins, by `name@marketplace` id.
     pub(crate) plugins: Vec<String>,
+    /// Programs OFA works with that this machine does not have.
+    pub(crate) missing: Vec<Missing>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -39,6 +45,15 @@ pub(crate) struct Dialog {
     pub(crate) message: Option<String>,
     /// Keeps the action running while the dialog is open.
     pub(crate) task: Option<gpui::Task<()>>,
+    /// An install waiting for the daemon to open its terminal.
+    pub(crate) pending: Option<Pending>,
+}
+
+/// A workspace requested for an install, and what to type into it.
+pub(crate) struct Pending {
+    pub(crate) request: String,
+    pub(crate) boot: String,
+    pub(crate) command: String,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -84,9 +99,19 @@ pub(crate) fn check() -> Report {
         }
         _ => None,
     };
+    let plugins = installed_plugins().unwrap_or_default();
+    // The login shell's PATH, as a terminal pane would see it; a window
+    // opened from a desktop menu has a shorter one.
+    let path = crate::login_env::path();
+    let mut missing = path.as_deref().map(tools::missing).unwrap_or_default();
+    let claude = path
+        .as_deref()
+        .is_some_and(|path| tools::on_path("claude", path));
+    missing.extend(tools::missing_plugins(&plugins, claude));
     Report {
         herdr,
-        plugins: installed_plugins().unwrap_or_default(),
+        plugins,
+        missing,
     }
 }
 
@@ -136,8 +161,10 @@ fn installed_plugins() -> Result<Vec<String>> {
 }
 
 fn run(command: &'static str, args: &[&str]) -> Result<Output> {
-    let output = Command::new(command)
-        .args(args)
+    let mut process = Command::new(command);
+    process.args(args);
+    crate::login_env::apply(&mut process);
+    let output = process
         .output()
         .map_err(|source| Error::Spawn { command, source })?;
     if output.status.success() {

@@ -57,6 +57,50 @@ impl SettingsWindow {
 
     /// A dropdown whose first entry follows Herdr and whose other entries are
     /// local overrides. `local` is the index into `choices` of the current one.
+    /// A dropdown over fixed `choices`, showing `current` when none is picked.
+    pub(super) fn choice_dropdown(
+        &self,
+        field: DropdownField,
+        choices: &[(&'static str, &'static str)],
+        selected: Option<usize>,
+        current: String,
+        cx: &mut Context<Self>,
+    ) -> Stateful<Div> {
+        let label = selected
+            .and_then(|index| choices.get(index))
+            .map_or(current, |(_, label)| tr(label).to_owned());
+        let options: Vec<SharedString> = choices
+            .iter()
+            .map(|(_, label)| SharedString::from(tr(label).to_owned()))
+            .collect();
+        let selected = selected.unwrap_or(0);
+        let view = cx.entity().downgrade();
+        let (opener, picker, dismisser) = (view.clone(), view.clone(), view);
+        ui::dropdown(
+            &self.theme,
+            field.selector(),
+            label,
+            false,
+            true,
+            self.dropdown.as_ref().filter(|open| open.field == field),
+            move |window, cx| {
+                let options = options.clone();
+                let _ = opener.update(cx, |this, cx| {
+                    this.open_dropdown(field, options, selected, window, cx)
+                });
+            },
+            move |index, window, cx| {
+                let _ = picker.update(cx, |this, cx| {
+                    this.pick_dropdown(field, index, cx);
+                    window.focus(&this.focus, cx);
+                });
+            },
+            move |window, cx| {
+                let _ = dismisser.update(cx, |this, cx| this.close_dropdown(window, cx));
+            },
+        )
+    }
+
     fn override_dropdown(
         &self,
         field: DropdownField,
@@ -125,6 +169,44 @@ pub(super) const CLIPBOARD_POSITIONS: [(crate::config::ClipboardToastPosition, &
         (P::BottomRight, trk("Bottom right")),
     ]
 };
+
+/// The text cursor's choices: the spelling `[input]` takes, and its label.
+pub(super) const CURSOR_SHAPES: &[(&str, &str)] = &[
+    ("bar", trk("Bar")),
+    ("block", trk("Block")),
+    ("underline", trk("Underline")),
+];
+pub(super) const CURSOR_COLORS: &[(&str, &str)] = &[
+    ("theme", trk("Theme")),
+    ("foreground", trk("Text")),
+    ("red", trk("Red")),
+    ("green", trk("Green")),
+    ("yellow", trk("Yellow")),
+    ("blue", trk("Blue")),
+    ("magenta", trk("Magenta")),
+    ("cyan", trk("Cyan")),
+];
+pub(super) const CURSOR_WIDTHS: &[(&str, &str)] =
+    &[("1", "1 px"), ("2", "2 px"), ("3", "3 px"), ("4", "4 px")];
+
+/// The `[input]` key and value a cursor dropdown's pick `index` saves.
+pub(super) fn cursor_choice(
+    field: DropdownField,
+    index: usize,
+) -> Option<(&'static str, toml_edit::Value)> {
+    let (key, choices) = match field {
+        DropdownField::CursorShape => ("input.cursor_shape", CURSOR_SHAPES),
+        DropdownField::CursorColor => ("input.cursor_color", CURSOR_COLORS),
+        DropdownField::CursorWidth => ("input.cursor_width", CURSOR_WIDTHS),
+        _ => return None,
+    };
+    let (value, _) = choices.get(index)?;
+    let value = match field {
+        DropdownField::CursorWidth => toml_edit::Value::from(value.parse::<i64>().ok()?),
+        _ => toml_edit::Value::from(*value),
+    };
+    Some((key, value))
+}
 
 pub(super) const TOAST_POSITIONS: [(herdr_client::protocol::ToastHerdrPosition, &str); 4] = {
     use herdr_client::protocol::ToastHerdrPosition as P;

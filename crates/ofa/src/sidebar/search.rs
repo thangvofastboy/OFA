@@ -221,7 +221,12 @@ fn excerpt(text: &str, range: Range<usize>) -> (String, Range<usize>) {
 /// The bytes of `text` matching `query`, ignoring case: the first place where
 /// the lowercase forms agree, measured in `text`'s own bytes.
 pub(super) fn find(text: &str, query: &str) -> Option<Range<usize>> {
-    let needle: Vec<char> = query.trim().chars().flat_map(char::to_lowercase).collect();
+    let needle: Vec<char> = query
+        .trim()
+        .chars()
+        .flat_map(char::to_lowercase)
+        .map(crate::fold::fold_char)
+        .collect();
     if needle.is_empty() {
         return None;
     }
@@ -239,7 +244,8 @@ fn prefix_len(text: &str, needle: &[char]) -> Option<usize> {
             let Some((first, rest)) = pending.split_first() else {
                 break;
             };
-            if *first != lower {
+            // Folded like the needle, so "tieng" finds "tiếng".
+            if *first != crate::fold::fold_char(lower) {
                 return None;
             }
             pending = rest;

@@ -15,6 +15,7 @@ mod antigravity_consent;
 mod browser_cookies;
 #[cfg(unix)]
 mod claude_keychain;
+mod detect;
 mod footer_fit;
 mod keychain_access;
 mod labels;
@@ -27,6 +28,7 @@ mod refresh;
 mod remote_hosts;
 mod shown_providers;
 mod status_bar_room;
+mod swap_labels;
 
 fn at(seconds: u64) -> SystemTime {
     SystemTime::UNIX_EPOCH + Duration::from_secs(seconds)

@@ -75,6 +75,10 @@ pub(crate) struct MenuState {
     /// The sessions list scrolls its own way; the two popups never share one.
     pub(crate) sessions_scroll: ScrollHandle,
     pub(crate) usage_scroll: ScrollHandle,
+    /// claude-swap's profiles, read when the Claude usage panel opens.
+    pub(crate) swap_profiles: Vec<crate::claude_swap::Profile>,
+    /// The profile whose usage the panel shows in full.
+    pub(crate) swap_selected: Option<String>,
     // Selection epoch and connection generation fence captured modal actions.
     pub(super) endpoint_target: (u64, u64),
     pub anchor: Point<Pixels>,
@@ -321,6 +325,8 @@ impl MenuState {
             devices_scroll: ScrollHandle::new(),
             sessions_scroll: ScrollHandle::new(),
             usage_scroll: ScrollHandle::new(),
+            swap_profiles: Vec::new(),
+            swap_selected: None,
             endpoint_target: (0, 0),
             anchor: Point::default(),
             opening_right_click: false,

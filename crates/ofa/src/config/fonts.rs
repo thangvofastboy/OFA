@@ -140,6 +140,9 @@ pub(super) struct DefaultFonts {
     /// Tried in order before any other installed text `Mono` family.
     monospace_alternatives: &'static [&'static str],
     sans_alternatives: &'static [&'static str],
+    /// Monospace families that draw every Vietnamese letter, for the cascade
+    /// of letters a default face lacks: DejaVu Sans Mono has no ả, ế or ổ.
+    vietnamese: &'static [&'static str],
 }
 
 /// Linux distributions disagree on which fonts ship by default (Omarchy has no
@@ -167,6 +170,14 @@ pub(super) const LINUX_FONTS: DefaultFonts = DefaultFonts {
         "Liberation Sans",
         "IBM Plex Sans",
     ],
+    vietnamese: &[
+        "Noto Sans Mono",
+        "JetBrains Mono",
+        "Liberation Mono",
+        "Cascadia Mono",
+        "Source Code Pro",
+        "Ubuntu Mono",
+    ],
 };
 
 /// Cascadia Mono ships with Windows 11 and Windows Terminal; Consolas with
@@ -176,6 +187,7 @@ pub(super) const WINDOWS_FONTS: DefaultFonts = DefaultFonts {
     sans: ".SystemUIFont",
     monospace_alternatives: &["Consolas", "Lucida Console", "Courier New"],
     sans_alternatives: &[],
+    vietnamese: &[],
 };
 
 /// Menlo and the system UI font ship with every macOS release.
@@ -184,6 +196,7 @@ pub(super) const MACOS_FONTS: DefaultFonts = DefaultFonts {
     sans: ".SystemUIFont",
     monospace_alternatives: &[],
     sans_alternatives: &[],
+    vietnamese: &[],
 };
 
 pub(super) const PLATFORM_FONTS: DefaultFonts = if cfg!(target_os = "linux") {
@@ -219,6 +232,11 @@ impl DefaultFonts {
         !self.monospace_alternatives.is_empty()
             && !family.starts_with('.')
             && (family == self.monospace || family == self.sans)
+    }
+
+    /// The first installed family that draws Vietnamese, to end the cascade.
+    pub(super) fn vietnamese_fallback(&self, installed: &BTreeSet<String>) -> Option<String> {
+        first_installed(self.vietnamese, installed).map(str::to_owned)
     }
 
     fn installed_monospace<'a>(&'a self, installed: &'a BTreeSet<String>) -> Option<&'a str> {
@@ -462,13 +480,21 @@ impl Config {
         let [_, _, terminal, _] = &faces;
         let terminal_draws_icons =
             draws_icons(&terminal.family) && !self.missing_fonts.contains(&terminal.family);
-        let detected = symbol_fallbacks(installed);
+        let detected = symbol_fallbacks(installed.iter().cloned());
+        let vietnamese = PLATFORM_FONTS.vietnamese_fallback(&installed);
         // Only the terminal draws prompts; an explicit `fallback`, even `[]`,
         // is a choice the user already made.
         self.icon_font_missing = detected.is_empty() && terminal_detects && !terminal_draws_icons;
+        // The icon fonts first, then one that draws Vietnamese, so a letter the
+        // face lacks comes from a same-width face rather than a proportional one.
+        let cascade: Vec<String> = detected
+            .iter()
+            .cloned()
+            .chain(vietnamese.filter(|family| !detected.contains(family)))
+            .collect();
         for face in faces {
             if face.fallbacks.is_none() {
-                face.fallbacks = Some(detected.clone());
+                face.fallbacks = Some(cascade.clone());
             }
         }
     }

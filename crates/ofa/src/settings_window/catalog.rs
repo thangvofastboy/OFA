@@ -84,6 +84,26 @@ pub(super) const CATALOG: &[Entry] = &[
     ),
     entry(
         Section::Theme,
+        "theme-cursor-shape",
+        trk("Cursor shape"),
+        trk("How the cursor looks in OFA's own text fields: search, rename and Settings."),
+    ),
+    entry(
+        Section::Theme,
+        "theme-cursor-color",
+        trk("Cursor color"),
+        trk(
+            "Theme follows the theme's cursor color; a #rrggbb color can be set as input.cursor_color in the config.",
+        ),
+    ),
+    entry(
+        Section::Theme,
+        "theme-cursor-width",
+        trk("Cursor thickness"),
+        trk("The width of a bar, or the height of an underline."),
+    ),
+    entry(
+        Section::Theme,
         "theme-colorful",
         trk("Colorful icons"),
         trk("Accent colors from the theme on the status bar's and rail's icons."),
@@ -449,7 +469,9 @@ pub(super) const CATALOG: &[Entry] = &[
 /// Whether `text`, as written or as shown in the current language, contains
 /// the lowercased `query`.
 fn matches(text: &'static str, query: &str) -> bool {
-    text.to_lowercase().contains(query) || tr(text).to_lowercase().contains(query)
+    let folded = |text: &str| crate::fold::fold(&text.to_lowercase());
+    let query = crate::fold::fold(query);
+    folded(text).contains(&query) || folded(tr(text)).contains(&query)
 }
 
 /// Indices into [`CATALOG`] of the entries whose title, description or page

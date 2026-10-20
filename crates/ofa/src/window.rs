@@ -564,6 +564,7 @@ impl HerdrWindow {
         self.poll_fan_out(window, cx);
         self.poll_dispatch(window, cx);
         self.poll_device_setup(window, cx);
+        self.poll_tool_install(window, cx);
         self.poll_worktree_script(window, cx);
         self.poll_editor_open(cx);
         self.poll_worktree_source(cx);

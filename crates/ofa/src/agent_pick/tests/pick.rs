@@ -7,6 +7,7 @@ fn profile(name: &str, five: Option<f64>) -> Profile {
         five_hour: five,
         name: name.into(),
         seven_day: None,
+        ..Default::default()
     }
 }
 

@@ -2,6 +2,8 @@
 
 use super::*;
 
+mod tools;
+
 #[test]
 fn a_higher_release_is_newer_and_an_equal_one_is_not() {
     assert!(is_newer("0.9.6", "0.9.5"));

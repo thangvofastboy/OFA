@@ -54,6 +54,10 @@ show_sidebar_search = true
 # Draw the status bar's and sidebar rail's icons in accent colors from the
 # theme; false uses the text colors. Also under Settings > Theme.
 colorful_icons = true
+# Tools the startup dialog stops offering to install, by id: herdr, git, ssh,
+# gh, glab, nvim, claude, plugin-e2e-dashboard, plugin-tutien,
+# plugin-terminal-polish, plugin-profile-swap. The dialog's Ignore button adds to it.
+# ignored_tools = ["glab", "nvim"]
 # Show the repository owner's avatar, or the GitHub mark, before each space's
 # name in the sidebar, in the layouts that draw one (not orca or minimal).
 # Also under Settings > Sidebar.
@@ -458,6 +462,17 @@ size = 12
 # is saved in its own 0600 daytona-api-key file. Default is false.
 # allow_plaintext_credentials = false
 
+# The text cursor of OFA's own input fields: search, rename and Settings. Also
+# under Settings > Theme. Terminal cursors are not covered: the theme colors
+# them and the program running in the terminal picks the shape.
+# [input]
+# "bar", "block" (over the character), or "underline".
+# cursor_shape = "bar"
+# "theme", "foreground", red, green, yellow, blue, magenta, cyan, or "#rrggbb".
+# cursor_color = "theme"
+# Thickness in logical pixels, 1 to 4: a bar's width, an underline's height.
+# cursor_width = 1
+
 # What shows behind the main window, also under Settings > Theme > Window. At the
 # default opacity the window paints as it always has.
 # [backdrop]
@@ -525,6 +540,10 @@ size = 12
 # show_providers = ["cursor", "openrouter"]
 # Never show these, even when signed in.
 # hide_providers = []
+# Give every agent found on this machine a tab, even without numbers: one whose
+# sign-in was rejected, or that is installed but not signed in, says why. Only
+# folders such as ~/.codex are looked at; nothing inside them is read.
+# show_detected = true
 # Let providers listed in show_providers read their web session from Chrome
 # (and Brave, Edge, Arc, Chromium) or Safari when no cookie is set below.
 # Chrome makes macOS ask for Keychain access, so nothing is read until you

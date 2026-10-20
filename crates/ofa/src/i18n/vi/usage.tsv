@@ -562,3 +562,5 @@ Usage band	Mức sử dụng
 Not set: run `gcloud config set project PROJECT_ID`	Chưa đặt: chạy `gcloud config set project PROJECT_ID`
 Unavailable (limit {})	Không dùng được (giới hạn {})
 {} used · Unlimited	Đã dùng {} · Không giới hạn
+Profiles (claude-swap)	Profile (claude-swap)
+no usage	chưa có số liệu
