@@ -81,7 +81,7 @@ pub(crate) fn resolve_key_from(
 
 /// A key is a short run of visible ASCII; anything else would corrupt the
 /// header or is not a key at all.
-pub(super) fn valid(value: &str) -> Option<SecretString> {
+pub(crate) fn valid(value: &str) -> Option<SecretString> {
     (!value.is_empty() && value.len() <= 256 && value.bytes().all(|b| b.is_ascii_graphic()))
         .then(|| value.into())
 }

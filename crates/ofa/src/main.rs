@@ -93,6 +93,7 @@ mod keymap;
 mod ledger;
 mod lenient;
 mod lessons;
+mod linear_key;
 mod links;
 mod listening_ports;
 mod local_path;

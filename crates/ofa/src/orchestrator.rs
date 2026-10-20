@@ -16,7 +16,7 @@ mod github;
 mod gitlab;
 mod headless;
 mod jira;
-mod linear;
+pub(crate) mod linear;
 mod location;
 mod model;
 mod naming;
