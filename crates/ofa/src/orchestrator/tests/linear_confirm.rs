@@ -2,11 +2,6 @@ use crate::orchestrator::{
     Provider, SourceKey,
     linear::{self, Gate, LinearJob},
 };
-use secrecy::SecretString;
-
-fn key() -> SecretString {
-    linear::valid("lin_api_test").expect("a valid key")
-}
 
 fn source() -> SourceKey {
     SourceKey {
@@ -19,7 +14,6 @@ fn source() -> SourceKey {
 #[test]
 fn a_search_runs_without_asking() {
     let job = LinearJob::Search {
-        key: key(),
         source: source(),
         text: "login".into(),
         include_closed: false,
@@ -30,7 +24,6 @@ fn a_search_runs_without_asking() {
 #[test]
 fn a_status_change_waits_for_confirmation() {
     let job = LinearJob::SetState {
-        key: key(),
         issue_id: "issue-1".into(),
         state_id: "state-1".into(),
     };
@@ -48,7 +41,6 @@ fn a_status_change_waits_for_confirmation() {
 #[test]
 fn creating_an_issue_waits_for_confirmation() {
     let job = LinearJob::Create {
-        key: key(),
         team_id: "team-1".into(),
         title: "Fix login".into(),
         description: None,

@@ -163,18 +163,25 @@ pub(crate) fn parse_related(text: &str, candidates: &[Item]) -> Result<Vec<Strin
 pub(crate) fn run(program: &str, prompt: &str) -> Result<String, Error> {
     let mut child = Command::new(program)
         .args(ARGS)
+        // A neutral directory, so Claude does not load a repository's
+        // CLAUDE.md into the prompt it answers.
+        .current_dir(std::env::temp_dir())
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
         .spawn()
         .map_err(Error::Spawn)?;
     // Taking stdin and dropping it at the end of the statement closes it.
-    child
+    let written = child
         .stdin
         .take()
-        .ok_or(Error::NoAnswer)?
-        .write_all(prompt.as_bytes())
-        .map_err(Error::Spawn)?;
+        .ok_or(Error::NoAnswer)
+        .and_then(|mut stdin| stdin.write_all(prompt.as_bytes()).map_err(Error::Spawn));
+    if let Err(error) = written {
+        let _ = child.kill();
+        let _ = child.wait();
+        return Err(error);
+    }
     let mut stdout = child.stdout.take().ok_or(Error::NoAnswer)?;
     let reader = std::thread::spawn(move || {
         let mut text = String::new();

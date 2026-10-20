@@ -661,10 +661,16 @@ impl Worker {
                 })
             }
             Provider::Linear => {
-                let found = self.linear_key.get_or_insert_with(linear::key);
+                // A missing key is not remembered, so one saved in Settings
+                // after startup is read on the next sync.
+                if !matches!(self.linear_key, Some(Some(_))) {
+                    self.linear_key = Some(linear::current_key(|| {
+                        crate::linear_key::load().ok().flatten()
+                    }));
+                }
+                let found = self.linear_key.as_ref().and_then(Option::as_ref);
                 let cancelled = &self.cancelled;
-                let listing =
-                    linear::sync(key, found.as_ref(), &|| cancelled.load(Ordering::Relaxed))?;
+                let listing = linear::sync(key, found, &|| cancelled.load(Ordering::Relaxed))?;
                 let count = listing.items.len();
                 // Linear rows are not part of the shared database.
                 self.uncached.insert(key.clone(), listing.items);

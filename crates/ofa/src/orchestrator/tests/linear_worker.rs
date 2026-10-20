@@ -9,8 +9,7 @@ fn key() -> SecretString {
 #[test]
 fn a_blank_create_sends_one_failure_without_a_request() {
     // A blank title fails before any network call, so this stays offline.
-    let receiver = linear::start(LinearJob::Create {
-        key: key(),
+    let receiver = linear::start(key(), LinearJob::Create {
         team_id: "team-1".into(),
         title: "   ".into(),
         description: None,
@@ -28,8 +27,7 @@ fn a_blank_create_sends_one_failure_without_a_request() {
 
 #[test]
 fn a_dropped_receiver_does_not_panic_the_job() {
-    let receiver = linear::start(LinearJob::Create {
-        key: key(),
+    let receiver = linear::start(key(), LinearJob::Create {
         team_id: "team-1".into(),
         title: "  ".into(),
         description: None,

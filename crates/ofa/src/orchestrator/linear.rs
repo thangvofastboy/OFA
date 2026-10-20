@@ -84,14 +84,16 @@ pub(crate) struct Listing {
     pub(crate) complete: bool,
 }
 
-/// The key, when set and shaped like one. Blocks the first time on Unix.
-pub(crate) fn key() -> Option<SecretString> {
-    valid(
-        crate::login_env::var(KEY_VARIABLE)?
-            .into_string()
-            .ok()?
-            .trim(),
-    )
+/// The key to use: `LINEAR_API_KEY` when set and shaped like one, else the key
+/// saved in the keyring. `stored` runs only when the environment gave none,
+/// so a set variable never touches the keyring. Blocks the first time on
+/// Unix (login environment) and on the keyring: call it from a worker.
+pub(crate) fn current_key(
+    stored: impl FnOnce() -> Option<SecretString>,
+) -> Option<SecretString> {
+    let env = crate::login_env::var(KEY_VARIABLE).and_then(|value| value.into_string().ok());
+    let env_is_usable = env.as_deref().map(str::trim).and_then(valid).is_some();
+    resolve_key_from(env, if env_is_usable { None } else { stored() })
 }
 
 /// The environment key when it is valid after trimming, else the stored one.
