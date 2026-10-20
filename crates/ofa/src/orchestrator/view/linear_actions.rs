@@ -3,7 +3,10 @@
 //! first, and every call to Linear or to Claude runs on the service's worker
 //! or a thread of its own, never on this thread.
 
-use super::{OrchestratorView, dispatch::{Confirm, card}};
+use super::{
+    OrchestratorView,
+    dispatch::{Confirm, card},
+};
 use crate::{
     i18n::{tr, trf},
     orchestrator::{
@@ -168,11 +171,15 @@ impl OrchestratorView {
             Ok(LinearReply::Related(items)) if items.is_empty() => {
                 div().child(tr("No related issues found."))
             }
-            Ok(LinearReply::Related(items)) => div().flex().flex_col().gap_1().children(
-                items
-                    .iter()
-                    .map(|related| div().child(format!("{}  {}", related.identifier, related.title))),
-            ),
+            Ok(LinearReply::Related(items)) => {
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap_1()
+                    .children(items.iter().map(|related| {
+                        div().child(format!("{}  {}", related.identifier, related.title))
+                    }))
+            }
             Err(error) => div()
                 .text_color(rgb(look.hue(super::look::RED)))
                 .child(error.to_string()),
@@ -234,7 +241,11 @@ impl OrchestratorView {
     }
 
     /// The new-issue dialog.
-    pub(super) fn render_linear_create(&self, create: &Create, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn render_linear_create(
+        &self,
+        create: &Create,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let look = &self.look;
         let theme = &look.theme;
         let field = |input: &Entity<SearchInput>| {
@@ -249,10 +260,11 @@ impl OrchestratorView {
         };
         card(look)
             .w(px(420.))
-            .child(div().font_weight(FontWeight::SEMIBOLD).child(trf(
-                "New issue in {}",
-                &[&create.source.repository],
-            )))
+            .child(
+                div()
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(trf("New issue in {}", &[&create.source.repository])),
+            )
             .child(field(&create.title))
             .child(field(&create.description))
             .children(create.problem.map(|problem| {

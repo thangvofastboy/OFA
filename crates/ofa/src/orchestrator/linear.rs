@@ -82,9 +82,7 @@ pub(crate) struct Listing {
 /// saved in the keyring. `stored` runs only when the environment gave none,
 /// so a set variable never touches the keyring. Blocks the first time on
 /// Unix (login environment) and on the keyring: call it from a worker.
-pub(crate) fn current_key(
-    stored: impl FnOnce() -> Option<SecretString>,
-) -> Option<SecretString> {
+pub(crate) fn current_key(stored: impl FnOnce() -> Option<SecretString>) -> Option<SecretString> {
     let env = crate::login_env::var(KEY_VARIABLE).and_then(|value| value.into_string().ok());
     let env_is_usable = env.as_deref().map(str::trim).and_then(valid).is_some();
     resolve_key_from(env, if env_is_usable { None } else { stored() })

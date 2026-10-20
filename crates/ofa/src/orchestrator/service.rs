@@ -478,11 +478,9 @@ impl Worker {
             return;
         }
         let resync = matches!(
-                action,
-                Action::DeleteBead { .. }
-                    | Action::LinearCreate { .. }
-                    | Action::LinearState { .. }
-            );
+            action,
+            Action::DeleteBead { .. } | Action::LinearCreate { .. } | Action::LinearState { .. }
+        );
         let (notices, commands, actions) = (
             self.notices.clone(),
             self.commands.clone(),

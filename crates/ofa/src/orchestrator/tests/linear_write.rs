@@ -1,3 +1,5 @@
+#![allow(clippy::expect_used)]
+
 use crate::orchestrator::linear;
 use secrecy::SecretString;
 

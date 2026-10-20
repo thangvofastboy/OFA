@@ -1,3 +1,5 @@
+#![allow(clippy::expect_used)]
+
 use super::*;
 use crate::orchestrator::linear::{self, AiError, Consent};
 
@@ -37,7 +39,12 @@ fn related_accepts_a_fenced_json_answer() {
 
 #[test]
 fn an_answer_that_is_not_a_json_array_is_no_answer() {
-    for text in ["", "Sure! ENG-1 is related.", "{\"ids\":[\"ENG-1\"]}", "[1,2]"] {
+    for text in [
+        "",
+        "Sure! ENG-1 is related.",
+        "{\"ids\":[\"ENG-1\"]}",
+        "[1,2]",
+    ] {
         let error = linear::parse_related(text, &candidates()).expect_err("no answer");
         assert!(matches!(error, AiError::NoAnswer), "{text:?}");
     }

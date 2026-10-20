@@ -17,8 +17,7 @@ const SEARCH_LIMIT: u32 = 50;
 const NODE_FIELDS: &str = "identifier title description url priority createdAt updatedAt \
     state { type } labels { nodes { name } } creator { name } parent { identifier } \
     inverseRelations(first: 20) { nodes { type issue { identifier } } }";
-const TEAM_QUERY: &str =
-    "query($team: String!) { teams(filter: { key: { eq: $team } }) { nodes { id states { nodes { id name type } } } } }";
+const TEAM_QUERY: &str = "query($team: String!) { teams(filter: { key: { eq: $team } }) { nodes { id states { nodes { id name type } } } } }";
 const CREATE_MUTATION: &str = "mutation($teamId: String!, $title: String!, $description: String) { \
     issueCreate(input: { teamId: $teamId, title: $title, description: $description }) { \
     success issue { identifier url } } }";

@@ -15,8 +15,14 @@ impl SettingsWindow {
                 tr("Set by LINEAR_API_KEY"),
                 tr("The environment variable wins over a saved key."),
             ),
-            Status::Saved => (tr("Saved in the system keyring"), tr("Used for Linear issues.")),
-            Status::Missing => (tr("Not set"), tr("Copy the key from Linear, then paste it here.")),
+            Status::Saved => (
+                tr("Saved in the system keyring"),
+                tr("Used for Linear issues."),
+            ),
+            Status::Missing => (
+                tr("Not set"),
+                tr("Copy the key from Linear, then paste it here."),
+            ),
             Status::Unavailable(_) => (
                 tr("The system keyring is unavailable"),
                 tr("Set LINEAR_API_KEY instead."),
@@ -57,12 +63,14 @@ impl SettingsWindow {
                         "Removes the key from the keyring. LINEAR_API_KEY is not changed.",
                     ))
                     .control(
-                        ui::button(theme, "linear-key-clear-button", tr("Remove"), can_clear)
-                            .when(can_clear, |button| {
+                        ui::button(theme, "linear-key-clear-button", tr("Remove"), can_clear).when(
+                            can_clear,
+                            |button| {
                                 button.on_click(cx.listener(|this, _, _, cx| {
                                     this.save_native(|| Ok(linear_key::clear()?), cx);
                                 }))
-                            }),
+                            },
+                        ),
                     ),
             )
     }
