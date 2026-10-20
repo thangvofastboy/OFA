@@ -438,3 +438,9 @@ Web and apps	Web và ứng dụng
 Marketing	Marketing
 Business	Kinh doanh
 Data	Dữ liệu
+In progress	Đang làm
+Canceled	Đã hủy
+Move {} to {}?	Chuyển {} sang {}?
+Changes this issue on Linear. Nothing else is touched.	Đổi issue này trên Linear. Không thay đổi gì khác.
+Linear issue updated	Đã cập nhật issue Linear
+Linear needs an API key: save one in Settings or set LINEAR_API_KEY	Linear cần khóa API: lưu khóa trong Cài đặt hoặc đặt LINEAR_API_KEY

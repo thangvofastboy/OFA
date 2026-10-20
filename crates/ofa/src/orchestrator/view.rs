@@ -13,6 +13,7 @@ mod dispatch;
 mod gate;
 mod hosts;
 mod inbox;
+mod linear_actions;
 mod list;
 mod look;
 mod markdown;

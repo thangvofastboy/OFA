@@ -52,7 +52,7 @@ pub enum Error {
     Graphql(String),
     #[error("Linear's answer is not the expected JSON: {0}")]
     Json(#[source] serde_json::Error),
-    #[error("Linear is read only with a key: set LINEAR_API_KEY")]
+    #[error("Linear needs an API key: save one in Settings or set LINEAR_API_KEY")]
     MissingKey,
     #[error("this team has no workflow state of kind {0}")]
     NoWorkflowState(String),

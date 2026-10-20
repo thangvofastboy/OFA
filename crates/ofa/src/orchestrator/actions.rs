@@ -110,6 +110,32 @@ pub(crate) enum Action {
         source: SourceKey,
         id: String,
     },
+    /// Move a Linear issue to its team's state of `kind`.
+    LinearState {
+        source: SourceKey,
+        id: String,
+        kind: LinearKind,
+    },
+}
+
+/// Which of a Linear team's workflow states an issue is moved to. Teams name
+/// their states differently, so the state is found by this kind.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum LinearKind {
+    Started,
+    Completed,
+    Canceled,
+}
+
+impl LinearKind {
+    /// Linear's own `type` of the state.
+    pub(crate) fn state_type(self) -> &'static str {
+        match self {
+            Self::Started => "started",
+            Self::Completed => "completed",
+            Self::Canceled => "canceled",
+        }
+    }
 }
 
 impl Action {
@@ -122,6 +148,7 @@ impl Action {
             Self::FixTask { .. } => trk("Fix task sent"),
             Self::Remove { .. } => trk("Run removed"),
             Self::DeleteBead { .. } => trk("Bead deleted"),
+            Self::LinearState { .. } => trk("Linear issue updated"),
         }
     }
 
@@ -135,6 +162,7 @@ impl Action {
             Self::FixTask { .. } => Intent::CreateFixTask,
             Self::Remove { .. } => Intent::DeleteWorktree,
             Self::DeleteBead { .. } => Intent::CloseIssue,
+            Self::LinearState { .. } => Intent::LinearWrite,
         }
     }
 
@@ -145,7 +173,7 @@ impl Action {
             | Self::Send { run, .. }
             | Self::FixTask { run, .. }
             | Self::Remove { run } => Some(run),
-            Self::Dispatch(_) | Self::DeleteBead { .. } => None,
+            Self::Dispatch(_) | Self::DeleteBead { .. } | Self::LinearState { .. } => None,
         }
     }
 }
@@ -279,6 +307,13 @@ pub(crate) fn perform(
             store.delete_run(&found.id)?;
         }
         Action::DeleteBead { source, id } => beads::delete(&site.host, source, id, cancelled)?,
+        Action::LinearState { source, id, kind } => {
+            let key = super::linear::current_key(|| crate::linear_key::load().ok().flatten())
+                .ok_or(super::linear::Error::MissingKey)?;
+            let team = super::linear::team(&key, &source.repository)?;
+            let state = super::linear::state_of_kind(&team.states, kind.state_type())?;
+            super::linear::set_state(&key, id, &state.id)?;
+        }
     }
     Ok(action.done())
 }

@@ -375,7 +375,10 @@ impl Worker {
             self.notice(Err(Arc::new(Error::Busy)));
             return;
         }
-        let resync = matches!(action, Action::DeleteBead { .. });
+        let resync = matches!(
+                action,
+                Action::DeleteBead { .. } | Action::LinearState { .. }
+            );
         let (notices, commands, actions) = (
             self.notices.clone(),
             self.commands.clone(),

@@ -621,6 +621,7 @@ impl OrchestratorView {
                     ),
                 )
             })
+            .children(self.linear_controls(item, cx))
             .into_any_element()
     }
 

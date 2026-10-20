@@ -8,7 +8,7 @@ use crate::{
     i18n::{tr, trf, trk},
     orchestrator::{
         Action, DispatchRequest, Item, SourceKey,
-        actions::valid_model,
+        actions::{LinearKind, valid_model},
         prompt::{self, MAX_EXTRA},
     },
     pull_request::MergeMethod,
@@ -62,6 +62,14 @@ pub(crate) enum Confirm {
         source: SourceKey,
         id: String,
     },
+    /// Moving a Linear issue to a state of `kind`; `identifier` names it for
+    /// the user, `id` is what Linear is asked with.
+    LinearState {
+        source: SourceKey,
+        id: String,
+        identifier: String,
+        kind: LinearKind,
+    },
     /// Merging the pull request and head commit shown when it was asked.
     Merge {
         method: MergeMethod,
@@ -101,6 +109,23 @@ impl Confirm {
                 ),
                 trk("Merge"),
             ),
+            Self::LinearState {
+                identifier, kind, ..
+            } => (
+                trf(
+                    "Move {} to {}?",
+                    &[
+                        identifier,
+                        &tr(match kind {
+                            LinearKind::Started => "In progress",
+                            LinearKind::Completed => "Done",
+                            LinearKind::Canceled => "Canceled",
+                        }),
+                    ],
+                ),
+                tr("Changes this issue on Linear. Nothing else is touched.").into(),
+                trk("Move"),
+            ),
             Self::DeleteBead { id, .. } => (
                 trf("Delete {} permanently?", &[id]),
                 tr("Runs bd delete --force. This cannot be undone and removes it for everyone using this .beads.")
@@ -116,6 +141,9 @@ impl Confirm {
             Self::Stop { run, .. } => Some(Action::Stop { run }),
             Self::Remove { run, .. } => Some(Action::Remove { run }),
             Self::DeleteBead { source, id } => Some(Action::DeleteBead { source, id }),
+            Self::LinearState {
+                source, id, kind, ..
+            } => Some(Action::LinearState { source, id, kind }),
             Self::Merge { .. } => None,
         }
     }
