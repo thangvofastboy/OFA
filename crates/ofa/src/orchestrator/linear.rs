@@ -12,10 +12,16 @@ use serde::Deserialize;
 use std::{io::Read, time::Duration};
 use zeroize::Zeroizing;
 
+mod ai;
+mod confirm;
 mod worker;
 mod write;
 
+pub(crate) use ai::{Consent, Error as AiError, available, brief, related};
+pub(crate) use confirm::{Gate, PendingWrite, confirm, request};
 pub(crate) use worker::{LinearJob, LinearOutcome, start};
+#[cfg(test)]
+pub(crate) use ai::{parse_related, run};
 
 pub(crate) use write::{
     Created, Team, WorkflowState, create_issue, search, set_state, state_of_kind, team,

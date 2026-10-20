@@ -1,0 +1,203 @@
+//! Asking the Claude Code session on this machine about Linear issues: which
+//! of a shortlist look related to one, and a short summary of one. Claude runs
+//! non-interactively with every tool turned off, so it can only read the text
+//! it is given and answer. Its answer is free text: anything that is not the
+//! expected shape is "no answer", never an instruction, and identifiers it
+//! names are checked against the shortlist before they are used.
+//!
+//! Issue text leaves the machine only after the user agrees for this run of
+//! the app (see [`Consent`]); callers run these on a worker.
+
+use super::super::Item;
+use serde::Deserialize;
+use std::{
+    io::{Read, Write},
+    process::{Command, Stdio},
+    sync::OnceLock,
+    time::{Duration, Instant},
+};
+
+const PROGRAM: &str = "claude";
+/// `-p` answers once and exits; `--tools ""` removes every tool.
+const ARGS: [&str; 4] = ["-p", "--tools", "", "--no-session-persistence"];
+const TIMEOUT: Duration = Duration::from_secs(90);
+/// Characters of an issue's description sent, and bytes of an answer read.
+const DESCRIPTION_LIMIT: usize = 2_000;
+const OUTPUT_LIMIT: u64 = 64 * 1024;
+/// Related issues returned at most.
+const RELATED_LIMIT: usize = 10;
+
+#[derive(Debug, thiserror::Error)]
+pub(crate) enum Error {
+    #[error("Claude Code gave no usable answer")]
+    NoAnswer,
+    #[error("issue text may not be sent to Claude Code until the user agrees")]
+    NeedsConsent,
+    #[error("Claude Code could not be started: {0}")]
+    Spawn(#[source] std::io::Error),
+    #[error("Claude Code took too long to answer")]
+    Timeout,
+}
+
+/// Whether the user has agreed, for this run of the app, that issue text goes
+/// to Claude Code. Not stored anywhere.
+#[derive(Debug, Default)]
+pub(crate) struct Consent(bool);
+
+impl Consent {
+    pub(crate) fn granted(&self) -> bool {
+        self.0
+    }
+
+    pub(crate) fn grant(&mut self) {
+        self.0 = true;
+    }
+
+    fn require(&self) -> Result<(), Error> {
+        if self.0 {
+            Ok(())
+        } else {
+            Err(Error::NeedsConsent)
+        }
+    }
+}
+
+/// Whether `claude` starts here. Decided once per run of the app.
+pub(crate) fn available() -> bool {
+    static AVAILABLE: OnceLock<bool> = OnceLock::new();
+    *AVAILABLE.get_or_init(|| {
+        Command::new(PROGRAM)
+            .arg("--version")
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()
+            .is_ok_and(|status| status.success())
+    })
+}
+
+/// The identifiers in `candidates` that Claude finds related to `focus`,
+/// most related first.
+pub(crate) fn related(
+    consent: &Consent,
+    candidates: &[Item],
+    focus: &Item,
+) -> Result<Vec<String>, Error> {
+    consent.require()?;
+    let answer = run(PROGRAM, &related_prompt(candidates, focus))?;
+    parse_related(&answer, candidates)
+}
+
+/// A short summary of `focus`.
+pub(crate) fn brief(consent: &Consent, focus: &Item) -> Result<String, Error> {
+    consent.require()?;
+    let prompt = format!(
+        "Summarize this issue in at most five short lines, in the language it is written in. \
+         Reply with the summary only.\n\n{}",
+        describe(focus)
+    );
+    let answer = run(PROGRAM, &prompt)?;
+    let text = answer.trim();
+    if text.is_empty() {
+        return Err(Error::NoAnswer);
+    }
+    Ok(text.to_owned())
+}
+
+fn describe(item: &Item) -> String {
+    let description: String = item
+        .description
+        .as_deref()
+        .unwrap_or_default()
+        .chars()
+        .take(DESCRIPTION_LIMIT)
+        .collect();
+    format!("{}: {}\n{}", item.identifier, item.title, description)
+}
+
+fn related_prompt(candidates: &[Item], focus: &Item) -> String {
+    let mut prompt = String::from(
+        "Below is one Linear issue, then a list of other issues. Reply with a JSON array of the \
+         identifiers from the list that are duplicates of, or closely related to, the first \
+         issue, most related first. Use only identifiers from the list. Reply with the JSON \
+         array only, for example [\"ENG-1\",\"ENG-2\"], or [] when none are related.\n\n\
+         ISSUE\n",
+    );
+    prompt.push_str(&describe(focus));
+    prompt.push_str("\n\nLIST\n");
+    for item in candidates {
+        prompt.push_str(&format!("{}: {}\n", item.identifier, item.title));
+    }
+    prompt
+}
+
+/// The identifiers in `text` that are also in `candidates`, in the order
+/// given, at most [`RELATED_LIMIT`]. Anything that is not a JSON array of
+/// strings is no answer.
+pub(crate) fn parse_related(text: &str, candidates: &[Item]) -> Result<Vec<String>, Error> {
+    #[derive(Deserialize)]
+    #[serde(transparent)]
+    struct Identifiers(Vec<String>);
+    let body = text
+        .trim()
+        .trim_start_matches("```json")
+        .trim_start_matches("```")
+        .trim_end_matches("```")
+        .trim();
+    let Identifiers(named) = serde_json::from_str(body).map_err(|_| Error::NoAnswer)?;
+    let mut found: Vec<String> = Vec::new();
+    for name in named {
+        let known = candidates.iter().any(|item| item.identifier == name);
+        if known && !found.contains(&name) {
+            found.push(name);
+        }
+        if found.len() == RELATED_LIMIT {
+            break;
+        }
+    }
+    Ok(found)
+}
+
+/// Runs `program` with the prompt on stdin and returns what it printed. The
+/// prompt never goes through a shell. A run that exceeds [`TIMEOUT`] is killed.
+pub(crate) fn run(program: &str, prompt: &str) -> Result<String, Error> {
+    let mut child = Command::new(program)
+        .args(ARGS)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .map_err(Error::Spawn)?;
+    // Taking stdin and dropping it at the end of the statement closes it.
+    child
+        .stdin
+        .take()
+        .ok_or(Error::NoAnswer)?
+        .write_all(prompt.as_bytes())
+        .map_err(Error::Spawn)?;
+    let mut stdout = child.stdout.take().ok_or(Error::NoAnswer)?;
+    let reader = std::thread::spawn(move || {
+        let mut text = String::new();
+        let _ = (&mut stdout).take(OUTPUT_LIMIT).read_to_string(&mut text);
+        text
+    });
+    let deadline = Instant::now() + TIMEOUT;
+    loop {
+        match child.try_wait().map_err(Error::Spawn)? {
+            Some(status) => {
+                let text = reader.join().unwrap_or_default();
+                return if status.success() {
+                    Ok(text)
+                } else {
+                    Err(Error::NoAnswer)
+                };
+            }
+            None if Instant::now() >= deadline => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return Err(Error::Timeout);
+            }
+            None => std::thread::sleep(Duration::from_millis(50)),
+        }
+    }
+}

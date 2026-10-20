@@ -12,6 +12,8 @@ mod incremental;
 mod jira;
 mod keys;
 mod linear;
+mod linear_ai;
+mod linear_confirm;
 mod linear_write;
 mod linear_worker;
 mod location;
