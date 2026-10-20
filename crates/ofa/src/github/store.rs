@@ -305,6 +305,9 @@ pub(crate) fn save_entry(store: Store, entry: &Entry, token: Option<&SecretStrin
         #[cfg(not(any(target_os = "macos", target_os = "linux")))]
         Store::Keyring => Err(Error::CredentialPolicy),
         // Removal stays allowed without an opt-in, as for GitHub sign-out.
+        // The private file is only there for the cloud providers; without
+        // them only the keyring is a store a caller can use.
+        #[cfg(any(feature = "boat", feature = "coder", feature = "daytona"))]
         Store::Environment => credentials::store_checked(
             &credential_directory()?,
             entry.file,
@@ -312,6 +315,9 @@ pub(crate) fn save_entry(store: Store, entry: &Entry, token: Option<&SecretStrin
             false,
             entry.validate,
         ),
+        #[cfg(not(any(feature = "boat", feature = "coder", feature = "daytona")))]
+        Store::Environment | Store::File => Err(Error::CredentialPolicy),
+        #[cfg(any(feature = "boat", feature = "coder", feature = "daytona"))]
         Store::File => credentials::store_checked(
             &credential_directory()?,
             entry.file,
