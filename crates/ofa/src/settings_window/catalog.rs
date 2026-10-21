@@ -222,6 +222,24 @@ pub(super) const CATALOG: &[Entry] = &[
     entry(Section::Fonts, "fonts-ui", trk("Interface"), ""),
     entry(Section::Fonts, "fonts-all-row", trk("All faces"), ""),
     entry(
+        Section::Fonts,
+        "fonts-line-height",
+        trk("Terminal line height"),
+        trk("Row height as a share of the font size."),
+    ),
+    entry(
+        Section::Fonts,
+        "fonts-weight",
+        trk("Terminal font weight"),
+        trk("400 is regular, 700 bold. Bold text draws heavier still."),
+    ),
+    entry(
+        Section::Fonts,
+        "fonts-fallback",
+        trk("Terminal fallback fonts"),
+        trk("Families tried for glyphs the terminal font lacks, comma separated."),
+    ),
+    entry(
         Section::StatusBar,
         "status-usage",
         trk("Usage"),
@@ -253,6 +271,43 @@ pub(super) const CATALOG: &[Entry] = &[
         trk("Show credits"),
         "",
     ),
+    entry(
+        Section::StatusBar,
+        "status-usage-topbar",
+        trk("Usage in the title bar"),
+        trk("Plan usage beside the tabs in the window's title bar."),
+    ),
+    entry(
+        Section::StatusBar,
+        "status-usage-detected",
+        trk("Every detected agent"),
+        trk("A tab for each installed agent, saying why when it is not signed in."),
+    ),
+    #[cfg(target_os = "macos")]
+    entry(
+        Section::StatusBar,
+        "status-usage-cookies",
+        trk("Read browser sign-ins"),
+        trk("Providers you always show may read their web sign-in from Chrome or Safari."),
+    ),
+    entry(
+        Section::StatusBar,
+        "status-usage-show-providers",
+        trk("Always show providers"),
+        trk("Provider ids shown even without a sign-in here, comma separated."),
+    ),
+    entry(
+        Section::StatusBar,
+        "status-usage-hide-providers",
+        trk("Never show providers"),
+        trk("Provider ids hidden even when detected, comma separated."),
+    ),
+    entry(
+        Section::StatusBar,
+        "status-show",
+        trk("Show the status bar"),
+        trk("View > Toggle Status Bar still hides it for the session."),
+    ),
     entry(Section::StatusBar, "status-theme", trk("Theme"), ""),
     entry(Section::StatusBar, "status-shortcuts", trk("Shortcuts"), ""),
     entry(
@@ -263,9 +318,52 @@ pub(super) const CATALOG: &[Entry] = &[
     ),
     entry(
         Section::General,
+        "general-open-links",
+        trk("Open web links in"),
+        trk(
+            "Where a Cmd-click (Ctrl-click elsewhere) on a link opens it. Alt opens it in the other.",
+        ),
+    ),
+    entry(
+        Section::General,
+        "general-open-files",
+        trk("Open file paths in"),
+        trk(
+            "Where a Cmd-click (Ctrl-click elsewhere) on a printed path opens it. Folders, images, and PDFs always use the system.",
+        ),
+    ),
+    entry(
+        Section::General,
+        "general-editor-command",
+        trk("Editor command"),
+        trk("How the editor starts for a clicked path. Empty uses $VISUAL or $EDITOR."),
+    ),
+    #[cfg(target_os = "macos")]
+    entry(
+        Section::General,
+        "general-option-as-alt",
+        trk("Option as Alt"),
+        trk(
+            "Which Option key sends Alt to the pane; the other types accents. Auto uses the left one on U.S. and ABC layouts.",
+        ),
+    ),
+    entry(
+        Section::General,
         "general-ports",
         trk("Show listening ports"),
         trk("Port chips on workspaces with a dev server."),
+    ),
+    entry(
+        Section::General,
+        "general-double-shift",
+        trk("Double Shift opens the palette"),
+        trk("Two short Shift taps open the command palette."),
+    ),
+    entry(
+        Section::General,
+        "general-project-roots",
+        trk("Project folders"),
+        trk("Folders whose subfolders the palette offers to open, comma separated."),
     ),
     entry(
         Section::General,
@@ -288,6 +386,12 @@ pub(super) const CATALOG: &[Entry] = &[
         "general-copy-on-select",
         trk("Copy on select"),
         trk("Off: \u{2318}C / Ctrl-C copies the highlighted selection."),
+    ),
+    entry(
+        Section::General,
+        "general-keep-selection",
+        trk("Keep selection after copy"),
+        trk("The copied text stays highlighted until the next click or keystroke."),
     ),
     entry(
         Section::General,
@@ -358,9 +462,47 @@ pub(super) const CATALOG: &[Entry] = &[
     ),
     entry(
         Section::Tabs,
+        "tabs-pane-keys",
+        trk("Remap a key for panes"),
+        trk(
+            "Type key = what the pane receives, such as cmd-left = ctrl-a or alt-7 = text:|. Enter adds it.",
+        ),
+    ),
+    entry(
+        Section::Tabs,
+        "tabs-default-shell",
+        trk("Default shell"),
+        trk("What a new terminal runs, such as /bin/zsh or /usr/bin/fish. Empty uses $SHELL."),
+    ),
+    entry(
+        Section::Tabs,
         "tabs-focus-follows-mouse",
         trk("Focus follows mouse"),
         trk("The pointer chooses the active pane within a split terminal tab."),
+    ),
+    entry(
+        Section::Tabs,
+        "tabs-zen-fullscreen",
+        trk("Full screen in zen mode"),
+        trk("Zen mode also enters full screen, and leaves it again on the way out."),
+    ),
+    entry(
+        Section::Tabs,
+        "tabs-zen-font-size",
+        trk("Zen font size"),
+        trk("The terminal font size while in zen mode."),
+    ),
+    entry(
+        Section::Tabs,
+        "tabs-zen-width",
+        trk("Zen column width"),
+        trk("Centre a column this many terminal columns wide. Reset uses the whole width."),
+    ),
+    entry(
+        Section::Tabs,
+        "tabs-zen-share",
+        trk("Zen width share"),
+        trk("Or centre a column this share of the window wide."),
     ),
     entry(
         Section::Tabs,
@@ -389,6 +531,18 @@ pub(super) const CATALOG: &[Entry] = &[
         "notif-finished",
         trk("Finished notifications"),
         trk("Off drops the notice at the end of each agent turn; needs attention still shows."),
+    ),
+    entry(
+        Section::Notifications,
+        "notif-bell-attention",
+        trk("Ask for attention"),
+        trk("A pane's bell asks for attention while the window is in the background."),
+    ),
+    entry(
+        Section::Notifications,
+        "notif-bell-sound",
+        trk("Play the alert sound"),
+        trk("A pane's bell plays the system alert sound."),
     ),
     entry(Section::Notifications, "notif-show", trk("Show toasts"), ""),
     entry(
@@ -465,6 +619,44 @@ pub(super) const CATALOG: &[Entry] = &[
         trk("Remove saved key"),
         trk("Removes the key from the keyring. LINEAR_API_KEY is not changed."),
     ),
+    entry(
+        Section::Remote,
+        "remote-enabled",
+        trk("Enabled"),
+        trk("Serve the phone web app when OFA starts."),
+    ),
+    entry(
+        Section::Remote,
+        "remote-bind",
+        trk("Address"),
+        trk("Where the phone reaches OFA, such as a Tailscale or local network address."),
+    ),
+    entry(
+        Section::Remote,
+        "remote-port",
+        trk("Port"),
+        trk("The port the web app is served on."),
+    ),
+    entry(
+        Section::Remote,
+        "remote-approve",
+        trk("Allow approving"),
+        trk(
+            "A paired phone may approve what the autopilot proposes. Rejecting and the emergency stop are always allowed.",
+        ),
+    ),
+    entry(
+        Section::Remote,
+        "remote-pair",
+        trk("Pair a phone"),
+        trk("Opens the window that shows the pairing code."),
+    ),
+    entry(
+        Section::UsageAccounts,
+        "usage-accounts",
+        trk("Usage accounts"),
+        trk("Keys and cookies usage providers read, saved in the system keyring."),
+    ),
     #[cfg(feature = "cloud")]
     entry(
         Section::CloudDevices,
@@ -483,6 +675,48 @@ pub(super) const CATALOG: &[Entry] = &[
         "config-shared",
         trk("Herdr configuration"),
         trk("Herdr's shared configuration file."),
+    ),
+    entry(
+        Section::Configuration,
+        "config-trusted-scripts",
+        trk("Trusted script files"),
+        trk("Worktree scripts you allowed to run. Forgetting one asks again before it next runs."),
+    ),
+    entry(
+        Section::Configuration,
+        "config-github-client-id",
+        trk("GitHub app client ID"),
+        trk(
+            "A GitHub App or OAuth App with Device Flow. Empty uses OFA's own app. Sign in from the GitHub page.",
+        ),
+    ),
+    entry(
+        Section::Configuration,
+        "config-github-plaintext",
+        trk("Allow unencrypted GitHub tokens"),
+        trk(
+            "Only for desktops without a keyring. Saves tokens unencrypted in a 0600 file that software running as you and backups can read.",
+        ),
+    ),
+    entry(
+        Section::Configuration,
+        "config-ignored-tools",
+        trk("Ignored tools"),
+        trk("Tools the startup dialog no longer offers. Reset offers them all again."),
+    ),
+    entry(
+        Section::Configuration,
+        "config-pricing",
+        trk("Model prices"),
+        trk("pricing.toml, your own prices for cost estimates."),
+    ),
+    entry(
+        Section::Configuration,
+        "config-sync",
+        trk("Sync company files"),
+        trk(
+            "Push or pull company files through Supabase, set by OFA_SUPABASE_URL and OFA_SUPABASE_KEY.",
+        ),
     ),
     entry(
         Section::Configuration,

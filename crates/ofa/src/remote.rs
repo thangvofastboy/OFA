@@ -36,8 +36,9 @@ mod report;
 #[allow(clippy::unwrap_used)]
 mod tests;
 
+pub(crate) use config::{Settings, permitted};
 pub(crate) use panel::open as open_panel;
-pub(crate) use pump::install;
+pub(crate) use pump::{install, settings_path};
 pub(crate) use report::Report;
 
 #[cfg(test)]
@@ -56,6 +57,12 @@ pub enum Error {
         addr: SocketAddr,
         #[source]
         source: std::io::Error,
+    },
+    #[error("Cannot edit {}", path.display())]
+    ConfigEdit {
+        path: PathBuf,
+        #[source]
+        source: toml_edit::TomlError,
     },
     #[error("{} is not valid remote-control settings", path.display())]
     ConfigParse {
@@ -93,3 +100,14 @@ pub enum Error {
 }
 
 pub type Result<T> = std::result::Result<T, Error>;
+
+// Settings saves the file through the root error; the concrete source stays
+// in the chain, as `herdr_settings` does.
+impl From<Error> for crate::Error {
+    fn from(source: Error) -> Self {
+        Self::ConfigFile {
+            uri: None,
+            source: Box::new(source),
+        }
+    }
+}

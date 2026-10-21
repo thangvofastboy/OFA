@@ -6,9 +6,16 @@ cấp. Không có máy chủ trung gian, không có tài khoản, không có app
 
 ## Bật
 
-Remote control **tắt mặc định**. Bật bằng tệp `ofa-remote.toml` đặt cạnh
-`config-gpui.toml` (thường là `~/.config/herdr/ofa-remote.toml`), rồi khởi động lại
-OFA:
+Remote control **tắt mặc định**. Cách dễ nhất: **Cài đặt → Kết nối → Điều khiển từ
+xa**, bật **Bật**, nhập **Địa chỉ** và **Cổng**, rồi **khởi động lại OFA** (máy
+chủ chỉ đọc tệp lúc khởi động). Trang này cũng có công tắc **Cho phép duyệt** và nút
+**Mở cửa sổ ghép đôi**. Địa chỉ công khai bị từ chối ngay khi nhập.
+
+Trang Cài đặt ghi bốn khóa `enabled`, `bind`, `port`, `allow_approve` vào tệp
+`ofa-remote.toml` đặt cạnh `config-gpui.toml` (thường là
+`~/.config/herdr/ofa-remote.toml`) và giữ nguyên phần còn lại (`allowed_hosts`, chú
+thích). `allowed_hosts` chỉ sửa trong tệp. Tệp lỗi cú pháp thì trang hiện lỗi và khóa
+các ô cho tới khi bạn sửa tệp. Viết tay tệp cũng được, rồi khởi động lại OFA:
 
 ```toml
 enabled = true

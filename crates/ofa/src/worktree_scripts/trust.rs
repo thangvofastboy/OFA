@@ -117,6 +117,22 @@ impl Trust {
         self.save();
     }
 
+    /// Every grant, oldest first, for Settings to list.
+    pub(crate) fn grants(&mut self) -> &[Grant] {
+        self.poll();
+        &self.grants
+    }
+
+    /// Forgets `grant`, or every grant with `None`; the script asks again.
+    pub(crate) fn revoke(&mut self, grant: Option<&Grant>) {
+        self.poll();
+        match grant {
+            Some(grant) => self.grants.retain(|g| g != grant),
+            None => self.grants.clear(),
+        }
+        self.save();
+    }
+
     fn insert(&mut self, grant: Grant) {
         self.grants.retain(|g| *g != grant);
         self.grants.push(grant);

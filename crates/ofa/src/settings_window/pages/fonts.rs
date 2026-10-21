@@ -1,4 +1,5 @@
 //! Fonts: one family and size per face, then a live specimen of the face in use.
+use super::text_fields::TextKey;
 use super::{SettingsWindow, ui};
 use crate::{
     config::{FONT_SIZE_RANGE, FontFace},
@@ -44,20 +45,29 @@ impl SettingsWindow {
         for (face, label) in FACES {
             page = page.child(self.face_row(face, label, cx));
         }
-        page.child(
-            ui::row(theme, "fonts-all-row", tr("All faces")).control(
-                self.all_families_button()
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        this.open_control_font_picker(FontTarget::All, window, cx)
-                    })),
-            ),
-        )
-        .child(ui::section(
-            theme,
-            specimen_title(self.active_font_face()),
-            None,
-        ))
-        .child(self.render_font_specimen())
+        page.children(self.terminal_number_rows(cx))
+            .child(self.text_row(
+                TextKey::TerminalFallback,
+                "fonts-fallback",
+                tr("Terminal fallback fonts"),
+                tr("Families tried for glyphs the terminal font lacks, comma separated."),
+                tr("At most 8 families."),
+                cx,
+            ))
+            .child(
+                ui::row(theme, "fonts-all-row", tr("All faces")).control(
+                    self.all_families_button()
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.open_control_font_picker(FontTarget::All, window, cx)
+                        })),
+                ),
+            )
+            .child(ui::section(
+                theme,
+                specimen_title(self.active_font_face()),
+                None,
+            ))
+            .child(self.render_font_specimen())
     }
 
     fn all_families_button(&self) -> Stateful<Div> {

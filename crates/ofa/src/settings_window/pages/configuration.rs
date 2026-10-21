@@ -1,6 +1,9 @@
 //! Configuration: the files behind these settings, and reload.
-use super::{SettingsWindow, ui};
-use crate::i18n::{tr, trk};
+use super::{SettingsWindow, text_fields::TextKey, ui};
+use crate::{
+    config::preferences::Preference,
+    i18n::{tr, trk},
+};
 use gpui::{prelude::*, *};
 use std::path::PathBuf;
 
@@ -61,6 +64,70 @@ impl SettingsWindow {
                 ),
                 shared_path.clone(),
             )))
+            .child(self.file_row(
+                "config-pricing",
+                trk("Model prices"),
+                ui::Source::Local,
+                crate::cost::pricing_path().map_or_else(
+                    || tr("Unavailable").to_owned(),
+                    |path| path.display().to_string(),
+                ),
+                crate::cost::pricing_path().filter(|path| path.exists()),
+            ))
+            .child(
+                ui::row(theme, "config-sync", tr("Sync company files"))
+                    .description(tr(
+                        "Push or pull company files through Supabase, set by OFA_SUPABASE_URL and OFA_SUPABASE_KEY.",
+                    ))
+                    .control(
+                        ui::button(theme, "config-sync-button", tr("Open sync window"), true)
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                crate::config_sync::open_panel(
+                                    this.theme.clone(),
+                                    this.config.ui.clone(),
+                                    cx,
+                                );
+                            })),
+                    ),
+            )
+            .child(ui::section(theme, trk("Trusted worktree scripts"), None))
+            .children(self.trusted_script_rows(cx))
+            .child(ui::section(theme, trk("GitHub"), None))
+            .child(self.text_row(
+                TextKey::GitHubClientId,
+                "config-github-client-id",
+                tr("GitHub app client ID"),
+                tr("A GitHub App or OAuth App with Device Flow. Empty uses OFA's own app. Sign in from the GitHub page."),
+                tr("Use letters, digits, dots, dashes, and underscores."),
+                cx,
+            ))
+            .child(
+                ui::row(theme, "config-github-plaintext", tr("Allow unencrypted GitHub tokens"))
+                    .description(tr(
+                        "Only for desktops without a keyring. Saves tokens unencrypted in a 0600 file that software running as you and backups can read.",
+                    ))
+                    .control(self.preference_toggle(
+                        "config-github-plaintext-toggle",
+                        self.config.github.allow_plaintext_credentials,
+                        Preference::GitHubPlaintext(!self.config.github.allow_plaintext_credentials),
+                        cx,
+                    )),
+            )
+            .child({
+                let ignored = !self.config.ignored_tools.is_empty();
+                ui::row(theme, "config-ignored-tools", tr("Ignored tools"))
+                    .description(tr(
+                        "Tools the startup dialog no longer offers. Reset offers them all again.",
+                    ))
+                    .control(
+                        ui::button(theme, "config-ignored-tools-button", tr("Reset"), ignored)
+                            .when(ignored, |button| {
+                                button.on_click(cx.listener(|this, _, _, cx| {
+                                    this.save_preference(Preference::ClearIgnoredTools, cx);
+                                }))
+                            }),
+                    )
+            })
             .child(
                 ui::row(theme, "config-reload", tr("Reload configuration"))
                     .description(tr("Re-reads both files. Does not restart the daemon."))

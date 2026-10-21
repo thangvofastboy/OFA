@@ -17,6 +17,8 @@ pub(super) enum Section {
     Plugins,
     Companies,
     Linear,
+    Remote,
+    UsageAccounts,
     #[cfg(feature = "cloud")]
     CloudDevices,
     Configuration,
@@ -64,6 +66,8 @@ impl Section {
         Self::Plugins,
         Self::Companies,
         Self::Linear,
+        Self::Remote,
+        Self::UsageAccounts,
         #[cfg(feature = "cloud")]
         Self::CloudDevices,
         Self::Configuration,
@@ -83,6 +87,8 @@ impl Section {
             Self::Plugins => trk("Plugins"),
             Self::Companies => trk("Companies"),
             Self::Linear => trk("Linear"),
+            Self::Remote => trk("Remote control"),
+            Self::UsageAccounts => trk("Usage accounts"),
             #[cfg(feature = "cloud")]
             Self::CloudDevices => trk("Cloud devices"),
             Self::Configuration => trk("Configuration"),
@@ -104,6 +110,12 @@ impl Section {
                 "Organize agents into companies with roles, budgets, and permission levels.",
             )),
             Self::Linear => Some(tr("Read and change Linear issues from the orchestrator.")),
+            Self::UsageAccounts => Some(tr(
+                "Keys and cookies usage providers read, saved in the system keyring.",
+            )),
+            Self::Remote => Some(tr(
+                "Watch OFA and answer the autopilot from your phone, through a small web app.",
+            )),
             #[cfg(feature = "cloud")]
             Self::CloudDevices => Some(tr(
                 "Create machines from your cloud accounts and use them as devices.",
@@ -119,7 +131,12 @@ impl Section {
         match self {
             Self::Theme | Self::Sidebar | Self::Fonts | Self::StatusBar => Group::Appearance,
             Self::General | Self::Tabs | Self::Code | Self::Notifications => Group::Behaviour,
-            Self::Integrations | Self::Plugins | Self::Companies | Self::Linear => Group::Connect,
+            Self::Integrations
+            | Self::Plugins
+            | Self::Companies
+            | Self::Linear
+            | Self::Remote
+            | Self::UsageAccounts => Group::Connect,
             #[cfg(feature = "cloud")]
             Self::CloudDevices => Group::Connect,
             Self::Configuration => Group::Advanced,
@@ -140,6 +157,8 @@ impl Section {
             Self::Plugins => "icons/plug.svg",
             Self::Companies => "icons/user.svg",
             Self::Linear => "icons/lock.svg",
+            Self::Remote => "icons/globe.svg",
+            Self::UsageAccounts => "icons/lock.svg",
             #[cfg(feature = "cloud")]
             Self::CloudDevices => "icons/globe.svg",
             Self::Configuration => "icons/file.svg",

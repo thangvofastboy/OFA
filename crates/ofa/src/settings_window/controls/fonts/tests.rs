@@ -119,6 +119,8 @@ fn plus_clicks_coalesce_while_busy_and_write_once_afterwards(cx: &mut TestAppCon
     fn loaded() -> crate::Result<super::super::super::Loaded> {
         Ok(super::super::super::Loaded {
             linear_key: Default::default(),
+            remote: Ok(Default::default()),
+            usage_keys: Default::default(),
             config: Config::default(),
             theme: Default::default(),
             shared: None,
@@ -180,6 +182,8 @@ fn picker_search_keyboard_refresh_and_dismissal_are_local(cx: &mut TestAppContex
         view.apply_loaded(
             Ok(super::super::super::Loaded {
                 linear_key: Default::default(),
+                remote: Ok(Default::default()),
+                usage_keys: Default::default(),
                 config: view.config.clone(),
                 theme: view.theme.clone(),
                 shared: None,
@@ -314,6 +318,8 @@ fn family_commits_capture_target_and_only_change_families(cx: &mut TestAppContex
             load: Arc::new(move || {
                 Ok(super::super::super::Loaded {
                     linear_key: Default::default(),
+                    remote: Ok(Default::default()),
+                    usage_keys: Default::default(),
                     config: loaded.lock().unwrap().clone(),
                     theme: Default::default(),
                     shared: None,

@@ -119,7 +119,7 @@ fn unix_now() -> i64 {
 }
 
 /// Where the settings file is: beside `config-gpui.toml`.
-pub(super) fn settings_path() -> Option<PathBuf> {
+pub(crate) fn settings_path() -> Option<PathBuf> {
     crate::config::Config::path()
         .ok()
         .and_then(|path| path.parent().map(|dir| dir.join(config::FILE)))

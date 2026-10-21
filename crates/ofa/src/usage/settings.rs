@@ -52,6 +52,10 @@ impl ProviderSettings {
         self.0.get(name)
     }
 
+    pub(super) fn insert(&mut self, name: &str, value: SecretString) {
+        self.0.insert(name.to_owned(), value);
+    }
+
     #[cfg(test)]
     pub fn with(mut self, name: &str, value: &str) -> Self {
         self.0.insert(name.to_owned(), value.into());

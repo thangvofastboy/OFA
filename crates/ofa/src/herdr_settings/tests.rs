@@ -4,6 +4,7 @@ use std::os::unix::fs::PermissionsExt;
 use std::{fs, path::Path};
 
 // Every test in `edits` is Unix-only.
+mod default_shell;
 #[cfg(unix)]
 mod edits;
 mod input_settings;

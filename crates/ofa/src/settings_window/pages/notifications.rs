@@ -138,6 +138,29 @@ impl SettingsWindow {
                         cx,
                     )),
             )
+            .child(ui::section(theme, trk("Terminal bell"), None))
+            .child(
+                ui::row(theme, "notif-bell-attention", tr("Ask for attention"))
+                    .description(tr(
+                        "A pane's bell asks for attention while the window is in the background.",
+                    ))
+                    .control(self.preference_toggle(
+                        "notif-bell-attention-toggle",
+                        self.config.bell.attention,
+                        Preference::BellAttention(!self.config.bell.attention),
+                        cx,
+                    )),
+            )
+            .child(
+                ui::row(theme, "notif-bell-sound", tr("Play the alert sound"))
+                    .description(tr("A pane's bell plays the system alert sound."))
+                    .control(self.preference_toggle(
+                        "notif-bell-sound-toggle",
+                        self.config.bell.sound,
+                        Preference::BellSound(!self.config.bell.sound),
+                        cx,
+                    )),
+            )
             .child(ui::section(theme, trk("Sound"), None))
             .child(
                 self.gate_shared(

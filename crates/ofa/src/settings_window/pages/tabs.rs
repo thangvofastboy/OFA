@@ -94,6 +94,8 @@ impl SettingsWindow {
                 )),
             )
             .child(ui::section(theme, trk("Panes"), None))
+            .child(self.gate_shared(self.default_shell_row(cx)))
+            .children(self.pane_key_rows(cx))
             .child(
                 ui::row(theme, "tabs-focus-follows-mouse", tr("Focus follows mouse"))
                     .description(tr(
@@ -106,6 +108,20 @@ impl SettingsWindow {
                         cx,
                     )),
             )
+            .child(ui::section(theme, trk("Zen mode"), None))
+            .child(
+                ui::row(theme, "tabs-zen-fullscreen", tr("Full screen in zen mode"))
+                    .description(tr(
+                        "Zen mode also enters full screen, and leaves it again on the way out.",
+                    ))
+                    .control(self.preference_toggle(
+                        "tabs-zen-fullscreen-toggle",
+                        self.config.zen.fullscreen,
+                        Preference::ZenFullscreen(!self.config.zen.fullscreen),
+                        cx,
+                    )),
+            )
+            .children(self.zen_number_rows(cx))
             .child(ui::section(theme, trk("Session restore"), None))
             .child(
                 self.gate_shared(

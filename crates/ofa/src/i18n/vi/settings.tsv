@@ -568,3 +568,109 @@ Removes the key from the keyring. LINEAR_API_KEY is not changed.	Xóa khóa kh�
 Generate with AI	Tạo bằng AI
 Describe the business and how it works; Claude drafts the roles and agents.	Mô tả nghiệp vụ và cách vận hành; Claude soạn các vai trò và agent.
 What the company does and how it works	Công ty làm gì và vận hành thế nào
+# Remote control
+Address	Địa chỉ
+Port	Cổng
+Allow approving	Cho phép duyệt
+Pair a phone	Ghép đôi điện thoại
+Open pairing window	Mở cửa sổ ghép đôi
+Restart OFA to apply.	Khởi động lại OFA để áp dụng.
+Serve the phone web app when OFA starts.	Phục vụ web app cho điện thoại khi OFA khởi động.
+Where the phone reaches OFA, such as a Tailscale or local network address.	Nơi điện thoại kết nối tới OFA, vd địa chỉ Tailscale hoặc mạng nội bộ.
+The port the web app is served on.	Cổng phục vụ web app.
+Use this machine, a private network, or a Tailscale address; public addresses are refused.	Dùng máy này, mạng riêng hoặc địa chỉ Tailscale; địa chỉ công khai bị từ chối.
+Enter a port from 1 to 65535.	Nhập cổng từ 1 đến 65535.
+A paired phone may approve what the autopilot proposes. Rejecting and the emergency stop are always allowed.	Điện thoại đã ghép được duyệt đề xuất của autopilot. Từ chối và dừng khẩn cấp luôn được phép.
+Opens the window that shows the pairing code.	Mở cửa sổ hiện mã ghép đôi.
+Watch OFA and answer the autopilot from your phone, through a small web app.	Theo dõi OFA và trả lời autopilot từ điện thoại qua một web app nhỏ.
+# Settings for keys that were file-only
+Terminal line height	Chiều cao dòng terminal
+Row height as a share of the font size.	Chiều cao dòng theo phần trăm cỡ chữ.
+Terminal font weight	Độ đậm chữ terminal
+400 is regular, 700 bold. Bold text draws heavier still.	400 là thường, 700 là đậm. Chữ đậm vẽ đậm hơn nữa.
+Usage in the title bar	Mức dùng trên thanh tiêu đề
+Plan usage beside the tabs in the window's title bar.	Mức dùng gói cạnh các tab trên thanh tiêu đề cửa sổ.
+Every detected agent	Mọi agent phát hiện được
+A tab for each installed agent, saying why when it is not signed in.	Một tab cho mỗi agent đã cài, nói lý do khi chưa đăng nhập.
+Show the status bar	Hiện thanh trạng thái
+View > Toggle Status Bar still hides it for the session.	View > Toggle Status Bar vẫn ẩn nó trong phiên hiện tại.
+Open web links in	Mở liên kết web bằng
+Where a Cmd-click (Ctrl-click elsewhere) on a link opens it. Alt opens it in the other.	Nơi mở liên kết khi Cmd-click (Ctrl-click ở nền tảng khác). Giữ Alt để mở ở nơi còn lại.
+Open file paths in	Mở đường dẫn tệp bằng
+Where a Cmd-click (Ctrl-click elsewhere) on a printed path opens it. Folders, images, and PDFs always use the system.	Nơi mở đường dẫn tệp khi Cmd-click (Ctrl-click ở nền tảng khác). Thư mục, ảnh và PDF luôn mở bằng hệ thống.
+Option as Alt	Option làm Alt
+Which Option key sends Alt to the pane; the other types accents. Auto uses the left one on U.S. and ABC layouts.	Phím Option nào gửi Alt tới pane; phím còn lại gõ dấu. Tự động dùng phím trái trên bố cục U.S. và ABC.
+Double Shift opens the palette	Nhấn Shift hai lần mở bảng lệnh
+Two short Shift taps open the command palette.	Hai lần nhấn Shift ngắn mở bảng lệnh.
+Keep selection after copy	Giữ vùng chọn sau khi sao chép
+The copied text stays highlighted until the next click or keystroke.	Đoạn đã sao chép vẫn được tô sáng tới lần bấm chuột hoặc phím kế tiếp.
+Full screen in zen mode	Toàn màn hình ở chế độ zen
+Zen mode also enters full screen, and leaves it again on the way out.	Chế độ zen cũng vào toàn màn hình và thoát ra khi kết thúc.
+Zen font size	Cỡ chữ chế độ zen
+The terminal font size while in zen mode.	Cỡ chữ terminal khi ở chế độ zen.
+Zen column width	Độ rộng cột chế độ zen
+Centre a column this many terminal columns wide. Reset uses the whole width.	Căn giữa một cột rộng bấy nhiêu cột terminal. Đặt lại dùng toàn bộ chiều rộng.
+Ask for attention	Yêu cầu chú ý
+A pane's bell asks for attention while the window is in the background.	Chuông của pane yêu cầu chú ý khi cửa sổ ở nền.
+Play the alert sound	Phát âm báo
+A pane's bell plays the system alert sound.	Chuông của pane phát âm báo của hệ thống.
+Ignored tools	Công cụ đã bỏ qua
+Tools the startup dialog no longer offers. Reset offers them all again.	Công cụ hộp thoại khởi động không còn đề xuất. Đặt lại để đề xuất lại tất cả.
+Model prices	Giá model
+pricing.toml, your own prices for cost estimates.	pricing.toml, giá riêng của bạn cho ước tính chi phí.
+Sync company files	Đồng bộ tệp công ty
+Push or pull company files through Supabase, set by OFA_SUPABASE_URL and OFA_SUPABASE_KEY.	Đẩy hoặc kéo tệp công ty qua Supabase, cấu hình bằng OFA_SUPABASE_URL và OFA_SUPABASE_KEY.
+Open sync window	Mở cửa sổ đồng bộ
+Links & files	Liên kết & tệp
+Browser tabs are not available on Linux.	Tab trình duyệt chưa có trên Linux.
+Default browser	Trình duyệt mặc định
+Browser tab	Tab trình duyệt
+Terminal editor	Trình soạn thảo terminal
+System application	Ứng dụng hệ thống
+Both	Cả hai
+Neither	Không phím nào
+Terminal bell	Chuông terminal
+cols	cột
+Zen mode	Chế độ zen
+At most 16 folders, without control characters.	Tối đa 16 thư mục, không có ký tự điều khiển.
+At most 8 families.	Tối đa 8 họ phông.
+Always show providers	Luôn hiện nhà cung cấp
+Editor command	Lệnh trình soạn thảo
+Families tried for glyphs the terminal font lacks, comma separated.	Các họ phông dùng cho ký tự mà phông terminal thiếu, cách nhau bằng dấu phẩy.
+Folders whose subfolders the palette offers to open, comma separated.	Thư mục có các thư mục con được bảng lệnh đề xuất mở, cách nhau bằng dấu phẩy.
+How the editor starts for a clicked path. Empty uses $VISUAL or $EDITOR.	Cách khởi động trình soạn thảo cho đường dẫn được bấm. Để trống dùng $VISUAL hoặc $EDITOR.
+Never show providers	Không bao giờ hiện nhà cung cấp
+Project folders	Thư mục dự án
+Provider ids hidden even when detected, comma separated.	Mã nhà cung cấp bị ẩn kể cả khi phát hiện được, cách nhau bằng dấu phẩy.
+Provider ids shown even without a sign-in here, comma separated.	Mã nhà cung cấp luôn hiện kể cả khi chưa đăng nhập ở máy này, cách nhau bằng dấu phẩy.
+Terminal fallback fonts	Phông dự phòng terminal
+The editor command needs a POSIX shell.	Lệnh trình soạn thảo cần shell POSIX.
+Use a command line without quotes or control characters.	Dùng dòng lệnh không có dấu nháy hay ký tự điều khiển.
+Use provider ids this build knows, such as claude or codex.	Dùng mã nhà cung cấp bản này hỗ trợ, vd claude hoặc codex.
+Default shell	Shell mặc định
+What a new terminal runs, such as /bin/zsh or /usr/bin/fish. Empty uses $SHELL.	Chương trình terminal mới chạy, vd /bin/zsh hoặc /usr/bin/fish. Để trống dùng $SHELL.
+Use one line, without control characters.	Dùng một dòng, không có ký tự điều khiển.
+A GitHub App or OAuth App with Device Flow. Empty uses OFA's own app. Sign in from the GitHub page.	GitHub App hoặc OAuth App có Device Flow. Để trống dùng app của OFA. Đăng nhập ở trang GitHub.
+Allow unencrypted GitHub tokens	Cho phép token GitHub không mã hóa
+Copy a value, then paste it into its row. Refresh usage to read it.	Sao chép giá trị rồi dán vào đúng dòng. Làm mới usage để đọc.
+Forget	Quên
+Forget all	Quên tất cả
+GitHub	GitHub
+GitHub app client ID	Client ID của GitHub app
+Keys and cookies usage providers read, saved in the system keyring.	Khóa và cookie mà nhà cung cấp usage đọc, lưu trong kho khóa hệ thống.
+Only for desktops without a keyring. Saves tokens unencrypted in a 0600 file that software running as you and backups can read.	Chỉ cho máy không có kho khóa. Lưu token không mã hóa trong tệp 0600 mà phần mềm chạy dưới tài khoản bạn và bản sao lưu đọc được.
+Or centre a column this share of the window wide.	Hoặc căn giữa một cột rộng bằng phần này của cửa sổ.
+Providers you always show may read their web sign-in from Chrome or Safari.	Nhà cung cấp luôn hiện được đọc phiên đăng nhập web từ Chrome hoặc Safari.
+Read browser sign-ins	Đọc phiên đăng nhập trình duyệt
+Remap a key for panes	Đổi phím cho pane
+Set by an environment variable	Đặt bằng biến môi trường
+Set in the config file	Đặt trong tệp cấu hình
+System keyring	Kho khóa hệ thống
+Trusted script files	Tệp script đã tin cậy
+Trusted worktree scripts	Script worktree đã tin cậy
+Type key = what the pane receives, such as cmd-left = ctrl-a or alt-7 = text:|. Enter adds it.	Gõ phím = thứ pane nhận, vd cmd-left = ctrl-a hoặc alt-7 = text:|. Enter để thêm.
+Usage accounts	Tài khoản usage
+Use key = keystroke or text:…, with a key no command already has.	Dùng phím = tổ hợp phím hoặc text:…, với phím chưa gán cho lệnh nào.
+Use letters, digits, dots, dashes, and underscores.	Dùng chữ, số, dấu chấm, gạch ngang và gạch dưới.
+Worktree scripts you allowed to run. Forgetting one asks again before it next runs.	Script worktree bạn đã cho chạy. Quên một mục thì lần chạy sau sẽ hỏi lại.
+Zen width share	Tỷ lệ độ rộng zen

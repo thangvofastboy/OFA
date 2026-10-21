@@ -55,6 +55,25 @@ fn a_detailed_segment_names_its_two_tightest_windows_in_report_order() {
     assert!(names(&[]).is_empty());
 }
 
+#[test]
+fn the_session_and_weekly_windows_win_over_tighter_model_windows() {
+    let windows = [
+        Window::new(Kind::Session, 5., None, None),
+        Window::new(Kind::Weekly, 10., None, None),
+        named("opus", 90.),
+    ];
+    let kinds: Vec<_> = super::super::render::bar_windows(&windows)
+        .map(|window| window.kind.clone())
+        .collect();
+    assert_eq!(kinds, [Kind::Session, Kind::Weekly]);
+    // Alone, the session window still makes room for the tightest model one.
+    let kinds: Vec<_> =
+        super::super::render::bar_windows(&[windows[0].clone(), named("opus", 90.)])
+            .map(|window| window.kind.clone())
+            .collect();
+    assert_eq!(kinds, [Kind::Session, Kind::Named("opus".into())]);
+}
+
 #[gpui::test]
 fn compact_usage_and_icon_buttons_give_the_bar_back(cx: &mut TestAppContext) {
     let (view, cx) = cx.add_window_view(|window, cx| {

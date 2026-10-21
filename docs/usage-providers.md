@@ -100,6 +100,13 @@ api_key = "sk-or-…"
 
 - `name` is the key in the table. Use `api_key`, `cookie`, `base_url`,
   `token`, and for anything else a short snake_case name.
+- Settings > Connect > Usage accounts lists every declared setting and
+  pastes a value into the system keyring (one entry, service
+  `dev.herdr.gpui.usage`). A value there is read only when neither the config
+  nor one of the setting's `env` variables gives one; the page says which
+  source wins and never shows a value. The keyring is read only after a value
+  is saved there, which records the names (not values) in
+  `usage-saved-settings.json` in the state directory.
 - `env` lists environment variables read when the config has no value, in
   CodexBar's names. Apps launched from the Dock see few variables, so the
   config is the dependable place.

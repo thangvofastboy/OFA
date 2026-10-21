@@ -493,7 +493,8 @@ size = 12
 # or a `toggle_status_bar` binding, hides or shows it for the session. While
 # hidden, its connection message, prefix and resize badges show nowhere else.
 # show = true
-# "detailed" draws a meter and a service's two tightest windows; "compact"
+# "detailed" draws the 5-hour and weekly windows (else the two tightest), each
+# with a meter and its time to reset; "compact"
 # shows each service's tightest limit as one share.
 # usage = "detailed"
 # "detailed" draws a CPU graph and a memory meter; "compact" shows the shares.

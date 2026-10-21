@@ -67,6 +67,10 @@ impl TryFrom<String> for EditorCommand {
 }
 
 impl EditorCommand {
+    pub(crate) fn as_str(&self) -> &str {
+        &self.0
+    }
+
     /// The `sh` script that runs the editor, reading the file from `$0`, the
     /// line from `$1`, and the socket a Neovim listens on from `$2`. A
     /// command with placeholders is run as written.

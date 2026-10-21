@@ -27,6 +27,7 @@ mod provider_settings;
 mod refresh;
 #[cfg(unix)]
 mod remote_hosts;
+mod saved_settings;
 mod shown_providers;
 mod status_bar_room;
 mod swap_labels;

@@ -58,3 +58,30 @@ fn grants_are_bounded_and_deduplicated() {
     assert!(!trust.trusts(&grant("local", "a")));
     assert!(trust.trusts(&grant("local", &(LIMIT + 2).to_string())));
 }
+
+#[test]
+fn revoked_grants_are_asked_about_again_and_saved() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join(FILE);
+    let mut trust = loaded(Some(path.clone()));
+    trust.grant(grant("local", "a"));
+    trust.grant(grant("local", "b"));
+    trust.revoke(Some(&grant("local", "a")));
+    assert_eq!(trust.grants(), [grant("local", "b")]);
+    assert!(!trust.trusts(&grant("local", "a")));
+    trust.revoke(None);
+    assert!(trust.grants().is_empty());
+    drop(trust);
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    loop {
+        let mut reread = loaded(Some(path.clone()));
+        if reread.grants().is_empty() && path.exists() {
+            break;
+        }
+        assert!(
+            std::time::Instant::now() < deadline,
+            "revocation never saved"
+        );
+        thread::yield_now();
+    }
+}

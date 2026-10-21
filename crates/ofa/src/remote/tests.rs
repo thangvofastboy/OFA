@@ -3,6 +3,7 @@ use super::*;
 mod api;
 mod assets;
 mod config;
+mod config_save;
 mod devices;
 mod e2e;
 mod http;

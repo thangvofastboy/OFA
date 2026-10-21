@@ -14,6 +14,8 @@ pub(super) struct Loaded {
     pub(super) shared: Option<herdr_settings::Settings>,
     pub(super) error: Option<String>,
     pub(super) linear_key: crate::linear_key::Status,
+    pub(super) remote: std::result::Result<crate::remote::Settings, crate::remote::Error>,
+    pub(super) usage_keys: crate::usage::saved::Status,
 }
 
 pub(super) type SaveCompletion =
@@ -236,6 +238,11 @@ impl SettingsWindow {
                 shared,
                 error,
                 linear_key: crate::linear_key::status(),
+                usage_keys: crate::usage::saved::status(),
+                remote: crate::remote::settings_path().map_or_else(
+                    || Ok(Default::default()),
+                    |path| crate::remote::Settings::load(&path),
+                ),
             })
         }
     }
@@ -269,6 +276,10 @@ impl SettingsWindow {
                 }
                 self.shared = loaded.shared;
                 self.linear_key = loaded.linear_key;
+                self.remote.saved = loaded.remote;
+                self.usage_keys = loaded.usage_keys;
+                self.sync_remote_fields(cx);
+                self.sync_text_fields(cx);
                 self.error = loaded.error;
                 self.sync_code_field(cx);
                 // The saved volume reaches the shared sound worker now, not when

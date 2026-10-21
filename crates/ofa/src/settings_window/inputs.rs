@@ -22,6 +22,12 @@ pub(in crate::settings_window) enum NumberField {
     ToastDelay,
     SoundVolume,
     TerminalPadding(Axis, Side),
+    /// `[terminal] line_height`, shown in percent of the size.
+    TerminalLineHeight,
+    TerminalWeight,
+    ZenFontSize,
+    ZenColumns,
+    ZenPercent,
 }
 
 impl NumberField {
@@ -32,6 +38,11 @@ impl NumberField {
             Self::ToastDelay => "notif-delay-control",
             Self::SoundVolume => "notif-volume-control",
             Self::TerminalPadding(axis, side) => padding_ids(axis, side).1,
+            Self::TerminalLineHeight => "fonts-line-height-control",
+            Self::TerminalWeight => "fonts-weight-control",
+            Self::ZenFontSize => "tabs-zen-font-size-control",
+            Self::ZenColumns => "tabs-zen-width-control",
+            Self::ZenPercent => "tabs-zen-share-control",
         }
     }
 
@@ -43,6 +54,11 @@ impl NumberField {
             Self::ToastDelay => 0.0..=3600.0,
             Self::SoundVolume => 0.0..=f32::from(SoundConfig::MAX_VOLUME),
             Self::TerminalPadding(..) => 0.0..=MAX_PADDING,
+            Self::TerminalLineHeight => 100.0..=200.0,
+            Self::TerminalWeight => 100.0..=900.0,
+            Self::ZenFontSize => FONT_SIZE_RANGE,
+            Self::ZenColumns => 20.0..=1000.0,
+            Self::ZenPercent => 10.0..=100.0,
         }
     }
 }
@@ -279,6 +295,21 @@ impl SettingsWindow {
                     self.set_terminal_padding(axis, side, value, cx);
                 }
                 NumberField::FontSize(face) => self.accept_control_size(face, value, cx),
+                NumberField::TerminalLineHeight => {
+                    self.save_preference(Preference::TerminalLineHeight(Some(value / 100.)), cx);
+                }
+                NumberField::TerminalWeight => {
+                    self.save_preference(Preference::TerminalWeight(Some(value as u16)), cx);
+                }
+                NumberField::ZenFontSize => {
+                    self.save_preference(Preference::ZenFontSize(Some(value)), cx);
+                }
+                NumberField::ZenPercent => {
+                    self.save_preference(Preference::ZenPercent(value as u8), cx);
+                }
+                NumberField::ZenColumns => {
+                    self.save_preference(Preference::ZenColumns(Some(value as u16)), cx);
+                }
                 NumberField::Spacing(_) => {}
             }
         }

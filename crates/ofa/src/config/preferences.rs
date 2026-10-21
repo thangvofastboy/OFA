@@ -41,6 +41,50 @@ pub(crate) enum Preference {
     UpdateChannel(UpdateChannel),
     /// One `[features]` flag.
     Feature(Feature, bool),
+    KeepSelectionAfterCopy(bool),
+    /// `[palette] double_shift`.
+    PaletteDoubleShift(bool),
+    /// `[bell] attention`.
+    BellAttention(bool),
+    /// `[bell] sound`.
+    BellSound(bool),
+    /// `[usage] topbar`.
+    UsageTopbar(bool),
+    /// `[usage] show_detected`.
+    UsageShowDetected(bool),
+    /// `[zen] fullscreen`.
+    ZenFullscreen(bool),
+    OpenLinksIn(LinkTarget),
+    OpenFilesIn(FileTarget),
+    OptionAsAlt(OptionAsAlt),
+    /// `[terminal] line_height`; `None` removes it.
+    TerminalLineHeight(Option<f32>),
+    /// `[terminal] weight`, 100 to 900; `None` removes it.
+    TerminalWeight(Option<u16>),
+    /// `[zen] font_size`; `None` removes it.
+    ZenFontSize(Option<f32>),
+    /// `[zen] width` in columns; `None` removes it.
+    ZenColumns(Option<u16>),
+    /// `[zen] width` as a share of the window, written `"80%"`.
+    ZenPercent(u8),
+    /// `[usage] browser_cookies`.
+    UsageBrowserCookies(bool),
+    /// `editor_command`; `None` removes it.
+    EditorCommand(Option<crate::editor::EditorCommand>),
+    /// `[palette] project_roots`; empty removes it.
+    ProjectRoots(Vec<String>),
+    /// `[usage] show_providers`; empty removes it.
+    UsageShowProviders(Vec<String>),
+    /// `[usage] hide_providers`; empty removes it.
+    UsageHideProviders(Vec<String>),
+    /// `[terminal] fallback`; empty removes it.
+    TerminalFallback(Vec<String>),
+    /// `[github] oauth_client_id`; `None` removes it, using the built-in app.
+    GitHubClientId(Option<String>),
+    /// `[github] allow_plaintext_credentials`.
+    GitHubPlaintext(bool),
+    /// Removes `ignored_tools`, so the startup dialog offers every tool again.
+    ClearIgnoredTools,
     /// `None` removes the override so the layout preset's value applies.
     SidebarIndent(Option<f32>),
     SidebarRowPadding(Option<f32>),
@@ -49,6 +93,11 @@ pub(crate) enum Preference {
     SidebarSelect(SelectMode),
     /// `[sidebar] device_footer`: when the sidebar draws its device footer.
     SidebarDeviceFooter(DeviceFooter),
+    /// One `[pane_keys]` entry; `None` removes it.
+    PaneKey {
+        key: String,
+        value: Option<String>,
+    },
     /// `None` removes the host's colour.
     HostColor {
         host: String,
@@ -75,6 +124,11 @@ fn sidebar_metric(
         key,
         value.map(|value| toml_edit::Value::from(f64::from(value))),
     ))
+}
+
+/// A string array, or `None` to remove the key when there is nothing in it.
+fn list(items: Vec<String>) -> Option<toml_edit::Value> {
+    (!items.is_empty()).then(|| toml_edit::Value::Array(items.into_iter().collect()))
 }
 
 impl Config {
@@ -197,6 +251,22 @@ impl Config {
                     "device_footer",
                     Some(toml_edit::Value::from(footer.as_str())),
                 ),
+                Preference::PaneKey { key, value } => {
+                    let table = document
+                        .entry("pane_keys")
+                        .or_insert(toml_edit::Item::Table(toml_edit::Table::new()))
+                        .as_table_like_mut()
+                        .ok_or(crate::herdr_settings::Error::Table("pane_keys"))?;
+                    match value {
+                        Some(value) => {
+                            table.insert(&key, toml_edit::Item::Value(value.into()));
+                        }
+                        None => {
+                            table.remove(&key);
+                        }
+                    }
+                    return write_config(path, &document.to_string());
+                }
                 Preference::HostColor { host, color } => {
                     if let Some(color) = color.filter(|color| *color > 0xFF_FFFF) {
                         return Err(Error::InvalidHostColor {
@@ -247,6 +317,127 @@ impl Config {
                 }
                 Preference::Feature(feature, value) => {
                     (Some("features"), feature.key(), Some(value.into()))
+                }
+                Preference::KeepSelectionAfterCopy(value) => {
+                    (None, "keep_selection_after_copy", Some(value.into()))
+                }
+                Preference::PaletteDoubleShift(value) => {
+                    (Some("palette"), "double_shift", Some(value.into()))
+                }
+                Preference::BellAttention(value) => (Some("bell"), "attention", Some(value.into())),
+                Preference::BellSound(value) => (Some("bell"), "sound", Some(value.into())),
+                Preference::UsageTopbar(value) => (Some("usage"), "topbar", Some(value.into())),
+                Preference::UsageShowDetected(value) => {
+                    (Some("usage"), "show_detected", Some(value.into()))
+                }
+                Preference::ZenFullscreen(value) => (Some("zen"), "fullscreen", Some(value.into())),
+                Preference::ClearIgnoredTools => (None, "ignored_tools", None),
+                Preference::GitHubClientId(id) => {
+                    if let Some(id) = &id {
+                        GitHubConfig {
+                            oauth_client_id: Some(id.clone()),
+                            ..GitHubConfig::default()
+                        }
+                        .client_id_with_override(None)?;
+                    }
+                    (Some("github"), "oauth_client_id", id.map(Into::into))
+                }
+                Preference::GitHubPlaintext(value) => (
+                    Some("github"),
+                    "allow_plaintext_credentials",
+                    Some(value.into()),
+                ),
+                Preference::EditorCommand(command) => (
+                    None,
+                    "editor_command",
+                    command.map(|command| command.as_str().into()),
+                ),
+                Preference::ProjectRoots(roots) => {
+                    crate::palette::PaletteConfig {
+                        double_shift: true,
+                        project_roots: roots.clone(),
+                    }
+                    .validate()?;
+                    (Some("palette"), "project_roots", list(roots))
+                }
+                Preference::UsageShowProviders(ids) => (Some("usage"), "show_providers", list(ids)),
+                Preference::UsageHideProviders(ids) => (Some("usage"), "hide_providers", list(ids)),
+                Preference::TerminalFallback(families) => {
+                    if families.len() > fonts::MAX_FONT_FALLBACKS {
+                        return Err(Error::TooManyFontFallbacks("terminal"));
+                    }
+                    (Some("terminal"), "fallback", list(families))
+                }
+                Preference::ZenPercent(share) => {
+                    if !(10..=100).contains(&share) {
+                        return Err(Error::InvalidZenWidth);
+                    }
+                    (Some("zen"), "width", Some(format!("{share}%").into()))
+                }
+                Preference::UsageBrowserCookies(value) => {
+                    (Some("usage"), "browser_cookies", Some(value.into()))
+                }
+                Preference::TerminalLineHeight(value) => {
+                    if value.is_some_and(|value| !fonts::LINE_HEIGHT_RANGE.contains(&value)) {
+                        return Err(Error::InvalidLineHeight("terminal"));
+                    }
+                    let value = value.map(|value| f64::from((value * 100.).round() / 100.).into());
+                    (Some("terminal"), "line_height", value)
+                }
+                Preference::TerminalWeight(value) => {
+                    if value.is_some_and(|value| !(100..=900).contains(&value)) {
+                        return Err(Error::InvalidFontWeight("terminal"));
+                    }
+                    (
+                        Some("terminal"),
+                        "weight",
+                        value.map(|value| i64::from(value).into()),
+                    )
+                }
+                Preference::ZenFontSize(value) => {
+                    if value.is_some_and(|value| !FONT_SIZE_RANGE.contains(&value)) {
+                        return Err(Error::InvalidZenFontSize);
+                    }
+                    (
+                        Some("zen"),
+                        "font_size",
+                        value.map(|value| f64::from(value).into()),
+                    )
+                }
+                Preference::ZenColumns(value) => {
+                    if value.is_some_and(|value| !(20..=1000).contains(&value)) {
+                        return Err(Error::InvalidZenWidth);
+                    }
+                    (
+                        Some("zen"),
+                        "width",
+                        value.map(|value| i64::from(value).into()),
+                    )
+                }
+                Preference::OpenLinksIn(target) => {
+                    let name = match target {
+                        LinkTarget::System => "system",
+                        LinkTarget::BrowserTab => "browser-tab",
+                    };
+                    (None, "open_links_in", Some(name.into()))
+                }
+                Preference::OpenFilesIn(target) => {
+                    let name = match target {
+                        FileTarget::Editor => "editor",
+                        FileTarget::System => "system",
+                    };
+                    (None, "open_files_in", Some(name.into()))
+                }
+                // The parser takes true and false for both Options, names otherwise.
+                Preference::OptionAsAlt(choice) => {
+                    let value = match choice {
+                        OptionAsAlt::Always => true.into(),
+                        OptionAsAlt::Never => false.into(),
+                        OptionAsAlt::Auto => "auto".into(),
+                        OptionAsAlt::Left => "left".into(),
+                        OptionAsAlt::Right => "right".into(),
+                    };
+                    (None, "option_as_alt", Some(value))
                 }
                 Preference::TerminalPadding(axis, sides) => {
                     // The deprecated gap only stands in for an unset
@@ -340,6 +531,14 @@ mod tests {
             Preference::TerminalPadding(Axis::Y, Sides::new(4., 6.).expect("in band")),
             Preference::UpdateChannel(UpdateChannel::Beta),
             Preference::Feature(Feature::SidebarHoverMenu, true),
+            Preference::KeepSelectionAfterCopy(false),
+            Preference::PaletteDoubleShift(false),
+            Preference::BellAttention(false),
+            Preference::BellSound(true),
+            Preference::UsageTopbar(false),
+            Preference::UsageShowDetected(false),
+            Preference::ZenFullscreen(true),
+            Preference::StatusBar(status_bar::Edit::Show(false)),
         ] {
             Config::save_preference_path(edit, &path)?;
         }
@@ -363,6 +562,18 @@ mod tests {
         assert_eq!(table["show_device_icons"].as_bool(), Some(false));
         assert_eq!(table["smooth_scroll"].as_bool(), Some(false));
         assert_eq!(table["layout"].as_str(), Some("orca"));
+        assert_eq!(table["keep_selection_after_copy"].as_bool(), Some(false));
+        assert_eq!(table["palette"]["double_shift"].as_bool(), Some(false));
+        assert_eq!(table["bell"]["attention"].as_bool(), Some(false));
+        assert_eq!(table["bell"]["sound"].as_bool(), Some(true));
+        assert_eq!(table["usage"]["topbar"].as_bool(), Some(false));
+        assert_eq!(table["usage"]["show_detected"].as_bool(), Some(false));
+        assert_eq!(table["zen"]["fullscreen"].as_bool(), Some(true));
+        assert_eq!(table["status_bar"]["show"].as_bool(), Some(false));
+        let loaded = Config::parse(&text)?;
+        assert!(!loaded.keep_selection_after_copy && !loaded.palette.double_shift);
+        assert!(!loaded.bell.attention && loaded.bell.sound && loaded.zen.fullscreen);
+        assert!(!loaded.usage.topbar && !loaded.usage.show_detected && !loaded.status_bar.show);
         assert_eq!(table["updates"]["channel"].as_str(), Some("beta"));
         assert_eq!(
             table["features"]["sidebar_hover_menu"].as_bool(),
@@ -455,6 +666,189 @@ mod tests {
         assert!(text.contains("# tracked"));
         let table: toml::Table = toml::from_str(&text)?;
         assert_eq!(table["show_system_load"].as_bool(), Some(false));
+        Ok(())
+    }
+
+    #[test]
+    fn clearing_ignored_tools_removes_only_that_key() -> anyhow::Result<()> {
+        let directory = tempfile::tempdir()?;
+        let path = directory.path().join("local.toml");
+        fs::write(&path, "ignored_tools = ['gh'] # mine\ntheme = 'x'\n")?;
+        Config::save_preference_path(Preference::ClearIgnoredTools, &path)?;
+        let table: toml::Table = toml::from_str(&fs::read_to_string(&path)?)?;
+        assert!(!table.contains_key("ignored_tools"));
+        assert_eq!(table["theme"].as_str(), Some("x"));
+        Ok(())
+    }
+
+    #[test]
+    fn link_file_and_option_choices_read_back() -> anyhow::Result<()> {
+        let directory = tempfile::tempdir()?;
+        let path = directory.path().join("local.toml");
+        for target in [LinkTarget::BrowserTab, LinkTarget::System] {
+            Config::save_preference_path(Preference::OpenLinksIn(target), &path)?;
+            assert_eq!(
+                Config::parse(&fs::read_to_string(&path)?)?.open_links_in,
+                target
+            );
+        }
+        for target in [FileTarget::System, FileTarget::Editor] {
+            Config::save_preference_path(Preference::OpenFilesIn(target), &path)?;
+            assert_eq!(
+                Config::parse(&fs::read_to_string(&path)?)?.open_files_in,
+                target
+            );
+        }
+        for choice in [
+            OptionAsAlt::Always,
+            OptionAsAlt::Never,
+            OptionAsAlt::Left,
+            OptionAsAlt::Right,
+            OptionAsAlt::Auto,
+        ] {
+            Config::save_preference_path(Preference::OptionAsAlt(choice), &path)?;
+            assert_eq!(
+                Config::parse(&fs::read_to_string(&path)?)?.option_as_alt,
+                choice
+            );
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn terminal_and_zen_numbers_read_back_and_reset() -> anyhow::Result<()> {
+        let directory = tempfile::tempdir()?;
+        let path = directory.path().join("local.toml");
+        for edit in [
+            Preference::TerminalLineHeight(Some(1.3)),
+            Preference::TerminalWeight(Some(500)),
+            Preference::ZenFontSize(Some(24.)),
+            Preference::ZenColumns(Some(120)),
+        ] {
+            Config::save_preference_path(edit, &path)?;
+        }
+        let config = Config::parse(&fs::read_to_string(&path)?)?;
+        assert_eq!(config.terminal.line_height_multiple, Some(1.3));
+        assert_eq!(config.terminal.weight, gpui::FontWeight(500.));
+        assert_eq!(config.zen.font_size, Some(24.));
+        assert_eq!(config.zen.width, Some(ZenWidth::Columns(120)));
+        assert!(
+            Config::save_preference_path(Preference::TerminalWeight(Some(950)), &path).is_err()
+        );
+        Config::save_preference_path(Preference::ZenPercent(80), &path)?;
+        Config::save_preference_path(Preference::UsageBrowserCookies(false), &path)?;
+        let config = Config::parse(&fs::read_to_string(&path)?)?;
+        assert_eq!(config.zen.width, Some(ZenWidth::Percent(80)));
+        assert!(!config.usage.browser_cookies);
+        assert!(Config::save_preference_path(Preference::ZenPercent(5), &path).is_err());
+        for edit in [
+            Preference::TerminalLineHeight(None),
+            Preference::TerminalWeight(None),
+            Preference::ZenFontSize(None),
+            Preference::ZenColumns(None),
+        ] {
+            Config::save_preference_path(edit, &path)?;
+        }
+        let config = Config::parse(&fs::read_to_string(&path)?)?;
+        assert_eq!(config.terminal.line_height_multiple, None);
+        assert_eq!(config.zen, Zen::default());
+        Ok(())
+    }
+
+    #[test]
+    fn text_lists_and_the_editor_command_read_back_and_clear() -> anyhow::Result<()> {
+        let directory = tempfile::tempdir()?;
+        let path = directory.path().join("local.toml");
+        let command = crate::editor::EditorCommand::try_from("hx {file}:{line}".to_owned())?;
+        for edit in [
+            Preference::EditorCommand(Some(command.clone())),
+            Preference::ProjectRoots(vec!["~/Code".into(), "$HOME/Projects".into()]),
+            Preference::UsageShowProviders(vec!["claude".into()]),
+            Preference::UsageHideProviders(vec!["codex".into()]),
+            Preference::TerminalFallback(vec!["Symbols Nerd Font Mono".into()]),
+        ] {
+            Config::save_preference_path(edit, &path)?;
+        }
+        let config = Config::parse(&fs::read_to_string(&path)?)?;
+        assert_eq!(config.editor_command, Some(command));
+        assert_eq!(config.palette.project_roots, ["~/Code", "$HOME/Projects"]);
+        assert_eq!(config.usage.show_providers, ["claude"]);
+        assert_eq!(config.usage.hide_providers, ["codex"]);
+        assert_eq!(
+            config.terminal.fallbacks.as_deref(),
+            Some(&["Symbols Nerd Font Mono".to_owned()][..])
+        );
+        for edit in [
+            Preference::EditorCommand(None),
+            Preference::ProjectRoots(Vec::new()),
+            Preference::UsageShowProviders(Vec::new()),
+            Preference::UsageHideProviders(Vec::new()),
+            Preference::TerminalFallback(Vec::new()),
+        ] {
+            Config::save_preference_path(edit, &path)?;
+        }
+        let text = fs::read_to_string(&path)?;
+        for key in ["editor_command", "project_roots", "_providers", "fallback"] {
+            assert!(!text.contains(key), "{key}: {text}");
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn github_client_id_and_plaintext_opt_in_read_back() -> anyhow::Result<()> {
+        let directory = tempfile::tempdir()?;
+        let path = directory.path().join("local.toml");
+        Config::save_preference_path(
+            Preference::GitHubClientId(Some("Iv1.abc-DEF_9".into())),
+            &path,
+        )?;
+        Config::save_preference_path(Preference::GitHubPlaintext(true), &path)?;
+        let config = Config::parse(&fs::read_to_string(&path)?)?;
+        assert_eq!(
+            config.github.oauth_client_id.as_deref(),
+            Some("Iv1.abc-DEF_9")
+        );
+        assert!(config.github.allow_plaintext_credentials);
+        assert!(
+            Config::save_preference_path(Preference::GitHubClientId(Some("bad id".into())), &path)
+                .is_err()
+        );
+        Config::save_preference_path(Preference::GitHubClientId(None), &path)?;
+        let config = Config::parse(&fs::read_to_string(&path)?)?;
+        assert_eq!(config.github.oauth_client_id, None);
+        Ok(())
+    }
+
+    #[test]
+    fn pane_keys_are_added_and_removed_one_at_a_time() -> anyhow::Result<()> {
+        let directory = tempfile::tempdir()?;
+        let path = directory.path().join("local.toml");
+        fs::write(&path, "[pane_keys]\n\"alt-left\" = \"alt-b\" # mine\n")?;
+        Config::save_preference_path(
+            Preference::PaneKey {
+                key: "alt-7".into(),
+                value: Some("text:|".into()),
+            },
+            &path,
+        )?;
+        let config = Config::parse(&fs::read_to_string(&path)?)?;
+        assert_eq!(
+            config.pane_keys.get("alt-7").map(String::as_str),
+            Some("text:|")
+        );
+        assert_eq!(
+            config.pane_keys.get("alt-left").map(String::as_str),
+            Some("alt-b")
+        );
+        Config::save_preference_path(
+            Preference::PaneKey {
+                key: "alt-7".into(),
+                value: None,
+            },
+            &path,
+        )?;
+        let text = fs::read_to_string(&path)?;
+        assert!(!text.contains("alt-7") && text.contains("# mine"), "{text}");
         Ok(())
     }
 }

@@ -16,6 +16,7 @@ mod probe;
 mod providers;
 mod registry;
 mod render;
+pub(crate) mod saved;
 mod service;
 mod settings;
 mod swap_panel;
@@ -29,7 +30,9 @@ pub(crate) use access::KeychainGrants;
 pub(crate) use model::{Host, Provider};
 pub(crate) use panel::PANEL_WIDTH;
 pub(crate) use probe::Shell;
+pub(crate) use registry::find as find_provider;
 pub(crate) use render::Hint;
+pub(crate) use service::Setting;
 pub use settings::UsageConfig;
 
 use cookies::CookieJar;
@@ -493,6 +496,12 @@ fn read(
     let home = matches!(host, Host::Local)
         .then(|| crate::config::home().ok())
         .flatten();
+    // Read once a pass; a keyring that cannot be read adds nothing.
+    let saved = saved::load().unwrap_or_else(|error| {
+        tracing::debug!(category = "usage", %error, "saved provider settings unavailable");
+        saved::Saved::default()
+    });
+    let env_set = |name: &str| std::env::var(name).is_ok_and(|value| !value.trim().is_empty());
     for provider in registry::all() {
         if config.hidden(provider) {
             continue;
@@ -514,10 +523,11 @@ fn read(
             (true, true, false) => Consent::Keychain,
             (true, true, true) => Consent::Browsers,
         };
+        let merged = saved.merged(provider, config.settings(provider), env_set);
         let mut probe = Probe::new(
             &mut exec,
             provider,
-            config.settings(provider),
+            merged.as_ref().or(config.settings(provider)),
             cookies,
             consent,
         );

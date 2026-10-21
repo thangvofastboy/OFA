@@ -1,5 +1,5 @@
-//! The status bar's usage segments: per agent, a meter for the window closest
-//! to its limit and the tightest windows' shares used with their time to
+//! The status bar's usage segments: per agent, a meter for the 5-hour and
+//! weekly windows (else the tightest) with their shares used and time to
 //! reset, or in compact mode the tightest share alone. A click opens that
 //! agent's panel, so the bar stays one quiet line; picking a tab there brings
 //! that agent to the front of the bar.
@@ -208,6 +208,7 @@ impl HerdrWindow {
                 }
             }
             Detail::Detailed => {
+                let now = std::time::SystemTime::now();
                 for window in bar_windows(&report.windows) {
                     let tint = color(window.used.into(), theme, calm(theme));
                     labels = labels.child(
@@ -221,7 +222,12 @@ impl HerdrWindow {
                                 div()
                                     .text_color(rgb(tint))
                                     .child(format!("{}%", window.percent())),
-                            ),
+                            )
+                            .children(window.resets_in(now).map(|left| {
+                                div()
+                                    .text_color(rgb(theme.muted))
+                                    .child(super::model::countdown(left))
+                            })),
                     );
                 }
             }
@@ -252,12 +258,18 @@ impl HerdrWindow {
     }
 }
 
-/// The [`BAR_WINDOWS`] windows closest to their limits, in report order so
-/// the session window keeps its place before the weekly one.
+/// The [`BAR_WINDOWS`] windows the bar names, in report order so the session
+/// window keeps its place before the weekly one: the 5-hour and weekly
+/// windows first, whatever their use, then those closest to their limits.
 pub(super) fn bar_windows(windows: &[Limit]) -> impl Iterator<Item = &Limit> {
     let mut tightest: Vec<usize> = (0..windows.len()).collect();
+    let pinned = |index: usize| matches!(windows[index].kind, Kind::Session | Kind::Weekly);
     // Stable, so equally used windows keep report order.
-    tightest.sort_by(|&a, &b| windows[b].used.total_cmp(&windows[a].used));
+    tightest.sort_by(|&a, &b| {
+        pinned(b)
+            .cmp(&pinned(a))
+            .then(windows[b].used.total_cmp(&windows[a].used))
+    });
     tightest.truncate(BAR_WINDOWS);
     tightest.sort_unstable();
     tightest.into_iter().map(|index| &windows[index])

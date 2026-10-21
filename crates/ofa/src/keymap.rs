@@ -150,6 +150,15 @@ impl Default for Keymap {
     }
 }
 
+/// Whether `pane_keys` would load beside the GUI's `overrides`: each key
+/// parses, and none is a key a configured command already has.
+pub(crate) fn check_pane_keys(
+    overrides: &BTreeMap<String, Binding>,
+    pane_keys: &PaneKeys,
+) -> Result<()> {
+    Keymap::with_overrides(overrides, pane_keys, &DaemonKeys::default()).map(drop)
+}
+
 impl Keymap {
     /// Layers the daemon's `keys` and then `overrides` over the defaults. A
     /// keystroke the GUI config assigns moves to that command, so rebinding

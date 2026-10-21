@@ -3,9 +3,11 @@
 use super::{Error, Result};
 use serde::Deserialize;
 use std::{
+    io::Write,
     net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr},
     path::Path,
 };
+use toml_edit::{DocumentMut, value};
 
 /// The file's name, beside `config-gpui.toml`.
 pub(crate) const FILE: &str = "ofa-remote.toml";
@@ -46,21 +48,8 @@ impl Settings {
 
     /// Reads `path`; a missing file is the defaults, which are off.
     pub(crate) fn load(path: &Path) -> Result<Self> {
-        let text = match crate::state_file::read(path, MAX_FILE) {
-            Ok(Some(bytes)) => String::from_utf8_lossy(&bytes).into_owned(),
-            Ok(None) => return Ok(Self::default()),
-            Err(crate::Error::Io(source)) => {
-                return Err(Error::ConfigRead {
-                    path: path.to_owned(),
-                    source,
-                });
-            }
-            Err(_) => {
-                return Err(Error::ConfigRead {
-                    path: path.to_owned(),
-                    source: std::io::Error::other("the file is too large"),
-                });
-            }
+        let Some(text) = read_text(path)? else {
+            return Ok(Self::default());
         };
         Self::parse(&text).map_err(|error| match error {
             Parse::Toml(source) => Error::ConfigParse {
@@ -69,6 +58,32 @@ impl Settings {
             },
             Parse::Invalid(error) => error,
         })
+    }
+
+    /// Writes the fields Settings edits into `path`, keeping the rest of the
+    /// file, such as `allowed_hosts` and comments, as it is.
+    pub(crate) fn save(&self, path: &Path) -> Result<()> {
+        self.validate()?;
+        let text = read_text(path)?.unwrap_or_default();
+        let mut document: DocumentMut = text.parse().map_err(|source| Error::ConfigEdit {
+            path: path.to_owned(),
+            source,
+        })?;
+        document["enabled"] = value(self.enabled);
+        document["bind"] = value(self.bind.to_string());
+        document["port"] = value(i64::from(self.port));
+        document["allow_approve"] = value(self.allow_approve);
+        let failed = |source| Error::StateWrite {
+            path: path.to_owned(),
+            source,
+        };
+        let parent = path.parent().ok_or(Error::NoStateDirectory)?;
+        std::fs::create_dir_all(parent).map_err(failed)?;
+        let mut file = tempfile::NamedTempFile::new_in(parent).map_err(failed)?;
+        file.write_all(document.to_string().as_bytes())
+            .map_err(failed)?;
+        file.persist(path).map_err(|error| failed(error.error))?;
+        Ok(())
     }
 
     pub(crate) fn parse(text: &str) -> std::result::Result<Self, Parse> {
@@ -93,6 +108,20 @@ impl Settings {
             return Err(Error::BadHost { host: host.clone() });
         }
         Ok(())
+    }
+}
+
+fn read_text(path: &Path) -> Result<Option<String>> {
+    match crate::state_file::read(path, MAX_FILE) {
+        Ok(bytes) => Ok(bytes.map(|bytes| String::from_utf8_lossy(&bytes).into_owned())),
+        Err(crate::Error::Io(source)) => Err(Error::ConfigRead {
+            path: path.to_owned(),
+            source,
+        }),
+        Err(_) => Err(Error::ConfigRead {
+            path: path.to_owned(),
+            source: std::io::Error::other("the file is too large"),
+        }),
     }
 }
 

@@ -82,6 +82,7 @@ impl Default for StatusBar {
 /// One `[status_bar]` key, as the Settings window saves it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Edit {
+    Show(bool),
     Usage(Detail),
     UsageCredits(bool),
     SystemLoad(Detail),
@@ -94,6 +95,7 @@ pub(crate) enum Edit {
 impl Edit {
     pub(super) fn entry(self) -> (&'static str, toml_edit::Value) {
         match self {
+            Self::Show(shown) => ("show", shown.into()),
             Self::Usage(detail) => ("usage", detail.name().into()),
             Self::UsageCredits(shown) => ("usage_credits", shown.into()),
             Self::SystemLoad(detail) => ("system_load", detail.name().into()),

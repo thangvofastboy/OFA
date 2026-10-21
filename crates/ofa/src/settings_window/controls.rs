@@ -183,6 +183,8 @@ impl SettingsWindow {
         self.plugins
             .refresh_appearance(&self.config, &self.theme, cx);
         self.refresh_code_appearance(cx);
+        self.refresh_remote_appearance(cx);
+        self.refresh_text_appearance(cx);
         if let Some(edit) = &self.number_edit {
             edit.input.update(cx, |input, cx| {
                 input.set_appearance(self.config.ui.clone(), self.theme.clone(), cx);
@@ -288,6 +290,8 @@ impl SettingsWindow {
             | Section::Plugins
             | Section::Companies
             | Section::Linear
+            | Section::Remote
+            | Section::UsageAccounts
             | Section::Code => div(),
             #[cfg(feature = "cloud")]
             Section::CloudDevices => div(),

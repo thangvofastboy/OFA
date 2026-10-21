@@ -160,6 +160,12 @@ struct SettingsWindow {
     shared: Option<herdr_settings::Settings>,
     /// Whether a Linear key is set, read off the UI thread with the settings.
     linear_key: crate::linear_key::Status,
+    /// The Remote control page: `ofa-remote.toml` and its fields.
+    remote: pages::remote::RemotePage,
+    /// Which usage provider values are saved or set, never the values.
+    usage_keys: crate::usage::saved::Status,
+    /// The typed rows on General, Status bar and Fonts.
+    text_fields: pages::text_fields::TextFields,
     source: WeakEntity<HerdrWindow>,
     section: Section,
     /// Catalog indices matching the query in `nav_search`; the body shows
@@ -304,6 +310,9 @@ impl SettingsWindow {
             theme,
             shared,
             linear_key: crate::linear_key::Status::default(),
+            remote: Default::default(),
+            text_fields: Default::default(),
+            usage_keys: Default::default(),
             source,
             section: Section::Theme,
             search_results: None,
@@ -570,6 +579,12 @@ impl SettingsWindow {
         if !self.finish_code_edit(true, cx) {
             self.finish_code_edit(false, cx);
         }
+        if !self.finish_remote_edits(true, cx) {
+            self.finish_remote_edits(false, cx);
+        }
+        if !self.finish_text_edits(true, cx) {
+            self.finish_text_edits(false, cx);
+        }
         self.dropdown = None;
         if !self.theme_dirty()
             && self.layout_intent.is_none()
@@ -648,6 +663,12 @@ impl SettingsWindow {
         if !self.finish_code_edit(true, cx) {
             self.finish_code_edit(false, cx);
         }
+        if !self.finish_remote_edits(true, cx) {
+            self.finish_remote_edits(false, cx);
+        }
+        if !self.finish_text_edits(true, cx) {
+            self.finish_text_edits(false, cx);
+        }
         self.dropdown = None;
         self.dismiss_control_font_picker(window, cx);
         self.clear_search(cx);
@@ -656,6 +677,19 @@ impl SettingsWindow {
         self.navigation_scroll.scroll_to_item(section.nav_item());
         if section == Section::Code {
             self.open_code_page(window, cx);
+        }
+        if section == Section::Remote {
+            self.open_remote_page(window, cx);
+        }
+        if matches!(
+            section,
+            Section::General
+                | Section::StatusBar
+                | Section::Fonts
+                | Section::Tabs
+                | Section::Configuration
+        ) {
+            self.open_text_fields(window, cx);
         }
         self.body_scroll.set_offset(Point::default());
         window.focus(&self.focus, cx);
@@ -693,6 +727,8 @@ impl Render for SettingsWindow {
                 Section::Plugins => self.render_plugin_controls(cx),
                 Section::Companies => self.render_companies(cx),
                 Section::Linear => self.render_linear(cx),
+                Section::Remote => self.render_remote(cx),
+                Section::UsageAccounts => self.render_usage_accounts(cx),
                 Section::Code => self.render_code_controls(window, cx),
                 #[cfg(feature = "cloud")]
                 Section::CloudDevices => self.render_cloud_devices(cx),

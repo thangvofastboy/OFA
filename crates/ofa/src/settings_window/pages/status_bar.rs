@@ -1,6 +1,7 @@
 //! Status bar: a switch per item, and how compactly a shown item draws.
 //! Usage, CPU/memory and network quality keep their existing visibility keys,
 //! which also stop their sampling.
+use super::text_fields::TextKey;
 use super::{SettingsWindow, on_value, ui};
 use crate::config::{
     Config,
@@ -67,6 +68,18 @@ impl SettingsWindow {
         div()
             .flex()
             .flex_col()
+            .child(
+                ui::row(theme, "status-show", tr("Show the status bar"))
+                    .description(tr(
+                        "View > Toggle Status Bar still hides it for the session.",
+                    ))
+                    .control(self.preference_toggle(
+                        "status-show-toggle",
+                        items.show,
+                        Preference::StatusBar(Edit::Show(!items.show)),
+                        cx,
+                    )),
+            )
             .child(ui::section(theme, trk("Items"), Some(ui::Source::Local)))
             .child(
                 ui::row(theme, "status-usage", tr("Usage"))
@@ -146,6 +159,56 @@ impl SettingsWindow {
                     ),
                 ),
             )
+            .child(
+                ui::row(theme, "status-usage-topbar", tr("Usage in the title bar"))
+                    .description(tr("Plan usage beside the tabs in the window's title bar."))
+                    .control(self.preference_toggle(
+                        "status-usage-topbar-toggle",
+                        self.config.usage.topbar,
+                        Preference::UsageTopbar(!self.config.usage.topbar),
+                        cx,
+                    )),
+            )
+            .child(
+                ui::row(theme, "status-usage-detected", tr("Every detected agent"))
+                    .description(tr(
+                        "A tab for each installed agent, saying why when it is not signed in.",
+                    ))
+                    .control(self.preference_toggle(
+                        "status-usage-detected-toggle",
+                        self.config.usage.show_detected,
+                        Preference::UsageShowDetected(!self.config.usage.show_detected),
+                        cx,
+                    )),
+            )
+            .child(self.text_row(
+                TextKey::ShowProviders,
+                "status-usage-show-providers",
+                tr("Always show providers"),
+                tr("Provider ids shown even without a sign-in here, comma separated."),
+                tr("Use provider ids this build knows, such as claude or codex."),
+                cx,
+            ))
+            .child(self.text_row(
+                TextKey::HideProviders,
+                "status-usage-hide-providers",
+                tr("Never show providers"),
+                tr("Provider ids hidden even when detected, comma separated."),
+                tr("Use provider ids this build knows, such as claude or codex."),
+                cx,
+            ))
+            .children(cfg!(target_os = "macos").then(|| {
+                ui::row(theme, "status-usage-cookies", tr("Read browser sign-ins"))
+                    .description(tr(
+                        "Providers you always show may read their web sign-in from Chrome or Safari.",
+                    ))
+                    .control(self.preference_toggle(
+                        "status-usage-cookies-toggle",
+                        self.config.usage.browser_cookies,
+                        Preference::UsageBrowserCookies(!self.config.usage.browser_cookies),
+                        cx,
+                    ))
+            }))
             .children(buttons.map(|button| self.button_row(button, cx)))
             .child(
                 self.control_note(tr(

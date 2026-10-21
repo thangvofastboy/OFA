@@ -69,7 +69,7 @@ impl GitHubConfig {
         self.client_id_with_override(env::var_os("OFA_GITHUB_OAUTH_CLIENT_ID").as_deref())
     }
 
-    pub(super) fn client_id_with_override(
+    pub(crate) fn client_id_with_override(
         &self,
         value: Option<&std::ffi::OsStr>,
     ) -> Result<Option<String>> {

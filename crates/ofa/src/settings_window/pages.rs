@@ -6,10 +6,15 @@ mod fonts;
 mod general;
 mod linear;
 pub(in crate::settings_window) mod notifications;
+mod numbers;
+pub(in crate::settings_window) mod remote;
 mod sidebar;
 mod status_bar;
 mod tabs;
+pub(in crate::settings_window) mod text_fields;
 mod theme;
+mod trusted_scripts;
+mod usage_accounts;
 mod window;
 
 use super::{SettingsWindow, inputs::DropdownField, ui};

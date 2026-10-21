@@ -81,6 +81,8 @@ pub(crate) enum Error {
     InsecurePermissions { path: PathBuf, mode: u32 },
     #[error("shared Herdr config exceeds the 1 MiB limit")]
     TooLarge,
+    #[error("terminal.default_shell must be one line of at most 4096 bytes")]
+    DefaultShell,
     #[error("ui.toast.delay_seconds must be between 0 and 3600")]
     ToastDelay,
     #[error("unknown Herdr theme: {0}")]
@@ -243,6 +245,9 @@ impl Default for Sound {
     }
 }
 
+/// The longest `terminal.default_shell` Settings writes.
+const MAX_SHELL_BYTES: usize = 4096;
+
 #[derive(Clone, Debug)]
 pub(crate) enum Edit {
     Theme(String),
@@ -254,6 +259,9 @@ pub(crate) enum Edit {
     HideSingleTabBar(bool),
     PaneHistory(bool),
     KittyGraphics(bool),
+    /// Herdr's `terminal.default_shell`: what a new pane runs; empty means
+    /// `$SHELL`, then `/bin/sh`.
+    DefaultShell(String),
     /// Adds `token` (config spelling, such as `$summary`) as its own row of
     /// `[ui.sidebar.<scope>].rows`, or removes every occurrence of it there.
     SidebarToken {
@@ -274,6 +282,8 @@ pub(crate) struct Settings {
     /// Whether releasing a mouse selection copies it. When off, the
     /// selection stays highlighted until Cmd-C or Ctrl-C copies it.
     pub copy_on_select: bool,
+    /// Herdr's `terminal.default_shell`; empty runs `$SHELL`.
+    pub default_shell: String,
     pub hide_tab_bar_when_single_tab: bool,
     pub indicators: IndicatorStyle,
     /// Herdr's `terminal.kitty_graphics`: whether pane images reach the outer
@@ -326,6 +336,8 @@ struct Experimental {
 struct Terminal {
     #[serde(deserialize_with = "crate::lenient::or_default")]
     kitty_graphics: Option<bool>,
+    #[serde(deserialize_with = "crate::lenient::or_default")]
+    default_shell: String,
 }
 
 #[derive(Default, Deserialize)]
@@ -485,6 +497,7 @@ impl Settings {
             agent_sort: parsed.ui.agent_panel_sort,
             clipboard: toast.clipboard,
             copy_on_select: parsed.ui.copy_on_select.unwrap_or(true),
+            default_shell: parsed.terminal.default_shell,
             hide_tab_bar_when_single_tab: parsed.ui.hide_tab_bar_when_single_tab,
             indicators: parsed.ui.status_indicators,
             kitty_graphics: parsed.terminal.kitty_graphics.unwrap_or(true),
@@ -576,6 +589,13 @@ impl Settings {
                     &["terminal", "kitty_graphics"],
                     enabled.into(),
                 )?,
+                Edit::DefaultShell(shell) => {
+                    let shell = shell.trim();
+                    if shell.len() > MAX_SHELL_BYTES || shell.chars().any(char::is_control) {
+                        return Err(Error::DefaultShell);
+                    }
+                    set(&mut document, &["terminal", "default_shell"], shell.into())?
+                }
                 Edit::Toasts(delivery) => {
                     set(
                         &mut document,

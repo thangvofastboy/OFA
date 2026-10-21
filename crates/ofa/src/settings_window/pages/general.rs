@@ -1,10 +1,14 @@
 //! General: interface toggles, the optional `[features]` flags, clipboard
 //! feedback, merged worktrees, the browser skill and the update channel.
+use super::text_fields::TextKey;
 use super::{CLIPBOARD_POSITIONS, SettingsWindow, on_off, on_value, ui};
 use crate::settings_window::inputs::DropdownField;
 use crate::{
     agent_skill::{AgentSkill, Choice},
-    config::{ClipboardToast, Feature, UpdateChannel, preferences::Preference},
+    config::{
+        ClipboardToast, Feature, FileTarget, LinkTarget, OptionAsAlt, UpdateChannel,
+        preferences::Preference,
+    },
     herdr_settings::Edit,
     i18n::{Language, tr, trk},
 };
@@ -72,7 +76,69 @@ impl SettingsWindow {
                         }),
                     )),
             )
+            .child(ui::section(theme, trk("Links & files"), None))
+            .child(
+                ui::row(theme, "general-open-links", tr("Open web links in"))
+                    .description(tr(
+                        "Where a Cmd-click (Ctrl-click elsewhere) on a link opens it. Alt opens it in the other.",
+                    ))
+                    .when(cfg!(target_os = "linux"), |row| {
+                        row.disabled(tr("Browser tabs are not available on Linux."))
+                    })
+                    .control(ui::segmented(
+                        theme,
+                        "general-open-links-control",
+                        &[
+                            (LinkTarget::System, tr("Default browser")),
+                            (LinkTarget::BrowserTab, tr("Browser tab")),
+                        ],
+                        Some(self.config.open_links_in),
+                        !cfg!(target_os = "linux"),
+                        on_value(cx, |this, target, _, cx| {
+                            this.save_preference(Preference::OpenLinksIn(target), cx)
+                        }),
+                    )),
+            )
+            .child(
+                ui::row(theme, "general-open-files", tr("Open file paths in"))
+                    .description(tr(
+                        "Where a Cmd-click (Ctrl-click elsewhere) on a printed path opens it. Folders, images, and PDFs always use the system.",
+                    ))
+                    .control(ui::segmented(
+                        theme,
+                        "general-open-files-control",
+                        &[
+                            (FileTarget::Editor, tr("Terminal editor")),
+                            (FileTarget::System, tr("System application")),
+                        ],
+                        Some(self.config.open_files_in),
+                        true,
+                        on_value(cx, |this, target, _, cx| {
+                            this.save_preference(Preference::OpenFilesIn(target), cx)
+                        }),
+                    )),
+            )
+            .child(self.editor_command_row(cx))
+            .children(self.option_as_alt_row(cx))
             .child(ui::section(theme, trk("Interface"), None))
+            .child(
+                ui::row(theme, "general-double-shift", tr("Double Shift opens the palette"))
+                    .description(tr("Two short Shift taps open the command palette."))
+                    .control(self.preference_toggle(
+                        "general-double-shift-toggle",
+                        self.config.palette.double_shift,
+                        Preference::PaletteDoubleShift(!self.config.palette.double_shift),
+                        cx,
+                    )),
+            )
+            .child(self.text_row(
+                TextKey::ProjectRoots,
+                "general-project-roots",
+                tr("Project folders"),
+                tr("Folders whose subfolders the palette offers to open, comma separated."),
+                tr("At most 16 folders, without control characters."),
+                cx,
+            ))
             .child(
                 ui::row(theme, "general-ports", tr("Show listening ports"))
                     .description(tr("Port chips on workspaces with a dev server."))
@@ -145,6 +211,22 @@ impl SettingsWindow {
                         },
                     ),
                 ),
+            )
+            .child(
+                ui::row(
+                    theme,
+                    "general-keep-selection",
+                    tr("Keep selection after copy"),
+                )
+                .description(tr(
+                    "The copied text stays highlighted until the next click or keystroke.",
+                ))
+                .control(self.preference_toggle(
+                    "general-keep-selection-toggle",
+                    self.config.keep_selection_after_copy,
+                    Preference::KeepSelectionAfterCopy(!self.config.keep_selection_after_copy),
+                    cx,
+                )),
             )
             .child(
                 ui::row(theme, "general-copied-toast", tr("Copied notification"))
@@ -288,5 +370,34 @@ impl SettingsWindow {
             move |cx| AgentSkill::choose(choice, cx),
             cx,
         );
+    }
+
+    /// macOS only: elsewhere Alt always reaches the pane.
+    fn option_as_alt_row(&self, cx: &mut Context<Self>) -> Option<ui::Row> {
+        if !cfg!(target_os = "macos") {
+            return None;
+        }
+        Some(
+            ui::row(&self.theme, "general-option-as-alt", tr("Option as Alt"))
+                .description(tr(
+                    "Which Option key sends Alt to the pane; the other types accents. Auto uses the left one on U.S. and ABC layouts.",
+                ))
+                .control(ui::segmented(
+                    &self.theme,
+                    "general-option-as-alt-control",
+                    &[
+                        (OptionAsAlt::Auto, tr("Auto")),
+                        (OptionAsAlt::Left, tr("Left")),
+                        (OptionAsAlt::Right, tr("Right")),
+                        (OptionAsAlt::Always, tr("Both")),
+                        (OptionAsAlt::Never, tr("Neither")),
+                    ],
+                    Some(self.config.option_as_alt),
+                    true,
+                    on_value(cx, |this, choice, _, cx| {
+                        this.save_preference(Preference::OptionAsAlt(choice), cx)
+                    }),
+                )),
+        )
     }
 }
