@@ -162,6 +162,8 @@ appimage version target="x86_64-unknown-linux-gnu": build-release
     mkdir -p dist
     tools=target/appimage-tools
     test -x "$tools/appimagetool" || bash scripts/release/install-appimagetool.sh "$tools"
+    # The generator refuses an existing report, so last build's copy goes first.
+    rm -f target/release/THIRD-PARTY-NOTICES.txt
     python3 scripts/release/generate-notices.py target/release/THIRD-PARTY-NOTICES.txt
     bash scripts/release/package-linux.sh "{{version}}" "{{target}}" target/release/ofa dist target/release/THIRD-PARTY-NOTICES.txt
     python3 scripts/release/package-appimage.py "{{version}}" "{{target}}" "dist/Herdr-{{version}}-{{target}}.tar.gz" dist --tools "$tools"
