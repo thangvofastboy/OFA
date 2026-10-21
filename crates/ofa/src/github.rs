@@ -27,8 +27,7 @@ pub(crate) use {
     routing::Tokens,
     store::{Account, Note, Store},
 };
-// Cloud providers keep their own secrets in the same store.
-#[cfg(any(feature = "boat", feature = "coder", feature = "daytona"))]
+// Cloud providers and the Linear key keep their own secrets in the same store.
 pub(crate) use store::{Entry, read_entry, save_entry};
 
 use crate::Result;

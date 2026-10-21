@@ -113,7 +113,31 @@ enum Command {
         endpoint: Option<String>,
         target: ConnectTarget,
     },
+    /// Ask Claude about a Linear issue, on a thread of its own: it can take a
+    /// minute and must not hold up syncing.
+    LinearAi {
+        seq: u64,
+        ask: LinearAsk,
+        item: Box<Item>,
+    },
+    /// Search the issue's Linear team, closed issues too, on a thread of
+    /// its own.
+    LinearSearch {
+        seq: u64,
+        source: SourceKey,
+        text: String,
+    },
+    /// Claude answered; show it.
+    LinearAnswer(LinearAnswer),
+    /// Whether `claude` starts here, learned on a thread of its own.
+    ClaudeChecked(bool),
 }
+
+mod linear_ai;
+
+#[cfg(test)]
+pub(super) use linear_ai::keywords;
+pub(crate) use linear_ai::{LinearAnswer, LinearAsk, LinearReply};
 
 /// A pull request looked up for the open item.
 #[derive(Clone, Debug)]
@@ -172,6 +196,10 @@ pub(crate) struct Snapshot {
     pub(crate) installed_error: Option<Arc<Error>>,
     /// The newest pull request lookup.
     pub(crate) pull_request: Option<PullRequestLookup>,
+    /// The newest answer Claude gave about a Linear issue.
+    pub(crate) linear_ai: Option<LinearAnswer>,
+    /// Whether `claude` starts here; `None` until the check ends.
+    pub(crate) claude_available: Option<bool>,
     /// The repository's branches named for items, as each sync read them.
     pub(crate) branches: Arc<Vec<String>>,
 }
@@ -211,6 +239,7 @@ impl Service {
             resume: HashMap::new(),
             gitlab_token: None,
             linear_key: None,
+            linear_ai_busy: Arc::new(AtomicBool::new(false)),
             jira_account: None,
             cooldown: None,
         };
@@ -229,6 +258,24 @@ impl Service {
     /// is told, and nothing is queued silently.
     pub(crate) fn act(&self, grant: crate::policy::Grant, action: Action) -> bool {
         self.commands.try_send(Command::Act(grant, action)).is_ok()
+    }
+
+    /// Asks Claude about a Linear issue. False when the queue is full.
+    pub(crate) fn linear_ai(&self, seq: u64, ask: LinearAsk, item: Item) -> bool {
+        self.commands
+            .try_send(Command::LinearAi {
+                seq,
+                ask,
+                item: Box::new(item),
+            })
+            .is_ok()
+    }
+
+    /// Searches a Linear team for `text`. False when the queue is full.
+    pub(crate) fn linear_search(&self, seq: u64, source: SourceKey, text: String) -> bool {
+        self.commands
+            .try_send(Command::LinearSearch { seq, source, text })
+            .is_ok()
     }
 
     /// Asks for pull request `number`'s status; a full queue drops it.
@@ -290,6 +337,8 @@ struct Worker {
     /// `glab auth login` is picked up without reopening the view.
     gitlab_token: Option<Option<SecretString>>,
     linear_key: Option<Option<SecretString>>,
+    /// Set while a Claude question runs, so clicks cannot pile up processes.
+    linear_ai_busy: Arc<AtomicBool>,
     jira_account: Option<Option<jira::Account>>,
     cooldown: Option<Duration>,
 }
@@ -302,6 +351,14 @@ impl Worker {
             return;
         }
         let token = self.request.token.clone();
+        let checked = self.commands.clone();
+        // Starting `claude` takes a moment: learn it off this thread, so the
+        // view can turn its Claude buttons off when it is missing.
+        let _ = std::thread::Builder::new()
+            .name("herdr-claude-check".into())
+            .spawn(move || {
+                let _ = checked.send(Command::ClaudeChecked(linear::available()));
+            });
         self.sync(token.as_ref());
         let Timing { reload, sync } = self.request.timing;
         let mut next_sync = Instant::now() + sync;
@@ -320,6 +377,18 @@ impl Worker {
                 }
                 Ok(Command::Act(grant, action)) => self.act(grant, action),
                 Ok(Command::LoadPullRequest(number)) => self.load_pull_request(number),
+                Ok(Command::LinearAi { seq, ask, item }) => self.start_linear_ai(seq, ask, *item),
+                Ok(Command::LinearSearch { seq, source, text }) => {
+                    self.start_linear_search(seq, source, text);
+                }
+                Ok(Command::LinearAnswer(answer)) => {
+                    self.snapshot.linear_ai = Some(answer);
+                    self.publish();
+                }
+                Ok(Command::ClaudeChecked(found)) => {
+                    self.snapshot.claude_available = Some(found);
+                    self.publish();
+                }
                 Ok(Command::LoadAgents { endpoint, target }) => {
                     self.snapshot.installed_endpoint = endpoint;
                     self.snapshot.installed = None;
@@ -375,7 +444,10 @@ impl Worker {
             self.notice(Err(Arc::new(Error::Busy)));
             return;
         }
-        let resync = matches!(action, Action::DeleteBead { .. });
+        let resync = matches!(
+            action,
+            Action::DeleteBead { .. } | Action::LinearCreate { .. } | Action::LinearState { .. }
+        );
         let (notices, commands, actions) = (
             self.notices.clone(),
             self.commands.clone(),
@@ -661,10 +733,16 @@ impl Worker {
                 })
             }
             Provider::Linear => {
-                let found = self.linear_key.get_or_insert_with(linear::key);
+                // A missing key is not remembered, so one saved in Settings
+                // after startup is read on the next sync.
+                if !matches!(self.linear_key, Some(Some(_))) {
+                    self.linear_key = Some(linear::current_key(|| {
+                        crate::linear_key::load().ok().flatten()
+                    }));
+                }
+                let found = self.linear_key.as_ref().and_then(Option::as_ref);
                 let cancelled = &self.cancelled;
-                let listing =
-                    linear::sync(key, found.as_ref(), &|| cancelled.load(Ordering::Relaxed))?;
+                let listing = linear::sync(key, found, &|| cancelled.load(Ordering::Relaxed))?;
                 let count = listing.items.len();
                 // Linear rows are not part of the shared database.
                 self.uncached.insert(key.clone(), listing.items);

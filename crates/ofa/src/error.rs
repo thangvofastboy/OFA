@@ -516,6 +516,8 @@ pub enum Error {
     Ledger(#[from] crate::ledger::Error),
     #[error(transparent)]
     Lessons(#[from] crate::lessons::Error),
+    #[error(transparent)]
+    LinearKey(#[from] crate::linear_key::Error),
     #[error("File not found: {}", path.display())]
     LinkedFileMissing { path: PathBuf },
     #[error("This link names a file on another computer, {host}. It is not opened from here.")]

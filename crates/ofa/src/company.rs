@@ -16,6 +16,7 @@ mod edit;
 mod error;
 mod fields;
 mod gates;
+mod generate;
 mod guard;
 mod load;
 mod model;
@@ -48,6 +49,7 @@ pub(crate) use gates::{DEFAULT_ROUNDS, GateTable};
 pub(crate) use gates::{
     E2eSetup, Gates, MAX_ROUNDS, ReviewMode, Severity, gates, valid_env_name, valid_version,
 };
+pub(crate) use generate::generate;
 pub(crate) use guard::pre_push;
 pub(crate) use load::{MAX_COMPANIES, MAX_LABELS, directory, file, load_all, load_file};
 pub(crate) use model::Permissions;

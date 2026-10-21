@@ -7,6 +7,12 @@ pub type Result<T, E = Error> = std::result::Result<T, E>;
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     // keep-sorted start
+    #[error("The assistant could not be asked")]
+    Ask(#[source] Box<dyn std::error::Error + Send + Sync>),
+    #[error("The generated company is not a valid company file")]
+    Draft(#[source] Problem),
+    #[error("The generated company is not TOML")]
+    DraftParse(#[source] toml_edit::TomlError),
     #[error("A company named {slug:?} already exists")]
     Exists { slug: String },
     #[error("{} is not a valid company file", path.display())]
@@ -17,6 +23,10 @@ pub enum Error {
     },
     #[error("OFA has no configuration directory for companies")]
     NoConfigDirectory,
+    #[error("Describe the company to generate")]
+    NoDescription,
+    #[error("The assistant gave no company file")]
+    NoDraft,
     #[error("There is no company template {id:?}; `ofa company templates` names them")]
     NoTemplate { id: String },
     #[error("No company named {slug:?}; `ofa company list` names them")]

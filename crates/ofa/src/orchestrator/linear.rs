@@ -12,6 +12,17 @@ use serde::Deserialize;
 use std::{io::Read, time::Duration};
 use zeroize::Zeroizing;
 
+mod ai;
+mod write;
+
+#[cfg(test)]
+pub(crate) use ai::{ARGS, parse_related, run};
+pub(crate) use ai::{Consent, Error as AiError, ask, available, brief, related};
+
+pub(crate) use write::{create_issue, issue_id, search, set_state, state_of_kind, team};
+#[cfg(test)]
+pub(crate) use write::{parse_changed, parse_created, parse_team, search_body};
+
 const ENDPOINT: &str = "https://api.linear.app/graphql";
 pub(super) const MAX_OPEN: usize = 2_000;
 const TIMEOUT: Duration = Duration::from_secs(30);
@@ -29,12 +40,16 @@ const QUERY: &str = "query($team: String!, $after: String) { \
 pub enum Error {
     #[error("Linear refused the key; replace LINEAR_API_KEY")]
     Authentication,
+    #[error("the issue title is empty")]
+    Empty,
     #[error("Linear answered with an error: {0}")]
     Graphql(String),
     #[error("Linear's answer is not the expected JSON: {0}")]
     Json(#[source] serde_json::Error),
-    #[error("Linear is read only with a key: set LINEAR_API_KEY")]
+    #[error("Linear needs an API key: save one in Settings or set LINEAR_API_KEY")]
     MissingKey,
+    #[error("this team has no workflow state of kind {0}")]
+    NoWorkflowState(String),
     #[error("Linear could not be reached: {0}")]
     Network(#[source] Box<ureq::Error>),
     #[error("Linear's rate limit was reached; it is read again later")]
@@ -47,6 +62,10 @@ pub enum Error {
     Status(u16),
     #[error("LINEAR_API_KEY is not one an HTTP header can carry")]
     Token,
+    #[error("Linear has no issue {0}")]
+    UnknownIssue(String),
+    #[error("Linear has no team with the key {0}")]
+    UnknownTeam(String),
 }
 
 impl Error {
@@ -61,19 +80,27 @@ pub(crate) struct Listing {
     pub(crate) complete: bool,
 }
 
-/// The key, when set and shaped like one. Blocks the first time on Unix.
-pub(crate) fn key() -> Option<SecretString> {
-    valid(
-        crate::login_env::var(KEY_VARIABLE)?
-            .into_string()
-            .ok()?
-            .trim(),
-    )
+/// The key to use: `LINEAR_API_KEY` when set and shaped like one, else the key
+/// saved in the keyring. `stored` runs only when the environment gave none,
+/// so a set variable never touches the keyring. Blocks the first time on
+/// Unix (login environment) and on the keyring: call it from a worker.
+pub(crate) fn current_key(stored: impl FnOnce() -> Option<SecretString>) -> Option<SecretString> {
+    let env = crate::login_env::var(KEY_VARIABLE).and_then(|value| value.into_string().ok());
+    let env_is_usable = env.as_deref().map(str::trim).and_then(valid).is_some();
+    resolve_key_from(env, if env_is_usable { None } else { stored() })
+}
+
+/// The environment key when it is valid after trimming, else the stored one.
+pub(crate) fn resolve_key_from(
+    env: Option<String>,
+    stored: Option<SecretString>,
+) -> Option<SecretString> {
+    env.as_deref().map(str::trim).and_then(valid).or(stored)
 }
 
 /// A key is a short run of visible ASCII; anything else would corrupt the
 /// header or is not a key at all.
-pub(super) fn valid(value: &str) -> Option<SecretString> {
+pub(crate) fn valid(value: &str) -> Option<SecretString> {
     (!value.is_empty() && value.len() <= 256 && value.bytes().all(|b| b.is_ascii_graphic()))
         .then(|| value.into())
 }
@@ -85,12 +112,7 @@ pub(crate) fn sync(
     cancelled: &impl Fn() -> bool,
 ) -> super::Result<Listing> {
     let key = key.ok_or(Error::MissingKey)?;
-    let agent: ureq::Agent = ureq::Agent::config_builder()
-        .timeout_global(Some(TIMEOUT))
-        .max_redirects(0)
-        .http_status_as_error(false)
-        .build()
-        .into();
+    let agent = agent();
     let mut fetch = |after: Option<String>| {
         if cancelled() {
             return Err(super::Error::Cancelled);
@@ -126,6 +148,17 @@ pub(super) fn full(
     Ok(Listing { items, complete })
 }
 
+/// The HTTP client every Linear request uses: bounded time, no redirects (the
+/// key must reach api.linear.app alone), and statuses read by the caller.
+fn agent() -> ureq::Agent {
+    ureq::Agent::config_builder()
+        .timeout_global(Some(TIMEOUT))
+        .max_redirects(0)
+        .http_status_as_error(false)
+        .build()
+        .into()
+}
+
 fn fetch_page(
     agent: &ureq::Agent,
     key: &SecretString,
@@ -136,6 +169,20 @@ fn fetch_page(
         "query": QUERY,
         "variables": { "team": team, "after": after },
     });
+    let (status, bytes) = send(agent, key, &body)?;
+    match status {
+        401 | 403 => Err(Error::Authentication),
+        429 => Err(Error::RateLimit),
+        _ => parse(&bytes, status),
+    }
+}
+
+/// Posts one GraphQL request and reads the answer within [`LIMIT`].
+fn send(
+    agent: &ureq::Agent,
+    key: &SecretString,
+    body: &serde_json::Value,
+) -> Result<(u16, Vec<u8>), Error> {
     let mut reply = agent
         .post(ENDPOINT)
         .header("User-Agent", "Herdr-GPUI")
@@ -154,11 +201,7 @@ fn fetch_page(
     if bytes.len() as u64 > LIMIT {
         return Err(Error::Size);
     }
-    match status {
-        401 | 403 => Err(Error::Authentication),
-        429 => Err(Error::RateLimit),
-        _ => parse(&bytes, status),
-    }
+    Ok((status, bytes))
 }
 
 /// An OAuth token needs `Bearer`; a personal key is sent as it is.

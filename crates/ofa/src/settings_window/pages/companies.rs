@@ -34,6 +34,8 @@ pub(in crate::settings_window) enum Field {
     BudgetAmount(company::BudgetField),
     /// A gate setting of the company, or of a repository's rule.
     Gate(Option<String>, company::GateField),
+    /// A description an assistant drafts a company from.
+    GenerateCompany,
     GithubAccount,
     Goal,
     MemberHost(String),
@@ -179,6 +181,38 @@ impl CompaniesPage {
         .detach();
     }
 
+    /// Has the assistant draft a company from `description` off the UI
+    /// thread, then saves and chooses it. The text is the user's own, sent
+    /// because they asked for this.
+    fn generate(&mut self, description: String, cx: &mut Context<Self>) {
+        let Some(dir) = Companies::directory(cx) else {
+            return;
+        };
+        self.in_flight += 1;
+        let task = cx.background_executor().spawn(async move {
+            let (name, text) =
+                company::generate(&description, None, crate::orchestrator::linear::ask)?;
+            company::create_from(&dir, &name, &text)
+        });
+        cx.spawn(async move |this, cx| {
+            let result = task.await;
+            let _ = this.update(cx, |this, cx| {
+                this.in_flight = this.in_flight.saturating_sub(1);
+                match result {
+                    Ok((slug, _)) => {
+                        this.error = None;
+                        Companies::choose(&slug, cx);
+                        this.selected = Some(slug);
+                    }
+                    Err(error) => this.error = Some(company::describe(&error)),
+                }
+                Companies::reload(cx);
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
     fn delete(&mut self, slug: String, cx: &mut Context<Self>) {
         let Some(dir) = Companies::directory(cx) else {
             return;
@@ -252,6 +286,11 @@ impl CompaniesPage {
             if field == Field::NewCompany && !text.is_empty() {
                 self.editing = None;
                 self.create(text, cx);
+                return;
+            }
+            if field == Field::GenerateCompany && !text.is_empty() {
+                self.editing = None;
+                self.generate(text, cx);
                 return;
             }
             if let Some(editing) = &mut self.editing {
@@ -391,7 +430,28 @@ impl CompaniesPage {
                 ),
             ),
         };
+        let generate_row = ui::row(theme, "companies-generate", tr("Generate with AI"))
+            .description(tr(
+                "Describe the business and how it works; Claude drafts the roles and agents.",
+            ));
+        let generate_row = match self.input_for(&Field::GenerateCompany, cx) {
+            Some(input) => generate_row.control(input),
+            None => generate_row.control(
+                ui::button(
+                    theme,
+                    "companies-generate-button",
+                    tr("Generate with AI"),
+                    writable,
+                )
+                .when(writable, |button| {
+                    button.on_click(cx.listener(|this, _, window, cx| {
+                        this.begin(Field::GenerateCompany, "", window, cx)
+                    }))
+                }),
+            ),
+        };
         list.child(new_row)
+            .child(generate_row)
             .children(company::skipped(cx).into_iter().map(|problem| {
                 div()
                     .text_size(rems(11. / 16.))
@@ -539,6 +599,7 @@ impl CompaniesPage {
 fn placeholder(field: &Field) -> &'static str {
     match field {
         Field::NewCompany => tr("Company name"),
+        Field::GenerateCompany => tr("What the company does and how it works"),
         Field::NewRepo => tr("~/src/repo or github.com/owner/repo"),
         Field::RepoProtected(_) => tr("main, release/*"),
         Field::NewRole => tr("Role name"),
@@ -584,7 +645,7 @@ pub(in crate::settings_window) fn edit_for(
             .find(|id| !taken(id))
     };
     Some(match field {
-        Field::NewCompany => return None,
+        Field::NewCompany | Field::GenerateCompany => return None,
         Field::Name => Edit::Name(optional()?),
         Field::Goal => Edit::Goal(optional()),
         Field::GithubAccount => Edit::GithubAccount(optional()),

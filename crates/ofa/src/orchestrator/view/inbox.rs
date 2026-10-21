@@ -412,6 +412,19 @@ impl OrchestratorView {
                         })),
                 )
             })
+            // Searches the Linear team itself, closed issues too, for what
+            // the box holds.
+            .when_some(
+                self.linear_source().filter(|_| !self.query.is_empty()),
+                |field, source| {
+                    field.child(
+                        look.button("orchestrator-linear-search", tr("Search Linear"), false)
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.search_linear(source.clone(), cx);
+                            })),
+                    )
+                },
+            )
     }
 
     fn render_sort_menu(&self, cx: &mut Context<Self>) -> impl IntoElement {

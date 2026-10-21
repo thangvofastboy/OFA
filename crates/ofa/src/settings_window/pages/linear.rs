@@ -1,0 +1,77 @@
+//! Linear: the API key the orchestrator reads, saved in the system keyring.
+//! The key is pasted from the clipboard, never typed into a text field, so it
+//! is never drawn on screen. Saving and clearing block on the keyring, so they
+//! run through `save_native` on a worker.
+use super::super::{SettingsWindow, ui};
+use crate::i18n::tr;
+use crate::linear_key::{self, Status};
+use gpui::{prelude::*, *};
+
+impl SettingsWindow {
+    pub(in crate::settings_window) fn render_linear(&self, cx: &mut Context<Self>) -> Div {
+        let theme = &self.theme;
+        let (state, detail) = match &self.linear_key {
+            Status::FromEnvironment => (
+                tr("Set by LINEAR_API_KEY"),
+                tr("The environment variable wins over a saved key."),
+            ),
+            Status::Saved => (
+                tr("Saved in the system keyring"),
+                tr("Used for Linear issues."),
+            ),
+            Status::Missing => (
+                tr("Not set"),
+                tr("Copy the key from Linear, then paste it here."),
+            ),
+            Status::Unavailable(_) => (
+                tr("The system keyring is unavailable"),
+                tr("Set LINEAR_API_KEY instead."),
+            ),
+        };
+        let can_save = !matches!(
+            self.linear_key,
+            Status::Unavailable(_) | Status::FromEnvironment
+        );
+        let can_clear = matches!(self.linear_key, Status::Saved);
+        div()
+            .flex()
+            .flex_col()
+            .child(ui::section(theme, tr("API key"), None))
+            .child(
+                ui::row(theme, "linear-key-status", state)
+                    .description(detail)
+                    .control(
+                        ui::button(theme, "linear-key-paste", tr("Paste key"), can_save).when(
+                            can_save,
+                            |button| {
+                                button.on_click(cx.listener(|this, _, _, cx| {
+                                    let Some(text) =
+                                        cx.read_from_clipboard().and_then(|item| item.text())
+                                    else {
+                                        return;
+                                    };
+                                    let key = text.trim().to_owned();
+                                    this.save_native(move || Ok(linear_key::save(&key)?), cx);
+                                }))
+                            },
+                        ),
+                    ),
+            )
+            .child(
+                ui::row(theme, "linear-key-clear", tr("Remove saved key"))
+                    .description(tr(
+                        "Removes the key from the keyring. LINEAR_API_KEY is not changed.",
+                    ))
+                    .control(
+                        ui::button(theme, "linear-key-clear-button", tr("Remove"), can_clear).when(
+                            can_clear,
+                            |button| {
+                                button.on_click(cx.listener(|this, _, _, cx| {
+                                    this.save_native(|| Ok(linear_key::clear()?), cx);
+                                }))
+                            },
+                        ),
+                    ),
+            )
+    }
+}

@@ -16,7 +16,7 @@ mod github;
 mod gitlab;
 mod headless;
 mod jira;
-mod linear;
+pub(crate) mod linear;
 mod location;
 mod model;
 mod naming;
@@ -44,7 +44,9 @@ pub(crate) use naming::{LiveBranch, review_branch};
 pub(crate) use prompt::{compose_handoff, fence_from, nonce};
 #[cfg(all(test, unix))]
 pub(crate) use service::SourceStatus;
-pub(crate) use service::{Notice, Request, Service, Snapshot, SyncState, Timing};
+pub(crate) use service::{
+    LinearAsk, LinearReply, Notice, Request, Service, Snapshot, SyncState, Timing,
+};
 pub(crate) use store::{Access, SCHEMA_VERSION, Store};
 pub(crate) use tab::{LiveCache, Orchestrator};
 pub(crate) use view::{
