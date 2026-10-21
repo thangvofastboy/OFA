@@ -5,6 +5,7 @@
 //! workers and takes their samples on later ticks, so a slow or unreachable
 //! host never blocks rendering or delays another host.
 
+mod details;
 mod render;
 mod sample;
 

@@ -145,9 +145,9 @@ for every base artifact, and checks the full actual signing fingerprint from
   This is a Cargo dependency inventory, not an inventory
   of OS libraries or proof of exact linked code.
 - Apple secrets are Apple-signing-step-only; temporary keys and keychain are removed
-  before later steps. `HERDR_UPDATE_SIGNING_KEY` is a protected `release`
+  before later steps. `OFA_UPDATE_SIGNING_KEY` is a protected `release`
   environment secret exposed only to the manifest-signing step of `sign`, with
-  temporary-key cleanup. The required repository variable `HERDR_UPDATE_PUBLIC_KEY`
+  temporary-key cleanup. The required repository variable `OFA_UPDATE_PUBLIC_KEY`
   is format-validated before builds and embedded in both macOS and both Linux
   architectures; signing verifies that the private key matches it.
   A separate owner-approved `release` environment job signs with OIDC and attests

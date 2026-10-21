@@ -24,7 +24,7 @@ root=$(git rev-parse --show-toplevel)
 # emulated build cannot reuse the native architecture's target directory.
 name=${platform:-native}
 temp=${TMPDIR:-/tmp}
-cache=${HERDR_LINT_CACHE:-${temp%/}/herdr-lint-linux}/${name//\//-}
+cache=${OFA_LINT_CACHE:-${temp%/}/herdr-lint-linux}/${name//\//-}
 mkdir -p "$cache/tree"
 rsync -a --delete --exclude target --exclude .git "$root/" "$cache/tree/"
 

@@ -39,8 +39,7 @@ fn page(view: &Entity<HerdrWindow>, cx: &mut VisualTestContext) -> Option<Page> 
 }
 
 fn configured_elsewhere() -> bool {
-    std::env::var_os("HERDR_CODER_URL").is_some()
-        || std::env::var_os("HERDR_DAYTONA_API_URL").is_some()
+    std::env::var_os("OFA_CODER_URL").is_some() || std::env::var_os("OFA_DAYTONA_API_URL").is_some()
 }
 
 #[gpui::test]

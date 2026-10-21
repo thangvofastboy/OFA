@@ -84,7 +84,7 @@ fn listing(checkout: &str) -> Value {
 
 fn run_tab(checkout: &str) -> Value {
     json!({"workspace_id":"w1","cwd":checkout,"label":"run","focus":true,"env":{
-        "HERDR_WORKTREE_SCRIPT":"make dev","HERDR_WORKTREE_PATH":checkout,"HERDR_ROOT_PATH":"/repo"}})
+        "OFA_WORKTREE_SCRIPT":"make dev","OFA_WORKTREE_PATH":checkout,"OFA_ROOT_PATH":"/repo"}})
 }
 
 fn tab_created() -> Value {

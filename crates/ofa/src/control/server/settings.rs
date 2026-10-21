@@ -70,7 +70,7 @@ fn play(caller: &crate::control::protocol::Caller, sound: Sound, cx: &mut App) -
         if crate::sound::muted() {
             return Response::error(
                 ErrorCode::Unsupported,
-                "OFA plays no sounds: HERDR_DISABLE_SOUND is set in its environment",
+                "OFA plays no sounds: OFA_DISABLE_SOUND is set in its environment",
             );
         }
         if view.sound.play(sound.into()) {

@@ -4,7 +4,7 @@
 use super::{CompaniesPage, picker::Target};
 use crate::{
     company::{Company, Edit},
-    i18n::tr,
+    i18n::{tr, trk},
     settings_window::ui,
 };
 use gpui::{prelude::*, *};
@@ -20,7 +20,7 @@ impl CompaniesPage {
         let mut section = div()
             .flex()
             .flex_col()
-            .child(ui::section(theme, tr("Handoffs"), None))
+            .child(ui::section(theme, trk("Handoffs"), None))
             .child(
                 div()
                     .py(px(4.))

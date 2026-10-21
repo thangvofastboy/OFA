@@ -97,8 +97,8 @@ pub fn start(handle: WindowHandle<HerdrWindow>, cx: &mut App) {
     // AppKit termination can exit(0) inside cx.quit(), before main returns its
     // ExitCode. This daemon-free driver must exit explicitly on pass AND fail.
     smoke::EXIT_CODE.store(1, std::sync::atomic::Ordering::SeqCst);
-    let uncached = std::env::var_os("HERDR_PERF_UNCACHED").is_some();
-    let budget = match std::env::var("HERDR_PERF_P95_MS") {
+    let uncached = std::env::var_os("OFA_PERF_UNCACHED").is_some();
+    let budget = match std::env::var("OFA_PERF_P95_MS") {
         Ok(value) => value.parse::<f64>().unwrap_or(f64::NAN),
         Err(std::env::VarError::NotPresent) => {
             if cfg!(debug_assertions) {
@@ -110,7 +110,7 @@ pub fn start(handle: WindowHandle<HerdrWindow>, cx: &mut App) {
         Err(_) => f64::NAN,
     };
     if budget.is_nan() || budget < 0. {
-        eprintln!("HERDR_PERF_P95_MS must be nonnegative milliseconds or inf");
+        eprintln!("OFA_PERF_P95_MS must be nonnegative milliseconds or inf");
         std::process::exit(2);
     }
     eprintln!(

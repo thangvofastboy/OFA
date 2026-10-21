@@ -66,7 +66,11 @@ impl SettingsWindow {
         div()
             .flex()
             .flex_col()
-            .child(ui::section(theme, tr("Delivery"), Some(ui::Source::Shared)))
+            .child(ui::section(
+                theme,
+                trk("Delivery"),
+                Some(ui::Source::Shared),
+            ))
             .child(
                 self.gate_shared(
                     ui::row(theme, "notif-delivery", tr("Deliver agent notifications"))
@@ -107,7 +111,7 @@ impl SettingsWindow {
             )
             .child(ui::section(
                 theme,
-                tr("In-app toasts"),
+                trk("In-app toasts"),
                 Some(ui::Source::Local),
             ))
             .child(
@@ -134,7 +138,7 @@ impl SettingsWindow {
                         cx,
                     )),
             )
-            .child(ui::section(theme, tr("Sound"), None))
+            .child(ui::section(theme, trk("Sound"), None))
             .child(
                 self.gate_shared(
                     ui::row(theme, "notif-sound", tr("Play agent sounds"))
@@ -173,7 +177,7 @@ impl SettingsWindow {
                 ),
             )
             .child(self.volume_row(cx))
-            .child(ui::section(theme, tr("Status indicators"), None))
+            .child(ui::section(theme, trk("Status indicators"), None))
             .child(
                 self.gate_shared(
                     ui::row(theme, "notif-indicators", tr("Style"))

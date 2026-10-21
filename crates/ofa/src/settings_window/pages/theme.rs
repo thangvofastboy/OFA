@@ -6,7 +6,7 @@ use crate::settings_window::inputs::DropdownField;
 use crate::{
     config::{Config, ThemeName, preferences::Preference},
     contrast::{Contrast, luminance},
-    i18n::{tr, trf},
+    i18n::{tr, trf, trk},
     settings_window::themes::{Choice, FOLLOW, Scope},
 };
 use gpui::{prelude::*, *};
@@ -60,14 +60,14 @@ impl SettingsWindow {
             .flex()
             .flex_col()
             .min_w_0()
-            .child(ui::section(theme, tr("Mode"), None))
+            .child(ui::section(theme, trk("Mode"), None))
             .child(mode_row)
             .children(side_row)
             .child(follow_row)
             .child(contrast_row)
             .child(colorful_row)
             .children(cursor_rows)
-            .child(ui::section(theme, tr("Themes"), None))
+            .child(ui::section(theme, trk("Themes"), None))
             .child(source_row)
             .child(div().mt(px(8.)).child(search))
             .children(open_file)

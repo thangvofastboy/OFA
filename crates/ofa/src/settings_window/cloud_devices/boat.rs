@@ -373,7 +373,7 @@ impl SettingsWindow {
         let usable = matches!(&card.account, Account::Known(overview)
             if matches!(overview.sandboxes, Some(Ok(_))));
         let key_note = match key {
-            Some(Key::Environment) => tr("Set by HERDR_BOAT_API_KEY, which takes precedence."),
+            Some(Key::Environment) => tr("Set by OFA_BOAT_API_KEY, which takes precedence."),
             Some(Key::Saved) => tr("Saved. Type a new key to replace it."),
             Some(Key::Missing) => {
                 tr("Not saved yet. Create one in the Boat dashboard under API Keys.")

@@ -135,10 +135,10 @@ fn a_trusted_archive_script_runs_in_a_tab_instead_of_removing(cx: &mut gpui::Tes
     assert_eq!(tab["method"], "tab.create");
     assert_eq!(tab["params"]["label"], "archive");
     assert_eq!(
-        tab["params"]["env"]["HERDR_WORKTREE_SCRIPT"],
+        tab["params"]["env"]["OFA_WORKTREE_SCRIPT"],
         "docker compose down"
     );
-    assert_eq!(tab["params"]["env"]["HERDR_ROOT_PATH"], "/repo");
+    assert_eq!(tab["params"]["env"]["OFA_ROOT_PATH"], "/repo");
 }
 
 /// Creating a worktree starts its setup script, asking first; opening an

@@ -1,4 +1,4 @@
-// The built-in mockup, shown when no HERDR_MOCKUP_FILE was given. It is also
+// The built-in mockup, shown when no OFA_MOCKUP_FILE was given. It is also
 // the template for an agent's own file: the same imports, the same
 // `pub(super) fn mockup() -> Mockup`, and both kinds of body. A file compiled
 // in through `include!` may not start with inner attributes or `//!` docs.

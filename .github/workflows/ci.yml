@@ -107,7 +107,7 @@ jobs:
       # Lets the release script tests build real .deb, .rpm and Arch packages.
       - name: Install the pinned Linux package builder
         if: runner.os == 'Linux'
-        run: echo "HERDR_TEST_NFPM=$(bash scripts/release/install-nfpm.sh "$RUNNER_TEMP/nfpm")" >> "$GITHUB_ENV"
+        run: echo "OFA_TEST_NFPM=$(bash scripts/release/install-nfpm.sh "$RUNNER_TEMP/nfpm")" >> "$GITHUB_ENV"
       - name: Test release scripts and security contracts without credentials
         env:
           PYTHONDONTWRITEBYTECODE: '1'

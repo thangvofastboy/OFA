@@ -22,7 +22,7 @@ impl CompaniesPage {
         let mut section = div()
             .flex()
             .flex_col()
-            .child(ui::section(theme, tr("Routines"), None))
+            .child(ui::section(theme, trk("Routines"), None))
             .child(
                 div()
                     .py(px(4.))

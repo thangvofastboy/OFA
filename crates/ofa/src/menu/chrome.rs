@@ -224,7 +224,7 @@ impl HerdrWindow {
         page: Page,
     ) -> Stateful<Div> {
         let chrome = px(crate::titlebar::HEIGHT
-            + crate::worktree_banner::reserved(env!("HERDR_BUILD_WORKTREE") == "1"));
+            + crate::worktree_banner::reserved(env!("OFA_BUILD_WORKTREE") == "1"));
         let band = (viewport.height - chrome - px(2. * MENU_MARGIN)).max(px(60.));
         let room = |side: Pixels| side.clamp(px(0.), band).max(px(60.)).min(band);
         let above = room(self.menu.anchor.y - px(12. + MENU_MARGIN) - chrome);
@@ -336,7 +336,7 @@ impl HerdrWindow {
                 // Rises from the status bar segment that opened it, kept inside
                 // the window and clear of the titlebar.
                 let chrome = px(crate::titlebar::HEIGHT
-                    + crate::worktree_banner::reserved(env!("HERDR_BUILD_WORKTREE") == "1"));
+                    + crate::worktree_banner::reserved(env!("OFA_BUILD_WORKTREE") == "1"));
                 let width = px(crate::usage::PANEL_WIDTH)
                     .min((viewport.width - px(2. * MENU_MARGIN)).max(px(0.)));
                 panel
@@ -370,7 +370,7 @@ impl HerdrWindow {
                         .when(page == Page::Git, |panel| {
                             let top = crate::titlebar::HEIGHT
                                 + crate::worktree_banner::reserved(
-                                    env!("HERDR_BUILD_WORKTREE") == "1",
+                                    env!("OFA_BUILD_WORKTREE") == "1",
                                 )
                                 + 6.;
                             panel
@@ -462,6 +462,7 @@ impl HerdrWindow {
                         | Page::AddWsl
                         | Page::Usage(_)
                         | Page::RenameDevice
+                        | Page::SidebarGroup
                         | Page::ForwardPort
                 ) && !self.cloud_dialog_open(),
                 |panel| {
@@ -532,6 +533,7 @@ impl HerdrWindow {
                         | Page::AddDevice
                         | Page::AddWsl
                         | Page::RenameDevice
+                        | Page::SidebarGroup
                         | Page::ForwardPort
                 ) || self.cloud_dialog_open(),
                 |panel| panel.flex().flex_col().overflow_hidden().shadow_lg(),
@@ -613,6 +615,8 @@ impl HerdrWindow {
                 (px(340.).min((viewport.width - px(24.)).max(px(0.))) - px(36.)).max(px(0.)),
                 cx,
             ));
+        } else if page == Page::SidebarGroup {
+            panel = panel.child(self.render_sidebar_group(cx));
         } else if let Page::Dialog(action) = page {
             panel = panel.child(self.render_workspace_dialog(action, cx));
         } else if page == Page::CarryPane {
@@ -808,9 +812,7 @@ impl HerdrWindow {
                     point(
                         self.menu.anchor.x,
                         px(crate::titlebar::HEIGHT
-                            + crate::worktree_banner::reserved(
-                                env!("HERDR_BUILD_WORKTREE") == "1",
-                            )
+                            + crate::worktree_banner::reserved(env!("OFA_BUILD_WORKTREE") == "1")
                             + 6.),
                     )
                 } else {

@@ -32,7 +32,7 @@ def version(value):
 
 def public_key(value):
     if not re.fullmatch(r"[0-9a-f]{64}", value):
-        raise ValueError("HERDR_UPDATE_PUBLIC_KEY must be 64 lowercase hex characters")
+        raise ValueError("OFA_UPDATE_PUBLIC_KEY must be 64 lowercase hex characters")
     return bytes.fromhex(value)
 
 
@@ -198,9 +198,9 @@ def main():
         elif args.command == "create":
             create(args.directory, args.version, args.require_all_targets, args.packages)
         elif args.command == "validate-public-key":
-            public_key(os.environ.get("HERDR_UPDATE_PUBLIC_KEY", ""))
+            public_key(os.environ.get("OFA_UPDATE_PUBLIC_KEY", ""))
         else:
-            check_key(args.openssl, args.pem, os.environ.get("HERDR_UPDATE_PUBLIC_KEY", ""))
+            check_key(args.openssl, args.pem, os.environ.get("OFA_UPDATE_PUBLIC_KEY", ""))
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         parser.exit(1, f"update packaging failed: {error}\n")
 

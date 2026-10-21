@@ -20,7 +20,7 @@ use std::{
 
 pub(crate) const VERIFY_URL: &str = "https://github.com/login/device";
 pub(super) const SETUP_MESSAGE: &str = trk(
-    "Connect with Herdr GPUI's GitHub App. Optionally set [github] oauth_client_id in config-gpui.local.toml, or HERDR_GITHUB_OAUTH_CLIENT_ID, to another GitHub App or OAuth App public client ID with Device Flow enabled. Reload GUI config after file edits.",
+    "Connect with Herdr GPUI's GitHub App. Optionally set [github] oauth_client_id in config-gpui.local.toml, or OFA_GITHUB_OAUTH_CLIENT_ID, to another GitHub App or OAuth App public client ID with Device Flow enabled. Reload GUI config after file edits.",
 );
 
 #[derive(Debug, Deserialize)]

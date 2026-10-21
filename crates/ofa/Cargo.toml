@@ -77,7 +77,7 @@ daytona = ["cloud", "herdr-client/daytona"]
 # Railway free VMs as devices, reached over SSH with a saved key identity.
 railway = ["cloud", "herdr-client/railway"]
 qa-menu = []
-# Development only: `--mockup` shows UI variants from HERDR_MOCKUP_FILE side by
+# Development only: `--mockup` shows UI variants from OFA_MOCKUP_FILE side by
 # side in a native window. Never enabled in release builds. GPUI's test support
 # provides `Window::render_to_image`, so `--capture` needs no screen-recording
 # permission.

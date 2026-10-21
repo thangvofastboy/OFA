@@ -30,7 +30,7 @@ fn values_are_normalized_and_the_environment_replaces_the_url() {
         Some("daytonaio/sandbox:0.4.3")
     );
     let settings = Settings::resolve(&DaytonaConfig::default(), |name| {
-        (name == "HERDR_DAYTONA_API_URL").then(|| "http://127.0.0.1:3000/api".into())
+        (name == "OFA_DAYTONA_API_URL").then(|| "http://127.0.0.1:3000/api".into())
     })
     .unwrap()
     .unwrap();

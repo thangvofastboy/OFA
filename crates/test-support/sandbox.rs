@@ -33,7 +33,7 @@ pub struct Sandbox {
 
 impl Sandbox {
     pub fn new() -> Self {
-        let parent = std::env::var_os("HERDR_TEST_TMPDIR")
+        let parent = std::env::var_os("OFA_TEST_TMPDIR")
             .map(PathBuf::from)
             .unwrap_or_else(std::env::temp_dir);
         assert!(parent.is_dir(), "temporary parent must already exist");
@@ -51,7 +51,7 @@ impl Sandbox {
         let sandbox = Self { dir };
         assert!(
             sandbox.socket().as_os_str().len() < 104,
-            "temporary path too long for Unix socket; set HERDR_TEST_TMPDIR to a shorter parent"
+            "temporary path too long for Unix socket; set OFA_TEST_TMPDIR to a shorter parent"
         );
         fs::write(
             sandbox.dir.join("config.toml"),

@@ -67,7 +67,7 @@ impl CompaniesPage {
             div()
                 .flex()
                 .flex_col()
-                .child(ui::section(theme, tr("Repositories"), None));
+                .child(ui::section(theme, trk("Repositories"), None));
         for (index, rule) in company.repos.iter().enumerate() {
             let repo = rule.path_or_remote.clone();
             let protected: Vec<&str> = rule.protected.iter().map(|glob| glob.0.as_str()).collect();
@@ -165,7 +165,7 @@ impl CompaniesPage {
         let mut section = div()
             .flex()
             .flex_col()
-            .child(ui::section(theme, tr("Roles"), None));
+            .child(ui::section(theme, trk("Roles"), None));
         for (index, role) in company.roles.iter().enumerate() {
             let id = role.id.clone();
             let mut flags = ui::row(theme, format!("companies-role-flags-{index}"), tr("May"));
@@ -282,7 +282,7 @@ impl CompaniesPage {
         let mut section = div()
             .flex()
             .flex_col()
-            .child(ui::section(theme, tr("Members"), None));
+            .child(ui::section(theme, trk("Members"), None));
         let roles: Vec<(Option<String>, String)> = company
             .roles
             .iter()

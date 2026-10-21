@@ -5,6 +5,7 @@ mod agents;
 mod cell;
 mod company;
 mod device_drag;
+mod group_rows;
 mod host_row;
 mod hover;
 mod layout;

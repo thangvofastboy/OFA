@@ -66,7 +66,7 @@ fn symbol_cascade(window: &mut Window, cx: &mut App) -> Result<&'static str> {
 
 pub fn start_sidebar(handle: WindowHandle<HerdrWindow>, cx: &mut App) {
     #[cfg(target_os = "linux")]
-    if std::env::var_os("HERDR_TEST_APPLICATION_MENUS").is_some() {
+    if std::env::var_os("OFA_TEST_APPLICATION_MENUS").is_some() {
         cx.spawn(
             async move |cx| match crate::menus::in_window::native::run(handle, cx).await {
                 Ok(()) => {
@@ -83,16 +83,16 @@ pub fn start_sidebar(handle: WindowHandle<HerdrWindow>, cx: &mut App) {
         return;
     }
     #[cfg(target_os = "linux")]
-    if let Ok(field) = std::env::var("HERDR_TEST_INPUT_SHUTDOWN") {
+    if let Ok(field) = std::env::var("OFA_TEST_INPUT_SHUTDOWN") {
         input_shutdown::start(handle, field, cx);
         return;
     }
-    if std::env::var_os("HERDR_TEST_NOTIFICATIONS_ONLY").is_some() {
+    if std::env::var_os("OFA_TEST_NOTIFICATIONS_ONLY").is_some() {
         start_notifications(handle, cx);
         return;
     }
     #[cfg(target_os = "macos")]
-    if std::env::var_os("HERDR_TEST_PAGES_ONLY").is_some() {
+    if std::env::var_os("OFA_TEST_PAGES_ONLY").is_some() {
         start_pages(handle, cx);
         return;
     }
@@ -106,7 +106,7 @@ pub fn start_sidebar(handle: WindowHandle<HerdrWindow>, cx: &mut App) {
     }
     cx.set_global(sidebar::layout_tests::PaintedProbes::default());
     cx.set_global(sidebar::layout_tests::VerifyChildGeometry(true));
-    if std::env::var_os("HERDR_TEST_SIDEBAR_PROBE_FAILURE").is_some() {
+    if std::env::var_os("OFA_TEST_SIDEBAR_PROBE_FAILURE").is_some() {
         let _ = handle.update(cx, |view, _, cx| {
             // Exercise the real native paint failure path with a column that
             // intentionally violates the fixed-width initial fixture.

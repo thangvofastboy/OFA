@@ -8,6 +8,7 @@
 mod access;
 mod cookies;
 mod detect;
+mod hover;
 mod icons;
 mod model;
 mod panel;

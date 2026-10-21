@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Offline release contract tests; HERDR_TEST_SBOM=1 also runs cargo-cyclonedx."""
+"""Offline release contract tests; OFA_TEST_SBOM=1 also runs cargo-cyclonedx."""
 
 import hashlib
 import importlib.util
@@ -63,7 +63,7 @@ class ReleaseTargets(unittest.TestCase):
         self.assertNotIn("github.event_name == 'pull_request'", jobs["build"])
         for name in ("checks", "build"):
             self.assertIn("bash scripts/install-linux-deps.sh", jobs[name])
-        self.assertIn('HERDR_TEST_NFPM=$(bash scripts/release/install-nfpm.sh "$RUNNER_TEMP/nfpm")', jobs["checks"])
+        self.assertIn('OFA_TEST_NFPM=$(bash scripts/release/install-nfpm.sh "$RUNNER_TEMP/nfpm")', jobs["checks"])
         windows = jobs["windows"]
         self.assertIn("        runner: [windows-2025, windows-11-arm]\n", windows)
         self.assertIn("    runs-on: ${{ matrix.runner }}\n", windows)
@@ -230,15 +230,15 @@ class ReleaseTargets(unittest.TestCase):
         self.assertIn('python3 scripts/release/next-version.py "$(date -u +%Y%m%d)"', jobs["validate"])
         self.assertIn('[[ "$version" =~ ^[1-9][0-9]{7}\\.[1-9][0-9]*$ ]]', jobs["validate"])
         for name in ("macos-build", "linux"):
-            self.assertIn("HERDR_RELEASE_VERSION: ${{ needs.validate.outputs.version }}", jobs[name])
-            self.assertIn("HERDR_UPDATE_PUBLIC_KEY: ${{ vars.HERDR_UPDATE_PUBLIC_KEY }}", jobs[name])
+            self.assertIn("OFA_RELEASE_VERSION: ${{ needs.validate.outputs.version }}", jobs[name])
+            self.assertIn("OFA_UPDATE_PUBLIC_KEY: ${{ vars.OFA_UPDATE_PUBLIC_KEY }}", jobs[name])
         for name, job in jobs.items():
             if name != "sign":
-                self.assertNotIn("secrets.HERDR_UPDATE_SIGNING_KEY", job)
+                self.assertNotIn("secrets.OFA_UPDATE_SIGNING_KEY", job)
         sign = jobs["sign"]
-        self.assertEqual(sign.count("secrets.HERDR_UPDATE_SIGNING_KEY"), 1)
+        self.assertEqual(sign.count("secrets.OFA_UPDATE_SIGNING_KEY"), 1)
         self.assertIn('create dist "$VERSION" --require-all-targets', sign)
-        self.assertIn("unset HERDR_UPDATE_SIGNING_KEY", sign)
+        self.assertIn("unset OFA_UPDATE_SIGNING_KEY", sign)
         for target in ("x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu"):
             self.assertIn(f"name: linux-package-{target}\n", sign)
         for name in ("update-manifest.json", "update-manifest.sig"):
@@ -500,7 +500,7 @@ fi
                     self.assertEqual([Path(line).name for line in (tools / "gpg.log").read_text().splitlines()],
                                      MANIFEST.base_names(VERSION))
 
-    @unittest.skipUnless(os.environ.get("HERDR_TEST_SBOM") == "1", "opt-in real metadata generation")
+    @unittest.skipUnless(os.environ.get("OFA_TEST_SBOM") == "1", "opt-in real metadata generation")
     def test_real_sbom(self):
         # Isolate generator outputs from the collaborative worktree.
         with tempfile.TemporaryDirectory() as temp:

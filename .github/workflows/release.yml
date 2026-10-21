@@ -98,7 +98,7 @@ jobs:
           printf 'Publishing %s v%s\n' "$CHANNEL" "$version"
       - name: Validate embedded updater public key
         env:
-          HERDR_UPDATE_PUBLIC_KEY: ${{ vars.HERDR_UPDATE_PUBLIC_KEY }}
+          OFA_UPDATE_PUBLIC_KEY: ${{ vars.OFA_UPDATE_PUBLIC_KEY }}
         run: python3 scripts/update-manifest.py validate-public-key
 
   macos-checks:
@@ -150,8 +150,8 @@ jobs:
     env:
       MACOSX_DEPLOYMENT_TARGET: '14.2'
       TARGET: ${{ matrix.target }}
-      HERDR_RELEASE_VERSION: ${{ needs.validate.outputs.version }}
-      HERDR_UPDATE_PUBLIC_KEY: ${{ vars.HERDR_UPDATE_PUBLIC_KEY }}
+      OFA_RELEASE_VERSION: ${{ needs.validate.outputs.version }}
+      OFA_UPDATE_PUBLIC_KEY: ${{ vars.OFA_UPDATE_PUBLIC_KEY }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -195,8 +195,8 @@ jobs:
     env:
       VERSION: ${{ needs.validate.outputs.version }}
       TARGET: ${{ matrix.target }}
-      HERDR_RELEASE_VERSION: ${{ needs.validate.outputs.version }}
-      HERDR_UPDATE_PUBLIC_KEY: ${{ vars.HERDR_UPDATE_PUBLIC_KEY }}
+      OFA_RELEASE_VERSION: ${{ needs.validate.outputs.version }}
+      OFA_UPDATE_PUBLIC_KEY: ${{ vars.OFA_UPDATE_PUBLIC_KEY }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -270,8 +270,8 @@ jobs:
     env:
       VERSION: ${{ needs.validate.outputs.version }}
       TARGET: ${{ matrix.target }}
-      HERDR_RELEASE_VERSION: ${{ needs.validate.outputs.version }}
-      HERDR_UPDATE_PUBLIC_KEY: ${{ vars.HERDR_UPDATE_PUBLIC_KEY }}
+      OFA_RELEASE_VERSION: ${{ needs.validate.outputs.version }}
+      OFA_UPDATE_PUBLIC_KEY: ${{ vars.OFA_UPDATE_PUBLIC_KEY }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -426,8 +426,8 @@ jobs:
           path: dist
       - name: Generate and verify signed update manifest
         env:
-          HERDR_UPDATE_PUBLIC_KEY: ${{ vars.HERDR_UPDATE_PUBLIC_KEY }}
-          HERDR_UPDATE_SIGNING_KEY: ${{ secrets.HERDR_UPDATE_SIGNING_KEY }}
+          OFA_UPDATE_PUBLIC_KEY: ${{ vars.OFA_UPDATE_PUBLIC_KEY }}
+          OFA_UPDATE_SIGNING_KEY: ${{ secrets.OFA_UPDATE_SIGNING_KEY }}
         run: |
           set -euo pipefail
           set +x
@@ -436,9 +436,9 @@ jobs:
           umask 077
           KEY_DIR="$(mktemp -d "$RUNNER_TEMP/update-key.XXXXXX")"
           trap 'rm -rf "$KEY_DIR"' EXIT
-          test -n "$HERDR_UPDATE_SIGNING_KEY"
-          printf '%s' "$HERDR_UPDATE_SIGNING_KEY" > "$KEY_DIR/private.pem"
-          unset HERDR_UPDATE_SIGNING_KEY
+          test -n "$OFA_UPDATE_SIGNING_KEY"
+          printf '%s' "$OFA_UPDATE_SIGNING_KEY" > "$KEY_DIR/private.pem"
+          unset OFA_UPDATE_SIGNING_KEY
           python3 scripts/update-manifest.py check-key "$OPENSSL" "$KEY_DIR/private.pem"
           python3 scripts/update-manifest.py create dist "$VERSION" --require-all-targets
           "$OPENSSL" pkeyutl -sign -rawin -inkey "$KEY_DIR/private.pem" -passin pass: \

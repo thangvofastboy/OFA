@@ -443,7 +443,7 @@ Herdr is updated. Restart the Herdr daemon to run the new version.	Đã cập nh
 Copy Pane ID	Sao chép mã pane
 Colorful icons	Icon có màu
 Accent colors from the theme on the status bar's and rail's icons.	Màu nhấn của theme cho icon thanh trạng thái và thanh bên.
-This build has no update public key. Build with HERDR_UPDATE_PUBLIC_KEY set to the release key.	Bản build này không có khóa cập nhật công khai. Hãy build với HERDR_UPDATE_PUBLIC_KEY là khóa phát hành.
+This build has no update public key. Build with OFA_UPDATE_PUBLIC_KEY set to the release key.	Bản build này không có khóa cập nhật công khai. Hãy build với OFA_UPDATE_PUBLIC_KEY là khóa phát hành.
 Herdr is not connected, so there is no terminal to install in. Run the command yourself.	Herdr chưa kết nối nên không có terminal để cài. Hãy tự chạy lệnh.
 Opening a terminal...	Đang mở terminal...
 Required	Bắt buộc
@@ -464,3 +464,10 @@ A dashboard for end-to-end test runs, history and triage.	Bảng điều khiển
 The Tu tiên progress panel for Claude Code.	Bảng tiến trình Tu tiên cho Claude Code.
 Reviewer and tester agents and desktop notifications.	Agent review, agent test và thông báo trên màn hình.
 Switches between Claude accounts; OFA lists its profiles and their usage.	Chuyển giữa các tài khoản Claude; OFA liệt kê profile và mức dùng của chúng.
+Move to group...	Chuyển vào nhóm...
+Remove from group	Bỏ khỏi nhóm
+Delete group	Xóa nhóm
+Move to group	Chuyển vào nhóm
+Groups fold their members in the sidebar. A name that exists adds to that group; any other name makes a new one.	Nhóm gom các mục trong thanh bên và thu gọn được. Tên đã có sẽ thêm mục vào nhóm đó; tên khác sẽ tạo nhóm mới.
+Give the group a name.	Hãy đặt tên cho nhóm.
+No room for another group here.	Không còn chỗ cho nhóm mới.

@@ -51,6 +51,8 @@ impl Cover {
 
 pub(crate) struct MenuState {
     pub page: Option<Page>,
+    /// The sidebar item the group dialog moves.
+    pub(crate) sidebar_group: Option<super::sidebar_group::GroupMember>,
     pub(crate) application: Option<crate::menus::in_window::OpenMenu>,
     pub(crate) application_bar: crate::menus::in_window::Geometry,
     /// Written by the menu's layout, read when presenting Windows pages.
@@ -308,6 +310,7 @@ impl MenuState {
     pub fn new(cx: &App) -> Self {
         Self {
             page: None,
+            sidebar_group: None,
             application: None,
             application_bar: Default::default(),
             #[cfg(any(windows, test, feature = "integration-test"))]
@@ -392,6 +395,7 @@ impl MenuState {
         self.wsl_remove = None;
         self.session_edit = None;
         self.agent_message = None;
+        self.sidebar_group = None;
         self.open_link = None;
         #[cfg(feature = "coder")]
         {

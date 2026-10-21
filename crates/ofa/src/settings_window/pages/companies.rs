@@ -19,7 +19,7 @@ use super::super::{SettingsWindow, ui};
 use crate::{
     company::{self, Companies, Company, Edit},
     config::{FontConfig, Theme},
-    i18n::{tr, trf},
+    i18n::{tr, trf, trk},
     search_input::SearchInput,
 };
 use gpui::{prelude::*, *};
@@ -364,7 +364,7 @@ impl CompaniesPage {
         let mut list = div()
             .flex()
             .flex_col()
-            .child(ui::section(theme, tr("Companies"), None))
+            .child(ui::section(theme, trk("Companies"), None))
             .child(
                 ui::row(theme, "companies-list", tr("Companies")).description(
                     match Companies::directory(cx) {
@@ -499,7 +499,7 @@ impl CompaniesPage {
         div()
             .flex()
             .flex_col()
-            .child(ui::section(theme, tr("General"), None))
+            .child(ui::section(theme, trk("General"), None))
             .child(
                 ui::row(theme, "companies-name", tr("Name")).control(self.text_control(
                     "companies-name-edit",
@@ -699,7 +699,7 @@ impl Render for CompaniesPage {
             .child(self.render_list(cx));
         if company.implicit {
             return page
-                .child(ui::section(theme, tr("Permissions"), None))
+                .child(ui::section(theme, trk("Permissions"), None))
                 .child(
                     div()
                         .py(px(8.))
@@ -719,7 +719,7 @@ impl Render for CompaniesPage {
             .child(self.render_routines(&company, cx))
             .child(self.render_gates(&company, cx))
             .child(self.render_autopilot(&company, cx))
-            .child(ui::section(theme, tr("Permissions"), None))
+            .child(ui::section(theme, trk("Permissions"), None))
             .child(self.render_scope(&company, cx))
             .child(self.render_matrix(&company, true, cx))
     }

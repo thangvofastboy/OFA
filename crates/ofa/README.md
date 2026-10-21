@@ -390,7 +390,7 @@ to use as devices: Coder, Daytona, and Railway. Coder's card edits the `[coder]`
 keys (see `config-gpui.example.toml`), saves the OAuth client secret to the
 credential store rather than the config file, signs in and out, and lists the
 saved Coder devices with a Remove action. A secret set in the config file or
-`HERDR_CODER_OAUTH_CLIENT_SECRET` takes precedence over the saved one.
+`OFA_CODER_OAUTH_CLIENT_SECRET` takes precedence over the saved one.
 
 Once Coder is configured, **Coder** in **Add Device…** shows its form; before
 that, it points to this Settings card. The form signs in with Coder's
@@ -440,7 +440,7 @@ devices are unavailable on Windows.
 Settings > **Cloud devices** > **Boat** holds a Boat account: the API URL
 (`https://boat.dev/api/v1` for Boat's cloud), an optional organization wallet,
 machine type, and environment, saved to `[boat]`, and an API key saved to the
-credential store (`HERDR_BOAT_API_KEY` takes precedence). The key needs
+credential store (`OFA_BOAT_API_KEY` takes precedence). The key needs
 `sandbox.create`, `sandbox.read`, `sandbox.update`, `sandbox.resume`, and `ssh`
 actions. **Create sandbox** creates one with a generated name and, when the
 **Install Herdr** switch is on (the default), installs Herdr if it is missing.
@@ -483,7 +483,7 @@ not yet been exercised against a live Boat account.
 Settings > **Cloud devices** > **Daytona** holds a Daytona account: the API URL
 (`https://app.daytona.io/api` for Daytona's cloud), an optional organization,
 region, and snapshot, saved to `[daytona]`, and an API key saved to the
-credential store (`HERDR_DAYTONA_API_KEY` takes precedence). **Create sandbox**
+credential store (`OFA_DAYTONA_API_KEY` takes precedence). **Create sandbox**
 creates one with a generated name and, when the **Install Herdr** switch is on
 (the default), installs Herdr in it if it is missing; the device picker shows
 its progress and a toast says when it is ready. **Daytona** in **Add Device…**
@@ -1261,7 +1261,7 @@ delay_seconds = 1
 Sound is enabled by default; Droid alone defaults to off. Agent values are
 `default`, `on`, or `off`; the global switch takes precedence. Per-sound paths
 override `path`, and relative paths resolve beside the local TUI config.
-`HERDR_DISABLE_SOUND` or `NEXTEST`, when present, disables playback entirely.
+`OFA_DISABLE_SOUND` or `NEXTEST`, when present, disables playback entirely.
 
 Volume is this app's own, since Herdr's `[ui.sound]` has none: `[sound] volume`
 in `config-gpui.local.toml`, a percentage of each sound's own level from 0 to 100
@@ -1561,8 +1561,8 @@ worktrees, in `.herdr/worktree.toml` at the repository root:
 [scripts]
 # Runs when a new worktree is created from the New worktree dialog.
 setup = """
-cp "$HERDR_ROOT_PATH/.env" .env
-ln -s "$HERDR_ROOT_PATH/node_modules" node_modules
+cp "$OFA_ROOT_PATH/.env" .env
+ln -s "$OFA_ROOT_PATH/node_modules" node_modules
 """
 # Runs when you choose Run script from the workspace's menu.
 run = "npm run dev"
@@ -1587,8 +1587,8 @@ for, so each branch can carry its own.
 Each script runs in a new, focused tab labelled `setup`, `run`, or
 `archive` in the checkout's workspace, never in the background, as
 `sh -e`, so it stops at the first failing command. Its working directory is
-the checkout. `HERDR_WORKTREE_PATH` names that checkout and
-`HERDR_ROOT_PATH` the repository's main checkout. The script reaches the tab
+the checkout. `OFA_WORKTREE_PATH` names that checkout and
+`OFA_ROOT_PATH` the repository's main checkout. The script reaches the tab
 as an environment variable, and the line typed into the tab's shell is
 fixed, so the file's contents never pass through your interactive shell.
 Scripts need `sh` on the daemon's host: a remote host's checkout is read and
@@ -3147,7 +3147,7 @@ Ctrl+Shift+U is left unbound for
   The signed-out GitHub icon and connected avatar share a 20px size and subtle
   hover glow; authentication errors appear in the account panel, not a red border.
   It uses Herdr GPUI's public client ID `Iv23liurUcwxPjrdIFYT`, overridden by
-  `[github].oauth_client_id`, then `HERDR_GITHUB_OAUTH_CLIENT_ID`. No client secret
+  `[github].oauth_client_id`, then `OFA_GITHUB_OAUTH_CLIENT_ID`. No client secret
   or private key is needed or shipped. The compact native macOS titlebar design
   is integrated from main commit `3909f21`, without unrelated tab changes.
   Signed macOS release builds keep tokens in this app's Keychain entry; unsigned

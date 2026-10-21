@@ -30,11 +30,11 @@ fn build_info_is_an_informational_mode() {
         build_info(),
         concat!(
             "worktree=",
-            env!("HERDR_BUILD_WORKTREE"),
+            env!("OFA_BUILD_WORKTREE"),
             "\nbranch=",
-            env!("HERDR_BUILD_BRANCH"),
+            env!("OFA_BUILD_BRANCH"),
             "\npr=",
-            env!("HERDR_BUILD_PR"),
+            env!("OFA_BUILD_PR"),
             "\n"
         )
     );

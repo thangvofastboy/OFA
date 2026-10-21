@@ -21,7 +21,7 @@ class MockupRecipeTests(unittest.TestCase):
             app.parent.mkdir(parents=True)
             cargo = bin_dir / "cargo"
             cargo.write_text(
-                '#!/bin/sh\nprintf "%s\\0" "$HERDR_MOCKUP_FILE" "$@" > "$BUILD_LOG"\n'
+                '#!/bin/sh\nprintf "%s\\0" "$OFA_MOCKUP_FILE" "$@" > "$BUILD_LOG"\n'
             )
             app.write_text('#!/bin/sh\nprintf "%s\\0" "$@" > "$APP_LOG"\n')
             for executable in (cargo, app):

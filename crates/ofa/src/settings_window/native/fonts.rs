@@ -80,7 +80,7 @@ pub(super) async fn verify_fonts(
         })
         .await?;
     #[cfg(feature = "mockup")]
-    if expected.width == px(960.) && std::env::var_os("HERDR_TEST_SETTINGS_CAPTURE").is_some() {
+    if expected.width == px(960.) && std::env::var_os("OFA_TEST_SETTINGS_CAPTURE").is_some() {
         settings.update(cx, |view, _, cx| {
             view.accept_theme_choice(
                 themes::Choice {

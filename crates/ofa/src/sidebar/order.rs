@@ -2,7 +2,8 @@
 //! next, and numbered shortcuts step through, as Herdr's TUI steps through
 //! its own sidebar: every listed host's rows, top to bottom.
 
-use super::{agents::panel_agents, visible_workspace_entries};
+use super::agents::panel_agents;
+use crate::sidebar_groups::{Arrangement, Slot};
 use crate::{HerdrWindow, controls::Command, state::LiveState};
 use herdr_client::protocol::{ClientShellAgent, ClientShellSnapshot};
 
@@ -33,7 +34,8 @@ impl HerdrWindow {
     }
 
     /// The workspace rows the sidebar shows: a folded group or host hides
-    /// its rows here too.
+    /// its rows here too, and a user group's rows come together in the order
+    /// it paints them.
     pub(crate) fn sidebar_workspaces(&self) -> Vec<Row<'_>> {
         let multi = self.endpoints.len() > 1;
         self.listed_hosts()
@@ -44,17 +46,35 @@ impl HerdrWindow {
                 } else {
                     &self.endpoints[index].collapsed_repos
                 };
-                visible_workspace_entries(&snapshot.workspaces, collapsed)
+                self.space_slots(index, snapshot, collapsed, Arrangement::Grouped)
                     .into_iter()
-                    .map(move |(row, _, _)| (index, snapshot.workspaces[row].workspace_id.as_str()))
+                    .filter_map(move |slot| match slot {
+                        Slot::Item((row, _, _)) => {
+                            Some((index, snapshot.workspaces[row].workspace_id.as_str()))
+                        }
+                        Slot::Header { .. } => None,
+                    })
+                    .collect::<Vec<_>>()
             })
             .collect()
     }
 
-    /// The agents the panel paints, by host index, in its order. Painting
-    /// and stepping both read it, so a shortcut lands on the row below.
-    pub(super) fn panel_agents(&self) -> Vec<(usize, &ClientShellAgent)> {
+    /// Every listed host's agents in the panel's sort, before the groups.
+    pub(super) fn listed_agents(&self) -> Vec<(usize, &ClientShellAgent)> {
         panel_agents(self.listed_lives(), self.agent_sort)
+    }
+
+    /// The agents the panel lists, in the order it paints them and without
+    /// the headers. Painting and stepping both read it, so a shortcut lands
+    /// on the row below.
+    pub(super) fn panel_agents(&self) -> Vec<(usize, &ClientShellAgent)> {
+        self.agent_slots(Arrangement::Grouped)
+            .into_iter()
+            .filter_map(|slot| match slot {
+                Slot::Item(agent) => Some(agent),
+                Slot::Header { .. } => None,
+            })
+            .collect()
     }
 
     /// The agent panel's rows, whether or not the panel is shown, as Herdr

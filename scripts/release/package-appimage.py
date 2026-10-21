@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Repackage the manual Linux archive as Herdr-VERSION-TARGET.AppImage.
+"""Repackage the manual Linux archive as OFA-VERSION-TARGET.AppImage.
 
 Like the .deb, .rpm, and Arch packages, the AppImage ships exactly the files of
 Herdr-VERSION-TARGET.tar.gz. It does not bundle shared libraries: it needs the
@@ -92,7 +92,7 @@ def package(version, target, archive, output_dir, tool_dir):
         raise ValueError("appimagetool and its runtime are missing; run install-appimagetool.sh")
     if not output_dir.is_dir():
         raise ValueError("Existing output directory required")
-    output = output_dir.resolve() / f"Herdr-{version}-{target}.AppImage"
+    output = output_dir.resolve() / f"OFA-{version}-{target}.AppImage"
     if output.exists() or output.is_symlink():
         raise ValueError(f"Output already exists: {output}")
     with tempfile.TemporaryDirectory(prefix=".herdr-appimage.", dir=output.parent) as scratch:

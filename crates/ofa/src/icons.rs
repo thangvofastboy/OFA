@@ -35,13 +35,39 @@ fn accent(slot: usize) -> u32 {
 /// wherever it appears; blending keeps the state colors (selected, muted)
 /// distinguishable, which a full replacement would erase.
 pub(crate) fn tint_for(path: &str, plain: u32) -> u32 {
-    tint(COLORFUL.load(Ordering::Relaxed), slot_of(path), plain)
+    let colorful = COLORFUL.load(Ordering::Relaxed);
+    match brand(path) {
+        Some(brand) if colorful => brand,
+        _ => tint(colorful, slot_of(path), plain),
+    }
+}
+
+/// The brand colour of an agent mark, for the marks that have one. These are
+/// fixed so each provider is recognisable at a glance; a mark without an entry
+/// keeps the blended accent. Marks are monochrome assets, so the colour is
+/// applied here, not in the SVG.
+fn brand(path: &str) -> Option<u32> {
+    Some(match path {
+        "icons/agent-claude.svg" => 0xD97757,
+        "icons/agent-codex.svg" => 0x10A37F,
+        "icons/agent-gemini.svg" => 0x4285F4,
+        "icons/agent-copilot.svg" => 0x8534F3,
+        "icons/agent-kimi.svg" => 0x1783FF,
+        "icons/agent-qwen.svg" => 0x615CED,
+        _ => return None,
+    })
 }
 
 /// `tint_for` for colors that are already GPUI `Rgba`.
 pub(crate) fn tint_rgba(path: &str, plain: gpui::Rgba) -> gpui::Rgba {
     if !COLORFUL.load(Ordering::Relaxed) {
         return plain;
+    }
+    if let Some(brand) = brand(path) {
+        return gpui::Rgba {
+            a: plain.a,
+            ..gpui::rgb(brand)
+        };
     }
     let accent = gpui::rgb(accent(slot_of(path)));
     let share = ACCENT_SHARE as f32 / 100.;
@@ -61,6 +87,18 @@ pub(crate) fn tint(colorful: bool, slot: usize, plain: u32) -> u32 {
     } else {
         plain
     }
+}
+
+/// `plain` with the accent a name hashes to, when colorful: a group header's
+/// colour, the same for a name wherever it appears.
+pub(crate) fn name_tint(name: &str, plain: u32) -> u32 {
+    tint(COLORFUL.load(Ordering::Relaxed), slot_of(name), plain)
+}
+
+/// `tint` for text and bars that pick an accent slot (1..=6) themselves,
+/// honouring the colorful setting.
+pub(crate) fn tint_slot(slot: usize, plain: u32) -> u32 {
+    tint(COLORFUL.load(Ordering::Relaxed), slot, plain)
 }
 
 /// How much of an icon's color is its accent, in percent.
@@ -372,6 +410,18 @@ impl AssetSource for Icons {
 mod tests {
     #![allow(clippy::unwrap_used)]
     use super::*;
+
+    #[test]
+    fn brand_marks_keep_their_colour_whatever_the_state() {
+        // Each brand colour names an asset that exists; the state colour is ignored.
+        for (path, colour) in [("icons/agent-claude.svg", 0xD97757)] {
+            assert_eq!(tint_for(path, 0x000000), colour, "{path}");
+            assert!(
+                AgentIcon::ALL.iter().any(|icon| icon.path() == path),
+                "{path}"
+            );
+        }
+    }
     use gpui::{DevicePixels, Image, ImageFormat, TestAppContext};
 
     #[gpui::test]

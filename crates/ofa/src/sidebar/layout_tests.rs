@@ -612,6 +612,7 @@ pub(crate) fn fixture_window(window: &mut Window, cx: &mut Context<HerdrWindow>)
         workspace_drag: None,
         device_drag: None,
         device_order: Vec::new(),
+        sidebar_groups: Default::default(),
         tab_drag: None,
         sidebar_split: None,
         sidebar_split_modified: false,

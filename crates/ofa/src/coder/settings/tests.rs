@@ -49,8 +49,8 @@ fn valid_table_is_normalized_and_redirect_text_is_kept_verbatim() {
 #[test]
 fn environment_replaces_each_key() {
     let settings = Settings::resolve(&config(), |name| match name {
-        "HERDR_CODER_URL" => Some("https://other.example.com/coder".into()),
-        "HERDR_CODER_OAUTH_CLIENT_SECRET" => Some("env-secret".into()),
+        "OFA_CODER_URL" => Some("https://other.example.com/coder".into()),
+        "OFA_CODER_OAUTH_CLIENT_SECRET" => Some("env-secret".into()),
         _ => None,
     })
     .unwrap()
@@ -61,7 +61,7 @@ fn environment_replaces_each_key() {
         "env-secret"
     );
     let only_env = Settings::resolve(&CoderConfig::default(), |name| match name {
-        "HERDR_CODER_URL" => Some("https://coder.example.com".into()),
+        "OFA_CODER_URL" => Some("https://coder.example.com".into()),
         _ => None,
     });
     assert!(matches!(only_env, Err(Error::Missing("oauth_client_id"))));
@@ -118,8 +118,8 @@ fn a_file_may_leave_keys_to_the_environment() {
     assert!(Settings::check(&partial).is_ok());
     // …and the environment completes it when Coder is used.
     let settings = Settings::resolve(&partial, |name| match name {
-        "HERDR_CODER_OAUTH_CLIENT_ID" => Some("env-client".into()),
-        "HERDR_CODER_OAUTH_REDIRECT_URI" => Some("http://127.0.0.1:47823/callback".into()),
+        "OFA_CODER_OAUTH_CLIENT_ID" => Some("env-client".into()),
+        "OFA_CODER_OAUTH_REDIRECT_URI" => Some("http://127.0.0.1:47823/callback".into()),
         _ => None,
     })
     .unwrap()

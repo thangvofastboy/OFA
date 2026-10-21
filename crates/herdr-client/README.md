@@ -611,7 +611,7 @@ HERDR_TEST_BINARY=/opt/homebrew/bin/herdr \
 cargo test -p herdr-client --test live -- --ignored --nocapture
 ```
 
-`HERDR_TEST_TMPDIR` is optional (defaults to the OS temporary directory); its
+`OFA_TEST_TMPDIR` is optional (defaults to the OS temporary directory); its
 parent must exist and be short enough for Unix socket paths. The test creates
 a private unique subdirectory using only `std`, with RAII cleanup. It launches
 the selected binary's foreground `server` command with a cleared environment,

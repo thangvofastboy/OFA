@@ -13,7 +13,7 @@ fail() { printf '%s\n' "$*" >&2; exit 1; }
 have() { command -v "$1" >/dev/null 2>&1; }
 
 root=$(git rev-parse --show-toplevel)
-tools=${HERDR_CI_TOOLS:-${XDG_DATA_HOME:-$HOME/.local/share}/ofa/ci-tools}
+tools=${OFA_CI_TOOLS:-${XDG_DATA_HOME:-$HOME/.local/share}/ofa/ci-tools}
 git_cliff_version=2.12.0 # Matches the release workflow's changelog job.
 # Tools pinned into $tools count as installed even before the developer adds
 # the directory to PATH, so reruns never download them again.
@@ -97,6 +97,6 @@ have docker || printf 'note: docker not found; `just lint-linux` needs it\n' >&2
 if [[ $(uname -s) == Linux && ":$user_path:" != *":$tools/bin:"* ]]; then
     printf 'Add the pinned tools to PATH:\n  export PATH=%q:"$PATH"\n' "$tools/bin"
 fi
-printf 'To build real .deb/.rpm/Arch packages in `just release-check`:\n  export HERDR_TEST_NFPM=%q\n' "$nfpm"
+printf 'To build real .deb/.rpm/Arch packages in `just release-check`:\n  export OFA_TEST_NFPM=%q\n' "$nfpm"
 ((${#missing[@]} == 0)) || fail "Still missing: ${missing[*]}"
 echo 'CI tools ready.'

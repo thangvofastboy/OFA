@@ -253,6 +253,7 @@ pub(crate) enum Edit {
     TabBarPosition(TabBarPosition),
     HideSingleTabBar(bool),
     PaneHistory(bool),
+    KittyGraphics(bool),
     /// Adds `token` (config spelling, such as `$summary`) as its own row of
     /// `[ui.sidebar.<scope>].rows`, or removes every occurrence of it there.
     SidebarToken {
@@ -275,6 +276,9 @@ pub(crate) struct Settings {
     pub copy_on_select: bool,
     pub hide_tab_bar_when_single_tab: bool,
     pub indicators: IndicatorStyle,
+    /// Herdr's `terminal.kitty_graphics`: whether pane images reach the outer
+    /// terminal through the Kitty graphics protocol. Herdr defaults this on.
+    pub kitty_graphics: bool,
     /// Lines one wheel notch scrolls, Herdr's `ui.mouse_scroll_lines`.
     pub mouse_scroll_lines: NonZeroU16,
     pub name_prompts: NamePrompts,
@@ -306,6 +310,8 @@ struct Parsed {
     ui: Ui,
     #[serde(deserialize_with = "crate::lenient::or_default")]
     experimental: Experimental,
+    #[serde(deserialize_with = "crate::lenient::or_default")]
+    terminal: Terminal,
 }
 
 #[derive(Default, Deserialize)]
@@ -313,6 +319,13 @@ struct Parsed {
 struct Experimental {
     #[serde(deserialize_with = "crate::lenient::or_default")]
     pane_history: bool,
+}
+
+#[derive(Default, Deserialize)]
+#[serde(default)]
+struct Terminal {
+    #[serde(deserialize_with = "crate::lenient::or_default")]
+    kitty_graphics: Option<bool>,
 }
 
 #[derive(Default, Deserialize)]
@@ -474,6 +487,7 @@ impl Settings {
             copy_on_select: parsed.ui.copy_on_select.unwrap_or(true),
             hide_tab_bar_when_single_tab: parsed.ui.hide_tab_bar_when_single_tab,
             indicators: parsed.ui.status_indicators,
+            kitty_graphics: parsed.terminal.kitty_graphics.unwrap_or(true),
             mouse_scroll_lines: parsed
                 .ui
                 .mouse_scroll_lines
@@ -555,6 +569,11 @@ impl Settings {
                 Edit::PaneHistory(enabled) => set(
                     &mut document,
                     &["experimental", "pane_history"],
+                    enabled.into(),
+                )?,
+                Edit::KittyGraphics(enabled) => set(
+                    &mut document,
+                    &["terminal", "kitty_graphics"],
                     enabled.into(),
                 )?,
                 Edit::Toasts(delivery) => {

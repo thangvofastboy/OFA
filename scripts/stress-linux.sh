@@ -22,7 +22,7 @@ command -v rsync >/dev/null || fail 'rsync is required'
 root=$(git rev-parse --show-toplevel)
 # Cache outside the repository: the container writes here as root, and the
 # worktree must stay exactly as the developer left it.
-cache=${HERDR_STRESS_CACHE:-${TMPDIR:-/tmp}/herdr-stress}
+cache=${OFA_STRESS_CACHE:-${TMPDIR:-/tmp}/herdr-stress}
 mkdir -p "$cache/tree"
 rsync -a --delete --exclude target --exclude .git "$root/" "$cache/tree/"
 

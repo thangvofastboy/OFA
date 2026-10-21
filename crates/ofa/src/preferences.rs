@@ -126,6 +126,8 @@ pub struct Chrome {
     pub review_files_width: Option<f32>,
     /// The device IDs in the order the user dragged them into.
     pub device_order: Vec<String>,
+    /// The groups the user made in the spaces and agents lists.
+    pub sidebar_groups: crate::sidebar_groups::Groups,
 }
 
 pub struct Preferences {
@@ -309,7 +311,29 @@ fn read_chrome(path: &Path) -> crate::Result<Chrome> {
         notes_width: panel_width("notes_width_px"),
         review_files_width: panel_width("review_files_width_px"),
         device_order: device_order(object.get("device_order")),
+        sidebar_groups: sidebar_groups(object.get("sidebar_groups")),
     })
+}
+
+/// The stored groups. A damaged value is forgotten rather than failing the
+/// whole file, and each list is bounded like the catalogs.
+fn sidebar_groups(value: Option<&serde_json::Value>) -> crate::sidebar_groups::Groups {
+    use crate::sidebar_groups::{Groups, MAX_GROUPS, MAX_MEMBERS};
+    let Some(groups) = value.and_then(|value| serde_json::from_value::<Groups>(value.clone()).ok())
+    else {
+        return Groups::default();
+    };
+    let bounded = |mut list: Vec<crate::sidebar_groups::Group>| {
+        list.truncate(MAX_GROUPS);
+        for group in &mut list {
+            group.members.truncate(MAX_MEMBERS);
+        }
+        list
+    };
+    Groups {
+        spaces: bounded(groups.spaces),
+        agents: bounded(groups.agents),
+    }
 }
 
 /// The stored device order. Anything but a list of IDs is forgotten rather
@@ -368,6 +392,7 @@ fn write_chrome(path: &Path, chrome: Chrome) -> crate::Result<()> {
                     .review_files_width
                     .filter(|width| width.is_finite() && *width > 0.0),
                 "device_order": chrome.device_order,
+                "sidebar_groups": chrome.sidebar_groups,
             }),
         )?;
         file.write_all(b"\n")?;

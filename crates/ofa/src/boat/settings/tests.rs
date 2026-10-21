@@ -47,7 +47,7 @@ fn environment_url_overrides_file_and_bad_options_are_rejected() {
         ..BoatConfig::default()
     };
     let settings = Settings::resolve(&config, |name| {
-        (name == "HERDR_BOAT_API_URL").then(|| "https://env.example/api".into())
+        (name == "OFA_BOAT_API_URL").then(|| "https://env.example/api".into())
     })
     .unwrap()
     .unwrap();

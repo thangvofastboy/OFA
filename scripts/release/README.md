@@ -40,7 +40,7 @@ pointer files, not the entire ordinary `.git` directory. When a loose ref is
 missing, its nearest existing refs directory is watched for creation. Source
 archives do not automatically detect later Git initialization.
 
-`HERDR_BUILD_PR_NUMBER=123 cargo build ...` overrides PR lookup; an explicitly
+`OFA_BUILD_PR_NUMBER=123 cargo build ...` overrides PR lookup; an explicitly
 empty value disables it. Values must be empty or positive ASCII decimal digits.
 Otherwise attached linked branches get a best-effort
 `gh pr list --head BRANCH --state open --limit 1 --json number --jq '.[0].number'`
@@ -153,8 +153,8 @@ The workflow separately packages `ofa-VERSION-TARGET-update.tar.gz` with
 `scripts/update-manifest.py package-linux`. This bounded USTAR contains exactly
 one regular executable named `ofa-VERSION-TARGET`, mode 0755; it does not
 replace or alter the manual archive's desktop/icon/license tree. Both native
-Linux builds and both macOS builds embed `HERDR_UPDATE_PUBLIC_KEY` and the
-validated `HERDR_RELEASE_VERSION` before packaging.
+Linux builds and both macOS builds embed `OFA_UPDATE_PUBLIC_KEY` and the
+validated `OFA_RELEASE_VERSION` before packaging.
 
 The experimental Windows targets are `x86_64-pc-windows-msvc` and
 `aarch64-pc-windows-msvc`, built natively on `windows-2025` and
@@ -170,8 +170,8 @@ or update-manifest entry: Windows installs update by manual download.
 
 ## Updater Signing
 
-Configure `HERDR_UPDATE_PUBLIC_KEY` as a repository Actions variable (64 lowercase
-hex characters). Store the Ed25519 PEM `HERDR_UPDATE_SIGNING_KEY` only in the
+Configure `OFA_UPDATE_PUBLIC_KEY` as a repository Actions variable (64 lowercase
+hex characters). Store the Ed25519 PEM `OFA_UPDATE_SIGNING_KEY` only in the
 protected `release` environment, not in repository secrets. Only the manifest
 signing step of `sign` receives it; builds, tests, metadata, OIDC and publication
 never do. The public key is validated before builds and matched against the
@@ -305,15 +305,15 @@ signing prerequisites above. Install both targets explicitly first:
 ```sh
 rustup target add aarch64-apple-darwin x86_64-apple-darwin
 # Public key only, obtained from the reviewed repository Actions variable:
-export HERDR_UPDATE_PUBLIC_KEY=YOUR_64_LOWERCASE_HEX_PUBLIC_KEY
+export OFA_UPDATE_PUBLIC_KEY=YOUR_64_LOWERCASE_HEX_PUBLIC_KEY
 just dmg 20260920.1
 ```
 
 Any valid `YYYYMMDD.COUNTER` version works locally; only the release workflow
 derives and publishes versions. Builds use `--locked`, `--target-dir target`, and
-`MACOSX_DEPLOYMENT_TARGET=14.2` and `HERDR_RELEASE_VERSION=VERSION` on both targets.
-The caller must supply a valid `HERDR_UPDATE_PUBLIC_KEY` before building. All six
-Apple signing variables listed above and `HERDR_UPDATE_SIGNING_KEY` are removed
+`MACOSX_DEPLOYMENT_TARGET=14.2` and `OFA_RELEASE_VERSION=VERSION` on both targets.
+The caller must supply a valid `OFA_UPDATE_PUBLIC_KEY` before building. All six
+Apple signing variables listed above and `OFA_UPDATE_SIGNING_KEY` are removed
 from Cargo's environment, including metadata queries. No local `.envrc` is sourced
 until both builds and unsigned assembly succeed.
 Host build dependencies use `CARGO_PROFILE_RELEASE_BUILD_OVERRIDE_STRIP=none`:

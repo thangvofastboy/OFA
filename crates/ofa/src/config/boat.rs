@@ -28,7 +28,7 @@ pub struct BoatConfig {
 #[cfg(feature = "boat")]
 impl BoatConfig {
     /// The validated account settings, or `None` when Boat is not set up.
-    /// `HERDR_BOAT_API_URL` replaces `api_url`.
+    /// `OFA_BOAT_API_URL` replaces `api_url`.
     pub(crate) fn settings(&self) -> Result<Option<crate::boat::Settings>> {
         self.settings_with(|name| env::var_os(name))
     }

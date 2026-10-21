@@ -50,6 +50,16 @@ impl Ui {
         div().h(px(1.)).my(px(6.)).bg(rgb(self.theme.active))
     }
 
+    /// A share's color by how much of its limit is `used`: green with room
+    /// to spare, amber as it runs low, red near the limit.
+    pub fn severity_color(&self, used: f32) -> Rgba {
+        rgb(super::render::color(
+            Severity::from(used),
+            &self.theme,
+            super::render::calm(&self.theme),
+        ))
+    }
+
     pub fn heading(&self, title: impl Into<SharedString>) -> Div {
         div().font_weight(FontWeight::SEMIBOLD).child(title.into())
     }
@@ -69,7 +79,10 @@ impl Ui {
                     .flex()
                     .justify_between()
                     .gap(px(8.))
-                    .child(self.heading(trf("{} {}% left", &[&limit.kind.shown(), &limit.left()])))
+                    .child(
+                        self.heading(trf("{} {}% left", &[&limit.kind.shown(), &limit.left()]))
+                            .text_color(self.severity_color(limit.used)),
+                    )
                     .children(limit.resets_in(self.now).map(|left| {
                         div()
                             .flex_none()
@@ -151,7 +164,11 @@ impl Ui {
                             .text_color(self.muted())
                             .child(label.clone()),
                     )
-                    .child(div().flex_1().child(self.bar(*share, 0., None)))
+                    .child(div().flex_1().child(self.bar_colored(
+                        *share,
+                        crate::menu::accent(&self.theme),
+                        None,
+                    )))
                     .child(
                         div()
                             .w(px(36.))
@@ -175,12 +192,13 @@ impl Ui {
     /// A full-width bar filled to `fill` percent, colored by how much of the
     /// limit is `used`, with a tick where an even spend would have left it.
     pub fn bar(&self, fill: f32, used: f32, pace: Option<Pace>) -> Div {
+        self.bar_colored(fill, self.severity_color(used), pace)
+    }
+
+    /// [`Self::bar`] in a color the caller picks, for shares that are not
+    /// a limit's use.
+    pub fn bar_colored(&self, fill: f32, color: Rgba, pace: Option<Pace>) -> Div {
         let theme = &self.theme;
-        let color = match Severity::from(used) {
-            Severity::Normal => crate::menu::accent(theme),
-            Severity::Warning => rgb(theme.ink(theme.palette[3])),
-            Severity::Critical => rgb(theme.ink(theme.palette[1])),
-        };
         div()
             .relative()
             .h(px(6.))

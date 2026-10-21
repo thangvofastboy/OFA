@@ -69,7 +69,7 @@ fn invalid_fields_are_refused_before_anything_is_written_and_secret_is_optional(
         assert!(broken.validate(&existing).is_err(), "{broken:?}");
     }
     assert!(CoderFields::default().validate(&existing).is_ok());
-    // HERDR_CODER_OAUTH_* may supply what the file leaves out.
+    // OFA_CODER_OAUTH_* may supply what the file leaves out.
     let partial = CoderFields {
         oauth_client_id: String::new(),
         oauth_redirect_uri: String::new(),

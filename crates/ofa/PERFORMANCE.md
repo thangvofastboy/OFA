@@ -10,12 +10,12 @@ cargo build --release -p ofa --features integration-test
 target/release/ofa --performance-test
 
 # Reference algorithm: per-cell shaping and per-cell backgrounds, same harness.
-HERDR_PERF_UNCACHED=1 target/release/ofa --performance-test
+OFA_PERF_UNCACHED=1 target/release/ofa --performance-test
 
 # Debug timings, representative of an unoptimized development build.
 cargo build -p ofa --features integration-test
 target/debug/ofa --performance-test
-HERDR_PERF_UNCACHED=1 HERDR_PERF_P95_MS=5000 target/debug/ofa --performance-test
+OFA_PERF_UNCACHED=1 OFA_PERF_P95_MS=5000 target/debug/ofa --performance-test
 
 # Explicit native regression test with subprocess timeout and exit-status checks.
 cargo test -p ofa --features integration-test --test performance_gui -- --ignored --nocapture
@@ -31,11 +31,11 @@ exclusive with the other fixture modes and all connection options. No benchmark
 library or external desktop automation service is needed. The native test is
 ignored by default; do not enable it on headless CI.
 
-`HERDR_PERF_P95_MS` sets the maximum warm hover/scroll p95 in milliseconds. Defaults
+`OFA_PERF_P95_MS` sets the maximum warm hover/scroll p95 in milliseconds. Defaults
 are intentionally loose: 250 ms in release and 1000 ms in debug. Set a calibrated
-budget on a dedicated runner, e.g. `HERDR_PERF_P95_MS=30` for this machine's release
-build. `HERDR_PERF_P95_MS=inf` disables only the wall-clock gate, not the deterministic
-checks. `HERDR_PERF_UNCACHED` is enabled by presence, including a value of `0`; leave
+budget on a dedicated runner, e.g. `OFA_PERF_P95_MS=30` for this machine's release
+build. `OFA_PERF_P95_MS=inf` disables only the wall-clock gate, not the deterministic
+checks. `OFA_PERF_UNCACHED` is enabled by presence, including a value of `0`; leave
 it unset for regression checks. It deliberately bypasses optimized count budgets
 and native cache comparisons to permit measuring the old algorithm.
 
@@ -126,7 +126,7 @@ substantially better but still slow; this change does not make an unoptimized
 whole-window paint a 60 Hz workload. Another optimized release run measured hover
 p95 12.176 ms and scroll p95 14.259 ms; another had scroll max 20.529 ms. Treat
 elapsed times as machine/load-specific, not universal guarantees. The final run
-also passed an explicitly tightened `HERDR_PERF_P95_MS=30` gate.
+also passed an explicitly tightened `OFA_PERF_P95_MS=30` gate.
 
 | Terminal Work Per Warm Paint | Reference | Optimized |
 | --- | ---: | ---: |

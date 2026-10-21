@@ -1,11 +1,11 @@
 //! The Boat API key, kept in the macOS Keychain, Linux Secret Service, or with
-//! an explicit opt-in a private file. `HERDR_BOAT_API_KEY` takes precedence.
+//! an explicit opt-in a private file. `OFA_BOAT_API_KEY` takes precedence.
 
 use super::{Error, Result, Settings};
 use crate::github::{Entry, Store, read_entry, save_entry};
 use secrecy::{ExposeSecret, SecretString};
 
-pub(crate) const VARIABLE: &str = "HERDR_BOAT_API_KEY";
+pub(crate) const VARIABLE: &str = "OFA_BOAT_API_KEY";
 const KEY_LIMIT: usize = 512;
 
 fn valid(key: &str) -> bool {

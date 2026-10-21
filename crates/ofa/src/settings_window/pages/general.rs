@@ -18,6 +18,10 @@ impl SettingsWindow {
             .shared
             .as_ref()
             .is_none_or(|shared| shared.copy_on_select);
+        let kitty = self
+            .shared
+            .as_ref()
+            .is_none_or(|shared| shared.kitty_graphics);
         let base = self.shared.as_ref().map_or_else(
             || {
                 let default = ClipboardToast::default();
@@ -53,7 +57,7 @@ impl SettingsWindow {
         div()
             .flex()
             .flex_col()
-            .child(ui::section(theme, tr("Language"), None))
+            .child(ui::section(theme, trk("Language"), None))
             .child(
                 ui::row(theme, "general-language", "Language / Ngôn ngữ")
                     .description(tr("The language of menus, settings, and dialogs."))
@@ -68,7 +72,7 @@ impl SettingsWindow {
                         }),
                     )),
             )
-            .child(ui::section(theme, tr("Interface"), None))
+            .child(ui::section(theme, trk("Interface"), None))
             .child(
                 ui::row(theme, "general-ports", tr("Show listening ports"))
                     .description(tr("Port chips on workspaces with a dev server."))
@@ -101,9 +105,28 @@ impl SettingsWindow {
                         cx,
                     )),
             )
-            .child(ui::section(theme, tr("Features"), None))
+            .child(
+                self.gate_shared(
+                    ui::row(theme, "general-kitty-graphics", tr("Show images in terminal"))
+                        .tag(ui::Source::Shared)
+                        .description(tr(
+                            "Pane images through the Kitty graphics protocol. Applies after Herdr restarts or reattaches.",
+                        )),
+                )
+                .control(
+                    ui::toggle(theme, "general-kitty-graphics-toggle", kitty, ready).when(
+                        ready,
+                        |toggle| {
+                            toggle.on_click(cx.listener(move |this, _, _, cx| {
+                                this.save_shared(Edit::KittyGraphics(!kitty), cx)
+                            }))
+                        },
+                    ),
+                ),
+            )
+            .child(ui::section(theme, trk("Features"), None))
             .children(self.feature_rows(cx))
-            .child(ui::section(theme, tr("Clipboard"), None))
+            .child(ui::section(theme, trk("Clipboard"), None))
             .child(
                 self.gate_shared(
                     ui::row(theme, "general-copy-on-select", tr("Copy on select"))
@@ -149,7 +172,7 @@ impl SettingsWindow {
                     cx,
                 )),
             )
-            .child(ui::section(theme, tr("Worktrees"), None))
+            .child(ui::section(theme, trk("Worktrees"), None))
             .child(
                 ui::row(
                     theme,
@@ -167,7 +190,7 @@ impl SettingsWindow {
                     cx,
                 )),
             )
-            .child(ui::section(theme, tr("Browser skill"), None))
+            .child(ui::section(theme, trk("Browser skill"), None))
             .child(
                 ui::row(
                     theme,
@@ -184,7 +207,7 @@ impl SettingsWindow {
                         .on_click(cx.listener(move |this, _, _, cx| this.save_skill(choice, cx))),
                 ),
             )
-            .child(ui::section(theme, tr("Updates"), None))
+            .child(ui::section(theme, trk("Updates"), None))
             .child(
                 ui::row(theme, "general-update-beta", tr("Install beta releases"))
                     .description(tr(

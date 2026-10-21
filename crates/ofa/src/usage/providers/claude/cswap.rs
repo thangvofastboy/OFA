@@ -181,6 +181,7 @@ fn window(limit: &Window, ui: &Ui) -> Div {
                 .flex_none()
                 .flex()
                 .justify_end()
+                .text_color(ui.severity_color(limit.used))
                 .child(trf("{}% left", &[&limit.left()])),
         )
 }

@@ -164,6 +164,8 @@ pub(crate) struct HerdrWindow {
     /// The device IDs in the order the user dragged them into; see
     /// `endpoint::order`.
     pub(crate) device_order: Vec<String>,
+    /// The groups the user made in the spaces and agents lists.
+    pub(crate) sidebar_groups: crate::sidebar_groups::Groups,
     /// Each saved device's terminal theme, read off the UI thread.
     pub(crate) device_themes: device_themes::DeviceThemes,
     /// The Devices overview's activity history and open tabs.
@@ -462,6 +464,10 @@ impl HerdrWindow {
         if self.device_order.is_empty() {
             self.device_order = chrome.device_order;
             self.arrange_devices();
+        }
+        // Groups made before the stored ones loaded are kept as they are.
+        if self.sidebar_groups == Default::default() {
+            self.sidebar_groups = chrome.sidebar_groups;
         }
         if !self.agent_sort_modified
             && let Some(sort) = chrome.agent_sort

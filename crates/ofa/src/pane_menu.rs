@@ -112,12 +112,20 @@ enum Action {
     Clear,
     /// Puts the pane's id on the clipboard, for the `herdr` CLI's pane commands.
     CopyId,
+    /// Names the sidebar group this agent joins, in a dialog.
+    MoveToGroup,
+    /// Takes this agent out of its sidebar group.
+    RemoveFromGroup,
+    /// Deletes the sidebar group this agent is in; its members stay.
+    DeleteGroup,
     Close,
 }
 
 impl Action {
     fn request(self, target: &Target) -> Option<(Method, Value)> {
         Some(match self {
+            // Groups live in this app, so they never reach the daemon.
+            Self::MoveToGroup | Self::RemoveFromGroup | Self::DeleteGroup => return None,
             Self::SplitRight | Self::SplitDown => (
                 Method::PaneSplit,
                 json!({
@@ -160,6 +168,9 @@ impl Action {
     fn label(self, target: &Target) -> &'static str {
         match self {
             Self::Rename => tr("Rename"),
+            Self::MoveToGroup => tr("Move to group..."),
+            Self::RemoveFromGroup => tr("Remove from group"),
+            Self::DeleteGroup => tr("Delete group"),
             Self::SplitRight => tr("Split Right"),
             Self::SplitDown => tr("Split Down"),
             Self::Swap => tr("Swap with Focused Pane"),
@@ -184,6 +195,9 @@ impl Action {
     fn icon(self) -> &'static str {
         match self {
             Self::Rename => "icons/pencil.svg",
+            Self::MoveToGroup => "icons/sessions.svg",
+            Self::RemoveFromGroup => "icons/x.svg",
+            Self::DeleteGroup => "icons/trash.svg",
             Self::SplitRight | Self::SplitDown => "icons/split.svg",
             Self::Swap => "icons/refresh.svg",
             Self::Zoom => "icons/zoom.svg",
@@ -202,6 +216,7 @@ impl Action {
     fn accent(self) -> usize {
         match self {
             Self::Rename | Self::EditScrollback => 3,
+            Self::MoveToGroup | Self::RemoveFromGroup | Self::DeleteGroup => 5,
             Self::SplitRight | Self::SplitDown | Self::Zoom => 4,
             Self::Swap | Self::CopyId => 6,
             Self::MoveToNewTab | Self::MoveToNewWorkspace | Self::MoveTo => 5,
@@ -211,7 +226,7 @@ impl Action {
     }
 }
 
-const ACTIONS: [Action; 14] = [
+const ACTIONS: [Action; 17] = [
     Action::Rename,
     Action::SplitRight,
     Action::SplitDown,
@@ -225,6 +240,9 @@ const ACTIONS: [Action; 14] = [
     Action::Processes,
     Action::Clear,
     Action::CopyId,
+    Action::MoveToGroup,
+    Action::RemoveFromGroup,
+    Action::DeleteGroup,
     Action::Close,
 ];
 
@@ -467,6 +485,21 @@ impl HerdrWindow {
                 }
                 self.menu.page = Some(Page::RenamePane);
                 cx.notify();
+            }
+            Action::MoveToGroup => {
+                if let Some(group) = self.agent_group(&target.pane) {
+                    self.open_group_dialog(group, window, cx);
+                }
+            }
+            Action::RemoveFromGroup => {
+                if let Some(group) = self.agent_group(&target.pane) {
+                    self.remove_from_sidebar_group(group, window, cx);
+                }
+            }
+            Action::DeleteGroup => {
+                if let Some(group) = self.agent_group(&target.pane) {
+                    self.delete_sidebar_group_of(group, window, cx);
+                }
             }
             Action::Close => {
                 // Keep the original endpoint fence, rather than reopening the menu.

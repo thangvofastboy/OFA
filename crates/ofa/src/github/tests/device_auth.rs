@@ -9,7 +9,7 @@ fn setup_fixture_describes_public_config_and_environment_override() {
     let auth = Auth::fixture(false);
     assert_eq!(auth.message.as_deref(), Some(SETUP_MESSAGE));
     assert!(SETUP_MESSAGE.contains("[github] oauth_client_id"));
-    assert!(SETUP_MESSAGE.contains("HERDR_GITHUB_OAUTH_CLIENT_ID"));
+    assert!(SETUP_MESSAGE.contains("OFA_GITHUB_OAUTH_CLIENT_ID"));
     assert!(SETUP_MESSAGE.contains("GitHub App or OAuth App public client ID"));
 }
 #[test]

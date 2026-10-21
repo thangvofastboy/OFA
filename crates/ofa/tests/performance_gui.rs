@@ -11,7 +11,7 @@ use std::{
 fn dense_terminal_sidebar_performance() -> Result<()> {
     let mut child = Command::new(env!("CARGO_BIN_EXE_ofa"))
         .arg("--performance-test")
-        .env_remove("HERDR_PERF_UNCACHED")
+        .env_remove("OFA_PERF_UNCACHED")
         .stdout(Stdio::inherit())
         .stderr(Stdio::inherit())
         .spawn()

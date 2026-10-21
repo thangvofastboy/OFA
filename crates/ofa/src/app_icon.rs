@@ -1,6 +1,6 @@
 //! Embedded development icon; app bundles use their native Info.plist icon.
 //! The same artwork identifies the build in the About box on every platform.
-pub(super) const PNG: &[u8] = if env!("HERDR_BUILD_WORKTREE").as_bytes()[0] == b'1' {
+pub(super) const PNG: &[u8] = if env!("OFA_BUILD_WORKTREE").as_bytes()[0] == b'1' {
     include_bytes!("../../../assets/icons/herdr-worktree-1024.png")
 } else {
     include_bytes!("../../../assets/icons/herdr-ui-icon-clean.png")
@@ -9,7 +9,7 @@ pub(super) const PNG: &[u8] = if env!("HERDR_BUILD_WORKTREE").as_bytes()[0] == b
 // AppKit selects a directly rendered representation for the Dock's size and
 // backing scale, rather than downsampling the About box's single large PNG.
 #[cfg(target_os = "macos")]
-const ICNS: &[u8] = if env!("HERDR_BUILD_WORKTREE").as_bytes()[0] == b'1' {
+const ICNS: &[u8] = if env!("OFA_BUILD_WORKTREE").as_bytes()[0] == b'1' {
     include_bytes!("../../../assets/icons/Herdr-worktree.icns")
 } else {
     include_bytes!("../../../assets/icons/Herdr.icns")
@@ -81,7 +81,7 @@ mod tests {
         assert_ne!(stable, worktree);
         assert_eq!(
             super::ICNS,
-            if env!("HERDR_BUILD_WORKTREE") == "1" {
+            if env!("OFA_BUILD_WORKTREE") == "1" {
                 worktree
             } else {
                 stable
@@ -125,7 +125,7 @@ mod tests {
         }
         assert_eq!(
             PNG,
-            if env!("HERDR_BUILD_WORKTREE") == "1" {
+            if env!("OFA_BUILD_WORKTREE") == "1" {
                 worktree
             } else {
                 stable

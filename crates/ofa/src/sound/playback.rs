@@ -19,7 +19,7 @@ const MAX_FILE_BYTES: u64 = 16 * 1024 * 1024;
 type SoundDecoder = Decoder<Cursor<Cow<'static, [u8]>>>;
 
 pub(super) fn muted() -> bool {
-    std::env::var_os("HERDR_DISABLE_SOUND").is_some() || std::env::var_os("NEXTEST").is_some()
+    std::env::var_os("OFA_DISABLE_SOUND").is_some() || std::env::var_os("NEXTEST").is_some()
 }
 
 /// Rodio implementation of `Service::start`'s worker-only, serial backend contract.

@@ -544,6 +544,20 @@ impl HerdrWindow {
                 (WorkspaceMenuAction::Collapse, trk("Collapse group"))
             });
         }
+        if let Some(group) = self.space_group(&target.id) {
+            items.push((WorkspaceMenuAction::MoveToGroup, trk("Move to group...")));
+            if self
+                .sidebar_groups
+                .group_of(group.kind, &group.member)
+                .is_some()
+            {
+                items.push((
+                    WorkspaceMenuAction::RemoveFromGroup,
+                    trk("Remove from group"),
+                ));
+                items.push((WorkspaceMenuAction::DeleteGroup, trk("Delete group")));
+            }
+        }
         if target.can_delete() {
             items.push((
                 Dialog(WorkspaceAction::DeleteWorktree),
@@ -730,6 +744,36 @@ impl HerdrWindow {
             WorkspaceMenuAction::Dialog(action) => self.open_workspace_dialog(action, window, cx),
             WorkspaceMenuAction::Collapse | WorkspaceMenuAction::Expand => {
                 self.toggle_selected_group(cx)
+            }
+            WorkspaceMenuAction::MoveToGroup => {
+                if let Some(group) = self
+                    .menu
+                    .target
+                    .as_ref()
+                    .and_then(|target| self.space_group(&target.id))
+                {
+                    self.open_group_dialog(group, window, cx);
+                }
+            }
+            WorkspaceMenuAction::RemoveFromGroup => {
+                if let Some(group) = self
+                    .menu
+                    .target
+                    .as_ref()
+                    .and_then(|target| self.space_group(&target.id))
+                {
+                    self.remove_from_sidebar_group(group, window, cx);
+                }
+            }
+            WorkspaceMenuAction::DeleteGroup => {
+                if let Some(group) = self
+                    .menu
+                    .target
+                    .as_ref()
+                    .and_then(|target| self.space_group(&target.id))
+                {
+                    self.delete_sidebar_group_of(group, window, cx);
+                }
             }
             WorkspaceMenuAction::PullRequest => self.open_workspace_pr(cx),
             WorkspaceMenuAction::Teleport => self.open_teleport(window, cx),

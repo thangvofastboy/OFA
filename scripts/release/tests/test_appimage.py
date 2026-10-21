@@ -68,7 +68,7 @@ class AppImageTests(unittest.TestCase):
         os.environ["SOURCE_DATE_EPOCH"] = "1"
         self.addCleanup(os.environ.pop, "SOURCE_DATE_EPOCH", None)
         output = self.package()
-        self.assertEqual(output.name, f"Herdr-{VERSION}-{TARGET}.AppImage")
+        self.assertEqual(output.name, f"OFA-{VERSION}-{TARGET}.AppImage")
         self.assertTrue(output.stat().st_mode & stat.S_IXUSR)
         seen = json.loads(self.log.read_text())
         self.assertEqual(seen["arch"], "x86_64")

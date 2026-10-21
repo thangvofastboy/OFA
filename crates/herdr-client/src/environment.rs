@@ -38,7 +38,7 @@ mod tests {
     #[test]
     fn ssh_children_get_the_application_environment() {
         fn apply(command: &mut Command) {
-            command.env("HERDR_TEST_LOGIN_ENVIRONMENT", "1");
+            command.env("OFA_TEST_LOGIN_ENVIRONMENT", "1");
         }
         assert!(set_command_environment(apply));
         assert!(!set_command_environment(|_| {}));
@@ -47,7 +47,7 @@ mod tests {
         assert!(
             command
                 .get_envs()
-                .any(|(key, value)| key == "HERDR_TEST_LOGIN_ENVIRONMENT"
+                .any(|(key, value)| key == "OFA_TEST_LOGIN_ENVIRONMENT"
                     && value == Some(OsStr::new("1")))
         );
     }

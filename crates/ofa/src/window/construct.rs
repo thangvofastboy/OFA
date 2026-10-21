@@ -201,6 +201,7 @@ impl HerdrWindow {
             device_drag: None,
             device_filter: None,
             device_order: Vec::new(),
+            sidebar_groups: Default::default(),
             device_themes: Default::default(),
             devices_overview: Default::default(),
             dispatch_job: None,

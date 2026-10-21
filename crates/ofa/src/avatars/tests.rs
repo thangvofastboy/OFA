@@ -77,9 +77,9 @@ fn profile_avatar_urls_never_accept_credentials_or_other_hosts() {
 }
 
 #[test]
-#[ignore = "requires HERDR_AVATAR_TEST_REPO and network access to GitHub avatars"]
+#[ignore = "requires OFA_AVATAR_TEST_REPO and network access to GitHub avatars"]
 fn loads_local_repository_owner_avatar() {
-    let cwd = std::env::var("HERDR_AVATAR_TEST_REPO").expect("set a local GitHub repository path");
+    let cwd = std::env::var("OFA_AVATAR_TEST_REPO").expect("set a local GitHub repository path");
     let owner = repo_owner(&cwd).expect("repository has a GitHub origin");
     let mut avatars = Avatars::new();
     avatars.request(&cwd);

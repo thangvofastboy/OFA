@@ -10,11 +10,11 @@ use super::ScriptKind;
 use serde_json::{Value, json};
 
 /// The variable the typed line runs. Internal plumbing, not a stable API.
-pub(crate) const SCRIPT_ENV: &str = "HERDR_WORKTREE_SCRIPT";
+pub(crate) const SCRIPT_ENV: &str = "OFA_WORKTREE_SCRIPT";
 /// The repository's main checkout, as Conductor's `CONDUCTOR_ROOT_PATH`.
-pub(crate) const ROOT_ENV: &str = "HERDR_ROOT_PATH";
+pub(crate) const ROOT_ENV: &str = "OFA_ROOT_PATH";
 /// The checkout the script runs in, also its working directory.
-pub(crate) const WORKTREE_ENV: &str = "HERDR_WORKTREE_PATH";
+pub(crate) const WORKTREE_ENV: &str = "OFA_WORKTREE_PATH";
 
 /// The line typed into the new tab's shell.
 ///
@@ -26,12 +26,12 @@ pub(crate) const WORKTREE_ENV: &str = "HERDR_WORKTREE_PATH";
 /// the checkout in place.
 pub(crate) fn command_line(kind: ScriptKind, force: bool) -> &'static str {
     match (kind, force) {
-        (ScriptKind::Setup | ScriptKind::Run, _) => r#"sh -ec 'eval "$HERDR_WORKTREE_SCRIPT"'"#,
+        (ScriptKind::Setup | ScriptKind::Run, _) => r#"sh -ec 'eval "$OFA_WORKTREE_SCRIPT"'"#,
         (ScriptKind::Archive, false) => {
-            r#"sh -ec 'eval "$HERDR_WORKTREE_SCRIPT"; exec "${HERDR_BIN_PATH:-herdr}" worktree remove --workspace "$HERDR_WORKSPACE_ID"'"#
+            r#"sh -ec 'eval "$OFA_WORKTREE_SCRIPT"; exec "${HERDR_BIN_PATH:-herdr}" worktree remove --workspace "$HERDR_WORKSPACE_ID"'"#
         }
         (ScriptKind::Archive, true) => {
-            r#"sh -ec 'eval "$HERDR_WORKTREE_SCRIPT"; exec "${HERDR_BIN_PATH:-herdr}" worktree remove --workspace "$HERDR_WORKSPACE_ID" --force'"#
+            r#"sh -ec 'eval "$OFA_WORKTREE_SCRIPT"; exec "${HERDR_BIN_PATH:-herdr}" worktree remove --workspace "$HERDR_WORKSPACE_ID" --force'"#
         }
     }
 }

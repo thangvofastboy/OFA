@@ -157,7 +157,7 @@ fn mac_replaces_entire_bundle_and_preserves_recovery() -> anyhow::Result<()> {
 #[test]
 fn real_executable_archive_installs_relaunches_and_rolls_back() -> anyhow::Result<()> {
     use sha2::{Digest, Sha256};
-    const ISOLATED: &str = "HERDR_TEST_UPDATER_REPLACEMENT_CHILD";
+    const ISOLATED: &str = "OFA_TEST_UPDATER_REPLACEMENT_CHILD";
     if env::var_os(ISOLATED).is_none() {
         // Extraction opens the executable for writing. A concurrent test's fork
         // can inherit that descriptor until exec and make our relaunch fail with

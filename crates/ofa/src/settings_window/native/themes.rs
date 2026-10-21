@@ -238,7 +238,7 @@ pub(super) async fn verify_themes(
     if let Some(path) = capture {
         ensure!(
             path.is_absolute(),
-            "HERDR_TEST_SETTINGS_CAPTURE must be an absolute destination"
+            "OFA_TEST_SETTINGS_CAPTURE must be an absolute destination"
         );
         let deadline = Instant::now() + Duration::from_secs(3);
         let image = loop {

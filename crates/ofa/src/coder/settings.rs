@@ -20,7 +20,7 @@ pub(crate) struct Settings {
     /// Deployment root without a trailing slash, e.g. `https://coder.example.com`.
     pub(crate) base: String,
     pub(crate) client_id: String,
-    /// From `HERDR_CODER_OAUTH_CLIENT_SECRET` or `[coder] oauth_client_secret`;
+    /// From `OFA_CODER_OAUTH_CLIENT_SECRET` or `[coder] oauth_client_secret`;
     /// `None` means the one saved from Settings, read only when needed because
     /// the credential store blocks. See [`Settings::client_secret`].
     pub(crate) client_secret: Option<SecretString>,
@@ -55,20 +55,20 @@ impl Settings {
                 None => Ok(value.clone()),
             }
         };
-        let Some(url) = text("HERDR_CODER_URL", &config.url)? else {
+        let Some(url) = text("OFA_CODER_URL", &config.url)? else {
             return Ok(None);
         };
         let base = deployment(&url)?;
-        let client_id = text("HERDR_CODER_OAUTH_CLIENT_ID", &config.oauth_client_id)?
+        let client_id = text("OFA_CODER_OAUTH_CLIENT_ID", &config.oauth_client_id)?
             .ok_or(Error::Missing("oauth_client_id"))?;
         check_client_id(&client_id)?;
-        let client_secret = match var("HERDR_CODER_OAUTH_CLIENT_SECRET") {
+        let client_secret = match var("OFA_CODER_OAUTH_CLIENT_SECRET") {
             Some(value) => Some({
                 // Own and wipe the copy, even when it is not valid UTF-8.
                 let bytes = zeroize::Zeroizing::new(value.into_encoded_bytes());
                 std::str::from_utf8(&bytes)
                     .map(SecretString::from)
-                    .map_err(|_| Error::Encoding("HERDR_CODER_OAUTH_CLIENT_SECRET"))?
+                    .map_err(|_| Error::Encoding("OFA_CODER_OAUTH_CLIENT_SECRET"))?
             }),
             None => config.oauth_client_secret.clone(),
         };
@@ -76,7 +76,7 @@ impl Settings {
             check_secret(secret)?;
         }
         let redirect = redirect(
-            &text("HERDR_CODER_OAUTH_REDIRECT_URI", &config.oauth_redirect_uri)?
+            &text("OFA_CODER_OAUTH_REDIRECT_URI", &config.oauth_redirect_uri)?
                 .ok_or(Error::Missing("oauth_redirect_uri"))?,
         )?;
         check_file_only(config)?;
@@ -96,7 +96,7 @@ impl Settings {
     }
 
     /// Each value the file sets, checked on its own. Whether the settings are
-    /// complete is judged only by `resolve`, once the `HERDR_CODER_*`
+    /// complete is judged only by `resolve`, once the `OFA_CODER_*`
     /// variables have had their chance to fill what the file leaves out.
     pub(crate) fn check(config: &CoderConfig) -> Result<()> {
         if let Some(url) = &config.url {

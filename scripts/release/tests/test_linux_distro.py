@@ -1,6 +1,6 @@
 """Run: python3 -m unittest discover -s scripts/release/tests -v
 
-Set HERDR_TEST_NFPM to a real nfpm (scripts/release/install-nfpm.sh) to also
+Set OFA_TEST_NFPM to a real nfpm (scripts/release/install-nfpm.sh) to also
 build real packages; otherwise a stand-in records the generated configuration.
 """
 import io
@@ -180,13 +180,13 @@ class LinuxDistroTests(unittest.TestCase):
         for image in images:
             self.assertRegex(image, r"^[a-z]+:[a-z0-9.]+@sha256:[0-9a-f]{64}$")
 
-    @unittest.skipUnless(os.environ.get("HERDR_TEST_NFPM"), "set HERDR_TEST_NFPM to a real nfpm")
+    @unittest.skipUnless(os.environ.get("OFA_TEST_NFPM"), "set OFA_TEST_NFPM to a real nfpm")
     def test_real_nfpm_writes_each_format(self):
         magic = {"deb": b"!<arch>\n", "rpm": b"\xed\xab\xee\xdb", "pkg.tar.zst": b"\x28\xb5\x2f\xfd"}
         for target in TARGETS:
             with self.subTest(target=target):
                 archive = self.archive(target)
-                self.package(target, archive, nfpm=os.environ["HERDR_TEST_NFPM"])
+                self.package(target, archive, nfpm=os.environ["OFA_TEST_NFPM"])
                 first = [path.read_bytes() for path in self.outputs(target, archive.parent)]
                 for extension, data in zip(EXTENSIONS, first):
                     self.assertTrue(data.startswith(magic[extension]), extension)
@@ -195,7 +195,7 @@ class LinuxDistroTests(unittest.TestCase):
                 again.mkdir()
                 copy = again / archive.name
                 copy.write_bytes(archive.read_bytes())
-                self.package(target, copy, nfpm=os.environ["HERDR_TEST_NFPM"])
+                self.package(target, copy, nfpm=os.environ["OFA_TEST_NFPM"])
                 self.assertEqual([path.read_bytes() for path in self.outputs(target, again)], first)
 
 

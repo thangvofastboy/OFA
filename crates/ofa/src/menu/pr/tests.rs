@@ -124,7 +124,10 @@ fn compact_pr_is_the_only_metadata_action(cx: &mut gpui::TestAppContext) {
         );
         assert!(panel.left() >= px(0.) && panel.right() <= px(width));
         assert!(panel.bottom() <= px(400.));
-        assert!(panel.contains(&title.origin) && title.right() <= panel.right());
+        assert!(
+            panel.contains(&title.origin) && title.right() <= panel.right(),
+            "width {width}: panel {panel:?}, title {title:?}"
+        );
         assert!(cx.debug_bounds("workspace-pr-open").is_none());
         assert!(cx.debug_bounds("workspace-pr-refresh").is_none());
     }
@@ -222,7 +225,7 @@ fn compact_pr_is_the_only_metadata_action(cx: &mut gpui::TestAppContext) {
 #[cfg(all(feature = "integration-test", target_os = "macos"))]
 #[test]
 #[allow(clippy::expect_used)]
-#[ignore = "requires explicit HERDR_TEST_PR_SOCKET/REPO_KEY/BRANCH; HERDR_TEST_PR_GITHUB=1 additionally uses existing sign-in"]
+#[ignore = "requires explicit OFA_TEST_PR_SOCKET/REPO_KEY/BRANCH; OFA_TEST_PR_GITHUB=1 additionally uses existing sign-in"]
 fn live_local_pr_lookup() {
     use herdr_client::{ClientEvent, ConnectOptions, ConnectTarget, connect_with_connector};
     use std::{
@@ -231,9 +234,9 @@ fn live_local_pr_lookup() {
         time::{Duration, Instant},
     };
 
-    let socket = env::var_os("HERDR_TEST_PR_SOCKET").expect("explicit PR socket required");
-    let repo_key = env::var("HERDR_TEST_PR_REPO_KEY").expect("explicit repository key required");
-    let branch = env::var("HERDR_TEST_PR_BRANCH").expect("explicit branch required");
+    let socket = env::var_os("OFA_TEST_PR_SOCKET").expect("explicit PR socket required");
+    let repo_key = env::var("OFA_TEST_PR_REPO_KEY").expect("explicit repository key required");
+    let branch = env::var("OFA_TEST_PR_BRANCH").expect("explicit branch required");
     let client = connect_with_connector(
         ConnectTarget::Socket(PathBuf::from(socket)),
         ConnectOptions::default(),
@@ -282,8 +285,8 @@ fn live_local_pr_lookup() {
     )
     .unwrap();
     eprintln!("Live checkout common-directory, branch, and GitHub origin validation passed.");
-    if env::var_os("HERDR_TEST_PR_GITHUB").as_deref() != Some(std::ffi::OsStr::new("1")) {
-        eprintln!("Authenticated GitHub lookup not requested (set HERDR_TEST_PR_GITHUB=1).");
+    if env::var_os("OFA_TEST_PR_GITHUB").as_deref() != Some(std::ffi::OsStr::new("1")) {
+        eprintln!("Authenticated GitHub lookup not requested (set OFA_TEST_PR_GITHUB=1).");
         return;
     }
     let mut auth = crate::github::Auth::default();

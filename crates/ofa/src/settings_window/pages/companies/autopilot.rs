@@ -8,7 +8,7 @@ use crate::{
     company::{
         AutopilotField, Company, Edit, MAX_CONCURRENT, MAX_LABELS, MAX_SNOOZE_MINUTES, MergeMethod,
     },
-    i18n::tr,
+    i18n::{tr, trk},
     settings_window::ui,
 };
 use gpui::{prelude::*, *};
@@ -21,7 +21,7 @@ impl CompaniesPage {
         div()
             .flex()
             .flex_col()
-            .child(ui::section(theme, tr("Autopilot"), None))
+            .child(ui::section(theme, trk("Autopilot"), None))
             .child(
                 div()
                     .py(px(4.))

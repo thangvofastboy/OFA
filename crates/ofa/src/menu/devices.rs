@@ -45,7 +45,7 @@ fn device_list_height(anchor_y: Pixels) -> Pixels {
 
 fn room_above(anchor_y: Pixels) -> Pixels {
     let chrome = crate::titlebar::HEIGHT
-        + crate::worktree_banner::reserved(env!("HERDR_BUILD_WORKTREE") == "1");
+        + crate::worktree_banner::reserved(env!("OFA_BUILD_WORKTREE") == "1");
     anchor_y - px(chrome + MENU_GAP + super::MENU_MARGIN + 12.)
 }
 
@@ -95,15 +95,15 @@ impl HerdrWindow {
             .filter(|provider| match provider {
                 #[cfg(feature = "boat")]
                 crate::cloud::CloudProvider::Boat => {
-                    self.config.boat.api_url.is_some() || var("HERDR_BOAT_API_URL").is_some()
+                    self.config.boat.api_url.is_some() || var("OFA_BOAT_API_URL").is_some()
                 }
                 #[cfg(feature = "coder")]
                 crate::cloud::CloudProvider::Coder => {
-                    self.config.coder.url.is_some() || var("HERDR_CODER_URL").is_some()
+                    self.config.coder.url.is_some() || var("OFA_CODER_URL").is_some()
                 }
                 #[cfg(feature = "daytona")]
                 crate::cloud::CloudProvider::Daytona => {
-                    self.config.daytona.api_url.is_some() || var("HERDR_DAYTONA_API_URL").is_some()
+                    self.config.daytona.api_url.is_some() || var("OFA_DAYTONA_API_URL").is_some()
                 }
                 // Has no account to configure; it is set up in Settings.
                 #[cfg(feature = "railway")]

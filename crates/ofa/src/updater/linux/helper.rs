@@ -151,7 +151,7 @@ pub(in crate::updater) fn run_helper(args: &[OsString]) -> Option<ExitCode> {
         return None;
     }
     let result = match args {
-        [flag, stage] => option_env!("HERDR_UPDATE_PUBLIC_KEY")
+        [flag, stage] => option_env!("OFA_UPDATE_PUBLIC_KEY")
             .ok_or(Error::LocalBuild)
             .and_then(|key| {
                 if flag == ROOT_FLAG {

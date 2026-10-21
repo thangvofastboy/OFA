@@ -30,6 +30,7 @@ fn status_bar_items_parse_and_report_unknown_keys() -> anyhow::Result<()> {
         StatusBar {
             show: true,
             usage: Detail::Compact,
+            usage_credits: true,
             system_load: Detail::Compact,
             keep_awake: false,
             theme: Button::Icon,
@@ -78,6 +79,7 @@ fn status_bar_edits_round_trip_through_the_overrides_file() -> anyhow::Result<()
         StatusBar {
             show: true,
             usage: Detail::Compact,
+            usage_credits: true,
             system_load: Detail::Compact,
             keep_awake: false,
             theme: Button::Icon,
@@ -122,4 +124,11 @@ fn status_bar_show_can_be_turned_off() -> anyhow::Result<()> {
         assert!(Config::parse(invalid).is_err(), "{invalid}");
     }
     Ok(())
+}
+
+#[test]
+fn usage_credits_default_on_and_edit_writes_key() {
+    assert!(StatusBar::default().usage_credits);
+    let (key, value) = Edit::UsageCredits(false).entry();
+    assert_eq!((key, value.as_bool()), ("usage_credits", Some(false)));
 }

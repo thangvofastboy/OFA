@@ -28,8 +28,28 @@ pub(crate) struct Status {
 }
 
 impl Status {
-    /// The status bar's text, or `None` when there is nothing to show.
+    /// The whole label as one string; the bar draws its parts separately.
+    #[cfg(test)]
     pub(crate) fn label(&self) -> Option<String> {
+        let mut parts = self.head_parts();
+        if let Some(label) = self.context_label() {
+            parts.push(label);
+        }
+        (!parts.is_empty()).then(|| parts.join(" · "))
+    }
+
+    /// The label without the context figure, which the bar draws on its own.
+    pub(crate) fn head_label(&self) -> Option<String> {
+        let parts = self.head_parts();
+        (!parts.is_empty()).then(|| parts.join(" · "))
+    }
+
+    pub(crate) fn context_label(&self) -> Option<String> {
+        self.context
+            .map(|context| format!("ctx {}", tokens(context)))
+    }
+
+    fn head_parts(&self) -> Vec<String> {
         let mut parts = Vec::new();
         if let Some(model) = &self.model {
             parts.push(pretty_model(model));
@@ -40,10 +60,7 @@ impl Status {
         if let Some(advisor) = &self.advisor {
             parts.push(format!("advisor {}", pretty_model(advisor)));
         }
-        if let Some(context) = self.context {
-            parts.push(format!("ctx {}", tokens(context)));
-        }
-        (!parts.is_empty()).then(|| parts.join(" · "))
+        parts
     }
 }
 

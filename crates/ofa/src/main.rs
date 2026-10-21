@@ -140,6 +140,7 @@ mod settings_window;
 #[cfg(unix)]
 mod setup_relay;
 mod sidebar;
+mod sidebar_groups;
 mod skill_library;
 mod smooth_scroll;
 mod sound;

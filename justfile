@@ -59,12 +59,12 @@ test-gui binary:
 # Explicit opt-in: reads the real code signature and Homebrew records of an
 # installed app. Never discovers an installation on its own.
 test-update bundle:
-    HERDR_TEST_BUNDLE="{{bundle}}" cargo test --locked -p ofa updater::install::tests::signing::installed_bundle -- --ignored --nocapture
-    HERDR_TEST_BUNDLE="{{bundle}}" cargo test --locked -p ofa updater::brew::tests::the_real_cask -- --ignored --nocapture
+    OFA_TEST_BUNDLE="{{bundle}}" cargo test --locked -p ofa updater::install::tests::signing::installed_bundle -- --ignored --nocapture
+    OFA_TEST_BUNDLE="{{bundle}}" cargo test --locked -p ofa updater::brew::tests::the_real_cask -- --ignored --nocapture
 
 # Really upgrades the installed app through Homebrew; restart it afterwards.
 test-brew-upgrade bundle expected:
-    HERDR_TEST_BUNDLE="{{bundle}}" HERDR_TEST_BREW_EXPECTED="{{expected}}" HERDR_TEST_BREW_UPGRADE=1 cargo test --locked -p ofa updater::brew::tests::homebrew_really_installs -- --ignored --nocapture
+    OFA_TEST_BUNDLE="{{bundle}}" OFA_TEST_BREW_EXPECTED="{{expected}}" OFA_TEST_BREW_UPGRADE=1 cargo test --locked -p ofa updater::brew::tests::homebrew_really_installs -- --ignored --nocapture
 
 # Repeat the Linux suite under CPU pressure in a container, where scheduling
 # races reproduce that a fast machine hides. Needs Docker; nothing else.
@@ -78,7 +78,7 @@ test-sidebar:
 # Native hover/scroll CPU scene budget in milliseconds, calibrated for this machine.
 test-perf budget="30":
     cargo build --locked --release -p ofa --features integration-test
-    HERDR_PERF_P95_MS="{{budget}}" target/release/ofa --performance-test
+    OFA_PERF_P95_MS="{{budget}}" target/release/ofa --performance-test
 
 # Compare UI variants written as GPUI code in `file` (the built-in demo when
 # empty) in a native window. "Send to agent" types the notes into the calling
@@ -94,7 +94,7 @@ mockup file="" feedback="" capture="":
     file="$(absolute "$1")"
     feedback="$(absolute "$2")"
     capture="$(absolute "$3")"
-    HERDR_MOCKUP_FILE="$file" cargo build --locked -p ofa --features mockup
+    OFA_MOCKUP_FILE="$file" cargo build --locked -p ofa --features mockup
     args=(--mockup)
     if [ -n "$feedback" ]; then args+=(--feedback "$feedback"); fi
     if [ -n "$capture" ]; then args+=(--capture "$capture"); fi

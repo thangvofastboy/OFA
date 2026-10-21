@@ -183,6 +183,7 @@ impl Window {
 
     /// `3% used 2h 53m`: the time left names a session or weekly window, and
     /// a model window is named instead, as the service does.
+    #[cfg(test)]
     pub fn label(&self, now: SystemTime) -> String {
         let suffix = match (&self.kind, self.resets_in(now)) {
             (Kind::Named(name), _) => name.clone(),

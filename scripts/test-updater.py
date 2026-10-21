@@ -43,7 +43,7 @@ PUBLIC_KEY = "197f6b23e16c8532c6abc838facd5ea789be0c76b2920334039bfa8b3d368d61"
 VERSION = "20260920.1"
 
 MAIN = r'''
-const APP_VERSION: &str = env!("HERDR_RELEASE_VERSION");
+const APP_VERSION: &str = env!("OFA_RELEASE_VERSION");
 pub use updater::UpdateError;
 
 fn main() -> Result<std::process::ExitCode, Box<dyn std::error::Error>> {
@@ -78,7 +78,7 @@ fn main() -> Result<std::process::ExitCode, Box<dyn std::error::Error>> {
 fn embedded_fixture_key_and_version_match() {
     let public: String = ed25519_dalek::SigningKey::from_bytes(&[42; 32])
         .verifying_key().as_bytes().iter().map(|byte| format!("{byte:02x}")).collect();
-    assert_eq!(public, env!("HERDR_UPDATE_PUBLIC_KEY"));
+    assert_eq!(public, env!("OFA_UPDATE_PUBLIC_KEY"));
     assert_eq!(APP_VERSION, "20260920.1");
 }
 '''
@@ -293,7 +293,7 @@ def main():
         environment = dict(os.environ)
         environment.pop("RUSTFLAGS", None)
         environment.update({
-            "HERDR_RELEASE_VERSION": VERSION, "HERDR_UPDATE_PUBLIC_KEY": PUBLIC_KEY,
+            "OFA_RELEASE_VERSION": VERSION, "OFA_UPDATE_PUBLIC_KEY": PUBLIC_KEY,
             "CARGO_TARGET_DIR": str(temporary / "target"),
             "CARGO_ENCODED_RUSTFLAGS": "\x1f".join([
                 f"--remap-path-prefix={root}=/herdr-source",

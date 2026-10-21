@@ -386,7 +386,7 @@ size = 12
 # Native GitHub sign-in uses the public Herdr GPUI GitHub App by default.
 # Optionally override with your own Device Flow-enabled app's public client ID.
 # Never put an App ID, client secret, private key, or token here.
-# HERDR_GITHUB_OAUTH_CLIENT_ID overrides this field when set.
+# OFA_GITHUB_OAUTH_CLIENT_ID overrides this field when set.
 # [github]
 # oauth_client_id = "YOUR_REGISTERED_PUBLIC_CLIENT_ID"
 # Explicit opt-in when an OS credential store is not available, which on macOS
@@ -411,9 +411,9 @@ size = 12
 # this table by hand is optional. Register an OAuth2 app in Coder
 # (the deployment must enable the `oauth2` experiment) with the redirect URI
 # below; Coder compares it as an exact string, so copy it verbatim. Requires the
-# `coder` CLI, which carries the connection. Each HERDR_CODER_URL,
-# HERDR_CODER_OAUTH_CLIENT_ID, HERDR_CODER_OAUTH_CLIENT_SECRET, and
-# HERDR_CODER_OAUTH_REDIRECT_URI variable overrides its field when set.
+# `coder` CLI, which carries the connection. Each OFA_CODER_URL,
+# OFA_CODER_OAUTH_CLIENT_ID, OFA_CODER_OAUTH_CLIENT_SECRET, and
+# OFA_CODER_OAUTH_REDIRECT_URI variable overrides its field when set.
 # [coder]
 # url = "https://coder.example.com"
 # oauth_client_id = "YOUR_OAUTH2_APP_ID"
@@ -435,7 +435,7 @@ size = 12
 
 # Boat sandboxes as devices (experimental). Settings > Cloud devices > Boat
 # edits this table and saves the API key to the credential store; the
-# environment variable HERDR_BOAT_API_KEY takes precedence.
+# environment variable OFA_BOAT_API_KEY takes precedence.
 #
 # [boat]
 # api_url = "https://boat.dev/api/v1"
@@ -449,8 +449,8 @@ size = 12
 
 # Daytona sandboxes as devices (experimental). Settings > Cloud devices >
 # Daytona edits this table and saves the API key to the credential store; the
-# key is never read from this file. HERDR_DAYTONA_API_KEY overrides the saved
-# key and HERDR_DAYTONA_API_URL overrides api_url.
+# key is never read from this file. OFA_DAYTONA_API_KEY overrides the saved
+# key and OFA_DAYTONA_API_URL overrides api_url.
 # [daytona]
 # api_url = "https://app.daytona.io/api"
 # Send requests on behalf of this organization instead of the key's default.

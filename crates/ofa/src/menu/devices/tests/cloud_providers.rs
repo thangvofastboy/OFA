@@ -22,11 +22,11 @@ fn setting(view: &mut HerdrWindow, provider: CloudProvider) -> Option<&mut Optio
 fn account(provider: CloudProvider) -> Option<(&'static str, &'static str)> {
     match provider {
         #[cfg(feature = "boat")]
-        CloudProvider::Boat => Some(("HERDR_BOAT_API_URL", "https://boat.dev/api/v1")),
+        CloudProvider::Boat => Some(("OFA_BOAT_API_URL", "https://boat.dev/api/v1")),
         #[cfg(feature = "coder")]
-        CloudProvider::Coder => Some(("HERDR_CODER_URL", "https://coder.example.com")),
+        CloudProvider::Coder => Some(("OFA_CODER_URL", "https://coder.example.com")),
         #[cfg(feature = "daytona")]
-        CloudProvider::Daytona => Some(("HERDR_DAYTONA_API_URL", "https://app.daytona.io/api")),
+        CloudProvider::Daytona => Some(("OFA_DAYTONA_API_URL", "https://app.daytona.io/api")),
         #[cfg(feature = "railway")]
         CloudProvider::Railway => None,
     }

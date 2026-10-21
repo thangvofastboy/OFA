@@ -17,6 +17,7 @@ mod browser_cookies;
 mod claude_keychain;
 mod detect;
 mod footer_fit;
+mod hover;
 mod keychain_access;
 mod labels;
 #[cfg(unix)]

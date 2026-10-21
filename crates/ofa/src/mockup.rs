@@ -2,7 +2,7 @@
 //!
 //! An agent writes several variants of a component as real GPUI code in one
 //! file outside the repository, and `just mockup FILE` compiles it in through
-//! `HERDR_MOCKUP_FILE` (see `build.rs`). `--mockup` then shows the variants
+//! `OFA_MOCKUP_FILE` (see `build.rs`). `--mockup` then shows the variants
 //! side by side in the app's own theme and fonts, so the design the user
 //! picks is the code that ships, not an HTML approximation of it. The user
 //! picks variants, writes notes, and sends them back to the agent: into its
@@ -22,7 +22,7 @@ mod window;
 // a child of this module, so it reaches the API below as `super::`.
 #[cfg(herdr_mockup_scratch)]
 mod scratch {
-    include!(env!("HERDR_MOCKUP_SCRATCH"));
+    include!(env!("OFA_MOCKUP_SCRATCH"));
 }
 
 use crate::{

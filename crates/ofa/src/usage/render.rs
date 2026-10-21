@@ -5,19 +5,15 @@
 //! that agent to the front of the bar.
 
 use super::{
-    Reading,
-    model::{Severity, Window as Limit},
+    Reading, hover,
+    model::{Kind, Severity, Window as Limit},
     panel::PANEL_GAP,
 };
 use crate::{config::status_bar::Detail, i18n::tr, window::HerdrWindow};
 use gpui::{prelude::*, *};
-use std::{
-    cell::Cell,
-    rc::Rc,
-    time::{Duration, SystemTime},
-};
+use std::{cell::Cell, rc::Rc, time::Duration};
 
-const METER_WIDTH: f32 = 40.;
+const METER_WIDTH: f32 = 32.;
 /// Windows a detailed segment names at most; the panel lists the rest. A
 /// service with many model quotas would otherwise crowd out the whole bar.
 pub(super) const BAR_WINDOWS: usize = 2;
@@ -40,7 +36,6 @@ impl HerdrWindow {
             return None;
         }
         let busy = self.usage.busy();
-        let now = SystemTime::now();
         let theme = &self.theme;
         let mut row = div()
             .id("usage")
@@ -54,8 +49,9 @@ impl HerdrWindow {
             .content_start()
             .items_center()
             .gap_x(px(4.));
-        for reading in &shown {
-            row = row.child(self.usage_segment(reading, now, cx));
+        // One segment: the chosen provider, else the one closest to its limit.
+        if let Some(reading) = shown.first() {
+            row = row.child(self.usage_segment(reading, cx));
         }
         if let Some(error) = host_error {
             let (foreground, surface) = (theme.foreground, theme.surface);
@@ -132,19 +128,14 @@ impl HerdrWindow {
         )
     }
 
-    fn usage_segment(
-        &self,
-        reading: &Reading,
-        now: SystemTime,
-        cx: &mut Context<Self>,
-    ) -> impl IntoElement {
+    fn usage_segment(&self, reading: &Reading, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = &self.theme;
         let provider = reading.provider;
         let key = provider.id();
         let bounds = Rc::new(Cell::new(Bounds::<Pixels>::default()));
         let painted = bounds.clone();
         let open = self.menu.page == Some(crate::menu::Page::Usage(provider));
-        let mut segment = div()
+        let segment = div()
             .id(SharedString::from(format!("usage-{key}")))
             .debug_selector(move || format!("usage-{key}"))
             .relative()
@@ -205,41 +196,49 @@ impl HerdrWindow {
             .min_w_0()
             .overflow_hidden()
             .whitespace_nowrap()
-            .gap(px(4.));
+            .gap(px(8.));
         match self.config.status_bar.usage {
             Detail::Compact => {
                 if let Some(tightest) = report.tightest() {
                     labels = labels.child(
                         div()
-                            .text_color(rgb(color(tightest.used.into(), theme, theme.foreground)))
+                            .text_color(rgb(color(tightest.used.into(), theme, calm(theme))))
                             .child(format!("{}%", tightest.percent())),
                     );
                 }
             }
             Detail::Detailed => {
-                if let Some(tightest) = report.tightest() {
-                    segment = segment.child(meter(tightest, theme));
-                }
-                for (index, window) in bar_windows(&report.windows).enumerate() {
-                    if index > 0 {
-                        labels = labels.child(div().text_color(rgb(theme.muted)).child("·"));
-                    }
+                for window in bar_windows(&report.windows) {
+                    let tint = color(window.used.into(), theme, calm(theme));
                     labels = labels.child(
                         div()
-                            .text_color(rgb(color(window.used.into(), theme, theme.foreground)))
-                            .child(window.label(now)),
+                            .flex()
+                            .items_center()
+                            .gap(px(4.))
+                            .child(div().text_color(rgb(theme.muted)).child(tag(window)))
+                            .child(meter(window, theme))
+                            .child(
+                                div()
+                                    .text_color(rgb(tint))
+                                    .child(format!("{}%", window.percent())),
+                            ),
                     );
                 }
             }
         }
         // A service that meters money or credits rather than a window shows
         // what is left or spent.
-        if report.windows.is_empty()
+        if self.config.status_bar.usage_credits
+            && report.windows.is_empty()
             && let Some(balance) = report.balances.first()
         {
             labels = labels.child(balance.amount_text());
         }
+        let title = reading.provider.name();
         segment
+            .when(!report.windows.is_empty(), |segment| {
+                segment.tooltip(hover::tooltip(title, &report.windows, theme))
+            })
             .child(labels)
             // The numbers are the last good ones; the panel says why.
             .when(reading.error.is_some(), |segment| {
@@ -264,11 +263,27 @@ pub(super) fn bar_windows(windows: &[Limit]) -> impl Iterator<Item = &Limit> {
     tightest.into_iter().map(|index| &windows[index])
 }
 
-fn color(severity: Severity, theme: &crate::config::Theme, normal: u32) -> u32 {
+pub(super) fn color(severity: Severity, theme: &crate::config::Theme, normal: u32) -> u32 {
     match severity {
         Severity::Normal => normal,
         Severity::Warning => theme.ink(theme.palette[3]),
         Severity::Critical => theme.ink(theme.palette[1]),
+    }
+}
+
+/// The colour of a share well within its limit.
+pub(super) fn calm(theme: &crate::config::Theme) -> u32 {
+    theme.ink(theme.palette[2])
+}
+
+/// A window's short name beside its bar: `5h`, `7d`, or the model's name.
+fn tag(window: &Limit) -> String {
+    match &window.kind {
+        Kind::Session => "5h".into(),
+        Kind::Daily => "1d".into(),
+        Kind::Weekly => "7d".into(),
+        Kind::Monthly => tr("mo").into(),
+        Kind::Named(name) => name.clone(),
     }
 }
 
@@ -285,7 +300,7 @@ fn meter(window: &Limit, theme: &crate::config::Theme) -> impl IntoElement {
                 .h_full()
                 .w(px(METER_WIDTH * window.used / 100.))
                 .rounded_full()
-                .bg(rgb(color(window.used.into(), theme, theme.muted))),
+                .bg(rgb(color(window.used.into(), theme, calm(theme)))),
         )
 }
 

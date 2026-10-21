@@ -43,7 +43,7 @@ impl SettingsWindow {
         div()
             .flex()
             .flex_col()
-            .child(ui::section(theme, tr("Files"), None))
+            .child(ui::section(theme, trk("Files"), None))
             .child(self.file_row(
                 "config-local",
                 trk("GUI overrides"),

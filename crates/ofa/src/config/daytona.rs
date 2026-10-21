@@ -26,7 +26,7 @@ pub struct DaytonaConfig {
 #[cfg(feature = "daytona")]
 impl DaytonaConfig {
     /// The validated account settings, or `None` when Daytona is not set up.
-    /// `HERDR_DAYTONA_API_URL` replaces `api_url`.
+    /// `OFA_DAYTONA_API_URL` replaces `api_url`.
     pub(crate) fn settings(&self) -> Result<Option<crate::daytona::Settings>> {
         self.settings_with(|name| env::var_os(name))
     }

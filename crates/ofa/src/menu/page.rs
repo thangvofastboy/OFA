@@ -76,6 +76,7 @@ pub(crate) enum Page {
     RenamePane,
     RenameTab,
     /// Local sessions and remote devices, with the state of each.
+    SidebarGroup,
     Sessions,
     Tab,
     /// Moving a linked worktree to another host.
@@ -115,6 +116,12 @@ pub(crate) enum WorkspaceMenuAction {
     /// it changes only the sidebar's own view, never the daemon's state.
     Collapse,
     Expand,
+    /// Names the sidebar group this workspace joins, in a dialog.
+    MoveToGroup,
+    /// Takes this workspace out of its sidebar group.
+    RemoveFromGroup,
+    /// Deletes the sidebar group this workspace is in; its members stay.
+    DeleteGroup,
     PullRequest,
     Teleport,
     /// Teleport the work back to the host it came from.
@@ -190,6 +197,9 @@ impl WorkspaceMenuAction {
             }
             Self::Collapse => "icons/chevron-up.svg",
             Self::Expand => "icons/chevron-down.svg",
+            Self::MoveToGroup => "icons/sessions.svg",
+            Self::RemoveFromGroup => "icons/x.svg",
+            Self::DeleteGroup => "icons/trash.svg",
             Self::Teleport | Self::GoToTeleported => "icons/teleport.svg",
             Self::TeleportBack => "icons/teleport-back.svg",
             Self::ClearTeleported => "icons/x.svg",

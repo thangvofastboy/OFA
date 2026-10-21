@@ -266,7 +266,7 @@ pub(crate) fn run() -> std::process::ExitCode {
         );
         #[cfg(feature = "mockup")]
         println!(
-            "  --mockup [--feedback PATH]\n                      Compare the UI variants built in from HERDR_MOCKUP_FILE; must come first"
+            "  --mockup [--feedback PATH]\n                      Compare the UI variants built in from OFA_MOCKUP_FILE; must come first"
         );
         return std::process::ExitCode::SUCCESS;
     }

@@ -38,14 +38,14 @@ fn config_ignores_unknown_providers_and_settings() {
     );
 }
 
-/// Regenerate with `HERDR_BLESS_EXAMPLE=1 cargo test example_config_documents`.
+/// Regenerate with `OFA_BLESS_EXAMPLE=1 cargo test example_config_documents`.
 #[test]
 fn example_config_documents_every_provider_setting() {
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/config-gpui.example.toml");
     // A Windows checkout may carry CRLF line endings.
     let text = std::fs::read_to_string(path).unwrap().replace("\r\n", "\n");
     let expected = super::super::settings::example_docs();
-    if std::env::var_os("HERDR_BLESS_EXAMPLE").is_some() {
+    if std::env::var_os("OFA_BLESS_EXAMPLE").is_some() {
         let updated = match super::super::settings::docs_in(&text) {
             Some(current) => text.replace(current, &expected),
             None => format!(
@@ -59,7 +59,7 @@ fn example_config_documents_every_provider_setting() {
     assert_eq!(
         super::super::settings::docs_in(&text),
         Some(expected.as_str()),
-        "config-gpui.example.toml is stale; rerun with HERDR_BLESS_EXAMPLE=1"
+        "config-gpui.example.toml is stale; rerun with OFA_BLESS_EXAMPLE=1"
     );
 }
 

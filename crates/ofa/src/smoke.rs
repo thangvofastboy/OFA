@@ -59,7 +59,7 @@ mod hosts;
 use hosts::sidebar_hosts;
 
 fn banner_height() -> f32 {
-    if env!("HERDR_BUILD_WORKTREE") == "1" {
+    if env!("OFA_BUILD_WORKTREE") == "1" {
         22.
     } else {
         0.

@@ -133,7 +133,7 @@ pub(in crate::updater) fn mac_bundle(executable: &Path) -> Result<PathBuf> {
 
 pub(super) fn detect(cancel: &AtomicBool) -> Result<Installation> {
     if release::parse_version(crate::APP_VERSION).is_none()
-        || option_env!("HERDR_UPDATE_PUBLIC_KEY").is_none()
+        || option_env!("OFA_UPDATE_PUBLIC_KEY").is_none()
     {
         return Err(Error::LocalBuild);
     }

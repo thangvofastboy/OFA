@@ -247,6 +247,12 @@ pub(super) const CATALOG: &[Entry] = &[
         trk("Keep display awake"),
         "",
     ),
+    entry(
+        Section::StatusBar,
+        "status-usage-credits",
+        trk("Show credits"),
+        "",
+    ),
     entry(Section::StatusBar, "status-theme", trk("Theme"), ""),
     entry(Section::StatusBar, "status-shortcuts", trk("Shortcuts"), ""),
     entry(
@@ -282,6 +288,14 @@ pub(super) const CATALOG: &[Entry] = &[
         "general-copy-on-select",
         trk("Copy on select"),
         trk("Off: \u{2318}C / Ctrl-C copies the highlighted selection."),
+    ),
+    entry(
+        Section::General,
+        "general-kitty-graphics",
+        trk("Show images in terminal"),
+        trk(
+            "Pane images through the Kitty graphics protocol. Applies after Herdr restarts or reattaches.",
+        ),
     ),
     entry(
         Section::General,

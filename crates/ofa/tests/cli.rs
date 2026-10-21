@@ -86,9 +86,9 @@ fn build_info_is_pure_and_matches_compile_identity() {
         String::from_utf8(output.stdout).unwrap(),
         format!(
             "worktree={}\nbranch={}\npr={}\n",
-            env!("HERDR_BUILD_WORKTREE"),
-            env!("HERDR_BUILD_BRANCH"),
-            env!("HERDR_BUILD_PR")
+            env!("OFA_BUILD_WORKTREE"),
+            env!("OFA_BUILD_BRANCH"),
+            env!("OFA_BUILD_PR")
         )
     );
 }

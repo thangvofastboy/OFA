@@ -24,11 +24,11 @@ impl Settings {
         config: &BoatConfig,
         var: impl Fn(&str) -> Option<OsString>,
     ) -> Result<Option<Self>> {
-        let url = match var("HERDR_BOAT_API_URL") {
+        let url = match var("OFA_BOAT_API_URL") {
             Some(value) => Some(
                 value
                     .into_string()
-                    .map_err(|_| Error::Encoding("HERDR_BOAT_API_URL"))?,
+                    .map_err(|_| Error::Encoding("OFA_BOAT_API_URL"))?,
             ),
             None => config.api_url.clone(),
         };

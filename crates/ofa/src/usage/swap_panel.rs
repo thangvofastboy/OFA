@@ -105,16 +105,20 @@ impl HerdrWindow {
 
     /// The profile's name and what is left of its session and weekly windows.
     fn swap_summary(&self, profile: &Profile, chosen: bool, ui: &Ui) -> Div {
-        let part =
-            |label: &str, used: Option<f64>| used.map(|used| format!("{label} {}%", left(used)));
-        let numbers = [
+        let part = |label: &str, used: Option<f64>| {
+            used.map(|used| {
+                div()
+                    .text_color(ui.severity_color(used as f32))
+                    .child(format!("{label} {}%", left(used)))
+            })
+        };
+        let numbers: Vec<Div> = [
             part(tr("Session"), profile.five_hour),
             part(tr("Weekly"), profile.seven_day),
         ]
         .into_iter()
         .flatten()
-        .collect::<Vec<_>>()
-        .join(" · ");
+        .collect();
         div()
             .flex()
             .justify_between()
@@ -129,14 +133,14 @@ impl HerdrWindow {
                 div()
                     .flex_none()
                     .text_size(ui.small())
+                    .flex()
+                    .gap(px(6.))
                     .text_color(ui.muted())
-                    .child(if profile.disabled {
-                        tr("disabled").to_owned()
-                    } else if numbers.is_empty() {
-                        tr("no usage").to_owned()
-                    } else {
-                        numbers
-                    }),
+                    .when(profile.disabled, |row| row.child(tr("disabled")))
+                    .when(!profile.disabled && numbers.is_empty(), |row| {
+                        row.child(tr("no usage"))
+                    })
+                    .when(!profile.disabled, |row| row.children(numbers)),
             )
     }
 
@@ -171,6 +175,7 @@ impl HerdrWindow {
                             .flex_none()
                             .flex()
                             .justify_end()
+                            .text_color(ui.severity_color(*used as f32))
                             .child(trf("{}% left", &[&left(*used)])),
                     )
             }))

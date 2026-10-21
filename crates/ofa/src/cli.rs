@@ -13,7 +13,7 @@ pub enum LaunchMode {
     /// Talk to the running app, or read its files, then exit without
     /// starting GPUI.
     Control(control::Invocation),
-    /// Show the UI variants compiled in from `HERDR_MOCKUP_FILE`.
+    /// Show the UI variants compiled in from `OFA_MOCKUP_FILE`.
     #[cfg(feature = "mockup")]
     Mockup(MockupOptions),
     #[cfg(feature = "integration-test")]
@@ -121,13 +121,13 @@ pub fn build_info() -> &'static str {
     const RECORD: &str = concat!(
         "\0HERDR_BUILD_IDENTITY_V1\n",
         "worktree=",
-        env!("HERDR_BUILD_WORKTREE"),
+        env!("OFA_BUILD_WORKTREE"),
         "\n",
         "branch=",
-        env!("HERDR_BUILD_BRANCH"),
+        env!("OFA_BUILD_BRANCH"),
         "\n",
         "pr=",
-        env!("HERDR_BUILD_PR"),
+        env!("OFA_BUILD_PR"),
         "\n\0"
     );
     let record = std::hint::black_box(RECORD);

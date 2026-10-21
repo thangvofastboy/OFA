@@ -132,7 +132,6 @@ CPU and memory…	CPU và bộ nhớ…
 CPU measuring…	Đang đo CPU…
  of {} cores	 trên {} lõi
  · load {}	 · tải {}
-Memory {} of {} ({}%)	Bộ nhớ {} / {} ({}%)
 Disk {} free of {} ({}% used)	Ổ đĩa còn trống {} / {} (đã dùng {}%)
 Up {}	Đã chạy {}
 {} queued · Enter to send	{} trong hàng đợi · Enter để gửi
@@ -330,3 +329,8 @@ Port {} took too long to forward	Chuyển tiếp cổng {} mất quá nhiều th
 Load GUI config: {}	Tải cấu hình GUI: {}
 No results	Không có kết quả
 {} found	Tìm thấy {}
+Show context details	Xem chi tiết context
+Compact the conversation	Nén cuộc trò chuyện (compact)
+compact	nén
+{} cores	{} nhân
+load {}	tải {}

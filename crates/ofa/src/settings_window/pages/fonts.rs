@@ -3,7 +3,7 @@ use super::{SettingsWindow, ui};
 use crate::{
     config::{FONT_SIZE_RANGE, FontFace},
     font_picker::FontTarget,
-    i18n::tr,
+    i18n::{tr, trk},
     settings_window::{
         controls::{FACES, face_font, family_label},
         inputs::NumberField,
@@ -40,7 +40,7 @@ impl SettingsWindow {
                 .flex()
                 .flex_col()
                 .min_w_0()
-                .child(ui::section(theme, tr("Faces"), None));
+                .child(ui::section(theme, trk("Faces"), None));
         for (face, label) in FACES {
             page = page.child(self.face_row(face, label, cx));
         }

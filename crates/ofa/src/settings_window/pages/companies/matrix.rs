@@ -2,7 +2,7 @@
 use super::{CompaniesPage, Field, picker::Target};
 use crate::{
     company::{self, Action, BudgetField, BudgetPeriod, Company, Edit, PermissionLevel},
-    i18n::{tr, trf},
+    i18n::{tr, trf, trk},
     settings_window::ui,
 };
 use gpui::{prelude::*, *};
@@ -18,7 +18,7 @@ impl CompaniesPage {
             .debug_selector(|| "companies-org".into())
             .flex()
             .flex_col()
-            .child(ui::section(theme, tr("Organization chart"), None))
+            .child(ui::section(theme, trk("Organization chart"), None))
             .when(rows.is_empty(), |chart| {
                 chart.child(
                     div()
@@ -102,7 +102,7 @@ impl CompaniesPage {
         div()
             .flex()
             .flex_col()
-            .child(ui::section(theme, tr("Budgets"), None))
+            .child(ui::section(theme, trk("Budgets"), None))
             .child(
                 ui::row(theme, "companies-budget-period", tr("Period")).control(ui::segmented(
                     theme,

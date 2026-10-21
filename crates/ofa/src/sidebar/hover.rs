@@ -47,6 +47,7 @@ impl HerdrWindow {
                 notes_width: self.notes_width.chosen(),
                 review_files_width: self.review_files_width.chosen(),
                 device_order: self.device_order.clone(),
+                sidebar_groups: self.sidebar_groups.clone(),
             });
         }
     }

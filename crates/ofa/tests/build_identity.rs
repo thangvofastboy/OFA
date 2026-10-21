@@ -203,7 +203,7 @@ fn second_cargo_build_is_fresh_for_archive_ordinary_and_linked_checkouts() {
         fs::write(path.join("Cargo.toml"), "[package]\nname = \"identity-fixture\"\nversion = \"0.0.0\"\nedition = \"2024\"\n[workspace]\n").unwrap();
         fs::write(
             path.join("src/main.rs"),
-            "fn main() { println!(\"{}\", env!(\"HERDR_BUILD_BRANCH\")); }\n",
+            "fn main() { println!(\"{}\", env!(\"OFA_BUILD_BRANCH\")); }\n",
         )
         .unwrap();
         fs::write(path.join("build.rs"), include_str!("../build.rs")).unwrap();
@@ -218,7 +218,7 @@ fn second_cargo_build_is_fresh_for_archive_ordinary_and_linked_checkouts() {
                 .current_dir(path)
                 .args(["build", "--offline", "--message-format=json"])
                 .env("CARGO_TARGET_DIR", path.join("target"))
-                .env("HERDR_BUILD_PR_NUMBER", "");
+                .env("OFA_BUILD_PR_NUMBER", "");
             if attempt == 1 {
                 command.arg("--locked");
             }
@@ -282,7 +282,7 @@ fn separate_git_directory_is_not_a_linked_worktree() {
 
 #[test]
 fn missing_git_is_stable() {
-    if std::env::var_os("HERDR_TEST_WITHOUT_GIT").is_some() {
+    if std::env::var_os("OFA_TEST_WITHOUT_GIT").is_some() {
         let repo = Sandbox::new();
         let identity = detect(&repo.0);
         assert!(!identity.worktree);
@@ -292,7 +292,7 @@ fn missing_git_is_stable() {
     let output = Command::new(std::env::current_exe().unwrap())
         .args(["--exact", "missing_git_is_stable"])
         .env("PATH", "")
-        .env("HERDR_TEST_WITHOUT_GIT", "1")
+        .env("OFA_TEST_WITHOUT_GIT", "1")
         .output()
         .unwrap();
     assert!(output.status.success(), "{output:?}");
@@ -306,14 +306,14 @@ fn mock_gh_is_anchored_explicit_validated_and_bounded() {
     // write descriptor on it until its own exec, and Linux then refuses to run
     // the mock with ETXTBSY; lookup_pr reports that unusable command as None.
     // Run the checks where nothing else forks between writing and running.
-    if std::env::var_os("HERDR_TEST_MOCK_GH").is_none() {
+    if std::env::var_os("OFA_TEST_MOCK_GH").is_none() {
         let output = Command::new(std::env::current_exe().unwrap())
             .args([
                 "--exact",
                 "mock_gh_is_anchored_explicit_validated_and_bounded",
                 "--nocapture",
             ])
-            .env("HERDR_TEST_MOCK_GH", "1")
+            .env("OFA_TEST_MOCK_GH", "1")
             .output()
             .unwrap();
         assert!(output.status.success(), "{output:?}");

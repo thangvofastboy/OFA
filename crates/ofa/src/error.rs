@@ -75,7 +75,7 @@ pub enum Error {
     },
     #[error("{0}")]
     Client(#[from] herdr_client::Error),
-    #[error("HERDR_GITHUB_OAUTH_CLIENT_ID must be UTF-8")]
+    #[error("OFA_GITHUB_OAUTH_CLIENT_ID must be UTF-8")]
     ClientIdEncoding,
     #[error("The clipboard changed while reading. Try pasting again.")]
     ClipboardChanged,

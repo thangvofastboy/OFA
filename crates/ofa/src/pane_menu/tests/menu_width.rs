@@ -1,7 +1,7 @@
 use super::*;
 
 /// The rows' and labels' debug selectors, in menu order.
-const ROWS: [&str; 9] = [
+const ROWS: [&str; 32] = [
     "pane-menu-0",
     "pane-menu-1",
     "pane-menu-2",
@@ -11,8 +11,31 @@ const ROWS: [&str; 9] = [
     "pane-menu-6",
     "pane-menu-7",
     "pane-menu-8",
+    "pane-menu-9",
+    "pane-menu-10",
+    "pane-menu-11",
+    "pane-menu-12",
+    "pane-menu-13",
+    "pane-menu-14",
+    "pane-menu-15",
+    "pane-menu-16",
+    "pane-menu-17",
+    "pane-menu-18",
+    "pane-menu-19",
+    "pane-menu-20",
+    "pane-menu-21",
+    "pane-menu-22",
+    "pane-menu-23",
+    "pane-menu-24",
+    "pane-menu-25",
+    "pane-menu-26",
+    "pane-menu-27",
+    "pane-menu-28",
+    "pane-menu-29",
+    "pane-menu-30",
+    "pane-menu-31",
 ];
-const LABELS: [&str; 9] = [
+const LABELS: [&str; 32] = [
     "pane-menu-label-0",
     "pane-menu-label-1",
     "pane-menu-label-2",
@@ -22,6 +45,29 @@ const LABELS: [&str; 9] = [
     "pane-menu-label-6",
     "pane-menu-label-7",
     "pane-menu-label-8",
+    "pane-menu-label-9",
+    "pane-menu-label-10",
+    "pane-menu-label-11",
+    "pane-menu-label-12",
+    "pane-menu-label-13",
+    "pane-menu-label-14",
+    "pane-menu-label-15",
+    "pane-menu-label-16",
+    "pane-menu-label-17",
+    "pane-menu-label-18",
+    "pane-menu-label-19",
+    "pane-menu-label-20",
+    "pane-menu-label-21",
+    "pane-menu-label-22",
+    "pane-menu-label-23",
+    "pane-menu-label-24",
+    "pane-menu-label-25",
+    "pane-menu-label-26",
+    "pane-menu-label-27",
+    "pane-menu-label-28",
+    "pane-menu-label-29",
+    "pane-menu-label-30",
+    "pane-menu-label-31",
 ];
 
 /// Opens the pane menu on "inactive" in a window `width` wide. Another pane
@@ -67,6 +113,8 @@ fn pane_menu_shows_every_label_in_full(cx: &mut TestAppContext) {
     ] {
         let (view, cx) = open_menu(routed, 800., cx);
         let labels = labels(&view, cx);
+        // Slots are per row the menu can show, with room for more rows.
+        assert!(labels.len() <= ROWS.len());
         assert!(labels.contains(&"Swap with Focused Pane"));
         assert!(labels.contains(&longest));
         let font_size = view.read_with(cx, |v, _| px(v.config.ui.size));
@@ -104,6 +152,7 @@ fn pane_menu_stays_inside_a_narrow_window(cx: &mut TestAppContext) {
     let width = 160.;
     let (view, cx) = open_menu(true, width, cx);
     let count = labels(&view, cx).len();
+    assert!(count <= LABELS.len());
     let panel = cx.debug_bounds("menu-panel").unwrap();
     assert!(
         panel.left() >= px(0.) && panel.right() <= px(width),

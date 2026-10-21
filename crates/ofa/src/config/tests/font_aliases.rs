@@ -118,7 +118,7 @@ fn a_resolvable_patched_alias_does_not_raise_the_icon_font_notice() -> anyhow::R
 #[test]
 #[ignore = "requires an explicitly selected installed font family alias"]
 fn a_native_family_alias_is_accepted_without_accepting_missing_names() -> anyhow::Result<()> {
-    let alias = env::var("HERDR_TEST_FONT_ALIAS")?;
+    let alias = env::var("OFA_TEST_FONT_ALIAS")?;
     let source = font_kit::source::SystemSource::new();
     let installed = source.all_families()?;
     anyhow::ensure!(

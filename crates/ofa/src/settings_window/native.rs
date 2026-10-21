@@ -34,13 +34,13 @@ async fn capture_settings(
     extension: &str,
     cx: &mut AsyncApp,
 ) -> Result<()> {
-    let Some(path) = std::env::var_os("HERDR_TEST_SETTINGS_CAPTURE") else {
+    let Some(path) = std::env::var_os("OFA_TEST_SETTINGS_CAPTURE") else {
         return Ok(());
     };
     let path = std::path::PathBuf::from(path).with_extension(extension);
     ensure!(
         path.is_absolute(),
-        "HERDR_TEST_SETTINGS_CAPTURE must be absolute"
+        "OFA_TEST_SETTINGS_CAPTURE must be absolute"
     );
     let deadline = Instant::now() + Duration::from_secs(3);
     let image = loop {
@@ -96,7 +96,7 @@ pub(crate) async fn verify_native(
     cx: &mut AsyncApp,
 ) -> Result<()> {
     #[cfg(feature = "mockup")]
-    let capture = std::env::var_os("HERDR_TEST_SETTINGS_CAPTURE").map(std::path::PathBuf::from);
+    let capture = std::env::var_os("OFA_TEST_SETTINGS_CAPTURE").map(std::path::PathBuf::from);
     let before = source.update(cx, |view, _, _| view.input_probe)?;
     AnyWindowHandle::from(source).update(cx, |_, window, cx| -> Result<()> {
         window.draw(cx).clear(cx);
@@ -244,7 +244,7 @@ pub(crate) async fn verify_native(
                 capture_settings(settings, extension, cx).await?;
             }
             #[cfg(feature = "mockup")]
-            if std::env::var_os("HERDR_TEST_SETTINGS_CAPTURE").is_some()
+            if std::env::var_os("OFA_TEST_SETTINGS_CAPTURE").is_some()
                 && matches!(section, Section::Sidebar | Section::General)
             {
                 let extension = match (section, expected.width == px(960.)) {
@@ -338,7 +338,7 @@ pub(crate) async fn verify_native(
                         .await;
                 }
                 #[cfg(feature = "mockup")]
-                if columns == 4 && std::env::var_os("HERDR_TEST_SETTINGS_CAPTURE").is_some() {
+                if columns == 4 && std::env::var_os("OFA_TEST_SETTINGS_CAPTURE").is_some() {
                     let deadline = Instant::now() + Duration::from_secs(5);
                     while !settings.update(cx, |view, _, _| view.grid_ready())? {
                         ensure!(

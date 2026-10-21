@@ -20,7 +20,7 @@ use std::{
 
 pub(crate) const MAX_PENDING: usize = 32;
 
-/// Whether this process plays no sound at all, as `HERDR_DISABLE_SOUND` asks.
+/// Whether this process plays no sound at all, as `OFA_DISABLE_SOUND` asks.
 #[cfg(unix)]
 pub(crate) fn muted() -> bool {
     playback::muted()
@@ -332,7 +332,7 @@ impl Service {
 
     /// Plays `sound` now, from the file the local sound settings name for it
     /// or the built-in one, whatever the notification settings say. Muted
-    /// like every sound when `HERDR_DISABLE_SOUND` is set. False when the
+    /// like every sound when `OFA_DISABLE_SOUND` is set. False when the
     /// worker is not running or already has sounds queued.
     #[cfg(unix)]
     pub(crate) fn play(&self, sound: herdr_client::protocol::SemanticNotificationSound) -> bool {

@@ -7,7 +7,7 @@ fn parses_scripts_and_skips_blank_ones() {
     let config = Config::parse(
         br#"[scripts]
 setup = """
-cp "$HERDR_ROOT_PATH/.env" .env
+cp "$OFA_ROOT_PATH/.env" .env
 npm ci
 """
 run = "npm run dev"
@@ -17,7 +17,7 @@ archive = "  "
     .unwrap();
     assert_eq!(
         config.scripts.get(ScriptKind::Setup),
-        Some("cp \"$HERDR_ROOT_PATH/.env\" .env\nnpm ci\n")
+        Some("cp \"$OFA_ROOT_PATH/.env\" .env\nnpm ci\n")
     );
     assert_eq!(config.scripts.get(ScriptKind::Run), Some("npm run dev"));
     assert_eq!(config.scripts.get(ScriptKind::Archive), None);

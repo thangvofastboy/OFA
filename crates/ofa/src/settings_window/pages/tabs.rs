@@ -3,7 +3,7 @@ use super::{SettingsWindow, on_value, ui};
 use crate::{
     config::preferences::Preference,
     herdr_settings::{Edit, TabBarPosition},
-    i18n::{tr, trf},
+    i18n::{tr, trf, trk},
     settings_window::remote_history::HostState,
 };
 use gpui::{prelude::*, *};
@@ -19,7 +19,7 @@ impl SettingsWindow {
         let mut page = div()
             .flex()
             .flex_col()
-            .child(ui::section(theme, tr("Tab bar"), Some(ui::Source::Shared)))
+            .child(ui::section(theme, trk("Tab bar"), Some(ui::Source::Shared)))
             .child(
                 self.gate_shared(ui::row(theme, "tabs-position", tr("Position")))
                     .control(ui::segmented(
@@ -53,7 +53,7 @@ impl SettingsWindow {
                     ),
                 ),
             )
-            .child(ui::section(theme, tr("Closing"), None))
+            .child(ui::section(theme, trk("Closing"), None))
             .child(
                 ui::row(
                     theme,
@@ -93,7 +93,7 @@ impl SettingsWindow {
                     cx,
                 )),
             )
-            .child(ui::section(theme, tr("Panes"), None))
+            .child(ui::section(theme, trk("Panes"), None))
             .child(
                 ui::row(theme, "tabs-focus-follows-mouse", tr("Focus follows mouse"))
                     .description(tr(
@@ -106,7 +106,7 @@ impl SettingsWindow {
                         cx,
                     )),
             )
-            .child(ui::section(theme, tr("Session restore"), None))
+            .child(ui::section(theme, trk("Session restore"), None))
             .child(
                 self.gate_shared(
                     ui::row(

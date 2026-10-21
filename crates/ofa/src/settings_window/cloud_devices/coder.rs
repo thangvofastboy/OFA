@@ -27,7 +27,7 @@ use crate::{
 use gpui::{prelude::*, *};
 use secrecy::SecretString;
 
-const SECRET_VARIABLE: &str = "HERDR_CODER_OAUTH_CLIENT_SECRET";
+const SECRET_VARIABLE: &str = "OFA_CODER_OAUTH_CLIENT_SECRET";
 
 /// The editable `[coder]` keys, in display order, with their labels and hints.
 const FIELDS: [(&str, &str); 6] = [
@@ -133,7 +133,7 @@ fn texts(values: &CoderFields) -> [&str; 6] {
 fn configured_secret(config: &CoderConfig) -> Option<&'static str> {
     if std::env::var_os(SECRET_VARIABLE).is_some() {
         Some(tr(
-            "Set by HERDR_CODER_OAUTH_CLIENT_SECRET, which takes precedence.",
+            "Set by OFA_CODER_OAUTH_CLIENT_SECRET, which takes precedence.",
         ))
     } else if config.oauth_client_secret.is_some() {
         Some(tr(

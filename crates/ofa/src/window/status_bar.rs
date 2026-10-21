@@ -105,7 +105,7 @@ impl HerdrWindow {
             .children(self.render_autopilot_chip(cx))
             .children(self.render_listening_ports(cx))
             .children(self.render_system_load())
-            .children(self.render_claude_status())
+            .children(self.render_claude_status(cx))
             .children(self.render_network_quality(cx))
             .children(self.caffeine_button(items.keep_awake, cx))
             .when(items.theme.shown(), |bar| {
@@ -203,6 +203,12 @@ impl HerdrWindow {
     /// Types `/model` into the focused agent and focuses its pane, so the
     /// agent's own picker, with its full list and effort control, takes over.
     fn open_agent_model_picker(&mut self, cx: &mut Context<Self>) {
+        self.run_agent_command("/model", cx);
+    }
+
+    /// Types a slash command into the focused Claude agent and focuses its
+    /// pane. The text goes after an unsent prompt, if there is one.
+    fn run_agent_command(&mut self, command: &'static str, cx: &mut Context<Self>) {
         let Some(pane) = self
             .focused_agent()
             .filter(|agent| has_model_picker(agent))
@@ -219,9 +225,9 @@ impl HerdrWindow {
             .handle
             .as_ref()
             .ok_or(crate::Error::NotConnected)
-            .and_then(|handle| Ok(handle.send_input(&boot, &pane, model_picker_input())?));
+            .and_then(|handle| Ok(handle.send_input(&boot, &pane, command_input(command))?));
         if let Err(error) = typed {
-            tracing::warn!(%error, "Could not open the agent's model picker");
+            tracing::warn!(%error, command, "Could not run the agent command");
             return;
         }
         self.navigate_endpoint(&endpoint, crate::NavigationTarget::Pane(&pane), cx);
@@ -348,20 +354,67 @@ impl HerdrWindow {
 
     /// The report-issue button's ring, drawn rather than an SVG.
     /// The Claude Code session last used: its model, effort, advisor and context.
-    fn render_claude_status(&self) -> Option<impl IntoElement> {
-        let label = self.claude.label()?;
+    fn render_claude_status(&self, cx: &mut Context<Self>) -> Option<impl IntoElement> {
+        let head = self.claude.head_label();
+        let context = self.claude.context_label();
+        if head.is_none() && context.is_none() {
+            return None;
+        }
+        // Clicks go to the focused Claude agent; they do nothing for another.
+        let clickable = self.focused_agent().is_some_and(has_model_picker);
+        let part = |id: &'static str,
+                    label: String,
+                    hint: &'static str,
+                    run: fn(&mut Self, &mut Context<Self>)| {
+            div()
+                .id(id)
+                .debug_selector(move || id.into())
+                .flex_none()
+                .whitespace_nowrap()
+                .px_1()
+                .h_full()
+                .flex()
+                .items_center()
+                .child(label)
+                .when(clickable, |part| {
+                    part.cursor_pointer()
+                        .hover(|s| s.bg(rgb(self.theme.active)))
+                        .tooltip(self.hint(tr(hint)))
+                        .on_click(cx.listener(move |this, _, _, cx| run(this, cx)))
+                })
+        };
         Some(
             div()
                 .id("status-claude")
                 .debug_selector(|| "status-claude".into())
                 .flex_none()
-                .whitespace_nowrap()
-                .px_2()
                 .h_full()
                 .flex()
                 .items_center()
+                .px_1()
                 .text_color(rgb(self.theme.muted))
-                .child(label),
+                // `/model` also sets effort.
+                .children(head.map(|label| {
+                    part("status-claude-model", label, "Change model", |this, cx| {
+                        this.open_agent_model_picker(cx)
+                    })
+                }))
+                .children(context.map(|label| {
+                    part(
+                        "status-claude-context",
+                        label,
+                        "Show context details",
+                        |this, cx| this.run_agent_command("/context", cx),
+                    )
+                }))
+                .when(clickable && self.claude.context_label().is_some(), |bar| {
+                    bar.child(part(
+                        "status-claude-compact",
+                        tr("compact").to_owned(),
+                        "Compact the conversation",
+                        |this, cx| this.run_agent_command("/compact", cx),
+                    ))
+                }),
         )
     }
 
@@ -453,12 +506,12 @@ pub(super) fn has_model_picker(agent: &herdr_client::protocol::ClientShellAgent)
     agent.agent.as_deref() == Some("claude")
 }
 
-/// `/model` and Enter, which open Claude's full picker. The text goes after
-/// an unsent prompt, if there is one. Alt+P keeps that prompt, but its picker
-/// hides the effort control in a pane of fewer than about 40 rows.
-fn model_picker_input() -> [herdr_client::protocol::ClientPaneInputEvent; 2] {
+/// `command` and Enter. For `/model` this opens Claude's full picker; Alt+P
+/// would keep an unsent prompt, but its picker hides the effort control in a
+/// pane of fewer than about 40 rows.
+fn command_input(command: &str) -> [herdr_client::protocol::ClientPaneInputEvent; 2] {
     [
-        herdr_client::protocol::ClientPaneInputEvent::TextCommit("/model".into()),
+        herdr_client::protocol::ClientPaneInputEvent::TextCommit(command.into()),
         crate::menu::enter_key(),
     ]
 }

@@ -126,29 +126,29 @@ fn native_fixture(fixture: Fixture) {
         gui: None,
     };
     let mut command = gui_command(&isolated.sandbox, |name| std::env::var_os(name));
-    if let Some(path) = std::env::var_os("HERDR_TEST_SETTINGS_CAPTURE") {
-        command.env("HERDR_TEST_SETTINGS_CAPTURE", path);
+    if let Some(path) = std::env::var_os("OFA_TEST_SETTINGS_CAPTURE") {
+        command.env("OFA_TEST_SETTINGS_CAPTURE", path);
     }
     match fixture {
         Fixture::Sidebar => {}
         #[cfg(target_os = "linux")]
         Fixture::ApplicationMenus => {
-            command.env("HERDR_TEST_APPLICATION_MENUS", "1");
+            command.env("OFA_TEST_APPLICATION_MENUS", "1");
         }
         Fixture::Notifications => {
-            command.env("HERDR_TEST_NOTIFICATIONS_ONLY", "1");
+            command.env("OFA_TEST_NOTIFICATIONS_ONLY", "1");
         }
         #[cfg(target_os = "macos")]
         Fixture::Pages => {
-            command.env("HERDR_TEST_PAGES_ONLY", "1");
+            command.env("OFA_TEST_PAGES_ONLY", "1");
         }
         Fixture::InvalidChildWidth => {
-            command.env("HERDR_TEST_SIDEBAR_PROBE_FAILURE", "1");
+            command.env("OFA_TEST_SIDEBAR_PROBE_FAILURE", "1");
         }
         #[cfg(target_os = "linux")]
         Fixture::InputShutdown(field) => {
             command.env_remove("DISPLAY");
-            command.env("HERDR_TEST_INPUT_SHUTDOWN", field);
+            command.env("OFA_TEST_INPUT_SHUTDOWN", field);
             command.env("LEAK_BACKTRACE", "1");
         }
     }

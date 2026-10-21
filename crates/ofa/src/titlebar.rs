@@ -606,7 +606,7 @@ mod tests {
                     size(px(28.), px(28.))
                 )
             );
-            let banner_height = if env!("HERDR_BUILD_WORKTREE") == "1" {
+            let banner_height = if env!("OFA_BUILD_WORKTREE") == "1" {
                 22.
             } else {
                 0.
@@ -730,7 +730,7 @@ mod native_chrome_tests {
                     )
                 );
                 let body = cx.debug_bounds("window-body").unwrap();
-                let banner_height = if env!("HERDR_BUILD_WORKTREE") == "1" {
+                let banner_height = if env!("OFA_BUILD_WORKTREE") == "1" {
                     22.
                 } else {
                     0.

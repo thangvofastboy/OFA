@@ -140,8 +140,8 @@ impl HerdrWindow {
 
     /// Worktree builds are throwaway; name the branch that produced this one.
     fn render_about_build(&self, theme: &crate::config::Theme) -> Option<Div> {
-        (env!("HERDR_BUILD_WORKTREE") == "1").then(|| {
-            let pr = env!("HERDR_BUILD_PR");
+        (env!("OFA_BUILD_WORKTREE") == "1").then(|| {
+            let pr = env!("OFA_BUILD_PR");
             div()
                 .debug_selector(|| "about-build".into())
                 .flex()
@@ -156,7 +156,7 @@ impl HerdrWindow {
                         .debug_selector(|| "about-branch".into())
                         .min_w_0()
                         .truncate()
-                        .child(env!("HERDR_BUILD_BRANCH")),
+                        .child(env!("OFA_BUILD_BRANCH")),
                 )
                 .when(!pr.is_empty(), |row| {
                     row.child(self.about_link(
@@ -261,7 +261,7 @@ mod tests {
             assert!(about.right() <= px(width));
             assert_eq!(
                 cx.debug_bounds("about-build").is_some(),
-                env!("HERDR_BUILD_WORKTREE") == "1"
+                env!("OFA_BUILD_WORKTREE") == "1"
             );
 
             for (selector, url) in [

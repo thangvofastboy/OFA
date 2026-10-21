@@ -166,7 +166,7 @@ fn authenticate(request: &Request) -> Result<release::Offer> {
     let manifest = release::verify_manifest(
         &request.manifest,
         &request.signature,
-        option_env!("HERDR_UPDATE_PUBLIC_KEY").ok_or(Error::LocalBuild)?,
+        option_env!("OFA_UPDATE_PUBLIC_KEY").ok_or(Error::LocalBuild)?,
         &request.version,
     )?;
     if manifest.schema != 1 {

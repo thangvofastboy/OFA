@@ -1,5 +1,5 @@
 //! Blocking release transport and authentication. Run only on a worker thread.
-//! The caller supplies the compile-time HERDR_UPDATE_PUBLIC_KEY, never a secret.
+//! The caller supplies the compile-time OFA_UPDATE_PUBLIC_KEY, never a secret.
 
 use super::UpdateChannel;
 mod format;

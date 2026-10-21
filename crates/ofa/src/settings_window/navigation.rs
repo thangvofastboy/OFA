@@ -87,7 +87,11 @@ impl SettingsWindow {
             .pt(px(10.))
             .pb(px(4.))
             .text_size(rems(10. / 16.))
-            .text_color(rgb(self.theme.subtext()))
+            .font_weight(FontWeight::BOLD)
+            .text_color(rgb(crate::icons::tint_slot(
+                ui::accent_slot(group.label()),
+                self.theme.foreground,
+            )))
             .child(tr(group.label()).to_uppercase())
     }
 

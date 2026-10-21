@@ -154,7 +154,7 @@ impl SettingsWindow {
             .relative()
             .flex()
             .flex_col()
-            .child(ui::section(theme, tr("Layout"), None))
+            .child(ui::section(theme, trk("Layout"), None))
             .child(
                 ui::row(theme, "sidebar-layout", tr("Layout preset"))
                     .tag(ui::Source::Local)
@@ -262,12 +262,12 @@ impl SettingsWindow {
                         cx,
                     )),
             )
-            .child(ui::section(theme, tr("Spacing"), None));
+            .child(ui::section(theme, trk("Spacing"), None));
         for spacing in Spacing::ALL {
             page = page.child(self.spacing_row(spacing, ready, cx));
         }
         page = page.child(
-            ui::section(theme, tr("Host colours"), None)
+            ui::section(theme, trk("Host colours"), None)
                 .relative()
                 .debug_selector(|| "sidebar-host-colours".into())
                 .child(super::super::search::track_bounds(

@@ -12,7 +12,7 @@ use std::{env, ffi::OsString, path::Path};
 
 /// A self-hosted Coder deployment whose workspaces can be added as devices.
 /// Coder's OAuth2 provider requires a confidential client. Its secret may be
-/// set here or in `HERDR_CODER_OAUTH_CLIENT_SECRET`, but Settings saves it to
+/// set here or in `OFA_CODER_OAUTH_CLIENT_SECRET`, but Settings saves it to
 /// the credential store instead; it is redacted from debug output.
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -31,7 +31,7 @@ pub struct CoderConfig {
 #[cfg(feature = "coder")]
 impl CoderConfig {
     /// The validated deployment settings, or `None` when Coder is not set up.
-    /// Each `HERDR_CODER_*` variable replaces the matching key.
+    /// Each `OFA_CODER_*` variable replaces the matching key.
     pub(crate) fn settings(&self) -> Result<Option<crate::coder::Settings>> {
         self.settings_with(|name| env::var_os(name))
     }

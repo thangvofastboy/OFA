@@ -28,7 +28,7 @@ struct Daemon {
 
 impl Daemon {
     fn start(binary: &Path, name: &str) -> Self {
-        let parent = std::env::var_os("HERDR_TEST_TMPDIR")
+        let parent = std::env::var_os("OFA_TEST_TMPDIR")
             .map(PathBuf::from)
             .unwrap_or_else(std::env::temp_dir);
         let dir = parent.join(format!("tp{}{name}", std::process::id()));

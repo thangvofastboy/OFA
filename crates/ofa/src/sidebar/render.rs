@@ -2,6 +2,7 @@
 //! that resizes the panel. Render works from prepared state and the bounded
 //! caches only.
 
+use super::group_rows::SpaceEntry;
 use super::{
     DEVICE_FOOTER_HEIGHT, STATUS_WIDTH, SidebarDrag,
     agents::Indicators,
@@ -14,10 +15,11 @@ use super::{
     row::{RowIcon, RowLift, RowTree},
     sidebar_width, sticky,
     tokens::{self, SpaceContext},
-    visible_workspace_entries, wash,
+    wash,
     workspaces::{displayed_workspace_status, workspace_badge, workspace_label, workspace_note},
 };
 use crate::i18n::{tr, trk};
+use crate::sidebar_groups::{Arrangement, Kind, Slot};
 use crate::{
     Command, HerdrWindow, NavigationTarget,
     config::{FontConfig, Theme},
@@ -169,11 +171,24 @@ impl HerdrWindow {
             } else {
                 &endpoint.collapsed_repos
             };
-            let entries = visible_workspace_entries(&snapshot.workspaces, collapsed_repos);
             let drag = self
                 .workspace_drag
                 .as_ref()
                 .filter(|drag| selected && drag.previewing(&snapshot.workspaces));
+            // A drag keeps the listed order, so its drop targets match the rows.
+            let arrangement = if drag.is_some() {
+                Arrangement::Listed
+            } else {
+                Arrangement::Grouped
+            };
+            let slots = self.space_slots(endpoint_index, snapshot, collapsed_repos, arrangement);
+            let entries: Vec<SpaceEntry> = slots
+                .iter()
+                .filter_map(|slot| match slot {
+                    Slot::Item(entry) => Some(entry.clone()),
+                    Slot::Header { .. } => None,
+                })
+                .collect();
             let floating = drag.is_some_and(|drag| drag.floating());
             let plan = drag.and_then(|drag| Plan::new(&snapshot.workspaces, &drag.workspace));
             // Each unit's shift for the drop in preview, from the heights the
@@ -211,10 +226,32 @@ impl HerdrWindow {
             // Gap separates one repository from the next, not a parent from
             // the linked worktrees under it. Reset per host.
             let mut previous_indented = None;
-            for (position, (index, indented, group)) in entries.into_iter().enumerate() {
+            // `position` counts the rows, not the headers, which `closes` indexes.
+            let mut position = 0;
+            for slot in slots {
                 if multi && endpoint.collapsed {
                     break;
                 }
+                let (index, indented, group) = match slot {
+                    Slot::Item(entry) => entry,
+                    Slot::Header {
+                        group,
+                        count,
+                        collapsed,
+                    } => {
+                        spaces = spaces.child(self.group_header(
+                            Kind::Spaces,
+                            group,
+                            count,
+                            collapsed,
+                            cx,
+                        ));
+                        space_rows += 1;
+                        continue;
+                    }
+                };
+                let at = position;
+                position += 1;
                 let workspace = &snapshot.workspaces[index];
                 if selected && workspace.focused {
                     highlighted[0] = Some(space_rows);
@@ -247,7 +284,7 @@ impl HerdrWindow {
                 let navigate_endpoint = endpoint_id.clone();
                 let collapse_endpoint = endpoint_id.clone();
                 let grouped = group.is_some() || indented;
-                let tree = match (indented, closes[position]) {
+                let tree = match (indented, closes[at]) {
                     (false, _) => RowTree::None,
                     (true, false) => RowTree::Child,
                     (true, true) => RowTree::LastChild,

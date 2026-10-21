@@ -39,22 +39,64 @@ pub(in crate::settings_window) fn tag(theme: &Theme, source: Source) -> Div {
         .child(label)
 }
 
+/// A stable accent slot (1..=6) per title, so each header keeps its colour
+/// and neighbouring headers usually differ.
+pub(in crate::settings_window) fn accent_slot(title: &str) -> usize {
+    1 + title.bytes().fold(0usize, |hash, byte| {
+        hash.wrapping_mul(31).wrapping_add(byte as usize)
+    }) % 6
+}
+
+/// The header icon for an English section key; keys not listed (already
+/// translated or dynamic titles) get a neutral dot-like marker.
+fn header_icon(key: &str) -> &'static str {
+    match key {
+        "Language" | "Browser skill" => "icons/globe.svg",
+        "Interface" | "Window" | "Layout" | "Tab bar" | "Panes" => "icons/panel-left.svg",
+        "Themes" | "Faces" | "Host colours" => "icons/theme.svg",
+        "Spacing" | "Terminal padding" => "icons/whitespace.svg",
+        "Features" | "General" | "Mode" => "icons/settings.svg",
+        "Clipboard" => "icons/copy.svg",
+        "Worktrees" | "Repositories" => "icons/git-branch.svg",
+        "Closing" | "Session restore" => "icons/sessions.svg",
+        "Sound" | "In-app toasts" | "Delivery" => "icons/bell.svg",
+        "Updates" | "Routines" => "icons/refresh.svg",
+        "Status indicators" | "Items" => "icons/pulse.svg",
+        "Files" => "icons/file.svg",
+        "Companies" | "Members" | "Roles" | "Organization chart" => "icons/user.svg",
+        "Permissions" | "Quality gates" => "icons/lock.svg",
+        "Budgets" => "icons/chart.svg",
+        "Autopilot" | "Handoffs" => "icons/play.svg",
+        _ => "icons/pencil.svg",
+    }
+}
+
 pub(in crate::settings_window) fn section(
     theme: &Theme,
     title: &'static str,
     tag_source: Option<Source>,
 ) -> Div {
+    let accent = crate::icons::tint_slot(accent_slot(title), theme.foreground);
+    let icon = header_icon(title);
+    let title = crate::i18n::tr(title);
     div()
         .flex()
         .items_center()
-        .gap(px(6.))
+        .gap(px(8.))
         .mt(px(22.))
         .pb(px(6.))
         .border_b_1()
-        .border_color(rgb(theme.active))
-        .text_size(rems(11. / 16.))
-        .font_weight(FontWeight::SEMIBOLD)
-        .text_color(rgb(theme.subtext()))
+        .border_color(rgb(crate::config::mix(theme.active, accent, 45)))
+        .text_size(rems(12. / 16.))
+        .font_weight(FontWeight::BOLD)
+        .text_color(rgb(accent))
+        .child(
+            svg()
+                .path(icon)
+                .size(px(14.))
+                .flex_none()
+                .text_color(rgb(accent)),
+        )
         .child(title.to_uppercase())
         .children(tag_source.map(|source| tag(theme, source)))
 }

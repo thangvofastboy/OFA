@@ -7,6 +7,7 @@ use std::{fs, path::Path};
 #[cfg(unix)]
 mod edits;
 mod input_settings;
+mod kitty_graphics;
 mod pane_history;
 #[cfg(unix)]
 mod permissions;

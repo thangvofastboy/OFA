@@ -44,12 +44,12 @@ impl SettingsWindow {
             .flex()
             .flex_col()
             .child(
-                ui::section(theme, tr("Window"), Some(ui::Source::Local))
+                ui::section(theme, trk("Window"), Some(ui::Source::Local))
                     .debug_selector(|| "settings-window-section".into()),
             )
             .child(self.render_backdrop_controls(cx))
             .child(
-                ui::section(theme, tr("Terminal padding"), Some(ui::Source::Local))
+                ui::section(theme, trk("Terminal padding"), Some(ui::Source::Local))
                     .debug_selector(|| "settings-terminal-padding".into()),
             )
             .children(PADDING_SIDES.map(|(axis, side)| self.padding_row(axis, side, cx)))

@@ -319,7 +319,7 @@ impl SettingsWindow {
         let usable = matches!(&card.account, Account::Known(overview)
             if matches!(overview.sandboxes, Some(Ok(_))));
         let key_note = match key {
-            Key::Environment => tr("Set by HERDR_DAYTONA_API_KEY, which takes precedence."),
+            Key::Environment => tr("Set by OFA_DAYTONA_API_KEY, which takes precedence."),
             Key::Saved => tr("Saved. Type a new key to replace it."),
             Key::Missing => {
                 tr("Not saved yet. Create one in the Daytona dashboard under API Keys.")

@@ -66,7 +66,7 @@ pub(crate) fn valid_owner(owner: &str) -> bool {
 
 impl GitHubConfig {
     pub fn client_id(&self) -> Result<Option<String>> {
-        self.client_id_with_override(env::var_os("HERDR_GITHUB_OAUTH_CLIENT_ID").as_deref())
+        self.client_id_with_override(env::var_os("OFA_GITHUB_OAUTH_CLIENT_ID").as_deref())
     }
 
     pub(super) fn client_id_with_override(
@@ -76,7 +76,7 @@ impl GitHubConfig {
         let (id, source) = match value {
             Some(value) => (
                 Some(value.to_str().ok_or(Error::ClientIdEncoding)?),
-                "HERDR_GITHUB_OAUTH_CLIENT_ID",
+                "OFA_GITHUB_OAUTH_CLIENT_ID",
             ),
             None => (
                 Some(

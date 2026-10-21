@@ -238,7 +238,7 @@ just test-perf
 - Live tests require an explicitly selected `HERDR_TEST_BINARY`; never fall back to discovering a user's daemon.
 - Reuse the shared sandbox: private unique short directory, cleared environment, isolated HOME/XDG/config/socket paths, and explicit desktop-variable allowlist for GUI children only.
 - Kill and wait only for exact children created by the test, before removing their sandbox. Never use `server stop`, process-name matching, or process-group kills.
-- `HERDR_TEST_TMPDIR`, when set, must point to an existing parent short enough for Unix socket paths.
+- `OFA_TEST_TMPDIR`, when set, must point to an existing parent short enough for Unix socket paths.
 - Native/sidebar/performance tests open windows and need an active desktop. State explicitly when these checks were not run; do not describe headless tests as native end-to-end verification.
 
 ## Git And Handoff

@@ -24,11 +24,11 @@ impl Settings {
         config: &DaytonaConfig,
         var: impl Fn(&str) -> Option<OsString>,
     ) -> Result<Option<Self>> {
-        let url = match var("HERDR_DAYTONA_API_URL") {
+        let url = match var("OFA_DAYTONA_API_URL") {
             Some(value) => Some(
                 value
                     .into_string()
-                    .map_err(|_| Error::Encoding("HERDR_DAYTONA_API_URL"))?,
+                    .map_err(|_| Error::Encoding("OFA_DAYTONA_API_URL"))?,
             ),
             None => config.api_url.clone(),
         };

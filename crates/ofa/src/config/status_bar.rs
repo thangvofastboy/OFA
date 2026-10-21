@@ -55,6 +55,8 @@ pub struct StatusBar {
     /// The bar at all; `toggle_status_bar` hides or shows it for the session.
     pub show: bool,
     pub usage: Detail,
+    /// The money or credit balance of a service that meters no window.
+    pub usage_credits: bool,
     pub system_load: Detail,
     pub keep_awake: bool,
     pub theme: Button,
@@ -67,6 +69,7 @@ impl Default for StatusBar {
         Self {
             show: true,
             usage: Detail::default(),
+            usage_credits: true,
             system_load: Detail::default(),
             keep_awake: true,
             theme: Button::default(),
@@ -80,6 +83,7 @@ impl Default for StatusBar {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Edit {
     Usage(Detail),
+    UsageCredits(bool),
     SystemLoad(Detail),
     KeepAwake(bool),
     Theme(Button),
@@ -91,6 +95,7 @@ impl Edit {
     pub(super) fn entry(self) -> (&'static str, toml_edit::Value) {
         match self {
             Self::Usage(detail) => ("usage", detail.name().into()),
+            Self::UsageCredits(shown) => ("usage_credits", shown.into()),
             Self::SystemLoad(detail) => ("system_load", detail.name().into()),
             Self::KeepAwake(shown) => ("keep_awake", shown.into()),
             Self::Theme(button) => ("theme", button.name().into()),

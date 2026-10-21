@@ -81,11 +81,11 @@ fn cask(script: &str, root: &Path) -> anyhow::Result<Cask> {
 // cannot prove Homebrew still records casks the way detection expects.
 #[cfg(target_os = "macos")]
 #[test]
-#[ignore = "requires an explicit HERDR_TEST_BUNDLE installed from the cask"]
+#[ignore = "requires an explicit OFA_TEST_BUNDLE installed from the cask"]
 fn the_real_cask_is_detected_and_reports_its_version() -> anyhow::Result<()> {
     let bundle = PathBuf::from(
-        env::var_os("HERDR_TEST_BUNDLE")
-            .context("set HERDR_TEST_BUNDLE to an explicit absolute Herdr.app")?,
+        env::var_os("OFA_TEST_BUNDLE")
+            .context("set OFA_TEST_BUNDLE to an explicit absolute Herdr.app")?,
     );
     let uid = super::super::install::effective_uid()?;
     let cask = detect(&bundle, uid).context("Homebrew does not own this bundle")?;
@@ -115,16 +115,16 @@ fn the_real_cask_is_detected_and_reports_its_version() -> anyhow::Result<()> {
 // sweep it up; `just test-brew-upgrade` runs it on purpose.
 #[cfg(target_os = "macos")]
 #[test]
-#[ignore = "upgrades the installed app; set HERDR_TEST_BREW_UPGRADE, HERDR_TEST_BUNDLE and HERDR_TEST_BREW_EXPECTED"]
+#[ignore = "upgrades the installed app; set OFA_TEST_BREW_UPGRADE, OFA_TEST_BUNDLE and OFA_TEST_BREW_EXPECTED"]
 fn homebrew_really_installs_a_newer_release() -> anyhow::Result<()> {
     let bundle = PathBuf::from(
-        env::var_os("HERDR_TEST_BUNDLE")
-            .context("set HERDR_TEST_BUNDLE to an explicit absolute Herdr.app")?,
+        env::var_os("OFA_TEST_BUNDLE")
+            .context("set OFA_TEST_BUNDLE to an explicit absolute Herdr.app")?,
     );
-    env::var_os("HERDR_TEST_BREW_UPGRADE")
-        .context("set HERDR_TEST_BREW_UPGRADE=1 to really upgrade this installation")?;
-    let expected = env::var("HERDR_TEST_BREW_EXPECTED")
-        .context("set HERDR_TEST_BREW_EXPECTED to the offered YYYYMMDD.COUNTER release")?;
+    env::var_os("OFA_TEST_BREW_UPGRADE")
+        .context("set OFA_TEST_BREW_UPGRADE=1 to really upgrade this installation")?;
+    let expected = env::var("OFA_TEST_BREW_EXPECTED")
+        .context("set OFA_TEST_BREW_EXPECTED to the offered YYYYMMDD.COUNTER release")?;
     let uid = super::super::install::effective_uid()?;
     let cask = detect(&bundle, uid).context("Homebrew does not own this bundle")?;
     let before = installed(&cask, QUERY)?;

@@ -37,6 +37,7 @@ impl SettingsWindow {
         let system_load = self.config.show_system_load;
         let network_quality = self.config.show_network_quality;
         let keep_awake = items.keep_awake;
+        let credits = items.usage_credits;
         let buttons = [
             ButtonRow {
                 id: "status-theme",
@@ -66,7 +67,7 @@ impl SettingsWindow {
         div()
             .flex()
             .flex_col()
-            .child(ui::section(theme, tr("Items"), Some(ui::Source::Local)))
+            .child(ui::section(theme, trk("Items"), Some(ui::Source::Local)))
             .child(
                 ui::row(theme, "status-usage", tr("Usage"))
                     .description(tr(
@@ -131,6 +132,16 @@ impl SettingsWindow {
                         "status-keep-awake-toggle",
                         keep_awake,
                         Preference::StatusBar(Edit::KeepAwake(!keep_awake)),
+                        cx,
+                    ),
+                ),
+            )
+            .child(
+                ui::row(theme, "status-usage-credits", tr("Show credits")).control(
+                    self.preference_toggle(
+                        "status-usage-credits-toggle",
+                        credits,
+                        Preference::StatusBar(Edit::UsageCredits(!credits)),
                         cx,
                     ),
                 ),

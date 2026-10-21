@@ -2,8 +2,8 @@
 //! shares in the status bar and on roomy host rows, two small gauges after a
 //! compact host's name, and the details in a tooltip.
 
-use super::{HISTORY, Reading, sample::Memory};
-use crate::i18n::{tr, trf};
+use super::{HISTORY, Reading, details::LoadDetails, sample::Memory};
+use crate::i18n::tr;
 use crate::{
     config::{Theme, status_bar::Detail},
     usage::Host,
@@ -64,22 +64,14 @@ impl HerdrWindow {
     }
 }
 
-/// A tooltip naming the host, its cores, load, and memory in gigabytes.
+/// The hover card with each share, its bar, and the figures behind it.
 pub(crate) fn tooltip(
     reading: &Reading,
     host: &Host,
     theme: &Theme,
 ) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
-    let text = SharedString::from(details(reading, host));
-    let (foreground, surface) = (theme.foreground, theme.surface);
-    move |_, cx| {
-        cx.new(|_| crate::usage::Hint {
-            text: text.clone(),
-            foreground,
-            surface,
-        })
-        .into()
-    }
+    let details = LoadDetails::new(reading, host, theme);
+    move |_, cx| cx.new(|_| details.clone()).into()
 }
 
 /// `CPU ▁▃▂▅ 12%  MEM ━━─ 61%`, or `CPU 12%  MEM 61%` when compact. `glyph`
@@ -171,9 +163,14 @@ fn share(value: f32, warn: f32, stale: bool, theme: &Theme, glyph: Option<f32>) 
         .text_color(rgb(if stale {
             theme.muted
         } else {
-            severity(value, warn, theme, theme.foreground)
+            severity(value, warn, theme, calm(theme))
         }))
         .child(format!("{value:.0}%"))
+}
+
+/// The colour of a share below its warning level.
+pub(crate) fn calm(theme: &Theme) -> u32 {
+    theme.ink(theme.palette[2])
 }
 
 /// `normal` below `warn`, yellow from it, red once critical.
@@ -197,7 +194,7 @@ fn sparkline(history: impl ExactSizeIterator<Item = f32>, theme: &Theme) -> Div 
             match value {
                 Some(value) => bar
                     .h(px((GRAPH_HEIGHT * value / 100.).max(1.)))
-                    .bg(rgb(severity(value, CPU_WARN, theme, theme.muted))),
+                    .bg(rgb(severity(value, CPU_WARN, theme, calm(theme)))),
                 None => bar.h(px(1.)).bg(rgb(theme.active)),
             }
         });
@@ -224,7 +221,7 @@ fn meter(memory: Memory, theme: &Theme) -> Div {
                 .h_full()
                 .w(px(METER_WIDTH * used / 100.))
                 .rounded_full()
-                .bg(rgb(severity(used, MEMORY_WARN, theme, theme.muted))),
+                .bg(rgb(severity(used, MEMORY_WARN, theme, calm(theme)))),
         )
 }
 
@@ -244,59 +241,8 @@ fn gauge(value: f32, warn: f32, height: f32, theme: &Theme) -> Div {
             div()
                 .w_full()
                 .h(px((height * value / 100.).max(1.)))
-                .bg(rgb(severity(value, warn, theme, theme.muted))),
+                .bg(rgb(severity(value, warn, theme, calm(theme)))),
         )
-}
-
-fn details(reading: &Reading, host: &Host) -> String {
-    let mut lines = vec![match host {
-        Host::Local => tr("This machine").to_owned(),
-        Host::Ssh(target) => target.clone(),
-        Host::Wsl(distro) => format!("WSL · {distro}"),
-    }];
-    if let Some(sample) = reading.latest() {
-        let mut cpu = match sample.cpu {
-            Some(value) => format!("CPU {value:.0}%"),
-            None => tr("CPU measuring…").to_owned(),
-        };
-        if let Some(cores) = sample.cores {
-            cpu.push_str(&trf(" of {} cores", &[&cores]));
-        }
-        if let Some([one, five, fifteen]) = sample.load {
-            cpu.push_str(&trf(
-                " · load {}",
-                &[&format!("{one:.2} {five:.2} {fifteen:.2}")],
-            ));
-        }
-        lines.push(cpu);
-        if let Some(memory) = sample.memory {
-            lines.push(trf(
-                "Memory {} of {} ({}%)",
-                &[
-                    &gigabytes(memory.used),
-                    &gigabytes(memory.total),
-                    &format!("{:.0}", memory.percent()),
-                ],
-            ));
-        }
-        if let Some(disk) = sample.disk {
-            lines.push(trf(
-                "Disk {} free of {} ({}% used)",
-                &[
-                    &storage(disk.available),
-                    &storage(disk.total),
-                    &format!("{:.0}", disk.used_percent()),
-                ],
-            ));
-        }
-        if let Some(seconds) = sample.uptime {
-            lines.push(trf("Up {}", &[&uptime(seconds)]));
-        }
-    }
-    if let Some(error) = reading.error() {
-        lines.push(error.to_owned());
-    }
-    lines.join("\n")
 }
 
 /// A volume's size in binary units, as short as a table column wants:

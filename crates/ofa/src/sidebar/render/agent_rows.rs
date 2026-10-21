@@ -2,6 +2,7 @@
 //! blocked agent on one host can sit above an idle one on another.
 
 use crate::i18n::tr;
+use crate::sidebar_groups::{Arrangement, Kind, Slot};
 use crate::{
     HerdrWindow, NavigationTarget,
     sidebar::{
@@ -31,9 +32,24 @@ impl HerdrWindow {
         let font = &self.config.sidebar;
         let theme = &self.theme;
         let multi = self.endpoints.len() > 1;
+        // `count` is the agent rows painted, for the gaps. `children` is every
+        // row painted, headers included, which is what the reveal scrolls to.
         let mut count = 0;
+        let mut children = 0;
         let mut focused = None;
-        for (index, agent) in self.panel_agents() {
+        for slot in self.agent_slots(Arrangement::Grouped) {
+            let (index, agent) = match slot {
+                Slot::Item(item) => item,
+                Slot::Header {
+                    group,
+                    count,
+                    collapsed,
+                } => {
+                    list = list.child(self.group_header(Kind::Agents, group, count, collapsed, cx));
+                    children += 1;
+                    continue;
+                }
+            };
             let Some(endpoint) = self.endpoints.get(index) else {
                 continue;
             };
@@ -64,10 +80,11 @@ impl HerdrWindow {
                 continue;
             };
             if selected && agent.focused {
-                focused = Some(count);
+                focused = Some(children);
             }
             let gap = self.agent_row_gap(count);
             count += 1;
+            children += 1;
             list = list.child(self.agent_cell(index, agent, snapshot, &row_cx, lines, gap, cx));
         }
         (list, count, focused)

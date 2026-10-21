@@ -71,12 +71,12 @@ fn codesign_accepts_the_inline_requirement_form() -> anyhow::Result<()> {
 // explicitly and never discovered.
 #[cfg(target_os = "macos")]
 #[test]
-#[ignore = "requires an explicit HERDR_TEST_BUNDLE installed Herdr.app"]
+#[ignore = "requires an explicit OFA_TEST_BUNDLE installed Herdr.app"]
 fn installed_bundle_satisfies_the_designated_requirement() -> anyhow::Result<()> {
     let cancel = AtomicBool::new(false);
     let bundle = PathBuf::from(
-        env::var_os("HERDR_TEST_BUNDLE")
-            .context("set HERDR_TEST_BUNDLE to an explicit absolute Herdr.app")?,
+        env::var_os("OFA_TEST_BUNDLE")
+            .context("set OFA_TEST_BUNDLE to an explicit absolute Herdr.app")?,
     );
     let version = output(
         Command::new("/usr/bin/plutil")

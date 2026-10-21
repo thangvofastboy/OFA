@@ -18,12 +18,12 @@ impl std::fmt::Display for BuildError {
         match self {
             Self::MissingManifestDir => f.write_str("CARGO_MANIFEST_DIR is not set"),
             Self::InvalidPrNumber => {
-                f.write_str("HERDR_BUILD_PR_NUMBER must be empty or a positive decimal integer")
+                f.write_str("OFA_BUILD_PR_NUMBER must be empty or a positive decimal integer")
             }
-            Self::PrNumberEncoding(_) => f.write_str("HERDR_BUILD_PR_NUMBER is not valid Unicode"),
-            Self::MockupFileEncoding => f.write_str("HERDR_MOCKUP_FILE is not valid Unicode"),
+            Self::PrNumberEncoding(_) => f.write_str("OFA_BUILD_PR_NUMBER is not valid Unicode"),
+            Self::MockupFileEncoding => f.write_str("OFA_MOCKUP_FILE is not valid Unicode"),
             Self::InvalidMockupFile => {
-                f.write_str("HERDR_MOCKUP_FILE must be an absolute path on one line")
+                f.write_str("OFA_MOCKUP_FILE must be an absolute path on one line")
             }
         }
     }
@@ -44,7 +44,7 @@ impl std::error::Error for BuildError {
 fn main() -> Result<(), BuildError> {
     println!("cargo:rerun-if-changed=build.rs");
     println!("cargo:rerun-if-changed=build_identity.rs");
-    println!("cargo:rerun-if-env-changed=HERDR_BUILD_PR_NUMBER");
+    println!("cargo:rerun-if-env-changed=OFA_BUILD_PR_NUMBER");
     let manifest = std::path::PathBuf::from(
         std::env::var_os("CARGO_MANIFEST_DIR").ok_or(BuildError::MissingManifestDir)?,
     );
@@ -52,7 +52,7 @@ fn main() -> Result<(), BuildError> {
     for path in &identity.watched {
         println!("cargo:rerun-if-changed={}", path.display());
     }
-    let pr = match std::env::var("HERDR_BUILD_PR_NUMBER") {
+    let pr = match std::env::var("OFA_BUILD_PR_NUMBER") {
         Ok(value) => build_identity::validate_pr(&value)
             .ok_or(BuildError::InvalidPrNumber)?
             .to_owned(),
@@ -69,11 +69,11 @@ fn main() -> Result<(), BuildError> {
         Err(error) => return Err(BuildError::PrNumberEncoding(error)),
     };
     println!(
-        "cargo:rustc-env=HERDR_BUILD_WORKTREE={}",
+        "cargo:rustc-env=OFA_BUILD_WORKTREE={}",
         u8::from(identity.worktree)
     );
-    println!("cargo:rustc-env=HERDR_BUILD_BRANCH={}", identity.branch);
-    println!("cargo:rustc-env=HERDR_BUILD_PR={pr}");
+    println!("cargo:rustc-env=OFA_BUILD_BRANCH={}", identity.branch);
+    println!("cargo:rustc-env=OFA_BUILD_PR={pr}");
     if std::env::var_os("CARGO_FEATURE_MOCKUP").is_some() {
         mockup_scratch()?;
     }
@@ -85,9 +85,9 @@ fn main() -> Result<(), BuildError> {
 /// compiler errors name the real file and rustc tracks it for rebuilds.
 /// Without one, the mode shows its built-in demo.
 fn mockup_scratch() -> Result<(), BuildError> {
-    println!("cargo:rerun-if-env-changed=HERDR_MOCKUP_FILE");
+    println!("cargo:rerun-if-env-changed=OFA_MOCKUP_FILE");
     println!("cargo:rustc-check-cfg=cfg(herdr_mockup_scratch)");
-    let Some(file) = std::env::var_os("HERDR_MOCKUP_FILE").filter(|file| !file.is_empty()) else {
+    let Some(file) = std::env::var_os("OFA_MOCKUP_FILE").filter(|file| !file.is_empty()) else {
         return Ok(());
     };
     let file = file
@@ -98,6 +98,6 @@ fn mockup_scratch() -> Result<(), BuildError> {
     }
     println!("cargo:rerun-if-changed={file}");
     println!("cargo:rustc-cfg=herdr_mockup_scratch");
-    println!("cargo:rustc-env=HERDR_MOCKUP_SCRATCH={file}");
+    println!("cargo:rustc-env=OFA_MOCKUP_SCRATCH={file}");
     Ok(())
 }

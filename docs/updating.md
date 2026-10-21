@@ -18,11 +18,11 @@ installations remain externally managed. The Nix flake embeds no update key.
 
 | Setting | Kind | Contents |
 | --- | --- | --- |
-| `HERDR_UPDATE_PUBLIC_KEY` | Repository Actions variable | Exactly 64 lowercase hex characters encoding the 32-byte Ed25519 public key |
-| `HERDR_UPDATE_SIGNING_KEY` | Protected `release` environment secret | Unencrypted Ed25519 private key PEM, including header/footer and line breaks |
+| `OFA_UPDATE_PUBLIC_KEY` | Repository Actions variable | Exactly 64 lowercase hex characters encoding the 32-byte Ed25519 public key |
+| `OFA_UPDATE_SIGNING_KEY` | Protected `release` environment secret | Unencrypted Ed25519 private key PEM, including header/footer and line breaks |
 
 Both macOS architecture builds and both Linux builds receive
-`HERDR_UPDATE_PUBLIC_KEY` and `HERDR_RELEASE_VERSION` as compile-time environment
+`OFA_UPDATE_PUBLIC_KEY` and `OFA_RELEASE_VERSION` as compile-time environment
 variables. The version is the derived calendar version `YYYYMMDD.COUNTER`, without
 `v`; builds without it report `dev` and never run the updater.
 The public key is required and format-validated before builds. The private key is
@@ -64,8 +64,8 @@ assert len(der) == 44 and der[:12].hex() == "302a300506032b6570032100"
 print(der[12:].hex())
 PY
 )"
-gh variable set HERDR_UPDATE_PUBLIC_KEY --repo thangvofastboy/ofa --body "$public"
-gh secret set HERDR_UPDATE_SIGNING_KEY --repo thangvofastboy/ofa --env release < "$work/private.pem"
+gh variable set OFA_UPDATE_PUBLIC_KEY --repo thangvofastboy/ofa --body "$public"
+gh secret set OFA_UPDATE_SIGNING_KEY --repo thangvofastboy/ofa --env release < "$work/private.pem"
 # Securely back up the private key in encrypted storage before leaving this shell.
 ```
 
@@ -169,8 +169,8 @@ python3 scripts/update-manifest.py package-linux path/to/ofa \
 # Package the aarch64 Linux archive too before requiring all release targets:
 python3 scripts/update-manifest.py create dist 20260920.1 --require-all-targets
 python3 scripts/update-manifest.py create dist 20260920.1 --packages
-HERDR_UPDATE_PUBLIC_KEY="$public" python3 scripts/update-manifest.py validate-public-key
-HERDR_UPDATE_PUBLIC_KEY="$public" python3 scripts/update-manifest.py check-key \
+OFA_UPDATE_PUBLIC_KEY="$public" python3 scripts/update-manifest.py validate-public-key
+OFA_UPDATE_PUBLIC_KEY="$public" python3 scripts/update-manifest.py check-key \
   "$OPENSSL" path/to/private.pem
 ```
 

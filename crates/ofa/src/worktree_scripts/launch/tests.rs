@@ -16,7 +16,7 @@ fn typed_lines_hold_no_repository_content_and_survive_any_shell() {
             .and_then(|rest| rest.strip_suffix('\''))
             .unwrap();
         assert!(!quoted.contains(['\'', '\\', '\n']), "{line}");
-        assert!(quoted.starts_with(r#"eval "$HERDR_WORKTREE_SCRIPT""#));
+        assert!(quoted.starts_with(r#"eval "$OFA_WORKTREE_SCRIPT""#));
     }
     assert!(!command_line(ScriptKind::Run, true).contains("remove"));
     assert!(!command_line(ScriptKind::Archive, false).contains("--force"));
@@ -62,7 +62,7 @@ fn tab_params_carry_the_script_and_paths_as_environment() {
     assert_eq!(
         tab_params("w2", &checkout, ScriptKind::Setup, "npm ci"),
         json!({"workspace_id":"w2","cwd":"/w/feat","label":"setup","focus":true,
-            "env":{"HERDR_WORKTREE_SCRIPT":"npm ci","HERDR_WORKTREE_PATH":"/w/feat","HERDR_ROOT_PATH":"/r"}})
+            "env":{"OFA_WORKTREE_SCRIPT":"npm ci","OFA_WORKTREE_PATH":"/w/feat","OFA_ROOT_PATH":"/r"}})
     );
     let params = tab_params(
         "w2",
