@@ -300,6 +300,11 @@ impl HerdrWindow {
         let mut panel = div()
             .id("menu-panel")
             .debug_selector(|| "menu-panel".into())
+            // The workspace popover scrolls inside its capped height, so its pull
+            // request card stays reachable in a short window.
+            .when(page == Page::Workspace, |panel| {
+                panel.flex().flex_col().overflow_hidden()
+            })
             .when(matches!(page, Page::Workspace | Page::Dialog(_)), |panel| {
                 panel
                     .w(px(if page == Page::Workspace {

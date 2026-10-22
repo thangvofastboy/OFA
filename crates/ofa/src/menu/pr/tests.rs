@@ -116,6 +116,7 @@ fn compact_pr_is_the_only_metadata_action(cx: &mut gpui::TestAppContext) {
             window.draw(cx).clear(cx);
         });
         let panel = cx.debug_bounds("menu-panel").unwrap();
+        let body = cx.debug_bounds("workspace-menu-body").unwrap();
         let title = cx.debug_bounds("workspace-pr-title").unwrap();
         let header = cx.debug_bounds("workspace-menu-header").unwrap();
         assert!(
@@ -124,9 +125,12 @@ fn compact_pr_is_the_only_metadata_action(cx: &mut gpui::TestAppContext) {
         );
         assert!(panel.left() >= px(0.) && panel.right() <= px(width));
         assert!(panel.bottom() <= px(400.));
+        // Too tall for the window, so the card sits in the scrolling body:
+        // inside the panel, with the body's content taller than the body.
+        assert!(panel.contains(&body.origin) && body.bottom() <= panel.bottom() + px(1.));
         assert!(
-            panel.contains(&title.origin) && title.right() <= panel.right(),
-            "width {width}: panel {panel:?}, title {title:?}"
+            title.right() <= panel.right() && title.top() >= body.top(),
+            "width {width}: body {body:?}, title {title:?}"
         );
         assert!(cx.debug_bounds("workspace-pr-open").is_none());
         assert!(cx.debug_bounds("workspace-pr-refresh").is_none());
@@ -159,7 +163,19 @@ fn compact_pr_is_the_only_metadata_action(cx: &mut gpui::TestAppContext) {
     cx.update(|window, cx| {
         window.draw(cx).clear(cx);
     });
+    // The card sits below the window's fold; scroll the popover to it first.
+    let body = cx.debug_bounds("workspace-menu-body").unwrap().center();
+    cx.simulate_event(gpui::ScrollWheelEvent {
+        position: body,
+        delta: gpui::ScrollDelta::Pixels(point(px(0.), px(-400.))),
+        touch_phase: gpui::TouchPhase::Moved,
+        ..Default::default()
+    });
+    cx.update(|window, cx| {
+        window.draw(cx).clear(cx);
+    });
     let title = cx.debug_bounds("workspace-pr-title").unwrap().center();
+    assert!(title.y < px(400.), "scrolled into view: {title:?}");
     // Debug selectors are static; leaking one test label is fine.
     let first: &'static str = cx
         .update(|_, cx| format!("workspace-menu-{}", view.read(cx).workspace_items()[0].1).leak());
@@ -205,10 +221,16 @@ fn compact_pr_is_the_only_metadata_action(cx: &mut gpui::TestAppContext) {
         window.draw(cx).clear(cx);
     });
     // GPUI retains removed debug selectors; measure the remaining action panel.
-    // Seven actions, in the tile grid and the rows below it, and the target
-    // header: no PR section or stale metadata.
-    let rows = cx.update(|_, cx| view.read(cx).workspace_menu_actions().len());
-    assert_eq!(rows, 7);
+    // The actions the menu lists are its workspace items, in the tile grid and
+    // the rows below it, and the target header: no PR section or stale metadata.
+    let (rows, items) = cx.update(|_, cx| {
+        let view = view.read(cx);
+        (
+            view.workspace_menu_actions().len(),
+            view.workspace_items().len(),
+        )
+    });
+    assert_eq!(rows, items);
     let panel = cx.debug_bounds("menu-panel").unwrap().size.height;
     let header = cx
         .debug_bounds("workspace-menu-header")

@@ -127,7 +127,7 @@ impl HerdrWindow {
         &self,
         pr_width: Pixels,
         cx: &mut Context<Self>,
-    ) -> Div {
+    ) -> impl IntoElement {
         let theme = &self.theme;
         let font = &self.config.ui;
         let mut panel = div().flex().flex_col();
@@ -196,7 +196,13 @@ impl HerdrWindow {
         if self.pr_profile().is_some() {
             panel = panel.child(self.render_workspace_pr(pr_width, cx));
         }
-        panel
+        div()
+            .id("workspace-menu-body")
+            .debug_selector(|| "workspace-menu-body".into())
+            .flex_1()
+            .min_h_0()
+            .overflow_y_scroll()
+            .child(panel)
     }
 
     /// Hover selects, as the arrow keys do, so both highlight the same item.
