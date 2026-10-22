@@ -4,12 +4,8 @@ name: Website
 # https://herdrui.dev. Needs the CLOUDFLARE_API_TOKEN (Workers Scripts: Edit,
 # Workers Routes: Edit, Zone: Read on herdrui.dev) and CLOUDFLARE_ACCOUNT_ID
 # repository secrets, scoped to the `website` environment.
+# Runs only when started by hand (Actions > Run workflow); not on pushes.
 on:
-  push:
-    branches: [main]
-    paths:
-      - "site/**"
-      - ".github/workflows/site.yml"
   workflow_dispatch:
 
 permissions: {}
