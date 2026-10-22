@@ -54,8 +54,21 @@ pub(super) fn system(task: Task, company: &Company) -> String {
 }
 
 pub(super) fn user(task: Task, text: &str) -> String {
-    // The text may try to close the data block itself; its own copies of the
-    // markers are broken up so only ours delimit it.
-    let text = text.replace("<<<", "< < <").replace(">>>", "> > >");
-    format!("Task: {}\n{DATA_START}\n{text}\n{DATA_END}\n", task.key())
+    format!(
+        "Task: {}\n{DATA_START}\n{}\n{DATA_END}\n",
+        task.key(),
+        break_markers(text)
+    )
+}
+
+/// `text` with no run of three `<` or three `>`, so it cannot spell either
+/// marker. One replacement pass is not enough: `<<<<<` becomes `< < <<<`,
+/// which holds a new run, so the pass repeats until nothing is left. Each pass
+/// shortens the longest run, so the loop ends.
+fn break_markers(text: &str) -> String {
+    let mut text = text.to_owned();
+    while text.contains("<<<") || text.contains(">>>") {
+        text = text.replace("<<<", "< < <").replace(">>>", "> > >");
+    }
+    text
 }
