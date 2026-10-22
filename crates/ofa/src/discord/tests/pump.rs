@@ -1,18 +1,19 @@
 use crate::{
     discord::{
         Inbound, Settings,
-        pump::{Link, announce, change, route, target},
+        pump::{Link, announce, change, route, stale, target},
     },
     sidebar::layout_tests::snapshot,
 };
 use herdr_client::protocol::AgentStatus;
-use std::collections::HashMap;
+use std::{collections::HashMap, sync::Arc};
 
 const CHANNEL: &str = "111111111111111111";
 const USER: &str = "222222222222222222";
 
 fn link() -> Vec<Link> {
     vec![Link {
+        boot: "layout-test".into(),
         channel: CHANNEL.into(),
         tab: "t0".into(),
     }]
@@ -89,4 +90,33 @@ fn an_unlinked_tab_is_never_announced() {
     announce(&link(), &shell, &mut seen);
     shell.agents[1].agent_status = AgentStatus::Done;
     assert!(announce(&link(), &shell, &mut seen).is_empty());
+}
+
+#[test]
+fn a_link_follows_its_own_daemon_session_only() {
+    let shell = Arc::new(snapshot(1));
+    // Same tab id, but another daemon session: not this link's tab.
+    let mut other = snapshot(1);
+    other.boot_id = "another-boot".into();
+    let other = Arc::new(other);
+    let links = link();
+    assert!(stale(&links, std::slice::from_ref(&shell)).is_empty());
+    assert!(stale(&links, &[shell.clone(), other.clone()]).is_empty());
+    assert_eq!(
+        stale(&links, std::slice::from_ref(&other)),
+        links,
+        "the session restarted"
+    );
+    assert!(stale(&links, &[]).is_empty(), "a reconnect is not the end");
+    let mut closed = snapshot(1);
+    closed.agents.retain(|agent| agent.tab_id != "t0");
+    assert_eq!(stale(&links, &[Arc::new(closed)]), links, "the tab closed");
+
+    // Announcements come only from the link's own session.
+    let mut seen = HashMap::new();
+    let mut changed = snapshot(1);
+    changed.boot_id = "another-boot".into();
+    changed.agents[0].agent_status = AgentStatus::Blocked;
+    announce(&links, &shell, &mut seen);
+    assert!(announce(&links, &changed, &mut seen).is_empty());
 }

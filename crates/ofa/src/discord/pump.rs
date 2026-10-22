@@ -14,7 +14,7 @@ use crate::{
 };
 use gpui::{App, Global};
 use herdr_client::protocol::{AgentStatus, ClientShellAgent, ClientShellSnapshot};
-use std::{collections::HashMap, time::Duration};
+use std::{collections::HashMap, sync::Arc, time::Duration};
 
 const TICK: Duration = Duration::from_secs(1);
 const MAX_LINKS: usize = 16;
@@ -22,6 +22,9 @@ const LABEL_CHARS: usize = 60;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Link {
+    /// The daemon session the tab belongs to. A tab id means nothing outside
+    /// it: another daemon, or this one after a restart, may reuse the id.
+    pub(crate) boot: String,
     pub(crate) channel: String,
     pub(crate) tab: String,
 }
@@ -75,26 +78,46 @@ pub(super) fn change(before: AgentStatus, now: AgentStatus) -> Option<&'static s
 }
 
 /// The posts the agents' status changes call for, remembering `seen`. An
-/// agent seen for the first time says nothing.
+/// agent seen for the first time says nothing. Only links of this snapshot's
+/// daemon session are looked at.
 pub(super) fn announce(
     links: &[Link],
     snapshot: &ClientShellSnapshot,
     seen: &mut HashMap<String, AgentStatus>,
 ) -> Vec<(String, String)> {
     let mut posts = Vec::new();
-    for link in links {
+    for link in links.iter().filter(|link| link.boot == snapshot.boot_id) {
         for agent in snapshot
             .agents
             .iter()
             .filter(|agent| agent.tab_id == link.tab)
         {
-            let before = seen.insert(agent.pane_id.clone(), agent.agent_status);
+            let key = format!("{}/{}", snapshot.boot_id, agent.pane_id);
+            let before = seen.insert(key, agent.agent_status);
             if let Some(what) = before.and_then(|before| change(before, agent.agent_status)) {
                 posts.push((link.channel.clone(), format!("{} {what}", label(agent))));
             }
         }
     }
     posts
+}
+
+/// The links whose tab no snapshot shows any more: its daemon session ended
+/// or restarted, or the tab closed. With no snapshot at all (a reconnect in
+/// progress) nothing is stale yet.
+pub(super) fn stale(links: &[Link], snapshots: &[Arc<ClientShellSnapshot>]) -> Vec<Link> {
+    if snapshots.is_empty() {
+        return Vec::new();
+    }
+    links
+        .iter()
+        .filter(|link| {
+            !snapshots.iter().any(|snapshot| {
+                snapshot.boot_id == link.boot && target(snapshot, &link.tab).is_some()
+            })
+        })
+        .cloned()
+        .collect()
 }
 
 /// The linked tab a message from an allowed user is for.
@@ -184,18 +207,27 @@ fn tick(settings: &Settings, cx: &mut App) {
     }
     let mut posts = Vec::new();
     for (link, text) in orders {
-        let reply = match deliver(cx, &link.tab, &text) {
+        let reply = match deliver(cx, &link, &text) {
             Ok(to) => format!("Sent to {to}."),
             Err(reason) => reason,
         };
         posts.push((link.channel, reply));
     }
-    let Some(snapshot) = snapshot(cx) else {
-        return post_all(cx, posts);
-    };
+    let snapshots = snapshots(cx);
     let discord = cx.global_mut::<Discord>();
+    let ended = stale(&discord.links, &snapshots);
+    discord.links.retain(|link| !ended.contains(link));
+    posts.extend(ended.into_iter().map(|link| {
+        (
+            link.channel,
+            "This link ended: its agent's session is gone. Link it again from the agent's pane."
+                .to_owned(),
+        )
+    }));
     let links = discord.links.clone();
-    posts.extend(announce(&links, &snapshot, &mut discord.seen));
+    for snapshot in &snapshots {
+        posts.extend(announce(&links, snapshot, &mut discord.seen));
+    }
     post_all(cx, posts);
 }
 
@@ -209,27 +241,41 @@ fn post_all(cx: &App, posts: Vec<(String, String)>) {
     }
 }
 
-/// The frontmost window's view of its daemon, if it has one.
-fn snapshot(cx: &App) -> Option<std::sync::Arc<ClientShellSnapshot>> {
-    crate::autopilot::windows(cx)
-        .into_iter()
-        .find_map(|handle| handle.read(cx).ok()?.live.snapshot.clone())
+/// What every open window knows of its daemon, one per daemon session.
+fn snapshots(cx: &App) -> Vec<Arc<ClientShellSnapshot>> {
+    let mut all: Vec<Arc<ClientShellSnapshot>> = Vec::new();
+    for handle in crate::autopilot::windows(cx) {
+        let Ok(view) = handle.read(cx) else { continue };
+        if let Some(snapshot) = view.live.snapshot.clone()
+            && !all.iter().any(|known| known.boot_id == snapshot.boot_id)
+        {
+            all.push(snapshot);
+        }
+    }
+    all
 }
 
-/// Types `text` into the agent of `tab`, as `message send` does once the user
-/// has confirmed; here the allowlist is the confirmation. The agent's label,
-/// or why not.
-fn deliver(cx: &App, tab: &str, text: &str) -> Result<String, String> {
+/// Types `text` into the agent of the linked tab, as `message send` does once
+/// the user has confirmed; here the allowlist is the confirmation. Only the
+/// window showing the link's own daemon session is used, never another's.
+/// The agent's label, or why not.
+fn deliver(cx: &App, link: &Link, text: &str) -> Result<String, String> {
     let view = crate::autopilot::windows(cx)
         .into_iter()
-        .find_map(|handle| handle.read(cx).ok())
-        .ok_or_else(|| "OFA has no window open.".to_owned())?;
+        .filter_map(|handle| handle.read(cx).ok())
+        .find(|view| {
+            view.live
+                .snapshot
+                .as_deref()
+                .is_some_and(|snapshot| snapshot.boot_id == link.boot)
+        })
+        .ok_or_else(|| "The linked agent's session is not open in OFA.".to_owned())?;
     let snapshot = view
         .live
         .snapshot
         .as_deref()
         .ok_or_else(|| "OFA is not connected to a terminal yet.".to_owned())?;
-    let agent = target(snapshot, tab)
+    let agent = target(snapshot, &link.tab)
         .ok_or_else(|| "No agent runs in the linked tab any more.".to_owned())?;
     let message =
         AgentMessage::new(snapshot, None, &agent.pane_id, text).map_err(|e| e.to_string())?;
@@ -272,13 +318,15 @@ pub(crate) fn link(
         .find(|agent| agent.pane_id == pane)
         .ok_or_else(|| "Run this inside an agent's pane.".to_owned())?;
     let discord = cx.global_mut::<Discord>();
+    let boot = snapshot.boot_id.as_str();
     discord
         .links
-        .retain(|l| l.channel != channel && l.tab != agent.tab_id);
+        .retain(|l| l.channel != channel && !(l.boot == boot && l.tab == agent.tab_id));
     if discord.links.len() >= MAX_LINKS {
         return Err(format!("At most {MAX_LINKS} tabs can be linked."));
     }
     discord.links.push(Link {
+        boot: boot.to_owned(),
         channel: channel.to_owned(),
         tab: agent.tab_id.clone(),
     });
@@ -287,16 +335,18 @@ pub(crate) fn link(
 
 /// Removes the link of the tab the agent in `pane` runs in.
 pub(crate) fn unlink(view: &HerdrWindow, pane: &str, cx: &mut App) -> Result<String, String> {
-    let tab = view
-        .live
-        .snapshot
-        .as_deref()
-        .and_then(|snapshot| snapshot.agents.iter().find(|agent| agent.pane_id == pane))
-        .map(|agent| agent.tab_id.clone())
+    let snapshot = view.live.snapshot.as_deref();
+    let (boot, tab) = snapshot
+        .and_then(|snapshot| {
+            let agent = snapshot.agents.iter().find(|agent| agent.pane_id == pane)?;
+            Some((snapshot.boot_id.clone(), agent.tab_id.clone()))
+        })
         .ok_or_else(|| "Run this inside an agent's pane.".to_owned())?;
     let discord = cx.default_global::<Discord>();
     let before = discord.links.len();
-    discord.links.retain(|link| link.tab != tab);
+    discord
+        .links
+        .retain(|link| !(link.boot == boot && link.tab == tab));
     Ok(if discord.links.len() < before {
         "Unlinked."
     } else {
