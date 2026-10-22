@@ -3,9 +3,12 @@
 //! once a second, on the UI thread, types what allowed users wrote into the
 //! linked agent and posts the agent's status changes back. Links live until
 //! OFA quits: a tab's id means nothing once its daemon is gone.
-use super::{Bridge, Error, Inbound, Settings, bridge::Status, rest::valid_id};
+#[cfg(unix)]
+use super::rest::valid_id;
+use super::{Bridge, Error, Inbound, Settings, bridge::Status};
+#[cfg(unix)]
+use crate::HerdrWindow;
 use crate::{
-    HerdrWindow,
     agent_message::{
         AgentMessage,
         log::{self, Entry, Outcome},
@@ -17,6 +20,7 @@ use herdr_client::protocol::{AgentStatus, ClientShellAgent, ClientShellSnapshot}
 use std::{collections::HashMap, sync::Arc, time::Duration};
 
 const TICK: Duration = Duration::from_secs(1);
+#[cfg(unix)]
 const MAX_LINKS: usize = 16;
 const LABEL_CHARS: usize = 60;
 
@@ -290,6 +294,7 @@ fn deliver(cx: &App, link: &Link, text: &str) -> Result<String, String> {
 
 /// Links the agent in `pane` to `channel`, replacing any earlier link of
 /// either. Answers with what it linked, or why it could not.
+#[cfg(unix)]
 pub(crate) fn link(
     view: &HerdrWindow,
     pane: &str,
@@ -334,6 +339,7 @@ pub(crate) fn link(
 }
 
 /// Removes the link of the tab the agent in `pane` runs in.
+#[cfg(unix)]
 pub(crate) fn unlink(view: &HerdrWindow, pane: &str, cx: &mut App) -> Result<String, String> {
     let snapshot = view.live.snapshot.as_deref();
     let (boot, tab) = snapshot

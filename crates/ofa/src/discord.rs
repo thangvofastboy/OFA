@@ -18,7 +18,9 @@ mod tests;
 
 pub(crate) use bridge::Bridge;
 pub use error::Error;
-pub(crate) use pump::{install, link, unlink};
+pub(crate) use pump::install;
+#[cfg(unix)]
+pub(crate) use pump::{link, unlink};
 pub(crate) use settings::Settings;
 pub(crate) use token::{clear as clear_token, load as load_token, save as save_token};
 pub(crate) use wire::Inbound;
