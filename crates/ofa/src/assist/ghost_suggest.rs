@@ -159,14 +159,14 @@ pub(crate) fn suggest_command(
             continue;
         }
 
-        if let Some(rest) = candidate.pattern.strip_prefix(trimmed) {
-            if !rest.is_empty() {
-                return Some(Suggestion {
-                    prefix: partial.to_string(),
-                    completion: rest.to_string(),
-                    description: candidate.description.to_string(),
-                });
-            }
+        if let Some(rest) = candidate.pattern.strip_prefix(trimmed)
+            && !rest.is_empty()
+        {
+            return Some(Suggestion {
+                prefix: partial.to_string(),
+                completion: rest.to_string(),
+                description: candidate.description.to_string(),
+            });
         }
     }
 

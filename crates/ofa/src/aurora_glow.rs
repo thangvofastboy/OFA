@@ -11,9 +11,10 @@ use serde::{Deserialize, Serialize};
 mod tests;
 
 /// Dynamic ambient glow animation state for a pane or window border.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub enum GlowState {
     /// Subdued steady ambient border.
+    #[default]
     Idle,
     /// Gentle rhythmic breathing pulse while AI Agent is thinking / working.
     Thinking { pulse_speed_hz: f32 },
@@ -21,12 +22,6 @@ pub enum GlowState {
     Success { elapsed_ms: u32, duration_ms: u32 },
     /// Soft pulsing amber/red warning when errors or broken tests are detected.
     Alert { severity: u8 },
-}
-
-impl Default for GlowState {
-    fn default() -> Self {
-        Self::Idle
-    }
 }
 
 /// RGBA color representation (values 0.0 to 1.0).

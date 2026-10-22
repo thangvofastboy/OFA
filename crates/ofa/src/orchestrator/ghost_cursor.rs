@@ -111,11 +111,7 @@ impl GhostCursorRegistry {
                 let b = &self.cursors[j];
 
                 if a.file_path == b.file_path {
-                    let diff = if a.line > b.line {
-                        a.line - b.line
-                    } else {
-                        b.line - a.line
-                    };
+                    let diff = a.line.abs_diff(b.line);
 
                     if diff <= threshold_lines {
                         conflicts.push(CursorConflict {

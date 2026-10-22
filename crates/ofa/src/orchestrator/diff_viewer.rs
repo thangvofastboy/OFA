@@ -9,6 +9,8 @@
 use crate::config::corners;
 use gpui::{prelude::*, *};
 
+type ClickHandler = Box<dyn Fn(&ClickEvent, &mut Window, &mut App) + 'static>;
+
 /// The semantic classification of a diff line.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum LineKind {
@@ -68,10 +70,10 @@ impl DiffSnapshot {
 
         for line in raw.lines() {
             if line.starts_with("diff --git ") {
-                if let Some(hunk) = current_hunk.take() {
-                    if let Some(file) = current_file.as_mut() {
-                        file.hunks.push(hunk);
-                    }
+                if let Some(hunk) = current_hunk.take()
+                    && let Some(file) = current_file.as_mut()
+                {
+                    file.hunks.push(hunk);
                 }
                 if let Some(file) = current_file.take() {
                     files.push(file);
@@ -120,10 +122,10 @@ impl DiffSnapshot {
                     }
                 }
             } else if line.starts_with("@@ ") {
-                if let Some(hunk) = current_hunk.take() {
-                    if let Some(file) = current_file.as_mut() {
-                        file.hunks.push(hunk);
-                    }
+                if let Some(hunk) = current_hunk.take()
+                    && let Some(file) = current_file.as_mut()
+                {
+                    file.hunks.push(hunk);
                 }
                 // Parse @@ -old,count +new,count @@
                 let (old_start, new_start) = parse_hunk_header(line);
@@ -170,10 +172,10 @@ impl DiffSnapshot {
             }
         }
 
-        if let Some(hunk) = current_hunk.take() {
-            if let Some(file) = current_file.as_mut() {
-                file.hunks.push(hunk);
-            }
+        if let Some(hunk) = current_hunk.take()
+            && let Some(file) = current_file.as_mut()
+        {
+            file.hunks.push(hunk);
         }
         if let Some(file) = current_file.take() {
             files.push(file);
@@ -194,8 +196,8 @@ impl DiffSnapshot {
     pub(crate) fn render_card(
         &self,
         theme: &crate::config::Theme,
-        on_approve: Option<Box<dyn Fn(&ClickEvent, &mut Window, &mut App) + 'static>>,
-        on_reject: Option<Box<dyn Fn(&ClickEvent, &mut Window, &mut App) + 'static>>,
+        on_approve: Option<ClickHandler>,
+        on_reject: Option<ClickHandler>,
     ) -> Div {
         let mut list = div()
             .flex()

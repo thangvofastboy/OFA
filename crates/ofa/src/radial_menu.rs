@@ -70,10 +70,11 @@ impl Default for RadialWheel {
 
 impl RadialWheel {
     pub fn new(center_x: f32, center_y: f32) -> Self {
-        let mut wheel = Self::default();
-        wheel.center_x = center_x;
-        wheel.center_y = center_y;
-        wheel
+        Self {
+            center_x,
+            center_y,
+            ..Self::default()
+        }
     }
 
     /// Determines which sector the mouse is pointing at, or None if within deadzone or outside radius.

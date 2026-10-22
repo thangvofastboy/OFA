@@ -9,20 +9,15 @@
 use serde::{Deserialize, Serialize};
 
 /// Compression policy controlling how aggressively text is summarized.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum CompressionPolicy {
     /// Keeps only fatal errors, stack frames, and immediate context lines.
     StrictCoreOnly,
     /// Keeps errors, warnings, test failures, and environment clues.
+    #[default]
     Balanced,
     /// Preserves full structure while only stripping progress spinners and excessive blank lines.
     Detailed,
-}
-
-impl Default for CompressionPolicy {
-    fn default() -> Self {
-        Self::Balanced
-    }
 }
 
 /// Statistics and output of the context compression pass.
@@ -73,8 +68,7 @@ impl ContextCompressor {
                     }
                 }
                 CompressionPolicy::Detailed => {
-                    if !trimmed.is_empty() || retained_lines.last().map_or(false, |l| !l.is_empty())
-                    {
+                    if !trimmed.is_empty() || retained_lines.last().is_some_and(|l| !l.is_empty()) {
                         retained_lines.push(line);
                     }
                 }
@@ -100,9 +94,7 @@ impl ContextCompressor {
         let original_tokens_est = original_chars.div_ceil(4);
         let compressed_tokens_est = compressed_chars.div_ceil(4);
 
-        let savings = if original_chars == 0 {
-            0.0
-        } else if compressed_chars >= original_chars {
+        let savings = if original_chars == 0 || compressed_chars >= original_chars {
             0.0
         } else {
             ((original_chars - compressed_chars) as f32 / original_chars as f32) * 100.0

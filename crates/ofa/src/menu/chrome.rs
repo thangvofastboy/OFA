@@ -102,8 +102,8 @@ impl HerdrWindow {
     pub(super) fn menu_items(&self) -> Vec<&'static str> {
         let mut items = vec![
             trk("settings"),
-            trk("user guide"),
             trk("shortcuts"),
+            trk("user guide"),
             trk("themes"),
             trk("increase font size"),
             trk("decrease font size"),
