@@ -48,7 +48,7 @@ fn contained(outer: Bounds<Pixels>, inner: Bounds<Pixels>) -> bool {
 }
 
 #[gpui::test]
-fn the_footer_fits_more_than_two_and_follows_resize_in_both_directions(cx: &mut TestAppContext) {
+fn the_footer_shows_one_provider_that_fits_and_follows_resize(cx: &mut TestAppContext) {
     let (view, cx) = cx.add_window_view(|window, cx| {
         let mut view = fixture_window(window, cx);
         view.live.status = crate::state::ConnectionStatus::Connected;
@@ -63,22 +63,18 @@ fn the_footer_fits_more_than_two_and_follows_resize_in_both_directions(cx: &mut 
         );
         view
     });
+    // One segment: the provider closest to its limit, which is the first one.
     cx.simulate_resize(size(px(1800.), px(600.)));
     cx.update(|window, cx| full_draw(window, cx).clear(cx));
-    assert_eq!(visible(cx), SERVICES);
+    assert_eq!(visible(cx), SERVICES[..1]);
 
     cx.simulate_resize(size(px(1000.), px(600.)));
     cx.update(|window, cx| full_draw(window, cx).clear(cx));
-    let narrow = visible(cx);
-    assert!(!narrow.is_empty());
-    assert!(narrow.len() < SERVICES.len());
-    assert_eq!(narrow, SERVICES[..narrow.len()]);
+    assert_eq!(visible(cx), SERVICES[..1]);
     let row = cx.debug_bounds("usage").unwrap();
-    for selector in SELECTORS {
-        let segment = cx.debug_bounds(selector).unwrap();
-        // A lower-priority provider wraps wholly below the visible row.
-        assert!(contained(row, segment) || segment.top() >= row.bottom());
-    }
+    assert!(contained(row, cx.debug_bounds("usage-grok").unwrap()));
+    cx.run_until_parked();
+    cx.simulate_keystrokes("down");
     let bar = cx.debug_bounds("connection-status").unwrap();
     for id in [
         "usage-refresh",
@@ -95,7 +91,7 @@ fn the_footer_fits_more_than_two_and_follows_resize_in_both_directions(cx: &mut 
         cx.notify();
     });
     cx.update(|window, cx| full_draw(window, cx).clear(cx));
-    assert!(visible(cx).contains(&"codex"));
+    assert_eq!(visible(cx), ["codex"]);
     let selected = cx.debug_bounds("usage-codex").unwrap();
     assert_eq!(selected.left(), cx.debug_bounds("usage").unwrap().left());
 
@@ -104,12 +100,9 @@ fn the_footer_fits_more_than_two_and_follows_resize_in_both_directions(cx: &mut 
         cx.notify();
     });
     cx.update(|window, cx| full_draw(window, cx).clear(cx));
-    assert!(visible(cx).len() > narrow.len());
+    assert_eq!(visible(cx), ["codex"]);
 
-    cx.simulate_resize(size(px(1800.), px(600.)));
-    cx.update(|window, cx| full_draw(window, cx).clear(cx));
-    assert_eq!(visible(cx), SERVICES);
-    let position = cx.debug_bounds("usage-cursor").unwrap().center();
+    let position = cx.debug_bounds("usage-codex").unwrap().center();
     cx.simulate_mouse_down(
         position,
         gpui::MouseButton::Left,
@@ -125,7 +118,7 @@ fn the_footer_fits_more_than_two_and_follows_resize_in_both_directions(cx: &mut 
         let view = view.read(cx);
         assert_eq!(
             view.menu.page,
-            Some(crate::menu::Page::Usage(provider("cursor")))
+            Some(crate::menu::Page::Usage(provider("codex")))
         );
         assert!(view.menu.focus.is_focused(window));
     });

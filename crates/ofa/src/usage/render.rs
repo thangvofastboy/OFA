@@ -19,9 +19,9 @@ const METER_WIDTH: f32 = 32.;
 pub(super) const BAR_WINDOWS: usize = 2;
 
 impl HerdrWindow {
-    /// As many providers as fit: the one chosen in the panel first, then
-    /// those closest to a limit; nothing when usage is hidden or no provider
-    /// on the host has numbers yet.
+    /// One provider: the one chosen in the panel, else the one closest to a
+    /// limit; nothing when usage is hidden or no provider on the host has
+    /// numbers yet.
     pub(crate) fn render_usage(&self, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
         let entry = self.usage.current();
         let shown = entry
