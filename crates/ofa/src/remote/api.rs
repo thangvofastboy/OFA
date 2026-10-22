@@ -9,9 +9,10 @@
 //! failed pairings or tokens within a minute close the door for a minute.
 use super::{
     Error, assets,
-    config::{Settings, permitted},
+    config::{Settings, permitted, tailnet_or_loopback},
     devices::Store,
     http::{MAX_BODY, Method, Request, Response},
+    terminal::{self, Input, Screen},
 };
 use serde_json::{Value, json};
 use std::{
@@ -48,6 +49,10 @@ pub(crate) trait Backend: Send + Sync {
     fn queue(&self) -> Result<Value, Failure>;
     /// The autopilot's emergency stop.
     fn stop(&self) -> Result<Value, Failure>;
+    /// The focused terminal, or `None` when its revision is still `known`.
+    fn screen(&self, known: Option<&str>) -> Result<Option<Screen>, Failure>;
+    /// Types `input` into the focused pane.
+    fn type_in(&self, input: Input) -> Result<Value, Failure>;
 }
 
 #[derive(Default)]
@@ -185,10 +190,15 @@ impl Api {
             self.fail(now);
             return error(401, "unauthorized", "Pair this phone again");
         };
-        self.authorized(request, &device)
+        self.authorized(request, &device, now)
     }
 
-    fn authorized(&self, request: &Request, device: &super::devices::Device) -> Response {
+    fn authorized(
+        &self,
+        request: &Request,
+        device: &super::devices::Device,
+        now: Instant,
+    ) -> Response {
         let get = request.method == Method::Get;
         let result = match (request.path.as_str(), get) {
             ("/api/overview", true) => self.backend.overview().map(|mut overview| {
@@ -200,15 +210,17 @@ impl Api {
             ("/api/agents", true) => self.backend.agents(),
             ("/api/stop", false) => self.backend.stop(),
             ("/api/decide", false) => return self.decide(request),
+            ("/api/terminal", true) => return self.screen(request, now),
+            ("/api/terminal/input", false) => return self.type_in(request, now),
             ("/api/unpair", false) => {
                 self.store.revoke(&device.id);
                 let saved = self.store.save();
                 return json_response(200, &json!({ "unpaired": true, "saved": saved.is_ok() }));
             }
-            ("/api/overview" | "/api/queue" | "/api/agents", false) => {
+            ("/api/overview" | "/api/queue" | "/api/agents" | "/api/terminal", false) => {
                 return error(405, "method", "Use GET");
             }
-            ("/api/stop" | "/api/decide" | "/api/unpair", true) => {
+            ("/api/stop" | "/api/decide" | "/api/unpair" | "/api/terminal/input", true) => {
                 return error(405, "method", "Use POST");
             }
             _ => return error(404, "not_found", "Not found"),
@@ -289,6 +301,82 @@ impl Api {
             );
         }
         match self.backend.decide(&ids, approve) {
+            Ok(value) => json_response(200, &value),
+            Err(failure) => failure_response(failure),
+        }
+    }
+}
+
+impl Api {
+    /// The terminal is served only when allowed. A phone holding a token can
+    /// type into a shell, so a local network address also needs the secret key
+    /// (`terminal_secret`); where a key is set it is required on every
+    /// address, and a wrong one counts toward the lockout.
+    fn terminal_gate(&self, request: &Request, now: Instant) -> Result<(), Response> {
+        if !self.settings.allow_terminal {
+            return Err(error(
+                403,
+                "terminal_disabled",
+                "The terminal is off; set allow_terminal = true in ofa-remote.toml",
+            ));
+        }
+        let secret = &self.settings.terminal_secret;
+        if !tailnet_or_loopback(self.settings.bind) && !secret.is_set() {
+            return Err(error(
+                403,
+                "terminal_network",
+                "A local network address needs terminal_secret in ofa-remote.toml",
+            ));
+        }
+        if secret.is_set() {
+            // A missing key is the page asking for one, not a guess.
+            let given = request.header("x-ofa-terminal-secret");
+            if !given.is_some_and(|given| secret.matches(given)) {
+                if given.is_some() {
+                    self.fail(now);
+                }
+                return Err(error(
+                    403,
+                    "terminal_secret",
+                    "Enter the terminal secret key",
+                ));
+            }
+        }
+        Ok(())
+    }
+
+    fn screen(&self, request: &Request, now: Instant) -> Response {
+        if let Err(response) = self.terminal_gate(request, now) {
+            return response;
+        }
+        match self.backend.screen(request.header("x-ofa-screen")) {
+            Ok(None) => json_response(200, &json!({ "unchanged": true })),
+            Ok(Some(screen)) => json_response(
+                200,
+                &json!({
+                    "unchanged": false,
+                    "revision": screen.revision,
+                    "cols": screen.cols,
+                    "rows": screen.rows,
+                    "screen": screen.ansi,
+                }),
+            ),
+            Err(failure) => failure_response(failure),
+        }
+    }
+
+    fn type_in(&self, request: &Request, now: Instant) -> Response {
+        if let Err(response) = self.terminal_gate(request, now) {
+            return response;
+        }
+        let Some(body) = parse_body(request) else {
+            return error(400, "bad_request", "Send {\"text\"} or {\"key\"}");
+        };
+        let input = match terminal::parse_input(&body) {
+            Ok(input) => input,
+            Err(message) => return error(400, "bad_request", message),
+        };
+        match self.backend.type_in(input) {
             Ok(value) => json_response(200, &value),
             Err(failure) => failure_response(failure),
         }

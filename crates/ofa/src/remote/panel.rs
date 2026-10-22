@@ -132,24 +132,71 @@ impl Render for Panel {
             list = list.child(self.muted(tr("Remote control is starting.")));
             return self.frame(header, list);
         };
-        let (listening, error, path) =
-            (remote.listening, remote.error.clone(), remote.path.clone());
+        let (listening, error, path) = (
+            remote.running.as_ref().map(|running| running.address),
+            remote.error.clone(),
+            remote.path.clone(),
+        );
         let settings = remote.settings.clone();
         let store = remote.store.clone();
         let now = Instant::now();
         list = list.child(self.heading(tr("STATUS")));
         list = match (&error, listening) {
             (Some(error), _) => list.child(div().text_color(rgb(red)).child(error.clone())),
-            (None, Some(_)) => list.child(div().child(trf("Listening on {}", &[&url(&settings)]))),
+            (None, Some(address)) => {
+                list.child(div().child(trf("Listening on {}", &[&url(address)])))
+            }
             (None, None) => list.child(self.muted(match &path {
-                Some(path) => trf(
-                    "Off. Set enabled = true in {} and restart OFA.",
-                    &[&path.display()],
-                ),
+                Some(path) => trf("Off. Settings file: {}", &[&path.display()]),
                 None => tr("Off. The settings file could not be located.").to_owned(),
             })),
         };
-        if listening.is_some() {
+        let enable = settings.clone();
+        list = list.child(
+            self.button(
+                "remote-enable",
+                if settings.enabled {
+                    tr("Turn off remote control")
+                } else {
+                    tr("Turn on remote control")
+                },
+                true,
+            )
+            .on_click(cx.listener(move |_, _, _, cx| {
+                let mut next = enable.clone();
+                next.enabled = !next.enabled;
+                super::pump::apply(next, cx);
+                cx.notify();
+            })),
+        );
+        let terminal = settings.clone();
+        list = list.child(
+            self.button(
+                "remote-terminal",
+                if settings.allow_terminal {
+                    tr("Turn off the phone terminal")
+                } else {
+                    tr("Allow the phone terminal")
+                },
+                true,
+            )
+            .on_click(cx.listener(move |_, _, _, cx| {
+                let mut next = terminal.clone();
+                next.allow_terminal = !next.allow_terminal;
+                super::pump::apply(next, cx);
+                cx.notify();
+            })),
+        );
+        if settings.allow_terminal {
+            list = list.child(self.muted(if settings.terminal_secret.is_set() {
+                tr("A paired phone with the secret key can see the focused terminal and type into it.")
+            } else if super::config::tailnet_or_loopback(settings.bind) {
+                tr("A paired phone can see the focused terminal and type into it.")
+            } else {
+                tr("The phone terminal is refused on a local network address. Set terminal_secret in ofa-remote.toml, or use Tailscale or this machine.")
+            }));
+        }
+        if let Some(address) = listening {
             list = list
                 .child(self.muted(tr(
                     "Open that address on your phone, over the same network or Tailscale, and enter the code below. There is no encryption on a plain network.",
@@ -160,7 +207,7 @@ impl Render for Panel {
                     tr("Phones can watch and reject but not approve (allow_approve is off).")
                 }));
             list = list.child(self.heading(tr("PAIRING")));
-            if settings.bind.is_loopback() {
+            if address.ip().is_loopback() {
                 list = list.child(self.muted(tr(
                     "OFA listens on this machine only, so a phone cannot reach it. Set bind to this machine's network or Tailscale address in the settings file.",
                 )));
@@ -169,7 +216,7 @@ impl Render for Panel {
                 Some(code) => {
                     let mut with_code = list
                         .child(self.muted(tr("Scan with the phone's camera, or enter the code:")));
-                    if let Ok(modules) = qr::encode(&pairing_url(&settings, &code.digits)) {
+                    if let Ok(modules) = qr::encode(&pairing_url(address, &code.digits)) {
                         with_code = with_code.child(
                             div()
                                 .debug_selector(|| "remote-qr".into())

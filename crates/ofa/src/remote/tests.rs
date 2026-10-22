@@ -10,4 +10,5 @@ mod http;
 mod phone;
 mod qr;
 mod report;
+mod terminal;
 mod theme;

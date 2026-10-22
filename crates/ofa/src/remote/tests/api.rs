@@ -3,6 +3,7 @@ use crate::remote::{
     config::Settings,
     devices::Store,
     http::{Method, Request},
+    terminal::{Input, Screen},
 };
 use serde_json::{Value, json};
 use std::{
@@ -54,6 +55,24 @@ impl Backend for Stub {
 
     fn stop(&self) -> Result<Value, Failure> {
         self.answer("stop", json!({ "message": "stopped" }))
+    }
+
+    fn screen(&self, known: Option<&str>) -> Result<Option<Screen>, Failure> {
+        self.calls.lock().unwrap().push(format!("screen {known:?}"));
+        match self.failure.lock().unwrap().take() {
+            Some(failure) => Err(failure),
+            None if known == Some("1:1") => Ok(None),
+            None => Ok(Some(Screen {
+                ansi: "\x1b[H\x1b[2Kok".to_owned(),
+                cols: 80,
+                revision: "1:1".to_owned(),
+                rows: 24,
+            })),
+        }
+    }
+
+    fn type_in(&self, input: Input) -> Result<Value, Failure> {
+        self.answer(&format!("type {input:?}"), json!({ "queued": true }))
     }
 }
 

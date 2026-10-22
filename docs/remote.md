@@ -7,8 +7,9 @@ cấp. Không có máy chủ trung gian, không có tài khoản, không có app
 ## Bật
 
 Remote control **tắt mặc định**. Cách dễ nhất: **Cài đặt → Kết nối → Điều khiển từ
-xa**, bật **Bật**, nhập **Địa chỉ** và **Cổng**, rồi **khởi động lại OFA** (máy
-chủ chỉ đọc tệp lúc khởi động). Trang này cũng có công tắc **Cho phép duyệt** và nút
+xa**, bật **Bật**, nhập **Địa chỉ** và **Cổng**, rồi bấm **Bật điều khiển từ xa**
+trong cửa sổ **Điều khiển từ xa**: không cần khởi động lại. Trang Cài đặt và sửa tệp
+bằng tay vẫn cần khởi động lại (máy chủ chỉ đọc tệp lúc khởi động). Trang này cũng có công tắc **Cho phép duyệt** và nút
 **Mở cửa sổ ghép đôi**. Địa chỉ công khai bị từ chối ngay khi nhập.
 
 Trang Cài đặt ghi bốn khóa `enabled`, `bind`, `port`, `allow_approve` vào tệp
@@ -78,11 +79,44 @@ thấy" chỉ nằm trong bộ nhớ, không lưu xuống đĩa. `ofa remote sta
 | Từ chối đề xuất | đã ghép |
 | Dừng khẩn cấp (tắt mọi autopilot, xóa hàng chờ) | đã ghép |
 | **Duyệt** đề xuất | `allow_approve = true` |
+| Xem terminal đang focus, gõ chữ và phím đặc biệt vào đó | `allow_terminal = true`; địa chỉ loopback/Tailscale, hoặc mạng nội bộ kèm `terminal_secret` |
 
 Duyệt từ điện thoại đi qua đúng đường duyệt của cửa sổ Autopilot: hành động chạy
 với tư cách bạn, qua quyền của công ty (`policy`), nên `deny`, vai trò, ngân sách và
-cổng review vẫn áp dụng. Điện thoại **không** mở shell, không đọc terminal, không gửi
-prompt cho agent.
+cổng review vẫn áp dụng. Điện thoại **không** mở shell mới và **không** gửi prompt cho
+agent. Terminal trên điện thoại là bản sao của tab đang focus trên máy tính, chỉ hoạt
+động khi `allow_terminal = true` (xem "Terminal").
+
+## Terminal
+
+Trên điện thoại, tab **Terminal** hiện tab đang focus trên máy tính và cho gõ vào pane
+đang focus. Bật bằng nút **Cho phép terminal trên điện thoại** trong cửa sổ Điều khiển
+từ xa, hoặc `allow_terminal = true`. Mặc định tắt.
+
+- Chỉ phục vụ trên địa chỉ máy này hoặc Tailscale. Địa chỉ mạng nội bộ (Wi-Fi) bị từ
+  chối, vì HTTP thuần để lộ cả lệnh gõ.
+- Nút **Phím** mở danh sách phím đặc biệt (Esc, Tab, mũi tên, Ctrl+C...). Nút **Gọn**
+  co chữ theo bề rộng màn hình để thấy được nhiều dòng hơn.
+- Chữ trong pane được hiển thị dưới dạng văn bản: ký tự điều khiển bị thay bằng khoảng
+  trắng, nên không escape nào từ terminal chạy được trên điện thoại.
+- Terminal là bản sao tab đang focus, không chọn được agent riêng. Ảnh và đồ họa trong
+  terminal không hiện.
+
+## Terminal qua mạng nội bộ (LAN)
+
+Trên địa chỉ LAN, terminal chỉ chạy khi có khóa bí mật trong `ofa-remote.toml`:
+
+```toml
+allow_terminal = true
+bind = "192.168.1.25"
+terminal_secret = "chuoi-ngau-nhien-dai-16-den-128-ky-tu"
+```
+
+Khóa gồm 16–128 ký tự ASCII nhìn thấy được, chỉ đặt trong tệp (Cài đặt không ghi nó).
+Trang web hỏi khóa ở tab Terminal và chỉ giữ trong tab đó (`sessionStorage`). Khóa sai
+bị từ chối và tính vào giới hạn khóa API. Nếu đã đặt khóa, nó được yêu cầu ở mọi địa chỉ.
+Lưu ý: vẫn là HTTP thuần, khóa chỉ chặn thiết bị khác trên Wi-Fi, không chống được người
+nghe lén được lưu lượng mạng. Qua Tailscale thì an toàn hơn.
 
 ## Bảo mật
 
@@ -117,9 +151,9 @@ bạn cho phép thì thêm thông báo hệ thống. Trang vẫn phải đang m�
 
 ## Chưa có
 
-App native iOS/Android, relay qua Internet, TLS, và gửi prompt hay xem terminal từ
-điện thoại. Điện thoại không thể quét mã của máy tính ngược lại: mã QR chỉ đi từ
-máy tính sang điện thoại.
+App native iOS/Android, relay qua Internet, TLS, và chọn agent riêng để xem terminal từ
+điện thoại (hiện chỉ có tab đang focus). Điện thoại không thể quét mã của máy tính ngược
+lại: mã QR chỉ đi từ máy tính sang điện thoại.
 
 ## Appearance
 

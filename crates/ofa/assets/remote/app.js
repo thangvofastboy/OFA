@@ -25,6 +25,14 @@
       alerts: "Alerts", alertsOn: "Turn on alerts", alertsOff: "Turn off alerts",
       alertsHelp: "While this page is open, a new proposal or an agent that stops working shows a message, a count in the tab title, and a vibration. System notifications also need a secure (https) address and your permission. There is no push when the page is closed.",
       alertQueueOne: "New proposal", alertQueueMany: "{n} new proposals",
+      terminal: "Terminal", keys: "Keys", keysTitle: "Special keys", compact: "Compact",
+      termHelp: "The focused terminal on your computer.", termInput: "Type a command", send: "Send", more: "More keys",
+      tipOverview: "Summary of the company and its autopilot", tipQueue: "Proposals waiting for your approval",
+      tipAgents: "Workspaces and what each agent is doing", tipTerminal: "The focused terminal on your computer",
+      tipConnections: "Saved links to this computer", tipStop: "Turns every autopilot off and clears the approval queue",
+      tipForget: "Remove this phone's access", tipCompact: "Fit the whole screen to the phone", tipSend: "Send the line, then Enter",
+      tipWaiting: "Proposals waiting for approval", tipMode: "Autopilot mode", tipCompany: "Active company",
+      tipWorking: "Agents working", tipBlocked: "Agents blocked", tipIdle: "Agents idle", termSecret: "Secret key", termSecretHelp: "This computer asks for the terminal secret key (terminal_secret in ofa-remote.toml).", unlock: "Unlock",
     },
     vi: {
       settings: "Cài đặt", appearance: "Giao diện", palette: "Chủ đề", language: "Ngôn ngữ", done: "Xong",
@@ -44,10 +52,18 @@
       alerts: "Cảnh báo", alertsOn: "Bật cảnh báo", alertsOff: "Tắt cảnh báo",
       alertsHelp: "Khi trang này đang mở, đề xuất mới hoặc agent vừa dừng làm việc sẽ hiện một thông báo, số đếm trên tiêu đề tab và rung máy. Thông báo hệ thống còn cần địa chỉ an toàn (https) và quyền của bạn. Không có thông báo đẩy khi đã đóng trang.",
       alertQueueOne: "Đề xuất mới", alertQueueMany: "{n} đề xuất mới",
+      terminal: "Terminal", keys: "Phím", keysTitle: "Phím đặc biệt", compact: "Gọn",
+      termHelp: "Terminal đang focus trên máy tính.", termInput: "Nhập lệnh", send: "Gửi", more: "Thêm phím",
+      tipOverview: "Tóm tắt công ty và autopilot", tipQueue: "Đề xuất đang chờ bạn duyệt",
+      tipAgents: "Workspace và việc mỗi agent đang làm", tipTerminal: "Terminal đang focus trên máy tính",
+      tipConnections: "Liên kết đã lưu tới máy tính này", tipStop: "Tắt mọi autopilot và xóa hàng chờ duyệt",
+      tipForget: "Xóa quyền truy cập của điện thoại này", tipCompact: "Vừa cả màn hình terminal với điện thoại", tipSend: "Gửi dòng chữ rồi Enter",
+      tipWaiting: "Đề xuất đang chờ duyệt", tipMode: "Chế độ autopilot", tipCompany: "Công ty đang dùng",
+      tipWorking: "Agent đang làm việc", tipBlocked: "Agent bị chặn", tipIdle: "Agent đang rảnh", termSecret: "Khóa bí mật", termSecretHelp: "Máy tính yêu cầu khóa bí mật của terminal (terminal_secret trong ofa-remote.toml).", unlock: "Mở khóa",
     },
   };
   const PREFS = "ofa.remote.prefs";
-  const PALETTES = { teal: "#0f766e", indigo: "#4338ca", sunset: "#c2410c", forest: "#166534", rose: "#be185d" };
+  const PALETTES = { teal: "#0e7490", indigo: "#4338ca", sunset: "#c2410c", forest: "#166534", rose: "#be185d" };
   const ICONS = {
     check: "M20 6 9 17l-5-5", x: "M18 6 6 18M6 6l12 12", open: "M14 3h7v7M10 14 21 3M21 14v7H3V3h7",
     bookmark: "M6 3h12v18l-6-4-6 4z", trash: "M3 6h18M8 6V3h8v3M6 6l1 15h10l1-15",
@@ -60,6 +76,8 @@
     moon: "M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10z", globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18",
     bell: "M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21h4",
     auto: "M12 3a9 9 0 1 0 0 18zM12 3v18", logout: "M9 3H4v18h5M16 17l5-5-5-5M21 12H9",
+    terminal: "M4 17l6-6-6-6M12 19h8", keys: "M3 6h18v12H3zM6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10",
+    compact: "M4 6h16M4 12h16M4 18h16", lock: "M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4", building: "M4 21V5l8-3v19M12 9h8v12M7 8h2M7 12h2M7 16h2", bolt: "M13 2 4 14h7l-1 8 9-12h-7z", send: "M22 2 11 13M22 2l-7 20-4-9-9-4z",
   };
   function icon(name) {
     const node = document.createElement("i");
@@ -80,11 +98,11 @@
     try {
       const saved = JSON.parse(localStorage.getItem(PREFS) || "{}");
       return {
-        mode: ["auto", "light", "dark"].includes(saved.mode) ? saved.mode : "auto",
+        mode: ["auto", "light", "dark"].includes(saved.mode) ? saved.mode : "dark",
         palette: saved.palette in PALETTES ? saved.palette : "teal",
         lang: ["auto", "en", "vi"].includes(saved.lang) ? saved.lang : "auto",
       };
-    } catch (_) { return { mode: "auto", palette: "teal", lang: "auto" }; }
+    } catch (_) { return { mode: "dark", palette: "teal", lang: "auto" }; }
   }
   function keepPrefs(next) { try { localStorage.setItem(PREFS, JSON.stringify(next)); } catch (_) { /* private mode */ } }
   const $ = (id) => document.getElementById(id);
@@ -145,8 +163,10 @@
     root.setAttribute("data-palette", current.palette);
     const dark = current.mode === "dark" || (current.mode === "auto" && matchMedia("(prefers-color-scheme: dark)").matches);
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute("content", dark ? "#0e131b" : "#f6f5f1");
+    if (meta) meta.setAttribute("content", dark ? "#121a27" : "#f6f5f1");
     for (const node of document.querySelectorAll("[data-t]")) node.textContent = t(node.dataset.t);
+    for (const node of document.querySelectorAll("[data-t-tip]")) node.title = t(node.dataset.tTip);
+    for (const node of document.querySelectorAll("[data-t-ph]")) node.setAttribute("placeholder", t(node.dataset.tPh));
     for (const node of document.querySelectorAll("[data-t-label]")) node.setAttribute("aria-label", t(node.dataset.tLabel));
     for (const node of document.querySelectorAll("[data-mode]")) node.setAttribute("aria-pressed", String(node.dataset.mode === current.mode));
     for (const node of document.querySelectorAll("[data-lang]")) node.setAttribute("aria-pressed", String(node.dataset.lang === current.lang));
@@ -241,8 +261,9 @@
     if (text) setTimeout(() => { if (box.textContent === text) box.hidden = true; }, 6000);
   }
 
-  async function call(path, body) {
-    const headers = { Authorization: "Bearer " + (token() || "") };
+  async function call(path, body, extra) {
+    const headers = { Authorization: "Bearer " + (token() || ""), ...extra };
+    if (path.startsWith("/api/terminal") && secret()) headers["X-OFA-Terminal-Secret"] = secret();
     const options = { headers, cache: "no-store" };
     if (body !== undefined) {
       options.method = "POST";
@@ -252,7 +273,12 @@
     const response = await fetch(path, options);
     const data = await response.json().catch(() => ({}));
     if (response.status === 401 && path !== "/api/pair") { keep(null); show("pair"); say(t("expired")); }
-    if (!response.ok) { const error = new Error(data.message || data.error || response.statusText); error.status = response.status; throw error; }
+    if (!response.ok) {
+      const error = new Error(data.message || data.error || response.statusText);
+      error.status = response.status;
+      error.code = data.error;
+      throw error;
+    }
     return data;
   }
 
@@ -260,9 +286,156 @@
     $("pair").hidden = view !== "pair";
     $("home").hidden = view !== "home";
     clearInterval(timer);
+    stopTerminal();
     drawAll();
     if (view === "home") { refresh(); timer = setInterval(() => { if (!document.hidden || alertsOn()) refresh(); }, 4000); }
   }
+
+  // The focused terminal on the computer, drawn by xterm.js. It polls only while
+  // its tab is open, and fetches a screen only when the revision has moved.
+  const KEY_CHOICES = [
+    ["Esc", { key: "esc" }], ["Tab", { key: "tab" }], ["Enter", { key: "enter" }],
+    ["Backspace", { key: "backspace" }], ["↑", { key: "up" }], ["↓", { key: "down" }],
+    ["←", { key: "left" }], ["→", { key: "right" }], ["Home", { key: "home" }], ["End", { key: "end" }],
+    ["PgUp", { key: "pageup" }], ["PgDn", { key: "pagedown" }], ["Delete", { key: "delete" }],
+    ["Shift+Tab", { key: "backtab" }],
+    ["Ctrl+C", { key: "char", char: "c", ctrl: true }], ["Ctrl+D", { key: "char", char: "d", ctrl: true }],
+    ["Ctrl+Z", { key: "char", char: "z", ctrl: true }], ["Ctrl+L", { key: "char", char: "l", ctrl: true }],
+  ];
+  // What xterm.js sends for the keys a phone keyboard can reach, by its bytes.
+  const RAW_KEYS = {
+    "\r": "enter", "\x7f": "backspace", "\t": "tab", "\x1b": "esc", "\x1b[Z": "backtab",
+    "\x1b[A": "up", "\x1bOA": "up", "\x1b[B": "down", "\x1bOB": "down",
+    "\x1b[C": "right", "\x1bOC": "right", "\x1b[D": "left", "\x1bOD": "left",
+    "\x1b[H": "home", "\x1bOH": "home", "\x1b[F": "end", "\x1bOF": "end",
+    "\x1b[3~": "delete", "\x1b[5~": "pageup", "\x1b[6~": "pagedown",
+  };
+  const term = new Terminal({
+    cols: 80, rows: 24, fontSize: 12, scrollback: 0, cursorBlink: false,
+    fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
+    theme: { background: "#0c121c", foreground: "#e6edf3", cursor: "#e5e7eb" },
+  });
+  let screenRevision = "";
+  let screenTimer = null;
+  let inputs = Promise.resolve();
+
+  // Bytes from the keyboard become one event each; control bytes that are not
+  // a known key are dropped, so nothing typed becomes an escape on the computer.
+  function fromTerminal(data) {
+    if (RAW_KEYS[data]) return { key: RAW_KEYS[data] };
+    const code = data.length === 1 ? data.charCodeAt(0) : 0;
+    if (code >= 1 && code <= 26) return { key: "char", char: String.fromCharCode(code + 96), ctrl: true };
+    const text = data.replace(/[\u0000-\u001f\u007f]/g, "");
+    return text ? { text } : null;
+  }
+  term.onData((data) => {
+    const event = fromTerminal(data);
+    if (!event) return;
+    if (!event.text) { sendKey(event); return; }
+    sendText(event.text);
+  });
+  // The server takes at most 256 characters a request.
+  function sendText(text) {
+    const chars = Array.from(text);
+    for (let i = 0; i < chars.length; i += 200) sendKey({ text: chars.slice(i, i + 200).join("") });
+  }
+  $("term-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const input = $("term-input");
+    sendText(input.value.replace(/[\u0000-\u001f\u007f]/g, ""));
+    sendKey({ key: "enter" });
+    input.value = "";
+  });
+  function sendKey(event) {
+    inputs = inputs.then(() => call("/api/terminal/input", event)).catch(showTermError);
+  }
+  // The terminal secret key lives for this tab only, never in localStorage.
+  const secret = () => { try { return sessionStorage.getItem("ofa.remote.secret") || ""; } catch (_) { return ""; } };
+  function showSecretForm(on) { $("term-secret-form").hidden = !on; $("term-form").hidden = on; $("term-wrap").hidden = on; $("term-quick").hidden = on; }
+  $("term-secret-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    try { sessionStorage.setItem("ofa.remote.secret", $("term-secret").value.trim()); } catch (_) { /* private mode */ }
+    $("term-secret").value = "";
+    showSecretForm(false);
+    startTerminal();
+  });
+  function showTermError(error) {
+    if (error.status === 401) return;
+    if (error.code === "terminal_secret") {
+      try { sessionStorage.removeItem("ofa.remote.secret"); } catch (_) { /* private mode */ }
+      stopTerminal(); // polling on would count every wrong request toward the lockout
+      showSecretForm(true);
+      return;
+    }
+    $("term-off").hidden = false;
+    $("term-off").textContent = error.message;
+  }
+  async function pollScreen() {
+    if (document.hidden) return;
+    try {
+      const data = await call("/api/terminal", undefined, { "X-OFA-Screen": screenRevision });
+      $("term-off").hidden = true;
+      if (data.unchanged) return;
+      if (term.cols !== data.cols || term.rows !== data.rows) {
+        term.resize(data.cols, data.rows);
+        fitTerminal();
+      }
+      screenRevision = data.revision;
+      term.write(data.screen);
+    } catch (error) { showTermError(error); }
+  }
+  function startTerminal() {
+    if (!term.element) term.open($("term"));
+    stopTerminal();
+    pollScreen();
+    screenTimer = setInterval(pollScreen, 700);
+  }
+  function stopTerminal() { clearInterval(screenTimer); screenTimer = null; }
+  // Compact fits the whole screen width to the phone and drops the help line,
+  // so more of the terminal shows at once. The grid stays the computer's size.
+  const COMPACT = "ofa.remote.terminalCompact";
+  let compact = false;
+  try { compact = localStorage.getItem(COMPACT) === "1"; } catch (_) { /* private mode */ }
+  function fitTerminal() {
+    if (!compact) {
+      term.options.fontSize = 12;
+      term.options.lineHeight = 1.2;
+      return;
+    }
+    const width = $("term-wrap").clientWidth - 12;
+    if (width > 0 && term.cols > 0) term.options.fontSize = Math.max(6, Math.min(14, Math.floor(width / (term.cols * 0.6))));
+    term.options.lineHeight = 1;
+  }
+  function drawCompact() {
+    $("tab-terminal").classList.toggle("compact", compact);
+    $("term-compact").setAttribute("aria-pressed", String(compact));
+    fitTerminal();
+  }
+  $("term-compact").addEventListener("click", () => {
+    compact = !compact;
+    try { compact ? localStorage.setItem(COMPACT, "1") : localStorage.removeItem(COMPACT); } catch (_) { /* private mode */ }
+    drawCompact();
+  });
+  window.addEventListener("resize", fitTerminal);
+  drawCompact();
+  // Frequent keys sit in a strip under the screen; the rest open from "···".
+  const QUICK = new Set(["Esc", "Tab", "↑", "↓", "←", "→", "Ctrl+C", "Ctrl+D"]);
+  const keyList = $("term-keylist");
+  for (const [label, event] of KEY_CHOICES) {
+    const quick = QUICK.has(label);
+    const button = element("button", "chip btn-accent", label);
+    button.type = "button";
+    button.addEventListener("click", () => { if (!quick) keyList.hidden = true; sendKey(event); });
+    if (quick) { $("term-quick").append(button); continue; }
+    const item = element("li");
+    item.append(button);
+    keyList.append(item);
+  }
+  const more = element("button", "chip btn-indigo", "···");
+  more.type = "button";
+  more.dataset.tLabel = "more";
+  more.addEventListener("click", () => { keyList.hidden = !keyList.hidden; });
+  $("term-quick").append(more);
 
   function element(tag, className, text) {
     const node = document.createElement(tag);
@@ -291,9 +464,7 @@
       $("status").className = "live";
       const list = $("overview");
       list.replaceChildren();
-      row(list, t("company"), overview.company);
-      row(list, t("mode"), overview.mode);
-      row(list, t("waiting"), overview.waiting);
+      drawTiles(overview, agents.workspaces || []);
       row(list, t("plan"), overview.summary);
       if (overview.digest) row(list, t("digest"), overview.digest).className = "digest";
       row(list, t("phone"), overview.device);
@@ -304,6 +475,36 @@
       $("status").textContent = t("offline");
       $("status").className = "";
       if (error.status === 429) say(t("locked"));
+    }
+  }
+
+  function tile(name, tip, value, className) {
+    const node = element("div", "tile " + (className || ""));
+    node.dataset.tTip = tip;
+    node.title = t(tip);
+    node.append(icon(name), element("strong", null, value === null || value === undefined || value === "" ? "—" : String(value)));
+    return node;
+  }
+  // Counts as tiles and one stacked bar, so the state reads without prose.
+  function drawTiles(overview, workspaces) {
+    const count = (status) => workspaces.filter((w) => w.status === status).length;
+    const working = count("working"), blocked = count("blocked"), idle = workspaces.length - working - blocked;
+    $("tiles").replaceChildren(
+      tile("building", "tipCompany", overview.company, "wide"),
+      tile("bolt", "tipMode", overview.mode, "wide"),
+      tile("list", "tipWaiting", overview.waiting, overview.waiting > 0 ? "hot" : ""),
+      tile("cpu", "tipWorking", working, working > 0 ? "good" : ""),
+      tile("stop", "tipBlocked", blocked, blocked > 0 ? "bad" : ""),
+    );
+    const bar = $("agent-bar");
+    bar.hidden = workspaces.length === 0;
+    bar.replaceChildren();
+    for (const [key, n, tip] of [["working", working, "tipWorking"], ["blocked", blocked, "tipBlocked"], ["idle", idle, "tipIdle"]]) {
+      if (!n) continue;
+      const seg = element("span", "seg-" + key, String(n));
+      seg.style.flexGrow = n;
+      seg.title = t(tip) + ": " + n;
+      bar.append(seg);
     }
   }
 
@@ -391,6 +592,7 @@
         other.setAttribute("aria-selected", String(other === tab));
         $("tab-" + other.dataset.tab).hidden = other !== tab;
       }
+      if (tab.dataset.tab === "terminal") startTerminal(); else stopTerminal();
     });
   }
 

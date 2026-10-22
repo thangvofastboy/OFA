@@ -60,7 +60,7 @@ impl Report {
                 enabled: settings.enabled,
                 file,
                 problem: None,
-                url: settings.enabled.then(|| pump::url(&settings)),
+                url: settings.enabled.then(|| pump::url(settings.address())),
             },
             Err(error) => Self {
                 allow_approve: false,

@@ -5,6 +5,7 @@ use crate::remote::{
     config::Settings,
     devices::Store,
     http::{Handler, bind, serve},
+    terminal::{Input, Screen},
 };
 use serde_json::{Value, json};
 use std::{
@@ -38,6 +39,14 @@ impl Backend for Fixed {
 
     fn stop(&self) -> Result<Value, Failure> {
         Ok(json!({ "message": "stopped" }))
+    }
+
+    fn screen(&self, _known: Option<&str>) -> Result<Option<Screen>, Failure> {
+        Ok(None)
+    }
+
+    fn type_in(&self, _input: Input) -> Result<Value, Failure> {
+        Ok(json!({ "queued": true }))
     }
 }
 

@@ -11,6 +11,7 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/icon-192.png">
+<link rel="stylesheet" href="/vendor/xterm.css">
 <link rel="stylesheet" href="/app.css">
 </head>
 <body>
@@ -40,17 +41,20 @@
 
 <main id="home" hidden>
   <nav aria-label="Sections">
-    <button data-tab="overview" class="tab tab-overview" aria-selected="true"><i data-i="home"></i><span data-t="overview">Overview</span></button>
-    <button data-tab="queue" class="tab tab-queue"><i data-i="list"></i><span data-t="queue">Queue</span></button>
-    <button data-tab="agents" class="tab tab-agents"><i data-i="cpu"></i><span data-t="agents">Agents</span></button>
-    <button data-tab="connections" class="tab tab-connections"><i data-i="link"></i><span data-t="connections">Connections</span></button>
+    <button data-tab="overview" data-t-tip="tipOverview" class="tab tab-overview" aria-selected="true"><i data-i="home"></i><span data-t="overview">Overview</span></button>
+    <button data-tab="queue" data-t-tip="tipQueue" class="tab tab-queue"><i data-i="list"></i><span data-t="queue">Queue</span></button>
+    <button data-tab="agents" data-t-tip="tipAgents" class="tab tab-agents"><i data-i="cpu"></i><span data-t="agents">Agents</span></button>
+    <button data-tab="terminal" data-t-tip="tipTerminal" class="tab tab-terminal"><i data-i="terminal"></i><span data-t="terminal">Terminal</span></button>
+    <button data-tab="connections" data-t-tip="tipConnections" class="tab tab-connections"><i data-i="link"></i><span data-t="connections">Connections</span></button>
   </nav>
 
   <section id="tab-overview">
+    <div id="tiles" class="tiles"></div>
+    <div id="agent-bar" class="bar" hidden></div>
     <dl id="overview"></dl>
-    <button id="stop" class="danger btn-red"><i data-i="stop"></i><span data-t="stop">Emergency stop</span></button>
+    <button id="stop" data-t-tip="tipStop" class="danger btn-red"><i data-i="stop"></i><span data-t="stop">Emergency stop</span></button>
     <p class="muted" data-t="stopHelp">Turns every autopilot off and clears what waits for approval.</p>
-    <button id="forget" class="link btn-amber"><i data-i="logout"></i><span data-t="forget">Forget this phone</span></button>
+    <button id="forget" data-t-tip="tipForget" class="link btn-amber"><i data-i="logout"></i><span data-t="forget">Forget this phone</span></button>
   </section>
 
   <section id="tab-queue" hidden>
@@ -62,6 +66,26 @@
   <section id="tab-agents" hidden>
     <ul id="agents" class="cards"></ul>
     <p id="agents-empty" class="muted" hidden data-t="agentsEmpty">No workspaces are shown.</p>
+  </section>
+
+  <section id="tab-terminal" hidden>
+    <div id="term-head">
+      <p class="muted" data-t="termHelp">The focused terminal on your computer.</p>
+      <button id="term-compact" data-t-tip="tipCompact" class="chip btn-slate" aria-pressed="false"><i data-i="compact"></i><span data-t="compact">Compact</span></button>
+    </div>
+    <p id="term-off" class="error" role="alert" hidden></p>
+    <form id="term-secret-form" autocomplete="off" hidden>
+      <p class="muted" data-t="termSecretHelp">This computer asks for the terminal secret key.</p>
+      <input id="term-secret" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" required aria-label="Secret key" data-t-label="termSecret" data-t-ph="termSecret" placeholder="Secret key">
+      <button type="submit" class="primary btn-accent"><i data-i="lock"></i><span data-t="unlock">Unlock</span></button>
+    </form>
+    <div id="term-wrap"><div id="term"></div></div>
+    <div id="term-quick" role="toolbar" aria-label="Keys" data-t-label="keysTitle"></div>
+    <ul id="term-keylist" hidden aria-label="Keys" data-t-label="keysTitle"></ul>
+    <form id="term-form" autocomplete="off" data-t-tip="tipSend">
+      <input id="term-input" type="text" enterkeyhint="send" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Command" data-t-label="termInput" data-t-ph="termInput" placeholder="Type a command">
+      <button type="submit" class="btn-accent icon" aria-label="Send" data-t-label="send"><i data-i="send"></i></button>
+    </form>
   </section>
 
   <section id="tab-connections" hidden>
@@ -102,6 +126,7 @@
 </main>
 
 <p id="message" role="alert" hidden></p>
+<script src="/vendor/xterm.js"></script>
 <script src="/app.js"></script>
 </body>
 </html>

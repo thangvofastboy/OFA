@@ -3,13 +3,18 @@
 //! of its own, and answers the web app's calls on the UI thread, a few every
 //! tick, from the autopilot's global: the HTTP threads never touch app state,
 //! they queue a [`Job`] on a bounded channel and wait up to five seconds.
+//! [`apply`] changes the running configuration from the window without a
+//! restart: it saves the settings, stops the listener, and starts it again.
 use super::{
     api::{Api, Backend, Failure},
     config::{self, Settings},
     devices::Store,
     http::{self, Handler},
+    screen,
+    terminal::{Input, Screen},
 };
-use gpui::{App, Global};
+use crate::i18n::tr;
+use gpui::{App, BackgroundExecutor, Global};
 use serde_json::Value;
 use std::{
     net::SocketAddr,
@@ -17,7 +22,7 @@ use std::{
     sync::{
         Arc,
         atomic::{AtomicBool, Ordering},
-        mpsc::{self, Receiver, SyncSender},
+        mpsc::{self, Receiver, SyncSender, TryRecvError},
     },
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
@@ -28,18 +33,38 @@ const QUEUE: usize = 16;
 const PER_TICK: usize = 8;
 const TICK: Duration = Duration::from_millis(100);
 const ANSWER_WITHIN: Duration = Duration::from_secs(5);
+/// How long a change waits for the old listener's thread to release its port.
+const SETTLE_STEP: Duration = Duration::from_millis(20);
+const SETTLE_WITHIN: Duration = Duration::from_secs(3);
 
 enum Op {
     Agents,
     Decide { ids: Vec<i64>, approve: bool },
     Overview,
     Queue,
+    Screen { known: Option<String> },
     Stop,
+    TypeIn(Input),
+}
+
+/// What the UI thread answers: JSON for most calls, the terminal for screens.
+enum Answer {
+    Json(Value),
+    Screen(Option<Screen>),
 }
 
 struct Job {
     op: Op,
-    reply: SyncSender<Result<Value, Failure>>,
+    reply: SyncSender<Result<Answer, Failure>>,
+}
+
+/// A listener that is serving: its address, the flag that stops it, and the
+/// flag its thread sets once it has let go of the port.
+#[derive(Debug)]
+pub(crate) struct Running {
+    pub(crate) address: SocketAddr,
+    stop: Arc<AtomicBool>,
+    done: Arc<AtomicBool>,
 }
 
 /// Remote control as the app knows it, for the window that shows it.
@@ -47,8 +72,9 @@ struct Job {
 pub(crate) struct Remote {
     /// Why it is not serving, when enabled but unable to.
     pub(crate) error: Option<String>,
-    pub(crate) listening: Option<SocketAddr>,
+    pub(crate) generation: u64,
     pub(crate) path: Option<PathBuf>,
+    pub(crate) running: Option<Running>,
     pub(crate) settings: Settings,
     pub(crate) store: Arc<Store>,
 }
@@ -61,7 +87,7 @@ struct AppBackend {
 }
 
 impl AppBackend {
-    fn call(&self, op: Op) -> Result<Value, Failure> {
+    fn call(&self, op: Op) -> Result<Answer, Failure> {
         let (reply, wait) = mpsc::sync_channel(1);
         self.jobs
             .try_send(Job { op, reply })
@@ -69,44 +95,67 @@ impl AppBackend {
         wait.recv_timeout(ANSWER_WITHIN)
             .map_err(|_| Failure::Unavailable)?
     }
+
+    fn json(&self, op: Op) -> Result<Value, Failure> {
+        match self.call(op)? {
+            Answer::Json(value) => Ok(value),
+            Answer::Screen(_) => Err(Failure::Unavailable),
+        }
+    }
 }
 
 impl Backend for AppBackend {
     fn agents(&self) -> Result<Value, Failure> {
-        self.call(Op::Agents)
+        self.json(Op::Agents)
     }
 
     fn decide(&self, ids: &[i64], approve: bool) -> Result<Value, Failure> {
-        self.call(Op::Decide {
+        self.json(Op::Decide {
             ids: ids.to_vec(),
             approve,
         })
     }
 
     fn overview(&self) -> Result<Value, Failure> {
-        self.call(Op::Overview)
+        self.json(Op::Overview)
     }
 
     fn queue(&self) -> Result<Value, Failure> {
-        self.call(Op::Queue)
+        self.json(Op::Queue)
     }
 
     fn stop(&self) -> Result<Value, Failure> {
-        self.call(Op::Stop)
+        self.json(Op::Stop)
+    }
+
+    fn screen(&self, known: Option<&str>) -> Result<Option<Screen>, Failure> {
+        let known = known.map(str::to_owned);
+        match self.call(Op::Screen { known })? {
+            Answer::Screen(screen) => Ok(screen),
+            Answer::Json(_) => Err(Failure::Unavailable),
+        }
+    }
+
+    fn type_in(&self, input: Input) -> Result<Value, Failure> {
+        self.json(Op::TypeIn(input))
     }
 }
 
 /// Answers one call on the UI thread.
-fn run(op: Op, cx: &mut App) -> Result<Value, Failure> {
+fn run(op: Op, cx: &mut App) -> Result<Answer, Failure> {
     let refused = |text: String| Failure::Refused(text);
     match op {
-        Op::Agents => Ok(crate::autopilot::agents(cx)),
-        Op::Overview => Ok(crate::autopilot::overview(cx)),
-        Op::Queue => Ok(crate::autopilot::queue(cx)),
-        Op::Decide { ids, approve } => {
-            crate::autopilot::decide_waiting(&ids, approve, cx).map_err(refused)
-        }
-        Op::Stop => crate::autopilot::stop(cx).map_err(refused),
+        Op::Agents => Ok(Answer::Json(crate::autopilot::agents(cx))),
+        Op::Overview => Ok(Answer::Json(crate::autopilot::overview(cx))),
+        Op::Queue => Ok(Answer::Json(crate::autopilot::queue(cx))),
+        Op::Decide { ids, approve } => crate::autopilot::decide_waiting(&ids, approve, cx)
+            .map(Answer::Json)
+            .map_err(refused),
+        Op::Stop => crate::autopilot::stop(cx)
+            .map(Answer::Json)
+            .map_err(refused),
+        Op::Screen { known } => screen::screen(cx, known.as_deref()).map(Answer::Screen),
+        Op::TypeIn(input) => screen::type_in(cx, input).map(Answer::Json),
     }
 }
 
@@ -152,14 +201,15 @@ pub(crate) fn install(cx: &mut App) {
             };
             let mut remote = Remote {
                 error,
-                listening: None,
+                generation: 0,
                 path,
+                running: None,
                 settings: settings.clone(),
                 store: store.clone(),
             };
             if settings.enabled && remote.error.is_none() {
                 match start(settings, store, cx) {
-                    Ok(address) => remote.listening = Some(address),
+                    Ok(running) => remote.running = Some(running),
                     Err(error) => {
                         tracing::warn!(%error, "Remote control did not start");
                         remote.error = Some(error.to_string());
@@ -172,33 +222,110 @@ pub(crate) fn install(cx: &mut App) {
     .detach();
 }
 
-/// Binds the listener, serves it, and answers its calls. The address it
-/// listens on.
-fn start(settings: Settings, store: Arc<Store>, cx: &mut App) -> super::Result<SocketAddr> {
-    let listener = http::bind(settings.address())?;
+/// Makes `next` the running configuration. It saves `next` to the settings
+/// file, stops the listener if one runs, and starts again once that thread has
+/// let go of the port. A failed save changes nothing that runs.
+pub(crate) fn apply(next: Settings, cx: &mut App) {
+    if !cx.has_global::<Remote>() {
+        return;
+    }
+    let remote = cx.global_mut::<Remote>();
+    let Some(path) = remote.path.clone() else {
+        remote.error = Some(tr("The settings file could not be located.").to_owned());
+        return;
+    };
+    if let Err(error) = next.save(&path) {
+        tracing::warn!(%error, "Remote control settings were not saved");
+        remote.error = Some(error.to_string());
+        return;
+    }
+    remote.error = None;
+    remote.settings = next.clone();
+    remote.generation += 1;
+    let generation = remote.generation;
+    let previous = remote.running.take().map(|running| {
+        running.stop.store(true, Ordering::Release);
+        running.done
+    });
+    let store = remote.store.clone();
+    let timer = cx.background_executor().clone();
+    cx.spawn(async move |cx| {
+        settle(previous, &timer).await;
+        cx.update(|cx| bring_up(next, store, generation, cx));
+    })
+    .detach();
+}
+
+/// Waits until the old listener's thread has ended, so its port can be bound.
+/// Bounded: past the limit the bind is tried anyway and its error is shown.
+async fn settle(done: Option<Arc<AtomicBool>>, timer: &BackgroundExecutor) {
+    let Some(done) = done else {
+        return;
+    };
+    let mut waited = Duration::ZERO;
+    while !done.load(Ordering::Acquire) && waited < SETTLE_WITHIN {
+        timer.timer(SETTLE_STEP).await;
+        waited += SETTLE_STEP;
+    }
+}
+
+/// Starts the listener for `next`, unless a newer change has superseded it.
+fn bring_up(next: Settings, store: Arc<Store>, generation: u64, cx: &mut App) {
+    let current = cx
+        .try_global::<Remote>()
+        .is_some_and(|remote| remote.generation == generation);
+    if !current || !next.enabled {
+        return;
+    }
+    let started = start(next, store, cx);
+    if !cx.has_global::<Remote>() {
+        return;
+    }
+    let remote = cx.global_mut::<Remote>();
+    match started {
+        Ok(running) => remote.running = Some(running),
+        Err(error) => {
+            tracing::warn!(%error, "Remote control did not start");
+            remote.error = Some(error.to_string());
+        }
+    }
+}
+
+/// Binds the listener, serves it, and answers its calls.
+fn start(settings: Settings, store: Arc<Store>, cx: &mut App) -> super::Result<Running> {
     let address = settings.address();
+    let listener = http::bind(address)?;
     let (jobs, calls) = mpsc::sync_channel::<Job>(QUEUE);
     let api = Arc::new(Api::new(settings, store, Arc::new(AppBackend { jobs })));
     let handler: Handler = Arc::new(move |request| api.handle(request, Instant::now(), unix_now()));
     let stop = Arc::new(AtomicBool::new(false));
-    let serving = stop.clone();
+    let done = Arc::new(AtomicBool::new(false));
+    let (serving, finished) = (stop.clone(), done.clone());
     let spawned = std::thread::Builder::new()
         .name("ofa-remote".into())
-        .spawn(move || http::serve(&listener, &handler, &serving));
+        .spawn(move || {
+            http::serve(&listener, &handler, &serving);
+            finished.store(true, Ordering::Release);
+        });
     if let Err(source) = spawned {
         return Err(super::Error::Bind {
             addr: address,
             source,
         });
     }
+    let quit = stop.clone();
     cx.on_app_quit(move |_| {
-        stop.store(true, Ordering::Release);
+        quit.store(true, Ordering::Release);
         async {}
     })
     .detach();
     tracing::info!(%address, "Remote control listening");
     pump(calls, cx);
-    Ok(address)
+    Ok(Running {
+        address,
+        stop,
+        done,
+    })
 }
 
 fn pump(calls: Receiver<Job>, cx: &mut App) {
@@ -206,29 +333,42 @@ fn pump(calls: Receiver<Job>, cx: &mut App) {
     cx.spawn(async move |cx| {
         loop {
             timer.timer(TICK).await;
-            cx.update(|cx| {
-                for _ in 0..PER_TICK {
-                    let Ok(job) = calls.try_recv() else { break };
-                    let result = run(job.op, cx);
-                    // The HTTP thread may have given up already.
-                    let _ = job.reply.send(result);
-                }
-            });
+            // Once the listener has stopped, its sender is gone and so is our work.
+            if !cx.update(|cx| drain(&calls, cx)) {
+                break;
+            }
         }
     })
     .detach();
 }
 
+/// Answers the calls queued for this tick. False once the listener that sent
+/// them has gone.
+fn drain(calls: &Receiver<Job>, cx: &mut App) -> bool {
+    for _ in 0..PER_TICK {
+        match calls.try_recv() {
+            Ok(job) => {
+                let result = run(job.op, cx);
+                // The HTTP thread may have given up already.
+                let _ = job.reply.send(result);
+            }
+            Err(TryRecvError::Empty) => return true,
+            Err(TryRecvError::Disconnected) => return false,
+        }
+    }
+    true
+}
+
 /// The link a phone's camera opens to pair: the address with the code in the
 /// fragment, which a browser never sends to the server and which is gone from
 /// the address bar as soon as the page pairs.
-pub(crate) fn pairing_url(settings: &Settings, digits: &str) -> String {
-    format!("{}/#code={digits}", url(settings))
+pub(crate) fn pairing_url(address: SocketAddr, digits: &str) -> String {
+    format!("{}/#code={digits}", url(address))
 }
 
 /// A phone-readable description of where remote control listens.
-pub(crate) fn url(settings: &Settings) -> String {
-    match settings.address() {
+pub(crate) fn url(address: SocketAddr) -> String {
+    match address {
         SocketAddr::V4(address) => format!("http://{address}"),
         SocketAddr::V6(address) => format!("http://[{}]:{}", address.ip(), address.port()),
     }

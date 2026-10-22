@@ -14,6 +14,41 @@ pub(crate) const FILE: &str = "ofa-remote.toml";
 pub(crate) const DEFAULT_PORT: u16 = 7878;
 const MAX_FILE: u64 = 16 * 1024;
 const MAX_HOSTS: usize = 8;
+const MIN_SECRET: usize = 16;
+const MAX_SECRET: usize = 128;
+
+/// The terminal's secret key. Debug prints nothing of it, so a logged
+/// `Settings` never leaks it.
+#[derive(Clone, Default, PartialEq, Eq, Deserialize)]
+#[serde(transparent)]
+pub(crate) struct Secret(String);
+
+impl std::fmt::Debug for Secret {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(if self.0.is_empty() {
+            "Secret(unset)"
+        } else {
+            "Secret(..)"
+        })
+    }
+}
+
+impl Secret {
+    pub(crate) fn is_set(&self) -> bool {
+        !self.0.is_empty()
+    }
+
+    /// Compares without stopping at the first differing byte.
+    pub(crate) fn matches(&self, given: &str) -> bool {
+        let (a, b) = (self.0.as_bytes(), given.as_bytes());
+        let diff = a.len() ^ b.len();
+        let diff = a
+            .iter()
+            .zip(b)
+            .fold(diff, |diff, (x, y)| diff | usize::from(x ^ y));
+        diff == 0
+    }
+}
 
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -21,22 +56,33 @@ pub(crate) struct Settings {
     /// Whether a phone may approve what the autopilot proposes; rejecting a
     /// proposal and the emergency stop never need it.
     pub(crate) allow_approve: bool,
+    /// Whether a phone may see the focused terminal and type into it. Off by
+    /// default: a paired phone then holds a shell, so it is served only on a
+    /// loopback or Tailscale address (see [`tailnet_or_loopback`]).
+    pub(crate) allow_terminal: bool,
     /// Extra host names a phone may reach OFA by, such as a Tailscale MagicDNS
     /// name; addresses in a permitted range are always accepted.
     pub(crate) allowed_hosts: Vec<String>,
     pub(crate) bind: IpAddr,
     pub(crate) enabled: bool,
     pub(crate) port: u16,
+    /// Secret key a phone sends with every terminal request, set only in the
+    /// file. A terminal on a local network address is served only with one,
+    /// since that traffic is plain HTTP: it keeps other devices on the Wi-Fi
+    /// out, but anyone who can read the traffic can still read the key.
+    pub(crate) terminal_secret: Secret,
 }
 
 impl Default for Settings {
     fn default() -> Self {
         Self {
             allow_approve: false,
+            allow_terminal: false,
             allowed_hosts: Vec::new(),
             bind: IpAddr::V4(Ipv4Addr::LOCALHOST),
             enabled: false,
             port: DEFAULT_PORT,
+            terminal_secret: Secret::default(),
         }
     }
 }
@@ -73,6 +119,7 @@ impl Settings {
         document["bind"] = value(self.bind.to_string());
         document["port"] = value(i64::from(self.port));
         document["allow_approve"] = value(self.allow_approve);
+        document["allow_terminal"] = value(self.allow_terminal);
         let failed = |source| Error::StateWrite {
             path: path.to_owned(),
             source,
@@ -98,6 +145,12 @@ impl Settings {
         }
         if !permitted(self.bind) {
             return Err(Error::PublicBind { addr: self.bind });
+        }
+        let secret = &self.terminal_secret.0;
+        let sized = (MIN_SECRET..=MAX_SECRET).contains(&secret.len());
+        if self.terminal_secret.is_set() && !(sized && secret.chars().all(|c| c.is_ascii_graphic()))
+        {
+            return Err(Error::BadSecret);
         }
         if self.allowed_hosts.len() > MAX_HOSTS {
             return Err(Error::BadHost {
@@ -151,6 +204,18 @@ pub(crate) fn permitted(ip: IpAddr) -> bool {
                 || first & 0xfe00 == 0xfc00
                 || first & 0xffc0 == 0xfe80
         }
+    }
+}
+
+/// Whether `ip` is this machine or Tailscale. A terminal may be served only
+/// here: a LAN address carries plain HTTP that anyone on the Wi-Fi can read.
+pub(crate) fn tailnet_or_loopback(ip: IpAddr) -> bool {
+    match ip {
+        IpAddr::V4(ip) => {
+            let [a, b, ..] = ip.octets();
+            ip.is_loopback() || (a == 100 && (64..128).contains(&b))
+        }
+        IpAddr::V6(ip) => ip == Ipv6Addr::LOCALHOST || ip.segments()[0] == 0xfd7a,
     }
 }
 

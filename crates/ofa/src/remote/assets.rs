@@ -14,7 +14,21 @@ pub(super) struct Asset {
 const CSP: &str = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; \
     connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
-const ASSETS: [(&str, Asset); 8] = [
+const ASSETS: &[(&str, Asset)] = &[
+    (
+        "/vendor/xterm.js",
+        Asset {
+            body: include_bytes!("../../assets/remote/vendor/xterm.js"),
+            content_type: "text/javascript; charset=utf-8",
+        },
+    ),
+    (
+        "/vendor/xterm.css",
+        Asset {
+            body: include_bytes!("../../assets/remote/vendor/xterm.css"),
+            content_type: "text/css; charset=utf-8",
+        },
+    ),
     (
         "/",
         Asset {

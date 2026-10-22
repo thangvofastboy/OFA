@@ -10,7 +10,12 @@ fn read(relative: &str) -> String {
 fn the_page_loads_only_its_own_files_and_has_no_inline_script() {
     let html = read("assets/remote/index.html");
     assert!(html.contains(r#"<script src="/app.js"></script>"#));
-    assert_eq!(html.matches("<script").count(), 1, "no inline script");
+    assert!(html.contains(r#"<script src="/vendor/xterm.js"></script>"#));
+    assert_eq!(
+        html.matches("<script").count(),
+        html.matches("<script src=\"/").count(),
+        "no inline script"
+    );
     assert!(!html.contains(" onclick=") && !html.contains(" style="));
     let reaches_out = html
         .split(['"', '\''])

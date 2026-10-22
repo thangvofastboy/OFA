@@ -33,6 +33,7 @@ mod proposal;
 mod runner;
 mod state;
 mod sync;
+pub(crate) use sync::windows;
 
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]

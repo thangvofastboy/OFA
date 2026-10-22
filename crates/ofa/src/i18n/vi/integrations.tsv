@@ -362,8 +362,19 @@ Remote control	Điều khiển từ xa
 Remote control is starting.	Điều khiển từ xa đang khởi động.
 STATUS	TRẠNG THÁI
 Listening on {}	Đang lắng nghe tại {}
-Off. Set enabled = true in {} and restart OFA.	Đang tắt. Đặt enabled = true trong {} rồi khởi động lại OFA.
+Off. Settings file: {}	Đang tắt. Tệp cài đặt: {}
 Off. The settings file could not be located.	Đang tắt. Không xác định được tệp cài đặt.
+The settings file could not be located.	Không xác định được tệp cài đặt.
+Turn off remote control	Tắt điều khiển từ xa
+Turn on remote control	Bật điều khiển từ xa
+Turn off the phone terminal	Tắt terminal trên điện thoại
+Allow the phone terminal	Cho phép terminal trên điện thoại
+A paired phone can see the focused terminal and type into it.	Điện thoại đã ghép đôi có thể xem terminal đang focus và gõ vào đó.
+The phone terminal is refused on a local network address. Set terminal_secret in ofa-remote.toml, or use Tailscale or this machine.	Terminal trên điện thoại bị từ chối ở địa chỉ mạng nội bộ. Hãy đặt terminal_secret trong ofa-remote.toml, hoặc dùng Tailscale hay chính máy này.
+A paired phone with the secret key can see the focused terminal and type into it.	Điện thoại đã ghép đôi có khóa bí mật có thể xem terminal đang focus và gõ vào đó.
+No pane has focus.	Không có pane nào đang focus.
+OFA is not connected to a terminal.	OFA chưa kết nối tới terminal.
+OFA has no terminal to show yet.	OFA chưa có terminal để hiển thị.
 Open that address on your phone, over the same network or Tailscale, and enter the code below. There is no encryption on a plain network.	Mở địa chỉ đó trên điện thoại, cùng mạng hoặc qua Tailscale, rồi nhập mã bên dưới. Mạng thường không được mã hóa.
 This phone may approve proposals (allow_approve is on).	Điện thoại được phép duyệt đề xuất (allow_approve đang bật).
 Phones can watch and reject but not approve (allow_approve is off).	Điện thoại chỉ xem và từ chối được, không duyệt được (allow_approve đang tắt).

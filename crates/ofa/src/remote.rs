@@ -31,6 +31,8 @@ mod panel;
 mod pump;
 mod qr;
 mod report;
+mod screen;
+mod terminal;
 
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
@@ -52,6 +54,8 @@ pub enum Error {
     // keep-sorted start
     #[error("{host:?} is not a host name remote control accepts")]
     BadHost { host: String },
+    #[error("terminal_secret must be 16 to 128 visible ASCII characters")]
+    BadSecret,
     #[error("Cannot listen on {addr} for remote control")]
     Bind {
         addr: SocketAddr,
