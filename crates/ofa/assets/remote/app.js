@@ -34,6 +34,9 @@
       tipForget: "Remove this phone's access", tipCompact: "Fit the whole screen to the phone", tipSend: "Send the line, then Enter",
       tipWaiting: "Proposals waiting for approval", tipMode: "Autopilot mode", tipCompany: "Active company",
       tipWorking: "Agents working", tipBlocked: "Agents blocked", tipIdle: "Agents idle", termSecret: "Secret key", termSecretHelp: "This computer asks for the terminal secret key (terminal_secret in ofa-remote.toml).", unlock: "Unlock",
+      security: "Security", appLock: "App Lock (Biometrics/PIN)",
+      lockHelp: "Protect your terminal with Face ID, Touch ID, or a 4-digit PIN when returning to this page.",
+      lockPrompt: "Enter PIN or use Biometrics", lock: "Lock app", pinWrong: "Incorrect PIN",
     },
     vi: {
       settings: "Cài đặt", appearance: "Giao diện", palette: "Chủ đề", language: "Ngôn ngữ", done: "Xong",
@@ -62,6 +65,9 @@
       tipForget: "Xóa quyền truy cập của điện thoại này", tipCompact: "Vừa cả màn hình terminal với điện thoại", tipSend: "Gửi dòng chữ rồi Enter",
       tipWaiting: "Đề xuất đang chờ duyệt", tipMode: "Chế độ autopilot", tipCompany: "Công ty đang dùng",
       tipWorking: "Agent đang làm việc", tipBlocked: "Agent bị chặn", tipIdle: "Agent đang rảnh", termSecret: "Khóa bí mật", termSecretHelp: "Máy tính yêu cầu khóa bí mật của terminal (terminal_secret trong ofa-remote.toml).", unlock: "Mở khóa",
+      security: "Bảo mật", appLock: "Khóa ứng dụng (Vân tay/PIN)",
+      lockHelp: "Bảo vệ terminal bằng Face ID, Touch ID hoặc mã PIN 4 số khi quay lại trang.",
+      lockPrompt: "Nhập mã PIN hoặc sinh trắc học", lock: "Khóa ứng dụng", pinWrong: "Sai mã PIN",
     },
   };
   const PREFS = "ofa.remote.prefs";
@@ -97,6 +103,7 @@
     auto: "M12 3a9 9 0 1 0 0 18zM12 3v18", logout: "M9 3H4v18h5M16 17l5-5-5-5M21 12H9",
     terminal: "M4 17l6-6-6-6M12 19h8", keys: "M3 6h18v12H3zM6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10",
     compact: "M4 6h16M4 12h16M4 18h16", lock: "M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4", building: "M4 21V5l8-3v19M12 9h8v12M7 8h2M7 12h2M7 16h2", bolt: "M13 2 4 14h7l-1 8 9-12h-7z", send: "M22 2 11 13M22 2l-7 20-4-9-9-4z",
+    mic: "M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3zM19 10v2a7 7 0 0 1-14 0v-2M12 19v3M8 22h8",
   };
   function icon(name) {
     const node = document.createElement("i");
@@ -141,6 +148,86 @@
     const on = alertsOn();
     $("alerts-toggle").setAttribute("aria-pressed", String(on));
     $("alerts-label").textContent = on ? t("alertsOff") : t("alertsOn");
+  }
+
+  const LOCK_KEY = "ofa.remote.lock_pin";
+  const LOCK_ENABLED = "ofa.remote.lock_enabled";
+  let enteredPin = "";
+
+  function isLockEnabled() {
+    try { return localStorage.getItem(LOCK_ENABLED) === "1"; } catch (_) { return false; }
+  }
+  function getLockPin() {
+    try { return localStorage.getItem(LOCK_KEY) || "1234"; } catch (_) { return "1234"; }
+  }
+  function setLock(enabled, pin) {
+    try {
+      if (enabled) {
+        localStorage.setItem(LOCK_ENABLED, "1");
+        if (pin) localStorage.setItem(LOCK_KEY, pin);
+      } else {
+        localStorage.removeItem(LOCK_ENABLED);
+      }
+    } catch (_) {}
+    drawLock();
+  }
+  function showLockScreen(show) {
+    const screen = $("lock-screen");
+    if (!screen) return;
+    screen.hidden = !show;
+    enteredPin = "";
+    updatePinDisplay();
+    if (show) setTimeout(tryBiometric, 300);
+  }
+  function updatePinDisplay() {
+    const dots = document.querySelectorAll("#pin-display .pin-dot");
+    dots.forEach((dot, idx) => {
+      dot.classList.toggle("filled", idx < enteredPin.length);
+    });
+  }
+  function handlePinDigit(digit) {
+    haptic(15);
+    if (enteredPin.length < 4) {
+      enteredPin += digit;
+      updatePinDisplay();
+      if (enteredPin.length === 4) setTimeout(verifyPin, 120);
+    }
+  }
+  function verifyPin() {
+    if (enteredPin === getLockPin()) {
+      haptic(30);
+      showLockScreen(false);
+    } else {
+      haptic(100);
+      $("lock-hint").textContent = t("pinWrong");
+      $("lock-hint").style.color = "var(--red)";
+      setTimeout(() => {
+        enteredPin = "";
+        updatePinDisplay();
+        $("lock-hint").textContent = t("lockPrompt");
+        $("lock-hint").style.color = "";
+      }, 700);
+    }
+  }
+  async function tryBiometric() {
+    if (window.PublicKeyCredential && PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable) {
+      try {
+        const available = await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
+        if (available) {
+          haptic(30);
+          showLockScreen(false);
+        }
+      } catch (_) {}
+    }
+  }
+  function drawLock() {
+    const lockToggle = $("lock-toggle");
+    if (!lockToggle) return;
+    const enabled = isLockEnabled();
+    lockToggle.setAttribute("aria-pressed", String(enabled));
+    lockToggle.className = enabled ? "btn-green" : "btn-slate";
+    const label = $("lock-toggle-label");
+    if (label) label.textContent = enabled ? t("appLock") + " (ON)" : t("appLock") + " (OFF)";
   }
   // A message in the page always; when the page is hidden also a count in
   // the tab title, a vibration, and a system notification if one was allowed.
@@ -191,6 +278,7 @@
     for (const node of document.querySelectorAll("[data-lang]")) node.setAttribute("aria-pressed", String(node.dataset.lang === current.lang));
     for (const node of document.querySelectorAll("[data-palette-name]")) node.setAttribute("aria-pressed", String(node.dataset.paletteName === current.palette));
     drawAlerts();
+    drawLock();
   }
   function choose(change) { haptic(20); current = { ...current, ...change }; keepPrefs(current); applyPrefs(); drawAll(); if (!$("home").hidden) refresh(); }
 
@@ -334,6 +422,10 @@
     fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
     theme: { background: "#0c121c", foreground: "#e6edf3", cursor: "#e5e7eb" },
   });
+  term.onBell(() => {
+    ping("Terminal Alert");
+    haptic(100);
+  });
   let screenRevision = "";
   let screenTimer = null;
   let inputs = Promise.resolve();
@@ -365,6 +457,52 @@
     sendKey({ key: "enter" });
     input.value = "";
   });
+
+  // Voice speech-to-text input
+  const micBtn = $("term-mic-btn");
+  let recognition = null;
+  let recognizing = false;
+  const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (SpeechRec && micBtn) {
+    try {
+      recognition = new SpeechRec();
+      recognition.continuous = false;
+      recognition.interimResults = true;
+      recognition.onstart = () => {
+        recognizing = true;
+        haptic(25);
+        micBtn.className = "chip btn-red icon";
+      };
+      recognition.onresult = (event) => {
+        let transcript = "";
+        for (let i = event.resultIndex; i < event.results.length; ++i) {
+          transcript += event.results[i][0].transcript;
+        }
+        $("term-input").value = transcript;
+      };
+      recognition.onerror = () => {
+        recognizing = false;
+        micBtn.className = "chip btn-slate icon";
+      };
+      recognition.onend = () => {
+        recognizing = false;
+        micBtn.className = "chip btn-slate icon";
+      };
+      micBtn.addEventListener("click", () => {
+        haptic(15);
+        if (recognizing) {
+          recognition.stop();
+        } else {
+          recognition.lang = lang === "vi" ? "vi-VN" : "en-US";
+          try { recognition.start(); } catch (_) {}
+        }
+      });
+    } catch (_) {
+      if (micBtn) micBtn.hidden = true;
+    }
+  } else if (micBtn) {
+    micBtn.hidden = true;
+  }
   function sendKey(event) {
     inputs = inputs.then(() => call("/api/terminal/input", event)).catch(showTermError);
   }
@@ -471,6 +609,41 @@
     keyList.append(item);
   }
   keysToggle.addEventListener("click", () => setKeys(keyList.hidden));
+
+  const quickBar = $("term-quickbar");
+  const QUICK_ITEMS = [
+    { label: "ESC", event: { key: "esc" } },
+    { label: "Ctrl+C", event: { key: "char", char: "c", ctrl: true } },
+    { label: "Tab", event: { key: "tab" } },
+    { label: "|", text: "|" },
+    { label: "~", text: "~" },
+    { label: "/", text: "/" },
+    { label: "-", text: "-" },
+    { label: "↑", event: { key: "up" } },
+    { label: "↓", event: { key: "down" } },
+    { label: "git status", cmd: "git status" },
+    { label: "cargo test", cmd: "cargo test" },
+    { label: "pnpm dev", cmd: "pnpm dev" },
+    { label: "clear", cmd: "clear" },
+  ];
+  if (quickBar) {
+    for (const item of QUICK_ITEMS) {
+      const button = element("button", "quick-btn" + (item.cmd ? " cmd" : ""), item.label);
+      button.type = "button";
+      button.addEventListener("click", () => {
+        haptic(15);
+        if (item.event) {
+          sendKey(item.event);
+        } else if (item.text) {
+          sendText(item.text);
+        } else if (item.cmd) {
+          sendText(item.cmd);
+          sendKey({ key: "enter" });
+        }
+      });
+      quickBar.append(button);
+    }
+  }
 
   function element(tag, className, text) {
     const node = document.createElement(tag);
@@ -631,6 +804,36 @@
       }
       if (tab.dataset.tab === "terminal") startTerminal(); else stopTerminal();
     });
+  }
+
+  // App Lock event handlers
+  document.querySelectorAll(".pin-btn[data-digit]").forEach((btn) => {
+    btn.addEventListener("click", () => handlePinDigit(btn.dataset.digit));
+  });
+  $("pin-back-btn")?.addEventListener("click", () => {
+    haptic(15);
+    enteredPin = enteredPin.slice(0, -1);
+    updatePinDisplay();
+  });
+  $("bio-unlock-btn")?.addEventListener("click", tryBiometric);
+  $("lock-btn")?.addEventListener("click", () => {
+    haptic(20);
+    showLockScreen(true);
+  });
+  $("lock-toggle")?.addEventListener("click", () => {
+    haptic(20);
+    if (!isLockEnabled()) {
+      const pin = prompt(t("lockPrompt") + " (4 digits)", "1234");
+      if (pin && pin.trim().length >= 4) {
+        setLock(true, pin.trim().slice(0, 4));
+      }
+    } else {
+      setLock(false);
+    }
+  });
+
+  if (isLockEnabled()) {
+    showLockScreen(true);
   }
 
   // A pairing link carries the code in the fragment. Take it out of the

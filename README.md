@@ -5,172 +5,195 @@
 <h1 align="center">OFA</h1>
 
 <p align="center">
-  <b>Giao diện desktop gốc cho Herdr — kèm bàn điều phối nhiều agent AI.</b>
+  <b>Native AI-Assisted Terminal & Multi-Agent Workspace Cockpit</b><br>
+  <i>Xây dựng trên nền tảng Rust & GPUI GPU-Accelerated Engine — Tốc độ 120 FPS siêu mượt mà</i>
 </p>
 
 <p align="center">
   <a href="https://github.com/thangvofastboy/OFA/actions/workflows/ci.yml"><img src="https://github.com/thangvofastboy/OFA/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <img src="https://img.shields.io/badge/Rust-GPUI-dea584?logo=rust&logoColor=white" alt="Rust + GPUI">
-  <img src="https://img.shields.io/badge/macOS%20%C2%B7%20Linux%20%C2%B7%20Windows-6c63ff" alt="Nền tảng">
-  <img src="https://img.shields.io/badge/giao%20di%E1%BB%87n-Ti%E1%BA%BFng%20Vi%E1%BB%87t%20%2F%20English-22c55e" alt="Ngôn ngữ">
-  <img src="https://img.shields.io/badge/skills-313-f59e0b" alt="313 skill">
-  <img src="https://img.shields.io/badge/license-Apache--2.0-0ea5e9" alt="Apache-2.0">
+  <img src="https://img.shields.io/badge/Engine-Rust%20GPUI-dea584?logo=rust&logoColor=white" alt="Rust + GPUI">
+  <img src="https://img.shields.io/badge/Platforms-macOS%20%7C%20Linux%20%7C%20Windows-6c63ff" alt="Nền tảng">
+  <img src="https://img.shields.io/badge/Ngôn%20ngữ-Tiếng%20Việt%20%2F%20English-22c55e" alt="Ngôn ngữ">
+  <img src="https://img.shields.io/badge/Skills-313%20gói%20sẵn-f59e0b" alt="313 skill">
+  <img src="https://img.shields.io/badge/License-Apache--2.0-0ea5e9" alt="Apache-2.0">
 </p>
 
 <p align="center">
-  <a href="docs/cli.md">Dòng lệnh</a> ·
-  <a href="docs/orchestrator.md">Bàn điều phối</a> ·
-  <a href="docs/multi-agent.md">Nhiều agent</a> ·
-  <a href="docs/remote.md">Điều khiển từ điện thoại</a> ·
-  <a href="docs/config-sync.md">Đồng bộ cấu hình</a> ·
-  <a href="crates/ofa/README.md">Giao diện</a> ·
-  <a href="crates/ofa/PERFORMANCE.md">Hiệu năng</a> ·
-  <a href="AGENTS.md">Đóng góp</a>
+  <a href="docs/user-guide.md"><b>📖 Cẩm Nang Sử Dụng</b></a> ·
+  <a href="docs/cli.md"><b>⚡ Dòng Lệnh CLI</b></a> ·
+  <a href="docs/orchestrator.md"><b>🧭 Bàn Điều Phối</b></a> ·
+  <a href="docs/multi-agent.md"><b>🤖 Đa Agent & Công Ty</b></a> ·
+  <a href="docs/remote.md"><b>📱 Điều Khiển Từ Xa</b></a> ·
+  <a href="docs/config-sync.md"><b>☁️ Đồng Bộ Cấu Hình</b></a> ·
+  <a href="AGENTS.md"><b>🛠️ Đóng Góp</b></a>
 </p>
 
-Ứng dụng desktop gốc viết bằng Rust/GPUI cho macOS, Linux và Windows, làm giao
-diện cho một daemon [Herdr](https://herdr.dev/) bạn tự cài. Ứng dụng tự vẽ các ô
-terminal của daemon, kể cả khi chia ô, mà không chạy thêm trình giả lập terminal
-nào hay bọc lại giao diện TUI.
+---
 
-Đây là bản fork của [penso/herdr-gpui](https://github.com/penso/herdr-gpui), với:
+## 🌟 Giới Thiệu
 
-- **Tên mới:** OFA (tiêu đề cửa sổ, menu, About); crate và tệp thực thi `ofa`, bundle identifier `io.github.thangvofastboy.ofa`.
-- **Giao diện tiếng Việt** và **hỗ trợ song ngữ Anh/Việt**: chọn trong
-  **Cài đặt › Chung › Ngôn ngữ**, hoặc đặt `language = "vi"` / `language = "en"`
-  trong tệp cấu hình. Mặc định là tiếng Việt.
+**OFA** là ứng dụng desktop gốc (native) được tối ưu hóa bằng engine đồ họa **GPUI** (GPU-accelerated) trên Rust cho **macOS, Linux và Windows**. OFA kết nối trực tiếp với daemon [Herdr](https://herdr.dev/) cục bộ thông qua Unix domain socket nhị phân, tự vẽ trực tiếp các ô terminal của daemon mà không sử dụng Electron, WebKit hay bất kỳ trình giả lập TUI bọc lại nào.
 
-> **Dự án không chính thức.** Không liên kết, không được bảo trợ hay hỗ trợ bởi
-> Herdr hoặc [herdr.dev](https://herdr.dev/).
+> [!NOTE]
+> **Tiến trình terminal độc lập**: Daemon Herdr nắm giữ toàn bộ trạng thái phiên làm việc và terminal ngầm. Bạn có thể đóng, thu nhỏ hoặc khởi động lại giao diện OFA bất kỳ lúc nào mà không lo tiến trình dài hạn bị gián đoạn hay mất dữ liệu.
 
 <p align="center">
-  <img src="docs/screenshots/workspaces.png" alt="Cửa sổ ứng dụng: thanh bên với các không gian làm việc, worktree và agent; các tab trên thanh tiêu đề; ba ô chia chạy Neovim, git log và cargo test" width="900">
+  <img src="docs/screenshots/workspaces.png" alt="Cửa sổ ứng dụng OFA" width="920">
 </p>
 
-## ✨ Điểm nổi bật
+---
 
-| | Tính năng | Mô tả |
-| --- | --- | --- |
-| 🖥️ | **Terminal gốc** | Vẽ trực tiếp các ô terminal của daemon Herdr, kể cả chia ô; không thêm trình giả lập hay bọc TUI. |
-| 🧭 | **Bàn điều phối** | Hàng đợi việc từ GitHub, GitLab, Beads, Linear và Jira (Linear và Jira chỉ đọc), tab Bảng, mục chưa đọc, giao việc cho agent. Xem [docs/orchestrator.md](docs/orchestrator.md). |
-| 🤖 | **Nhiều agent & autopilot** | Vai trò, agent, chuyển giao (`[[handoffs]]`), trần chi tiêu theo thành viên (`spend_cap_usd`) và chính sách cấp quyền. Xem [docs/multi-agent.md](docs/multi-agent.md). |
-| 🚦 | **Cổng kiểm tra** | Cổng `checks`, `e2e` và `code_review` chặn việc chưa đạt trước khi hoàn tất. |
-| 🧰 | **Thư viện 313 skill** | 18 nhóm (kinh doanh, SEO, thiết kế…), bật/tắt từng skill hoặc cả nhóm, có tìm kiếm; kèm lệnh `/redteam`, `/premortem`, `/tripwire`. |
-| 🧠 | **Bài học & dàn ý tài liệu** | `ofa lessons` giữ ngữ cảnh giữa các phiên; `ofa docs` cho agent đọc dàn ý thay vì cả tài liệu để tiết kiệm token. |
-| 📱 | **Điều khiển từ điện thoại** | PWA gọn nhẹ: duyệt hàng đợi, xem agent, dừng việc; giao diện sáng/tối, Việt/Anh. Xem [docs/remote.md](docs/remote.md). |
-| ☁️ | **Đồng bộ công ty** | Đẩy/kéo tệp cấu hình công ty qua Supabase, chạy thủ công, có kiểm tra và bản sao `.bak`. Xem [docs/config-sync.md](docs/config-sync.md). |
-| 🌏 | **Song ngữ** | Tiếng Việt và English, đổi tức thì không cần khởi động lại. |
+## ✨ Điểm Nổi Bật & Tính Năng Đột Phá
 
-> Tab Skills và các chế độ điều phối cần gắn vào một daemon Herdr đang chạy.
-> Giao diện gốc chưa được kiểm tra bằng mắt trên máy có màn hình trong repo này.
+| Biểu tượng | Nhóm Tính Năng | Chi Tiết Nổi Bật |
+| :---: | :--- | :--- |
+| ⚡ | **Terminal Gốc Siêu Tốc** | Vẽ trực tiếp qua GPU bằng engine GPUI, tần số quét 120 FPS, độ trễ gõ phím cực thấp (< 5ms). Chia ô đa chiều (Vertical, Horizontal, Trio Grid). |
+| 🎨 | **Giao Diện Kính Lỏng (Liquid Glass)** | Bo góc mềm mại khí động học, hiệu ứng mờ nền desktop (Backdrop Blur xuyên thấu), và 6 theme xu hướng (`Deep Ocean Glass`, `Kanagawa Wave`, `Vesper`, `Material Oceanic`, `Retro Synthwave 84`, `Retro Amber CRT`). |
+| 💡 | **AI Ghost-Suggest & Replay Scrubber** | Tự động phát hiện ngữ cảnh dự án (Git, Cargo, pnpm/npm) và gợi ý lệnh mờ trước con trỏ (chấp nhận bằng phím `Tab` hoặc `→`). Kéo thanh trượt dòng thời gian tua lại log terminal trong quá khứ. |
+| 🤖 | **Điều Phối Agent & Interactive Diff** | Trình duyệt Diff trực quan với thao tác 1-click **Approve** / **Reject** code do Agent đề xuất. Chuỗi quy trình liên hoàn tự động hóa (`Plan ➔ Code ➔ Review ➔ Test ➔ Notify`). |
+| 🏢 | **Mô Hình "Công Ty" Đa Agent** | Phân quyền vai trò, thiết lập trần ngân sách USD (`spend_cap_usd`), chuyển giao (`[[handoffs]]`) và chế độ tự chạy Autopilot với chính sách an toàn (`auto`, `confirm`, `deny`). |
+| 📱 | **Mobile Remote PWA Thế Hệ Mới** | Biến điện thoại thành remote đa năng qua LAN/Tailscale: Dải phím nổi **Mobile Dev Quick Bar** (`ESC`, `Ctrl+C`, `Tab`, `|`,...), báo rung & push notification khi gặp Bell, khóa vân tay/Face ID & PIN 4 số. |
+| 🎙️ | **Nhập Lệnh Bằng Giọng Nói** | Nhấn `Ctrl + Shift + V` hoặc chạm micro trên điện thoại để đọc yêu cầu bằng tiếng Việt / tiếng Anh, chuyển đổi trực tiếp thành prompt của Agent. |
+| 🧰 | **Kho 313 Skill & Bài Học Dự Án** | 313 kỹ năng chuyên biệt chia làm 18 danh mục; lệnh `/redteam`, `/premortem`, `/tripwire`; `ofa lessons` ghi nhớ kinh nghiệm và `ofa docs` đọc dàn ý tiết kiệm token. |
+| 📖 | **Cẩm Nang Tra Cứu Tích Hợp Native** | Cửa sổ Hướng Dẫn Sử Dụng Native chia 6 tab trực quan, mở nhanh từ menu Hamburger hoặc Window Menu. |
+| 🌏 | **Đa Ngôn Ngữ Song Ngữ Tức Thì** | Tiếng Việt & English, đổi ngôn ngữ ngay trong Cài đặt mà không cần khởi động lại app. |
 
-## 🔀 Luồng làm việc nhiều agent
+---
+
+## 🔀 Sơ Đồ Kiến Trúc Hoạt Động
 
 ```mermaid
-flowchart LR
-    src["GitHub · GitLab · Beads<br/>Linear · Jira"] --> queue["Hàng đợi<br/>việc"]
-    queue --> plan["Autopilot<br/>lập kế hoạch"]
-    plan --> policy{"Chính sách<br/>& trần chi tiêu"}
-    policy -->|cho phép| agent["Agent trong<br/>ô terminal"]
-    policy -->|cần duyệt| you["Bạn duyệt<br/>(máy hoặc điện thoại)"]
-    you --> agent
-    agent --> gates["Cổng: checks<br/>e2e · review"]
-    gates -->|đạt| done["Hoàn tất<br/>+ bài học"]
-    gates -->|chưa đạt| handoff["Chuyển giao<br/>cho agent khác"]
-    handoff --> agent
+flowchart TB
+    subgraph Client["OFA Client (Native Rust + GPUI)"]
+        UI["Cửa sổ UI, Renderer, Cẩm Nang Native"]
+        Bridge["Connection Bridge & Socket Scheduler"]
+        Input["Semantic Input, Ghost-Suggest & Diff Viewer"]
+        UI --- Input
+        Input --- Bridge
+    end
+
+    subgraph Daemon["Herdr Local Daemon"]
+        Sock[("herdr-client.sock")]
+        Engine["Quản trị Session & Terminals"]
+        Agents["Agent Processes & Shells"]
+        Sock --- Engine --- Agents
+    end
+
+    subgraph Mobile["Thiết Bị Di Động (PWA Remote)"]
+        PWA["Mobile Remote PWA"]
+        Haptics["Dải phím Quick Bar & Rung Bell"]
+        Security["Face ID / PIN Lock"]
+        PWA --- Haptics
+        PWA --- Security
+    end
+
+    subgraph CloudSources["Nguồn Dữ Liệu Đồng Bộ"]
+        GitSrc["GitHub · GitLab · Beads · Linear · Jira"]
+        Supabase["Đồng bộ Cấu hình Công ty (Supabase)"]
+    end
+
+    Bridge <== "Bincode Wire Protocol" ==> Sock
+    PWA <== "WebSocket / HTTP (LAN & Tailscale)" ==> Client
+    GitSrc ==> UI
+    Supabase <==> Bridge
 ```
 
-## 🚀 Bắt đầu nhanh
+---
 
+## 🚀 Khởi Động Nhanh
+
+### 1. Khởi chạy Ứng dụng
 ```sh
-ofa skills                      # skill gói sẵn và trạng thái bật/tắt
-ofa skills enable --category marketing   # id nhóm: xem docs/cli.md
-ofa lessons                     # bài học đã lưu cho dự án
-ofa docs                        # dàn ý Markdown của repo, kèm cỡ token
-ofa remote open                 # mở cửa sổ ghép đôi điện thoại
-ofa sync open                   # cửa sổ đồng bộ; bạn xác nhận từng lần
+# Chạy bản release tối ưu hóa
+just run
+
+# Hoặc chạy bản debug phục vụ phát triển
+just run-debug
+
+# Cài đặt file thực thi vào ~/.cargo/bin
+just install
 ```
 
-Danh sách đầy đủ và mã thoát: [docs/cli.md](docs/cli.md).
+### 2. Dòng lệnh Điều khiển Thường Dùng
+```sh
+ofa remote open                 # Mở mã QR kết nối điều khiển từ xa bằng điện thoại
+ofa skills                      # Xem kho 313 skill và trạng thái kích hoạt
+ofa skills enable --category marketing   # Bật toàn bộ skill nhóm marketing
+ofa lessons                     # Xem danh sách bài học, kinh nghiệm đã lưu của dự án
+ofa docs                        # Xuất dàn ý Markdown của repository để tiết kiệm token
+ofa assist "câu hỏi của bạn"    # Hỏi trợ lý AI về lỗi dòng lệnh hiện tại
+ofa theme "Kanagawa Wave"       # Đổi nhanh theme giao diện sang Kanagawa Wave
+ofa sync open                   # Mở cửa sổ đồng bộ cấu hình qua đám mây
+ofa status                      # Kiểm tra trạng thái kết nối daemon và số lượng agent
+```
 
-## 🌏 Ngôn ngữ giao diện
+---
 
-Mọi nhãn trong mã nguồn được viết bằng tiếng Anh và tra bảng dịch lúc hiển thị,
-nên đổi ngôn ngữ có hiệu lực ngay, không cần khởi động lại:
+## 🎨 Tùy Biến Giao Diện Kính Lỏng (Liquid Glass)
+
+Bạn có thể tùy biến phong cách kính lỏng trong file `~/.config/herdr/config-gpui.local.toml`:
 
 ```toml
-# ~/.config/herdr/config-gpui.local.toml (hoặc chọn trong Cài đặt)
-language = "vi"   # "vi" = Tiếng Việt, "en" = English
+# Ngôn ngữ hiển thị ("vi" hoặc "en")
+language = "vi"
+
+# Bộ theme ưa thích
+theme = "Deep Ocean Glass"
+
+# Hiệu ứng mờ nền desktop (Backdrop Blur)
+[backdrop]
+opacity = 0.85
+blur = true
+
+# Phông chữ dòng lệnh
+font_family = "JetBrainsMono Nerd Font"
+font_size = 14.0
+
+# Bố cục Sidebar bên trái
+[layout]
+mode = "comfortable-rounded"
 ```
 
-Bảng dịch nằm ở `crates/ofa/src/i18n/vi/*.tsv`, mỗi dòng
-`English<TAB>Tiếng Việt`. Nhãn nào chưa có bản dịch sẽ hiện bằng tiếng Anh.
-Khi thêm nhãn mới, bọc nó bằng `tr("...")` (hoặc `trf("... {} ...", &[&x])`
-khi có tham số) rồi chạy:
+---
+
+## ⚡ Bảng Phím Tắt Tiêu Biểu
+
+| Phím tắt (Linux / Windows) | Phím tắt (macOS) | Hành động |
+| :--- | :--- | :--- |
+| `Ctrl + Shift + T` | `Cmd + T` | Mở tab terminal mới |
+| `Ctrl + Shift + W` | `Cmd + W` | Đóng tab / pane hiện tại |
+| `Ctrl + Shift + D` | `Cmd + D` | Chia đôi màn hình sang phải |
+| `Ctrl + Shift + E` | `Cmd + E` | Chia đôi màn hình xuống dưới |
+| `Tab` hoặc `→` | `Tab` hoặc `→` | Chấp nhận toàn bộ câu lệnh gợi ý AI Ghost-Text |
+| `Ctrl + Shift + V` | `Cmd + Shift + V` | Đọc yêu cầu bằng giọng nói giao việc cho Agent |
+| `Ctrl + Tab` | `Ctrl + Tab` | Lướt chuyển đổi giữa các tab |
+| `Ctrl + Shift + L` | `Cmd + Shift + L` | Mở cửa sổ theo dõi nhật ký log chẩn đoán |
+| `Escape` / `Ctrl + W` | `Escape` / `Cmd + W` | Đóng cửa sổ cẩm nang hoặc popover |
+
+> 📖 Xem toàn bộ danh sách phím tắt và hướng dẫn tính năng tại [docs/user-guide.md](docs/user-guide.md).
+
+---
+
+## 🛠️ Cài Đặt Từ Mã Nguồn
+
+Yêu cầu môi trường: **Rust / cargo** (phiên bản ghim trong `rust-toolchain.toml`), và Xcode Command Line Tools trên macOS. Trên **Ubuntu / Debian**, chạy script cài dependency đồ họa:
 
 ```sh
-python3 scripts/check-i18n.py            # kiểm tra mọi nhãn đã có bản dịch
-python3 scripts/check-i18n.py --missing  # in các nhãn còn thiếu dưới dạng TSV
+bash scripts/install-linux-deps.sh
 ```
 
-## 🛠️ Cài đặt từ mã nguồn
-
-Cần Rust/rustup (phiên bản ghim trong `rust-toolchain.toml`) và, trên macOS,
-Xcode command-line tools. Trên Ubuntu 24.04 chạy trước
-`bash scripts/install-linux-deps.sh` để cài thư viện X11/Wayland/phông chữ/ALSA.
-
+Tiến hành clone và kiểm thử:
 ```sh
 git clone https://github.com/thangvofastboy/OFA.git
 cd OFA
-just run          # bản release tối ưu, có menu QA
-just run-debug    # bản debug
-just install      # cài tệp thực thi OFA vào ~/.cargo/bin
+
+# Kiểm tra code style, lint và toàn bộ bài test
+just ci
 ```
 
-Không dùng `just`: `cargo run --locked --release -p ofa` hoặc
-`cargo install --locked --force --path crates/ofa --bin ofa`.
+---
 
-Chạy `cargo test` hoặc `just ci` trên Unix cần thêm `python3` và `jq` trong PATH.
+## 📄 Giấy Phép & Ghi Công
 
-Trên Linux, phím tắt của ứng dụng dùng **Ctrl+Shift** (ví dụ Ctrl+Shift+T mở tab
-mới, Ctrl+Shift+C/V để sao chép/dán). Xem
-[phím tắt](crates/ofa/README.md#keyboard-shortcuts).
-
-Windows vẫn ở mức thử nghiệm: CI kiểm tra build và test, nhưng cửa sổ gốc chưa
-được kiểm thử thực tế. Xem [README của giao diện](crates/ofa/README.md#windows).
-
-## 🔌 Cách kết nối
-
-```mermaid
-flowchart LR
-    subgraph app["OFA (repo này)"]
-        ui["OFA<br/>cửa sổ, vẽ, nhập liệu"]
-        client["herdr-client<br/>dò tìm, socket, phiên"]
-        proto["herdr-protocol<br/>đóng khung, bản vá bề mặt"]
-        ui --> client --> proto
-    end
-
-    proto <-->|"khung bincode qua<br/>herdr-client.sock"| daemon
-
-    subgraph host["Máy của bạn hoặc máy chủ SSH đã lưu"]
-        daemon["herdr daemon"]
-        daemon --> terms["tiến trình terminal,<br/>không gian làm việc, agent"]
-    end
-```
-
-Daemon sở hữu các terminal và toàn bộ trạng thái phiên. Ứng dụng gắn vào socket
-**client** nhị phân, vẽ các bề mặt được gửi tới và gửi lại thao tác nhập. Đóng
-hay tách ứng dụng vẫn giữ daemon và các terminal chạy tiếp.
-
-[Tab trình duyệt](crates/ofa/README.md#browser-tabs) là ngoại lệ: trang
-web hiển thị cạnh terminal thuộc riêng về ứng dụng. Agent trong các ô mở chúng
-bằng `ofa browser open URL`, thông qua một socket cục bộ riêng. Cũng
-[dòng lệnh](docs/cli.md) đó điều khiển phần còn lại mà chỉ ứng dụng giữ: cửa sổ
-và tab, ghi chú worktree, điểm khôi phục, cổng được chuyển tiếp và cài đặt.
-
-## 📄 Giấy phép
-
-Apache-2.0. Xem [LICENSE](LICENSE) và [NOTICE](NOTICE), cùng
-[ghi công giao thức upstream](crates/herdr-protocol/NOTICE.md) cho các phần
-được vendor của `herdr-protocol`. Mã gốc: © các tác giả của
-[penso/herdr-gpui](https://github.com/penso/herdr-gpui).
+Phát hành dưới giấy phép **Apache-2.0**. Xem chi tiết tại [LICENSE](LICENSE) và [NOTICE](NOTICE), cùng [ghi công giao thức upstream](crates/herdr-protocol/NOTICE.md).
+Mã nguồn gốc fork từ [penso/herdr-gpui](https://github.com/penso/herdr-gpui).

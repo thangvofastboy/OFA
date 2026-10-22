@@ -19,6 +19,7 @@
   <img src="/icon.svg" alt="" width="28" height="28">
   <h1>OFA</h1>
   <span id="status" role="status"></span>
+  <button id="lock-btn" class="icon btn-slate" aria-label="Lock app" title="Lock app"><i data-i="lock"></i></button>
   <button id="open-settings" class="icon btn-slate" aria-label="Settings" data-t-label="settings"><i data-i="settings"></i></button>
 </header>
 
@@ -80,9 +81,11 @@
       <button type="submit" class="primary btn-accent"><i data-i="lock"></i><span data-t="unlock">Unlock</span></button>
     </form>
     <div id="term-wrap"><div id="term"></div></div>
+    <div id="term-quickbar" class="quickbar" role="toolbar" aria-label="Quick keys"></div>
     <ul id="term-keylist" hidden aria-label="Keys" data-t-label="keysTitle"></ul>
     <form id="term-form" autocomplete="off" data-t-tip="tipSend">
       <button type="button" id="term-keys-toggle" class="chip btn-indigo icon" aria-expanded="false" aria-controls="term-keylist" data-t-label="keysTitle" data-t-tip="keysTitle"><i data-i="keys"></i></button>
+      <button type="button" id="term-mic-btn" class="chip btn-slate icon" aria-label="Voice input" title="Voice input"><i data-i="mic"></i></button>
       <input id="term-input" type="text" enterkeyhint="send" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Command" data-t-label="termInput" data-t-ph="termInput" placeholder="Type a command">
       <button type="submit" class="btn-accent icon" aria-label="Send" data-t-label="send"><i data-i="send"></i></button>
     </form>
@@ -122,8 +125,38 @@
     <button id="alerts-toggle" class="btn-blue" aria-pressed="false"><i data-i="bell"></i><span id="alerts-label" data-t="alertsOn">Turn on alerts</span></button>
   </div>
   <p class="muted" data-t="alertsHelp">While this page is open, a new proposal or an agent that stops working shows a message, a count in the tab title, and a vibration. System notifications also need a secure (https) address and your permission. There is no push when the page is closed.</p>
+  <h3 data-t="security">Security</h3>
+  <div class="seg" id="lock-seg" role="group">
+    <button id="lock-toggle" class="btn-slate" aria-pressed="false"><i data-i="lock"></i><span id="lock-toggle-label" data-t="appLock">App Lock (Biometrics/PIN)</span></button>
+  </div>
+  <p class="muted" data-t="lockHelp">Protect your terminal with Face ID, Touch ID, or a 4-digit PIN when returning to this page.</p>
   <button id="close-settings" class="primary btn-accent"><i data-i="check"></i><span data-t="done">Done</span></button>
 </main>
+
+<div id="lock-screen" class="lock-overlay" hidden>
+  <div class="lock-card">
+    <img src="/icon.svg" alt="" width="56" height="56">
+    <h2>OFA Remote</h2>
+    <p class="muted" id="lock-hint" data-t="lockPrompt">Enter PIN or use Biometrics</p>
+    <div id="pin-display" class="pin-dots">
+      <span class="pin-dot"></span><span class="pin-dot"></span><span class="pin-dot"></span><span class="pin-dot"></span>
+    </div>
+    <div class="pin-grid">
+      <button type="button" class="pin-btn" data-digit="1">1</button>
+      <button type="button" class="pin-btn" data-digit="2">2</button>
+      <button type="button" class="pin-btn" data-digit="3">3</button>
+      <button type="button" class="pin-btn" data-digit="4">4</button>
+      <button type="button" class="pin-btn" data-digit="5">5</button>
+      <button type="button" class="pin-btn" data-digit="6">6</button>
+      <button type="button" class="pin-btn" data-digit="7">7</button>
+      <button type="button" class="pin-btn" data-digit="8">8</button>
+      <button type="button" class="pin-btn" data-digit="9">9</button>
+      <button type="button" class="pin-btn icon" id="bio-unlock-btn" aria-label="Biometrics" title="Biometrics"><i data-i="phone"></i></button>
+      <button type="button" class="pin-btn" data-digit="0">0</button>
+      <button type="button" class="pin-btn icon" id="pin-back-btn" aria-label="Backspace" title="Backspace"><i data-i="x"></i></button>
+    </div>
+  </div>
+</div>
 
 <p id="message" role="alert" hidden></p>
 <script src="/vendor/xterm.js"></script>

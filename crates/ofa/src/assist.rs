@@ -14,6 +14,7 @@
 //! - `prompt`: what each [`Task`] asks.
 //! - `run`: the bounded child process.
 
+pub(crate) mod ghost_suggest;
 mod prompt;
 mod run;
 mod sanitize;

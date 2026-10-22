@@ -150,4 +150,46 @@ dd.digest { white-space: pre-line; }
 .badge.working { color: var(--green); border-color: var(--green); }
 .badge.blocked { color: var(--red); border-color: var(--red); }
 
+.quickbar {
+  display: flex; gap: 6px; overflow-x: auto; -webkit-overflow-scrolling: touch;
+  padding: 8px 2px; margin-top: 6px; scrollbar-width: none;
+}
+.quickbar::-webkit-scrollbar { display: none; }
+.quick-btn {
+  flex: none; min-height: 38px; min-width: 44px; padding: 4px 10px; font-size: 13px; font-weight: 600;
+  border-radius: var(--r-sm); background: var(--surface); border: 1px solid var(--line);
+  color: var(--ink); backdrop-filter: blur(12px); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.06); transition: all var(--ease);
+}
+.quick-btn:active { background: var(--accent); color: var(--on-accent); border-color: var(--accent); transform: scale(0.95); }
+.quick-btn.cmd { color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--surface)); }
+
+.lock-overlay {
+  position: fixed; inset: 0; z-index: 100; background: var(--glass);
+  backdrop-filter: blur(28px); -webkit-backdrop-filter: blur(28px);
+  display: flex; align-items: center; justify-content: center; padding: 20px;
+}
+.lock-card {
+  width: 100%; max-width: 320px; text-align: center; display: flex; flex-direction: column;
+  align-items: center; gap: 14px; background: var(--surface); border: 1px solid var(--line);
+  border-radius: var(--r); padding: 28px 20px; box-shadow: var(--shadow);
+}
+.lock-card h2 { margin: 0; font-size: 22px; }
+.pin-dots { display: flex; gap: 14px; margin: 6px 0 14px; }
+.pin-dot {
+  width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--line);
+  background: transparent; transition: all var(--ease);
+}
+.pin-dot.filled { background: var(--accent); border-color: var(--accent); transform: scale(1.15); box-shadow: 0 0 10px var(--accent); }
+.pin-grid {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; width: 100%; max-width: 250px;
+}
+.pin-btn {
+  height: 54px; font-size: 22px; font-weight: 600; border-radius: 50%; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink); display: flex; align-items: center; justify-content: center;
+  transition: all var(--ease); cursor: pointer;
+}
+.pin-btn:active { background: var(--accent); color: var(--on-accent); transform: scale(0.92); }
+.pin-btn i { width: 22px; height: 22px; }
+
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }

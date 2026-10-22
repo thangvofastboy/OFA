@@ -4,6 +4,7 @@ use chrono::{DateTime, Utc};
 #[cfg(unix)]
 mod actions;
 mod beads;
+mod diff_viewer;
 mod full_listing;
 mod github;
 mod gitlab;
@@ -18,6 +19,7 @@ mod linear_edit;
 mod linear_write;
 mod location;
 mod naming;
+mod pipeline;
 mod prompt;
 mod prompt_attempts;
 mod prompt_handoff;

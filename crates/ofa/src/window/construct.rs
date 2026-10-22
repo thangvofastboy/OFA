@@ -357,6 +357,7 @@ impl HerdrWindow {
         this.avatars = Some(avatars::Avatars::new());
         this.reconnect(cx);
         log_window::set_appearance(&this.config, &this.theme, cx);
+        crate::user_guide_window::set_appearance(&this.config, &this.theme, cx);
         this.load_gui_config(cx);
         this.load_shared_settings(cx);
         this.watch_gui_config(cx);

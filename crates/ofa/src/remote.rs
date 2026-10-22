@@ -34,6 +34,7 @@ mod qr;
 mod report;
 mod screen;
 mod terminal;
+pub(crate) mod timeline;
 
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]

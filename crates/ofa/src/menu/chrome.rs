@@ -102,6 +102,7 @@ impl HerdrWindow {
     pub(super) fn menu_items(&self) -> Vec<&'static str> {
         let mut items = vec![
             trk("settings"),
+            trk("user guide"),
             trk("shortcuts"),
             trk("themes"),
             trk("increase font size"),
@@ -143,6 +144,10 @@ impl HerdrWindow {
             "GitHub sign-in" => self.menu.page = Some(Page::GitHub),
             "about" => self.open_about(window, cx),
             "settings" => self.open_preferences(window, cx),
+            "user guide" => {
+                self.dismiss_menu(window, cx);
+                crate::user_guide_window::open(cx);
+            }
             "shortcuts" => self.open_keybinds(window, cx),
             "themes" => self.open_theme_picker(window, cx),
             "increase font size" | "decrease font size" | "reset font size" => {

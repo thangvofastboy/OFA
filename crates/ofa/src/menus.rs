@@ -5,7 +5,7 @@ pub(crate) mod in_window;
 
 use crate::i18n::trk;
 use crate::{
-    CheckForUpdates, Quit, RunCommand, ShowLogs,
+    CheckForUpdates, Quit, RunCommand, ShowLogs, ShowUserGuide,
     actions::{Copy, Cut, Paste, SelectAll, SetLayout},
     config::{Layout, LayoutMode},
     controls::Command,
@@ -410,6 +410,7 @@ pub(crate) fn menus(layout: Layout) -> Vec<Menu> {
                 ),
                 MenuItem::separator(),
                 MenuItem::action(trk("Logs"), ShowLogs),
+                MenuItem::action(trk("User Guide"), ShowUserGuide),
             ],
         },
         #[cfg(feature = "qa-menu")]

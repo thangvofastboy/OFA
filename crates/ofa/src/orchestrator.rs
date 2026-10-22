@@ -11,6 +11,7 @@
 
 mod actions;
 mod beads;
+pub(crate) mod diff_viewer;
 mod error;
 mod github;
 mod gitlab;
@@ -20,6 +21,7 @@ pub(crate) mod linear;
 mod location;
 mod model;
 mod naming;
+pub(crate) mod pipeline;
 mod prompt;
 mod repo;
 mod seen;

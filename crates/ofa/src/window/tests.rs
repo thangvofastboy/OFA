@@ -13,6 +13,7 @@ mod close_window;
 mod detach;
 mod padding;
 mod sound_volume;
+mod split_presets;
 
 fn main_windows(cx: &mut gpui::App) -> Vec<gpui::WindowHandle<HerdrWindow>> {
     cx.windows()
