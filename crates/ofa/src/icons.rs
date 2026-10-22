@@ -414,13 +414,12 @@ mod tests {
     #[test]
     fn brand_marks_keep_their_colour_whatever_the_state() {
         // Each brand colour names an asset that exists; the state colour is ignored.
-        for (path, colour) in [("icons/agent-claude.svg", 0xD97757)] {
-            assert_eq!(tint_for(path, 0x000000), colour, "{path}");
-            assert!(
-                AgentIcon::ALL.iter().any(|icon| icon.path() == path),
-                "{path}"
-            );
-        }
+        let (path, colour) = ("icons/agent-claude.svg", 0xD97757);
+        assert_eq!(tint_for(path, 0x000000), colour, "{path}");
+        assert!(
+            AgentIcon::ALL.iter().any(|icon| icon.path() == path),
+            "{path}"
+        );
     }
     use gpui::{DevicePixels, Image, ImageFormat, TestAppContext};
 

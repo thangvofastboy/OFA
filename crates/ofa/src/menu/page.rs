@@ -75,9 +75,9 @@ pub(crate) enum Page {
     RenameDevice,
     RenamePane,
     RenameTab,
+    Sessions,
     /// Local sessions and remote devices, with the state of each.
     SidebarGroup,
-    Sessions,
     Tab,
     /// Moving a linked worktree to another host.
     Teleport,
