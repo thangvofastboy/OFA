@@ -160,6 +160,8 @@ impl OrchestratorView {
         for (index, entry) in matching.iter().take(SHOWN).enumerate() {
             let full = checkout.join(&entry.path);
             let open_path = full.clone();
+            // A deleted file has no text to open; its change is the diff.
+            let deleted = entry.change == Some(Change::Deleted);
             let mut row = div()
                 .id(("orchestrator-file", index))
                 .flex()
@@ -171,8 +173,12 @@ impl OrchestratorView {
                 .cursor_pointer()
                 .hover(|style| style.bg(rgb(theme.active)))
                 .on_click(cx.listener(move |_, _, _, cx| {
-                    cx.emit(Event::OpenFile {
-                        path: open_path.clone(),
+                    cx.emit(if deleted {
+                        Event::OpenReview
+                    } else {
+                        Event::OpenFile {
+                            path: open_path.clone(),
+                        }
                     });
                 }));
             row = row.child(match entry.change {

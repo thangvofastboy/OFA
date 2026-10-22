@@ -122,7 +122,9 @@ pub(crate) fn read(checkout: &str) -> crate::Result<Listing> {
     )?;
     let status = git::git(
         checkout,
-        &["status", "--porcelain", "--untracked-files=normal", "-z"],
+        // `all` names each untracked file; `normal` would fold a new
+        // directory into one `dir/` entry that matches none of the listed files.
+        &["status", "--porcelain", "--untracked-files=all", "-z"],
         "read file changes",
         deadline,
         &never,
@@ -136,15 +138,28 @@ pub(crate) fn read(checkout: &str) -> crate::Result<Listing> {
     paths.sort_unstable();
     paths.dedup();
     let truncated = paths.len() > MAX_FILES;
+    let changed = paths
+        .iter()
+        .filter(|path| changes.contains_key(**path))
+        .count();
+    if truncated {
+        // Cut the unchanged files first: a change past the cut would be the
+        // one thing the user came to see.
+        let mut room = MAX_FILES.saturating_sub(changed);
+        paths.retain(|path| {
+            changes.contains_key(*path) || {
+                room = room.saturating_sub(1);
+                room > 0
+            }
+        });
+    }
     let files: Vec<Entry> = paths
         .into_iter()
-        .take(MAX_FILES)
         .map(|path| Entry {
             path: path.to_owned(),
             change: changes.get(path).copied(),
         })
         .collect();
-    let changed = files.iter().filter(|entry| entry.change.is_some()).count();
     Ok(Listing {
         files,
         truncated,

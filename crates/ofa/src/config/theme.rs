@@ -545,7 +545,9 @@ impl Theme {
             ),
             "Retro Amber CRT" => (
                 0x121008,
-                0xffb000,
+                // Pale amber: a saturated 0xffb000 sits at mid luminance and
+                // leaves no contrast against hover washes or purple accents.
+                0xffd98a,
                 [
                     0x121008, 0xff6600, 0xcc8800, 0xffb000, 0xdd9900, 0xffaa00, 0xeebb00, 0xffc83b,
                     0x4a3a10, 0xff7711, 0xdd9911, 0xffc011, 0xeeaa11, 0xffbb11, 0xffcc22, 0xffd966,

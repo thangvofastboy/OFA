@@ -37,12 +37,15 @@ impl HerdrWindow {
         };
         Some(
             div()
+                .id("right-bar")
                 .debug_selector(|| "right-bar".into())
                 .flex()
                 .flex_col()
                 .flex_none()
                 .w(px(WIDTH))
                 .h_full()
+                // A short window scrolls the strip instead of clipping its last icons.
+                .overflow_y_scroll()
                 .py_1()
                 .border_l_1()
                 .border_color(rgb(theme.active))

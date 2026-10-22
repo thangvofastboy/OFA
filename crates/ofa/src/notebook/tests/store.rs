@@ -131,3 +131,16 @@ fn kinds_parse_by_name_only() {
     assert_eq!(Kind::parse(" Prompt ").unwrap(), Kind::Prompt);
     assert!(matches!(Kind::parse("memo"), Err(Error::UnknownKind(_))));
 }
+
+#[test]
+fn the_pinned_note_survives_a_folder_larger_than_the_limit() {
+    let (_dir, library) = library();
+    let pinned = library.create(Kind::Note, "Keep me", "text").unwrap();
+    library.edit(&pinned.id, |note| note.pinned = true).unwrap();
+    for n in 0..MAX_NOTES {
+        std::fs::write(library.dir().join(format!("filler-{n}.md")), "filler\n").unwrap();
+    }
+    let listed = library.list().unwrap();
+    assert_eq!(listed.len(), MAX_NOTES);
+    assert_eq!(listed[0].id, pinned.id);
+}

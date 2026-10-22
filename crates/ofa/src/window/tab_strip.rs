@@ -263,8 +263,19 @@ impl HerdrWindow {
                                 h.bg(self.fill().over(self.theme.surface, self.theme.active))
                             })
                         })
+                        .relative()
+                        // An overlay, not a border: a border would shrink the
+                        // content box and colour the tab's right rule too.
                         .when(selected, |tab| {
-                            tab.border_b_2().border_color(rgb(self.theme.primary()))
+                            tab.child(
+                                div()
+                                    .absolute()
+                                    .bottom_0()
+                                    .left_0()
+                                    .right_0()
+                                    .h(px(2.))
+                                    .bg(rgb(self.theme.primary())),
+                            )
                         })
                         .child(
                             div()

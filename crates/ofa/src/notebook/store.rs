@@ -279,7 +279,6 @@ impl Library {
                 let id = path.file_name()?.to_str()?.strip_suffix(".md")?.to_owned();
                 valid_id(&id).then(|| self.read(&id, &path).ok()).flatten()
             })
-            .take(MAX_NOTES)
             .collect();
         notes.sort_by(|a, b| {
             b.pinned
@@ -287,6 +286,9 @@ impl Library {
                 .then(b.updated.cmp(&a.updated))
                 .then(a.id.cmp(&b.id))
         });
+        // Cut after sorting: directory order is arbitrary, so cutting first
+        // could drop the pinned or newest notes.
+        notes.truncate(MAX_NOTES);
         Ok(notes)
     }
 
