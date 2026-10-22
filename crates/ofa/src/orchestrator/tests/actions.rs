@@ -147,6 +147,7 @@ fn request() -> DispatchRequest {
         kind: AgentKind::Claude,
         model: None,
         prompt: "Fix the icons; don't break 'quotes'.".into(),
+        record: None,
         branch: "377-icons".into(),
         workspace_id: "w1".into(),
         base: None,

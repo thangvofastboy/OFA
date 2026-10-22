@@ -216,11 +216,16 @@ Linear identifiers (such as `ENG-12`), priority (urgent is P0), labels, parent,
 and `blocks` relations. A missing key shows "sign in" on the source, and a
 refused one asks you to replace it.
 
-Linear issues are listed, filtered, and marked read or unread like the others,
-but they cannot be dispatched, and the autopilot never picks them up: runs are
-stored in the database agent-launcher shares, which has no Linear rows, and OFA
-does not write rows the other application cannot read. The listing is kept in
-memory and read again on each sync.
+Linear issues are listed, filtered, and marked read or unread like the others.
+The listing is kept in memory and read again on each sync, and is never written
+to the database agent-launcher shares as a whole. The autopilot never picks a
+Linear issue up.
+
+You can start an agent on a Linear issue by hand with Dispatch. Because a run
+points at an issue row, OFA first keeps that one issue, with `provider =
+linear`, in the shared database; nothing else of the listing is written.
+agent-launcher's contract does not name Linear, so it may show or ignore that
+row. Jira issues still cannot be dispatched.
 
 From an issue's detail panel you can change it on Linear: move it to In
 progress, Done or Canceled, edit its title, description and priority (0 none,

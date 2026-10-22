@@ -62,6 +62,9 @@ pub(crate) struct DispatchRequest {
     /// Passed to the agent as `--model`, when chosen.
     pub(crate) model: Option<String>,
     pub(crate) prompt: String,
+    /// An issue to keep in the shared database before the run starts, for a
+    /// source the database does not list (Linear's); `None` for the rest.
+    pub(crate) record: Option<Box<super::Item>>,
     pub(crate) branch: String,
     /// The Herdr workspace of the repository, whose worktree list gets the
     /// new checkout.
@@ -587,6 +590,9 @@ fn dispatch(
         None => request,
     };
     let mut store = Store::open(&site.database)?;
+    if let Some(item) = &request.record {
+        store.save_item(item)?;
+    }
     let name = agent_name();
     let now = Utc::now();
     let mut run = Run {

@@ -28,10 +28,17 @@ impl Provider {
         }
     }
 
-    /// Whether its issues are listed only: agent runs are not stored for
-    /// them in the database agent-launcher shares.
+    /// Whether its issues are listed only: the database agent-launcher
+    /// shares has none of them, and the autopilot never picks them up.
     pub(crate) fn is_read_only(self) -> bool {
         matches!(self, Self::Jira | Self::Linear)
+    }
+
+    /// Whether the user may start an agent on one of its issues by hand. A
+    /// Linear issue is kept in the shared database when its run starts, so
+    /// the run has a row to point at; Jira's are not.
+    pub(crate) fn can_dispatch(self) -> bool {
+        !matches!(self, Self::Jira)
     }
 }
 

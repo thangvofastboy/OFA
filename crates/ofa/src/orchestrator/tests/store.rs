@@ -261,3 +261,41 @@ fn a_database_others_can_read_is_refused() {
     mode(&folder, 0o700);
     assert!(Store::open(&path).is_ok());
 }
+
+#[test]
+fn saving_one_issue_keeps_the_rest_of_its_source_and_other_sources() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut store = Store::open(&database(&dir)).unwrap();
+    let linear = SourceKey {
+        provider: Provider::Linear,
+        host: "linear.app".into(),
+        repository: "ENG".into(),
+    };
+    let other = SourceKey {
+        repository: "OPS".into(),
+        ..linear.clone()
+    };
+    store.save_item(&item(&linear, "ENG-1", "One")).unwrap();
+    store.save_item(&item(&linear, "ENG-2", "Two")).unwrap();
+    store.save_item(&item(&other, "OPS-1", "Other")).unwrap();
+    // Saving again updates in place instead of duplicating.
+    store
+        .save_item(&item(&linear, "ENG-1", "One, renamed"))
+        .unwrap();
+    let mut titles: Vec<_> = store
+        .items()
+        .unwrap()
+        .into_iter()
+        .map(|i| i.title)
+        .collect();
+    titles.sort();
+    assert_eq!(titles, ["One, renamed", "Other", "Two"]);
+}
+
+#[test]
+fn only_jira_issues_cannot_be_started_by_hand() {
+    assert!(Provider::Linear.can_dispatch() && Provider::Github.can_dispatch());
+    assert!(!Provider::Jira.can_dispatch());
+    // Linear stays out of the autopilot's reach.
+    assert!(Provider::Linear.is_read_only());
+}

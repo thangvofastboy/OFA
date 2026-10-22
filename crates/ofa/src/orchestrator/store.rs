@@ -179,6 +179,20 @@ impl Store {
         rows.map(|row| row?).collect()
     }
 
+    /// Keeps one issue without touching the rest of its source, for an issue
+    /// whose source the database does not list: the run that starts on it
+    /// needs a row to point at. A listing that replaces the source later
+    /// would remove it, and nothing here lists Linear.
+    pub(crate) fn save_item(&mut self, item: &Item) -> Result<()> {
+        self.writable()?;
+        let transaction = self
+            .connection
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        insert_item(&transaction, &item.key.source.canonical(), item)?;
+        transaction.commit()?;
+        Ok(())
+    }
+
     pub(crate) fn checkpoint(&self, source: &SourceKey) -> Result<Option<Checkpoint>> {
         self.connection
             .query_row(

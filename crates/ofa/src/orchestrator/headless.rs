@@ -60,6 +60,8 @@ pub(crate) fn dispatch_request(
         kind: assignment.kind,
         model: assignment.model.filter(|model| super::valid_model(model)),
         prompt: prompt::compose_framed(item, None, "", framing),
+        record: (item.key.source.provider == super::Provider::Linear)
+            .then(|| Box::new(item.clone())),
         branch: naming::branch(item),
         workspace_id: assignment.workspace_id,
         base: None,

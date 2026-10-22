@@ -255,7 +255,7 @@ impl OrchestratorView {
         let Some(found) = self.item(&item) else {
             return;
         };
-        if found.key.source.provider.is_read_only() {
+        if !found.key.source.provider.can_dispatch() {
             self.notice = Some(super::Notice {
                 outcome: Err(std::sync::Arc::new(
                     crate::orchestrator::Error::ReadOnlySource {
@@ -443,6 +443,8 @@ impl OrchestratorView {
             kind,
             model: (!model.is_empty()).then_some(model),
             prompt: text,
+            record: (item.key.source.provider == crate::orchestrator::Provider::Linear)
+                .then(|| Box::new(item.clone())),
             branch,
             workspace_id: self.request.workspace_id.clone(),
             base: None,

@@ -105,7 +105,7 @@ impl OrchestratorView {
             .filter(|text| !text.trim().is_empty())
             .map(|text| self.preview_markdown.lines(text));
         let writable = self.snapshot.access == Some(Access::ReadWrite)
-            && !item.key.source.provider.is_read_only();
+            && item.key.source.provider.can_dispatch();
         let url = item.url.clone();
         let open_key = key.clone();
         let dispatch_key = key.clone();
