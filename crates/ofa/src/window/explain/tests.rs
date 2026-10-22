@@ -61,12 +61,12 @@ fn the_card_asks_first_and_the_answer_is_the_helpers_own_refusal_when_it_is_off(
     let (view, cx) = cx.add_window_view(fixture_window);
     view.update(cx, |view, cx| {
         view.explain.card = Some(Card::Ask("npm ERR! boom".into()));
-        assert!(!view.explain.consented);
+        assert!(view.explain.consented.is_none());
         view.confirm_explain(cx);
     });
     cx.run_until_parked();
     view.read_with(cx, |view, _| {
-        assert!(view.explain.consented);
+        assert!(view.explain.consented.is_some());
         let Some(Card::Failed(message)) = &view.explain.card else {
             panic!("expected a refusal, got {:?}", view.explain.card);
         };

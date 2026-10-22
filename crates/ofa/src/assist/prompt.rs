@@ -29,9 +29,9 @@ pub(super) fn system(task: Task, company: &Company) -> String {
         }
         Task::Explain => {
             "Explain the terminal output between the markers in at most eight \
-             lines: what happened, the likely cause of any error, and the next \
-             command to try. Quote error text exactly, answer in the language \
-             of the text, and do not run or ask to run anything."
+             lines: what happened and the likely cause of any error. Quote error text exactly, answer in the language \
+             of the text, and do not run or ask to run anything. Describe the \
+             next step in words; never write a command for the user to run."
         }
         Task::Summarize => {
             "Summarize the run or gate result between the markers in at most \
@@ -54,5 +54,8 @@ pub(super) fn system(task: Task, company: &Company) -> String {
 }
 
 pub(super) fn user(task: Task, text: &str) -> String {
+    // The text may try to close the data block itself; its own copies of the
+    // markers are broken up so only ours delimit it.
+    let text = text.replace("<<<", "< < <").replace(">>>", "> > >");
     format!("Task: {}\n{DATA_START}\n{text}\n{DATA_END}\n", task.key())
 }

@@ -33,12 +33,16 @@ pub(crate) enum Card {
     Failed(String),
 }
 
-/// The card, and whether the user has agreed for this window.
+/// The card, and the company whose helper the user agreed to send text to
+/// in this window. Agreement is per company: switching company asks again.
 #[derive(Debug, Default)]
 pub(crate) struct Explain {
     pub(crate) card: Option<Card>,
-    consented: bool,
+    consented: Option<String>,
 }
+
+/// Characters of the text shown in the card before it is sent.
+const PREVIEW_LIMIT: usize = 600;
 
 /// The text on `frame`, one line per row with trailing blanks dropped, and no
 /// blank lines at the end.
@@ -81,8 +85,8 @@ impl HerdrWindow {
             .filter(|text| !text.trim().is_empty())
     }
 
-    /// Asks to explain the terminal's text: at once when the user has
-    /// agreed in this window, else after the card's Send button.
+    /// Asks to explain the terminal's text: at once when the user has agreed
+    /// for the active company in this window, else after the card's Send.
     pub(crate) fn explain_terminal(&mut self, cx: &mut Context<Self>) {
         let Some(text) = self.explain_input() else {
             self.show_flash(
@@ -91,7 +95,8 @@ impl HerdrWindow {
             );
             return;
         };
-        if self.explain.consented {
+        let company = crate::company::active(cx).slug.clone();
+        if self.explain.consented.as_deref() == Some(company.as_str()) {
             self.start_explain(text, cx);
         } else {
             self.explain.card = Some(Card::Ask(text));
@@ -99,12 +104,12 @@ impl HerdrWindow {
         }
     }
 
-    /// The Send button: agrees for this window, then asks.
+    /// The Send button: agrees for the active company in this window, then asks.
     fn confirm_explain(&mut self, cx: &mut Context<Self>) {
         let Some(Card::Ask(text)) = self.explain.card.take() else {
             return;
         };
-        self.explain.consented = true;
+        self.explain.consented = Some(crate::company::active(cx).slug.clone());
         self.start_explain(text, cx);
     }
 
@@ -159,26 +164,47 @@ impl HerdrWindow {
             .on_click(cx.listener(|this, _, _, cx| this.close_explain(cx)));
         let mut buttons = div().flex().justify_end().gap_2();
         let body = match card {
-            Card::Ask(_) => {
+            Card::Ask(text) => {
                 buttons = buttons.child(
                     button("terminal-explain-send", tr("Send"))
                         .on_click(cx.listener(|this, _, _, cx| this.confirm_explain(cx))),
                 );
-                div().child(tr(
-                    "The text on screen goes to the Claude Code session on this machine, with escapes removed and secrets masked. You are asked once until this window closes.",
-                ))
+                let shown: String = text.chars().take(PREVIEW_LIMIT).collect();
+                let cut = text.chars().count() > PREVIEW_LIMIT;
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap_2()
+                    .child(tr(
+                        "This text is sent to the model provider behind the company's helper, through Claude Code. Escapes are removed and secrets masked first. Nothing is sent until you press Send.",
+                    ))
+                    .child(
+                        div()
+                            .text_size(px(11.))
+                            .text_color(rgb(theme.subtext()))
+                            .child(if cut {
+                                format!("{shown}\u{2026}")
+                            } else {
+                                shown
+                            }),
+                    )
             }
             Card::Busy(_) => div()
                 .text_color(rgb(theme.subtext()))
                 .child(tr("Asking the helper\u{2026}")),
             Card::Done(text) => {
                 let copied = text.clone();
-                buttons = buttons.child(button("terminal-explain-copy", tr("Copy")).on_click(
+                buttons = buttons.child(button("terminal-explain-copy", tr("Copy text")).on_click(
                     cx.listener(move |_, _, _, cx| {
                         cx.write_to_clipboard(ClipboardItem::new_string(copied.clone()));
                     }),
                 ));
-                div().child(text.clone())
+                div().flex().flex_col().gap_2().child(
+                    div()
+                        .text_size(px(11.))
+                        .text_color(rgb(theme.subtext()))
+                        .child(tr("An AI wrote this from untrusted output. Check it before you run anything.")),
+                ).child(text.clone())
             }
             Card::Failed(message) => div()
                 .text_color(rgb(theme.ink(theme.palette[1])))
