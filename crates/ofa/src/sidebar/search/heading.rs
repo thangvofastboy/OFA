@@ -7,7 +7,7 @@
 use crate::i18n::{tr, trk};
 use crate::{
     HerdrWindow,
-    config::corners,
+    config::{Density, LayoutMode, Style, Theme, corners},
     search_input::SearchInput,
     sidebar::{layout::SidebarLook, line_height},
 };
@@ -118,6 +118,9 @@ impl HerdrWindow {
                         .child(input),
                 )
                 .when(!open, |field| field.child(magnifier()))
+                .when(heading == Heading::Spaces && !typed, |field| {
+                    field.child(self.view_mode_toggle(theme, cx))
+                })
                 .when(typed, |field| {
                     field.child(
                         div()
@@ -149,6 +152,66 @@ impl HerdrWindow {
                 .items_center()
                 .child(look.field_frame(field, open, theme)),
         )
+    }
+
+    pub(in crate::sidebar) fn view_mode_toggle(
+        &self,
+        theme: &Theme,
+        cx: &mut Context<Self>,
+    ) -> Stateful<Div> {
+        let mode = self.config.layout.mode;
+        let (next_mode, icon, text) = match mode {
+            LayoutMode::Classic {
+                density: Density::Compact,
+                ..
+            } => (
+                LayoutMode::Classic {
+                    density: Density::Comfortable,
+                    style: Style::Rounded,
+                },
+                "icons/more.svg",
+                "View: List",
+            ),
+            LayoutMode::Orca => (
+                LayoutMode::Classic {
+                    density: Density::Compact,
+                    style: Style::Rounded,
+                },
+                "icons/split.svg",
+                "View: Compact",
+            ),
+            _ => (LayoutMode::Orca, "icons/devices.svg", "View: Card"),
+        };
+        let foreground = theme.foreground;
+        let surface = theme.surface;
+        div()
+            .id("sidebar-view-toggle")
+            .debug_selector(|| "sidebar-view-toggle".into())
+            .flex_none()
+            .size(px(20.))
+            .flex()
+            .items_center()
+            .justify_center()
+            .rounded(px(corners::SMALL))
+            .cursor_pointer()
+            .hover(|style| style.bg(rgb(theme.active)))
+            .tooltip(move |_, cx| {
+                cx.new(|_| crate::usage::Hint {
+                    text: text.into(),
+                    foreground,
+                    surface,
+                })
+                .into()
+            })
+            .on_click(cx.listener(move |this, _, _, cx| {
+                this.set_layout(next_mode, cx);
+            }))
+            .child(
+                svg()
+                    .path(icon)
+                    .size(px(12.))
+                    .text_color(rgb(crate::icons::tint_for(icon, theme.muted))),
+            )
     }
 
     /// Empties `heading`'s field and gives the keyboard back to the terminal.

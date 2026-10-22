@@ -10,6 +10,7 @@
     en: {
       settings: "Settings", appearance: "Appearance", palette: "Theme", language: "Language", done: "Done",
       modeAuto: "Auto", modeLight: "Light", modeDark: "Dark",
+      pal_ocean: "Deep Ocean", pal_kanagawa: "Kanagawa", pal_vesper: "Vesper", pal_oceanic: "Material", pal_synthwave: "Synthwave", pal_retro_amber: "Retro Amber",
       pal_teal: "Teal", pal_indigo: "Indigo", pal_sunset: "Sunset", pal_forest: "Forest", pal_rose: "Rose",
       pairTitle: "Pair this phone", pairHelp: "On your computer, run “ofa remote open” and enter the six digits OFA shows.",
       code: "Code", name: "Name this phone", pair: "Pair", overview: "Overview", queue: "Queue", agents: "Agents",
@@ -37,6 +38,7 @@
     vi: {
       settings: "Cài đặt", appearance: "Giao diện", palette: "Chủ đề", language: "Ngôn ngữ", done: "Xong",
       modeAuto: "Tự động", modeLight: "Sáng", modeDark: "Tối",
+      pal_ocean: "Kính đại dương", pal_kanagawa: "Kanagawa", pal_vesper: "Vesper", pal_oceanic: "Material", pal_synthwave: "Synthwave", pal_retro_amber: "Hổ phách CRT",
       pal_teal: "Lục lam", pal_indigo: "Chàm", pal_sunset: "Hoàng hôn", pal_forest: "Rừng", pal_rose: "Hồng",
       pairTitle: "Ghép đôi điện thoại này", pairHelp: "Trên máy tính, chạy “ofa remote open” rồi nhập sáu số OFA hiển thị.",
       code: "Mã", name: "Đặt tên cho điện thoại", pair: "Ghép đôi", overview: "Tổng quan", queue: "Hàng chờ", agents: "Agent",
@@ -63,7 +65,24 @@
     },
   };
   const PREFS = "ofa.remote.prefs";
-  const PALETTES = { teal: "#0e7490", indigo: "#4338ca", sunset: "#c2410c", forest: "#166534", rose: "#be185d" };
+  const PALETTES = {
+    ocean: "#00d2ff",
+    kanagawa: "#7e9cd8",
+    vesper: "#ffc799",
+    oceanic: "#80cbc4",
+    synthwave: "#f92aad",
+    retro_amber: "#ffb000",
+    teal: "#0e7490",
+    indigo: "#4338ca",
+    sunset: "#c2410c",
+    forest: "#166534",
+    rose: "#be185d",
+  };
+  function haptic(ms = 20) {
+    if (navigator.vibrate) {
+      try { navigator.vibrate(ms); } catch (_) {}
+    }
+  }
   const ICONS = {
     check: "M20 6 9 17l-5-5", x: "M18 6 6 18M6 6l12 12", open: "M14 3h7v7M10 14 21 3M21 14v7H3V3h7",
     bookmark: "M6 3h12v18l-6-4-6 4z", trash: "M3 6h18M8 6V3h8v3M6 6l1 15h10l1-15",
@@ -173,7 +192,7 @@
     for (const node of document.querySelectorAll("[data-palette-name]")) node.setAttribute("aria-pressed", String(node.dataset.paletteName === current.palette));
     drawAlerts();
   }
-  function choose(change) { current = { ...current, ...change }; keepPrefs(current); applyPrefs(); drawAll(); if (!$("home").hidden) refresh(); }
+  function choose(change) { haptic(20); current = { ...current, ...change }; keepPrefs(current); applyPrefs(); drawAll(); if (!$("home").hidden) refresh(); }
 
   for (const node of document.querySelectorAll("i[data-i]")) fill(node);
   const swatches = $("palettes");
@@ -563,6 +582,7 @@
   }
 
   async function decide(id, approve) {
+    haptic(40);
     try { await call("/api/decide", { ids: [id], approve }); await refresh(); } catch (error) { say(error.message); }
   }
 
@@ -604,6 +624,7 @@
   });
   for (const tab of document.querySelectorAll("[data-tab]")) {
     tab.addEventListener("click", () => {
+      haptic(15);
       for (const other of document.querySelectorAll("[data-tab]")) {
         other.setAttribute("aria-selected", String(other === tab));
         $("tab-" + other.dataset.tab).hidden = other !== tab;

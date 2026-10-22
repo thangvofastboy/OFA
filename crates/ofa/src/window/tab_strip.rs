@@ -258,6 +258,14 @@ impl HerdrWindow {
                         .cursor_pointer()
                         .bg(self.fill().over(self.theme.surface, background))
                         .text_color(rgb(text))
+                        .when(!selected, |tab| {
+                            tab.hover(|h| {
+                                h.bg(self.fill().over(self.theme.surface, self.theme.active))
+                            })
+                        })
+                        .when(selected, |tab| {
+                            tab.border_b_2().border_color(rgb(self.theme.primary()))
+                        })
                         .child(
                             div()
                                 .flex()
