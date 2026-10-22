@@ -118,6 +118,10 @@ bị từ chối và tính vào giới hạn khóa API. Nếu đã đặt khóa,
 Lưu ý: vẫn là HTTP thuần, khóa chỉ chặn thiết bị khác trên Wi-Fi, không chống được người
 nghe lén được lưu lượng mạng. Qua Tailscale thì an toàn hơn.
 
+Không cần khóa chỉ khi `bind` là loopback hoặc đúng dải Tailscale: `fd7a:115c:a1e0::/48`
+và `100.64.0.0/10`. Dải IPv4 đó là không gian CGNAT dùng chung nên không phân biệt được
+bằng địa chỉ; ở mạng không phải tailnet, hãy đặt `terminal_secret`.
+
 ## Bảo mật
 
 - **Không mã hóa trên mạng thường.** Giao thức là HTTP thuần: ai nghe được mạng Wi-Fi
