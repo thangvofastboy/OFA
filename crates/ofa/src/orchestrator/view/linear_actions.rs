@@ -136,6 +136,29 @@ impl OrchestratorView {
                     );
                 }))
         };
+        // Only an issue an agent has worked on has a result to post.
+        let report = self.latest_run_of(&item.key.canonical()).map(|run| {
+            let (source, id, identifier) = (source.clone(), id.clone(), identifier.clone());
+            let draft = super::run_report::report_text(run);
+            look.button(
+                "orchestrator-linear-report",
+                tr("Post run result\u{2026}"),
+                false,
+            )
+            .debug_selector(|| "orchestrator-linear-report".into())
+            .on_click(cx.listener(move |this, _, window, cx| {
+                this.open_linear_form(
+                    source.clone(),
+                    FormKind::Comment {
+                        id: id.clone(),
+                        identifier: identifier.clone(),
+                    },
+                    (String::new(), draft.clone()),
+                    window,
+                    cx,
+                );
+            }))
+        });
         let archive = {
             let (id, identifier) = (id.clone(), identifier.clone());
             look.button("orchestrator-linear-archive", tr("Archive"), false)
@@ -214,6 +237,7 @@ impl OrchestratorView {
                         .child(create)
                         .child(edit)
                         .child(comment)
+                        .children(report)
                         .child(archive),
                 )
                 .children(self.linear_answer(item, cx)),

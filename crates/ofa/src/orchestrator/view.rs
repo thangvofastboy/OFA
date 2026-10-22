@@ -23,6 +23,7 @@ mod pull;
 mod quality;
 mod retry;
 mod rows;
+mod run_report;
 mod skills;
 mod timeline;
 mod unread;

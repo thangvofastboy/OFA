@@ -227,6 +227,11 @@ linear`, in the shared database; nothing else of the listing is written.
 agent-launcher's contract does not name Linear, so it may show or ignore that
 row. Jira issues still cannot be dispatched.
 
+When an agent has worked on a Linear issue, "Post run result..." opens the
+comment dialog with the run's outcome, branch, agent, and note filled in. It
+is the same dialog as Comment: nothing reaches Linear until you press its
+button, and OFA never posts a result or moves an issue on its own.
+
 From an issue's detail panel you can change it on Linear: move it to In
 progress, Done or Canceled, edit its title, description and priority (0 none,
 1 urgent, 2 high, 3 medium, 4 low), comment on it, archive it, and make a new

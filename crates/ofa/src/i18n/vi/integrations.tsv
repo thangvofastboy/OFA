@@ -507,3 +507,4 @@ Explain terminal output	Giải thích output terminal
 An AI wrote this from untrusted output. Check it before you run anything.	AI viết nội dung này từ output không đáng tin. Hãy kiểm tra trước khi chạy bất cứ thứ gì.
 This text is sent to the model provider behind the company's helper, through Claude Code. Escapes are removed and secrets masked first. Nothing is sent until you press Send.	Nội dung này được gửi tới nhà cung cấp model của trợ lý công ty, qua Claude Code. Escape được bỏ và bí mật được che trước. Không gì được gửi cho đến khi bạn bấm Gửi.
 Copy text	Sao chép nội dung
+Post run result…	Đăng kết quả run…

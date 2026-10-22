@@ -17,6 +17,7 @@ mod linear_edit;
 mod markdown;
 mod retry;
 mod rows;
+mod run_report;
 mod sessions;
 mod skills;
 mod timeline_summary;
