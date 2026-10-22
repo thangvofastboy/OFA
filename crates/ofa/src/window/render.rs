@@ -826,9 +826,10 @@ impl Render for HerdrWindow {
             .text_color(rgb(self.theme.foreground))
             .text_font(&self.config.ui)
             .text_size(px(self.config.ui.size))
-            .when(cfg!(target_os = "linux") && !zen, |root| {
-                root.child(self.render_application_bar(window, cx))
-            })
+            .when(
+                cfg!(target_os = "linux") && !zen && !self.config.hide_menu_bar,
+                |root| root.child(self.render_application_bar(window, cx)),
+            )
             .when(!merged && !zen, |root| {
                 root.child(self.render_titlebar(window, cx))
             })

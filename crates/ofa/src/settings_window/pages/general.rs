@@ -122,6 +122,18 @@ impl SettingsWindow {
             .children(self.option_as_alt_row(cx))
             .child(ui::section(theme, trk("Interface"), None))
             .child(
+                ui::row(theme, "general-hide-menu-bar", tr("Hide the menu bar"))
+                    .description(tr(
+                        "Hides File, Edit and View on Linux; Zen mode hides the top of the window either way.",
+                    ))
+                    .control(self.preference_toggle(
+                        "general-hide-menu-bar-toggle",
+                        self.config.hide_menu_bar,
+                        Preference::HideMenuBar(!self.config.hide_menu_bar),
+                        cx,
+                    )),
+            )
+            .child(
                 ui::row(theme, "general-double-shift", tr("Double Shift opens the palette"))
                     .description(tr("Two short Shift taps open the command palette."))
                     .control(self.preference_toggle(

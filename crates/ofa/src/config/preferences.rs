@@ -42,6 +42,8 @@ pub(crate) enum Preference {
     /// One `[features]` flag.
     Feature(Feature, bool),
     KeepSelectionAfterCopy(bool),
+    /// `hide_menu_bar`.
+    HideMenuBar(bool),
     /// `[palette] double_shift`.
     PaletteDoubleShift(bool),
     /// `[bell] attention`.
@@ -321,6 +323,7 @@ impl Config {
                 Preference::KeepSelectionAfterCopy(value) => {
                     (None, "keep_selection_after_copy", Some(value.into()))
                 }
+                Preference::HideMenuBar(value) => (None, "hide_menu_bar", Some(value.into())),
                 Preference::PaletteDoubleShift(value) => {
                     (Some("palette"), "double_shift", Some(value.into()))
                 }

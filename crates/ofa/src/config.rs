@@ -140,6 +140,9 @@ pub struct Config {
     /// Focus the split terminal pane under the pointer without clicking.
     pub focus_follows_mouse: bool,
     pub github: GitHubConfig,
+    /// Hides the application menu bar (File, Edit, View...) on Linux. The
+    /// commands stay reachable from the palette and their shortcuts.
+    pub hide_menu_bar: bool,
     /// Font resolution searched for an icon font for the terminal and found
     /// none installed, so Private Use Area glyphs draw as missing-glyph boxes.
     /// Never set when the config names the terminal's `fallback` itself.
@@ -421,6 +424,7 @@ impl Default for Config {
             features: Features::default(),
             focus_follows_mouse: true,
             github: GitHubConfig::default(),
+            hide_menu_bar: false,
             icon_font_missing: false,
             ignored_tools: Vec::new(),
             input: Input::default(),
@@ -491,6 +495,7 @@ struct Settings {
     features: Features,
     focus_follows_mouse: Option<bool>,
     github: GitHubConfig,
+    hide_menu_bar: Option<bool>,
     ignored_tools: Option<Vec<String>>,
     input: Input,
     keep_selection_after_copy: Option<bool>,
@@ -921,6 +926,7 @@ impl Config {
         config.open_files_in = settings.open_files_in;
         config.editor_command = settings.editor_command;
         config.keep_selection_after_copy = settings.keep_selection_after_copy.unwrap_or(true);
+        config.hide_menu_bar = settings.hide_menu_bar.unwrap_or(false);
         for (name, font, settings) in [
             ("sidebar", &mut config.sidebar, settings.sidebar.font),
             ("tabs", &mut config.tabs, settings.tabs),

@@ -435,13 +435,13 @@ pub(crate) fn header(
 /// Tall enough to clear the traffic lights at `options`' position.
 const ZEN_INSET: f32 = 28.;
 
-/// What zen mode keeps of the header: a blank band in the terminal's color
-/// that still moves the window, where macOS draws the traffic lights over it
-/// and a client-decorated window has nothing else to move it by. Full
-/// screen, and a server-drawn frame, need none.
+/// What zen mode keeps of the header: on macOS a blank band in the terminal's
+/// color, where the traffic lights are drawn over it. Nowhere else: a
+/// client-decorated window loses its drag strip in zen, so it is moved from
+/// the compositor's own gesture, or by leaving zen first. Full screen needs
+/// none.
 pub(crate) fn zen_inset(ground: Hsla, window: &Window) -> Option<Stateful<Div>> {
-    let needed = cfg!(target_os = "macos") || decorations::client(window);
-    (needed && !window.is_fullscreen()).then(|| {
+    (cfg!(target_os = "macos") && !window.is_fullscreen()).then(|| {
         movable(
             div()
                 .id("zen-inset")
