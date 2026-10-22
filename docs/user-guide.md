@@ -10,7 +10,10 @@ Chào mừng bạn đến với **OFA** — Native AI-assisted Terminal & Multi-
 3. [💻 Quản Trị Terminal, Worktree & Không Gian Làm Việc](#3--quản-trị-terminal-worktree--không-gian-làm-việc)
 4. [🤖 Trợ Lý AI, Bàn Điều Phối & Đội Ngũ Agent (Orchestrator)](#4--trợ-lý-ai-bàn-điều-phối--đội-ngũ-agent-orchestrator)
 5. [📱 Điều Khiển Từ Xa Di Động (Remote PWA) & Dịch Chuyển (Teleport)](#5--điều-khiển-từ-xa-di-động-remote-pwa--dịch-chuyển-teleport)
-6. [📊 Theo Dõi Tải Hệ Thống, Chẩn Đoán & Đồng Bộ Đám Mây](#6--theo-dõi-tải-hệ-thống-chẩn-đoán--đồng-bộ-đám-mây)
+6. [📊 Tiện Ích Lập Trình Viên, Siêu Tính Năng & Giao Diện Đột Phá](#6--tiện-ích-lập-trình-viên-siêu-tính-năng--giao-diện-đột-phá)
+   - [6.7. Quản Lý Lịch Sử Clipboard & Bookmark Nội Dung](#67-quản-lý-lịch-sử-clipboard--bookmark-nội-dung)
+   - [6.8. Bộ 5 Siêu Tính Năng Đột Phá (Next-Gen Superpowers)](#68-bộ-5-siêu-tính-năng-đột-phá-next-gen-superpowers)
+   - [6.9. Bộ 6 Đỉnh Cao Giao Diện Tương Tác (Next-Gen UI/UX Suite)](#69-bộ-6-đỉnh-cao-giao-diện-tương-tác-next-gen-uiux-suite)
 7. [⚡ Bảng Tra Cứu Toàn Bộ Phím Tắt & Lệnh OFA CLI](#7--bảng-tra-cứu-toàn-bộ-phím-tắt--lệnh-ofa-cli)
 
 ---
@@ -224,7 +227,7 @@ Nút chuyển nhanh dạng 3 biểu tượng nằm ngay cạnh thanh tìm kiếm
 
 ---
 
-## 6. 📊 Theo Dõi Tải Hệ Thống, Chẩn Đoán & Đồng Bộ Đám Mây
+## 6. 📊 Tiện Ích Lập Trình Viên, Siêu Tính Năng & Giao Diện Đột Phá
 
 ### 6.1. Giám Sát Tải Hệ Thống (System Load)
 - Theo dõi theo thời gian thực mức tiêu thụ CPU, RAM, GPU và tốc độ đọc/ghi I/O của toàn bộ các tiến trình terminal và agent.
