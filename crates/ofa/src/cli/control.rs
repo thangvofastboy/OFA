@@ -7,6 +7,7 @@ mod assist;
 mod autopilot;
 mod browser;
 mod company;
+mod discord;
 mod docs;
 mod gate;
 mod guard;
@@ -31,6 +32,7 @@ pub use assist::AssistCommand;
 pub use autopilot::AutopilotCommand;
 pub use browser::{BrowserCommand, Placement};
 pub use company::{CompanyCommand, OrgCommand};
+pub use discord::DiscordCommand;
 pub use docs::DocsCommand;
 pub use gate::GateCommand;
 pub use guard::GuardCommand;
@@ -139,6 +141,8 @@ pub enum ControlCommand {
     Autopilot(AutopilotCommand),
     /// Remote control from a phone: status answered here, or the window.
     Remote(RemoteCommand),
+    /// Link an agent tab to a Discord channel: setup here, link in the app.
+    Discord(DiscordCommand),
     Pr(PrCommand),
     Host(HostCommand),
     Cloud(CloudCommand),
@@ -282,6 +286,10 @@ pub const FAMILIES: &[(&str, &str)] = &[
     (
         "remote",
         "Remote control from a phone: status, and the window that pairs one",
+    ),
+    (
+        "discord",
+        "Link an agent tab to a Discord channel: token, allowed users, link",
     ),
     ("pr", "The pull request of the caller's branch"),
     ("host", "List the window's hosts, or show one"),
@@ -506,6 +514,7 @@ fn command(family: &'static str, args: &mut Args) -> Result<ControlCommand, CliE
         "assist" => ControlCommand::Assist(assist::assist(args)?),
         "autopilot" => ControlCommand::Autopilot(autopilot::autopilot(args)?),
         "remote" => ControlCommand::Remote(remote::remote(args)?),
+        "discord" => ControlCommand::Discord(discord::discord(args)?),
         "pr" => ControlCommand::Pr(hosts::pr(args)?),
         "host" => ControlCommand::Host(hosts::host(args)?),
         "cloud" => ControlCommand::Cloud(hosts::cloud(args)?),

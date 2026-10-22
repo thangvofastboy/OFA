@@ -120,6 +120,11 @@ Every command accepts:
 | `routine run NAME [--company SLUG]` | Open the routine's dispatch dialog, filled in, in its repository's workspace (else yours); you confirm the dispatch there |
 | `assist condense\|classify\|decide\|explain\|summarize [--company SLUG]` | Ask the company's helper model (Haiku by default, only when `[assistant] enabled = true`) to prepare the text on standard input; escapes are stripped and secrets masked first, and the model gets no tools (no app needed) |
 | `remote [status]` | Whether remote control from a phone is on, where OFA listens, whether a phone may approve, and how many phones are paired (no app needed; never prints a code or token) |
+| `discord [status]` | Whether the Discord link is on, whether a bot token is saved, and how many users may give orders (no app needed) |
+| `discord token` | Save the bot token read from standard input in the system keyring; never printed. `discord forget` removes it |
+| `discord enable`, `disable` | Turn the link on or off in `ofa-discord.toml`; OFA reads it when it starts |
+| `discord allow USER_ID`, `disallow USER_ID` | Who may type into an agent from Discord. With nobody allowed the bot obeys no one |
+| `discord link CHANNEL_ID`, `unlink` | From an agent's pane: link its tab to a channel, so allowed users' messages there are typed into the agent and its status changes are posted back. Lasts until OFA quits |
 | `remote open` | Open the app's remote-control window, where a phone is paired with a code only that window shows, and removed |
 | `autopilot [status]` | The chosen company's autopilot mode (`off`, `supervised`, or `auto`), how many proposals wait for approval, and its last plan (no app needed) |
 | `autopilot queue` | The proposals waiting for approval, each with its reason, member, persona, repository, and issue (no app needed; exits 4 with none) |

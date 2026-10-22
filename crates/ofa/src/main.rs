@@ -67,6 +67,7 @@ mod devices_overview;
 mod diagnostics;
 mod dialog_input;
 mod digest;
+mod discord;
 mod dispatch;
 mod doc_outline;
 mod editor;

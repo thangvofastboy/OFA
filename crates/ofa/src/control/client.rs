@@ -403,6 +403,7 @@ pub(crate) fn run(invocation: Invocation) -> ExitCode {
         ControlCommand::Assist(command) => local::assist(&command),
         ControlCommand::Autopilot(command) => local::autopilot(command, &context),
         ControlCommand::Remote(command) => local::remote(command, &context),
+        ControlCommand::Discord(command) => local::discord(command, &context),
         ControlCommand::Pr(command) => hosts::pr(command, &context),
         ControlCommand::Host(command) => hosts::host(command, &context),
         ControlCommand::Cloud(command) => hosts::cloud(command, &context),

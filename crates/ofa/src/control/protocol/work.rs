@@ -43,6 +43,12 @@ pub(crate) enum WorkOp {
     /// Emergency stop: turn every company's autopilot off at once and clear
     /// its waiting proposals. Nothing it proposed runs afterwards.
     AutopilotStop,
+    /// Link the agent in the caller's pane to a Discord channel, so allowed
+    /// users' messages there are typed into it and its status changes are
+    /// posted back.
+    DiscordLink { channel: String },
+    /// End the link of the caller's tab.
+    DiscordUnlink,
     /// Open the remote-control window, where a phone is paired and removed.
     /// The pairing code appears only there, never in the answer.
     RemoteOpen,

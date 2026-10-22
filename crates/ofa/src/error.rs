@@ -216,6 +216,8 @@ pub enum Error {
         #[source]
         source: Box<Error>,
     },
+    #[error(transparent)]
+    Discord(#[from] crate::discord::Error),
     #[error("Another host is still being set up. Wait for it to finish.")]
     DispatchBusy,
     #[error("{0} cannot be reached by script. Choose another host.")]

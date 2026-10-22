@@ -82,6 +82,8 @@ raw-window-handle    = "0.6"
 rusqlite             = { features = ["bundled"], version = "0.40" }
 rodio                = { default-features = false, features = ["playback", "symphonia-mp3", "tracing"], version = "0.22.2" }
 rustix               = { features = ["event", "fs", "process", "pty", "termios"], version = "=1.1.5" }
+# Already in the lockfile through ureq; the Discord gateway reuses it.
+rustls               = { default-features = false, features = ["ring", "std", "tls12"], version = "0.23" }
 secrecy              = { features = ["serde"], version = "=0.10.3" }
 security-framework   = "=3.7.0"
 serde                = { features = ["derive"], version = "1" }
@@ -104,10 +106,13 @@ toml                 = "1.1"
 toml_edit            = "0.25"
 tracing              = "0.1"
 tracing-subscriber   = { default-features = false, features = ["registry", "std"], version = "0.3" }
+# The Discord gateway socket; TLS is done by rustls above, not by this crate.
+tungstenite          = { default-features = false, features = ["handshake"], version = "0.30" }
 unicode-properties   = { version = "0.1.4", default-features = false, features = ["emoji"] }
 unicode-segmentation = "1"
 unicode-width        = "0.2.2"
 ureq                 = "3"
+webpki-roots         = "1"
 uuid                 = { features = ["serde", "v4", "v5"], version = "1" }
 windows-sys          = { features = ["Win32_Foundation", "Win32_System_Pipes"], version = "0.61.2" }
 zeroize              = "=1.9.1"

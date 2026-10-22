@@ -1,0 +1,306 @@
+//! The app's side of the link. At start it reads the settings and the token
+//! off the UI thread; when the link is enabled it starts the [`Bridge`] and
+//! once a second, on the UI thread, types what allowed users wrote into the
+//! linked agent and posts the agent's status changes back. Links live until
+//! OFA quits: a tab's id means nothing once its daemon is gone.
+use super::{Bridge, Error, Inbound, Settings, bridge::Status, rest::valid_id};
+use crate::{
+    HerdrWindow,
+    agent_message::{
+        AgentMessage,
+        log::{self, Entry, Outcome},
+    },
+    notifications::safe_text,
+};
+use gpui::{App, Global};
+use herdr_client::protocol::{AgentStatus, ClientShellAgent, ClientShellSnapshot};
+use std::{collections::HashMap, time::Duration};
+
+const TICK: Duration = Duration::from_secs(1);
+const MAX_LINKS: usize = 16;
+const LABEL_CHARS: usize = 60;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Link {
+    pub(crate) channel: String,
+    pub(crate) tab: String,
+}
+
+/// The link as the app knows it.
+#[derive(Debug, Default)]
+pub(crate) struct Discord {
+    bridge: Option<Bridge>,
+    /// Why the link is not running, when it is enabled but cannot be.
+    pub(crate) error: Option<String>,
+    pub(crate) links: Vec<Link>,
+    seen: HashMap<String, AgentStatus>,
+}
+
+impl Global for Discord {}
+
+pub(super) fn label(agent: &ClientShellAgent) -> String {
+    let name = agent
+        .name
+        .as_deref()
+        .or(agent.display_agent.as_deref())
+        .or(agent.agent.as_deref())
+        .unwrap_or("agent");
+    safe_text(name, LABEL_CHARS)
+}
+
+/// The agent of `tab` a message goes to: the focused one, else the first.
+pub(super) fn target<'a>(
+    snapshot: &'a ClientShellSnapshot,
+    tab: &str,
+) -> Option<&'a ClientShellAgent> {
+    let mut in_tab = snapshot.agents.iter().filter(|agent| agent.tab_id == tab);
+    let first = in_tab.next()?;
+    Some(
+        std::iter::once(first)
+            .chain(in_tab)
+            .find(|agent| agent.focused)
+            .unwrap_or(first),
+    )
+}
+
+/// What the agent's change of status is worth saying, if anything.
+pub(super) fn change(before: AgentStatus, now: AgentStatus) -> Option<&'static str> {
+    match (before, now) {
+        (before, now) if before == now => None,
+        (_, AgentStatus::Blocked) => Some("needs your input"),
+        (_, AgentStatus::Done) => Some("has finished"),
+        (AgentStatus::Working, AgentStatus::Idle) => Some("is idle"),
+        _ => None,
+    }
+}
+
+/// The posts the agents' status changes call for, remembering `seen`. An
+/// agent seen for the first time says nothing.
+pub(super) fn announce(
+    links: &[Link],
+    snapshot: &ClientShellSnapshot,
+    seen: &mut HashMap<String, AgentStatus>,
+) -> Vec<(String, String)> {
+    let mut posts = Vec::new();
+    for link in links {
+        for agent in snapshot
+            .agents
+            .iter()
+            .filter(|agent| agent.tab_id == link.tab)
+        {
+            let before = seen.insert(agent.pane_id.clone(), agent.agent_status);
+            if let Some(what) = before.and_then(|before| change(before, agent.agent_status)) {
+                posts.push((link.channel.clone(), format!("{} {what}", label(agent))));
+            }
+        }
+    }
+    posts
+}
+
+/// The linked tab a message from an allowed user is for.
+pub(super) fn route<'a>(
+    settings: &Settings,
+    links: &'a [Link],
+    message: &Inbound,
+) -> Option<&'a Link> {
+    if !settings.allows(&message.author) {
+        return None;
+    }
+    links.iter().find(|link| link.channel == message.channel)
+}
+
+/// Starts the link once the settings are read. Only the normal app calls it.
+/// Without `enabled = true` nothing connects.
+pub(crate) fn install(cx: &mut App) {
+    let loading = cx.background_executor().spawn(async move {
+        let settings = Settings::path().and_then(|path| Settings::load(&path));
+        let token = match &settings {
+            Ok(settings) if settings.enabled => Some(super::load_token()),
+            _ => None,
+        };
+        (settings, token)
+    });
+    cx.spawn(async move |cx| {
+        let (settings, token) = loading.await;
+        cx.update(|cx| {
+            let mut discord = Discord::default();
+            let mut allowed = Settings::default();
+            match (settings, token) {
+                (Err(error), _) => discord.error = Some(error.to_string()),
+                (Ok(settings), Some(Ok(Some(token)))) => {
+                    allowed = settings;
+                    discord.bridge = Some(Bridge::start(token));
+                }
+                (Ok(_), Some(Ok(None))) => {
+                    discord.error = Some(
+                        Error::InvalidToken.to_string() + ": save one with `ofa discord token`",
+                    );
+                }
+                (Ok(_), Some(Err(error))) => discord.error = Some(error.to_string()),
+                (Ok(_), None) => {}
+            }
+            let running = discord.bridge.is_some();
+            cx.set_global(discord);
+            if running {
+                pump(allowed, cx);
+            }
+        });
+    })
+    .detach();
+}
+
+fn pump(settings: Settings, cx: &mut App) {
+    let timer = cx.background_executor().clone();
+    cx.spawn(async move |cx| {
+        loop {
+            timer.timer(TICK).await;
+            cx.update(|cx| tick(&settings, cx));
+        }
+    })
+    .detach();
+}
+
+fn tick(settings: &Settings, cx: &mut App) {
+    let Some(discord) = cx.try_global::<Discord>() else {
+        return;
+    };
+    let Some(bridge) = &discord.bridge else {
+        return;
+    };
+    let rejected = match bridge.status() {
+        Status::Failed(reason) => Some(reason),
+        Status::Connecting | Status::Online => None,
+    };
+    let arrived = bridge.drain();
+    let orders: Vec<(Link, String)> = arrived
+        .iter()
+        .filter_map(|message| {
+            route(settings, &discord.links, message)
+                .map(|link| (link.clone(), message.text.clone()))
+        })
+        .collect();
+    if rejected.is_some() {
+        cx.global_mut::<Discord>().error = rejected;
+    }
+    let mut posts = Vec::new();
+    for (link, text) in orders {
+        let reply = match deliver(cx, &link.tab, &text) {
+            Ok(to) => format!("Sent to {to}."),
+            Err(reason) => reason,
+        };
+        posts.push((link.channel, reply));
+    }
+    let Some(snapshot) = snapshot(cx) else {
+        return post_all(cx, posts);
+    };
+    let discord = cx.global_mut::<Discord>();
+    let links = discord.links.clone();
+    posts.extend(announce(&links, &snapshot, &mut discord.seen));
+    post_all(cx, posts);
+}
+
+fn post_all(cx: &App, posts: Vec<(String, String)>) {
+    if let Some(bridge) = cx.try_global::<Discord>().and_then(|d| d.bridge.as_ref()) {
+        for (channel, text) in posts {
+            if !bridge.post(&channel, &text) {
+                tracing::warn!("Discord post queue is full; a post was dropped");
+            }
+        }
+    }
+}
+
+/// The frontmost window's view of its daemon, if it has one.
+fn snapshot(cx: &App) -> Option<std::sync::Arc<ClientShellSnapshot>> {
+    crate::autopilot::windows(cx)
+        .into_iter()
+        .find_map(|handle| handle.read(cx).ok()?.live.snapshot.clone())
+}
+
+/// Types `text` into the agent of `tab`, as `message send` does once the user
+/// has confirmed; here the allowlist is the confirmation. The agent's label,
+/// or why not.
+fn deliver(cx: &App, tab: &str, text: &str) -> Result<String, String> {
+    let view = crate::autopilot::windows(cx)
+        .into_iter()
+        .find_map(|handle| handle.read(cx).ok())
+        .ok_or_else(|| "OFA has no window open.".to_owned())?;
+    let snapshot = view
+        .live
+        .snapshot
+        .as_deref()
+        .ok_or_else(|| "OFA is not connected to a terminal yet.".to_owned())?;
+    let agent = target(snapshot, tab)
+        .ok_or_else(|| "No agent runs in the linked tab any more.".to_owned())?;
+    let message =
+        AgentMessage::new(snapshot, None, &agent.pane_id, text).map_err(|e| e.to_string())?;
+    view.deliver_agent_message(&message)
+        .map_err(|e| e.to_string())?;
+    log::record_in_background(
+        Entry::new(Some("discord"), &message.to, text, Outcome::Auto, None),
+        cx,
+    );
+    Ok(message.to.clone())
+}
+
+/// Links the agent in `pane` to `channel`, replacing any earlier link of
+/// either. Answers with what it linked, or why it could not.
+pub(crate) fn link(
+    view: &HerdrWindow,
+    pane: &str,
+    channel: &str,
+    cx: &mut App,
+) -> Result<String, String> {
+    if !valid_id(channel) {
+        return Err(
+            "A Discord channel id is digits only. Copy it with Developer Mode on.".to_owned(),
+        );
+    }
+    if cx
+        .try_global::<Discord>()
+        .is_none_or(|d| d.bridge.is_none())
+    {
+        return Err("The Discord link is not running: enable it and save a token first (`ofa discord status`).".to_owned());
+    }
+    let snapshot = view
+        .live
+        .snapshot
+        .as_deref()
+        .ok_or_else(|| "OFA has no state from the daemon yet.".to_owned())?;
+    let agent = snapshot
+        .agents
+        .iter()
+        .find(|agent| agent.pane_id == pane)
+        .ok_or_else(|| "Run this inside an agent's pane.".to_owned())?;
+    let discord = cx.global_mut::<Discord>();
+    discord
+        .links
+        .retain(|l| l.channel != channel && l.tab != agent.tab_id);
+    if discord.links.len() >= MAX_LINKS {
+        return Err(format!("At most {MAX_LINKS} tabs can be linked."));
+    }
+    discord.links.push(Link {
+        channel: channel.to_owned(),
+        tab: agent.tab_id.clone(),
+    });
+    Ok(format!("Linked {} to the channel.", label(agent)))
+}
+
+/// Removes the link of the tab the agent in `pane` runs in.
+pub(crate) fn unlink(view: &HerdrWindow, pane: &str, cx: &mut App) -> Result<String, String> {
+    let tab = view
+        .live
+        .snapshot
+        .as_deref()
+        .and_then(|snapshot| snapshot.agents.iter().find(|agent| agent.pane_id == pane))
+        .map(|agent| agent.tab_id.clone())
+        .ok_or_else(|| "Run this inside an agent's pane.".to_owned())?;
+    let discord = cx.default_global::<Discord>();
+    let before = discord.links.len();
+    discord.links.retain(|link| link.tab != tab);
+    Ok(if discord.links.len() < before {
+        "Unlinked."
+    } else {
+        "This tab was not linked."
+    }
+    .to_owned())
+}
