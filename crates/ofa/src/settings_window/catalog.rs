@@ -267,6 +267,12 @@ pub(super) const CATALOG: &[Entry] = &[
     ),
     entry(
         Section::StatusBar,
+        "status-quick-launch",
+        trk("Quick launch icons"),
+        trk("Icons that open the E2E dashboard, GitHub, Linear and Companies."),
+    ),
+    entry(
+        Section::StatusBar,
         "status-usage-credits",
         trk("Show credits"),
         "",

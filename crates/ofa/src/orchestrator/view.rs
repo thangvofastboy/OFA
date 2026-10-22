@@ -655,6 +655,15 @@ impl OrchestratorView {
         self.select_tab(Tab::Companies, cx);
     }
 
+    /// Shows the issues of one source, which the status bar's GitHub and
+    /// Linear icons open.
+    pub(crate) fn show_source(&mut self, provider: super::Provider, cx: &mut Context<Self>) {
+        self.select_tab(Tab::Issues, cx);
+        self.filters.provider = Some(provider);
+        self.refresh_rows();
+        cx.notify();
+    }
+
     fn select_tab(&mut self, tab: Tab, cx: &mut Context<Self>) {
         if tab == Tab::Board {
             // The labels the active company's autopilot treats as ready.

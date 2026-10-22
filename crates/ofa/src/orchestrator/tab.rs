@@ -54,6 +54,28 @@ impl HerdrWindow {
     /// Opens the focused workspace's orchestrator on its Companies tab, where
     /// the companies the agents work for are managed.
     pub(crate) fn open_companies_tab(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.open_orchestrator_with(window, cx, |view, cx| view.show_companies(cx));
+    }
+
+    /// Opens the focused workspace's orchestrator on the issues of one
+    /// source, such as GitHub or Linear.
+    pub(crate) fn open_orchestrator_source(
+        &mut self,
+        provider: super::Provider,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.open_orchestrator_with(window, cx, move |view, cx| view.show_source(provider, cx));
+    }
+
+    /// Opens the focused workspace's orchestrator, then lets `apply` set what
+    /// it shows.
+    fn open_orchestrator_with(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+        apply: impl FnOnce(&mut OrchestratorView, &mut Context<OrchestratorView>),
+    ) {
         let Some((_, workspace)) = self.browser_key() else {
             self.show_flash(Flash::warning(tr("Open a workspace first")), cx);
             return;
@@ -64,7 +86,7 @@ impl HerdrWindow {
         };
         if let Some(orchestrator) = self.orchestrators.get(&id) {
             let view = orchestrator.view.clone();
-            view.update(cx, |view, cx| view.show_companies(cx));
+            view.update(cx, apply);
         }
     }
 

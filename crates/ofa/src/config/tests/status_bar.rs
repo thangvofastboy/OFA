@@ -33,6 +33,7 @@ fn status_bar_items_parse_and_report_unknown_keys() -> anyhow::Result<()> {
             usage_credits: true,
             system_load: Detail::Compact,
             keep_awake: false,
+            quick_launch: true,
             theme: Button::Icon,
             shortcuts: Button::Hidden,
             report_issue: Button::Icon,
@@ -82,6 +83,7 @@ fn status_bar_edits_round_trip_through_the_overrides_file() -> anyhow::Result<()
             usage_credits: true,
             system_load: Detail::Compact,
             keep_awake: false,
+            quick_launch: true,
             theme: Button::Icon,
             shortcuts: Button::Hidden,
             report_issue: Button::Icon,
@@ -131,4 +133,17 @@ fn usage_credits_default_on_and_edit_writes_key() {
     assert!(StatusBar::default().usage_credits);
     let (key, value) = Edit::UsageCredits(false).entry();
     assert_eq!((key, value.as_bool()), ("usage_credits", Some(false)));
+}
+
+#[test]
+fn quick_launch_icons_are_on_by_default_and_save_in_place() -> anyhow::Result<()> {
+    assert!(Config::parse("")?.status_bar.quick_launch);
+    let directory = tempfile::tempdir()?;
+    let path = directory.path().join("local.toml");
+    fs::write(&path, "[status_bar]\ntheme = 'icon' # keep\n")?;
+    Config::save_preference_path(Preference::StatusBar(Edit::QuickLaunch(false)), &path)?;
+    let text = fs::read_to_string(&path)?;
+    assert!(text.contains("# keep"));
+    assert!(!Config::parse(&text)?.status_bar.quick_launch);
+    Ok(())
 }

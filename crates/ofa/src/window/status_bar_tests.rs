@@ -88,3 +88,28 @@ fn a_new_window_starts_with_the_configured_status_bar(cx: &mut TestAppContext) {
         assert_eq!(status_bar(cx).is_some(), !configured);
     }
 }
+
+#[gpui::test]
+fn quick_launch_icons_follow_the_setting(cx: &mut TestAppContext) {
+    let ids = [
+        "status-quick-e2e",
+        "status-quick-github",
+        "status-quick-linear",
+        "status-quick-companies",
+    ];
+    let (view, cx) = cx.add_window_view(fixture_window);
+    cx.simulate_resize(size(px(1400.), px(600.)));
+    assert!(status_bar(cx).is_some());
+    for id in ids {
+        assert!(cx.debug_bounds(id).is_some(), "{id}");
+    }
+
+    view.update(cx, |view, cx| {
+        view.config.status_bar.quick_launch = false;
+        cx.notify();
+    });
+    assert!(status_bar(cx).is_some());
+    for id in ids {
+        assert!(cx.debug_bounds(id).is_none(), "{id}");
+    }
+}
