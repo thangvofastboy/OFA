@@ -70,6 +70,15 @@ mod process {
     use super::*;
     use std::os::unix::fs::PermissionsExt;
 
+    /// The stand-in run through `sh`: executing a script just written can
+    /// fail with ETXTBSY while another test's fork still holds it open for
+    /// writing, but `sh` only reads the file.
+    fn shell(script: &std::path::Path) -> Command {
+        let mut command = Command::new("/bin/sh");
+        command.arg(script);
+        command
+    }
+
     /// A stand-in `gh` that checks its arguments and prints `body`'s output.
     fn fake(body: &str) -> (tempfile::TempDir, std::path::PathBuf) {
         let dir = tempfile::tempdir().unwrap();
@@ -88,7 +97,7 @@ mod process {
     #[test]
     fn reads_the_clis_own_token_without_environment_tokens() {
         let (_dir, gh) = fake("printf '%s\\n' \"${GH_TOKEN:-${GITHUB_TOKEN:-gho_saved}}\"");
-        let mut command = Command::new(&gh);
+        let mut command = shell(&gh);
         command
             .env("GH_TOKEN", "env_token")
             .env("GITHUB_TOKEN", "env_token");
@@ -99,7 +108,7 @@ mod process {
     fn signed_out_and_missing_clis_are_actionable() {
         let (_dir, gh) = fake("echo 'no oauth token found for github.com' >&2; exit 1");
         assert!(matches!(
-            run(&mut Command::new(&gh)),
+            run(&mut shell(&gh)),
             Err(Error::GitHubCliSignedOut)
         ));
         let dir = tempfile::tempdir().unwrap();
