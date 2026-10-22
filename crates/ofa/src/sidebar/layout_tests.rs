@@ -479,6 +479,7 @@ pub(crate) fn fixture_window(window: &mut Window, cx: &mut Context<HerdrWindow>)
         pane_carry: None,
         dispatch_job: None,
         dispatch_setups: Default::default(),
+        explain: Default::default(),
         fan_out: None,
         selection: None,
         selection_follow: Default::default(),

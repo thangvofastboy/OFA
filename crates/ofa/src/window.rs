@@ -13,6 +13,7 @@ mod construct;
 mod copy_mode;
 mod device_themes;
 mod double_shift;
+mod explain;
 mod file_drop;
 mod file_links;
 mod find;
@@ -177,6 +178,9 @@ pub(crate) struct HerdrWindow {
     /// Editor panes whose Neovim later files open in.
     pub(crate) editor_panes: Vec<crate::editor::EditorPane>,
     pub(crate) endpoints: Vec<endpoint::Endpoint>,
+    /// The helper's explanation of terminal text, and the window's consent to
+    /// send it.
+    pub(crate) explain: explain::Explain,
     /// A prompt fanned out to several agents; once launched it outlives its
     /// dialog so the lanes can be compared later.
     pub(crate) fan_out: Option<crate::fan_out::FanOut>,

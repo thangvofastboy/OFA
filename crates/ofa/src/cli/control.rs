@@ -273,7 +273,7 @@ pub const FAMILIES: &[(&str, &str)] = &[
     ),
     (
         "assist",
-        "Ask the company's helper model to condense, classify, decide, or summarize",
+        "Ask the company's helper model to condense, classify, decide, explain, or summarize",
     ),
     (
         "autopilot",

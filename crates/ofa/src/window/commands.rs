@@ -397,6 +397,10 @@ impl HerdrWindow {
                 self.annotate_selection(window, cx);
                 return;
             }
+            Command::ExplainTerminal => {
+                self.explain_terminal(cx);
+                return;
+            }
             Command::EditScrollback if !self.live.supports_edit_scrollback => {
                 self.show_flash(
                     Flash::warning(tr("Opening scrollback needs a newer Herdr daemon")),

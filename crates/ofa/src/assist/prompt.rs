@@ -27,6 +27,12 @@ pub(super) fn system(task: Task, company: &Company) -> String {
              candidate's identifier on the first line, then at most two lines \
              of reasons. If none fits, answer `none` and say why."
         }
+        Task::Explain => {
+            "Explain the terminal output between the markers in at most eight \
+             lines: what happened, the likely cause of any error, and the next \
+             command to try. Quote error text exactly, answer in the language \
+             of the text, and do not run or ask to run anything."
+        }
         Task::Summarize => {
             "Summarize the run or gate result between the markers in at most \
              six lines: what ran, what passed or failed, the likely cause of a \

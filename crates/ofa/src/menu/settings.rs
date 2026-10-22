@@ -324,6 +324,7 @@ impl HerdrWindow {
                 | Command::FindPrevious
                 | Command::CopyMode
                 | Command::AnnotateSelection
+                | Command::ExplainTerminal
                 | Command::EditScrollback
                 | Command::ClosePane
                 | Command::CloseTab

@@ -41,7 +41,7 @@ fn a_missing_or_unknown_task_is_refused() {
         })
     ));
     assert!(matches!(
-        parse(&["assist", "explain"]),
+        parse(&["assist", "translate"]),
         Err(CliError::UnknownCommand {
             family: "assist",
             ..

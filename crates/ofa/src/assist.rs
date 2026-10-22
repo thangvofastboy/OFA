@@ -46,15 +46,19 @@ pub enum Task {
     Condense,
     /// Pick the best of the listed candidates.
     Decide,
+    /// Say what terminal output shows, the likely cause of an error, and the
+    /// next command to try.
+    Explain,
     /// Say what a run or gate result means, and what to do next.
     Summarize,
 }
 
 impl Task {
-    pub const ALL: [Self; 4] = [
+    pub const ALL: [Self; 5] = [
         Self::Classify,
         Self::Condense,
         Self::Decide,
+        Self::Explain,
         Self::Summarize,
     ];
 
@@ -64,6 +68,7 @@ impl Task {
             Self::Classify => "classify",
             Self::Condense => "condense",
             Self::Decide => "decide",
+            Self::Explain => "explain",
             Self::Summarize => "summarize",
         }
     }

@@ -37,6 +37,9 @@ pub enum Command {
     FindPrevious,
     CopyMode,
     AnnotateSelection,
+    /// Asks the company's helper to explain the selected terminal text, or the
+    /// screen when nothing is selected.
+    ExplainTerminal,
     EditScrollback,
     ClosePane,
     CloseTab,
@@ -400,6 +403,11 @@ pub const COMMANDS: &[CommandInfo] = &[
         command: Command::AnnotateSelection,
         name: "annotate_selection",
         label: trk("Annotate Selection for the Agent"),
+    },
+    CommandInfo {
+        command: Command::ExplainTerminal,
+        name: "explain_terminal",
+        label: trk("Explain Terminal Output"),
     },
     CommandInfo {
         command: Command::EditScrollback,
@@ -813,6 +821,7 @@ pub fn request(command: Command, snapshot: &ClientShellSnapshot) -> Option<(Meth
         | Command::FindPrevious
         | Command::CopyMode
         | Command::AnnotateSelection
+        | Command::ExplainTerminal
         | Command::ToggleSidebar
         | Command::ToggleStatusBar
         | Command::ToggleZenMode

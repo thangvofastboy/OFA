@@ -499,3 +499,8 @@ Claude Code is not installed or not signed in	Claude Code chưa được cài ho
 Summarize run	Tóm tắt run
 Summarizing…	Đang tóm tắt…
 companies	công ty
+Explain Terminal Output	Giải thích output terminal
+There is no terminal text to explain	Không có nội dung terminal để giải thích
+The text on screen goes to the Claude Code session on this machine, with escapes removed and secrets masked. You are asked once until this window closes.	Nội dung trên màn hình được gửi tới phiên Claude Code trên máy này, đã bỏ escape và che bí mật. Bạn được hỏi một lần cho đến khi cửa sổ này đóng.
+Asking the helper…	Đang hỏi trợ lý…
+Explain terminal output	Giải thích output terminal
