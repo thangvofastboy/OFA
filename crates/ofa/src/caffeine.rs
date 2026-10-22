@@ -13,6 +13,9 @@
 //! Linux makes blocking D-Bus calls that must stay off the UI thread.
 
 use crate::{Error, Result};
+
+mod error;
+pub(crate) use error::Error as CaffeineError;
 use gpui::{App, Global, WindowId};
 use std::{
     collections::HashSet,
@@ -187,7 +190,7 @@ fn toggle_until_agents_finish_with<G>(
     match caffeine.cup {
         Cup::Pending => {}
         Cup::On(Mode::UntilAgentsFinish) => release(cx, report),
-        _ if idle => cx.defer(move |cx| report(Error::CaffeineNoWorkingAgents, cx)),
+        _ if idle => cx.defer(move |cx| report(CaffeineError::NoWorkingAgents.into(), cx)),
         Cup::On(Mode::Indefinite) => {
             caffeine.cup = Cup::On(Mode::UntilAgentsFinish);
             cx.refresh_windows();
@@ -243,7 +246,7 @@ fn send(
                 reply,
             })
             .map(|()| worker)
-            .map_err(|_| Error::CaffeineWorkerStopped)
+            .map_err(|_| Error::from(CaffeineError::WorkerStopped))
     });
     let caffeine = cx.default_global::<Caffeine>();
     match sent {
@@ -261,8 +264,8 @@ fn send(
     cx.spawn(async move |cx| {
         // A dropped reply means the worker died, e.g. a panicking release.
         let result = match wait.await {
-            Ok(result) => result.map_err(Error::Caffeine),
-            Err(_) => Err(Error::CaffeineWorkerStopped),
+            Ok(result) => result.map_err(|error| Error::from(CaffeineError::Hold(error))),
+            Err(_) => Err(CaffeineError::WorkerStopped.into()),
         };
         cx.update(|cx| finish(cx, change, result, report));
     })
@@ -286,7 +289,7 @@ fn finish(
     {
         caffeine.changes = caffeine.changes.wrapping_add(1);
     }
-    if matches!(result, Err(Error::CaffeineWorkerStopped)) {
+    if matches!(result, Err(Error::Caffeine(CaffeineError::WorkerStopped))) {
         caffeine.worker = None;
     }
     cx.refresh_windows();
@@ -304,7 +307,7 @@ fn spawn<G>(
     std::thread::Builder::new()
         .name("herdr-keepawake".into())
         .spawn(move || run(&requests, start))
-        .map_err(Error::CaffeineThread)?;
+        .map_err(|error| Error::from(CaffeineError::Thread(error)))?;
     Ok(worker)
 }
 

@@ -38,14 +38,8 @@ pub enum Error {
         #[source]
         source: io::Error,
     },
-    #[error("Could not keep the display awake: {0}")]
-    Caffeine(#[source] keepawake::Error),
-    #[error("No agent is working, so there is nothing to stay awake for")]
-    CaffeineNoWorkingAgents,
-    #[error("Could not start the keep-awake thread")]
-    CaffeineThread(#[source] io::Error),
-    #[error("The keep-awake thread stopped; the display may sleep")]
-    CaffeineWorkerStopped,
+    #[error(transparent)]
+    Caffeine(#[from] crate::caffeine::CaffeineError),
     #[error(transparent)]
     Caret(#[from] crate::caret::Error),
     #[error("That checkpoint was taken on another branch. Check that branch out to restore it.")]
@@ -272,6 +266,8 @@ pub enum Error {
     EmptyTheme,
     #[error("Workspace label must not be empty.")]
     EmptyWorkspaceLabel,
+    #[error(transparent)]
+    Extensions(#[from] crate::extensions::Error),
     #[error("Dropped paths must not contain control characters.")]
     FileDropControl,
     #[error("Dropped paths must not be empty.")]

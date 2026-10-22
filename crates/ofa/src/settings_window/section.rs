@@ -15,6 +15,7 @@ pub(super) enum Section {
     Notifications,
     Integrations,
     Plugins,
+    Extensions,
     Companies,
     Linear,
     Remote,
@@ -64,6 +65,7 @@ impl Section {
         Self::Notifications,
         Self::Integrations,
         Self::Plugins,
+        Self::Extensions,
         Self::Companies,
         Self::Linear,
         Self::Remote,
@@ -85,6 +87,7 @@ impl Section {
             Self::Notifications => trk("Notifications"),
             Self::Integrations => trk("Integrations"),
             Self::Plugins => trk("Plugins"),
+            Self::Extensions => trk("Extensions"),
             Self::Companies => trk("Companies"),
             Self::Linear => trk("Linear"),
             Self::Remote => trk("Remote control"),
@@ -106,6 +109,9 @@ impl Section {
             )),
             Self::Integrations => Some(tr("Agents Herdr can launch and track.")),
             Self::Plugins => Some(tr("Show what your plugins report in the sidebar.")),
+            Self::Extensions => Some(tr(
+                "Herdr and Claude Code plugins, MCP servers, skills, and agents: turn them on or off, install, or remove.",
+            )),
             Self::Companies => Some(tr(
                 "Organize agents into companies with roles, budgets, and permission levels.",
             )),
@@ -133,6 +139,7 @@ impl Section {
             Self::General | Self::Tabs | Self::Code | Self::Notifications => Group::Behaviour,
             Self::Integrations
             | Self::Plugins
+            | Self::Extensions
             | Self::Companies
             | Self::Linear
             | Self::Remote
@@ -155,6 +162,7 @@ impl Section {
             Self::Notifications => "icons/bell.svg",
             Self::Integrations => "icons/agent-generic.svg",
             Self::Plugins => "icons/plug.svg",
+            Self::Extensions => "icons/plug.svg",
             Self::Companies => "icons/user.svg",
             Self::Linear => "icons/lock.svg",
             Self::Remote => "icons/globe.svg",

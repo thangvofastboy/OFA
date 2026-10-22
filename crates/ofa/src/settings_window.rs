@@ -178,6 +178,7 @@ struct SettingsWindow {
     code: controls::code::CodeSettings,
     /// The Companies page, made when it is first shown.
     companies: Option<Entity<pages::CompaniesPage>>,
+    extensions: Option<Entity<pages::ExtensionsPage>>,
     /// The open override dropdown, if any; its list renders inside its button.
     dropdown: Option<ui::Dropdown>,
     /// The number field being typed into, if any.
@@ -323,6 +324,7 @@ impl SettingsWindow {
             plugins: controls::plugins::Plugins::new(cx),
             code: Default::default(),
             companies: None,
+            extensions: None,
             dropdown: None,
             number_edit: None,
             number_preview: None,
@@ -725,6 +727,7 @@ impl Render for SettingsWindow {
                 Section::Theme => self.render_theme(window, cx),
                 Section::Integrations => self.render_integration_controls(cx),
                 Section::Plugins => self.render_plugin_controls(cx),
+                Section::Extensions => self.render_extensions(cx),
                 Section::Companies => self.render_companies(cx),
                 Section::Linear => self.render_linear(cx),
                 Section::Remote => self.render_remote(cx),

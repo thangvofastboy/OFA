@@ -72,6 +72,7 @@ mod doc_outline;
 mod editor;
 mod endpoint;
 mod error;
+mod extensions;
 mod fan_out;
 mod find;
 mod fold;

@@ -602,6 +602,8 @@ Option as Alt	Option làm Alt
 Which Option key sends Alt to the pane; the other types accents. Auto uses the left one on U.S. and ABC layouts.	Phím Option nào gửi Alt tới pane; phím còn lại gõ dấu. Tự động dùng phím trái trên bố cục U.S. và ABC.
 Double Shift opens the palette	Nhấn Shift hai lần mở bảng lệnh
 Two short Shift taps open the command palette.	Hai lần nhấn Shift ngắn mở bảng lệnh.
+Hide the menu bar	Ẩn thanh menu
+Hides File, Edit and View on Linux; Zen mode hides the top of the window either way.	Ẩn File, Edit và View trên Linux; chế độ Zen luôn ẩn phần trên cùng của cửa sổ.
 Keep selection after copy	Giữ vùng chọn sau khi sao chép
 The copied text stays highlighted until the next click or keystroke.	Đoạn đã sao chép vẫn được tô sáng tới lần bấm chuột hoặc phím kế tiếp.
 Full screen in zen mode	Toàn màn hình ở chế độ zen
@@ -674,3 +676,15 @@ Use key = keystroke or text:…, with a key no command already has.	Dùng phím 
 Use letters, digits, dots, dashes, and underscores.	Dùng chữ, số, dấu chấm, gạch ngang và gạch dưới.
 Worktree scripts you allowed to run. Forgetting one asks again before it next runs.	Script worktree bạn đã cho chạy. Quên một mục thì lần chạy sau sẽ hỏi lại.
 Zen width share	Tỷ lệ độ rộng zen
+Extensions	Tiện ích mở rộng
+Turn Herdr and Claude plugins, MCP servers, skills, and agents on or off, or install and remove them.	Bật, tắt, cài hoặc gỡ plugin Herdr và Claude, MCP server, skill và agent.
+Herdr and Claude Code plugins, MCP servers, skills, and agents: turn them on or off, install, or remove.	Plugin Herdr và Claude Code, MCP server, skill và agent: bật, tắt, cài hoặc gỡ.
+owner/repo for Herdr, name@marketplace for Claude	owner/repo cho Herdr, name@marketplace cho Claude
+Reading your extensions…	Đang đọc tiện ích mở rộng…
+Install…	Cài đặt…
+Confirm install	Xác nhận cài
+Uninstall	Gỡ cài đặt
+Confirm uninstall	Xác nhận gỡ
+Needs sign-in	Cần đăng nhập
+Confirm remove	Xác nhận xóa
+Search extensions…	Tìm tiện ích mở rộng…

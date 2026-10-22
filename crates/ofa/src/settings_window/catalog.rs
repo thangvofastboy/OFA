@@ -596,6 +596,14 @@ pub(super) const CATALOG: &[Entry] = &[
         trk("Show a value a plugin reports as its own sidebar row."),
     ),
     entry(
+        Section::Extensions,
+        "extensions-tabs",
+        trk("Extensions"),
+        trk(
+            "Turn Herdr and Claude plugins, MCP servers, skills, and agents on or off, or install and remove them.",
+        ),
+    ),
+    entry(
         Section::Companies,
         "companies-list",
         trk("Companies"),

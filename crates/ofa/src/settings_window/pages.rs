@@ -2,6 +2,7 @@
 //! shared row and control builders in `ui`.
 pub(in crate::settings_window) mod companies;
 mod configuration;
+pub(in crate::settings_window) mod extensions;
 mod fonts;
 mod general;
 mod linear;
@@ -20,6 +21,7 @@ mod window;
 use super::{SettingsWindow, inputs::DropdownField, ui};
 use crate::i18n::{tr, trk};
 pub(super) use companies::CompaniesPage;
+pub(super) use extensions::ExtensionsPage;
 pub(super) use fonts::size_control;
 use gpui::{prelude::*, *};
 pub(super) use sidebar::Spacing;
