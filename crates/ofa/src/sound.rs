@@ -5,6 +5,7 @@ mod config;
 mod playback;
 #[cfg(test)]
 mod tests;
+pub(crate) mod voice_debrief;
 
 use crate::state::LiveState;
 use config::Settings;

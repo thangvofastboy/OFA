@@ -261,6 +261,13 @@ Nút chuyển nhanh dạng 3 biểu tượng nằm ngay cạnh thanh tìm kiếm
 - **Cấu hình dung lượng lưu trữ (`max_items`)**: Tùy chỉnh số lượng đoạn văn bản tối đa muốn lưu (mặc định 50 đoạn). Khi đầy bộ nhớ, hệ thống tự động loại bỏ các đoạn cũ nhất chưa bookmark (`auto_prune`).
 - **Dọn dẹp thông minh 1 chạm (`clear_unbookmarked`)**: Xóa sạch toàn bộ các đoạn văn bản rác phát sinh tạm thời, bảo tồn nguyên vẹn 100% các đoạn đã bookmark.
 
+### 6.8. Bộ 5 Siêu Tính Năng Đột Phá (Next-Gen Superpowers)
+- **Visual Git Graph & Interactive Rebase Canvas**: Cây Git đồ họa 120 FPS vẽ DAG commit. Hỗ trợ kéo thả rebase, squash, reword commit trực quan và sinh script `git-rebase-todo` chuẩn xác.
+- **Live Agent Ghost Cursor & Pair Programming**: Hiển thị con trỏ ảo thời gian thực của Agent kèm bong bóng suy nghĩ (`thought_bubble`), chủ động cảnh báo xung đột khi hai agent chỉnh sửa gần nhau.
+- **Instant Devcontainer & Docker Sandbox**: Tự động spawn container cô lập (cgroups RAM/CPU, bind mount workspace) chạy ngầm cho từng worktree, bảo vệ máy host.
+- **Semantic Context Compressor & Token Saver**: Bộ nén ngữ cảnh thông minh, tự động lọc sạch spinner/progress bar và trích xuất nguyên nhân lỗi cốt lõi, tiết kiệm tới 70-80% token LLM.
+- **Agent Voice Debrief & Audio Walkthrough**: Tự động sinh kịch bản SSML tóm tắt kết quả công việc và bài test qua giọng nói, giúp lập trình viên nghe debrief rảnh tay.
+
 ---
 
 ## 7. ⚡ Bảng Tra Cứu Toàn Bộ Phím Tắt & Lệnh OFA CLI

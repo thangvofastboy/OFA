@@ -478,4 +478,5 @@ mod chimes;
 #[cfg(unix)]
 mod play;
 mod repeats;
+mod voice_debrief;
 mod volume;

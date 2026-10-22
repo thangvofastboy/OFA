@@ -6,6 +6,7 @@ mod actions;
 mod beads;
 mod diff_viewer;
 mod full_listing;
+mod ghost_cursor;
 mod github;
 mod gitlab;
 mod headless_tuning;

@@ -13,6 +13,7 @@ mod actions;
 mod beads;
 pub(crate) mod diff_viewer;
 mod error;
+pub(crate) mod ghost_cursor;
 mod github;
 mod gitlab;
 mod headless;

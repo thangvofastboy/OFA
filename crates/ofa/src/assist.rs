@@ -14,6 +14,7 @@
 //! - `prompt`: what each [`Task`] asks.
 //! - `run`: the bounded child process.
 
+pub(crate) mod context_compressor;
 pub(crate) mod diagnose;
 pub(crate) mod ghost_suggest;
 pub(crate) mod ollama;
