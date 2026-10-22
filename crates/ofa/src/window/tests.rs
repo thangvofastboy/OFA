@@ -214,9 +214,9 @@ fn host_theme_reaches_each_connection_and_follows_theme_changes(cx: &mut gpui::T
     assert_eq!(
         theme.foreground,
         ClientHostColor {
-            r: 0xd8,
-            g: 0xde,
-            b: 0xe9
+            r: 0xe8,
+            g: 0xee,
+            b: 0xf5
         }
     );
     assert_eq!(

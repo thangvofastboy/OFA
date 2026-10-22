@@ -299,13 +299,13 @@ impl Default for Theme {
             };
         }
         Self {
-            background: 0x101419,
-            foreground: 0xd8dee9,
-            cursor: 0xd8dee9,
+            background: 0x141c29,
+            foreground: 0xe8eef5,
+            cursor: 0xe8eef5,
             bold: None,
-            surface: 0x1c1c22,
-            active: 0x2b2933,
-            muted: 0x827e91,
+            surface: 0x1a2332,
+            active: 0x26344a,
+            muted: 0x8393ab,
             sidebar: None,
             palette,
             contrast: Contrast::Standard,
