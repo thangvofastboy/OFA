@@ -21,13 +21,32 @@ pub(crate) struct Addresses {
     pub(crate) tailscale: Option<IpAddr>,
 }
 
-fn is_tailscale(ip: IpAddr) -> bool {
+/// Tailscale's IPv6 prefix. Unlike its IPv4 range, which carrier-grade NAT
+/// also uses, it is specific to Tailscale.
+fn is_tailscale_v6(ip: Ipv6Addr) -> bool {
+    ip.segments()[..3] == [0xfd7a, 0x115c, 0xa1e0]
+}
+
+/// The CGNAT range Tailscale hands out IPv4 addresses from. Other networks use
+/// it too, so it only counts on an interface that is Tailscale's.
+fn is_cgnat_v4(ip: Ipv4Addr) -> bool {
+    let [a, b, ..] = ip.octets();
+    a == 100 && (64..128).contains(&b)
+}
+
+/// Whether an interface belongs to Tailscale: named by it on Linux and
+/// Windows, or carrying its IPv6 address, which works on macOS too.
+fn is_tailscale_interface(name: &str, ips: &[IpAddr]) -> bool {
+    name.to_ascii_lowercase().starts_with("tailscale")
+        || ips
+            .iter()
+            .any(|ip| matches!(ip, IpAddr::V6(ip) if is_tailscale_v6(*ip)))
+}
+
+fn is_tailscale(ip: IpAddr, on_tailscale_interface: bool) -> bool {
     match ip {
-        IpAddr::V4(ip) => {
-            let [a, b, ..] = ip.octets();
-            a == 100 && (64..128).contains(&b)
-        }
-        IpAddr::V6(ip) => ip.segments()[..3] == [0xfd7a, 0x115c, 0xa1e0],
+        IpAddr::V4(ip) => on_tailscale_interface && is_cgnat_v4(ip),
+        IpAddr::V6(ip) => is_tailscale_v6(ip),
     }
 }
 
@@ -36,19 +55,34 @@ fn is_lan(ip: IpAddr) -> bool {
     matches!(ip, IpAddr::V4(ip) if ip.is_private() && !ip.is_loopback() && !ip.is_link_local())
 }
 
+/// A bind address carries no interface, so a CGNAT address is taken as
+/// Tailscale's here. Only the detected addresses are checked against interfaces.
+fn is_tailscale_bind(bind: IpAddr) -> bool {
+    is_tailscale(bind, true)
+}
+
 impl Addresses {
     /// Reads the machine's interfaces. A failure to read them finds none.
     pub(crate) fn detect() -> Self {
         let found = if_addrs::get_if_addrs().unwrap_or_default();
-        Self::from_interfaces(found.iter().map(if_addrs::Interface::ip))
+        Self::from_interfaces(found.iter().map(|i| (i.name.as_str(), i.ip())))
     }
 
-    /// The first LAN address and the first Tailscale address among `ips`;
-    /// Tailscale's IPv4 address wins over its IPv6 one.
-    pub(crate) fn from_interfaces(ips: impl IntoIterator<Item = IpAddr>) -> Self {
+    /// The first LAN address and the first Tailscale address among the
+    /// `(interface name, address)` pairs; Tailscale's IPv4 address wins over
+    /// its IPv6 one.
+    pub(crate) fn from_interfaces<'a>(
+        interfaces: impl IntoIterator<Item = (&'a str, IpAddr)>,
+    ) -> Self {
+        let interfaces: Vec<(&str, IpAddr)> = interfaces.into_iter().collect();
         let mut found = Self::default();
-        for ip in ips {
-            if is_tailscale(ip) {
+        for &(name, ip) in &interfaces {
+            let ips: Vec<IpAddr> = interfaces
+                .iter()
+                .filter(|(other, _)| *other == name)
+                .map(|(_, ip)| *ip)
+                .collect();
+            if is_tailscale(ip, is_tailscale_interface(name, &ips)) {
                 // An IPv4 address is easier to type on a phone than an IPv6 one.
                 if found
                     .tailscale
@@ -78,7 +112,7 @@ impl Addresses {
 pub(crate) fn reach_of(bind: IpAddr) -> Option<Reach> {
     if bind == IpAddr::V4(Ipv4Addr::LOCALHOST) || bind == IpAddr::V6(Ipv6Addr::LOCALHOST) {
         Some(Reach::ThisMachine)
-    } else if is_tailscale(bind) {
+    } else if is_tailscale_bind(bind) {
         Some(Reach::Tailscale)
     } else if is_lan(bind) {
         Some(Reach::LocalNetwork)
