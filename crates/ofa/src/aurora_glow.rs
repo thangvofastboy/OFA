@@ -1,11 +1,14 @@
-#![allow(dead_code)]
-
 //! Aurora Ambient Border Glow and fluid GPU shader animation controller.
 //!
 //! Generates real-time ambient lighting gradients, soft breathing pulses for AI agents,
 //! emerald success ripples, and red alert flashes around active terminal panes.
 
+use herdr_client::protocol::AgentStatus;
 use serde::{Deserialize, Serialize};
+use std::{
+    collections::HashMap,
+    time::{Duration, Instant},
+};
 
 #[cfg(test)]
 mod tests;
@@ -43,14 +46,12 @@ impl GlowRgba {
 #[derive(Clone, Debug, Default)]
 pub struct AuroraGlowController {
     pub state: GlowState,
-    pub border_width_px: f32,
 }
 
 impl AuroraGlowController {
     pub fn new() -> Self {
         Self {
             state: GlowState::Idle,
-            border_width_px: 2.0,
         }
     }
 
@@ -83,25 +84,108 @@ impl AuroraGlowController {
             }
         }
     }
+}
 
-    pub fn set_thinking(&mut self) {
-        self.state = GlowState::Thinking {
-            pulse_speed_hz: 0.5,
+/// How long a finished agent's glow takes to fade.
+const SUCCESS_FADE: Duration = Duration::from_millis(2500);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Kind {
+    Working,
+    Blocked,
+    Done,
+}
+
+/// The glow of one pane. Its color depends on the moment it is painted, so
+/// the painter asks for it each frame with [`PaneGlow::color_at`].
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct PaneGlow {
+    pub(crate) pane_id: String,
+    kind: Kind,
+    /// When the pane's status began.
+    since: Instant,
+    /// The tracker's start: pulses keep one phase across panes.
+    origin: Instant,
+}
+
+impl PaneGlow {
+    /// The glow color at `now`, or none once a finished agent's glow has faded.
+    pub(crate) fn color_at(&self, now: Instant) -> Option<GlowRgba> {
+        let seconds = now.saturating_duration_since(self.origin).as_secs_f32();
+        let state = match self.kind {
+            Kind::Working => GlowState::Thinking {
+                pulse_speed_hz: 0.5,
+            },
+            Kind::Blocked => GlowState::Alert { severity: 7 },
+            Kind::Done => {
+                let elapsed = now.saturating_duration_since(self.since);
+                if elapsed >= SUCCESS_FADE {
+                    return None;
+                }
+                GlowState::Success {
+                    elapsed_ms: elapsed.as_millis() as u32,
+                    duration_ms: SUCCESS_FADE.as_millis() as u32,
+                }
+            }
         };
-    }
-
-    pub fn set_success(&mut self) {
-        self.state = GlowState::Success {
-            elapsed_ms: 0,
-            duration_ms: 1500,
+        let controller = AuroraGlowController {
+            state,
+            ..AuroraGlowController::new()
         };
+        Some(controller.current_glow(seconds))
     }
+}
 
-    pub fn set_alert(&mut self, severity: u8) {
-        self.state = GlowState::Alert { severity };
+/// Turns each pane's agent status into a glow. It remembers when a status
+/// began, so a finished agent's glow fades from that moment.
+#[derive(Debug)]
+pub(crate) struct Tracker {
+    origin: Instant,
+    seen: HashMap<String, (AgentStatus, Instant)>,
+}
+
+impl Default for Tracker {
+    fn default() -> Self {
+        Self {
+            origin: Instant::now(),
+            seen: HashMap::new(),
+        }
     }
+}
 
-    pub fn set_idle(&mut self) {
-        self.state = GlowState::Idle;
+impl Tracker {
+    /// The glows for `panes` at `now`. Panes no longer listed are forgotten;
+    /// idle and unknown panes, and finished ones whose glow has faded, have none.
+    pub(crate) fn glows<'a>(
+        &mut self,
+        panes: impl IntoIterator<Item = (&'a str, AgentStatus)>,
+        now: Instant,
+    ) -> Vec<PaneGlow> {
+        let mut current = HashMap::new();
+        let mut glows = Vec::new();
+        for (pane_id, status) in panes {
+            let since = match self.seen.get(pane_id) {
+                Some(&(before, since)) if before == status => since,
+                _ => now,
+            };
+            current.insert(pane_id.to_owned(), (status, since));
+            let kind = match status {
+                AgentStatus::Working => Kind::Working,
+                AgentStatus::Blocked => Kind::Blocked,
+                AgentStatus::Done => Kind::Done,
+                AgentStatus::Idle | AgentStatus::Unknown => continue,
+            };
+            let glow = PaneGlow {
+                pane_id: pane_id.to_owned(),
+                kind,
+                since,
+                origin: self.origin,
+            };
+            if glow.color_at(now).is_some() {
+                glows.push(glow);
+            }
+        }
+        self.seen = current;
+        glows
     }
 }

@@ -129,6 +129,11 @@ mod tests {
                 Preference::SmoothScroll(false),
             ),
             (
+                Section::General,
+                "general-aurora-toggle",
+                Preference::AuroraShow(true),
+            ),
+            (
                 Section::Tabs,
                 "tabs-confirm-workspace-toggle",
                 Preference::ConfirmCloseWorkspace(false),

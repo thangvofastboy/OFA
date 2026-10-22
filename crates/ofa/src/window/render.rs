@@ -191,6 +191,7 @@ impl Render for HerdrWindow {
         let regions = self.terminal_regions(surface.as_ref(), &highlights, slide, &look, cx);
         // Without regions the canvas paints the whole grid, images included.
         let whole = regions.is_empty();
+        let glows = self.aurora_glows(surface.as_deref(), cell_width, cell_height);
         // The IME composition paints inline at the input cursor; a menu's
         // text field shows its own.
         // It anchors to the live surface, as the IME's candidate window does,
@@ -553,6 +554,34 @@ impl Render for HerdrWindow {
                                             cx,
                                         );
                                     }
+                                }
+                                let now = Instant::now();
+                                let mut animating = false;
+                                for (area, glow) in &glows {
+                                    let Some(color) = glow.color_at(now) else {
+                                        continue;
+                                    };
+                                    animating = true;
+                                    let color = Rgba {
+                                        r: color.r,
+                                        g: color.g,
+                                        b: color.b,
+                                        a: color.a,
+                                    };
+                                    // Three nested outlines make a soft, 3px band.
+                                    for inset in [0., 1., 2.].map(px) {
+                                        let ring = Bounds::new(
+                                            bounds.origin + area.origin + point(inset, inset),
+                                            size(
+                                                area.size.width - inset * 2.,
+                                                area.size.height - inset * 2.,
+                                            ),
+                                        );
+                                        window.paint_quad(outline(ring, color, BorderStyle::Solid));
+                                    }
+                                }
+                                if animating {
+                                    window.request_animation_frame();
                                 }
                                 if let Some((marked, live, shift)) = &marked {
                                     let live = live.as_deref();

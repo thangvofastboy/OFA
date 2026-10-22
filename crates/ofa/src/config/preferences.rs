@@ -22,6 +22,8 @@ pub(crate) enum Preference {
     SmoothScroll(bool),
     /// `[right_bar] show`: the quick-access strip on the right edge.
     RightBarShow(bool),
+    /// `[aurora] show`: the glow around panes by agent status.
+    AuroraShow(bool),
     /// `language`: the interface language.
     Language(crate::i18n::Language),
     FocusFollowsMouse(bool),
@@ -186,6 +188,7 @@ impl Config {
                 }
                 Preference::SmoothScroll(value) => (None, "smooth_scroll", Some(value.into())),
                 Preference::RightBarShow(value) => (Some("right_bar"), "show", Some(value.into())),
+                Preference::AuroraShow(value) => (Some("aurora"), "show", Some(value.into())),
                 Preference::Language(language) => (None, "language", Some(language.key().into())),
                 Preference::StatusIcons(value) => (
                     None,
@@ -542,6 +545,7 @@ mod tests {
             Preference::ShowRepositoryIcons(false),
             Preference::ShowDeviceIcons(false),
             Preference::SmoothScroll(false),
+            Preference::AuroraShow(true),
             Preference::NotificationEnabled(Some(true)),
             Preference::NotificationDelay(Some(3600)),
             Preference::NotificationPosition(Some(ToastHerdrPosition::TopLeft)),

@@ -7,6 +7,7 @@ use crate::{
     contrast::Contrast,
     keymap::{Binding, DaemonKeys, Keymap, PaneKeys},
 };
+pub(crate) mod aurora;
 pub(crate) mod backdrop;
 mod bitmap_fonts;
 mod boat;
@@ -38,6 +39,7 @@ mod updates;
 pub(crate) mod watch;
 mod zen;
 
+pub use aurora::Aurora;
 pub use backdrop::Backdrop;
 pub use boat::BoatConfig;
 #[cfg(feature = "boat")]
@@ -114,6 +116,8 @@ pub struct Config {
     /// Snapshot a checkout's files each time one of its agents starts or
     /// finishes a turn, so they can be rolled back.
     pub agent_checkpoints: bool,
+    /// The glow around panes by agent status.
+    pub aurora: Aurora,
     /// What shows behind the main window's terminals and chrome.
     pub backdrop: Backdrop,
     pub bell: BellConfig,
@@ -409,6 +413,7 @@ impl Default for Config {
         Self {
             // keep-sorted start
             agent_checkpoints: true,
+            aurora: Aurora::default(),
             backdrop: Backdrop::default(),
             bell: BellConfig::default(),
             boat: BoatConfig::default(),
@@ -482,6 +487,7 @@ impl Default for Config {
 struct Settings {
     // keep-sorted start
     agent_checkpoints: Option<bool>,
+    aurora: Aurora,
     backdrop: Backdrop,
     bell: BellConfig,
     boat: BoatConfig,
@@ -921,6 +927,7 @@ impl Config {
         crate::icons::set_colorful(config.colorful_icons);
         config.status_bar = settings.status_bar;
         config.right_bar = settings.right_bar;
+        config.aurora = settings.aurora;
         config.status_icons = settings.status_icons;
         config.zen = settings.zen.try_into()?;
         settings.backdrop.validate()?;
