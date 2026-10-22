@@ -21,6 +21,7 @@ pub(crate) mod linear;
 mod location;
 mod model;
 mod naming;
+pub(crate) mod peer_review;
 pub(crate) mod pipeline;
 mod prompt;
 mod repo;
@@ -29,6 +30,7 @@ mod service;
 mod store;
 mod tab;
 mod view;
+pub(crate) mod war_room;
 mod window;
 
 pub(crate) use actions::{Action, DispatchRequest, valid_model};

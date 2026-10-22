@@ -110,6 +110,23 @@ Nút chuyển nhanh dạng 3 biểu tượng nằm ngay cạnh thanh tìm kiếm
   ```
 - Tiết kiệm thao tác chuyển đổi qua lại giữa trình duyệt Chrome và Terminal.
 
+### 3.7. Bắt Lỗi Compiler Tự Động & 1-Click "Fix with AI" (Error Auto-Diagnosis)
+- Khi terminal chạy lệnh thất bại (Rust compiler `error[E....]`, Node.js stack trace, Python exception, Git merge conflict):
+  - OFA tự động phân tích output và phát hiện mã lỗi, hiển thị chip thông minh gợi ý:  
+    `🔴 Phát hiện lỗi compiler ➔ [Sửa ngay với AI]`
+  - Nhấp chuột để tự động soạn prompt ngữ cảnh đầy đủ, kích hoạt Agent phân tích và đề xuất bản vá code trên Diff Viewer.
+
+### 3.8. Dịch Ngôn Ngữ Tự Nhiên Ra Lệnh Shell (`??` và `how to:`)
+- Gõ trực tiếp `?? <câu hỏi>` hoặc `how to: <câu hỏi>` vào dòng lệnh:
+  - `?? revert commit vừa push giữ nguyên file` ➔ tự động dịch thành `git reset --soft HEAD~1`.
+  - `?? list open ports` ➔ tự động dịch thành `lsof -i -P -n | grep LISTEN`.
+- Giúp bạn thao tác dòng lệnh tự tin mà không cần nhớ hết các cờ tham số phức tạp.
+
+### 3.9. Lá Chắn Hoàn Tác An Toàn (Micro-Checkpoints & Safe Undo)
+- Khi bạn nhập các lệnh có tính hủy diệt (`rm -rf`, `git reset --hard`, `drop table`, `git clean -fd`):
+  - OFA tự động lưu một Micro-Checkpoint trong bộ nhớ đệm trước khi lệnh chạy, kèm khuyến cáo an toàn.
+  - Hỗ trợ phục hồi nhanh nếu thao tác ngoài ý muốn.
+
 ---
 
 ## 4. 🤖 Trợ Lý AI, Bàn Điều Phối & Đội Ngũ Agent (Orchestrator)
@@ -163,6 +180,25 @@ Nút chuyển nhanh dạng 3 biểu tượng nằm ngay cạnh thanh tìm kiếm
 - Nhấn giữ tổ hợp phím `Ctrl + Shift + V` (hoặc nhấn nút Microphone trên PWA di động) để đọc câu lệnh bằng tiếng Việt hoặc tiếng Anh.
 - Giọng nói được chuyển đổi tức thì thành văn bản và truyền thẳng vào prompt của Agent.
 
+### 4.8. Phòng Điều Hành Tác Chiến Nhiều Agent (Live War Room Monitor)
+- Theo dõi tập trung toàn bộ các Agent đang chạy song song trên các git worktree độc lập.
+- Thống kê thời gian thực: Mức tiêu thụ CPU/RAM, nhánh git đang làm việc, trạng thái (`Planning`, `Coding`, `Testing`, `WaitingReview`, `Idle`) và 5 dòng log gần nhất.
+- Hỗ trợ giám sát sức khỏe toàn bộ "công ty" Agent cùng lúc trên một màn hình tổng thể.
+
+### 4.9. Chế Độ Phản Biện Chéo Giữa Các Agent (Agent Peer Review Loop)
+- Thiết lập quy trình tự động: Agent Coder viết code ➔ tự động chuyển giao sang Agent QA/Security để rà soát.
+- Agent Reviewer đưa ra nhận xét: Nếu có thiếu sót, hệ thống tự động yêu cầu Agent Coder sửa lại với số lượt lặp giới hạn (max iterations) trước khi báo cho bạn duyệt lần cuối.
+
+### 4.10. Tích Hợp AI Cục Bộ (Local LLM qua Ollama) & Chế Độ Offline
+- Hỗ trợ kết nối trực tiếp với daemon Ollama cục bộ (`http://127.0.0.1:11434`):
+  - Chạy các model mạnh mẽ như `qwen2.5-coder`, `deepseek-coder`, `llama3.3`.
+  - Hoạt động 100% offline không cần internet, 0 USD token, bảo mật toàn bộ mã nguồn nội bộ doanh nghiệp.
+
+### 4.11. Lá Chắn Chống Rò Rỉ Bí Mật (Secret & API Key Leaks Shield)
+- Tự động rà soát buffer terminal và git commits theo thời gian thực:
+  - Phát hiện các mẫu token nhạy cảm: AWS Access Keys (`AKIA...`), GitHub PAT (`ghp_...`), OpenAI Key (`sk-...`), Slack token, SSH Private Key.
+  - Tự động thay thế bằng chuỗi `[REDACTED_SECRET]` và gắn nhãn cảnh báo đỏ để tránh vô tình lộ thông tin bảo mật lên màn hình stream hoặc git repo.
+
 ---
 
 ## 5. 📱 Điều Khiển Từ Xa Di Động (Remote PWA) & Dịch Chuyển (Teleport)
@@ -204,6 +240,20 @@ Nút chuyển nhanh dạng 3 biểu tượng nằm ngay cạnh thanh tìm kiếm
   ofa sync open
   ```
 - Có cơ chế kiểm tra tính toàn vẹn và tự động tạo tệp sao lưu `.bak` trước khi áp dụng cấu hình mới.
+
+### 6.4. Bảng Quản Lý Port & Health Check Lập Trình Viên
+- Tự động nhận diện các cổng mạng đang mở (`3000`, `5173`, `8080`, `5432`):
+  - Phân loại rõ ràng: Frontend Web, Backend API, Database, Telemetry.
+  - Cung cấp thao tác nhanh: Mở trên Browser tab tích hợp, hoặc tạo lệnh curl kiểm tra tình trạng dịch vụ.
+
+### 6.5. Sổ Tay Ghi Chú Nổi (Scratchpad Snippets)
+- Ngăn kéo lưu trữ nhanh các đoạn script, query SQL, curl command thường dùng:
+  - Gắn thẻ tag (`#curl`, `#sql`, `#docker`) để tìm kiếm nhanh.
+  - Chèn trực tiếp nội dung snippet vào con trỏ terminal chỉ với 1 cú click.
+
+### 6.6. Hiệu Ứng Âm Thanh Cơ Học & Ambient Chimes
+- Âm thanh phản hồi khi gõ phím cơ học tùy chọn (Mechanical clicky/thocky) tăng cảm hứng lập trình.
+- Chuông âm thanh báo hiệu khi build hoàn tất, bài test thành công, hoặc khi Agent cần bạn chú ý.
 
 ---
 

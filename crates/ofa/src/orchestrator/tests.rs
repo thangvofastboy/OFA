@@ -19,6 +19,7 @@ mod linear_edit;
 mod linear_write;
 mod location;
 mod naming;
+mod peer_review;
 mod pipeline;
 mod prompt;
 mod prompt_attempts;
@@ -33,6 +34,7 @@ mod seen;
 #[cfg(unix)]
 mod service;
 mod store;
+mod war_room;
 
 fn at(value: &str) -> DateTime<Utc> {
     DateTime::parse_from_rfc3339(value)

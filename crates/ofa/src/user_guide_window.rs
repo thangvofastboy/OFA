@@ -267,6 +267,14 @@ impl UserGuideWindow {
                 theme,
             ))
             .child(card(
+                "🔒 Local LLM (Ollama) & Lá Chắn Bảo Mật (Secret Shield)",
+                vec![
+                    "Hỗ trợ kết nối trực tiếp Ollama (qwen2.5-coder, llama3.3) chạy offline 100%, bảo mật tuyệt đối.",
+                    "Lá chắn Secret Shield tự động che mờ [REDACTED_SECRET] khi phát hiện AWS, GitHub, OpenAI, Private Key.",
+                ],
+                theme,
+            ))
+            .child(card(
                 "🚀 Bắt Đầu Nhanh",
                 vec![
                     "Mở tab mới: Ctrl + Shift + T (hoặc Cmd + T)",
@@ -328,19 +336,22 @@ impl UserGuideWindow {
             .gap(px(16.))
             .child(heading("💻 Terminal & Không Gian Làm Việc", theme))
             .child(card(
-                "💡 Gợi Ý Lệnh AI Mờ Thông Minh (Ghost-Text)",
+                "💡 Gợi Ý Lệnh AI Mờ Thông Minh (Ghost-Text) & Truy Vấn (??)",
                 vec![
                     "Tự động phát hiện loại dự án trong thư mục hiện hành (Git, Rust, Node, OFA).",
                     "Gợi ý lệnh tiếp theo mờ ngay trước con trỏ (git status, cargo test, pnpm dev,...).",
                     "Nhấn phím Tab hoặc Mũi tên phải (Right Arrow) để tự động chấp nhận toàn bộ lệnh.",
+                    "Gõ '?? <câu hỏi>' hoặc 'how to: <câu hỏi>' để tự động dịch ngôn ngữ tự nhiên ra câu lệnh shell.",
                 ],
                 theme,
             ))
             .child(card(
-                "⏱️ Tua Lại Lịch Sử Terminal (Session Replay & Scrubber)",
+                "⏱️ Tua Lại Lịch Sử Terminal & Bắt Lỗi Tự Động (Auto-Diagnosis)",
                 vec![
                     "Bộ đệm vòng lưu trữ toàn bộ các khung hình terminal trong quá khứ.",
                     "Kéo thanh trượt dòng thời gian để xem lại log biên dịch, lỗi trước đó mà không ảnh hưởng tiến trình đang chạy.",
+                    "Tự động bắt lỗi Rust compiler (E0308,...), Node.js, Python, Git conflict và tạo prompt sửa lỗi 1 chạm.",
+                    "Micro-Checkpoints: Tự động lưu điểm phục hồi trước khi chạy lệnh nguy hiểm (rm -rf, git reset --hard).",
                 ],
                 theme,
             ))
@@ -379,19 +390,19 @@ impl UserGuideWindow {
                 theme,
             ))
             .child(card(
-                "⛓️ Chuỗi Quy Trình Tự Động (Agent Pipelines)",
+                "⛓️ Chuỗi Quy Trình Tự Động & Phản Biện Chéo (Peer Review)",
                 vec![
                     "Định nghĩa pipeline liên hoàn: Plan ➔ Code ➔ Review ➔ Test ➔ Notify.",
                     "Tự động chuyển giao kết quả và artifact giữa các bước thực thi.",
-                    "Theo dõi tiến độ trực quan với trạng thái Pending, Running, Completed, Failed.",
+                    "Chế độ Agent Peer Review: Agent QA/Security tự động phản biện chéo code của Agent Coder trước khi merge.",
                 ],
                 theme,
             ))
             .child(card(
-                "📋 Bàn Điều Phối & Bảng Kanban Đồng Bộ Nguồn",
+                "🏢 Phòng Điều Hành Tác Chiến (Live War Room) & Kanban",
                 vec![
-                    "Đồng bộ Issue & PR từ GitHub, GitLab, Beads, Linear và Jira.",
-                    "6 làn Kanban: Backlog, Ready, Building, Attention, Review, Done.",
+                    "War Room Dashboard: Giám sát đa Agent song song trên các worktree kèm chỉ số CPU/RAM và log thời gian thực.",
+                    "Đồng bộ Issue & PR từ GitHub, GitLab, Beads, Linear và Jira với 6 làn Kanban trực quan.",
                 ],
                 theme,
             ))
@@ -483,6 +494,15 @@ impl UserGuideWindow {
                     "Ctrl + Tab                : Chuyển đổi qua lại giữa các tab",
                     "Ctrl + Shift + L          : Mở cửa sổ nhật ký chẩn đoán hệ thống (Logs)",
                     "Escape                    : Đóng popover / cửa sổ tra cứu",
+                ],
+                theme,
+            ))
+            .child(card(
+                "🛠️ Tiện Ích Lập Trình Viên (Ports, Scratchpad, Âm Thanh)",
+                vec![
+                    "Quản lý Listening Ports: Tự động phân loại cổng web (3000, 5173, 8080) và tạo lệnh curl health check.",
+                    "Sổ tay Scratchpad: Lưu trữ snippet lệnh, query SQL tái sử dụng nhanh chóng.",
+                    "Âm thanh cơ học & chuông báo: Âm gõ phím cơ học thocky và chuông báo hoàn thành nhiệm vụ.",
                 ],
                 theme,
             ))

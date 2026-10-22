@@ -7,6 +7,7 @@
 //! their answers on later ticks, so a slow `lsof` or an unreachable host never
 //! blocks rendering or delays another host.
 
+pub(crate) mod dashboard;
 mod render;
 mod scan;
 mod tunnel;

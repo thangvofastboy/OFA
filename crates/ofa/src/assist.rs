@@ -14,10 +14,14 @@
 //! - `prompt`: what each [`Task`] asks.
 //! - `run`: the bounded child process.
 
+pub(crate) mod diagnose;
 pub(crate) mod ghost_suggest;
+pub(crate) mod ollama;
 mod prompt;
 mod run;
 mod sanitize;
+pub(crate) mod secret_shield;
+pub(crate) mod undo_checkpoint;
 
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]

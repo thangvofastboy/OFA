@@ -1,5 +1,6 @@
 //! Local TUI sound settings and endpoint-scoped semantic notification policy.
 //! Policy adapted from Herdr; see SOUND-NOTICE.md.
+pub(crate) mod chimes;
 mod config;
 mod playback;
 #[cfg(test)]
