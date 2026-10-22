@@ -498,8 +498,9 @@ impl UserGuideWindow {
                 theme,
             ))
             .child(card(
-                "🛠️ Tiện Ích Lập Trình Viên (Ports, Scratchpad, Âm Thanh)",
+                "🛠️ Tiện Ích Lập Trình Viên (Clipboard, Ports, Scratchpad, Sound)",
                 vec![
+                    "Quản lý Clipboard & Bookmark: Tự động lưu lịch sử copy, ghim (bookmark) các đoạn quan trọng, cấu hình dung lượng lưu và dọn dẹp các mục không bookmark chỉ với 1 chạm.",
                     "Quản lý Listening Ports: Tự động phân loại cổng web (3000, 5173, 8080) và tạo lệnh curl health check.",
                     "Sổ tay Scratchpad: Lưu trữ snippet lệnh, query SQL tái sử dụng nhanh chóng.",
                     "Âm thanh cơ học & chuông báo: Âm gõ phím cơ học thocky và chuông báo hoàn thành nhiệm vụ.",

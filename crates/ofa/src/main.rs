@@ -25,6 +25,7 @@ mod checkpoint;
 mod claude_status;
 mod claude_swap;
 mod cli;
+pub(crate) mod clipboard;
 mod close_modal;
 // `cloud` is the machinery every provider shares; alone it offers nothing to add.
 #[cfg(all(

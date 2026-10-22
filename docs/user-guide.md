@@ -255,6 +255,12 @@ Nút chuyển nhanh dạng 3 biểu tượng nằm ngay cạnh thanh tìm kiếm
 - Âm thanh phản hồi khi gõ phím cơ học tùy chọn (Mechanical clicky/thocky) tăng cảm hứng lập trình.
 - Chuông âm thanh báo hiệu khi build hoàn tất, bài test thành công, hoặc khi Agent cần bạn chú ý.
 
+### 6.7. Quản Lý Lịch Sử Clipboard & Bookmark Nội Dung
+- **Tự động lưu lịch sử copy**: Mọi văn bản sao chép trong terminal hoặc giao diện đều được tự động lưu vào ngăn nhớ tạm.
+- **Bookmark (Ghim) nội dung quan trọng**: Đánh dấu sao các lệnh quan trọng, SSH key, token cấu hình hoặc query dài để bảo vệ vĩnh viễn khỏi bị xóa đè.
+- **Cấu hình dung lượng lưu trữ (`max_items`)**: Tùy chỉnh số lượng đoạn văn bản tối đa muốn lưu (mặc định 50 đoạn). Khi đầy bộ nhớ, hệ thống tự động loại bỏ các đoạn cũ nhất chưa bookmark (`auto_prune`).
+- **Dọn dẹp thông minh 1 chạm (`clear_unbookmarked`)**: Xóa sạch toàn bộ các đoạn văn bản rác phát sinh tạm thời, bảo tồn nguyên vẹn 100% các đoạn đã bookmark.
+
 ---
 
 ## 7. ⚡ Bảng Tra Cứu Toàn Bộ Phím Tắt & Lệnh OFA CLI
