@@ -179,6 +179,15 @@ section, so an agent reads the table of contents first and then only what it
 needs. Nothing is indexed or stored, no model is called, and paths cannot
 leave the repository.
 
+## Summarizing a run
+
+The Agent tab's timeline has a "Summarize run" button. It sends the run's
+recorded entries (what was dispatched, prompted, gated, reviewed, and how it
+ended) to the company's helper, which answers in at most six lines. The helper
+runs only when the company file sets `[assistant] enabled = true`, the same
+switch as `ofa assist summarize`; otherwise the summary says how to turn it on.
+A summary is shown only under the run it was asked for.
+
 ## Unread items
 
 An issue or pull request is unread when it changed after you last opened it,

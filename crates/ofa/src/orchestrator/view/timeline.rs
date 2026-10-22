@@ -4,6 +4,7 @@
 
 use super::{OrchestratorView, look::age};
 use crate::{
+    assist,
     i18n::{tr, trf},
     ledger::{
         self, CostFilter, CostTotals, Entry, NewEntry, Query, ReviewState, Subject, TimelineKind,
@@ -18,12 +19,23 @@ const SHOWN: usize = 50;
 /// How often an open timeline is read again, for entries other threads add.
 const REFRESH: Duration = Duration::from_secs(3);
 
+/// The helper's summary of a run, while asked for or once answered.
+#[derive(Clone, Debug)]
+pub(super) enum Summary {
+    Busy,
+    Done(String),
+    Failed(String),
+}
+
 #[derive(Default)]
 pub(super) struct Timeline {
+    /// The helper's summary, and the run it is of.
+    pub(super) summary: Option<Summary>,
+    pub(super) summary_run: Option<String>,
     /// The run the open Agent tab shows, set while rendering.
     pub(super) wanted: Option<String>,
     /// The run `entries` are of.
-    loaded: Option<String>,
+    pub(super) loaded: Option<String>,
     entries: Vec<Entry>,
     /// What the run's agents spent, as the cost scanner last recorded it.
     cost: Option<CostTotals>,
@@ -149,7 +161,90 @@ impl OrchestratorView {
         );
     }
 
-    pub(super) fn render_timeline(&self) -> Div {
+    /// The timeline with its summary: the helper's six-line account of the
+    /// loaded run, asked for by the button under the entries.
+    pub(super) fn render_timeline(&self, cx: &mut Context<Self>) -> Div {
+        let mut column = self.timeline_entries();
+        let timeline = &self.timeline;
+        let current = timeline.current_run().is_some();
+        if !current || timeline.entries.is_empty() {
+            return column;
+        }
+        let look = &self.look;
+        let shown = summary_of_current_run(timeline);
+        let busy = matches!(shown, Some(Summary::Busy));
+        let button = look
+            .button(
+                "orchestrator-timeline-summarize",
+                tr("Summarize run"),
+                false,
+            )
+            .debug_selector(|| "orchestrator-timeline-summarize".into());
+        column = column.child(if busy {
+            button.opacity(0.5)
+        } else {
+            button.on_click(cx.listener(|this, _, _, cx| this.summarize_run(cx)))
+        });
+        if let Some(summary) = shown {
+            column = column.child(match summary {
+                Summary::Busy => look.muted(tr("Summarizing\u{2026}")),
+                Summary::Done(text) => div()
+                    .text_size(look.small())
+                    .text_color(rgb(look.theme.subtext()))
+                    .child(text.clone()),
+                Summary::Failed(error) => div()
+                    .text_size(look.small())
+                    .text_color(rgb(look.hue(super::look::RED)))
+                    .child(error.clone()),
+            });
+        }
+        column
+    }
+
+    /// Asks the active company's helper to summarize the loaded run's
+    /// entries. The helper runs only when the company file turned it on, so
+    /// the run's text leaves the machine only as that file allows.
+    pub(super) fn summarize_run(&mut self, cx: &mut Context<Self>) {
+        let Some(run) = self.timeline.current_run().map(str::to_owned) else {
+            return;
+        };
+        let text = self
+            .timeline
+            .entries()
+            .iter()
+            .map(|entry| {
+                format!(
+                    "{}: {}",
+                    label(entry.kind),
+                    entry.summary().unwrap_or_default()
+                )
+            })
+            .collect::<Vec<_>>()
+            .join("\n");
+        let company = crate::company::active(cx);
+        self.timeline.summary = Some(Summary::Busy);
+        self.timeline.summary_run = Some(run.clone());
+        let task = cx
+            .background_executor()
+            .spawn(async move { assist::ask(&company, assist::Task::Summarize, &text) });
+        cx.spawn(async move |this, cx| {
+            let result = task.await;
+            let _ = this.update(cx, |this, cx| {
+                // Only the run still shown may take the answer.
+                if this.timeline.summary_run.as_deref() == Some(run.as_str()) {
+                    this.timeline.summary = Some(match result {
+                        Ok(answer) => Summary::Done(answer.text),
+                        Err(error) => Summary::Failed(error.to_string()),
+                    });
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+        cx.notify();
+    }
+
+    fn timeline_entries(&self) -> Div {
         let look = &self.look;
         let theme = &look.theme;
         let timeline = &self.timeline;
@@ -243,6 +338,15 @@ impl OrchestratorView {
         }
         column
     }
+}
+
+/// The summary, only while it is of the run the timeline shows: an answer
+/// for an earlier run is never shown under this one.
+pub(super) fn summary_of_current_run(timeline: &Timeline) -> Option<&Summary> {
+    let current = timeline.current_run()?;
+    (timeline.summary_run.as_deref() == Some(current))
+        .then_some(timeline.summary.as_ref())
+        .flatten()
 }
 
 fn label(kind: TimelineKind) -> &'static str {

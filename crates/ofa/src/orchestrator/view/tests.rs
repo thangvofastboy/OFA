@@ -19,6 +19,7 @@ mod retry;
 mod rows;
 mod sessions;
 mod skills;
+mod timeline_summary;
 mod unread;
 
 fn at(value: &str) -> DateTime<Utc> {

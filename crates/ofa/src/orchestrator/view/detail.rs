@@ -445,7 +445,7 @@ impl OrchestratorView {
             column = column
                 .children(self.render_review_bar(cx))
                 .children(self.render_gate_bar(cx))
-                .child(self.render_timeline());
+                .child(self.render_timeline(cx));
         }
         column
             .child(
