@@ -207,15 +207,20 @@ pub(crate) fn permitted(ip: IpAddr) -> bool {
     }
 }
 
-/// Whether `ip` is this machine or Tailscale. A terminal may be served only
-/// here: a LAN address carries plain HTTP that anyone on the Wi-Fi can read.
+/// Whether `ip` is this machine or Tailscale's fd7a:115c:a1e0::/48 or
+/// 100.64.0.0/10. A terminal needs no secret key only here: a LAN address
+/// carries plain HTTP that anyone on the Wi-Fi can read. The IPv4 range is
+/// carrier-grade NAT space that Tailscale shares, so an address there on a
+/// network that is not a tailnet is not told apart; set `terminal_secret` then.
 pub(crate) fn tailnet_or_loopback(ip: IpAddr) -> bool {
     match ip {
         IpAddr::V4(ip) => {
             let [a, b, ..] = ip.octets();
             ip.is_loopback() || (a == 100 && (64..128).contains(&b))
         }
-        IpAddr::V6(ip) => ip == Ipv6Addr::LOCALHOST || ip.segments()[0] == 0xfd7a,
+        IpAddr::V6(ip) => {
+            ip == Ipv6Addr::LOCALHOST || ip.segments()[..3] == [0xfd7a, 0x115c, 0xa1e0]
+        }
     }
 }
 

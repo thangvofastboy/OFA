@@ -409,3 +409,26 @@ fn tailscale_serves_a_screen_skips_an_unchanged_one_and_takes_input() {
         }]
     );
 }
+
+#[test]
+fn only_tailscale_ula_and_loopback_skip_the_terminal_secret() {
+    use super::super::config::tailnet_or_loopback;
+    for ok in [
+        "::1",
+        "127.0.0.1",
+        "100.100.1.1",
+        "fd7a:115c:a1e0::1",
+        "fd7a:115c:a1e0:ab12::1",
+    ] {
+        assert!(tailnet_or_loopback(ok.parse().unwrap()), "{ok}");
+    }
+    for bad in [
+        "fd7a::1",
+        "fd7a:115c:a1e1::1",
+        "fd00::1",
+        "192.168.1.25",
+        "100.128.0.1",
+    ] {
+        assert!(!tailnet_or_loopback(bad.parse().unwrap()), "{bad}");
+    }
+}
