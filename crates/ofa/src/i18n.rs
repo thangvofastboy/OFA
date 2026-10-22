@@ -13,8 +13,8 @@
 use serde::Deserialize;
 use std::collections::HashMap;
 use std::fmt::Display;
-use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
+use std::sync::{Mutex, OnceLock};
 
 /// The language the interface is shown in, from the `language` config key.
 #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
@@ -139,11 +139,91 @@ fn unescape(text: &'static str) -> &'static str {
     Box::leak(out.into_boxed_str())
 }
 
+/// Labels that stay lowercase because they are shown after a number or
+/// inside other text: "3 comments", "2 runs", a unit after a figure.
+const KEEP_LOWERCASE: &[&str] = &[
+    // keep-sorted start
+    "bot",
+    "cards",
+    "cols",
+    "comment",
+    "comments",
+    "credits",
+    "day",
+    "fork",
+    "issues",
+    "mo",
+    "none found",
+    "open issues",
+    "open thread",
+    "open threads",
+    "people",
+    "person",
+    "points",
+    "pull requests",
+    "replies",
+    "reply",
+    "reviews",
+    "runs",
+    "skills",
+    "wk",
+    // keep-sorted end
+];
+
+/// Words that begin a fragment completing text another label starts, as in
+/// "in 5 min" or "on main", which are not labels of their own.
+const FRAGMENT_START: &[&str] = &[
+    "a", "about", "an", "and", "as", "at", "by", "every", "for", "from", "in", "into", "of", "on",
+    "or", "over", "per", "the", "to", "with",
+];
+
+/// Whether `english` is a fragment, code, or a figure's unit, which a label's
+/// capital letter would only spoil.
+fn keeps_lowercase(english: &str) -> bool {
+    english.starts_with(|c: char| !c.is_alphabetic())
+        || KEEP_LOWERCASE.contains(&english)
+        || english
+            .split(' ')
+            .next()
+            .is_some_and(|word| FRAGMENT_START.contains(&word))
+        || english.contains(['@', '_', '/', '=', ':'])
+        || ["e.g.", "git ", "commit ", "h j k l", "github_"]
+            .iter()
+            .any(|prefix| english.starts_with(prefix))
+}
+
+/// `text` with its first letter in capitals, kept for the whole process so
+/// the answer can be a `&'static str` like the table's own.
+fn capitalized(text: &'static str) -> &'static str {
+    static CACHE: OnceLock<Mutex<HashMap<&'static str, &'static str>>> = OnceLock::new();
+    let Some(first) = text.chars().next().filter(|c| c.is_lowercase()) else {
+        return text;
+    };
+    let Ok(mut cache) = CACHE.get_or_init(Mutex::default).lock() else {
+        return text;
+    };
+    cache.entry(text).or_insert_with(|| {
+        let upper: String = first.to_uppercase().chain(text.chars().skip(1)).collect();
+        Box::leak(upper.into_boxed_str())
+    })
+}
+
+/// A label shown on its own starts with a capital letter. Only a normal
+/// launch does this: tests, fixtures and the CLI read labels as written.
+fn shown(english: &str, text: &'static str) -> &'static str {
+    if CONFIGURED.load(Ordering::Relaxed) && !keeps_lowercase(english) {
+        capitalized(text)
+    } else {
+        text
+    }
+}
+
 fn lookup(language: Language, english: &'static str) -> &'static str {
-    match language {
+    let text = match language {
         Language::English => english,
         Language::Vietnamese => vietnamese().get(english).copied().unwrap_or(english),
-    }
+    };
+    shown(english, text)
 }
 
 /// The label in the current language.
@@ -156,7 +236,10 @@ pub(crate) fn tr(english: &'static str) -> &'static str {
 pub(crate) fn tr_str(english: &str) -> Option<&'static str> {
     match current() {
         Language::English => None,
-        Language::Vietnamese => vietnamese().get(english).copied(),
+        Language::Vietnamese => vietnamese()
+            .get(english)
+            .copied()
+            .map(|text| shown(english, text)),
     }
 }
 

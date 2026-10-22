@@ -98,6 +98,14 @@ pub(super) const CATALOG: &[Entry] = &[
     ),
     entry(
         Section::Theme,
+        "theme-terminal-cursor-width",
+        trk("Terminal cursor width"),
+        trk(
+            "How much of a character cell the terminal's block cursor covers. Bars and underlines keep their thickness.",
+        ),
+    ),
+    entry(
+        Section::Theme,
         "theme-cursor-width",
         trk("Cursor thickness"),
         trk("The width of a bar, or the height of an underline."),
@@ -269,7 +277,7 @@ pub(super) const CATALOG: &[Entry] = &[
         Section::StatusBar,
         "status-quick-launch",
         trk("Quick launch icons"),
-        trk("Icons that open the E2E dashboard, GitHub, Linear and Companies."),
+        trk("Icons that open the E2E dashboard, GitHub, Linear, Companies and Notes."),
     ),
     entry(
         Section::StatusBar,
@@ -301,6 +309,14 @@ pub(super) const CATALOG: &[Entry] = &[
         "status-usage-show-providers",
         trk("Always show providers"),
         trk("Provider ids shown even without a sign-in here, comma separated."),
+    ),
+    entry(
+        Section::StatusBar,
+        "status-usage-refresh",
+        trk("Check usage every"),
+        trk(
+            "How often the services' usage is read again. The services limit how often they answer, so shorter is not always better.",
+        ),
     ),
     entry(
         Section::StatusBar,
@@ -376,6 +392,14 @@ pub(super) const CATALOG: &[Entry] = &[
         "general-checkpoints",
         trk("Checkpoint agent turns"),
         trk("Snapshot the worktree after each agent turn."),
+    ),
+    entry(
+        Section::General,
+        "general-right-bar",
+        trk("Quick access bar"),
+        trk(
+            "A strip on the right edge with the command palette, Notes, Orchestrator, Companies and Settings.",
+        ),
     ),
     entry(
         Section::General,
@@ -622,10 +646,42 @@ pub(super) const CATALOG: &[Entry] = &[
         trk("Removes the key from the keyring. LINEAR_API_KEY is not changed."),
     ),
     entry(
+        Section::Discord,
+        "discord-enabled",
+        trk("Enabled"),
+        trk("Connect the bot when OFA starts."),
+    ),
+    entry(
+        Section::Discord,
+        "discord-token-status",
+        trk("Bot token"),
+        trk("Copy the bot token from the Discord developer portal, then paste it here."),
+    ),
+    entry(
+        Section::Discord,
+        "discord-token-clear",
+        trk("Remove saved token"),
+        trk("Removes the token from the keyring."),
+    ),
+    entry(
+        Section::Discord,
+        "discord-users",
+        trk("Add a user"),
+        trk(
+            "Only these Discord users can type into an agent. With nobody listed the bot obeys no one. Copy a user ID with Developer Mode on, then add it.",
+        ),
+    ),
+    entry(
         Section::Remote,
         "remote-enabled",
         trk("Enabled"),
         trk("Serve the phone web app when OFA starts."),
+    ),
+    entry(
+        Section::Remote,
+        "remote-network",
+        trk("Show address on"),
+        trk("Pick where the phone will reach OFA: this machine, the local network, or Tailscale."),
     ),
     entry(
         Section::Remote,

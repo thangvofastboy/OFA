@@ -11,13 +11,42 @@ const MAX_NAME: usize = 128;
 /// A change, asked for in the UI and confirmed there before it runs.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Op {
-    HerdrEnable { id: String, enabled: bool },
-    HerdrInstall { spec: String },
-    HerdrUninstall { id: String },
-    ClaudeEnable { id: String, enabled: bool },
-    ClaudeInstall { id: String },
-    ClaudeUninstall { id: String },
-    McpRemove { name: String },
+    HerdrEnable {
+        id: String,
+        enabled: bool,
+    },
+    HerdrInstall {
+        spec: String,
+    },
+    HerdrUninstall {
+        id: String,
+    },
+    /// Updates one plugin installed from GitHub to its latest version.
+    HerdrUpdate {
+        id: String,
+    },
+    /// Updates every plugin installed from GitHub.
+    HerdrUpdateAll,
+    ClaudeEnable {
+        id: String,
+        enabled: bool,
+    },
+    ClaudeInstall {
+        id: String,
+    },
+    ClaudeUninstall {
+        id: String,
+    },
+    /// Updates one plugin to its latest version; Claude Code applies it on restart.
+    ClaudeUpdate {
+        id: String,
+    },
+    /// Updates every installed plugin, one after another, stopping at the
+    /// first that fails.
+    ClaudeUpdateAll,
+    McpRemove {
+        name: String,
+    },
 }
 
 /// Runs `op`. Blocks on the tool's command, so call it from a worker.
@@ -31,6 +60,18 @@ pub(crate) fn apply(op: &Op) -> Result<(), Error> {
         }
         Op::HerdrUninstall { id } => {
             cli::run("herdr", &["plugin", "uninstall", safe_id(id)?]).map(drop)
+        }
+        Op::HerdrUpdate { id } => cli::run("herdr", &["plugin", "update", safe_id(id)?]).map(drop),
+        Op::HerdrUpdateAll => cli::run("herdr", &["plugin", "update"]).map(drop),
+        Op::ClaudeUpdate { id } => {
+            cli::run("claude", &["plugin", "update", safe_id(id)?]).map(drop)
+        }
+        Op::ClaudeUpdateAll => {
+            let installed = cli::run("claude", &["plugin", "list", "--json"])?;
+            for plugin in super::parse_claude_plugins(&installed) {
+                cli::run("claude", &["plugin", "update", safe_id(&plugin.id)?])?;
+            }
+            Ok(())
         }
         Op::ClaudeEnable { id, enabled } => {
             cli::run("claude", &["plugin", toggle(*enabled), safe_id(id)?]).map(drop)

@@ -109,6 +109,7 @@ mod mockup;
 mod motion;
 mod navigation;
 mod network_quality;
+mod notebook;
 mod notifications;
 mod orchestrator;
 mod osc52;
@@ -125,6 +126,7 @@ mod preferences;
 mod presentation;
 mod processes;
 mod progress;
+mod project_files;
 mod pull_request;
 #[cfg(feature = "railway")]
 mod railway;

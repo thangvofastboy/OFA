@@ -16,12 +16,17 @@ pub(crate) use paint::paint;
 /// The thickest cursor, in logical pixels.
 pub const MAX_WIDTH: u8 = 4;
 
+/// The narrowest terminal block cursor, in percent of a character cell.
+pub const MIN_TERMINAL_WIDTH: u8 = 10;
+
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 pub enum Error {
     #[error(
         "cursor color {0:?} is not theme, foreground, red, green, yellow, blue, magenta, cyan or #rrggbb"
     )]
     Color(String),
+    #[error("terminal cursor width {0} is outside 10 to 100 percent")]
+    TerminalWidth(u8),
     #[error("cursor width {0} is outside 1 to 4")]
     Width(u8),
 }
@@ -152,6 +157,7 @@ static SHAPE: AtomicU8 = AtomicU8::new(0);
 static COLOR_KIND: AtomicU8 = AtomicU8::new(0);
 static COLOR_VALUE: AtomicU32 = AtomicU32::new(0);
 static WIDTH: AtomicU8 = AtomicU8::new(1);
+static TERMINAL_WIDTH: AtomicU8 = AtomicU8::new(100);
 
 const KINDS: [u8; 4] = [0, 1, 2, 3];
 
@@ -167,6 +173,20 @@ pub fn set(caret: Caret) {
     COLOR_KIND.store(kind, Ordering::Relaxed);
     COLOR_VALUE.store(value, Ordering::Relaxed);
     WIDTH.store(caret.width, Ordering::Relaxed);
+}
+
+/// Records how much of its cell the terminal's block cursor covers, in percent.
+pub fn set_terminal_width(percent: u8) {
+    TERMINAL_WIDTH.store(clamp_terminal_width(percent), Ordering::Relaxed);
+}
+
+fn clamp_terminal_width(percent: u8) -> u8 {
+    percent.clamp(MIN_TERMINAL_WIDTH, 100)
+}
+
+/// The share of a character cell the terminal's block cursor covers, 10 to 100.
+pub fn terminal_width() -> u8 {
+    TERMINAL_WIDTH.load(Ordering::Relaxed)
 }
 
 pub fn current() -> Caret {

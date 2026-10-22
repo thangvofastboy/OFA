@@ -261,7 +261,30 @@ impl ExtensionsPage {
             .when(!self.loading, |button| {
                 button.on_click(cx.listener(|this, _, _, cx| this.reload(cx)))
             });
-        div().flex().justify_end().py(px(6.)).child(refresh)
+        let mut bar = div().flex().justify_end().gap(px(6.)).py(px(6.));
+        let all = match self.tab {
+            Tab::Herdr => Some(Op::HerdrUpdateAll),
+            Tab::Claude => Some(Op::ClaudeUpdateAll),
+            _ => None,
+        };
+        if let Some(op) = all {
+            let ask = op.clone();
+            bar = bar.child(
+                ui::button(
+                    theme,
+                    "extensions-update-all",
+                    tr("Update all"),
+                    !self.loading,
+                )
+                .when(!self.loading, |button| {
+                    button.on_click(cx.listener(move |this, _, _, cx| this.ask(ask.clone(), cx)))
+                }),
+            );
+            if self.pending.as_ref() == Some(&op) {
+                bar = bar.child(self.confirm_button(op, tr("Confirm update all"), cx));
+            }
+        }
+        bar.child(refresh)
     }
 
     /// The install field and button, for the tabs that install plugins.
@@ -312,6 +335,11 @@ impl ExtensionsPage {
         } else {
             Op::ClaudeUninstall { id: id.clone() }
         };
+        let update_op = if herdr {
+            Op::HerdrUpdate { id: id.clone() }
+        } else {
+            Op::ClaudeUpdate { id: id.clone() }
+        };
         let row_id = format!("extensions-plugin-{id}");
         let toggle = ui::toggle(theme, format!("{row_id}-toggle"), plugin.enabled, true)
             .on_click(cx.listener(move |this, _, _, cx| this.act(toggle_op.clone(), cx)));
@@ -326,7 +354,19 @@ impl ExtensionsPage {
             format!("{} · {}", id, plugin.description)
         };
         let confirm = self.pending.as_ref() == Some(&uninstall_op);
+        let confirm_update = self.pending.as_ref() == Some(&update_op);
         let mut controls = div().flex().gap(px(6.)).child(toggle).child(
+            ui::button(theme, format!("{row_id}-update"), tr("Update"), true).on_click(
+                cx.listener({
+                    let op = update_op.clone();
+                    move |this, _, _, cx| this.ask(op.clone(), cx)
+                }),
+            ),
+        );
+        if confirm_update {
+            controls = controls.child(self.confirm_button(update_op, tr("Confirm update"), cx));
+        }
+        controls = controls.child(
             ui::button(theme, format!("{row_id}-uninstall"), tr("Uninstall"), true).on_click(
                 cx.listener({
                     let op = uninstall_op.clone();

@@ -47,3 +47,36 @@ fn language_parses_from_config_keys() {
         assert_eq!(file.language, language);
     }
 }
+
+#[test]
+fn a_standalone_label_gets_a_capital_but_fragments_and_units_do_not() {
+    for label in ["working", "no matches", "settings", "syncing…"] {
+        assert!(!keeps_lowercase(label), "{label}");
+    }
+    for fragment in [
+        "comments",
+        "wk",
+        "in {} min",
+        "at {}",
+        "of {} agents",
+        " over SSH",
+        "the device scan stopped unexpectedly",
+        "git clone {} into {}",
+        "e.g. ctrl-shift-t",
+        "user@hostname or SSH alias",
+        "github_pat_… or ghp_…",
+        "label:ready or #123",
+    ] {
+        assert!(keeps_lowercase(fragment), "{fragment}");
+    }
+}
+
+#[test]
+fn the_first_letter_is_capitalized_in_any_alphabet() {
+    assert_eq!(capitalized("đang làm việc"), "Đang làm việc");
+    assert_eq!(capitalized("ốm"), "Ốm");
+    assert_eq!(capitalized("Already"), "Already");
+    assert_eq!(capitalized("3 phút"), "3 phút");
+    // Asked twice, the same text answers with the same string.
+    assert!(std::ptr::eq(capitalized("xong"), capitalized("xong")));
+}

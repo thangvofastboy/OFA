@@ -290,6 +290,7 @@ impl SettingsWindow {
             | Section::Plugins
             | Section::Extensions
             | Section::Linear
+            | Section::Discord
             | Section::Remote
             | Section::UsageAccounts
             | Section::Code => div(),

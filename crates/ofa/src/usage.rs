@@ -33,7 +33,7 @@ pub(crate) use probe::Shell;
 pub(crate) use registry::find as find_provider;
 pub(crate) use render::Hint;
 pub(crate) use service::Setting;
-pub use settings::UsageConfig;
+pub use settings::{MAX_REFRESH_MINUTES, MIN_REFRESH_MINUTES, UsageConfig};
 
 use cookies::CookieJar;
 use model::Report;
@@ -45,8 +45,6 @@ use std::{
     time::{Duration, Instant, SystemTime},
 };
 
-/// The services rate limit these endpoints, and the numbers move slowly.
-const REFRESH: Duration = Duration::from_secs(10 * 60);
 const RATE_LIMITED: Duration = Duration::from_secs(30 * 60);
 /// A host that could not be reached is retried sooner than a full refresh.
 const ERROR_BACKOFF: Duration = Duration::from_secs(5 * 60);
@@ -173,7 +171,6 @@ struct Worker {
     results: mpsc::Receiver<Message>,
 }
 
-#[derive(Default)]
 pub(crate) struct Usage {
     host: Option<Host>,
     entries: HashMap<Host, Entry>,
@@ -190,6 +187,26 @@ pub(crate) struct Usage {
     /// Providers denied in a macOS prompt, for the window to take back the
     /// saved grant.
     denied: Vec<Provider>,
+    /// Time between reads of a host, from `[usage] refresh_minutes`.
+    refresh: Duration,
+}
+
+impl Default for Usage {
+    fn default() -> Self {
+        let refresh = UsageConfig::default().refresh();
+        Self {
+            host: None,
+            entries: HashMap::new(),
+            worker: None,
+            busy: None,
+            minute: 0,
+            revision: None,
+            chosen: None,
+            retry: HashSet::new(),
+            denied: Vec::new(),
+            refresh,
+        }
+    }
 }
 
 impl Usage {
@@ -258,6 +275,7 @@ impl Usage {
     ) -> bool {
         let mut changed = self.host != host;
         self.host = host;
+        self.refresh = config.refresh();
         if self
             .revision
             .replace(revision)
@@ -353,7 +371,7 @@ impl Usage {
         entry.round.clear();
         entry.rate_limited = false;
         // Due again only once this read answers.
-        entry.due = Some(now + REFRESH);
+        entry.due = Some(now + self.refresh);
         self.busy = Some(host);
     }
 
@@ -421,9 +439,9 @@ impl Usage {
                         entry.updated = Some(SystemTime::now());
                         entry.due = Some(
                             now + if entry.rate_limited {
-                                RATE_LIMITED
+                                RATE_LIMITED.max(self.refresh)
                             } else {
-                                REFRESH
+                                self.refresh
                             },
                         );
                     }

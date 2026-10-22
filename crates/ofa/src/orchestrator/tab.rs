@@ -57,6 +57,18 @@ impl HerdrWindow {
         self.open_orchestrator_with(window, cx, |view, cx| view.show_companies(cx));
     }
 
+    /// Opens the focused workspace's orchestrator on its Files tab: the
+    /// checkout's files, with the changed ones marked and openable as diffs.
+    pub(crate) fn open_files_tab(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.open_orchestrator_with(window, cx, |view, cx| view.show_files(cx));
+    }
+
+    /// Opens the focused workspace's orchestrator on its Notes tab, where the
+    /// notebook's notes, prompts and tasks are kept.
+    pub(crate) fn open_notes_tab(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.open_orchestrator_with(window, cx, |view, cx| view.show_notes(cx));
+    }
+
     /// Opens the focused workspace's orchestrator on the issues of one
     /// source, such as GitHub or Linear.
     pub(crate) fn open_orchestrator_source(
@@ -464,6 +476,12 @@ impl HerdrWindow {
                 self.dispatch_elsewhere(id, *request, &endpoint, cx)
             }
             Event::OpenWindow => self.detach_orchestrator(id, cx),
+            Event::OpenFile { path } => self.open_code_view(
+                &crate::editor::EditorTarget { path, line: None },
+                window,
+                cx,
+            ),
+            Event::OpenReview => self.open_review(window, cx),
             Event::OpenRun {
                 endpoint, pane_id, ..
             } => {

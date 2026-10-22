@@ -14,6 +14,7 @@ mod levels;
 mod loading;
 mod routines;
 mod run_spend;
+mod team_templates;
 mod templates;
 mod tuning;
 mod tuning_edit;

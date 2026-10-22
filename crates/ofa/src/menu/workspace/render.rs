@@ -76,15 +76,11 @@ impl HerdrWindow {
                         && !picker.search.read(cx).is_composing()
                 }))
             && (action != WorkspaceAction::Close
-                || self.menu.close_check.as_ref().is_some_and(|check| {
-                    check.allows(
-                        self.menu
-                            .input
-                            .as_ref()
-                            .map_or("", |input| input.text.as_str()),
-                        self.config.confirm_close_workspace,
-                    )
-                }))
+                || self
+                    .menu
+                    .close_check
+                    .as_ref()
+                    .is_some_and(|check| check.ready()))
             && !creating
             && !removing;
         let destructive = matches!(

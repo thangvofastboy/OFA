@@ -50,6 +50,8 @@ impl OrchestratorView {
             Tab::Board => return self.render_board(cx),
             Tab::Skills => return self.render_skills(cx),
             Tab::Companies => return self.render_companies(cx),
+            Tab::Notes => return self.render_notes(cx),
+            Tab::Files => return self.render_files(cx),
         };
         let list = if count == 0 {
             self.render_empty(cx).into_any_element()
@@ -85,6 +87,8 @@ impl OrchestratorView {
             Tab::Board => tr("cards"),
             Tab::Skills => tr("skills"),
             Tab::Companies => tr("companies"),
+            Tab::Notes => tr("notes"),
+            Tab::Files => tr("files"),
         };
         let loading = self.snapshot.error.is_none()
             && (self.snapshot.repo.is_none()
@@ -128,7 +132,9 @@ impl OrchestratorView {
             Tab::PullRequests => self.render_pull_request_row(index, cx),
             Tab::Runs => self.render_run_line(index, cx),
             // The board draws its own cards, never as list rows.
-            Tab::Board | Tab::Skills | Tab::Companies => div().into_any_element(),
+            Tab::Board | Tab::Skills | Tab::Companies | Tab::Notes | Tab::Files => {
+                div().into_any_element()
+            }
         }
     }
 

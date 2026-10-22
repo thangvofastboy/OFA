@@ -1,0 +1,116 @@
+//! The quick-access strip on the window's right edge, shown only when
+//! `[right_bar] show` is on and never in zen mode. Each icon opens one
+//! feature the user reaches often; its tooltip names it.
+use super::HerdrWindow;
+use crate::{controls::Command, i18n::tr};
+use gpui::{prelude::*, *};
+
+/// Width of the strip, in logical pixels.
+const WIDTH: f32 = 40.;
+const ICON: f32 = 16.;
+
+impl HerdrWindow {
+    /// The strip, or nothing while it is off or zen mode hides the chrome.
+    pub(super) fn render_right_bar(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        if !self.config.right_bar.show || self.zen_layout() {
+            return None;
+        }
+        let theme = &self.theme;
+        let button = |id: &'static str, icon: &'static str, label: &'static str| {
+            div()
+                .id(id)
+                .debug_selector(move || id.into())
+                .flex()
+                .items_center()
+                .justify_center()
+                .w(px(WIDTH))
+                .h(px(WIDTH))
+                .cursor_pointer()
+                .hover(|style| style.bg(rgb(theme.active)))
+                .tooltip(self.hint(label))
+                .child(
+                    svg()
+                        .path(icon)
+                        .size(px(ICON))
+                        .text_color(rgb(theme.foreground)),
+                )
+        };
+        Some(
+            div()
+                .debug_selector(|| "right-bar".into())
+                .flex()
+                .flex_col()
+                .flex_none()
+                .w(px(WIDTH))
+                .h_full()
+                .py_1()
+                .border_l_1()
+                .border_color(rgb(theme.active))
+                .child(
+                    button(
+                        "right-bar-project",
+                        "icons/diff-split.svg",
+                        tr("Project files"),
+                    )
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.open_files_tab(window, cx);
+                    })),
+                )
+                .child(
+                    button("right-bar-files", "icons/code.svg", tr("Go to file")).on_click(
+                        cx.listener(|this, _, window, cx| {
+                            this.command(Command::GoToFile, window, cx);
+                        }),
+                    ),
+                )
+                .child(
+                    button(
+                        "right-bar-review",
+                        "icons/diff-unified.svg",
+                        tr("Review changes"),
+                    )
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.open_review(window, cx);
+                    })),
+                )
+                .child(
+                    button(
+                        "right-bar-palette",
+                        "icons/search.svg",
+                        tr("Command palette"),
+                    )
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.command(Command::Palette, window, cx);
+                    })),
+                )
+                .child(
+                    button("right-bar-notes", "icons/file.svg", tr("Notes")).on_click(
+                        cx.listener(|this, _, window, cx| this.open_notes_tab(window, cx)),
+                    ),
+                )
+                .child(
+                    button(
+                        "right-bar-orchestrator",
+                        "icons/sessions.svg",
+                        tr("Orchestrator"),
+                    )
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.open_orchestrator(window, cx);
+                    })),
+                )
+                .child(
+                    button("right-bar-companies", "icons/user.svg", tr("Companies")).on_click(
+                        cx.listener(|this, _, window, cx| this.open_companies_tab(window, cx)),
+                    ),
+                )
+                .child(
+                    button("right-bar-settings", "icons/settings.svg", tr("Settings")).on_click(
+                        cx.listener(|this, _, window, cx| {
+                            this.command(Command::Settings, window, cx);
+                        }),
+                    ),
+                )
+                .into_any_element(),
+        )
+    }
+}

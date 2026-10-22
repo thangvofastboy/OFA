@@ -23,7 +23,14 @@ pub struct UsageConfig {
     /// asks for Keychain access once.
     pub browser_cookies: bool,
     pub providers: BTreeMap<String, ProviderSettings>,
+    /// Minutes between reads of the services' usage. Kept within
+    /// [`MIN_REFRESH_MINUTES`] and [`MAX_REFRESH_MINUTES`] when used.
+    pub refresh_minutes: u16,
 }
+
+pub const MIN_REFRESH_MINUTES: u16 = 1;
+pub const MAX_REFRESH_MINUTES: u16 = 120;
+pub const DEFAULT_REFRESH_MINUTES: u16 = 5;
 
 impl Default for UsageConfig {
     fn default() -> Self {
@@ -36,6 +43,7 @@ impl Default for UsageConfig {
             show_detected: true,
             browser_cookies: true,
             providers: BTreeMap::new(),
+            refresh_minutes: DEFAULT_REFRESH_MINUTES,
         }
     }
 }
@@ -64,6 +72,15 @@ impl ProviderSettings {
 }
 
 impl UsageConfig {
+    /// How long to wait between reads. The services rate limit these
+    /// endpoints, so a value outside the allowed range is pulled into it.
+    pub fn refresh(&self) -> std::time::Duration {
+        let minutes = self
+            .refresh_minutes
+            .clamp(MIN_REFRESH_MINUTES, MAX_REFRESH_MINUTES);
+        std::time::Duration::from_secs(u64::from(minutes) * 60)
+    }
+
     /// Drops provider ids and setting names this build does not know and
     /// returns their key paths, so a config naming a provider from a newer
     /// build still loads.

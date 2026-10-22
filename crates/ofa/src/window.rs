@@ -36,6 +36,7 @@ pub(crate) mod prefix;
 mod reconnecting;
 mod regions;
 mod render;
+mod right_bar;
 mod selection;
 mod server_keys;
 mod sound;

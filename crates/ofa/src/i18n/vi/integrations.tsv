@@ -6,6 +6,8 @@ Description	Mô tả
 Agent	Agent
 Details	Chi tiết
 Filter: title, id, author, label, body…	Lọc: tiêu đề, id, tác giả, nhãn, nội dung…
+No agent runs in the linked tab any more.	Không còn agent nào chạy trong tab đã liên kết.
+OFA is not connected to a terminal yet.	OFA chưa kết nối tới terminal.
 Send a message to the agent…	Gửi tin nhắn cho agent…
 Leave a comment…	Viết bình luận…
 Agent started	Đã khởi động agent
@@ -15,6 +17,9 @@ Run removed	Đã xóa lượt chạy
 Bead deleted	Đã xóa bead
 Orchestrator	Điều phối
 Could not open a new window	Không thể mở cửa sổ mới
+Sent to {}.	Đã gửi tới {}.
+The linked agent's session is not open in OFA.	Phiên của agent đã liên kết không còn mở trong OFA.
+This link ended: its agent's session is gone. Link it again from the agent's pane.	Liên kết này đã kết thúc vì phiên của agent không còn. Hãy liên kết lại từ pane của agent.
 {} ago	{} trước
 Sign in to GitHub to read the conversation.	Đăng nhập GitHub để đọc hội thoại.
 Reading the conversation…	Đang đọc hội thoại…
@@ -38,6 +43,9 @@ Resolved	Đã giải quyết
 open	mở
 Comment	Bình luận
 bot	bot
+{} has finished	{} đã xong
+{} is idle	{} đang rảnh
+{} needs your input	{} cần bạn nhập liệu
 {} · updated {} ago{}	{} · cập nhật {} trước{}
 unknown	không rõ
  · {} comments	 · {} bình luận

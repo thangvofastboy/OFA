@@ -82,6 +82,8 @@ pub(crate) struct CompaniesPage {
     /// Edits not yet written; controls stay usable, each edit applies to the
     /// file as it is when it runs.
     in_flight: usize,
+    /// The template a new company starts from, by id; `None` is a blank one.
+    new_template: Option<String>,
     /// The open choice list, if any.
     pick: Option<Pick>,
     /// The repository whose overrides the matrix edits; `None` is the
@@ -103,6 +105,7 @@ impl CompaniesPage {
             handoff_from: None,
             handoff_to: None,
             in_flight: 0,
+            new_template: None,
             pick: None,
             scope: None,
             selected: None,
@@ -159,9 +162,17 @@ impl CompaniesPage {
             return;
         };
         self.in_flight += 1;
-        let task = cx
-            .background_executor()
-            .spawn(async move { company::create(&dir, &name) });
+        let template = self.new_template.clone();
+        let task = cx.background_executor().spawn(async move {
+            match template
+                .as_deref()
+                .map(company::Template::parse)
+                .transpose()?
+            {
+                Some(template) => company::create_from(&dir, &name, &template.text(&name)),
+                None => company::create(&dir, &name),
+            }
+        });
         cx.spawn(async move |this, cx| {
             let result = task.await;
             let _ = this.update(cx, |this, cx| {
@@ -415,6 +426,34 @@ impl CompaniesPage {
         for (index, entry) in company::all(cx).into_iter().enumerate() {
             list = list.child(self.company_row(index, &entry, &active, &current, writable, cx));
         }
+        let template_label = self
+            .new_template
+            .as_deref()
+            .and_then(|id| company::Template::parse(id).ok())
+            .map_or_else(
+                || tr("Blank company").to_owned(),
+                |template| template.id.to_owned(),
+            );
+        let template_choices: Vec<picker::Choice> =
+            std::iter::once((None, tr("Blank company").to_owned()))
+                .chain(company::TEMPLATES.iter().map(|template| {
+                    (
+                        Some(template.id.to_owned()),
+                        format!("{} \u{b7} {}", template.id, tr(template.summary)),
+                    )
+                }))
+                .collect();
+        let template_row = ui::row(theme, "companies-template", tr("Start from"))
+            .description(tr(
+                "Pick a ready-made team for the kind of work, or a blank company.",
+            ))
+            .control(self.choice_button(
+                "companies-template-button".into(),
+                picker::Target::NewTemplate,
+                template_label,
+                template_choices,
+                cx,
+            ));
         let new_row = ui::row(theme, "companies-new", tr("New company"))
             .description(tr("Creates a company file beside the GUI configuration."));
         let new_row = match self.input_for(&Field::NewCompany, cx) {
@@ -450,7 +489,8 @@ impl CompaniesPage {
                 }),
             ),
         };
-        list.child(new_row)
+        list.child(template_row)
+            .child(new_row)
             .child(generate_row)
             .children(company::skipped(cx).into_iter().map(|problem| {
                 div()
@@ -518,6 +558,22 @@ impl CompaniesPage {
         if entry.implicit || !writable {
             return div().id(("companies-row", index)).child(row);
         }
+        // The file's `name` changes, never its slug: the slug names the
+        // company's files and history, which a rename must not orphan.
+        let (rename_slug, current_name) = (slug.clone(), entry.name.clone());
+        row = row.control(
+            ui::button(
+                theme,
+                format!("companies-rename-{index}"),
+                tr("Rename"),
+                true,
+            )
+            .on_click(cx.listener(move |this, _, window, cx| {
+                this.selected = Some(rename_slug.clone());
+                this.scope = None;
+                this.begin(Field::Name, &current_name, window, cx);
+            })),
+        );
         #[cfg(any(target_os = "macos", target_os = "linux"))]
         if let Some(path) = self.file_of(&slug, cx) {
             row = row.control(

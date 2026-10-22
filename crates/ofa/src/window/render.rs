@@ -868,7 +868,8 @@ impl Render for HerdrWindow {
                             .child(content)
                             .children(self.render_notices(cx))
                             .children(self.zen_status_bar(cx)),
-                    ),
+                    )
+                    .children(self.render_right_bar(cx)),
             )
             .when(merged && !zen, |root| {
                 root.children(self.render_worktree_banner())

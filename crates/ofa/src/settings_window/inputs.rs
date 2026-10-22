@@ -82,6 +82,7 @@ pub(in crate::settings_window) enum DropdownField {
     CursorShape,
     CursorColor,
     CursorWidth,
+    TerminalCursorWidth,
 }
 
 impl DropdownField {
@@ -95,6 +96,7 @@ impl DropdownField {
             Self::CursorShape => "theme-cursor-shape-control",
             Self::CursorColor => "theme-cursor-color-control",
             Self::CursorWidth => "theme-cursor-width-control",
+            Self::TerminalCursorWidth => "theme-terminal-cursor-width-control",
         }
     }
 }
@@ -167,7 +169,8 @@ impl SettingsWindow {
             // Saved above, by `cursor_choice`.
             DropdownField::CursorShape
             | DropdownField::CursorColor
-            | DropdownField::CursorWidth => {
+            | DropdownField::CursorWidth
+            | DropdownField::TerminalCursorWidth => {
                 return;
             }
         };

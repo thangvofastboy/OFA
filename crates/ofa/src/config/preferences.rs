@@ -20,6 +20,8 @@ pub(crate) enum Preference {
     StatusIcons(Option<StatusIcons>),
     ShowDeviceIcons(bool),
     SmoothScroll(bool),
+    /// `[right_bar] show`: the quick-access strip on the right edge.
+    RightBarShow(bool),
     /// `language`: the interface language.
     Language(crate::i18n::Language),
     FocusFollowsMouse(bool),
@@ -52,6 +54,8 @@ pub(crate) enum Preference {
     BellSound(bool),
     /// `[usage] topbar`.
     UsageTopbar(bool),
+    /// `[usage] refresh_minutes`.
+    UsageRefreshMinutes(u16),
     /// `[usage] show_detected`.
     UsageShowDetected(bool),
     /// `[zen] fullscreen`.
@@ -181,6 +185,7 @@ impl Config {
                     (None, "show_device_icons", Some(value.into()))
                 }
                 Preference::SmoothScroll(value) => (None, "smooth_scroll", Some(value.into())),
+                Preference::RightBarShow(value) => (Some("right_bar"), "show", Some(value.into())),
                 Preference::Language(language) => (None, "language", Some(language.key().into())),
                 Preference::StatusIcons(value) => (
                     None,
@@ -330,6 +335,18 @@ impl Config {
                 Preference::BellAttention(value) => (Some("bell"), "attention", Some(value.into())),
                 Preference::BellSound(value) => (Some("bell"), "sound", Some(value.into())),
                 Preference::UsageTopbar(value) => (Some("usage"), "topbar", Some(value.into())),
+                Preference::UsageRefreshMinutes(minutes) => {
+                    // The page offers only values in range; a caller's is pulled into it.
+                    let minutes = minutes.clamp(
+                        crate::usage::MIN_REFRESH_MINUTES,
+                        crate::usage::MAX_REFRESH_MINUTES,
+                    );
+                    (
+                        Some("usage"),
+                        "refresh_minutes",
+                        Some(i64::from(minutes).into()),
+                    )
+                }
                 Preference::UsageShowDetected(value) => {
                     (Some("usage"), "show_detected", Some(value.into()))
                 }

@@ -3,8 +3,9 @@
 //! so the page says a restart applies a change. Writes go through
 //! `save_native` on a worker; the reload that follows reads the file back.
 use super::super::{SettingsWindow, ui};
+use super::on_value;
 use crate::{
-    i18n::{tr, trk},
+    i18n::{tr, trf, trk},
     remote::{self, Settings},
     search_input::SearchInput,
 };
@@ -21,6 +22,8 @@ pub(in crate::settings_window) struct RemotePage {
     fields: Option<Fields>,
     /// The field holding text that is not a value it takes, kept to be fixed.
     invalid: Option<Field>,
+    /// The addresses this machine has, read when the page opens.
+    addresses: remote::Addresses,
 }
 
 impl Default for RemotePage {
@@ -29,9 +32,16 @@ impl Default for RemotePage {
             saved: Ok(Settings::default()),
             fields: None,
             invalid: None,
+            addresses: remote::Addresses::default(),
         }
     }
 }
+
+const NETWORKS: [(remote::Reach, &str); 3] = [
+    (remote::Reach::ThisMachine, trk("This machine")),
+    (remote::Reach::LocalNetwork, trk("Local network")),
+    (remote::Reach::Tailscale, trk("Tailscale")),
+];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Field {
@@ -93,6 +103,7 @@ impl SettingsWindow {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        self.remote.addresses = remote::Addresses::detect();
         if self.remote.fields.is_some() {
             self.sync_remote_fields(cx);
             return;
@@ -254,6 +265,61 @@ impl SettingsWindow {
             .children(input)
     }
 
+    /// Whether the phone reaches OFA over this machine, the local network, or
+    /// Tailscale; a choice sets the address below to the one this machine has
+    /// there, and is dimmed when it has none.
+    fn network_control(&self, cx: &mut Context<Self>) -> Div {
+        let saved = self.remote.saved.as_ref().ok().cloned();
+        let addresses = self.remote.addresses.clone();
+        let options = NETWORKS
+            .iter()
+            .map(|(reach, label)| (*reach, tr(label).into_any_element()))
+            .collect();
+        let selected = saved
+            .as_ref()
+            .and_then(|saved| remote::reach_of(saved.bind));
+        let live = {
+            let addresses = addresses.clone();
+            move |reach| addresses.address(reach).is_some()
+        };
+        ui::segmented_elements(
+            &self.theme,
+            "remote-network-choice",
+            options,
+            selected,
+            saved.is_some(),
+            live,
+            on_value(cx, move |this, reach: remote::Reach, _, cx| {
+                let (Some(ip), Some(saved)) = (addresses.address(reach), saved.clone()) else {
+                    return;
+                };
+                let mut next = saved;
+                next.bind = ip;
+                this.remote.invalid = None;
+                this.save_remote(next, cx);
+            }),
+        )
+    }
+
+    /// Says which address a choice found, or that none was found.
+    fn network_note(&self) -> String {
+        let found = &self.remote.addresses;
+        match (found.local, found.tailscale) {
+            (None, None) => {
+                tr("No local network or Tailscale address was found on this machine.").to_owned()
+            }
+            (local, tailscale) => {
+                let show = |ip: Option<IpAddr>| {
+                    ip.map_or_else(|| tr("none found").to_owned(), |ip| ip.to_string())
+                };
+                trf(
+                    "Local network: {}. Tailscale: {}. Pick where the phone will reach OFA.",
+                    &[&show(local), &show(tailscale)],
+                )
+            }
+        }
+    }
+
     fn remote_toggle(
         &self,
         id: &'static str,
@@ -313,6 +379,11 @@ impl SettingsWindow {
                 ui::row(theme, "remote-enabled", tr("Enabled"))
                     .description(tr("Serve the phone web app when OFA starts."))
                     .control(enabled),
+            )
+            .child(
+                ui::row(theme, "remote-network", tr("Show address on"))
+                    .description(self.network_note())
+                    .control(self.network_control(cx)),
             )
             .child(
                 ui::row(theme, "remote-bind", tr("Address"))

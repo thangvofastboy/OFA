@@ -11,6 +11,16 @@ use crate::config::{
 use crate::i18n::{tr, trk};
 use gpui::{prelude::*, *};
 
+/// Minutes between reads of the services' usage, as the segmented strip offers them.
+const REFRESH_CHOICES: [(u16, &str); 6] = [
+    (1, trk("1 min")),
+    (5, trk("5 min")),
+    (10, trk("10 min")),
+    (15, trk("15 min")),
+    (30, trk("30 min")),
+    (60, trk("1 hour")),
+];
+
 const DETAILS: [(Detail, &str); 2] = [
     (Detail::Detailed, trk("Detailed")),
     (Detail::Compact, trk("Compact")),
@@ -152,7 +162,7 @@ impl SettingsWindow {
             .child(
                 ui::row(theme, "status-quick-launch", tr("Quick launch icons"))
                     .description(tr(
-                        "Icons that open the E2E dashboard, GitHub, Linear and Companies.",
+                        "Icons that open the E2E dashboard, GitHub, Linear, Companies and Notes.",
                     ))
                     .control(self.preference_toggle(
                         "status-quick-launch-toggle",
@@ -209,6 +219,24 @@ impl SettingsWindow {
                 tr("Use provider ids this build knows, such as claude or codex."),
                 cx,
             ))
+            .child(
+                ui::row(theme, "status-usage-refresh", tr("Check usage every"))
+                    .description(tr(
+                        "How often the services' usage is read again. The services limit how \
+                         often they answer, so shorter is not always better.",
+                    ))
+                    .control(ui::segmented(
+                        theme,
+                        "status-usage-refresh-choice",
+                        &REFRESH_CHOICES.map(|(minutes, label)| (minutes, tr(label))),
+                        // A value typed in the file between the choices lights none.
+                        Some(self.config.usage.refresh_minutes),
+                        true,
+                        on_value(cx, |this, minutes: u16, _, cx| {
+                            this.save_preference(Preference::UsageRefreshMinutes(minutes), cx)
+                        }),
+                    )),
+            )
             .children(cfg!(target_os = "macos").then(|| {
                 ui::row(theme, "status-usage-cookies", tr("Read browser sign-ins"))
                     .description(tr(

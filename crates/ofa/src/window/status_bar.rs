@@ -503,6 +503,17 @@ impl HerdrWindow {
                     .on_click(cx.listener(|this, _, window, cx| {
                         this.open_companies_tab(window, cx);
                     })),
+                )
+                .child(
+                    self.status_button(
+                        "status-quick-notes",
+                        glyph("icons/file.svg", tint(6)),
+                        tr("Notes"),
+                        Button::Icon,
+                    )
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.open_notes_tab(window, cx);
+                    })),
                 ),
         )
     }
@@ -535,7 +546,10 @@ impl HerdrWindow {
         }
     }
 
-    fn hint(&self, text: &'static str) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
+    pub(super) fn hint(
+        &self,
+        text: &'static str,
+    ) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
         let (foreground, surface) = (self.theme.foreground, self.theme.surface);
         move |_, cx| {
             cx.new(|_| crate::usage::Hint {

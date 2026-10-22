@@ -88,3 +88,12 @@ fn the_stored_cursor_reads_back_exactly() {
         width: 1,
     });
 }
+
+#[test]
+fn the_terminal_block_width_is_kept_between_ten_and_a_hundred_percent() {
+    // Only the clamp: the stored value is process-wide, and the painter's
+    // tests read it while they run beside this one.
+    assert_eq!(clamp_terminal_width(35), 35);
+    assert_eq!(clamp_terminal_width(0), MIN_TERMINAL_WIDTH);
+    assert_eq!(clamp_terminal_width(250), 100);
+}

@@ -13,6 +13,7 @@ mod gate_commands;
 mod guard_commands;
 mod lessons_commands;
 mod message_commands;
+mod notebook_commands;
 mod persona_commands;
 mod remote_commands;
 mod review_verdict;

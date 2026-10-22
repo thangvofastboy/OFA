@@ -27,6 +27,7 @@ mod assets;
 mod config;
 mod devices;
 mod http;
+mod network;
 mod panel;
 mod pump;
 mod qr;
@@ -39,6 +40,7 @@ mod terminal;
 mod tests;
 
 pub(crate) use config::{Settings, permitted};
+pub(crate) use network::{Addresses, Reach, reach_of};
 pub(crate) use panel::open as open_panel;
 pub(crate) use pump::{install, settings_path};
 pub(crate) use report::Report;

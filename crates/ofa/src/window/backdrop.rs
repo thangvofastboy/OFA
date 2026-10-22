@@ -20,6 +20,12 @@ pub(crate) struct State {
     /// Set only when it changes: the platform call is not free.
     #[cfg(not(target_os = "macos"))]
     appearance: WindowBackgroundAppearance,
+    /// Whether the window was full screen, and how big, when the appearance
+    /// was last told to the platform. A compositor keeps the opaque region it
+    /// was given, so leaving full screen or coming back from minimized at
+    /// another size would leave a black margin until the call is made again.
+    #[cfg(not(target_os = "macos"))]
+    shape: Option<(bool, Size<Pixels>)>,
     /// The same on macOS, with the color an opaque window fills with; none
     /// before the first frame sets it.
     #[cfg(target_os = "macos")]
@@ -76,9 +82,13 @@ impl HerdrWindow {
             }
         }
         #[cfg(not(target_os = "macos"))]
-        if appearance != state.appearance {
-            window.set_background_appearance(appearance);
-            state.appearance = appearance;
+        {
+            let shape = Some((window.is_fullscreen(), window.viewport_size()));
+            if appearance != state.appearance || shape != state.shape {
+                window.set_background_appearance(appearance);
+                state.appearance = appearance;
+                state.shape = shape;
+            }
         }
     }
 

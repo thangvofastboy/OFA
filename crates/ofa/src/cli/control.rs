@@ -14,6 +14,7 @@ mod guard;
 mod hosts;
 mod lessons;
 mod message;
+mod notebook;
 mod persona;
 mod remote;
 mod review;
@@ -39,6 +40,7 @@ pub use guard::GuardCommand;
 pub use hosts::{CloudCommand, HostCommand, PortsCommand, PrCommand};
 pub use lessons::{LessonPick, LessonsCommand};
 pub use message::MessageCommand;
+pub use notebook::NotebookCommand;
 pub use persona::PersonaCommand;
 pub use remote::RemoteCommand;
 #[cfg(test)]
@@ -143,6 +145,8 @@ pub enum ControlCommand {
     Remote(RemoteCommand),
     /// Link an agent tab to a Discord channel: setup here, link in the app.
     Discord(DiscordCommand),
+    /// Notes, prompts and tasks kept in the notebook folder.
+    Notebook(NotebookCommand),
     Pr(PrCommand),
     Host(HostCommand),
     Cloud(CloudCommand),
@@ -286,6 +290,10 @@ pub const FAMILIES: &[(&str, &str)] = &[
     (
         "remote",
         "Remote control from a phone: status, and the window that pairs one",
+    ),
+    (
+        "notebook",
+        "Notes, prompts for an AI, and tasks kept as Markdown files",
     ),
     (
         "discord",
@@ -514,6 +522,7 @@ fn command(family: &'static str, args: &mut Args) -> Result<ControlCommand, CliE
         "assist" => ControlCommand::Assist(assist::assist(args)?),
         "autopilot" => ControlCommand::Autopilot(autopilot::autopilot(args)?),
         "remote" => ControlCommand::Remote(remote::remote(args)?),
+        "notebook" => ControlCommand::Notebook(notebook::notebook(args)?),
         "discord" => ControlCommand::Discord(discord::discord(args)?),
         "pr" => ControlCommand::Pr(hosts::pr(args)?),
         "host" => ControlCommand::Host(hosts::host(args)?),

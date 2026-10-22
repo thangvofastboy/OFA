@@ -25,6 +25,7 @@ mod scrollbars;
 mod search;
 mod section_order;
 mod sidebar_drafts;
+mod terminal_cursor_choice;
 mod theme_drafts;
 // Saving a shared Herdr theme is Unix-only.
 mod theme_hover;
@@ -110,6 +111,7 @@ fn choose(view: &mut SettingsWindow, name: &str, cx: &mut Context<SettingsWindow
 
 pub(super) fn fixture() -> Loaded {
     Loaded {
+        discord: Default::default(),
         linear_key: Default::default(),
         remote: Ok(Default::default()),
         usage_keys: Default::default(),
@@ -136,6 +138,7 @@ pub(super) fn skill_fixture(
 
 pub(super) fn skill_load() -> crate::Result<Loaded> {
     Ok(Loaded {
+        discord: Default::default(),
         linear_key: Default::default(),
         remote: Ok(Default::default()),
         usage_keys: Default::default(),

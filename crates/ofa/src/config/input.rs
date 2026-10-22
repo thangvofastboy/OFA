@@ -12,6 +12,9 @@ pub struct Input {
     pub cursor_color: Color,
     /// Thickness in logical pixels, 1 to 4.
     pub cursor_width: u8,
+    /// How much of a character cell the terminal's block cursor covers, in
+    /// percent, 10 to 100. Bars and underlines keep their thickness.
+    pub terminal_cursor_width: u8,
 }
 
 impl Default for Input {
@@ -20,6 +23,7 @@ impl Default for Input {
             cursor_shape: Shape::default(),
             cursor_color: Color::default(),
             cursor_width: 1,
+            terminal_cursor_width: 100,
         }
     }
 }
@@ -28,6 +32,9 @@ impl Input {
     pub(super) fn validate(&self) -> Result<()> {
         if !(1..=caret::MAX_WIDTH).contains(&self.cursor_width) {
             return Err(caret::Error::Width(self.cursor_width).into());
+        }
+        if !(caret::MIN_TERMINAL_WIDTH..=100).contains(&self.terminal_cursor_width) {
+            return Err(caret::Error::TerminalWidth(self.terminal_cursor_width).into());
         }
         Ok(())
     }

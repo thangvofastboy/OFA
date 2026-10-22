@@ -13,6 +13,7 @@ pub(super) struct Loaded {
     pub(super) theme: Theme,
     pub(super) shared: Option<herdr_settings::Settings>,
     pub(super) error: Option<String>,
+    pub(super) discord: crate::discord::Report,
     pub(super) linear_key: crate::linear_key::Status,
     pub(super) remote: std::result::Result<crate::remote::Settings, crate::remote::Error>,
     pub(super) usage_keys: crate::usage::saved::Status,
@@ -237,6 +238,7 @@ impl SettingsWindow {
                 theme,
                 shared,
                 error,
+                discord: crate::discord::report(),
                 linear_key: crate::linear_key::status(),
                 usage_keys: crate::usage::saved::status(),
                 remote: crate::remote::settings_path().map_or_else(
@@ -275,6 +277,7 @@ impl SettingsWindow {
                     self.theme = theme;
                 }
                 self.shared = loaded.shared;
+                self.discord = loaded.discord;
                 self.linear_key = loaded.linear_key;
                 self.remote.saved = loaded.remote;
                 self.usage_keys = loaded.usage_keys;

@@ -85,7 +85,7 @@ pub(super) fn company_at(command: &CompanyCommand, places: &Places) -> crate::Re
         CompanyCommand::Templates => {
             let text = company::TEMPLATES
                 .iter()
-                .map(|template| format!("{:<12}{}", template.id, template.summary))
+                .map(|template| format!("{:<16}{}", template.id, template.summary))
                 .collect::<Vec<_>>()
                 .join("\n");
             let data: Vec<_> = company::TEMPLATES

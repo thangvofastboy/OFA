@@ -25,11 +25,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn pending_and_risky_reports_cannot_close_without_consent() {
+    fn closing_waits_for_the_check_and_then_needs_only_the_confirm_button() {
         let snapshot = crate::sidebar::layout_tests::snapshot(7);
         let target = WorkspaceTarget::new(&snapshot, &snapshot.workspaces[3]);
         let mut check = CloseCheck::fixture(&snapshot, &target, None);
-        assert!(!check.ready("close"));
+        assert!(!check.ready(), "nothing closes while the check runs");
         for report in [
             Report {
                 dirty: true,
@@ -43,15 +43,11 @@ mod tests {
                 unknown: true,
                 ..Report::default()
             },
+            Report::default(),
         ] {
             check.report = Some(report);
-            for text in ["", "Close", "yes", "clos"] {
-                assert!(!check.ready(text));
-            }
-            assert!(check.ready("close"));
+            assert!(check.ready(), "no text has to be typed");
         }
-        check.report = Some(Report::default());
-        assert!(check.ready(""));
     }
 
     #[test]
@@ -65,13 +61,13 @@ mod tests {
     }
 
     #[test]
-    fn disconnected_worker_requires_consent_and_drop_cancels() {
+    fn disconnected_worker_reports_unknown_status_and_drop_cancels() {
         let snapshot = crate::sidebar::layout_tests::snapshot(7);
         let target = WorkspaceTarget::new(&snapshot, &snapshot.workspaces[3]);
         let mut check = CloseCheck::fixture(&snapshot, &target, None);
         assert!(check.poll());
-        assert!(!check.ready(""));
-        assert!(check.ready("close"));
+        assert!(check.report.as_ref().is_some_and(|report| report.unknown));
+        assert!(check.ready());
         let cancelled = check.cancelled.clone();
         drop(check);
         assert!(cancelled.load(Ordering::Relaxed));
@@ -227,13 +223,8 @@ impl CloseCheck {
                 .is_some_and(|report| !report.dirty && !report.unpushed)
     }
 
-    /// Whether the close may be sent, with `text` typed as consent.
-    pub fn allows(&self, text: &str, confirm: bool) -> bool {
-        self.ready(text) || self.skippable(confirm)
-    }
-
-    /// The dialog's Git line. It asks for typed consent only while the
-    /// close needs it, since the input shows only then.
+    /// The dialog's Git line. It warns while the close needs the user's
+    /// confirmation, which is pressing Close.
     pub fn status(&self, confirm: bool) -> String {
         let Some(report) = &self.report else {
             return tr(CHECKING).to_owned();
@@ -254,15 +245,15 @@ impl CloseCheck {
             ));
         } else if !self.skippable(confirm) {
             warnings.push(tr(
-                "Type close to consent to closing anyway, or Cancel to keep working.",
+                "Press Close to close anyway, or Cancel to keep working.",
             ));
         }
         warnings.join(" ")
     }
 
-    pub fn ready(&self, text: &str) -> bool {
-        self.report
-            .as_ref()
-            .is_some_and(|report| !report.needs_consent() || text == "close")
+    /// Whether the check has finished, so the user's press of Close may
+    /// send the close, whatever it found: the dialog's warning names it.
+    pub fn ready(&self) -> bool {
+        self.report.is_some()
     }
 }

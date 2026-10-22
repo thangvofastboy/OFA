@@ -59,9 +59,9 @@ fn a_message_goes_to_the_agent_of_the_linked_tab() {
 #[test]
 fn status_changes_worth_saying() {
     use AgentStatus::*;
-    assert_eq!(change(Working, Blocked), Some("needs your input"));
-    assert_eq!(change(Working, Done), Some("has finished"));
-    assert_eq!(change(Working, Idle), Some("is idle"));
+    assert_eq!(change(Working, Blocked), Some("{} needs your input"));
+    assert_eq!(change(Working, Done), Some("{} has finished"));
+    assert_eq!(change(Working, Idle), Some("{} is idle"));
     assert_eq!(change(Idle, Working), None);
     assert_eq!(change(Done, Idle), None);
     assert_eq!(change(Blocked, Blocked), None);

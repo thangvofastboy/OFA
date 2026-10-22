@@ -1,7 +1,7 @@
 use super::*;
 
 #[gpui::test]
-fn close_dialog_blocks_submission_until_risks_are_explicitly_accepted(
+fn close_dialog_blocks_submission_until_the_check_finishes_then_needs_only_a_click(
     cx: &mut gpui::TestAppContext,
 ) {
     use super::super::workspace_close::{CloseCheck, Report};
@@ -26,9 +26,7 @@ fn close_dialog_blocks_submission_until_risks_are_explicitly_accepted(
                 unpushed: true,
                 unknown: true,
             });
-            view.menu.input = Some(DialogInput::new(String::new()));
-            view.submit_workspace_dialog(window, cx);
-            assert!(view.menu.error.is_none());
+            assert!(view.menu.input.is_none(), "no text is asked for");
         });
         window.draw(cx).clear(cx);
     });
@@ -38,16 +36,10 @@ fn close_dialog_blocks_submission_until_risks_are_explicitly_accepted(
     assert!(panel.contains(&warning.origin));
     assert!(warning.bottom() <= submit.top());
     assert!(submit.bottom() <= panel.bottom());
-    cx.simulate_keystrokes("enter");
-    view.read_with(cx, |view, _| {
-        assert!(view.menu.error.is_none());
-        assert!(view.menu.page.is_some());
-    });
     cx.update(|window, cx| {
         view.update(cx, |view, cx| {
-            view.menu.input = Some(DialogInput::new("close".into()));
             view.submit_workspace_dialog(window, cx);
-            // Only after consent does submission reach the absent fixture connection.
+            // Pressing Close, with the risks shown, reaches the absent fixture connection.
             assert!(view.menu.error.is_some());
             view.dismiss_menu(window, cx);
             assert!(view.menu.close_check.is_none());

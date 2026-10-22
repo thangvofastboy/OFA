@@ -711,9 +711,13 @@ impl TerminalPainter {
                             size(px(cell_width), px(2.)),
                         ),
                         5 | 6 => (point(px(0.), px(0.)), size(px(2.), px(self.cell_height))),
+                        // A block can be narrowed, so the character it sits on stays readable.
                         _ => (
                             point(px(0.), px(0.)),
-                            size(px(cell_width), px(self.cell_height)),
+                            size(
+                                px(cell_width * f32::from(crate::caret::terminal_width()) / 100.),
+                                px(self.cell_height),
+                            ),
                         ),
                     };
                     window.paint_quad(fill(

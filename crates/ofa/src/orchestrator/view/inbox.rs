@@ -20,8 +20,12 @@ impl OrchestratorView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let preview = (self.preview_open && !matches!(self.tab, Tab::Skills | Tab::Companies))
-            .then(|| self.render_preview_pane(window, cx));
+        let preview = (self.preview_open
+            && !matches!(
+                self.tab,
+                Tab::Skills | Tab::Companies | Tab::Notes | Tab::Files
+            ))
+        .then(|| self.render_preview_pane(window, cx));
         div()
             .flex_1()
             .min_h_0()
@@ -187,13 +191,19 @@ impl OrchestratorView {
         let theme = &look.theme;
         let runs = Runs::new(&self.snapshot.runs, &self.snapshot.sessions, &self.live);
         let waiting = super::rows::attention(&runs);
-        let counts = [
-            self.issue_rows.len(),
-            self.pull_request_rows.len(),
-            self.snapshot.runs.len(),
-            self.board.iter().map(Vec::len).sum(),
-            self.skills.enabled_count(),
-        ];
+        // A tab with nothing to count, such as Notes, shows no number.
+        let count_of = |tab: Tab| -> Option<usize> {
+            match tab {
+                Tab::Issues => Some(self.issue_rows.len()),
+                Tab::PullRequests => Some(self.pull_request_rows.len()),
+                Tab::Runs => Some(self.snapshot.runs.len()),
+                Tab::Board => Some(self.board.iter().map(Vec::len).sum()),
+                Tab::Skills => Some(self.skills.enabled_count()),
+                Tab::Companies => Some(crate::company::all(cx).len()),
+                Tab::Files => Some(self.files.as_ref().map_or(0, |listing| listing.files.len())),
+                Tab::Notes => None,
+            }
+        };
         div()
             .flex_none()
             .flex()
@@ -202,7 +212,8 @@ impl OrchestratorView {
             .px_4()
             .border_b_1()
             .border_color(rgb(theme.active))
-            .children(Tab::ALL.into_iter().zip(counts).map(|(tab, count)| {
+            .children(Tab::ALL.into_iter().map(|tab| {
+                let count = count_of(tab);
                 let on = tab == self.tab;
                 div()
                     .id(SharedString::from(format!(
@@ -217,14 +228,14 @@ impl OrchestratorView {
                     .when(on, |el| el.border_b_2().border_color(rgb(theme.primary())))
                     .text_color(rgb(if on { theme.foreground } else { theme.muted }))
                     .child(tr(tab.label()))
-                    .child(
+                    .children(count.map(|count| {
                         div()
                             .px(px(5.))
                             .rounded_full()
                             .bg(rgb(theme.active))
                             .text_size(look.tiny())
-                            .child(count.to_string()),
-                    )
+                            .child(count.to_string())
+                    }))
                     .when(tab == Tab::Runs && waiting > 0, |el| {
                         el.child(look.dot(look.hue(YELLOW), 6.))
                     })
@@ -333,7 +344,7 @@ impl OrchestratorView {
                     },
                 ));
             }
-            Tab::Skills | Tab::Companies => {}
+            Tab::Skills | Tab::Companies | Tab::Notes | Tab::Files => {}
             Tab::Board => {
                 row = row.child(toggle(
                     "orchestrator-board-beads",

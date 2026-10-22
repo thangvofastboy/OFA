@@ -96,6 +96,7 @@ fn quick_launch_icons_follow_the_setting(cx: &mut TestAppContext) {
         "status-quick-github",
         "status-quick-linear",
         "status-quick-companies",
+        "status-quick-notes",
     ];
     let (view, cx) = cx.add_window_view(fixture_window);
     cx.simulate_resize(size(px(1400.), px(600.)));

@@ -146,6 +146,8 @@ struct SettingsWindow {
     loaded_config: Config,
     theme: Theme,
     shared: Option<herdr_settings::Settings>,
+    /// The Discord link's token and settings file, read off the UI thread.
+    discord: crate::discord::Report,
     /// Whether a Linear key is set, read off the UI thread with the settings.
     linear_key: crate::linear_key::Status,
     /// The Remote control page: `ofa-remote.toml` and its fields.
@@ -296,6 +298,7 @@ impl SettingsWindow {
             config,
             theme,
             shared,
+            discord: Default::default(),
             linear_key: crate::linear_key::Status::default(),
             remote: Default::default(),
             text_fields: Default::default(),
@@ -714,6 +717,7 @@ impl Render for SettingsWindow {
                 Section::Plugins => self.render_plugin_controls(cx),
                 Section::Extensions => self.render_extensions(cx),
                 Section::Linear => self.render_linear(cx),
+                Section::Discord => self.render_discord(cx),
                 Section::Remote => self.render_remote(cx),
                 Section::UsageAccounts => self.render_usage_accounts(cx),
                 Section::Code => self.render_code_controls(window, cx),

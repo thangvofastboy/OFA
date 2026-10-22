@@ -13,6 +13,7 @@ use crate::{
         AgentMessage,
         log::{self, Entry, Outcome},
     },
+    i18n::{tr, trf, trk},
     notifications::safe_text,
 };
 use gpui::{App, Global};
@@ -74,9 +75,9 @@ pub(super) fn target<'a>(
 pub(super) fn change(before: AgentStatus, now: AgentStatus) -> Option<&'static str> {
     match (before, now) {
         (before, now) if before == now => None,
-        (_, AgentStatus::Blocked) => Some("needs your input"),
-        (_, AgentStatus::Done) => Some("has finished"),
-        (AgentStatus::Working, AgentStatus::Idle) => Some("is idle"),
+        (_, AgentStatus::Blocked) => Some(trk("{} needs your input")),
+        (_, AgentStatus::Done) => Some(trk("{} has finished")),
+        (AgentStatus::Working, AgentStatus::Idle) => Some(trk("{} is idle")),
         _ => None,
     }
 }
@@ -98,8 +99,8 @@ pub(super) fn announce(
         {
             let key = format!("{}/{}", snapshot.boot_id, agent.pane_id);
             let before = seen.insert(key, agent.agent_status);
-            if let Some(what) = before.and_then(|before| change(before, agent.agent_status)) {
-                posts.push((link.channel.clone(), format!("{} {what}", label(agent))));
+            if let Some(template) = before.and_then(|before| change(before, agent.agent_status)) {
+                posts.push((link.channel.clone(), trf(template, &[&label(agent)])));
             }
         }
     }
@@ -212,7 +213,7 @@ fn tick(settings: &Settings, cx: &mut App) {
     let mut posts = Vec::new();
     for (link, text) in orders {
         let reply = match deliver(cx, &link, &text) {
-            Ok(to) => format!("Sent to {to}."),
+            Ok(to) => trf("Sent to {}.", &[&to]),
             Err(reason) => reason,
         };
         posts.push((link.channel, reply));
@@ -224,7 +225,7 @@ fn tick(settings: &Settings, cx: &mut App) {
     posts.extend(ended.into_iter().map(|link| {
         (
             link.channel,
-            "This link ended: its agent's session is gone. Link it again from the agent's pane."
+            tr("This link ended: its agent's session is gone. Link it again from the agent's pane.")
                 .to_owned(),
         )
     }));
@@ -273,14 +274,14 @@ fn deliver(cx: &App, link: &Link, text: &str) -> Result<String, String> {
                 .as_deref()
                 .is_some_and(|snapshot| snapshot.boot_id == link.boot)
         })
-        .ok_or_else(|| "The linked agent's session is not open in OFA.".to_owned())?;
+        .ok_or_else(|| tr("The linked agent's session is not open in OFA.").to_owned())?;
     let snapshot = view
         .live
         .snapshot
         .as_deref()
-        .ok_or_else(|| "OFA is not connected to a terminal yet.".to_owned())?;
+        .ok_or_else(|| tr("OFA is not connected to a terminal yet.").to_owned())?;
     let agent = target(snapshot, &link.tab)
-        .ok_or_else(|| "No agent runs in the linked tab any more.".to_owned())?;
+        .ok_or_else(|| tr("No agent runs in the linked tab any more.").to_owned())?;
     let message =
         AgentMessage::new(snapshot, None, &agent.pane_id, text).map_err(|e| e.to_string())?;
     view.deliver_agent_message(&message)

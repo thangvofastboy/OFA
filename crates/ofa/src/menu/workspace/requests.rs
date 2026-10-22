@@ -5,7 +5,6 @@ use super::chosen_label;
 use crate::i18n::{tr, trf};
 use crate::{
     HerdrWindow, NavigationTarget,
-    dialog_input::DialogInput,
     menu::{Page, Removal, Submission, WorkspaceAction, endpoint_error},
 };
 use gpui::*;
@@ -105,12 +104,6 @@ impl HerdrWindow {
                 // Submitting rechecks the connection and the group, so a
                 // refusal still shows in the dialog.
                 self.submit_workspace_dialog(window, cx);
-            } else if check
-                .report
-                .as_ref()
-                .is_some_and(|report| report.needs_consent())
-            {
-                self.menu.input = Some(DialogInput::new(String::new()));
             }
             cx.notify();
         }
@@ -357,7 +350,7 @@ impl HerdrWindow {
                 if !check.current(snapshot, target) {
                     return Err(crate::Error::WorkspaceGroupChanged);
                 }
-                if !check.allows(text, self.config.confirm_close_workspace) {
+                if !check.ready() {
                     return Ok(Submission::Awaiting {
                         focus_changed: false,
                     });

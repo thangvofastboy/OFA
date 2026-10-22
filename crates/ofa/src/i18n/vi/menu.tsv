@@ -391,7 +391,7 @@ Uncommitted files are present.	Có tệp chưa commit.
 Unpushed commits are present.	Có commit chưa push.
 Git status could not be verified for every checkout.	Không xác minh được trạng thái Git cho mọi bản checkout.
 No uncommitted files or unpushed commits found (using local remote-tracking refs).	Không có tệp chưa commit hay commit chưa push (theo các ref theo dõi remote cục bộ).
-Type close to consent to closing anyway, or Cancel to keep working.	Gõ close để đồng ý vẫn đóng, hoặc Hủy để tiếp tục làm việc.
+Press Close to close anyway, or Cancel to keep working.	Bấm Đóng để vẫn đóng, hoặc Hủy để tiếp tục làm việc.
 {} of {} checkouts not open in Herdr	{} / {} bản checkout chưa mở trong Herdr
 No matching checkouts.	Không có bản checkout phù hợp.
 Every checkout of this repository is already open.	Mọi bản checkout của kho mã này đều đã mở.

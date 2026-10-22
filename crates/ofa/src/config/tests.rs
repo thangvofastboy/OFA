@@ -33,6 +33,7 @@ mod missing_fonts;
 mod notification_settings;
 mod preferences;
 mod repository_icons;
+mod right_bar;
 mod sidebar_scope;
 mod sidebar_search;
 mod sidebar_settings;

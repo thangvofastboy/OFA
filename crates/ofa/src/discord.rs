@@ -8,6 +8,7 @@ mod bridge;
 mod error;
 mod gateway;
 mod pump;
+mod report;
 mod rest;
 mod settings;
 mod token;
@@ -21,6 +22,7 @@ pub use error::Error;
 pub(crate) use pump::install;
 #[cfg(unix)]
 pub(crate) use pump::{link, unlink};
+pub(crate) use report::{Report, Token, report, update_settings};
 pub(crate) use settings::Settings;
 pub(crate) use token::{clear as clear_token, load as load_token, save as save_token};
 pub(crate) use wire::Inbound;

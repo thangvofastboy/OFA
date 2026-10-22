@@ -146,7 +146,7 @@ fn manual_refresh_is_spaced() {
     usage.refresh(now + Duration::from_secs(1));
     assert_eq!(
         usage.current().unwrap().due,
-        Some(now + super::super::REFRESH)
+        Some(now + UsageConfig::default().refresh())
     );
     usage.refresh(now + super::super::MANUAL_SPACING);
     assert_eq!(

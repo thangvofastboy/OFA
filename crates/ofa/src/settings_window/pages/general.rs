@@ -172,6 +172,18 @@ impl SettingsWindow {
                     )),
             )
             .child(
+                ui::row(theme, "general-right-bar", tr("Quick access bar"))
+                    .description(tr(
+                        "A strip on the right edge with the command palette, Notes, Orchestrator, Companies and Settings.",
+                    ))
+                    .control(self.preference_toggle(
+                        "general-right-bar-toggle",
+                        self.config.right_bar.show,
+                        Preference::RightBarShow(!self.config.right_bar.show),
+                        cx,
+                    )),
+            )
+            .child(
                 ui::row(theme, "general-smooth-scroll", tr("Smooth scrolling"))
                     .description(tr(
                         "Scroll terminal history between rows; off steps whole rows.",

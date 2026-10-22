@@ -26,7 +26,7 @@ fn only_unpublished_work_holds_an_unconfirmed_close() {
     let target = WorkspaceTarget::new(&snapshot, &snapshot.workspaces[3]);
     let mut check = CloseCheck::fixture(&snapshot, &target, None);
     // Still checking: nothing may close yet, asked or not.
-    assert!(!check.allows("", false));
+    assert!(!check.ready());
     for (report, skips) in [
         (Report::default(), true),
         (
@@ -53,9 +53,8 @@ fn only_unpublished_work_holds_an_unconfirmed_close() {
     ] {
         check.report = Some(report);
         assert_eq!(check.skippable(false), skips);
-        assert_eq!(check.allows("", false), skips);
+        assert!(check.ready());
         assert!(!check.skippable(true));
-        assert!(check.allows("close", false));
     }
 }
 
@@ -66,9 +65,9 @@ fn unconfirmed_close_goes_out_once_the_check_finishes(cx: &mut gpui::TestAppCont
         view.update(cx, |view, cx| {
             open_close(view, true, window, cx);
             view.update_workspace_dialog(window, cx);
-            // Asking: unverifiable status waits for typed consent.
+            // Asking: unverifiable status waits for the click on Close.
             assert!(view.menu.error.is_none());
-            assert!(view.menu.input.is_some());
+            assert!(view.menu.input.is_none());
             view.dismiss_menu(window, cx);
 
             open_close(view, false, window, cx);
@@ -85,7 +84,7 @@ fn unconfirmed_close_goes_out_once_the_check_finishes(cx: &mut gpui::TestAppCont
 }
 
 #[gpui::test]
-fn unconfirmed_close_still_asks_about_unpublished_work(cx: &mut gpui::TestAppContext) {
+fn unconfirmed_close_still_waits_for_a_click_with_unpublished_work(cx: &mut gpui::TestAppContext) {
     let (view, cx) = cx.add_window_view(sidebar::layout_tests::fixture_window);
     cx.update(|window, cx| {
         view.update(cx, |view, cx| {
@@ -94,35 +93,37 @@ fn unconfirmed_close_still_asks_about_unpublished_work(cx: &mut gpui::TestAppCon
                 dirty: true,
                 ..Report::default()
             });
-            view.menu.input = Some(DialogInput::new(String::new()));
-            view.submit_workspace_dialog(window, cx);
+            // The check finishing sends nothing by itself.
+            view.update_workspace_dialog(window, cx);
             assert!(view.menu.error.is_none());
             assert!(view.menu.page.is_some());
+            // The user's click does.
+            view.submit_workspace_dialog(window, cx);
+            assert!(view.menu.error.is_some());
         })
     });
 }
 
 #[test]
-fn status_asks_for_typed_consent_only_when_the_close_needs_it() {
+fn status_asks_for_a_click_only_when_the_close_needs_it() {
     let snapshot = sidebar::layout_tests::snapshot(7);
     let target = WorkspaceTarget::new(&snapshot, &snapshot.workspaces[3]);
     let mut check = CloseCheck::fixture(&snapshot, &target, None);
     assert!(check.status(false).starts_with("Checking"));
-    let consent = "Type close";
+    let ask = "Press Close";
     check.report = Some(Report {
         unknown: true,
         ..Report::default()
     });
-    assert!(check.status(true).contains(consent));
-    // A failed automatic close keeps the dialog without an input, so it must
-    // not ask for typing there.
-    assert!(!check.status(false).contains(consent));
+    assert!(check.status(true).contains(ask));
+    // A close that goes out by itself has no click to ask for.
+    assert!(!check.status(false).contains(ask));
     assert!(check.status(false).contains("could not be verified"));
     check.report = Some(Report {
         dirty: true,
         ..Report::default()
     });
-    assert!(check.status(false).contains(consent));
+    assert!(check.status(false).contains(ask));
     check.report = Some(Report::default());
     assert!(check.status(true).starts_with("No uncommitted files"));
 }

@@ -56,6 +56,7 @@ fn every_catalog_id_is_unique_and_belongs_to_its_section() {
             Section::Plugins => "plugins-",
             Section::Extensions => "extensions-",
             Section::Linear => "linear-",
+            Section::Discord => "discord-",
             Section::Remote => "remote-",
             Section::UsageAccounts => "usage-accounts",
             #[cfg(feature = "cloud")]

@@ -25,6 +25,7 @@ mod opencode_auth;
 mod provider_data;
 mod provider_settings;
 mod refresh;
+mod refresh_interval;
 #[cfg(unix)]
 mod remote_hosts;
 mod saved_settings;

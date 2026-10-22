@@ -45,3 +45,22 @@ fn a_width_error_names_the_range_in_its_variant() {
         Err(Error::Caret(crate::caret::Error::Width(9)))
     ));
 }
+
+#[test]
+fn the_terminal_cursor_covers_its_whole_cell_unless_narrowed() -> anyhow::Result<()> {
+    use crate::config::Input;
+    // Read and checked without loading a config: loading records the width
+    // process-wide, where other tests would see it.
+    let narrowed: Input = toml::from_str("terminal_cursor_width = 40")?;
+    assert_eq!(narrowed.terminal_cursor_width, 40);
+    narrowed.validate()?;
+    assert_eq!(Input::default().terminal_cursor_width, 100);
+    for width in [0, 9, 101, 255] {
+        let input = Input {
+            terminal_cursor_width: width,
+            ..Input::default()
+        };
+        assert!(input.validate().is_err(), "{width}");
+    }
+    Ok(())
+}

@@ -17,6 +17,7 @@ pub(super) enum Section {
     Plugins,
     Extensions,
     Linear,
+    Discord,
     Remote,
     UsageAccounts,
     #[cfg(feature = "cloud")]
@@ -66,6 +67,7 @@ impl Section {
         Self::Plugins,
         Self::Extensions,
         Self::Linear,
+        Self::Discord,
         Self::Remote,
         Self::UsageAccounts,
         #[cfg(feature = "cloud")]
@@ -87,6 +89,7 @@ impl Section {
             Self::Plugins => trk("Plugins"),
             Self::Extensions => trk("Extensions"),
             Self::Linear => trk("Linear"),
+            Self::Discord => trk("Discord"),
             Self::Remote => trk("Remote control"),
             Self::UsageAccounts => trk("Usage accounts"),
             #[cfg(feature = "cloud")]
@@ -110,6 +113,7 @@ impl Section {
                 "Herdr and Claude Code plugins, MCP servers, skills, and agents: turn them on or off, install, or remove.",
             )),
             Self::Linear => Some(tr("Read and change Linear issues from the orchestrator.")),
+            Self::Discord => Some(tr("Link an agent's tab to a Discord channel, both ways.")),
             Self::UsageAccounts => Some(tr(
                 "Keys and cookies usage providers read, saved in the system keyring.",
             )),
@@ -135,6 +139,7 @@ impl Section {
             | Self::Plugins
             | Self::Extensions
             | Self::Linear
+            | Self::Discord
             | Self::Remote
             | Self::UsageAccounts => Group::Connect,
             #[cfg(feature = "cloud")]
@@ -157,6 +162,7 @@ impl Section {
             Self::Plugins => "icons/plug.svg",
             Self::Extensions => "icons/plug.svg",
             Self::Linear => "icons/lock.svg",
+            Self::Discord => "icons/globe.svg",
             Self::Remote => "icons/globe.svg",
             Self::UsageAccounts => "icons/lock.svg",
             #[cfg(feature = "cloud")]

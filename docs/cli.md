@@ -113,13 +113,15 @@ Every command accepts:
 | `persona [list]`, `persona show ID` | The bundled agent personas, or one's role text as an agent receives it (no app needed) |
 | `company [list]`, `company show [SLUG]` | The company profiles in `companies/` beside `config-gpui.toml`, which one agents work for, and one's repositories, goal, roles, members, budgets, and permission levels (no app needed) |
 | `company generate DESCRIPTION [--name NAME]` | Claude Code drafts a company from a description of the business and writes it, never over an existing one; only roles, agents, handoffs, goal and budgets are kept (no app needed) |
-| `company templates`, `company init TEMPLATE [--name NAME]` | The starting companies (`dev`, `marketing`, `seo`), and a new company file written from one, never over an existing one (no app needed) |
+| `company templates`, `company init TEMPLATE [--name NAME]` | The starting companies (software teams such as `dev`, `dev-fullstack`, `dev-devops`, `dev-qa`, and others for marketing, support, sales, content, research, and more; the command lists them all), and a new company file written from one, never over an existing one (no app needed) |
 | `company use SLUG` | Work for SLUG, or `default` for the implicit company; a running app follows within seconds (no app needed) |
 | `org [list] [--company SLUG]` | The chosen company's organization chart, each member under its manager (no app needed) |
 | `routine [list] [--company SLUG]` | The chosen company's scheduled routines: schedule, on or off, next run, and when each last came due (no app needed; exits 4 with none) |
 | `routine run NAME [--company SLUG]` | Open the routine's dispatch dialog, filled in, in its repository's workspace (else yours); you confirm the dispatch there |
 | `assist condense\|classify\|decide\|explain\|summarize [--company SLUG]` | Ask the company's helper model (Haiku by default, only when `[assistant] enabled = true`) to prepare the text on standard input; escapes are stripped and secrets masked first, and the model gets no tools (no app needed) |
 | `remote [status]` | Whether remote control from a phone is on, where OFA listens, whether a phone may approve, and how many phones are paired (no app needed; never prints a code or token) |
+| `notebook [list] [--kind K] [--find TEXT] [--all]`, `notebook show ID` | The notes, prompts for an AI, and tasks kept as Markdown files in the `notebook` folder beside the config; pinned first, then the newest. Done tasks are left out unless `--all`. Exits 4 when none match (no app needed) |
+| `notebook add [--kind K] [--title T] [TEXT]`, `notebook done\|reopen\|pin\|unpin\|rm ID`, `notebook path [ID]` | Add a note (text from the arguments, else standard input), finish or reopen a task, pin, delete, or print the folder or a note's file. The Notes tab of the orchestrator shows the same folder |
 | `discord [status]` | Whether the Discord link is on, whether a bot token is saved, and how many users may give orders (no app needed) |
 | `discord token` | Save the bot token read from standard input in the system keyring; never printed. `discord forget` removes it |
 | `discord enable`, `disable` | Turn the link on or off in `ofa-discord.toml`; OFA reads it when it starts |

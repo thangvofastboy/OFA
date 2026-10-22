@@ -2,10 +2,12 @@
 //! shared row and control builders in `ui`.
 pub(crate) mod companies;
 mod configuration;
+mod discord;
 pub(in crate::settings_window) mod extensions;
 mod fonts;
 mod general;
 mod linear;
+mod notes;
 pub(in crate::settings_window) mod notifications;
 mod numbers;
 pub(in crate::settings_window) mod remote;
@@ -24,6 +26,7 @@ pub(crate) use companies::CompaniesPage;
 pub(super) use extensions::ExtensionsPage;
 pub(super) use fonts::size_control;
 use gpui::{prelude::*, *};
+pub(crate) use notes::NotesPage;
 pub(super) use sidebar::Spacing;
 pub(super) use window::padding_ids;
 
@@ -197,6 +200,16 @@ pub(super) const CURSOR_COLORS: &[(&str, &str)] = &[
 pub(super) const CURSOR_WIDTHS: &[(&str, &str)] =
     &[("1", "1 px"), ("2", "2 px"), ("3", "3 px"), ("4", "4 px")];
 
+/// Shares of a character cell the terminal's block cursor can cover.
+pub(super) const TERMINAL_CURSOR_WIDTHS: &[(&str, &str)] = &[
+    ("100", "100%"),
+    ("75", "75%"),
+    ("50", "50%"),
+    ("35", "35%"),
+    ("25", "25%"),
+    ("15", "15%"),
+];
+
 /// The `[input]` key and value a cursor dropdown's pick `index` saves.
 pub(super) fn cursor_choice(
     field: DropdownField,
@@ -206,11 +219,16 @@ pub(super) fn cursor_choice(
         DropdownField::CursorShape => ("input.cursor_shape", CURSOR_SHAPES),
         DropdownField::CursorColor => ("input.cursor_color", CURSOR_COLORS),
         DropdownField::CursorWidth => ("input.cursor_width", CURSOR_WIDTHS),
+        DropdownField::TerminalCursorWidth => {
+            ("input.terminal_cursor_width", TERMINAL_CURSOR_WIDTHS)
+        }
         _ => return None,
     };
     let (value, _) = choices.get(index)?;
     let value = match field {
-        DropdownField::CursorWidth => toml_edit::Value::from(value.parse::<i64>().ok()?),
+        DropdownField::CursorWidth | DropdownField::TerminalCursorWidth => {
+            toml_edit::Value::from(value.parse::<i64>().ok()?)
+        }
         _ => toml_edit::Value::from(*value),
     };
     Some((key, value))

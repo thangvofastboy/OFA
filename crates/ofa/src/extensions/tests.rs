@@ -90,4 +90,6 @@ fn install_specs_and_ids_are_checked_before_any_command() {
         })
         .is_err()
     );
+    assert!(apply(&Op::ClaudeUpdate { id: "-y".into() }).is_err());
+    assert!(apply(&Op::HerdrUpdate { id: "a b".into() }).is_err());
 }

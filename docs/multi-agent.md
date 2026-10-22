@@ -78,8 +78,10 @@ delete_worktree = "deny"
 merge = "auto"   # ghi đè cho riêng kho này
 ```
 
-Để không bắt đầu từ tệp trống, `ofa company templates` liệt kê các mẫu (`dev`,
-`marketing`, `seo`) và `ofa company init MẪU --name TÊN` ghi một tệp công ty mới
+Để không bắt đầu từ tệp trống, `ofa company templates` liệt kê các mẫu (nhiều nhất là
+nhóm lập trình như `dev`, `dev-fullstack`, `dev-backend`, `dev-mobile`,
+`dev-devops`, `dev-qa`, `dev-security`, `dev-data`; cùng các ngành khác như
+`marketing`, `seo`, `support`, `sales`, `content`, `research`) và `ofa company init MẪU --name TÊN` ghi một tệp công ty mới
 có sẵn vai trò, agent, một handoff và ngân sách để bạn sửa; lệnh không bao giờ
 ghi đè tệp có sẵn.
 

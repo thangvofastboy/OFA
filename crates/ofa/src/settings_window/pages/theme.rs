@@ -188,7 +188,7 @@ impl SettingsWindow {
 
     /// Shape, color and thickness of the text cursor in OFA's own fields.
     fn theme_cursor_rows(&self, cx: &mut Context<Self>) -> Vec<ui::Row> {
-        use super::{CURSOR_COLORS, CURSOR_SHAPES, CURSOR_WIDTHS};
+        use super::{CURSOR_COLORS, CURSOR_SHAPES, CURSOR_WIDTHS, TERMINAL_CURSOR_WIDTHS};
         let input = self.config.input;
         let position = |choices: &[(&str, &str)], name: &str| {
             choices.iter().position(|(value, _)| *value == name)
@@ -216,6 +216,14 @@ impl SettingsWindow {
             format!("{width_name} px"),
             cx,
         );
+        let terminal_name = input.terminal_cursor_width.to_string();
+        let terminal_width = self.choice_dropdown(
+            DropdownField::TerminalCursorWidth,
+            TERMINAL_CURSOR_WIDTHS,
+            position(TERMINAL_CURSOR_WIDTHS, &terminal_name),
+            format!("{terminal_name}%"),
+            cx,
+        );
         let theme = &self.theme;
         vec![
             ui::row(theme, "theme-cursor-shape", tr("Cursor shape"))
@@ -227,6 +235,9 @@ impl SettingsWindow {
             ui::row(theme, "theme-cursor-width", tr("Cursor thickness"))
                 .description(tr("The width of a bar, or the height of an underline."))
                 .control(width),
+            ui::row(theme, "theme-terminal-cursor-width", tr("Terminal cursor width"))
+                .description(tr("How much of a character cell the terminal's block cursor covers. Bars and underlines keep their thickness."))
+                .control(terminal_width),
         ]
     }
 

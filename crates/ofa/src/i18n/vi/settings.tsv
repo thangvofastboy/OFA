@@ -1,7 +1,94 @@
 # settings: English<TAB>Tiếng Việt, one label per line.
+1 hour	1 giờ
+1 min	1 phút
+10 min	10 phút
+15 min	15 phút
+30 min	30 phút
+5 min	5 phút
+A QA lead with test automation and exploratory testing engineers	Trưởng nhóm QA cùng kỹ sư kiểm thử tự động và kiểm thử khám phá
+A curriculum lead with a lesson writer and a quiz writer	Trưởng chương trình học cùng người viết bài giảng và người viết câu hỏi kiểm tra
+A data lead with data engineering, machine learning, and analytics engineers	Trưởng nhóm dữ liệu cùng kỹ sư dữ liệu, học máy và phân tích
+A design lead with a UX writer and a UI reviewer	Trưởng nhóm thiết kế cùng người viết nội dung UX và người rà soát giao diện
+A docs lead with a technical writer and an API reference writer	Trưởng nhóm tài liệu cùng người viết tài liệu kỹ thuật và tài liệu tham chiếu API
+A finance lead with a bookkeeping analyst and a report writer	Trưởng nhóm tài chính cùng người phân tích sổ sách và người viết báo cáo
+A lead with refactoring and test-writing engineers for a legacy codebase	Trưởng nhóm cùng kỹ sư tái cấu trúc và viết test cho mã cũ
+A localization lead with a translator and a language reviewer	Trưởng nhóm bản địa hóa cùng người dịch và người rà soát ngôn ngữ
+A maintainer with triage, contributor, and docs roles for an open source project	Người bảo trì cùng vai trò phân loại issue, đóng góp mã và tài liệu cho dự án mã nguồn mở
+A mobile lead with iOS and Android engineers and a QA engineer	Trưởng nhóm mobile cùng kỹ sư iOS, Android và QA
+A note, a prompt to send to an AI later, or a task. Open one to write more.	Một ghi chú, một prompt để gửi cho AI sau, hoặc một công việc. Mở ghi chú để viết thêm.
+A people lead with a recruiter and a job description writer	Trưởng nhóm nhân sự cùng người tuyển dụng và người viết mô tả công việc
+A platform lead with infrastructure, CI/CD, and reliability engineers	Trưởng nhóm nền tảng cùng kỹ sư hạ tầng, CI/CD và độ tin cậy
+A product manager with a user researcher and a spec writer	Quản lý sản phẩm cùng người nghiên cứu người dùng và người viết đặc tả
+A project manager with a planner and a status reporter	Quản lý dự án cùng người lập kế hoạch và người báo cáo tiến độ
+A research lead with a literature analyst and a summarizer	Trưởng nhóm nghiên cứu cùng người phân tích tài liệu và người tóm tắt
+A sales lead with an outreach writer and an account researcher	Trưởng nhóm bán hàng cùng người viết thư tiếp cận và người nghiên cứu khách hàng
+A security lead with code audit and dependency review engineers, for defending your own code	Trưởng nhóm bảo mật cùng kỹ sư rà soát mã và phụ thuộc, để bảo vệ mã của chính bạn
+A store lead with a catalog writer and an operations analyst	Trưởng cửa hàng cùng người viết danh mục và người phân tích vận hành
+A strategist who reviews, a writer, and an analyst	Chiến lược gia duyệt, người viết nội dung và nhà phân tích
+A strip on the right edge with the command palette, Notes, Orchestrator, Companies and Settings.	Thanh ở mép phải với bảng lệnh, Ghi chú, Orchestrator, Công ty và Cài đặt.
+A support lead with a responder and a knowledge base writer	Trưởng nhóm hỗ trợ cùng người trả lời khách và người viết cơ sở tri thức
+A tech lead who reviews and an engineer who builds	Trưởng nhóm kỹ thuật duyệt và kỹ sư xây dựng
+A tech lead with API, database, and reliability engineers	Trưởng nhóm kỹ thuật cùng kỹ sư API, cơ sở dữ liệu và độ tin cậy
+A tech lead with frontend, backend, and QA engineers	Trưởng nhóm kỹ thuật cùng kỹ sư frontend, backend và QA
+Add a user	Thêm người dùng
+Add from clipboard	Thêm từ bộ nhớ tạm
+Allowed users	Người dùng được phép
+An SEO lead who reviews, a content writer, and a technical SEO	Trưởng nhóm SEO duyệt, người viết nội dung và chuyên viên SEO kỹ thuật
+An editor with a writer and a fact checker	Biên tập viên cùng người viết và người kiểm chứng thông tin
 Appearance	Giao diện
+Blank company	Công ty trống
+Bot token	Token bot
+Changed only	Chỉ file đã đổi
+Check usage every	Kiểm tra mức dùng mỗi
+Confirm update	Xác nhận cập nhật
+Confirm update all	Xác nhận cập nhật tất cả
+Connect the bot when OFA starts.	Kết nối bot khi OFA khởi động.
+Copy the bot token from the Discord developer portal, then paste it here.	Sao chép token bot từ cổng nhà phát triển Discord, rồi dán vào đây.
+Diff	Diff
+Discord	Discord
+Every word must appear in the title, the text, or the kind.	Mọi từ phải có trong tiêu đề, nội dung hoặc loại.
+Filter files by name…	Lọc file theo tên…
+How much of a character cell the terminal's block cursor covers. Bars and underlines keep their thickness.	Con trỏ khối của terminal chiếm bao nhiêu phần của một ô ký tự. Con trỏ thanh và gạch chân giữ nguyên độ dày.
+How often the services' usage is read again. The services limit how often they answer, so shorter is not always better.	Tần suất đọc lại mức dùng của các dịch vụ. Dịch vụ giới hạn số lần trả lời nên ngắn hơn chưa chắc tốt hơn.
+Link an agent's tab to a Discord channel, both ways.	Liên kết tab của agent với một kênh Discord, hai chiều.
+Local network	Mạng nội bộ
+Local network: {}. Tailscale: {}. Pick where the phone will reach OFA.	Mạng nội bộ: {}. Tailscale: {}. Chọn nơi điện thoại truy cập OFA.
+New note	Ghi chú mới
+No local network or Tailscale address was found on this machine.	Không tìm thấy địa chỉ mạng nội bộ hay Tailscale trên máy này.
+No notes here yet. Add one above, or put Markdown files in the notebook folder.	Chưa có ghi chú nào ở đây. Hãy thêm ở trên, hoặc đặt các file Markdown vào thư mục notebook.
+On this system the token cannot be saved.	Trên hệ thống này không thể lưu token.
+Only these Discord users can type into an agent. With nobody listed the bot obeys no one. Copy a user ID with Developer Mode on, then add it.	Chỉ những người dùng Discord này mới gõ được vào agent. Nếu danh sách trống, bot không nghe ai. Sao chép ID người dùng khi bật Developer Mode, rồi thêm vào đây.
+Paste token	Dán token
+Pick a ready-made team for the kind of work, or a blank company.	Chọn một nhóm dựng sẵn cho loại công việc, hoặc một công ty trống.
 Pick a theme for light and dark, or follow the system.	Chọn chủ đề cho chế độ sáng và tối, hoặc theo hệ thống.
 Editing	Đang sửa
+Pick where the phone will reach OFA: this machine, the local network, or Tailscale.	Chọn nơi điện thoại truy cập OFA: máy này, mạng nội bộ hoặc Tailscale.
+Pin	Ghim
+Project files	File của project
+Prompt	Prompt
+Prompts	Prompt
+Quick access bar	Thanh truy cập nhanh
+Reading the project's files…	Đang đọc các file của project…
+Reading…	Đang đọc…
+Remove saved token	Xóa token đã lưu
+Removes the token from the keyring.	Xóa token khỏi keyring.
+Reopen	Mở lại
+Restart OFA to apply. The bot needs the Message Content intent, turned on in the Discord developer portal.	Khởi động lại OFA để áp dụng. Bot cần quyền Message Content intent, bật trong cổng nhà phát triển Discord.
+Search notes	Tìm ghi chú
+Show address on	Hiện địa chỉ trên
+Showing notes with: {}	Đang hiện ghi chú chứa: {}
+Showing the first {} of {} matching files. Narrow them with the filter.	Đang hiện {} trên {} file khớp. Thu hẹp bằng bộ lọc.
+Showing {} of {} notes. Narrow them with the filter or search.	Đang hiện {} trên {} ghi chú. Thu hẹp bằng bộ lọc hoặc tìm kiếm.
+Start from	Bắt đầu từ
+Tailscale	Tailscale
+Task	Công việc
+Tasks	Công việc
+Terminal cursor width	Độ rộng con trỏ terminal
+The Files tab reads checkouts on this machine only.	Tab Files chỉ đọc checkout trên máy này.
+The checkout has more than {} files; the first are listed.	Checkout có hơn {} file; chỉ liệt kê các file đầu.
+Unpin	Bỏ ghim
+Update all	Cập nhật tất cả
+Used by the Discord link.	Được liên kết Discord sử dụng.
 Which side of the pair the themes below change.	Các chủ đề bên dưới thay đổi bên nào của cặp sáng/tối.
 Follow Herdr's theme	Theo chủ đề của Herdr
 Use the theme set in Herdr's own config instead of a GUI choice.	Dùng chủ đề đặt trong cấu hình của Herdr thay vì lựa chọn của ứng dụng.
@@ -157,6 +244,9 @@ Server	Máy chủ
 The app runs `code serve-web` on 127.0.0.1 when a VS Code tab first needs it, and stops it when it quits.	Ứng dụng chạy `code serve-web` trên 127.0.0.1 khi một tab VS Code cần lần đầu, và dừng nó khi thoát.
 Not started yet.	Chưa khởi động.
 Running on {}	Đang chạy trên {}
+Write a note, a prompt, or a task	Viết ghi chú, prompt hoặc công việc
+files	file
+none found	không tìm thấy
 {} Retrying…	{} Đang thử lại…
 Testing…	Đang thử…
 Test connection	Thử kết nối
@@ -169,6 +259,8 @@ Make room for focused work.\nYour preferences, your workspace.	Dành chỗ cho c
 All roles	Mọi vai trò
 Font family / {}	Họ phông / {}
 Loading installed fonts...	Đang tải phông đã cài...
+{} files · {} changed	{} file · {} đã đổi
+{} note(s)	{} ghi chú
 {} of {} installed families	{} / {} họ phông đã cài
 No matching fonts.	Không có phông nào khớp.
 Use platform default family / {}	Dùng họ phông mặc định của nền tảng / {}
@@ -689,7 +781,7 @@ Needs sign-in	Cần đăng nhập
 Confirm remove	Xác nhận xóa
 Search extensions…	Tìm tiện ích mở rộng…
 Quick launch icons	Icon mở nhanh
-Icons that open the E2E dashboard, GitHub, Linear and Companies.	Icon mở E2E dashboard, GitHub, Linear và Công ty.
+Icons that open the E2E dashboard, GitHub, Linear, Companies and Notes.	Icon mở E2E dashboard, GitHub, Linear, Công ty và Ghi chú.
 E2E dashboard	E2E dashboard
 GitHub issues	Issue GitHub
 Linear issues	Issue Linear

@@ -11,6 +11,8 @@ mod companies;
 mod conversation;
 mod detail;
 mod dispatch;
+mod event;
+mod files;
 mod gate;
 mod hosts;
 mod inbox;
@@ -18,6 +20,7 @@ mod linear_actions;
 mod list;
 mod look;
 mod markdown;
+mod notes;
 mod preview;
 mod pull;
 mod quality;
@@ -45,40 +48,7 @@ use gpui::{prelude::*, *};
 use rows::{Filters, ItemRow, RunLine, Runs, Sort, Tab};
 use std::{collections::HashSet, sync::Arc};
 
-/// What the view asks its host to do.
-#[derive(Clone, Debug)]
-pub(crate) enum Event {
-    LoadAgents {
-        endpoint: Option<String>,
-    },
-    /// Show the pane a run's agent is in, on the endpoint the host listed it
-    /// from.
-    OpenRun {
-        endpoint: usize,
-        pane_id: String,
-    },
-    /// Show a run's Herdr workspace on the host it is on: `None` for this
-    /// machine, else an SSH destination.
-    OpenWorkspace {
-        host: Option<String>,
-        session: Option<String>,
-        workspace_id: String,
-    },
-    /// Open a web address, such as an issue's page, in a browser tab.
-    OpenUrl(String),
-    /// Sign in to GitHub, which the view needs to list a repository.
-    SignIn,
-    /// Move the view into a window of its own.
-    OpenWindow,
-    /// Start `request` on the host `endpoint`, which the window sets it up
-    /// for, then hands back through [`OrchestratorView::dispatch_elsewhere`].
-    Dispatch {
-        request: Box<super::DispatchRequest>,
-        endpoint: String,
-    },
-}
-
-impl EventEmitter<Event> for OrchestratorView {}
+pub(crate) use event::Event;
 
 /// The preview's width bounds, in pixels.
 const PREVIEW_MIN: f32 = 280.;
@@ -174,6 +144,14 @@ pub(crate) struct OrchestratorView {
     board: Vec<Vec<board::Card>>,
     /// The Companies tab's page, made when the tab is first shown.
     companies: Option<Entity<crate::settings_window::pages::CompaniesPage>>,
+    /// The Notes tab's page, made when the tab is first shown.
+    notes: Option<Entity<crate::settings_window::pages::NotesPage>>,
+    /// The Files tab: the checkout's files and what changed, read on a worker.
+    files: Option<crate::project_files::Listing>,
+    files_error: Option<String>,
+    files_loading: bool,
+    files_changed_only: bool,
+    files_filter: Entity<SearchInput>,
     /// Labels that put an issue in the Board's Ready column.
     ready_labels: Vec<String>,
     /// The Skills tab: which bundled skills are on, and the last failure.
@@ -244,6 +222,17 @@ impl OrchestratorView {
             input.set_appearance(look.ui.clone(), look.theme.clone(), cx);
             input
         });
+        let files_filter = cx.new(|cx| {
+            let mut input = SearchInput::new(cx);
+            input.set_placeholder(tr("Filter files by name\u{2026}"), cx);
+            input.set_frameless(cx);
+            input.set_appearance(look.ui.clone(), look.theme.clone(), cx);
+            input
+        });
+        let files_subscription =
+            cx.subscribe(&files_filter, |_, _, _: &search_input::Changed, cx| {
+                cx.notify();
+            });
         let subscription = cx.subscribe(&search, |this, search, _: &search_input::Changed, cx| {
             this.query = search.read(cx).text().to_owned();
             this.refresh_rows();
@@ -295,6 +284,12 @@ impl OrchestratorView {
             scroll: UniformListScrollHandle::new(),
             board: Vec::new(),
             companies: None,
+            notes: None,
+            files: None,
+            files_error: None,
+            files_loading: false,
+            files_changed_only: false,
+            files_filter,
             ready_labels: vec!["ready".to_owned()],
             skills: Selection::default(),
             seen: Default::default(),
@@ -328,7 +323,7 @@ impl OrchestratorView {
             linear_waiting: None,
             linear_draft: None,
             linear_search: None,
-            _subscriptions: vec![subscription],
+            _subscriptions: vec![subscription, files_subscription],
         }
     }
 
@@ -631,7 +626,7 @@ impl OrchestratorView {
                 .flatten()
                 .map(|card| items[card.item].key.canonical())
                 .collect(),
-            Tab::Skills | Tab::Companies => Vec::new(),
+            Tab::Skills | Tab::Companies | Tab::Notes | Tab::Files => Vec::new(),
         }
     }
 
@@ -656,6 +651,16 @@ impl OrchestratorView {
         self.select_tab(Tab::Companies, cx);
     }
 
+    /// Shows the Files tab, which the right strip's Files button opens.
+    pub(crate) fn show_files(&mut self, cx: &mut Context<Self>) {
+        self.select_tab(Tab::Files, cx);
+    }
+
+    /// Shows the Notes tab, which the status bar's notes icon opens.
+    pub(crate) fn show_notes(&mut self, cx: &mut Context<Self>) {
+        self.select_tab(Tab::Notes, cx);
+    }
+
     /// Shows the issues of one source, which the status bar's GitHub and
     /// Linear icons open.
     pub(crate) fn show_source(&mut self, provider: super::Provider, cx: &mut Context<Self>) {
@@ -675,6 +680,12 @@ impl OrchestratorView {
         }
         if tab == Tab::Companies {
             self.ensure_companies(cx);
+        }
+        if tab == Tab::Notes {
+            self.ensure_notes(cx);
+        }
+        if tab == Tab::Files {
+            self.reload_files(cx);
         }
         self.tab = tab;
         self.selected = None;
@@ -716,7 +727,7 @@ impl OrchestratorView {
                 |line| matches!(line, RunLine::Run(row) if self.snapshot.runs[row.run].id == key),
             ),
             // The board scrolls by column, not by line.
-            Tab::Board | Tab::Skills | Tab::Companies => None,
+            Tab::Board | Tab::Skills | Tab::Companies | Tab::Notes | Tab::Files => None,
         }
         .unwrap_or(0)
     }
