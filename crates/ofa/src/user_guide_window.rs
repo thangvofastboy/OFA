@@ -519,6 +519,18 @@ impl UserGuideWindow {
                 theme,
             ))
             .child(card(
+                "🎨 Đỉnh Cao Giao Diện Tương Tác (Next-Gen UI/UX)",
+                vec![
+                    "HUD Mini-Map Radar: Thanh radar GPU cuộn dọc ánh xạ lỗi/cảnh báo, click dịch chuyển tức thời.",
+                    "Cyberpunk Radial Wheel: Bánh xe thao tác 8 hướng mở quanh con trỏ chuột cho phép vẩy chuột siêu tốc.",
+                    "Aurora Ambient Glow: Viền phát sáng cực quang sinh động báo trạng thái Agent thở/thành công/lỗi.",
+                    "PiP Floating Panes: Tháo ô terminal thành cửa sổ nổi trong suốt trên cùng (Always-on-Top).",
+                    "Infinite Canvas 2D: Khung vẽ vô cực phóng to / thu nhỏ tương tác mạng lưới đa worktree.",
+                    "Zen Focus Mode: Tự động làm mờ và giảm độ sáng xung quanh, tập trung cao độ vào ô active.",
+                ],
+                theme,
+            ))
+            .child(card(
                 "💻 Các Lệnh Điều Khiển 'ofa' CLI",
                 vec![
                     "ofa remote open          : Mở dịch vụ điều khiển từ xa qua điện thoại",

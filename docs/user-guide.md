@@ -268,6 +268,14 @@ Nút chuyển nhanh dạng 3 biểu tượng nằm ngay cạnh thanh tìm kiếm
 - **Semantic Context Compressor & Token Saver**: Bộ nén ngữ cảnh thông minh, tự động lọc sạch spinner/progress bar và trích xuất nguyên nhân lỗi cốt lõi, tiết kiệm tới 70-80% token LLM.
 - **Agent Voice Debrief & Audio Walkthrough**: Tự động sinh kịch bản SSML tóm tắt kết quả công việc và bài test qua giọng nói, giúp lập trình viên nghe debrief rảnh tay.
 
+### 6.9. Bộ 6 Đỉnh Cao Giao Diện Tương Tác (Next-Gen UI/UX Suite)
+- **HUD Mini-Map & Semantic Heatmap Radar**: Thanh radar cuộn GPU dọc mép phải ánh xạ 10.000+ dòng scrollback thành các vệt màu phân cấp (Đỏ lỗi, Vàng cảnh báo, Xanh thành công), click dịch chuyển tức thời.
+- **Cyberpunk 8-Way Radial Action Wheel**: Bánh xe thao tác nhanh tỏa tia 8 hướng mở quanh con trỏ chuột, hỗ trợ vẩy chuột nhanh để chia màn hình, mở Scratchpad, hỏi AI, hoặc kích hoạt Git Canvas.
+- **Aurora Ambient Border Glow**: Viền cực quang GPU chuyển động nhịp nhàng (Breathing Pulse tím khi Agent suy nghĩ, Xanh emerald loang mềm khi hoàn thành, Đỏ neon cảnh báo lỗi).
+- **Picture-in-Picture (PiP) Floating Panes**: Tháo bất kỳ ô terminal hay log server thành cửa sổ nổi trong suốt trên cùng (Always-on-top) kèm snap 4 góc và chế độ click-through.
+- **Zoomable Infinite Workspace Canvas**: Khung vẽ vô cực 2D cho phép lăn chuột thu nhỏ (zoom out) xem mạng lưới toàn bộ terminal worktree và phóng to (zoom in) tương tác chi tiết.
+- **Zen Focus Mode & Backdrop Dimming**: Tự động hạ độ sáng và làm mờ (dimming & blur) các ô xung quanh để lập trình viên tập trung 100% vào ô code/terminal đang kích hoạt.
+
 ---
 
 ## 7. ⚡ Bảng Tra Cứu Toàn Bộ Phím Tắt & Lệnh OFA CLI

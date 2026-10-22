@@ -12,6 +12,7 @@ mod app;
 mod app_badge;
 mod app_icon;
 mod assist;
+pub(crate) mod aurora_glow;
 mod autopilot;
 mod avatars;
 mod backdrop;
@@ -78,6 +79,7 @@ mod error;
 mod extensions;
 mod fan_out;
 mod find;
+pub(crate) mod floating_pip;
 mod fold;
 mod font_picker;
 mod fonts;
@@ -92,6 +94,7 @@ mod herdr_settings;
 mod i18n;
 mod icon_font_notice;
 mod icons;
+pub(crate) mod infinite_canvas;
 mod input;
 mod integrations;
 mod keymap;
@@ -107,6 +110,7 @@ mod login_env;
 mod menu;
 mod menus;
 mod merged_cleanup;
+pub(crate) mod minimap;
 #[cfg(feature = "mockup")]
 mod mockup;
 mod motion;
@@ -131,6 +135,7 @@ mod processes;
 mod progress;
 mod project_files;
 mod pull_request;
+pub(crate) mod radial_menu;
 #[cfg(feature = "railway")]
 mod railway;
 mod release_notes;
@@ -174,6 +179,7 @@ mod worktree;
 mod worktree_banner;
 mod worktree_notes;
 mod worktree_scripts;
+pub(crate) mod zen_mode;
 
 #[cfg(feature = "integration-test")]
 mod performance;
