@@ -97,3 +97,54 @@ fn claude_runs_without_the_users_tools_mcp_servers_or_settings() {
             .any(|pair| pair == ["--setting-sources", ""])
     );
 }
+
+#[test]
+fn analysis_and_comment_drafts_need_the_users_agreement_first() {
+    let focus = item(&linear_source(), "ENG-7", "Fix login");
+    let none = Consent::default();
+    assert!(matches!(
+        linear::analyze(&none, &focus),
+        Err(AiError::NeedsConsent)
+    ));
+    assert!(matches!(
+        linear::draft_comment(&none, &focus),
+        Err(AiError::NeedsConsent)
+    ));
+}
+
+#[test]
+fn a_draft_is_a_json_title_and_description_trimmed_and_bounded() {
+    let draft = linear::parse_draft(
+        "```json\n{\"title\": \"  Fix login  \", \"description\": \"Steps\"}\n```",
+    )
+    .expect("a draft");
+    assert_eq!(draft.title, "Fix login");
+    assert_eq!(draft.description, "Steps");
+    let long = format!("{{\"title\": \"{}\"}}", "t".repeat(400));
+    let draft = linear::parse_draft(&long).expect("a draft");
+    assert_eq!(draft.title.chars().count(), 255);
+    assert!(draft.description.is_empty());
+}
+
+#[test]
+fn an_answer_without_a_title_or_as_plain_text_is_no_draft() {
+    for answer in [
+        "",
+        "not json",
+        "{\"title\": \"  \"}",
+        "{\"description\": \"x\"}",
+    ] {
+        assert!(
+            matches!(linear::parse_draft(answer), Err(AiError::NoAnswer)),
+            "{answer:?}"
+        );
+    }
+}
+
+#[test]
+fn drafting_an_issue_needs_the_users_agreement_first() {
+    assert!(matches!(
+        linear::draft_issue(&Consent::default(), "ENG", "fix the login button"),
+        Err(AiError::NeedsConsent)
+    ));
+}

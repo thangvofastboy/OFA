@@ -120,6 +120,13 @@ enum Command {
         ask: LinearAsk,
         item: Box<Item>,
     },
+    /// Draft a new issue in `team` from the user's request, on a thread of
+    /// its own.
+    LinearDraft {
+        seq: u64,
+        team: String,
+        request: String,
+    },
     /// Search the issue's Linear team, closed issues too, on a thread of
     /// its own.
     LinearSearch {
@@ -137,7 +144,7 @@ mod linear_ai;
 
 #[cfg(test)]
 pub(super) use linear_ai::keywords;
-pub(crate) use linear_ai::{LinearAnswer, LinearAsk, LinearReply};
+pub(crate) use linear_ai::{DRAFT_ITEM, LinearAnswer, LinearAsk, LinearReply};
 
 /// A pull request looked up for the open item.
 #[derive(Clone, Debug)]
@@ -271,6 +278,14 @@ impl Service {
             .is_ok()
     }
 
+    /// Asks Claude to draft a new issue in `team` from `request`. False when
+    /// the queue is full.
+    pub(crate) fn linear_draft(&self, seq: u64, team: String, request: String) -> bool {
+        self.commands
+            .try_send(Command::LinearDraft { seq, team, request })
+            .is_ok()
+    }
+
     /// Searches a Linear team for `text`. False when the queue is full.
     pub(crate) fn linear_search(&self, seq: u64, source: SourceKey, text: String) -> bool {
         self.commands
@@ -378,6 +393,9 @@ impl Worker {
                 Ok(Command::Act(grant, action)) => self.act(grant, action),
                 Ok(Command::LoadPullRequest(number)) => self.load_pull_request(number),
                 Ok(Command::LinearAi { seq, ask, item }) => self.start_linear_ai(seq, ask, *item),
+                Ok(Command::LinearDraft { seq, team, request }) => {
+                    self.start_linear_draft(seq, team, request);
+                }
                 Ok(Command::LinearSearch { seq, source, text }) => {
                     self.start_linear_search(seq, source, text);
                 }
@@ -446,7 +464,12 @@ impl Worker {
         }
         let resync = matches!(
             action,
-            Action::DeleteBead { .. } | Action::LinearCreate { .. } | Action::LinearState { .. }
+            Action::DeleteBead { .. }
+                | Action::LinearCreate { .. }
+                | Action::LinearState { .. }
+                | Action::LinearEdit { .. }
+                | Action::LinearComment { .. }
+                | Action::LinearArchive { .. }
         );
         let (notices, commands, actions) = (
             self.notices.clone(),

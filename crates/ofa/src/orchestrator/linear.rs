@@ -13,12 +13,19 @@ use std::{io::Read, time::Duration};
 use zeroize::Zeroizing;
 
 mod ai;
+mod edit;
 mod write;
 
 #[cfg(test)]
-pub(crate) use ai::{ARGS, parse_related, run};
-pub(crate) use ai::{Consent, Error as AiError, ask, available, brief, related};
+pub(crate) use ai::{ARGS, parse_draft, parse_related, run};
+pub(crate) use ai::{
+    Consent, Error as AiError, IssueDraft, analyze, ask, available, brief, draft_comment,
+    draft_issue, related,
+};
 
+pub(crate) use edit::{IssueEdit, add_comment, archive_issue, update_issue};
+#[cfg(test)]
+pub(crate) use edit::{MAX_TEXT, MAX_TITLE, comment_text, parse_success};
 pub(crate) use write::{create_issue, issue_id, search, set_state, state_of_kind, team};
 #[cfg(test)]
 pub(crate) use write::{parse_changed, parse_created, parse_team, search_body};
@@ -52,6 +59,8 @@ pub enum Error {
     NoWorkflowState(String),
     #[error("Linear could not be reached: {0}")]
     Network(#[source] Box<ureq::Error>),
+    #[error("the priority {0} is not one Linear has; use 0 to 4")]
+    Priority(u8),
     #[error("Linear's rate limit was reached; it is read again later")]
     RateLimit,
     #[error("Linear's answer could not be read: {0}")]
@@ -60,6 +69,8 @@ pub enum Error {
     Size,
     #[error("Linear request failed (HTTP {0})")]
     Status(u16),
+    #[error("the {0} is too long for Linear")]
+    TooLong(&'static str),
     #[error("LINEAR_API_KEY is not one an HTTP header can carry")]
     Token,
     #[error("Linear has no issue {0}")]

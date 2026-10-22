@@ -163,7 +163,7 @@ pub(crate) fn set_state(key: &SecretString, issue_id: &str, state_id: &str) -> R
     parse_changed(&bytes, status)
 }
 
-fn refusal(status: u16) -> Result<(), Error> {
+pub(super) fn refusal(status: u16) -> Result<(), Error> {
     match status {
         401 | 403 => Err(Error::Authentication),
         429 => Err(Error::RateLimit),
@@ -172,7 +172,7 @@ fn refusal(status: u16) -> Result<(), Error> {
 }
 
 /// The `data` of an answer, or why Linear gave none.
-fn data<T: DeserializeOwned>(bytes: &[u8], status: u16) -> Result<T, Error> {
+pub(super) fn data<T: DeserializeOwned>(bytes: &[u8], status: u16) -> Result<T, Error> {
     #[derive(Deserialize)]
     struct Envelope<T> {
         data: Option<T>,

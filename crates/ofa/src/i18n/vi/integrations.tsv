@@ -466,6 +466,31 @@ A title is required.	Cần có tiêu đề.
 Send this issue to Claude Code?	Gửi issue này cho Claude Code?
 Its title and description, and the titles of other issues in the team, go to the Claude Code session on this machine. You are asked once until OFA quits.	Tiêu đề và mô tả, cùng tiêu đề các issue khác trong team, sẽ được gửi tới phiên Claude Code trên máy này. Bạn chỉ được hỏi một lần cho đến khi thoát OFA.
 Linear issue created	Đã tạo issue Linear
+Describe the issue for Claude to draft	Mô tả issue để Claude soạn
+Draft with AI	Soạn bằng AI
+Drafting…	Đang soạn…
+Use draft	Dùng bản nháp
+No draft.	Không có bản nháp.
+Send this request to Claude Code?	Gửi yêu cầu này cho Claude Code?
+The request text goes to the Claude Code session on this machine, to draft an issue. You are asked once until OFA quits.	Nội dung yêu cầu được gửi tới phiên Claude Code trên máy này để soạn issue. Bạn được hỏi một lần cho đến khi OFA thoát.
+Analyze	Phân tích
+Draft comment	Soạn comment
+Edit and post…	Sửa và đăng…
+Edit…	Sửa…
+Comment…	Comment…
+Archive	Lưu trữ
+Write a comment	Viết comment
+Priority 0-4 (optional)	Ưu tiên 0-4 (tùy chọn)
+Priority is 0 to 4.	Ưu tiên từ 0 đến 4.
+A comment is required.	Cần có nội dung comment.
+Edit {}	Sửa {}
+Comment on {}	Comment về {}
+Save	Lưu
+Archive {}?	Lưu trữ {}?
+Archives this issue on Linear. It leaves the open list, and you can restore it on Linear.	Lưu trữ issue này trên Linear. Nó rời danh sách đang mở và bạn có thể khôi phục trên Linear.
+Linear issue edited	Đã sửa issue Linear
+Comment added on Linear	Đã thêm comment trên Linear
+Linear issue archived	Đã lưu trữ issue Linear
 Search Linear	Tìm trên Linear
 Linear search	Tìm kiếm Linear
 Searching…	Đang tìm…

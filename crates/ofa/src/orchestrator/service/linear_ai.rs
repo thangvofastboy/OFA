@@ -17,6 +17,10 @@ pub(crate) enum LinearAsk {
     Related,
     /// A short summary.
     Brief,
+    /// A triage: priority, effort, steps, and risks.
+    Analyze,
+    /// A comment to read, change, and post.
+    DraftComment,
 }
 
 /// What Claude answered.
@@ -26,7 +30,17 @@ pub(crate) enum LinearReply {
     Found(Vec<Item>),
     Related(Vec<Item>),
     Brief(String),
+    Analysis(String),
+    /// A comment to start from; it is posted only if the user sends it.
+    CommentDraft(String),
+    /// A new issue drafted from the user's request; it is created only if the
+    /// user sends the form.
+    IssueDraft(linear::IssueDraft),
 }
+
+/// The `item` of a draft answer. Canonical issue keys always name a provider,
+/// so this never matches one, and an empty `item` stays a search's.
+pub(crate) const DRAFT_ITEM: &str = "#draft";
 
 /// The newest answer about a Linear issue. `seq` is the number the view gave
 /// the request, so an old answer is never taken for the awaited one.
@@ -73,6 +87,10 @@ fn linear_ai(ask: LinearAsk, focus: &Item) -> Result<LinearReply> {
     let consent = linear::Consent::session();
     match ask {
         LinearAsk::Brief => Ok(LinearReply::Brief(linear::brief(&consent, focus)?)),
+        LinearAsk::Analyze => Ok(LinearReply::Analysis(linear::analyze(&consent, focus)?)),
+        LinearAsk::DraftComment => Ok(LinearReply::CommentDraft(linear::draft_comment(
+            &consent, focus,
+        )?)),
         LinearAsk::Related => {
             let key = linear::current_key(|| crate::linear_key::load().ok().flatten())
                 .ok_or(linear::Error::MissingKey)?;
@@ -127,6 +145,40 @@ impl Worker {
             });
         if let Err(error) = spawned {
             // The closure, and the flag it held, are gone with the failure.
+            self.linear_ai_busy.store(false, Ordering::Release);
+            self.notice(Err(Arc::new(Error::Worker(error))));
+        }
+    }
+
+    /// Starts a draft of a new issue on its own thread, one question at a time.
+    pub(super) fn start_linear_draft(&mut self, seq: u64, team: String, request: String) {
+        if self.linear_ai_busy.swap(true, Ordering::AcqRel) {
+            self.snapshot.linear_ai = Some(LinearAnswer {
+                seq,
+                item: DRAFT_ITEM.to_owned(),
+                result: Arc::new(Err(Error::Busy)),
+            });
+            self.publish();
+            return;
+        }
+        let idle = Idle(self.linear_ai_busy.clone());
+        let commands = self.commands.clone();
+        let spawned = std::thread::Builder::new()
+            .name("herdr-linear-draft".into())
+            .spawn(move || {
+                let _idle = idle;
+                let consent = linear::Consent::session();
+                let result = linear::draft_issue(&consent, &team, &request)
+                    .map(LinearReply::IssueDraft)
+                    .map_err(Error::from);
+                let answer = LinearAnswer {
+                    seq,
+                    item: DRAFT_ITEM.to_owned(),
+                    result: Arc::new(result),
+                };
+                let _ = commands.send(Command::LinearAnswer(answer));
+            });
+        if let Err(error) = spawned {
             self.linear_ai_busy.store(false, Ordering::Release);
             self.notice(Err(Arc::new(Error::Worker(error))));
         }

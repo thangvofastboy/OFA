@@ -13,6 +13,7 @@ mod conversation_list;
 mod dialog;
 mod host_badges;
 mod linear;
+mod linear_edit;
 mod markdown;
 mod retry;
 mod rows;

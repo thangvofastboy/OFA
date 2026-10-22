@@ -14,6 +14,7 @@ mod keys;
 mod linear;
 mod linear_action;
 mod linear_ai;
+mod linear_edit;
 mod linear_write;
 mod location;
 mod naming;

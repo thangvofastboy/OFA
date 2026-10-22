@@ -225,6 +225,8 @@ pub(crate) struct OrchestratorView {
     /// The request awaiting its answer, and the issue it asks about.
     linear_waiting: Option<(u64, String)>,
     /// The Linear search whose results are open, by request number.
+    /// The draft a new issue asked Claude for, while it is awaited.
+    linear_draft: Option<u64>,
     linear_search: Option<u64>,
     _subscriptions: Vec<Subscription>,
 }
@@ -319,6 +321,7 @@ impl OrchestratorView {
             linear_create: None,
             linear_seq: 0,
             linear_waiting: None,
+            linear_draft: None,
             linear_search: None,
             _subscriptions: vec![subscription],
         }

@@ -10,7 +10,7 @@ use gpui::{Modifiers, TestAppContext, VisualTestContext};
 use std::sync::Arc;
 
 /// A window on a Linear issue's Details tab.
-fn open(
+pub(super) fn open(
     provider: Provider,
     claude_available: Option<bool>,
     cx: &mut TestAppContext,
@@ -49,7 +49,7 @@ fn open(
     (view, cx)
 }
 
-fn click(cx: &mut VisualTestContext, selector: &'static str) {
+pub(super) fn click(cx: &mut VisualTestContext, selector: &'static str) {
     let bounds = cx
         .debug_bounds(selector)
         .unwrap_or_else(|| panic!("{selector} is drawn"));

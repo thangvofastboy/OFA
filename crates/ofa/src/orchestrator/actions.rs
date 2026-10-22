@@ -122,6 +122,20 @@ pub(crate) enum Action {
         id: String,
         kind: LinearKind,
     },
+    /// Change a Linear issue's title, description, or priority.
+    LinearEdit {
+        id: String,
+        edit: super::linear::IssueEdit,
+    },
+    /// Comment on a Linear issue.
+    LinearComment {
+        id: String,
+        text: String,
+    },
+    /// Archive a Linear issue, which Linear can restore.
+    LinearArchive {
+        id: String,
+    },
 }
 
 /// Which of a Linear team's workflow states an issue is moved to. Teams name
@@ -156,6 +170,9 @@ impl Action {
             Self::DeleteBead { .. } => trk("Bead deleted"),
             Self::LinearCreate { .. } => trk("Linear issue created"),
             Self::LinearState { .. } => trk("Linear issue updated"),
+            Self::LinearEdit { .. } => trk("Linear issue edited"),
+            Self::LinearComment { .. } => trk("Comment added on Linear"),
+            Self::LinearArchive { .. } => trk("Linear issue archived"),
         }
     }
 
@@ -169,7 +186,11 @@ impl Action {
             Self::FixTask { .. } => Intent::CreateFixTask,
             Self::Remove { .. } => Intent::DeleteWorktree,
             Self::DeleteBead { .. } => Intent::CloseIssue,
-            Self::LinearCreate { .. } | Self::LinearState { .. } => Intent::LinearWrite,
+            Self::LinearCreate { .. }
+            | Self::LinearState { .. }
+            | Self::LinearEdit { .. }
+            | Self::LinearComment { .. }
+            | Self::LinearArchive { .. } => Intent::LinearWrite,
         }
     }
 
@@ -183,7 +204,10 @@ impl Action {
             Self::Dispatch(_)
             | Self::DeleteBead { .. }
             | Self::LinearCreate { .. }
-            | Self::LinearState { .. } => None,
+            | Self::LinearState { .. }
+            | Self::LinearEdit { .. }
+            | Self::LinearComment { .. }
+            | Self::LinearArchive { .. } => None,
         }
     }
 }
@@ -335,8 +359,29 @@ pub(crate) fn perform(
             let issue = super::linear::issue_id(&key, id)?;
             super::linear::set_state(&key, &issue, &state.id)?;
         }
+        Action::LinearEdit { id, edit, .. } => {
+            let key = linear_key()?;
+            let issue = super::linear::issue_id(&key, id)?;
+            super::linear::update_issue(&key, &issue, edit)?;
+        }
+        Action::LinearComment { id, text, .. } => {
+            let key = linear_key()?;
+            let issue = super::linear::issue_id(&key, id)?;
+            super::linear::add_comment(&key, &issue, text)?;
+        }
+        Action::LinearArchive { id, .. } => {
+            let key = linear_key()?;
+            let issue = super::linear::issue_id(&key, id)?;
+            super::linear::archive_issue(&key, &issue)?;
+        }
     }
     Ok(action.done())
+}
+
+/// The Linear key saved in Settings or set in the environment.
+fn linear_key() -> Result<secrecy::SecretString, super::linear::Error> {
+    super::linear::current_key(|| crate::linear_key::load().ok().flatten())
+        .ok_or(super::linear::Error::MissingKey)
 }
 
 /// The SSH destination `run`'s agent works on (`None` for this machine)

@@ -70,6 +70,16 @@ pub(crate) enum Confirm {
         identifier: String,
         kind: LinearKind,
     },
+    /// Archiving a Linear issue, which Linear can restore.
+    LinearArchive {
+        id: String,
+        identifier: String,
+    },
+    /// Sending the request a new Linear issue is drafted from to Claude Code.
+    LinearDraft {
+        team: String,
+        request: String,
+    },
     /// Sending a Linear issue's text to Claude Code, asked once per run of
     /// the app; `item` is the issue's canonical key.
     LinearAi {
@@ -132,6 +142,18 @@ impl Confirm {
                 tr("Changes this issue on Linear. Nothing else is touched.").into(),
                 trk("Move"),
             ),
+            Self::LinearArchive { identifier, .. } => (
+                trf("Archive {}?", &[identifier]),
+                tr("Archives this issue on Linear. It leaves the open list, and you can restore it on Linear.")
+                    .into(),
+                trk("Archive"),
+            ),
+            Self::LinearDraft { .. } => (
+                tr("Send this request to Claude Code?").into(),
+                tr("The request text goes to the Claude Code session on this machine, to draft an issue. You are asked once until OFA quits.")
+                    .into(),
+                trk("Send"),
+            ),
             Self::LinearAi { .. } => (
                 tr("Send this issue to Claude Code?").into(),
                 tr("Its title and description, and the titles of other issues in the team, go to the Claude Code session on this machine. You are asked once until OFA quits.")
@@ -156,7 +178,8 @@ impl Confirm {
             Self::LinearState {
                 source, id, kind, ..
             } => Some(Action::LinearState { source, id, kind }),
-            Self::LinearAi { .. } | Self::Merge { .. } => None,
+            Self::LinearArchive { id, .. } => Some(Action::LinearArchive { id }),
+            Self::LinearAi { .. } | Self::LinearDraft { .. } | Self::Merge { .. } => None,
         }
     }
 }
@@ -577,6 +600,10 @@ impl OrchestratorView {
                             match confirm.clone() {
                                 Confirm::Merge { method, target } => {
                                     this.merge(method, &target, cx)
+                                }
+                                Confirm::LinearDraft { team, request } => {
+                                    crate::orchestrator::linear::Consent::grant_session();
+                                    this.send_draft(team, request, cx);
                                 }
                                 Confirm::LinearAi { ask, item } => {
                                     crate::orchestrator::linear::Consent::grant_session();
