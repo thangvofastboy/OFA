@@ -604,18 +604,6 @@ pub(super) const CATALOG: &[Entry] = &[
         ),
     ),
     entry(
-        Section::Companies,
-        "companies-list",
-        trk("Companies"),
-        trk("Which company agents work for, and its file."),
-    ),
-    entry(
-        Section::Companies,
-        "companies-new",
-        trk("New company"),
-        trk("Creates a company file beside the GUI configuration."),
-    ),
-    entry(
         Section::Linear,
         "linear-key-status",
         trk("API key"),

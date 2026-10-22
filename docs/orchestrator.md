@@ -201,7 +201,7 @@ separate from Herdr's activity dots, which stay the daemon's.
 ## Linear
 
 A repository rule in the company file, or the Linear team field of the
-repository in Settings › Companies, names a Linear team:
+repository in the orchestrator's Companies tab, names a Linear team:
 
 ```toml
 [repos."~/src/shop"]

@@ -16,7 +16,6 @@ pub(super) enum Section {
     Integrations,
     Plugins,
     Extensions,
-    Companies,
     Linear,
     Remote,
     UsageAccounts,
@@ -66,7 +65,6 @@ impl Section {
         Self::Integrations,
         Self::Plugins,
         Self::Extensions,
-        Self::Companies,
         Self::Linear,
         Self::Remote,
         Self::UsageAccounts,
@@ -88,7 +86,6 @@ impl Section {
             Self::Integrations => trk("Integrations"),
             Self::Plugins => trk("Plugins"),
             Self::Extensions => trk("Extensions"),
-            Self::Companies => trk("Companies"),
             Self::Linear => trk("Linear"),
             Self::Remote => trk("Remote control"),
             Self::UsageAccounts => trk("Usage accounts"),
@@ -111,9 +108,6 @@ impl Section {
             Self::Plugins => Some(tr("Show what your plugins report in the sidebar.")),
             Self::Extensions => Some(tr(
                 "Herdr and Claude Code plugins, MCP servers, skills, and agents: turn them on or off, install, or remove.",
-            )),
-            Self::Companies => Some(tr(
-                "Organize agents into companies with roles, budgets, and permission levels.",
             )),
             Self::Linear => Some(tr("Read and change Linear issues from the orchestrator.")),
             Self::UsageAccounts => Some(tr(
@@ -140,7 +134,6 @@ impl Section {
             Self::Integrations
             | Self::Plugins
             | Self::Extensions
-            | Self::Companies
             | Self::Linear
             | Self::Remote
             | Self::UsageAccounts => Group::Connect,
@@ -163,7 +156,6 @@ impl Section {
             Self::Integrations => "icons/agent-generic.svg",
             Self::Plugins => "icons/plug.svg",
             Self::Extensions => "icons/plug.svg",
-            Self::Companies => "icons/user.svg",
             Self::Linear => "icons/lock.svg",
             Self::Remote => "icons/globe.svg",
             Self::UsageAccounts => "icons/lock.svg",

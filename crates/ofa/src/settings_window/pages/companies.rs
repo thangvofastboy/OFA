@@ -15,7 +15,7 @@ mod routines;
 #[cfg(test)]
 pub(in crate::settings_window) use handoffs::new_handoff;
 
-use super::super::{SettingsWindow, ui};
+use super::super::ui;
 use crate::{
     company::{self, Companies, Company, Edit},
     config::{FontConfig, Theme},
@@ -66,7 +66,7 @@ struct Editing {
 
 /// The Companies page's own state; the companies come from the app's
 /// [`Companies`] global, so the page always shows what the files say.
-pub(in crate::settings_window) struct CompaniesPage {
+pub(crate) struct CompaniesPage {
     /// A delete waiting for its second click.
     confirm_delete: Option<String>,
     editing: Option<Editing>,
@@ -93,7 +93,7 @@ pub(in crate::settings_window) struct CompaniesPage {
 }
 
 impl CompaniesPage {
-    pub(in crate::settings_window) fn new(theme: Theme, font: FontConfig) -> Self {
+    pub(crate) fn new(theme: Theme, font: FontConfig) -> Self {
         Self {
             confirm_delete: None,
             editing: None,
@@ -110,7 +110,7 @@ impl CompaniesPage {
         }
     }
 
-    pub(in crate::settings_window) fn set_look(&mut self, theme: &Theme, font: &FontConfig) {
+    pub(crate) fn set_look(&mut self, theme: &Theme, font: &FontConfig) {
         if &self.theme != theme {
             self.theme = theme.clone();
         }
@@ -783,17 +783,5 @@ impl Render for CompaniesPage {
             .child(ui::section(theme, trk("Permissions"), None))
             .child(self.render_scope(&company, cx))
             .child(self.render_matrix(&company, true, cx))
-    }
-}
-
-impl SettingsWindow {
-    pub(in crate::settings_window) fn render_companies(&mut self, cx: &mut Context<Self>) -> Div {
-        let (theme, font) = (self.theme.clone(), self.config.ui.clone());
-        let page = self
-            .companies
-            .get_or_insert_with(|| cx.new(|_| CompaniesPage::new(theme.clone(), font.clone())))
-            .clone();
-        page.update(cx, |page, _| page.set_look(&theme, &font));
-        div().flex().flex_col().min_w_0().child(page)
     }
 }

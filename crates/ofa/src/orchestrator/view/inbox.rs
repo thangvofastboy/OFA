@@ -20,7 +20,7 @@ impl OrchestratorView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let preview = (self.preview_open && self.tab != Tab::Skills)
+        let preview = (self.preview_open && !matches!(self.tab, Tab::Skills | Tab::Companies))
             .then(|| self.render_preview_pane(window, cx));
         div()
             .flex_1()
@@ -333,7 +333,7 @@ impl OrchestratorView {
                     },
                 ));
             }
-            Tab::Skills => {}
+            Tab::Skills | Tab::Companies => {}
             Tab::Board => {
                 row = row.child(toggle(
                     "orchestrator-board-beads",

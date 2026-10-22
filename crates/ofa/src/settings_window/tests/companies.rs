@@ -1,6 +1,14 @@
 use super::*;
 use crate::company::{self, BudgetField, Companies, Company, Edit};
+use crate::settings_window::pages::CompaniesPage;
 use pages::companies::{Field, edit_for};
+
+/// The Companies page on its own in a window, as the Companies tab shows it.
+pub(super) fn company_page(
+    cx: &mut TestAppContext,
+) -> (Entity<CompaniesPage>, &mut VisualTestContext) {
+    cx.add_window_view(|_, _| CompaniesPage::new(Theme::default(), Config::default().ui))
+}
 
 fn shop() -> Company {
     let dir = tempfile::tempdir().unwrap();
@@ -16,9 +24,8 @@ fn shop() -> Company {
 #[gpui::test]
 fn the_page_shows_the_chosen_company(cx: &mut TestAppContext) {
     cx.update(|cx| cx.set_global(Companies::fixture(vec![shop()], Some("shop"))));
-    let (view, cx) = cx.add_window_view(skill_fixture);
+    let (_page, cx) = company_page(cx);
     cx.simulate_resize(size(px(960.), px(4000.)));
-    view.update(cx, |view, _| view.section = Section::Companies);
     cx.update(|window, cx| crate::sidebar::layout_tests::full_draw(window, cx).clear(cx));
     for selector in [
         "companies-list",
@@ -41,9 +48,8 @@ fn the_page_shows_the_chosen_company(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn the_default_company_shows_its_levels_read_only(cx: &mut TestAppContext) {
-    let (view, cx) = cx.add_window_view(skill_fixture);
+    let (_page, cx) = company_page(cx);
     cx.simulate_resize(size(px(960.), px(3000.)));
-    view.update(cx, |view, _| view.section = Section::Companies);
     cx.update(|window, cx| crate::sidebar::layout_tests::full_draw(window, cx).clear(cx));
     assert!(cx.debug_bounds("companies-matrix").is_some());
     assert!(cx.debug_bounds("companies-perm-dispatch").is_some());

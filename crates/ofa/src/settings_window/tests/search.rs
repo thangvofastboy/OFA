@@ -58,7 +58,6 @@ fn every_catalog_id_is_unique_and_belongs_to_its_section() {
             Section::Linear => "linear-",
             Section::Remote => "remote-",
             Section::UsageAccounts => "usage-accounts",
-            Section::Companies => "companies-",
             #[cfg(feature = "cloud")]
             Section::CloudDevices => "cloud-",
             Section::Configuration => "config-",

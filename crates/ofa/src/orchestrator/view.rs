@@ -7,6 +7,7 @@
 //! the theme, live agent statuses, and the GitHub account from its tick.
 
 mod board;
+mod companies;
 mod conversation;
 mod detail;
 mod dispatch;
@@ -170,6 +171,8 @@ pub(crate) struct OrchestratorView {
     scroll: UniformListScrollHandle,
     /// The Board tab's columns, one list of cards per `board::Lane`.
     board: Vec<Vec<board::Card>>,
+    /// The Companies tab's page, made when the tab is first shown.
+    companies: Option<Entity<crate::settings_window::pages::CompaniesPage>>,
     /// Labels that put an issue in the Board's Ready column.
     ready_labels: Vec<String>,
     /// The Skills tab: which bundled skills are on, and the last failure.
@@ -290,6 +293,7 @@ impl OrchestratorView {
             focus: cx.focus_handle(),
             scroll: UniformListScrollHandle::new(),
             board: Vec::new(),
+            companies: None,
             ready_labels: vec!["ready".to_owned()],
             skills: Selection::default(),
             seen: Default::default(),
@@ -626,7 +630,7 @@ impl OrchestratorView {
                 .flatten()
                 .map(|card| items[card.item].key.canonical())
                 .collect(),
-            Tab::Skills => Vec::new(),
+            Tab::Skills | Tab::Companies => Vec::new(),
         }
     }
 
@@ -646,6 +650,11 @@ impl OrchestratorView {
             .find(|item| item.key.canonical() == key)
     }
 
+    /// Shows the Companies tab, which the sidebar's "Manage companies" opens.
+    pub(crate) fn show_companies(&mut self, cx: &mut Context<Self>) {
+        self.select_tab(Tab::Companies, cx);
+    }
+
     fn select_tab(&mut self, tab: Tab, cx: &mut Context<Self>) {
         if tab == Tab::Board {
             // The labels the active company's autopilot treats as ready.
@@ -653,6 +662,9 @@ impl OrchestratorView {
         }
         if tab == Tab::Skills {
             self.load_skills(cx);
+        }
+        if tab == Tab::Companies {
+            self.ensure_companies(cx);
         }
         self.tab = tab;
         self.selected = None;
@@ -694,7 +706,7 @@ impl OrchestratorView {
                 |line| matches!(line, RunLine::Run(row) if self.snapshot.runs[row.run].id == key),
             ),
             // The board scrolls by column, not by line.
-            Tab::Board | Tab::Skills => None,
+            Tab::Board | Tab::Skills | Tab::Companies => None,
         }
         .unwrap_or(0)
     }

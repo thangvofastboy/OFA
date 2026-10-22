@@ -294,7 +294,7 @@ pub(super) fn orchestrator(
         move |view, workspace, window, cx| {
             match repo {
                 Some(repo) => {
-                    view.open_orchestrator_in(workspace.to_owned(), Some(repo), window, cx)
+                    view.open_orchestrator_in(workspace.to_owned(), Some(repo), window, cx);
                 }
                 None => view.open_orchestrator(window, cx),
             }

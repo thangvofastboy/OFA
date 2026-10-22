@@ -10,7 +10,7 @@ mod controls;
 mod inputs;
 mod layouts;
 mod navigation;
-mod pages;
+pub(crate) mod pages;
 pub(crate) use layouts::{apply_loaded_layout, layout_load_revision};
 #[cfg(all(feature = "integration-test", target_os = "macos"))]
 mod native;
@@ -75,18 +75,6 @@ pub(crate) fn open(source: WeakEntity<HerdrWindow>, cx: &mut App) {
             view.reload(cx);
             view.watch_config(cx);
         })
-    });
-}
-
-/// Opens Settings on the Companies page.
-pub(crate) fn open_companies(source: WeakEntity<HerdrWindow>, cx: &mut App) {
-    open(source, cx);
-    cx.defer(|cx| {
-        if let Some(handle) = cx.default_global::<SettingsWindowHandle>().window {
-            let _ = handle.update(cx, |view, window, cx| {
-                view.select_section(Section::Companies, window, cx);
-            });
-        }
     });
 }
 
@@ -176,8 +164,6 @@ struct SettingsWindow {
     controls: controls::Controls,
     plugins: controls::plugins::Plugins,
     code: controls::code::CodeSettings,
-    /// The Companies page, made when it is first shown.
-    companies: Option<Entity<pages::CompaniesPage>>,
     extensions: Option<Entity<pages::ExtensionsPage>>,
     /// The open override dropdown, if any; its list renders inside its button.
     dropdown: Option<ui::Dropdown>,
@@ -323,7 +309,6 @@ impl SettingsWindow {
             controls: controls::Controls::new(cx),
             plugins: controls::plugins::Plugins::new(cx),
             code: Default::default(),
-            companies: None,
             extensions: None,
             dropdown: None,
             number_edit: None,
@@ -728,7 +713,6 @@ impl Render for SettingsWindow {
                 Section::Integrations => self.render_integration_controls(cx),
                 Section::Plugins => self.render_plugin_controls(cx),
                 Section::Extensions => self.render_extensions(cx),
-                Section::Companies => self.render_companies(cx),
                 Section::Linear => self.render_linear(cx),
                 Section::Remote => self.render_remote(cx),
                 Section::UsageAccounts => self.render_usage_accounts(cx),

@@ -289,7 +289,6 @@ impl SettingsWindow {
             | Section::Integrations
             | Section::Plugins
             | Section::Extensions
-            | Section::Companies
             | Section::Linear
             | Section::Remote
             | Section::UsageAccounts

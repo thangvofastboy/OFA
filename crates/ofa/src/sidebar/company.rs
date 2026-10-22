@@ -145,7 +145,7 @@ impl HerdrWindow {
                     .child(tr("Manage companies…"))
                     .on_click(cx.listener(|this, _, window, cx| {
                         this.dismiss_menu(window, cx);
-                        crate::settings_window::open_companies(cx.weak_entity(), cx);
+                        this.open_companies_tab(window, cx);
                     })),
             )
     }

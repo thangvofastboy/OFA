@@ -51,6 +51,23 @@ impl HerdrWindow {
         self.open_orchestrator_in(workspace, checkout, window, cx);
     }
 
+    /// Opens the focused workspace's orchestrator on its Companies tab, where
+    /// the companies the agents work for are managed.
+    pub(crate) fn open_companies_tab(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some((_, workspace)) = self.browser_key() else {
+            self.show_flash(Flash::warning(tr("Open a workspace first")), cx);
+            return;
+        };
+        let checkout = self.focused_checkout();
+        let Some(id) = self.open_orchestrator_in(workspace, checkout, window, cx) else {
+            return;
+        };
+        if let Some(orchestrator) = self.orchestrators.get(&id) {
+            let view = orchestrator.view.clone();
+            view.update(cx, |view, cx| view.show_companies(cx));
+        }
+    }
+
     /// Opens workspace `workspace`'s orchestrator tab, listing the repository
     /// of `checkout`. Another workspace than the focused one is switched to,
     /// and its tab shows once it is.
@@ -60,14 +77,14 @@ impl HerdrWindow {
         checkout: Option<String>,
         window: &mut Window,
         cx: &mut Context<Self>,
-    ) {
+    ) -> Option<TabId> {
         let target = &self.endpoints[self.selected_endpoint].connection.target;
         if matches!(target, ConnectTarget::Socket(_) | ConnectTarget::Wsl { .. }) {
             self.show_flash(
                 Flash::warning(tr("The orchestrator needs a local or SSH host")),
                 cx,
             );
-            return;
+            return None;
         }
         let scope = crate::browser::scope(&self.endpoints[self.selected_endpoint]);
         let Some(repo) = checkout.and_then(|path| OrchestratorRepo::new(path).ok()) else {
@@ -75,7 +92,7 @@ impl HerdrWindow {
                 Flash::warning(tr("This workspace has no folder to read")),
                 cx,
             );
-            return;
+            return None;
         };
         let existing = cx.try_global::<Store>().and_then(|store| {
             store
@@ -95,17 +112,17 @@ impl HerdrWindow {
         });
         let Some(id) = opened else {
             self.show_flash(Flash::warning(tr("Too many tabs are open")), cx);
-            return;
+            return None;
         };
+        self.ensure_orchestrator(id, cx);
         self.dismiss_menu(window, cx);
         if self
             .browser_key()
             .is_none_or(|(_, focused)| focused != workspace)
         {
             self.navigate(NavigationTarget::Workspace(&workspace), cx);
-            return;
+            return Some(id);
         }
-        self.ensure_orchestrator(id, cx);
         // A workspace has one orchestrator tab: asked for again, it moves
         // to the group in use.
         match self.ensure_layout().map(|layout| layout.active()) {
@@ -116,6 +133,7 @@ impl HerdrWindow {
             let focus = orchestrator.view.read(cx).focus_handle().clone();
             window.focus(&focus, cx);
         }
+        Some(id)
     }
 
     /// Whether the focused workspace's repository can be listed: a host
