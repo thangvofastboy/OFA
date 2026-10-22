@@ -359,6 +359,7 @@ impl Api {
                     "cols": screen.cols,
                     "rows": screen.rows,
                     "screen": screen.ansi,
+                    "theme": screen.colors.to_json(),
                 }),
             ),
             Err(failure) => failure_response(failure),

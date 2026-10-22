@@ -80,9 +80,9 @@
       <button type="submit" class="primary btn-accent"><i data-i="lock"></i><span data-t="unlock">Unlock</span></button>
     </form>
     <div id="term-wrap"><div id="term"></div></div>
-    <div id="term-quick" role="toolbar" aria-label="Keys" data-t-label="keysTitle"></div>
     <ul id="term-keylist" hidden aria-label="Keys" data-t-label="keysTitle"></ul>
     <form id="term-form" autocomplete="off" data-t-tip="tipSend">
+      <button type="button" id="term-keys-toggle" class="chip btn-indigo icon" aria-expanded="false" aria-controls="term-keylist" data-t-label="keysTitle" data-t-tip="keysTitle"><i data-i="keys"></i></button>
       <input id="term-input" type="text" enterkeyhint="send" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Command" data-t-label="termInput" data-t-ph="termInput" placeholder="Type a command">
       <button type="submit" class="btn-accent icon" aria-label="Send" data-t-label="send"><i data-i="send"></i></button>
     </form>

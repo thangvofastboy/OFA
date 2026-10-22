@@ -5,7 +5,7 @@ use crate::remote::{
     config::Settings,
     devices::Store,
     http::{Method, Request},
-    terminal::{Input, Screen, event, parse_input, render},
+    terminal::{Colors, Input, Screen, event, parse_input, render},
 };
 use herdr_client::protocol::{
     CellData, ClientKeyCode, ClientPaneInputEvent, CursorState, FrameData,
@@ -60,7 +60,7 @@ fn rows_are_placed_and_colors_use_the_daemon_encoding() {
         visible: true,
         shape: 0,
     });
-    let screen = render(&shaped, "7:9".to_owned());
+    let screen = render(&shaped, "7:9".to_owned(), Colors::default());
 
     assert!(
         screen
@@ -89,7 +89,7 @@ fn named_colors_map_to_the_sixteen_ansi_codes() {
         cell("c", 0, 8, 0),
         cell("d", 16, 0, 0),
     ];
-    let screen = render(&frame(row, 4, 1), String::new());
+    let screen = render(&frame(row, 4, 1), String::new(), Colors::default());
     assert!(screen.ansi.contains("\x1b[0;30ma"));
     assert!(screen.ansi.contains("\x1b[0;90mb"));
     assert!(screen.ansi.contains("\x1b[0;47mc"));
@@ -189,6 +189,11 @@ impl Backend for Echo {
         }
         Ok(Some(Screen {
             ansi: "\x1b[1;1Hok".to_owned(),
+            colors: Colors {
+                background: 0x141c29,
+                palette: [0xf87171; 16],
+                ..Default::default()
+            },
             cols: 80,
             revision: "1:1".to_owned(),
             rows: 24,
@@ -430,5 +435,21 @@ fn only_tailscale_ula_and_loopback_skip_the_terminal_secret() {
         "100.128.0.1",
     ] {
         assert!(!tailnet_or_loopback(bad.parse().unwrap()), "{bad}");
+    }
+}
+
+#[test]
+fn a_screen_carries_the_theme_colors_as_hex() {
+    let fixture = fixture(open(IpAddr::V4(Ipv4Addr::LOCALHOST)));
+    let token = fixture.pair();
+    let (status, body) = fixture.send(&request(Method::Get, "/api/terminal", Some(&token), None));
+    assert_eq!(status, 200);
+    assert_eq!(body["theme"]["background"], "#141c29");
+    let palette = body["theme"]["palette"].as_array().unwrap();
+    assert_eq!(palette.len(), 16);
+    assert!(palette.iter().all(|c| c == "#f87171"));
+    for key in ["background", "cursor", "foreground"] {
+        let color = body["theme"][key].as_str().unwrap();
+        assert!(color.len() == 7 && color.starts_with('#'), "{key}: {color}");
     }
 }

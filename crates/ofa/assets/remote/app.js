@@ -26,7 +26,7 @@
       alertsHelp: "While this page is open, a new proposal or an agent that stops working shows a message, a count in the tab title, and a vibration. System notifications also need a secure (https) address and your permission. There is no push when the page is closed.",
       alertQueueOne: "New proposal", alertQueueMany: "{n} new proposals",
       terminal: "Terminal", keys: "Keys", keysTitle: "Special keys", compact: "Compact",
-      termHelp: "The focused terminal on your computer.", termInput: "Type a command", send: "Send", more: "More keys",
+      termHelp: "The focused terminal on your computer.", termInput: "Type a command", send: "Send",
       tipOverview: "Summary of the company and its autopilot", tipQueue: "Proposals waiting for your approval",
       tipAgents: "Workspaces and what each agent is doing", tipTerminal: "The focused terminal on your computer",
       tipConnections: "Saved links to this computer", tipStop: "Turns every autopilot off and clears the approval queue",
@@ -53,7 +53,7 @@
       alertsHelp: "Khi trang này đang mở, đề xuất mới hoặc agent vừa dừng làm việc sẽ hiện một thông báo, số đếm trên tiêu đề tab và rung máy. Thông báo hệ thống còn cần địa chỉ an toàn (https) và quyền của bạn. Không có thông báo đẩy khi đã đóng trang.",
       alertQueueOne: "Đề xuất mới", alertQueueMany: "{n} đề xuất mới",
       terminal: "Terminal", keys: "Phím", keysTitle: "Phím đặc biệt", compact: "Gọn",
-      termHelp: "Terminal đang focus trên máy tính.", termInput: "Nhập lệnh", send: "Gửi", more: "Thêm phím",
+      termHelp: "Terminal đang focus trên máy tính.", termInput: "Nhập lệnh", send: "Gửi",
       tipOverview: "Tóm tắt công ty và autopilot", tipQueue: "Đề xuất đang chờ bạn duyệt",
       tipAgents: "Workspace và việc mỗi agent đang làm", tipTerminal: "Terminal đang focus trên máy tính",
       tipConnections: "Liên kết đã lưu tới máy tính này", tipStop: "Tắt mọi autopilot và xóa hàng chờ duyệt",
@@ -351,7 +351,7 @@
   }
   // The terminal secret key lives for this tab only, never in localStorage.
   const secret = () => { try { return sessionStorage.getItem("ofa.remote.secret") || ""; } catch (_) { return ""; } };
-  function showSecretForm(on) { $("term-secret-form").hidden = !on; $("term-form").hidden = on; $("term-wrap").hidden = on; $("term-quick").hidden = on; }
+  function showSecretForm(on) { $("term-secret-form").hidden = !on; $("term-form").hidden = on; $("term-wrap").hidden = on; keyList.hidden = true; }
   $("term-secret-form").addEventListener("submit", (e) => {
     e.preventDefault();
     try { sessionStorage.setItem("ofa.remote.secret", $("term-secret").value.trim()); } catch (_) { /* private mode */ }
@@ -370,6 +370,22 @@
     $("term-off").hidden = false;
     $("term-off").textContent = error.message;
   }
+  // The computer's theme colors, so output looks as it does there. The server
+  // sends #rrggbb only; anything else is ignored, never put in a style.
+  const ANSI_NAMES = ["black", "red", "green", "yellow", "blue", "magenta", "cyan", "white"];
+  const HEX = /^#[0-9a-f]{6}$/i;
+  function applyTheme(colors) {
+    if (!colors || !Array.isArray(colors.palette) || colors.palette.length < 16) return;
+    const all = [colors.background, colors.foreground, colors.cursor, ...colors.palette];
+    if (!all.every((color) => HEX.test(color))) return;
+    const theme = { background: colors.background, foreground: colors.foreground, cursor: colors.cursor, cursorAccent: colors.background };
+    ANSI_NAMES.forEach((name, i) => {
+      theme[name] = colors.palette[i];
+      theme["bright" + name[0].toUpperCase() + name.slice(1)] = colors.palette[i + 8];
+    });
+    term.options.theme = theme;
+    $("term-wrap").style.background = colors.background;
+  }
   async function pollScreen() {
     if (document.hidden) return;
     try {
@@ -381,6 +397,7 @@
         fitTerminal();
       }
       screenRevision = data.revision;
+      applyTheme(data.theme);
       term.write(data.screen);
     } catch (error) { showTermError(error); }
   }
@@ -418,24 +435,23 @@
   });
   window.addEventListener("resize", fitTerminal);
   drawCompact();
-  // Frequent keys sit in a strip under the screen; the rest open from "···".
-  const QUICK = new Set(["Esc", "Tab", "↑", "↓", "←", "→", "Ctrl+C", "Ctrl+D"]);
+  // Every special key sits in one panel that the small Keys button opens; a
+  // key press closes it, so the screen keeps its room for the terminal.
   const keyList = $("term-keylist");
+  const keysToggle = $("term-keys-toggle");
+  function setKeys(open) {
+    keyList.hidden = !open;
+    keysToggle.setAttribute("aria-expanded", String(open));
+  }
   for (const [label, event] of KEY_CHOICES) {
-    const quick = QUICK.has(label);
     const button = element("button", "chip btn-accent", label);
     button.type = "button";
-    button.addEventListener("click", () => { if (!quick) keyList.hidden = true; sendKey(event); });
-    if (quick) { $("term-quick").append(button); continue; }
+    button.addEventListener("click", () => { setKeys(false); sendKey(event); });
     const item = element("li");
     item.append(button);
     keyList.append(item);
   }
-  const more = element("button", "chip btn-indigo", "···");
-  more.type = "button";
-  more.dataset.tLabel = "more";
-  more.addEventListener("click", () => { keyList.hidden = !keyList.hidden; });
-  $("term-quick").append(more);
+  keysToggle.addEventListener("click", () => setKeys(keyList.hidden));
 
   function element(tag, className, text) {
     const node = document.createElement(tag);

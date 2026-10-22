@@ -95,15 +95,15 @@ nav {
 #term-head { display: flex; align-items: center; gap: 8px; }
 #term-head p { flex: 1; margin: 0; }
 #term-off { margin: 6px 0 0; }
-#term-wrap { overflow: auto; max-width: 100%; margin-top: 8px; padding: 6px; border-radius: var(--r-sm); background: #0c121c; border: 1px solid var(--line); box-shadow: var(--shadow); }
+/* A fixed height: the page stays still as the screen changes, and the terminal scrolls inside. */
+#term-wrap { height: 55vh; min-height: 240px; overflow: auto; max-width: 100%; margin-top: 8px; padding: 6px; border-radius: var(--r-sm); background: #0c121c; border: 1px solid var(--line); box-shadow: var(--shadow); }
 #tab-terminal.compact #term-head p { display: none; }
 #tab-terminal.compact #term-head { justify-content: flex-end; }
 #tab-terminal.compact #term-wrap { padding: 2px; }
 .chip { min-height: 44px; min-width: 44px; padding: 6px 14px; font-size: 14px; border-radius: var(--r-sm); gap: 6px; flex: none; }
 .chip i[data-i] { width: 16px; height: 16px; }
-#term-quick { display: flex; gap: 6px; margin-top: 8px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
-#term-quick::-webkit-scrollbar { display: none; }
-#term-keylist { list-style: none; padding: 0; margin: 6px 0 0; display: flex; flex-wrap: wrap; gap: 6px; }
+#term-keylist { list-style: none; padding: 8px; margin: 8px 0 0; display: flex; flex-wrap: wrap; gap: 6px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-sm); }
+#term-keys-toggle { width: 44px; }
 #term-form { display: flex; gap: 8px; margin-top: 8px; position: sticky; bottom: 0; padding: 8px 0 calc(8px + env(safe-area-inset-bottom)); background: var(--glass); backdrop-filter: blur(12px); }
 #term-input { flex: 1; min-width: 0; margin: 0; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 16px; }
 .tab[aria-selected="true"] { background: color-mix(in srgb, var(--c) 14%, var(--surface)); border-color: color-mix(in srgb, var(--c) 45%, var(--line)); color: var(--c); box-shadow: inset 0 -2px 0 var(--c); }

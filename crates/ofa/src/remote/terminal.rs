@@ -16,10 +16,34 @@ pub(crate) const MAX_SCREEN: usize = 512 * 1024;
 const MAX_TEXT: usize = 256;
 const CONTROL: u8 = 2;
 
+/// The theme colors the phone paints with, so output looks there as it does on
+/// the computer: the default colors and the sixteen ANSI ones.
+#[derive(Clone, Debug, Default, Hash, PartialEq, Eq)]
+pub(crate) struct Colors {
+    pub(crate) background: u32,
+    pub(crate) cursor: u32,
+    pub(crate) foreground: u32,
+    pub(crate) palette: [u32; 16],
+}
+
+impl Colors {
+    /// As `#rrggbb` strings, which the page checks again before using them.
+    pub(crate) fn to_json(&self) -> Value {
+        let hex = |color: u32| format!("#{:06x}", color & 0xff_ffff);
+        serde_json::json!({
+            "background": hex(self.background),
+            "cursor": hex(self.cursor),
+            "foreground": hex(self.foreground),
+            "palette": self.palette.iter().map(|color| hex(*color)).collect::<Vec<_>>(),
+        })
+    }
+}
+
 /// What the phone is shown: the grid as ANSI, sized to its own columns and rows.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Screen {
     pub(crate) ansi: String,
+    pub(crate) colors: Colors,
     pub(crate) cols: u16,
     pub(crate) revision: String,
     pub(crate) rows: u16,
@@ -35,7 +59,7 @@ pub(crate) enum Input {
 /// The grid as ANSI: each row placed at its own line, so the phone's terminal
 /// need not wrap or scroll. Text from the pane is untrusted; control characters
 /// become spaces so no escape it carries runs on the phone.
-pub(crate) fn render(frame: &FrameData, revision: String) -> Screen {
+pub(crate) fn render(frame: &FrameData, revision: String, colors: Colors) -> Screen {
     let width = usize::from(frame.width).max(1);
     let mut ansi = String::from("\x1b[?25l");
     for (y, row) in frame
@@ -64,6 +88,7 @@ pub(crate) fn render(frame: &FrameData, revision: String) -> Screen {
     }
     Screen {
         ansi,
+        colors,
         cols: frame.width,
         revision,
         rows: frame.height,

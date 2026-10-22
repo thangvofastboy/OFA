@@ -64,6 +64,7 @@ impl Backend for Stub {
             None if known == Some("1:1") => Ok(None),
             None => Ok(Some(Screen {
                 ansi: "\x1b[H\x1b[2Kok".to_owned(),
+                colors: Default::default(),
                 cols: 80,
                 revision: "1:1".to_owned(),
                 rows: 24,

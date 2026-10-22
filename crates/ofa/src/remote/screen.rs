@@ -3,21 +3,31 @@
 //! connection. Both run on the UI thread and only read what the window holds.
 use super::{
     api::Failure,
-    terminal::{self, Input, Screen},
+    terminal::{self, Colors, Input, Screen},
 };
 use crate::{connection::ConnectionBridge, i18n::tr, terminal::InputTarget, window::HerdrWindow};
 use gpui::App;
 use serde_json::{Value, json};
+use std::hash::{DefaultHasher, Hash, Hasher};
 
 /// The focused terminal, or `None` when `known` still names its revision.
 pub(crate) fn screen(cx: &App, known: Option<&str>) -> Result<Option<Screen>, Failure> {
     with_frontmost(cx, |view| {
         let frame = view.live.surface.as_deref().ok_or_else(no_terminal)?;
-        let revision = format!("{}:{}", frame.projection_revision, frame.surface_revision);
+        let colors = colors(&view.theme);
+        // A theme change repaints the phone too, so the colors are in the revision.
+        let mut theme = DefaultHasher::new();
+        colors.hash(&mut theme);
+        let revision = format!(
+            "{}:{}:{:x}",
+            frame.projection_revision,
+            frame.surface_revision,
+            theme.finish()
+        );
         if known == Some(revision.as_str()) {
             return Ok(None);
         }
-        Ok(Some(terminal::render(&frame.frame, revision)))
+        Ok(Some(terminal::render(&frame.frame, revision, colors)))
     })
     .unwrap_or(Err(Failure::Unavailable))
 }
@@ -49,6 +59,18 @@ pub(crate) fn type_in(cx: &App, input: Input) -> Result<Value, Failure> {
         Ok(json!({ "queued": true }))
     })
     .unwrap_or(Err(Failure::Unavailable))
+}
+
+/// The window's theme as the phone paints it.
+fn colors(theme: &crate::config::Theme) -> Colors {
+    let mut palette = [0; 16];
+    palette.copy_from_slice(&theme.palette[..16]);
+    Colors {
+        background: theme.background,
+        cursor: theme.cursor,
+        foreground: theme.foreground,
+        palette,
+    }
 }
 
 fn no_terminal() -> Failure {
