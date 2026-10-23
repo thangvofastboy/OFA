@@ -425,6 +425,10 @@ impl HerdrWindow {
                 self.open_radial(window, cx);
                 return;
             }
+            Command::ReadSummary => {
+                self.read_pane_summary_aloud(cx);
+                return;
+            }
             Command::MinimapScan => {
                 self.start_minimap_scan(cx);
                 return;

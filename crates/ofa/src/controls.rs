@@ -56,6 +56,8 @@ pub enum Command {
     OpenGraph,
     /// Marks the focused pane's error rows on the minimap strip.
     MinimapScan,
+    /// Says the focused pane's name and changed files aloud.
+    ReadSummary,
     DevicesOverview,
     IncreaseFontSize,
     DecreaseFontSize,
@@ -551,6 +553,11 @@ pub const COMMANDS: &[CommandInfo] = &[
         label: trk("Toggle Zen Mode"),
     },
     CommandInfo {
+        command: Command::ReadSummary,
+        name: "read_summary",
+        label: trk("Read Pane Summary Aloud"),
+    },
+    CommandInfo {
         command: Command::MinimapScan,
         name: "minimap_scan",
         label: trk("Scan Errors in Pane"),
@@ -849,6 +856,7 @@ pub fn request(command: Command, snapshot: &ClientShellSnapshot) -> Option<(Meth
         | Command::RadialWheel
         | Command::OpenGraph
         | Command::MinimapScan
+        | Command::ReadSummary
         | Command::DevicesOverview
         | Command::IncreaseFontSize
         | Command::DecreaseFontSize

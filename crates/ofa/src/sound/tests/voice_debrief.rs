@@ -1,28 +1,38 @@
-use crate::sound::voice_debrief::{DebriefSummary, VoiceDebrief};
+use crate::sound::voice_debrief::{DebriefSummary, script};
+use std::path::Path;
 
-#[test]
-fn generate_script_and_estimate_duration() {
-    let mut summary = DebriefSummary::new("Refactor auth system", "wt-auth");
-    summary.files_changed = 4;
-    summary.tests_passed = true;
-    summary.highlights.push("jwt migration".to_string());
-    summary.highlights.push("revocation caching".to_string());
-
-    let script = VoiceDebrief::generate_script(&summary);
-    assert!(script.contains("Refactor auth system"));
-    assert!(script.contains("4 files were updated"));
-    assert!(script.contains("All unit and integration tests passed cleanly"));
-    assert!(script.contains("jwt migration, revocation caching"));
-
-    let duration = VoiceDebrief::estimate_duration_seconds(&script);
-    assert!(duration > 5.0 && duration < 30.0);
+fn summary(files: Option<usize>) -> DebriefSummary {
+    DebriefSummary {
+        task: "Refactor auth".to_owned(),
+        workspace: "wt-auth".to_owned(),
+        files_changed: files,
+    }
 }
 
 #[test]
-fn generate_ssml_has_prosody_tags() {
-    let summary = DebriefSummary::new("Quick patch", "wt-fix");
-    let ssml = VoiceDebrief::generate_ssml(&summary);
+fn the_script_names_the_task_and_the_changes_it_knows() {
+    assert_eq!(
+        script(&summary(Some(4))),
+        "Refactor auth in wt-auth. 4 files are changed."
+    );
+    assert_eq!(
+        script(&summary(Some(1))),
+        "Refactor auth in wt-auth. One file is changed."
+    );
+    assert_eq!(
+        script(&summary(Some(0))),
+        "Refactor auth in wt-auth. No files are changed."
+    );
+}
 
-    assert!(ssml.starts_with("<speak><prosody"));
-    assert!(ssml.ends_with("</prosody></speak>"));
+#[test]
+fn an_unknown_change_count_is_left_unsaid_not_guessed() {
+    assert_eq!(script(&summary(None)), "Refactor auth in wt-auth.");
+}
+
+#[test]
+fn the_workspace_is_the_checkouts_folder_name() {
+    let made = DebriefSummary::new("Task", Path::new("/home/u/project/wt-1"));
+    assert_eq!(made.workspace, "wt-1");
+    assert_eq!(made.files_changed, None);
 }

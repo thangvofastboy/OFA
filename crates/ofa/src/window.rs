@@ -20,6 +20,7 @@ mod file_links;
 mod find;
 mod flash;
 mod minimap;
+mod voice;
 pub(crate) use commands::run_window_command;
 pub(crate) use flash::Flash;
 mod function_keys;
