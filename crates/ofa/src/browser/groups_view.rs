@@ -212,8 +212,10 @@ impl HerdrWindow {
         let (Some((scope, workspace)), Some(store)) = (self.browser_key(), store(cx)) else {
             return Vec::new();
         };
+        let hidden = self.popup_hidden_tab();
         store
             .in_workspace(&scope, &workspace)
+            .filter(|tab| Some(tab.id) != hidden)
             .map(|tab| (Pick::Page(tab.id), super::view::tab_label(&tab.title)))
             .collect()
     }

@@ -249,7 +249,7 @@ pub(crate) struct HerdrWindow {
     pub(crate) orchestrator_live: crate::orchestrator::LiveCache,
     /// The orchestrator shown beside the content, not as a tab, until its
     /// full-screen button makes it one.
-    pub(crate) orchestrator_popup: Option<crate::browser::TabId>,
+    pub(crate) orchestrator_popup: Option<crate::orchestrator::OrchestratorPopup>,
     /// Whether an orchestrator's dispatch dialog ranks hosts by their load.
     pub(crate) orchestrator_sampling: bool,
     /// Each orchestrator tab's view, by its tab.

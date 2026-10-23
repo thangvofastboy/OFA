@@ -8,7 +8,7 @@ use gpui::{prelude::*, *};
 impl HerdrWindow {
     /// The panel, or nothing while no popup is open or its view is not ready.
     pub(super) fn render_orchestrator_popup(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let id = self.orchestrator_popup?;
+        let id = self.orchestrator_popup?.tab();
         let view = self.orchestrators.get(&id)?.view.clone();
         let theme = &self.theme;
         let button = |id: &'static str, label: &'static str| {

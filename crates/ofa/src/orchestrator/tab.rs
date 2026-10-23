@@ -6,7 +6,7 @@
 use super::{Event, LiveAgent, LiveBranch, Look, OrchestratorView, Request, Timing};
 use crate::{
     HerdrWindow, NavigationTarget,
-    browser::{Location, OrchestratorRepo, Pick, Slot, Store, Tab, TabId, WebUrl},
+    browser::{Location, OrchestratorRepo, Pick, Scope, Slot, Store, Tab, TabId, WebUrl},
     i18n::tr,
     window::Flash,
 };
@@ -44,6 +44,32 @@ pub(crate) struct LiveCache {
     from: Vec<usize>,
     agents: Arc<Vec<LiveAgent>>,
     branches: Arc<Vec<LiveBranch>>,
+}
+
+/// The orchestrator the popup shows: a tab only the popup shows (`Hidden`),
+/// or the workspace's tab that already was in the strip (`Shown`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum OrchestratorPopup {
+    Hidden(TabId),
+    Shown(TabId),
+}
+
+impl OrchestratorPopup {
+    pub(crate) fn tab(self) -> TabId {
+        match self {
+            Self::Hidden(id) | Self::Shown(id) => id,
+        }
+    }
+}
+
+/// The workspace's orchestrator tab, if it has one.
+fn existing_orchestrator_tab(scope: &Scope, workspace: &str, cx: &App) -> Option<TabId> {
+    cx.try_global::<Store>().and_then(|store| {
+        store
+            .in_workspace(scope, workspace)
+            .find(|tab| matches!(&tab.location, Some(Location::Orchestrator { .. })))
+            .map(|tab| tab.id)
+    })
 }
 
 impl HerdrWindow {
@@ -139,12 +165,7 @@ impl HerdrWindow {
             );
             return None;
         };
-        let existing = cx.try_global::<Store>().and_then(|store| {
-            store
-                .in_workspace(&scope, &workspace)
-                .find(|tab| matches!(&tab.location, Some(Location::Orchestrator { .. })))
-                .map(|tab| tab.id)
-        });
+        let existing = existing_orchestrator_tab(&scope, &workspace, cx);
         let opened = existing.or_else(|| {
             Store::update(cx, |store| {
                 store.open(
@@ -197,36 +218,55 @@ impl HerdrWindow {
 
     /// Shows the focused workspace's orchestrator in half the window, beside
     /// the content, instead of as a tab. Its full-screen button then makes it
-    /// the tab.
+    /// the tab. A tab made for the popup stays out of the strip until then.
     pub(crate) fn open_orchestrator_popup(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.orchestrator_popup.is_some() {
+            return;
+        }
         let Some((_, workspace)) = self.browser_key() else {
             self.show_flash(Flash::warning(tr("Open a workspace first")), cx);
             return;
         };
+        let scope = crate::browser::scope(&self.endpoints[self.selected_endpoint]);
+        let in_strip = existing_orchestrator_tab(&scope, &workspace, cx).is_some();
         let checkout = self.focused_checkout();
         let Some(id) = self.orchestrator_tab_for(workspace, checkout, cx) else {
             return;
         };
         self.dismiss_menu(window, cx);
-        self.orchestrator_popup = Some(id);
+        self.orchestrator_popup = Some(if in_strip {
+            OrchestratorPopup::Shown(id)
+        } else {
+            OrchestratorPopup::Hidden(id)
+        });
         cx.notify();
+    }
+
+    /// The tab the popup shows that the strip must not list, if any.
+    pub(crate) fn popup_hidden_tab(&self) -> Option<TabId> {
+        match self.orchestrator_popup? {
+            OrchestratorPopup::Hidden(id) => Some(id),
+            OrchestratorPopup::Shown(_) => None,
+        }
     }
 
     /// Makes the popup's orchestrator the full tab and shows it.
     pub(crate) fn orchestrator_popup_full(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(id) = self.orchestrator_popup.take() else {
+        let Some(popup) = self.orchestrator_popup.take() else {
             return;
         };
-        self.show_browser_tab(id, window, cx);
+        self.show_browser_tab(popup.tab(), window, cx);
         cx.notify();
     }
 
-    /// Closes the popup and the tab behind it.
+    /// Closes the popup, and the tab behind it when the popup made that tab.
     pub(crate) fn close_orchestrator_popup(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(id) = self.orchestrator_popup.take() else {
+        let Some(popup) = self.orchestrator_popup.take() else {
             return;
         };
-        self.close_browser_tab(id, window, cx);
+        if let OrchestratorPopup::Hidden(id) = popup {
+            self.close_browser_tab(id, window, cx);
+        }
         cx.notify();
     }
 

@@ -48,6 +48,7 @@ pub(crate) use service::{
     DRAFT_ITEM, LinearAsk, LinearReply, Notice, Request, Service, Snapshot, SyncState, Timing,
 };
 pub(crate) use store::{Access, SCHEMA_VERSION, Store};
+pub(crate) use tab::OrchestratorPopup;
 pub(crate) use tab::{LiveCache, Orchestrator};
 pub(crate) use view::{
     Event, GateRefusal, LiveAgent, Look, MAX_NOTE, OrchestratorView, RetryRefusal,
