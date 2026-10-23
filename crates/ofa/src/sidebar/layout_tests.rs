@@ -575,6 +575,7 @@ pub(crate) fn fixture_window(window: &mut Window, cx: &mut Context<HerdrWindow>)
         title: crate::WINDOW_TITLE.to_owned(),
         cell_width: 9.,
         hovered_terminal_link: false,
+        minimap: Default::default(),
         pressed_terminal_link: None,
         radial: None,
         links: Default::default(),

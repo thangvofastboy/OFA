@@ -96,6 +96,7 @@ fn catalog_has_all_native_commands_and_gpui_shortcuts() {
         (ToggleSidebar, &["cmd-b"]),
         (ToggleStatusBar, &[]),
         (ToggleZenMode, &["ctrl-cmd-z"]),
+        (MinimapScan, &[]),
         (OpenGraph, &[]),
         (RadialWheel, &[]),
         (DevicesOverview, &[]),

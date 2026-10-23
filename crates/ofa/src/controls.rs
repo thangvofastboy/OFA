@@ -54,6 +54,8 @@ pub enum Command {
     RadialWheel,
     /// The checkout's recent commits, in lanes.
     OpenGraph,
+    /// Marks the focused pane's error rows on the minimap strip.
+    MinimapScan,
     DevicesOverview,
     IncreaseFontSize,
     DecreaseFontSize,
@@ -549,6 +551,11 @@ pub const COMMANDS: &[CommandInfo] = &[
         label: trk("Toggle Zen Mode"),
     },
     CommandInfo {
+        command: Command::MinimapScan,
+        name: "minimap_scan",
+        label: trk("Scan Errors in Pane"),
+    },
+    CommandInfo {
         command: Command::OpenGraph,
         name: "open_graph",
         label: trk("Git Graph"),
@@ -841,6 +848,7 @@ pub fn request(command: Command, snapshot: &ClientShellSnapshot) -> Option<(Meth
         | Command::ToggleZenMode
         | Command::RadialWheel
         | Command::OpenGraph
+        | Command::MinimapScan
         | Command::DevicesOverview
         | Command::IncreaseFontSize
         | Command::DecreaseFontSize

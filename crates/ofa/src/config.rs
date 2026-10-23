@@ -23,6 +23,7 @@ mod github;
 mod input;
 mod keybindings;
 mod layout;
+pub(crate) mod minimap;
 mod notifications;
 mod padding;
 pub(crate) mod power;
@@ -68,6 +69,7 @@ pub use github::{GitHubAccount, GitHubConfig};
 pub(crate) use github::{MAX_ACCOUNTS, valid_account_id, valid_owner};
 pub use input::Input;
 pub use layout::{Density, Layout, LayoutMode, Style};
+pub use minimap::Minimap;
 pub(crate) use notifications::NotificationDelivery;
 pub use notifications::{
     BellConfig, ClipboardToast, ClipboardToastPosition, NotificationConfig, SoundConfig,
@@ -173,6 +175,8 @@ pub struct Config {
     /// The interface language.
     pub language: crate::i18n::Language,
     pub layout: Layout,
+    /// How much the app may spend on effects and background probes.
+    pub minimap: Minimap,
     /// Configured families, sorted, that font resolution found no installed
     /// family for; `diagnostic` reports them.
     pub(crate) missing_fonts: Vec<String>,
@@ -188,7 +192,6 @@ pub struct Config {
     /// The `[pane_keys]` table `keybindings` was built from, for the same
     /// reason.
     pub(crate) pane_keys: PaneKeys,
-    /// How much the app may spend on effects and background probes.
     pub power: Power,
     /// Whether a linked worktree whose pull request is merged is removed, and
     /// its workspace closed, without asking. The focused workspace still asks.
@@ -453,6 +456,7 @@ impl Default for Config {
             keybindings: Keymap::default(),
             language: crate::i18n::Language::default(),
             layout: Layout::default(),
+            minimap: Minimap::default(),
             missing_fonts: Vec::new(),
             missing_weight: None,
             notification_overrides: NotificationSettings::default(),
@@ -527,6 +531,7 @@ struct Settings {
     keybindings: BTreeMap<String, Binding>,
     language: crate::i18n::Language,
     layout: Layout,
+    minimap: Minimap,
     notifications: NotificationSettings,
     open_files_in: FileTarget,
     open_links_in: LinkTarget,
@@ -946,6 +951,7 @@ impl Config {
         config.status_bar = settings.status_bar;
         config.right_bar = settings.right_bar;
         config.aurora = settings.aurora;
+        config.minimap = settings.minimap;
         config.power = settings.power;
         crate::undo::set_patterns(&settings.undo.patterns);
         config.undo = settings.undo;

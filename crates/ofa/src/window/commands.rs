@@ -425,6 +425,10 @@ impl HerdrWindow {
                 self.open_radial(window, cx);
                 return;
             }
+            Command::MinimapScan => {
+                self.start_minimap_scan(cx);
+                return;
+            }
             Command::OpenGraph => {
                 self.open_graph_tab(window, cx);
                 return;

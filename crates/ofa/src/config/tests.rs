@@ -30,6 +30,7 @@ mod input_cursor;
 mod keybindings;
 mod line_height;
 mod loading;
+mod minimap;
 mod missing_fonts;
 mod notification_settings;
 mod power;

@@ -261,6 +261,7 @@ Nút chuyển nhanh dạng 3 biểu tượng nằm ngay cạnh thanh tìm kiếm
 
 ### 6.8. Bộ 5 Siêu Tính Năng Đột Phá (Next-Gen Superpowers)
 - **Git Graph**: Lệnh "Git Graph" mở tab Orchestrator liệt kê 300 commit gần nhất của checkout, mỗi commit ở một làn nhánh. Chỉ đọc; chưa vẽ đường nối giữa các commit.
+- **Minimap (dải lỗi)**: Đặt `[minimap] show = true` trong config.toml, rồi chạy lệnh "Scan Errors in Pane" trong command palette. Dải mỏng bên phải pane đánh dấu các dòng có chữ "error" trong scrollback, tối đa 200 dòng; bấm vào dải để nhảy tới dòng lỗi gần nhất. Quét chỉ chạy khi bạn yêu cầu, và mỗi dòng là một lần hỏi daemon.
 - **Sandbox cho lệnh kiểm tra gate**: Đặt `[sandbox] image = "rust:1"` trong config.toml để lệnh kiểm tra của gate chạy trong container Docker dùng một lần, với checkout gắn vào `/workspace`. Tùy chọn `memory_mb` và `cpus` giới hạn tài nguyên. Container cô lập môi trường và công cụ của máy, nhưng checkout vẫn đọc-ghi; lệnh phá hủy vẫn có điểm khôi phục Git.
 - **Semantic Context Compressor & Token Saver**: Bộ nén ngữ cảnh thông minh, tự động lọc sạch spinner/progress bar và trích xuất nguyên nhân lỗi cốt lõi, tiết kiệm tới 70-80% token LLM.
 - **Agent Voice Debrief & Audio Walkthrough**: Tự động sinh kịch bản SSML tóm tắt kết quả công việc và bài test qua giọng nói, giúp lập trình viên nghe debrief rảnh tay.

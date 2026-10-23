@@ -606,6 +606,7 @@ impl Render for HerdrWindow {
                     );
                 cells
                     .children(self.render_reconnecting(cx))
+                    .children(self.render_minimap(cx))
                     .when_some(find_bar, |terminal, bar| terminal.child(bar))
                     .when_some(terminal_note, |terminal, note| terminal.child(note))
                     .when_some(explain_card, |terminal, card| terminal.child(card))

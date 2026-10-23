@@ -19,6 +19,7 @@ mod file_drop;
 mod file_links;
 mod find;
 mod flash;
+mod minimap;
 pub(crate) use commands::run_window_command;
 pub(crate) use flash::Flash;
 mod function_keys;
@@ -232,6 +233,7 @@ pub(crate) struct HerdrWindow {
     pub(crate) menu: menu::MenuState,
     /// Removing worktrees whose pull request is merged, when enabled.
     pub(crate) merged_cleanup: crate::merged_cleanup::Cleanup,
+    pub(crate) minimap: crate::minimap::Scan,
     /// The notes panel beside a review or an annotated page; both share it.
     /// The revision of the app-wide network reading this window last drew.
     pub(crate) network_quality_seen: u64,
@@ -567,6 +569,7 @@ impl HerdrWindow {
         self.flush_scrollbar(cx);
         self.flush_split(cx);
         self.poll_find(window, cx);
+        self.poll_minimap(cx);
         self.follow_terminal_note(window, cx);
         self.follow_selection(cx);
         self.poll_copy_mode(window, cx);
