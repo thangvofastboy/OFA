@@ -510,8 +510,7 @@ impl UserGuideWindow {
             .child(card(
                 "🚀 Bộ 5 Siêu Tính Năng Đột Phá (Next-Gen Superpowers)",
                 vec![
-                    "Visual Git Graph Canvas: Cây DAG commit 120 FPS kéo thả rebase, squash và tạo script git-rebase-todo.",
-                    "Live Agent Ghost Cursor: Con trỏ ảo hiển thị vị trí Agent đang gõ code và cảnh báo xung đột dòng sửa đổi.",
+                    "Git Graph: Tab Orchestrator liệt kê commit gần nhất của checkout theo làn nhánh (chỉ đọc).",
                     "Instant Devcontainer Sandbox: Tự động spawn Docker container cô lập cho từng worktree agent chạy độc lập.",
                     "Semantic Context Compressor: Lọc nhiễu terminal log, trích xuất lỗi cốt lõi, tiết kiệm 70-80% token LLM.",
                     "Agent Voice Debrief: Tự động tổng hợp báo cáo kết quả công việc qua giọng nói rảnh tay (SSML prosody).",
