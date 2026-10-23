@@ -22,8 +22,6 @@ pub(crate) mod linear;
 mod location;
 mod model;
 mod naming;
-pub(crate) mod peer_review;
-pub(crate) mod pipeline;
 mod prompt;
 mod repo;
 mod seen;

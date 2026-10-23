@@ -20,8 +20,6 @@ mod linear_edit;
 mod linear_write;
 mod location;
 mod naming;
-mod peer_review;
-mod pipeline;
 mod prompt;
 mod prompt_attempts;
 mod prompt_handoff;
