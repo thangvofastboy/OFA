@@ -62,6 +62,10 @@ pub(crate) enum Confirm {
         source: SourceKey,
         id: String,
     },
+    /// Forgetting a run's record; its worktree and Herdr pane stay.
+    Forget {
+        run: String,
+    },
     /// Moving a Linear issue to a state of `kind`; `identifier` names it for
     /// the user, `id` is what Linear is asked with.
     LinearState {
@@ -160,6 +164,12 @@ impl Confirm {
                     .into(),
                 trk("Send"),
             ),
+            Self::Forget { .. } => (
+                tr("Forget this run?").into(),
+                tr("Removes the run from OFA with its events. Its worktree and Herdr pane are kept.")
+                    .into(),
+                trk("Forget"),
+            ),
             Self::DeleteBead { id, .. } => (
                 trf("Delete {} permanently?", &[id]),
                 tr("Runs bd delete --force. This cannot be undone and removes it for everyone using this .beads.")
@@ -174,6 +184,7 @@ impl Confirm {
         match self {
             Self::Stop { run, .. } => Some(Action::Stop { run }),
             Self::Remove { run, .. } => Some(Action::Remove { run }),
+            Self::Forget { run } => Some(Action::Forget { run }),
             Self::DeleteBead { source, id } => Some(Action::DeleteBead { source, id }),
             Self::LinearState {
                 source, id, kind, ..

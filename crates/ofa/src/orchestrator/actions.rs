@@ -108,6 +108,11 @@ pub(crate) enum Action {
     Remove {
         run: String,
     },
+    /// Forget a run's record in OFA, its events and session; the worktree and
+    /// the Herdr pane are kept.
+    Forget {
+        run: String,
+    },
     /// Delete a bead for good.
     DeleteBead {
         source: SourceKey,
@@ -170,6 +175,7 @@ impl Action {
             Self::Send { .. } => trk("Message sent"),
             Self::FixTask { .. } => trk("Fix task sent"),
             Self::Remove { .. } => trk("Run removed"),
+            Self::Forget { .. } => trk("Run forgotten"),
             Self::DeleteBead { .. } => trk("Bead deleted"),
             Self::LinearCreate { .. } => trk("Linear issue created"),
             Self::LinearState { .. } => trk("Linear issue updated"),
@@ -188,6 +194,7 @@ impl Action {
             Self::Send { .. } => Intent::SendPrompt,
             Self::FixTask { .. } => Intent::CreateFixTask,
             Self::Remove { .. } => Intent::DeleteWorktree,
+            Self::Forget { .. } => Intent::ForgetRun,
             Self::DeleteBead { .. } => Intent::CloseIssue,
             Self::LinearCreate { .. }
             | Self::LinearState { .. }
@@ -203,7 +210,8 @@ impl Action {
             Self::Stop { run }
             | Self::Send { run, .. }
             | Self::FixTask { run, .. }
-            | Self::Remove { run } => Some(run),
+            | Self::Remove { run }
+            | Self::Forget { run } => Some(run),
             Self::Dispatch(_)
             | Self::DeleteBead { .. }
             | Self::LinearCreate { .. }
@@ -341,6 +349,10 @@ pub(crate) fn perform(
             if let (Some(workspace), Some(session)) = (&found.workspace, &session) {
                 remove_worktree(site, session, workspace, cancelled)?;
             }
+            store.delete_run(&found.id)?;
+        }
+        Action::Forget { run } => {
+            let (mut store, found, _) = owned(site, run)?;
             store.delete_run(&found.id)?;
         }
         Action::DeleteBead { source, id } => beads::delete(&site.host, source, id, cancelled)?,

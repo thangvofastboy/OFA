@@ -531,6 +531,12 @@ impl OrchestratorView {
                                 .child(look.mono(branch).text_color(rgb(theme.subtext()))),
                         )
                     })
+                    .when_some(runs.session(row.run), |el, session| {
+                        el.child(
+                            look.mono(format!("{} · {}", session.agent_name, session.pane_id))
+                                .text_color(rgb(theme.muted)),
+                        )
+                    })
                     .when_some(line, |el, line| {
                         el.child(
                             div()
@@ -626,8 +632,8 @@ impl OrchestratorView {
     }
 
     /// A run card's buttons: open its pane while Herdr shows it; for the
-    /// newest run OFA owns, a message field, Send, and Stop; Remove
-    /// for any run OFA owns that has a worktree or failed.
+    /// newest run OFA owns, a message field, Send, and Stop; Forget for any
+    /// run OFA owns; Remove for one that has a worktree or failed.
     fn run_controls(
         &self,
         run: &crate::orchestrator::Run,
@@ -646,6 +652,7 @@ impl OrchestratorView {
             .map(|workspace| workspace.branch.clone())
             .unwrap_or_default();
         let (stop_run, remove_run, agent) = (run.id.clone(), run.id.clone(), run.agent.clone());
+        let forget_run = run.id.clone();
         // A failed run with no worktree is still forgotten through Remove.
         let removable =
             run.workspace.is_some() || run.state == crate::orchestrator::RunState::Failed;
@@ -683,6 +690,19 @@ impl OrchestratorView {
                                 Confirm::Stop {
                                     run: stop_run.clone(),
                                     agent: agent.clone(),
+                                },
+                                cx,
+                            );
+                        })),
+                )
+            })
+            .when(own && writable, |el| {
+                el.child(
+                    look.button(("orchestrator-card-forget", index), tr("Forget"), false)
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.ask(
+                                Confirm::Forget {
+                                    run: forget_run.clone(),
                                 },
                                 cx,
                             );

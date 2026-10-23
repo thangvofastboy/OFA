@@ -14,6 +14,10 @@ Agent started	Đã khởi động agent
 Agent stopped	Đã dừng agent
 Message sent	Đã gửi tin nhắn
 Run removed	Đã xóa lượt chạy
+Run forgotten	Đã bỏ lượt chạy
+Forget this run?	Bỏ lượt chạy này?
+Removes the run from OFA with its events. Its worktree and Herdr pane are kept.	Xóa lượt chạy khỏi OFA cùng sự kiện của nó. Worktree và ô Herdr vẫn được giữ lại.
+Forget	Bỏ
 Bead deleted	Đã xóa bead
 Orchestrator	Điều phối
 Could not open a new window	Không thể mở cửa sổ mới

@@ -103,6 +103,9 @@ pub(crate) enum Intent {
     CreateFixTask,
     DeleteWorktree,
     Dispatch,
+    /// Forgetting a run in OFA. Like `Comment` it has no matrix row: only
+    /// the user clicking for it asks.
+    ForgetRun,
     /// A change the user makes to an issue on Linear. Like `Comment` it has no
     /// matrix row: only the user clicking for it asks.
     LinearWrite,
@@ -138,7 +141,7 @@ impl Intent {
             Self::RunE2e => Action::RunE2e,
             Self::SendPrompt => Action::SendPrompt,
             Self::Stop => Action::StopAgent,
-            Self::Comment | Self::LinearWrite | Self::Review(_) => return None,
+            Self::Comment | Self::ForgetRun | Self::LinearWrite | Self::Review(_) => return None,
         })
     }
 
@@ -158,6 +161,7 @@ impl Intent {
     pub(crate) fn key(self) -> &'static str {
         match self {
             Self::Comment => "comment",
+            Self::ForgetRun => "forget_run",
             Self::LinearWrite => "linear_write",
             Self::Review(verdict) => verdict.key(),
             intent => intent.action().map_or("", Action::key),

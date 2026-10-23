@@ -219,6 +219,7 @@ fn needs(intent: Intent, own_run: bool) -> Option<Needs> {
         Intent::CloseIssue
         | Intent::Comment
         | Intent::DeleteWorktree
+        | Intent::ForgetRun
         | Intent::LinearWrite
         | Intent::OpenPr
         | Intent::RunChecks

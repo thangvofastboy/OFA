@@ -7,6 +7,7 @@ use std::{os::unix::fs::PermissionsExt, path::Path, process::Command, sync::atom
 
 mod agent_name;
 mod fix_task;
+mod forget;
 mod grant;
 mod ledger;
 mod parent;
