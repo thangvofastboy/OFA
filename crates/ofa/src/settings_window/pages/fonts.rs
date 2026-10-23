@@ -16,6 +16,7 @@ use gpui::{prelude::*, *};
 pub(in crate::settings_window) const fn size_control(face: FontFace) -> &'static str {
     match face {
         FontFace::Terminal => "fonts-terminal-size-control",
+        FontFace::Orchestrator => "fonts-orchestrator-size-control",
         FontFace::Sidebar => "fonts-sidebar-size-control",
         FontFace::Tabs => "fonts-tabs-size-control",
         FontFace::Ui => "fonts-ui-size-control",
@@ -25,6 +26,7 @@ pub(in crate::settings_window) const fn size_control(face: FontFace) -> &'static
 fn specimen_title(face: FontFace) -> &'static str {
     match face {
         FontFace::Terminal => tr("Specimen \u{b7} Terminal"),
+        FontFace::Orchestrator => tr("Specimen \u{b7} Orchestrator"),
         FontFace::Sidebar => tr("Specimen \u{b7} Sidebar"),
         FontFace::Tabs => tr("Specimen \u{b7} Tabs"),
         FontFace::Ui => tr("Specimen \u{b7} Interface"),

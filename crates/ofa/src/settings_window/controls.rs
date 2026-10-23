@@ -19,8 +19,9 @@ use crate::{
 };
 use gpui::{prelude::*, *};
 
-pub(in crate::settings_window) const FACES: [(FontFace, &str); 4] = [
+pub(in crate::settings_window) const FACES: [(FontFace, &str); 5] = [
     (FontFace::Terminal, trk("Terminal")),
+    (FontFace::Orchestrator, trk("Orchestrator")),
     (FontFace::Sidebar, trk("Sidebar")),
     (FontFace::Tabs, trk("Tabs")),
     (FontFace::Ui, trk("Interface")),

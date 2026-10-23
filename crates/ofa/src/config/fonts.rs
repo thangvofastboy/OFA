@@ -21,6 +21,7 @@ pub(super) const LINE_HEIGHT_RANGE: RangeInclusive<f32> = 1.0..=2.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum FontFace {
+    Orchestrator,
     Sidebar,
     Tabs,
     Terminal,
@@ -30,6 +31,7 @@ pub(crate) enum FontFace {
 impl FontFace {
     pub(crate) fn name(self) -> &'static str {
         match self {
+            Self::Orchestrator => "orchestrator",
             Self::Sidebar => "sidebar",
             Self::Tabs => "tabs",
             Self::Terminal => "terminal",
@@ -39,6 +41,7 @@ impl FontFace {
 
     pub(crate) fn size(self, config: &Config) -> f32 {
         match self {
+            Self::Orchestrator => config.orchestrator.size,
             Self::Sidebar => config.sidebar.size,
             Self::Tabs => config.tabs.size,
             Self::Terminal => config.terminal.size,
@@ -520,4 +523,26 @@ impl Config {
             }
         }
     }
+}
+
+/// Applies each face's `[sidebar]`, `[orchestrator]`, `[tabs]`, `[terminal]`
+/// and `[ui]` settings to its font.
+pub(super) fn apply_all(
+    config: &mut Config,
+    sidebar: FontSettings,
+    orchestrator: FontSettings,
+    tabs: FontSettings,
+    terminal: FontSettings,
+    ui: FontSettings,
+) -> Result<()> {
+    for (name, font, settings) in [
+        ("sidebar", &mut config.sidebar, sidebar),
+        ("orchestrator", &mut config.orchestrator, orchestrator),
+        ("tabs", &mut config.tabs, tabs),
+        ("terminal", &mut config.terminal, terminal),
+        ("ui", &mut config.ui, ui),
+    ] {
+        settings.apply(name, font)?;
+    }
+    Ok(())
 }

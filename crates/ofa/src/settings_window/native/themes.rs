@@ -203,6 +203,7 @@ pub(super) async fn verify_themes(
                 "{name} did not synchronously reach the source window"
             );
             for (before, after) in [
+                (&source_config.orchestrator, &view.config.orchestrator),
                 (&source_config.sidebar, &view.config.sidebar),
                 (&source_config.tabs, &view.config.tabs),
                 (&source_config.terminal, &view.config.terminal),

@@ -225,6 +225,12 @@ pub(super) const CATALOG: &[Entry] = &[
         trk("Tint a host's header, workspaces, worktrees and agents."),
     ),
     entry(Section::Fonts, "fonts-terminal", trk("Terminal"), ""),
+    entry(
+        Section::Fonts,
+        "fonts-orchestrator",
+        trk("Orchestrator"),
+        "",
+    ),
     entry(Section::Fonts, "fonts-sidebar", trk("Sidebar"), ""),
     entry(Section::Fonts, "fonts-tabs", trk("Tabs"), ""),
     entry(Section::Fonts, "fonts-ui", trk("Interface"), ""),

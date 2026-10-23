@@ -107,7 +107,7 @@ pub(super) async fn verify_fonts(
         );
         let body = view.body_scroll.bounds();
         let mut bottom = body.top();
-        for name in ["terminal", "sidebar", "tabs", "ui"] {
+        for name in ["terminal", "orchestrator", "sidebar", "tabs", "ui"] {
             let row = view
                 .native_font_bounds(&format!("fonts-{name}"), cx)
                 .context("font role row missing")?;
@@ -132,6 +132,7 @@ pub(super) async fn verify_fonts(
         Ok(())
     })??;
     for (name, face) in [
+        ("orchestrator", FontFace::Orchestrator),
         ("sidebar", FontFace::Sidebar),
         ("tabs", FontFace::Tabs),
         ("ui", FontFace::Ui),

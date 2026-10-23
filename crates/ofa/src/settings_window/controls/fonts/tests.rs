@@ -2,21 +2,30 @@ use super::*;
 use core::prelude::v1::test;
 use std::sync::{Arc, Mutex};
 
-const ROWS: [&str; 4] = ["fonts-terminal", "fonts-sidebar", "fonts-tabs", "fonts-ui"];
-const FIELDS: [&str; 4] = [
+const ROWS: [&str; 5] = [
+    "fonts-terminal",
+    "fonts-orchestrator",
+    "fonts-sidebar",
+    "fonts-tabs",
+    "fonts-ui",
+];
+const FIELDS: [&str; 5] = [
     "fonts-terminal-size-control-field",
+    "fonts-orchestrator-size-control-field",
     "fonts-sidebar-size-control-field",
     "fonts-tabs-size-control-field",
     "fonts-ui-size-control-field",
 ];
-const FAMILIES: [&str; 4] = [
+const FAMILIES: [&str; 5] = [
     "fonts-terminal-family",
+    "fonts-orchestrator-family",
     "fonts-sidebar-family",
     "fonts-tabs-family",
     "fonts-ui-family",
 ];
-const PLUS: [&str; 4] = [
+const PLUS: [&str; 5] = [
     "fonts-terminal-size-control-plus",
+    "fonts-orchestrator-size-control-plus",
     "fonts-sidebar-size-control-plus",
     "fonts-tabs-size-control-plus",
     "fonts-ui-size-control-plus",
@@ -59,7 +68,7 @@ fn compact_rows_and_unclipped_picker_at_both_window_sizes(cx: &mut TestAppContex
         assert!(cx.debug_bounds("settings-font-picker").is_none());
         let body = cx.debug_bounds("settings-body").unwrap();
         let mut previous: Option<Bounds<Pixels>> = None;
-        for index in 0..4 {
+        for index in 0..5 {
             let row = cx.debug_bounds(ROWS[index]).unwrap();
             inside(row, body);
             assert!(row.size.height >= px(crate::settings_window::ui::ROW_HEIGHT));
@@ -309,6 +318,7 @@ fn family_commits_capture_target_and_only_change_families(cx: &mut TestAppContex
                     let default = face_font(&defaults, face).family.clone();
                     let font = match face {
                         FontFace::Terminal => &mut config.terminal,
+                        FontFace::Orchestrator => &mut config.orchestrator,
                         FontFace::Sidebar => &mut config.sidebar,
                         FontFace::Tabs => &mut config.tabs,
                         FontFace::Ui => &mut config.ui,
@@ -379,5 +389,5 @@ fn family_commits_capture_target_and_only_change_families(cx: &mut TestAppContex
             });
         }
     }
-    assert_eq!(writes.lock().unwrap().len(), 10);
+    assert_eq!(writes.lock().unwrap().len(), 2 * (FACES.len() + 1));
 }

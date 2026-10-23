@@ -800,3 +800,5 @@ Use email addresses such as ada@example.com, at most 20.	Dùng địa chỉ emai
 Statuses	Trạng thái
 Workflow state names to list, comma separated. Empty lists every status.	Tên trạng thái workflow cần liệt kê, cách nhau bằng dấu phẩy. Để trống thì liệt kê mọi trạng thái.
 Use state names exactly as Linear shows them, at most 20.	Dùng tên trạng thái đúng như Linear hiển thị, tối đa 20.
+
+Specimen · Orchestrator	Mẫu · Bàn điều phối

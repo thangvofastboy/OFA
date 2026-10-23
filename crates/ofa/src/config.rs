@@ -112,14 +112,7 @@ const MANAGED_HEADER: &str = "# DO NOT EDIT -- WILL BE OVERWRITTEN";
 /// reach new installs without changing what current users see.
 const LOCAL_CONFIG: &str = "# OFA overrides. Saved changes reload automatically.\n# Unset keys inherit config-gpui.toml; tables merge key by key.\n\n# New installs start with the roomy rounded sidebar. Remove this line for\n# the managed default, or pick another layout listed in config-gpui.toml.\nlayout = \"comfortable-rounded\"\n";
 
-/// Shared logical-pixel radii for native-style chrome, independent of the
-/// terminal grid. Small badges/keycaps retain a tighter curve than controls.
-pub(crate) mod corners {
-    pub(crate) const PANEL: f32 = 16.;
-    pub(crate) const CONTROL: f32 = 10.;
-    pub(crate) const SMALL: f32 = 6.;
-}
-
+pub(crate) mod corners;
 #[derive(Clone, Debug)]
 pub struct Config {
     // keep-sorted start
@@ -192,6 +185,8 @@ pub struct Config {
     pub open_files_in: FileTarget,
     pub open_links_in: LinkTarget,
     pub option_as_alt: OptionAsAlt,
+    /// The Orchestrator's text: its list, tabs and panels.
+    pub orchestrator: FontConfig,
     pub palette: crate::palette::PaletteConfig,
     /// The `[pane_keys]` table `keybindings` was built from, for the same
     /// reason.
@@ -469,6 +464,9 @@ impl Default for Config {
             open_files_in: FileTarget::default(),
             open_links_in: LinkTarget::default(),
             option_as_alt: OptionAsAlt::default(),
+            // The Orchestrator reads in the interface face at a size its own setting
+            // holds, not the terminal's.
+            orchestrator: font(ui, 14.0),
             palette: crate::palette::PaletteConfig::default(),
             pane_keys: PaneKeys::new(),
             power: Power::default(),
@@ -542,6 +540,7 @@ struct Settings {
     open_files_in: FileTarget,
     open_links_in: LinkTarget,
     option_as_alt: OptionAsAlt,
+    orchestrator: FontSettings,
     palette: crate::palette::PaletteConfig,
     pane_keys: PaneKeys,
     power: Power,
@@ -849,6 +848,7 @@ impl Config {
             [
                 ("sidebar", &mut settings.sidebar.font),
                 ("tabs", &mut settings.tabs),
+                ("orchestrator", &mut settings.orchestrator),
                 ("ui", &mut settings.ui),
             ]
             .into_iter()
@@ -979,14 +979,14 @@ impl Config {
         config.editor_command = settings.editor_command;
         config.keep_selection_after_copy = settings.keep_selection_after_copy.unwrap_or(true);
         config.hide_menu_bar = settings.hide_menu_bar.unwrap_or(false);
-        for (name, font, settings) in [
-            ("sidebar", &mut config.sidebar, settings.sidebar.font),
-            ("tabs", &mut config.tabs, settings.tabs),
-            ("terminal", &mut config.terminal, settings.terminal),
-            ("ui", &mut config.ui, settings.ui),
-        ] {
-            settings.apply(name, font)?;
-        }
+        fonts::apply_all(
+            &mut config,
+            settings.sidebar.font,
+            settings.orchestrator,
+            settings.tabs,
+            settings.terminal,
+            settings.ui,
+        )?;
         Ok(config)
     }
 }

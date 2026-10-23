@@ -678,6 +678,7 @@ impl SettingsWindow {
                 | Section::Fonts
                 | Section::Tabs
                 | Section::Configuration
+                | Section::Linear
         ) {
             self.open_text_fields(window, cx);
         }

@@ -34,6 +34,7 @@ mod loading;
 mod minimap;
 mod missing_fonts;
 mod notification_settings;
+mod orchestrator_font;
 mod power;
 mod preferences;
 mod repository_icons;

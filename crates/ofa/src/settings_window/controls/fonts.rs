@@ -86,6 +86,7 @@ pub(super) struct FamilyIo {
 pub(in crate::settings_window) fn face_font(config: &Config, face: FontFace) -> &FontConfig {
     match face {
         FontFace::Terminal => &config.terminal,
+        FontFace::Orchestrator => &config.orchestrator,
         FontFace::Sidebar => &config.sidebar,
         FontFace::Tabs => &config.tabs,
         FontFace::Ui => &config.ui,
@@ -103,6 +104,7 @@ pub(in crate::settings_window) fn family_label(family: &str) -> &str {
 fn role_label(face: FontFace) -> &'static str {
     match face {
         FontFace::Terminal => tr("Terminal"),
+        FontFace::Orchestrator => tr("Orchestrator"),
         FontFace::Sidebar => tr("Sidebar"),
         FontFace::Tabs => tr("Tabs"),
         FontFace::Ui => tr("Interface"),
@@ -272,6 +274,7 @@ impl SettingsWindow {
         let font = self.control_specimen_font();
         let sample = match self.controls.active_face {
             FontFace::Terminal => "let answer = 42;\nif answer != 0 {\n    println!(\"ready\");\n}",
+            FontFace::Orchestrator => "Issues   Pull requests   Runs\nLINEAR-12  Fix login  open",
             FontFace::Sidebar => "OFA / workspace\n  claude  Working\n  codex   Ready for review",
             FontFace::Tabs => "main.rs   agent / review\nChanges   Terminal   Preview",
             FontFace::Ui => tr("Make room for focused work.\nYour preferences, your workspace."),

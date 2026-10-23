@@ -317,6 +317,7 @@ impl Config {
         let (_lock, local) = Self::prepare_files(&Self::path()?)?;
         Self::save_font_families_path(
             &[
+                FontFace::Orchestrator,
                 FontFace::Sidebar,
                 FontFace::Tabs,
                 FontFace::Terminal,
