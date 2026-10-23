@@ -9,6 +9,7 @@
 //! only shown or copied, never run.
 
 use super::{Flash, HerdrWindow};
+use crate::assist::context_compressor::{CompressionPolicy, ContextCompressor};
 use crate::{assist, config::corners, i18n::tr};
 use gpui::{prelude::*, *};
 use herdr_client::protocol::FrameData;
@@ -118,9 +119,12 @@ impl HerdrWindow {
         let question = QUESTIONS.fetch_add(1, Ordering::Relaxed);
         let company = crate::company::active(cx);
         self.explain.card = Some(Card::Busy(question));
-        let task = cx
-            .background_executor()
-            .spawn(async move { assist::ask(&company, assist::Task::Explain, &text) });
+        // Cut the noise before the helper reads it; what is left keeps the
+        // errors, stack frames and the lines right after them.
+        let task = cx.background_executor().spawn(async move {
+            let text = ContextCompressor::compress(&text, CompressionPolicy::Balanced).text;
+            assist::ask(&company, assist::Task::Explain, &text)
+        });
         cx.spawn(async move |this, cx| {
             let result = task.await;
             let _ = this.update(cx, |this, cx| {

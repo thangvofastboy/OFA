@@ -1,10 +1,6 @@
-#![allow(dead_code)]
-
-//! Semantic context compressor and LLM token economy optimizer.
-//!
-//! Intelligently extracts core technical signal (compilation errors, stack traces,
-//! failing assertions, git conflicts) while stripping noise (spinner logs, progress bars,
-//! repetitive empty lines) to reduce LLM prompt size by up to 70-80%.
+//! Trims terminal output before it is sent to the helper: progress meters and
+//! spinners are dropped, errors and the lines after them are kept. The saving
+//! depends on the output; a log of mostly errors saves little.
 
 use serde::{Deserialize, Serialize};
 
@@ -40,6 +36,8 @@ impl ContextCompressor {
         let lines: Vec<&str> = input.lines().collect();
         let mut retained_lines = Vec::new();
         let mut in_noise_block = false;
+        // Whether the previous line was a core signal, so this one is its context.
+        let mut after_core = false;
 
         for line in lines {
             let trimmed = line.trim();
@@ -55,15 +53,17 @@ impl ContextCompressor {
                 retained_lines.push("[...progress output skipped...]");
             }
 
+            let core = is_core_signal(trimmed);
             // Apply policy filtering
             match policy {
                 CompressionPolicy::StrictCoreOnly => {
-                    if is_core_signal(trimmed) {
+                    // The line after a panic or failure says what went wrong.
+                    if core || after_core {
                         retained_lines.push(line);
                     }
                 }
                 CompressionPolicy::Balanced => {
-                    if is_core_signal(trimmed) || is_context_signal(trimmed) {
+                    if core || is_context_signal(trimmed) {
                         retained_lines.push(line);
                     }
                 }
@@ -73,6 +73,7 @@ impl ContextCompressor {
                     }
                 }
             }
+            after_core = core;
         }
 
         // Deduplicate adjacent blank or placeholder lines
@@ -131,6 +132,10 @@ fn is_core_signal(line: &str) -> bool {
         || lower.contains("panicked at")
         || lower.contains("traceback (most recent call last)")
         || lower.contains("assertion failed")
+        // A test's result line names the test that failed; the panic's
+        // location is the line that says where.
+        || lower.ends_with(" failed")
+        || lower.contains(" failed ...")
         || lower.contains("failed:")
         || lower.contains("fatal:")
         || lower.contains("conflict (content):")
