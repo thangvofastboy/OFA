@@ -87,6 +87,8 @@ def package(version, target, archive, output_dir, tool_dir):
     expected = f"Herdr-{version}-{target}.tar.gz"
     if archive.name != expected or not archive.is_file():
         raise ValueError(f"Expected the manual archive {expected}")
+    # appimagetool runs from its extracted copy, so a relative runtime path misses.
+    tool_dir = tool_dir.resolve()
     tool, runtime = tool_dir / "appimagetool", tool_dir / f"runtime-{arch}"
     if not tool.is_file() or not runtime.is_file():
         raise ValueError("appimagetool and its runtime are missing; run install-appimagetool.sh")

@@ -81,6 +81,17 @@ class AppImageTests(unittest.TestCase):
         self.assertIn("Exec=ofa\n", seen["desktop"])
         self.assertIn("Icon=ofa\n", seen["desktop"])
 
+    def test_a_relative_tools_dir_reaches_appimagetool_as_an_absolute_runtime_path(self):
+        import json
+        archive(self.archive)
+        cwd = os.getcwd()
+        os.chdir(self.dir)
+        self.addCleanup(os.chdir, cwd)
+        appimage.package(VERSION, TARGET, self.archive, self.out, Path("tools"))
+        args = json.loads(self.log.read_text())["args"]
+        runtime = Path(args[args.index("--runtime-file") + 1])
+        self.assertTrue(runtime.is_absolute(), "appimagetool cannot load a relative runtime path")
+
     def test_the_shipped_desktop_entry_launches_the_installed_binary_and_icon(self):
         self.assertIn("Exec=ofa\n", DESKTOP)
         self.assertIn("Icon=ofa\n", DESKTOP)
