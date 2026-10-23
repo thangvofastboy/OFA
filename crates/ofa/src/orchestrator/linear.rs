@@ -14,6 +14,7 @@ use zeroize::Zeroizing;
 
 mod ai;
 mod edit;
+pub(crate) mod filter;
 mod write;
 
 #[cfg(test)]
@@ -35,9 +36,8 @@ pub(super) const MAX_OPEN: usize = 2_000;
 const TIMEOUT: Duration = Duration::from_secs(30);
 const LIMIT: u64 = 4 * 1024 * 1024;
 const KEY_VARIABLE: &str = "LINEAR_API_KEY";
-const QUERY: &str = "query($team: String!, $after: String) { \
-    issues(first: 100, after: $after, orderBy: createdAt, filter: { \
-    team: { key: { eq: $team } }, state: { type: { nin: [\"completed\", \"canceled\"] } } }) { \
+const QUERY: &str = "query($filter: IssueFilter!, $after: String) { \
+    issues(first: 100, after: $after, orderBy: updatedAt, filter: $filter) { \
     pageInfo { hasNextPage endCursor } \
     nodes { identifier title description url priority createdAt updatedAt \
     state { type } labels { nodes { name } } creator { name } parent { identifier } \
@@ -178,7 +178,10 @@ fn fetch_page(
 ) -> Result<Issues, Error> {
     let body = serde_json::json!({
         "query": QUERY,
-        "variables": { "team": team, "after": after },
+        "variables": {
+            "filter": filter::issue_filter(team, &filter::current()),
+            "after": after,
+        },
     });
     let (status, bytes) = send(agent, key, &body)?;
     match status {

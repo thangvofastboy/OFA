@@ -957,6 +957,7 @@ impl Config {
         config.status_bar = settings.status_bar;
         config.right_bar = settings.right_bar;
         config.aurora = settings.aurora;
+        crate::orchestrator::linear::filter::set(&settings.linear);
         config.linear = settings.linear;
         config.minimap = settings.minimap;
         config.power = settings.power;
