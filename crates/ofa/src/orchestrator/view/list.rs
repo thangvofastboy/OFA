@@ -23,7 +23,7 @@ impl OrchestratorView {
         let look = &self.look;
         let (count, head): (usize, &[(&'static str, Option<f32>)]) = match self.tab {
             Tab::Issues => (
-                self.issue_rows.len(),
+                self.paged_rows(self.issue_rows.len()).len(),
                 &[
                     ("AGE", Some(32.)),
                     ("SRC", Some(22.)),
@@ -35,7 +35,7 @@ impl OrchestratorView {
                 ],
             ),
             Tab::PullRequests => (
-                self.pull_request_rows.len(),
+                self.paged_rows(self.pull_request_rows.len()).len(),
                 &[
                     ("PR", Some(44.)),
                     ("RUN", Some(30.)),
@@ -57,11 +57,22 @@ impl OrchestratorView {
         let list = if count == 0 {
             self.render_empty(cx).into_any_element()
         } else {
+            // The list counts from the page's first row; the rows themselves are
+            // indexed from the whole tab's list.
+            let first = self
+                .paged_rows(match self.tab {
+                    Tab::Issues => self.issue_rows.len(),
+                    Tab::PullRequests => self.pull_request_rows.len(),
+                    _ => 0,
+                })
+                .start;
             uniform_list(
                 "orchestrator-rows",
                 count,
-                cx.processor(|this, range: std::ops::Range<usize>, _, cx| {
-                    range.map(|index| this.render_row(index, cx)).collect()
+                cx.processor(move |this, range: std::ops::Range<usize>, _, cx| {
+                    range
+                        .map(|index| this.render_row(first + index, cx))
+                        .collect()
                 }),
             )
             .track_scroll(&self.scroll)
@@ -76,6 +87,14 @@ impl OrchestratorView {
             .flex_col()
             .when(!head.is_empty(), |el| el.child(column_head(look, head)))
             .child(list)
+            .children(self.render_pager(
+                match self.tab {
+                    Tab::Issues => self.issue_rows.len(),
+                    Tab::PullRequests => self.pull_request_rows.len(),
+                    _ => 0,
+                },
+                cx,
+            ))
             .into_any_element()
     }
 

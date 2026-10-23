@@ -22,6 +22,7 @@ mod list;
 mod look;
 mod markdown;
 mod notes;
+mod page;
 mod preview;
 mod pull;
 mod quality;
@@ -142,6 +143,10 @@ pub(crate) struct OrchestratorView {
     preview_width: f32,
     focus: FocusHandle,
     scroll: UniformListScrollHandle,
+    /// The page of the Issues and Pull requests lists shown, from 0.
+    page: usize,
+    /// What `page` was taken for; a change to it starts again at page 0.
+    page_basis: Option<page::Basis>,
     /// The Board tab's columns, one list of cards per `board::Lane`.
     board: Vec<Vec<board::Card>>,
     /// The Companies tab's page, made when the tab is first shown.
@@ -288,6 +293,8 @@ impl OrchestratorView {
             preview_width: PREVIEW_DEFAULT,
             focus: cx.focus_handle(),
             scroll: UniformListScrollHandle::new(),
+            page: 0,
+            page_basis: None,
             board: Vec::new(),
             companies: None,
             notes: None,
@@ -601,25 +608,31 @@ impl OrchestratorView {
             &self.ready_labels,
             self.sort,
         );
+        let total = match self.tab {
+            Tab::Issues => self.issue_rows.len(),
+            Tab::PullRequests => self.pull_request_rows.len(),
+            _ => 0,
+        };
+        self.settle_page(total);
         if self.selected.is_none() || !self.selection_listed() {
             self.selected = self.keys().into_iter().next();
         }
     }
 
-    /// The selectable keys of the current tab, in order.
+    /// The selectable keys of the current tab, in order: only the rows of the
+    /// page shown, for a tab that pages.
     fn keys(&self) -> Vec<String> {
         let items = &self.snapshot.items;
         match self.tab {
-            Tab::Issues => self
-                .issue_rows
+            Tab::Issues => self.issue_rows[self.paged_rows(self.issue_rows.len())]
                 .iter()
                 .map(|row| items[row.item].key.canonical())
                 .collect(),
-            Tab::PullRequests => self
-                .pull_request_rows
-                .iter()
-                .map(|row| items[row.item].key.canonical())
-                .collect(),
+            Tab::PullRequests => self.pull_request_rows
+                [self.paged_rows(self.pull_request_rows.len())]
+            .iter()
+            .map(|row| items[row.item].key.canonical())
+            .collect(),
             Tab::Runs => self
                 .run_lines
                 .iter()
@@ -703,14 +716,19 @@ impl OrchestratorView {
     fn line_of(&self, key: &str) -> usize {
         let items = &self.snapshot.items;
         match self.tab {
-            Tab::Issues => self
-                .issue_rows
-                .iter()
-                .position(|row| items[row.item].key.canonical() == key),
-            Tab::PullRequests => self
-                .pull_request_rows
-                .iter()
-                .position(|row| items[row.item].key.canonical() == key),
+            // A line is a row's place on the page shown, which the list scrolls.
+            Tab::Issues => {
+                let window = self.paged_rows(self.issue_rows.len());
+                self.issue_rows[window]
+                    .iter()
+                    .position(|row| items[row.item].key.canonical() == key)
+            }
+            Tab::PullRequests => {
+                let window = self.paged_rows(self.pull_request_rows.len());
+                self.pull_request_rows[window]
+                    .iter()
+                    .position(|row| items[row.item].key.canonical() == key)
+            }
             Tab::Runs => self.run_lines.iter().position(
                 |line| matches!(line, RunLine::Run(row) if self.snapshot.runs[row.run].id == key),
             ),
