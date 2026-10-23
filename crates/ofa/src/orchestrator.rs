@@ -31,7 +31,6 @@ mod service;
 mod store;
 mod tab;
 mod view;
-pub(crate) mod war_room;
 mod window;
 
 pub(crate) use actions::{Action, DispatchRequest, valid_model};

@@ -52,9 +52,9 @@
 | 💡 | **AI Ghost-Suggest & Replay Scrubber** | Tự động phát hiện ngữ cảnh dự án (Git, Cargo, pnpm/npm) và gợi ý lệnh mờ trước con trỏ (chấp nhận bằng phím `Tab` hoặc `→`). Kéo thanh trượt dòng thời gian tua lại log terminal trong quá khứ. |
 | 🛠️ | **Bắt Lỗi Tự Động & Lệnh Tự Nhiên (??)** | Tự động chẩn đoán lỗi Rust/Node/Python/Git và tạo prompt sửa lỗi 1-click; dịch `?? <câu hỏi>` ra lệnh shell; Micro-Checkpoints hoàn tác an toàn trước lệnh nguy hiểm. |
 | 🤖 | **Điều Phối Agent & Interactive Diff** | Trình duyệt Diff trực quan với thao tác 1-click **Approve** / **Reject** code do Agent đề xuất. Chuỗi quy trình liên hoàn tự động hóa (`Plan ➔ Code ➔ Review ➔ Test ➔ Notify`). |
-| 📡 | **Live War Room & Peer Review** | Phòng tác chiến giám sát đa Agent song song trên các worktree độc lập; quy trình Agent QA/Security tự động phản biện chéo code trước khi merge. |
+| 📡 | **Peer Review** | Quy trình Agent QA/Security tự động phản biện chéo code trước khi merge. |
 | 🏢 | **Mô Hình "Công Ty" Đa Agent** | Phân quyền vai trò, thiết lập trần ngân sách USD (`spend_cap_usd`), chuyển giao (`[[handoffs]]`) và chế độ tự chạy Autopilot với chính sách an toàn (`auto`, `confirm`, `deny`). |
-| 🔒 | **Local LLM (Ollama) & Secret Shield** | Kết nối trực tiếp Ollama chạy offline 100%, 0 USD chi phí token; lá chắn Secret Shield tự động che mờ API Key/Token/Private Key trên màn hình stream. |
+| 🔒 | **Local LLM (Ollama)** | Kết nối trực tiếp Ollama chạy offline 100%, 0 USD chi phí token. |
 | 📱 | **Mobile Remote PWA Thế Hệ Mới** | Biến điện thoại thành remote đa năng qua LAN/Tailscale: Dải phím nổi **Mobile Dev Quick Bar** (`ESC`, `Ctrl+C`, `Tab`, `|`,...), báo rung & push notification khi gặp Bell, khóa vân tay/Face ID & PIN 4 số. |
 | 🔌 | **Ports Dashboard, Scratchpad & Audio** | Tự động nhận diện và phân loại cổng web (3000, 5173, 8080); sổ tay Scratchpad lưu snippet tái sử dụng; âm thanh gõ phím cơ học và chuông báo hoàn thành task. |
 | 📋 | **Clipboard History & Bookmarks** | Ghi nhớ lịch sử copy, ghim (bookmark) các đoạn text quan trọng, tự động loại bỏ mục cũ chưa bookmark và dọn dẹp 1 chạm. |

@@ -35,7 +35,6 @@ mod seen;
 #[cfg(unix)]
 mod service;
 mod store;
-mod war_room;
 
 fn at(value: &str) -> DateTime<Utc> {
     DateTime::parse_from_rfc3339(value)

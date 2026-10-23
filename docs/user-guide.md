@@ -183,11 +183,6 @@ Nút chuyển nhanh dạng 3 biểu tượng nằm ngay cạnh thanh tìm kiếm
 - Nhấn giữ tổ hợp phím `Ctrl + Shift + V` (hoặc nhấn nút Microphone trên PWA di động) để đọc câu lệnh bằng tiếng Việt hoặc tiếng Anh.
 - Giọng nói được chuyển đổi tức thì thành văn bản và truyền thẳng vào prompt của Agent.
 
-### 4.8. Phòng Điều Hành Tác Chiến Nhiều Agent (Live War Room Monitor)
-- Theo dõi tập trung toàn bộ các Agent đang chạy song song trên các git worktree độc lập.
-- Thống kê thời gian thực: Mức tiêu thụ CPU/RAM, nhánh git đang làm việc, trạng thái (`Planning`, `Coding`, `Testing`, `WaitingReview`, `Idle`) và 5 dòng log gần nhất.
-- Hỗ trợ giám sát sức khỏe toàn bộ "công ty" Agent cùng lúc trên một màn hình tổng thể.
-
 ### 4.9. Chế Độ Phản Biện Chéo Giữa Các Agent (Agent Peer Review Loop)
 - Thiết lập quy trình tự động: Agent Coder viết code ➔ tự động chuyển giao sang Agent QA/Security để rà soát.
 - Agent Reviewer đưa ra nhận xét: Nếu có thiếu sót, hệ thống tự động yêu cầu Agent Coder sửa lại với số lượt lặp giới hạn (max iterations) trước khi báo cho bạn duyệt lần cuối.
