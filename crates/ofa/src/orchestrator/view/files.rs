@@ -145,7 +145,7 @@ impl OrchestratorView {
             .files
             .iter()
             .filter(|entry| !self.files_changed_only || entry.change.is_some())
-            .filter(|entry| query.is_empty() || entry.path.to_lowercase().contains(&query))
+            .filter(|entry| query.is_empty() || entry.lower.contains(&query))
             .collect();
         let total = matching.len();
         page = page.child(

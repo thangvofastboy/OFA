@@ -68,6 +68,9 @@ impl Change {
 pub(crate) struct Entry {
     /// Relative to the checkout, with `/` separators.
     pub(crate) path: String,
+    /// `path` lowercased once here, so a filter does not lowercase every path
+    /// on every frame.
+    pub(crate) lower: String,
     pub(crate) change: Option<Change>,
 }
 
@@ -100,6 +103,28 @@ pub(crate) fn parse_status(text: &str) -> Vec<(String, Change)> {
         }
     }
     found
+}
+
+/// At most `max` of `paths`, in order, cutting the unchanged ones first: a
+/// change past the cut would be the one thing the user came to see. When the
+/// changed ones alone exceed `max`, the first `max` of them are kept.
+pub(crate) fn cut(paths: Vec<&str>, changed: impl Fn(&str) -> bool, max: usize) -> Vec<&str> {
+    let changed_count = paths.iter().filter(|path| changed(path)).count();
+    let mut room = max.saturating_sub(changed_count);
+    let mut kept = 0;
+    paths
+        .into_iter()
+        .filter(|path| {
+            let keep = kept < max
+                && (changed(path)
+                    || (room > 0 && {
+                        room -= 1;
+                        true
+                    }));
+            kept += usize::from(keep);
+            keep
+        })
+        .collect()
 }
 
 /// Every file of the checkout at `checkout`, sorted by path, with the change
@@ -143,20 +168,13 @@ pub(crate) fn read(checkout: &str) -> crate::Result<Listing> {
         .filter(|path| changes.contains_key(**path))
         .count();
     if truncated {
-        // Cut the unchanged files first: a change past the cut would be the
-        // one thing the user came to see.
-        let mut room = MAX_FILES.saturating_sub(changed);
-        paths.retain(|path| {
-            changes.contains_key(*path) || {
-                room = room.saturating_sub(1);
-                room > 0
-            }
-        });
+        paths = cut(paths, |path| changes.contains_key(path), MAX_FILES);
     }
     let files: Vec<Entry> = paths
         .into_iter()
         .map(|path| Entry {
             path: path.to_owned(),
+            lower: path.to_lowercase(),
             change: changes.get(path).copied(),
         })
         .collect();

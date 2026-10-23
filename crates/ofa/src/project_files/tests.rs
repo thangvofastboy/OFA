@@ -1,3 +1,5 @@
+#![allow(clippy::unwrap_used)]
+
 use super::*;
 
 #[test]
@@ -35,4 +37,64 @@ fn malformed_and_empty_entries_are_skipped() {
     assert!(parse_status("M\0 M\0").is_empty());
     assert_eq!(Change::Modified.mark(), "M");
     assert_eq!(Change::Untracked.mark(), "?");
+}
+
+fn repo() -> tempfile::TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    let git = |args: &[&str]| {
+        let output = std::process::Command::new("git")
+            .arg("-C")
+            .arg(dir.path())
+            .args(["-c", "user.name=t", "-c", "user.email=t@example.com"])
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "git {args:?} failed");
+    };
+    git(&["init", "-q"]);
+    std::fs::write(dir.path().join("Kept.txt"), "kept").unwrap();
+    std::fs::write(dir.path().join("Gone.txt"), "gone").unwrap();
+    git(&["add", "."]);
+    git(&["commit", "-q", "-m", "base"]);
+    dir
+}
+
+#[test]
+fn read_marks_files_in_a_new_directory_and_a_deleted_file_and_lowercases_paths() {
+    let dir = repo();
+    std::fs::remove_file(dir.path().join("Gone.txt")).unwrap();
+    std::fs::create_dir_all(dir.path().join("fresh/deep")).unwrap();
+    std::fs::write(dir.path().join("fresh/deep/New.rs"), "x").unwrap();
+
+    let listing = read(dir.path().to_str().unwrap()).unwrap();
+    let by_path = |path: &str| {
+        listing
+            .files
+            .iter()
+            .find(|entry| entry.path == path)
+            .unwrap()
+    };
+
+    // Each file of an untracked directory is marked, not a folded `fresh/`.
+    assert_eq!(by_path("fresh/deep/New.rs").change, Some(Change::Untracked));
+    assert_eq!(by_path("Gone.txt").change, Some(Change::Deleted));
+    assert_eq!(by_path("Kept.txt").change, None);
+    assert_eq!(by_path("Kept.txt").lower, "kept.txt");
+    assert_eq!(listing.changed, 2);
+}
+
+#[test]
+fn a_cut_keeps_every_change_and_fills_the_rest_in_order() {
+    let paths: Vec<&str> = vec!["a", "b", "c", "d", "e", "f", "g", "h", "i", "j"];
+    let changed = |path: &str| matches!(path, "h" | "i" | "j");
+    let kept = cut(paths, changed, 5);
+    assert_eq!(kept, ["a", "b", "h", "i", "j"]);
+}
+
+#[test]
+fn a_cut_never_exceeds_its_limit_even_when_only_changes_remain() {
+    let paths: Vec<&str> = vec!["a", "b", "c", "d"];
+    assert_eq!(cut(paths.clone(), |_| true, 3), ["a", "b", "c"]);
+    assert_eq!(cut(paths.clone(), |_| false, 2), ["a", "b"]);
+    assert_eq!(cut(paths, |_| false, 10).len(), 4);
 }
