@@ -23,7 +23,7 @@ impl OrchestratorView {
         let preview = (self.preview_open
             && !matches!(
                 self.tab,
-                Tab::Skills | Tab::Companies | Tab::Notes | Tab::Files
+                Tab::Skills | Tab::Companies | Tab::Notes | Tab::Files | Tab::Graph
             ))
         .then(|| self.render_preview_pane(window, cx));
         div()
@@ -201,6 +201,7 @@ impl OrchestratorView {
                 Tab::Skills => Some(self.skills.enabled_count()),
                 Tab::Companies => Some(crate::company::all(cx).len()),
                 Tab::Files => Some(self.files.as_ref().map_or(0, |listing| listing.files.len())),
+                Tab::Graph => Some(self.graph.as_ref().map_or(0, |layout| layout.nodes.len())),
                 Tab::Notes => None,
             }
         };
@@ -344,7 +345,7 @@ impl OrchestratorView {
                     },
                 ));
             }
-            Tab::Skills | Tab::Companies | Tab::Notes | Tab::Files => {}
+            Tab::Skills | Tab::Companies | Tab::Notes | Tab::Files | Tab::Graph => {}
             Tab::Board => {
                 row = row.child(toggle(
                     "orchestrator-board-beads",

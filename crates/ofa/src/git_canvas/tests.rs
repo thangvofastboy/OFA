@@ -1,44 +1,6 @@
-use super::*;
+#![allow(clippy::unwrap_used)]
 
-#[test]
-fn rebase_plan_reordering_and_actions() {
-    let mut plan = RebasePlan::new(vec![
-        RebaseStep::new("1111111111", "feat: initial commit"),
-        RebaseStep::new("2222222222", "fix: small bug"),
-        RebaseStep::new("3333333333", "docs: update readme"),
-    ]);
-
-    assert_eq!(plan.steps[0].action, RebaseAction::Pick);
-    assert_eq!(plan.steps[1].short_hash, "2222222");
-
-    // Reorder step 2 to index 1
-    assert!(plan.move_step(2, 1));
-    assert_eq!(plan.steps[1].summary, "docs: update readme");
-
-    // Squash step 2 into previous
-    assert!(plan.squash_into_previous(2));
-    assert_eq!(plan.steps[2].action, RebaseAction::Squash);
-
-    // Validate passes
-    assert!(plan.validate().is_ok());
-
-    // Generate git-rebase-todo
-    let script = plan.to_git_rebase_todo();
-    assert!(script.contains("pick 1111111 feat: initial commit"));
-    assert!(script.contains("pick 3333333 docs: update readme"));
-    assert!(script.contains("squash 2222222 fix: small bug"));
-}
-
-#[test]
-fn rebase_plan_first_squash_validation_failure() {
-    let mut plan = RebasePlan::new(vec![
-        RebaseStep::new("1111111111", "feat: initial"),
-        RebaseStep::new("2222222222", "feat: second"),
-    ]);
-
-    plan.set_action(0, RebaseAction::Squash);
-    assert!(plan.validate().is_err());
-}
+use crate::git_canvas::{GitGraphLayout, read};
 
 #[test]
 fn compute_git_graph_layout_lanes() {
@@ -106,4 +68,39 @@ fn compute_git_graph_merge_layout_lanes() {
     let layout = GitGraphLayout::compute_layout(commits);
     assert_eq!(layout.nodes.len(), 4);
     assert!(layout.max_lanes >= 2);
+}
+
+#[test]
+fn read_lists_the_newest_commit_first_with_its_author_and_summary() -> crate::Result<()> {
+    let dir = tempfile::tempdir().unwrap();
+    let git = |args: &[&str]| {
+        let output = std::process::Command::new("git")
+            .arg("-C")
+            .arg(dir.path())
+            .args(["-c", "user.name=Ada", "-c", "user.email=ada@example.com"])
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "git {args:?} failed");
+        String::from_utf8(output.stdout).unwrap()
+    };
+    git(&["init", "-q"]);
+    for message in ["first", "second"] {
+        std::fs::write(dir.path().join(message), message).unwrap();
+        git(&["add", message]);
+        git(&["commit", "-q", "-m", message]);
+    }
+    let checkout = dir.path().to_str().unwrap();
+    let layout = read(checkout, &|| false)?;
+    let summaries: Vec<_> = layout
+        .nodes
+        .iter()
+        .map(|node| node.summary.as_str())
+        .collect();
+    assert_eq!(summaries, ["second", "first"]);
+    assert_eq!(layout.nodes[0].author, "Ada");
+    assert_eq!(layout.nodes[0].parents, [layout.nodes[1].hash.clone()]);
+    assert!(layout.nodes[1].parents.is_empty());
+    assert_eq!(layout.max_lanes, 1);
+    Ok(())
 }

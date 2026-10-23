@@ -245,3 +245,11 @@ Add handoff	Thêm chuyển giao
 Linear team	Team Linear
 A Linear team key such as ENG, whose open issues are listed here too. Read with LINEAR_API_KEY.	Mã team Linear, ví dụ ENG; các issue đang mở của team cũng được liệt kê ở đây. Đọc bằng LINEAR_API_KEY.
 Digest {} at {}	Tóm tắt {} lúc {}
+Git Graph	Đồ thị Git
+Read the commit graph	Đọc đồ thị commit
+The Graph tab reads checkouts on this machine only.	Tab Graph chỉ đọc checkout trên máy này.
+Reading the commit graph…	Đang đọc đồ thị commit…
+commits	commit
+Graph	Đồ thị
+{} commits · {} lanes	{} commit · {} làn
+Showing the newest {} commits.	Đang hiện {} commit mới nhất.

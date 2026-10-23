@@ -14,6 +14,7 @@ mod dispatch;
 mod event;
 mod files;
 mod gate;
+mod graph;
 mod hosts;
 mod inbox;
 mod linear_actions;
@@ -27,6 +28,7 @@ mod quality;
 mod retry;
 mod rows;
 mod run_report;
+mod show;
 mod skills;
 mod timeline;
 mod unread;
@@ -152,6 +154,10 @@ pub(crate) struct OrchestratorView {
     files_loading: bool,
     files_changed_only: bool,
     files_filter: Entity<SearchInput>,
+    /// The Graph tab: the checkout's recent commit lanes, read on a worker.
+    graph: Option<crate::git_canvas::GitGraphLayout>,
+    graph_error: Option<String>,
+    graph_loading: bool,
     /// Labels that put an issue in the Board's Ready column.
     ready_labels: Vec<String>,
     /// The Skills tab: which bundled skills are on, and the last failure.
@@ -290,6 +296,9 @@ impl OrchestratorView {
             files_loading: false,
             files_changed_only: false,
             files_filter,
+            graph: None,
+            graph_error: None,
+            graph_loading: false,
             ready_labels: vec!["ready".to_owned()],
             skills: Selection::default(),
             seen: Default::default(),
@@ -626,7 +635,7 @@ impl OrchestratorView {
                 .flatten()
                 .map(|card| items[card.item].key.canonical())
                 .collect(),
-            Tab::Skills | Tab::Companies | Tab::Notes | Tab::Files => Vec::new(),
+            Tab::Skills | Tab::Companies | Tab::Notes | Tab::Files | Tab::Graph => Vec::new(),
         }
     }
 
@@ -646,31 +655,7 @@ impl OrchestratorView {
             .find(|item| item.key.canonical() == key)
     }
 
-    /// Shows the Companies tab, which the sidebar's "Manage companies" opens.
-    pub(crate) fn show_companies(&mut self, cx: &mut Context<Self>) {
-        self.select_tab(Tab::Companies, cx);
-    }
-
-    /// Shows the Files tab, which the right strip's Files button opens.
-    pub(crate) fn show_files(&mut self, cx: &mut Context<Self>) {
-        self.select_tab(Tab::Files, cx);
-    }
-
-    /// Shows the Notes tab, which the status bar's notes icon opens.
-    pub(crate) fn show_notes(&mut self, cx: &mut Context<Self>) {
-        self.select_tab(Tab::Notes, cx);
-    }
-
-    /// Shows the issues of one source, which the status bar's GitHub and
-    /// Linear icons open.
-    pub(crate) fn show_source(&mut self, provider: super::Provider, cx: &mut Context<Self>) {
-        self.select_tab(Tab::Issues, cx);
-        self.filters.provider = Some(provider);
-        self.refresh_rows();
-        cx.notify();
-    }
-
-    fn select_tab(&mut self, tab: Tab, cx: &mut Context<Self>) {
+    pub(super) fn select_tab(&mut self, tab: Tab, cx: &mut Context<Self>) {
         if tab == Tab::Board {
             // The labels the active company's autopilot treats as ready.
             self.ready_labels = crate::company::active(cx).autopilot.ready_labels.clone();
@@ -686,6 +671,9 @@ impl OrchestratorView {
         }
         if tab == Tab::Files {
             self.reload_files(cx);
+        }
+        if tab == Tab::Graph {
+            self.reload_graph(cx);
         }
         self.tab = tab;
         self.selected = None;
@@ -727,7 +715,9 @@ impl OrchestratorView {
                 |line| matches!(line, RunLine::Run(row) if self.snapshot.runs[row.run].id == key),
             ),
             // The board scrolls by column, not by line.
-            Tab::Board | Tab::Skills | Tab::Companies | Tab::Notes | Tab::Files => None,
+            Tab::Board | Tab::Skills | Tab::Companies | Tab::Notes | Tab::Files | Tab::Graph => {
+                None
+            }
         }
         .unwrap_or(0)
     }

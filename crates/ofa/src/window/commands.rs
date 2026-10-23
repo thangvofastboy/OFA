@@ -425,6 +425,10 @@ impl HerdrWindow {
                 self.open_radial(window, cx);
                 return;
             }
+            Command::OpenGraph => {
+                self.open_graph_tab(window, cx);
+                return;
+            }
             Command::DevicesOverview => {
                 self.open_devices_overview(window, cx);
                 return;

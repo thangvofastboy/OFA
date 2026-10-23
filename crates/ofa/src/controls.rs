@@ -52,6 +52,8 @@ pub enum Command {
     ToggleZenMode,
     /// Eight actions in a ring around the pointer.
     RadialWheel,
+    /// The checkout's recent commits, in lanes.
+    OpenGraph,
     DevicesOverview,
     IncreaseFontSize,
     DecreaseFontSize,
@@ -547,6 +549,11 @@ pub const COMMANDS: &[CommandInfo] = &[
         label: trk("Toggle Zen Mode"),
     },
     CommandInfo {
+        command: Command::OpenGraph,
+        name: "open_graph",
+        label: trk("Git Graph"),
+    },
+    CommandInfo {
         command: Command::RadialWheel,
         name: "radial_wheel",
         label: trk("Radial Wheel"),
@@ -833,6 +840,7 @@ pub fn request(command: Command, snapshot: &ClientShellSnapshot) -> Option<(Meth
         | Command::ToggleStatusBar
         | Command::ToggleZenMode
         | Command::RadialWheel
+        | Command::OpenGraph
         | Command::DevicesOverview
         | Command::IncreaseFontSize
         | Command::DecreaseFontSize
