@@ -1,6 +1,6 @@
 # 📖 Cẩm Nang Hướng Dẫn Sử Dụng Toàn Diện OFA
 
-Chào mừng bạn đến với **OFA** — Native AI-assisted Terminal & Multi-Agent Workspace Orchestrator thế hệ mới. Được xây dựng trên nền tảng Rust và GPU-accelerated engine GPUI, OFA đem lại trải nghiệm dòng lệnh siêu tốc 120 FPS kết hợp cùng khả năng điều phối đội ngũ AI Agent chuyên nghiệp.
+Chào mừng bạn đến với **OFA** — Native AI-assisted Terminal & Multi-Agent Workspace Orchestrator thế hệ mới. Được xây dựng trên nền tảng Rust và GPU-accelerated engine GPUI, OFA đem lại trải nghiệm dòng lệnh vẽ trực tiếp qua GPU kết hợp cùng khả năng điều phối đội ngũ AI Agent chuyên nghiệp.
 
 ---
 
@@ -11,9 +11,6 @@ Chào mừng bạn đến với **OFA** — Native AI-assisted Terminal & Multi-
 4. [🤖 Trợ Lý AI, Bàn Điều Phối & Đội Ngũ Agent (Orchestrator)](#4--trợ-lý-ai-bàn-điều-phối--đội-ngũ-agent-orchestrator)
 5. [📱 Điều Khiển Từ Xa Di Động (Remote PWA) & Dịch Chuyển (Teleport)](#5--điều-khiển-từ-xa-di-động-remote-pwa--dịch-chuyển-teleport)
 6. [📊 Tiện Ích Lập Trình Viên, Siêu Tính Năng & Giao Diện Đột Phá](#6--tiện-ích-lập-trình-viên-siêu-tính-năng--giao-diện-đột-phá)
-   - [6.7. Quản Lý Lịch Sử Clipboard & Bookmark Nội Dung](#67-quản-lý-lịch-sử-clipboard--bookmark-nội-dung)
-   - [6.8. Bộ 5 Siêu Tính Năng Đột Phá (Next-Gen Superpowers)](#68-bộ-5-siêu-tính-năng-đột-phá-next-gen-superpowers)
-   - [6.9. Bộ 6 Đỉnh Cao Giao Diện Tương Tác (Next-Gen UI/UX Suite)](#69-bộ-6-đỉnh-cao-giao-diện-tương-tác-next-gen-uiux-suite)
 7. [⚡ Bảng Tra Cứu Toàn Bộ Phím Tắt & Lệnh OFA CLI](#7--bảng-tra-cứu-toàn-bộ-phím-tắt--lệnh-ofa-cli)
 
 ---
@@ -23,7 +20,7 @@ Chào mừng bạn đến với **OFA** — Native AI-assisted Terminal & Multi-
 ### 1.1. Nguyên Lý Thiết Kế: Decoupled Daemon & Client
 - **Tiến trình độc lập hoàn toàn**: OFA kết nối trực tiếp đến daemon **Herdr** cục bộ thông qua Unix domain socket nhị phân (`herdr-client.sock`). 
 - **Không bao giờ mất phiên làm việc**: Daemon Herdr nắm giữ toàn bộ trạng thái tiến trình terminal, shell và background agent. Đóng cửa sổ OFA, tắt máy ảo GUI hoặc khởi động lại client thì mọi tiến trình terminal và agent vẫn chạy ngầm liên tục mà không hề bị ngắt quãng.
-- **Engine đồ họa GPUI**: Render trực tiếp bằng GPU, không sử dụng Electron hay web view nặng nề, loại bỏ hoàn toàn độ trễ gõ phím (input latency < 5ms).
+- **Engine đồ họa GPUI**: Render trực tiếp bằng GPU, không sử dụng Electron hay web view nặng nề.
 
 ### 1.2. Hỗ Trợ Đa Ngôn Ngữ Song Ngữ (Việt / Anh)
 - Toàn bộ giao diện hỗ trợ chuyển đổi tức thì giữa **Tiếng Việt** và **English** mà không cần khởi động lại ứng dụng.
@@ -79,74 +76,38 @@ Nút chuyển nhanh dạng 3 biểu tượng nằm ngay cạnh thanh tìm kiếm
 
 ## 3. 💻 Quản Trị Terminal, Worktree & Không Gian Làm Việc
 
-### 3.1. Gợi Ý Lệnh AI Mờ Thông Minh (Ghost-Text Suggestions)
-- Tự động quét và phát hiện loại dự án trong thư mục làm việc hiện hành:
-  - **Git Repo**: Gợi ý các lệnh `git status`, `git diff`, `git add .`, `git push origin main`.
-  - **Rust Project (`Cargo.toml`)**: Gợi ý `cargo check`, `cargo test`, `cargo build --release`.
-  - **NodeJS / Web (`package.json`)**: Gợi ý `pnpm dev`, `npm run build`, `yarn test`.
-  - **OFA Environment**: Gợi ý `ofa remote open`, `ofa assist`, `ofa status`.
-- Đoạn lệnh gợi ý hiển thị chữ mờ ngay trước con trỏ. Nhấn phím `Tab` hoặc phím `Mũi tên phải (→)` để tự động điền toàn bộ lệnh mà không cần gõ phím.
-
-### 3.2. Tua Ngược Lịch Sử Terminal (Session Replay Scrubber)
-- Bộ đệm vòng ring-buffer lưu trữ liên tục các khung hình terminal trong quá khứ.
-- Kéo thanh trượt dòng thời gian (Scrubber) để tua ngược xem lại output log biên dịch, stack trace lỗi trước đó mà không ảnh hưởng tới tiến trình đang chạy ở hiện tại.
-
-### 3.3. Chia Màn Hình Linh Hoạt (Split Panes) & Mẫu Layout
+### 3.1. Chia Màn Hình Linh Hoạt (Split Panes) & Mẫu Layout
 - **Chia đôi linh hoạt**: Dùng phím tắt hoặc chuột kéo thả tab để chia đôi màn hình sang phải (`Ctrl+Shift+D`) hoặc xuống dưới (`Ctrl+Shift+E`).
 - **Mẫu bố cục sẵn có (Layout Presets)**:
   - *Full Terminal*: 1 màn hình dòng lệnh duy nhất.
   - *Side-by-Side*: Chia đôi 1 bên viết code, 1 bên theo dõi log/agent.
   - *Trio Grid*: 1 màn hình lớn bên trái và 2 màn hình phụ xếp chồng bên phải.
 
-### 3.4. Quản Lý Git Worktree & Branch Song Song
+### 3.2. Quản Lý Git Worktree & Branch Song Song
 - Tạo và chuyển đổi giữa các git worktree chỉ bằng 1 cú click.
 - Mỗi worktree hoạt động độc lập trên thư mục riêng, cho phép bạn làm việc trên nhiều nhánh (`feature`, `bugfix`, `hotfix`) cùng lúc mà không phải stash hay checkout đè lên nhau.
 
-### 3.5. Điểm Khôi Phục Phiên (Checkpoints & Snapshots)
+### 3.3. Điểm Khôi Phục Phiên (Checkpoints & Snapshots)
 - Lưu lại trạng thái của toàn bộ cửa sổ, tab và đường dẫn làm việc thành các Checkpoint.
 - Khi cần phục hồi ngữ cảnh dự án cũ, chỉ cần chọn Checkpoint tương ứng để tái hiện toàn bộ không gian làm việc.
 
-### 3.6. Tab Trình Duyệt Web Tích Hợp (In-App Browser Tabs)
+### 3.4. Tab Trình Duyệt Web Tích Hợp (In-App Browser Tabs)
 - Mở trang web hoặc giao diện preview ứng dụng web ngay cạnh terminal:
   ```bash
   ofa browser open http://localhost:3000
   ```
 - Tiết kiệm thao tác chuyển đổi qua lại giữa trình duyệt Chrome và Terminal.
 
-### 3.7. Bắt Lỗi Compiler Tự Động & 1-Click "Fix with AI" (Error Auto-Diagnosis)
-- Khi terminal chạy lệnh thất bại (Rust compiler `error[E....]`, Node.js stack trace, Python exception, Git merge conflict):
-  - OFA tự động phân tích output và phát hiện mã lỗi, hiển thị chip thông minh gợi ý:  
-    `🔴 Phát hiện lỗi compiler ➔ [Sửa ngay với AI]`
-  - Nhấp chuột để tự động soạn prompt ngữ cảnh đầy đủ, kích hoạt Agent phân tích và đề xuất bản vá code trên Diff Viewer.
-
-### 3.8. Dịch Ngôn Ngữ Tự Nhiên Ra Lệnh Shell (`??` và `how to:`)
-- Gõ trực tiếp `?? <câu hỏi>` hoặc `how to: <câu hỏi>` vào dòng lệnh:
-  - `?? revert commit vừa push giữ nguyên file` ➔ tự động dịch thành `git reset --soft HEAD~1`.
-  - `?? list open ports` ➔ tự động dịch thành `lsof -i -P -n | grep LISTEN`.
-- Giúp bạn thao tác dòng lệnh tự tin mà không cần nhớ hết các cờ tham số phức tạp.
-
-### 3.9. Lá Chắn Hoàn Tác An Toàn (Micro-Checkpoints & Safe Undo)
-- Khi bạn nhập các lệnh có tính hủy diệt (`rm -rf`, `git reset --hard`, `drop table`, `git clean -fd`):
-  - OFA tự động lưu một Micro-Checkpoint trong bộ nhớ đệm trước khi lệnh chạy, kèm khuyến cáo an toàn.
-  - Hỗ trợ phục hồi nhanh nếu thao tác ngoài ý muốn.
+### 3.5. Điểm Khôi Phục Trước Lệnh Kiểm Tra Rủi Ro
+- Lệnh kiểm tra (check) của một gate chạy không có người trông. Nếu nó khớp mẫu nguy hiểm (`rm -rf`, `git reset --hard`, `git push --force`, `drop database`, `git clean -f`, hoặc mẫu bạn thêm vào `[undo] patterns` trong config.toml), OFA lưu một điểm khôi phục Git (ref `refs/ofa/restore/...`) trước khi chạy, và không chạy nếu không lưu được.
+- Khi check thất bại, kết quả ghi tên ref và lệnh `git restore` để quay lại. Điểm khôi phục không gồm file mới chưa theo dõi.
+- Không áp dụng cho lệnh bạn tự gõ trong terminal: OFA không thấy nội dung dòng lệnh đó.
 
 ---
 
 ## 4. 🤖 Trợ Lý AI, Bàn Điều Phối & Đội Ngũ Agent (Orchestrator)
 
-### 4.1. Trình Duyệt Diff & Phê Duyệt Tương Tác (Interactive Diff Viewer)
-- Khi AI Agent đề xuất thay đổi tệp mã nguồn:
-  - Bảng so sánh hiển thị trực quan các tệp thay đổi, số dòng thêm và số dòng xóa.
-  - Tô màu rõ ràng: **Xanh lục (+)** cho dòng code mới, **Đỏ (-)** cho dòng code cũ bị gỡ bỏ.
-  - Phê duyệt 1 chạm: Nhấn **Approve** để chấp thuận ghi đè vào tệp, hoặc **Reject** để từ chối và yêu cầu Agent tối ưu lại.
-
-### 4.2. Chuỗi Quy Trình Tự Động Hóa (Agent Pipelines)
-- Xâu chuỗi nhiều Agent thành một dây chuyền làm việc khép kín:
-  $$\text{Plan} \longrightarrow \text{Code} \longrightarrow \text{Review} \longrightarrow \text{Test} \longrightarrow \text{Notify}$$
-- Tự động chuyển giao artifact và kết quả của bước trước sang làm input cho bước tiếp theo.
-- Theo dõi tiến độ trực quan với 4 trạng thái: `Pending` ➔ `Running` ➔ `Completed` / `Failed`.
-
-### 4.3. Bàn Điều Phối (Orchestrator) & Bảng Kanban
+### 4.1. Bàn Điều Phối (Orchestrator) & Bảng Kanban
 - Đồng bộ hóa các Issue và Pull Request từ nhiều nguồn: **GitHub**, **GitLab**, **Beads**, **Linear**, và **Jira**.
 - Bảng Kanban tự động chia thành 6 làn trực quan:
   - 📥 **Backlog**: Các công việc đang chờ.
@@ -156,21 +117,21 @@ Nút chuyển nhanh dạng 3 biểu tượng nằm ngay cạnh thanh tìm kiếm
   - 🔍 **Review**: Đã xong việc, chờ bạn duyệt code và chạy test.
   - ✅ **Done**: Công việc đã hoàn tất và được merge vào nhánh chính.
 
-### 4.4. Mô Hình "Công Ty" Đa Agent (Multi-Agent Organization)
+### 4.2. Mô Hình "Công Ty" Đa Agent (Multi-Agent Organization)
 - Thiết lập cơ cấu tổ chức đội ngũ Agent trong tệp cấu hình `companies/<slug>.toml`:
   - **Phân vai (Roles)**: Tech Lead, Backend Dev, Frontend Dev, QA Engineer, Security Auditor.
   - **Trần ngân sách (`spend_cap_usd`)**: Giới hạn chi phí tối đa cho từng Agent hoặc toàn bộ phiên làm việc.
   - **Chuyển giao việc (`[[handoffs]]`)**: Tự động chuyển giao task cho Agent cấp trên hoặc Agent chuyên trách khi gặp sự cố.
   - **Tác vụ định kỳ (Routines)**: Lên lịch cron tự động chạy các task bảo trì, quét bảo mật, hoặc cập nhật dependency.
 
-### 4.5. Chế Độ Tự Chạy Autopilot & Cổng Kiểm Soát (Quality Gates)
+### 4.3. Chế Độ Tự Chạy Autopilot & Cổng Kiểm Soát (Quality Gates)
 - **3 cấp độ quyền hạn**:
   - `auto`: Tự động thực thi không cần hỏi.
   - `confirm`: Mở hộp thoại yêu cầu người dùng bấm duyệt trước khi thực hiện (áp dụng cho các hành động push branch, mở PR, merge code).
   - `deny`: Tuyệt đối không cho phép Agent thực hiện.
 - **Cổng chất lượng bắt buộc (Gates)**: Cổng `checks` (linter/format), cổng `e2e` (test đầu-cuối), và cổng `code_review` chặn không cho phép hoàn tất việc nếu chưa đạt tiêu chuẩn.
 
-### 4.6. Thư Viện 313 Skill & Bộ Bài Học (Lessons)
+### 4.4. Thư Viện 313 Skill & Bộ Bài Học (Lessons)
 - Tích hợp sẵn **313 skill chuyên sâu** chia thành 18 danh mục (Lập trình, Marketing, SEO, Thiết kế, Pháp lý,...).
 - Bật/tắt nhanh bằng lệnh CLI:
   ```bash
@@ -179,23 +140,9 @@ Nút chuyển nhanh dạng 3 biểu tượng nằm ngay cạnh thanh tìm kiếm
 - **Bài học dự án (`ofa lessons`)**: Lưu trữ các quy tắc và kinh nghiệm đã học giữa các phiên làm việc để Agent không lặp lại sai lầm cũ.
 - **Dàn ý tài liệu (`ofa docs`)**: Trích xuất dàn ý Markdown của repository để Agent nắm cấu trúc dự án mà không tốn token đọc toàn bộ mã nguồn.
 
-### 4.7. Ra Lệnh Bằng Giọng Nói (Voice Input)
+### 4.5. Ra Lệnh Bằng Giọng Nói (Voice Input)
 - Nhấn giữ tổ hợp phím `Ctrl + Shift + V` (hoặc nhấn nút Microphone trên PWA di động) để đọc câu lệnh bằng tiếng Việt hoặc tiếng Anh.
 - Giọng nói được chuyển đổi tức thì thành văn bản và truyền thẳng vào prompt của Agent.
-
-### 4.9. Chế Độ Phản Biện Chéo Giữa Các Agent (Agent Peer Review Loop)
-- Thiết lập quy trình tự động: Agent Coder viết code ➔ tự động chuyển giao sang Agent QA/Security để rà soát.
-- Agent Reviewer đưa ra nhận xét: Nếu có thiếu sót, hệ thống tự động yêu cầu Agent Coder sửa lại với số lượt lặp giới hạn (max iterations) trước khi báo cho bạn duyệt lần cuối.
-
-### 4.10. Tích Hợp AI Cục Bộ (Local LLM qua Ollama) & Chế Độ Offline
-- Hỗ trợ kết nối trực tiếp với daemon Ollama cục bộ (`http://127.0.0.1:11434`):
-  - Chạy các model mạnh mẽ như `qwen2.5-coder`, `deepseek-coder`, `llama3.3`.
-  - Hoạt động 100% offline không cần internet, 0 USD token, bảo mật toàn bộ mã nguồn nội bộ doanh nghiệp.
-
-### 4.11. Lá Chắn Chống Rò Rỉ Bí Mật (Secret & API Key Leaks Shield)
-- Tự động rà soát buffer terminal và git commits theo thời gian thực:
-  - Phát hiện các mẫu token nhạy cảm: AWS Access Keys (`AKIA...`), GitHub PAT (`ghp_...`), OpenAI Key (`sk-...`), Slack token, SSH Private Key.
-  - Tự động thay thế bằng chuỗi `[REDACTED_SECRET]` và gắn nhãn cảnh báo đỏ để tránh vô tình lộ thông tin bảo mật lên màn hình stream hoặc git repo.
 
 ---
 
@@ -239,40 +186,23 @@ Nút chuyển nhanh dạng 3 biểu tượng nằm ngay cạnh thanh tìm kiếm
   ```
 - Có cơ chế kiểm tra tính toàn vẹn và tự động tạo tệp sao lưu `.bak` trước khi áp dụng cấu hình mới.
 
-### 6.4. Bảng Quản Lý Port & Health Check Lập Trình Viên
-- Tự động nhận diện các cổng mạng đang mở (`3000`, `5173`, `8080`, `5432`):
-  - Phân loại rõ ràng: Frontend Web, Backend API, Database, Telemetry.
-  - Cung cấp thao tác nhanh: Mở trên Browser tab tích hợp, hoặc tạo lệnh curl kiểm tra tình trạng dịch vụ.
+### 6.4. Cổng Mạng Đang Lắng Nghe
+- Bật `show_listening_ports` để thanh trạng thái liệt kê các cổng đang mở trên máy. Danh sách chỉ hiển thị cổng, không phân loại dịch vụ hay kiểm tra sức khỏe.
 
-### 6.5. Sổ Tay Ghi Chú Nổi (Scratchpad Snippets)
-- Ngăn kéo lưu trữ nhanh các đoạn script, query SQL, curl command thường dùng:
-  - Gắn thẻ tag (`#curl`, `#sql`, `#docker`) để tìm kiếm nhanh.
-  - Chèn trực tiếp nội dung snippet vào con trỏ terminal chỉ với 1 cú click.
+### 6.5. Âm Thanh Thông Báo
+- OFA phát âm thanh khi một agent xong việc hoặc cần bạn chú ý. Chỉnh âm lượng trong Cài đặt; đặt biến môi trường `OFA_DISABLE_SOUND` để tắt hẳn.
 
-### 6.6. Hiệu Ứng Âm Thanh Cơ Học & Ambient Chimes
-- Âm thanh phản hồi khi gõ phím cơ học tùy chọn (Mechanical clicky/thocky) tăng cảm hứng lập trình.
-- Chuông âm thanh báo hiệu khi build hoàn tất, bài test thành công, hoặc khi Agent cần bạn chú ý.
-
-### 6.7. Quản Lý Lịch Sử Clipboard & Bookmark Nội Dung
-- **Tự động lưu lịch sử copy**: Mọi văn bản sao chép trong terminal hoặc giao diện đều được tự động lưu vào ngăn nhớ tạm.
-- **Bookmark (Ghim) nội dung quan trọng**: Đánh dấu sao các lệnh quan trọng, SSH key, token cấu hình hoặc query dài để bảo vệ vĩnh viễn khỏi bị xóa đè.
-- **Cấu hình dung lượng lưu trữ (`max_items`)**: Tùy chỉnh số lượng đoạn văn bản tối đa muốn lưu (mặc định 50 đoạn). Khi đầy bộ nhớ, hệ thống tự động loại bỏ các đoạn cũ nhất chưa bookmark (`auto_prune`).
-- **Dọn dẹp thông minh 1 chạm (`clear_unbookmarked`)**: Xóa sạch toàn bộ các đoạn văn bản rác phát sinh tạm thời, bảo tồn nguyên vẹn 100% các đoạn đã bookmark.
-
-### 6.8. Bộ 5 Siêu Tính Năng Đột Phá (Next-Gen Superpowers)
+### 6.6. Công Cụ Nâng Cao
 - **Git Graph**: Lệnh "Git Graph" mở tab Orchestrator liệt kê 300 commit gần nhất của checkout, mỗi commit ở một làn nhánh. Chỉ đọc; chưa vẽ đường nối giữa các commit.
 - **Minimap (dải lỗi)**: Đặt `[minimap] show = true` trong config.toml, rồi chạy lệnh "Scan Errors in Pane" trong command palette. Dải mỏng bên phải pane đánh dấu các dòng có chữ "error" trong scrollback, tối đa 200 dòng; bấm vào dải để nhảy tới dòng lỗi gần nhất. Quét chỉ chạy khi bạn yêu cầu, và mỗi dòng là một lần hỏi daemon.
-- **Sandbox cho lệnh kiểm tra gate**: Đặt `[sandbox] image = "rust:1"` trong config.toml để lệnh kiểm tra của gate chạy trong container Docker dùng một lần, với checkout gắn vào `/workspace`. Tùy chọn `memory_mb` và `cpus` giới hạn tài nguyên. Container cô lập môi trường và công cụ của máy, nhưng checkout vẫn đọc-ghi; lệnh phá hủy vẫn có điểm khôi phục Git.
-- **Semantic Context Compressor & Token Saver**: Bộ nén ngữ cảnh thông minh, tự động lọc sạch spinner/progress bar và trích xuất nguyên nhân lỗi cốt lõi, tiết kiệm tới 70-80% token LLM.
-- **Agent Voice Debrief & Audio Walkthrough**: Tự động sinh kịch bản SSML tóm tắt kết quả công việc và bài test qua giọng nói, giúp lập trình viên nghe debrief rảnh tay.
+- **Sandbox cho lệnh kiểm tra gate**: Đặt `[sandbox] image = "rust:1"` trong config.toml để lệnh kiểm tra của gate chạy trong container Docker dùng một lần, với checkout gắn vào `/workspace`. Tùy chọn `memory_mb` và `cpus` giới hạn tài nguyên. Container cô lập môi trường và công cụ của máy, nhưng checkout vẫn đọc-ghi.
+- **Nén output cho Explain**: Lệnh "Explain Terminal Output" bỏ thanh tiến trình và spinner, giữ dòng lỗi và dòng ngay sau đó, rồi mới gửi cho trợ lý. Mức tiết kiệm phụ thuộc vào output.
+- **Đọc tóm tắt pane**: Lệnh "Read Pane Summary Aloud" đọc tên pane, thư mục checkout và số file Git báo đã đổi bằng `spd-say` (Linux) hoặc `say` (macOS). Không đọc kết quả test vì OFA không biết chúng.
 
-### 6.9. Bộ 6 Đỉnh Cao Giao Diện Tương Tác (Next-Gen UI/UX Suite)
-- **HUD Mini-Map & Semantic Heatmap Radar**: Thanh radar cuộn GPU dọc mép phải ánh xạ 10.000+ dòng scrollback thành các vệt màu phân cấp (Đỏ lỗi, Vàng cảnh báo, Xanh thành công), click dịch chuyển tức thời.
-- **Cyberpunk 8-Way Radial Action Wheel**: Bánh xe thao tác nhanh tỏa tia 8 hướng mở quanh con trỏ chuột, hỗ trợ vẩy chuột nhanh để chia màn hình, mở Scratchpad, hỏi AI, hoặc kích hoạt Git Canvas.
-- **Aurora Ambient Border Glow**: Viền cực quang GPU chuyển động nhịp nhàng (Breathing Pulse tím khi Agent suy nghĩ, Xanh emerald loang mềm khi hoàn thành, Đỏ neon cảnh báo lỗi).
-- **Picture-in-Picture (PiP) Floating Panes**: Tháo bất kỳ ô terminal hay log server thành cửa sổ nổi trong suốt trên cùng (Always-on-top) kèm snap 4 góc và chế độ click-through.
-- **Zoomable Infinite Workspace Canvas**: Khung vẽ vô cực 2D cho phép lăn chuột thu nhỏ (zoom out) xem mạng lưới toàn bộ terminal worktree và phóng to (zoom in) tương tác chi tiết.
-- **Zen Focus Mode & Backdrop Dimming**: Tự động hạ độ sáng và làm mờ (dimming & blur) các ô xung quanh để lập trình viên tập trung 100% vào ô code/terminal đang kích hoạt.
+### 6.7. Giao Diện Tương Tác
+- **Radial Wheel**: Lệnh "Radial Wheel" mở vòng 8 hành động quanh con trỏ (chia pane, tab mới, Notes, Files, Review, palette, Zen). Bấm để chạy; Esc hoặc bấm ngoài vòng để đóng.
+- **Aurora glow**: Đặt `[aurora] show = true` để pane có viền sáng theo trạng thái agent (đang chạy: tím nhịp thở, bị chặn: đỏ, xong: xanh lục mờ dần). Tắt ở chế độ Tiết kiệm điện.
+- **Chế độ năng lượng**: Settings › General › Power profile gồm Tiết kiệm điện, Cân bằng, Hiệu năng. Tiết kiệm điện tắt cuộn mượt và Aurora, và đo nền thưa hơn bốn lần. Không giới hạn cứng CPU hay RAM.
 
 ---
 
@@ -287,7 +217,6 @@ Nút chuyển nhanh dạng 3 biểu tượng nằm ngay cạnh thanh tìm kiếm
 | **Chia đôi sang phải** | `Ctrl + Shift + D` | `Cmd + D` | Tách màn hình theo chiều dọc (Vertical Split) |
 | **Chia đôi xuống dưới**| `Ctrl + Shift + E` | `Cmd + E` | Tách màn hình theo chiều ngang (Horizontal Split) |
 | **Chuyển đổi Tab** | `Ctrl + Tab` | `Ctrl + Tab` | Lướt tuần tự qua các tab đang mở |
-| **Gợi ý AI mờ** | `Tab` hoặc `→` | `Tab` hoặc `→` | Chấp nhận toàn bộ câu lệnh gợi ý Ghost-Text |
 | **Nhập giọng nói** | `Ctrl + Shift + V` | `Cmd + Shift + V`| Kích hoạt ghi âm giọng nói giao việc cho Agent |
 | **Sao chép văn bản** | `Ctrl + Shift + C` | `Cmd + C` | Sao chép vùng chọn trong terminal |
 | **Dán văn bản** | `Ctrl + Shift + V` | `Cmd + V` | Dán văn bản vào terminal |

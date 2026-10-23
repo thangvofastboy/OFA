@@ -7,7 +7,6 @@
 //! pinned, done, updated) and holds the note's text after it. Nothing here
 //! runs a note: a prompt is only text until the user sends it.
 mod error;
-pub(crate) mod scratchpad;
 mod store;
 
 #[cfg(test)]

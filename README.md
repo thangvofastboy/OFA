@@ -6,7 +6,7 @@
 
 <p align="center">
   <b>Native AI-Assisted Terminal & Multi-Agent Workspace Cockpit</b><br>
-  <i>Xây dựng trên nền tảng Rust & GPUI GPU-Accelerated Engine — Tốc độ 120 FPS siêu mượt mà</i>
+  <i>Xây dựng trên nền tảng Rust & GPUI GPU-Accelerated Engine</i>
 </p>
 
 <p align="center">
@@ -47,19 +47,12 @@
 
 | Biểu tượng | Nhóm Tính Năng | Chi Tiết Nổi Bật |
 | :---: | :--- | :--- |
-| ⚡ | **Terminal Gốc Siêu Tốc** | Vẽ trực tiếp qua GPU bằng engine GPUI, tần số quét 120 FPS, độ trễ gõ phím cực thấp (< 5ms). Chia ô đa chiều (Vertical, Horizontal, Trio Grid). |
+| ⚡ | **Terminal Gốc** | Vẽ trực tiếp qua GPU bằng engine GPUI. Chia ô đa chiều (Vertical, Horizontal, Trio Grid). |
 | 🎨 | **Giao Diện Kính Lỏng (Liquid Glass)** | Bo góc mềm mại khí động học, hiệu ứng mờ nền desktop (Backdrop Blur xuyên thấu), và 6 theme xu hướng (`Deep Ocean Glass`, `Kanagawa Wave`, `Vesper`, `Material Oceanic`, `Retro Synthwave 84`, `Retro Amber CRT`). |
-| 💡 | **AI Ghost-Suggest & Replay Scrubber** | Tự động phát hiện ngữ cảnh dự án (Git, Cargo, pnpm/npm) và gợi ý lệnh mờ trước con trỏ (chấp nhận bằng phím `Tab` hoặc `→`). Kéo thanh trượt dòng thời gian tua lại log terminal trong quá khứ. |
-| 🛠️ | **Bắt Lỗi Tự Động & Lệnh Tự Nhiên (??)** | Tự động chẩn đoán lỗi Rust/Node/Python/Git và tạo prompt sửa lỗi 1-click; dịch `?? <câu hỏi>` ra lệnh shell; Micro-Checkpoints hoàn tác an toàn trước lệnh nguy hiểm. |
-| 🤖 | **Điều Phối Agent & Interactive Diff** | Trình duyệt Diff trực quan với thao tác 1-click **Approve** / **Reject** code do Agent đề xuất. Chuỗi quy trình liên hoàn tự động hóa (`Plan ➔ Code ➔ Review ➔ Test ➔ Notify`). |
-| 📡 | **Peer Review** | Quy trình Agent QA/Security tự động phản biện chéo code trước khi merge. |
 | 🏢 | **Mô Hình "Công Ty" Đa Agent** | Phân quyền vai trò, thiết lập trần ngân sách USD (`spend_cap_usd`), chuyển giao (`[[handoffs]]`) và chế độ tự chạy Autopilot với chính sách an toàn (`auto`, `confirm`, `deny`). |
-| 🔒 | **Local LLM (Ollama)** | Kết nối trực tiếp Ollama chạy offline 100%, 0 USD chi phí token. |
 | 📱 | **Mobile Remote PWA Thế Hệ Mới** | Biến điện thoại thành remote đa năng qua LAN/Tailscale: Dải phím nổi **Mobile Dev Quick Bar** (`ESC`, `Ctrl+C`, `Tab`, `|`,...), báo rung & push notification khi gặp Bell, khóa vân tay/Face ID & PIN 4 số. |
-| 🔌 | **Ports Dashboard, Scratchpad & Audio** | Tự động nhận diện và phân loại cổng web (3000, 5173, 8080); sổ tay Scratchpad lưu snippet tái sử dụng; âm thanh gõ phím cơ học và chuông báo hoàn thành task. |
-| 📋 | **Clipboard History & Bookmarks** | Ghi nhớ lịch sử copy, ghim (bookmark) các đoạn text quan trọng, tự động loại bỏ mục cũ chưa bookmark và dọn dẹp 1 chạm. |
-| 🚀 | **Bộ 5 Siêu Tính Năng Đột Phá** | Git Graph (lịch sử commit theo làn nhánh, chỉ đọc), Sandbox cho lệnh kiểm tra gate (container dùng một lần, giới hạn RAM/CPU), Semantic Context Compressor (tiết kiệm 70-80% token LLM), Agent Voice Debrief (báo cáo tóm tắt qua giọng nói). |
-| 🎨 | **Đỉnh Cao Giao Diện Tương Tác** | HUD Mini-Map Radar (ánh xạ lỗi/warning & click nhảy dòng), Cyberpunk 8-Way Radial Action Wheel (vẩy chuột siêu tốc), Aurora Ambient Glow (viền cực quang thở/cảnh báo), PiP Floating Panes (cửa sổ nổi Always-on-Top), Infinite Canvas 2D (khung vẽ vô cực), Zen Focus Mode (tự động làm mờ xung quanh). |
+| 🚀 | **Công Cụ Nâng Cao** | Git Graph (lịch sử commit theo làn nhánh, chỉ đọc); Sandbox cho lệnh kiểm tra gate (container dùng một lần, giới hạn RAM/CPU tùy chọn); nén output trước khi Explain; Read Pane Summary Aloud (đọc tên pane và số file đã đổi); điểm khôi phục Git trước lệnh kiểm tra rủi ro. |
+| 🎨 | **Giao Diện Tương Tác** | Minimap đánh dấu dòng lỗi (quét khi bạn yêu cầu), Radial Wheel 8 hành động, Aurora glow theo trạng thái agent, chế độ năng lượng (Tiết kiệm điện, Cân bằng, Hiệu năng). |
 | 🎙️ | **Nhập Lệnh Bằng Giọng Nói** | Nhấn `Ctrl + Shift + V` hoặc chạm micro trên điện thoại để đọc yêu cầu bằng tiếng Việt / tiếng Anh, chuyển đổi trực tiếp thành prompt của Agent. |
 | 🧰 | **Kho 313 Skill & Bài Học Dự Án** | 313 kỹ năng chuyên biệt chia làm 18 danh mục; lệnh `/redteam`, `/premortem`, `/tripwire`; `ofa lessons` ghi nhớ kinh nghiệm và `ofa docs` đọc dàn ý tiết kiệm token. |
 | 📖 | **Cẩm Nang Tra Cứu Tích Hợp Native** | Cửa sổ Hướng Dẫn Sử Dụng Native chia 6 tab trực quan, mở nhanh từ menu Hamburger hoặc Window Menu. |
@@ -74,7 +67,7 @@ flowchart TB
     subgraph Client["OFA Client (Native Rust + GPUI)"]
         UI["Cửa sổ UI, Renderer, Cẩm Nang Native"]
         Bridge["Connection Bridge & Socket Scheduler"]
-        Input["Semantic Input, Ghost-Suggest & Diff Viewer"]
+        Input["Semantic Input"]
         UI --- Input
         Input --- Bridge
     end
@@ -171,7 +164,6 @@ mode = "comfortable-rounded"
 | `Ctrl + Shift + W` | `Cmd + W` | Đóng tab / pane hiện tại |
 | `Ctrl + Shift + D` | `Cmd + D` | Chia đôi màn hình sang phải |
 | `Ctrl + Shift + E` | `Cmd + E` | Chia đôi màn hình xuống dưới |
-| `Tab` hoặc `→` | `Tab` hoặc `→` | Chấp nhận toàn bộ câu lệnh gợi ý AI Ghost-Text |
 | `Ctrl + Shift + V` | `Cmd + Shift + V` | Đọc yêu cầu bằng giọng nói giao việc cho Agent |
 | `Ctrl + Tab` | `Ctrl + Tab` | Lướt chuyển đổi giữa các tab |
 | `Ctrl + Shift + L` | `Cmd + Shift + L` | Mở cửa sổ theo dõi nhật ký log chẩn đoán |

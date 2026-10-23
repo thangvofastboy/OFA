@@ -129,7 +129,7 @@ impl UserGuideWindow {
             (
                 GuideTab::Terminal,
                 "💻 Terminal & Workspace",
-                "Panes, Ghost-Text, History",
+                "Panes, Worktrees, Browser",
             ),
             (
                 GuideTab::Agents,
@@ -259,18 +259,10 @@ impl UserGuideWindow {
                 "⚡ Điểm Khác Biệt Nổi Bật",
                 vec![
                     "Tiến trình độc lập: Tắt ứng dụng giao diện thì Herdr daemon và terminal vẫn chạy ngầm.",
-                    "Hiệu năng cực cao: GPUI vẽ trực tiếp qua GPU, phản hồi 120 FPS không độ trễ (< 5ms).",
+                    "Vẽ qua GPU: GPUI vẽ trực tiếp, không qua trình duyệt nhúng.",
                     "Đa không gian làm việc: Quản lý song song hàng chục repo, worktree git và terminal tabs.",
-                    "AI Tích hợp sâu: Tự động phân tích lỗi, gợi ý lệnh mờ (ghost-text) và điều phối chuỗi Agent.",
+                    "Trợ lý AI: Explain Terminal Output giải thích output đang chọn; Orchestrator điều phối agent theo công ty.",
                     "Song ngữ Anh - Việt: Đổi ngôn ngữ tức thì trong Cài đặt mà không cần khởi động lại.",
-                ],
-                theme,
-            ))
-            .child(card(
-                "🔒 Local LLM (Ollama) & Lá Chắn Bảo Mật (Secret Shield)",
-                vec![
-                    "Hỗ trợ kết nối trực tiếp Ollama (qwen2.5-coder, llama3.3) chạy offline 100%, bảo mật tuyệt đối.",
-                    "Lá chắn Secret Shield tự động che mờ [REDACTED_SECRET] khi phát hiện AWS, GitHub, OpenAI, Private Key.",
                 ],
                 theme,
             ))
@@ -336,26 +328,6 @@ impl UserGuideWindow {
             .gap(px(16.))
             .child(heading("💻 Terminal & Không Gian Làm Việc", theme))
             .child(card(
-                "💡 Gợi Ý Lệnh AI Mờ Thông Minh (Ghost-Text) & Truy Vấn (??)",
-                vec![
-                    "Tự động phát hiện loại dự án trong thư mục hiện hành (Git, Rust, Node, OFA).",
-                    "Gợi ý lệnh tiếp theo mờ ngay trước con trỏ (git status, cargo test, pnpm dev,...).",
-                    "Nhấn phím Tab hoặc Mũi tên phải (Right Arrow) để tự động chấp nhận toàn bộ lệnh.",
-                    "Gõ '?? <câu hỏi>' hoặc 'how to: <câu hỏi>' để tự động dịch ngôn ngữ tự nhiên ra câu lệnh shell.",
-                ],
-                theme,
-            ))
-            .child(card(
-                "⏱️ Tua Lại Lịch Sử Terminal & Bắt Lỗi Tự Động (Auto-Diagnosis)",
-                vec![
-                    "Bộ đệm vòng lưu trữ toàn bộ các khung hình terminal trong quá khứ.",
-                    "Kéo thanh trượt dòng thời gian để xem lại log biên dịch, lỗi trước đó mà không ảnh hưởng tiến trình đang chạy.",
-                    "Tự động bắt lỗi Rust compiler (E0308,...), Node.js, Python, Git conflict và tạo prompt sửa lỗi 1 chạm.",
-                    "Micro-Checkpoints: Tự động lưu điểm phục hồi trước khi chạy lệnh nguy hiểm (rm -rf, git reset --hard).",
-                ],
-                theme,
-            ))
-            .child(card(
                 "🌿 Git Worktree & Điểm Khôi Phục (Checkpoints)",
                 vec![
                     "Tạo và chuyển đổi giữa các git worktree độc lập chỉ bằng 1 cú click.",
@@ -380,32 +352,6 @@ impl UserGuideWindow {
             .flex_col()
             .gap(px(16.))
             .child(heading("🤖 Trợ Lý AI & Điều Phối Agent (Orchestrator)", theme))
-            .child(card(
-                "🔍 Trình Duyệt Diff & Phê Duyệt Tương Tác (Interactive Diff Viewer)",
-                vec![
-                    "Hiển thị bảng so sánh trực quan các thay đổi code do Agent đề xuất.",
-                    "Tô màu rõ ràng: Dòng thêm mới (xanh lá) và Dòng xóa bỏ (đỏ).",
-                    "Thao tác 1 click: Bấm 'Approve' để áp dụng ngay vào tệp, hoặc 'Reject' để từ chối.",
-                ],
-                theme,
-            ))
-            .child(card(
-                "⛓️ Chuỗi Quy Trình Tự Động & Phản Biện Chéo (Peer Review)",
-                vec![
-                    "Định nghĩa pipeline liên hoàn: Plan ➔ Code ➔ Review ➔ Test ➔ Notify.",
-                    "Tự động chuyển giao kết quả và artifact giữa các bước thực thi.",
-                    "Chế độ Agent Peer Review: Agent QA/Security tự động phản biện chéo code của Agent Coder trước khi merge.",
-                ],
-                theme,
-            ))
-            .child(card(
-                "🏢 Phòng Điều Hành Tác Chiến (Live War Room) & Kanban",
-                vec![
-                    "War Room Dashboard: Giám sát đa Agent song song trên các worktree kèm chỉ số CPU/RAM và log thời gian thực.",
-                    "Đồng bộ Issue & PR từ GitHub, GitLab, Beads, Linear và Jira với 6 làn Kanban trực quan.",
-                ],
-                theme,
-            ))
             .child(card(
                 "🏢 Tổ Chức Công Ty Đa Agent & Autopilot An Toàn",
                 vec![
@@ -490,7 +436,6 @@ impl UserGuideWindow {
                     "Ctrl + Shift + D / Cmd + D : Chia đôi màn hình sang phải",
                     "Ctrl + Shift + E / Cmd + E : Chia đôi màn hình xuống dưới",
                     "Ctrl + Shift + V          : Ghi âm giọng nói giao việc cho Agent",
-                    "Tab / Right Arrow         : Chấp nhận gợi ý lệnh AI mờ (Ghost-Text)",
                     "Ctrl + Tab                : Chuyển đổi qua lại giữa các tab",
                     "Ctrl + Shift + L          : Mở cửa sổ nhật ký chẩn đoán hệ thống (Logs)",
                     "Escape                    : Đóng popover / cửa sổ tra cứu",
@@ -498,34 +443,30 @@ impl UserGuideWindow {
                 theme,
             ))
             .child(card(
-                "🛠️ Tiện Ích Lập Trình Viên (Clipboard, Ports, Scratchpad, Sound)",
+                "🛠️ Tiện Ích Lập Trình Viên (Ports, Sound)",
                 vec![
-                    "Quản lý Clipboard & Bookmark: Tự động lưu lịch sử copy, ghim (bookmark) các đoạn quan trọng, cấu hình dung lượng lưu và dọn dẹp các mục không bookmark chỉ với 1 chạm.",
-                    "Quản lý Listening Ports: Tự động phân loại cổng web (3000, 5173, 8080) và tạo lệnh curl health check.",
-                    "Sổ tay Scratchpad: Lưu trữ snippet lệnh, query SQL tái sử dụng nhanh chóng.",
-                    "Âm thanh cơ học & chuông báo: Âm gõ phím cơ học thocky và chuông báo hoàn thành nhiệm vụ.",
+                    "Cổng đang lắng nghe: bật show_listening_ports để thanh trạng thái liệt kê các cổng đang mở.",
+                    "Âm thanh thông báo: OFA phát âm thanh khi agent xong việc hoặc cần bạn chú ý; chỉnh âm lượng trong Cài đặt.",
                 ],
                 theme,
             ))
             .child(card(
-                "🚀 Bộ 5 Siêu Tính Năng Đột Phá (Next-Gen Superpowers)",
+                "🚀 Công Cụ Nâng Cao",
                 vec![
                     "Git Graph: Tab Orchestrator liệt kê commit gần nhất của checkout theo làn nhánh (chỉ đọc).",
+                    "Minimap: bật [minimap] show, rồi chạy Scan Errors in Pane để đánh dấu dòng lỗi bên phải pane; bấm vào dải để nhảy.",
                     "Sandbox cho gate: đặt [sandbox] image để lệnh kiểm tra chạy trong container dùng một lần, checkout gắn vào /workspace.",
-                    "Semantic Context Compressor: Lọc nhiễu terminal log, trích xuất lỗi cốt lõi, tiết kiệm 70-80% token LLM.",
-                    "Agent Voice Debrief: Tự động tổng hợp báo cáo kết quả công việc qua giọng nói rảnh tay (SSML prosody).",
+                    "Nén output cho Explain: bỏ thanh tiến trình, giữ dòng lỗi, trước khi gửi trợ lý.",
+                    "Đọc tóm tắt pane: lệnh Read Pane Summary Aloud đọc tên pane và số file đã đổi (spd-say hoặc say).",
                 ],
                 theme,
             ))
             .child(card(
-                "🎨 Đỉnh Cao Giao Diện Tương Tác (Next-Gen UI/UX)",
+                "🎨 Giao Diện Tương Tác",
                 vec![
-                    "HUD Mini-Map Radar: Thanh radar GPU cuộn dọc ánh xạ lỗi/cảnh báo, click dịch chuyển tức thời.",
-                    "Cyberpunk Radial Wheel: Bánh xe thao tác 8 hướng mở quanh con trỏ chuột cho phép vẩy chuột siêu tốc.",
-                    "Aurora Ambient Glow: Viền phát sáng cực quang sinh động báo trạng thái Agent thở/thành công/lỗi.",
-                    "PiP Floating Panes: Tháo ô terminal thành cửa sổ nổi trong suốt trên cùng (Always-on-Top).",
-                    "Infinite Canvas 2D: Khung vẽ vô cực phóng to / thu nhỏ tương tác mạng lưới đa worktree.",
-                    "Zen Focus Mode: Tự động làm mờ và giảm độ sáng xung quanh, tập trung cao độ vào ô active.",
+                    "Radial Wheel: vòng 8 hành động mở quanh con trỏ (chia pane, tab mới, Notes, Files, Review, palette, Zen).",
+                    "Aurora glow: bật [aurora] show để pane có viền sáng theo trạng thái agent.",
+                    "Chế độ năng lượng: Tiết kiệm điện, Cân bằng, Hiệu năng trong Settings > General; không giới hạn cứng CPU hay RAM.",
                 ],
                 theme,
             ))

@@ -4,7 +4,6 @@ use chrono::{DateTime, Utc};
 #[cfg(unix)]
 mod actions;
 mod beads;
-mod diff_viewer;
 mod full_listing;
 mod github;
 mod gitlab;

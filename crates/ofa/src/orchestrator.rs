@@ -11,7 +11,6 @@
 
 mod actions;
 mod beads;
-pub(crate) mod diff_viewer;
 mod error;
 mod github;
 mod gitlab;

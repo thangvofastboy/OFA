@@ -9,7 +9,6 @@ use crate::{Error, usage::Host};
 use herdr_client::ConnectTarget;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
-mod dashboard;
 mod ssh_links;
 
 /// The ports one workspace was found with, whichever daemon it named.

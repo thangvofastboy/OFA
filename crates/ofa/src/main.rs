@@ -26,7 +26,6 @@ mod checkpoint;
 mod claude_status;
 mod claude_swap;
 mod cli;
-pub(crate) mod clipboard;
 mod close_modal;
 // `cloud` is the machinery every provider shares; alone it offers nothing to add.
 #[cfg(all(
@@ -79,7 +78,6 @@ mod error;
 mod extensions;
 mod fan_out;
 mod find;
-pub(crate) mod floating_pip;
 mod fold;
 mod font_picker;
 mod fonts;
@@ -94,7 +92,6 @@ mod herdr_settings;
 mod i18n;
 mod icon_font_notice;
 mod icons;
-pub(crate) mod infinite_canvas;
 mod input;
 mod integrations;
 mod keymap;
@@ -181,7 +178,6 @@ mod worktree;
 mod worktree_banner;
 mod worktree_notes;
 mod worktree_scripts;
-pub(crate) mod zen_mode;
 
 #[cfg(feature = "integration-test")]
 mod performance;
