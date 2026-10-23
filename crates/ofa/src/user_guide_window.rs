@@ -511,7 +511,7 @@ impl UserGuideWindow {
                 "🚀 Bộ 5 Siêu Tính Năng Đột Phá (Next-Gen Superpowers)",
                 vec![
                     "Git Graph: Tab Orchestrator liệt kê commit gần nhất của checkout theo làn nhánh (chỉ đọc).",
-                    "Instant Devcontainer Sandbox: Tự động spawn Docker container cô lập cho từng worktree agent chạy độc lập.",
+                    "Sandbox cho gate: đặt [sandbox] image để lệnh kiểm tra chạy trong container dùng một lần, checkout gắn vào /workspace.",
                     "Semantic Context Compressor: Lọc nhiễu terminal log, trích xuất lỗi cốt lõi, tiết kiệm 70-80% token LLM.",
                     "Agent Voice Debrief: Tự động tổng hợp báo cáo kết quả công việc qua giọng nói rảnh tay (SSML prosody).",
                 ],

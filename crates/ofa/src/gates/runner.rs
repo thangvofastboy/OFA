@@ -105,18 +105,45 @@ pub(crate) fn checks_line(command: &str) -> Line {
     }
 }
 
+/// The line that runs a check: in the configured sandbox when there is one,
+/// otherwise through the host's shell.
+fn checks_in(command: &str, worktree: &Path) -> Result<Line, EnvError> {
+    let Some(sandbox) = crate::devcontainer::current() else {
+        return Ok(checks_line(command));
+    };
+    let path = worktree.to_str().ok_or(EnvError::NoWorktree)?;
+    let args = sandbox
+        .run_args(path, command)
+        .ok_or(EnvError::SandboxPath)?;
+    Ok(Line {
+        tool: "docker",
+        args: args.into_iter().map(OsString::from).collect(),
+        set: Vec::new(),
+        pass: Vec::new(),
+    })
+}
+
 /// Runs the check `command` in `worktree`. 0 passes, 126 (not executable)
 /// and 127 (not found) mean the shell could not run it, which no fix can
 /// repair, and any other code is a failure whose output goes to the fix task.
 pub(crate) fn run_checks(
+    line: &Line,
     command: &str,
     worktree: &Path,
     cancelled: &AtomicBool,
 ) -> Result<Outcome, EnvError> {
-    let finished = match execute(&checks_line(command), worktree, RUN_LIMIT, cancelled) {
-        Err(EnvError::Missing { .. }) => return Err(EnvError::NoChecksCommand),
+    let finished = match execute(line, worktree, RUN_LIMIT, cancelled) {
+        Err(EnvError::Missing { tool: "sh" | "cmd" }) => return Err(EnvError::NoChecksCommand),
         other => other?,
     };
+    // Docker's own failures (no daemon, no image) exit 125; the check never ran.
+    if line.tool == "docker" && finished.code == Some(125) {
+        return Err(EnvError::Exit {
+            tool: "docker",
+            code: 125,
+            output: finished.quoted(),
+        });
+    }
     checks_verdict(command, &finished)
 }
 
@@ -238,16 +265,17 @@ fn attempt(grant: &Grant, job: &Job, cancelled: &AtomicBool) -> Result<Outcome, 
                 .as_deref()
                 .filter(|command| !command.trim().is_empty())
                 .ok_or(EnvError::NoChecksCommand)?;
+            let line = checks_in(command, worktree)?;
             // A risky command gets a restore point first, and does not run
             // without one.
             let Some(reason) = undo::risk(command) else {
-                return run_checks(command, worktree, cancelled);
+                return run_checks(&line, command, worktree, cancelled);
             };
             tracing::info!(%reason, "Saving a restore point before the check command");
             let name = undo::snapshot(worktree, &|| cancelled.load(Ordering::Acquire))
                 .map_err(|error| EnvError::RestorePoint(Box::new(error)))?;
             Ok(keep_restore_point(
-                run_checks(command, worktree, cancelled)?,
+                run_checks(&line, command, worktree, cancelled)?,
                 &name,
             ))
         }

@@ -28,6 +28,7 @@ mod padding;
 pub(crate) mod power;
 pub(crate) mod preferences;
 pub(crate) mod right_bar;
+pub(crate) mod sandbox;
 pub(crate) mod sidebar;
 mod sidebar_style;
 pub(crate) mod status_bar;
@@ -76,6 +77,7 @@ pub use padding::Padding;
 pub(crate) use padding::{Axis, MAX_PADDING, Side, Sides};
 pub use power::Power;
 pub use right_bar::RightBar;
+pub use sandbox::SandboxConfig;
 use serde::Deserialize;
 pub(crate) use sidebar::{
     AgentLayout, AgentToken, MAX_ROWS as MAX_SIDEBAR_ROWS, Rows, SidebarConfigError, SidebarLayout,
@@ -193,6 +195,8 @@ pub struct Config {
     pub remove_merged_worktrees: bool,
     /// Which status bar items show, and how compactly.
     pub right_bar: RightBar,
+    /// `[sandbox]`: the container gate checks run in, when it names an image.
+    pub sandbox: SandboxConfig,
     pub show_agents: bool,
     /// The mark before a device's name in the sidebar, in the layouts that
     /// draw one: where the device runs and how it is reached.
@@ -461,6 +465,7 @@ impl Default for Config {
             power: Power::default(),
             remove_merged_worktrees: false,
             right_bar: RightBar::default(),
+            sandbox: SandboxConfig::default(),
             show_agents: true,
             show_device_icons: true,
             show_listening_ports: true,
@@ -531,6 +536,7 @@ struct Settings {
     power: Power,
     remove_merged_worktrees: Option<bool>,
     right_bar: RightBar,
+    sandbox: SandboxConfig,
     show_agents: Option<bool>,
     show_device_icons: Option<bool>,
     show_listening_ports: Option<bool>,
@@ -944,6 +950,8 @@ impl Config {
         crate::undo::set_patterns(&settings.undo.patterns);
         config.undo = settings.undo;
         crate::power::set(config.power.profile);
+        crate::devcontainer::set(settings.sandbox.sandbox());
+        config.sandbox = settings.sandbox;
         config.status_icons = settings.status_icons;
         config.zen = settings.zen.try_into()?;
         settings.backdrop.validate()?;

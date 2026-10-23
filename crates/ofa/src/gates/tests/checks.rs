@@ -17,7 +17,12 @@ fn the_command_runs_through_the_shell_with_ci_set() {
 #[cfg(unix)]
 fn run(command: &str) -> Result<Outcome, EnvError> {
     let dir = tempfile::tempdir().unwrap();
-    run_checks(command, dir.path(), &AtomicBool::new(false))
+    run_checks(
+        &checks_line(command),
+        command,
+        dir.path(),
+        &AtomicBool::new(false),
+    )
 }
 
 #[cfg(unix)]
