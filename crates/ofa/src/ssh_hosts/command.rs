@@ -47,8 +47,8 @@ pub(crate) fn launch_for(
         }
         Auth::Password => {
             let password = password.ok_or(Error::PasswordMissing)?;
-            let file = write_secret(dir, password)?;
             let script = write_script(dir)?;
+            let file = write_secret(dir, password)?;
             prefix = format!(
                 "env SSH_ASKPASS={} SSH_ASKPASS_REQUIRE=force {SECRET_VAR}={} ",
                 shell_quote(&script.display().to_string()),
@@ -112,7 +112,12 @@ fn write_script(dir: &Path) -> Result<std::path::PathBuf> {
     use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
     let dir = dir.join(DIR);
     let path = dir.join(SCRIPT);
-    let body = format!("#!/bin/sh\ncat -- \"${SECRET_VAR}\" && rm -f -- \"${SECRET_VAR}\"\n");
+    // Only the password prompt gets the password. Other prompts, such as the
+    // host-key question, go to the terminal. The password file stays until
+    // the command's own `rm` after ssh exits.
+    let body = format!(
+        "#!/bin/sh\ncase \"$1\" in\n  *assword*) cat -- \"${SECRET_VAR}\" ;;\n  *) printf '%s ' \"$1\" > /dev/tty && read -r answer < /dev/tty && printf '%s\\n' \"$answer\" ;;\nesac\n"
+    );
     std::fs::DirBuilder::new()
         .recursive(true)
         .mode(0o700)

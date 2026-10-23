@@ -14,13 +14,20 @@ use herdr_client::ConnectTarget;
 use secrecy::SecretString;
 use std::collections::HashSet;
 use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
 
 /// The page's state: the saved hosts, the form open on one, and the tabs
 /// that connect to a host, which the tab strip marks.
 #[derive(Default)]
 pub(crate) struct HostsPage {
     hosts: Vec<Host>,
+    /// Set once the saved list has been read. Until then nothing is written,
+    /// so a damaged or still-loading file is never replaced.
     loaded: bool,
+    loading: bool,
+    /// The sequence number of the newest list snapshot handed to a save.
+    save_seq: u64,
+    written: Arc<Mutex<u64>>,
     form: Option<Form>,
     /// The host whose delete waits for a second click.
     confirming: Option<String>,
@@ -29,7 +36,10 @@ pub(crate) struct HostsPage {
 }
 
 impl HostsPage {
-    pub(crate) fn mark_remote(&mut self, tab: String) {
+    /// Marks `tab` as remote, first forgetting tabs `live` no longer lists, so
+    /// the set stays bounded and a reused tab id is not marked.
+    pub(crate) fn mark_remote(&mut self, tab: String, live: impl Fn(&str) -> bool) {
+        self.remote.retain(|id| live(id));
         self.remote.insert(tab);
     }
 
@@ -109,27 +119,40 @@ impl HerdrWindow {
         cx.notify();
     }
 
-    /// Reads the saved list once, in the background.
+    /// Reads the saved list in the background, until it has loaded. A failed
+    /// read is shown and tried again when the tab opens next.
     fn load_hosts(&mut self, cx: &mut Context<Self>) {
-        if self.hosts.loaded {
+        if self.hosts.loaded || self.hosts.loading {
             return;
         }
-        self.hosts.loaded = true;
         let Some(path) = ssh_hosts::state_path() else {
             self.hosts.notice = Some(tr("This machine has no state folder for SSH hosts").into());
             return;
         };
+        self.hosts.loading = true;
         self.off_thread(
             cx,
             move || ssh_hosts::load(&path),
             |this, result, cx| {
+                this.hosts.loading = false;
                 match result {
-                    Ok(hosts) => this.hosts.hosts = hosts,
+                    Ok(hosts) => {
+                        this.hosts.hosts = hosts;
+                        this.hosts.loaded = true;
+                    }
                     Err(error) => this.hosts.notice = Some(error.to_string()),
                 }
                 cx.notify();
             },
         );
+    }
+
+    /// Whether the local machine runs the Herdr this window shows.
+    pub(super) fn endpoint_is_local(&self) -> bool {
+        matches!(
+            self.endpoints[self.selected_endpoint].connection.target,
+            ConnectTarget::Local | ConnectTarget::Session { .. }
+        )
     }
 
     /// Runs `work` on the background executor, then `done` on the window.
@@ -212,8 +235,14 @@ impl HerdrWindow {
         cx.notify();
     }
 
-    /// Checks the form, then saves the host, its password, and the list.
+    /// Checks the form, then saves the list and then the host's password.
     pub(super) fn hosts_save(&mut self, cx: &mut Context<Self>) {
+        if !self.hosts.loaded {
+            self.hosts.notice =
+                Some(tr("The saved hosts have not loaded, so nothing was saved").into());
+            cx.notify();
+            return;
+        }
         let Some(form) = self.hosts.form.as_ref() else {
             return;
         };
@@ -226,7 +255,16 @@ impl HerdrWindow {
             }
         };
         let password = form.password(cx);
-        if form.editing.is_none() && host.auth == Auth::Password && password.is_none() {
+        let previous = self
+            .hosts
+            .hosts
+            .iter()
+            .find(|saved| saved.id == host.id)
+            .cloned();
+        let had_password = previous.is_some_and(|saved| saved.auth == Auth::Password);
+        // A saved password is kept when the host already used one; any other
+        // switch to a password login needs one typed.
+        if host.auth == Auth::Password && password.is_none() && !had_password {
             self.hosts.notice = Some(tr("Type the password for this host").into());
             cx.notify();
             return;
@@ -247,18 +285,19 @@ impl HerdrWindow {
         }
         self.hosts.form = None;
         self.hosts.notice = None;
-        let snapshot = self.hosts.hosts.clone();
-        let forget = host.auth != Auth::Password;
+        let forget = had_password && host.auth != Auth::Password;
         let id = host.id.clone();
+        let (seq, written, snapshot) = self.next_snapshot();
         self.off_thread(
             cx,
             move || -> ssh_hosts::Result<()> {
+                ssh_hosts::save(&path, &snapshot, seq, &written)?;
                 match &password {
                     Some(password) => ssh_hosts::save_password(&id, password)?,
                     None if forget => ssh_hosts::forget_password(&id)?,
                     None => {}
                 }
-                ssh_hosts::save(&path, &snapshot)
+                Ok(())
             },
             |this, result, cx| {
                 if let Err(error) = result {
@@ -270,26 +309,58 @@ impl HerdrWindow {
         cx.notify();
     }
 
-    /// The first click asks to confirm; the second removes the host and its
-    /// saved password.
+    /// The list as it stands now, with the sequence number and write lock a
+    /// save needs so an older snapshot never lands after a newer one.
+    fn next_snapshot(&mut self) -> (u64, Arc<Mutex<u64>>, Vec<Host>) {
+        self.hosts.save_seq += 1;
+        (
+            self.hosts.save_seq,
+            self.hosts.written.clone(),
+            self.hosts.hosts.clone(),
+        )
+    }
+
+    /// The first click asks to confirm; the second removes the host, and its
+    /// saved password when it had one.
     pub(super) fn hosts_delete(&mut self, id: String, cx: &mut Context<Self>) {
+        if !self.hosts.loaded {
+            self.hosts.notice =
+                Some(tr("The saved hosts have not loaded, so nothing was saved").into());
+            cx.notify();
+            return;
+        }
         if self.hosts.confirming.as_deref() != Some(id.as_str()) {
             self.hosts.confirming = Some(id);
             cx.notify();
             return;
         }
         self.hosts.confirming = None;
+        let had_password = self
+            .hosts
+            .hosts
+            .iter()
+            .any(|host| host.id == id && host.auth == Auth::Password);
+        if self
+            .hosts
+            .form
+            .as_ref()
+            .is_some_and(|form| form.editing.as_deref() == Some(id.as_str()))
+        {
+            self.hosts.form = None;
+        }
         self.hosts.hosts.retain(|host| host.id != id);
         let Some(path) = ssh_hosts::state_path() else {
             return;
         };
-        let snapshot = self.hosts.hosts.clone();
+        let (seq, written, snapshot) = self.next_snapshot();
         self.off_thread(
             cx,
             move || -> ssh_hosts::Result<()> {
-                let forgot = ssh_hosts::forget_password(&id);
-                let saved = ssh_hosts::save(&path, &snapshot);
-                forgot.and(saved)
+                ssh_hosts::save(&path, &snapshot, seq, &written)?;
+                if had_password {
+                    ssh_hosts::forget_password(&id)?;
+                }
+                Ok(())
             },
             |this, result, cx| {
                 if let Err(error) = result {
@@ -307,11 +378,7 @@ impl HerdrWindow {
         let Some(host) = self.hosts.hosts.iter().find(|host| host.id == id).cloned() else {
             return;
         };
-        let local = matches!(
-            self.endpoints[self.selected_endpoint].connection.target,
-            ConnectTarget::Local | ConnectTarget::Session { .. }
-        );
-        if !local {
+        if !self.endpoint_is_local() {
             self.show_flash(
                 Flash::warning(tr("SSH hosts open from a Herdr on this machine")),
                 cx,

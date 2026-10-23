@@ -533,3 +533,4 @@ Type the password for this host	Nhập mật khẩu cho máy này
 This machine has no state folder for SSH hosts	Máy này không có thư mục trạng thái cho máy SSH
 This machine has no state folder	Máy này không có thư mục trạng thái
 SSH hosts open from a Herdr on this machine	Máy SSH chỉ mở được từ Herdr trên máy này
+The saved hosts have not loaded, so nothing was saved	Danh sách máy chưa đọc xong, nên chưa lưu gì

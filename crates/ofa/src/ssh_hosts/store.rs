@@ -2,6 +2,7 @@
 //! through a temporary file so a crash never leaves it half written.
 use super::{Error, Host, Result};
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 
 const FILE: &str = "ssh-hosts.json";
 
@@ -23,8 +24,17 @@ pub(crate) fn load(path: &Path) -> Result<Vec<Host>> {
     }
 }
 
-/// Replaces the list at `path` with `hosts`.
-pub(crate) fn save(path: &Path, hosts: &[Host]) -> Result<()> {
+/// Replaces the list at `path` with `hosts`, unless a newer snapshot (a
+/// higher `seq`) was already written. `written` holds the `seq` of the last
+/// write, and its lock is held through the write, so two saves never
+/// interleave and an older list never lands last.
+pub(crate) fn save(path: &Path, hosts: &[Host], seq: u64, written: &Mutex<u64>) -> Result<()> {
+    let mut last = written
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    if seq < *last {
+        return Ok(());
+    }
     let io = |action, source| Error::Io {
         action,
         path: path.to_owned(),
@@ -36,5 +46,7 @@ pub(crate) fn save(path: &Path, hosts: &[Host]) -> Result<()> {
     }
     let temporary = path.with_extension("json.tmp");
     std::fs::write(&temporary, bytes).map_err(|source| io("written", source))?;
-    std::fs::rename(&temporary, path).map_err(|source| io("written", source))
+    std::fs::rename(&temporary, path).map_err(|source| io("written", source))?;
+    *last = seq;
+    Ok(())
 }

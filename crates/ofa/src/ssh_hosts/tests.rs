@@ -116,6 +116,6 @@ fn list_round_trips_and_a_missing_file_is_empty() {
     let path = dir.path().join("nested").join("ssh-hosts.json");
     assert!(load(&path).unwrap().is_empty());
     let hosts = vec![host(Auth::Agent), host(Auth::Password)];
-    save(&path, &hosts).unwrap();
+    save(&path, &hosts, 1, &std::sync::Mutex::new(0)).unwrap();
     assert_eq!(load(&path).unwrap(), hosts);
 }

@@ -105,6 +105,16 @@ impl HerdrWindow {
 
     /// Opens a new tab and types `launch.line` into its shell.
     pub(crate) fn start_typed_tab(&mut self, launch: TypedLaunch, cx: &mut Context<Self>) {
+        // An SSH line needs the local machine, which may have changed while its
+        // password was read.
+        if launch.remote && !self.endpoint_is_local() {
+            discard(&launch, cx);
+            self.show_flash(
+                Flash::warning(tr("SSH hosts open from a Herdr on this machine")),
+                cx,
+            );
+            return;
+        }
         if self.claude_tab.is_some() || self.worktree_script.is_some() {
             discard(&launch, cx);
             self.show_flash(Flash::warning(tr("Another tab is still opening")), cx);
@@ -205,7 +215,10 @@ impl HerdrWindow {
             }
         };
         if job.launch.remote {
-            self.hosts.mark_remote(tab.clone());
+            let live = self.live.snapshot.as_ref();
+            self.hosts.mark_remote(tab.clone(), |id| {
+                live.is_some_and(|snapshot| snapshot.tabs.iter().any(|t| t.tab_id == id))
+            });
         }
         let typed = self.endpoints[self.selected_endpoint]
             .connection
