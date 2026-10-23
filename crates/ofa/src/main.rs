@@ -152,6 +152,7 @@ mod settings_window;
 mod setup_relay;
 mod sidebar;
 mod sidebar_groups;
+mod ssh_hosts;
 mod skill_library;
 mod smooth_scroll;
 mod sound;

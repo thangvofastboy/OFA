@@ -44,6 +44,8 @@ enum Lead {
     Status,
     /// A browser tab's globe.
     Globe,
+    /// A tab connected to an SSH host, marked as remote.
+    Remote,
 }
 
 impl Lead {
@@ -106,7 +108,7 @@ impl HerdrWindow {
         let chrome = match lead {
             Lead::Nothing => 12. + 10.,
             Lead::Status => 12. + indicators.width(&self.config.tabs) + DOT_GAP + 10.,
-            Lead::Globe => 10. + 12. + 6. + 6.,
+            Lead::Globe | Lead::Remote => 10. + 12. + 6. + 6.,
         };
         let zoom = if zoomed { DOT_GAP + ZOOM_ICON } else { 0. };
         // GPUI rounds the text element's intrinsic width up during layout.
@@ -180,7 +182,11 @@ impl HerdrWindow {
                                 Pick::Herdr(t.tab_id.clone()),
                                 SharedString::from(t.label.clone()),
                             ),
-                            Lead::of(t.agent_status),
+                            if self.hosts.is_remote(&t.tab_id) {
+                                Lead::Remote
+                            } else {
+                                Lead::of(t.agent_status)
+                            },
                             t.zoomed,
                         )
                     })
@@ -294,6 +300,14 @@ impl HerdrWindow {
                                             let id = id.clone();
                                             move || slot.selector(&format!("tab-status-{id}"))
                                         }),
+                                    )
+                                })
+                                .when(self.hosts.is_remote(&id), |title| {
+                                    title.child(
+                                        svg()
+                                            .path("icons/teleport.svg")
+                                            .size(px(12.))
+                                            .text_color(rgb(text)),
                                     )
                                 })
                                 .child(tab.label.clone())

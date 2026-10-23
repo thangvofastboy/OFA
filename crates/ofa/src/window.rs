@@ -20,6 +20,7 @@ mod file_drop;
 mod file_links;
 mod find;
 mod flash;
+mod hosts_page;
 mod minimap;
 mod orchestrator_popup;
 mod voice;
@@ -142,6 +143,8 @@ pub(crate) struct HerdrWindow {
     pub(crate) claude: crate::claude_status::Status,
     /// A `/mods` or `/tutien` tab being opened.
     pub(crate) claude_tab: Option<claude_tab::ClaudeTab>,
+    /// The SSH hosts tab's saved hosts and form, and the tabs connected to one.
+    pub(crate) hosts: hosts_page::HostsPage,
     /// Cloud machines being added; see `cloud::Jobs`.
     #[cfg(feature = "cloud")]
     pub(crate) cloud_jobs: crate::cloud::Jobs,

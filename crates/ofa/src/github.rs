@@ -28,7 +28,7 @@ pub(crate) use {
     store::{Account, Note, Store},
 };
 // Cloud providers and the Linear key keep their own secrets in the same store.
-pub(crate) use store::{Entry, read_entry, save_entry};
+pub(crate) use store::{Entry, read_entry, read_keyring, save_entry, save_keyring};
 
 use crate::Result;
 use device::{Device, Reply, SETUP_MESSAGE, profile, profile_from, token_reply};

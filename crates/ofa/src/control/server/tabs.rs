@@ -60,6 +60,7 @@ fn kind(tab: &Tab) -> TabKind {
         Some(Location::Orchestrator { .. }) => TabKind::Orchestrator,
         Some(Location::Code { .. }) => TabKind::Code,
         Some(Location::Devices) => TabKind::Devices,
+        Some(Location::SshHosts) => TabKind::SshHosts,
     }
 }
 
@@ -78,7 +79,7 @@ fn location(tab: &Tab) -> Option<String> {
             .unwrap_or_else(|| checkout.repo_key.clone()),
         Location::Orchestrator { repo } => repo.checkout.clone(),
         Location::Code { file } => file.path.clone(),
-        Location::Devices => return None,
+        Location::Devices | Location::SshHosts => return None,
     })
 }
 

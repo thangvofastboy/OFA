@@ -186,6 +186,7 @@ impl HerdrWindow {
             checkpoints: Default::default(),
             claude: Default::default(),
             claude_tab: None,
+            hosts: Default::default(),
             #[cfg(feature = "cloud")]
             cloud_jobs: Default::default(),
             code_indexes: Default::default(),

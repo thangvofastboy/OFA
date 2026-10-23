@@ -51,6 +51,7 @@ impl HerdrWindow {
                     Some(Location::Code { .. }) => "icons/code.svg",
                     Some(Location::Orchestrator { .. }) => "icons/pulse.svg",
                     Some(Location::Devices) => "icons/devices.svg",
+                    Some(Location::SshHosts) => "icons/terminal.svg",
                     _ => GLOBE,
                 };
                 let tab =

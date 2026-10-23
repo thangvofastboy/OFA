@@ -802,6 +802,8 @@ pub enum Error {
     SetupRelayTerminal,
     #[error(transparent)]
     SkillLibrary(#[from] crate::skill_library::Error),
+    #[error(transparent)]
+    SshHosts(#[from] crate::ssh_hosts::Error),
     #[error("Audio playback cancelled")]
     SoundCancelled,
     #[error("Sound configuration exceeds 1 MiB")]

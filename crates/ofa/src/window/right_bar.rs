@@ -154,6 +154,11 @@ impl HerdrWindow {
                     ),
                 )
                 .child(
+                    button("right-bar-ssh", "icons/terminal.svg", tr("SSH hosts")).on_click(
+                        cx.listener(|this, _, window, cx| this.open_hosts_tab(window, cx)),
+                    ),
+                )
+                .child(
                     button("right-bar-settings", "icons/settings.svg", tr("Settings")).on_click(
                         cx.listener(|this, _, window, cx| {
                             this.command(Command::Settings, window, cx);
