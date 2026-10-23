@@ -253,6 +253,7 @@ impl HerdrWindow {
             options: ConnectOptions::default(),
             orchestrator_events: Vec::new(),
             orchestrator_live: Default::default(),
+            orchestrator_popup: None,
             orchestrator_sampling: false,
             orchestrators: Default::default(),
             painter: Default::default(),

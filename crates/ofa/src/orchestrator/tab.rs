@@ -19,7 +19,7 @@ const MAX_EVENTS: usize = 16;
 
 /// An open orchestrator tab's view and its event subscription.
 pub(crate) struct Orchestrator {
-    pub(super) view: Entity<OrchestratorView>,
+    pub(crate) view: Entity<OrchestratorView>,
     pub(super) _events: Subscription,
 }
 
@@ -115,14 +115,12 @@ impl HerdrWindow {
         }
     }
 
-    /// Opens workspace `workspace`'s orchestrator tab, listing the repository
-    /// of `checkout`. Another workspace than the focused one is switched to,
-    /// and its tab shows once it is.
-    pub(crate) fn open_orchestrator_in(
+    /// The workspace's orchestrator tab for `checkout`, made when it is new,
+    /// with its view ready. Shown by nothing here; callers decide where.
+    fn orchestrator_tab_for(
         &mut self,
         workspace: String,
         checkout: Option<String>,
-        window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Option<TabId> {
         let target = &self.endpoints[self.selected_endpoint].connection.target;
@@ -162,6 +160,20 @@ impl HerdrWindow {
             return None;
         };
         self.ensure_orchestrator(id, cx);
+        Some(id)
+    }
+
+    /// Opens workspace `workspace`'s orchestrator tab, listing the repository
+    /// of `checkout`. Another workspace than the focused one is switched to,
+    /// and its tab shows once it is.
+    pub(crate) fn open_orchestrator_in(
+        &mut self,
+        workspace: String,
+        checkout: Option<String>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<TabId> {
+        let id = self.orchestrator_tab_for(workspace.clone(), checkout, cx)?;
         self.dismiss_menu(window, cx);
         if self
             .browser_key()
@@ -181,6 +193,41 @@ impl HerdrWindow {
             window.focus(&focus, cx);
         }
         Some(id)
+    }
+
+    /// Shows the focused workspace's orchestrator in half the window, beside
+    /// the content, instead of as a tab. Its full-screen button then makes it
+    /// the tab.
+    pub(crate) fn open_orchestrator_popup(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some((_, workspace)) = self.browser_key() else {
+            self.show_flash(Flash::warning(tr("Open a workspace first")), cx);
+            return;
+        };
+        let checkout = self.focused_checkout();
+        let Some(id) = self.orchestrator_tab_for(workspace, checkout, cx) else {
+            return;
+        };
+        self.dismiss_menu(window, cx);
+        self.orchestrator_popup = Some(id);
+        cx.notify();
+    }
+
+    /// Makes the popup's orchestrator the full tab and shows it.
+    pub(crate) fn orchestrator_popup_full(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(id) = self.orchestrator_popup.take() else {
+            return;
+        };
+        self.show_browser_tab(id, window, cx);
+        cx.notify();
+    }
+
+    /// Closes the popup and the tab behind it.
+    pub(crate) fn close_orchestrator_popup(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(id) = self.orchestrator_popup.take() else {
+            return;
+        };
+        self.close_browser_tab(id, window, cx);
+        cx.notify();
     }
 
     /// Whether the focused workspace's repository can be listed: a host

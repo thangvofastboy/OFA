@@ -44,7 +44,7 @@ impl HerdrWindow {
                     svg()
                         .path(icon)
                         .size(px(ICON))
-                        .text_color(rgb(theme.foreground)),
+                        .text_color(rgb(crate::icons::tint_for(icon, theme.foreground))),
                 )
         };
         Some(
@@ -110,7 +110,7 @@ impl HerdrWindow {
                         tr("Orchestrator"),
                     )
                     .on_click(cx.listener(|this, _, window, cx| {
-                        this.open_orchestrator(window, cx);
+                        this.open_orchestrator_popup(window, cx);
                     })),
                 )
                 .child(

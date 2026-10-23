@@ -21,6 +21,7 @@ mod file_links;
 mod find;
 mod flash;
 mod minimap;
+mod orchestrator_popup;
 mod voice;
 pub(crate) use commands::run_window_command;
 pub(crate) use flash::Flash;
@@ -246,6 +247,9 @@ pub(crate) struct HerdrWindow {
     /// Orchestrator views' requests, acted on at the next tick.
     pub(crate) orchestrator_events: Vec<(crate::browser::TabId, crate::orchestrator::Event)>,
     pub(crate) orchestrator_live: crate::orchestrator::LiveCache,
+    /// The orchestrator shown beside the content, not as a tab, until its
+    /// full-screen button makes it one.
+    pub(crate) orchestrator_popup: Option<crate::browser::TabId>,
     /// Whether an orchestrator's dispatch dialog ranks hosts by their load.
     pub(crate) orchestrator_sampling: bool,
     /// Each orchestrator tab's view, by its tab.
