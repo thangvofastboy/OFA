@@ -7,4 +7,3 @@ mod ghost_suggest;
 mod ollama;
 mod run;
 mod sanitize;
-mod undo_checkpoint;

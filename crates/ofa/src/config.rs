@@ -34,6 +34,7 @@ pub(crate) mod status_bar;
 mod status_icons;
 #[cfg(any(feature = "boat", feature = "coder", feature = "daytona"))]
 mod table;
+pub(crate) mod undo;
 pub(crate) use sidebar_style::parse_hex;
 mod theme;
 mod updates;
@@ -93,6 +94,7 @@ use std::{
 pub use theme::Theme;
 pub(crate) use theme::ThemeName;
 pub(crate) use theme::mix;
+pub use undo::Undo;
 pub use updates::{UpdateChannel, UpdatesConfig};
 pub use zen::{Zen, ZenWidth};
 
@@ -223,6 +225,8 @@ pub struct Config {
     pub terminal_padding: Padding,
     pub theme: String,
     pub ui: FontConfig,
+    /// `[undo]`: extra patterns that make a check command risky.
+    pub undo: Undo,
     /// Keys the file names that this build does not know, sorted. They are
     /// ignored, as Herdr ignores its own, so a config written by a newer
     /// build or with a typo still loads; `diagnostic` reports them.
@@ -478,6 +482,7 @@ impl Default for Config {
             terminal_padding: Padding::default(),
             theme: "Default".into(),
             ui: font(ui, 12.0),
+            undo: Undo::default(),
             unknown_keys: Vec::new(),
             updates: UpdatesConfig::default(),
             usage: crate::usage::UsageConfig::default(),
@@ -542,6 +547,7 @@ struct Settings {
     terminal: FontSettings,
     theme: Option<String>,
     ui: FontSettings,
+    undo: Undo,
     updates: UpdatesConfig,
     usage: crate::usage::UsageConfig,
     zen: zen::ZenSettings,
@@ -935,6 +941,8 @@ impl Config {
         config.right_bar = settings.right_bar;
         config.aurora = settings.aurora;
         config.power = settings.power;
+        crate::undo::set_patterns(&settings.undo.patterns);
+        config.undo = settings.undo;
         crate::power::set(config.power.profile);
         config.status_icons = settings.status_icons;
         config.zen = settings.zen.try_into()?;

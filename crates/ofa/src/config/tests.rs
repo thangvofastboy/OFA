@@ -47,6 +47,7 @@ mod system_themes;
 mod terminal_padding;
 mod theme_files;
 mod themes;
+mod undo;
 mod update_channel;
 mod usage_inline;
 mod vietnamese_fonts;

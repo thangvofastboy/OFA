@@ -11,6 +11,7 @@ use super::{
 use crate::{
     company::{E2eSetup, Gates, ReviewMode},
     policy::Grant,
+    undo,
 };
 use std::{
     ffi::OsString,
@@ -237,7 +238,18 @@ fn attempt(grant: &Grant, job: &Job, cancelled: &AtomicBool) -> Result<Outcome, 
                 .as_deref()
                 .filter(|command| !command.trim().is_empty())
                 .ok_or(EnvError::NoChecksCommand)?;
-            run_checks(command, worktree, cancelled)
+            // A risky command gets a restore point first, and does not run
+            // without one.
+            let Some(reason) = undo::risk(command) else {
+                return run_checks(command, worktree, cancelled);
+            };
+            tracing::info!(%reason, "Saving a restore point before the check command");
+            let name = undo::snapshot(worktree, &|| cancelled.load(Ordering::Acquire))
+                .map_err(|error| EnvError::RestorePoint(Box::new(error)))?;
+            Ok(keep_restore_point(
+                run_checks(command, worktree, cancelled)?,
+                &name,
+            ))
         }
         GateKind::E2e => {
             let setup = &job.settings.e2e_setup;
@@ -273,6 +285,25 @@ fn attempt(grant: &Grant, job: &Job, cancelled: &AtomicBool) -> Result<Outcome, 
                 threshold,
             ))
         }
+    }
+}
+
+/// Adds the restore point to a failed check, so the fix task and the user can
+/// go back to the state the check started from.
+fn keep_restore_point(outcome: Outcome, name: &str) -> Outcome {
+    match outcome {
+        Outcome::Fail(mut findings) => {
+            findings.push(Finding {
+                title: "Restore point kept".to_owned(),
+                detail: format!(
+                    "The checkout's changes from before the check are saved as {name}. \
+                     To go back: git restore --source={name} --worktree -- ."
+                ),
+                ..Finding::default()
+            });
+            Outcome::Fail(findings)
+        }
+        other => other,
     }
 }
 

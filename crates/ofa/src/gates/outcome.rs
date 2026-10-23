@@ -77,6 +77,8 @@ pub(crate) enum EnvError {
         #[source]
         source: ReportError,
     },
+    #[error("The risky check command was not run, because no restore point could be saved")]
+    RestorePoint(#[source] Box<crate::Error>),
     #[error("{tool} was stopped by a signal")]
     Signal { tool: &'static str },
     #[error("Could not start {tool}")]

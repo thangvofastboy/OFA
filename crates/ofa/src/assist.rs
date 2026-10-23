@@ -21,7 +21,6 @@ pub(crate) mod ollama;
 mod prompt;
 mod run;
 mod sanitize;
-pub(crate) mod undo_checkpoint;
 
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
