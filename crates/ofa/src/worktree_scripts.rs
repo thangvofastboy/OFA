@@ -17,7 +17,7 @@ mod launch;
 mod trust;
 
 pub(crate) use config::{Config, PATH as CONFIG_PATH, read as read_config};
-pub(crate) use launch::{Checkout, main_checkout};
+pub(crate) use launch::{Checkout, created_tab, main_checkout};
 pub(crate) use trust::{Grant, Trust};
 
 use crate::i18n::{tr, trf};
@@ -399,7 +399,7 @@ impl HerdrWindow {
             }
             return;
         }
-        let (tab, pane) = match launch::created_tab(&response) {
+        let (tab, pane) = match created_tab(&response) {
             Ok(created) => created,
             Err(error) => return self.fail_worktree_script(error, cx),
         };

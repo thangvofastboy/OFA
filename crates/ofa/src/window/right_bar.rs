@@ -2,6 +2,7 @@
 //! `[right_bar] show` is on and never in zen mode. Each icon opens one
 //! feature the user reaches often; its tooltip names it.
 use super::HerdrWindow;
+use super::claude_tab::ClaudeCommand;
 use crate::{controls::Command, i18n::tr};
 use gpui::{prelude::*, *};
 
@@ -10,6 +11,17 @@ const WIDTH: f32 = 40.;
 const ICON: f32 = 16.;
 
 impl HerdrWindow {
+    /// Opens the usage panel on Claude, where the profile list and its switch
+    /// are, beside the strip rather than above the status bar.
+    fn open_claude_profiles(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(provider) = crate::usage::find_provider("claude") else {
+            return;
+        };
+        let at = window.mouse_position();
+        let anchor = point(at.x - px(crate::usage::PANEL_WIDTH), at.y);
+        self.open_usage(provider, anchor, window, cx);
+    }
+
     /// The strip, or nothing while it is off or zen mode hides the chrome.
     pub(super) fn render_right_bar(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         if !self.config.right_bar.show || self.zen_layout() {
@@ -104,6 +116,34 @@ impl HerdrWindow {
                 .child(
                     button("right-bar-companies", "icons/user.svg", tr("Companies")).on_click(
                         cx.listener(|this, _, window, cx| this.open_companies_tab(window, cx)),
+                    ),
+                )
+                .child(
+                    button(
+                        "right-bar-profiles",
+                        "icons/devices.svg",
+                        tr("Claude profiles"),
+                    )
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.open_claude_profiles(window, cx);
+                    })),
+                )
+                .child(
+                    button("right-bar-e2e", "icons/pass.svg", tr("E2E dashboard"))
+                        .on_click(|_, _, cx| cx.open_url("http://127.0.0.1:4477")),
+                )
+                .child(
+                    button("right-bar-mods", "icons/plug.svg", tr("Claude mods")).on_click(
+                        cx.listener(|this, _, _, cx| {
+                            this.open_claude_command(ClaudeCommand::Mods, cx);
+                        }),
+                    ),
+                )
+                .child(
+                    button("right-bar-tutien", "icons/play.svg", tr("Tu Tien")).on_click(
+                        cx.listener(|this, _, _, cx| {
+                            this.open_claude_command(ClaudeCommand::Tutien, cx);
+                        }),
                     ),
                 )
                 .child(

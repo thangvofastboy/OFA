@@ -185,6 +185,7 @@ impl HerdrWindow {
             cell_width: 9.,
             checkpoints: Default::default(),
             claude: Default::default(),
+            claude_tab: None,
             #[cfg(feature = "cloud")]
             cloud_jobs: Default::default(),
             code_indexes: Default::default(),

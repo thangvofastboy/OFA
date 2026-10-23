@@ -7,6 +7,7 @@ mod annotate;
 mod announcement;
 mod aurora;
 mod backdrop;
+mod claude_tab;
 mod clipboard;
 mod commands;
 mod config_diagnostic;
@@ -138,6 +139,8 @@ pub(crate) struct HerdrWindow {
     pub(crate) checkpoints: crate::checkpoint::Checkpoints,
     /// The Claude Code session the status bar shows; see `claude_status`.
     pub(crate) claude: crate::claude_status::Status,
+    /// A `/mods` or `/tutien` tab being opened.
+    pub(crate) claude_tab: Option<claude_tab::ClaudeTab>,
     /// Cloud machines being added; see `cloud::Jobs`.
     #[cfg(feature = "cloud")]
     pub(crate) cloud_jobs: crate::cloud::Jobs,
@@ -587,6 +590,7 @@ impl HerdrWindow {
         self.poll_device_setup(window, cx);
         self.poll_tool_install(window, cx);
         self.poll_worktree_script(window, cx);
+        self.poll_claude_tab(cx);
         self.poll_editor_open(cx);
         self.poll_worktree_source(cx);
         self.poll_hover_menu(std::time::Instant::now(), window, cx);
