@@ -220,7 +220,13 @@ impl HerdrWindow {
     /// the content, instead of as a tab. Its full-screen button then makes it
     /// the tab. A tab made for the popup stays out of the strip until then.
     pub(crate) fn open_orchestrator_popup(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.orchestrator_popup.is_some() {
+        // A popup whose tab was closed elsewhere has nothing to show; it is
+        // replaced rather than blocking the button.
+        let open = self.orchestrator_popup.filter(|popup| {
+            cx.try_global::<Store>()
+                .is_some_and(|store| store.get(popup.tab()).is_some())
+        });
+        if open.is_some() {
             return;
         }
         let Some((_, workspace)) = self.browser_key() else {
