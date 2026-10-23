@@ -207,6 +207,13 @@ impl HerdrWindow {
                         if config.status_bar.show != this.config.status_bar.show {
                             this.status_bar_visible = config.status_bar.show;
                         }
+                        // The Linear list filters on the server, so a changed filter
+                        // needs the listing read again.
+                        if config.linear != this.config.linear {
+                            for orchestrator in this.orchestrators.values() {
+                                orchestrator.refresh(cx);
+                            }
+                        }
                         this.config = config.clone();
                         if this.config.theme != "Follow Herdr" {
                             this.theme = theme;

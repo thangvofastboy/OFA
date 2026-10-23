@@ -30,6 +30,13 @@ impl Orchestrator {
     }
 }
 
+impl Orchestrator {
+    /// Syncs this tab's source again, so a changed `[linear]` filter applies.
+    pub(crate) fn refresh(&self, cx: &mut App) {
+        self.view.update(cx, |view, _| view.refresh());
+    }
+}
+
 /// The live agents and workspace branches last handed to the views, and the
 /// snapshots they came from, so they are rebuilt only when a snapshot changes.
 #[derive(Default)]

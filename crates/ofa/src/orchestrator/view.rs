@@ -522,7 +522,7 @@ impl OrchestratorView {
 
     /// Syncs again, and reads the open pull request's status and
     /// conversation again, which a sync alone leaves as they were.
-    fn refresh(&mut self) {
+    pub(crate) fn refresh(&mut self) {
         if let Some(service) = &self.service {
             service.refresh(self.request.token.clone());
         }
@@ -608,12 +608,7 @@ impl OrchestratorView {
             &self.ready_labels,
             self.sort,
         );
-        let total = match self.tab {
-            Tab::Issues => self.issue_rows.len(),
-            Tab::PullRequests => self.pull_request_rows.len(),
-            _ => 0,
-        };
-        self.settle_page(total);
+        self.settle_page_for_tab();
         if self.selected.is_none() || !self.selection_listed() {
             self.selected = self.keys().into_iter().next();
         }

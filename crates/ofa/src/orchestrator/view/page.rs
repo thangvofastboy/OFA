@@ -44,6 +44,16 @@ impl OrchestratorView {
         }
     }
 
+    /// Settles the page of the tab's own list after the rows were rebuilt.
+    pub(super) fn settle_page_for_tab(&mut self) {
+        let total = match self.tab {
+            Tab::Issues => self.issue_rows.len(),
+            Tab::PullRequests => self.pull_request_rows.len(),
+            _ => 0,
+        };
+        self.settle_page(total);
+    }
+
     /// Returns to the first page when the view's basis changed, and keeps the
     /// page within the list after a shorter sync.
     pub(super) fn settle_page(&mut self, total: usize) {
