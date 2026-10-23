@@ -3,7 +3,7 @@
 //! feature the user reaches often; its tooltip names it.
 use super::HerdrWindow;
 use super::claude_tab::ClaudeCommand;
-use crate::{controls::Command, i18n::tr};
+use crate::{controls::Command, i18n::tr, orchestrator::Provider};
 use gpui::{prelude::*, *};
 
 /// Width of the strip, in logical pixels.
@@ -112,6 +112,13 @@ impl HerdrWindow {
                     .on_click(cx.listener(|this, _, window, cx| {
                         this.open_orchestrator(window, cx);
                     })),
+                )
+                .child(
+                    button("right-bar-linear", "icons/linear.svg", tr("Linear issues")).on_click(
+                        cx.listener(|this, _, window, cx| {
+                            this.open_orchestrator_source(Provider::Linear, window, cx);
+                        }),
+                    ),
                 )
                 .child(
                     button("right-bar-companies", "icons/user.svg", tr("Companies")).on_click(
