@@ -5,3 +5,4 @@ use std::path::Path;
 
 mod limits;
 mod profiles;
+mod switch;

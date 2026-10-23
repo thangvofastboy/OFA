@@ -81,6 +81,8 @@ pub(crate) struct MenuState {
     pub(crate) swap_profiles: Vec<crate::claude_swap::Profile>,
     /// The profile whose usage the panel shows in full.
     pub(crate) swap_selected: Option<String>,
+    /// The profile claude-swap says is in use.
+    pub(crate) swap_current: Option<String>,
     // Selection epoch and connection generation fence captured modal actions.
     pub(super) endpoint_target: (u64, u64),
     pub anchor: Point<Pixels>,
@@ -330,6 +332,7 @@ impl MenuState {
             usage_scroll: ScrollHandle::new(),
             swap_profiles: Vec::new(),
             swap_selected: None,
+            swap_current: None,
             endpoint_target: (0, 0),
             anchor: Point::default(),
             opening_right_click: false,

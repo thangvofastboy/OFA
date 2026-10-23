@@ -3,9 +3,9 @@
 //! numbers are claude-swap's own cache, so nothing here asks Claude's API.
 use super::{render::ago, ui::Ui};
 use crate::{
-    claude_swap::Profile,
+    claude_swap::{self, Profile},
     i18n::{tr, trf},
-    window::HerdrWindow,
+    window::{Flash, HerdrWindow},
 };
 use gpui::{prelude::*, *};
 use std::time::SystemTime;
@@ -31,25 +31,58 @@ fn left(used: f64) -> u32 {
 }
 
 impl HerdrWindow {
-    /// Reads claude-swap's profiles off the UI thread and shows them when done.
+    /// Reads claude-swap's profiles and the one in use off the UI thread, and
+    /// shows them when done.
     pub(crate) fn load_swap_profiles(&mut self, cx: &mut Context<Self>) {
         let Ok(home) = crate::config::home() else {
             return;
         };
-        let read = cx
-            .background_executor()
-            .spawn(async move { crate::claude_swap::profiles(&home) });
+        let read = cx.background_executor().spawn(async move {
+            let current = claude_swap::current(&home);
+            (claude_swap::profiles(&home), current)
+        });
         cx.spawn(async move |this, cx| {
-            let profiles = read.await;
+            let (profiles, current) = read.await;
             let _ = this.update(cx, |this, cx| {
-                if this.menu.swap_profiles == profiles {
+                if this.menu.swap_profiles == profiles && this.menu.swap_current == current {
                     return;
                 }
+                this.menu.swap_current = current;
                 let selected = this.menu.swap_selected.take();
                 this.menu.swap_selected =
                     selected.filter(|name| profiles.iter().any(|profile| &profile.name == name));
                 this.menu.swap_profiles = profiles;
                 cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    /// Switches Claude Code to `profile`, as `/profile <name>` does, and says
+    /// how it went. This changes the account every Claude Code here uses next.
+    pub(crate) fn switch_swap_profile(&mut self, profile: String, cx: &mut Context<Self>) {
+        let Ok(home) = crate::config::home() else {
+            return;
+        };
+        let swap_js = claude_swap::find_swap_js(
+            &home,
+            std::env::var_os("CLAUDE_SWAP_JS")
+                .as_deref()
+                .map(std::path::Path::new),
+        );
+        let work = cx.background_executor().spawn({
+            let profile = profile.clone();
+            async move { claude_swap::switch(&home, &profile, swap_js.as_deref()) }
+        });
+        cx.spawn(async move |this, cx| {
+            let result = work.await;
+            let _ = this.update(cx, |this, cx| {
+                let flash = match result {
+                    Ok(()) => Flash::success(trf("Switched Claude Code to {}.", &[&profile])),
+                    Err(error) => Flash::warning(error.to_string()),
+                };
+                this.show_flash(flash, cx);
+                this.load_swap_profiles(cx);
             });
         })
         .detach();
@@ -74,6 +107,29 @@ impl HerdrWindow {
                 .children(profiles.iter().map(|profile| {
                     let name = profile.name.clone();
                     let chosen = selected == Some(profile.name.as_str());
+                    let current = self.menu.swap_current.as_deref() == Some(profile.name.as_str());
+                    let switch = (chosen && !current && !profile.disabled).then(|| {
+                        let target = name.clone();
+                        div()
+                            .id(SharedString::from(format!("swap-switch-{name}")))
+                            .debug_selector({
+                                let name = name.clone();
+                                move || format!("swap-switch-{name}")
+                            })
+                            .px(px(8.))
+                            .py(px(2.))
+                            .rounded(px(crate::config::corners::CONTROL))
+                            .border_1()
+                            .border_color(rgb(theme.active))
+                            .bg(rgb(theme.surface))
+                            .cursor_pointer()
+                            .hover(|style| style.bg(rgb(theme.active)))
+                            .child(tr("Switch to this profile"))
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                cx.stop_propagation();
+                                this.switch_swap_profile(target.clone(), cx);
+                            }))
+                    });
                     div()
                         .id(SharedString::from(format!("swap-profile-{name}")))
                         .debug_selector({
@@ -89,8 +145,9 @@ impl HerdrWindow {
                         .cursor_pointer()
                         .when(chosen, |row| row.bg(rgb(theme.active)))
                         .when(!chosen, |row| row.hover(|s| s.bg(rgb(theme.active))))
-                        .child(self.swap_summary(profile, chosen, ui))
+                        .child(self.swap_summary(profile, chosen, current, ui))
                         .when(chosen, |row| row.child(self.swap_detail(profile, ui)))
+                        .children(switch)
                         .on_click(cx.listener(move |this, _, _, cx| {
                             cx.stop_propagation();
                             this.menu.swap_selected = (this.menu.swap_selected.as_deref()
@@ -104,7 +161,7 @@ impl HerdrWindow {
     }
 
     /// The profile's name and what is left of its session and weekly windows.
-    fn swap_summary(&self, profile: &Profile, chosen: bool, ui: &Ui) -> Div {
+    fn swap_summary(&self, profile: &Profile, chosen: bool, current: bool, ui: &Ui) -> Div {
         let part = |label: &str, used: Option<f64>| {
             used.map(|used| {
                 div()
@@ -126,9 +183,12 @@ impl HerdrWindow {
             .child(
                 div()
                     .truncate()
-                    .when(chosen, |name| name.font_weight(FontWeight::SEMIBOLD))
+                    .when(chosen || current, |name| {
+                        name.font_weight(FontWeight::SEMIBOLD)
+                    })
                     .child(profile.name.clone()),
             )
+            .when(current, |row| row.child(tr("in use")))
             .child(
                 div()
                     .flex_none()

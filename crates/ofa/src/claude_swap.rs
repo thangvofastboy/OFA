@@ -16,6 +16,7 @@
 
 mod recent;
 mod session;
+mod switch;
 mod usage;
 
 #[cfg(test)]
@@ -26,6 +27,7 @@ pub(crate) use recent::{assigned, busy};
 #[cfg(test)]
 pub(crate) use session::{SessionDir, session_dir};
 pub(crate) use session::{find_swap_js, prepare};
+pub(crate) use switch::{current, switch};
 pub(crate) use usage::{Profile, least_used, profiles};
 
 use std::path::{Path, PathBuf};
@@ -53,6 +55,8 @@ pub enum Error {
         #[source]
         source: std::io::Error,
     },
+    #[error("claude-swap could not switch to profile {profile:?}: {detail}")]
+    Switch { profile: String, detail: String },
     // keep-sorted end
 }
 
