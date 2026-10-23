@@ -92,6 +92,7 @@ impl HerdrWindow {
     /// and a popup stays on its rows.
     pub(crate) fn slides_allowed(&self) -> bool {
         self.config.smooth_scroll
+            && crate::power::effects()
             && self.scrollbar_drag.is_none()
             && (self.live.surface.as_ref()).is_none_or(|surface| {
                 surface.graphics.placements.is_empty() && surface.popup.is_none()

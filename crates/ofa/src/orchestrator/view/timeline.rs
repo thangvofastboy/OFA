@@ -86,7 +86,9 @@ impl OrchestratorView {
             return;
         };
         let fresh = timeline.loaded.as_ref() == Some(&run)
-            && timeline.read_at.is_some_and(|at| at.elapsed() < REFRESH);
+            && timeline
+                .read_at
+                .is_some_and(|at| at.elapsed() < crate::power::scale(REFRESH));
         if timeline.reading.is_some() || fresh {
             return;
         }

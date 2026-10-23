@@ -49,12 +49,6 @@ pub struct AuroraGlowController {
 }
 
 impl AuroraGlowController {
-    pub fn new() -> Self {
-        Self {
-            state: GlowState::Idle,
-        }
-    }
-
     /// Calculates current glow color based on animation state and elapsed time.
     pub fn current_glow(&self, t_seconds: f32) -> GlowRgba {
         match self.state {
@@ -128,11 +122,7 @@ impl PaneGlow {
                 }
             }
         };
-        let controller = AuroraGlowController {
-            state,
-            ..AuroraGlowController::new()
-        };
-        Some(controller.current_glow(seconds))
+        Some(AuroraGlowController { state }.current_glow(seconds))
     }
 }
 

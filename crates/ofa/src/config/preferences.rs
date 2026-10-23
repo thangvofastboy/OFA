@@ -24,6 +24,8 @@ pub(crate) enum Preference {
     RightBarShow(bool),
     /// `[aurora] show`: the glow around panes by agent status.
     AuroraShow(bool),
+    /// `[power] profile`: how much the app may spend on effects and probes.
+    PowerProfile(crate::power::Profile),
     /// `language`: the interface language.
     Language(crate::i18n::Language),
     FocusFollowsMouse(bool),
@@ -189,6 +191,9 @@ impl Config {
                 Preference::SmoothScroll(value) => (None, "smooth_scroll", Some(value.into())),
                 Preference::RightBarShow(value) => (Some("right_bar"), "show", Some(value.into())),
                 Preference::AuroraShow(value) => (Some("aurora"), "show", Some(value.into())),
+                Preference::PowerProfile(profile) => {
+                    (Some("power"), "profile", Some(profile.key().into()))
+                }
                 Preference::Language(language) => (None, "language", Some(language.key().into())),
                 Preference::StatusIcons(value) => (
                     None,
@@ -734,6 +739,13 @@ mod tests {
             assert_eq!(
                 Config::parse(&fs::read_to_string(&path)?)?.option_as_alt,
                 choice
+            );
+        }
+        for profile in crate::power::Profile::ALL {
+            Config::save_preference_path(Preference::PowerProfile(profile), &path)?;
+            assert_eq!(
+                Config::parse(&fs::read_to_string(&path)?)?.power.profile,
+                profile
             );
         }
         Ok(())

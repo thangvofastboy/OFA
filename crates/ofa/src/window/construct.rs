@@ -14,7 +14,6 @@ use gpui::{prelude::*, *};
 use herdr_client::{ConnectOptions, ConnectTarget};
 #[cfg(feature = "integration-test")]
 use std::sync::Arc;
-use std::time::Duration;
 
 impl HerdrWindow {
     pub(crate) fn new(
@@ -51,7 +50,7 @@ impl HerdrWindow {
         let timer = cx.background_executor().clone();
         let poll = cx.spawn_in(window, async move |this, cx| {
             loop {
-                timer.timer(Duration::from_millis(16)).await;
+                timer.timer(crate::power::profile().tick()).await;
                 if this
                     .update_in(cx, |this, window, cx| this.tick(window, cx))
                     .is_err()
@@ -67,7 +66,9 @@ impl HerdrWindow {
         let claude_poll = cx.spawn(async move |this, cx| {
             let Some(home) = home else { return };
             loop {
-                claude_timer.timer(crate::claude_status::INTERVAL).await;
+                claude_timer
+                    .timer(crate::power::scale(crate::claude_status::INTERVAL))
+                    .await;
                 let home = home.clone();
                 let status = claude_read
                     .spawn(async move { crate::claude_status::read(&home) })

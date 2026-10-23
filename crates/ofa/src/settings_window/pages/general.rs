@@ -11,6 +11,7 @@ use crate::{
     },
     herdr_settings::Edit,
     i18n::{Language, tr, trk},
+    power::Profile,
 };
 use gpui::{prelude::*, *};
 
@@ -73,6 +74,23 @@ impl SettingsWindow {
                         true,
                         on_value(cx, |this, language, _, cx| {
                             this.save_preference(Preference::Language(language), cx)
+                        }),
+                    )),
+            )
+            .child(ui::section(theme, trk("Power"), None))
+            .child(
+                ui::row(theme, "general-power-profile", tr("Power profile"))
+                    .description(tr(
+                        "Power saver stops animations and polls background probes four times less often; Performance refreshes the window fastest.",
+                    ))
+                    .control(ui::segmented(
+                        theme,
+                        "general-power-profile-control",
+                        &Profile::ALL.map(|profile| (profile, profile.label())),
+                        Some(self.config.power.profile),
+                        true,
+                        on_value(cx, |this, profile, _, cx| {
+                            this.save_preference(Preference::PowerProfile(profile), cx)
                         }),
                     )),
             )

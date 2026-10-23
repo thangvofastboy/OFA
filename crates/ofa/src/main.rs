@@ -128,6 +128,7 @@ mod personas;
 mod plugin_values;
 mod policy;
 mod port_forward;
+mod power;
 mod pr_actions;
 mod preferences;
 mod presentation;

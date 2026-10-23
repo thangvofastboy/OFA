@@ -247,7 +247,7 @@ impl Git {
         if !refresh || self.next_scan.is_some_and(|next| now < next) {
             return;
         }
-        self.next_scan = Some(now + SCAN_INTERVAL);
+        self.next_scan = Some(now + crate::power::scale(SCAN_INTERVAL));
         for input in listed {
             // The focused checkout is counted by its own status refresh.
             if self.input.as_ref() == Some(&input) || self.queue.contains(&input) {
@@ -329,7 +329,7 @@ impl Git {
                         Completion::Status(Ok(status)) => {
                             self.status = Some(status);
                             self.error = None;
-                            self.due = Some(now + REFRESH);
+                            self.due = Some(now + crate::power::scale(REFRESH));
                         }
                         Completion::Status(Err(error)) => {
                             self.status = None;

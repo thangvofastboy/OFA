@@ -71,7 +71,7 @@ fn spawn() -> Option<Worker> {
 
 fn run(stop: &Stop, results: &mpsc::SyncSender<Outcome>) {
     loop {
-        let due = Instant::now() + INTERVAL;
+        let due = Instant::now() + crate::power::scale(INTERVAL);
         let outcome = probe::run(TARGET, TIMEOUT);
         match results.try_send(outcome) {
             // The UI is behind; it will take the next one.

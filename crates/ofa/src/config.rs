@@ -25,6 +25,7 @@ mod keybindings;
 mod layout;
 mod notifications;
 mod padding;
+pub(crate) mod power;
 pub(crate) mod preferences;
 pub(crate) mod right_bar;
 pub(crate) mod sidebar;
@@ -72,6 +73,7 @@ pub use notifications::{
 use notifications::{ClipboardToastSettings, NotificationSettings};
 pub use padding::Padding;
 pub(crate) use padding::{Axis, MAX_PADDING, Side, Sides};
+pub use power::Power;
 pub use right_bar::RightBar;
 use serde::Deserialize;
 pub(crate) use sidebar::{
@@ -182,6 +184,8 @@ pub struct Config {
     /// The `[pane_keys]` table `keybindings` was built from, for the same
     /// reason.
     pub(crate) pane_keys: PaneKeys,
+    /// How much the app may spend on effects and background probes.
+    pub power: Power,
     /// Whether a linked worktree whose pull request is merged is removed, and
     /// its workspace closed, without asking. The focused workspace still asks.
     pub remove_merged_worktrees: bool,
@@ -450,6 +454,7 @@ impl Default for Config {
             option_as_alt: OptionAsAlt::default(),
             palette: crate::palette::PaletteConfig::default(),
             pane_keys: PaneKeys::new(),
+            power: Power::default(),
             remove_merged_worktrees: false,
             right_bar: RightBar::default(),
             show_agents: true,
@@ -518,6 +523,7 @@ struct Settings {
     option_as_alt: OptionAsAlt,
     palette: crate::palette::PaletteConfig,
     pane_keys: PaneKeys,
+    power: Power,
     remove_merged_worktrees: Option<bool>,
     right_bar: RightBar,
     show_agents: Option<bool>,
@@ -928,6 +934,8 @@ impl Config {
         config.status_bar = settings.status_bar;
         config.right_bar = settings.right_bar;
         config.aurora = settings.aurora;
+        config.power = settings.power;
+        crate::power::set(config.power.profile);
         config.status_icons = settings.status_icons;
         config.zen = settings.zen.try_into()?;
         settings.backdrop.validate()?;

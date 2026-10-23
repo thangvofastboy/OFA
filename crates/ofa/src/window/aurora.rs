@@ -17,7 +17,8 @@ impl HerdrWindow {
         cell_width: f32,
         cell_height: f32,
     ) -> Vec<(Bounds<Pixels>, PaneGlow)> {
-        let Some(surface) = surface.filter(|_| self.config.aurora.show) else {
+        let Some(surface) = surface.filter(|_| self.config.aurora.show && crate::power::effects())
+        else {
             return Vec::new();
         };
         let now = Instant::now();

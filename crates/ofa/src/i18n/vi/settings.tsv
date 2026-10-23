@@ -787,3 +787,9 @@ GitHub issues	Issue GitHub
 Linear issues	Issue Linear
 A soft glow around a pane while its agent works, is blocked, or finishes.	Viền sáng nhẹ quanh pane khi agent đang làm việc, bị chặn hoặc vừa xong.
 Aurora glow	Viền cực quang
+Power	Năng lượng
+Power profile	Chế độ năng lượng
+Power saver	Tiết kiệm điện
+Balanced	Cân bằng
+Performance	Hiệu năng
+Power saver stops animations and polls background probes four times less often; Performance refreshes the window fastest.	Tiết kiệm điện tắt hiệu ứng và đo nền thưa hơn bốn lần; Hiệu năng làm mới cửa sổ nhanh nhất.

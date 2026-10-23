@@ -1,8 +1,10 @@
+#![allow(clippy::unwrap_used)]
+
 use super::*;
 
 #[test]
 fn default_controller_is_idle() {
-    let controller = AuroraGlowController::new();
+    let controller = AuroraGlowController::default();
     assert_eq!(controller.state, GlowState::Idle);
     let color = controller.current_glow(0.0);
     assert!(color.a < 0.25);
@@ -10,9 +12,10 @@ fn default_controller_is_idle() {
 
 #[test]
 fn thinking_state_oscillates_purple_sine_wave() {
-    let mut controller = AuroraGlowController::new();
-    controller.state = GlowState::Thinking {
-        pulse_speed_hz: 0.5,
+    let controller = AuroraGlowController {
+        state: GlowState::Thinking {
+            pulse_speed_hz: 0.5,
+        },
     };
 
     let color_t0 = controller.current_glow(0.0);
@@ -26,18 +29,17 @@ fn thinking_state_oscillates_purple_sine_wave() {
 
 #[test]
 fn success_state_fades_emerald_alpha() {
-    let mut controller = AuroraGlowController::new();
-    controller.state = GlowState::Success {
-        elapsed_ms: 0,
-        duration_ms: 1000,
+    let at = |elapsed_ms| {
+        AuroraGlowController {
+            state: GlowState::Success {
+                elapsed_ms,
+                duration_ms: 1000,
+            },
+        }
+        .current_glow(0.0)
     };
-    let start_color = controller.current_glow(0.0);
-
-    controller.state = GlowState::Success {
-        elapsed_ms: 1000,
-        duration_ms: 1000,
-    };
-    let end_color = controller.current_glow(0.0);
+    let start_color = at(0);
+    let end_color = at(1000);
 
     assert_eq!(start_color.g, 0.85);
     assert!(start_color.a > 0.5);

@@ -32,6 +32,7 @@ mod line_height;
 mod loading;
 mod missing_fonts;
 mod notification_settings;
+mod power;
 mod preferences;
 mod repository_icons;
 mod right_bar;

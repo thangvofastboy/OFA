@@ -334,7 +334,11 @@ impl Sessions {
                 self.pending = None;
                 self.scanning = false;
                 let discard = std::mem::take(&mut self.refresh_after_scan);
-                self.next_scan = if discard { None } else { Some(now + REFRESH) };
+                self.next_scan = if discard {
+                    None
+                } else {
+                    Some(now + crate::power::scale(REFRESH))
+                };
                 match result {
                     _ if discard => {}
                     Ok(entries) => {
@@ -358,7 +362,7 @@ impl Sessions {
                 self.next_scan = if std::mem::take(&mut self.refresh_after_scan) {
                     None
                 } else {
-                    Some(now + REFRESH)
+                    Some(now + crate::power::scale(REFRESH))
                 };
                 self.error = Some(tr("the session scan stopped unexpectedly").to_owned());
                 changed = true;
@@ -389,7 +393,7 @@ impl Sessions {
                 // A worker that cannot start must not leave the popup scanning.
                 self.scanning = false;
                 self.error = Some(Error::from(error).to_string());
-                self.next_scan = Some(now + REFRESH);
+                self.next_scan = Some(now + crate::power::scale(REFRESH));
             }
         }
     }

@@ -243,7 +243,7 @@ fn run(
                     listed += 1;
                     SETTLE
                 }
-                Ok(_) => INTERVAL,
+                Ok(_) => crate::power::scale(INTERVAL),
             };
         if updates.send(Update::Listing(result)).is_err() {
             return;

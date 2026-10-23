@@ -190,7 +190,12 @@ fn run(host: &Host, stop: &Stop, results: &mpsc::SyncSender<Result<Ports>>) {
             }
             ports
         });
-        let due = Instant::now() + if result.is_ok() { INTERVAL } else { RETRY };
+        let due = Instant::now()
+            + if result.is_ok() {
+                crate::power::scale(INTERVAL)
+            } else {
+                RETRY
+            };
         match results.try_send(result) {
             // The UI is behind; it will take the next one.
             Ok(()) | Err(mpsc::TrySendError::Full(_)) => {}
