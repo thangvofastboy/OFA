@@ -105,22 +105,58 @@ pub(crate) fn checks_line(command: &str) -> Line {
     }
 }
 
+/// A running sandbox container, removed when this drops. Killing the `docker`
+/// client at a timeout or cancel leaves its container running, so the check
+/// is only over once the container is gone.
+struct Sandboxed(String);
+
+impl Drop for Sandboxed {
+    fn drop(&mut self) {
+        // Best effort: the container has usually exited and removed itself.
+        let _ = Command::new(program("docker"))
+            .args(["rm", "-f", &self.0])
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status();
+    }
+}
+
+/// The checkout's owner, which the sandbox runs as.
+#[cfg(unix)]
+fn owner(worktree: &Path) -> Option<(u32, u32)> {
+    use std::os::unix::fs::MetadataExt;
+    let meta = std::fs::metadata(worktree).ok()?;
+    Some((meta.uid(), meta.gid()))
+}
+
+#[cfg(not(unix))]
+fn owner(_worktree: &Path) -> Option<(u32, u32)> {
+    None
+}
+
 /// The line that runs a check: in the configured sandbox when there is one,
-/// otherwise through the host's shell.
-fn checks_in(command: &str, worktree: &Path) -> Result<Line, EnvError> {
+/// otherwise through the host's shell. A sandbox comes with the guard that
+/// removes its container.
+fn checks_in(command: &str, worktree: &Path) -> Result<(Line, Option<Sandboxed>), EnvError> {
     let Some(sandbox) = crate::devcontainer::current() else {
-        return Ok(checks_line(command));
+        return Ok((checks_line(command), None));
     };
     let path = worktree.to_str().ok_or(EnvError::NoWorktree)?;
+    let nanos = SystemTime::now()
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .map_or(0, |elapsed| elapsed.as_nanos());
+    let name = format!("ofa-check-{}-{nanos}", std::process::id());
     let args = sandbox
-        .run_args(path, command)
+        .run_args(path, command, &name, owner(worktree))
         .ok_or(EnvError::SandboxPath)?;
-    Ok(Line {
+    let line = Line {
         tool: "docker",
         args: args.into_iter().map(OsString::from).collect(),
         set: Vec::new(),
         pass: Vec::new(),
-    })
+    };
+    Ok((line, Some(Sandboxed(name))))
 }
 
 /// Runs the check `command` in `worktree`. 0 passes, 126 (not executable)
@@ -265,7 +301,7 @@ fn attempt(grant: &Grant, job: &Job, cancelled: &AtomicBool) -> Result<Outcome, 
                 .as_deref()
                 .filter(|command| !command.trim().is_empty())
                 .ok_or(EnvError::NoChecksCommand)?;
-            let line = checks_in(command, worktree)?;
+            let (line, _container) = checks_in(command, worktree)?;
             // A risky command gets a restore point first, and does not run
             // without one.
             let Some(reason) = undo::risk(command) else {
