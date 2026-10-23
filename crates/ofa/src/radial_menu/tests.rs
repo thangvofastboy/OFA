@@ -1,54 +1,42 @@
 use super::*;
 
 #[test]
-fn default_wheel_has_eight_sectors() {
-    let wheel = RadialWheel::new(500.0, 500.0);
-    assert_eq!(wheel.actions.len(), 8);
-    assert_eq!(wheel.inner_deadzone_radius, 30.0);
-    assert_eq!(wheel.outer_radius, 140.0);
+fn the_eight_actions_are_distinct() {
+    for (index, action) in RadialAction::ALL.iter().enumerate() {
+        assert_eq!(
+            RadialAction::ALL.iter().position(|other| other == action),
+            Some(index)
+        );
+        assert!(!action.label().is_empty());
+    }
 }
 
 #[test]
-fn deadzone_and_outer_bounds_return_none() {
-    let wheel = RadialWheel::new(500.0, 500.0);
-
-    // Exact center is deadzone
-    assert_eq!(wheel.hit_test_sector(500.0, 500.0), None);
-    // 10px offset is within 30px deadzone
-    assert_eq!(wheel.hit_test_sector(510.0, 500.0), None);
-    // 300px offset is outside 140px outer radius
-    assert_eq!(wheel.hit_test_sector(800.0, 500.0), None);
+fn the_dead_zone_and_the_rim_pick_nothing() {
+    let wheel = RadialWheel::new(500., 500.);
+    assert_eq!(wheel.sector_at(500., 500.), None);
+    assert_eq!(wheel.sector_at(510., 500.), None);
+    assert_eq!(wheel.sector_at(800., 500.), None);
+    assert_eq!(wheel.sector_at(f32::NAN, 500.), None);
 }
 
 #[test]
-fn directional_sector_hit_testing() {
-    let wheel = RadialWheel::new(500.0, 500.0);
-
-    // North (dy = -80): sector 0 (split_right)
-    assert_eq!(wheel.hit_test_sector(500.0, 420.0), Some(0));
-    assert_eq!(
-        wheel.action_at_mouse(500.0, 420.0).map(|a| a.id.as_str()),
-        Some("split_right")
-    );
-
-    // East (dx = +80): sector 2 (ask_ai)
-    assert_eq!(wheel.hit_test_sector(580.0, 500.0), Some(2));
-    assert_eq!(
-        wheel.action_at_mouse(580.0, 500.0).map(|a| a.id.as_str()),
-        Some("ask_ai")
-    );
-
-    // South (dy = +80): sector 4 (git_canvas)
-    assert_eq!(wheel.hit_test_sector(500.0, 580.0), Some(4));
-    assert_eq!(
-        wheel.action_at_mouse(500.0, 580.0).map(|a| a.id.as_str()),
-        Some("git_canvas")
-    );
-
-    // West (dx = -80): sector 6 (toggle_zen)
-    assert_eq!(wheel.hit_test_sector(420.0, 500.0), Some(6));
-    assert_eq!(
-        wheel.action_at_mouse(420.0, 500.0).map(|a| a.id.as_str()),
-        Some("toggle_zen")
-    );
+fn each_direction_picks_its_sector_clockwise_from_north() {
+    let wheel = RadialWheel::new(500., 500.);
+    // North, north-east, east, south-east, south, south-west, west, north-west.
+    let points = [
+        (500., 420.),
+        (556., 444.),
+        (580., 500.),
+        (556., 556.),
+        (500., 580.),
+        (444., 556.),
+        (420., 500.),
+        (444., 444.),
+    ];
+    for (sector, (x, y)) in points.into_iter().enumerate() {
+        assert_eq!(wheel.sector_at(x, y), Some(sector), "({x}, {y})");
+        assert_eq!(wheel.action_at(x, y), Some(RadialAction::ALL[sector]));
+    }
+    assert_eq!(wheel.action_at(500., 420.), Some(RadialAction::SplitRight));
 }

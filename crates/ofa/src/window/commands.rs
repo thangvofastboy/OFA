@@ -421,6 +421,10 @@ impl HerdrWindow {
                 self.toggle_zen(window, cx);
                 return;
             }
+            Command::RadialWheel => {
+                self.open_radial(window, cx);
+                return;
+            }
             Command::DevicesOverview => {
                 self.open_devices_overview(window, cx);
                 return;

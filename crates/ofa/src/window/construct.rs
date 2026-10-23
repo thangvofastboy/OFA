@@ -265,6 +265,7 @@ impl HerdrWindow {
             prefix_armed: false,
             presentation: Default::default(),
             pressed_terminal_link: None,
+            radial: None,
             regions: Vec::new(),
             remote_browser: Vec::new(),
             removal: None,
