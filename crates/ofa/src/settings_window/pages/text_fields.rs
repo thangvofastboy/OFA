@@ -4,7 +4,7 @@
 //! or blur; an empty one removes its key; Escape puts the saved text back.
 use super::super::{SettingsWindow, ui};
 use crate::{
-    config::{Config, preferences::Preference},
+    config::{Config, linear, preferences::Preference},
     herdr_settings::{self, Edit},
     i18n::tr,
     search_input::SearchInput,
@@ -21,6 +21,10 @@ pub(in crate::settings_window) enum TextKey {
     /// Herdr's shared `terminal.default_shell`.
     DefaultShell,
     GitHubClientId,
+    /// `[linear] assignees`: emails, comma separated.
+    LinearAssignees,
+    /// `[linear] statuses`: workflow state names, comma separated.
+    LinearStatuses,
     /// A new `[pane_keys]` entry, typed `key = sends`; empty once saved.
     PaneKey,
 }
@@ -32,7 +36,7 @@ enum Save {
 }
 
 impl TextKey {
-    const ALL: [Self; 8] = [
+    const ALL: [Self; 10] = [
         Self::EditorCommand,
         Self::ProjectRoots,
         Self::ShowProviders,
@@ -40,6 +44,8 @@ impl TextKey {
         Self::TerminalFallback,
         Self::DefaultShell,
         Self::GitHubClientId,
+        Self::LinearAssignees,
+        Self::LinearStatuses,
         Self::PaneKey,
     ];
 
@@ -57,6 +63,8 @@ impl TextKey {
             Self::ProjectRoots => list(&config.palette.project_roots),
             Self::ShowProviders => list(&config.usage.show_providers),
             Self::HideProviders => list(&config.usage.hide_providers),
+            Self::LinearAssignees => list(&config.linear.assignees),
+            Self::LinearStatuses => list(&config.linear.statuses),
             Self::TerminalFallback => list(config.terminal.fallbacks.as_deref().unwrap_or(&[])),
             Self::PaneKey => String::new(),
             Self::GitHubClientId => config.github.oauth_client_id.clone().unwrap_or_default(),
@@ -120,6 +128,12 @@ impl TextKey {
             Self::TerminalFallback => {
                 (items.len() <= 8).then_some(Preference::TerminalFallback(items))
             }
+            Self::LinearAssignees => (items.len() <= linear::MAX_ENTRIES
+                && items.iter().all(|item| linear::valid_email(item)))
+            .then_some(Preference::LinearAssignees(items)),
+            Self::LinearStatuses => (items.len() <= linear::MAX_ENTRIES
+                && items.iter().all(|item| linear::valid_status(item)))
+            .then_some(Preference::LinearStatuses(items)),
             Self::GitHubClientId if text.is_empty() => Some(Preference::GitHubClientId(None)),
             Self::GitHubClientId => {
                 let config = crate::config::GitHubConfig {
@@ -139,6 +153,8 @@ impl TextKey {
             Self::ProjectRoots => "~/Code, $HOME/Projects",
             Self::ShowProviders => "claude, codex",
             Self::HideProviders => "gemini",
+            Self::LinearAssignees => "ada@example.com, grace@example.com",
+            Self::LinearStatuses => "In Progress, Todo",
             Self::TerminalFallback => "Symbols Nerd Font Mono",
             Self::DefaultShell => "$SHELL",
             Self::GitHubClientId => "Iv23li…",
@@ -152,6 +168,8 @@ impl TextKey {
             Self::ProjectRoots => "settings-project-roots",
             Self::ShowProviders => "settings-usage-show-providers",
             Self::HideProviders => "settings-usage-hide-providers",
+            Self::LinearAssignees => "settings-linear-assignees",
+            Self::LinearStatuses => "settings-linear-statuses",
             Self::TerminalFallback => "settings-terminal-fallback",
             Self::DefaultShell => "settings-default-shell",
             Self::GitHubClientId => "settings-github-client-id",

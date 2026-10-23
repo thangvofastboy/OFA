@@ -23,6 +23,7 @@ mod github;
 mod input;
 mod keybindings;
 mod layout;
+pub(crate) mod linear;
 pub(crate) mod minimap;
 mod notifications;
 mod padding;
@@ -69,6 +70,7 @@ pub use github::{GitHubAccount, GitHubConfig};
 pub(crate) use github::{MAX_ACCOUNTS, valid_account_id, valid_owner};
 pub use input::Input;
 pub use layout::{Density, Layout, LayoutMode, Style};
+pub use linear::Linear;
 pub use minimap::Minimap;
 pub(crate) use notifications::NotificationDelivery;
 pub use notifications::{
@@ -176,6 +178,8 @@ pub struct Config {
     pub language: crate::i18n::Language,
     pub layout: Layout,
     /// How much the app may spend on effects and background probes.
+    /// `[linear]`: which issues the Linear tab lists.
+    pub linear: Linear,
     pub minimap: Minimap,
     /// Configured families, sorted, that font resolution found no installed
     /// family for; `diagnostic` reports them.
@@ -456,6 +460,7 @@ impl Default for Config {
             keybindings: Keymap::default(),
             language: crate::i18n::Language::default(),
             layout: Layout::default(),
+            linear: Linear::default(),
             minimap: Minimap::default(),
             missing_fonts: Vec::new(),
             missing_weight: None,
@@ -531,6 +536,7 @@ struct Settings {
     keybindings: BTreeMap<String, Binding>,
     language: crate::i18n::Language,
     layout: Layout,
+    linear: Linear,
     minimap: Minimap,
     notifications: NotificationSettings,
     open_files_in: FileTarget,
@@ -951,6 +957,7 @@ impl Config {
         config.status_bar = settings.status_bar;
         config.right_bar = settings.right_bar;
         config.aurora = settings.aurora;
+        config.linear = settings.linear;
         config.minimap = settings.minimap;
         config.power = settings.power;
         crate::undo::set_patterns(&settings.undo.patterns);

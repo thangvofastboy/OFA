@@ -793,3 +793,10 @@ Power saver	Tiết kiệm điện
 Balanced	Cân bằng
 Performance	Hiệu năng
 Power saver stops animations and polls background probes four times less often; Performance refreshes the window fastest.	Tiết kiệm điện tắt hiệu ứng và đo nền thưa hơn bốn lần; Hiệu năng làm mới cửa sổ nhanh nhất.
+Issue list	Danh sách issue
+Assigned to	Được giao cho
+Emails of the people whose issues the Linear tab lists, comma separated. Empty lists everyone's.	Email của những người có issue được liệt kê trong tab Linear, cách nhau bằng dấu phẩy. Để trống thì liệt kê của mọi người.
+Use email addresses such as ada@example.com, at most 20.	Dùng địa chỉ email như ada@example.com, tối đa 20.
+Statuses	Trạng thái
+Workflow state names to list, comma separated. Empty lists every status.	Tên trạng thái workflow cần liệt kê, cách nhau bằng dấu phẩy. Để trống thì liệt kê mọi trạng thái.
+Use state names exactly as Linear shows them, at most 20.	Dùng tên trạng thái đúng như Linear hiển thị, tối đa 20.

@@ -87,6 +87,10 @@ pub(crate) enum Preference {
     UsageShowProviders(Vec<String>),
     /// `[usage] hide_providers`; empty removes it.
     UsageHideProviders(Vec<String>),
+    /// `[linear] assignees`; empty removes it.
+    LinearAssignees(Vec<String>),
+    /// `[linear] statuses`; empty removes it.
+    LinearStatuses(Vec<String>),
     /// `[terminal] fallback`; empty removes it.
     TerminalFallback(Vec<String>),
     /// `[github] oauth_client_id`; `None` removes it, using the built-in app.
@@ -390,6 +394,8 @@ impl Config {
                 }
                 Preference::UsageShowProviders(ids) => (Some("usage"), "show_providers", list(ids)),
                 Preference::UsageHideProviders(ids) => (Some("usage"), "hide_providers", list(ids)),
+                Preference::LinearAssignees(items) => (Some("linear"), "assignees", list(items)),
+                Preference::LinearStatuses(items) => (Some("linear"), "statuses", list(items)),
                 Preference::TerminalFallback(families) => {
                     if families.len() > fonts::MAX_FONT_FALLBACKS {
                         return Err(Error::TooManyFontFallbacks("terminal"));

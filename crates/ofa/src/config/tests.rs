@@ -29,6 +29,7 @@ mod icon_font;
 mod input_cursor;
 mod keybindings;
 mod line_height;
+mod linear;
 mod loading;
 mod minimap;
 mod missing_fonts;

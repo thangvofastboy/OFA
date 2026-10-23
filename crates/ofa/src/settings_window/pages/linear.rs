@@ -5,6 +5,7 @@
 use super::super::{SettingsWindow, ui};
 use crate::i18n::tr;
 use crate::linear_key::{self, Status};
+use crate::settings_window::pages::text_fields::TextKey;
 use gpui::{prelude::*, *};
 
 impl SettingsWindow {
@@ -73,5 +74,22 @@ impl SettingsWindow {
                         ),
                     ),
             )
+            .child(ui::section(theme, tr("Issue list"), None))
+            .child(self.text_row(
+                TextKey::LinearAssignees,
+                "linear-assignees",
+                tr("Assigned to"),
+                tr("Emails of the people whose issues the Linear tab lists, comma separated. Empty lists everyone's."),
+                tr("Use email addresses such as ada@example.com, at most 20."),
+                cx,
+            ))
+            .child(self.text_row(
+                TextKey::LinearStatuses,
+                "linear-statuses",
+                tr("Statuses"),
+                tr("Workflow state names to list, comma separated. Empty lists every status."),
+                tr("Use state names exactly as Linear shows them, at most 20."),
+                cx,
+            ))
     }
 }
