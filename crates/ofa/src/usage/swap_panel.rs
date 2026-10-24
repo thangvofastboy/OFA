@@ -14,14 +14,16 @@ use std::time::SystemTime;
 const LABEL_5H: &str = "5 giờ";
 const LABEL_7D: &str = "7 ngày";
 
-/// A window label in the app's language, keeping any model name after it.
+const SHORT_5H: &str = "5H";
+const SHORT_7D: &str = "7D";
+
+/// A window label shortened to `5H` or `7D`, keeping any model name after it.
 pub(super) fn label(raw: &str) -> String {
     if raw == LABEL_5H {
-        return tr("Session").to_owned();
+        return SHORT_5H.to_owned();
     }
     match raw.strip_prefix(LABEL_7D) {
-        Some("") => tr("Weekly").to_owned(),
-        Some(rest) => format!("{}{rest}", tr("Weekly")),
+        Some(rest) => format!("{SHORT_7D}{rest}"),
         None => raw.to_owned(),
     }
 }
@@ -103,7 +105,10 @@ impl HerdrWindow {
         Some(
             ui.block()
                 .debug_selector(|| "swap-profiles".into())
-                .child(ui.heading(tr("Profiles (claude-swap)")))
+                .child(
+                    ui.heading(tr("Profiles (claude-swap)"))
+                        .text_color(rgb(theme.ink(theme.primary()))),
+                )
                 .children(profiles.iter().map(|profile| {
                     let name = profile.name.clone();
                     let chosen = selected == Some(profile.name.as_str());
@@ -160,47 +165,69 @@ impl HerdrWindow {
         )
     }
 
-    /// The profile's name and what is left of its session and weekly windows.
+    /// The profile's name and what is left of its 5H and 7D windows, each in
+    /// a fixed column so every row's numbers line up under the one above.
     fn swap_summary(&self, profile: &Profile, chosen: bool, current: bool, ui: &Ui) -> Div {
-        let part = |label: &str, used: Option<f64>| {
-            used.map(|used| {
-                div()
-                    .text_color(ui.severity_color(used as f32))
-                    .child(format!("{label} {}%", left(used)))
-            })
+        let theme = &self.theme;
+        let part = |label: &'static str, used: Option<f64>| {
+            div()
+                .w(px(64.))
+                .flex_none()
+                .flex()
+                .justify_between()
+                .children(
+                    used.filter(|_| !profile.disabled)
+                        .map(|used| {
+                            [
+                                div().text_color(ui.muted()).child(label),
+                                div()
+                                    .text_color(ui.severity_color(used as f32))
+                                    .child(format!("{}%", left(used))),
+                            ]
+                        })
+                        .into_iter()
+                        .flatten(),
+                )
         };
-        let numbers: Vec<Div> = [
-            part(tr("Session"), profile.five_hour),
-            part(tr("Weekly"), profile.seven_day),
-        ]
-        .into_iter()
-        .flatten()
-        .collect();
+        let empty = profile.five_hour.is_none() && profile.seven_day.is_none();
         div()
             .flex()
-            .justify_between()
-            .gap(px(8.))
+            .items_center()
+            .gap(px(12.))
             .child(
                 div()
+                    .flex_1()
+                    .min_w_0()
                     .truncate()
                     .when(chosen || current, |name| {
                         name.font_weight(FontWeight::SEMIBOLD)
                     })
+                    .when(current, |name| {
+                        name.text_color(rgb(theme.ink(theme.primary())))
+                    })
                     .child(profile.name.clone()),
             )
-            .when(current, |row| row.child(tr("in use")))
+            .child(
+                div()
+                    .w(px(56.))
+                    .flex_none()
+                    .text_size(ui.small())
+                    .text_color(rgb(theme.ink(theme.palette[2])))
+                    .when(current, |tag| tag.child(tr("in use"))),
+            )
             .child(
                 div()
                     .flex_none()
                     .text_size(ui.small())
                     .flex()
-                    .gap(px(6.))
+                    .gap(px(12.))
                     .text_color(ui.muted())
                     .when(profile.disabled, |row| row.child(tr("disabled")))
-                    .when(!profile.disabled && numbers.is_empty(), |row| {
-                        row.child(tr("no usage"))
-                    })
-                    .when(!profile.disabled, |row| row.children(numbers)),
+                    .when(!profile.disabled && empty, |row| row.child(tr("no usage")))
+                    .when(!profile.disabled && !empty, |row| {
+                        row.child(part(SHORT_5H, profile.five_hour))
+                            .child(part(SHORT_7D, profile.seven_day))
+                    }),
             )
     }
 
@@ -221,7 +248,7 @@ impl HerdrWindow {
                             .w(px(96.))
                             .flex_none()
                             .truncate()
-                            .text_color(ui.muted())
+                            .text_color(rgb(self.theme.ink(self.theme.primary())))
                             .child(label(raw)),
                     )
                     .child(

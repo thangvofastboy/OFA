@@ -331,8 +331,8 @@ impl Balance {
 
 fn amount_text(amount: f64, unit: &Unit) -> String {
     match unit {
-        Unit::Currency(code) if code == "USD" => format!("${amount:.2}"),
-        Unit::Currency(code) => format!("{amount:.2} {code}"),
+        Unit::Currency(code) if code == "USD" => format!("${}", money(amount)),
+        Unit::Currency(code) => format!("{} {code}", money(amount)),
         Unit::Count(name) => {
             let whole = amount.round();
             let text = if (amount - whole).abs() < 0.005 {
@@ -343,6 +343,14 @@ fn amount_text(amount: f64, unit: &Unit) -> String {
             format!("{text} {name}")
         }
     }
+}
+
+/// `1234.5` as `1,234.50`.
+pub(crate) fn money(amount: f64) -> String {
+    let cents = (amount * 100.).round() as i64;
+    let sign = if cents < 0 { "-" } else { "" };
+    let cents = cents.unsigned_abs();
+    format!("{sign}{}.{:02}", group((cents / 100) as i64), cents % 100)
 }
 
 /// `1250000` as `1,250,000`.

@@ -27,8 +27,8 @@ mod values;
 mod tests;
 
 pub(crate) use access::KeychainGrants;
-pub(crate) use model::{Host, Provider};
-pub(crate) use panel::PANEL_WIDTH;
+pub(crate) use model::{Host, Provider, money};
+pub(crate) use panel::{PANEL_GAP, PANEL_WIDTH};
 pub(crate) use probe::Shell;
 pub(crate) use registry::find as find_provider;
 pub(crate) use render::Hint;

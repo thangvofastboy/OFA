@@ -12,13 +12,18 @@ const ICON: f32 = 16.;
 
 impl HerdrWindow {
     /// Opens the usage panel on Claude, where the profile list and its switch
-    /// are, beside the strip rather than above the status bar.
+    /// are, beside the strip and rising from the status bar as the status
+    /// bar's own panels do, so it gets the window's full height.
     fn open_claude_profiles(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(provider) = crate::usage::find_provider("claude") else {
             return;
         };
-        let at = window.mouse_position();
-        let anchor = point(at.x - px(crate::usage::PANEL_WIDTH), at.y);
+        let bottom =
+            window.viewport_size().height - px(self.status_bar_height() + crate::usage::PANEL_GAP);
+        let anchor = point(
+            window.mouse_position().x - px(crate::usage::PANEL_WIDTH),
+            bottom,
+        );
         self.open_usage(provider, anchor, window, cx);
     }
 

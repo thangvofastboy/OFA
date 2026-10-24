@@ -105,6 +105,7 @@ fn amounts_and_counts_read_shortly() {
     assert_eq!(usd(0), "$0.00");
     assert_eq!(usd(-5), "$0.00");
     assert_eq!(usd(9_999), "<$0.01");
+    assert_eq!(usd(1_234_560_000), "$1,234.56");
     assert_eq!(usd(1_234_567), "$1.23");
     assert_eq!(super::tokens(950), "950");
     assert_eq!(super::tokens(12_345), "12.3k");

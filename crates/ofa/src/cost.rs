@@ -23,12 +23,12 @@ pub use error::{Error, Result};
 pub(crate) use pricing::override_path as pricing_path;
 pub(crate) use worker::{Spend, install, refresh, remote_spend, spend};
 
-/// `micro` millionths of a dollar as the user reads it: "$1.23", "<$0.01".
+/// `micro` millionths of a dollar as the user reads it: "$1,234.56", "<$0.01".
 pub(crate) fn usd(micro: i64) -> String {
     match micro {
         ..=0 => "$0.00".into(),
         1..10_000 => "<$0.01".into(),
-        _ => format!("${:.2}", micro as f64 / 1e6),
+        _ => format!("${}", crate::usage::money(micro as f64 / 1e6)),
     }
 }
 

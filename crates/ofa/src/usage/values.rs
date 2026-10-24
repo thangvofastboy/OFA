@@ -94,7 +94,7 @@ pub(crate) fn encode(value: &str) -> String {
 
 /// `$12.30`, never negative, for spend shown in facts.
 pub(crate) fn usd(amount: f64) -> String {
-    format!("${:.2}", amount.max(0.))
+    format!("${}", super::model::money(amount.max(0.)))
 }
 
 /// `12` for a whole amount, else `12.34`.
@@ -162,6 +162,7 @@ mod tests {
     fn formats() {
         assert_eq!(encode("a b/é"), "a%20b%2F%C3%A9");
         assert_eq!(usd(-1.), "$0.00");
+        assert_eq!(usd(1234567.891), "$1,234,567.89");
         assert_eq!(plain(3.), "3");
         assert_eq!(plain(3.456), "3.46");
         assert_eq!(count(1250.), "1,250");

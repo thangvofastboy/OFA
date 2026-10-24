@@ -13,7 +13,7 @@ use crate::{
 use gpui::{prelude::*, *};
 use std::time::{Instant, SystemTime};
 
-pub(crate) const PANEL_WIDTH: f32 = 440.;
+pub(crate) const PANEL_WIDTH: f32 = 560.;
 /// The gap between the status bar and the panel it opened.
 pub(crate) const PANEL_GAP: f32 = 6.;
 
@@ -203,7 +203,7 @@ impl HerdrWindow {
                     .pb(px(4.))
                     .truncate()
                     .text_size(small)
-                    .text_color(rgb(theme.muted))
+                    .text_color(rgb(theme.ink(theme.palette[2])))
                     .child(text),
             );
         }
