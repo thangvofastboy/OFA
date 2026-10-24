@@ -143,8 +143,6 @@ pub(crate) struct HerdrWindow {
     pub(crate) claude: crate::claude_status::Status,
     /// A `/mods` or `/tutien` tab being opened.
     pub(crate) claude_tab: Option<claude_tab::ClaudeTab>,
-    /// The SSH hosts tab's saved hosts and form, and the tabs connected to one.
-    pub(crate) hosts: hosts_page::HostsPage,
     /// Cloud machines being added; see `cloud::Jobs`.
     #[cfg(feature = "cloud")]
     pub(crate) cloud_jobs: crate::cloud::Jobs,
@@ -210,6 +208,8 @@ pub(crate) struct HerdrWindow {
     /// Unknown keys in the GUI config, ignored but reported; follows `config`.
     pub(crate) gui_config_diagnostic: crate::config_diagnostic::ConfigDiagnostic,
     pub(crate) held_keys: crate::terminal::HeldKeys,
+    /// The SSH hosts tab's saved hosts and form, and the tabs connected to one.
+    pub(crate) hosts: hosts_page::HostsPage,
     /// The sidebar row the pointer is resting on, waiting to open its menu.
     pub(crate) hover: Option<sidebar::HoverRest>,
     /// The menu that resting opened, which the pointer closes by leaving it.

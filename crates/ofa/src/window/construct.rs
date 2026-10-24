@@ -186,7 +186,6 @@ impl HerdrWindow {
             checkpoints: Default::default(),
             claude: Default::default(),
             claude_tab: None,
-            hosts: Default::default(),
             #[cfg(feature = "cloud")]
             cloud_jobs: Default::default(),
             code_indexes: Default::default(),
@@ -227,6 +226,7 @@ impl HerdrWindow {
             git: git::Git::default(),
             gui_config_diagnostic,
             held_keys: Default::default(),
+            hosts: Default::default(),
             hover: None,
             hover_menu: None,
             hovered_terminal_link: false,
