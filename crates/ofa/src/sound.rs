@@ -1,6 +1,7 @@
 //! Local TUI sound settings and endpoint-scoped semantic notification policy.
 //! Policy adapted from Herdr; see SOUND-NOTICE.md.
 mod config;
+mod error;
 mod playback;
 #[cfg(test)]
 mod tests;
@@ -8,6 +9,7 @@ pub(crate) mod voice_debrief;
 
 use crate::state::LiveState;
 use config::Settings;
+pub(crate) use error::Error;
 use herdr_client::protocol::{AgentStatus, SemanticNotification, SemanticNotificationKind as Kind};
 use std::{
     collections::VecDeque,

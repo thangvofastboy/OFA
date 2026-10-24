@@ -1,4 +1,5 @@
-use crate::{Error, Result};
+use super::Error;
+use crate::Result;
 use herdr_client::protocol::SemanticNotificationSound as Sound;
 use rodio::{Decoder, DeviceSinkBuilder, Player, Source};
 #[cfg(unix)]
@@ -44,11 +45,13 @@ pub(super) fn play(
     // Worker-owned and scoped to this job: the next notification reselects the
     // default device, including after unplug/sleep. Failed jobs are never replayed.
     let (errors, receiver) = mpsc::sync_channel(1);
-    let mut output = DeviceSinkBuilder::from_default_device()?
+    let mut output = DeviceSinkBuilder::from_default_device()
+        .map_err(Error::Device)?
         .with_error_callback(move |error| {
             let _ = errors.try_send(error);
         })
-        .open_sink_or_fallback()?;
+        .open_sink_or_fallback()
+        .map_err(Error::Device)?;
     output.log_on_drop(false);
     check(deadline, cancel, stop, Instant::now())?;
     let player = Player::connect_new(output.mixer());
@@ -64,7 +67,8 @@ pub(super) fn play(
         || {
             std::thread::sleep(Duration::from_millis(25));
         },
-    )
+    )?;
+    Ok(())
 }
 
 /// The amplitude factor for a volume percent. Loudness follows amplitude
@@ -75,7 +79,7 @@ fn gain(percent: u8) -> f32 {
     level * level
 }
 
-fn decode(sound: Sound, custom: Option<&Path>) -> Result<SoundDecoder> {
+fn decode(sound: Sound, custom: Option<&Path>) -> Result<SoundDecoder, Error> {
     if let Some(path) = custom {
         match decode_file(path) {
             Ok(source) => return Ok(source),
@@ -89,41 +93,42 @@ fn decode(sound: Sound, custom: Option<&Path>) -> Result<SoundDecoder> {
     Ok(Decoder::try_from(Cursor::new(Cow::Borrowed(bytes)))?)
 }
 
-fn decode_file(path: &Path) -> Result<SoundDecoder> {
-    let read = || -> Result<Vec<u8>> {
-        let mut options = std::fs::OpenOptions::new();
-        options.read(true);
-        // Do not let a configured FIFO block the sole sound worker on open.
-        #[cfg(unix)]
-        options.custom_flags(rustix::fs::OFlags::NONBLOCK.bits() as i32);
-        let file = options.open(path)?;
-        let metadata = file.metadata()?;
-        if !metadata.is_file() || metadata.len() > MAX_FILE_BYTES {
-            return Err(Error::SoundFileSize);
-        }
-        let mut bytes = Vec::new();
-        file.take(MAX_FILE_BYTES + 1).read_to_end(&mut bytes)?;
-        if bytes.len() as u64 > MAX_FILE_BYTES {
-            return Err(Error::SoundFileSize);
-        }
-        Ok(bytes)
+fn decode_file(path: &Path) -> Result<SoundDecoder, Error> {
+    let file_error = |source| Error::File {
+        path: path.into(),
+        source,
     };
-    let bytes = read().map_err(|error| match error {
-        Error::Io(source) => Error::SoundFile {
-            path: path.into(),
-            source,
-        },
-        error => error,
-    })?;
+    let mut options = std::fs::OpenOptions::new();
+    options.read(true);
+    // Do not let a configured FIFO block the sole sound worker on open.
+    #[cfg(unix)]
+    options.custom_flags(rustix::fs::OFlags::NONBLOCK.bits() as i32);
+    let file = options.open(path).map_err(file_error)?;
+    let metadata = file.metadata().map_err(file_error)?;
+    if !metadata.is_file() || metadata.len() > MAX_FILE_BYTES {
+        return Err(Error::FileSize);
+    }
+    let mut bytes = Vec::new();
+    file.take(MAX_FILE_BYTES + 1)
+        .read_to_end(&mut bytes)
+        .map_err(file_error)?;
+    if bytes.len() as u64 > MAX_FILE_BYTES {
+        return Err(Error::FileSize);
+    }
     Ok(Decoder::try_from(Cursor::new(Cow::Owned(bytes)))?)
 }
 
-fn check(deadline: Instant, cancel: &[&AtomicBool], stop: &AtomicBool, now: Instant) -> Result<()> {
+fn check(
+    deadline: Instant,
+    cancel: &[&AtomicBool],
+    stop: &AtomicBool,
+    now: Instant,
+) -> Result<(), Error> {
     if cancel.iter().any(|flag| flag.load(Ordering::Acquire)) || stop.load(Ordering::Acquire) {
-        return Err(Error::SoundCancelled);
+        return Err(Error::Cancelled);
     }
     if now >= deadline {
-        return Err(Error::SoundTimeout);
+        return Err(Error::Timeout);
     }
     Ok(())
 }
@@ -136,13 +141,13 @@ fn wait(
     stop: &AtomicBool,
     mut now: impl FnMut() -> Instant,
     mut sleep: impl FnMut(),
-) -> Result<()> {
+) -> Result<(), Error> {
     let result = loop {
         if let Err(error) = check(deadline, cancel, stop, now()) {
             break Err(error);
         }
         if let Ok(error) = errors.try_recv() {
-            break Err(Error::SoundStream(error));
+            break Err(Error::Stream(error));
         }
         if player.empty() {
             break Ok(());
