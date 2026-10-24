@@ -3,7 +3,7 @@ use super::*;
 #[cfg(windows)]
 #[test]
 fn windows_shared_settings_are_bounded_and_read_only() -> anyhow::Result<()> {
-    let temp = tempfile::tempdir()?;
+    let temp = crate::test_tempdir::private_tempdir()?;
     let path = temp.path().join("missing/config.toml");
     let settings = Settings::load_path(path.clone())?;
     let error = settings
@@ -43,7 +43,7 @@ fn defaults_and_path_precedence_without_environment_mutation() -> anyhow::Result
             workspace: false
         }
     );
-    let temp = tempfile::tempdir()?;
+    let temp = crate::test_tempdir::private_tempdir()?;
     let missing = temp.path().join("missing/config.toml");
     assert_eq!(
         Settings::load_path(missing.clone())?.theme_name,
@@ -206,7 +206,7 @@ fn values_from_a_newer_herdr_fall_back_one_by_one() -> anyhow::Result<()> {
 
 #[test]
 fn malformed_toml_keeps_typed_sources() -> anyhow::Result<()> {
-    let temp = tempfile::tempdir()?;
+    let temp = crate::test_tempdir::private_tempdir()?;
     let path = temp.path().join("config.toml");
     fs::write(&path, "[broken")?;
     let error = Settings::load_path(path)

@@ -31,7 +31,7 @@ fn system_package_locations_are_package_managed() {
 
 #[test]
 fn linux_location_rejects_managed_unsafe_and_outside_home() -> anyhow::Result<()> {
-    let root = tempfile::tempdir()?;
+    let root = crate::test_tempdir::private_tempdir()?;
     let home = root.path().canonicalize()?;
     let bin = home.join("bin");
     fs::create_dir(&bin)?;
@@ -66,7 +66,7 @@ fn linux_location_rejects_managed_unsafe_and_outside_home() -> anyhow::Result<()
     fs::hard_link(&executable, &hard_link)?;
     assert!(linux_location(&executable, &home, uid, false).is_err());
     fs::remove_file(hard_link)?;
-    let elsewhere = tempfile::tempdir()?;
+    let elsewhere = crate::test_tempdir::private_tempdir()?;
     assert!(linux_location(&executable, &elsewhere.path().canonicalize()?, uid, false).is_err());
     fs::set_permissions(&home, fs::Permissions::from_mode(0o777))?;
     assert!(linux_location(&executable, &home, uid, false).is_err());
@@ -80,7 +80,7 @@ fn mac_parent_policy_allows_root_admin_but_not_other_users_or_symlinks() -> anyh
     assert!(trusted_mac_parent(501, 0o40775, 501));
     assert!(!trusted_mac_parent(502, 0o40775, 501));
     assert!(!trusted_mac_parent(0, 0o40777, 501));
-    let root = tempfile::tempdir()?;
+    let root = crate::test_tempdir::private_tempdir()?;
     let parent = root.path().canonicalize()?;
     let uid = fs::metadata(&parent)?.uid();
     fs::set_permissions(&parent, fs::Permissions::from_mode(0o775))?;
@@ -104,7 +104,7 @@ fn mac_parent_policy_allows_root_admin_but_not_other_users_or_symlinks() -> anyh
 
 #[test]
 fn shared_mac_parent_does_not_relax_lock_file_policy() -> anyhow::Result<()> {
-    let root = tempfile::tempdir()?;
+    let root = crate::test_tempdir::private_tempdir()?;
     let parent = root.path().canonicalize()?;
     fs::set_permissions(&parent, fs::Permissions::from_mode(0o775))?;
     let uid = fs::metadata(&parent)?.uid();

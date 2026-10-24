@@ -12,7 +12,7 @@ fn kitty_graphics_defaults_on_and_ignores_invalid_values() -> anyhow::Result<()>
 #[cfg(unix)]
 #[test]
 fn kitty_graphics_edit_keeps_sibling_keys_and_comments() -> anyhow::Result<()> {
-    let temp = tempfile::tempdir()?;
+    let temp = crate::test_tempdir::private_tempdir()?;
     let path = temp.path().join("config.toml");
     fs::write(
         &path,

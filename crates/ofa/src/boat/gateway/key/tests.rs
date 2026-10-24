@@ -12,7 +12,7 @@ fn write(path: &Path, value: &str) {
 }
 #[test]
 fn symlinks_and_shared_directories_are_rejected_before_generation() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = crate::test_tempdir::private_tempdir().unwrap();
     let target = dir.path().join("elsewhere");
     write(&target, KEY);
     symlink(&target, dir.path().join("boat_ed25519")).unwrap();
@@ -29,7 +29,7 @@ fn symlinks_and_shared_directories_are_rejected_before_generation() {
 }
 #[test]
 fn a_private_snapshot_cannot_change_when_the_source_is_replaced() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = crate::test_tempdir::private_tempdir().unwrap();
     let original = dir.path().join("boat_ed25519");
     write(&original, KEY);
     let identity = snapshot(dir.path(), |_| panic!("existing key must be reused")).unwrap();
@@ -47,7 +47,7 @@ fn a_private_snapshot_cannot_change_when_the_source_is_replaced() {
 }
 #[test]
 fn generation_preserves_another_apps_winning_key_and_rejects_open_permissions() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = crate::test_tempdir::private_tempdir().unwrap();
     let destination = dir.path().join("boat_ed25519");
     let identity = snapshot(dir.path(), |generated| {
         write(generated, &KEY.replace("fixture", "loser"));
@@ -65,7 +65,7 @@ fn generation_preserves_another_apps_winning_key_and_rejects_open_permissions() 
 }
 #[test]
 fn newly_generated_keys_remain_private_and_reusable() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = crate::test_tempdir::private_tempdir().unwrap();
     let snapshot1 = snapshot(dir.path(), |generated| {
         write(generated, KEY);
         Ok(())
@@ -79,7 +79,7 @@ fn newly_generated_keys_remain_private_and_reusable() {
 
 #[test]
 fn writable_non_sticky_temp_parents_are_rejected() {
-    let parent = tempfile::tempdir().unwrap();
+    let parent = crate::test_tempdir::private_tempdir().unwrap();
     let child = parent.path().join("private");
     fs::create_dir(&child).unwrap();
     fs::set_permissions(&child, fs::Permissions::from_mode(0o700)).unwrap();

@@ -21,7 +21,7 @@ fn caskroom(prefix: &Path, version: &str, target: &Path) -> anyhow::Result<PathB
 
 #[test]
 fn detection_requires_homebrew_to_own_this_exact_bundle() -> anyhow::Result<()> {
-    let root = tempfile::tempdir()?;
+    let root = crate::test_tempdir::private_tempdir()?;
     let root = root.path().canonicalize()?;
     let prefix = root.join("prefix");
     let bundle = root.join("Applications/Herdr.app");
@@ -158,7 +158,7 @@ fn homebrew_really_installs_a_newer_release() -> anyhow::Result<()> {
 
 #[test]
 fn progress_is_bounded_and_failures_keep_the_last_line() -> anyhow::Result<()> {
-    let root = tempfile::tempdir()?;
+    let root = crate::test_tempdir::private_tempdir()?;
     let noisy = cask(
         "#!/bin/sh\nfor i in $(seq 1 200); do echo \"line $i\"; done\necho 'boom' >&2\nexit 3\n",
         root.path(),
@@ -214,7 +214,7 @@ fn progress_is_bounded_and_failures_keep_the_last_line() -> anyhow::Result<()> {
 
 #[test]
 fn timeout_cancellation_and_version_parsing() -> anyhow::Result<()> {
-    let root = tempfile::tempdir()?;
+    let root = crate::test_tempdir::private_tempdir()?;
     let slow = cask("#!/bin/sh\nsleep 30\n", root.path())?;
     assert!(matches!(
         run(command(&slow), Duration::from_millis(200), None, |_| ()),
@@ -287,7 +287,7 @@ const RECOVERY: &str = "upgrade --cask ofa\nlist --cask --versions ofa\nupdate\n
 #[test]
 fn reaching_or_exceeding_the_offer_needs_no_refresh() -> anyhow::Result<()> {
     for version in ["20260921.3", "20260921.10", "20260922.1"] {
-        let root = tempfile::tempdir()?;
+        let root = crate::test_tempdir::private_tempdir()?;
         let cask = fake_brew(root.path(), version, "unused", "")?;
         assert_eq!(
             upgrade(
@@ -310,7 +310,7 @@ fn reaching_or_exceeding_the_offer_needs_no_refresh() -> anyhow::Result<()> {
 #[test]
 fn stale_or_intermediate_versions_refresh_and_retry_once() -> anyhow::Result<()> {
     for first in ["20260921.1", "20260921.2"] {
-        let root = tempfile::tempdir()?;
+        let root = crate::test_tempdir::private_tempdir()?;
         let cask = fake_brew(root.path(), first, "20260921.3", "")?;
         let mut progress = Vec::new();
         assert_eq!(
@@ -347,7 +347,7 @@ fn persistent_staleness_reports_the_final_version_and_offer() -> anyhow::Result<
         ("20260921.1", "20260921.1", "20260921.2", "20260921.3"),
         ("20260921.3", "20260921.3", "20260921.3", "20260921.3"),
     ] {
-        let root = tempfile::tempdir()?;
+        let root = crate::test_tempdir::private_tempdir()?;
         let cask = fake_brew(root.path(), first, final_version, "")?;
         let result = upgrade(&cask, current, expected, &AtomicBool::new(false), |_| ());
         assert!(
@@ -370,7 +370,7 @@ fn command_failures_never_trigger_recovery_or_another_retry() -> anyhow::Result<
             format!("{FIRST_ATTEMPT}update\nupgrade --cask ofa\n"),
         ),
     ] {
-        let root = tempfile::tempdir()?;
+        let root = crate::test_tempdir::private_tempdir()?;
         let cask = fake_brew(root.path(), "20260921.1", "20260921.3", fail)?;
         let result = upgrade(
             &cask,
@@ -392,7 +392,7 @@ fn command_failures_never_trigger_recovery_or_another_retry() -> anyhow::Result<
 #[test]
 fn cancellation_before_spawn_runs_nothing_but_mutation_is_not_interrupted() -> anyhow::Result<()> {
     for already_cancelled in [true, false] {
-        let root = tempfile::tempdir()?;
+        let root = crate::test_tempdir::private_tempdir()?;
         let cask = fake_brew(root.path(), "20260921.1", "20260921.3", "")?;
         let cancel = AtomicBool::new(already_cancelled);
         let result = upgrade(&cask, "20260921.1", "20260921.3", &cancel, |_| {
@@ -402,7 +402,7 @@ fn cancellation_before_spawn_runs_nothing_but_mutation_is_not_interrupted() -> a
         assert!(!root.path().join("commands").exists());
     }
 
-    let root = tempfile::tempdir()?;
+    let root = crate::test_tempdir::private_tempdir()?;
     let cask = fake_brew(root.path(), "20260921.1", "20260921.3", "")?;
     let cancel = AtomicBool::new(false);
     assert_eq!(
@@ -420,7 +420,7 @@ fn cancellation_before_spawn_runs_nothing_but_mutation_is_not_interrupted() -> a
 
 #[test]
 fn exhausted_budget_does_not_spawn_another_command() -> anyhow::Result<()> {
-    let root = tempfile::tempdir()?;
+    let root = crate::test_tempdir::private_tempdir()?;
     let cask = fake_brew(root.path(), "20260921.1", "20260921.3", "")?;
     assert!(matches!(
         run(command(&cask), Duration::ZERO, None, |_| ()),

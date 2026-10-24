@@ -19,7 +19,7 @@ fn process_output_and_cancellation_are_bounded() {
 
 #[test]
 fn lease_and_ownership_checks() -> anyhow::Result<()> {
-    let root = tempfile::tempdir()?;
+    let root = crate::test_tempdir::private_tempdir()?;
     let executable = root.path().canonicalize()?.join("app");
     fs::write(&executable, b"old")?;
     let uid = fs::metadata(&executable)?.uid();
@@ -51,7 +51,7 @@ fn lease_and_ownership_checks() -> anyhow::Result<()> {
 #[test]
 fn guard_keeps_committed_stage_and_reaps_before_cancel_cleanup() -> anyhow::Result<()> {
     for commit in [false, true] {
-        let root = tempfile::tempdir()?;
+        let root = crate::test_tempdir::private_tempdir()?;
         let parent = root.path().canonicalize()?;
         let stage = private_directory(&parent)?;
         let stage_path = stage.path().to_owned();
@@ -104,7 +104,7 @@ fn guard_keeps_committed_stage_and_reaps_before_cancel_cleanup() -> anyhow::Resu
 
 #[test]
 fn result_marker_is_bounded_and_uses_the_preopened_file() -> anyhow::Result<()> {
-    let root = tempfile::tempdir()?;
+    let root = crate::test_tempdir::private_tempdir()?;
     let stage = private_directory(root.path())?;
     let path = stage.path().join("install-result.txt");
     let mut report = OpenOptions::new()

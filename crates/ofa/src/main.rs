@@ -186,6 +186,8 @@ mod performance;
 mod smoke;
 #[cfg(all(test, unix))]
 mod test_executable;
+#[cfg(test)]
+mod test_tempdir;
 
 pub use error::{Error, Result};
 

@@ -50,7 +50,7 @@ fn agent_login_runs_plain_ssh_with_the_port() {
     let line = launch_for(&host(Auth::Agent), None, dir.path())
         .unwrap()
         .command;
-    assert!(line.starts_with("ssh -p 2222 -- "), "{line}");
+    assert!(line.starts_with("'ssh' '-p' '2222' '--' "), "{line}");
     assert!(line.contains("10.0.0.7"));
     assert!(!line.contains("SSH_ASKPASS"));
 }
@@ -62,8 +62,11 @@ fn key_login_names_the_key_and_refuses_other_keys() {
         path: "/home/thang/.ssh/id_ed25519".into(),
     });
     let line = launch_for(&key, None, dir.path()).unwrap().command;
-    assert!(line.contains("-i /home/thang/.ssh/id_ed25519"), "{line}");
-    assert!(line.contains("IdentitiesOnly=yes"));
+    assert!(
+        line.contains("'-i' '/home/thang/.ssh/id_ed25519'"),
+        "{line}"
+    );
+    assert!(line.contains("'IdentitiesOnly=yes'"));
 }
 
 #[test]

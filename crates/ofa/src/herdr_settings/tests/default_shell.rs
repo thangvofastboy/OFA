@@ -14,7 +14,7 @@ fn default_shell_reads_empty_when_unset_or_invalid() -> anyhow::Result<()> {
 #[cfg(unix)]
 #[test]
 fn default_shell_edit_keeps_siblings_and_refuses_control_characters() -> anyhow::Result<()> {
-    let temp = tempfile::tempdir()?;
+    let temp = crate::test_tempdir::private_tempdir()?;
     let path = temp.path().join("config.toml");
     fs::write(&path, "[terminal] # outer\nkitty_graphics = true\n")?;
     let settings =

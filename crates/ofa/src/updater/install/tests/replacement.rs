@@ -5,7 +5,7 @@ use crate::updater::install::location::linux_location;
 fn replacement_retains_backup_and_rolls_back_on_spawn_failure() -> anyhow::Result<()> {
     for mode in [Mode::Linux, Mode::Mac] {
         for fail in [false, true] {
-            let root = tempfile::tempdir()?;
+            let root = crate::test_tempdir::private_tempdir()?;
             let destination = root.path().join("installed");
             let candidate = root.path().join("candidate");
             let backup = root.path().join("backup");
@@ -30,7 +30,7 @@ fn replacement_retains_backup_and_rolls_back_on_spawn_failure() -> anyhow::Resul
 
 #[test]
 fn replacement_rename_failure_restores_old() -> anyhow::Result<()> {
-    let root = tempfile::tempdir()?;
+    let root = crate::test_tempdir::private_tempdir()?;
     let destination = root.path().join("installed");
     fs::write(&destination, b"old")?;
     let mut launched = false;
@@ -54,7 +54,7 @@ fn replacement_rename_failure_restores_old() -> anyhow::Result<()> {
 
 #[test]
 fn linux_failed_rename_removes_our_link_and_remains_eligible_for_retry() -> anyhow::Result<()> {
-    let root = tempfile::tempdir()?;
+    let root = crate::test_tempdir::private_tempdir()?;
     let home = root.path().canonicalize()?;
     let destination = home.join("installed");
     let backup = home.join("backup");
@@ -94,7 +94,7 @@ fn linux_failed_rename_removes_our_link_and_remains_eligible_for_retry() -> anyh
 #[test]
 fn failed_linux_backup_cleanup_preserves_changed_paths() -> anyhow::Result<()> {
     for change in ["destination", "backup", "destination-link", "backup-link"] {
-        let root = tempfile::tempdir()?;
+        let root = crate::test_tempdir::private_tempdir()?;
         let destination = root.path().join("installed");
         let backup = root.path().join("backup");
         fs::write(&destination, b"old")?;
@@ -128,7 +128,7 @@ fn failed_linux_backup_cleanup_preserves_changed_paths() -> anyhow::Result<()> {
 #[test]
 fn mac_replaces_entire_bundle_and_preserves_recovery() -> anyhow::Result<()> {
     for fail in [false, true] {
-        let root = tempfile::tempdir()?;
+        let root = crate::test_tempdir::private_tempdir()?;
         let destination = root.path().join("Herdr.app");
         let candidate = root.path().join("candidate.app");
         let backup = root.path().join("previous.app");
@@ -178,7 +178,7 @@ fn real_executable_archive_installs_relaunches_and_rolls_back() -> anyhow::Resul
         return Ok(());
     }
     for fail in [false, true] {
-        let root = tempfile::tempdir()?;
+        let root = crate::test_tempdir::private_tempdir()?;
         let parent = root.path().canonicalize()?;
         let destination = parent.join("ofa");
         fs::copy("/bin/cat", &destination)?;
