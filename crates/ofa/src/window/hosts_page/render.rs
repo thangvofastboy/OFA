@@ -67,7 +67,7 @@ impl HerdrWindow {
                 .gap_2()
                 .child(div().flex_1().child(tr("SSH hosts")))
                 .child(
-                    button(theme, SharedString::from("ssh-add"), &tr("Add host"))
+                    button(theme, SharedString::from("ssh-add"), tr("Add host"))
                         .on_click(cx.listener(|this, _, _, cx| this.hosts_form(None, cx))),
                 ),
         );
@@ -142,7 +142,7 @@ impl HerdrWindow {
                 button(
                     theme,
                     SharedString::from(format!("ssh-connect-{}", host.id)),
-                    &tr("Connect"),
+                    tr("Connect"),
                 )
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.hosts_connect(connect.clone(), cx);
@@ -152,7 +152,7 @@ impl HerdrWindow {
                 button(
                     theme,
                     SharedString::from(format!("ssh-edit-{}", host.id)),
-                    &tr("Edit"),
+                    tr("Edit"),
                 )
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.hosts_form(Some(edit.clone()), cx);
@@ -162,7 +162,7 @@ impl HerdrWindow {
                 button(
                     theme,
                     SharedString::from(format!("ssh-delete-{}", host.id)),
-                    &if confirming {
+                    if confirming {
                         tr("Confirm delete")
                     } else {
                         tr("Delete")
@@ -193,10 +193,10 @@ impl HerdrWindow {
             .rounded(px(corners::PANEL))
             .border_1()
             .border_color(rgb(theme.active))
-            .child(labelled(theme, &tr("Name"), &form.name))
-            .child(labelled(theme, &tr("User"), &form.user))
-            .child(labelled(theme, &tr("Address"), &form.address))
-            .child(labelled(theme, &tr("Port"), &form.port))
+            .child(labelled(theme, tr("Name"), &form.name))
+            .child(labelled(theme, tr("User"), &form.user))
+            .child(labelled(theme, tr("Address"), &form.address))
+            .child(labelled(theme, tr("Port"), &form.port))
             .child(
                 div()
                     .flex()
@@ -229,7 +229,7 @@ impl HerdrWindow {
             );
         match form.auth {
             Auth::Key { .. } => {
-                fields = fields.child(labelled(theme, &tr("Key file"), &form.key));
+                fields = fields.child(labelled(theme, tr("Key file"), &form.key));
             }
             Auth::Password => {
                 let hint = if form.editing.is_some() {
@@ -238,7 +238,7 @@ impl HerdrWindow {
                     tr("Saved in the system keyring, not in the host list")
                 };
                 fields = fields
-                    .child(labelled(theme, &tr("Password"), &form.password))
+                    .child(labelled(theme, tr("Password"), &form.password))
                     .child(div().text_color(rgb(theme.muted)).child(hint));
             }
             Auth::Agent | Auth::KeyboardInteractive => {}
@@ -248,11 +248,11 @@ impl HerdrWindow {
                 .flex()
                 .gap_2()
                 .child(
-                    button(theme, SharedString::from("ssh-save"), &tr("Save"))
+                    button(theme, SharedString::from("ssh-save"), tr("Save"))
                         .on_click(cx.listener(|this, _, _, cx| this.hosts_save(cx))),
                 )
                 .child(
-                    button(theme, SharedString::from("ssh-cancel"), &tr("Cancel"))
+                    button(theme, SharedString::from("ssh-cancel"), tr("Cancel"))
                         .on_click(cx.listener(|this, _, _, cx| this.hosts_cancel(cx))),
                 ),
         )

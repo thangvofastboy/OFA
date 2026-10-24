@@ -6,6 +6,7 @@ mod model;
 mod secret;
 mod store;
 #[cfg(test)]
+#[allow(clippy::unwrap_used)]
 mod tests;
 
 pub(crate) use command::{Launch, launch_for};
