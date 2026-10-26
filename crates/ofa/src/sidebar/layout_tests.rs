@@ -578,7 +578,6 @@ pub(crate) fn fixture_window(window: &mut Window, cx: &mut Context<HerdrWindow>)
         hovered_terminal_link: false,
         pressed_terminal_link: None,
         claude_tab: None,
-        hosts: Default::default(),
         links: Default::default(),
         terminal_mouse: None,
         scrollbar_drag: None,

@@ -810,8 +810,6 @@ pub enum Error {
         #[source]
         source: io::Error,
     },
-    #[error(transparent)]
-    SshHosts(#[from] crate::ssh_hosts::Error),
     #[error("The original target changed or no longer exists. Cancel and try again.")]
     StaleCloseTarget,
     #[error("The selected connection changed or is not ready. Cancel and try again.")]

@@ -20,7 +20,6 @@ mod file_drop;
 mod file_links;
 mod find;
 mod flash;
-mod hosts_page;
 mod orchestrator_popup;
 mod voice;
 pub(crate) use commands::run_window_command;
@@ -206,8 +205,6 @@ pub(crate) struct HerdrWindow {
     /// Unknown keys in the GUI config, ignored but reported; follows `config`.
     pub(crate) gui_config_diagnostic: crate::config_diagnostic::ConfigDiagnostic,
     pub(crate) held_keys: crate::terminal::HeldKeys,
-    /// The SSH hosts tab's saved hosts and form, and the tabs connected to one.
-    pub(crate) hosts: hosts_page::HostsPage,
     /// The sidebar row the pointer is resting on, waiting to open its menu.
     pub(crate) hover: Option<sidebar::HoverRest>,
     /// The menu that resting opened, which the pointer closes by leaving it.

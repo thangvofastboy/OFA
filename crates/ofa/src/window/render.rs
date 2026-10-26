@@ -711,9 +711,6 @@ impl Render for HerdrWindow {
                         Some(crate::browser::Location::Devices) => {
                             self.render_devices_tab(slot, &tab, cx)
                         }
-                        Some(crate::browser::Location::SshHosts) => {
-                            self.render_hosts_tab(slot, &tab, cx)
-                        }
                         _ => self.render_review_tab(slot, &tab, cx),
                     }
                 }

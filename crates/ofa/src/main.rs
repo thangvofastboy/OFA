@@ -153,7 +153,6 @@ mod sidebar_groups;
 mod skill_library;
 mod smooth_scroll;
 mod sound;
-mod ssh_hosts;
 mod state;
 mod state_file;
 mod storage_warning;

@@ -98,7 +98,6 @@ impl TabKind {
             Self::Review => "review",
             Self::Orchestrator => "orchestrator",
             Self::Devices => "devices",
-            Self::SshHosts => "ssh_hosts",
             Self::Editor => "editor",
         }
     }
@@ -120,7 +119,6 @@ pub(crate) enum TabKind {
     Review,
     Orchestrator,
     Devices,
-    SshHosts,
     /// The workspace's VS Code tab.
     Editor,
 }

@@ -520,17 +520,3 @@ An AI wrote this from untrusted output. Check it before you run anything.	AI vi�
 This text is sent to the model provider behind the company's helper, through Claude Code. Escapes are removed and secrets masked first. Nothing is sent until you press Send.	Nội dung này được gửi tới nhà cung cấp model của trợ lý công ty, qua Claude Code. Escape được bỏ và bí mật được che trước. Không gì được gửi cho đến khi bạn bấm Gửi.
 Copy text	Sao chép nội dung
 Post run result…	Đăng kết quả run…
-SSH hosts	Máy SSH
-Add host	Thêm máy
-SSH agent	SSH agent
-Key file	Tệp khóa
-Password	Mật khẩu
-One-time code	Mã một lần
-Leave empty to keep the saved password	Để trống để giữ mật khẩu đã lưu
-Saved in the system keyring, not in the host list	Lưu trong keyring của hệ thống, không nằm trong danh sách máy
-No saved hosts yet. Add one to connect in a new tab.	Chưa có máy nào được lưu. Thêm một máy để kết nối trong tab mới.
-Type the password for this host	Nhập mật khẩu cho máy này
-This machine has no state folder for SSH hosts	Máy này không có thư mục trạng thái cho máy SSH
-This machine has no state folder	Máy này không có thư mục trạng thái
-SSH hosts open from a Herdr on this machine	Máy SSH chỉ mở được từ Herdr trên máy này
-The saved hosts have not loaded, so nothing was saved	Danh sách máy chưa đọc xong, nên chưa lưu gì

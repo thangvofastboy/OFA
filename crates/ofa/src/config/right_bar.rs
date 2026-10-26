@@ -93,7 +93,6 @@ items! {
     e2e: E2e, "icons/pass.svg", trk("E2E dashboard");
     mods: Mods, "icons/plug.svg", trk("Claude mods");
     tutien: Tutien, "icons/play.svg", trk("Tu Tien");
-    ssh: Ssh, "icons/terminal.svg", trk("SSH hosts");
     zen: Zen, "icons/window-maximize.svg", trk("Toggle Zen Mode");
     settings: Settings, "icons/settings.svg", trk("Settings");
 }
