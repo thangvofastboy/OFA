@@ -6,7 +6,7 @@ use crate::settings_window::inputs::DropdownField;
 use crate::{
     agent_skill::{AgentSkill, Choice},
     config::{
-        ClipboardToast, Feature, FileTarget, LinkTarget, OptionAsAlt, UpdateChannel,
+        ClipboardToast, Feature, FileTarget, LinkTarget, OptionAsAlt, RightBarItem, UpdateChannel,
         preferences::Preference,
     },
     herdr_settings::Edit,
@@ -201,6 +201,7 @@ impl SettingsWindow {
                         cx,
                     )),
             )
+            .children(self.right_bar_rows(cx))
             .child(
                 ui::row(theme, "general-aurora", tr("Aurora glow"))
                     .description(tr(
@@ -378,6 +379,31 @@ impl SettingsWindow {
                         format!("{id}-toggle"),
                         on,
                         Preference::Feature(feature, !on),
+                        cx,
+                    ))
+            })
+            .collect()
+    }
+
+    /// One row per quick access bar icon while the bar is shown, generated
+    /// from [`RightBarItem::ALL`] so an icon added to the strip shows up here.
+    fn right_bar_rows(&self, cx: &mut Context<Self>) -> Vec<ui::Row> {
+        let bar = self.config.right_bar;
+        // Icons on a hidden bar change nothing, so their rows wait for it.
+        if !bar.show {
+            return Vec::new();
+        }
+        RightBarItem::ALL
+            .iter()
+            .map(|&item| {
+                let id = item.setting_id();
+                let on = bar.shows(item);
+                ui::row(&self.theme, id, tr(item.label()))
+                    .description(tr(item.description()))
+                    .control(self.preference_toggle(
+                        format!("{id}-toggle"),
+                        on,
+                        Preference::RightBarItem(item, !on),
                         cx,
                     ))
             })

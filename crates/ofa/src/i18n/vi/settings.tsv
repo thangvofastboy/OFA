@@ -802,3 +802,4 @@ Workflow state names to list, comma separated. Empty lists every status.	Tên tr
 Use state names exactly as Linear shows them, at most 20.	Dùng tên trạng thái đúng như Linear hiển thị, tối đa 20.
 
 Specimen · Orchestrator	Mẫu · Bàn điều phối
+Show this icon on the quick access bar.	Hiện biểu tượng này trên thanh truy cập nhanh.

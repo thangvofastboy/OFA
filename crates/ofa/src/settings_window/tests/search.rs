@@ -201,3 +201,16 @@ fn search_offers_the_editing_row_only_while_following_a_pair(cx: &mut TestAppCon
         assert!(side(view), "a following pair does");
     });
 }
+
+#[test]
+fn every_right_bar_icon_has_a_general_catalog_entry() {
+    for item in crate::config::RightBarItem::ALL {
+        assert!(
+            catalog::CATALOG
+                .iter()
+                .any(|entry| entry.id == item.setting_id() && entry.section == Section::General),
+            "{}",
+            item.key()
+        );
+    }
+}

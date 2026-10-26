@@ -80,7 +80,7 @@ use notifications::{ClipboardToastSettings, NotificationSettings};
 pub use padding::Padding;
 pub(crate) use padding::{Axis, MAX_PADDING, Side, Sides};
 pub use power::Power;
-pub use right_bar::RightBar;
+pub use right_bar::{Item as RightBarItem, RightBar};
 pub use sandbox::SandboxConfig;
 use serde::Deserialize;
 pub(crate) use sidebar::{

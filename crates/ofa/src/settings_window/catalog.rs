@@ -2,7 +2,7 @@
 //! Ids are the rows' own selectors; a test renders each page and checks they
 //! still exist.
 use super::Section;
-use crate::config::Feature;
+use crate::config::{Feature, RightBarItem};
 use crate::i18n::{tr, trk};
 
 pub(super) struct Entry {
@@ -20,6 +20,8 @@ pub(super) enum Availability {
     Always,
     /// Only while the drafted theme follows the system as a light/dark pair.
     FollowingSystemTheme,
+    /// Only while the quick access bar is on; its icon rows hide otherwise.
+    RightBarShown,
 }
 
 impl Entry {
@@ -44,6 +46,17 @@ const fn entry(
         description,
         availability: Availability::Always,
     }
+}
+
+/// A quick access bar icon's row on the General page.
+const fn right_bar(item: RightBarItem) -> Entry {
+    entry(
+        Section::General,
+        item.setting_id(),
+        item.label(),
+        item.description(),
+    )
+    .only(Availability::RightBarShown)
 }
 
 /// A `[features]` flag's row on the General page.
@@ -407,6 +420,22 @@ pub(super) const CATALOG: &[Entry] = &[
             "A strip on the right edge with the command palette, Notes, Orchestrator, Companies and Settings.",
         ),
     ),
+    // One per quick access bar icon; a test checks none is missing.
+    right_bar(RightBarItem::Project),
+    right_bar(RightBarItem::Files),
+    right_bar(RightBarItem::Review),
+    right_bar(RightBarItem::Palette),
+    right_bar(RightBarItem::Notes),
+    right_bar(RightBarItem::Orchestrator),
+    right_bar(RightBarItem::Linear),
+    right_bar(RightBarItem::Companies),
+    right_bar(RightBarItem::Profiles),
+    right_bar(RightBarItem::E2e),
+    right_bar(RightBarItem::Mods),
+    right_bar(RightBarItem::Tutien),
+    right_bar(RightBarItem::Ssh),
+    right_bar(RightBarItem::Zen),
+    right_bar(RightBarItem::Settings),
     entry(
         Section::General,
         "general-smooth-scroll",

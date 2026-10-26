@@ -49,6 +49,7 @@ impl SettingsWindow {
             catalog::Availability::FollowingSystemTheme => {
                 ThemeName::follows_system(self.drafted_theme())
             }
+            catalog::Availability::RightBarShown => self.config.right_bar.show,
         }
     }
 

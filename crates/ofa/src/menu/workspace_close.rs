@@ -148,17 +148,20 @@ impl CloseCheck {
                 )
             })
             .collect();
-        let mut report = Report {
-            unknown: checkouts.len() > 128,
-            ..Report::default()
-        };
+        let unknown = checkouts.len() > 128;
         let (sender, receiver) = mpsc::sync_channel(1);
         let cancelled = Arc::new(AtomicBool::new(false));
-        let cancellation = cancelled.clone();
-        cx.background_executor()
-            .spawn(async move {
-                let deadline = Instant::now() + Duration::from_secs(15);
-                for input in inputs {
+        let deadline = Instant::now() + Duration::from_secs(15);
+        let executor = cx.background_executor();
+        // One task per checkout, so a slow repository does not hold up the
+        // others. Each task holds a sender, so the collector below ends once
+        // every task has finished or been cancelled.
+        let (statuses, collected) = mpsc::channel();
+        for input in inputs {
+            let statuses = statuses.clone();
+            let cancellation = cancelled.clone();
+            executor
+                .spawn(async move {
                     if cancellation.load(Ordering::Relaxed) {
                         return;
                     }
@@ -170,6 +173,18 @@ impl CloseCheck {
                             cancellation.load(Ordering::Relaxed)
                         })
                     });
+                    let _ = statuses.send(status);
+                })
+                .detach();
+        }
+        drop(statuses);
+        executor
+            .spawn(async move {
+                let mut report = Report {
+                    unknown,
+                    ..Report::default()
+                };
+                for status in collected {
                     match status {
                         Ok((dirty, unpushed)) => {
                             report.dirty |= dirty;
@@ -249,6 +264,17 @@ impl CloseCheck {
             ));
         }
         warnings.join(" ")
+    }
+
+    /// Stops waiting for Git: the check is cancelled and every checkout
+    /// counts as unverified, so the close goes now and the dialog's warning
+    /// still says the status was not checked.
+    pub fn force(&mut self) {
+        self.cancelled.store(true, Ordering::Relaxed);
+        self.report = Some(Report {
+            unknown: true,
+            ..Report::default()
+        });
     }
 
     /// Whether the check has finished, so the user's press of Close may

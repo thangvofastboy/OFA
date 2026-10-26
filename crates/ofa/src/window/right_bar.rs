@@ -1,9 +1,10 @@
 //! The quick-access strip on the window's right edge, shown only when
 //! `[right_bar] show` is on and never in zen mode. Each icon opens one
-//! feature the user reaches often; its tooltip names it.
+//! feature the user reaches often; its tooltip names it, and its own
+//! `[right_bar]` key hides it.
 use super::HerdrWindow;
 use super::claude_tab::ClaudeCommand;
-use crate::{controls::Command, i18n::tr, orchestrator::Provider};
+use crate::{config::RightBarItem as Item, controls::Command, i18n::tr, orchestrator::Provider};
 use gpui::{prelude::*, *};
 
 /// Width of the strip, in logical pixels.
@@ -27,31 +28,61 @@ impl HerdrWindow {
         self.open_usage(provider, anchor, window, cx);
     }
 
+    /// What clicking one icon of the strip does.
+    fn right_bar_click(&mut self, item: Item, window: &mut Window, cx: &mut Context<Self>) {
+        match item {
+            Item::Project => self.open_files_tab(window, cx),
+            Item::Files => self.command(Command::GoToFile, window, cx),
+            Item::Review => self.open_review(window, cx),
+            Item::Palette => self.command(Command::Palette, window, cx),
+            Item::Notes => self.open_notes_tab(window, cx),
+            Item::Orchestrator => self.open_orchestrator_popup(window, cx),
+            Item::Linear => self.open_orchestrator_source(Provider::Linear, window, cx),
+            Item::Companies => self.open_companies_tab(window, cx),
+            Item::Profiles => self.open_claude_profiles(window, cx),
+            Item::E2e => cx.open_url("http://127.0.0.1:4477"),
+            Item::Mods => self.open_claude_command(ClaudeCommand::Mods, cx),
+            Item::Tutien => self.open_claude_command(ClaudeCommand::Tutien, cx),
+            Item::Ssh => self.open_hosts_tab(window, cx),
+            // The strip hides in zen mode, so this only ever enters it.
+            Item::Zen => self.command(Command::ToggleZenMode, window, cx),
+            Item::Settings => self.command(Command::Settings, window, cx),
+        }
+    }
+
     /// The strip, or nothing while it is off or zen mode hides the chrome.
     pub(super) fn render_right_bar(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        if !self.config.right_bar.show || self.zen_layout() {
+        let bar = &self.config.right_bar;
+        if !bar.show || self.zen_layout() {
             return None;
         }
         let theme = &self.theme;
-        let button = |id: &'static str, icon: &'static str, label: &'static str| {
-            div()
-                .id(id)
-                .debug_selector(move || id.into())
-                .flex()
-                .items_center()
-                .justify_center()
-                .w(px(WIDTH))
-                .h(px(WIDTH))
-                .cursor_pointer()
-                .hover(|style| style.bg(rgb(theme.active)))
-                .tooltip(self.hint(label))
-                .child(
-                    svg()
-                        .path(icon)
-                        .size(px(ICON))
-                        .text_color(rgb(crate::icons::tint_for(icon, theme.foreground))),
-                )
-        };
+        let buttons = Item::ALL
+            .iter()
+            .filter(|&&item| bar.shows(item))
+            .map(|&item| {
+                let (id, icon) = (item.id(), item.icon());
+                div()
+                    .id(id)
+                    .debug_selector(move || id.into())
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .w(px(WIDTH))
+                    .h(px(WIDTH))
+                    .cursor_pointer()
+                    .hover(|style| style.bg(rgb(theme.active)))
+                    .tooltip(self.hint(tr(item.label())))
+                    .child(
+                        svg()
+                            .path(icon)
+                            .size(px(ICON))
+                            .text_color(rgb(crate::icons::tint_for(icon, theme.foreground))),
+                    )
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.right_bar_click(item, window, cx);
+                    }))
+            });
         Some(
             div()
                 .id("right-bar")
@@ -66,110 +97,7 @@ impl HerdrWindow {
                 .py_1()
                 .border_l_1()
                 .border_color(rgb(theme.active))
-                .child(
-                    button(
-                        "right-bar-project",
-                        "icons/diff-split.svg",
-                        tr("Project files"),
-                    )
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        this.open_files_tab(window, cx);
-                    })),
-                )
-                .child(
-                    button("right-bar-files", "icons/code.svg", tr("Go to file")).on_click(
-                        cx.listener(|this, _, window, cx| {
-                            this.command(Command::GoToFile, window, cx);
-                        }),
-                    ),
-                )
-                .child(
-                    button(
-                        "right-bar-review",
-                        "icons/diff-unified.svg",
-                        tr("Review changes"),
-                    )
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        this.open_review(window, cx);
-                    })),
-                )
-                .child(
-                    button(
-                        "right-bar-palette",
-                        "icons/search.svg",
-                        tr("Command palette"),
-                    )
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        this.command(Command::Palette, window, cx);
-                    })),
-                )
-                .child(
-                    button("right-bar-notes", "icons/file.svg", tr("Notes")).on_click(
-                        cx.listener(|this, _, window, cx| this.open_notes_tab(window, cx)),
-                    ),
-                )
-                .child(
-                    button(
-                        "right-bar-orchestrator",
-                        "icons/sessions.svg",
-                        tr("Orchestrator"),
-                    )
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        this.open_orchestrator_popup(window, cx);
-                    })),
-                )
-                .child(
-                    button("right-bar-linear", "icons/linear.svg", tr("Linear issues")).on_click(
-                        cx.listener(|this, _, window, cx| {
-                            this.open_orchestrator_source(Provider::Linear, window, cx);
-                        }),
-                    ),
-                )
-                .child(
-                    button("right-bar-companies", "icons/user.svg", tr("Companies")).on_click(
-                        cx.listener(|this, _, window, cx| this.open_companies_tab(window, cx)),
-                    ),
-                )
-                .child(
-                    button(
-                        "right-bar-profiles",
-                        "icons/devices.svg",
-                        tr("Claude profiles"),
-                    )
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        this.open_claude_profiles(window, cx);
-                    })),
-                )
-                .child(
-                    button("right-bar-e2e", "icons/pass.svg", tr("E2E dashboard"))
-                        .on_click(|_, _, cx| cx.open_url("http://127.0.0.1:4477")),
-                )
-                .child(
-                    button("right-bar-mods", "icons/plug.svg", tr("Claude mods")).on_click(
-                        cx.listener(|this, _, _, cx| {
-                            this.open_claude_command(ClaudeCommand::Mods, cx);
-                        }),
-                    ),
-                )
-                .child(
-                    button("right-bar-tutien", "icons/play.svg", tr("Tu Tien")).on_click(
-                        cx.listener(|this, _, _, cx| {
-                            this.open_claude_command(ClaudeCommand::Tutien, cx);
-                        }),
-                    ),
-                )
-                .child(
-                    button("right-bar-ssh", "icons/terminal.svg", tr("SSH hosts")).on_click(
-                        cx.listener(|this, _, window, cx| this.open_hosts_tab(window, cx)),
-                    ),
-                )
-                .child(
-                    button("right-bar-settings", "icons/settings.svg", tr("Settings")).on_click(
-                        cx.listener(|this, _, window, cx| {
-                            this.command(Command::Settings, window, cx);
-                        }),
-                    ),
-                )
+                .children(buttons)
                 .into_any_element(),
         )
     }

@@ -22,6 +22,8 @@ pub(crate) enum Preference {
     SmoothScroll(bool),
     /// `[right_bar] show`: the quick-access strip on the right edge.
     RightBarShow(bool),
+    /// One icon's key under `[right_bar]`.
+    RightBarItem(RightBarItem, bool),
     /// `[aurora] show`: the glow around panes by agent status.
     AuroraShow(bool),
     /// `[power] profile`: how much the app may spend on effects and probes.
@@ -194,6 +196,9 @@ impl Config {
                 }
                 Preference::SmoothScroll(value) => (None, "smooth_scroll", Some(value.into())),
                 Preference::RightBarShow(value) => (Some("right_bar"), "show", Some(value.into())),
+                Preference::RightBarItem(item, value) => {
+                    (Some("right_bar"), item.key(), Some(value.into()))
+                }
                 Preference::AuroraShow(value) => (Some("aurora"), "show", Some(value.into())),
                 Preference::PowerProfile(profile) => {
                     (Some("power"), "profile", Some(profile.key().into()))
@@ -566,6 +571,7 @@ mod tests {
             Preference::TerminalPadding(Axis::Y, Sides::new(4., 6.).expect("in band")),
             Preference::UpdateChannel(UpdateChannel::Beta),
             Preference::Feature(Feature::SidebarHoverMenu, true),
+            Preference::RightBarItem(RightBarItem::Zen, false),
             Preference::KeepSelectionAfterCopy(false),
             Preference::PaletteDoubleShift(false),
             Preference::BellAttention(false),
@@ -610,6 +616,7 @@ mod tests {
         assert!(!loaded.bell.attention && loaded.bell.sound && loaded.zen.fullscreen);
         assert!(!loaded.usage.topbar && !loaded.usage.show_detected && !loaded.status_bar.show);
         assert_eq!(table["updates"]["channel"].as_str(), Some("beta"));
+        assert_eq!(table["right_bar"]["zen"].as_bool(), Some(false));
         assert_eq!(
             table["features"]["sidebar_hover_menu"].as_bool(),
             Some(true)

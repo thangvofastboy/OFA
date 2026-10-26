@@ -418,6 +418,31 @@ impl HerdrWindow {
                                 this.dismiss_menu(window, cx);
                             })),
                     )
+                    // A slow or stuck Git check need not hold the close.
+                    .when(
+                        action == WorkspaceAction::Close
+                            && self
+                                .menu
+                                .close_check
+                                .as_ref()
+                                .is_some_and(|check| !check.ready()),
+                        |footer| {
+                            footer.child(
+                                button("dialog-force-close")
+                                    .border_color(danger)
+                                    .text_color(danger)
+                                    .hover(|button| button.bg(rgb(theme.active)))
+                                    .child(tr("Force close"))
+                                    .on_click(cx.listener(|this, _, window, cx| {
+                                        cx.stop_propagation();
+                                        if let Some(check) = &mut this.menu.close_check {
+                                            check.force();
+                                        }
+                                        this.submit_workspace_dialog(window, cx);
+                                    })),
+                            )
+                        },
+                    )
                     // GitHub rows create their own checkouts without a submit button.
                     .when(
                         !listing || action == WorkspaceAction::OpenWorktree,

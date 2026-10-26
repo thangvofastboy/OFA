@@ -8,6 +8,7 @@ mod device_icons;
 mod features;
 mod focus_follows_mouse;
 mod repository_icons;
+mod right_bar_items;
 mod session_restore;
 mod sidebar_search;
 mod sound_volume;
