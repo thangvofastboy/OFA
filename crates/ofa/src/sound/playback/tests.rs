@@ -106,7 +106,7 @@ fn playback_wait_stops_on_cancel_shutdown_timeout_and_device_loss() {
                 2 => now.set(start + MAX_DURATION),
                 4 => connection_cancel.store(true, Ordering::Release),
                 _ => sender
-                    .try_send(rodio::cpal::StreamError::DeviceNotAvailable)
+                    .try_send(rodio::cpal::Error::new(rodio::cpal::ErrorKind::DeviceNotAvailable))
                     .unwrap(),
             },
         );
