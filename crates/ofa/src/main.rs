@@ -107,7 +107,6 @@ mod login_env;
 mod menu;
 mod menus;
 mod merged_cleanup;
-pub(crate) mod minimap;
 #[cfg(feature = "mockup")]
 mod mockup;
 mod motion;
@@ -133,7 +132,6 @@ mod processes;
 mod progress;
 mod project_files;
 mod pull_request;
-pub(crate) mod radial_menu;
 #[cfg(feature = "railway")]
 mod railway;
 mod release_notes;

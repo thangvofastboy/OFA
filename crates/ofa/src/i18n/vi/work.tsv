@@ -253,7 +253,6 @@ commits	commit
 Graph	Đồ thị
 {} commits · {} lanes	{} commit · {} làn
 Showing the newest {} commits.	Đang hiện {} commit mới nhất.
-Scan Errors in Pane	Quét lỗi trong pane
 Found {} error rows in this pane.	Tìm thấy {} dòng lỗi trong pane này.
 Found {} error rows; the scan stopped there.	Tìm thấy {} dòng lỗi; quét đã dừng tại đó.
 Read Pane Summary Aloud	Đọc tóm tắt pane

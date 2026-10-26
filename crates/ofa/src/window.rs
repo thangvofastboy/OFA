@@ -21,7 +21,6 @@ mod file_links;
 mod find;
 mod flash;
 mod hosts_page;
-mod minimap;
 mod orchestrator_popup;
 mod voice;
 pub(crate) use commands::run_window_command;
@@ -39,7 +38,6 @@ mod mouse;
 mod pending_input;
 mod plugin_selection;
 pub(crate) mod prefix;
-mod radial;
 mod reconnecting;
 mod regions;
 mod render;
@@ -241,7 +239,6 @@ pub(crate) struct HerdrWindow {
     pub(crate) menu: menu::MenuState,
     /// Removing worktrees whose pull request is merged, when enabled.
     pub(crate) merged_cleanup: crate::merged_cleanup::Cleanup,
-    pub(crate) minimap: crate::minimap::Scan,
     /// The notes panel beside a review or an annotated page; both share it.
     /// The revision of the app-wide network reading this window last drew.
     pub(crate) network_quality_seen: u64,
@@ -276,8 +273,6 @@ pub(crate) struct HerdrWindow {
     /// The frame on screen, kept across the gap between two projections.
     pub(crate) presentation: Presentation,
     pub(crate) pressed_terminal_link: Option<PressedLink>,
-    /// The radial wheel, while it is open.
-    pub(crate) radial: Option<radial::Radial>,
     /// The terminal grid's cached regions; see `regions`.
     pub(crate) regions: Vec<regions::RegionLayers>,
     /// Pages remote agents asked for, waiting for their port's forward.
@@ -580,7 +575,6 @@ impl HerdrWindow {
         self.flush_scrollbar(cx);
         self.flush_split(cx);
         self.poll_find(window, cx);
-        self.poll_minimap(cx);
         self.follow_terminal_note(window, cx);
         self.follow_selection(cx);
         self.poll_copy_mode(window, cx);

@@ -50,12 +50,8 @@ pub enum Command {
     ToggleStatusBar,
     /// Hides the window's chrome and every group but the one in use.
     ToggleZenMode,
-    /// Eight actions in a ring around the pointer.
-    RadialWheel,
     /// The checkout's recent commits, in lanes.
     OpenGraph,
-    /// Marks the focused pane's error rows on the minimap strip.
-    MinimapScan,
     /// Says the focused pane's name and changed files aloud.
     ReadSummary,
     DevicesOverview,
@@ -558,19 +554,9 @@ pub const COMMANDS: &[CommandInfo] = &[
         label: trk("Read Pane Summary Aloud"),
     },
     CommandInfo {
-        command: Command::MinimapScan,
-        name: "minimap_scan",
-        label: trk("Scan Errors in Pane"),
-    },
-    CommandInfo {
         command: Command::OpenGraph,
         name: "open_graph",
         label: trk("Git Graph"),
-    },
-    CommandInfo {
-        command: Command::RadialWheel,
-        name: "radial_wheel",
-        label: trk("Radial Wheel"),
     },
     CommandInfo {
         command: Command::DevicesOverview,
@@ -853,9 +839,7 @@ pub fn request(command: Command, snapshot: &ClientShellSnapshot) -> Option<(Meth
         | Command::ToggleSidebar
         | Command::ToggleStatusBar
         | Command::ToggleZenMode
-        | Command::RadialWheel
         | Command::OpenGraph
-        | Command::MinimapScan
         | Command::ReadSummary
         | Command::DevicesOverview
         | Command::IncreaseFontSize

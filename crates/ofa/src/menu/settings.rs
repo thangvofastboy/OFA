@@ -382,9 +382,7 @@ impl HerdrWindow {
                 | Command::OpenCode
                 | Command::ToggleStatusBar
                 | Command::ToggleZenMode
-                | Command::RadialWheel
                 | Command::OpenGraph
-                | Command::MinimapScan
                 | Command::ReadSummary
                 | Command::DevicesOverview
                 | Command::IncreaseFontSize
