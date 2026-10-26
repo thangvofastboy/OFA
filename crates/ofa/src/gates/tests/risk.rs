@@ -1,6 +1,4 @@
-#![allow(clippy::unwrap_used)]
-
-use super::*;
+use crate::gates::risk::{risk, set_patterns};
 
 #[test]
 fn built_in_risky_commands_are_named() {
@@ -23,9 +21,12 @@ fn configured_patterns_match_case_insensitively_and_blank_ones_are_dropped() {
     assert!(risk("terraform destroy").is_none());
 }
 
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 #[test]
-fn a_restore_point_names_the_state_of_a_dirty_checkout() -> crate::Result<()> {
-    let dir = tempfile::tempdir().unwrap();
+fn a_risky_check_takes_a_checkpoint_the_dialog_lists() {
+    use crate::checkpoint::{direct, local};
+    use crate::gates::runner::checkpoint_before;
+    let dir = crate::test_tempdir::private_tempdir().unwrap();
     let git = |args: &[&str]| {
         let output = std::process::Command::new("git")
             .arg("-C")
@@ -35,23 +36,21 @@ fn a_restore_point_names_the_state_of_a_dirty_checkout() -> crate::Result<()> {
             .output()
             .unwrap();
         assert!(output.status.success(), "git {args:?} failed");
-        String::from_utf8(output.stdout).unwrap()
     };
-    git(&["init", "-q"]);
+    git(&["init", "-q", "-b", "main"]);
     std::fs::write(dir.path().join("a.txt"), "kept\n").unwrap();
     git(&["add", "a.txt"]);
     git(&["commit", "-q", "-m", "base"]);
     std::fs::write(dir.path().join("a.txt"), "edited\n").unwrap();
 
-    let name = snapshot(dir.path(), &|| false)?;
+    let id = checkpoint_before(dir.path()).unwrap().unwrap();
 
-    assert!(name.starts_with("refs/ofa/restore/"));
-    let saved = git(&["show", &format!("{name}:a.txt")]);
-    assert_eq!(saved, "edited\n");
+    let checkout = local::checkout(dir.path()).unwrap();
+    let listed = direct::list(&checkout, direct::here).unwrap();
+    assert!(listed.iter().any(|checkpoint| checkpoint.id == id));
     // The working tree itself is untouched.
     assert_eq!(
         std::fs::read_to_string(dir.path().join("a.txt")).unwrap(),
         "edited\n"
     );
-    Ok(())
 }

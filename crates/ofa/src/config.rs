@@ -955,7 +955,7 @@ impl Config {
         crate::orchestrator::linear::filter::set(&settings.linear);
         config.linear = settings.linear;
         config.power = settings.power;
-        crate::undo::set_patterns(&settings.undo.patterns);
+        crate::gates::risk::set_patterns(&settings.undo.patterns);
         config.undo = settings.undo;
         crate::power::set(config.power.profile);
         crate::devcontainer::set(settings.sandbox.sandbox());

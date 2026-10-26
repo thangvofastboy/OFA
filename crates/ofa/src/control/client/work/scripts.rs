@@ -1,6 +1,7 @@
 //! `scripts list`: the worktree scripts of the current directory's checkout,
 //! read in this process with the app's own parser. Reading never runs them.
-use super::{super::Output, here, rejected};
+use super::{super::Output, rejected};
+use crate::checkpoint::local;
 use crate::worktree_scripts::{CONFIG_PATH, Config, ScriptKind, read_config};
 use herdr_client::ConnectTarget;
 use serde_json::{Map, Value};
@@ -49,7 +50,7 @@ pub(super) fn listing(root: &Path, config: Option<&Config>) -> (String, Value) {
 
 pub(super) fn list() -> crate::Result<Output> {
     let dir = std::env::current_dir().map_err(|error| rejected(crate::Error::LocalGit(error)))?;
-    let root = here::root(&dir).map_err(rejected)?;
+    let root = local::root(&dir).map_err(rejected)?;
     let checkout = root
         .to_str()
         .ok_or_else(|| rejected(crate::Error::NotInCheckout))?;

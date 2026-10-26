@@ -19,6 +19,7 @@ mod decide;
 mod kind;
 mod outcome;
 mod report;
+pub(crate) mod risk;
 mod runner;
 mod sanitize;
 mod setup;

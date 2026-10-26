@@ -6,12 +6,13 @@
 use super::{
     EnvError, Finding, GateKind, Outcome,
     report::{self, e2e_verdict, review_verdict},
+    risk::risk,
     sanitize::clean,
 };
 use crate::{
+    checkpoint,
     company::{E2eSetup, Gates, ReviewMode},
     policy::Grant,
-    undo,
 };
 use std::{
     ffi::OsString,
@@ -302,17 +303,17 @@ fn attempt(grant: &Grant, job: &Job, cancelled: &AtomicBool) -> Result<Outcome, 
                 .filter(|command| !command.trim().is_empty())
                 .ok_or(EnvError::NoChecksCommand)?;
             let (line, _container) = checks_in(command, worktree)?;
-            // A risky command gets a restore point first, and does not run
+            // A risky command gets a checkpoint first, and does not run
             // without one.
-            let Some(reason) = undo::risk(command) else {
+            let Some(reason) = risk(command) else {
                 return run_checks(&line, command, worktree, cancelled);
             };
-            tracing::info!(%reason, "Saving a restore point before the check command");
-            let name = undo::snapshot(worktree, &|| cancelled.load(Ordering::Acquire))
+            tracing::info!(%reason, "Taking a checkpoint before the check command");
+            let id = checkpoint_before(worktree)
                 .map_err(|error| EnvError::RestorePoint(Box::new(error)))?;
             Ok(keep_restore_point(
                 run_checks(&line, command, worktree, cancelled)?,
-                &name,
+                id.as_deref(),
             ))
         }
         GateKind::E2e => {
@@ -352,16 +353,32 @@ fn attempt(grant: &Grant, job: &Job, cancelled: &AtomicBool) -> Result<Outcome, 
     }
 }
 
-/// Adds the restore point to a failed check, so the fix task and the user can
-/// go back to the state the check started from.
-fn keep_restore_point(outcome: Outcome, name: &str) -> Outcome {
+/// Takes a checkpoint of `worktree`, as the checkpoints dialog and
+/// `ofa checkpoint create` do. `None` when the latest checkpoint already holds
+/// this state.
+pub(super) fn checkpoint_before(worktree: &Path) -> crate::Result<Option<String>> {
+    let checkout = checkpoint::local::checkout(worktree)?;
+    checkpoint::direct::create(
+        &checkout,
+        "Before a risky check",
+        checkpoint::direct::here,
+    )
+}
+
+/// Adds the checkpoint to a failed check, so the fix task and the user can go
+/// back to the state the check started from.
+fn keep_restore_point(outcome: Outcome, id: Option<&str>) -> Outcome {
     match outcome {
         Outcome::Fail(mut findings) => {
+            let saved = id.map_or_else(
+                || "the latest checkpoint".to_owned(),
+                |id| format!("checkpoint {id}"),
+            );
             findings.push(Finding {
-                title: "Restore point kept".to_owned(),
+                title: "Checkpoint kept".to_owned(),
                 detail: format!(
-                    "The checkout's changes from before the check are saved as {name}. \
-                     To go back: git restore --source={name} --worktree -- ."
+                    "The checkout's state from before the check is saved as {saved}. \
+                     To go back: ofa checkpoint restore, or the Checkpoints dialog."
                 ),
                 ..Finding::default()
             });

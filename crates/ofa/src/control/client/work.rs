@@ -1,6 +1,5 @@
 //! `notes`, `checkpoint`, `scripts`, `teleport`, and `fan-out`.
 mod checkpoint;
-mod here;
 mod scripts;
 #[cfg(test)]
 mod tests;

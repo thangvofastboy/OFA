@@ -10,6 +10,7 @@
 //! an explicit, confirmed action that first checkpoints the current state.
 
 pub(crate) mod direct;
+pub(crate) mod local;
 mod script;
 #[cfg(test)]
 mod tests;

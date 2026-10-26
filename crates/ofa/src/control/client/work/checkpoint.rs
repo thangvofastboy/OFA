@@ -80,7 +80,7 @@ fn here() -> crate::Result<Checkout> {
         });
     }
     let dir = std::env::current_dir().map_err(|error| rejected(crate::Error::LocalGit(error)))?;
-    super::here::checkout(&dir).map_err(rejected)
+    checkpoint::local::checkout(&dir).map_err(rejected)
 }
 
 pub(in crate::control::client) fn checkpoint(

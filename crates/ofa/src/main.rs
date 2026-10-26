@@ -166,7 +166,6 @@ mod terminal_painter;
 mod theme_picker;
 mod titlebar;
 mod toggles;
-mod undo;
 mod update_panel;
 mod updater;
 mod usage;
