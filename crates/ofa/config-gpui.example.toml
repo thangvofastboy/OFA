@@ -55,7 +55,7 @@ show_sidebar_search = true
 # theme; false uses the text colors. Also under Settings > Theme.
 colorful_icons = true
 # Tools the startup dialog stops offering to install, by id: herdr, git, ssh,
-# gh, glab, nvim, claude, plugin-e2e-dashboard, plugin-tutien,
+# gh, glab, nvim, claude, plugin-e2e-dashboard,
 # plugin-terminal-polish, plugin-profile-swap. The dialog's Ignore button adds to it.
 # ignored_tools = ["glab", "nvim"]
 # Show the repository owner's avatar, or the GitHub mark, before each space's

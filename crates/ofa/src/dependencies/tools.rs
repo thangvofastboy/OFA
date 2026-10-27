@@ -208,14 +208,6 @@ pub(crate) const RECOMMENDED: &[Recommended] = &[
         url: "https://github.com/thangvofastboy/e2e-dashboard",
     },
     Recommended {
-        id: "plugin-tutien",
-        name: "tutien (plugin)",
-        why: "The Tu tiên progress panel for Claude Code.",
-        plugin: "tutien@tutien",
-        repo: "thangvofastboy/tutien",
-        url: "https://github.com/thangvofastboy/tutien",
-    },
-    Recommended {
         id: "plugin-terminal-polish",
         name: "terminal-polish (plugin)",
         why: "Reviewer and tester agents and desktop notifications.",

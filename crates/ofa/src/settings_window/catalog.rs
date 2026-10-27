@@ -402,8 +402,6 @@ pub(super) const CATALOG: &[Entry] = &[
     right_bar(RightBarItem::Companies),
     right_bar(RightBarItem::Profiles),
     right_bar(RightBarItem::E2e),
-    right_bar(RightBarItem::Mods),
-    right_bar(RightBarItem::Tutien),
     right_bar(RightBarItem::Zen),
     right_bar(RightBarItem::Settings),
     entry(

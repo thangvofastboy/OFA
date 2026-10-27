@@ -3,7 +3,6 @@
 //! feature the user reaches often; its tooltip names it, and its own
 //! `[right_bar]` key hides it.
 use super::HerdrWindow;
-use super::claude_tab::ClaudeCommand;
 use crate::{config::RightBarItem as Item, controls::Command, i18n::tr, orchestrator::Provider};
 use gpui::{prelude::*, *};
 
@@ -40,8 +39,6 @@ impl HerdrWindow {
             Item::Companies => self.open_companies_tab(window, cx),
             Item::Profiles => self.open_claude_profiles(window, cx),
             Item::E2e => cx.open_url("http://127.0.0.1:4477"),
-            Item::Mods => self.open_claude_command(ClaudeCommand::Mods, cx),
-            Item::Tutien => self.open_claude_command(ClaudeCommand::Tutien, cx),
             // The strip hides in zen mode, so this only ever enters it.
             Item::Zen => self.command(Command::ToggleZenMode, window, cx),
             Item::Settings => self.command(Command::Settings, window, cx),

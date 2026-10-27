@@ -6,7 +6,6 @@
 mod annotate;
 mod announcement;
 mod backdrop;
-mod claude_tab;
 mod clipboard;
 mod commands;
 mod config_diagnostic;
@@ -134,8 +133,6 @@ pub(crate) struct HerdrWindow {
     pub(crate) checkpoints: crate::checkpoint::Checkpoints,
     /// The Claude Code session the status bar shows; see `claude_status`.
     pub(crate) claude: crate::claude_status::Status,
-    /// A `/mods` or `/tutien` tab being opened.
-    pub(crate) claude_tab: Option<claude_tab::ClaudeTab>,
     pub(crate) collapsed_repos: std::collections::HashSet<String>,
     pub(crate) config: config::Config,
     pub(crate) config_load: Option<Task<()>>,
@@ -569,7 +566,6 @@ impl HerdrWindow {
         self.poll_device_setup(window, cx);
         self.poll_tool_install(window, cx);
         self.poll_worktree_script(window, cx);
-        self.poll_claude_tab(cx);
         self.poll_worktree_source(cx);
         self.poll_hover_menu(std::time::Instant::now(), window, cx);
         if self.tick_flash(std::time::Instant::now()) {

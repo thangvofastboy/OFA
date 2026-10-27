@@ -184,7 +184,6 @@ impl HerdrWindow {
             cell_width: 9.,
             checkpoints: Default::default(),
             claude: Default::default(),
-            claude_tab: None,
             collapsed_repos: Default::default(),
             config,
             config_load: None,
