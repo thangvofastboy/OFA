@@ -160,21 +160,6 @@ pub(crate) const TOOLS: &[Tool] = &[
         url: Some("https://gitlab.com/gitlab-org/cli#installation"),
     },
     Tool {
-        id: "nvim",
-        name: "Neovim",
-        why: "The editor that opens when you click a file path in a terminal.",
-        need: Need::Optional,
-        binary: "nvim",
-        packages: Packages {
-            brew: Some("neovim"),
-            apt: Some("neovim"),
-            dnf: Some("neovim"),
-            pacman: Some("neovim"),
-        },
-        script: None,
-        url: Some("https://neovim.io"),
-    },
-    Tool {
         id: "claude",
         name: "Claude Code",
         why: "The Claude line on the status bar, and plugin updates.",
