@@ -16,13 +16,6 @@ pub(crate) enum Origin {
     Tailscale,
     /// A WSL distribution on this Windows machine.
     Wsl,
-    /// A machine a cloud provider created. `ssh` is a host the provider's CLI
-    /// wrote into `~/.ssh/config` rather than one saved as a cloud device.
-    #[cfg(feature = "cloud")]
-    Cloud {
-        provider: crate::cloud::CloudProvider,
-        ssh: bool,
-    },
 }
 
 impl Origin {
@@ -32,24 +25,11 @@ impl Origin {
                 Self::Local
             }
             ConnectTarget::Wsl { .. } => Self::Wsl,
-            #[cfg(feature = "cloud")]
-            ConnectTarget::Cloud { provider, .. } => Self::Cloud {
-                provider: *provider,
-                ssh: false,
-            },
             ConnectTarget::Ssh { target, .. } => Self::of_ssh(&host_name(target)),
         }
     }
 
     fn of_ssh(host: &str) -> Self {
-        // `coder config-ssh` names each workspace `<agent>.<workspace>.<owner>.coder`.
-        #[cfg(feature = "coder")]
-        if host.ends_with(".coder") {
-            return Self::Cloud {
-                provider: crate::cloud::CloudProvider::Coder,
-                ssh: true,
-            };
-        }
         if host.ends_with(".ts.net") || host.parse().is_ok_and(tailnet) {
             return Self::Tailscale;
         }
@@ -63,8 +43,6 @@ impl Origin {
             // Add Device marks SSH hosts and WSL distributions this way too.
             Self::Ssh | Self::Wsl => "icons/terminal.svg",
             Self::Tailscale => "icons/network/tailscale.svg",
-            #[cfg(feature = "cloud")]
-            Self::Cloud { provider, .. } => crate::cloud::icon(provider),
         }
     }
 
@@ -75,13 +53,6 @@ impl Origin {
             Self::Ssh => tr("SSH host").into(),
             Self::Tailscale => tr("Tailscale host over SSH").into(),
             Self::Wsl => tr("WSL distribution").into(),
-            #[cfg(feature = "cloud")]
-            Self::Cloud { provider, ssh } => format!(
-                "{} {}{}",
-                crate::cloud::name(provider),
-                crate::cloud::noun(provider),
-                if ssh { tr(" over SSH") } else { "" }
-            ),
         }
     }
 }

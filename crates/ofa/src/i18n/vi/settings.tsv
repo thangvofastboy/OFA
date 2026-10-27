@@ -118,7 +118,7 @@ The search field above the workspaces.	Ô tìm kiếm phía trên danh sách kh�
 Show repository icons	Hiện biểu tượng kho mã
 The repository owner's avatar at the start of each workspace row.	Ảnh đại diện của chủ kho mã ở đầu mỗi dòng không gian.
 Show device icons	Hiện biểu tượng thiết bị
-A mark before each device's name: this machine, a cloud provider or SSH.	Dấu hiệu trước tên mỗi thiết bị: máy này, nhà cung cấp cloud hoặc SSH.
+A mark before each device's name: this machine or SSH.	Dấu hiệu trước tên mỗi thiết bị: máy này hoặc SSH.
 Indent	Thụt lề
 Pixels each nesting level steps in.	Số pixel cho mỗi cấp lồng nhau.
 Row padding	Đệm dòng
@@ -188,43 +188,13 @@ Integrations	Tích hợp
 Agents Herdr can launch and track.	Các agent Herdr có thể khởi chạy và theo dõi.
 Sidebar values	Giá trị thanh bên
 Show a value a plugin reports as its own sidebar row.	Hiện giá trị mà plugin báo cáo thành một dòng riêng ở thanh bên.
-Cloud accounts	Tài khoản cloud
-Accounts for each cloud provider, and the machines saved as devices.	Tài khoản cho từng nhà cung cấp cloud, và các máy đã lưu làm thiết bị.
 GUI overrides	Tùy chỉnh của ứng dụng
 The file holding this machine's GUI settings.	Tệp chứa cài đặt giao diện của máy này.
 Herdr configuration	Cấu hình Herdr
 Herdr's shared configuration file.	Tệp cấu hình dùng chung của Herdr.
 Reload configuration	Tải lại cấu hình
 Re-reads both files. Does not restart the daemon.	Đọc lại cả hai tệp. Không khởi động lại daemon.
-Create Boat sandboxes and use them as devices. Herdr authorizes a GUI-owned SSH key and pins each machine's host key from Boat's authenticated API.	Tạo sandbox Boat và dùng chúng làm thiết bị. Herdr cấp quyền cho một khóa SSH do ứng dụng sở hữu và ghim khóa máy chủ của từng máy qua API đã xác thực của Boat.
 API key	Khóa API
-Forget key	Quên khóa
-Use never to disable auto-stop: billing continues until you stop the sandbox in Boat. A number sets a fixed deadline, even during SSH work (trials require 1–7200 seconds). Applies on create and resume. For a running device, save then use Finish setup to extend from now or disable auto-stop.	Dùng never để tắt tự dừng: phí vẫn tính cho tới khi bạn dừng sandbox trong Boat. Một con số sẽ đặt hạn cố định, kể cả khi đang làm việc qua SSH (bản dùng thử yêu cầu 1–7200 giây). Áp dụng khi tạo và tiếp tục. Với thiết bị đang chạy, hãy lưu rồi dùng Hoàn tất thiết lập để gia hạn từ bây giờ hoặc tắt tự dừng.
-New sandbox	Sandbox mới
-Creates a sandbox with a generated name. Its device is saved before setup so an interruption can be retried without creating another sandbox.	Tạo một sandbox với tên tự sinh. Thiết bị được lưu trước khi thiết lập để có thể thử lại khi bị gián đoạn mà không tạo thêm sandbox.
-Install Herdr in it when missing	Cài Herdr vào đó nếu chưa có
-Check the Boat dashboard first: the original sandbox may exist and still be billed. Forgetting only removes this local request. Creating again can create a second sandbox.	Hãy kiểm tra bảng điều khiển Boat trước: sandbox gốc có thể vẫn tồn tại và vẫn bị tính phí. Quên chỉ gỡ yêu cầu cục bộ này. Tạo lại có thể tạo ra sandbox thứ hai.
-Boat devices	Thiết bị Boat
-Finish setup reuses the sandbox and applies Auto-stop after from now, extending a timed deadline or disabling it. The installation switch above also applies here.	Hoàn tất thiết lập dùng lại sandbox và áp dụng Tự dừng sau tính từ bây giờ, gia hạn hoặc tắt thời hạn. Công tắc cài đặt ở trên cũng áp dụng ở đây.
-None yet.	Chưa có.
-Create Coder workspaces from the device picker and use them as devices. Register an OAuth2 app in Coder with the redirect URI below; the deployment must enable the oauth2 experiment.	Tạo không gian Coder từ bộ chọn thiết bị và dùng chúng làm thiết bị. Đăng ký một ứng dụng OAuth2 trong Coder với redirect URI bên dưới; hệ thống Coder phải bật thử nghiệm oauth2.
-Sign in	Đăng nhập
-OAuth client secret	OAuth client secret
-Forget secret	Quên secret
-Coder devices	Thiết bị Coder
-None yet. Add one from Coder in Add Device….	Chưa có. Thêm từ Coder trong Thêm thiết bị….
-Remove takes a device off this list and leaves its workspace running in Coder. Destroy deletes the workspace at Coder.	Gỡ sẽ bỏ thiết bị khỏi danh sách này và để không gian của nó tiếp tục chạy trong Coder. Hủy sẽ xóa không gian đó trên Coder.
-Create Daytona sandboxes and use them as devices. Herdr reaches each one through Daytona's SSH gateway with a short-lived token; the API key never leaves this computer.	Tạo sandbox Daytona và dùng chúng làm thiết bị. Herdr kết nối tới từng sandbox qua cổng SSH của Daytona bằng token ngắn hạn; khóa API không bao giờ rời khỏi máy này.
-Creates a sandbox with a generated name and adds it as a device once it is ready.	Tạo một sandbox với tên tự sinh và thêm làm thiết bị khi nó sẵn sàng.
-Create sandbox	Tạo sandbox
-Daytona devices	Thiết bị Daytona
-Temporary VM from railway.new, created with the SSH key below.	VM tạm thời từ railway.new, được tạo với khóa SSH bên dưới.
-SSH key	Khóa SSH
-Key name	Tên khóa
-Private key path	Đường dẫn khóa riêng
-The file is never changed or deleted. A passphrase-protected key needs its .pub file beside it and a loaded SSH agent.	Tệp không bao giờ bị sửa hay xóa. Khóa có passphrase cần tệp .pub đi kèm và một SSH agent đã nạp khóa.
-Install Herdr on the VM when missing	Cài Herdr lên VM nếu chưa có
-Railway devices	Thiết bị Railway
 Background opacity	Độ mờ nền
 Solid	Đặc
 Translucent	Trong mờ
@@ -290,7 +260,6 @@ theme	chủ đề
 layout	bố cục
 sidebar	thanh bên
 Loading preferences...	Đang tải tùy chọn...
-Account fields save with Save; sign-in and removal apply at once.	Các trường tài khoản được lưu khi nhấn Lưu; đăng nhập và gỡ bỏ áp dụng ngay.
 All changes saved.	Đã lưu mọi thay đổi.
 Unsaved: {} — saved when this window closes	Chưa lưu: {} — sẽ lưu khi đóng cửa sổ này
 Save now	Lưu ngay
@@ -376,7 +345,6 @@ Tabs & panes	Tab và ô
 Code	Code
 Notifications	Thông báo
 Plugins	Plugin
-Cloud devices	Thiết bị cloud
 Configuration	Cấu hình
 Hover a theme to try it in the app; click to keep it.	Rê chuột lên một chủ đề để thử trong ứng dụng; nhấn để giữ.
 Changes apply to every open window immediately.	Thay đổi áp dụng ngay cho mọi cửa sổ đang mở.
@@ -384,7 +352,6 @@ Each face can have its own family and size.	Mỗi kiểu chữ có thể có h�
 Which items the bottom bar shows, and how compactly.	Thanh dưới cùng hiện những mục nào, và gọn đến mức nào.
 Review code and diffs beside your terminals through a Visual Studio Code server.	Xem code và diff cạnh terminal thông qua máy chủ Visual Studio Code.
 Show what your plugins report in the sidebar.	Hiện những gì plugin báo cáo ở thanh bên.
-Create machines from your cloud accounts and use them as devices.	Tạo máy từ tài khoản cloud và dùng chúng làm thiết bị.
 Files behind these settings. Saved edits reload automatically.	Các tệp đứng sau những cài đặt này. Chỉnh sửa đã lưu sẽ tự tải lại.
 Connected, no colour set.	Đã kết nối, chưa đặt màu.
 Not connected.	Chưa kết nối.
@@ -405,83 +372,6 @@ Local	Cục bộ
 Search settings	Tìm cài đặt
 Finishing preferences before closing...	Đang hoàn tất tùy chọn trước khi đóng...
 Results	Kết quả
-{} Accounts can still be edited here for other systems.	{} Vẫn có thể chỉnh sửa tài khoản tại đây cho các hệ thống khác.
-API URL	URL API
-Optional; the active personal or organization wallet if empty	Không bắt buộc; để trống sẽ dùng ví cá nhân hoặc tổ chức đang hoạt động
-Machine type	Loại máy
-Optional: small, default, large, or xlarge	Không bắt buộc: small, default, large hoặc xlarge
-Environment	Môi trường
-Optional; the account's default environment if empty	Không bắt buộc; để trống sẽ dùng môi trường mặc định của tài khoản
-Auto-stop after	Tự dừng sau
-never, or 1–2592000 seconds	never, hoặc 1–2592000 giây
-Connected. The key sees 1 sandbox.	Đã kết nối. Khóa thấy 1 sandbox.
-Connected. The key sees {} sandboxes.	Đã kết nối. Khóa thấy {} sandbox.
-Connected. The key sees {} or more sandboxes.	Đã kết nối. Khóa thấy từ {} sandbox trở lên.
-Setting up {}. The device picker shows its progress.	Đang thiết lập {}. Bộ chọn thiết bị hiển thị tiến trình.
-Open a main Herdr window to set up a sandbox.	Hãy mở một cửa sổ Herdr chính để thiết lập sandbox.
-Not configured. Check the API URL, add an API key, then save.	Chưa cấu hình. Kiểm tra URL API, thêm khóa API rồi lưu.
-The API key could not be read: {}	Không thể đọc khóa API: {}
-No API key saved.	Chưa lưu khóa API.
-The API key could not be used: {}	Không thể dùng khóa API: {}
-Set by OFA_BOAT_API_KEY, which takes precedence.	Được đặt bởi OFA_BOAT_API_KEY, giá trị này được ưu tiên.
-Saved. Type a new key to replace it.	Đã lưu. Nhập khóa mới để thay thế.
-Not saved yet. Create one in the Boat dashboard under API Keys.	Chưa lưu. Hãy tạo khóa trong bảng điều khiển Boat, mục API Keys.
-Credential storage is unavailable. Saved devices can still be removed.	Kho thông tin xác thực không khả dụng. Vẫn có thể xóa các thiết bị đã lưu.
-Recover creation	Khôi phục việc tạo
-Pending creation: {}. Recover creation reuses the original request and options, even after restarting. Recovery expires after 23 hours; it never silently creates a replacement.	Đang chờ tạo: {}. Khôi phục việc tạo dùng lại yêu cầu và tùy chọn ban đầu, kể cả sau khi khởi động lại. Việc khôi phục hết hạn sau 23 giờ; nó không bao giờ âm thầm tạo bản thay thế.
-I checked Boat; forget request	Tôi đã kiểm tra Boat; bỏ yêu cầu
-Forget pending request…	Bỏ yêu cầu đang chờ…
-Finish setup	Hoàn tất thiết lập
-Deployment URL	URL triển khai
-OAuth client ID	ID client OAuth
-The OAuth2 app's client ID	ID client của ứng dụng OAuth2
-Redirect URI	URI chuyển hướng
-Optional; your default organization if empty	Không bắt buộc; để trống sẽ dùng tổ chức mặc định của bạn
-Workspace name prefix	Tiền tố tên workspace
-Optional; herdr if empty	Không bắt buộc; để trống sẽ là herdr
-coder CLI	CLI coder
-Optional; found on PATH if empty	Không bắt buộc; để trống sẽ tìm trong PATH
-Set by OFA_CODER_OAUTH_CLIENT_SECRET, which takes precedence.	Được đặt bởi OFA_CODER_OAUTH_CLIENT_SECRET, giá trị này được ưu tiên.
-Set by [coder] oauth_client_secret in the config file, which takes precedence.	Được đặt bởi [coder] oauth_client_secret trong tệp cấu hình, giá trị này được ưu tiên.
-Not configured. Enter the deployment and its OAuth app, then save.	Chưa cấu hình. Nhập bản triển khai và ứng dụng OAuth của nó rồi lưu.
-Waiting for the browser…	Đang chờ trình duyệt…
-Not signed in	Chưa đăng nhập
-Signed in as {}	Đã đăng nhập với tên {}
-Signed in; the account could not be read: {}	Đã đăng nhập; không thể đọc tài khoản: {}
-Saved. Type a new secret to replace it.	Đã lưu. Nhập secret mới để thay thế.
-Not saved yet. Coder requires it to sign in.	Chưa lưu. Coder cần nó để đăng nhập.
-Contacting Coder…	Đang liên hệ Coder…
-Waiting for the workspace's current build to finish…	Đang chờ bản build hiện tại của workspace hoàn tất…
-Queued at Coder…	Đang xếp hàng tại Coder…
-Deleting the workspace…	Đang xóa workspace…
-Could not destroy {}: {}	Không thể hủy {}: {}
-Destroy workspace	Hủy workspace
-Destroy…	Hủy…
-Destroy deletes the workspace {} and its disk at Coder, and removes it here. This cannot be undone.	Hủy sẽ xóa workspace {} cùng ổ đĩa của nó tại Coder và gỡ nó khỏi đây. Không thể hoàn tác.
-Destroyed {}.	Đã hủy {}.
-Organization ID	ID tổ chức
-Optional; the key's default organization if empty	Không bắt buộc; để trống sẽ dùng tổ chức mặc định của khóa
-Optional; Daytona's default region if empty	Không bắt buộc; để trống sẽ dùng vùng mặc định của Daytona
-Snapshot	Snapshot
-Optional; Daytona's default snapshot if empty	Không bắt buộc; để trống sẽ dùng snapshot mặc định của Daytona
-Creating {}. The device picker shows its progress.	Đang tạo {}. Bộ chọn thiết bị hiển thị tiến trình.
-Open a main Herdr window to create a sandbox.	Hãy mở một cửa sổ Herdr chính để tạo sandbox.
-Set by OFA_DAYTONA_API_KEY, which takes precedence.	Được đặt bởi OFA_DAYTONA_API_KEY, giá trị này được ưu tiên.
-Not saved yet. Create one in the Daytona dashboard under API Keys.	Chưa lưu. Hãy tạo khóa trong bảng điều khiển Daytona, mục API Keys.
-Creates {0}/{1} and {1}.pub.	Tạo {0}/{1} và {1}.pub.
-No ~/.ssh folder, so this creates {0}/{1} and {1}.pub.	Không có thư mục ~/.ssh, nên sẽ tạo {0}/{1} và {1}.pub.
-Created {}.	Đã tạo {}.
-Wait for the current Railway action to finish.	Hãy chờ thao tác Railway hiện tại hoàn tất.
-Choose SSH private key	Chọn khóa riêng SSH
-Generate a key, or enter the path of an existing one.	Tạo khóa, hoặc nhập đường dẫn của một khóa có sẵn.
-Connecting {}. The device picker shows its progress.	Đang kết nối {}. Bộ chọn thiết bị hiển thị tiến trình.
-Open a main Herdr window to set up a VM.	Hãy mở một cửa sổ Herdr chính để thiết lập VM.
-Generate a new key	Tạo khóa mới
-Use an existing key	Dùng khóa có sẵn
-Checking where the key goes…	Đang kiểm tra nơi đặt khóa…
-Generate key	Tạo khóa
-Connect and set up	Kết nối và thiết lập
- · key file missing	 · thiếu tệp khóa
 Color Scheme	Bảng màu
 {} of {} themes	{} trên {} chủ đề
 Follow Herdr	Theo Herdr

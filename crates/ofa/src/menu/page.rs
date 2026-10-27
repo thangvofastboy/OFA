@@ -5,13 +5,6 @@
 pub(crate) enum Page {
     // keep-sorted start
     About,
-    /// A cloud provider in the Add Device rail whose machines are set up in
-    /// Settings rather than in the dialog.
-    #[cfg(feature = "cloud")]
-    AddCloud(crate::cloud::CloudProvider),
-    /// Sign in to Coder and add one of its workspaces as a device.
-    #[cfg(feature = "coder")]
-    AddCoder,
     AddDevice,
     /// Picking a WSL distribution to save as a device.
     AddWsl,

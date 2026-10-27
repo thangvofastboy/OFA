@@ -83,7 +83,7 @@ fn ssh_target<'a>(view: &'a HerdrWindow, place: &Place) -> Option<&'a str> {
 fn local(view: &HerdrWindow, place: &Place) -> bool {
     view.endpoints
         .get(place.index)
-        .and_then(|endpoint| Host::of(&endpoint.connection.target))
+        .map(|endpoint| Host::of(&endpoint.connection.target))
         .is_some_and(|host| matches!(host, Host::Local | Host::Wsl(_)))
 }
 

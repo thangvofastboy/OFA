@@ -59,8 +59,6 @@ fn every_catalog_id_is_unique_and_belongs_to_its_section() {
             Section::Discord => "discord-",
             Section::Remote => "remote-",
             Section::UsageAccounts => "usage-accounts",
-            #[cfg(feature = "cloud")]
-            Section::CloudDevices => "cloud-",
             Section::Configuration => "config-",
         };
         assert!(entry.id.starts_with(prefix), "{}", entry.id);

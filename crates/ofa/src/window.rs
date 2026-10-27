@@ -140,9 +140,6 @@ pub(crate) struct HerdrWindow {
     pub(crate) claude: crate::claude_status::Status,
     /// A `/mods` or `/tutien` tab being opened.
     pub(crate) claude_tab: Option<claude_tab::ClaudeTab>,
-    /// Cloud machines being added; see `cloud::Jobs`.
-    #[cfg(feature = "cloud")]
-    pub(crate) cloud_jobs: crate::cloud::Jobs,
     /// Checkouts indexed for Go to Symbol and Go to File.
     pub(crate) code_indexes: crate::code_search::Indexes,
     /// Code tabs' views, by tab.

@@ -252,9 +252,7 @@ impl SettingsWindow {
             )
             .child(
                 ui::row(theme, "sidebar-device-icons", tr("Show device icons"))
-                    .description(tr(
-                        "A mark before each device's name: this machine, a cloud provider or SSH.",
-                    ))
+                    .description(tr("A mark before each device's name: this machine or SSH."))
                     .control(self.preference_toggle(
                         "sidebar-device-icons-toggle",
                         self.config.show_device_icons,

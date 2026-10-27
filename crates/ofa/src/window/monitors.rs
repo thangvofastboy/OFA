@@ -16,7 +16,7 @@ impl HerdrWindow {
             .show
             .then(|| self.endpoints.get(self.selected_endpoint))
             .flatten()
-            .and_then(|endpoint| crate::usage::Host::of(&endpoint.connection.target));
+            .map(|endpoint| crate::usage::Host::of(&endpoint.connection.target));
         let granted = crate::usage::KeychainGrants::granted(cx);
         let changed = self.usage.poll(
             host,
@@ -80,7 +80,7 @@ impl HerdrWindow {
                 endpoint.enabled
                     && (live.status.is_connected() || !endpoint.connection.target.is_remote())
             })
-            .filter_map(|(_, endpoint)| crate::usage::Host::of(&endpoint.connection.target))
+            .map(|(_, endpoint)| crate::usage::Host::of(&endpoint.connection.target))
             .collect()
     }
 
@@ -159,6 +159,6 @@ impl HerdrWindow {
     pub(crate) fn selected_host(&self) -> Option<crate::usage::Host> {
         self.endpoints
             .get(self.selected_endpoint)
-            .and_then(|endpoint| crate::usage::Host::of(&endpoint.connection.target))
+            .map(|endpoint| crate::usage::Host::of(&endpoint.connection.target))
     }
 }

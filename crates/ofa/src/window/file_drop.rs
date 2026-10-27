@@ -53,22 +53,6 @@ impl HerdrWindow {
         if paths.is_empty() {
             return false;
         }
-        // Local paths mean nothing on a cloud machine, and file copies
-        // there would need the provider's own transfer; refuse rather than paste dead paths.
-        #[cfg(feature = "cloud")]
-        if matches!(
-            self.endpoints[self.selected_endpoint].connection.target,
-            herdr_client::ConnectTarget::Cloud { .. }
-        ) {
-            self.local_error = Some(
-                crate::i18n::tr(
-                    "Files not pasted: file drops are not supported on cloud devices yet.",
-                )
-                .into(),
-            );
-            cx.notify();
-            return false;
-        }
         // Where the pane runs decides local paths versus bridging, never its
         // readiness: a local path names nothing on another host. Readiness can
         // lapse while Cmd-V reads the clipboard (a resize, say), so a remote

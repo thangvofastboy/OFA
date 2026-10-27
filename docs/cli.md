@@ -142,8 +142,6 @@ Every command accepts:
 | `ports forward\|unforward PORT` | Forward a port of the SSH host to this machine |
 | `ports open PORT` | `localhost:PORT` in a tab, forwarded first when remote |
 | `usage`, `system` | Plan usage and load of the selected host |
-| `cloud [list]` | Saved cloud machines (no app needed) |
-| `cloud add` | Open the settings that add one |
 | `processes [--pane ID]` | The processes under a pane, with CPU and memory (no app needed) |
 | `search symbol\|file QUERY` | Go to Symbol or Go to File over the current checkout (no app needed) |
 
@@ -182,22 +180,6 @@ Every command accepts:
 | `logs [--lines N] [--path]` | The app's log (no app needed) |
 | `diagnostics bundle PATH` | A redacted report for a bug (no app needed) |
 
-Boat's sandbox lifetime uses the existing config commands:
-
-```sh
-ofa config set boat.auto_stop never
-ofa config set boat.auto_stop '"7200"'  # seconds, stored as a string
-ofa config get boat.auto_stop --json
-ofa cloud add                         # open Cloud devices, then choose Boat
-```
-
-`never` is the default: billing continues until the sandbox is stopped in Boat.
-Numeric deadlines are fixed, even during active SSH work; trials require at
-most 7200 seconds. The setting applies on create and resume. In Boat settings,
-**Finish setup** extends a running sandbox from now or disables its deadline.
-**Recover creation** retries a persisted creation request with its original
-options and key; forgetting an unresolved request requires confirmation there.
-
 Focus-on-hover between split terminal panes is on by default. Disable it with
 `ofa config set focus_follows_mouse false`.
 The change applies live; `config get focus_follows_mouse` reads it back.
@@ -221,7 +203,7 @@ ofa wait window            # also waits for the app to start
 
 Commands never bypass a confirmation. Restoring a checkpoint, teleporting a
 worktree, fanning out a prompt, running a worktree script the app has not
-seen, running a routine, and adding a cloud machine open the app's own
+seen, and running a routine open the app's own
 dialog (archiving a
 worktree has no command at all), already pointed
 at your checkout, and the user confirms there. The supervised autopilot's
@@ -236,8 +218,8 @@ helper that shows the setup the app runs (see the Native Shell README's
 it names is single use.
 
 Scrollback search is not repeated here: `herdr pane read` covers it. Moving a
-window, capturing a whole window, and destroying a cloud machine have no
-command because the app cannot do them.
+window and capturing a whole window have no command because the app cannot
+do them.
 
 ## The protocol
 

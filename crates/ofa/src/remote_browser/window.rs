@@ -118,8 +118,10 @@ impl HerdrWindow {
             );
             return;
         };
-        let local = Host::of(&self.endpoints[index].connection.target)
-            .is_some_and(|host| matches!(host, Host::Local | Host::Wsl(_)));
+        let local = matches!(
+            Host::of(&self.endpoints[index].connection.target),
+            Host::Local | Host::Wsl(_)
+        );
         let Some(port) = url.loopback_port().filter(|_| !local) else {
             self.open_remote_page(index, &workspace, pane.as_deref(), url, focus, window, cx);
             return;

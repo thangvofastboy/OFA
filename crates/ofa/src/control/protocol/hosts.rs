@@ -40,8 +40,6 @@ pub(crate) enum HostOp {
     },
     Usage,
     System,
-    /// Open the settings that add cloud machines.
-    Cloud,
 }
 
 impl HostOp {

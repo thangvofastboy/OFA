@@ -1,11 +1,5 @@
 //! Independent native preferences window. Disk work never owns a window or a socket.
 mod catalog;
-#[cfg(feature = "cloud")]
-mod cloud_devices;
-#[cfg(feature = "cloud")]
-// Add Device records the request instead in unit tests.
-#[cfg_attr(test, allow(dead_code, unused_imports))]
-pub(crate) use cloud_devices::open as open_cloud;
 mod controls;
 mod inputs;
 mod layouts;
@@ -220,20 +214,6 @@ struct SettingsWindow {
     #[cfg(test)]
     layout_io: Option<layouts::LayoutIo>,
     remote_history: remote_history::RemoteHistory,
-    /// The provider whose tab Cloud devices shows.
-    #[cfg(feature = "cloud")]
-    cloud_tab: crate::cloud::CloudProvider,
-    /// The main window's finished cloud jobs when the cards last read them.
-    #[cfg(feature = "cloud")]
-    cloud_jobs_seen: u64,
-    #[cfg(feature = "boat")]
-    boat_card: Option<cloud_devices::BoatCard>,
-    #[cfg(feature = "coder")]
-    coder_card: Option<cloud_devices::CoderCard>,
-    #[cfg(feature = "daytona")]
-    daytona_card: Option<cloud_devices::DaytonaCard>,
-    #[cfg(feature = "railway")]
-    railway_card: Option<cloud_devices::RailwayCard>,
     theme_loading: bool,
     theme_waiting: bool,
     theme_light: bool,
@@ -350,18 +330,6 @@ impl SettingsWindow {
             #[cfg(test)]
             layout_io: None,
             remote_history: Default::default(),
-            #[cfg(feature = "cloud")]
-            cloud_tab: cloud_devices::first_tab(),
-            #[cfg(feature = "cloud")]
-            cloud_jobs_seen: 0,
-            #[cfg(feature = "boat")]
-            boat_card: None,
-            #[cfg(feature = "coder")]
-            coder_card: None,
-            #[cfg(feature = "daytona")]
-            daytona_card: None,
-            #[cfg(feature = "railway")]
-            railway_card: None,
             theme_loading: false,
             theme_waiting: false,
             theme_light: false,
@@ -407,9 +375,6 @@ impl SettingsWindow {
     }
 
     fn source_changed(&mut self, source: Entity<HerdrWindow>, cx: &mut Context<Self>) {
-        #[cfg(feature = "cloud")]
-        self.cloud_source_changed(&source, cx);
-        #[cfg(not(feature = "cloud"))]
         let _ = source;
         if matches!(self.section, Section::Integrations | Section::Plugins) {
             cx.notify();
@@ -692,10 +657,6 @@ impl SettingsWindow {
         if matches!(section, Section::General | Section::Tabs) {
             self.sync_remote_history(false, cx);
         }
-        #[cfg(feature = "cloud")]
-        if section == Section::CloudDevices {
-            self.open_cloud_devices(cx);
-        }
         cx.notify();
     }
 }
@@ -722,8 +683,6 @@ impl Render for SettingsWindow {
                 Section::Remote => self.render_remote(cx),
                 Section::UsageAccounts => self.render_usage_accounts(cx),
                 Section::Code => self.render_code_controls(window, cx),
-                #[cfg(feature = "cloud")]
-                Section::CloudDevices => self.render_cloud_devices(cx),
                 _ => self.render_controls(window, cx),
             },
         };

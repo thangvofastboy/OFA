@@ -205,7 +205,7 @@ pub(super) const CATALOG: &[Entry] = &[
         Section::Sidebar,
         "sidebar-device-icons",
         trk("Show device icons"),
-        trk("A mark before each device's name: this machine, a cloud provider or SSH."),
+        trk("A mark before each device's name: this machine or SSH."),
     ),
     entry(
         Section::Sidebar,
@@ -748,13 +748,6 @@ pub(super) const CATALOG: &[Entry] = &[
         "usage-accounts",
         trk("Usage accounts"),
         trk("Keys and cookies usage providers read, saved in the system keyring."),
-    ),
-    #[cfg(feature = "cloud")]
-    entry(
-        Section::CloudDevices,
-        "cloud-accounts",
-        trk("Cloud accounts"),
-        trk("Accounts for each cloud provider, and the machines saved as devices."),
     ),
     entry(
         Section::Configuration,

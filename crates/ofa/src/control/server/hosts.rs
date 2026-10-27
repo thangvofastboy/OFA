@@ -1,4 +1,4 @@
-//! `pr`, `host`, `cloud add`, `ports`, `usage`, and `system`: what the
+//! `pr`, `host`, `ports`, `usage`, and `system`: what the
 //! window gathers about its hosts, read from the state it already keeps.
 //! Nothing here starts a lookup, a scan, or a sample of its own; a request
 //! answers from the latest one, and says why when there is none.
@@ -52,7 +52,6 @@ pub(super) fn serve(
         HostOp::OpenPort { port } => return ports::open(call.caller, port, incoming, watches, cx),
         HostOp::Usage => in_window(caller, cx, |view, _, _| usage(view, SystemTime::now())),
         HostOp::System => in_window(caller, cx, |view, _, _| system(view)),
-        HostOp::Cloud => cloud(caller, cx),
     };
     incoming.respond(response);
 }
@@ -228,12 +227,12 @@ fn system(view: &HerdrWindow) -> Response {
     let host = view
         .endpoints
         .get(view.selected_endpoint)
-        .and_then(|endpoint| crate::usage::Host::of(&endpoint.connection.target));
+        .map(|endpoint| crate::usage::Host::of(&endpoint.connection.target));
     let Some(host) = host else {
         return Response::Host {
             reply: Reply::System {
                 load: None,
-                note: Some(format!("Load is not sampled on {label}, a cloud machine")),
+                note: Some(format!("{label} is not a window host")),
             },
         };
     };
@@ -267,27 +266,6 @@ pub(super) fn load_info(host: &str, sample: &crate::system_load::Sample) -> Load
         disk_available: sample.disk.map(|disk| disk.available),
         disk_total: sample.disk.map(|disk| disk.total),
     }
-}
-
-/// Opens the settings that add a cloud machine. Creating one costs money,
-/// so the user chooses and confirms it there; nothing is created here.
-#[cfg(feature = "cloud")]
-fn cloud(caller: &Caller, cx: &mut App) -> Response {
-    let handle = match window_for(caller, cx) {
-        Ok(handle) => handle,
-        Err(response) => return response,
-    };
-    let Ok(source) = handle.entity(cx).map(|entity| entity.downgrade()) else {
-        return Response::error(ErrorCode::NoWindow, "The window closed");
-    };
-    crate::settings_window::open_cloud(source, None, cx);
-    Response::done("Opened Settings at Cloud devices; add a machine there")
-}
-
-#[cfg(not(feature = "cloud"))]
-fn cloud(caller: &Caller, cx: &mut App) -> Response {
-    let _ = (caller, cx);
-    Response::error(ErrorCode::Unsupported, "This build has no cloud providers")
 }
 
 /// The answer to a request that opened a page: done when a tab (or, on a

@@ -145,9 +145,6 @@ fn family(name: &str) -> &'static str {
         "host" => {
             "ofa host [list]\n    The window's hosts and their status. Herdr's `machine` command\n    manages saved hosts.\nofa host select ID\n    Show that host in the window, as choosing it in the sidebar does."
         }
-        "cloud" => {
-            "ofa cloud [list]\n    Saved cloud machines (OFA need not run).\nofa cloud add\n    Open the settings that add a machine. A machine is never created or\n    destroyed from the command line."
-        }
         "ports" => {
             "ofa ports [list]\n    Ports the caller's workspace's processes listen on, and forwards.\n    Listening ports are known only while show_listening_ports is on.\nofa ports forward|unforward PORT\n    Forward a port of the workspace's SSH host to this machine, or stop.\nofa ports open PORT\n    Show localhost:PORT in a browser tab, forwarding it first if remote."
         }

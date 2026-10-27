@@ -25,9 +25,6 @@ pub enum Error {
     Assist(#[from] crate::assist::Error),
     #[error(transparent)]
     Backdrop(#[from] crate::backdrop::Error),
-    #[cfg(feature = "boat")]
-    #[error(transparent)]
-    Boat(#[from] crate::boat::Error),
     #[error("Searching the local network failed: {0}")]
     Bonjour(#[from] mdns_sd::Error),
     #[error("{} already exists; choose a new file name", path.display())]
@@ -83,9 +80,6 @@ pub enum Error {
     ClipboardTimeout,
     #[error("Remote clipboard acquisition is not supported on this platform.")]
     ClipboardUnsupported,
-    #[cfg(feature = "cloud")]
-    #[error(transparent)]
-    Cloud(#[from] crate::cloud::Error),
     #[error(transparent)]
     Code(#[from] crate::code_server::Error),
     #[error("This file is missing, larger than 1 MiB, or not UTF-8 text")]
@@ -94,9 +88,6 @@ pub enum Error {
     CodeIndexCancelled,
     #[error("Only a local Git checkout can be searched for files and symbols")]
     CodeIndexRoot,
-    #[cfg(feature = "coder")]
-    #[error(transparent)]
-    Coder(#[from] crate::coder::Error),
     #[error(transparent)]
     Company(#[from] crate::company::Error),
     #[error("{0}")]
@@ -169,9 +160,6 @@ pub enum Error {
     },
     #[error("Timed out waiting for herdr server at {}. Check the Herdr server log and use Terminal > Reconnect.", .0.display())]
     DaemonTimeout(PathBuf),
-    #[cfg(feature = "daytona")]
-    #[error(transparent)]
-    Daytona(#[from] crate::daytona::Error),
     #[error("Checkout lookup failed. Dismiss and reopen the menu.")]
     DeletionLookup,
     #[error(transparent)]
@@ -729,9 +717,6 @@ pub enum Error {
     PrWorkspaceRepository,
     #[error("Local repository unavailable for worktree lookup.")]
     PrWorktreeLookup,
-    #[cfg(feature = "railway")]
-    #[error(transparent)]
-    Railway(#[from] crate::railway::Error),
     #[error("XDG_CONFIG_HOME must be an absolute path")]
     RelativeConfigRoot,
     #[error("Could not install the agent tools on the SSH host: {0}")]

@@ -1,4 +1,4 @@
-//! `pr`, `host`, `cloud`, and `ports`.
+//! `pr`, `host`, and `ports`.
 use super::{Args, CliError, unknown};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -13,15 +13,6 @@ pub enum PrCommand {
 pub enum HostCommand {
     List,
     Select(String),
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum CloudCommand {
-    /// Saved cloud machines, read from this machine's settings.
-    List,
-    /// Open the settings that add one; creating a machine costs money, so
-    /// the user chooses there.
-    Add,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -53,17 +44,6 @@ pub(super) fn host(args: &mut Args) -> Result<HostCommand, CliError> {
         Some("list") => HostCommand::List,
         Some("select") => HostCommand::Select(args.required_text("HOST")?),
         _ => return Err(unknown("host", verb)),
-    })
-}
-
-pub(super) fn cloud(args: &mut Args) -> Result<CloudCommand, CliError> {
-    let Some(verb) = args.verb() else {
-        return Ok(CloudCommand::List);
-    };
-    Ok(match verb.to_str() {
-        Some("list") => CloudCommand::List,
-        Some("add") => CloudCommand::Add,
-        _ => return Err(unknown("cloud", verb)),
     })
 }
 

@@ -10,9 +10,6 @@ use crate::{
 pub(crate) mod aurora;
 pub(crate) mod backdrop;
 mod bitmap_fonts;
-mod boat;
-mod coder;
-mod daytona;
 mod devices;
 mod edit;
 mod features;
@@ -34,8 +31,6 @@ pub(crate) mod sidebar;
 mod sidebar_style;
 pub(crate) mod status_bar;
 mod status_icons;
-#[cfg(any(feature = "boat", feature = "coder", feature = "daytona"))]
-mod table;
 pub(crate) mod undo;
 pub(crate) use sidebar_style::parse_hex;
 mod theme;
@@ -45,15 +40,6 @@ mod zen;
 
 pub use aurora::Aurora;
 pub use backdrop::Backdrop;
-pub use boat::BoatConfig;
-#[cfg(feature = "boat")]
-pub(crate) use boat::BoatFields;
-pub use coder::CoderConfig;
-#[cfg(feature = "coder")]
-pub(crate) use coder::CoderFields;
-pub use daytona::DaytonaConfig;
-#[cfg(feature = "daytona")]
-pub(crate) use daytona::DaytonaFields;
 use devices::MAX_DEVICES;
 pub(crate) use devices::{DeviceSettings, KeybindingSource};
 pub(crate) use edit::{Layer, parse_value};
@@ -122,13 +108,11 @@ pub struct Config {
     /// What shows behind the main window's terminals and chrome.
     pub backdrop: Backdrop,
     pub bell: BellConfig,
-    pub boat: BoatConfig,
     /// Only the keys this GUI's own file sets, so Settings can tell an
     /// override from the Herdr value it shadows.
     pub(crate) clipboard_overrides: ClipboardToastSettings,
     pub clipboard_toast: ClipboardToast,
     pub code: CodeConfig,
-    pub coder: CoderConfig,
     /// Accent colors on the chrome's icons; off draws them in the text colors.
     pub colorful_icons: bool,
     pub confirm_close_pane: bool,
@@ -138,7 +122,6 @@ pub struct Config {
     pub confirm_close_workspace: bool,
     /// How far the app's own marks and labels stand off its chrome.
     pub contrast: Contrast,
-    pub daytona: DaytonaConfig,
     /// Per saved device, by catalog profile ID.
     pub(crate) devices: BTreeMap<String, DeviceSettings>,
     /// How the editor starts; the pane's `$VISUAL` or `$EDITOR` when unset.
@@ -427,17 +410,14 @@ impl Default for Config {
             aurora: Aurora::default(),
             backdrop: Backdrop::default(),
             bell: BellConfig::default(),
-            boat: BoatConfig::default(),
             clipboard_overrides: ClipboardToastSettings::default(),
             clipboard_toast: ClipboardToast::default(),
             code: CodeConfig::default(),
-            coder: CoderConfig::default(),
             colorful_icons: true,
             confirm_close_pane: true,
             confirm_close_tab: true,
             confirm_close_workspace: true,
             contrast: Contrast::default(),
-            daytona: DaytonaConfig::default(),
             devices: BTreeMap::new(),
             editor_command: None,
             features: Features::default(),
@@ -508,16 +488,13 @@ struct Settings {
     aurora: Aurora,
     backdrop: Backdrop,
     bell: BellConfig,
-    boat: BoatConfig,
     clipboard_toast: ClipboardToastSettings,
     code: CodeConfig,
-    coder: CoderConfig,
     colorful_icons: Option<bool>,
     confirm_close_pane: Option<bool>,
     confirm_close_tab: Option<bool>,
     confirm_close_workspace: Option<bool>,
     contrast: Contrast,
-    daytona: DaytonaConfig,
     devices: BTreeMap<String, DeviceSettings>,
     editor_command: Option<crate::editor::EditorCommand>,
     features: Features,
@@ -874,17 +851,6 @@ impl Config {
         settings.github.client_id_with_override(None)?;
         settings.github.check_accounts()?;
         config.github = settings.github;
-        #[cfg(feature = "boat")]
-        settings.boat.settings_with(|_| None)?;
-        config.boat = settings.boat;
-        // Check what the file says so a bad value is reported at load; the
-        // environment may still fill or override keys when Coder is used.
-        #[cfg(feature = "coder")]
-        settings.coder.check()?;
-        config.coder = settings.coder;
-        #[cfg(feature = "daytona")]
-        settings.daytona.settings_with(|_| None)?;
-        config.daytona = settings.daytona;
         config.features = settings.features;
         config.notification_overrides = settings.notifications;
         config.notifications = settings

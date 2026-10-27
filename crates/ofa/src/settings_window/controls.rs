@@ -295,8 +295,6 @@ impl SettingsWindow {
             | Section::Remote
             | Section::UsageAccounts
             | Section::Code => div(),
-            #[cfg(feature = "cloud")]
-            Section::CloudDevices => div(),
         };
         div().flex().flex_col().min_w_0().child(content)
     }

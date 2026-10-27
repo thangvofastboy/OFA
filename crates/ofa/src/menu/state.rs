@@ -59,10 +59,6 @@ pub(crate) struct MenuState {
     #[cfg(any(windows, test, feature = "integration-test"))]
     pub(crate) cover: std::rc::Rc<std::cell::Cell<Cover>>,
     pub(super) device_setup: Option<super::devices::Setup>,
-    /// The provider whose Settings tab Add Device last asked for. Unit tests
-    /// record it rather than open a Settings window, which reads the disk.
-    #[cfg(all(test, feature = "cloud"))]
-    pub(super) settings_opened: Option<crate::cloud::CloudProvider>,
     pub(super) wsl_setup: Option<super::devices::WslSetup>,
     /// The saved distribution the removal confirmation names.
     pub(super) wsl_remove: Option<String>,
@@ -71,8 +67,6 @@ pub(crate) struct MenuState {
     pub(crate) agent_message: Option<crate::agent_message::AgentMessage>,
     /// The address the open-link question is about.
     pub(super) open_link: Option<crate::terminal::ExternalUrl>,
-    #[cfg(feature = "coder")]
-    pub(super) coder: Option<super::devices::coder::Wizard>,
     pub(super) devices_scroll: ScrollHandle,
     /// The sessions list scrolls its own way; the two popups never share one.
     pub(crate) sessions_scroll: ScrollHandle,
@@ -318,15 +312,11 @@ impl MenuState {
             #[cfg(any(windows, test, feature = "integration-test"))]
             cover: Default::default(),
             device_setup: None,
-            #[cfg(all(test, feature = "cloud"))]
-            settings_opened: None,
             wsl_setup: None,
             wsl_remove: None,
             session_edit: None,
             agent_message: None,
             open_link: None,
-            #[cfg(feature = "coder")]
-            coder: None,
             devices_scroll: ScrollHandle::new(),
             sessions_scroll: ScrollHandle::new(),
             usage_scroll: ScrollHandle::new(),
@@ -400,10 +390,6 @@ impl MenuState {
         self.agent_message = None;
         self.sidebar_group = None;
         self.open_link = None;
-        #[cfg(feature = "coder")]
-        {
-            self.coder = None;
-        }
         self.devices_scroll.set_offset(Point::default());
         self.sessions_scroll.set_offset(Point::default());
         self.usage_scroll.set_offset(Point::default());

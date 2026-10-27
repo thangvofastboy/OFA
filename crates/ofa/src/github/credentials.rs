@@ -35,32 +35,6 @@ pub(super) fn read(_path: &Path, _name: &CStr) -> Result<Option<SecretString>> {
     Ok(None)
 }
 
-#[cfg(all(
-    not(unix),
-    any(feature = "boat", feature = "coder", feature = "daytona")
-))]
-pub(crate) fn read_checked(
-    _path: &Path,
-    _name: &CStr,
-    _validate: fn(&SecretString) -> Result<()>,
-) -> Result<Option<SecretString>> {
-    Ok(None)
-}
-
-#[cfg(all(
-    not(unix),
-    any(feature = "boat", feature = "coder", feature = "daytona")
-))]
-pub(super) fn store_checked(
-    path: &Path,
-    name: &CStr,
-    token: Option<&SecretString>,
-    plaintext: bool,
-    _validate: fn(&SecretString) -> Result<()>,
-) -> Result<()> {
-    store(path, name, token, plaintext)
-}
-
 #[cfg(not(unix))]
 pub(super) fn store(
     _path: &Path,
@@ -162,10 +136,7 @@ pub(super) fn store(
 }
 
 /// `store` for a record another feature owns; `validate` must bound its size.
-#[cfg(all(
-    unix,
-    any(test, feature = "boat", feature = "coder", feature = "daytona")
-))]
+#[cfg(all(unix, test))]
 pub(super) fn store_checked(
     path: &Path,
     name: &CStr,

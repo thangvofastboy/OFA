@@ -38,8 +38,8 @@ format:
 format-check:
     cargo fmt --all -- --check
 
-# Every feature, then none: cloud providers are default features, and a build
-# without them must not keep code only they use.
+# Every feature, then none: a build without an optional feature must not keep
+# code only it uses.
 lint:
     cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
     cargo clippy --locked --workspace --all-targets --no-default-features -- -D warnings

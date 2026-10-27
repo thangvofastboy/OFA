@@ -22,8 +22,6 @@ use std::sync::Arc;
 mod agent_menu;
 #[cfg(test)]
 mod agent_rows;
-#[cfg(all(test, feature = "coder"))]
-mod coder_dialog;
 #[cfg(test)]
 mod configured_rows;
 #[cfg(test)]
@@ -528,8 +526,6 @@ pub(crate) fn fixture_window(window: &mut Window, cx: &mut Context<HerdrWindow>)
         checkpoints: Default::default(),
         port_forwards: Default::default(),
         remote_browser: Vec::new(),
-        #[cfg(feature = "cloud")]
-        cloud_jobs: Default::default(),
         listening_ports: Default::default(),
         tunnels: Default::default(),
         sidebar_visible: true,

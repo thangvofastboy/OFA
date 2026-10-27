@@ -182,7 +182,7 @@ impl Device {
             dots,
             agents: lines,
             names,
-            host: Host::of(&endpoint.connection.target),
+            host: Some(Host::of(&endpoint.connection.target)),
         }
     }
 
@@ -237,10 +237,6 @@ pub(crate) fn address(target: &ConnectTarget) -> String {
         ConnectTarget::Session { name, .. } => format!("session {name}"),
         ConnectTarget::Socket(path) => path.display().to_string(),
         ConnectTarget::Ssh { target, .. } => format!("ssh {target}"),
-        #[cfg(feature = "cloud")]
-        ConnectTarget::Cloud {
-            provider, machine, ..
-        } => format!("{} · {machine}", provider.key()),
         ConnectTarget::Wsl { distro, .. } => format!("WSL · {distro}"),
     }
 }

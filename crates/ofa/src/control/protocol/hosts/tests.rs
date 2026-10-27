@@ -27,7 +27,6 @@ fn host_requests_have_a_stable_wire_form() {
         HostOp::OpenPort { port: 8080 },
         HostOp::Usage,
         HostOp::System,
-        HostOp::Cloud,
     ] {
         let request = Request::Host(Call {
             caller: Caller::default(),

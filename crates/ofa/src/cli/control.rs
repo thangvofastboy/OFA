@@ -37,7 +37,7 @@ pub use discord::DiscordCommand;
 pub use docs::DocsCommand;
 pub use gate::GateCommand;
 pub use guard::GuardCommand;
-pub use hosts::{CloudCommand, HostCommand, PortsCommand, PrCommand};
+pub use hosts::{HostCommand, PortsCommand, PrCommand};
 pub use lessons::{LessonPick, LessonsCommand};
 pub use message::MessageCommand;
 pub use notebook::NotebookCommand;
@@ -149,7 +149,6 @@ pub enum ControlCommand {
     Notebook(NotebookCommand),
     Pr(PrCommand),
     Host(HostCommand),
-    Cloud(CloudCommand),
     Ports(PortsCommand),
     Processes {
         pane: Option<String>,
@@ -301,7 +300,6 @@ pub const FAMILIES: &[(&str, &str)] = &[
     ),
     ("pr", "The pull request of the caller's branch"),
     ("host", "List the window's hosts, or show one"),
-    ("cloud", "Saved cloud machines, and adding one"),
     (
         "ports",
         "Listening ports, and forwarding them to this machine",
@@ -526,7 +524,6 @@ fn command(family: &'static str, args: &mut Args) -> Result<ControlCommand, CliE
         "discord" => ControlCommand::Discord(discord::discord(args)?),
         "pr" => ControlCommand::Pr(hosts::pr(args)?),
         "host" => ControlCommand::Host(hosts::host(args)?),
-        "cloud" => ControlCommand::Cloud(hosts::cloud(args)?),
         "ports" => ControlCommand::Ports(hosts::ports(args)?),
         "processes" => ControlCommand::Processes {
             pane: args.text_option("--pane")?,

@@ -407,7 +407,6 @@ pub(crate) fn run(invocation: Invocation) -> ExitCode {
         ControlCommand::Notebook(command) => local::notebook(command),
         ControlCommand::Pr(command) => hosts::pr(command, &context),
         ControlCommand::Host(command) => hosts::host(command, &context),
-        ControlCommand::Cloud(command) => hosts::cloud(command, &context),
         ControlCommand::Ports(command) => hosts::ports(command, &context),
         ControlCommand::Processes { pane } => local::processes(pane.as_deref()),
         ControlCommand::Usage => hosts::usage(&context),
