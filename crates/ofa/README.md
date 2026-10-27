@@ -1945,8 +1945,8 @@ the daemon exposes to clients:
 
 ## Code Navigation
 
-OFA is not an editor, but it can get you to the right line quickly,
-next to the agent that is changing the code.
+OFA gets you to the right line quickly, next to the agent that is changing
+the code, and lets you edit it there or in your own terminal editor.
 
 - **Open in your editor.** Cmd-click (Ctrl-click elsewhere) a printed path
   such as `src/main.rs:42` to open it at that line in your terminal editor, in
@@ -1964,12 +1964,22 @@ next to the agent that is changing the code.
   or the definitions in them.
   Enter opens the result in your editor beside the focused pane;
   Cmd-Enter (Ctrl-Enter elsewhere) opens it in a code tab instead.
-- **Code tabs** show a file read-only with syntax colouring and an outline of
-  its definitions, beside the workspace's terminals like any other tab. Click
-  an outline entry to jump to it, or a line to mark it. `j`/`k` and the arrows
-  scroll, Space and Page Up/Down page, `g`/`G` go to the top and bottom, `o`
-  shows or hides the outline, and `e` opens the marked line, or the top line in
-  view, in your editor.
+- **Code tabs** edit a file beside the workspace's terminals like any other
+  tab, with syntax colouring, line numbers, and an outline of its
+  definitions; click an outline entry to jump to it. Type as anywhere else,
+  including through an input method such as Telex or VNI. Cmd-S (Ctrl-S
+  elsewhere) saves, through a file beside it that replaces it, so a failed
+  save never leaves half a file, and the file's permissions are kept.
+  Cmd-Z and Cmd-Shift-Z (Ctrl-Z and Ctrl-Y) undo and redo, Tab and
+  Shift-Tab indent and outdent the selected lines with the file's own
+  indentation, and Enter keeps the line's indentation. A file read with
+  `\r\n` line breaks is saved with them. A dot on the tab, and Unsaved in
+  its header, mark changes not yet saved; closing such a tab asks once, and
+  closing it again discards them. Agents change files while you look: the
+  file is checked every two seconds, and a change is shown at once when
+  nothing is unsaved, or reported as Changed on disk with Reload and Save
+  otherwise. **Open in Editor** opens the caret's line in your terminal
+  editor.
 
 The editor is `$VISUAL`, then `$EDITOR`, then `vi`, as the new pane's shell
 sees them, started as `EDITOR +LINE FILE`. Set `editor_command` to choose

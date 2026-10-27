@@ -1,17 +1,20 @@
-//! Code tabs: a local source file drawn read-only beside the workspace's
-//! terminals and pages, with its definitions listed as an outline, for a
-//! quick look without leaving the agent's side. Editing belongs to the
-//! terminal editor, which `e` opens at the line in view.
+//! Code tabs: a local source file, edited beside the workspace's terminals
+//! and pages, with its definitions listed as an outline. The terminal
+//! editor stays a click away, at the caret's line.
 //!
 //! A tab keeps only the file's path and the line it opened at; the window
 //! keeps each tab's view, made when the tab opens or is first seen after a
-//! restart. The file is read, outlined, and coloured on the background
-//! executor, colours last, so its text shows before a large file is
-//! coloured. Drawing only reads what those produced.
+//! restart. The view's [`CodeEditor`] reads, colours, saves, and watches the
+//! file; the outline is scanned again off the UI thread whenever the text
+//! changes.
 
+mod buffer;
+mod edit;
 mod error;
 mod render;
+mod shown;
 
+pub(crate) use edit::CodeEditor;
 pub(crate) use error::Error;
 
 use crate::{
@@ -19,15 +22,14 @@ use crate::{
     browser::{Location, Store, TabId},
     code_index::{self, Kind, Language},
     editor::EditorTarget,
-    review::highlight::{self, Span},
     window::Flash,
 };
 use gpui::{prelude::*, *};
 use serde::{Deserialize, Serialize};
-use std::{cell::Cell, ops::Range, path::Path, rc::Rc, sync::Arc};
+use std::{cell::Cell, path::Path, rc::Rc};
 
-/// Lines coloured at most; the rest of a longer file draws plain.
-const MAX_COLOURED_LINES: usize = 20_000;
+/// Definitions listed at most.
+const MAX_OUTLINE: usize = 5_000;
 
 /// The local file a code tab shows, and the line it opened at. Saved with
 /// the tabs, so it is checked again whenever it is read.
@@ -80,136 +82,45 @@ struct Entry {
     line: u32,
 }
 
-/// A file as read: its text, where each line is in it, and its outline.
-struct Text {
-    source: String,
-    lines: Vec<Range<usize>>,
-    outline: Vec<Entry>,
-    /// The longest line, which sets how far the code scrolls sideways.
-    widest: usize,
-}
-
-impl Text {
-    /// Reads the file at `path`. Its text is untrusted: as in a review,
-    /// tabs become spaces and control and direction-override characters go
-    /// before anything is shown, coloured, or outlined, so what is drawn is
-    /// what was read.
-    fn read(path: &Path) -> crate::Result<Self> {
-        let raw = code_index::read_source(path).ok_or(crate::Error::CodeView(Error::Unreadable))?;
-        let mut source = String::with_capacity(raw.len());
-        let mut lines = Vec::new();
-        for line in raw.lines() {
-            let start = source.len();
-            crate::review::push_clean(&mut source, line);
-            lines.push(start..source.len());
-            source.push('\n');
-        }
-        let widest = lines
-            .iter()
-            .enumerate()
-            .max_by_key(|(_, line)| line.len())
-            .map_or(0, |(index, _)| index);
-        let outline = path
-            .to_str()
-            .and_then(Language::of)
-            .map(|language| code_index::scan(language, &source, 5_000))
-            .unwrap_or_default()
-            .into_iter()
-            .map(|found| Entry {
-                name: found.name,
-                kind: found.kind,
-                line: found.line,
-            })
-            .collect();
-        Ok(Self {
-            source,
-            lines,
-            outline,
-            widest,
+/// The definitions of `text`, a file at `path`, as the outline lists them.
+fn outline(path: &Path, text: &str) -> Vec<Entry> {
+    path.to_str()
+        .and_then(Language::of)
+        .map(|language| code_index::scan(language, text, MAX_OUTLINE))
+        .unwrap_or_default()
+        .into_iter()
+        .map(|found| Entry {
+            name: found.name,
+            kind: found.kind,
+            line: found.line,
         })
-    }
-
-    fn line(&self, index: usize) -> &str {
-        self.lines
-            .get(index)
-            .and_then(|range| self.source.get(range.clone()))
-            .unwrap_or_default()
-    }
-}
-
-enum State {
-    Loading,
-    Loaded(Arc<Text>),
-    Failed(String),
+        .collect()
 }
 
 pub(crate) struct CodeView {
+    /// The editor's, so the window can focus the tab.
     pub(crate) focus: FocusHandle,
-    state: State,
-    /// Each line's colours, once worked out.
-    spans: Arc<Vec<Vec<Span>>>,
-    scroll: UniformListScrollHandle,
-    /// The line brought into view once the text is read, and marked.
-    target: Option<u32>,
-    marked: Option<u32>,
+    pub(crate) editor: Entity<CodeEditor>,
+    entries: Vec<Entry>,
+    /// The text the outline was scanned from, to scan only when it changed.
+    outlined: Option<String>,
     outline: bool,
+    /// Closing was refused once for unsaved changes; the next close
+    /// discards them.
+    warned_close: bool,
     /// The tab's width as last laid out, which decides whether the outline
     /// fits.
     width: Rc<Cell<f32>>,
-    /// The newest read; an older one's result is dropped.
-    load: u64,
+    _changed: Subscription,
 }
 
 impl CodeView {
-    fn text(&self) -> Option<&Arc<Text>> {
-        match &self.state {
-            State::Loaded(text) => Some(text),
-            State::Loading | State::Failed(_) => None,
-        }
-    }
-
-    /// The row at the top of the view, or the row a pending jump will put
-    /// there. A uniform list never records its rows' bounds in its scroll
-    /// handle, so `ScrollHandle::logical_scroll_top` always says row 0 once
-    /// drawn; the row comes from the scroll offset and the row height, as
-    /// the list itself works out which rows to draw.
-    fn top_row(&self) -> usize {
-        let state = self.scroll.0.borrow();
-        if let Some(item) = &state.deferred_scroll_to_item {
-            return item.item_index;
-        }
-        let count = self.text().map_or(0, |text| text.lines.len());
-        let Some(size) = state.last_item_size.filter(|_| count > 0) else {
-            return 0;
-        };
-        let height = size.contents.height / count as f32;
-        if height <= Pixels::ZERO {
-            return 0;
-        }
-        // Negative or NaN rows saturate to 0.
-        (-state.base_handle.offset().y / height).floor() as usize
-    }
-
-    /// The marked line, and how many lines the read file has.
+    /// The caret's line, and how many lines the file has once read.
     #[cfg(test)]
-    pub(crate) fn shown(&self) -> (Option<u32>, Option<usize>) {
-        (self.marked, self.text().map(|text| text.lines.len()))
-    }
-
-    /// Brings 1-based `line` into view and marks it.
-    fn go_to(&mut self, line: u32) {
-        self.marked = Some(line);
-        let row = usize::try_from(line.saturating_sub(1)).unwrap_or(0);
-        // Strict, so a jump centers its line even when already in view.
-        self.scroll
-            .scroll_to_item_strict(row, ScrollStrategy::Center);
-    }
-
-    /// The 1-based line the editor opens at: the marked one, or the top
-    /// line in view.
-    fn editor_line(&self) -> u32 {
-        self.marked
-            .unwrap_or_else(|| u32::try_from(self.top_row() + 1).unwrap_or(1))
+    pub(crate) fn shown(&self, cx: &App) -> (u32, Option<usize>) {
+        let editor = self.editor.read(cx);
+        let lines = (editor.state == edit::State::Ready).then(|| editor.text().lines().count());
+        (editor.caret_line(), lines)
     }
 }
 
@@ -260,21 +171,20 @@ impl HerdrWindow {
             );
             return;
         };
-        self.ensure_code_view(id, cx);
-        let Some(view) = self.code_views.get_mut(&id) else {
+        let made = self.ensure_code_view(id, cx);
+        let Some(view) = self.code_views.get(&id) else {
             return;
         };
-        if let Some(line) = target.line {
-            view.target = Some(line);
-            if view.text().is_some() {
-                view.go_to(line);
-            }
-        }
         let focus = view.focus.clone();
-        // Read again even when the tab was open: an agent may have changed
-        // the file since, and the line came from a newer index. The old text
-        // shows until the new one is read.
-        self.load_code_view(id, cx);
+        view.editor.update(cx, |editor, cx| {
+            // An agent may have changed the file since, and the line came
+            // from a newer index; unsaved text stays as it is.
+            if !made && !editor.is_dirty() {
+                editor.reload_at(target.line, cx);
+            } else if let Some(line) = target.line {
+                editor.go_to(line, cx);
+            }
+        });
         self.show_browser_tab(id, window, cx);
         window.focus(&focus, cx);
         cx.notify();
@@ -293,99 +203,59 @@ impl HerdrWindow {
         else {
             return false;
         };
+        let editor = cx.new(|cx| CodeEditor::new(file.path.into(), file.line, cx));
+        let changed = cx.subscribe(&editor, move |this, _, _: &edit::Changed, cx| {
+            this.code_view_changed(id, cx);
+        });
+        let focus = editor.read(cx).focus.clone();
         self.code_views.insert(
             id,
             CodeView {
-                focus: cx.focus_handle(),
-                state: State::Loading,
-                spans: Arc::default(),
-                scroll: UniformListScrollHandle::new(),
-                target: file.line,
-                marked: None,
+                focus,
+                editor,
+                entries: Vec::new(),
+                outlined: None,
                 outline: true,
+                warned_close: false,
                 width: Rc::default(),
-                load: 0,
+                _changed: changed,
             },
         );
         true
     }
 
-    /// Reads tab `id`'s file off the UI thread, then colours it.
-    fn load_code_view(&mut self, id: TabId, cx: &mut Context<Self>) {
-        let Some(Location::Code { file }) = cx
-            .try_global::<Store>()
-            .and_then(|store| store.get(id))
-            .and_then(|tab| tab.location.clone())
-        else {
-            return;
-        };
+    /// The editor's text or state changed: the header redraws, and the
+    /// outline is scanned again off the UI thread when the text differs.
+    fn code_view_changed(&mut self, id: TabId, cx: &mut Context<Self>) {
+        cx.notify();
         let Some(view) = self.code_views.get_mut(&id) else {
             return;
         };
-        view.load += 1;
-        let load = view.load;
-        let path = std::path::PathBuf::from(&file.path);
-        let read = cx
-            .background_executor()
-            .spawn(async move { Text::read(&path).map(Arc::new) });
-        let executor = cx.background_executor().clone();
+        view.warned_close = false;
+        let editor = view.editor.read(cx);
+        if editor.state != edit::State::Ready || view.outlined.as_deref() == Some(editor.text()) {
+            return;
+        }
+        let text = editor.text().to_owned();
+        let path = editor.path().to_owned();
+        let scan = cx.background_executor().spawn({
+            let text = text.clone();
+            async move { outline(&path, &text) }
+        });
         cx.spawn(async move |this, cx| {
-            let text = read.await;
-            let coloured = text.as_ref().ok().cloned();
-            let current = this
-                .update(cx, |this, cx| this.code_view_read(id, load, text, cx))
-                .unwrap_or(false);
-            let Some(text) = coloured.filter(|_| current) else {
-                return;
-            };
-            let name = file.name().to_owned();
-            let spans = executor
-                .spawn(
-                    async move { highlight::colour_file(&name, &text.source, MAX_COLOURED_LINES) },
-                )
-                .await;
+            let entries = scan.await;
             let _ = this.update(cx, |this, cx| {
-                if let Some(view) = this.code_views.get_mut(&id)
-                    && view.load == load
-                {
-                    view.spans = Arc::new(spans);
+                let Some(view) = this.code_views.get_mut(&id) else {
+                    return;
+                };
+                if view.editor.read(cx).text() == text {
+                    view.entries = entries;
+                    view.outlined = Some(text);
                     cx.notify();
                 }
             });
         })
         .detach();
-    }
-
-    /// Shows a read file; whether this read is still the newest.
-    fn code_view_read(
-        &mut self,
-        id: TabId,
-        load: u64,
-        text: crate::Result<Arc<Text>>,
-        cx: &mut Context<Self>,
-    ) -> bool {
-        let Some(view) = self
-            .code_views
-            .get_mut(&id)
-            .filter(|view| view.load == load)
-        else {
-            return false;
-        };
-        match text {
-            Ok(text) => {
-                // Colours of other text would land on the wrong words.
-                if view.text().is_some_and(|old| old.source != text.source) {
-                    view.spans = Arc::default();
-                }
-                view.state = State::Loaded(text);
-                if let Some(line) = view.target.take() {
-                    view.go_to(line);
-                }
-            }
-            Err(error) => view.state = State::Failed(error.to_string()),
-        }
-        cx.notify();
-        true
     }
 
     /// Runs every window tick: code tabs of the focused workspace with no
@@ -409,65 +279,50 @@ impl HerdrWindow {
             .map(|tab| tab.id)
             .collect();
         for id in missing {
-            if self.ensure_code_view(id, cx) {
-                self.load_code_view(id, cx);
-            }
+            self.ensure_code_view(id, cx);
         }
     }
 
-    /// Opens tab `id`'s file in the terminal editor, at the marked line or
-    /// the top one in view, beside the focused pane.
-    fn open_code_view_in_editor(&mut self, id: TabId, cx: &mut Context<Self>) {
-        let Some(Location::Code { file }) = cx
-            .try_global::<Store>()
-            .and_then(|store| store.get(id))
-            .and_then(|tab| tab.location.clone())
-        else {
-            return;
-        };
-        let line = self.code_views.get(&id).map(CodeView::editor_line);
-        let target = EditorTarget {
-            path: file.path.into(),
-            line,
-        };
-        self.open_in_editor(&target, None, cx);
+    /// Whether code tab `id` has changes not yet written to its file.
+    pub(crate) fn code_unsaved(&self, id: TabId, cx: &App) -> bool {
+        self.code_views
+            .get(&id)
+            .is_some_and(|view| view.editor.read(cx).is_dirty())
     }
 
-    /// Handles a key in a code tab; whether it was the tab's.
-    fn code_view_key(&mut self, id: TabId, event: &KeyDownEvent, cx: &mut Context<Self>) -> bool {
-        let keystroke = &event.keystroke;
-        let modifiers = keystroke.modifiers;
-        if modifiers.control || modifiers.alt || modifiers.platform || modifiers.function {
+    /// Whether closing tab `id` waits: its file has unsaved changes, and
+    /// this is the first try since they were made. The second discards them.
+    pub(crate) fn keep_unsaved_code(&mut self, id: TabId, cx: &mut Context<Self>) -> bool {
+        if !self.code_unsaved(id, cx) {
             return false;
-        }
-        if keystroke.key == "e" && !modifiers.shift {
-            self.open_code_view_in_editor(id, cx);
-            return true;
         }
         let Some(view) = self.code_views.get_mut(&id) else {
             return false;
         };
-        let count = view.text().map_or(0, |text| text.lines.len());
-        let top = view.top_row();
-        let page = 20;
-        let row = match (keystroke.key.as_str(), modifiers.shift) {
-            ("j" | "down", false) => top + 1,
-            ("k" | "up", false) => top.saturating_sub(1),
-            ("space", false) | ("pagedown", _) => top + page,
-            ("space", true) | ("pageup", _) => top.saturating_sub(page),
-            ("home", _) | ("g", false) => 0,
-            ("end", _) | ("g", true) => count.saturating_sub(1),
-            ("o", false) => {
-                view.outline = !view.outline;
-                cx.notify();
-                return true;
-            }
-            _ => return false,
-        };
-        view.scroll
-            .scroll_to_item_strict(row.min(count.saturating_sub(1)), ScrollStrategy::Top);
-        cx.notify();
+        if std::mem::replace(&mut view.warned_close, true) {
+            return false;
+        }
+        self.show_flash(
+            Flash::warning(crate::i18n::tr(
+                "This file has unsaved changes. Save them, or close again to discard them.",
+            )),
+            cx,
+        );
         true
+    }
+
+    /// Opens tab `id`'s file in the terminal editor, at the caret's line,
+    /// beside the focused pane.
+    fn open_code_view_in_editor(&mut self, id: TabId, cx: &mut Context<Self>) {
+        let Some(view) = self.code_views.get(&id) else {
+            return;
+        };
+        let editor = view.editor.read(cx);
+        let target = EditorTarget {
+            path: editor.path().to_owned(),
+            line: Some(editor.caret_line()),
+        };
+        self.open_in_editor(&target, None, cx);
     }
 }
 

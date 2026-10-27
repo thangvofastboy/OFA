@@ -85,6 +85,19 @@ impl HerdrWindow {
                                 .into_any_element(),
                         })
                         .child(tab_label(&tab.title))
+                        // A code tab with unsaved changes says so.
+                        .when(self.code_unsaved(id, cx), |tab| {
+                            tab.child(
+                                div()
+                                    .debug_selector(move || {
+                                        slot.selector(&format!("unsaved-browser-tab-{id}"))
+                                    })
+                                    .flex_none()
+                                    .size(px(6.))
+                                    .rounded_full()
+                                    .bg(rgb(text)),
+                            )
+                        })
                         .child(
                             div()
                                 .id("close-browser-tab")

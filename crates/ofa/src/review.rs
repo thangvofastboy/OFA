@@ -6,5 +6,4 @@ pub(crate) mod highlight;
 mod notes;
 mod view;
 
-pub(crate) use diff::push_clean;
-pub(crate) use view::{Review, styled_code};
+pub(crate) use view::{Review, token_colour};

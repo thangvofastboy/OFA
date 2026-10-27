@@ -21,7 +21,7 @@ use std::{
 };
 
 mod colours;
-pub(crate) use rows::code as styled_code;
+pub(crate) use rows::token_colour;
 mod file_rows;
 mod files;
 mod header;

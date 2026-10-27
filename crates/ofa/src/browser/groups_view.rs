@@ -747,6 +747,9 @@ impl HerdrWindow {
         let Some(tab) = store(cx).and_then(|store| store.get(id)).cloned() else {
             return;
         };
+        if self.keep_unsaved_code(id, cx) {
+            return;
+        }
         let pick = Pick::Page(id);
         let key = (tab.scope.clone(), tab.workspace_id.clone());
         // Only the focused workspace's strips are known here; another
