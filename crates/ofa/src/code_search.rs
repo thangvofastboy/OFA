@@ -45,6 +45,9 @@ pub(crate) struct Indexes {
     /// built, and the checkouts whose one is being built.
     texts: Vec<(PathBuf, Arc<crate::text_search::TextIndex>, Instant)>,
     building: std::collections::HashSet<PathBuf>,
+    /// The last Replace All's undo, and the checkout it changed. Kept
+    /// here, with the window, so it outlives the picker.
+    last_replace: Option<(PathBuf, Arc<crate::text_search::Undo>)>,
 }
 
 impl Indexes {

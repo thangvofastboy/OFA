@@ -107,3 +107,35 @@ fn one_line_is_replaced_and_a_moved_line_is_refused() {
     ));
     assert_eq!(plain("green").preview(&red, "Red"), "green");
 }
+
+#[test]
+fn undo_puts_files_back_unless_they_changed_since() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("a.txt"), "old one\n").unwrap();
+    std::fs::write(dir.path().join("b.txt"), "old two\n").unwrap();
+    let done = replace_all(
+        dir.path(),
+        &["a.txt", "b.txt"],
+        &regex("old", false),
+        &plain("new"),
+        &HashSet::new(),
+        &AtomicBool::new(false),
+    )
+    .unwrap();
+    let undo = done.undo.unwrap();
+    assert_eq!(undo.len(), 2);
+    // Someone edits b.txt after the replacement.
+    std::fs::write(dir.path().join("b.txt"), "new two, edited\n").unwrap();
+    let undone = undo.apply(dir.path());
+    assert_eq!(undone.restored, 1);
+    assert_eq!(undone.changed, ["b.txt"]);
+    assert_eq!(
+        std::fs::read_to_string(dir.path().join("a.txt")).unwrap(),
+        "old one\n"
+    );
+    assert_eq!(
+        std::fs::read_to_string(dir.path().join("b.txt")).unwrap(),
+        "new two, edited\n",
+        "a later edit is never lost"
+    );
+}

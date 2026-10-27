@@ -18,6 +18,77 @@ use std::{
 
 /// Files rewritten by one Replace All at most.
 const MAX_FILES: usize = 20_000;
+/// The original text kept to undo a Replace All, in all; past it the
+/// change has no undo but its checkpoint.
+const MAX_UNDO_BYTES: usize = 64 << 20;
+
+/// A fingerprint of a file's text, to tell whether it is still what a
+/// replacement wrote.
+fn fingerprint(bytes: &[u8]) -> (usize, u64) {
+    use std::hash::{DefaultHasher, Hasher};
+    let mut hasher = DefaultHasher::new();
+    hasher.write(bytes);
+    (bytes.len(), hasher.finish())
+}
+
+/// One file a Replace All rewrote: its text before, and the fingerprint
+/// of what it wrote.
+#[derive(Debug, PartialEq, Eq)]
+struct Rewritten {
+    path: std::path::PathBuf,
+    original: Vec<u8>,
+    written: (usize, u64),
+}
+
+/// What undoes a Replace All: each file it rewrote, as it was.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub(crate) struct Undo {
+    files: Vec<Rewritten>,
+}
+
+/// What an undo did.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub(crate) struct Undone {
+    pub(crate) restored: usize,
+    /// Files changed again since the replacement, left as they are now.
+    pub(crate) changed: Vec<String>,
+    pub(crate) failed: Vec<String>,
+}
+
+impl Undo {
+    pub(crate) fn len(&self) -> usize {
+        self.files.len()
+    }
+
+    /// Writes each file back as it was before the replacement, unless it
+    /// changed since, so later edits are never lost. Paths in the result
+    /// are relative to `root`. Blocking.
+    pub(crate) fn apply(&self, root: &Path) -> Undone {
+        let mut undone = Undone::default();
+        for file in &self.files {
+            let name = file
+                .path
+                .strip_prefix(root)
+                .unwrap_or(&file.path)
+                .to_string_lossy()
+                .into_owned();
+            let now = std::fs::read(&file.path)
+                .ok()
+                .map(|bytes| fingerprint(&bytes));
+            if now != Some(file.written) {
+                undone.changed.push(name);
+                continue;
+            }
+            match crate::code_view::write(&file.path, &file.original) {
+                Ok(()) => undone.restored += 1,
+                Err(_) => undone.failed.push(name),
+            }
+        }
+        undone.changed.sort();
+        undone.failed.sort();
+        undone
+    }
+}
 
 /// What each match becomes.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -68,6 +139,8 @@ pub(crate) struct Replaced {
     pub(crate) skipped: Vec<String>,
     /// Files that could not be written.
     pub(crate) failed: Vec<String>,
+    /// What undoes it, unless the files it rewrote were too large to keep.
+    pub(crate) undo: Option<Undo>,
 }
 
 /// Replaces every match of `regex` in `files`, relative to `root`, on
@@ -83,7 +156,11 @@ pub(crate) fn replace_all(
     usable(regex)?;
     let next = AtomicUsize::new(0);
     let written = AtomicUsize::new(0);
-    let report = Mutex::new(Replaced::default());
+    let report = Mutex::new(Replaced {
+        undo: Some(Undo::default()),
+        ..Replaced::default()
+    });
+    let kept = AtomicUsize::new(0);
     let threads = std::thread::available_parallelism()
         .map_or(4, usize::from)
         .clamp(1, MAX_THREADS);
@@ -121,6 +198,16 @@ pub(crate) fn replace_all(
                             written.fetch_add(1, Ordering::Relaxed);
                             done.files += 1;
                             done.matches += count;
+                            let total =
+                                kept.fetch_add(bytes.len(), Ordering::Relaxed) + bytes.len();
+                            match (total <= MAX_UNDO_BYTES, done.undo.as_mut()) {
+                                (true, Some(undo)) => undo.files.push(Rewritten {
+                                    written: fingerprint(&replaced),
+                                    path: full,
+                                    original: bytes,
+                                }),
+                                _ => done.undo = None,
+                            }
                         }
                         Some(Err(_)) => done.failed.push(path.to_owned()),
                     }
@@ -131,6 +218,9 @@ pub(crate) fn replace_all(
     let mut done = report.into_inner().unwrap_or_default();
     done.skipped.sort();
     done.failed.sort();
+    if let Some(undo) = done.undo.as_mut() {
+        undo.files.sort_by(|a, b| a.path.cmp(&b.path));
+    }
     Ok(done)
 }
 

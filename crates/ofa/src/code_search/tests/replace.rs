@@ -110,3 +110,42 @@ fn a_file_with_unsaved_edits_is_left_alone(cx: &mut TestAppContext) {
         "omega and beta\n"
     );
 }
+
+#[gpui::test]
+fn undo_puts_a_replace_all_back_even_after_the_picker_closed(cx: &mut TestAppContext) {
+    let dir = checkout();
+    let (view, cx) = opened(&dir, Mode::Text, None, cx);
+    cx.simulate_input("alpha");
+    settle(cx);
+    cx.simulate_keystrokes("alt-r");
+    cx.simulate_input("omega");
+    click(cx, "code-search-replace-all");
+    click(cx, "code-search-replace-yes");
+    settle(cx);
+    assert_eq!(
+        std::fs::read_to_string(dir.path().join("README.md")).unwrap(),
+        "omega and beta\n"
+    );
+    // Closed and opened again, the undo is still there.
+    cx.simulate_keystrokes("escape");
+    cx.update(|window, cx| {
+        view.update(cx, |view, cx| view.open_code_search(Mode::Text, window, cx))
+    });
+    cx.run_until_parked();
+    click(cx, "code-search-replace-undo");
+    settle(cx);
+    assert_eq!(
+        std::fs::read_to_string(dir.path().join("README.md")).unwrap(),
+        "Alpha and beta\n"
+    );
+    assert!(
+        std::fs::read_to_string(dir.path().join("src/lib.rs"))
+            .unwrap()
+            .contains("alpha")
+    );
+    draw(cx);
+    assert!(
+        cx.debug_bounds("code-search-replace-undo").is_none(),
+        "undone once"
+    );
+}

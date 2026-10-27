@@ -2124,6 +2124,11 @@ the code, and lets you edit it there or in your own terminal editor.
   written as typed. Files open with unsaved edits are left alone and named,
   a regex that can match empty text is refused, and each file is replaced
   through a file beside it, keeping its permissions.
+- **Undo Replace All** then shows in the Text tab, also after the picker
+  closes and opens again, until the next Replace All. It puts each changed
+  file back as it was, from the text Replace All kept in memory (up to
+  64 MiB; past that, use the checkpoint), and leaves alone, and names, any
+  file edited since, so a later edit is never lost. It works without Git.
   Right-click a folder in the IDE tree for **Find in Folder**, which
   searches only that folder (the × beside its name searches the whole
   project again), or use the tree header's search button.

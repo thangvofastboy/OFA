@@ -333,3 +333,7 @@ Replacing...	Đang thay...
 Replaced {} matches in {} files	Đã thay {} chỗ trong {} file
 Replaced {} matches in {} files; {} with unsaved edits and {} that could not be written were left alone	Đã thay {} chỗ trong {} file; bỏ qua {} file có thay đổi chưa lưu và {} file không ghi được
 {} lines in {} files, {} read with the index	{} dòng trong {} file, chỉ đọc {} file nhờ index
+Put {} files back as they were	Đã trả {} file về như cũ
+Put {} files back; {} edited since and {} that could not be written were left as they are	Đã trả {} file về như cũ; giữ nguyên {} file đã sửa sau đó và {} file không ghi được
+The last Replace All changed {} files	Lần Thay tất cả gần nhất đã đổi {} file
+Undo Replace All	Hoàn tác Thay tất cả

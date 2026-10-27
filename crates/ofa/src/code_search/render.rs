@@ -163,6 +163,7 @@ impl HerdrWindow {
                     }),
             )
             .children(self.render_replace(code, cx))
+            .children(self.render_undo_replace(code, cx))
             .children(code.scope.clone().map(|scope| {
                 div()
                     .debug_selector(|| "code-search-scope".into())

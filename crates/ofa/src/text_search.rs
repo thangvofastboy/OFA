@@ -12,7 +12,7 @@ mod replace;
 
 pub(crate) use index::{Candidates, Stamp, TextIndex};
 use regex::bytes::{Regex, RegexBuilder};
-pub(crate) use replace::{Replacement, replace_all, replace_line};
+pub(crate) use replace::{Replacement, Undo, replace_all, replace_line};
 use std::{
     io::Read,
     ops::Range,

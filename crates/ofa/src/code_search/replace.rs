@@ -15,7 +15,10 @@ use crate::{
     window::Flash,
 };
 use gpui::{prelude::*, *};
-use std::{collections::HashSet, sync::atomic::AtomicBool};
+use std::{
+    collections::HashSet,
+    sync::{Arc, atomic::AtomicBool},
+};
 
 /// The replace field and the state around it.
 pub(crate) struct Replacing {
@@ -122,6 +125,7 @@ impl HerdrWindow {
             },
             cx,
         );
+        let root = index.root().to_owned();
         let work = cx.background_executor().spawn(async move {
             let saved = crate::checkpoint::local::checkout(index.root()).and_then(|checkout| {
                 crate::checkpoint::direct::create(
@@ -153,6 +157,12 @@ impl HerdrWindow {
             let (checkpointed, done) = work.await;
             let _ = this.update(cx, |this, cx| {
                 this.set_replacing(|replacing| replacing.busy = false, cx);
+                let done = done.map(|mut done| {
+                    if let Some(undo) = done.undo.take().filter(|undo| undo.len() > 0) {
+                        this.code_indexes.last_replace = Some((root.clone(), Arc::new(undo)));
+                    }
+                    done
+                });
                 let flash = match done {
                     Err(error) => Flash::warning(crate::Error::from(error).to_string()),
                     Ok(done) if done.skipped.is_empty() && done.failed.is_empty() => {
@@ -175,6 +185,98 @@ impl HerdrWindow {
             });
         })
         .detach();
+    }
+
+    /// The last Replace All's undo, when it changed this picker's checkout.
+    fn undo_here(&self, code: &CodeSearch) -> Option<Arc<text_search::Undo>> {
+        let root = code.latest.as_ref()?.root();
+        self.code_indexes
+            .last_replace
+            .as_ref()
+            .filter(|(changed, _)| changed == root)
+            .map(|(_, undo)| undo.clone())
+    }
+
+    /// Puts back what the last Replace All changed, file by file, leaving
+    /// any file edited since as it is.
+    pub(super) fn undo_replace_all(&mut self, cx: &mut Context<Self>) {
+        let Some(code) = &self.menu.code_search else {
+            return;
+        };
+        let (Some(undo), Some(index)) = (self.undo_here(code), code.latest.clone()) else {
+            return;
+        };
+        // Taken now, so a second press cannot undo twice.
+        self.code_indexes.last_replace = None;
+        self.set_replacing(|replacing| replacing.busy = true, cx);
+        let work = cx
+            .background_executor()
+            .spawn(async move { undo.apply(index.root()) });
+        cx.spawn(async move |this, cx| {
+            let undone = work.await;
+            let _ = this.update(cx, |this, cx| {
+                this.set_replacing(|replacing| replacing.busy = false, cx);
+                let flash = match (undone.changed.len(), undone.failed.len()) {
+                    (0, 0) => Flash::success(trf("Put {} files back as they were", &[&undone.restored])),
+                    (changed, failed) => Flash::warning(trf(
+                        "Put {} files back; {} edited since and {} that could not be written were left as they are",
+                        &[&undone.restored, &changed, &failed],
+                    )),
+                };
+                this.show_flash(flash, cx);
+                this.search_text(cx);
+            });
+        })
+        .detach();
+    }
+
+    /// The button that undoes the last Replace All in this checkout.
+    pub(super) fn render_undo_replace(
+        &self,
+        code: &CodeSearch,
+        cx: &mut Context<Self>,
+    ) -> Option<Div> {
+        if code.mode != Mode::Text
+            || code
+                .replacing
+                .as_ref()
+                .is_some_and(|replacing| replacing.busy)
+        {
+            return None;
+        }
+        let undo = self.undo_here(code)?;
+        let theme = &self.theme;
+        Some(
+            div()
+                .pt(px(8.))
+                .flex()
+                .items_center()
+                .gap(px(8.))
+                .text_color(rgb(theme.muted))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .truncate()
+                        .child(trf("The last Replace All changed {} files", &[&undo.len()])),
+                )
+                .child(
+                    div()
+                        .id("code-search-replace-undo")
+                        .debug_selector(|| "code-search-replace-undo".into())
+                        .flex_none()
+                        .px_2()
+                        .py_1()
+                        .rounded(px(crate::config::corners::SMALL))
+                        .cursor_pointer()
+                        .border_1()
+                        .border_color(rgb(theme.active))
+                        .text_color(rgb(theme.foreground))
+                        .hover(|button| button.bg(rgb(theme.active)))
+                        .child(tr("Undo Replace All"))
+                        .on_click(cx.listener(|this, _, _, cx| this.undo_replace_all(cx))),
+                ),
+        )
     }
 
     /// Rewrites the matches on listed line `row`.
