@@ -15,7 +15,7 @@ mod error;
 mod render;
 pub(crate) mod shown;
 
-pub(crate) use edit::{CodeEditor, LspAsk, State as EditorState};
+pub(crate) use edit::{CodeEditor, LspAsk, State as EditorState, write};
 pub(crate) use error::Error;
 
 use crate::{

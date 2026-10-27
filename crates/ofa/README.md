@@ -2105,6 +2105,25 @@ the code, and lets you edit it there or in your own terminal editor.
   cancels the search under way. Plain text is found literally, ignoring case;
   Aa (Alt-C) matches case, W (Alt-W) whole words, and .* (Alt-X) takes a
   regular expression. At most 2,000 lines are listed, 200 from one file.
+  The first text search of a checkout also builds a **trigram index** of it
+  in the background, as Google Code Search and Zoekt do: for each three
+  bytes, the files holding them. Later searches read only the files a
+  query's trigrams leave, and the summary says how few. The index never
+  changes what is found: a file changed since it was built is searched
+  directly, and a regex, a query under three characters, or letters outside
+  ASCII when case is ignored search every file. It stays in memory, bounded
+  to some tens of megabytes, and is built again after ten minutes.
+- **Replace in Files**: Replace (Alt-R) in the Text tab shows a field for
+  what each match becomes, and every listed line shows the change, the match
+  struck out and its replacement after it. **Replace** on the selected line,
+  or Alt-Enter, rewrites that line; **Replace All** asks first, takes a
+  checkpoint of the checkout (restore it from the Checkpoints dialog or
+  `ofa checkpoint`) so it can be rolled back, then
+  rewrites every match in the files searched, not only the lines listed. A
+  regex replacement takes `$1` and `${name}` for its groups; plain text is
+  written as typed. Files open with unsaved edits are left alone and named,
+  a regex that can match empty text is refused, and each file is replaced
+  through a file beside it, keeping its permissions.
   Right-click a folder in the IDE tree for **Find in Folder**, which
   searches only that folder (the × beside its name searches the whole
   project again), or use the tree header's search button.

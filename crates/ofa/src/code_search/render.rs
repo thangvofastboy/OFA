@@ -159,8 +159,10 @@ impl HerdrWindow {
                             code.options.regex,
                             cx,
                         ))
+                        .child(self.replace_toggle(code, cx))
                     }),
             )
+            .children(self.render_replace(code, cx))
             .children(code.scope.clone().map(|scope| {
                 div()
                     .debug_selector(|| "code-search-scope".into())
@@ -219,6 +221,28 @@ impl HerdrWindow {
             )
     }
 
+    /// The button that shows the replace field, lit while it shows.
+    fn replace_toggle(&self, code: &CodeSearch, cx: &mut Context<Self>) -> Stateful<Div> {
+        let theme = &self.theme;
+        let on = code.replacing.is_some();
+        div()
+            .id("code-search-replace")
+            .debug_selector(|| "code-search-replace".into())
+            .flex_none()
+            .px_2()
+            .py_1()
+            .rounded(px(crate::config::corners::SMALL))
+            .cursor_pointer()
+            .border_1()
+            .border_color(rgb(if on { theme.primary() } else { theme.active }))
+            .when(on, |toggle| toggle.bg(rgb(theme.active)))
+            .text_color(rgb(if on { theme.foreground } else { theme.muted }))
+            .hover(|toggle| toggle.bg(rgb(theme.active)))
+            .tooltip(self.hint(tr("Replace (Alt-R)")))
+            .child(tr("Replace"))
+            .on_click(cx.listener(|this, _, window, cx| this.toggle_replace(window, cx)))
+    }
+
     /// One of the Text tab's toggles, lit while it is on.
     fn text_toggle(
         &self,
@@ -267,8 +291,12 @@ impl HerdrWindow {
             font_weight: Some(FontWeight::BOLD),
             ..Default::default()
         };
-        let preview = StyledText::new(SharedString::from(hit.preview.clone()))
-            .with_highlights([(hit.found.clone(), matched)]);
+        let preview = self.replace_preview(code, row, cx).unwrap_or_else(|| {
+            StyledText::new(SharedString::from(hit.preview.clone()))
+                .with_highlights([(hit.found.clone(), matched)])
+        });
+        let replace = (code.replacing.is_some() && row == code.selected)
+            .then(|| self.row_replace_button(row, cx));
         Some(
             div()
                 .id(row)
@@ -290,9 +318,18 @@ impl HerdrWindow {
                 )
                 .child(
                     div()
-                        .truncate()
-                        .text_color(rgb(self.theme.muted))
-                        .child(format!("{path}:{}", hit.line)),
+                        .flex()
+                        .items_center()
+                        .gap(px(8.))
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .truncate()
+                                .text_color(rgb(self.theme.muted))
+                                .child(format!("{path}:{}", hit.line)),
+                        )
+                        .children(replace),
                 )
                 .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
                     let viewer = event.modifiers().secondary();

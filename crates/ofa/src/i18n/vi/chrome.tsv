@@ -322,3 +322,14 @@ In folder {}	Trong thư mục {}
 {} is left out of search	Đã loại {} khỏi tìm kiếm
 {} is searched again	{} đã được tìm lại
 {} lines in {} files, {} searched	{} dòng trong {} file, đã tìm {} file
+Save or discard the file's unsaved edits first	Hãy lưu hoặc bỏ các thay đổi chưa lưu của file trước
+ (no checkpoint was taken)	 (không tạo được checkpoint)
+Replace (Alt-R)	Thay thế (Alt-R)
+Replace All	Thay tất cả
+Replace every match in the files searched? A checkpoint is taken first.	Thay mọi chỗ khớp trong các file đã tìm? Một checkpoint sẽ được tạo trước.
+Replace with...	Thay bằng...
+Replace	Thay
+Replacing...	Đang thay...
+Replaced {} matches in {} files	Đã thay {} chỗ trong {} file
+Replaced {} matches in {} files; {} with unsaved edits and {} that could not be written were left alone	Đã thay {} chỗ trong {} file; bỏ qua {} file có thay đổi chưa lưu và {} file không ghi được
+{} lines in {} files, {} read with the index	{} dòng trong {} file, chỉ đọc {} file nhờ index

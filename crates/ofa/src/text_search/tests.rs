@@ -119,3 +119,4 @@ fn a_long_line_is_cut_around_its_match() {
 }
 
 mod index;
+mod replace;

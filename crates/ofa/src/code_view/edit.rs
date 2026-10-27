@@ -147,6 +147,13 @@ impl CodeEditor {
         &self.path
     }
 
+    /// Types `text` at the caret, as the input method would.
+    #[cfg(test)]
+    pub(crate) fn insert_for_test(&mut self, text: &str, cx: &mut Context<Self>) {
+        self.buffer.insert(text);
+        self.edited(cx);
+    }
+
     /// The file's name, which picks its language.
     pub(crate) fn name(&self) -> &str {
         &self.name
@@ -396,7 +403,7 @@ impl CodeEditor {
 
 /// Replaces `path`'s contents with `bytes` through a temporary file in the
 /// same folder, keeping the file's permissions.
-fn write(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+pub(crate) fn write(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     use std::io::Write as _;
     let folder = path.parent().unwrap_or(Path::new("."));
     let permissions = std::fs::metadata(path)

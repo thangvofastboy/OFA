@@ -5,7 +5,7 @@ use std::time::Duration;
 
 /// A window searching a checkout with `src/lib.rs` and a README that both
 /// mention `alpha`, opened in `mode` on `scope`.
-fn opened<'a>(
+pub(super) fn opened<'a>(
     dir: &tempfile::TempDir,
     mode: Mode,
     scope: Option<&str>,
@@ -24,7 +24,7 @@ fn opened<'a>(
 }
 
 /// Waits out the pause before a text search, then for the search.
-fn settle(cx: &mut VisualTestContext) {
+pub(super) fn settle(cx: &mut VisualTestContext) {
     cx.executor().advance_clock(Duration::from_millis(200));
     cx.run_until_parked();
 }

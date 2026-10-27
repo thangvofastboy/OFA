@@ -8,9 +8,11 @@
 //! so typing stays responsive in a project of any size. Blocking: run it
 //! on the background executor.
 mod index;
+mod replace;
 
 pub(crate) use index::{Candidates, Stamp, TextIndex};
 use regex::bytes::{Regex, RegexBuilder};
+pub(crate) use replace::{Replacement, replace_all, replace_line};
 use std::{
     io::Read,
     ops::Range,
@@ -37,6 +39,16 @@ const MAX_THREADS: usize = 16;
 pub enum Error {
     #[error("The search is not a valid regular expression")]
     Pattern(#[source] regex::Error),
+    #[error("The search can match empty text, so there is nothing to replace")]
+    EmptyMatch,
+    #[error("Could not replace the text in {}", path.display())]
+    Write {
+        path: std::path::PathBuf,
+        #[source]
+        source: std::io::Error,
+    },
+    #[error("The line no longer holds the text")]
+    Moved,
 }
 
 /// What is looked for.

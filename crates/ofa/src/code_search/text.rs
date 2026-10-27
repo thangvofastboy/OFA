@@ -68,6 +68,8 @@ pub(crate) struct Lines {
     pub(crate) truncated: bool,
     /// Whether the trigram index narrowed the files read.
     pub(crate) indexed: bool,
+    /// The search that found them, for the replace preview.
+    pub(crate) regex: Option<regex::bytes::Regex>,
     /// Why the query could not be searched, such as a bad regex.
     pub(crate) error: Option<String>,
 }
@@ -99,6 +101,16 @@ impl Lines {
 }
 
 impl CodeSearch {
+    /// The Text tab's query, as typed and toggled.
+    pub(super) fn text_query(&self) -> text_search::Query {
+        text_search::Query {
+            text: self.query.clone(),
+            case_sensitive: self.options.case_sensitive,
+            whole_word: self.options.whole_word,
+            regex: self.options.regex,
+        }
+    }
+
     /// The rows the open tab lists.
     pub(super) fn row_count(&self) -> usize {
         match self.mode {
@@ -157,12 +169,7 @@ impl HerdrWindow {
         let Some(index) = code.latest.clone() else {
             return;
         };
-        let query = text_search::Query {
-            text: code.query.clone(),
-            case_sensitive: code.options.case_sensitive,
-            whole_word: code.options.whole_word,
-            regex: code.options.regex,
-        };
+        let query = code.text_query();
         if query.text.trim().is_empty() {
             code.lines = Lines::default();
             code.text_task = None;
@@ -181,6 +188,7 @@ impl HerdrWindow {
                 return;
             }
         };
+        let shown_regex = regex.clone();
         let excluded = Exclusions::matcher(cx, index.root());
         let scope = code.scope.clone();
         let token = code.search.clone();
@@ -233,6 +241,7 @@ impl HerdrWindow {
                     searched: found.searched,
                     truncated: found.truncated,
                     indexed,
+                    regex: Some(shown_regex),
                     error: None,
                 };
                 code.selected = 0;

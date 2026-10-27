@@ -347,3 +347,4 @@ fn shown_hits_keep_the_index_they_were_ranked_against(cx: &mut TestAppContext) {
 }
 
 mod everywhere;
+mod replace;

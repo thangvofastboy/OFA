@@ -8,6 +8,7 @@
 
 mod rank;
 mod render;
+mod replace;
 mod text;
 
 pub(crate) use rank::{Mode, Query, rank};
@@ -93,6 +94,8 @@ pub(crate) struct CodeSearch {
     lines: text::Lines,
     text_cancel: Arc<AtomicBool>,
     text_task: Option<Task<()>>,
+    /// The replace field, while Replace in Files is open.
+    replacing: Option<replace::Replacing>,
     _subscription: Subscription,
 }
 
@@ -198,6 +201,7 @@ impl HerdrWindow {
             lines: text::Lines::default(),
             text_cancel: Arc::default(),
             text_task: None,
+            replacing: None,
             _subscription: subscription,
         };
         match cwd.filter(|_| !self.selected_is_remote()) {
@@ -454,6 +458,24 @@ impl HerdrWindow {
             "tab" => {
                 let mode = code.mode.next();
                 self.set_code_search_mode(mode, window, cx);
+                true
+            }
+            // Alt-R shows or hides the replace field; Alt-Enter replaces
+            // the selected line.
+            "r" if code.mode == Mode::Text
+                && keystroke.modifiers.alt
+                && !keystroke.modifiers.control =>
+            {
+                self.toggle_replace(window, cx);
+                true
+            }
+            "enter"
+                if code.mode == Mode::Text
+                    && code.replacing.is_some()
+                    && keystroke.modifiers.alt =>
+            {
+                let row = code.selected;
+                self.replace_row(row, cx);
                 true
             }
             // As in JetBrains' Find in Files: Alt-C, Alt-W and Alt-X.
