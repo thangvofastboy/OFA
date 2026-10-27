@@ -86,14 +86,6 @@ impl HostPath {
         }
     }
 
-    pub fn absolute(path: impl Into<String>) -> Self {
-        Self {
-            variable: None,
-            base: "/",
-            rest: path.into().trim_start_matches('/').to_owned(),
-        }
-    }
-
     fn local(&self) -> Option<std::path::PathBuf> {
         let base = match (self.variable, self.base) {
             (Some(variable), base) => std::env::var_os(variable)
@@ -315,13 +307,6 @@ impl<'a> Probe<'a> {
         }
     }
 
-    /// Whether the config lists this provider in `show_providers`, rather
-    /// than it only being detected. A detected provider must not do anything
-    /// the user would notice.
-    pub fn requested(&self) -> bool {
-        self.consent != Consent::Quiet
-    }
-
     pub fn is_remote(&self) -> bool {
         matches!(self.exec, Exec::Remote(_))
     }
@@ -395,15 +380,6 @@ impl<'a> Probe<'a> {
         }
     }
 
-    pub fn exists(&mut self, path: &HostPath) -> bool {
-        match self.exec {
-            Exec::Local => path.local().is_some_and(|path| path.exists()),
-            Exec::Remote(shell) => shell
-                .run(&format!("[ -e {} ]", path.remote()), STEP_TIMEOUT)
-                .is_ok_and(|output| output.success),
-        }
-    }
-
     /// A file that holds nothing secret, such as a quota report, brought back.
     pub fn read(&mut self, path: &HostPath) -> Option<String> {
         match self.exec {
@@ -422,48 +398,6 @@ impl<'a> Probe<'a> {
     /// A macOS keychain generic password on the probed host (`security -w`).
     pub fn keychain(&mut self, service: &str, account: Option<&str>) -> Option<Secret> {
         self.security("find-generic-password", service, account)
-    }
-
-    /// A macOS keychain internet password that another app owns, such as an
-    /// editor's sign-in. Reading it makes macOS ask the user, so it is only
-    /// read once the user allowed it, and a refusal on this machine is
-    /// remembered rather than asked again each refresh.
-    pub fn foreign_keychain_internet(
-        &mut self,
-        server: &str,
-        account: Option<&str>,
-    ) -> Option<Secret> {
-        self.foreign("find-internet-password", server, account)
-    }
-
-    /// Like [`Probe::foreign_keychain_internet`], for a generic password.
-    pub fn foreign_keychain(&mut self, service: &str, account: Option<&str>) -> Option<Secret> {
-        self.foreign("find-generic-password", service, account)
-    }
-
-    fn foreign(&mut self, kind: &str, service: &str, account: Option<&str>) -> Option<Secret> {
-        match self.consent {
-            Consent::Quiet => return None,
-            Consent::Ask { .. } => {
-                self.prompt = Prompt::Withheld;
-                return None;
-            }
-            Consent::Keychain | Consent::Browsers => {}
-        }
-        let local = matches!(self.exec, Exec::Local);
-        let item = [kind, service, account.unwrap_or_default()].join("\n");
-        if local && self.cookies.refused(self.provider, &item) {
-            self.prompt = Prompt::Refused;
-            return None;
-        }
-        let secret = self.security(kind, service, account);
-        // Over SSH macOS cannot show the dialog, so only a local miss is a
-        // refusal worth remembering.
-        if local && secret.is_none() {
-            self.cookies.refuse(self.provider, item);
-            self.prompt = Prompt::Refused;
-        }
-        secret
     }
 
     /// Why a provider that found no sign-in found none: a read that would
@@ -578,21 +512,6 @@ impl<'a> Probe<'a> {
                 timeout,
             ),
         }
-    }
-
-    /// The Cookie header for a web sign-in: the `cookie` setting when set,
-    /// else, on this machine and only for providers the config asked for,
-    /// the named cookies for `domains` from Chrome or Safari.
-    pub fn cookies(&mut self, domains: &[&str], names: &[&str]) -> Option<Secret> {
-        if let Some(cookie) = self.setting("cookie") {
-            return Some(cookie);
-        }
-        if !self.browsers() {
-            return None;
-        }
-        let header = self.cookies.header(domains, names);
-        self.browsers_answered(header.is_some());
-        header.map(|header| Secret::from(SecretString::from(header)))
     }
 
     /// Like [`Probe::cookies`], but satisfied by whichever of `names` the

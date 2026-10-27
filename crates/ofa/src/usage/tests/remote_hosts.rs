@@ -70,8 +70,6 @@ fn remote_secrets_stay_on_the_host() {
         Some("acct-fixture")
     );
     assert!(probe.file(&HostPath::home("missing.json")).is_none());
-    assert!(probe.exists(&HostPath::home(".codex")));
-    assert!(!probe.exists(&HostPath::home("nowhere")));
 
     let response = probe
         .http(

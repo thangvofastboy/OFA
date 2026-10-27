@@ -290,8 +290,6 @@ pub(crate) struct Balance {
 pub(crate) enum Unit {
     /// An ISO 4217 code such as `USD`.
     Currency(String),
-    /// A count of the service's own units, named as it names them.
-    Count(String),
 }
 
 impl Balance {
@@ -309,7 +307,7 @@ impl Balance {
         self
     }
 
-    /// `$12.30`, `12.30 EUR`, or `1,250 credits`.
+    /// `$12.30` or `12.30 EUR`.
     pub fn amount_text(&self) -> String {
         amount_text(self.amount, &self.unit)
     }
@@ -329,15 +327,6 @@ fn amount_text(amount: f64, unit: &Unit) -> String {
     match unit {
         Unit::Currency(code) if code == "USD" => format!("${}", money(amount)),
         Unit::Currency(code) => format!("{} {code}", money(amount)),
-        Unit::Count(name) => {
-            let whole = amount.round();
-            let text = if (amount - whole).abs() < 0.005 {
-                group(whole as i64)
-            } else {
-                format!("{amount:.2}")
-            };
-            format!("{text} {name}")
-        }
     }
 }
 

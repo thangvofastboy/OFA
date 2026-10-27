@@ -466,8 +466,8 @@ fn spawn() -> Option<Worker> {
             // browser asks for Keychain access once.
             let mut cookies = CookieJar::default();
             for job in incoming {
-                for provider in &job.retry {
-                    cookies.forgive(*provider);
+                if !job.retry.is_empty() {
+                    cookies.forgive();
                 }
                 let host = job.host;
                 let done = read(

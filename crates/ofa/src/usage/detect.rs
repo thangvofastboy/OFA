@@ -7,20 +7,11 @@ use std::path::Path;
 /// Provider id and the home-relative folders that show the agent is installed.
 /// Best effort: an agent that keeps its sign-in elsewhere is simply not listed.
 const MARKERS: &[(&str, &[&str])] = &[
-    ("amp", &[".config/amp"]),
-    ("augment", &[".augment"]),
     ("codex", &[".codex"]),
     ("copilot", &[".config/github-copilot"]),
     ("cursor", &[".cursor"]),
-    ("factory", &[".factory"]),
     ("gemini", &[".gemini"]),
     ("kimi", &[".kimi"]),
-    ("kiro", &[".kiro"]),
-    ("ollama", &[".ollama"]),
-    ("opencode", &[".config/opencode", ".local/share/opencode"]),
-    ("opencodego", &[".config/opencode", ".local/share/opencode"]),
-    ("windsurf", &[".codeium"]),
-    ("zed", &[".config/zed"]),
 ];
 
 /// Whether `home` holds a folder that marks the provider `id` as installed.
