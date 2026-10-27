@@ -106,7 +106,6 @@ impl HerdrWindow {
             .children(self.render_listening_ports(cx))
             .children(self.render_system_load())
             .children(self.render_claude_status(cx))
-            .children(self.render_network_quality(cx))
             .children(self.render_quick_launch(cx))
             .when(items.theme.shown(), |bar| {
                 bar.child(

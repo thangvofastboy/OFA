@@ -38,11 +38,6 @@ fn behaviour_pages_route_every_row_to_its_preference(cx: &mut TestAppContext) {
             Preference::ShowSystemLoad(false),
         ),
         (
-            Section::StatusBar,
-            "status-network-quality-toggle",
-            Preference::ShowNetworkQuality(true),
-        ),
-        (
             Section::General,
             "general-ports-toggle",
             Preference::ShowListeningPorts(false),

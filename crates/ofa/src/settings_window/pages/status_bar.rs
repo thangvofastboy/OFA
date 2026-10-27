@@ -1,5 +1,5 @@
 //! Status bar: a switch per item, and how compactly a shown item draws.
-//! Usage, CPU/memory and network quality keep their existing visibility keys,
+//! Usage and CPU/memory keep their existing visibility keys,
 //! which also stop their sampling.
 use super::text_fields::TextKey;
 use super::{SettingsWindow, on_value, ui};
@@ -46,7 +46,6 @@ impl SettingsWindow {
         let items = self.config.status_bar;
         let usage = self.config.usage.show;
         let system_load = self.config.show_system_load;
-        let network_quality = self.config.show_network_quality;
         let credits = items.usage_credits;
         let buttons = [
             ButtonRow {
@@ -130,23 +129,6 @@ impl SettingsWindow {
                         Preference::ShowSystemLoad(!system_load),
                         cx,
                     )),
-            )
-            .child(
-                ui::row(
-                    theme,
-                    "status-network-quality",
-                    tr("Network latency and loss"),
-                )
-                .description(tr(
-                    "Times one TCP connect to 1.1.1.1:443 every 15 seconds from this \
-                         machine, about a megabyte a day.",
-                ))
-                .control(self.preference_toggle(
-                    "status-network-quality-toggle",
-                    network_quality,
-                    Preference::ShowNetworkQuality(!network_quality),
-                    cx,
-                )),
             )
             .child(
                 ui::row(theme, "status-quick-launch", tr("Quick launch icons"))

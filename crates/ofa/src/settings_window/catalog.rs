@@ -280,14 +280,6 @@ pub(super) const CATALOG: &[Entry] = &[
     ),
     entry(
         Section::StatusBar,
-        "status-network-quality",
-        trk("Network latency and loss"),
-        trk(
-            "Times one TCP connect to 1.1.1.1:443 every 15 seconds from this machine, about a megabyte a day.",
-        ),
-    ),
-    entry(
-        Section::StatusBar,
         "status-quick-launch",
         trk("Quick launch icons"),
         trk("Icons that open the E2E dashboard, GitHub, Linear, Companies and Notes."),

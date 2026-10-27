@@ -92,12 +92,6 @@ No matching logs.	Không có log nào khớp.
 LIVE	TRỰC TIẾP
 PAUSED	TẠM DỪNG
 offline	ngoại tuyến
-TCP connect to {} from this machine every {} s	Kết nối TCP tới {} từ máy này mỗi {} giây
-Last: {} ms	Lần cuối: {} ms
-Last: no connection ({})	Lần cuối: không kết nối được ({})
-Median {} ms of the last {} probes	Trung vị {} ms của {} lần đo gần nhất
-Range {}–{} ms over up to {} min	Khoảng {}–{} ms trong tối đa {} phút
-Loss {}% of {} probes over up to {} min	Mất {}% trên {} lần đo trong tối đa {} phút
 Notification	Thông báo
 Forwarding port {} to 127.0.0.1:{}	Đang chuyển tiếp cổng {} tới 127.0.0.1:{}
 Port {} forward ended: {}	Chuyển tiếp cổng {} đã kết thúc: {}
