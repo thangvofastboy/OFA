@@ -2,8 +2,8 @@
 
 use std::{ffi::OsString, process::Command};
 
-/// Called only by worker threads, such as the daemon connection's and the
-/// VS Code server's, never by a GPUI render/update.
+/// Called only by worker threads, such as the daemon connection's, never by
+/// a GPUI render/update.
 pub(crate) fn apply(command: &mut Command) {
     #[cfg(unix)]
     if let Some(environment) = unix::resolve() {

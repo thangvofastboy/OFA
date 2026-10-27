@@ -81,7 +81,6 @@ impl TabKind {
             Self::Review => "review",
             Self::Orchestrator => "orchestrator",
             Self::Devices => "devices",
-            Self::Editor => "editor",
         }
     }
 
@@ -101,8 +100,6 @@ pub(crate) enum TabKind {
     Review,
     Orchestrator,
     Devices,
-    /// The workspace's VS Code tab.
-    Editor,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

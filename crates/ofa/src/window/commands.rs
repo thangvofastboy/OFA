@@ -277,10 +277,6 @@ impl HerdrWindow {
                 self.split_active_group(window, cx);
                 return;
             }
-            Command::OpenCode => {
-                self.open_code(None, window, cx);
-                return;
-            }
             Command::InstallBrowserSkill => {
                 self.install_browser_skill(window, cx);
                 return;

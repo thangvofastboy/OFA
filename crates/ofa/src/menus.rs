@@ -353,12 +353,6 @@ pub(crate) fn menus(layout: Layout) -> Vec<Menu> {
                         command: Command::ToggleStatusBar,
                     },
                 ),
-                MenuItem::action(
-                    trk("Open VS Code"),
-                    RunCommand {
-                        command: Command::OpenCode,
-                    },
-                ),
                 MenuItem::separator(),
                 MenuItem::action(
                     trk("Reconnect"),

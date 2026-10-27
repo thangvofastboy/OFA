@@ -160,8 +160,8 @@ the branches yourself:</span>
 the agent's pane.</span>`, g: 'review' },
     { k: 'Teleport', t: 'Move work between machines', p: 'Send a worktree, its uncommitted changes, tabs, splits and running agents to another host, after a review step.',
       v: ['only', 'Window only'], tl: 'Not in the TUI', tui: null, g: 'teleport' },
-    { k: 'VS Code & browser tabs', t: 'Editors next to agents', p: 'VS Code and browser tabs in the same editor groups as your terminals. Notes you pin on a page go back to the agent that opened it.',
-      v: ['only', 'Window only'], tl: 'Separate apps', tui: `<span class="t-d">Open VS Code and a browser
+    { k: 'Browser tabs', t: 'Pages next to agents', p: 'Browser tabs in the same editor groups as your terminals. Notes you pin on a page go back to the agent that opened it.',
+      v: ['only', 'Window only'], tl: 'Separate apps', tui: `<span class="t-d">Open a browser
 next to your terminal, and
 copy notes across by hand.</span>`, g: 'terminal' },
   ];
@@ -214,7 +214,7 @@ copy notes across by hand.</span>`, g: 'terminal' },
 
   // ---- screenshots: each tile appears once assets/shots/<id>.webp exists ----
   (function () {
-    const order = ['teleport', 'orchestrator', 'fanout', 'review', 'checkpoints', 'devices', 'pr', 'ports', 'vscode', 'annotate', 'sidebar', 'usage', 'cells'];
+    const order = ['teleport', 'orchestrator', 'fanout', 'review', 'checkpoints', 'devices', 'pr', 'ports', 'annotate', 'sidebar', 'usage', 'cells'];
     const big = new Set(['teleport', 'orchestrator']);
     const gal = document.getElementById('gal');
     const shots = order.map(id => HM.SHOTS.find(s => s.id === id)).filter(Boolean);

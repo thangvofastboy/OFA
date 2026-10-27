@@ -73,7 +73,6 @@ pub enum Command {
     OpenOrchestrator,
     InstallBrowserSkill,
     SplitEditor,
-    OpenCode,
     ToggleFullScreen,
     CycleWindows,
     /// Closes the window it runs in, leaving the daemon and its terminals.
@@ -641,11 +640,6 @@ pub const COMMANDS: &[CommandInfo] = &[
         label: trk("Split Editor"),
     },
     CommandInfo {
-        command: Command::OpenCode,
-        name: "open_code",
-        label: trk("Open VS Code"),
-    },
-    CommandInfo {
         command: Command::ToggleFullScreen,
         name: "toggle_full_screen",
         label: trk("Toggle Full Screen"),
@@ -832,7 +826,6 @@ pub fn request(command: Command, snapshot: &ClientShellSnapshot) -> Option<(Meth
         | Command::OpenOrchestrator
         | Command::InstallBrowserSkill
         | Command::SplitEditor
-        | Command::OpenCode
         | Command::ToggleFullScreen
         | Command::CycleWindows
         | Command::CloseWindow

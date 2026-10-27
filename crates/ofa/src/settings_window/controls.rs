@@ -1,6 +1,5 @@
 //! Prepared controls for the standalone window; persistence belongs to its serial save path.
 pub(super) mod backdrop;
-pub(super) mod code;
 mod fonts;
 mod forms;
 pub(super) mod indicators;
@@ -167,7 +166,6 @@ impl SettingsWindow {
             self.controls.saving_sizes.clear();
             self.controls.ruler.settle();
             self.flush_control_sizes(cx);
-            self.flush_code_url(cx);
         }
     }
 
@@ -183,7 +181,6 @@ impl SettingsWindow {
         });
         self.plugins
             .refresh_appearance(&self.config, &self.theme, cx);
-        self.refresh_code_appearance(cx);
         self.refresh_remote_appearance(cx);
         self.refresh_text_appearance(cx);
         if let Some(edit) = &self.number_edit {
@@ -293,8 +290,7 @@ impl SettingsWindow {
             | Section::Linear
             | Section::Discord
             | Section::Remote
-            | Section::UsageAccounts
-            | Section::Code => div(),
+            | Section::UsageAccounts => div(),
         };
         div().flex().flex_col().min_w_0().child(content)
     }

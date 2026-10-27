@@ -78,8 +78,6 @@ pub enum Error {
     ClipboardTimeout,
     #[error("Remote clipboard acquisition is not supported on this platform.")]
     ClipboardUnsupported,
-    #[error(transparent)]
-    Code(#[from] crate::code_server::Error),
     #[error("Reading the checkout was cancelled")]
     CodeIndexCancelled,
     #[error("Only a local Git checkout can be searched for files and symbols")]
@@ -380,8 +378,6 @@ pub enum Error {
         "{0} must be 1..256 ASCII letters, digits, '.', '_' or '-' (public client ID, not a secret)"
     )]
     InvalidClientId(&'static str),
-    #[error("code must be a TOML table")]
-    InvalidCodeTable,
     #[error("devices.{0:?} is not a saved device ID")]
     InvalidDeviceId(String),
     #[error("devices and each devices.<id> must be tables")]

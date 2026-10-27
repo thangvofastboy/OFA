@@ -546,12 +546,6 @@ pub(super) const CATALOG: &[Entry] = &[
         ),
     ),
     entry(
-        Section::Code,
-        "code-mode",
-        trk("VS Code server"),
-        trk("Start VS Code automatically, or use the address of a server you run."),
-    ),
-    entry(
         Section::Notifications,
         "notif-delivery",
         trk("Deliver agent notifications"),

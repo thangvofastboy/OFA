@@ -19,7 +19,7 @@
     { key: 'watch', title: 'Watch', line: 'Every agent on every device: laptop, SSH servers, WSL. Live status, load, ports, and a two-hour activity heatmap.' },
     { key: 'review', title: 'Review', line: 'Read an agent’s changes side by side, pin line notes and send them back. Checkpoint every turn and rewind a worktree. Review and merge PRs.' },
     { key: 'move', title: 'Move', line: 'Teleport a worktree, its uncommitted work, tabs and running agents to another machine. Forward ports. Pick up where you left off.' },
-    { key: 'work', title: 'Work', line: 'GPU-painted terminals, VS Code and browser tabs in editor groups, annotations on pages and terminal text.' },
+    { key: 'work', title: 'Work', line: 'GPU-painted terminals, browser tabs in editor groups, annotations on pages and terminal text.' },
   ];
 
   const CHAPTERS = [
@@ -43,7 +43,6 @@
     { id: 'pr', pillar: 'review', only: true, title: 'Pull requests, like GitHub', cap: 'Conversation, checks, review and merge, without leaving.', spec: 'PR page: avatars, review threads folded, checks green, Merge (squash) button.' },
     { id: 'teleport', pillar: 'move', only: true, title: 'Teleport', cap: 'Move a worktree and its running agents to another machine.', spec: 'Teleport review: branch, 3 unpushed commits, 5 files, panes and agent sessions, destination build-box.' },
     { id: 'ports', pillar: 'move', only: true, title: 'Ports and tunnels', cap: 'Each workspace’s listening ports, opened locally through SSH.', spec: 'Ports popover: :3000 vite, :5432 postgres on build-box, "Open in tab" via tunnel.' },
-    { id: 'vscode', pillar: 'work', only: true, title: 'VS Code in an editor group', cap: 'Beside the agent, in the same window.', spec: 'Editor groups: VS Code tab left, Claude terminal right.' },
     { id: 'annotate', pillar: 'work', only: true, title: 'Annotate pages and terminal text', cap: 'Pin notes on a page or a terminal selection; the agent gets them.', spec: 'Browser tab with 3 pins + terminal selection with a note bubble.' },
     { id: 'cells', pillar: 'work', only: false, title: 'GPU-painted cells', cap: 'Joined box drawing, kitty images, smooth scrolling.', spec: 'Macro crop at 2x: TUI borders, a kitty-protocol image, Cmd-F find bar.' },
     { id: 'usage', pillar: 'watch', only: false, title: 'Usage in the status bar', cap: 'Claude, Codex, ChatGPT and more, before an agent stalls.', spec: 'Status bar meters + provider popover with several Claude accounts.' },
@@ -68,7 +67,7 @@
   }
 
   const TABS = {
-    terminal: [['claude', 'sidebar-polish', 1], ['codex', 'agent/412-ports'], [null, '🌐 localhost:3000'], [null, '⧉ VS Code']],
+    terminal: [['claude', 'sidebar-polish', 1], ['codex', 'agent/412-ports'], [null, '🌐 localhost:3000']],
     devices: [[null, '▦ Devices', 1], ['claude', 'sidebar-polish']],
     orchestrator: [[null, '◎ Orchestrator · ofa', 1], ['claude', 'sidebar-polish']],
     review: [[null, '± Review · sidebar-polish', 1], ['claude', 'sidebar-polish']],
@@ -125,7 +124,7 @@
         <tr style="background:var(--sel)"><td><span class="cg">◉</span> #409 Fan-out lanes across hosts</td><td></td></tr>
         <tr><td><span class="cg">◉</span> #401 Checkpoint timeline day breaks</td><td><span class="hm-dot done"></span></td></tr>
         <tr><td><span class="cg">◉</span> #398 WSL device setup</td><td></td></tr>
-        <tr><td><span class="cg">◉</span> #395 VS Code in editor groups</td><td><span class="hm-dot done"></span></td></tr></table></div>
+        <tr><td><span class="cg">◉</span> #395 Split groups keep their tabs</td><td><span class="hm-dot done"></span></td></tr></table></div>
       <div class="hm-card"><b>#409 Fan-out lanes across hosts</b><p style="color:var(--dim);margin:6px 0 10px">Spread lanes to the host with the most spare cores; show the host chip on each lane.</p>
         <div style="font-size:11px;color:var(--dim);margin-bottom:5px">Dispatch to</div>
         <div class="hm-grid2" style="grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:10px">

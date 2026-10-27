@@ -703,11 +703,7 @@ impl HerdrWindow {
         if self.primary_group() == Some(group) {
             self.pending_navigation = None;
         }
-        if tab.place.is_code() {
-            // The VS Code tab's page waits for its server, and carries its
-            // token.
-            self.ensure_code_page(window, cx);
-        } else {
+        {
             #[cfg(any(target_os = "macos", windows))]
             match self.browser.pages.ensure(&tab, window) {
                 Ok(()) => {

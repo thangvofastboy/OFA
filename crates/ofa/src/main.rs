@@ -24,7 +24,6 @@ mod claude_swap;
 mod cli;
 mod close_modal;
 mod code_index;
-mod code_server;
 mod company;
 mod config;
 mod config_diagnostic;

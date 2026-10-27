@@ -164,8 +164,6 @@ Focus follows mouse	Tiêu điểm theo chuột
 The pointer chooses the active pane within a split terminal tab.	Con trỏ chuột chọn ô đang hoạt động trong một tab terminal bị chia.
 Restore scrollback after Herdr restarts	Khôi phục lịch sử cuộn sau khi Herdr khởi động lại
 Experimental. Herdr saves pane output to session-history.json and replays it when the daemon restarts.	Thử nghiệm. Herdr lưu đầu ra của ô vào session-history.json và phát lại khi daemon khởi động lại.
-VS Code server	Máy chủ VS Code
-Start VS Code automatically, or use the address of a server you run.	Tự khởi động VS Code, hoặc dùng địa chỉ của máy chủ bạn tự chạy.
 Deliver agent notifications	Gửi thông báo của agent
 Herdr shows them in-app. System uses OS notifications; clicking one opens its pane. Terminal is for other clients only.	Herdr hiển thị trong ứng dụng. Hệ thống dùng thông báo của hệ điều hành; nhấn vào sẽ mở ô tương ứng. Terminal chỉ dành cho client khác.
 Finished notifications	Thông báo hoàn thành
@@ -202,25 +200,11 @@ Colors a program chooses, popups, and dialogs stay opaque.	Màu do chương trì
 The window stays opaque over the picture; lower opacity shows more of it.	Cửa sổ vẫn đục trên ảnh; giảm độ mờ để thấy ảnh rõ hơn.
 Change	Đổi
 Choose	Chọn
-This build shows no pages, so it starts no VS Code.	Bản build này không hiển thị trang, nên không khởi động VS Code.
-VS Code: {}	VS Code: {}
-VS Code was not found on your PATH or in Applications. Install it to have the app start it, or use the address of a server you run.	Không tìm thấy VS Code trong PATH hoặc Applications. Hãy cài để ứng dụng tự khởi động nó, hoặc dùng địa chỉ của máy chủ bạn tự chạy.
-Start VS Code automatically	Tự khởi động VS Code
-Use an address	Dùng địa chỉ
-Server	Máy chủ
-The app runs `code serve-web` on 127.0.0.1 when a VS Code tab first needs it, and stops it when it quits.	Ứng dụng chạy `code serve-web` trên 127.0.0.1 khi một tab VS Code cần lần đầu, và dừng nó khi thoát.
-Not started yet.	Chưa khởi động.
-Running on {}	Đang chạy trên {}
 Write a note, a prompt, or a task	Viết ghi chú, prompt hoặc công việc
 files	file
 none found	không tìm thấy
 {} Retrying…	{} Đang thử lại…
 Testing…	Đang thử…
-Test connection	Thử kết nối
-Start a server with `code serve-web`, then paste the address it prints, with its ?tkn= token.	Khởi động máy chủ bằng `code serve-web`, rồi dán địa chỉ nó in ra, kèm token ?tkn=.
-Enter an http or https address, such as http://127.0.0.1:8000/?tkn=…	Nhập địa chỉ http hoặc https, ví dụ http://127.0.0.1:8000/?tkn=…
-Connected to VS Code	Đã kết nối tới VS Code
-commit {}	commit {}
 System font	Phông hệ thống
 Make room for focused work.\nYour preferences, your workspace.	Dành chỗ cho công việc tập trung.\nTùy chọn của bạn, không gian của bạn.
 All roles	Mọi vai trò
@@ -339,7 +323,6 @@ Fonts	Phông chữ
 Status bar	Thanh trạng thái
 General	Chung
 Tabs & panes	Tab và ô
-Code	Code
 Notifications	Thông báo
 Plugins	Plugin
 Configuration	Cấu hình
@@ -347,7 +330,6 @@ Hover a theme to try it in the app; click to keep it.	Rê chuột lên một ch�
 Changes apply to every open window immediately.	Thay đổi áp dụng ngay cho mọi cửa sổ đang mở.
 Each face can have its own family and size.	Mỗi kiểu chữ có thể có họ phông và cỡ riêng.
 Which items the bottom bar shows, and how compactly.	Thanh dưới cùng hiện những mục nào, và gọn đến mức nào.
-Review code and diffs beside your terminals through a Visual Studio Code server.	Xem code và diff cạnh terminal thông qua máy chủ Visual Studio Code.
 Show what your plugins report in the sidebar.	Hiện những gì plugin báo cáo ở thanh bên.
 Files behind these settings. Saved edits reload automatically.	Các tệp đứng sau những cài đặt này. Chỉnh sửa đã lưu sẽ tự tải lại.
 Connected, no colour set.	Đã kết nối, chưa đặt màu.

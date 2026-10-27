@@ -377,7 +377,6 @@ impl HerdrWindow {
                 | Command::AgentNumber(_) => 1,
                 Command::NewWindow
                 | Command::ToggleSidebar
-                | Command::OpenCode
                 | Command::ToggleStatusBar
                 | Command::ToggleZenMode
                 | Command::DevicesOverview

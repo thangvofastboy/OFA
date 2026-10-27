@@ -145,9 +145,7 @@ impl ClosedTabs {
         let key = (tab.scope.clone(), tab.workspace_id.clone());
         let entries = self.workspace_mut(key);
         entries.retain(|entry| match entry {
-            ClosedTab::Page(earlier) => {
-                earlier.id != tab.id && (!tab.place.is_code() || !earlier.place.is_code())
-            }
+            ClosedTab::Page(earlier) => earlier.id != tab.id,
             ClosedTab::Herdr(_) => true,
         });
         if entries.len() >= MAX_CLOSED_TABS {
@@ -259,11 +257,6 @@ impl Store {
     /// Reopens a closed browser tab in its workspace, reusing a singleton tab
     /// when the workspace already has one open.
     pub(crate) fn reopen_page(&mut self, tab: Tab) -> Option<TabId> {
-        if tab.place.is_code()
-            && let Some(existing) = self.code_tab(&tab.scope, &tab.workspace_id)
-        {
-            return Some(existing.id);
-        }
         if let Some(existing) = match &tab.location {
             Some(Location::Orchestrator { .. }) => self
                 .in_workspace(&tab.scope, &tab.workspace_id)

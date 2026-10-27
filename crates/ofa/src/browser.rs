@@ -4,8 +4,7 @@
 //! other clients never see them. Pages are native web views. On macOS they lie
 //! beneath the window's own drawing, so its menus and toasts show over them;
 //! on Windows they lie above it, so the window hides a page that one of its
-//! overlays reaches. Each workspace may also show VS Code in a panel to the
-//! right of its groups, or as a tab in its groups.
+//! overlays reaches.
 
 #[cfg(any(target_os = "macos", windows, test))]
 mod annotate;
@@ -13,10 +12,6 @@ mod annotate;
 #[cfg(any(target_os = "macos", windows))]
 mod annotate_view;
 mod closed;
-mod code;
-mod code_group;
-mod code_start;
-mod code_view;
 #[cfg(any(target_os = "macos", windows))]
 mod favicon;
 mod feedback;
@@ -104,11 +99,6 @@ impl WebUrl {
 
     pub(crate) fn host(&self) -> &str {
         self.0.host_str().unwrap_or_default()
-    }
-
-    /// The scheme, host, and port, as in `http://127.0.0.1:8000`.
-    pub(crate) fn origin(&self) -> String {
-        self.0.origin().ascii_serialization()
     }
 
     /// The host and port, as in `127.0.0.1:8000`: what to name in a message,
