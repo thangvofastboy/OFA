@@ -125,7 +125,7 @@
 <span class="t-b">│</span> <span class="t-r">●</span> codex     blocked
 <span class="t-b">│</span> <span class="t-g">●</span> opencode  done
 <span class="t-b">└───────────────────────────</span>`, g: 'terminal' },
-    { k: 'Devices', t: 'Every machine at a glance', p: 'Both clients keep local and saved SSH machines together. The window adds Coder and Daytona workspaces, WSL, per-host load and a two-hour activity view.',
+    { k: 'Devices', t: 'Every machine at a glance', p: 'Both clients keep local and saved SSH machines together. The window adds WSL, per-host load and a two-hour activity view.',
       v: ['more', 'Both · more in the window'], tl: 'Saved SSH machines', tui: `<span class="t-d">LOCAL</span>
 <span class="t-h">▾ OFA</span>
   <span class="t-w">●</span> sidebar-polish

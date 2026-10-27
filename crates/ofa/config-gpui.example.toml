@@ -388,63 +388,6 @@ size = 12
 # every other repository with the main sign-in. At most 8 accounts.
 # accounts = [{ id = "0123456789abcdef0123456789abcdef", owners = ["my-emu-org"] }]
 
-# A Coder deployment whose workspaces can be created and added as devices from
-# the device picker's "Add Coder Workspace…". Settings > Cloud devices edits
-# these keys and saves the client secret to the credential store, so editing
-# this table by hand is optional. Register an OAuth2 app in Coder
-# (the deployment must enable the `oauth2` experiment) with the redirect URI
-# below; Coder compares it as an exact string, so copy it verbatim. Requires the
-# `coder` CLI, which carries the connection. Each OFA_CODER_URL,
-# OFA_CODER_OAUTH_CLIENT_ID, OFA_CODER_OAUTH_CLIENT_SECRET, and
-# OFA_CODER_OAUTH_REDIRECT_URI variable overrides its field when set.
-# [coder]
-# url = "https://coder.example.com"
-# oauth_client_id = "YOUR_OAUTH2_APP_ID"
-# Coder requires a confidential client. Prefer Settings > Cloud devices, which
-# keeps the secret out of this file; when set here or in the environment, this
-# value takes precedence. It identifies this app to Coder, not your account.
-# oauth_client_secret = "YOUR_OAUTH2_APP_SECRET"
-# A loopback address with an explicit port the GUI can listen on while signing in.
-# oauth_redirect_uri = "http://127.0.0.1:47823/callback"
-# Create workspaces in this organization instead of your default one.
-# organization = "default"
-# New workspace names start with this prefix (lowercase, digits, hyphens).
-# workspace_prefix = "herdr"
-# Absolute path to the coder CLI when it is not on PATH or in a usual location.
-# cli = "/opt/homebrew/bin/coder"
-# Same meaning as [github] allow_plaintext_credentials, for the Coder sign-in,
-# which is saved in its own 0600 coder-credentials file. Default is false.
-# allow_plaintext_credentials = false
-
-# Boat sandboxes as devices (experimental). Settings > Cloud devices > Boat
-# edits this table and saves the API key to the credential store; the
-# environment variable OFA_BOAT_API_KEY takes precedence.
-#
-# [boat]
-# api_url = "https://boat.dev/api/v1"
-# organization = "" # Optional organization ID or name; active wallet if empty.
-# machine_type = "" # Optional: small, default, large, or xlarge.
-# environment = ""  # Optional named environment; account default if empty.
-# auto_stop = "never" # Or seconds as a string, e.g. "7200". Trials require 1–7200.
-# # Linux without Secret Service may opt into a private credential file. The key
-# # is saved in its own 0600 boat-api-key file. Default is false.
-# allow_plaintext_credentials = false
-
-# Daytona sandboxes as devices (experimental). Settings > Cloud devices >
-# Daytona edits this table and saves the API key to the credential store; the
-# key is never read from this file. OFA_DAYTONA_API_KEY overrides the saved
-# key and OFA_DAYTONA_API_URL overrides api_url.
-# [daytona]
-# api_url = "https://app.daytona.io/api"
-# Send requests on behalf of this organization instead of the key's default.
-# organization_id = "YOUR_ORGANIZATION_ID"
-# The region and snapshot new sandboxes use; Daytona's defaults when unset.
-# target = "us"
-# snapshot = "daytonaio/sandbox:0.4.3"
-# Same meaning as [github] allow_plaintext_credentials, for the API key, which
-# is saved in its own 0600 daytona-api-key file. Default is false.
-# allow_plaintext_credentials = false
-
 # The text cursor of OFA's own input fields: search, rename and Settings. Also
 # under Settings > Theme. Terminal cursors are not covered: the theme colors
 # them and the program running in the terminal picks the shape.

@@ -16,10 +16,10 @@
   // The product story. Pages may use all or some.
   const PILLARS = [
     { key: 'dispatch', title: 'Dispatch', line: 'Turn issues, beads and PRs into agent runs. Fan one prompt out to several agents, on the host with the most room, and keep the best.' },
-    { key: 'watch', title: 'Watch', line: 'Every agent on every device: laptop, SSH servers, Coder and Daytona workspaces, WSL. Live status, load, ports, and a two-hour activity heatmap.' },
+    { key: 'watch', title: 'Watch', line: 'Every agent on every device: laptop, SSH servers, WSL. Live status, load, ports, and a two-hour activity heatmap.' },
     { key: 'review', title: 'Review', line: 'Read an agent’s changes side by side, pin line notes and send them back. Checkpoint every turn and rewind a worktree. Review and merge PRs.' },
     { key: 'move', title: 'Move', line: 'Teleport a worktree, its uncommitted work, tabs and running agents to another machine. Forward ports. Pick up where you left off.' },
-    { key: 'work', title: 'Work', line: 'GPU-painted terminals, VS Code and browser tabs in editor groups, Go to File and Symbol, annotations on pages and terminal text.' },
+    { key: 'work', title: 'Work', line: 'GPU-painted terminals, VS Code and browser tabs in editor groups, annotations on pages and terminal text.' },
   ];
 
   const CHAPTERS = [
@@ -37,13 +37,13 @@
     { id: 'dispatch', pillar: 'dispatch', only: true, title: 'Dispatch an agent', cap: 'Prompt, agent, model, branch, and the host with the most room.', spec: 'Dispatch dialog: prompt, agent picker (Claude), model, branch agent/412-..., three host tiles ranked by spare cores.' },
     { id: 'fanout', pillar: 'dispatch', only: true, title: 'Fan out, keep the best', cap: 'One prompt, several agents, lanes spread across hosts.', spec: 'Fan-out: 4 lanes (Claude, Codex, OpenCode, Gemini) with host chips, diff sizes, "Keep" on the winner.' },
     { id: 'devices', pillar: 'watch', only: true, title: 'Devices overview', cap: 'Two hours of agent activity and the load of every machine.', spec: 'Devices tab: activity heatmap, totals, device table with dots, CPU, memory, disk, uptime.' },
-    { id: 'sidebar', pillar: 'watch', only: false, title: 'Every host, one sidebar', cap: 'Local and SSH like Herdr, plus Coder, Daytona and WSL, coloured per host.', spec: 'Sidebar: 4 host groups with pinned headers, load bars, ahead/behind counts, worktree notes.' },
+    { id: 'sidebar', pillar: 'watch', only: false, title: 'Every host, one sidebar', cap: 'Local and SSH like Herdr, plus WSL, coloured per host.', spec: 'Sidebar: 4 host groups with pinned headers, load bars, ahead/behind counts, worktree notes.' },
     { id: 'review', pillar: 'review', only: true, title: 'Review with line notes', cap: 'Side-by-side diff; notes go back to the agent.', spec: 'Review tab: file tree, language-coloured split diff, two line notes, "Send to agent".' },
     { id: 'checkpoints', pillar: 'review', only: true, title: 'Checkpoints', cap: 'Every agent turn saved; restore the worktree to any of them.', spec: 'Checkpoint timeline with clock times and a day break, restore confirmation.' },
     { id: 'pr', pillar: 'review', only: true, title: 'Pull requests, like GitHub', cap: 'Conversation, checks, review and merge, without leaving.', spec: 'PR page: avatars, review threads folded, checks green, Merge (squash) button.' },
     { id: 'teleport', pillar: 'move', only: true, title: 'Teleport', cap: 'Move a worktree and its running agents to another machine.', spec: 'Teleport review: branch, 3 unpushed commits, 5 files, panes and agent sessions, destination build-box.' },
     { id: 'ports', pillar: 'move', only: true, title: 'Ports and tunnels', cap: 'Each workspace’s listening ports, opened locally through SSH.', spec: 'Ports popover: :3000 vite, :5432 postgres on build-box, "Open in tab" via tunnel.' },
-    { id: 'vscode', pillar: 'work', only: true, title: 'VS Code in an editor group', cap: 'Beside the agent, in the same window.', spec: 'Editor groups: VS Code tab left, Claude terminal right, Go to Symbol palette open.' },
+    { id: 'vscode', pillar: 'work', only: true, title: 'VS Code in an editor group', cap: 'Beside the agent, in the same window.', spec: 'Editor groups: VS Code tab left, Claude terminal right.' },
     { id: 'annotate', pillar: 'work', only: true, title: 'Annotate pages and terminal text', cap: 'Pin notes on a page or a terminal selection; the agent gets them.', spec: 'Browser tab with 3 pins + terminal selection with a note bubble.' },
     { id: 'cells', pillar: 'work', only: false, title: 'GPU-painted cells', cap: 'Joined box drawing, kitty images, smooth scrolling.', spec: 'Macro crop at 2x: TUI borders, a kitty-protocol image, Cmd-F find bar.' },
     { id: 'usage', pillar: 'watch', only: false, title: 'Usage in the status bar', cap: 'Claude, Codex, ChatGPT and more, before an agent stalls.', spec: 'Status bar meters + provider popover with several Claude accounts.' },
@@ -60,7 +60,7 @@
       <div class="hm-r"><b>arbor</b><span class="s"><span class="cd">↓1</span></span></div>
       <div class="hm-r ind"><img src="${A('opencode')}">fan-out · lane 2<span class="s"><span class="hm-dot work"></span></span></div>
       <div class="hm-r ind"><img src="${A('gemini')}">fan-out · lane 3<span class="s"><span class="hm-dot done"></span></span></div>
-      <div class="hm-h"><span style="color:#f2c14e">● coder · dev-ws</span><span>31%<span class="bar"><i style="width:31%"></i></span></span></div>
+      <div class="hm-h"><span style="color:#f2c14e">● gpu-box · ssh</span><span>31%<span class="bar"><i style="width:31%"></i></span></span></div>
       <div class="hm-r"><b>moltis</b><span class="s">✎</span></div>
       <div class="hm-r ind"><img src="${A('copilot')}">bench-gpu<span class="s"><span class="hm-dot work"></span></span></div>
       <div class="hm-foot"><span>⌂ All Devices</span><span>5 working · 1 blocked</span></div>
@@ -113,8 +113,8 @@
         <table class="hm-tbl"><tr><th>Device</th><th>Agents</th><th>CPU</th><th>Memory</th><th>Disk free</th></tr>
         ${row('MacBook', '#3dd6d0', d('wb'), '18%', '21 / 64 GB', '412 GB')}
         ${row('build-box · ssh', '#c792ea', d('wwd'), '64%', '48 / 128 GB', '1.2 TB')}
-        ${row('coder · dev-ws', '#f2c14e', d('w'), '31%', '6 / 16 GB', '—')}
-        ${row('daytona · sbx-7', '#7cb7ff', d('i'), '—', '—', '—')}</table></div>`;
+        ${row('gpu-box · ssh', '#f2c14e', d('w'), '31%', '6 / 16 GB', '—')}
+        ${row('Ubuntu · wsl', '#7cb7ff', d('i'), '—', '—', '—')}</table></div>`;
     },
 
     orchestrator: () => `<div class="hm-view" style="display:grid;grid-template-columns:1.25fr 1fr;gap:12px;padding:14px">
@@ -130,7 +130,7 @@
         <div style="font-size:11px;color:var(--dim);margin-bottom:5px">Dispatch to</div>
         <div class="hm-grid2" style="grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:10px">
           <div class="hm-card" style="padding:6px 8px;border-color:var(--acc)"><b>build-box</b><br><span class="cd">22 cores free</span></div>
-          <div class="hm-card" style="padding:6px 8px"><b>coder</b><br><span class="cd">6 free</span></div>
+          <div class="hm-card" style="padding:6px 8px"><b>gpu-box</b><br><span class="cd">6 free</span></div>
           <div class="hm-card" style="padding:6px 8px"><b>MacBook</b><br><span class="cd">3 free</span></div></div>
         <div style="display:flex;gap:6px"><span class="hm-pill on">▶ Dispatch agent</span><span class="hm-pill">⑂ Fan out</span></div></div></div>`,
 
@@ -151,7 +151,7 @@
         `<div style="display:flex;gap:10px;align-items:center;padding:6px 0"><span style="width:10px;height:10px;border-radius:50%;border:2px solid var(--acc);${k ? 'background:var(--acc)' : ''}"></span><span class="cd" style="font-family:ui-monospace,monospace">${t}</span><span>${m}</span>${k ? '<span class="hm-pill" style="margin-left:auto">current</span>' : '<span class="hm-pill" style="margin-left:auto">Restore</span>'}</div>`).join('')}</div>`,
 
     fanout: () => `<div class="hm-view"><h5>Fan-out <small>"fix the flaky ports test" · 4 lanes · spread across hosts</small></h5>
-      <div class="hm-grid2">${[['claude', 'Claude', 'build-box', 'done', '+42 −18', 1], ['codex', 'Codex', 'build-box', 'done', '+97 −30'], ['opencode', 'OpenCode', 'coder', 'work', '+12 −3'], ['gemini', 'Gemini', 'MacBook', 'block', '+5 −0']].map(([a, n, h, s, d, best]) =>
+      <div class="hm-grid2">${[['claude', 'Claude', 'build-box', 'done', '+42 −18', 1], ['codex', 'Codex', 'build-box', 'done', '+97 −30'], ['opencode', 'OpenCode', 'gpu-box', 'work', '+12 −3'], ['gemini', 'Gemini', 'MacBook', 'block', '+5 −0']].map(([a, n, h, s, d, best]) =>
         `<div class="hm-card" style="${best ? 'border-color:var(--acc)' : ''}"><div style="display:flex;align-items:center;gap:8px"><img src="${A(a)}" width="16"><b>${n}</b><span class="hm-pill">${h}</span><span class="hm-dot ${s}" style="margin-left:auto"></span></div>
         <div class="cd" style="margin:8px 0;font-family:ui-monospace,monospace">${d} · tests ${s === 'done' ? '<span class="cg">pass</span>' : '…'}</div>${best ? '<span class="hm-pill on">✓ Keep this one</span>' : '<span class="hm-pill">Compare</span>'}</div>`).join('')}</div></div>`,
 

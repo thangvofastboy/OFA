@@ -151,7 +151,7 @@ fn family(name: &str) -> &'static str {
         "usage" => "ofa usage\n    AI plan usage on the window's selected host.",
         "system" => "ofa system\n    The window's selected host's load, when OFA samples it.",
         "search" => {
-            "ofa search symbol|file QUERY... [--limit N]\n    Go to Symbol or Go to File over the current directory's checkout,\n    printing paths relative to its root. Runs here; OFA need not run."
+            "ofa search symbol|file QUERY... [--limit N]\n    Find definitions or files in the current directory's checkout,\n    printing paths relative to its root. Runs here; OFA need not run."
         }
         "config" => {
             "ofa config [path]\n    The settings files.\nofa config get KEY\n    The setting's value, as TOML: your override, else the default.\nofa config set KEY VALUE\nofa config unset KEY\n    Change a setting in config-gpui.local.toml. VALUE is read as TOML\n    (14, true, [\"a\"], { show = true }), else as text. A value or key\n    OFA would not load is refused and the file left as it was.\n    A running OFA applies the change at once. KEY is dotted, such\n    as terminal.size. Unsetting a key that is not set exits 4.\nofa config check\n    Report settings that do not load and unknown keys, and, when OFA\n    runs, fonts that are not installed; exits 1 when there are any.\nofa config reload\n    Reread Herdr's config and this app's.\nOnly reload needs OFA running."
