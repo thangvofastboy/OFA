@@ -198,7 +198,6 @@ impl HerdrWindow {
         self.config.terminal.size = size;
         // The console follows the rendered terminal face, as a reload makes it.
         log_window::set_appearance(&self.config, &self.theme, cx);
-        crate::user_guide_window::set_appearance(&self.config, &self.theme, cx);
         cx.notify();
     }
 

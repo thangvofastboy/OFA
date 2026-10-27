@@ -146,7 +146,7 @@ impl HerdrWindow {
             "settings" => self.open_preferences(window, cx),
             "user guide" => {
                 self.dismiss_menu(window, cx);
-                crate::user_guide_window::open(cx);
+                cx.open_url(crate::app::USER_GUIDE_PAGE);
             }
             "shortcuts" => self.open_keybinds(window, cx),
             "themes" => self.open_theme_picker(window, cx),

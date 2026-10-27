@@ -7,13 +7,17 @@ use crate::{
     APP_VERSION, HerdrWindow, Hide, HideOthers, Quit, ShowAll, ShowLogs, ShowUserGuide,
     WINDOW_TITLE, app_icon, bind_keys, cli,
     config::{Config, Theme},
-    diagnostics, icons, log_window, menus, titlebar, updater, user_guide_window,
+    diagnostics, icons, log_window, menus, titlebar, updater,
 };
 #[cfg(feature = "integration-test")]
 use crate::{performance, smoke};
 use anyhow::Result;
 use gpui::{prelude::*, *};
 use herdr_client::ConnectTarget;
+
+/// The Vietnamese user guide, kept in one place so the app cannot drift from it.
+pub(crate) const USER_GUIDE_PAGE: &str =
+    "https://github.com/thangvofastboy/OFA/blob/main/docs/user-guide.md";
 
 /// The first frame must not use default density while disk settings load.
 /// Load before the UI event loop; later windows reuse the last validated pair.
@@ -403,7 +407,7 @@ pub(crate) fn run() -> std::process::ExitCode {
             cx.on_action(|_: &HideOthers, cx| cx.hide_other_apps());
             cx.on_action(|_: &ShowAll, cx| cx.unhide_other_apps());
             cx.on_action(|_: &ShowLogs, cx| log_window::open(cx));
-            cx.on_action(|_: &ShowUserGuide, cx| user_guide_window::open(cx));
+            cx.on_action(|_: &ShowUserGuide, cx| cx.open_url(USER_GUIDE_PAGE));
             bind_keys(cx);
             menus::install(cx);
             cx.on_window_closed(move |cx, _| {

@@ -137,7 +137,6 @@ mod toggles;
 mod update_panel;
 mod updater;
 mod usage;
-mod user_guide_window;
 mod window;
 mod window_state;
 mod worktree;
