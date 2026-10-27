@@ -37,10 +37,12 @@ const MAX_COLOURED_BYTES: usize = 2_000;
 /// comment open across the seam colours right.
 const WARM_UP: usize = 200;
 
-/// The bundled grammars, loaded once, on the first diff that needs them.
+/// The bundled grammars, loaded once, on the first file that needs them:
+/// syntect's own and the many more `bat` ships, such as TypeScript, TOML,
+/// Kotlin, Swift and Dockerfile.
 fn syntaxes() -> &'static SyntaxSet {
     static SYNTAXES: OnceLock<SyntaxSet> = OnceLock::new();
-    SYNTAXES.get_or_init(SyntaxSet::load_defaults_newlines)
+    SYNTAXES.get_or_init(two_face::syntax::extra_newlines)
 }
 
 /// Scope prefixes and what they mean, most specific first.
@@ -150,10 +152,15 @@ fn apply(stack: &mut ScopeStack, op: &ScopeStackOp) -> Result<(), syntect::parsi
     stack.apply(op).map(|_| ())
 }
 
-/// The grammar for a file, by its extension.
+/// The grammar for a file, by its extension, or by its whole name for one
+/// such as `Dockerfile` or `Makefile` that grammars list by name.
 fn grammar(name: &str) -> Option<&'static SyntaxReference> {
-    let extension = std::path::Path::new(name).extension()?.to_str()?;
-    syntaxes().find_syntax_by_extension(extension)
+    let path = std::path::Path::new(name);
+    let extension = path.extension().and_then(|extension| extension.to_str());
+    let file = path.file_name().and_then(|file| file.to_str());
+    extension
+        .and_then(|extension| syntaxes().find_syntax_by_extension(extension))
+        .or_else(|| file.and_then(|file| syntaxes().find_syntax_by_extension(file)))
 }
 
 /// The spans of each line of `lines` in `range`, a stretch of one hunk,

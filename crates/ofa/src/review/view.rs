@@ -27,6 +27,7 @@ mod files;
 mod header;
 mod keys;
 mod loader;
+mod look;
 mod model;
 mod notes_panel;
 mod panels;

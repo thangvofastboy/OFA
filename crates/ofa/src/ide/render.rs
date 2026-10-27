@@ -2,6 +2,7 @@
 use super::{
     Listing,
     explorer::{Row, RowKind},
+    file_kind::{self, Hue},
 };
 use crate::{HerdrWindow, controls::Command, fonts::StyledFont, project_files::Change};
 use gpui::{prelude::*, *};
@@ -9,6 +10,8 @@ use gpui::{prelude::*, *};
 /// How far each level of the tree is indented.
 const INDENT: f32 = 12.;
 const ROW_HEIGHT: f32 = 22.;
+/// A chevron's size; a row's icon is drawn a little larger.
+const ICON: f32 = 12.;
 
 impl HerdrWindow {
     /// The colour of a change's mark, as the review tints it.
@@ -23,21 +26,39 @@ impl HerdrWindow {
         }
     }
 
+    /// A row's icon colour: folders in the palette's blue and files in their
+    /// kind's hue, or all quiet with `colorful_icons` off.
+    pub(super) fn tree_icon_colour(&self, row: &Row) -> u32 {
+        let hue = match row.kind {
+            RowKind::Folder { .. } => Some(Hue::Blue),
+            RowKind::File(_) => file_kind::hue(&row.name),
+        };
+        match hue.filter(|_| self.config.colorful_icons) {
+            Some(hue) => self.theme.ink(self.theme.palette[hue as usize]),
+            None => self.theme.muted,
+        }
+    }
+
     fn tree_row(&self, row: &Row, cx: &mut Context<Self>) -> Stateful<Div> {
         let theme = &self.theme;
         let path = row.path.clone();
         let selected = self.ide.selected.as_deref() == Some(row.path.as_str());
-        let (icon, mark, changed) = match row.kind {
+        let (chevron, icon, mark, changed) = match row.kind {
             RowKind::Folder { open, changed } => (
-                if open {
+                Some(if open {
                     "icons/chevron-down.svg"
                 } else {
                     "icons/chevron-right.svg"
+                }),
+                if open {
+                    "icons/folder-open.svg"
+                } else {
+                    "icons/folder.svg"
                 },
                 None,
                 changed,
             ),
-            RowKind::File(change) => ("icons/file.svg", change, change.is_some()),
+            RowKind::File(change) => (None, "icons/file.svg", change, change.is_some()),
         };
         let text = if changed {
             mark.map_or(theme.foreground, |change| self.change_colour(change))
@@ -58,12 +79,25 @@ impl HerdrWindow {
             .cursor_pointer()
             .when(selected, |row| row.bg(rgb(theme.active)))
             .hover(|row| row.bg(rgb(theme.active)))
+            // Files keep the chevron's room empty, so their icons line up
+            // under their folder's.
+            .child(
+                div()
+                    .size(px(ICON))
+                    .flex_none()
+                    .children(chevron.map(|chevron| {
+                        svg()
+                            .path(chevron)
+                            .size(px(ICON))
+                            .text_color(rgb(theme.muted))
+                    })),
+            )
             .child(
                 svg()
                     .path(icon)
-                    .size(px(12.))
+                    .size(px(ICON + 2.))
                     .flex_none()
-                    .text_color(rgb(theme.muted)),
+                    .text_color(rgb(self.tree_icon_colour(row))),
             )
             .child(
                 div()
@@ -73,6 +107,7 @@ impl HerdrWindow {
                     .text_color(rgb(text))
                     .child(row.name.clone()),
             )
+            .children(mark.map(|_| self.tree_diff_button(&row.path, cx)))
             .children(mark.map(|change| {
                 div()
                     .flex_none()
@@ -85,6 +120,35 @@ impl HerdrWindow {
                 } else {
                     this.open_from_tree(&path, window, cx);
                 }
+            }))
+    }
+
+    /// The button on a changed file's row that opens the review at its
+    /// changes.
+    fn tree_diff_button(&self, path: &str, cx: &mut Context<Self>) -> Stateful<Div> {
+        let selector = format!("ide-tree-diff-{path}");
+        let path = path.to_owned();
+        div()
+            .id(SharedString::from(selector.clone()))
+            .debug_selector(move || selector.clone())
+            .flex_none()
+            .size(px(18.))
+            .flex()
+            .items_center()
+            .justify_center()
+            .rounded(px(crate::config::corners::SMALL))
+            .cursor_pointer()
+            .hover(|button| button.bg(rgb(self.theme.surface)))
+            .tooltip(self.hint(crate::i18n::tr("Show changes")))
+            .child(
+                svg()
+                    .path("icons/diff-unified.svg")
+                    .size(px(ICON))
+                    .text_color(rgb(self.theme.muted)),
+            )
+            .on_click(cx.listener(move |this, _, window, cx| {
+                cx.stop_propagation();
+                this.open_review_at(&path, window, cx);
             }))
     }
 

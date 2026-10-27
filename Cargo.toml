@@ -106,6 +106,9 @@ tracing              = "0.1"
 tracing-subscriber   = { default-features = false, features = ["registry", "std"], version = "0.3" }
 # The Discord gateway socket; TLS is done by rustls above, not by this crate.
 tungstenite          = { default-features = false, features = ["handshake"], version = "0.30" }
+# More grammars for syntect (TypeScript, TOML, Kotlin, Swift, Dockerfile...),
+# the set `bat` ships, in the same pure-Rust regex flavour.
+two-face             = { default-features = false, features = ["syntect-fancy"], version = "0.5.1" }
 unicode-properties   = { version = "0.1.4", default-features = false, features = ["emoji"] }
 unicode-segmentation = "1"
 unicode-width        = "0.2.2"

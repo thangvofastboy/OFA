@@ -11,6 +11,7 @@
 //! change files while you look.
 
 mod explorer;
+mod file_kind;
 mod render;
 
 use crate::{

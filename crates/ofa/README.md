@@ -1952,9 +1952,13 @@ editor:
 - The focused pane's checkout, as Git lists it (tracked files and untracked
   ones it does not ignore), is a file tree where the sidebar is, at its
   width. Folders open and close with a click; changed files and the folders
-  holding them carry their change's colour and mark. The tree is read again
-  every five seconds, so files an agent adds show up. Only checkouts on this
-  machine are listed.
+  holding them carry their change's colour and mark. Folders show a blue
+  folder and each file an icon in its kind's colour (Rust, TypeScript,
+  Python, config, Markdown...), unless `colorful_icons = false`. The tree is
+  read again every five seconds, so files an agent adds show up. Up to
+  200,000 files are listed. Only checkouts on this machine are listed.
+- A changed file's diff button opens the [review](#reviewing-an-agents-changes)
+  at that file's changes.
 - The editor groups stack: code tabs in the top one, the workspace's
   terminal and its agent below. Drag the line between them to share the
   height. A window that was already split keeps its groups, stacked.
@@ -2032,7 +2036,9 @@ the code, and lets you edit it there or in your own terminal editor.
   Enter opens the result in your editor beside the focused pane;
   Cmd-Enter (Ctrl-Enter elsewhere) opens it in a code tab instead.
 - **Code tabs** edit a file beside the workspace's terminals like any other
-  tab, with syntax colouring, line numbers, and an outline of its
+  tab, with syntax colouring (syntect's grammars and the many more `bat`
+  ships, among them TypeScript, TSX, TOML, Kotlin, Swift and Dockerfile),
+  line numbers, and an outline of its
   definitions; click an outline entry to jump to it. Type as anywhere else,
   including through an input method such as Telex or VNI. Cmd-S (Ctrl-S
   elsewhere) saves, through a file beside it that replaces it, so a failed
@@ -2335,6 +2341,10 @@ comments on a pull request.
   their numbers carry over when switching, and the choice is remembered.
   Side by side, drag the line between the halves to give either more room
   (each keeps at least a fifth); a double-click on it evens them again.
+- Changes take GitHub's colours whatever the theme: added lines a green
+  wash and removed ones a red wash, their numbers and their changed words a
+  stronger one, the `+` and `-` signs in full colour, and each hunk's header
+  a blue band.
 - A list of the changed files sits left of the diff, as on a pull request:
   a tree of folders, a folder holding only one other sharing its line
   (`src/review/`), each file with how it changed (A, M, D, R), its added

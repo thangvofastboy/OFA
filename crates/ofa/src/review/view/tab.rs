@@ -23,13 +23,38 @@ impl HerdrWindow {
     /// Opens the focused checkout's review tab in the group in use, or
     /// brings back the one already open, and reads its changes again.
     pub(crate) fn open_review(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.open_review_tab(window, cx);
+    }
+
+    /// Opens the review as `open_review` does, at the changes to `path`,
+    /// relative to the checkout, once they are read. A path the review does
+    /// not list, such as one changed only outside its scope, opens it at
+    /// the top.
+    pub(crate) fn open_review_at(
+        &mut self,
+        path: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(id) = self.open_review_tab(window, cx) else {
+            return;
+        };
+        if let Some(review) = self.reviews.get_mut(&id) {
+            review.restore = Some(super::Anchor::File {
+                path: path.to_owned(),
+            });
+        }
+    }
+
+    /// `open_review`, saying which tab it showed.
+    fn open_review_tab(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<TabId> {
         let Some(checkout) = self
             .git
             .tracked()
             .and_then(|input| ReviewCheckout::try_from(input).ok())
         else {
             self.show_flash(Flash::warning(tr("No local checkout to review")), cx);
-            return;
+            return None;
         };
         // The workspace whose checkout the Git chip tracks, found the same way.
         let workspace = self.live.snapshot.as_deref().and_then(|snapshot| {
@@ -43,7 +68,7 @@ impl HerdrWindow {
         });
         let Some(workspace) = workspace else {
             self.show_flash(Flash::warning(tr("Open a workspace first")), cx);
-            return;
+            return None;
         };
         let scope = crate::browser::scope(&self.endpoints[self.selected_endpoint]);
         let agent = self.live.snapshot.as_deref().and_then(pick_agent);
@@ -68,7 +93,7 @@ impl HerdrWindow {
         });
         let Some(id) = opened else {
             self.show_flash(Flash::warning(tr("Too many tabs are open")), cx);
-            return;
+            return None;
         };
         self.dismiss_menu(window, cx);
         self.ensure_review(id, agent, cx);
@@ -77,6 +102,7 @@ impl HerdrWindow {
         if let Some(review) = self.reviews.get(&id) {
             window.focus(&review.focus, cx);
         }
+        Some(id)
     }
 
     /// Makes `id`'s review from its tab, if the window has none yet; a newly

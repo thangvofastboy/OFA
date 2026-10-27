@@ -27,28 +27,6 @@ use std::ops::Range;
 pub(super) const EVEN_SPLIT: f32 = 0.5;
 const MIN_SIDE: f32 = 0.2;
 
-/// How a line of `kind` is marked and coloured: its sign, its tint, its
-/// changed words' stronger tint, and its text colour.
-fn look(theme: &Theme, kind: Kind) -> (&'static str, Option<Rgba>, Option<Rgba>, u32) {
-    let tint = |color: u32, alpha: u32| rgba((color << 8) | alpha);
-    match kind {
-        Kind::Added => (
-            "+",
-            Some(tint(theme.palette[2], 0x2c)),
-            Some(tint(theme.palette[2], 0x70)),
-            theme.foreground,
-        ),
-        Kind::Removed => (
-            "-",
-            Some(tint(theme.palette[1], 0x2c)),
-            Some(tint(theme.palette[1], 0x70)),
-            theme.foreground,
-        ),
-        Kind::Context => (" ", None, None, theme.foreground),
-        Kind::Hunk | Kind::Meta => ("", None, None, theme.muted),
-    }
-}
-
 /// A token's colour in this theme: the terminal palette's, made readable
 /// on the panel and its add and remove tints.
 pub(crate) fn token_colour(theme: &Theme, token: Token) -> Rgba {
@@ -360,7 +338,8 @@ impl HerdrWindow {
         let found = lines.get(index)?;
         let row = RowId::Line { file, line: index };
         let side = numbers.selector();
-        let (sign, background, word_tint, text) = look(theme, found.kind);
+        let look = super::look::look(theme, found.kind);
+        let (background, word_tint, text) = (look.line, look.words, look.text);
         let noteable = matches!(found.kind, Kind::Added | Kind::Removed | Kind::Context);
         // An unchanged line shows on both sides; its number shows once.
         let mark = review
@@ -408,6 +387,7 @@ impl HerdrWindow {
             .flex_none()
             .flex()
             .items_start()
+            .when_some(look.gutter, |gutter, tint| gutter.bg(tint))
             .child(mark_slot(theme, mark).h(px(line_height)));
         let gutter = match numbers {
             Numbers::Both => gutter
@@ -416,7 +396,13 @@ impl HerdrWindow {
             Numbers::Old => gutter.child(number(theme, found.old)),
             Numbers::New => gutter.child(number(theme, found.new)),
         }
-        .child(div().flex_none().w(px(16.)).child(sign))
+        .child(
+            div()
+                .flex_none()
+                .w(px(16.))
+                .when_some(look.sign_colour, |sign, colour| sign.text_color(colour))
+                .child(look.sign),
+        )
         .when(noteable, |gutter| {
             gutter
                 .cursor_pointer()
