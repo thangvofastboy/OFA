@@ -209,7 +209,7 @@ impl HerdrWindow {
     /// status bar and then the sidebar slide out of their room, and only
     /// then takes zen mode's. Leaving takes the full layout at once and
     /// slides both back into the room it makes for them.
-    pub(super) fn toggle_zen(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn toggle_zen(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let animate = self.zen.animate;
         match self.zen.mode {
             Zen::Off => {

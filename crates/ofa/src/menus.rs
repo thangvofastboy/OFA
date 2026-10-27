@@ -262,6 +262,12 @@ pub(crate) fn menus(layout: Layout) -> Vec<Menu> {
                         command: Command::ToggleZenMode,
                     },
                 ),
+                MenuItem::action(
+                    trk("Toggle IDE Mode"),
+                    RunCommand {
+                        command: Command::ToggleIdeMode,
+                    },
+                ),
             ],
         },
         Menu {

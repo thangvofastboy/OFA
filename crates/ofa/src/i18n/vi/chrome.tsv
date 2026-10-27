@@ -124,6 +124,11 @@ Focus Agent 9	Chuyển tới agent 9
 Toggle Sidebar	Bật/tắt thanh bên
 Toggle Status Bar	Bật/tắt thanh trạng thái
 Toggle Zen Mode	Bật/tắt chế độ Zen
+Toggle IDE Mode	Bật/tắt chế độ IDE
+Leave IDE Mode	Thoát chế độ IDE
+Explorer	Trình duyệt tệp
+Reading the checkout…	Đang đọc thư mục mã nguồn…
+Showing the first {} files	Đang hiện {} tệp đầu tiên
 Devices Overview	Tổng quan thiết bị
 Increase Font Size	Tăng cỡ chữ
 Decrease Font Size	Giảm cỡ chữ

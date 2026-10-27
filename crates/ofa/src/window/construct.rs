@@ -226,6 +226,7 @@ impl HerdrWindow {
             hover_menu: None,
             hovered_terminal_link: false,
             icon_font_notice: Default::default(),
+            ide: Default::default(),
             #[cfg(feature = "integration-test")]
             input_probe: smoke::InputProbe::default(),
             install_warning_shown: false,

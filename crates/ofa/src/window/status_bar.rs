@@ -448,7 +448,7 @@ impl HerdrWindow {
         }
     }
 
-    pub(super) fn hint(
+    pub(crate) fn hint(
         &self,
         text: &'static str,
     ) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {

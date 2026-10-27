@@ -19,7 +19,7 @@ pub(crate) use error::Error;
 
 use crate::{
     HerdrWindow,
-    browser::{Location, Store, TabId},
+    browser::{Location, Pick, Store, TabId},
     code_index::{self, Kind, Language},
     editor::EditorTarget,
     window::Flash,
@@ -185,7 +185,15 @@ impl HerdrWindow {
                 editor.go_to(line, cx);
             }
         });
-        self.show_browser_tab(id, window, cx);
+        // IDE mode keeps code tabs in the editor group, above the terminal.
+        match self.ide_editor_group() {
+            Some(group) => {
+                self.reveal_in_tree(&target.path);
+                self.activate_group(group, window, cx);
+                self.move_tab_to_group(Pick::Page(id), group, window, cx);
+            }
+            None => self.show_browser_tab(id, window, cx),
+        }
         window.focus(&focus, cx);
         cx.notify();
     }

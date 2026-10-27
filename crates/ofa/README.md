@@ -1943,6 +1943,30 @@ the daemon exposes to clients:
   that runs a clipboard command such as `pbcopy` on a remote host writes that
   host's clipboard, not this one.
 
+## IDE Mode
+
+View > Toggle IDE Mode (`cmd-shift-e`, `ctrl-shift-e` elsewhere), the
+command palette, or a `toggle_ide_mode` binding shows the window as an
+editor:
+
+- The focused pane's checkout, as Git lists it (tracked files and untracked
+  ones it does not ignore), is a file tree where the sidebar is, at its
+  width. Folders open and close with a click; changed files and the folders
+  holding them carry their change's colour and mark. The tree is read again
+  every five seconds, so files an agent adds show up. Only checkouts on this
+  machine are listed.
+- The editor groups stack: code tabs in the top one, the workspace's
+  terminal and its agent below. Drag the line between them to share the
+  height. A window that was already split keeps its groups, stacked.
+- A file clicked in the tree, found with Go to File, or opened from a link
+  opens as a [code tab](#code-navigation) in the top group, and the tree
+  marks it.
+
+It is this window's own presentation for the session, like zen mode, which
+it ends: the daemon and its other clients see nothing change. Running the
+command again, or the tree's close button, brings back the sidebar and the
+groups side by side, with every tab where it was.
+
 ## Code Navigation
 
 OFA gets you to the right line quickly, next to the agent that is changing

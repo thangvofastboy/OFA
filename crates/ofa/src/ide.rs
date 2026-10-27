@@ -1,0 +1,243 @@
+//! IDE mode: the window shown as an editor. The sidebar's place holds the
+//! focused checkout's file tree, and the editor groups stack: code tabs
+//! above, the workspace's terminal and its agent below. Files open as code
+//! tabs, edited in place. It is this window's own presentation for the
+//! session, like zen mode: the daemon and its other clients see nothing
+//! change, and leaving it shows the sidebar and the groups side by side
+//! again, with every tab where it was.
+//!
+//! The tree is Git's listing of the checkout, read off the UI thread when
+//! the mode starts and again every few seconds, since agents add and
+//! change files while you look.
+
+mod explorer;
+mod render;
+
+use crate::{
+    HerdrWindow,
+    browser::{GroupId, Pick},
+    code_index,
+    editor::EditorTarget,
+    project_files,
+};
+use gpui::{prelude::*, *};
+use std::{
+    path::{Path, PathBuf},
+    sync::atomic::AtomicBool,
+    time::Duration,
+};
+
+/// How often the tree is read again while the mode is on.
+const REFRESH: Duration = Duration::from_secs(5);
+/// The editor group's share of the height when the mode arranges them.
+const EDITOR_SHARE: f32 = 0.65;
+/// The tree's width when the sidebar has none of its own.
+pub(crate) const TREE_WIDTH: f32 = 260.;
+
+/// What the tree panel shows.
+#[derive(Debug, Default)]
+enum Listing {
+    /// No checkout is known yet, or none holds the focused pane.
+    #[default]
+    Locating,
+    Ready(explorer::Tree),
+    Failed(String),
+}
+
+#[derive(Default)]
+pub(crate) struct Ide {
+    on: bool,
+    /// The checkout the tree lists.
+    root: Option<PathBuf>,
+    listing: Listing,
+    reading: bool,
+    /// The file last opened from the tree, relative to `root`.
+    selected: Option<String>,
+    scroll: UniformListScrollHandle,
+    /// Reads the tree again while the mode is on; dropped when it ends.
+    refresh: Option<Task<()>>,
+}
+
+impl HerdrWindow {
+    /// Whether this window is drawn as an editor.
+    pub(crate) fn ide_on(&self) -> bool {
+        self.ide.on && !self.zen_layout()
+    }
+
+    pub(crate) fn toggle_ide(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.ide.on {
+            self.ide.on = false;
+            self.ide.refresh = None;
+            window.focus(&self.focus, cx);
+            cx.notify();
+            return;
+        }
+        if self.zen_active() {
+            self.toggle_zen(window, cx);
+        }
+        self.ide.on = true;
+        self.arrange_ide_groups(window, cx);
+        self.locate_ide_checkout(cx);
+        self.ide.refresh = Some(cx.spawn(async move |this, cx| {
+            loop {
+                cx.background_executor().timer(REFRESH).await;
+                if this.update(cx, |this, cx| this.read_ide_tree(cx)).is_err() {
+                    return;
+                }
+            }
+        }));
+        cx.notify();
+    }
+
+    /// Two groups, stacked: the first for code tabs, the last showing the
+    /// terminal. A split the user made is kept as it is.
+    fn arrange_ide_groups(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.browser_key().is_none() {
+            return;
+        }
+        if !self.is_split() {
+            self.split_active_group(window, cx);
+            let slots = self.group_slots();
+            let (Some(top), Some(bottom)) = (slots.first(), slots.last()) else {
+                return;
+            };
+            let (top, bottom) = (top.id, bottom.id);
+            let terminal = match self.group_pick(top) {
+                Some(pick @ Pick::Herdr(_)) => Some(pick),
+                _ => self
+                    .focused_herdr_tab()
+                    .map(|tab| Pick::Herdr(tab.to_owned())),
+            };
+            if let Some(pick) = terminal {
+                self.move_tab_to_group(pick, bottom, window, cx);
+            }
+            if let Some(layout) = self.ensure_layout() {
+                layout.drag(0, EDITOR_SHARE, 1.);
+            }
+            self.activate_group(top, window, cx);
+        }
+    }
+
+    /// The group code tabs open in while the mode is on: the top one.
+    pub(crate) fn ide_editor_group(&self) -> Option<GroupId> {
+        self.ide_on()
+            .then(|| self.group_slots().first().map(|slot| slot.id))
+            .flatten()
+    }
+
+    /// Finds the checkout holding the focused pane's folder, then lists it.
+    fn locate_ide_checkout(&mut self, cx: &mut Context<Self>) {
+        let cwd = self.live.snapshot.as_deref().and_then(|snapshot| {
+            let id = snapshot.focused_pane_id.as_deref()?;
+            let pane = snapshot.panes.iter().find(|pane| pane.pane_id == id)?;
+            pane.foreground_cwd.clone().or_else(|| pane.cwd.clone())
+        });
+        let Some(cwd) = cwd.filter(|_| !self.selected_is_remote()) else {
+            self.ide.listing = Listing::Failed(crate::Error::CodeIndexRoot.to_string());
+            return;
+        };
+        let found = cx
+            .background_executor()
+            .spawn(async move { code_index::checkout_root(&cwd, &AtomicBool::new(false)) });
+        cx.spawn(async move |this, cx| {
+            let root = found.await;
+            let _ = this.update(cx, |this, cx| {
+                match root {
+                    Ok(root) => {
+                        if this.ide.root.as_ref() != Some(&root) {
+                            this.ide.listing = Listing::Locating;
+                            this.ide.selected = None;
+                        }
+                        this.ide.root = Some(root);
+                        this.read_ide_tree(cx);
+                    }
+                    Err(error) => this.ide.listing = Listing::Failed(error.to_string()),
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    /// Reads the checkout's files again off the UI thread, keeping the
+    /// folders that were open.
+    fn read_ide_tree(&mut self, cx: &mut Context<Self>) {
+        if !self.ide.on || self.ide.reading {
+            return;
+        }
+        let Some(root) = self.ide.root.clone() else {
+            return;
+        };
+        let Some(checkout) = root.to_str().map(str::to_owned) else {
+            return;
+        };
+        self.ide.reading = true;
+        let read = cx
+            .background_executor()
+            .spawn(async move { project_files::read(&checkout) });
+        cx.spawn(async move |this, cx| {
+            let listing = read.await;
+            let _ = this.update(cx, |this, cx| {
+                this.ide.reading = false;
+                if this.ide.root.as_ref() != Some(&root) {
+                    return;
+                }
+                let open = match &this.ide.listing {
+                    Listing::Ready(tree) => tree.open_folders(),
+                    _ => Default::default(),
+                };
+                this.ide.listing = match listing {
+                    Ok(listing) => Listing::Ready(explorer::Tree::new(&listing, open)),
+                    Err(error) => Listing::Failed(error.to_string()),
+                };
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    /// Opens `path`, relative to the listed checkout, in a code tab of the
+    /// editor group.
+    fn open_from_tree(&mut self, path: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(root) = self.ide.root.clone() else {
+            return;
+        };
+        self.ide.selected = Some(path.to_owned());
+        let target = EditorTarget {
+            path: root.join(path),
+            line: None,
+        };
+        self.open_code_view(&target, window, cx);
+    }
+
+    /// Marks `path` in the tree, opening the folders above it, when it is
+    /// in the listed checkout: a file opened from a link or Go to File shows
+    /// where it is.
+    pub(crate) fn reveal_in_tree(&mut self, path: &Path) {
+        let Some(relative) = self
+            .ide
+            .root
+            .as_deref()
+            .and_then(|root| path.strip_prefix(root).ok())
+            .and_then(Path::to_str)
+            .map(|relative| relative.replace('\\', "/"))
+        else {
+            return;
+        };
+        if let Listing::Ready(tree) = &mut self.ide.listing {
+            tree.reveal(&relative);
+        }
+        self.ide.selected = Some(relative);
+    }
+
+    /// Opens or closes a folder of the tree.
+    fn toggle_tree_folder(&mut self, path: &str, cx: &mut Context<Self>) {
+        if let Listing::Ready(tree) = &mut self.ide.listing {
+            tree.toggle(path);
+            cx.notify();
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;

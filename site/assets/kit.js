@@ -19,7 +19,7 @@
     { key: 'watch', title: 'Watch', line: 'Every agent on every device: laptop, SSH servers, WSL. Live status, load, ports, and a two-hour activity heatmap.' },
     { key: 'review', title: 'Review', line: 'Read an agent’s changes side by side, pin line notes and send them back. Checkpoint every turn and rewind a worktree. Review and merge PRs.' },
     { key: 'move', title: 'Move', line: 'Teleport a worktree, its uncommitted work, tabs and running agents to another machine. Forward ports. Pick up where you left off.' },
-    { key: 'work', title: 'Work', line: 'GPU-painted terminals, browser tabs in editor groups, annotations on pages and terminal text.' },
+    { key: 'work', title: 'Work', line: 'GPU-painted terminals, an IDE mode with code tabs you edit in place, browser tabs in editor groups, annotations on pages and terminal text.' },
   ];
 
   const CHAPTERS = [

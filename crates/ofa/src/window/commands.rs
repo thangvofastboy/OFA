@@ -416,6 +416,10 @@ impl HerdrWindow {
                 self.toggle_zen(window, cx);
                 return;
             }
+            Command::ToggleIdeMode => {
+                self.toggle_ide(window, cx);
+                return;
+            }
             Command::DevicesOverview => {
                 self.open_devices_overview(window, cx);
                 return;

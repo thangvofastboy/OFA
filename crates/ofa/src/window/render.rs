@@ -80,9 +80,18 @@ impl Render for HerdrWindow {
         self.cell_width = self.painter.borrow_mut().cell_width(&font, window, cx);
         // Registers the window for surface-only redraws; see `redraw_terminal`.
         self.surface_signal.read(cx);
+        // IDE mode puts the file tree where the sidebar is, at its width.
+        let tree = self.ide_on().then(|| {
+            let width = self
+                .sidebar_width
+                .unwrap_or(crate::ide::TREE_WIDTH)
+                .min(f32::from(window.viewport_size().width) / 3.);
+            self.render_ide_tree(width, cx)
+        });
         let sidebar = self
             .sidebar_mode()
             .width(self.sidebar_width, f32::from(window.viewport_size().width))
+            .filter(|_| tree.is_none())
             .map(|width| {
                 (
                     crate::sidebar::cached_view(&self.sidebar_view, width),
@@ -857,6 +866,7 @@ impl Render for HerdrWindow {
                         };
                         self.sliding_sidebar(column, width)
                     }))
+                    .children(tree)
                     .child(
                         div()
                             .flex()

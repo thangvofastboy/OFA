@@ -202,6 +202,8 @@ pub(crate) struct HerdrWindow {
     pub(crate) hovered_terminal_link: bool,
     /// Names the missing icon font once a pane draws an icon it lacks.
     pub(crate) icon_font_notice: crate::icon_font_notice::IconFontNotice,
+    /// IDE mode: the file tree, and code tabs above the terminal.
+    pub(crate) ide: crate::ide::Ide,
     #[cfg(feature = "integration-test")]
     pub(crate) input_probe: smoke::InputProbe,
     pub(crate) install_warning_shown: bool,

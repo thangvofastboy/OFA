@@ -50,6 +50,8 @@ pub enum Command {
     ToggleStatusBar,
     /// Hides the window's chrome and every group but the one in use.
     ToggleZenMode,
+    /// The window's IDE layout: a file tree, code tabs above, terminal below.
+    ToggleIdeMode,
     DevicesOverview,
     IncreaseFontSize,
     DecreaseFontSize,
@@ -544,6 +546,11 @@ pub const COMMANDS: &[CommandInfo] = &[
         label: trk("Toggle Zen Mode"),
     },
     CommandInfo {
+        command: Command::ToggleIdeMode,
+        name: "toggle_ide_mode",
+        label: trk("Toggle IDE Mode"),
+    },
+    CommandInfo {
         command: Command::DevicesOverview,
         name: "devices_overview",
         label: trk("Devices Overview"),
@@ -819,6 +826,7 @@ pub fn request(command: Command, snapshot: &ClientShellSnapshot) -> Option<(Meth
         | Command::ToggleSidebar
         | Command::ToggleStatusBar
         | Command::ToggleZenMode
+        | Command::ToggleIdeMode
         | Command::DevicesOverview
         | Command::IncreaseFontSize
         | Command::DecreaseFontSize

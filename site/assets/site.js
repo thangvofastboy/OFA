@@ -160,7 +160,7 @@ the branches yourself:</span>
 the agent's pane.</span>`, g: 'review' },
     { k: 'Teleport', t: 'Move work between machines', p: 'Send a worktree, its uncommitted changes, tabs, splits and running agents to another host, after a review step.',
       v: ['only', 'Window only'], tl: 'Not in the TUI', tui: null, g: 'teleport' },
-    { k: 'Browser tabs', t: 'Pages next to agents', p: 'Browser tabs in the same editor groups as your terminals. Notes you pin on a page go back to the agent that opened it.',
+    { k: 'IDE mode & browser tabs', t: 'Code and pages next to agents', p: 'IDE mode puts a file tree beside code tabs you edit and save in place, with the agent below. Browser tabs share the same editor groups as your terminals. Notes you pin on a page go back to the agent that opened it.',
       v: ['only', 'Window only'], tl: 'Separate apps', tui: `<span class="t-d">Open a browser
 next to your terminal, and
 copy notes across by hand.</span>`, g: 'terminal' },

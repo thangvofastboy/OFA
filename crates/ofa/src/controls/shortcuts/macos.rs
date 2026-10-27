@@ -41,6 +41,7 @@ pub(super) fn defaults(command: Command) -> &'static [&'static str] {
         TabNumber(9) => &["cmd-9"],
         ToggleSidebar => &["cmd-b"],
         ToggleZenMode => &["ctrl-cmd-z"],
+        ToggleIdeMode => &["cmd-shift-e"],
         IncreaseFontSize => &["cmd-=", "cmd-+"],
         DecreaseFontSize => &["cmd--"],
         ResetFontSize => &["cmd-0"],

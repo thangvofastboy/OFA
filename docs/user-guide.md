@@ -98,7 +98,14 @@ Nút chuyển nhanh dạng 3 biểu tượng nằm ngay cạnh thanh tìm kiếm
   ```
 - Tiết kiệm thao tác chuyển đổi qua lại giữa trình duyệt Chrome và Terminal.
 
-### 3.5. Điểm Khôi Phục Trước Lệnh Kiểm Tra Rủi Ro
+### 3.5. Chế Độ IDE & Sửa Code Ngay Trong App
+- **View › Bật/tắt chế độ IDE** (`Cmd + Shift + E` trên macOS, `Ctrl + Shift + E` trên Linux/Windows) biến cửa sổ thành một trình soạn thảo: cây thư mục của checkout đang focus nằm ở chỗ sidebar, tab code ở trên, terminal và agent ở dưới. Bấm lần nữa (hoặc nút ✕ trên cây) để quay lại giao diện cũ; các tab vẫn giữ nguyên.
+- Cây thư mục lấy danh sách file từ Git (cả file mới chưa commit), đánh dấu file đã sửa, và tự cập nhật vài giây một lần khi agent thêm file.
+- Tab code sửa được trực tiếp, chạy native trên cả Linux: gõ tiếng Việt qua Telex/VNI, `Cmd/Ctrl + S` để lưu, `Cmd/Ctrl + Z` để hoàn tác, `Tab`/`Shift + Tab` để thụt lề. Dấu chấm trên tab là còn thay đổi chưa lưu; đóng tab khi chưa lưu sẽ được hỏi một lần.
+- Khi agent sửa file đang mở: nếu bạn chưa gõ gì, tab hiện bản mới ngay; nếu bạn có thay đổi chưa lưu, tab báo "Đã đổi trên đĩa" kèm nút Tải lại và Lưu.
+- Thích editor trong terminal? `Cmd/Ctrl + click` vào đường dẫn file mà terminal in ra để mở nó trong `$EDITOR` (Neovim, Helix, Vim…) ở một pane chia đôi, đúng dòng. Đặt `editor_command` để chọn editor khác.
+
+### 3.6. Điểm Khôi Phục Trước Lệnh Kiểm Tra Rủi Ro
 - Lệnh kiểm tra (check) của một gate chạy không có người trông. Nếu nó khớp mẫu nguy hiểm (`rm -rf`, `git reset --hard`, `git push --force`, `drop database`, `git clean -f`, hoặc mẫu bạn thêm vào `[undo] patterns` trong config.toml), OFA tạo một checkpoint của checkout trước khi chạy (xem và khôi phục trong hộp thoại Checkpoints hoặc `ofa checkpoint`), và không chạy nếu không tạo được. Checkpoint chạy script POSIX shell nên trên Windows lệnh nguy hiểm bị từ chối.
 - Khi check thất bại, kết quả ghi tên ref và lệnh `git restore` để quay lại. Điểm khôi phục không gồm file mới chưa theo dõi.
 - Không áp dụng cho lệnh bạn tự gõ trong terminal: OFA không thấy nội dung dòng lệnh đó.
@@ -203,7 +210,8 @@ Nút chuyển nhanh dạng 3 biểu tượng nằm ngay cạnh thanh tìm kiếm
 | **Mở Tab mới** | `Ctrl + Shift + T` | `Cmd + T` | Khởi tạo 1 tab terminal mới |
 | **Đóng Tab / Pane** | `Ctrl + Shift + W` | `Cmd + W` | Đóng tab hoặc ô chia đang active |
 | **Chia đôi sang phải** | `Ctrl + Shift + D` | `Cmd + D` | Tách màn hình theo chiều dọc (Vertical Split) |
-| **Chia đôi xuống dưới**| `Ctrl + Shift + E` | `Cmd + E` | Tách màn hình theo chiều ngang (Horizontal Split) |
+| **Chia đôi xuống dưới**| `Ctrl + Alt + Shift + D` | `Cmd + Shift + D` | Tách màn hình theo chiều ngang (Horizontal Split) |
+| **Chế độ IDE** | `Ctrl + Shift + E` | `Cmd + Shift + E` | Bật/tắt cây thư mục, tab code ở trên và terminal ở dưới |
 | **Chuyển đổi Tab** | `Ctrl + Tab` | `Ctrl + Tab` | Lướt tuần tự qua các tab đang mở |
 | **Sao chép văn bản** | `Ctrl + Shift + C` | `Cmd + C` | Sao chép vùng chọn trong terminal |
 | **Dán văn bản** | `Ctrl + Shift + V` | `Cmd + V` | Dán văn bản vào terminal |

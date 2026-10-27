@@ -66,6 +66,7 @@ mod herdr_settings;
 mod i18n;
 mod icon_font_notice;
 mod icons;
+mod ide;
 mod input;
 mod integrations;
 mod keymap;
