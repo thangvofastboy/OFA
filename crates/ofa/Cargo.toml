@@ -32,6 +32,7 @@ nucleo-matcher.workspace       = true
 pbkdf2.workspace               = true
 percent-encoding.workspace     = true
 pulldown-cmark.workspace       = true
+regex.workspace                = true
 rodio.workspace                = true
 rusqlite.workspace             = true
 rustls.workspace                = true

@@ -111,6 +111,7 @@ fn catalog_has_all_native_commands_and_gpui_shortcuts() {
         (ResumePalette, &["cmd-shift-r"]),
         (GoToSymbol, &["cmd-shift-o"]),
         (GoToFile, &["cmd-o"]),
+        (FindInFiles, &["cmd-shift-f"]),
         (Detach, &[]),
         (Reconnect, &[]),
         (Quit, &["cmd-q"]),

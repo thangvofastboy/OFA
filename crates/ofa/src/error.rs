@@ -792,6 +792,8 @@ pub enum Error {
     TailscaleTimeout,
     #[error(transparent)]
     Teleport(#[from] crate::teleport::Error),
+    #[error(transparent)]
+    TextSearch(#[from] crate::text_search::Error),
     #[error("line {line}: {key}: {source}")]
     ThemeLine {
         line: usize,

@@ -2040,6 +2040,16 @@ file holding `.git`), and shares it between that project's tabs:
 | C, C++ | `clangd` |
 | Zig | `zls` |
 | Lua | `lua-language-server` |
+| PHP (and Symfony) | `intelephense --stdio`, `phpactor language-server` |
+| Twig | `twiggy-language-server --stdio` |
+| HTML | `vscode-html-language-server --stdio` |
+| CSS, SCSS, Less | `vscode-css-language-server --stdio` |
+| JSON | `vscode-json-language-server --stdio` |
+| YAML | `yaml-language-server --stdio` |
+
+The `vscode-*-language-server` programs come from the
+`vscode-langservers-extracted` npm package. Symfony has no server of its own:
+its PHP, Twig templates and YAML configuration each use the one above.
 
 - Errors and warnings are underlined as you type, the tab's header counts
   them, and the message of the one under the caret shows below the text.
@@ -2077,12 +2087,34 @@ the code, and lets you edit it there or in your own terminal editor.
   does.
 - **Go to Symbol** (`cmd-shift-o`) lists the functions, types, modules, and
   constants of the focused pane's checkout; **Go to File** (`cmd-o`) lists its
-  files, and takes `file:line` to open at a line. Tab switches between the two.
+  files, and takes `file:line` to open at a line. The same picker has an
+  **All** tab, files and symbols ranked together as JetBrains' Search
+  Everywhere ranks them, and a **Text** tab, **Find in Files** (`cmd-shift-f`,
+  `ctrl-alt-shift-f` on Linux, where `ctrl-shift-f` finds in the terminal).
+  Tab moves to the next tab. In IDE mode, double-tapping Shift opens the
+  picker on All instead of the command palette.
   Before you type, both start with what the agent is changing: the checkout's
   uncommitted files, newest first, with their `+added −removed` line counts,
   or the definitions in them.
   Enter opens the result in your editor beside the focused pane;
   Cmd-Enter (Ctrl-Enter elsewhere) opens it in a code tab instead.
+- **Find in Files** lists every line of the checkout holding the text, as
+  you type, with the match lit, its file and its line. It reads the files the
+  index already lists (Git's tracked and unignored files), skips binary files
+  and files over 4 MiB, and searches them on all cores at once; a newer query
+  cancels the search under way. Plain text is found literally, ignoring case;
+  Aa (Alt-C) matches case, W (Alt-W) whole words, and .* (Alt-X) takes a
+  regular expression. At most 2,000 lines are listed, 200 from one file.
+  Right-click a folder in the IDE tree for **Find in Folder**, which
+  searches only that folder (the × beside its name searches the whole
+  project again), or use the tree header's search button.
+- **Excluded from search**: right-click a folder or file in the IDE tree for
+  **Exclude from Search**, as an IDE marks a folder excluded, and again for
+  **Include in Search**. Go to File, Go to Symbol, All and Find in Files then
+  leave it out, as does `ofa search`, and the tree draws it dimmed. Each
+  project keeps its own list in `search-exclusions.json` in OFA's state
+  folder, so nothing is written into the checkout. Folders Git ignores, such
+  as a Symfony project's `vendor/` and `var/`, are left out already.
 - **Code tabs** edit a file beside the workspace's terminals like any other
   tab, with syntax colouring (syntect's grammars and the many more `bat`
   ships, among them TypeScript, TSX, TOML, Kotlin, Swift and Dockerfile),

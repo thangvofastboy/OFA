@@ -1,6 +1,6 @@
 //! The picker paints ranked rows; ranking and input live elsewhere.
 
-use super::{CodeSearch, Mode, Status, rank};
+use super::{CodeSearch, Mode, Status, Toggle, rank};
 use crate::i18n::{tr, trf};
 use crate::{HerdrWindow, code_index::Change, config::Theme};
 use gpui::{prelude::*, *};
@@ -54,13 +54,30 @@ impl HerdrWindow {
         let theme = &self.theme;
         let counted = code.index.as_ref().map(|index| match code.mode {
             Mode::Symbols => index.symbols().len(),
-            Mode::Files => index.files().len(),
+            Mode::All => index.symbols().len() + index.files().len(),
+            Mode::Files | Mode::Text => index.files().len(),
         });
+        let lines = &code.lines;
         let summary = match (&code.status, counted) {
             (Status::Failed(_), _) => String::new(),
             (Status::Locating, _) | (Status::Indexing, None) => {
                 tr("Reading the checkout...").into()
             }
+            (_, Some(_)) if code.mode == Mode::Text => match code.text_task {
+                Some(_) => tr("Searching...").into(),
+                None if code.query.trim().is_empty() => String::new(),
+                None => {
+                    let more = if lines.truncated { "+" } else { "" };
+                    trf(
+                        "{} lines in {} files, {} searched",
+                        &[
+                            &format!("{}{more}", lines.hits.len()),
+                            &lines.file_count(),
+                            &lines.searched,
+                        ],
+                    )
+                }
+            },
             (_, Some(count)) => {
                 let shown = code.hits.len();
                 let more = if shown == rank::MAX_HITS { "+" } else { "" };
@@ -94,8 +111,10 @@ impl HerdrWindow {
                             .text_size(px(self.config.ui.size * 1.35))
                             .font_weight(FontWeight::SEMIBOLD)
                             .child(match code.mode {
+                                Mode::All => tr("Search Everywhere"),
                                 Mode::Symbols => tr("Go to Symbol"),
                                 Mode::Files => tr("Go to File"),
+                                Mode::Text => tr("Find in Files"),
                             }),
                     )
                     .child(
@@ -107,7 +126,60 @@ impl HerdrWindow {
                             .child(root),
                     ),
             )
-            .child(div().pt(px(12.)).child(code.search.clone()))
+            .child(
+                div()
+                    .pt(px(12.))
+                    .flex()
+                    .items_center()
+                    .gap(px(6.))
+                    .child(div().flex_1().min_w_0().child(code.search.clone()))
+                    .when(code.mode == Mode::Text, |row| {
+                        row.child(self.text_toggle(
+                            Toggle::Case,
+                            "Aa",
+                            tr("Match case (Alt-C)"),
+                            code.options.case_sensitive,
+                            cx,
+                        ))
+                        .child(self.text_toggle(
+                            Toggle::Word,
+                            "W",
+                            tr("Whole words (Alt-W)"),
+                            code.options.whole_word,
+                            cx,
+                        ))
+                        .child(self.text_toggle(
+                            Toggle::Regex,
+                            ".*",
+                            tr("Regular expression (Alt-X)"),
+                            code.options.regex,
+                            cx,
+                        ))
+                    }),
+            )
+            .children(code.scope.clone().map(|scope| {
+                div()
+                    .debug_selector(|| "code-search-scope".into())
+                    .pt(px(8.))
+                    .flex()
+                    .items_center()
+                    .gap(px(6.))
+                    .text_color(rgb(theme.muted))
+                    .child(trf("In folder {}", &[&format!("{scope}/")]))
+                    .child(
+                        div()
+                            .id("code-search-scope-clear")
+                            .debug_selector(|| "code-search-scope-clear".into())
+                            .px_1()
+                            .rounded(px(crate::config::corners::SMALL))
+                            .cursor_pointer()
+                            .hover(|clear| clear.bg(rgb(theme.active)))
+                            .child("\u{2715}")
+                            .on_click(
+                                cx.listener(|this, _, _, cx| this.clear_code_search_scope(cx)),
+                            ),
+                    )
+            }))
             .child(
                 div()
                     .flex()
@@ -143,17 +215,102 @@ impl HerdrWindow {
             )
     }
 
+    /// One of the Text tab's toggles, lit while it is on.
+    fn text_toggle(
+        &self,
+        toggle: Toggle,
+        label: &'static str,
+        hint: &'static str,
+        on: bool,
+        cx: &mut Context<Self>,
+    ) -> Stateful<Div> {
+        let theme = &self.theme;
+        let id = match toggle {
+            Toggle::Case => "code-search-case",
+            Toggle::Word => "code-search-word",
+            Toggle::Regex => "code-search-regex",
+        };
+        div()
+            .id(id)
+            .debug_selector(move || id.into())
+            .flex_none()
+            .px_2()
+            .py_1()
+            .rounded(px(crate::config::corners::SMALL))
+            .cursor_pointer()
+            .border_1()
+            .border_color(rgb(if on { theme.primary() } else { theme.active }))
+            .when(on, |toggle| toggle.bg(rgb(theme.active)))
+            .text_color(rgb(if on { theme.foreground } else { theme.muted }))
+            .hover(|toggle| toggle.bg(rgb(theme.active)))
+            .tooltip(self.hint(hint))
+            .child(label)
+            .on_click(cx.listener(move |this, _, _, cx| this.toggle_text_option(toggle, cx)))
+    }
+
+    /// A matching line of the Text tab: its file and line, then the line
+    /// with the match lit.
+    fn code_search_line(
+        &self,
+        code: &CodeSearch,
+        row: usize,
+        cx: &mut Context<Self>,
+    ) -> Option<Stateful<Div>> {
+        let hit = code.lines.hits.get(row)?;
+        let path = code.lines.path(row)?;
+        let matched = HighlightStyle {
+            color: Some(rgb(self.theme.primary()).into()),
+            font_weight: Some(FontWeight::BOLD),
+            ..Default::default()
+        };
+        let preview = StyledText::new(SharedString::from(hit.preview.clone()))
+            .with_highlights([(hit.found.clone(), matched)]);
+        Some(
+            div()
+                .id(row)
+                .debug_selector(move || format!("code-search-row-{row}"))
+                .w_full()
+                .h(px(self.config.ui.line_height() * 2. + 12.))
+                .px(px(16.))
+                .flex()
+                .flex_col()
+                .justify_center()
+                .cursor_pointer()
+                .when(row == code.selected, |div| div.bg(rgb(self.theme.active)))
+                .hover(|s| s.bg(rgb(self.theme.active)))
+                .child(
+                    div()
+                        .truncate()
+                        .font_family(self.config.terminal.family.clone())
+                        .child(preview),
+                )
+                .child(
+                    div()
+                        .truncate()
+                        .text_color(rgb(self.theme.muted))
+                        .child(format!("{path}:{}", hit.line)),
+                )
+                .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
+                    let viewer = event.modifiers().secondary();
+                    this.activate_code_search(row, viewer, window, cx);
+                })),
+        )
+    }
+
     fn code_search_row(
         &self,
         code: &CodeSearch,
         row: usize,
         cx: &mut Context<Self>,
     ) -> Option<Stateful<Div>> {
+        if code.mode == Mode::Text {
+            return self.code_search_line(code, row, cx);
+        }
         let hit = code.hits.get(row)?;
         let index = code.index.as_ref()?;
-        let label: SharedString = rank::label(index, code.mode, hit.item).to_owned().into();
+        let label: SharedString = rank::label(index, hit.of, hit.item).to_owned().into();
         let theme = &self.theme;
-        let (detail, badge) = match code.mode {
+        let (detail, badge) = match hit.of {
             Mode::Symbols => {
                 let symbol = index.symbols().get(hit.item)?;
                 let file = index.files().get(symbol.file)?;
@@ -165,7 +322,7 @@ impl HerdrWindow {
                     .child(symbol.kind.label());
                 (format!("{file}:{}{changed}", symbol.line), badge)
             }
-            Mode::Files => match index.change(hit.item) {
+            Mode::Files | Mode::All | Mode::Text => match index.change(hit.item) {
                 Some(change) => (changed_detail(change), change_badge(theme, change)),
                 None => (String::new(), div()),
             },
@@ -222,12 +379,24 @@ impl HerdrWindow {
         let empty = match &code.status {
             Status::Failed(error) => Some(error.clone()),
             Status::Locating | Status::Indexing if code.index.is_none() => None,
+            _ if code.mode == Mode::Text => match &code.lines.error {
+                Some(error) => Some(error.clone()),
+                None if code.query.trim().is_empty() => {
+                    Some(tr("Type to search every file of the project.").into())
+                }
+                None if code.lines.hits.is_empty() && code.text_task.is_none() => {
+                    Some(tr("No matching lines.").into())
+                }
+                None => None,
+            },
             _ if code.hits.is_empty() && code.rank_task.is_none() => Some(match code.mode {
                 Mode::Symbols => tr("No matching symbols.").into(),
-                Mode::Files => tr("No matching files.").into(),
+                Mode::Files | Mode::All => tr("No matching files.").into(),
+                Mode::Text => tr("No matching lines.").into(),
             }),
             _ => None,
         };
+        let rows = code.row_count();
         div()
             .flex()
             .flex_col()
@@ -244,11 +413,11 @@ impl HerdrWindow {
                         .child(text),
                 )
             })
-            .when(!code.hits.is_empty(), |panel| {
+            .when(rows > 0, |panel| {
                 panel.child(
                     uniform_list(
                         "code-search-results",
-                        code.hits.len(),
+                        rows,
                         cx.processor(|this, range: std::ops::Range<usize>, _, cx| {
                             let Some(code) = &this.menu.code_search else {
                                 return Vec::new();
@@ -272,9 +441,9 @@ impl HerdrWindow {
                     .border_color(rgb(theme.active))
                     .text_color(rgb(theme.muted))
                     .child(if cfg!(target_os = "macos") {
-                        tr("↑ / ↓ navigate · Tab symbols/files · Enter editor · ⌘Enter viewer · Esc cancel")
+                        tr("↑ / ↓ navigate · Tab next tab · Enter editor · ⌘Enter viewer · Esc cancel")
                     } else {
-                        tr("↑ / ↓ navigate · Tab symbols/files · Enter editor · Ctrl-Enter viewer · Esc cancel")
+                        tr("↑ / ↓ navigate · Tab next tab · Enter editor · Ctrl-Enter viewer · Esc cancel")
                     }),
             )
     }

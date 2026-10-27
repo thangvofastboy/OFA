@@ -297,11 +297,11 @@ impl HerdrWindow {
                 self.resume_palette(window, cx);
                 return;
             }
-            Command::GoToSymbol | Command::GoToFile => {
-                let mode = if command == Command::GoToFile {
-                    crate::code_search::Mode::Files
-                } else {
-                    crate::code_search::Mode::Symbols
+            Command::GoToSymbol | Command::GoToFile | Command::FindInFiles => {
+                let mode = match command {
+                    Command::GoToFile => crate::code_search::Mode::Files,
+                    Command::FindInFiles => crate::code_search::Mode::Text,
+                    _ => crate::code_search::Mode::Symbols,
                 };
                 self.open_code_search(mode, window, cx);
                 return;

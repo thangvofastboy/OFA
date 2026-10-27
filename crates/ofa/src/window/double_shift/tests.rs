@@ -161,3 +161,30 @@ fn a_wheel_event_consumed_by_a_toast_still_cancels_shift_taps(cx: &mut gpui::Tes
     });
     view.read_with(cx, |view, _| assert!(view.shift_taps.first.is_none()));
 }
+
+#[gpui::test]
+fn in_ide_mode_double_shift_opens_search_everywhere(cx: &mut gpui::TestAppContext) {
+    let (view, cx) = cx.add_window_view(crate::sidebar::layout_tests::fixture_window);
+    view.update(cx, |view, _| view.active = true);
+    cx.update(|window, cx| {
+        view.update(cx, |view, cx| view.toggle_ide(window, cx));
+        let focus = view.read(cx).focus.clone();
+        window.focus(&focus, cx);
+        window.draw(cx).clear(cx);
+    });
+    let shift = Modifiers {
+        shift: true,
+        ..Default::default()
+    };
+    for modifiers in [shift, Modifiers::default(), shift, Modifiers::default()] {
+        cx.simulate_event(ModifiersChangedEvent {
+            modifiers,
+            ..Default::default()
+        });
+    }
+    view.read_with(cx, |view, _| {
+        assert!(view.menu.palette.is_none());
+        let mode = view.menu.code_search.as_ref().map(|code| code.mode());
+        assert_eq!(mode, Some(crate::code_search::Mode::All));
+    });
+}

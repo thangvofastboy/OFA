@@ -28,8 +28,6 @@ Go to File	Đi tới tệp
   · changed	  · đã đổi
 No matching symbols.	Không có ký hiệu nào khớp.
 No matching files.	Không có tệp nào khớp.
-↑ / ↓ navigate · Tab symbols/files · Enter editor · ⌘Enter viewer · Esc cancel	↑ / ↓ di chuyển · Tab ký hiệu/tệp · Enter trình soạn thảo · ⌘Enter trình xem · Esc hủy
-↑ / ↓ navigate · Tab symbols/files · Enter editor · Ctrl-Enter viewer · Esc cancel	↑ / ↓ di chuyển · Tab ký hiệu/tệp · Enter trình soạn thảo · Ctrl-Enter trình xem · Esc hủy
 Go to a function, type, or module...	Đi tới hàm, kiểu hoặc module...
 Go to a file, or file:line...	Đi tới tệp, hoặc tệp:dòng...
 Outline · {}	Dàn ý · {}
@@ -303,3 +301,24 @@ Show this agent's terminal instead	Hiện terminal của agent này
 The agent is asking something only its terminal can answer.	Agent đang hỏi một điều chỉ trả lời được trong terminal.
 Answer in terminal	Trả lời trong terminal
 Write a message to start.	Viết tin nhắn để bắt đầu.
+Find text in the project's files...	Tìm chữ trong các file của project...
+Exclude from Search	Loại khỏi tìm kiếm
+Find in Files	Tìm trong các file
+Find in Folder…	Tìm trong thư mục…
+Find in Project	Tìm trong project
+Find in This Folder…	Tìm trong thư mục này…
+Include in Search	Đưa lại vào tìm kiếm
+Match case (Alt-C)	Phân biệt hoa thường (Alt-C)
+No matching lines.	Không có dòng nào khớp.
+Regular expression (Alt-X)	Biểu thức chính quy (Alt-X)
+Search Everywhere	Tìm mọi nơi
+Search files and symbols by name...	Tìm file và ký hiệu theo tên...
+Searching...	Đang tìm...
+Type to search every file of the project.	Gõ để tìm trong mọi file của project.
+Whole words (Alt-W)	Nguyên từ (Alt-W)
+↑ / ↓ navigate · Tab next tab · Enter editor · Ctrl-Enter viewer · Esc cancel	↑ / ↓ di chuyển · Tab sang tab kế · Enter mở editor · Ctrl-Enter mở tab code · Esc hủy
+↑ / ↓ navigate · Tab next tab · Enter editor · ⌘Enter viewer · Esc cancel	↑ / ↓ di chuyển · Tab sang tab kế · Enter mở editor · ⌘Enter mở tab code · Esc hủy
+In folder {}	Trong thư mục {}
+{} is left out of search	Đã loại {} khỏi tìm kiếm
+{} is searched again	{} đã được tìm lại
+{} lines in {} files, {} searched	{} dòng trong {} file, đã tìm {} file

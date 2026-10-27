@@ -261,6 +261,7 @@ project_roots = []
 # resume_palette = "cmd-shift-r"   # last query, filters, and selection
 # go_to_symbol = "cmd-shift-o"
 # go_to_file = "cmd-o"
+# find_in_files = "cmd-shift-f"
 # open_notification_target = "cmd-alt-n"
 # quit = "cmd-q"
 # find_next = "cmd-g"

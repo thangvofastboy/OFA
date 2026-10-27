@@ -117,6 +117,7 @@ mod review;
 mod routines;
 mod scrollback;
 mod search_input;
+mod search_scope;
 mod sessions;
 mod settings_panel;
 mod settings_window;
@@ -157,6 +158,7 @@ mod smoke;
 mod test_executable;
 #[cfg(test)]
 mod test_tempdir;
+mod text_search;
 
 pub use error::{Error, Result};
 

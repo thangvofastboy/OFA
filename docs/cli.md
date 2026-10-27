@@ -143,7 +143,7 @@ Every command accepts:
 | `ports open PORT` | `localhost:PORT` in a tab, forwarded first when remote |
 | `usage`, `system` | Plan usage and load of the selected host |
 | `processes [--pane ID]` | The processes under a pane, with CPU and memory (no app needed) |
-| `search symbol\|file QUERY` | Go to Symbol or Go to File over the current checkout (no app needed) |
+| `search symbol\|file QUERY` | Go to Symbol or Go to File over the current checkout, leaving out what the app excluded from search (no app needed) |
 
 ### Settings and services
 

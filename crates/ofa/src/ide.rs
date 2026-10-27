@@ -69,6 +69,8 @@ pub(crate) struct Ide {
     menu: Option<naming::Menu>,
     /// The name being typed for a new or renamed file, or a delete asked.
     naming: Option<naming::Naming>,
+    /// What the project leaves out of search, dimmed in the tree.
+    excluded: crate::search_scope::Matcher,
 }
 
 impl HerdrWindow {
@@ -161,6 +163,7 @@ impl HerdrWindow {
                             this.ide.listing = Listing::Locating;
                             this.ide.selected = None;
                         }
+                        this.ide.excluded = crate::search_scope::Exclusions::matcher(cx, &root);
                         this.ide.root = Some(root);
                         this.read_ide_tree(cx);
                     }

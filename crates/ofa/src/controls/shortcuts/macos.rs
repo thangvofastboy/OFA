@@ -52,6 +52,7 @@ pub(super) fn defaults(command: Command) -> &'static [&'static str] {
         Palette => &["cmd-shift-p"],
         ResumePalette => &["cmd-shift-r"],
         GoToSymbol => &["cmd-shift-o"],
+        FindInFiles => &["cmd-shift-f"],
         GoToFile => &["cmd-o"],
         Quit => &["cmd-q"],
         NewBrowserTab => &["cmd-shift-b"],

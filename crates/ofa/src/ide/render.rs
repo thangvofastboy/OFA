@@ -62,7 +62,11 @@ impl HerdrWindow {
             ),
             RowKind::File(change) => (None, "icons/file.svg", change, change.is_some()),
         };
-        let text = if changed {
+        // An excluded row is quiet, as an IDE greys an excluded folder.
+        let excluded = self.ide.excluded.excludes(&row.path);
+        let text = if excluded {
+            theme.muted
+        } else if changed {
             mark.map_or(theme.foreground, |change| self.change_colour(change))
         } else {
             theme.foreground
@@ -223,6 +227,13 @@ impl HerdrWindow {
                             .text_color(rgb(theme.muted)),
                     )
                     .on_click(cx.listener(|this, _, _, cx| this.toggle_project_picker(cx))),
+            )
+            .child(
+                button("icons/search.svg", "ide-find")
+                    .tooltip(self.hint(crate::i18n::tr("Find in Project")))
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.open_code_search(crate::code_search::Mode::Text, window, cx);
+                    })),
             )
             .child(
                 button("icons/plus.svg", "ide-new-file")

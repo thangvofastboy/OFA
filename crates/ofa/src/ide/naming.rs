@@ -8,6 +8,7 @@ use crate::{
     fonts::StyledFont,
     i18n::{tr, trf},
     search_input::SearchInput,
+    search_scope::Exclusions,
     window::Flash,
 };
 use gpui::{prelude::*, *};
@@ -17,6 +18,13 @@ pub(super) struct Menu {
     path: String,
     folder: bool,
     position: Point<Pixels>,
+}
+
+/// A menu item that acts at once, with no field to fill.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Action {
+    FindInFolder,
+    ToggleExcluded,
 }
 
 /// What the field under the header is asking for.
@@ -61,6 +69,22 @@ fn base(path: &str) -> &str {
 }
 
 impl HerdrWindow {
+    /// Leaves `path`, a folder or file of the project, out of search, or
+    /// lets it back in, and says which.
+    pub(super) fn toggle_excluded(&mut self, path: &str, cx: &mut Context<Self>) {
+        let Some(root) = self.ide.root.clone() else {
+            return;
+        };
+        let excluded = Exclusions::toggle(cx, &root, path);
+        self.ide.excluded = Exclusions::matcher(cx, &root);
+        let text = match excluded {
+            true => trf("{} is left out of search", &[&path]),
+            false => trf("{} is searched again", &[&path]),
+        };
+        self.show_flash(Flash::success(text), cx);
+        cx.notify();
+    }
+
     pub(super) fn open_tree_menu(
         &mut self,
         path: String,
@@ -251,6 +275,37 @@ impl HerdrWindow {
                 }))
         };
         let (path, folder) = (menu.path.clone(), menu.folder);
+        let excluded = self
+            .ide
+            .root
+            .as_deref()
+            .is_some_and(|root| Exclusions::patterns(cx, root).contains(&path));
+        let action = |id: &'static str, label: &'static str, run: Action| {
+            let path = path.clone();
+            let dir = dir.clone();
+            div()
+                .id(id)
+                .debug_selector(move || id.into())
+                .px(px(10.))
+                .py(px(4.))
+                .rounded(px(crate::config::corners::SMALL))
+                .cursor_pointer()
+                .hover(|item| item.bg(rgb(theme.active)))
+                .child(label)
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    this.ide.menu = None;
+                    match run {
+                        Action::FindInFolder => this.open_code_search_in(
+                            crate::code_search::Mode::Text,
+                            Some(dir.clone()),
+                            window,
+                            cx,
+                        ),
+                        Action::ToggleExcluded => this.toggle_excluded(&path, cx),
+                    }
+                }))
+        };
+        let rule = || div().my(px(4.)).h(px(1.)).bg(rgb(theme.active));
         Some(deferred(
             anchored().position(menu.position).child(
                 div()
@@ -271,6 +326,23 @@ impl HerdrWindow {
                         this.ide.menu = None;
                         cx.notify();
                     }))
+                    .child(action(
+                        "ide-menu-find",
+                        match folder {
+                            true => tr("Find in Folder\u{2026}"),
+                            false => tr("Find in This Folder\u{2026}"),
+                        },
+                        Action::FindInFolder,
+                    ))
+                    .child(action(
+                        "ide-menu-exclude",
+                        match excluded {
+                            true => tr("Include in Search"),
+                            false => tr("Exclude from Search"),
+                        },
+                        Action::ToggleExcluded,
+                    ))
+                    .child(rule())
                     .child(item(
                         "ide-menu-new-file",
                         tr("New File"),

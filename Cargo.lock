@@ -5300,6 +5300,7 @@ dependencies = [
  "percent-encoding",
  "pulldown-cmark",
  "raw-window-handle",
+ "regex",
  "rodio",
  "rusqlite",
  "rustix",

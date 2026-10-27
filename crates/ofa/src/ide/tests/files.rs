@@ -113,3 +113,39 @@ fn a_bad_name_is_refused_with_its_reason(cx: &mut TestAppContext) {
         assert_eq!(flash.text.as_ref(), reason);
     });
 }
+
+#[gpui::test]
+fn a_folder_can_be_left_out_of_search_and_searched_on_its_own(cx: &mut TestAppContext) {
+    let dir = checkout();
+    let (view, cx) = window(cx, dir.path());
+    toggle(&view, cx);
+    let open_menu = |cx: &mut VisualTestContext| {
+        let row = cx.debug_bounds("ide-tree-src").unwrap();
+        cx.simulate_event(gpui::MouseDownEvent {
+            button: gpui::MouseButton::Right,
+            position: row.center(),
+            modifiers: gpui::Modifiers::default(),
+            click_count: 1,
+            first_mouse: false,
+        });
+        draw(cx);
+    };
+    open_menu(cx);
+    let exclude = cx.debug_bounds("ide-menu-exclude").unwrap();
+    cx.simulate_click(exclude.center(), gpui::Modifiers::default());
+    draw(cx);
+    view.read_with(cx, |view, _| {
+        assert!(view.ide.excluded.excludes("src/lib.rs"));
+        assert!(!view.ide.excluded.excludes("README.md"));
+    });
+    // Find in Folder opens the search on that folder.
+    open_menu(cx);
+    let find = cx.debug_bounds("ide-menu-find").unwrap();
+    cx.simulate_click(find.center(), gpui::Modifiers::default());
+    cx.run_until_parked();
+    view.read_with(cx, |view, _| {
+        let code = view.menu.code_search.as_ref().unwrap();
+        assert_eq!(code.mode(), crate::code_search::Mode::Text);
+        assert_eq!(code.scope(), Some("src"));
+    });
+}
