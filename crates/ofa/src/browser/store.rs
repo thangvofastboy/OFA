@@ -153,12 +153,37 @@ fn clean_title(title: &str) -> String {
         .to_owned()
 }
 
+/// Location kinds earlier builds saved and this one no longer shows: code
+/// tabs and the SSH hosts tab. A tab of one is left out, so the rest of the
+/// file still restores.
+const RETIRED_KINDS: [&str; 2] = ["code", "ssh_hosts"];
+
+#[derive(Deserialize)]
+struct SavedValues {
+    tabs: Vec<serde_json::Value>,
+}
+
+fn retired(tab: &serde_json::Value) -> bool {
+    tab.pointer("/location/kind")
+        .and_then(serde_json::Value::as_str)
+        .is_some_and(|kind| RETIRED_KINDS.contains(&kind))
+}
+
 fn parse(bytes: &[u8]) -> crate::Result<Vec<Tab>> {
-    let saved: Saved = serde_json::from_slice(bytes)?;
-    if saved.tabs.len() > MAX_TABS || !saved.tabs.iter().all(Tab::valid) {
+    let saved: SavedValues = serde_json::from_slice(bytes)?;
+    if saved.tabs.len() > MAX_TABS {
         return Err(crate::Error::InvalidBrowserTabs);
     }
-    Ok(saved.tabs)
+    let tabs = saved
+        .tabs
+        .into_iter()
+        .filter(|tab| !retired(tab))
+        .map(serde_json::from_value)
+        .collect::<Result<Vec<Tab>, _>>()?;
+    if !tabs.iter().all(Tab::valid) {
+        return Err(crate::Error::InvalidBrowserTabs);
+    }
+    Ok(tabs)
 }
 
 impl Store {
