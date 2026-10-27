@@ -36,6 +36,7 @@ mod power;
 mod preferences;
 mod repository_icons;
 mod right_bar;
+mod right_bar_icons;
 mod sandbox;
 mod sidebar_scope;
 mod sidebar_search;

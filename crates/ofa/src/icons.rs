@@ -340,6 +340,7 @@ embedded_icons! {
     "github.svg",
     "globe.svg",
     "keyboard.svg",
+    "linear.svg",
     "lock.svg",
     "more.svg",
     "network/tailscale.svg",
