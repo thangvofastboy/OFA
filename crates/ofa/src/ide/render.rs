@@ -3,6 +3,7 @@ use super::{
     Listing,
     explorer::{Row, RowKind},
     file_kind::{self, Hue},
+    naming::Ask,
 };
 use crate::{HerdrWindow, controls::Command, fonts::StyledFont, project_files::Change};
 use gpui::{prelude::*, *};
@@ -115,6 +116,13 @@ impl HerdrWindow {
                     .text_color(rgb(self.change_colour(change)))
                     .child(change.mark())
             }))
+            .on_mouse_down(MouseButton::Right, {
+                let path = path.clone();
+                cx.listener(move |this, event: &MouseDownEvent, _, cx| {
+                    cx.stop_propagation();
+                    this.open_tree_menu(path.clone(), folder, event.position, cx);
+                })
+            })
             .on_click(cx.listener(move |this, _, window, cx| {
                 if folder {
                     this.toggle_tree_folder(&path, cx);
@@ -217,6 +225,28 @@ impl HerdrWindow {
                     .on_click(cx.listener(|this, _, _, cx| this.toggle_project_picker(cx))),
             )
             .child(
+                button("icons/plus.svg", "ide-new-file")
+                    .tooltip(self.hint(crate::i18n::tr("New File")))
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        let ask = Ask::Create {
+                            dir: String::new(),
+                            folder: false,
+                        };
+                        this.begin_naming(ask, window, cx);
+                    })),
+            )
+            .child(
+                button("icons/folder.svg", "ide-new-folder")
+                    .tooltip(self.hint(crate::i18n::tr("New Folder")))
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        let ask = Ask::Create {
+                            dir: String::new(),
+                            folder: true,
+                        };
+                        this.begin_naming(ask, window, cx);
+                    })),
+            )
+            .child(
                 button("icons/refresh.svg", "ide-tree-refresh")
                     .tooltip(self.hint(crate::i18n::tr("Refresh")))
                     .on_click(cx.listener(|this, _, _, cx| this.locate_ide_checkout(cx))),
@@ -294,8 +324,10 @@ impl HerdrWindow {
             .text_size(px(self.config.ui.size))
             .relative()
             .child(self.tree_header(cx))
+            .children(self.render_naming(cx))
             .child(body)
             .children(self.render_project_picker(HEADER_HEIGHT, cx))
+            .children(self.render_tree_menu(cx))
             .into_any_element()
     }
 }

@@ -1959,6 +1959,12 @@ editor:
   200,000 files are listed. Only checkouts on this machine are listed.
 - A changed file's diff button opens the [review](#reviewing-an-agents-changes)
   at that file's changes.
+- Right-click a row for New File, New Folder, Rename and Delete; the
+  header's + and folder buttons make one at the project's top. A field
+  under the header takes the name, which may hold `/` to make folders on
+  the way, and must stay inside the project; nothing that exists is
+  replaced. Delete asks first, there, and a folder goes with everything
+  in it. A new file opens in a code tab.
 - The tree's header names the project. Click it to list the daemon's
   workspaces, with their branches, and pick one to switch to: it is
   focused as the sidebar would focus it, and the tree follows the focused

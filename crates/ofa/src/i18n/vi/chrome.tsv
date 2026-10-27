@@ -129,6 +129,13 @@ Leave IDE Mode	Thoát chế độ IDE
 Show changes	Xem thay đổi
 Switch project	Đổi project
 No workspaces	Chưa có workspace
+New File	File mới
+New Folder	Thư mục mới
+New file name	Tên file mới
+New folder name	Tên thư mục mới
+New name	Tên mới
+Delete the folder {} and everything in it?	Xoá thư mục {} và mọi thứ bên trong?
+Delete {}?	Xoá {}?
 Find in file	Tìm trong file
 Go to line	Đi tới dòng
 1 to {}	1 đến {}

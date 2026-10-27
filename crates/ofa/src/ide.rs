@@ -12,6 +12,8 @@
 
 mod explorer;
 mod file_kind;
+mod files;
+mod naming;
 mod projects;
 mod render;
 
@@ -22,6 +24,7 @@ use crate::{
     editor::EditorTarget,
     project_files,
 };
+pub(crate) use files::Error;
 use gpui::{prelude::*, *};
 use std::{
     path::{Path, PathBuf},
@@ -62,6 +65,10 @@ pub(crate) struct Ide {
     located: Option<String>,
     /// Whether the header's list of projects is open.
     picking: bool,
+    /// A row's right-click menu, while it is open.
+    menu: Option<naming::Menu>,
+    /// The name being typed for a new or renamed file, or a delete asked.
+    naming: Option<naming::Naming>,
 }
 
 impl HerdrWindow {
@@ -75,6 +82,8 @@ impl HerdrWindow {
             self.ide.on = false;
             self.ide.refresh = None;
             self.ide.picking = false;
+            self.ide.menu = None;
+            self.ide.naming = None;
             window.focus(&self.focus, cx);
             cx.notify();
             return;

@@ -1,0 +1,81 @@
+#![allow(clippy::unwrap_used)]
+use super::*;
+
+#[test]
+fn files_and_folders_are_made_inside_the_project_only() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let made = apply(
+        root,
+        &Change::Create {
+            path: "src/new.rs".into(),
+            folder: false,
+        },
+    )
+    .unwrap();
+    assert_eq!(made.as_deref(), Some("src/new.rs"));
+    assert!(root.join("src/new.rs").is_file(), "its folder is made too");
+    apply(
+        root,
+        &Change::Create {
+            path: "docs/".into(),
+            folder: true,
+        },
+    )
+    .unwrap();
+    assert!(root.join("docs").is_dir());
+    assert!(matches!(
+        apply(
+            root,
+            &Change::Create {
+                path: "src/new.rs".into(),
+                folder: false
+            }
+        ),
+        Err(Error::Exists(_))
+    ));
+    for bad in ["", "../out.rs", "/etc/x", "a/../../b", "."] {
+        assert!(
+            matches!(
+                apply(
+                    root,
+                    &Change::Create {
+                        path: bad.into(),
+                        folder: false
+                    }
+                ),
+                Err(Error::InvalidName)
+            ),
+            "{bad:?}"
+        );
+    }
+}
+
+#[test]
+fn renaming_keeps_what_exists_and_deleting_removes_folders_whole() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    std::fs::create_dir_all(root.join("a")).unwrap();
+    std::fs::write(root.join("a/one.rs"), "1").unwrap();
+    std::fs::write(root.join("two.rs"), "2").unwrap();
+    let rename = |from: &str, to: &str| Change::Rename {
+        from: from.into(),
+        to: to.into(),
+    };
+    assert!(matches!(
+        apply(root, &rename("two.rs", "a/one.rs")),
+        Err(Error::Exists(_))
+    ));
+    assert_eq!(std::fs::read_to_string(root.join("a/one.rs")).unwrap(), "1");
+    apply(root, &rename("two.rs", "b/two.rs")).unwrap();
+    assert_eq!(std::fs::read_to_string(root.join("b/two.rs")).unwrap(), "2");
+    apply(root, &Change::Delete { path: "a".into() }).unwrap();
+    assert!(!root.join("a").exists());
+    assert!(matches!(
+        apply(root, &Change::Delete { path: "a".into() }),
+        Err(Error::Io {
+            action: "delete",
+            ..
+        })
+    ));
+}

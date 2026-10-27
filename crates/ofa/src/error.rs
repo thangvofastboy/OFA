@@ -342,6 +342,8 @@ pub enum Error {
     GitWorker,
     #[error(transparent)]
     Guard(#[from] crate::guard::Error),
+    #[error(transparent)]
+    Ide(#[from] crate::ide::Error),
     #[error("Oversized GIF, WebP, and animated PNG images cannot be resized safely.")]
     ImageAnimationResize,
     #[error("Could not decode the oversized image.")]
