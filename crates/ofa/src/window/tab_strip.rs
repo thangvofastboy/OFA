@@ -479,6 +479,7 @@ impl HerdrWindow {
             .flex_none()
             .relative()
             .bg(self.fill().panel(self.theme.surface))
+            .children(self.hairline(super::app_chrome::Edge::Bottom))
             .text_color(rgb(self.theme.foreground))
             .when(self.tab_drag_in(slot.id), |strip| {
                 strip.child(self.tab_drag_listeners(cx))

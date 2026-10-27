@@ -5,6 +5,7 @@
 
 mod annotate;
 mod announcement;
+pub(crate) mod app_chrome;
 mod backdrop;
 mod clipboard;
 mod commands;

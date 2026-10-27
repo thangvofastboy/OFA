@@ -240,10 +240,12 @@ impl HerdrWindow {
             )
             .into_any_element();
         render(
-            self.fill().tint(bar(self.theme.surface)),
+            self.header_fill(bar(self.theme.surface)),
             Some(leading),
             window,
         )
+        .relative()
+        .children(self.hairline(crate::window::app_chrome::Edge::Bottom))
         .child(
             div()
                 .debug_selector(|| "titlebar-center".into())
@@ -487,7 +489,7 @@ pub(crate) fn sidebar_glyph(expanded: bool, theme: &crate::config::Theme) -> Div
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     #![allow(clippy::unwrap_used)]
     use crate::menu::Page;
     use gpui::{

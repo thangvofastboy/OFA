@@ -83,7 +83,9 @@ impl HerdrWindow {
             .w_full()
             .h(px(self.tab_strip_height()))
             .overflow_hidden()
+            .relative()
             .bg(self.fill().panel(self.theme.sidebar_background()))
+            .children(self.hairline(crate::window::app_chrome::Edge::Bottom))
             .child(div().flex_none().w(px(LEADING)).h_full())
             .when(self.sidebar_header_has_toggle(window), |header| {
                 header.child(self.sidebar_toggle(cx))

@@ -1979,6 +1979,11 @@ draws the window as an app rather than a terminal multiplexer;
   monospace one, unless `[sidebar]` or `[tabs]` names a family of its own.
 - Tabs draw as rounded pills with room around them instead of cells divided
   by rules. The `-rounded` sidebar layouts suit it best.
+- The header sits on the same surface as the status bar instead of a
+  lighter shade, and a hairline parts the header, each tab strip and the
+  status bar from the body. The status bar's
+  buttons, model, Claude Code session and version light up as rounded pills
+  inside the bar rather than cells as tall as it.
 
 ### Chat
 
