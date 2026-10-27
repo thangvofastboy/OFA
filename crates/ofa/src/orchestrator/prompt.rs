@@ -367,7 +367,7 @@ fn push_extra(prompt: &mut String, extra: &str) {
 /// verifies the PR's identity itself, reads the diff, and only reports.
 pub(crate) fn review(item: &Item, pr: &PullRequest, remote_url: Option<&str>) -> String {
     let repo = format!("{}/{}", item.key.source.host, item.key.source.repository);
-    let quote = |value: &str| format!("'{}'", value.replace('\'', "'\\''"));
+    let quote = herdr_client::shell_quote;
     let repo_arg = quote(&repo);
     let remote = quote(&format!("https://{repo}.git"));
     let range = quote(&format!("{}...{}", pr.base_sha, pr.head_sha));

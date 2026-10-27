@@ -335,9 +335,7 @@ impl Request {
 // The relay's command line is typed into a terminal shell. Single-quote
 // each word so a path never becomes shell syntax.
 #[cfg(unix)]
-fn quote(value: &str) -> String {
-    format!("'{}'", value.replace('\'', "'\\''"))
-}
+use herdr_client::shell_quote as quote;
 
 /// The variables that choose where Herdr keeps its device catalog. Every CLI
 /// run for a device gets this process's values, so it edits the same catalog.

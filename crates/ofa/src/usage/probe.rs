@@ -737,10 +737,7 @@ fn http_local(request: &Request) -> Result<Response> {
     Ok(Response { status, body })
 }
 
-/// `'text'`, safe as one POSIX shell word.
-pub(super) fn quote(value: &str) -> String {
-    format!("'{}'", value.replace('\'', "'\\''"))
-}
+pub(super) use herdr_client::shell_quote as quote;
 
 /// Runs `command` to completion with a deadline, keeping at most `LIMIT`
 /// bytes of its standard output. Standard error is discarded: it may echo

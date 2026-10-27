@@ -26,7 +26,7 @@ fn shell_word(path: &str) -> String {
     {
         path.to_owned()
     } else {
-        format!("'{}'", path.replace('\'', r"'\''"))
+        herdr_client::shell_quote(path)
     }
 }
 
