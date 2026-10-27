@@ -2,6 +2,7 @@
 use super::*;
 use crate::{
     browser::{LocalFile, OrchestratorRepo, Scope, WebUrl},
+    code_view::CodeFile,
     sidebar::layout_tests::{fixture_window, snapshot},
 };
 use gpui::{Entity, VisualTestContext};
@@ -29,6 +30,12 @@ fn tabs_are_listed_by_kind_with_what_they_show() {
         Some(Location::Local {
             file: LocalFile::new(&page, None).unwrap(),
         }),
+        Some(Location::Code {
+            file: CodeFile {
+                path: "/src/main.rs".into(),
+                line: Some(4),
+            },
+        }),
         Some(Location::Orchestrator {
             repo: OrchestratorRepo::new("/src/app".into()).unwrap(),
         }),
@@ -37,12 +44,6 @@ fn tabs_are_listed_by_kind_with_what_they_show() {
     for location in locations {
         store.open(scope.clone(), "w_1", location, Some("w_1:p1".into()));
     }
-    // The VS Code tab's address carries its token, which is never listed.
-    store.open_code_tab(
-        scope.clone(),
-        "w_1",
-        Some(web("http://127.0.0.1:8000/?tkn=secret")),
-    );
     let listed: Vec<TabInfo> = store.tabs().map(info).collect();
     let kinds: Vec<TabKind> = listed.iter().map(|tab| tab.kind).collect();
     assert_eq!(
@@ -51,17 +52,17 @@ fn tabs_are_listed_by_kind_with_what_they_show() {
             TabKind::Blank,
             TabKind::Web,
             TabKind::File,
+            TabKind::Code,
             TabKind::Orchestrator,
             TabKind::Devices,
-            TabKind::Editor,
         ]
     );
     let locations: Vec<Option<&str>> = listed.iter().map(|tab| tab.location.as_deref()).collect();
     assert_eq!(locations[0], None);
     assert_eq!(locations[1], Some("https://a.test/docs"));
     assert!(locations[2].unwrap().ends_with("index.html"));
-    assert_eq!(locations[3], Some("/src/app"));
-    assert_eq!(locations[4], None);
+    assert_eq!(locations[3], Some("/src/main.rs"));
+    assert_eq!(locations[4], Some("/src/app"));
     assert_eq!(locations[5], None);
     let first = &listed[1];
     assert_eq!(first.workspace, "w_1");

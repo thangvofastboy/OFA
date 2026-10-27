@@ -11,7 +11,6 @@ pub(super) enum Section {
     StatusBar,
     General,
     Tabs,
-    Code,
     Notifications,
     Integrations,
     Plugins,
@@ -59,7 +58,6 @@ impl Section {
         Self::StatusBar,
         Self::General,
         Self::Tabs,
-        Self::Code,
         Self::Notifications,
         Self::Integrations,
         Self::Plugins,
@@ -79,7 +77,6 @@ impl Section {
             Self::StatusBar => trk("Status bar"),
             Self::General => trk("General"),
             Self::Tabs => trk("Tabs & panes"),
-            Self::Code => trk("Code"),
             Self::Notifications => trk("Notifications"),
             Self::Integrations => trk("Integrations"),
             Self::Plugins => trk("Plugins"),
@@ -98,9 +95,6 @@ impl Section {
             Self::Sidebar => Some(tr("Changes apply to every open window immediately.")),
             Self::Fonts => Some(tr("Each face can have its own family and size.")),
             Self::StatusBar => Some(tr("Which items the bottom bar shows, and how compactly.")),
-            Self::Code => Some(tr(
-                "Review code and diffs beside your terminals through a Visual Studio Code server.",
-            )),
             Self::Integrations => Some(tr("Agents Herdr can launch and track.")),
             Self::Plugins => Some(tr("Show what your plugins report in the sidebar.")),
             Self::Extensions => Some(tr(
@@ -124,7 +118,7 @@ impl Section {
     pub(super) fn group(self) -> Group {
         match self {
             Self::Theme | Self::Sidebar | Self::Fonts | Self::StatusBar => Group::Appearance,
-            Self::General | Self::Tabs | Self::Code | Self::Notifications => Group::Behaviour,
+            Self::General | Self::Tabs | Self::Notifications => Group::Behaviour,
             Self::Integrations
             | Self::Plugins
             | Self::Extensions
@@ -144,7 +138,6 @@ impl Section {
             Self::StatusBar => "icons/status-bar.svg",
             Self::General => "icons/settings.svg",
             Self::Tabs => "icons/sessions.svg",
-            Self::Code => "icons/vscode.svg",
             Self::Notifications => "icons/bell.svg",
             Self::Integrations => "icons/agent-generic.svg",
             Self::Plugins => "icons/plug.svg",

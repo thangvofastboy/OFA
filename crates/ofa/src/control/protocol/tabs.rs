@@ -44,6 +44,18 @@ pub(crate) enum TabOp {
         id: u64,
         path: String,
     },
+    /// A read-only code tab on a local file, at a 1-based line.
+    Code {
+        path: String,
+        #[serde(default)]
+        line: Option<u32>,
+    },
+    /// The file in the user's terminal editor, in a new pane.
+    Edit {
+        path: String,
+        #[serde(default)]
+        line: Option<u32>,
+    },
     Devices,
     /// The orchestrator of the caller's workspace, or of the checkout at
     /// `repo`.
@@ -60,7 +72,11 @@ impl TabOp {
     pub(crate) fn wait_seconds(&self) -> u64 {
         match self {
             Self::Text { .. } | Self::Screenshot { .. } => PAGE_WAIT_SECONDS,
-            Self::Devices | Self::Orchestrator { .. } | Self::Review => ARRIVE_WAIT_SECONDS,
+            Self::Code { .. }
+            | Self::Edit { .. }
+            | Self::Devices
+            | Self::Orchestrator { .. }
+            | Self::Review => ARRIVE_WAIT_SECONDS,
             Self::List { .. }
             | Self::Focus { .. }
             | Self::Close { .. }
@@ -78,10 +94,10 @@ impl TabKind {
             Self::Blank => "blank",
             Self::Web => "web",
             Self::File => "file",
+            Self::Code => "code",
             Self::Review => "review",
             Self::Orchestrator => "orchestrator",
             Self::Devices => "devices",
-            Self::Editor => "editor",
         }
     }
 
@@ -98,11 +114,10 @@ pub(crate) enum TabKind {
     Blank,
     Web,
     File,
+    Code,
     Review,
     Orchestrator,
     Devices,
-    /// The workspace's VS Code tab.
-    Editor,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

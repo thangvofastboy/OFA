@@ -703,11 +703,7 @@ impl HerdrWindow {
         if self.primary_group() == Some(group) {
             self.pending_navigation = None;
         }
-        if tab.place.is_code() {
-            // The VS Code tab's page waits for its server, and carries its
-            // token.
-            self.ensure_code_page(window, cx);
-        } else {
+        {
             #[cfg(any(target_os = "macos", windows))]
             match self.browser.pages.ensure(&tab, window) {
                 Ok(()) => {
@@ -751,6 +747,9 @@ impl HerdrWindow {
         let Some(tab) = store(cx).and_then(|store| store.get(id)).cloned() else {
             return;
         };
+        if self.keep_unsaved_code(id, cx) {
+            return;
+        }
         let pick = Pick::Page(id);
         let key = (tab.scope.clone(), tab.workspace_id.clone());
         // Only the focused workspace's strips are known here; another

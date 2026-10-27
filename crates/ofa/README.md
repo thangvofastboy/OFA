@@ -728,14 +728,6 @@ unavailable. Set top-level `show_system_load = false`, or turn off **Show CPU
 and memory** in Settings, to hide it and stop sampling while no
 [Devices overview](#devices-overview) is open.
 
-The coffee cup in the status bar keeps this machine's display on and stops it
-from sleeping when idle, for as long as the cup is full; click it again to let
-go. It is app-wide, so every window shows the same cup. macOS holds power
-assertions (`pmset -g assertions` lists them), Windows sets the execution
-state (`powercfg /requests`), and Linux asks the session's
-`org.freedesktop.ScreenSaver` and logind (`systemd-inhibit --list`). Quitting
-or a crash lets go too. Closing a laptop lid still sleeps the machine.
-
 Workspaces that run a server show the TCP ports it listens on, as `:3000`
 chips on a line under the workspace's sidebar row and, for the focused
 workspace, in the status bar. Clicking one opens the page in a browser tab of
@@ -941,7 +933,7 @@ padding_y = [4, 8]   # top, then bottom
 
 - One number pads both sides of the axis. A pair of numbers pads each side: left then right for `padding_x`, top then bottom for `padding_y`.
 - Each side is a finite number of logical pixels from 0 to 64. The default is `0`, which keeps the cells against the edges.
-- Every terminal takes the padding, in every tab group, whether the sidebar shows or not. A browser, VS Code, review, or orchestrator tab pads its own content and takes none.
+- Every terminal takes the padding, in every tab group, whether the sidebar shows or not. A browser, review, or orchestrator tab pads its own content and takes none.
 - The terminal keeps the remaining size, so the daemon is resized to the columns and rows it actually has.
 - The padding shows the theme background.
 - **Settings > Theme > Terminal padding** sets each of the four sides with a slider, a typed value, or one-pixel steps. It writes one number when the two sides of an axis agree, and a pair when they differ.
@@ -1870,8 +1862,12 @@ wrap onto the next row; a daemon that offers `pane.link.resolve` reads it
 whole, and otherwise it needs explicit terminal hyperlink metadata. Paths are
 not links in panes on SSH hosts, whose files live on that host.
 
-A file opens with the system's default application. Terminal output is
-untrusted, so a click never launches anything: only a plain folder or a
+A file opens in your terminal editor at the printed line, in a new pane split
+to the right of the pane that printed it (see [Code Navigation](#code-navigation)).
+Folders, images, videos, and PDFs open with the system's default application
+instead, as does every file with `open_files_in = "system"`. Holding Alt
+(Option on macOS) as well opens a file in the other one. There, terminal output
+is untrusted, so a click never launches anything: only a plain folder or a
 non-executable document (text, source, Markdown, JSON, images, PDF, and
 similar) opens itself, judged by where symlinks lead. An application, script,
 or unknown file type opens the folder that holds it, and a network path opens
@@ -1947,21 +1943,138 @@ the daemon exposes to clients:
   that runs a clipboard command such as `pbcopy` on a remote host writes that
   host's clipboard, not this one.
 
+## IDE Mode
+
+View > Toggle IDE Mode (`cmd-shift-e`, `ctrl-shift-e` elsewhere), the
+command palette, or a `toggle_ide_mode` binding shows the window as an
+editor:
+
+- The focused pane's checkout, as Git lists it (tracked files and untracked
+  ones it does not ignore), is a file tree where the sidebar is, at its
+  width. Folders open and close with a click; changed files and the folders
+  holding them carry their change's colour and mark. The tree is read again
+  every five seconds, so files an agent adds show up. Only checkouts on this
+  machine are listed.
+- The editor groups stack: code tabs in the top one, the workspace's
+  terminal and its agent below. Drag the line between them to share the
+  height. A window that was already split keeps its groups, stacked.
+- A file clicked in the tree, found with Go to File, or opened from a link
+  opens as a [code tab](#code-navigation) in the top group, and the tree
+  marks it.
+
+It is this window's own presentation for the session, like zen mode, which
+it ends: the daemon and its other clients see nothing change. Running the
+command again, or the tree's close button, brings back the sidebar and the
+groups side by side, with every tab where it was.
+
+## App Interface
+
+Settings > General > Look > Interface, or top-level `interface = "app"`,
+draws the window as an app rather than a terminal multiplexer;
+`"terminal"`, the default, keeps the current look.
+
+- The focused tab's Claude Code agent shows as a chat in place of its
+  terminal, as described below. Only Claude Code is supported for now.
+- The sidebar and the tab strips use the `[ui]` face instead of the
+  monospace one, unless `[sidebar]` or `[tabs]` names a family of its own.
+- Tabs draw as rounded pills with room around them instead of cells divided
+  by rules. The `-rounded` sidebar layouts suit it best.
+
+### Chat
+
+- The conversation is read from the session Claude Code writes on this
+  machine, `~/.claude/projects/<folder>/<session>.jsonl`, where `<folder>`
+  is the pane's directory with every character other than a letter or digit
+  made `-`. The daemon names the agent in each pane but not its session, so
+  the chat reads the session Claude Code wrote last in that directory; two
+  Claude Code sessions in one directory show the newer. A newer session,
+  as `/clear` starts, replaces the old one within a few seconds.
+- What you typed shows on the right, the agent's replies as Markdown, and
+  each tool it ran as one line with what it ran on and whether it worked.
+  Claude Code's own wrappers, side chains and thinking are left out; the
+  newest 400 messages are kept, and a long history is read from its last
+  4 MiB. The session is read again every second while the chat shows.
+- The box at the foot sends what you write to the agent's pane as if pasted
+  there, then Enter. Enter sends; Shift-Enter starts a new line. The box
+  wraps long lines and grows to eight rows, then scrolls. A message shows faded until the session holds it.
+  While the agent waits on a question of its own, such as a permission
+  prompt, nothing is sent: **Answer in terminal** shows its terminal until
+  it moves on, and the chat comes back by itself.
+- **Terminal** in the header shows that agent's terminal for the session;
+  the **Chat** button over the terminal's corner brings the chat back.
+- Other agents, agents on SSH hosts, and a Claude Code pane whose directory
+  has no session yet keep their terminal.
+
 ## Code Navigation
 
-`ofa search symbol|file QUERY` lists the definitions or files of the current
-directory's checkout that match QUERY, ranked, with their paths and lines; see
-[the command line](../../docs/cli.md).
+OFA gets you to the right line quickly, next to the agent that is changing
+the code, and lets you edit it there or in your own terminal editor.
 
-The symbol index is built from the files Git lists (tracked files and
-untracked ones it does not ignore). Symbols come from each line's leading
-keywords, as `ctags` reads them, for Rust, Swift, Ruby, Python, Go, JavaScript
-and TypeScript, Kotlin, Java, C#, Elixir, Zig, and the types and macros of
-C-family files. This is a heuristic, not a language server: a definition a
-macro generates, or one split oddly across lines, is missed, and C and C++
-functions are not listed. Limits keep a huge repository responsive: at most
-100,000 files are listed, files over 1 MiB or that are not UTF-8 text are
-skipped, and at most 300,000 symbols are kept.
+- **Open in your editor.** Cmd-click (Ctrl-click elsewhere) a printed path
+  such as `src/main.rs:42` to open it at that line in your terminal editor, in
+  a new pane split to the right of the pane that printed it. In a
+  [review](#reviewing-an-agents-changes), `e` opens the file at the top of the
+  diff the same way. Quitting the editor closes its pane. When the editor is
+  Neovim, later files for the same tab open in that Neovim instead of a new
+  split, as [herdr-nvim](https://github.com/ChmaraX/herdr-nvim)'s sidebar
+  does.
+- **Go to Symbol** (`cmd-shift-o`) lists the functions, types, modules, and
+  constants of the focused pane's checkout; **Go to File** (`cmd-o`) lists its
+  files, and takes `file:line` to open at a line. Tab switches between the two.
+  Before you type, both start with what the agent is changing: the checkout's
+  uncommitted files, newest first, with their `+added −removed` line counts,
+  or the definitions in them.
+  Enter opens the result in your editor beside the focused pane;
+  Cmd-Enter (Ctrl-Enter elsewhere) opens it in a code tab instead.
+- **Code tabs** edit a file beside the workspace's terminals like any other
+  tab, with syntax colouring, line numbers, and an outline of its
+  definitions; click an outline entry to jump to it. Type as anywhere else,
+  including through an input method such as Telex or VNI. Cmd-S (Ctrl-S
+  elsewhere) saves, through a file beside it that replaces it, so a failed
+  save never leaves half a file, and the file's permissions are kept.
+  Cmd-Z and Cmd-Shift-Z (Ctrl-Z and Ctrl-Y) undo and redo, Tab and
+  Shift-Tab indent and outdent the selected lines with the file's own
+  indentation, and Enter keeps the line's indentation. A file read with
+  `\r\n` line breaks is saved with them. A dot on the tab, and Unsaved in
+  its header, mark changes not yet saved; closing such a tab asks once, and
+  closing it again discards them. Agents change files while you look: the
+  file is checked every two seconds, and a change is shown at once when
+  nothing is unsaved, or reported as Changed on disk with Reload and Save
+  otherwise. **Open in Editor** opens the caret's line in your terminal
+  editor.
+
+The editor is `$VISUAL`, then `$EDITOR`, then `vi`, as the new pane's shell
+sees them, started as `EDITOR +LINE FILE`. Set `editor_command` to choose
+another, with `{file}` and `{line}` placeholders where it needs them, such as
+`editor_command = "hx {file}:{line}"`. Placeholders may sit inside double
+quotes, as in `subl "{file}:{line}"`; either way the path stays one word. The command is typed into the pane's
+shell, so the file's path must not contain a quote, backslash, or control
+character; such a file opens in the system's application instead.
+
+A Neovim editor is started with `--listen` on a socket in this app's private
+state folder (`herdr/gpui/nvim` under `$XDG_STATE_HOME` or `~/.local/state`,
+created with mode 700), and
+reused with `nvim --server … --remote-expr`, which opens the file with `:drop`,
+so `nvim` must be on the app's `PATH`. If that Neovim has quit, the file opens
+in a new split; if it is busy, such as on a swap-file prompt, its pane comes
+forward to be answered. An `editor_command`
+naming `nvim` listens too; one with `{file}` or `{line}` runs exactly as
+written and is never reused.
+On Windows, where a pane's shell has no `sh` to start the editor with, printed
+paths open in the system's application and Go to Symbol and Go to File open
+code tabs.
+
+The symbol index is built in the background from the files Git lists (tracked
+files and untracked ones it does not ignore), and kept for the next search;
+an index older than 30 seconds is read again while the last one stays usable.
+Symbols come from each line's leading keywords, as `ctags` reads them, for
+Rust, Swift, Ruby, Python, Go, JavaScript and TypeScript, Kotlin, Java, C#,
+Elixir, Zig, and the types and macros of C-family files. This is a heuristic, not a language server:
+a definition a macro generates, or one split oddly across lines, is missed, and
+C and C++ functions are not listed. Only local checkouts are indexed. Limits
+keep a huge repository responsive: at most 100,000 files are listed, files over
+1 MiB or that are not UTF-8 text are skipped, and at most 300,000 symbols are
+kept. Code tabs read files up to 1 MiB and colour their first 20,000 lines.
 
 ## Devices Overview
 
@@ -2108,7 +2221,7 @@ come back after a restart; closing a workspace in Herdr removes its tabs.
   menu, popover, or status bar tooltip that would fall over it, and for a
   dialog, which dims the whole window. Its place is empty until the menu
   closes. A page also steps aside while a toast or the file-transfer card
-  falls over it, as when a page or VS Code fills the right-hand group or the
+  falls over it, as when a page fills the right-hand group or the
   whole editor area, so they stay visible and clickable. A page that none of
   these reach keeps showing.
 - Linux has no embedded pages yet: browser tab requests open the system
@@ -2425,122 +2538,6 @@ elsewhere:
 mkdir -p ~/.claude/skills/ofa-browser
 ofa browser skill > ~/.claude/skills/ofa-browser/SKILL.md
 ```
-
-## VS Code
-
-VS Code opens as a tab of a space's editor groups, like a browser tab, for
-reading code and reviewing diffs while agents work in the terminals: split
-the group to see it beside a terminal, or show it alone. It is a second frontend beside Herdr's: the
-page comes from VS Code's own web server, `code serve-web`, and the app adds
-nothing to what that server serves.
-
-**Settings > Code** chooses where that server comes from.
-
-**Start VS Code automatically**, the default once VS Code is found, has the
-app run the server itself. It looks for VS Code's `code` command on your
-login shell's `PATH`, then, on macOS, in
-`/Applications/Visual Studio Code.app`, and runs the `code-tunnel` program
-beside it, which is what `code serve-web` runs:
-
-```sh
-code-tunnel serve-web --host 127.0.0.1 --port <port> \
-  --connection-token-file <state>/vscode-token --accept-server-license-terms
-```
-
-- The server is Microsoft software under the
-  [VS Code Server License Terms](https://aka.ms/vscode-server-license). The
-  app never accepts them for you: the VS Code tab and the settings page show them
-  with **Accept and start**, and only after that does the app pass
-  `--accept-server-license-terms`. The acceptance is saved as
-  `license_accepted = true` under `[code]`.
-- It starts the first time a VS Code tab needs a page, never before, and says "Starting VS Code… (the first run downloads it)"
-  until VS Code answers: the first start downloads the server build.
-- The port is picked once and saved as `port` under `[code]`, since VS Code
-  keeps its settings in the storage of the page's address. If another
-  program holds that port, the VS Code tab and the settings page say so; quit it,
-  or remove `port` to have a new one picked (VS Code then starts without the
-  settings it kept). The app sends nothing to a port it does not hold, since
-  the token must reach only its own server. It asks that server for its
-  version alone, never with the token, once its own `serve-web` says it
-  listens there, and counts the answer only if `serve-web` still runs after
-  it; a page, which must carry the token, is made only while it runs.
-- The connection token is made once and kept in `vscode-token` in the app's
-  state folder (`~/.local/state/herdr/gpui` unless `XDG_STATE_HOME` is set),
-  readable only by you on macOS; on Windows it has your profile folder's
-  permissions. It is passed by that file's path,
-  never shown, and never logged; messages name only the host and port.
-- The app owns that one process. It stops it when it quits: it asks the
-  server and what it started to stop, and kills them if they have not after
-  a moment. On macOS the server runs in a process group of its own, made
-  for it, since `serve-web` leaves its server running when only it
-  is stopped; Windows ends the server's process tree with `taskkill /T`. If
-  the server stops or fails, the VS Code tab shows **Cannot reach the VS Code
-  server** with the reason, and the app starts it again, waiting 1 second,
-  then twice as long each time, up to a minute.
-- Spaces on SSH hosts still see this computer's VS Code: their folders are on
-  another machine, so their pages open an empty window. Running the server on
-  the host would need it started there and its port forwarded, which the app
-  does not do.
-
-**Use an address** keeps a server you run yourself, as before:
-
-```sh
-code serve-web --host 127.0.0.1 --port 8000 --accept-server-license-terms
-```
-
-It prints the address to open, with a `?tkn=` connection token. Paste that
-address in **Settings > Code**, which saves it in `config-gpui.local.toml`:
-
-```toml
-[code]
-mode = "address"
-url = "http://127.0.0.1:8000/?tkn=..."
-```
-
-A config with a `url` but no `mode`, as written before there was a choice,
-keeps using its address. Keep the port fixed: VS Code keeps its settings in
-the page's storage, which belongs to one address.
-
-- **Test connection** on that page asks the server whether it answers. A
-  server that does shows its build's commit; one that does not says why: the
-  connection was refused, the token was refused, or the address is not a
-  VS Code server. Messages name only the host and port, never the token.
-- **VS Code** in an editor group's **…** menu, beside the VS Code icon,
-  opens the space's VS Code tab in that group. The row appears once a
-  server is set, or VS Code is found to start, in builds that can show
-  pages. **Open VS Code** in the Terminal menu or the command palette opens
-  it in the group in use, as does a key you bind to `open_code` under
-  `[keybindings]`. It has no default key.
-- Each space has one VS Code tab, listed with the other tabs of the group it
-  belongs to. Opening it again moves that same tab to the group it is opened
-  from, and a group left without tabs closes, so
-  one group can show VS Code beside another showing a terminal, or a lone
-  group can show it alone. It splits, resizes, and is covered by dialogs as
-  any page is, and its page keeps running, keeping its state, while no group
-  shows it; closing the space in Herdr closes it. It still waits for its
-  server, and no agent opens pages in it.
-- The page opens on the address above, then goes wherever it navigates, and
-  comes back there after a restart. A space's page first opens the folder
-  the space started in, as its first tab's first terminal reports it, when
-  the space is on this computer; a space on an SSH host opens an empty
-  window, since its folder is on another machine than the server. **Open
-  Folder** in VS Code picks another; the page then remembers it.
-- The app asks the server whether it answers before it opens a page, since a
-  page that cannot load stays blank. Linux builds show no pages, so they
-  never start VS Code either. While the server does not answer, the tab says
-  so and why, and asks again every 5 seconds. Setting a new address moves
-  each VS Code tab to the new server, where it stays in its group with its
-  folder. A new token for the same server reopens each page where it was,
-  with the new token, and so does a restart.
-- VS Code fills its tab, without a browser tab's address bar, back,
-  forward, reload, or **Annotate**: it is an editor, not a page to browse.
-  Its page is otherwise a [browser tab](#browser-tabs)'s, so the same rules
-  apply: `http` and `https` only, native web views, and no pages on Linux.
-- The keyboard goes to whatever has focus. While a page has it, this one or a
-  browser tab's, the page's own shortcuts win, as a terminal program's do
-  while its pane has focus. On macOS, Cut, Copy, and Paste act on the page,
-  and the keys macOS keeps for the app (quit, hide, minimize, and cycling
-  windows) still reach the app. Click a terminal to take the keyboard back.
 
 ## System Notifications
 

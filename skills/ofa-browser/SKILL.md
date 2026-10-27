@@ -205,6 +205,7 @@ for what only OFA shows or keeps.
 
 | To | Run |
 | --- | --- |
+| Show a file at a line, read-only | `ofa code open src/main.rs:42` |
 | Open the review of your uncommitted changes | `ofa review` |
 | See whether a run passed its quality gates (e2e tests, code review) | `ofa gate status --run ID` |
 | Approve a run you reviewed, ask for changes, or hand your own run to review | `ofa review verdict approve --run ID --note "LGTM"`, `ofa review verdict ready --run ID` |

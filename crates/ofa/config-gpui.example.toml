@@ -104,11 +104,28 @@ focus_follows_mouse = true
 # layout, true from both, and false never. Alt always reaches the pane on
 # Linux and Windows.
 option_as_alt = "auto"
+# The window's look, also under Settings > General > Look: "terminal" (agents
+# as their terminals, the sidebar and tabs in monospace, tabs as cells) or
+# "app" (Claude Code on this machine as a chat with a box to write in, and
+# the sidebar and tabs in the [ui] face, unless their own tables name one,
+# with tabs as rounded pills). Only Claude Code shows as a chat for now; other
+# agents, and agents on SSH hosts, keep their terminal.
+interface = "terminal"
 # Where a Cmd-click (Ctrl-click elsewhere) on a web link in a terminal opens
 # it: "system" (the default browser) or "browser-tab" (a browser tab beside the
 # workspace's terminals, macOS and Windows only). Holding Alt (Option) as well
 # opens a link in the other one.
 open_links_in = "system"
+# Where a Cmd-click (Ctrl-click elsewhere) on a file path a pane printed, such
+# as `src/main.rs:42`, opens it: "editor" (the terminal editor, at that line,
+# in a pane split beside the one that printed it) or "system" (the default
+# application). Folders, images, and PDFs always open in the system's
+# application, as does every file on Windows. Holding Alt (Option) as well opens a
+# file in the other one.
+open_files_in = "editor"
+# How that editor starts. Unset, the pane's $VISUAL or $EDITOR runs, then vi,
+# as `$EDITOR +LINE FILE`. `{file}` and `{line}` place the two yourself:
+# editor_command = "hx {file}:{line}"
 # Keep a terminal selection highlighted after releasing the mouse copies it,
 # until the next click or keystroke. Cmd-C and Edit > Copy copy it again, and
 # selection tools and screen readers can still read it. false clears it on
@@ -228,6 +245,8 @@ project_roots = []
 # workspace_picker = "cmd-p"
 # command_palette = "cmd-shift-p"
 # resume_palette = "cmd-shift-r"   # last query, filters, and selection
+# go_to_symbol = "cmd-shift-o"
+# go_to_file = "cmd-o"
 # open_notification_target = "cmd-alt-n"
 # quit = "cmd-q"
 # find_next = "cmd-g"
@@ -351,21 +370,6 @@ size = 14
 size = 12
 # fallback = ["Symbols Nerd Font Mono"]
 
-# VS Code as a tab of a space's editor groups (macOS and Windows only),
-# showing what VS Code's own web server, `code serve-web`, serves. Settings >
-# Code edits this table. mode = "start" has the app run that server when a
-# VS Code tab first needs it, once you accept VS Code's server license there
-# (license_accepted); it is the default when VS Code is found and no url is
-# set. port is picked once and kept, since VS Code keeps its settings per
-# address. mode = "address" uses a server you run at url, with its ?tkn=
-# token; a url without a mode does too. Show VS Code appears in each editor
-# group's … menu once either is possible.
-# [code]
-# mode = "start"
-# port = 51234
-# license_accepted = true
-# url = "http://127.0.0.1:8000/?tkn=..."
-
 # Native GitHub sign-in uses the public Herdr GPUI GitHub App by default.
 # Optionally override with your own Device Flow-enabled app's public client ID.
 # Never put an App ID, client secret, private key, or token here.
@@ -387,63 +391,6 @@ size = 12
 # its organizations, or one of its owners below is read with that account;
 # every other repository with the main sign-in. At most 8 accounts.
 # accounts = [{ id = "0123456789abcdef0123456789abcdef", owners = ["my-emu-org"] }]
-
-# A Coder deployment whose workspaces can be created and added as devices from
-# the device picker's "Add Coder Workspace…". Settings > Cloud devices edits
-# these keys and saves the client secret to the credential store, so editing
-# this table by hand is optional. Register an OAuth2 app in Coder
-# (the deployment must enable the `oauth2` experiment) with the redirect URI
-# below; Coder compares it as an exact string, so copy it verbatim. Requires the
-# `coder` CLI, which carries the connection. Each OFA_CODER_URL,
-# OFA_CODER_OAUTH_CLIENT_ID, OFA_CODER_OAUTH_CLIENT_SECRET, and
-# OFA_CODER_OAUTH_REDIRECT_URI variable overrides its field when set.
-# [coder]
-# url = "https://coder.example.com"
-# oauth_client_id = "YOUR_OAUTH2_APP_ID"
-# Coder requires a confidential client. Prefer Settings > Cloud devices, which
-# keeps the secret out of this file; when set here or in the environment, this
-# value takes precedence. It identifies this app to Coder, not your account.
-# oauth_client_secret = "YOUR_OAUTH2_APP_SECRET"
-# A loopback address with an explicit port the GUI can listen on while signing in.
-# oauth_redirect_uri = "http://127.0.0.1:47823/callback"
-# Create workspaces in this organization instead of your default one.
-# organization = "default"
-# New workspace names start with this prefix (lowercase, digits, hyphens).
-# workspace_prefix = "herdr"
-# Absolute path to the coder CLI when it is not on PATH or in a usual location.
-# cli = "/opt/homebrew/bin/coder"
-# Same meaning as [github] allow_plaintext_credentials, for the Coder sign-in,
-# which is saved in its own 0600 coder-credentials file. Default is false.
-# allow_plaintext_credentials = false
-
-# Boat sandboxes as devices (experimental). Settings > Cloud devices > Boat
-# edits this table and saves the API key to the credential store; the
-# environment variable OFA_BOAT_API_KEY takes precedence.
-#
-# [boat]
-# api_url = "https://boat.dev/api/v1"
-# organization = "" # Optional organization ID or name; active wallet if empty.
-# machine_type = "" # Optional: small, default, large, or xlarge.
-# environment = ""  # Optional named environment; account default if empty.
-# auto_stop = "never" # Or seconds as a string, e.g. "7200". Trials require 1–7200.
-# # Linux without Secret Service may opt into a private credential file. The key
-# # is saved in its own 0600 boat-api-key file. Default is false.
-# allow_plaintext_credentials = false
-
-# Daytona sandboxes as devices (experimental). Settings > Cloud devices >
-# Daytona edits this table and saves the API key to the credential store; the
-# key is never read from this file. OFA_DAYTONA_API_KEY overrides the saved
-# key and OFA_DAYTONA_API_URL overrides api_url.
-# [daytona]
-# api_url = "https://app.daytona.io/api"
-# Send requests on behalf of this organization instead of the key's default.
-# organization_id = "YOUR_ORGANIZATION_ID"
-# The region and snapshot new sandboxes use; Daytona's defaults when unset.
-# target = "us"
-# snapshot = "daytonaio/sandbox:0.4.3"
-# Same meaning as [github] allow_plaintext_credentials, for the API key, which
-# is saved in its own 0600 daytona-api-key file. Default is false.
-# allow_plaintext_credentials = false
 
 # The text cursor of OFA's own input fields: search, rename and Settings. Also
 # under Settings > Theme. Terminal cursors are not covered: the theme colors

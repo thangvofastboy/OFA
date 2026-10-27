@@ -277,10 +277,6 @@ impl HerdrWindow {
                 self.split_active_group(window, cx);
                 return;
             }
-            Command::OpenCode => {
-                self.open_code(None, window, cx);
-                return;
-            }
             Command::InstallBrowserSkill => {
                 self.install_browser_skill(window, cx);
                 return;
@@ -299,6 +295,15 @@ impl HerdrWindow {
             }
             Command::ResumePalette => {
                 self.resume_palette(window, cx);
+                return;
+            }
+            Command::GoToSymbol | Command::GoToFile => {
+                let mode = if command == Command::GoToFile {
+                    crate::code_search::Mode::Files
+                } else {
+                    crate::code_search::Mode::Symbols
+                };
+                self.open_code_search(mode, window, cx);
                 return;
             }
             Command::NewWorktree => {
@@ -409,6 +414,10 @@ impl HerdrWindow {
             }
             Command::ToggleZenMode => {
                 self.toggle_zen(window, cx);
+                return;
+            }
+            Command::ToggleIdeMode => {
+                self.toggle_ide(window, cx);
                 return;
             }
             Command::DevicesOverview => {

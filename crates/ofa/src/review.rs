@@ -6,4 +6,4 @@ pub(crate) mod highlight;
 mod notes;
 mod view;
 
-pub(crate) use view::Review;
+pub(crate) use view::{Review, token_colour};

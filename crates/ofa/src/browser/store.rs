@@ -1,7 +1,7 @@
 //! The app's browser tabs: which page each one shows and the workspace it
 //! belongs to. Herdr has no browser panes, so these live only in this client;
 //! every window shows the same tabs for a workspace, each with its own page.
-use super::{Location, WebUrl};
+use super::Location;
 use crate::i18n::tr;
 use crate::{reorder::Beside, state_file};
 use gpui::{App, Global};
@@ -69,27 +69,6 @@ impl Scope {
     }
 }
 
-/// What a tab is. Every tab is listed in the tab strips; a workspace's one
-/// VS Code tab (`Code`) waits for its server, carries its token, and is
-/// never reused by an agent.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub(crate) enum Place {
-    #[default]
-    Group,
-    /// Development builds kept the VS Code tab in a side panel, or moved it
-    /// to the groups as `code_group`; both read as the tab it now is.
-    #[serde(alias = "code_group")]
-    Code,
-}
-
-impl Place {
-    /// Whether this is the workspace's VS Code tab.
-    pub(crate) fn is_code(self) -> bool {
-        self == Self::Code
-    }
-}
-
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct Tab {
     pub id: TabId,
@@ -103,13 +82,6 @@ pub(crate) struct Tab {
     /// go back to.
     #[serde(default)]
     pub origin: Option<String>,
-    /// Tabs saved before panels existed are all `Group` tabs.
-    #[serde(default, skip_serializing_if = "is_group")]
-    pub place: Place,
-}
-
-fn is_group(place: &Place) -> bool {
-    *place == Place::Group
 }
 
 impl Tab {
@@ -121,8 +93,6 @@ impl Tab {
                 .origin
                 .as_ref()
                 .is_none_or(|pane| !pane.is_empty() && pane.len() <= 256)
-            // No agent opens a VS Code tab, so none has notes to send back.
-            && (!self.place.is_code() || self.origin.is_none())
     }
 }
 
@@ -158,15 +128,23 @@ fn clean_title(title: &str) -> String {
 /// file still restores.
 const RETIRED_KINDS: [&str; 2] = ["code", "ssh_hosts"];
 
+/// Places earlier builds saved a tab in and this one no longer has: the
+/// VS Code tab, in the groups or its old side panel. Left out like a
+/// retired kind.
+const RETIRED_PLACES: [&str; 2] = ["code", "code_group"];
+
 #[derive(Deserialize)]
 struct SavedValues {
     tabs: Vec<serde_json::Value>,
 }
 
 fn retired(tab: &serde_json::Value) -> bool {
-    tab.pointer("/location/kind")
-        .and_then(serde_json::Value::as_str)
-        .is_some_and(|kind| RETIRED_KINDS.contains(&kind))
+    let named = |pointer, retired: &[&str]| {
+        tab.pointer(pointer)
+            .and_then(serde_json::Value::as_str)
+            .is_some_and(|name| retired.contains(&name))
+    };
+    named("/location/kind", &RETIRED_KINDS) || named("/place", &RETIRED_PLACES)
 }
 
 fn parse(bytes: &[u8]) -> crate::Result<Vec<Tab>> {
@@ -275,8 +253,7 @@ impl Store {
         self.tabs.iter().find(|tab| tab.id == id)
     }
 
-    /// The tab strip tabs of one workspace, in the order they were opened,
-    /// the VS Code tab among them while it is in the groups.
+    /// The tab strip tabs of one workspace, in the order they were opened.
     pub(crate) fn in_workspace<'a>(
         &'a self,
         scope: &'a Scope,
@@ -285,13 +262,6 @@ impl Store {
         self.tabs
             .iter()
             .filter(move |tab| &tab.scope == scope && tab.workspace_id == workspace_id)
-    }
-
-    /// The workspace's VS Code tab, if it has one.
-    pub(crate) fn code_tab(&self, scope: &Scope, workspace_id: &str) -> Option<&Tab> {
-        self.tabs.iter().find(|tab| {
-            tab.place.is_code() && &tab.scope == scope && tab.workspace_id == workspace_id
-        })
     }
 
     /// Opens a tab for the strips, or returns `None` when the app already
@@ -303,23 +273,7 @@ impl Store {
         location: Option<Location>,
         origin: Option<String>,
     ) -> Option<TabId> {
-        self.push(scope, workspace_id, location, origin, Place::Group)
-    }
-
-    /// The workspace's VS Code tab, opened on `location` if it has none yet:
-    /// `None` while its server's address is not known, which the tab gets
-    /// once it is. `None` when the app already holds the most tabs it keeps.
-    /// Only builds that show pages open one.
-    pub(crate) fn open_code_tab(
-        &mut self,
-        scope: Scope,
-        workspace_id: &str,
-        location: Option<Location>,
-    ) -> Option<TabId> {
-        if let Some(tab) = self.code_tab(&scope, workspace_id) {
-            return Some(tab.id);
-        }
-        self.push(scope, workspace_id, location, None, Place::Code)
+        self.push(scope, workspace_id, location, origin)
     }
 
     fn push(
@@ -328,7 +282,6 @@ impl Store {
         workspace_id: &str,
         location: Option<Location>,
         origin: Option<String>,
-        place: Place,
     ) -> Option<TabId> {
         let title = location
             .as_ref()
@@ -340,7 +293,6 @@ impl Store {
             location,
             title,
             origin,
-            place,
         })
     }
 
@@ -369,8 +321,7 @@ impl Store {
         self.tabs
             .iter()
             .find(|tab| {
-                tab.place == Place::Group
-                    && &tab.scope == scope
+                &tab.scope == scope
                     && tab.workspace_id == workspace_id
                     && tab.origin.as_deref() == origin
                     && tab.location.as_ref() == Some(location)
@@ -465,33 +416,6 @@ impl Store {
         self.tabs
             .retain(|tab| &tab.scope != scope || !closed.contains(&tab.workspace_id));
         let changed = self.tabs.len() != before;
-        if changed {
-            self.save();
-        }
-        changed
-    }
-
-    /// Moves the VS Code tabs, of every workspace, that are on another server
-    /// than `server` to it, where they stay in their groups: `retarget` gives
-    /// each one's address there. Returns whether any moved.
-    pub(crate) fn follow_code_server(
-        &mut self,
-        server: &WebUrl,
-        retarget: impl Fn(&WebUrl) -> WebUrl,
-    ) -> bool {
-        let origin = server.origin();
-        let mut changed = false;
-        for tab in &mut self.tabs {
-            if !tab.place.is_code() {
-                continue;
-            }
-            if let Some(Location::Web { url }) = &tab.location
-                && url.origin() != origin
-            {
-                tab.location = Some(Location::Web { url: retarget(url) });
-                changed = true;
-            }
-        }
         if changed {
             self.save();
         }

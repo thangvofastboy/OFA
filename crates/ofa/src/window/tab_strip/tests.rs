@@ -624,6 +624,8 @@ fn a_bottom_strip_still_reorders_by_dragging(cx: &mut TestAppContext) {
     view.read_with(cx, |view, _| assert!(view.tab_drag.is_none()));
 }
 
+/// Pills in the app interface, cells in the terminal one.
+mod app_tabs;
 /// A chosen page's tab stays in view as its title comes in.
 mod group_drop;
 mod page_title;

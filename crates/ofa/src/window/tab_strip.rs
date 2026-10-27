@@ -35,6 +35,8 @@ const LIFT_GROW: f32 = 5.;
 /// How opaque the thumb draws over the strip's muted color, and while held.
 const THUMB_ALPHA: u32 = 0x80;
 const THUMB_HELD_ALPHA: u32 = 0xc0;
+/// How round a tab is in the app interface.
+const APP_TAB_RADIUS: f32 = 8.;
 
 /// What a tab draws before its title.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -129,10 +131,24 @@ impl HerdrWindow {
             .whitespace_nowrap()
             .border_r_1()
             .border_color(rgb(self.theme.active))
+            .map(|tab| self.app_tab(tab))
             .bg(self.fill().over(self.theme.surface, self.theme.surface))
             .text_color(rgb(self.theme.muted))
             .child(leaving.label.clone())
             .into_any_element()
+    }
+
+    /// A tab, the new-tab button, or a closing tab as the app interface
+    /// draws it: a rounded pill with room around it, in place of a cell
+    /// divided from the next by a rule.
+    pub(crate) fn app_tab<E: Styled>(&self, tab: E) -> E {
+        if !self.config.interface.is_app() {
+            return tab;
+        }
+        tab.border_r_0()
+            .rounded(px(APP_TAB_RADIUS))
+            .my(px(3.))
+            .ml(px(4.))
     }
 
     /// Height of a group's tab strip, which grows with the tab font.
@@ -251,6 +267,7 @@ impl HerdrWindow {
                         .map(|tab| self.grow_tab(tab, slot.id, &Pick::Herdr(id.clone())))
                         .border_r_1()
                         .border_color(rgb(self.theme.active))
+                        .map(|tab| self.app_tab(tab))
                         .flex_none()
                         .flex()
                         .items_center()
@@ -482,6 +499,7 @@ impl HerdrWindow {
                     .min_h(px(TAB_HEIGHT))
                     .border_r_1()
                     .border_color(rgb(self.theme.active))
+                    .map(|button| self.app_tab(button))
                     .flex_none()
                     .flex()
                     .items_center()
@@ -833,7 +851,8 @@ impl HerdrWindow {
         let zen = self.zen_layout();
         let share = (!zen && (self.is_split() || !self.folding_groups().is_empty()))
             .then(|| self.group_share(slot.id));
-        let opened = self.group_opened(slot.id).filter(|_| !zen);
+        let stacked = self.ide_on();
+        let opened = self.group_opened(slot.id).filter(|_| !zen && !stacked);
         // The body's ground, beside the strip rather than under it, so the
         // strip's own color is no more solid than the rest of the window.
         let body = self.with_ground(
@@ -902,14 +921,22 @@ impl HerdrWindow {
             .overflow_hidden()
             .min_w_0()
             .min_h_0()
-            .map(|frame| match share {
-                // Dividers take their width from every group alike.
-                Some(share) => frame.flex_shrink(1.).w(relative(share)),
-                None => frame.flex_1(),
+            .map(|frame| match (share, stacked) {
+                // Dividers take their width, or stacked their height, from
+                // every group alike.
+                (Some(share), true) => frame.flex_shrink(1.).w_full().h(relative(share)),
+                (Some(share), false) => frame.flex_shrink(1.).w(relative(share)),
+                (None, _) => frame.flex_1(),
             })
             .child(column)
-            // Last, so the grips lie over what the group shows.
-            .children(reach.grips(slot.index))
+            // Last, so the grips lie over what the group shows. Stacked
+            // groups are dragged by their dividers alone.
+            .children(
+                (!stacked)
+                    .then(|| reach.grips(slot.index))
+                    .into_iter()
+                    .flatten(),
+            )
             .into_any_element()
     }
 

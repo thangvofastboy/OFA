@@ -351,6 +351,20 @@ pub(super) const CATALOG: &[Entry] = &[
             "Where a Cmd-click (Ctrl-click elsewhere) on a link opens it. Alt opens it in the other.",
         ),
     ),
+    entry(
+        Section::General,
+        "general-open-files",
+        trk("Open file paths in"),
+        trk(
+            "Where a Cmd-click (Ctrl-click elsewhere) on a printed path opens it. Folders, images, and PDFs always use the system.",
+        ),
+    ),
+    entry(
+        Section::General,
+        "general-editor-command",
+        trk("Editor command"),
+        trk("How the editor starts for a clicked path. Empty uses $VISUAL or $EDITOR."),
+    ),
     #[cfg(target_os = "macos")]
     entry(
         Section::General,
@@ -394,6 +408,7 @@ pub(super) const CATALOG: &[Entry] = &[
     ),
     // One per quick access bar icon; a test checks none is missing.
     right_bar(RightBarItem::Project),
+    right_bar(RightBarItem::Files),
     right_bar(RightBarItem::Review),
     right_bar(RightBarItem::Palette),
     right_bar(RightBarItem::Notes),
@@ -544,12 +559,6 @@ pub(super) const CATALOG: &[Entry] = &[
         trk(
             "Experimental. Herdr saves pane output to session-history.json and replays it when the daemon restarts.",
         ),
-    ),
-    entry(
-        Section::Code,
-        "code-mode",
-        trk("VS Code server"),
-        trk("Start VS Code automatically, or use the address of a server you run."),
     ),
     entry(
         Section::Notifications,

@@ -1,0 +1,378 @@
+//! A code tab's editor: the file read into a [`Buffer`], edited with the
+//! keyboard, the mouse, and the platform's input method, and written back
+//! with Save. Reading, colouring, saving, and watching the file run on the
+//! background executor; drawing only reads what they produced.
+//!
+//! Agents change files while you look at them, so the file is checked every
+//! two seconds. A change on disk is taken at once while nothing is unsaved;
+//! otherwise the editor says so and keeps your text until you reload or
+//! save over it.
+
+mod keys;
+mod paint;
+
+use super::buffer::Buffer;
+use crate::{
+    code_index,
+    config::{FontConfig, Theme},
+    review::highlight::{self, Span},
+};
+use gpui::{prelude::*, *};
+use std::{
+    path::{Path, PathBuf},
+    sync::Arc,
+    time::{Duration, SystemTime},
+};
+
+/// Lines coloured at most; the rest of a longer file draws plain.
+const MAX_COLOURED_LINES: usize = 20_000;
+/// How often the file is checked for changes made elsewhere.
+const WATCH: Duration = Duration::from_secs(2);
+/// How long typing pauses before the text is coloured again.
+const RECOLOUR: Duration = Duration::from_millis(150);
+
+/// Something the tab's header shows changed: unsaved, saved, or a failure.
+pub(crate) struct Changed;
+
+impl EventEmitter<Changed> for CodeEditor {}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum State {
+    Loading,
+    Ready,
+    Failed(String),
+}
+
+/// What the file on disk was when last read or written, to notice another
+/// program writing it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Stamp {
+    modified: Option<SystemTime>,
+    len: u64,
+}
+
+impl Stamp {
+    fn of(path: &Path) -> Option<Self> {
+        let metadata = std::fs::metadata(path).ok()?;
+        Some(Self {
+            modified: metadata.modified().ok(),
+            len: metadata.len(),
+        })
+    }
+}
+
+pub(crate) struct CodeEditor {
+    pub(crate) focus: FocusHandle,
+    path: PathBuf,
+    name: String,
+    pub(crate) state: State,
+    pub(super) buffer: Buffer,
+    /// Each line's colours, and the buffer revision they were worked out for.
+    spans: Arc<Vec<Vec<Span>>>,
+    coloured: Option<u64>,
+    colouring: Option<Task<()>>,
+    font: FontConfig,
+    theme: Theme,
+    /// How far the text is scrolled, right and down, never negative.
+    scroll: Point<Pixels>,
+    /// Bring the caret into view on the next paint.
+    reveal: bool,
+    selecting: bool,
+    painted: paint::Painted,
+    stamp: Option<Stamp>,
+    /// The file changed on disk while the buffer had unsaved changes.
+    pub(crate) conflict: bool,
+    saving: bool,
+    /// Why the last save failed, until the next one.
+    pub(crate) save_error: Option<String>,
+    /// The newest read; an older one's result is dropped.
+    load: u64,
+    /// The 1-based line to show once the file is read.
+    pending_line: Option<u32>,
+    _watch: Task<()>,
+}
+
+impl CodeEditor {
+    pub(crate) fn new(path: PathBuf, line: Option<u32>, cx: &mut Context<Self>) -> Self {
+        let name = path
+            .file_name()
+            .map(|name| name.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        let watch = cx.spawn(async move |this, cx| {
+            loop {
+                cx.background_executor().timer(WATCH).await;
+                if this.update(cx, |this, cx| this.check_disk(cx)).is_err() {
+                    return;
+                }
+            }
+        });
+        let mut editor = Self {
+            focus: cx.focus_handle(),
+            path,
+            name,
+            state: State::Loading,
+            buffer: Buffer::new(""),
+            spans: Arc::default(),
+            coloured: None,
+            colouring: None,
+            font: crate::config::Config::default().terminal,
+            theme: Theme::default(),
+            scroll: Point::default(),
+            reveal: false,
+            selecting: false,
+            painted: paint::Painted::default(),
+            stamp: None,
+            conflict: false,
+            saving: false,
+            save_error: None,
+            load: 0,
+            pending_line: line,
+            _watch: watch,
+        };
+        editor.read(cx);
+        editor
+    }
+
+    pub(crate) fn path(&self) -> &Path {
+        &self.path
+    }
+
+    pub(crate) fn text(&self) -> &str {
+        self.buffer.text()
+    }
+
+    pub(crate) fn is_dirty(&self) -> bool {
+        self.buffer.is_dirty()
+    }
+
+    pub(crate) fn is_saving(&self) -> bool {
+        self.saving
+    }
+
+    /// The 1-based line the caret is on.
+    pub(crate) fn caret_line(&self) -> u32 {
+        u32::try_from(self.buffer.row_of(self.buffer.cursor) + 1).unwrap_or(u32::MAX)
+    }
+
+    pub(crate) fn set_appearance(
+        &mut self,
+        font: &FontConfig,
+        theme: &Theme,
+        cx: &mut Context<Self>,
+    ) {
+        if &self.font == font && &self.theme == theme {
+            return;
+        }
+        self.font = font.clone();
+        self.theme = theme.clone();
+        cx.notify();
+    }
+
+    /// Puts the caret at the start of 1-based `line` and brings it into
+    /// view, now or once the file is read.
+    pub(crate) fn go_to(&mut self, line: u32, cx: &mut Context<Self>) {
+        if self.state != State::Ready {
+            self.pending_line = Some(line);
+            return;
+        }
+        let row = usize::try_from(line.saturating_sub(1)).unwrap_or(0);
+        let row = row.min(self.buffer.line_count() - 1);
+        let offset = self.buffer.offset_at(row, 0);
+        self.buffer.select_to(offset, false);
+        self.painted.center = true;
+        self.reveal = true;
+        cx.notify();
+    }
+
+    /// Reads the file off the UI thread.
+    fn read(&mut self, cx: &mut Context<Self>) {
+        self.load += 1;
+        let load = self.load;
+        let path = self.path.clone();
+        let read = cx.background_executor().spawn(async move {
+            let stamp = Stamp::of(&path);
+            code_index::read_source(&path).map(|text| (text, stamp))
+        });
+        cx.spawn(async move |this, cx| {
+            let read = read.await;
+            let _ = this.update(cx, |this, cx| this.was_read(load, read, cx));
+        })
+        .detach();
+    }
+
+    fn was_read(
+        &mut self,
+        load: u64,
+        read: Option<(String, Option<Stamp>)>,
+        cx: &mut Context<Self>,
+    ) {
+        if load != self.load {
+            return;
+        }
+        let Some((text, stamp)) = read else {
+            if self.state == State::Loading {
+                self.state =
+                    State::Failed(crate::Error::CodeView(super::Error::Unreadable).to_string());
+            }
+            cx.emit(Changed);
+            cx.notify();
+            return;
+        };
+        if self.state == State::Ready {
+            self.buffer.reload(&text);
+        } else {
+            self.buffer = Buffer::new(&text);
+        }
+        self.state = State::Ready;
+        self.stamp = stamp;
+        self.conflict = false;
+        if let Some(line) = self.pending_line.take() {
+            self.go_to(line, cx);
+        }
+        self.recolour(Duration::ZERO, cx);
+        cx.emit(Changed);
+        cx.notify();
+    }
+
+    /// Takes the file as it is on disk now, dropping unsaved changes.
+    pub(crate) fn reload(&mut self, cx: &mut Context<Self>) {
+        self.read(cx);
+    }
+
+    /// Reads the file again, then puts the caret on 1-based `line`: the
+    /// line is of the new text, as the index that found it was.
+    pub(crate) fn reload_at(&mut self, line: Option<u32>, cx: &mut Context<Self>) {
+        if line.is_some() {
+            self.pending_line = line;
+        }
+        self.read(cx);
+    }
+
+    /// Notices another program changing the file: taken at once when
+    /// nothing is unsaved, else reported.
+    fn check_disk(&mut self, cx: &mut Context<Self>) {
+        if self.state != State::Ready || self.saving {
+            return;
+        }
+        let path = self.path.clone();
+        let known = self.stamp;
+        let stat = cx
+            .background_executor()
+            .spawn(async move { Stamp::of(&path) });
+        cx.spawn(async move |this, cx| {
+            let now = stat.await;
+            let _ = this.update(cx, |this, cx| {
+                if now.is_none() || now == known || this.stamp != known || this.saving {
+                    return;
+                }
+                if this.buffer.is_dirty() {
+                    if !this.conflict {
+                        this.conflict = true;
+                        cx.emit(Changed);
+                        cx.notify();
+                    }
+                } else {
+                    this.read(cx);
+                }
+            });
+        })
+        .detach();
+    }
+
+    /// Writes the text to the file off the UI thread, through a file beside
+    /// it that replaces it, so a failure never leaves half a file. The
+    /// file's permissions are kept.
+    pub(crate) fn save(&mut self, cx: &mut Context<Self>) {
+        if self.state != State::Ready || self.saving {
+            return;
+        }
+        self.saving = true;
+        self.save_error = None;
+        let text = self.buffer.text().to_owned();
+        let contents = self.buffer.contents();
+        let path = self.path.clone();
+        let written = cx
+            .background_executor()
+            .spawn(async move { write(&path, contents.as_bytes()).map(|()| Stamp::of(&path)) });
+        cx.spawn(async move |this, cx| {
+            let written = written.await;
+            let _ = this.update(cx, |this, cx| {
+                this.saving = false;
+                match written {
+                    Ok(stamp) => {
+                        this.buffer.mark_saved(text);
+                        this.stamp = stamp;
+                        this.conflict = false;
+                    }
+                    Err(error) => this.save_error = Some(error.to_string()),
+                }
+                cx.emit(Changed);
+                cx.notify();
+            });
+        })
+        .detach();
+        cx.emit(Changed);
+        cx.notify();
+    }
+
+    /// Colours the text again after `delay`, unless it changes first.
+    fn recolour(&mut self, delay: Duration, cx: &mut Context<Self>) {
+        let revision = self.buffer.revision;
+        if self.coloured == Some(revision) {
+            return;
+        }
+        let name = self.name.clone();
+        let text = self.buffer.text().to_owned();
+        self.colouring = Some(cx.spawn(async move |this, cx| {
+            if !delay.is_zero() {
+                cx.background_executor().timer(delay).await;
+            }
+            let spans = cx
+                .background_executor()
+                .spawn(async move { highlight::colour_file(&name, &text, MAX_COLOURED_LINES) })
+                .await;
+            let _ = this.update(cx, |this, cx| {
+                if this.buffer.revision == revision {
+                    this.spans = Arc::new(spans);
+                    this.coloured = Some(revision);
+                    cx.notify();
+                }
+            });
+        }));
+    }
+
+    /// Called after every change to the text.
+    fn edited(&mut self, cx: &mut Context<Self>) {
+        self.reveal = true;
+        self.recolour(RECOLOUR, cx);
+        cx.emit(Changed);
+        cx.notify();
+    }
+}
+
+/// Replaces `path`'s contents with `bytes` through a temporary file in the
+/// same folder, keeping the file's permissions.
+fn write(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    use std::io::Write as _;
+    let folder = path.parent().unwrap_or(Path::new("."));
+    let permissions = std::fs::metadata(path)
+        .ok()
+        .map(|metadata| metadata.permissions());
+    let mut file = tempfile::NamedTempFile::new_in(folder)?;
+    file.write_all(bytes)?;
+    file.as_file().sync_all()?;
+    if let Some(permissions) = permissions {
+        file.as_file().set_permissions(permissions)?;
+    }
+    file.persist(path).map_err(|error| error.error)?;
+    Ok(())
+}
+
+impl Focusable for CodeEditor {
+    fn focus_handle(&self, _: &App) -> FocusHandle {
+        self.focus.clone()
+    }
+}
+
+#[cfg(test)]
+mod tests;

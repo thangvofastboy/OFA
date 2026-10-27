@@ -172,6 +172,18 @@ pub(crate) fn menus(layout: Layout) -> Vec<Menu> {
                         command: Command::WorkspacePicker,
                     },
                 ),
+                MenuItem::action(
+                    trk("Go to Symbol..."),
+                    RunCommand {
+                        command: Command::GoToSymbol,
+                    },
+                ),
+                MenuItem::action(
+                    trk("Go to File..."),
+                    RunCommand {
+                        command: Command::GoToFile,
+                    },
+                ),
                 MenuItem::separator(),
                 MenuItem::action(
                     trk("Close Pane..."),
@@ -248,6 +260,12 @@ pub(crate) fn menus(layout: Layout) -> Vec<Menu> {
                     trk("Toggle Zen Mode"),
                     RunCommand {
                         command: Command::ToggleZenMode,
+                    },
+                ),
+                MenuItem::action(
+                    trk("Toggle IDE Mode"),
+                    RunCommand {
+                        command: Command::ToggleIdeMode,
                     },
                 ),
             ],
@@ -351,12 +369,6 @@ pub(crate) fn menus(layout: Layout) -> Vec<Menu> {
                     trk("Toggle Status Bar"),
                     RunCommand {
                         command: Command::ToggleStatusBar,
-                    },
-                ),
-                MenuItem::action(
-                    trk("Open VS Code"),
-                    RunCommand {
-                        command: Command::OpenCode,
                     },
                 ),
                 MenuItem::separator(),

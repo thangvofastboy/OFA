@@ -80,9 +80,18 @@ impl Render for HerdrWindow {
         self.cell_width = self.painter.borrow_mut().cell_width(&font, window, cx);
         // Registers the window for surface-only redraws; see `redraw_terminal`.
         self.surface_signal.read(cx);
+        // IDE mode puts the file tree where the sidebar is, at its width.
+        let tree = self.ide_on().then(|| {
+            let width = self
+                .sidebar_width
+                .unwrap_or(crate::ide::TREE_WIDTH)
+                .min(f32::from(window.viewport_size().width) / 3.);
+            self.render_ide_tree(width, cx)
+        });
         let sidebar = self
             .sidebar_mode()
             .width(self.sidebar_width, f32::from(window.viewport_size().width))
+            .filter(|_| tree.is_none())
             .map(|width| {
                 (
                     crate::sidebar::cached_view(&self.sidebar_view, width),
@@ -638,6 +647,7 @@ impl Render for HerdrWindow {
             .then(|| self.active_group())
             .flatten();
         let mut terminal = Some(terminal);
+        let mut chat = self.render_chat(cx);
         let merged = slots
             .first()
             .is_some_and(|first| self.tabs_in_titlebar(first.id, cx));
@@ -653,10 +663,17 @@ impl Render for HerdrWindow {
                 _ => None,
             };
             let body = match (&shown, tab) {
-                (Shown::Terminal, _) if terminal_slot == Some(slot) => terminal
-                    .take()
-                    .map(IntoElement::into_any_element)
-                    .unwrap_or_else(|| div().into_any_element()),
+                // An agent shown as a chat takes the terminal's place.
+                (Shown::Terminal, _) if terminal_slot == Some(slot) && chat.is_some() => {
+                    chat.take().unwrap_or_else(|| div().into_any_element())
+                }
+                (Shown::Terminal, _) if terminal_slot == Some(slot) => {
+                    let terminal = terminal
+                        .take()
+                        .map(IntoElement::into_any_element)
+                        .unwrap_or_else(|| div().into_any_element());
+                    self.with_chat_return(terminal, cx)
+                }
                 (Shown::Terminal, _) if self.shows_parked_terminal(slot.id, cx) => {
                     self.render_parked_terminal(slot, parked_font.clone(), cell_height, cx)
                 }
@@ -676,6 +693,9 @@ impl Render for HerdrWindow {
                         .is_some_and(|location| !location.is_page()) =>
                 {
                     match tab.location {
+                        Some(crate::browser::Location::Code { .. }) => {
+                            self.render_code_tab(slot, &tab, cx)
+                        }
                         Some(crate::browser::Location::Devices) => {
                             self.render_devices_tab(slot, &tab, cx)
                         }
@@ -854,6 +874,7 @@ impl Render for HerdrWindow {
                         };
                         self.sliding_sidebar(column, width)
                     }))
+                    .children(tree)
                     .child(
                         div()
                             .flex()

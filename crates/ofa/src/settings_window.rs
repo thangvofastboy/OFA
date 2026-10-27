@@ -159,7 +159,6 @@ struct SettingsWindow {
     themes: themes::ThemeBrowser,
     controls: controls::Controls,
     plugins: controls::plugins::Plugins,
-    code: controls::code::CodeSettings,
     extensions: Option<Entity<pages::ExtensionsPage>>,
     /// The open override dropdown, if any; its list renders inside its button.
     dropdown: Option<ui::Dropdown>,
@@ -291,7 +290,6 @@ impl SettingsWindow {
             themes: themes::ThemeBrowser::new(cx),
             controls: controls::Controls::new(cx),
             plugins: controls::plugins::Plugins::new(cx),
-            code: Default::default(),
             extensions: None,
             dropdown: None,
             number_edit: None,
@@ -531,9 +529,6 @@ impl SettingsWindow {
         if !self.finish_number_edit(true, cx) || !self.finish_hex_edit(true, cx) {
             return false;
         }
-        if !self.finish_code_edit(true, cx) {
-            self.finish_code_edit(false, cx);
-        }
         if !self.finish_remote_edits(true, cx) {
             self.finish_remote_edits(false, cx);
         }
@@ -615,9 +610,6 @@ impl SettingsWindow {
         if !self.finish_hex_edit(true, cx) {
             self.finish_hex_edit(false, cx);
         }
-        if !self.finish_code_edit(true, cx) {
-            self.finish_code_edit(false, cx);
-        }
         if !self.finish_remote_edits(true, cx) {
             self.finish_remote_edits(false, cx);
         }
@@ -630,9 +622,6 @@ impl SettingsWindow {
         self.section = section;
         // A page opened from search or elsewhere shows in a short list too.
         self.navigation_scroll.scroll_to_item(section.nav_item());
-        if section == Section::Code {
-            self.open_code_page(window, cx);
-        }
         if section == Section::Remote {
             self.open_remote_page(window, cx);
         }
@@ -682,7 +671,6 @@ impl Render for SettingsWindow {
                 Section::Discord => self.render_discord(cx),
                 Section::Remote => self.render_remote(cx),
                 Section::UsageAccounts => self.render_usage_accounts(cx),
-                Section::Code => self.render_code_controls(window, cx),
                 _ => self.render_controls(window, cx),
             },
         };

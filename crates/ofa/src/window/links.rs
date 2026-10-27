@@ -99,8 +99,12 @@ enum Fallback {
     /// An explicit hyperlink this client never opens, which a click only
     /// explains.
     Unopened(crate::Error),
-    /// A file, in the system's default application.
-    File(FileLink),
+    /// A file, in the terminal editor or the system's default application,
+    /// as the click's modifiers chose.
+    File {
+        link: FileLink,
+        in_editor: bool,
+    },
 }
 
 /// A press that may become a click on a link.
@@ -491,7 +495,11 @@ impl HerdrWindow {
             return false;
         }
         let fallback = match (release.file, release.other) {
-            (Some(link), _) => Some(Fallback::File(link)),
+            (Some(link), _) => Some(Fallback::File {
+                link,
+                in_editor: (self.config.open_files_in == crate::config::FileTarget::Editor)
+                    != modifiers.alt,
+            }),
             (None, Some(RowTarget::External(url))) => Some(Fallback::External(url)),
             (None, Some(RowTarget::OtherHost(host))) => {
                 Some(Fallback::Unopened(crate::Error::LinkOnAnotherHost { host }))
@@ -556,7 +564,7 @@ impl HerdrWindow {
     ) {
         match link {
             Some(Fallback::Web(url)) => self.open_web_link(url, in_tab, window, cx),
-            Some(Fallback::File(link)) => self.open_file_link(link, cx),
+            Some(Fallback::File { link, in_editor }) => self.open_file_link(link, in_editor, cx),
             Some(Fallback::External(url)) if url.trusted() => cx.open_url(url.as_str()),
             Some(Fallback::External(url)) => self.ask_to_open_link(url, window, cx),
             Some(Fallback::Unopened(error)) => {

@@ -31,6 +31,7 @@ impl HerdrWindow {
     fn right_bar_click(&mut self, item: Item, window: &mut Window, cx: &mut Context<Self>) {
         match item {
             Item::Project => self.open_files_tab(window, cx),
+            Item::Files => self.command(Command::GoToFile, window, cx),
             Item::Review => self.open_review(window, cx),
             Item::Palette => self.command(Command::Palette, window, cx),
             Item::Notes => self.open_notes_tab(window, cx),

@@ -38,34 +38,29 @@ pub(super) fn serve(
         TabOp::Forward { id } => incoming.respond(page::history(&caller, id, true, cx)),
         TabOp::Text { id } => page::text(caller, id, incoming, watches, cx),
         TabOp::Screenshot { id, path } => page::screenshot(caller, id, path, incoming, watches, cx),
+        TabOp::Code { path, line } => arrive::code(&caller, &path, line, incoming, watches, cx),
+        TabOp::Edit { path, line } => arrive::edit(&caller, &path, line, incoming, watches, cx),
         TabOp::Devices => arrive::devices(&caller, incoming, watches, cx),
         TabOp::Orchestrator { repo } => arrive::orchestrator(&caller, repo, incoming, watches, cx),
         TabOp::Review => arrive::review(&caller, incoming, watches, cx),
     }
 }
 
-/// What a tab is, as `tab list` names it. The workspace's VS Code tab is
-/// its editor, whatever address it shows.
+/// What a tab is, as `tab list` names it.
 fn kind(tab: &Tab) -> TabKind {
-    if tab.place.is_code() {
-        return TabKind::Editor;
-    }
     match &tab.location {
         None => TabKind::Blank,
         Some(Location::Web { .. }) => TabKind::Web,
         Some(Location::Local { .. }) => TabKind::File,
         Some(Location::Review { .. }) => TabKind::Review,
         Some(Location::Orchestrator { .. }) => TabKind::Orchestrator,
+        Some(Location::Code { .. }) => TabKind::Code,
         Some(Location::Devices) => TabKind::Devices,
     }
 }
 
-/// The address, file, or checkout a tab shows. The VS Code tab's address
-/// carries its server's token, so it is never reported.
+/// The address, file, or checkout a tab shows.
 fn location(tab: &Tab) -> Option<String> {
-    if tab.place.is_code() {
-        return None;
-    }
     Some(match tab.location.as_ref()? {
         Location::Web { url } => url.as_str().to_owned(),
         Location::Local { file } => file.path().display().to_string(),
@@ -74,6 +69,7 @@ fn location(tab: &Tab) -> Option<String> {
             .clone()
             .unwrap_or_else(|| checkout.repo_key.clone()),
         Location::Orchestrator { repo } => repo.checkout.clone(),
+        Location::Code { file } => file.path.clone(),
         Location::Devices => return None,
     })
 }

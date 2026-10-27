@@ -13,6 +13,7 @@ use gpui::{prelude::*, *};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::settings_window) enum TextKey {
+    EditorCommand,
     ProjectRoots,
     ShowProviders,
     HideProviders,
@@ -35,7 +36,8 @@ enum Save {
 }
 
 impl TextKey {
-    const ALL: [Self; 9] = [
+    const ALL: [Self; 10] = [
+        Self::EditorCommand,
         Self::ProjectRoots,
         Self::ShowProviders,
         Self::HideProviders,
@@ -54,6 +56,10 @@ impl TextKey {
     fn saved(self, config: &Config, shared: Option<&herdr_settings::Settings>) -> String {
         let list = |items: &[String]| items.join(", ");
         match self {
+            Self::EditorCommand => config
+                .editor_command
+                .as_ref()
+                .map_or_else(String::new, |command| command.as_str().to_owned()),
             Self::ProjectRoots => list(&config.palette.project_roots),
             Self::ShowProviders => list(&config.usage.show_providers),
             Self::HideProviders => list(&config.usage.hide_providers),
@@ -101,6 +107,10 @@ impl TextKey {
                 .all(|id| crate::usage::find_provider(id).is_some())
         };
         match self {
+            Self::EditorCommand if text.is_empty() => Some(Preference::EditorCommand(None)),
+            Self::EditorCommand => crate::editor::EditorCommand::try_from(text.to_owned())
+                .ok()
+                .map(|command| Preference::EditorCommand(Some(command))),
             Self::ProjectRoots => {
                 let config = crate::palette::PaletteConfig {
                     double_shift: true,
@@ -139,6 +149,7 @@ impl TextKey {
 
     fn placeholder(self) -> &'static str {
         match self {
+            Self::EditorCommand => "hx {file}:{line}",
             Self::ProjectRoots => "~/Code, $HOME/Projects",
             Self::ShowProviders => "claude, codex",
             Self::HideProviders => "gemini",
@@ -153,6 +164,7 @@ impl TextKey {
 
     fn selector(self) -> &'static str {
         match self {
+            Self::EditorCommand => "settings-editor-command",
             Self::ProjectRoots => "settings-project-roots",
             Self::ShowProviders => "settings-usage-show-providers",
             Self::HideProviders => "settings-usage-hide-providers",
@@ -351,6 +363,22 @@ impl SettingsWindow {
                     })
                     .children(input),
             )
+    }
+
+    pub(in crate::settings_window) fn editor_command_row(&self, cx: &mut Context<Self>) -> ui::Row {
+        let row = self.text_row(
+            TextKey::EditorCommand,
+            "general-editor-command",
+            tr("Editor command"),
+            tr("How the editor starts for a clicked path. Empty uses $VISUAL or $EDITOR."),
+            tr("Use a command line without quotes or control characters."),
+            cx,
+        );
+        if crate::editor::SUPPORTED {
+            row
+        } else {
+            row.disabled(tr("The editor command needs a POSIX shell."))
+        }
     }
 
     pub(in crate::settings_window) fn default_shell_row(&self, cx: &mut Context<Self>) -> ui::Row {

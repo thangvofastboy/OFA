@@ -12,8 +12,35 @@ Close pane	Đóng ô
 Close tab	Đóng tab
 Symbols	Ký hiệu
 Files	Tệp
+{}m ago	{} phút trước
+{}h ago	{} giờ trước
+{}d ago	{} ngày trước
+New {}	Mới {}
+Changed {}	Đã đổi {}
+Changed	Đã đổi
 new	mới
+binary	nhị phân
+Reading the checkout...	Đang đọc checkout...
+ (checkout too large, some left out)	 (checkout quá lớn, đã bỏ bớt một phần)
 {} of {}	{} / {}
+Go to Symbol	Đi tới ký hiệu
+Go to File	Đi tới tệp
+  · changed	  · đã đổi
+No matching symbols.	Không có ký hiệu nào khớp.
+No matching files.	Không có tệp nào khớp.
+↑ / ↓ navigate · Tab symbols/files · Enter editor · ⌘Enter viewer · Esc cancel	↑ / ↓ di chuyển · Tab ký hiệu/tệp · Enter trình soạn thảo · ⌘Enter trình xem · Esc hủy
+↑ / ↓ navigate · Tab symbols/files · Enter editor · Ctrl-Enter viewer · Esc cancel	↑ / ↓ di chuyển · Tab ký hiệu/tệp · Enter trình soạn thảo · Ctrl-Enter trình xem · Esc hủy
+Go to a function, type, or module...	Đi tới hàm, kiểu hoặc module...
+Go to a file, or file:line...	Đi tới tệp, hoặc tệp:dòng...
+Outline · {}	Dàn ý · {}
+Hide Outline	Ẩn dàn ý
+Outline	Dàn ý
+Open in Editor	Mở trong trình soạn thảo
+Reading file…	Đang đọc tệp…
+Unsaved	Chưa lưu
+Changed on disk	Đã đổi trên đĩa
+Not saved: {}	Chưa lưu được: {}
+This file has unsaved changes. Save them, or close again to discard them.	Tệp này có thay đổi chưa lưu. Hãy lưu lại, hoặc đóng lần nữa để bỏ các thay đổi.
 Too many tabs are open	Đang mở quá nhiều tab
 Open Notification Target	Mở đích của thông báo
 Logs	Log
@@ -97,6 +124,11 @@ Focus Agent 9	Chuyển tới agent 9
 Toggle Sidebar	Bật/tắt thanh bên
 Toggle Status Bar	Bật/tắt thanh trạng thái
 Toggle Zen Mode	Bật/tắt chế độ Zen
+Toggle IDE Mode	Bật/tắt chế độ IDE
+Leave IDE Mode	Thoát chế độ IDE
+Explorer	Trình duyệt tệp
+Reading the checkout…	Đang đọc thư mục mã nguồn…
+Showing the first {} files	Đang hiện {} tệp đầu tiên
 Devices Overview	Tổng quan thiết bị
 Increase Font Size	Tăng cỡ chữ
 Decrease Font Size	Giảm cỡ chữ
@@ -114,10 +146,10 @@ New Browser Tab	Tab trình duyệt mới
 Open Orchestrator	Mở Orchestrator
 Install Browser Skill for Agents	Cài skill trình duyệt cho agent
 Split Editor	Chia trình soạn thảo
-Open VS Code	Mở VS Code
 Toggle Full Screen	Bật/tắt toàn màn hình
 Cycle Through Windows	Chuyển qua các cửa sổ
 Close Window	Đóng cửa sổ
+The editor did not open: {}	Trình soạn thảo không mở được: {}
 Menu	Menu
 Layout	Bố cục
 Check for Updates...	Kiểm tra cập nhật...
@@ -127,6 +159,8 @@ Show All	Hiện tất cả
 Quit OFA	Thoát OFA
 File	Tệp
 New Worktree...	Worktree mới...
+Go to Symbol...	Đi tới ký hiệu...
+Go to File...	Đi tới tệp...
 Close Pane...	Đóng ô...
 Close Tab...	Đóng tab...
 View	Xem
@@ -245,3 +279,10 @@ Download	Tải về
 Install Update	Cài bản cập nhật
 Update with Homebrew	Cập nhật bằng Homebrew
 Restart	Khởi động lại
+Message the agent (Shift-Enter for a new line)	Nhắn cho agent (Shift-Enter để xuống dòng)
+Waiting for you	Đang chờ bạn
+Ready	Sẵn sàng
+Show this agent's terminal instead	Hiện terminal của agent này
+The agent is asking something only its terminal can answer.	Agent đang hỏi một điều chỉ trả lời được trong terminal.
+Answer in terminal	Trả lời trong terminal
+Write a message to start.	Viết tin nhắn để bắt đầu.

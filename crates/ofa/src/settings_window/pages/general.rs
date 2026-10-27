@@ -6,8 +6,8 @@ use crate::settings_window::inputs::DropdownField;
 use crate::{
     agent_skill::{AgentSkill, Choice},
     config::{
-        ClipboardToast, Feature, LinkTarget, OptionAsAlt, RightBarItem, UpdateChannel,
-        preferences::Preference,
+        ClipboardToast, Feature, FileTarget, Interface, LinkTarget, OptionAsAlt, RightBarItem,
+        UpdateChannel, preferences::Preference,
     },
     herdr_settings::Edit,
     i18n::{Language, tr, trk},
@@ -94,6 +94,26 @@ impl SettingsWindow {
                         }),
                     )),
             )
+            .child(ui::section(theme, trk("Look"), None))
+            .child(
+                ui::row(theme, "general-interface", tr("Interface"))
+                    .description(tr(
+                        "App shows Claude Code on this machine as a chat, and draws the sidebar and tabs in the interface font with rounded tabs. Only Claude Code shows as a chat for now; other agents keep their terminal.",
+                    ))
+                    .control(ui::segmented(
+                        theme,
+                        "general-interface-control",
+                        &[
+                            (Interface::Terminal, tr("Terminal")),
+                            (Interface::App, tr("App")),
+                        ],
+                        Some(self.config.interface),
+                        true,
+                        on_value(cx, |this, view, _, cx| {
+                            this.save_preference(Preference::Interface(view), cx)
+                        }),
+                    )),
+            )
             .child(ui::section(theme, trk("Links & files"), None))
             .child(
                 ui::row(theme, "general-open-links", tr("Open web links in"))
@@ -117,6 +137,26 @@ impl SettingsWindow {
                         }),
                     )),
             )
+            .child(
+                ui::row(theme, "general-open-files", tr("Open file paths in"))
+                    .description(tr(
+                        "Where a Cmd-click (Ctrl-click elsewhere) on a printed path opens it. Folders, images, and PDFs always use the system.",
+                    ))
+                    .control(ui::segmented(
+                        theme,
+                        "general-open-files-control",
+                        &[
+                            (FileTarget::Editor, tr("Terminal editor")),
+                            (FileTarget::System, tr("System application")),
+                        ],
+                        Some(self.config.open_files_in),
+                        true,
+                        on_value(cx, |this, target, _, cx| {
+                            this.save_preference(Preference::OpenFilesIn(target), cx)
+                        }),
+                    )),
+            )
+            .child(self.editor_command_row(cx))
             .children(self.option_as_alt_row(cx))
             .child(ui::section(theme, trk("Interface"), None))
             .child(

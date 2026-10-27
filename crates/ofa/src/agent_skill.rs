@@ -26,7 +26,7 @@ fn shell_word(path: &str) -> String {
     {
         path.to_owned()
     } else {
-        format!("'{}'", path.replace('\'', r"'\''"))
+        herdr_client::shell_quote(path)
     }
 }
 
@@ -274,7 +274,7 @@ mod tests {
         assert!(!bundled.contains("ofa browser"));
         // Every command, not only the browser's, names the executable.
         assert!(!bundled.contains("ofa "));
-        assert!(bundled.contains("/Applications/Herdr.app/Contents/MacOS/Herdr gate status"));
+        assert!(bundled.contains("/Applications/Herdr.app/Contents/MacOS/Herdr code open"));
         let spaced = text(Some(Path::new("/Users/a b/it's/Herdr")));
         assert!(spaced.contains(r"'/Users/a b/it'\''s/Herdr' browser open"));
     }

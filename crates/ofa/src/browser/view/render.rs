@@ -43,11 +43,11 @@ impl HerdrWindow {
             .map(|tab| {
                 let id = tab.id;
                 let (background, text) = self.tab_colors(shown == Some(id), slot.id);
-                // The VS Code tab bears its mark; a review tab shows a diff,
-                // and the overview devices, not a page.
+                // A review tab shows a diff, a code tab a file, and the
+                // overview devices, not a page.
                 let icon = match tab.location {
-                    _ if tab.place.is_code() => "icons/vscode.svg",
                     Some(Location::Review { .. }) => "icons/diff-unified.svg",
+                    Some(Location::Code { .. }) => "icons/code.svg",
                     Some(Location::Orchestrator { .. }) => "icons/pulse.svg",
                     Some(Location::Devices) => "icons/devices.svg",
                     _ => GLOBE,
@@ -63,6 +63,7 @@ impl HerdrWindow {
                         .map(|tab| self.grow_tab(tab, slot.id, &Pick::Page(id)))
                         .border_r_1()
                         .border_color(rgb(self.theme.active))
+                        .map(|tab| self.app_tab(tab))
                         .flex_none()
                         .flex()
                         .items_center()
@@ -85,6 +86,19 @@ impl HerdrWindow {
                                 .into_any_element(),
                         })
                         .child(tab_label(&tab.title))
+                        // A code tab with unsaved changes says so.
+                        .when(self.code_unsaved(id, cx), |tab| {
+                            tab.child(
+                                div()
+                                    .debug_selector(move || {
+                                        slot.selector(&format!("unsaved-browser-tab-{id}"))
+                                    })
+                                    .flex_none()
+                                    .size(px(6.))
+                                    .rounded_full()
+                                    .bg(rgb(text)),
+                            )
+                        })
                         .child(
                             div()
                                 .id("close-browser-tab")
@@ -164,7 +178,6 @@ impl HerdrWindow {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let id = tab.id;
-        let code = tab.place.is_code();
         let loaded = tab.location.is_some();
         let external = match &tab.location {
             Some(Location::Web { url }) => Some(url.clone()),
@@ -346,8 +359,6 @@ impl HerdrWindow {
             ));
         let content = match (page, &failure) {
             (Some(page), None) => self.page_area(page).into_any_element(),
-            // The VS Code tab says why its page is not there yet.
-            _ if tab.place.is_code() => self.render_code_status(failure.clone(), cx),
             _ => div()
                 .flex_1()
                 .min_h_0()
@@ -382,16 +393,14 @@ impl HerdrWindow {
             // the keyboard; nothing here types into a terminal. A focus
             // handle belongs to one element, so a drawn terminal keeps it.
             .when(keyboard, |browser| browser.track_focus(&self.focus))
-            // VS Code fills its tab: it is an editor, not a page to browse,
-            // so it has no address, navigation, or notes of a browser's.
-            .when(!code, |browser| browser.child(toolbar))
+            .child(toolbar)
             .child(
                 div()
                     .flex()
                     .flex_1()
                     .min_h_0()
                     .child(div().flex().flex_col().flex_1().min_w_0().child(content))
-                    .children(panel.filter(|_| !code)),
+                    .children(panel),
             );
         self.with_ground(browser, rgb(self.theme.background))
     }

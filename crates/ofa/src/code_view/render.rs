@@ -1,0 +1,265 @@
+//! A code tab draws its header, its editor, and its outline; the editor
+//! draws its own text.
+
+use super::{CodeView, edit::State};
+use crate::{
+    HerdrWindow,
+    browser::{Slot, Tab, TabId},
+};
+use gpui::{prelude::*, *};
+use std::{cell::Cell, rc::Rc};
+
+/// The outline's share of the tab, so a narrow group keeps room for code.
+const OUTLINE_WIDTH: f32 = 240.;
+/// Below this width the outline stays hidden whatever its toggle says.
+const OUTLINE_MIN_TAB_WIDTH: f32 = 640.;
+
+/// Records a tab's width as it lays out, and draws again when that moves it
+/// across the outline's threshold, so the outline follows on the next frame.
+fn measure(width: Rc<Cell<f32>>) -> impl IntoElement {
+    canvas(
+        move |bounds, window, _| {
+            let now = f32::from(bounds.size.width);
+            let before = width.replace(now);
+            if (before >= OUTLINE_MIN_TAB_WIDTH) != (now >= OUTLINE_MIN_TAB_WIDTH) {
+                window.refresh();
+            }
+        },
+        |_, _, _, _| {},
+    )
+    .absolute()
+    .inset_0()
+}
+
+impl HerdrWindow {
+    fn code_outline(&self, id: TabId, view: &CodeView, cx: &mut Context<Self>) -> Div {
+        let theme = &self.theme;
+        div()
+            .flex_none()
+            .w(px(OUTLINE_WIDTH))
+            .border_l_1()
+            .border_color(rgb(theme.active))
+            .flex()
+            .flex_col()
+            .child(
+                div()
+                    .flex_none()
+                    .px(px(10.))
+                    .py(px(6.))
+                    .text_color(rgb(theme.muted))
+                    .child(crate::i18n::trf(
+                        "Outline \u{00b7} {}",
+                        &[&view.entries.len()],
+                    )),
+            )
+            .child(
+                uniform_list(
+                    "code-outline",
+                    view.entries.len(),
+                    cx.processor(move |this, range: std::ops::Range<usize>, _, cx| {
+                        let Some(view) = this.code_views.get(&id) else {
+                            return Vec::new();
+                        };
+                        range
+                            .filter_map(|index| {
+                                let entry = view.entries.get(index)?;
+                                let line = entry.line;
+                                Some(
+                                    div()
+                                        .id(index)
+                                        .debug_selector(move || format!("code-outline-{index}"))
+                                        .px(px(10.))
+                                        .py(px(2.))
+                                        .flex()
+                                        .gap(px(8.))
+                                        .cursor_pointer()
+                                        .hover(|row| row.bg(rgb(this.theme.active)))
+                                        .child(
+                                            div()
+                                                .flex_1()
+                                                .min_w_0()
+                                                .truncate()
+                                                .child(entry.name.clone()),
+                                        )
+                                        .child(
+                                            div()
+                                                .flex_none()
+                                                .text_color(rgb(this.theme.muted))
+                                                .child(entry.kind.label()),
+                                        )
+                                        .on_click(cx.listener(move |this, _, window, cx| {
+                                            let Some(view) = this.code_views.get(&id) else {
+                                                return;
+                                            };
+                                            window.focus(&view.focus, cx);
+                                            view.editor
+                                                .update(cx, |editor, cx| editor.go_to(line, cx));
+                                        })),
+                                )
+                            })
+                            .collect()
+                    }),
+                )
+                .flex_1()
+                .min_h_0(),
+            )
+    }
+
+    fn code_header(&self, id: TabId, tab: &Tab, view: &CodeView, cx: &mut Context<Self>) -> Div {
+        let theme = &self.theme;
+        let editor = view.editor.read(cx);
+        let path = tab
+            .location
+            .as_ref()
+            .map(crate::browser::Location::display)
+            .unwrap_or_default();
+        let status = if editor.is_saving() {
+            Some((crate::i18n::tr("Saving\u{2026}").to_owned(), theme.muted))
+        } else if let Some(error) = &editor.save_error {
+            Some((
+                crate::i18n::trf("Not saved: {}", &[error]),
+                theme.palette[1],
+            ))
+        } else if editor.conflict {
+            Some((
+                crate::i18n::tr("Changed on disk").to_owned(),
+                theme.palette[3],
+            ))
+        } else {
+            editor
+                .is_dirty()
+                .then(|| (crate::i18n::tr("Unsaved").to_owned(), theme.palette[3]))
+        };
+        let ready = editor.state == State::Ready;
+        let dirty = editor.is_dirty();
+        let conflict = editor.conflict;
+        let button = |label: &'static str, selector: &'static str| {
+            div()
+                .id(selector)
+                .debug_selector(move || selector.into())
+                .flex_none()
+                .px_2()
+                .py_1()
+                .rounded(px(crate::config::corners::CONTROL))
+                .cursor_pointer()
+                .hover(|button| button.bg(rgb(theme.active)))
+                .child(label)
+        };
+        div()
+            .flex_none()
+            .px(px(10.))
+            .py(px(6.))
+            .flex()
+            .items_center()
+            .gap(px(8.))
+            .border_b_1()
+            .border_color(rgb(theme.active))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .text_color(rgb(theme.muted))
+                    .child(path),
+            )
+            .children(status.map(|(text, color)| {
+                div()
+                    .debug_selector(|| "code-status".into())
+                    .flex_none()
+                    .text_color(rgb(theme.ink(color)))
+                    .child(text)
+            }))
+            .when(ready && conflict, |header| {
+                header.child(button(crate::i18n::tr("Reload"), "code-reload").on_click(
+                    cx.listener(move |this, _, _, cx| {
+                        if let Some(view) = this.code_views.get(&id) {
+                            view.editor.update(cx, |editor, cx| editor.reload(cx));
+                        }
+                    }),
+                ))
+            })
+            .when(ready && (dirty || conflict), |header| {
+                header.child(
+                    button(crate::i18n::tr("Save"), "code-save").on_click(cx.listener(
+                        move |this, _, _, cx| {
+                            if let Some(view) = this.code_views.get(&id) {
+                                view.editor.update(cx, |editor, cx| editor.save(cx));
+                            }
+                        },
+                    )),
+                )
+            })
+            .child(
+                button(
+                    if view.outline {
+                        crate::i18n::tr("Hide Outline")
+                    } else {
+                        crate::i18n::tr("Outline")
+                    },
+                    "code-outline-toggle",
+                )
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    if let Some(view) = this.code_views.get_mut(&id) {
+                        view.outline = !view.outline;
+                        cx.notify();
+                    }
+                })),
+            )
+            .child(
+                button(crate::i18n::tr("Open in Editor"), "code-open-editor").on_click(
+                    cx.listener(move |this, _, _, cx| this.open_code_view_in_editor(id, cx)),
+                ),
+            )
+    }
+
+    fn render_code(&self, id: TabId, tab: &Tab, cx: &mut Context<Self>) -> AnyElement {
+        let Some(view) = self.code_views.get(&id) else {
+            return div().into_any_element();
+        };
+        view.editor.update(cx, |editor, cx| {
+            editor.set_appearance(&self.config.terminal, &self.theme, cx);
+        });
+        let outline =
+            view.outline && !view.entries.is_empty() && view.width.get() >= OUTLINE_MIN_TAB_WIDTH;
+        div()
+            .debug_selector(|| "code-view".into())
+            .relative()
+            .size_full()
+            .flex()
+            .flex_col()
+            .child(measure(view.width.clone()))
+            .child(self.code_header(id, tab, view, cx))
+            .child(
+                div()
+                    .flex_1()
+                    .min_h_0()
+                    .flex()
+                    .child(div().flex_1().min_w_0().child(view.editor.clone()))
+                    .when(outline, |row| row.child(self.code_outline(id, view, cx))),
+            )
+            .into_any_element()
+    }
+
+    /// A code tab, drawn in `slot` where a page would be.
+    pub(crate) fn render_code_tab(
+        &self,
+        slot: Slot,
+        tab: &Tab,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let id = tab.id;
+        if !self.code_views.contains_key(&id) {
+            return div()
+                .id(SharedString::from(slot.selector("code-loading")))
+                .size_full()
+                .into_any_element();
+        }
+        div()
+            .id(SharedString::from(slot.selector("code-tab")))
+            .size_full()
+            .min_w_0()
+            .bg(rgb(self.theme.background))
+            .child(self.render_code(id, tab, cx))
+            .into_any_element()
+    }
+}

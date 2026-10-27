@@ -38,22 +38,7 @@ The page added a result; send it to the agent	Trang đã thêm một kết quả
 Write what should change first	Hãy viết điều cần thay đổi trước
 Too many browser tabs are open	Đang mở quá nhiều tab trình duyệt
 Open a workspace first	Hãy mở một không gian trước
-This build cannot show pages	Bản build này không hiển thị được trang
-Still looking for VS Code	Vẫn đang tìm VS Code
-Set the VS Code server in Settings	Đặt máy chủ VS Code trong Cài đặt
-Accept and start	Chấp nhận và khởi động
-Start VS Code	Khởi động VS Code
-License Terms	Điều khoản giấy phép
-Privacy Statement	Tuyên bố quyền riêng tư
-This build cannot show pages in the window.	Bản build này không hiển thị được trang trong cửa sổ.
 Could not show this page: {}	Không hiển thị được trang này: {}
-Set the VS Code server in Settings to show VS Code here.	Đặt máy chủ VS Code trong Cài đặt để hiển thị VS Code tại đây.
-Looking for VS Code…	Đang tìm VS Code…
-VS Code is not installed. Install it, or set the address of a server you run in Settings.	VS Code chưa được cài. Hãy cài nó, hoặc đặt địa chỉ máy chủ bạn tự chạy trong Cài đặt.
-Starting VS Code… (the first run downloads it)	Đang khởi động VS Code… (lần đầu sẽ tải về)
-Loading VS Code {}…	Đang tải VS Code {}…
-Connecting to VS Code…	Đang kết nối tới VS Code…
-Cannot reach the VS Code server	Không kết nối được máy chủ VS Code
 Retrying…	Đang thử lại…
 Enter an address	Nhập một địa chỉ
 Annotate	Ghi chú

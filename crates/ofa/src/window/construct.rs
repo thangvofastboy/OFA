@@ -182,8 +182,11 @@ impl HerdrWindow {
             browser,
             catalog,
             cell_width: 9.,
+            chats: Default::default(),
             checkpoints: Default::default(),
             claude: Default::default(),
+            code_indexes: Default::default(),
+            code_views: Default::default(),
             collapsed_repos: Default::default(),
             config,
             config_load: None,
@@ -202,6 +205,8 @@ impl HerdrWindow {
             devices_overview: Default::default(),
             dispatch_job: None,
             dispatch_setups: Default::default(),
+            editor_open: None,
+            editor_panes: Vec::new(),
             endpoints: vec![endpoint::Endpoint::new(
                 endpoint::LOCAL.into(),
                 "Local".into(),
@@ -222,6 +227,7 @@ impl HerdrWindow {
             hover_menu: None,
             hovered_terminal_link: false,
             icon_font_notice: Default::default(),
+            ide: Default::default(),
             #[cfg(feature = "integration-test")]
             input_probe: smoke::InputProbe::default(),
             install_warning_shown: false,

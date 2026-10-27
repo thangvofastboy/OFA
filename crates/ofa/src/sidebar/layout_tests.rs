@@ -469,6 +469,8 @@ pub(crate) fn fixture_window(window: &mut Window, cx: &mut Context<HerdrWindow>)
         removal: None,
         merged_cleanup: Default::default(),
         worktree_script: None,
+        editor_open: None,
+        editor_panes: Vec::new(),
         teleport: None,
         teleport_marks: crate::teleport::Marks::detached(),
         teleport_follow: None,
@@ -486,6 +488,7 @@ pub(crate) fn fixture_window(window: &mut Window, cx: &mut Context<HerdrWindow>)
         configured_terminal_size: crate::config::Config::default().terminal.size,
         gui_config_diagnostic: Default::default(),
         icon_font_notice: Default::default(),
+        ide: Default::default(),
         // Keep the original geometry fixture explicit; density-switching tests
         // above exercise all three modes independently of the default.
         config: crate::config::Config {
@@ -506,6 +509,8 @@ pub(crate) fn fixture_window(window: &mut Window, cx: &mut Context<HerdrWindow>)
         notes_width: crate::panel_resize::NOTES,
         review_files_width: crate::panel_resize::REVIEW_FILES,
         reviews: Default::default(),
+        code_views: Default::default(),
+        code_indexes: Default::default(),
         orchestrator_popup: None,
         orchestrators: Default::default(),
         orchestrator_live: Default::default(),
@@ -517,6 +522,7 @@ pub(crate) fn fixture_window(window: &mut Window, cx: &mut Context<HerdrWindow>)
         usage: Default::default(),
         system_load: Default::default(),
         devices_overview: Default::default(),
+        chats: Default::default(),
         checkpoints: Default::default(),
         port_forwards: Default::default(),
         remote_browser: Vec::new(),

@@ -365,6 +365,8 @@ impl HerdrWindow {
                 | Command::PreviousPane
                 | Command::TabNumber(_)
                 | Command::WorkspacePicker
+                | Command::GoToSymbol
+                | Command::GoToFile
                 | Command::WorktreeNotes
                 | Command::LastPane
                 | Command::Back
@@ -377,9 +379,9 @@ impl HerdrWindow {
                 | Command::AgentNumber(_) => 1,
                 Command::NewWindow
                 | Command::ToggleSidebar
-                | Command::OpenCode
                 | Command::ToggleStatusBar
                 | Command::ToggleZenMode
+                | Command::ToggleIdeMode
                 | Command::DevicesOverview
                 | Command::IncreaseFontSize
                 | Command::DecreaseFontSize

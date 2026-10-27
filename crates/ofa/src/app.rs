@@ -395,8 +395,6 @@ pub(crate) fn run() -> std::process::ExitCode {
                 crate::discord::install(cx);
                 crate::company::Spend::install(cx);
                 crate::window::system_notifications::install(cx);
-                // Nor do they start VS Code.
-                crate::code_server::Launcher::install(cx);
             }
             cx.set_global(appearance.select(light_appearance(cx)));
             app_icon::install();

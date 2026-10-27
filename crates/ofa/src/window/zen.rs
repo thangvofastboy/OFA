@@ -209,7 +209,7 @@ impl HerdrWindow {
     /// status bar and then the sidebar slide out of their room, and only
     /// then takes zen mode's. Leaving takes the full layout at once and
     /// slides both back into the room it makes for them.
-    pub(super) fn toggle_zen(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn toggle_zen(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let animate = self.zen.animate;
         match self.zen.mode {
             Zen::Off => {
@@ -264,9 +264,10 @@ impl HerdrWindow {
                 _ => None,
             })
             .and_then(|id| {
-                let review = self.reviews.get(&id).map(|review| review.focus());
+                let code = self.code_views.get(&id).map(|view| &view.focus);
+                let review = || self.reviews.get(&id).map(|review| review.focus());
                 let devices = || self.devices_overview.pages.get(&id).map(|page| &page.focus);
-                review.or_else(devices)
+                code.or_else(review).or_else(devices)
             });
         match own {
             Some(focus) if focus.contains_focused(window, cx) => {}

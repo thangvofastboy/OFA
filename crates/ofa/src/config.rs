@@ -108,7 +108,6 @@ pub struct Config {
     /// override from the Herdr value it shadows.
     pub(crate) clipboard_overrides: ClipboardToastSettings,
     pub clipboard_toast: ClipboardToast,
-    pub code: CodeConfig,
     /// Accent colors on the chrome's icons; off draws them in the text colors.
     pub colorful_icons: bool,
     pub confirm_close_pane: bool,
@@ -120,6 +119,8 @@ pub struct Config {
     pub contrast: Contrast,
     /// Per saved device, by catalog profile ID.
     pub(crate) devices: BTreeMap<String, DeviceSettings>,
+    /// How the editor starts; the pane's `$VISUAL` or `$EDITOR` when unset.
+    pub(crate) editor_command: Option<crate::editor::EditorCommand>,
     pub features: Features,
     /// Focus the split terminal pane under the pointer without clicking.
     pub focus_follows_mouse: bool,
@@ -135,6 +136,8 @@ pub struct Config {
     pub ignored_tools: Vec<String>,
     /// The text cursor of OFA's own input fields.
     pub input: Input,
+    /// The window's look: a terminal multiplexer's, or an app's.
+    pub interface: Interface,
     /// Whether a terminal selection stays highlighted, and readable by
     /// selection tools, after it is copied.
     pub keep_selection_after_copy: bool,
@@ -155,6 +158,8 @@ pub struct Config {
     pub(crate) missing_weight: Option<font_weight::MissingWeight>,
     pub(crate) notification_overrides: NotificationSettings,
     pub notifications: NotificationConfig,
+    /// Where a link-modifier click on a printed file path opens it.
+    pub open_files_in: FileTarget,
     pub open_links_in: LinkTarget,
     pub option_as_alt: OptionAsAlt,
     /// The Orchestrator's text: its list, tabs and panels.
@@ -215,6 +220,26 @@ pub struct Config {
     // keep-sorted end
 }
 
+/// The window's look: as a terminal multiplexer, or as an app.
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+pub enum Interface {
+    /// Agents as their terminals, and the chrome in the terminal's style:
+    /// monospace labels and tabs as cells in a row.
+    #[default]
+    Terminal,
+    /// Claude Code agents as a conversation with a box to write in, and the
+    /// chrome as an app draws it: the interface font, and rounded tabs.
+    /// Agents the app cannot read show their terminal.
+    App,
+}
+
+impl Interface {
+    pub(crate) fn is_app(self) -> bool {
+        self == Self::App
+    }
+}
+
 /// Where a link-modifier click on a terminal's web link opens it. Holding
 /// Alt (Option on macOS) as well opens it in the other one.
 #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
@@ -226,45 +251,17 @@ pub enum LinkTarget {
     BrowserTab,
 }
 
-/// VS Code as a tab of a space's editor groups, served by
-/// `code serve-web`. Each space that shows it gets
-/// its own page, which starts at the server's address and then goes
-/// wherever it navigates.
-#[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
-#[serde(default, deny_unknown_fields)]
-pub struct CodeConfig {
-    /// Where the server comes from. Unset, it is `address` when `url` is
-    /// set, as before there was a choice, else `start` once VS Code is found.
-    pub(crate) mode: Option<CodeMode>,
-    /// The server to use in `address` mode. `None` leaves the panel empty,
-    /// with a hint to set it.
-    pub(crate) url: Option<crate::browser::WebUrl>,
-    /// The port of the server the app starts, picked once and kept: VS Code
-    /// keeps its settings in the storage of the page's origin.
-    pub(crate) port: Option<std::num::NonZeroU16>,
-    /// The user accepted VS Code's server license in the app. Until then
-    /// the app starts nothing, since it would accept it for them.
-    pub(crate) license_accepted: bool,
-}
-
-/// Where VS Code tabs' server comes from.
-#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+/// Where a clicked file path opens. Alt-click (Option on macOS) opens it in
+/// the other one.
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "kebab-case")]
-pub enum CodeMode {
-    /// The app starts `code serve-web` itself.
-    Start,
-    /// A server the user runs, at `url`.
-    Address,
-}
-
-/// One change to the `[code]` table.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) enum CodeEdit {
-    /// Sets the address, or removes it with `None`.
-    Url(Option<crate::browser::WebUrl>),
-    Mode(CodeMode),
-    Port(std::num::NonZeroU16),
-    AcceptLicense,
+pub enum FileTarget {
+    /// The terminal editor, in a pane beside the one that printed the path.
+    /// Folders, images, and PDFs still open in the system's application.
+    #[default]
+    Editor,
+    /// The system's default application.
+    System,
 }
 
 /// Whether macOS Option sends Alt shortcuts to a pane or types the character
@@ -388,13 +385,13 @@ impl Default for Config {
             bell: BellConfig::default(),
             clipboard_overrides: ClipboardToastSettings::default(),
             clipboard_toast: ClipboardToast::default(),
-            code: CodeConfig::default(),
             colorful_icons: true,
             confirm_close_pane: true,
             confirm_close_tab: true,
             confirm_close_workspace: true,
             contrast: Contrast::default(),
             devices: BTreeMap::new(),
+            editor_command: None,
             features: Features::default(),
             focus_follows_mouse: true,
             github: GitHubConfig::default(),
@@ -402,6 +399,7 @@ impl Default for Config {
             icon_font_missing: false,
             ignored_tools: Vec::new(),
             input: Input::default(),
+            interface: Interface::default(),
             keep_selection_after_copy: true,
             keybinding_overrides: BTreeMap::new(),
             keybindings: Keymap::default(),
@@ -412,6 +410,7 @@ impl Default for Config {
             missing_weight: None,
             notification_overrides: NotificationSettings::default(),
             notifications: NotificationConfig::default(),
+            open_files_in: FileTarget::default(),
             open_links_in: LinkTarget::default(),
             option_as_alt: OptionAsAlt::default(),
             // The Orchestrator reads in the interface face at a size its own setting
@@ -461,25 +460,27 @@ struct Settings {
     backdrop: Backdrop,
     bell: BellConfig,
     clipboard_toast: ClipboardToastSettings,
-    code: CodeConfig,
     colorful_icons: Option<bool>,
     confirm_close_pane: Option<bool>,
     confirm_close_tab: Option<bool>,
     confirm_close_workspace: Option<bool>,
     contrast: Contrast,
     devices: BTreeMap<String, DeviceSettings>,
+    editor_command: Option<crate::editor::EditorCommand>,
     features: Features,
     focus_follows_mouse: Option<bool>,
     github: GitHubConfig,
     hide_menu_bar: Option<bool>,
     ignored_tools: Option<Vec<String>>,
     input: Input,
+    interface: Interface,
     keep_selection_after_copy: Option<bool>,
     keybindings: BTreeMap<String, Binding>,
     language: crate::i18n::Language,
     layout: Layout,
     linear: Linear,
     notifications: NotificationSettings,
+    open_files_in: FileTarget,
     open_links_in: LinkTarget,
     option_as_alt: OptionAsAlt,
     orchestrator: FontSettings,
@@ -867,6 +868,7 @@ impl Config {
         config.confirm_close_workspace = settings.confirm_close_workspace.unwrap_or(true);
         config.focus_follows_mouse = settings.focus_follows_mouse.unwrap_or(true);
         config.ignored_tools = settings.ignored_tools.unwrap_or_default();
+        config.interface = settings.interface;
         config.language = settings.language;
         config.remove_merged_worktrees = settings.remove_merged_worktrees.unwrap_or(false);
         config.show_agents = settings.show_agents.unwrap_or(true);
@@ -901,7 +903,8 @@ impl Config {
         config.usage = settings.usage;
         config.option_as_alt = settings.option_as_alt;
         config.open_links_in = settings.open_links_in;
-        config.code = settings.code;
+        config.open_files_in = settings.open_files_in;
+        config.editor_command = settings.editor_command;
         config.keep_selection_after_copy = settings.keep_selection_after_copy.unwrap_or(true);
         config.hide_menu_bar = settings.hide_menu_bar.unwrap_or(false);
         fonts::apply_all(

@@ -59,7 +59,10 @@ fn family(name: &str) -> &'static str {
             "ofa ui sidebar [on|off|toggle]\nofa ui statusbar [on|off|toggle]\nofa ui font-size +|-|reset|POINTS\n    For this window and session; settings are changed with `config`."
         }
         "tab" => {
-            "ofa tab [list]\n    The app's own tabs: pages, reviews, the orchestrator, Devices.\n    Terminal tabs belong to Herdr: use `herdr tab`.\nofa tab focus|close ID\n    Show a tab, switching to its workspace, or close it."
+            "ofa tab [list]\n    The app's own tabs: pages, code, reviews, the orchestrator, Devices.\n    Terminal tabs belong to Herdr: use `herdr tab`.\nofa tab focus|close ID\n    Show a tab, switching to its workspace, or close it."
+        }
+        "code" => {
+            "ofa code open FILE[:LINE]\n    Open a local file in a code tab, at LINE, to read or edit.\nofa code edit FILE[:LINE]\n    Open it in your terminal editor ($VISUAL, $EDITOR) in a new pane."
         }
         "devices" => {
             "ofa devices [open]\n    Open the Devices overview tab in the caller's workspace."
@@ -151,7 +154,7 @@ fn family(name: &str) -> &'static str {
         "usage" => "ofa usage\n    AI plan usage on the window's selected host.",
         "system" => "ofa system\n    The window's selected host's load, when OFA samples it.",
         "search" => {
-            "ofa search symbol|file QUERY... [--limit N]\n    Go to Symbol or Go to File over the current directory's checkout,\n    printing paths relative to its root. Runs here; OFA need not run."
+            "ofa search symbol|file QUERY... [--limit N]\n    Find definitions or files in the current directory's checkout,\n    printing paths relative to its root. Runs here; OFA need not run."
         }
         "config" => {
             "ofa config [path]\n    The settings files.\nofa config get KEY\n    The setting's value, as TOML: your override, else the default.\nofa config set KEY VALUE\nofa config unset KEY\n    Change a setting in config-gpui.local.toml. VALUE is read as TOML\n    (14, true, [\"a\"], { show = true }), else as text. A value or key\n    OFA would not load is refused and the file left as it was.\n    A running OFA applies the change at once. KEY is dotted, such\n    as terminal.size. Unsetting a key that is not set exits 4.\nofa config check\n    Report settings that do not load and unknown keys, and, when OFA\n    runs, fonts that are not installed; exits 1 when there are any.\nofa config reload\n    Reread Herdr's config and this app's.\nOnly reload needs OFA running."

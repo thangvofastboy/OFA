@@ -1,0 +1,211 @@
+//! The IDE mode's file tree panel, drawn where the sidebar is.
+use super::{
+    Listing,
+    explorer::{Row, RowKind},
+};
+use crate::{HerdrWindow, controls::Command, fonts::StyledFont, project_files::Change};
+use gpui::{prelude::*, *};
+
+/// How far each level of the tree is indented.
+const INDENT: f32 = 12.;
+const ROW_HEIGHT: f32 = 22.;
+
+impl HerdrWindow {
+    /// The colour of a change's mark, as the review tints it.
+    fn change_colour(&self, change: Change) -> u32 {
+        let palette = |index: usize| self.theme.ink(self.theme.palette[index]);
+        match change {
+            Change::Modified => palette(3),
+            Change::Added => palette(2),
+            Change::Deleted | Change::Conflicted => palette(1),
+            Change::Renamed => palette(5),
+            Change::Untracked => palette(4),
+        }
+    }
+
+    fn tree_row(&self, row: &Row, cx: &mut Context<Self>) -> Stateful<Div> {
+        let theme = &self.theme;
+        let path = row.path.clone();
+        let selected = self.ide.selected.as_deref() == Some(row.path.as_str());
+        let (icon, mark, changed) = match row.kind {
+            RowKind::Folder { open, changed } => (
+                if open {
+                    "icons/chevron-down.svg"
+                } else {
+                    "icons/chevron-right.svg"
+                },
+                None,
+                changed,
+            ),
+            RowKind::File(change) => ("icons/file.svg", change, change.is_some()),
+        };
+        let text = if changed {
+            mark.map_or(theme.foreground, |change| self.change_colour(change))
+        } else {
+            theme.foreground
+        };
+        let folder = matches!(row.kind, RowKind::Folder { .. });
+        let selector = format!("ide-tree-{}", row.path);
+        div()
+            .id(SharedString::from(selector.clone()))
+            .debug_selector(move || selector.clone())
+            .h(px(ROW_HEIGHT))
+            .pl(px(8. + INDENT * row.depth as f32))
+            .pr(px(8.))
+            .flex()
+            .items_center()
+            .gap(px(6.))
+            .cursor_pointer()
+            .when(selected, |row| row.bg(rgb(theme.active)))
+            .hover(|row| row.bg(rgb(theme.active)))
+            .child(
+                svg()
+                    .path(icon)
+                    .size(px(12.))
+                    .flex_none()
+                    .text_color(rgb(theme.muted)),
+            )
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .text_color(rgb(text))
+                    .child(row.name.clone()),
+            )
+            .children(mark.map(|change| {
+                div()
+                    .flex_none()
+                    .text_color(rgb(self.change_colour(change)))
+                    .child(change.mark())
+            }))
+            .on_click(cx.listener(move |this, _, window, cx| {
+                if folder {
+                    this.toggle_tree_folder(&path, cx);
+                } else {
+                    this.open_from_tree(&path, window, cx);
+                }
+            }))
+    }
+
+    fn tree_header(&self, cx: &mut Context<Self>) -> Div {
+        let theme = &self.theme;
+        let name = self
+            .ide
+            .root
+            .as_deref()
+            .and_then(|root| root.file_name())
+            .map(|name| name.to_string_lossy().into_owned())
+            .unwrap_or_else(|| crate::i18n::tr("Explorer").to_owned());
+        let button = |icon: &'static str, selector: &'static str| {
+            div()
+                .id(selector)
+                .debug_selector(move || selector.into())
+                .flex_none()
+                .size(px(22.))
+                .flex()
+                .items_center()
+                .justify_center()
+                .rounded(px(crate::config::corners::CONTROL))
+                .cursor_pointer()
+                .hover(|button| button.bg(rgb(theme.active)))
+                .child(svg().path(icon).size(px(12.)).text_color(rgb(theme.muted)))
+        };
+        div()
+            .flex_none()
+            .h(px(32.))
+            .px(px(10.))
+            .flex()
+            .items_center()
+            .gap(px(4.))
+            .border_b_1()
+            .border_color(rgb(theme.active))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .text_color(rgb(theme.muted))
+                    .child(name.to_uppercase()),
+            )
+            .child(
+                button("icons/refresh.svg", "ide-tree-refresh")
+                    .tooltip(self.hint(crate::i18n::tr("Refresh")))
+                    .on_click(cx.listener(|this, _, _, cx| this.locate_ide_checkout(cx))),
+            )
+            .child(
+                button("icons/close.svg", "ide-leave")
+                    .tooltip(self.hint(crate::i18n::tr("Leave IDE Mode")))
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.command(Command::ToggleIdeMode, window, cx);
+                    })),
+            )
+    }
+
+    /// The panel standing in the sidebar's place while the mode is on.
+    pub(crate) fn render_ide_tree(&self, width: f32, cx: &mut Context<Self>) -> AnyElement {
+        let theme = &self.theme;
+        let body = match &self.ide.listing {
+            Listing::Locating => div()
+                .p_3()
+                .text_color(rgb(theme.muted))
+                .child(crate::i18n::tr("Reading the checkout\u{2026}"))
+                .into_any_element(),
+            Listing::Failed(error) => div()
+                .debug_selector(|| "ide-tree-error".into())
+                .p_3()
+                .text_color(rgb(theme.muted))
+                .child(error.clone())
+                .into_any_element(),
+            Listing::Ready(tree) => {
+                let count = tree.rows().len();
+                div()
+                    .flex_1()
+                    .min_h_0()
+                    .flex()
+                    .flex_col()
+                    .child(
+                        uniform_list(
+                            "ide-tree",
+                            count,
+                            cx.processor(|this, range: std::ops::Range<usize>, _, cx| {
+                                let Listing::Ready(tree) = &this.ide.listing else {
+                                    return Vec::new();
+                                };
+                                tree.rows()
+                                    .get(range)
+                                    .unwrap_or_default()
+                                    .iter()
+                                    .map(|row| this.tree_row(row, cx))
+                                    .collect()
+                            }),
+                        )
+                        .track_scroll(&self.ide.scroll)
+                        .flex_1()
+                        .min_h_0(),
+                    )
+                    .when(tree.truncated, |panel| {
+                        panel.child(div().flex_none().p_2().text_color(rgb(theme.muted)).child(
+                            crate::i18n::trf("Showing the first {} files", &[&tree.count]),
+                        ))
+                    })
+                    .into_any_element()
+            }
+        };
+        div()
+            .debug_selector(|| "ide-tree".into())
+            .flex_none()
+            .w(px(width))
+            .h_full()
+            .flex()
+            .flex_col()
+            .border_r_1()
+            .border_color(rgb(theme.active))
+            .bg(self.fill().ground())
+            .text_font(&self.config.ui)
+            .text_size(px(self.config.ui.size))
+            .child(self.tree_header(cx))
+            .child(body)
+            .into_any_element()
+    }
+}

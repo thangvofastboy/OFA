@@ -535,6 +535,11 @@ pub(super) fn apply_all(
     terminal: FontSettings,
     ui: FontSettings,
 ) -> Result<()> {
+    // The app interface draws the sidebar and tabs in the interface face,
+    // unless their own table names a family.
+    let follow_ui = config.interface.is_app();
+    let sidebar_follows = follow_ui && sidebar.family.is_none();
+    let tabs_follow = follow_ui && tabs.family.is_none();
     for (name, font, settings) in [
         ("sidebar", &mut config.sidebar, sidebar),
         ("orchestrator", &mut config.orchestrator, orchestrator),
@@ -543,6 +548,13 @@ pub(super) fn apply_all(
         ("ui", &mut config.ui, ui),
     ] {
         settings.apply(name, font)?;
+    }
+    let ui_family = config.ui.family.clone();
+    if sidebar_follows {
+        config.sidebar.family.clone_from(&ui_family);
+    }
+    if tabs_follow {
+        config.tabs.family = ui_family;
     }
     Ok(())
 }

@@ -50,6 +50,8 @@ pub enum Command {
     ToggleStatusBar,
     /// Hides the window's chrome and every group but the one in use.
     ToggleZenMode,
+    /// The window's IDE layout: a file tree, code tabs above, terminal below.
+    ToggleIdeMode,
     DevicesOverview,
     IncreaseFontSize,
     DecreaseFontSize,
@@ -62,6 +64,10 @@ pub enum Command {
     Palette,
     /// Reopen the palette as it was last left: query, filters, and selection.
     ResumePalette,
+    /// Go to a definition in the focused pane's checkout.
+    GoToSymbol,
+    /// Go to a file in the focused pane's checkout.
+    GoToFile,
     Detach,
     Reconnect,
     Quit,
@@ -73,7 +79,6 @@ pub enum Command {
     OpenOrchestrator,
     InstallBrowserSkill,
     SplitEditor,
-    OpenCode,
     ToggleFullScreen,
     CycleWindows,
     /// Closes the window it runs in, leaving the daemon and its terminals.
@@ -541,6 +546,11 @@ pub const COMMANDS: &[CommandInfo] = &[
         label: trk("Toggle Zen Mode"),
     },
     CommandInfo {
+        command: Command::ToggleIdeMode,
+        name: "toggle_ide_mode",
+        label: trk("Toggle IDE Mode"),
+    },
+    CommandInfo {
         command: Command::DevicesOverview,
         name: "devices_overview",
         label: trk("Devices Overview"),
@@ -601,6 +611,16 @@ pub const COMMANDS: &[CommandInfo] = &[
         label: trk("Resume Palette"),
     },
     CommandInfo {
+        command: Command::GoToSymbol,
+        name: "go_to_symbol",
+        label: trk("Go to Symbol"),
+    },
+    CommandInfo {
+        command: Command::GoToFile,
+        name: "go_to_file",
+        label: trk("Go to File"),
+    },
+    CommandInfo {
         command: Command::Detach,
         name: "detach",
         label: trk("Detach"),
@@ -639,11 +659,6 @@ pub const COMMANDS: &[CommandInfo] = &[
         command: Command::SplitEditor,
         name: "split_editor",
         label: trk("Split Editor"),
-    },
-    CommandInfo {
-        command: Command::OpenCode,
-        name: "open_code",
-        label: trk("Open VS Code"),
     },
     CommandInfo {
         command: Command::ToggleFullScreen,
@@ -811,6 +826,7 @@ pub fn request(command: Command, snapshot: &ClientShellSnapshot) -> Option<(Meth
         | Command::ToggleSidebar
         | Command::ToggleStatusBar
         | Command::ToggleZenMode
+        | Command::ToggleIdeMode
         | Command::DevicesOverview
         | Command::IncreaseFontSize
         | Command::DecreaseFontSize
@@ -822,6 +838,8 @@ pub fn request(command: Command, snapshot: &ClientShellSnapshot) -> Option<(Meth
         | Command::WorkspacePicker
         | Command::Palette
         | Command::ResumePalette
+        | Command::GoToSymbol
+        | Command::GoToFile
         | Command::Detach
         | Command::Reconnect
         | Command::Quit
@@ -832,7 +850,6 @@ pub fn request(command: Command, snapshot: &ClientShellSnapshot) -> Option<(Meth
         | Command::OpenOrchestrator
         | Command::InstallBrowserSkill
         | Command::SplitEditor
-        | Command::OpenCode
         | Command::ToggleFullScreen
         | Command::CycleWindows
         | Command::CloseWindow

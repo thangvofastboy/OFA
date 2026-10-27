@@ -113,8 +113,11 @@ impl HerdrWindow {
             .enumerate()
             .map(|(index, group)| (Some(index), group))
             .collect();
-        // Zen mode draws no group beside the one in use, folding or not.
-        let mut folding = if self.zen_layout() {
+        // IDE mode stacks the groups: code tabs above, the terminal below.
+        let stacked = self.ide_on();
+        // Zen mode draws no group beside the one in use, folding or not, and
+        // stacked groups do not fold sideways.
+        let mut folding = if self.zen_layout() || stacked {
             Vec::new()
         } else {
             self.folding_groups()
@@ -127,14 +130,25 @@ impl HerdrWindow {
         let mut row = div()
             .id("groups")
             .flex()
+            .when(stacked, |row| row.flex_col())
             .flex_1()
             .min_h_0()
             .min_w_0()
             .on_drag_move(
-                cx.listener(|this, event: &DragMoveEvent<DividerDrag>, _, cx| {
+                cx.listener(move |this, event: &DragMoveEvent<DividerDrag>, _, cx| {
                     let DividerDrag(divider) = *event.drag(cx);
-                    let offset = f32::from(event.event.position.x - event.bounds.left());
-                    if this.drag_divider(divider, offset, f32::from(event.bounds.size.width)) {
+                    let (offset, length) = if stacked {
+                        (
+                            event.event.position.y - event.bounds.top(),
+                            event.bounds.size.height,
+                        )
+                    } else {
+                        (
+                            event.event.position.x - event.bounds.left(),
+                            event.bounds.size.width,
+                        )
+                    };
+                    if this.drag_divider(divider, f32::from(offset), f32::from(length)) {
                         cx.notify();
                     }
                 }),
@@ -150,9 +164,14 @@ impl HerdrWindow {
                         .id(("group-divider", index))
                         .debug_selector(move || format!("group-divider-{index}"))
                         .flex_none()
-                        .w(px(LINE))
+                        .map(|divider| match stacked {
+                            true => divider
+                                .h(px(LINE))
+                                .w_full()
+                                .cursor(CursorStyle::ResizeUpDown),
+                            false => divider.w(px(LINE)).cursor(CursorStyle::ResizeLeftRight),
+                        })
                         .bg(rgb(self.theme.active))
-                        .cursor(CursorStyle::ResizeLeftRight)
                         .on_drag(DividerDrag(index), |_, _, _, cx| cx.new(|_| EmptyView)),
                 );
             }

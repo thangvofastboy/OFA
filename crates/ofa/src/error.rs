@@ -78,12 +78,12 @@ pub enum Error {
     ClipboardTimeout,
     #[error("Remote clipboard acquisition is not supported on this platform.")]
     ClipboardUnsupported,
-    #[error(transparent)]
-    Code(#[from] crate::code_server::Error),
     #[error("Reading the checkout was cancelled")]
     CodeIndexCancelled,
     #[error("Only a local Git checkout can be searched for files and symbols")]
     CodeIndexRoot,
+    #[error(transparent)]
+    CodeView(#[from] crate::code_view::Error),
     #[error(transparent)]
     Company(#[from] crate::company::Error),
     #[error("{0}")]
@@ -214,6 +214,8 @@ pub enum Error {
     },
     #[error("pane_keys: {0:?} is listed twice")]
     DuplicatePaneKey(String),
+    #[error(transparent)]
+    Editor(#[from] crate::editor::Error),
     #[error("{0}.fallback families must not be empty")]
     EmptyFontFallback(&'static str),
     #[error("{0}.family must not be empty")]
@@ -380,8 +382,6 @@ pub enum Error {
         "{0} must be 1..256 ASCII letters, digits, '.', '_' or '-' (public client ID, not a secret)"
     )]
     InvalidClientId(&'static str),
-    #[error("code must be a TOML table")]
-    InvalidCodeTable,
     #[error("devices.{0:?} is not a saved device ID")]
     InvalidDeviceId(String),
     #[error("devices and each devices.<id> must be tables")]
