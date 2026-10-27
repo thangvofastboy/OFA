@@ -6,7 +6,7 @@ use crate::settings_window::inputs::DropdownField;
 use crate::{
     agent_skill::{AgentSkill, Choice},
     config::{
-        AgentView, ClipboardToast, Feature, FileTarget, LinkTarget, OptionAsAlt, RightBarItem,
+        ClipboardToast, Feature, FileTarget, Interface, LinkTarget, OptionAsAlt, RightBarItem,
         UpdateChannel, preferences::Preference,
     },
     herdr_settings::Edit,
@@ -94,23 +94,23 @@ impl SettingsWindow {
                         }),
                     )),
             )
-            .child(ui::section(theme, trk("Agents"), None))
+            .child(ui::section(theme, trk("Look"), None))
             .child(
-                ui::row(theme, "general-agent-view", tr("Show agents as"))
+                ui::row(theme, "general-interface", tr("Interface"))
                     .description(tr(
-                        "Chat shows Claude Code, on this machine, as a conversation with a box to write in. Only Claude Code is supported for now; other agents keep their terminal.",
+                        "App shows Claude Code on this machine as a chat, and draws the sidebar and tabs in the interface font with rounded tabs. Only Claude Code shows as a chat for now; other agents keep their terminal.",
                     ))
                     .control(ui::segmented(
                         theme,
-                        "general-agent-view-control",
+                        "general-interface-control",
                         &[
-                            (AgentView::Terminal, tr("Terminal")),
-                            (AgentView::Chat, tr("Chat (Claude Code)")),
+                            (Interface::Terminal, tr("Terminal")),
+                            (Interface::App, tr("App")),
                         ],
-                        Some(self.config.agent_view),
+                        Some(self.config.interface),
                         true,
                         on_value(cx, |this, view, _, cx| {
-                            this.save_preference(Preference::AgentView(view), cx)
+                            this.save_preference(Preference::Interface(view), cx)
                         }),
                     )),
             )

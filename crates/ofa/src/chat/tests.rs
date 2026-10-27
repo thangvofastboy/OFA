@@ -2,7 +2,7 @@
 // Not a glob: the parent's `gpui::*` would shadow the `#[test]` that
 // `gpui::test` expands to.
 use super::{Row, transcript};
-use crate::{HerdrWindow, config::AgentView, state::ConnectionStatus};
+use crate::{HerdrWindow, config::Interface, state::ConnectionStatus};
 use gpui::{Entity, TestAppContext, VisualTestContext};
 use serde_json::json;
 use std::{path::Path, sync::Arc, time::Duration};
@@ -14,7 +14,7 @@ const CWD: &str = "/work/app";
 fn window<'a>(
     cx: &'a mut TestAppContext,
     home: &Path,
-    view: AgentView,
+    view: Interface,
     status: &str,
 ) -> (Entity<HerdrWindow>, &'a mut VisualTestContext) {
     let home = home.to_owned();
@@ -38,7 +38,7 @@ fn window<'a>(
         }]);
         view_state.live.snapshot = Some(Arc::new(serde_json::from_value(shown).unwrap()));
         view_state.live.status = ConnectionStatus::Connected;
-        view_state.config.agent_view = view;
+        view_state.config.interface = view;
         view_state.chats.home = Some(home);
         view_state
     })
@@ -101,7 +101,7 @@ fn chat_view_shows_the_agents_session_in_place_of_its_terminal(cx: &mut TestAppC
                 {"type": "tool_use", "id": "t", "name": "Bash", "input": {"command": "cargo test"}}]}}),
         ],
     );
-    let (view, cx) = window(cx, home.path(), AgentView::Chat, "idle");
+    let (view, cx) = window(cx, home.path(), Interface::App, "idle");
     tick(&view, cx);
     assert!(cx.debug_bounds("chat").is_some());
     assert_eq!(rows(&view, cx), ["user: fix it", "agent: 1", "tool: Bash"]);
@@ -123,7 +123,7 @@ fn leaving_the_chat_view_gives_the_keyboard_back_to_the_terminal(cx: &mut TestAp
         home.path(),
         &[json!({"type": "user", "message": {"content": "x"}})],
     );
-    let (view, cx) = window(cx, home.path(), AgentView::Chat, "idle");
+    let (view, cx) = window(cx, home.path(), Interface::App, "idle");
     tick(&view, cx);
     let focused = |view: &Entity<HerdrWindow>, cx: &mut VisualTestContext| {
         cx.update(|window, cx| {
@@ -137,7 +137,7 @@ fn leaving_the_chat_view_gives_the_keyboard_back_to_the_terminal(cx: &mut TestAp
         (true, false),
         "the composer takes the keyboard"
     );
-    cx.update(|_, cx| view.update(cx, |view, _| view.config.agent_view = AgentView::Terminal));
+    cx.update(|_, cx| view.update(cx, |view, _| view.config.interface = Interface::Terminal));
     tick(&view, cx);
     assert_eq!(focused(&view, cx), (false, true));
 }
@@ -149,7 +149,7 @@ fn the_terminal_view_draws_no_chat(cx: &mut TestAppContext) {
         home.path(),
         &[json!({"type": "user", "message": {"content": "x"}})],
     );
-    let (view, cx) = window(cx, home.path(), AgentView::Terminal, "idle");
+    let (view, cx) = window(cx, home.path(), Interface::Terminal, "idle");
     tick(&view, cx);
     assert!(cx.debug_bounds("chat").is_none());
     view.read_with(cx, |view, _| assert!(view.chats.shown.is_none()));
@@ -158,7 +158,7 @@ fn the_terminal_view_draws_no_chat(cx: &mut TestAppContext) {
 #[gpui::test]
 fn an_agent_with_no_session_keeps_its_terminal(cx: &mut TestAppContext) {
     let home = tempfile::tempdir().unwrap();
-    let (view, cx) = window(cx, home.path(), AgentView::Chat, "idle");
+    let (view, cx) = window(cx, home.path(), Interface::App, "idle");
     tick(&view, cx);
     assert!(cx.debug_bounds("chat").is_none());
     view.read_with(cx, |view, _| assert!(view.shown_chat().is_none()));
@@ -171,7 +171,7 @@ fn the_terminal_button_switches_back_and_the_chat_button_returns(cx: &mut TestAp
         home.path(),
         &[json!({"type": "user", "message": {"content": "x"}})],
     );
-    let (view, cx) = window(cx, home.path(), AgentView::Chat, "idle");
+    let (view, cx) = window(cx, home.path(), Interface::App, "idle");
     tick(&view, cx);
     cx.update(|window, cx| view.update(cx, |view, cx| view.show_chat_terminal(window, cx)));
     tick(&view, cx);
@@ -191,7 +191,7 @@ fn a_waiting_agent_is_answered_in_its_terminal(cx: &mut TestAppContext) {
         home.path(),
         &[json!({"type": "user", "message": {"content": "x"}})],
     );
-    let (view, cx) = window(cx, home.path(), AgentView::Chat, "blocked");
+    let (view, cx) = window(cx, home.path(), Interface::App, "blocked");
     tick(&view, cx);
     assert!(cx.debug_bounds("chat-blocked").is_some());
     assert!(
@@ -220,7 +220,7 @@ fn sending_needs_a_connection_and_keeps_the_text_otherwise(cx: &mut TestAppConte
         home.path(),
         &[json!({"type": "user", "message": {"content": "x"}})],
     );
-    let (view, cx) = window(cx, home.path(), AgentView::Chat, "idle");
+    let (view, cx) = window(cx, home.path(), Interface::App, "idle");
     tick(&view, cx);
     cx.simulate_input("run the tests");
     cx.simulate_keystrokes("enter");

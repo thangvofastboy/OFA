@@ -101,8 +101,6 @@ pub struct Config {
     /// Snapshot a checkout's files each time one of its agents starts or
     /// finishes a turn, so they can be rolled back.
     pub agent_checkpoints: bool,
-    /// How a pane running an agent shows: its terminal, or a chat.
-    pub agent_view: AgentView,
     /// What shows behind the main window's terminals and chrome.
     pub backdrop: Backdrop,
     pub bell: BellConfig,
@@ -138,6 +136,8 @@ pub struct Config {
     pub ignored_tools: Vec<String>,
     /// The text cursor of OFA's own input fields.
     pub input: Input,
+    /// The window's look: a terminal multiplexer's, or an app's.
+    pub interface: Interface,
     /// Whether a terminal selection stays highlighted, and readable by
     /// selection tools, after it is copied.
     pub keep_selection_after_copy: bool,
@@ -220,16 +220,24 @@ pub struct Config {
     // keep-sorted end
 }
 
-/// How a pane running an agent is shown.
+/// The window's look: as a terminal multiplexer, or as an app.
 #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "kebab-case")]
-pub enum AgentView {
-    /// The agent's terminal, as Herdr draws it.
+pub enum Interface {
+    /// Agents as their terminals, and the chrome in the terminal's style:
+    /// monospace labels and tabs as cells in a row.
     #[default]
     Terminal,
-    /// A conversation read from the agent's session, with a box to write
-    /// in. Agents the app cannot read show their terminal.
-    Chat,
+    /// Claude Code agents as a conversation with a box to write in, and the
+    /// chrome as an app draws it: the interface font, and rounded tabs.
+    /// Agents the app cannot read show their terminal.
+    App,
+}
+
+impl Interface {
+    pub(crate) fn is_app(self) -> bool {
+        self == Self::App
+    }
 }
 
 /// Where a link-modifier click on a terminal's web link opens it. Holding
@@ -373,7 +381,6 @@ impl Default for Config {
         Self {
             // keep-sorted start
             agent_checkpoints: true,
-            agent_view: AgentView::default(),
             backdrop: Backdrop::default(),
             bell: BellConfig::default(),
             clipboard_overrides: ClipboardToastSettings::default(),
@@ -392,6 +399,7 @@ impl Default for Config {
             icon_font_missing: false,
             ignored_tools: Vec::new(),
             input: Input::default(),
+            interface: Interface::default(),
             keep_selection_after_copy: true,
             keybinding_overrides: BTreeMap::new(),
             keybindings: Keymap::default(),
@@ -449,7 +457,6 @@ impl Default for Config {
 struct Settings {
     // keep-sorted start
     agent_checkpoints: Option<bool>,
-    agent_view: AgentView,
     backdrop: Backdrop,
     bell: BellConfig,
     clipboard_toast: ClipboardToastSettings,
@@ -466,6 +473,7 @@ struct Settings {
     hide_menu_bar: Option<bool>,
     ignored_tools: Option<Vec<String>>,
     input: Input,
+    interface: Interface,
     keep_selection_after_copy: Option<bool>,
     keybindings: BTreeMap<String, Binding>,
     language: crate::i18n::Language,
@@ -854,13 +862,13 @@ impl Config {
         }
         // keep-sorted start
         config.agent_checkpoints = settings.agent_checkpoints.unwrap_or(true);
-        config.agent_view = settings.agent_view;
         config.colorful_icons = settings.colorful_icons.unwrap_or(true);
         config.confirm_close_pane = settings.confirm_close_pane.unwrap_or(true);
         config.confirm_close_tab = settings.confirm_close_tab.unwrap_or(true);
         config.confirm_close_workspace = settings.confirm_close_workspace.unwrap_or(true);
         config.focus_follows_mouse = settings.focus_follows_mouse.unwrap_or(true);
         config.ignored_tools = settings.ignored_tools.unwrap_or_default();
+        config.interface = settings.interface;
         config.language = settings.language;
         config.remove_merged_worktrees = settings.remove_merged_worktrees.unwrap_or(false);
         config.show_agents = settings.show_agents.unwrap_or(true);

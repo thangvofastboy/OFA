@@ -1967,11 +1967,20 @@ it ends: the daemon and its other clients see nothing change. Running the
 command again, or the tree's close button, brings back the sidebar and the
 groups side by side, with every tab where it was.
 
-## Chat View
+## App Interface
 
-Settings > General > Show agents as, or top-level `agent_view = "chat"`,
-shows the focused tab's Claude Code agent as a conversation instead of its
-terminal; `"terminal"`, the default, keeps the terminal.
+Settings > General > Look > Interface, or top-level `interface = "app"`,
+draws the window as an app rather than a terminal multiplexer;
+`"terminal"`, the default, keeps the current look.
+
+- The focused tab's Claude Code agent shows as a chat in place of its
+  terminal, as described below. Only Claude Code is supported for now.
+- The sidebar and the tab strips use the `[ui]` face instead of the
+  monospace one, unless `[sidebar]` or `[tabs]` names a family of its own.
+- Tabs draw as rounded pills with room around them instead of cells divided
+  by rules. The `-rounded` sidebar layouts suit it best.
+
+### Chat
 
 - The conversation is read from the session Claude Code writes on this
   machine, `~/.claude/projects/<folder>/<session>.jsonl`, where `<folder>`

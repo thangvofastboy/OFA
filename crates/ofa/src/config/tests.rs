@@ -24,6 +24,7 @@ mod github_accounts;
 mod hide_menu_bar;
 mod icon_font;
 mod input_cursor;
+mod interface;
 mod keybindings;
 mod line_height;
 mod linear;

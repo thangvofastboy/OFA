@@ -35,6 +35,8 @@ const LIFT_GROW: f32 = 5.;
 /// How opaque the thumb draws over the strip's muted color, and while held.
 const THUMB_ALPHA: u32 = 0x80;
 const THUMB_HELD_ALPHA: u32 = 0xc0;
+/// How round a tab is in the app interface.
+const APP_TAB_RADIUS: f32 = 8.;
 
 /// What a tab draws before its title.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -129,10 +131,24 @@ impl HerdrWindow {
             .whitespace_nowrap()
             .border_r_1()
             .border_color(rgb(self.theme.active))
+            .map(|tab| self.app_tab(tab))
             .bg(self.fill().over(self.theme.surface, self.theme.surface))
             .text_color(rgb(self.theme.muted))
             .child(leaving.label.clone())
             .into_any_element()
+    }
+
+    /// A tab, the new-tab button, or a closing tab as the app interface
+    /// draws it: a rounded pill with room around it, in place of a cell
+    /// divided from the next by a rule.
+    pub(crate) fn app_tab<E: Styled>(&self, tab: E) -> E {
+        if !self.config.interface.is_app() {
+            return tab;
+        }
+        tab.border_r_0()
+            .rounded(px(APP_TAB_RADIUS))
+            .my(px(3.))
+            .ml(px(4.))
     }
 
     /// Height of a group's tab strip, which grows with the tab font.
@@ -251,6 +267,7 @@ impl HerdrWindow {
                         .map(|tab| self.grow_tab(tab, slot.id, &Pick::Herdr(id.clone())))
                         .border_r_1()
                         .border_color(rgb(self.theme.active))
+                        .map(|tab| self.app_tab(tab))
                         .flex_none()
                         .flex()
                         .items_center()
@@ -482,6 +499,7 @@ impl HerdrWindow {
                     .min_h(px(TAB_HEIGHT))
                     .border_r_1()
                     .border_color(rgb(self.theme.active))
+                    .map(|button| self.app_tab(button))
                     .flex_none()
                     .flex()
                     .items_center()

@@ -63,6 +63,7 @@ impl HerdrWindow {
                         .map(|tab| self.grow_tab(tab, slot.id, &Pick::Page(id)))
                         .border_r_1()
                         .border_color(rgb(self.theme.active))
+                        .map(|tab| self.app_tab(tab))
                         .flex_none()
                         .flex()
                         .items_center()

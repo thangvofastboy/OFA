@@ -114,7 +114,7 @@ const PLAIN_TEXT_KEYS: &[&str] = &[
     "placement",
     "channel",
     "open_links_in",
-    "agent_view",
+    "interface",
     "style",
     "sort",
 ];

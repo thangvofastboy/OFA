@@ -1,4 +1,4 @@
-//! Agents as a chat: with `agent_view = "chat"`, the terminal area shows the
+//! Agents as a chat: with `interface = "chat"`, the terminal area shows the
 //! focused tab's Claude Code agent as a conversation instead of its
 //! terminal, read from the session Claude Code writes on this machine, with
 //! a box that sends what you write to the agent's pane as if typed there.
@@ -17,7 +17,7 @@ mod composer;
 mod render;
 mod transcript;
 
-use crate::{HerdrWindow, config::AgentView, icons::AgentIcon, release_notes};
+use crate::{HerdrWindow, config::Interface, icons::AgentIcon, release_notes};
 use gpui::{prelude::*, *};
 use herdr_client::protocol::{AgentStatus, ClientPaneInputEvent};
 use std::{
@@ -201,7 +201,7 @@ impl HerdrWindow {
     /// when it runs Claude Code, else the tab's first pane that does, on
     /// this machine and not switched back to its terminal.
     fn chat_target(&self) -> Option<Target> {
-        if self.config.agent_view != AgentView::Chat || self.selected_is_remote() {
+        if self.config.interface != Interface::App || self.selected_is_remote() {
             return None;
         }
         let snapshot = self
@@ -490,7 +490,7 @@ impl HerdrWindow {
     /// The focused tab's agent this window shows as its terminal by choice,
     /// which a button over the terminal turns back into a chat.
     fn chat_left(&self) -> Option<Key> {
-        if self.config.agent_view != AgentView::Chat || self.chats.shown.is_some() {
+        if self.config.interface != Interface::App || self.chats.shown.is_some() {
             return None;
         }
         let snapshot = self.live.snapshot.as_deref()?;

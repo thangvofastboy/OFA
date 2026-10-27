@@ -10,8 +10,8 @@ pub(crate) enum Preference {
     RemoveMergedWorktrees(bool),
     ShowSystemLoad(bool),
     AgentCheckpoints(bool),
-    /// `agent_view`: an agent's terminal, or a chat.
-    AgentView(AgentView),
+    /// `interface`: an agent's terminal, or a chat.
+    Interface(Interface),
     ShowListeningPorts(bool),
     ShowSidebarSearch(bool),
     ShowRepositoryIcons(bool),
@@ -448,12 +448,12 @@ impl Config {
                         value.map(|value| i64::from(value).into()),
                     )
                 }
-                Preference::AgentView(view) => {
+                Preference::Interface(view) => {
                     let name = match view {
-                        AgentView::Terminal => "terminal",
-                        AgentView::Chat => "chat",
+                        Interface::Terminal => "terminal",
+                        Interface::App => "app",
                     };
-                    (None, "agent_view", Some(name.into()))
+                    (None, "interface", Some(name.into()))
                 }
                 Preference::OpenLinksIn(target) => {
                     let name = match target {
@@ -726,12 +726,13 @@ mod tests {
     fn the_agent_view_reads_back() -> anyhow::Result<()> {
         let directory = tempfile::tempdir()?;
         let path = directory.path().join("local.toml");
-        assert_eq!(Config::parse("")?.agent_view, AgentView::Terminal);
-        for view in [AgentView::Chat, AgentView::Terminal] {
-            Config::save_preference_path(Preference::AgentView(view), &path)?;
-            assert_eq!(Config::parse(&fs::read_to_string(&path)?)?.agent_view, view);
+        assert_eq!(Config::parse("")?.interface, Interface::Terminal);
+        for view in [Interface::App, Interface::Terminal] {
+            Config::save_preference_path(Preference::Interface(view), &path)?;
+            assert_eq!(Config::parse(&fs::read_to_string(&path)?)?.interface, view);
         }
-        assert!(Config::parse("agent_view = \"bubbles\"").is_err());
+        assert!(Config::parse("interface = \"bubbles\"").is_err());
+        assert!(Config::parse("interface = \"chat\"").is_err());
         Ok(())
     }
 

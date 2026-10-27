@@ -104,11 +104,13 @@ focus_follows_mouse = true
 # layout, true from both, and false never. Alt always reaches the pane on
 # Linux and Windows.
 option_as_alt = "auto"
-# How a pane running an agent shows: "terminal" (as Herdr draws it) or "chat"
-# (Claude Code's session on this machine read as a conversation, with a box to
-# write in; other agents, and agents on SSH hosts, keep their terminal). Also
-# under Settings > General.
-agent_view = "terminal"
+# The window's look, also under Settings > General > Look: "terminal" (agents
+# as their terminals, the sidebar and tabs in monospace, tabs as cells) or
+# "app" (Claude Code on this machine as a chat with a box to write in, and
+# the sidebar and tabs in the [ui] face, unless their own tables name one,
+# with tabs as rounded pills). Only Claude Code shows as a chat for now; other
+# agents, and agents on SSH hosts, keep their terminal.
+interface = "terminal"
 # Where a Cmd-click (Ctrl-click elsewhere) on a web link in a terminal opens
 # it: "system" (the default browser) or "browser-tab" (a browser tab beside the
 # workspace's terminals, macOS and Windows only). Holding Alt (Option) as well

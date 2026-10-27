@@ -105,8 +105,8 @@ Nút chuyển nhanh dạng 3 biểu tượng nằm ngay cạnh thanh tìm kiếm
 - Khi agent sửa file đang mở: nếu bạn chưa gõ gì, tab hiện bản mới ngay; nếu bạn có thay đổi chưa lưu, tab báo "Đã đổi trên đĩa" kèm nút Tải lại và Lưu.
 - Thích editor trong terminal? `Cmd/Ctrl + click` vào đường dẫn file mà terminal in ra để mở nó trong `$EDITOR` (Neovim, Helix, Vim…) ở một pane chia đôi, đúng dòng. Đặt `editor_command` để chọn editor khác.
 
-### 3.6. Hiện Agent Dạng Khung Chat
-- **Settings › General › Hiện agent dạng: Chat** (hoặc `agent_view = "chat"` trong config) hiện agent Claude Code của tab đang focus thành một cuộc trò chuyện thay cho terminal. Chọn **Terminal** để quay lại kiểu cũ.
+### 3.6. Giao Diện App & Khung Chat
+- **Settings › General › Giao diện: App** (hoặc `interface = "app"` trong config) đổi cửa sổ sang giao diện dạng app: agent Claude Code hiện thành khung chat thay cho terminal, sidebar và thanh tab dùng font giao diện thay cho font mono, tab là các viên bo góc. Chọn **Terminal** để quay lại giao diện cũ.
 - Tin nhắn của bạn ở bên phải, câu trả lời của agent hiện dạng Markdown, mỗi lệnh agent chạy (Bash, Read, Edit…) là một dòng gọn có dấu ✓ khi xong hoặc ✗ khi lỗi.
 - Gõ vào ô dưới cùng rồi nhấn `Enter` để nhắn cho agent; `Shift + Enter` để xuống dòng. Ô nhập tự xuống dòng khi chữ dài và cao dần tới 8 dòng. Khi agent đang hỏi xác nhận (ví dụ xin quyền chạy lệnh), bấm **Trả lời trong terminal**; trả lời xong khung chat tự quay lại.
 - Nút **Terminal** ở đầu khung chat hiện terminal của agent đó; nút **Chat** ở góc terminal đưa khung chat trở lại.
