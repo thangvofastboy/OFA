@@ -170,13 +170,20 @@ impl Store {
             .query_row("PRAGMA data_version", [], |row| row.get(0))?)
     }
 
-    /// Every cached item, of every source.
+    /// Every cached item, of every source. agent-launcher may list sources
+    /// this app does not read, such as GitLab or Beads; their rows are left
+    /// out rather than failing the rest.
     pub(crate) fn items(&self) -> Result<Vec<Item>> {
         let mut statement = self
             .connection
             .prepare(&format!("SELECT {ITEM_COLUMNS} FROM issues"))?;
         let rows = statement.query_map([], |row| Ok(item_from_row(row)))?;
-        rows.map(|row| row?).collect()
+        rows.filter_map(|row| match row {
+            Ok(Err(Error::Provider(_))) => None,
+            Ok(item) => Some(item),
+            Err(error) => Some(Err(error.into())),
+        })
+        .collect()
     }
 
     /// Keeps one issue without touching the rest of its source, for an issue

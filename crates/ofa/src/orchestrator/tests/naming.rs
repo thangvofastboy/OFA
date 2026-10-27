@@ -9,11 +9,11 @@ fn branches_are_named_as_agent_launcher_names_them() {
         branch(&issue),
         "agent/377-prompt-icons-render-as-tofu-97b1caca"
     );
-    let mut bead = item(&beads(), "hg-a3f2.1", "Shared SQLite store");
+    let mut bead = item(&tracker(), "hg-a3f2.1", "Shared SQLite store");
     bead.identifier = "hg-a3f2.1".into();
     assert_eq!(
         branch(&bead),
-        "agent/hg-a3f2-1-shared-sqlite-store-26d1c19b"
+        "agent/hg-a3f2-1-shared-sqlite-store-bb9ceef0"
     );
     let mut pr = item(&github(), "pr/369", "Find bar");
     pr.identifier = "#369".into();

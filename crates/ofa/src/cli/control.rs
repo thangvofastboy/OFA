@@ -21,7 +21,6 @@ mod review;
 mod routine;
 mod settings;
 mod skills;
-mod sync;
 mod tabs;
 mod work;
 
@@ -48,12 +47,10 @@ pub use review::MAX_NOTE;
 pub use review::ReviewCommand;
 pub use routine::RoutineCommand;
 pub use settings::{
-    CaffeineCommand, ConfigCommand, IntegrationsCommand, KeybindsCommand, SoundCommand,
-    ThemeCommand, UpdateCommand,
+    ConfigCommand, IntegrationsCommand, KeybindsCommand, SoundCommand, ThemeCommand, UpdateCommand,
 };
 pub use skills::{SkillTarget, SkillsCommand};
 use std::ffi::OsString;
-pub use sync::SyncCommand;
 pub use tabs::{Items, OrchestratorCommand, TabCommand};
 pub use work::{CheckpointCommand, FanOut, NotesCommand, WaitFor};
 
@@ -163,7 +160,6 @@ pub enum ControlCommand {
     Theme(ThemeCommand),
     Font(ThemeCommand),
     Keybinds(KeybindsCommand),
-    Caffeine(CaffeineCommand),
     Sound(SoundCommand),
     Bell,
     Events {
@@ -193,7 +189,6 @@ pub enum ControlCommand {
     Skills(SkillsCommand),
     Lessons(LessonsCommand),
     Docs(DocsCommand),
-    Sync(SyncCommand),
     Message(MessageCommand),
 }
 
@@ -307,7 +302,6 @@ pub const FAMILIES: &[(&str, &str)] = &[
     ("theme", "List or choose a color theme"),
     ("font", "List or choose the terminal font"),
     ("keybinds", "List shortcuts and check them for conflicts"),
-    ("caffeine", "Keep the machine awake"),
     ("sound", "List or play notification sounds"),
     ("bell", "Ring the terminal bell"),
     ("events", "What happened in the app, as a stream"),
@@ -321,10 +315,6 @@ pub const FAMILIES: &[(&str, &str)] = &[
     ("update", "Check for an app update; never installs"),
     ("diagnostics", "Write a redacted bundle for a bug report"),
     ("integrations", "Agent integrations and the agent skill"),
-    (
-        "sync",
-        "Company files and Supabase: status, and the window that pushes or pulls",
-    ),
     (
         "docs",
         "Outline the repository's Markdown, or print one section",
@@ -543,7 +533,6 @@ fn command(family: &'static str, args: &mut Args) -> Result<ControlCommand, CliE
         "theme" => ControlCommand::Theme(settings::theme(args)?),
         "font" => ControlCommand::Font(settings::theme(args)?),
         "keybinds" => ControlCommand::Keybinds(settings::keybinds(args)?),
-        "caffeine" => ControlCommand::Caffeine(settings::caffeine(args)?),
         "sound" => ControlCommand::Sound(settings::sound(args)?),
         "bell" => ControlCommand::Bell,
         "events" => {
@@ -595,24 +584,10 @@ fn command(family: &'static str, args: &mut Args) -> Result<ControlCommand, CliE
             }
         }
         "integrations" => ControlCommand::Integrations(settings::integrations(args)?),
-        "sync" => ControlCommand::Sync(sync::sync(args)?),
         "docs" => ControlCommand::Docs(docs::docs(args)?),
         "lessons" => ControlCommand::Lessons(lessons::lessons(args)?),
         "skills" => ControlCommand::Skills(skills::skills(args)?),
         "message" => ControlCommand::Message(message::message(args)?),
         _ => return Err(CliError::UnknownOption(family.into())),
     })
-}
-
-/// `--for 90m`: seconds, minutes, or hours.
-fn duration(text: &str) -> Option<u64> {
-    let (number, unit) = text.split_at(text.find(|c: char| !c.is_ascii_digit())?);
-    let number: u64 = number.parse().ok()?;
-    let seconds = match unit {
-        "s" => number,
-        "m" => number.checked_mul(60)?,
-        "h" => number.checked_mul(3600)?,
-        _ => return None,
-    };
-    (seconds > 0).then_some(seconds)
 }

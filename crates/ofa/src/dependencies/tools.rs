@@ -145,36 +145,6 @@ pub(crate) const TOOLS: &[Tool] = &[
         url: Some("https://cli.github.com"),
     },
     Tool {
-        id: "glab",
-        name: "GitLab CLI",
-        why: "Merge requests and issues on GitLab.",
-        need: Need::Optional,
-        binary: "glab",
-        packages: Packages {
-            brew: Some("glab"),
-            dnf: Some("glab"),
-            pacman: Some("glab"),
-            ..Packages::NONE
-        },
-        script: None,
-        url: Some("https://gitlab.com/gitlab-org/cli#installation"),
-    },
-    Tool {
-        id: "nvim",
-        name: "Neovim",
-        why: "The editor that opens when you click a file path in a terminal.",
-        need: Need::Optional,
-        binary: "nvim",
-        packages: Packages {
-            brew: Some("neovim"),
-            apt: Some("neovim"),
-            dnf: Some("neovim"),
-            pacman: Some("neovim"),
-        },
-        script: None,
-        url: Some("https://neovim.io"),
-    },
-    Tool {
         id: "claude",
         name: "Claude Code",
         why: "The Claude line on the status bar, and plugin updates.",
@@ -206,14 +176,6 @@ pub(crate) const RECOMMENDED: &[Recommended] = &[
         plugin: "e2e-dashboard@e2e-dashboard",
         repo: "thangvofastboy/e2e-dashboard",
         url: "https://github.com/thangvofastboy/e2e-dashboard",
-    },
-    Recommended {
-        id: "plugin-tutien",
-        name: "tutien (plugin)",
-        why: "The Tu tiên progress panel for Claude Code.",
-        plugin: "tutien@tutien",
-        repo: "thangvofastboy/tutien",
-        url: "https://github.com/thangvofastboy/tutien",
     },
     Recommended {
         id: "plugin-terminal-polish",

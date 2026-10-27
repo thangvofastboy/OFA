@@ -68,19 +68,9 @@ pub enum Error {
     NotARepository,
     #[error("Remote URL {0:?} names no repository")]
     RemoteUrl(String),
-    #[error("Beads is not installed on this host (bd was not found)")]
-    BeadsMissing,
-    #[error("Bead id {0:?} is not one bd accepts")]
-    BeadId(String),
     /// Shown as GitHub's own failure, which already names GitHub and why.
     #[error("{0}")]
     Github(#[source] Box<crate::Error>),
-    #[error(transparent)]
-    Gitlab(#[from] super::gitlab::Error),
-    #[error(transparent)]
-    Jira(#[from] super::jira::Error),
-    #[error("{provider} issues are read only here: agent runs are not stored for them yet")]
-    ReadOnlySource { provider: &'static str },
     #[error(transparent)]
     Linear(#[from] super::linear::Error),
     #[error(transparent)]

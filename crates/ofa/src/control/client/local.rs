@@ -23,7 +23,6 @@ mod review;
 mod routine;
 mod search;
 mod skills;
-mod sync;
 mod timeline;
 
 use super::Output;
@@ -50,7 +49,6 @@ pub(super) use review::verdict;
 pub(super) use routine::routine;
 pub(super) use search::search;
 pub(super) use skills::skills;
-pub(super) use sync::sync;
 pub(super) use timeline::timeline;
 
 /// Every command `run` accepts, with its name and label.

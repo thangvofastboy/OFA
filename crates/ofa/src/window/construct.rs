@@ -175,7 +175,6 @@ impl HerdrWindow {
             app_update_notes: Default::default(),
             app_update_notes_scroll: ScrollHandle::new(),
             arrival: None,
-            aurora: Default::default(),
             avatars: None,
             backdrop: Default::default(),
             bell: crate::bell::Bell::default(),
@@ -185,7 +184,6 @@ impl HerdrWindow {
             cell_width: 9.,
             checkpoints: Default::default(),
             claude: Default::default(),
-            claude_tab: None,
             collapsed_repos: Default::default(),
             config,
             config_load: None,
@@ -241,7 +239,6 @@ impl HerdrWindow {
             marked_selection: None,
             menu,
             merged_cleanup: Default::default(),
-            network_quality_seen: 0,
             notes_width: crate::panel_resize::NOTES,
             options: ConnectOptions::default(),
             orchestrator_events: Vec::new(),
@@ -355,7 +352,6 @@ impl HerdrWindow {
         this.avatars = Some(avatars::Avatars::new());
         this.reconnect(cx);
         log_window::set_appearance(&this.config, &this.theme, cx);
-        crate::user_guide_window::set_appearance(&this.config, &this.theme, cx);
         this.load_gui_config(cx);
         this.load_shared_settings(cx);
         this.watch_gui_config(cx);

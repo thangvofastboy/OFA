@@ -108,7 +108,7 @@ Nút chuyển nhanh dạng 3 biểu tượng nằm ngay cạnh thanh tìm kiếm
 ## 4. 🤖 Trợ Lý AI, Bàn Điều Phối & Đội Ngũ Agent (Orchestrator)
 
 ### 4.1. Bàn Điều Phối (Orchestrator) & Bảng Kanban
-- Đồng bộ hóa các Issue và Pull Request từ nhiều nguồn: **GitHub**, **GitLab**, **Beads**, **Linear**, và **Jira**.
+- Đồng bộ hóa các Issue và Pull Request từ **GitHub** và **Linear**.
 - Bảng Kanban tự động chia thành 6 làn trực quan:
   - 📥 **Backlog**: Các công việc đang chờ.
   - 📋 **Ready**: Công việc đã sẵn sàng phân bổ cho Agent.
@@ -141,8 +141,8 @@ Nút chuyển nhanh dạng 3 biểu tượng nằm ngay cạnh thanh tìm kiếm
 - **Dàn ý tài liệu (`ofa docs`)**: Trích xuất dàn ý Markdown của repository để Agent nắm cấu trúc dự án mà không tốn token đọc toàn bộ mã nguồn.
 
 ### 4.5. Ra Lệnh Bằng Giọng Nói (Voice Input)
-- Nhấn giữ tổ hợp phím `Ctrl + Shift + V` (hoặc nhấn nút Microphone trên PWA di động) để đọc câu lệnh bằng tiếng Việt hoặc tiếng Anh.
-- Giọng nói được chuyển đổi tức thì thành văn bản và truyền thẳng vào prompt của Agent.
+- Chỉ có trong PWA trên điện thoại: nhấn nút Microphone để đọc câu lệnh bằng tiếng Việt hoặc tiếng Anh.
+- Giọng nói được chuyển thành văn bản và truyền vào prompt của Agent. App desktop không có nhập giọng nói.
 
 ---
 
@@ -179,28 +179,18 @@ Nút chuyển nhanh dạng 3 biểu tượng nằm ngay cạnh thanh tìm kiếm
 - Mở nhanh bằng phím tắt `Ctrl + Shift + L` (hoặc từ menu Hamburger).
 - Xem toàn bộ log giao tiếp giữa OFA client và Herdr daemon, lọc theo cấp độ `INFO`, `WARN`, `ERROR` phục vụ việc debug lỗi kết nối.
 
-### 6.3. Đồng Bộ Cấu Hình Đám Mây (Config Sync)
-- Đồng bộ an toàn các tệp cấu hình công ty, danh sách vai trò và phím tắt thông qua Supabase:
-  ```bash
-  ofa sync open
-  ```
-- Có cơ chế kiểm tra tính toàn vẹn và tự động tạo tệp sao lưu `.bak` trước khi áp dụng cấu hình mới.
-
-### 6.4. Cổng Mạng Đang Lắng Nghe
+### 6.3. Cổng Mạng Đang Lắng Nghe
 - Bật `show_listening_ports` để thanh trạng thái liệt kê các cổng đang mở trên máy. Danh sách chỉ hiển thị cổng, không phân loại dịch vụ hay kiểm tra sức khỏe.
 
-### 6.5. Âm Thanh Thông Báo
+### 6.4. Âm Thanh Thông Báo
 - OFA phát âm thanh khi một agent xong việc hoặc cần bạn chú ý. Chỉnh âm lượng trong Cài đặt; đặt biến môi trường `OFA_DISABLE_SOUND` để tắt hẳn.
 
-### 6.6. Công Cụ Nâng Cao
-- **Git Graph**: Lệnh "Git Graph" mở tab Orchestrator liệt kê 300 commit gần nhất của checkout, mỗi commit ở một làn nhánh. Chỉ đọc; chưa vẽ đường nối giữa các commit.
+### 6.5. Công Cụ Nâng Cao
 - **Sandbox cho lệnh kiểm tra gate**: Đặt `[sandbox] image = "rust:1"` trong config.toml để lệnh kiểm tra của gate chạy trong container Docker dùng một lần, với checkout gắn vào `/workspace`. Tùy chọn `memory_mb` và `cpus` giới hạn tài nguyên. Container cô lập môi trường và công cụ của máy, nhưng checkout vẫn đọc-ghi.
 - **Nén output cho Explain**: Lệnh "Explain Terminal Output" bỏ thanh tiến trình và spinner, giữ dòng lỗi và dòng ngay sau đó, rồi mới gửi cho trợ lý. Mức tiết kiệm phụ thuộc vào output.
-- **Đọc tóm tắt pane**: Lệnh "Read Pane Summary Aloud" đọc tên pane, thư mục checkout và số file Git báo đã đổi bằng `spd-say` (Linux) hoặc `say` (macOS). Không đọc kết quả test vì OFA không biết chúng.
 
-### 6.7. Giao Diện Tương Tác
-- **Aurora glow**: Đặt `[aurora] show = true` để pane có viền sáng theo trạng thái agent (đang chạy: tím nhịp thở, bị chặn: đỏ, xong: xanh lục mờ dần). Tắt ở chế độ Tiết kiệm điện.
-- **Chế độ năng lượng**: Settings › General › Power profile gồm Tiết kiệm điện, Cân bằng, Hiệu năng. Tiết kiệm điện tắt cuộn mượt và Aurora, và đo nền thưa hơn bốn lần. Không giới hạn cứng CPU hay RAM.
+### 6.6. Giao Diện Tương Tác
+- **Chế độ năng lượng**: Settings › General › Power profile gồm Tiết kiệm điện, Cân bằng, Hiệu năng. Tiết kiệm điện tắt cuộn mượt và đo nền thưa hơn bốn lần. Không giới hạn cứng CPU hay RAM.
 
 ---
 
@@ -215,12 +205,11 @@ Nút chuyển nhanh dạng 3 biểu tượng nằm ngay cạnh thanh tìm kiếm
 | **Chia đôi sang phải** | `Ctrl + Shift + D` | `Cmd + D` | Tách màn hình theo chiều dọc (Vertical Split) |
 | **Chia đôi xuống dưới**| `Ctrl + Shift + E` | `Cmd + E` | Tách màn hình theo chiều ngang (Horizontal Split) |
 | **Chuyển đổi Tab** | `Ctrl + Tab` | `Ctrl + Tab` | Lướt tuần tự qua các tab đang mở |
-| **Nhập giọng nói** | `Ctrl + Shift + V` | `Cmd + Shift + V`| Kích hoạt ghi âm giọng nói giao việc cho Agent |
 | **Sao chép văn bản** | `Ctrl + Shift + C` | `Cmd + C` | Sao chép vùng chọn trong terminal |
 | **Dán văn bản** | `Ctrl + Shift + V` | `Cmd + V` | Dán văn bản vào terminal |
-| **Mở Cẩm Nang** | Menu Help › Hướng dẫn | Menu Help › Hướng dẫn | Mở cửa sổ Hướng Dẫn Sử Dụng Native |
+| **Mở Cẩm Nang** | Menu Help › Hướng dẫn | Menu Help › Hướng dẫn | Mở cẩm nang này trên trình duyệt |
 | **Xem Nhật ký Log** | `Ctrl + Shift + L` | `Cmd + Shift + L`| Mở cửa sổ theo dõi log chẩn đoán hệ thống |
-| **Đóng Cửa Sổ** | `Escape` hoặc `Ctrl + W` | `Escape` hoặc `Cmd + W`| Đóng popover hoặc cửa sổ tra cứu |
+| **Đóng Popover** | `Escape` | `Escape` | Đóng popover đang mở |
 
 ### 7.2. Danh Sách Lệnh OFA CLI Hoàn Chỉnh
 
@@ -236,10 +225,9 @@ Nút chuyển nhanh dạng 3 biểu tượng nằm ngay cạnh thanh tìm kiếm
 | `ofa docs` | Xuất dàn ý Markdown của repository kèm ước tính dung lượng token |
 | `ofa company list` | Liệt kê các tổ chức / công ty đa agent đã cấu hình |
 | `ofa company init <mẫu> --name <tên>` | Khởi tạo cấu hình công ty mới từ mẫu (dev, marketing,...) |
-| `ofa sync open` | Mở cửa sổ đồng bộ hóa cấu hình qua đám mây |
 | `ofa status` | Kiểm tra tình trạng kết nối tới Herdr daemon và số lượng agent |
 | `ofa stop` | Dừng khẩn cấp toàn bộ các autopilot và agent đang chạy |
 
 ---
 
-> 💡 **Mẹo**: Bạn có thể mở trực tiếp cửa sổ Hướng Dẫn Sử Dụng này ngay trong ứng dụng bất cứ lúc nào bằng cách click vào biểu tượng **Menu 3 dấu chấm (Hamburger)** ở góc trên thanh công cụ và chọn **"Hướng dẫn sử dụng"**!
+> 💡 **Mẹo**: Bạn có thể mở cẩm nang này từ ứng dụng bất cứ lúc nào: click vào biểu tượng **Menu 3 dấu chấm (Hamburger)** ở góc trên thanh công cụ và chọn **"Hướng dẫn sử dụng"**. Cẩm nang mở trên trình duyệt.

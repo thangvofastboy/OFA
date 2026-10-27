@@ -19,7 +19,6 @@ mod remote_commands;
 mod review_verdict;
 mod routine_commands;
 mod skills_commands;
-mod sync_commands;
 mod timeline;
 
 #[test]

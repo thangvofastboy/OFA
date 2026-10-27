@@ -1,10 +1,10 @@
 //! The inbox: the repository and its sources, the Issues / Pull requests /
 //! Runs tabs, search and filters, and the list beside its preview. Lists are
-//! virtualized, so thousands of beads cost only the rows on screen.
+//! virtualized, so thousands of issues cost only the rows on screen.
 
 use super::{
     Event, OrchestratorView, PREVIEW_MAX_SHARE, PREVIEW_MIN, PreviewDrag,
-    look::{BLUE, GREEN, Look, MAGENTA, RED, YELLOW, age},
+    look::{BLUE, GREEN, Look, RED, YELLOW, age},
     rows::{Runs, Sort, Tab},
 };
 use crate::{
@@ -23,7 +23,7 @@ impl OrchestratorView {
         let preview = (self.preview_open
             && !matches!(
                 self.tab,
-                Tab::Skills | Tab::Companies | Tab::Notes | Tab::Files | Tab::Graph
+                Tab::Skills | Tab::Companies | Tab::Notes | Tab::Files
             ))
         .then(|| self.render_preview_pane(window, cx));
         div()
@@ -122,16 +122,10 @@ impl OrchestratorView {
                         Provider::Github => look
                             .icon("icons/github.svg", 12., theme.subtext())
                             .into_any_element(),
-                        Provider::Beads => look.badge("bd", MAGENTA).into_any_element(),
-                        Provider::Gitlab => look.badge("gl", RED).into_any_element(),
-                        Provider::Jira => look.badge("jr", BLUE).into_any_element(),
                         Provider::Linear => look.badge("ln", BLUE).into_any_element(),
                     })
                     .child(match provider {
                         Provider::Github => "GitHub",
-                        Provider::Beads => "Beads",
-                        Provider::Gitlab => "GitLab",
-                        Provider::Jira => "Jira",
                         Provider::Linear => "Linear",
                     })
                     .child(look.dot(color, 6.))
@@ -201,7 +195,6 @@ impl OrchestratorView {
                 Tab::Skills => Some(self.skills.enabled_count()),
                 Tab::Companies => Some(crate::company::all(cx).len()),
                 Tab::Files => Some(self.files.as_ref().map_or(0, |listing| listing.files.len())),
-                Tab::Graph => Some(self.graph.as_ref().map_or(0, |layout| layout.nodes.len())),
                 Tab::Notes => None,
             }
         };
@@ -267,17 +260,6 @@ impl OrchestratorView {
         match self.tab {
             Tab::Issues => {
                 row = row
-                    .child(toggle(
-                        "orchestrator-beads",
-                        "Beads",
-                        filters.provider == Some(Provider::Beads),
-                        |this| {
-                            this.filters.provider = match this.filters.provider {
-                                Some(Provider::Beads) => None,
-                                _ => Some(Provider::Beads),
-                            };
-                        },
-                    ))
                     .child(toggle(
                         "orchestrator-has-run",
                         tr("Has agent"),
@@ -345,20 +327,8 @@ impl OrchestratorView {
                     },
                 ));
             }
-            Tab::Skills | Tab::Companies | Tab::Notes | Tab::Files | Tab::Graph => {}
-            Tab::Board => {
-                row = row.child(toggle(
-                    "orchestrator-board-beads",
-                    "Beads",
-                    filters.provider == Some(Provider::Beads),
-                    |this| {
-                        this.filters.provider = match this.filters.provider {
-                            Some(Provider::Beads) => None,
-                            _ => Some(Provider::Beads),
-                        };
-                    },
-                ));
-            }
+            Tab::Skills | Tab::Companies | Tab::Notes | Tab::Files => {}
+            Tab::Board => {}
         }
         row.when(self.tab != Tab::Runs, |row| {
             row.child(
@@ -543,9 +513,6 @@ fn synced(at: chrono::DateTime<chrono::Utc>) -> String {
 pub(super) fn provider_name(provider: Provider) -> &'static str {
     match provider {
         Provider::Github => "GitHub",
-        Provider::Beads => "Beads",
-        Provider::Gitlab => "GitLab",
-        Provider::Jira => "Jira",
         Provider::Linear => "Linear",
     }
 }

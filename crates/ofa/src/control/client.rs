@@ -419,7 +419,6 @@ pub(crate) fn run(invocation: Invocation) -> ExitCode {
         ControlCommand::Theme(command) => settings::theme(command, &context),
         ControlCommand::Font(command) => settings::font(command, &context),
         ControlCommand::Keybinds(command) => settings::keybinds(command, &context),
-        ControlCommand::Caffeine(command) => settings::caffeine(command, &context),
         ControlCommand::Sound(command) => settings::sound(command, &context),
         ControlCommand::Bell => settings::bell(&context),
         ControlCommand::Events {
@@ -436,7 +435,6 @@ pub(crate) fn run(invocation: Invocation) -> ExitCode {
         ControlCommand::Skills(command) => local::skills(command),
         ControlCommand::Lessons(command) => local::lessons(command),
         ControlCommand::Docs(command) => local::docs(command),
-        ControlCommand::Sync(command) => local::sync(command, &context),
         ControlCommand::Message(command) => local::message(command, &context),
     };
     finish(result, context.json)

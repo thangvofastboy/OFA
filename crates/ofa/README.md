@@ -765,18 +765,6 @@ local port is free. Windows clients
 do not scan this machine. Set top-level `show_listening_ports = false`, or
 turn off **Show listening ports** in Settings, to hide them and stop scanning.
 
-Set top-level `show_network_quality = true` to show latency and packet loss
-from this machine in the status bar, after CPU and memory: `NET 31ms 0%`.
-A worker thread times one TCP connect to `1.1.1.1:443` every 15 seconds, in
-process and without ICMP, about a megabyte a day, so it suits a metered link
-such as a phone hotspot; no throughput test runs. Latency is the median of
-the last minute's handshakes; loss counts connects that failed or timed out
-over the last five minutes, by wall-clock time, so probes from before a sleep
-do not count after waking. All windows share one worker. The tooltip shows the
-last probe and the range.
-It is off by default; turn it on here or with **Network latency and loss** under
-Settings > Status bar. Turning it off stops the probes.
-
 `[notifications]` in `config-gpui.local.toml` overrides shared toast preferences
 for GUI-local in-app delivery, independently per key. `enabled = true` shows
 in-app toasts even when shared delivery is `system`; `enabled = false` leaves
@@ -1680,14 +1668,12 @@ or macOS client and the local session or a saved SSH host on both ends.
 
 The Orchestrator row of a group's "…" menu, the Open Orchestrator command, or
 the Orchestrator row of a workspace's popover opens a tab listing that
-workspace's repository: its GitHub issues and pull requests or GitLab issues, its
-[Beads](https://github.com/steveyegge/beads) issues when the main checkout has
-a `.beads` folder, and the agent runs dispatched for them. It works for the
+workspace's repository: its GitHub issues and pull requests, the Linear issues
+a company rule names, and the agent runs dispatched for them. It works for the
 local session and saved SSH hosts.
 
-- **Issues** lists open GitHub or GitLab issues and beads together. A bead's children sit
-  under it; filters narrow to Beads, items with a run, or blocked ones; five
-  sorts are offered. Search matches every word you type across title, id,
+- **Issues** lists open issues. A child issue sits under its parent; filters
+  narrow to items with a run or blocked ones; five sorts are offered. Search matches every word you type across title, id,
   author, labels, state, and body, case-insensitively unless a word has a
   capital, and keeps a match's parents in view.
 - **Pull requests** lists open ones and the 50 most recently closed or merged,
@@ -1717,8 +1703,7 @@ there, and its run card then acts on that host. A pull
 request's **Review with agent** does the same on an `agent/review-…` branch with a
 read-only prompt: the agent verifies the pull request, reads its diff, and
 reports findings without writing to GitHub. A run's card sends it messages, stops
-it, or removes its worktree; a bead's details can delete it with `bd`. Each of
-those asks first. Closing the Orchestrator tab or its detached window leaves
+it, or removes its worktree. Each of those asks first. Closing the Orchestrator tab or its detached window leaves
 an already-started dispatch running; it does not remove the new worktree.
 
 The hash at the end of a branch name is the item's own, so the Orchestrator
@@ -1733,12 +1718,7 @@ updates only its own, and uses agent-launcher's prompt profiles from
 `~/.config/agent-launcher/agents/<name>/prompt.md` (the built-in prompt when
 none is chosen). Issues and runs are kept in agent-launcher's per-repository
 database under the platform data directory. GitHub is read as the account used
-for pull requests on that host. A GitLab remote, on gitlab.com or a
-self-managed host, lists its open issues (not yet its merge requests), read
-with `GITLAB_TOKEN` or `GITLAB_ACCESS_TOKEN` when `GITLAB_HOST` names that host
-(gitlab.com by default), else with the GitLab CLI's sign-in (`glab auth
-login`), and sent only over HTTPS; public projects need neither, and an
-`http://` remote is read without one. GitHub Enterprise is listed as not
+for pull requests on that host. A GitLab remote gives no source. GitHub Enterprise is listed as not
 supported yet. The window button in the tab's header moves the view into
 a window of its own.
 

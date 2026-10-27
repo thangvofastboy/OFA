@@ -5,9 +5,7 @@
 
 mod annotate;
 mod announcement;
-mod aurora;
 mod backdrop;
-mod claude_tab;
 mod clipboard;
 mod commands;
 mod config_diagnostic;
@@ -21,7 +19,6 @@ mod file_links;
 mod find;
 mod flash;
 mod orchestrator_popup;
-mod voice;
 pub(crate) use commands::run_window_command;
 pub(crate) use flash::Flash;
 mod function_keys;
@@ -123,8 +120,6 @@ pub(crate) struct HerdrWindow {
     pub(crate) app_update_notes_scroll: ScrollHandle,
     /// A tab torn off another window, waiting for its host to be listed.
     pub(crate) arrival: Option<tab_tear::TornTab>,
-    /// Each pane's glow by agent status, when `[aurora]` is on.
-    pub(crate) aurora: crate::aurora_glow::Tracker,
     pub(crate) avatars: Option<avatars::Avatars>,
     /// The picture and platform appearance `[backdrop]` asks for.
     pub(crate) backdrop: backdrop::State,
@@ -138,8 +133,6 @@ pub(crate) struct HerdrWindow {
     pub(crate) checkpoints: crate::checkpoint::Checkpoints,
     /// The Claude Code session the status bar shows; see `claude_status`.
     pub(crate) claude: crate::claude_status::Status,
-    /// A `/mods` or `/tutien` tab being opened.
-    pub(crate) claude_tab: Option<claude_tab::ClaudeTab>,
     pub(crate) collapsed_repos: std::collections::HashSet<String>,
     pub(crate) config: config::Config,
     pub(crate) config_load: Option<Task<()>>,
@@ -225,8 +218,6 @@ pub(crate) struct HerdrWindow {
     /// Removing worktrees whose pull request is merged, when enabled.
     pub(crate) merged_cleanup: crate::merged_cleanup::Cleanup,
     /// The notes panel beside a review or an annotated page; both share it.
-    /// The revision of the app-wide network reading this window last drew.
-    pub(crate) network_quality_seen: u64,
     pub(crate) notes_width: crate::panel_resize::PanelWidth,
     pub(crate) options: ConnectOptions,
     /// Orchestrator views' requests, acted on at the next tick.
@@ -565,7 +556,6 @@ impl HerdrWindow {
         self.poll_copy_mode(window, cx);
         #[cfg(target_os = "macos")]
         crate::app_badge::sync(window.window_handle().window_id(), &self.endpoints, cx);
-        self.observe_agent_work(window, cx);
         self.cancel_stale_image();
         self.poll_file_transfer(cx);
         self.update_workspace_dialog(window, cx);
@@ -576,7 +566,6 @@ impl HerdrWindow {
         self.poll_device_setup(window, cx);
         self.poll_tool_install(window, cx);
         self.poll_worktree_script(window, cx);
-        self.poll_claude_tab(cx);
         self.poll_worktree_source(cx);
         self.poll_hover_menu(std::time::Instant::now(), window, cx);
         if self.tick_flash(std::time::Instant::now()) {
@@ -607,11 +596,6 @@ impl HerdrWindow {
         }
         self.poll_devices_overview(cx);
         if self.update_system_load() {
-            cx.notify();
-        }
-        let network_quality = crate::network_quality::poll(self.config.show_network_quality, cx);
-        if network_quality != self.network_quality_seen {
-            self.network_quality_seen = network_quality;
             cx.notify();
         }
         self.update_checkpoints(cx);

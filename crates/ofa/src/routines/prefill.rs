@@ -58,7 +58,7 @@ impl Prefill {
 /// Which item a routine works on, as its `issue` names it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum ItemQuery {
-    /// `#123`, `123`, or a Beads id such as `bd-12`: that item.
+    /// `#123`, `123`, or an id such as `ENG-12`: that item.
     Identifier(String),
     /// `label:NAME`: the oldest open issue with that label and no run.
     Label(String),

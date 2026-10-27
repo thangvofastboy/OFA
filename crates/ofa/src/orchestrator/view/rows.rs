@@ -1,5 +1,5 @@
 //! What the inbox lists, derived from a snapshot without drawing: issues with
-//! Beads children under their parents, pull requests, and runs grouped by
+//! children under their parents, pull requests, and runs grouped by
 //! what needs the user first. Pure, so it is tested without a window.
 
 use crate::i18n::trk;
@@ -21,11 +21,10 @@ pub(crate) enum Tab {
     Companies,
     Notes,
     Files,
-    Graph,
 }
 
 impl Tab {
-    pub(crate) const ALL: [Self; 9] = [
+    pub(crate) const ALL: [Self; 8] = [
         Self::Issues,
         Self::PullRequests,
         Self::Runs,
@@ -34,7 +33,6 @@ impl Tab {
         Self::Companies,
         Self::Notes,
         Self::Files,
-        Self::Graph,
     ];
 
     pub(crate) fn label(self) -> &'static str {
@@ -47,7 +45,6 @@ impl Tab {
             Self::Companies => trk("Companies"),
             Self::Notes => trk("Notes"),
             Self::Files => trk("Files"),
-            Self::Graph => trk("Graph"),
         }
     }
 }
@@ -87,7 +84,7 @@ impl Sort {
             Self::Updated => right.updated_at.cmp(&left.updated_at),
             Self::Newest => right.created_at.cmp(&left.created_at),
             Self::Oldest => left.created_at.cmp(&right.created_at),
-            // Beads' P0 is the most urgent; items without one go last.
+            // P0 is the most urgent; items without one go last.
             Self::Priority => match (left.priority, right.priority) {
                 (Some(left), Some(right)) => left.cmp(&right),
                 (Some(_), None) => Ordering::Less,
@@ -380,7 +377,7 @@ fn closed(item: &Item) -> bool {
     matches!(item.state.as_str(), "closed" | "tombstone")
 }
 
-/// The Issues tab: open issues and beads, children under their parents.
+/// The Issues tab: open issues, children under their parents.
 pub(crate) fn issue_rows(
     items: &[Item],
     runs: &Runs<'_>,

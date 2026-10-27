@@ -92,12 +92,6 @@ No matching logs.	Không có log nào khớp.
 LIVE	TRỰC TIẾP
 PAUSED	TẠM DỪNG
 offline	ngoại tuyến
-TCP connect to {} from this machine every {} s	Kết nối TCP tới {} từ máy này mỗi {} giây
-Last: {} ms	Lần cuối: {} ms
-Last: no connection ({})	Lần cuối: không kết nối được ({})
-Median {} ms of the last {} probes	Trung vị {} ms của {} lần đo gần nhất
-Range {}–{} ms over up to {} min	Khoảng {}–{} ms trong tối đa {} phút
-Loss {}% of {} probes over up to {} min	Mất {}% trên {} lần đo trong tối đa {} phút
 Notification	Thông báo
 Forwarding port {} to 127.0.0.1:{}	Đang chuyển tiếp cổng {} tới 127.0.0.1:{}
 Port {} forward ended: {}	Chuyển tiếp cổng {} đã kết thúc: {}
@@ -201,9 +195,6 @@ Resize	Đổi kích thước
 h j k l or arrows resize, Esc ends	h j k l hoặc phím mũi tên để đổi kích thước, Esc để kết thúc
 Update available	Có bản cập nhật
 Change model	Đổi mô hình
-Keeping the display awake until agents finish	Đang giữ màn hình sáng cho đến khi các agent xong việc
-Keeping the display awake · Right-click: until agents finish	Đang giữ màn hình sáng · Nhấp chuột phải: đến khi các agent xong việc
-Keep the display awake · Right-click: until agents finish	Giữ màn hình sáng · Nhấp chuột phải: đến khi các agent xong việc
 Open a terminal tab with "+", or another kind of tab from the "⋯" menu.	Mở tab terminal bằng "+", hoặc loại tab khác từ menu "⋯".
 Opening…	Đang mở…
 No tabs	Không có tab
@@ -335,8 +326,4 @@ Switched Claude Code to {}.	Đã chuyển Claude Code sang {}.
 Switch to this profile	Chuyển sang profile này
 in use	đang dùng
 Claude profiles	Profile Claude
-Claude mods	Mod của Claude
-Tu Tien	Tu Tiên
-Another tab is still opening	Một tab khác vẫn đang mở
-The connection changed; nothing was opened	Kết nối đã đổi; chưa mở gì
 Full screen	Toàn màn hình

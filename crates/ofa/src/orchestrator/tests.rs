@@ -3,13 +3,10 @@ use chrono::{DateTime, Utc};
 
 #[cfg(unix)]
 mod actions;
-mod beads;
 mod full_listing;
 mod github;
-mod gitlab;
 mod headless_tuning;
 mod incremental;
-mod jira;
 mod keys;
 mod linear;
 mod linear_action;
@@ -46,11 +43,12 @@ fn github() -> SourceKey {
     }
 }
 
-fn beads() -> SourceKey {
+/// A source whose issues are named by id rather than number.
+fn tracker() -> SourceKey {
     SourceKey {
-        provider: Provider::Beads,
-        host: "local".into(),
-        repository: "/Users/me/src/herdr-gpui".into(),
+        provider: Provider::Linear,
+        host: "linear.app".into(),
+        repository: "ENG".into(),
     }
 }
 

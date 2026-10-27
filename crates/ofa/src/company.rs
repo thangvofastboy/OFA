@@ -51,7 +51,7 @@ pub(crate) use gates::{
 };
 pub(crate) use generate::generate;
 pub(crate) use guard::pre_push;
-pub(crate) use load::{MAX_COMPANIES, MAX_LABELS, directory, file, load_all, load_file};
+pub(crate) use load::{MAX_LABELS, directory, file, load_all, load_file};
 pub(crate) use model::Permissions;
 #[cfg(test)]
 pub(crate) use model::{BranchGlob, Budgets, DispatchTemplate, Handoff, Role};

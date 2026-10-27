@@ -429,7 +429,6 @@ Merge requests and issues on GitLab.	Merge request và issue trên GitLab.
 The editor that opens when you click a file path in a terminal.	Trình soạn thảo mở khi bạn bấm vào đường dẫn tệp trong terminal.
 The Claude line on the status bar, and plugin updates.	Dòng Claude trên thanh trạng thái và cập nhật plugin.
 A dashboard for end-to-end test runs, history and triage.	Bảng điều khiển cho các lần chạy test e2e, lịch sử và phân loại lỗi.
-The Tu tiên progress panel for Claude Code.	Bảng tiến trình Tu tiên cho Claude Code.
 Reviewer and tester agents and desktop notifications.	Agent review, agent test và thông báo trên màn hình.
 Switches between Claude accounts; OFA lists its profiles and their usage.	Chuyển giữa các tài khoản Claude; OFA liệt kê profile và mức dùng của chúng.
 Move to group...	Chuyển vào nhóm...

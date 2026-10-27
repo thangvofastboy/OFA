@@ -280,20 +280,6 @@ pub(super) const CATALOG: &[Entry] = &[
     ),
     entry(
         Section::StatusBar,
-        "status-network-quality",
-        trk("Network latency and loss"),
-        trk(
-            "Times one TCP connect to 1.1.1.1:443 every 15 seconds from this machine, about a megabyte a day.",
-        ),
-    ),
-    entry(
-        Section::StatusBar,
-        "status-keep-awake",
-        trk("Keep display awake"),
-        "",
-    ),
-    entry(
-        Section::StatusBar,
         "status-quick-launch",
         trk("Quick launch icons"),
         trk("Icons that open the E2E dashboard, GitHub, Linear, Companies and Notes."),
@@ -416,8 +402,6 @@ pub(super) const CATALOG: &[Entry] = &[
     right_bar(RightBarItem::Companies),
     right_bar(RightBarItem::Profiles),
     right_bar(RightBarItem::E2e),
-    right_bar(RightBarItem::Mods),
-    right_bar(RightBarItem::Tutien),
     right_bar(RightBarItem::Zen),
     right_bar(RightBarItem::Settings),
     entry(
@@ -779,14 +763,6 @@ pub(super) const CATALOG: &[Entry] = &[
         "config-pricing",
         trk("Model prices"),
         trk("pricing.toml, your own prices for cost estimates."),
-    ),
-    entry(
-        Section::Configuration,
-        "config-sync",
-        trk("Sync company files"),
-        trk(
-            "Push or pull company files through Supabase, set by OFA_SUPABASE_URL and OFA_SUPABASE_KEY.",
-        ),
     ),
     entry(
         Section::Configuration,

@@ -9,7 +9,6 @@ pub(crate) enum Preference {
     ConfirmCloseWorkspace(bool),
     RemoveMergedWorktrees(bool),
     ShowSystemLoad(bool),
-    ShowNetworkQuality(bool),
     AgentCheckpoints(bool),
     ShowListeningPorts(bool),
     ShowSidebarSearch(bool),
@@ -24,8 +23,6 @@ pub(crate) enum Preference {
     RightBarShow(bool),
     /// One icon's key under `[right_bar]`.
     RightBarItem(RightBarItem, bool),
-    /// `[aurora] show`: the glow around panes by agent status.
-    AuroraShow(bool),
     /// `[power] profile`: how much the app may spend on effects and probes.
     PowerProfile(crate::power::Profile),
     /// `language`: the interface language.
@@ -172,9 +169,6 @@ impl Config {
                     (None, "remove_merged_worktrees", Some(value.into()))
                 }
                 Preference::ShowSystemLoad(value) => (None, "show_system_load", Some(value.into())),
-                Preference::ShowNetworkQuality(value) => {
-                    (None, "show_network_quality", Some(value.into()))
-                }
                 Preference::AgentCheckpoints(value) => {
                     (None, "agent_checkpoints", Some(value.into()))
                 }
@@ -196,7 +190,6 @@ impl Config {
                 Preference::RightBarItem(item, value) => {
                     (Some("right_bar"), item.key(), Some(value.into()))
                 }
-                Preference::AuroraShow(value) => (Some("aurora"), "show", Some(value.into())),
                 Preference::PowerProfile(profile) => {
                     (Some("power"), "profile", Some(profile.key().into()))
                 }
@@ -539,14 +532,12 @@ mod tests {
             Preference::ConfirmCloseWorkspace(false),
             Preference::RemoveMergedWorktrees(true),
             Preference::ShowSystemLoad(false),
-            Preference::ShowNetworkQuality(true),
             Preference::AgentCheckpoints(false),
             Preference::ShowListeningPorts(false),
             Preference::ShowSidebarSearch(false),
             Preference::ShowRepositoryIcons(false),
             Preference::ShowDeviceIcons(false),
             Preference::SmoothScroll(false),
-            Preference::AuroraShow(true),
             Preference::NotificationEnabled(Some(true)),
             Preference::NotificationDelay(Some(3600)),
             Preference::NotificationPosition(Some(ToastHerdrPosition::TopLeft)),
@@ -580,7 +571,6 @@ mod tests {
         assert_eq!(table["confirm_close_workspace"].as_bool(), Some(false));
         assert_eq!(table["remove_merged_worktrees"].as_bool(), Some(true));
         assert_eq!(table["show_system_load"].as_bool(), Some(false));
-        assert_eq!(table["show_network_quality"].as_bool(), Some(true));
         assert_eq!(table["agent_checkpoints"].as_bool(), Some(false));
         assert_eq!(table["show_listening_ports"].as_bool(), Some(false));
         assert_eq!(table["show_sidebar_search"].as_bool(), Some(false));

@@ -11,9 +11,6 @@ use std::{collections::HashMap, path::PathBuf, str::FromStr};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(crate) enum Provider {
     Github,
-    Gitlab,
-    Beads,
-    Jira,
     Linear,
 }
 
@@ -21,9 +18,6 @@ impl Provider {
     pub(crate) fn as_str(self) -> &'static str {
         match self {
             Self::Github => "github",
-            Self::Gitlab => "gitlab",
-            Self::Beads => "beads",
-            Self::Jira => "jira",
             Self::Linear => "linear",
         }
     }
@@ -31,14 +25,7 @@ impl Provider {
     /// Whether its issues are listed only: the database agent-launcher
     /// shares has none of them, and the autopilot never picks them up.
     pub(crate) fn is_read_only(self) -> bool {
-        matches!(self, Self::Jira | Self::Linear)
-    }
-
-    /// Whether the user may start an agent on one of its issues by hand. A
-    /// Linear issue is kept in the shared database when its run starts, so
-    /// the run has a row to point at; Jira's are not.
-    pub(crate) fn can_dispatch(self) -> bool {
-        !matches!(self, Self::Jira)
+        matches!(self, Self::Linear)
     }
 }
 
@@ -48,9 +35,6 @@ impl FromStr for Provider {
     fn from_str(value: &str) -> Result<Self> {
         match value {
             "github" => Ok(Self::Github),
-            "gitlab" => Ok(Self::Gitlab),
-            "beads" => Ok(Self::Beads),
-            "jira" => Ok(Self::Jira),
             "linear" => Ok(Self::Linear),
             other => Err(Error::Provider(other.to_owned())),
         }
@@ -91,7 +75,7 @@ impl SourceKey {
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub(crate) struct ItemKey {
     pub(crate) source: SourceKey,
-    /// A GitHub issue's number, `pr/<number>` for a pull request, or a Beads id.
+    /// A GitHub issue's number, `pr/<number>` for a pull request, or a Linear id.
     pub(crate) native_id: String,
 }
 
@@ -143,7 +127,7 @@ impl Item {
     pub(crate) fn stand_in(key: ItemKey) -> Self {
         let number = key.native_id.strip_prefix("pr/").unwrap_or(&key.native_id);
         let identifier = match key.source.provider {
-            Provider::Beads | Provider::Jira | Provider::Linear => key.native_id.clone(),
+            Provider::Linear => key.native_id.clone(),
             _ => format!("#{number}"),
         };
         Self {
@@ -178,7 +162,7 @@ pub(crate) struct Activity {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Item {
     pub(crate) key: ItemKey,
-    /// What the user reads: `#377`, or a Beads id.
+    /// What the user reads: `#377`, or a Linear id.
     pub(crate) identifier: String,
     pub(crate) title: String,
     pub(crate) description: Option<String>,

@@ -36,8 +36,6 @@ pub enum Error {
         source: io::Error,
     },
     #[error(transparent)]
-    Caffeine(#[from] crate::caffeine::CaffeineError),
-    #[error(transparent)]
     Caret(#[from] crate::caret::Error),
     #[error("That checkpoint was taken on another branch. Check that branch out to restore it.")]
     CheckpointBranch,
@@ -82,8 +80,6 @@ pub enum Error {
     ClipboardUnsupported,
     #[error(transparent)]
     Code(#[from] crate::code_server::Error),
-    #[error("This file is missing, larger than 1 MiB, or not UTF-8 text")]
-    CodeFileUnreadable,
     #[error("Reading the checkout was cancelled")]
     CodeIndexCancelled,
     #[error("Only a local Git checkout can be searched for files and symbols")]
@@ -102,8 +98,6 @@ pub enum Error {
     ConfigKeyNotTable { key: String },
     #[error("Cannot migrate {}: {} already contains different settings. Merge your old settings into the local file, then remove the old config; it will be regenerated.", original.display(), local.display())]
     ConfigMigrationConflict { original: PathBuf, local: PathBuf },
-    #[error(transparent)]
-    ConfigSync(#[from] crate::config_sync::Error),
     #[error("Connection is busy. Try again.")]
     ConnectionBusy,
     #[error("The connection is not ready. Try again.")]
@@ -220,30 +214,6 @@ pub enum Error {
     },
     #[error("pane_keys: {0:?} is listed twice")]
     DuplicatePaneKey(String),
-    #[error("Another file is still opening in the editor")]
-    EditorBusy,
-    #[error(
-        "editor_command must be at most 1024 bytes without quotes, backslashes, or control characters"
-    )]
-    EditorCommand,
-    #[error("No local pane to open the editor beside")]
-    EditorNoPane,
-    #[error("This path cannot be typed into a shell safely, so it opens in the default app")]
-    EditorPath,
-    #[error("The Neovim in the editor pane did not answer")]
-    EditorRemote,
-    #[error("The Neovim in the editor pane is busy: answer it, then try again")]
-    EditorRemoteBusy,
-    #[error("The Neovim in the editor pane could not open the file")]
-    EditorRemoteFailed,
-    #[error("Could not run nvim to reach the editor pane")]
-    EditorRemoteLaunch(#[source] io::Error),
-    #[error(transparent)]
-    EditorRequest(std::sync::Arc<Error>),
-    #[error("Unexpected daemon response while opening the editor pane")]
-    EditorResponse,
-    #[error("Opening a terminal editor needs a Unix shell in the pane")]
-    EditorUnsupported,
     #[error("{0}.fallback families must not be empty")]
     EmptyFontFallback(&'static str),
     #[error("{0}.family must not be empty")]
@@ -410,8 +380,6 @@ pub enum Error {
         "{0} must be 1..256 ASCII letters, digits, '.', '_' or '-' (public client ID, not a secret)"
     )]
     InvalidClientId(&'static str),
-    #[error("A code tab must name an absolute file path without control characters")]
-    InvalidCodeFile,
     #[error("code must be a TOML table")]
     InvalidCodeTable,
     #[error("devices.{0:?} is not a saved device ID")]

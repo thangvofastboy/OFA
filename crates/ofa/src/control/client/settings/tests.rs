@@ -53,21 +53,6 @@ fn the_shortcut_list_shows_bound_commands_then_custom_ones() {
 }
 
 #[test]
-fn caffeine_and_durations_read_plainly() {
-    assert_eq!(text::duration(90), "1m 30s");
-    assert_eq!(text::duration(7200), "2h");
-    assert_eq!(text::duration(3661), "1h 1m 1s");
-    assert_eq!(
-        text::caffeine("on", Some(1800)),
-        "Caffeine is on for another 30m"
-    );
-    assert_eq!(text::caffeine("off", None), "Caffeine is off");
-    assert_eq!(text::caffeine("pending", None), "Caffeine is changing");
-    // A hold until the agents finish is on, not off.
-    assert!(text::caffeine("until_agents_finish", None).starts_with("Caffeine is on until"));
-}
-
-#[test]
 fn update_states_say_what_to_do() {
     assert_eq!(
         text::update("disabled", None, Some("Local build")),

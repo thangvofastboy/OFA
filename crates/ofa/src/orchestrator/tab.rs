@@ -96,12 +96,6 @@ impl HerdrWindow {
         self.open_orchestrator_with(window, cx, |view, cx| view.show_files(cx));
     }
 
-    /// Opens the focused workspace's orchestrator on its Graph tab: the recent
-    /// commits of the checkout, in lanes.
-    pub(crate) fn open_graph_tab(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.open_orchestrator_with(window, cx, |view, cx| view.show_graph(cx));
-    }
-
     /// Opens the focused workspace's orchestrator on its Notes tab, where the
     /// notebook's notes, prompts and tasks are kept.
     pub(crate) fn open_notes_tab(&mut self, window: &mut Window, cx: &mut Context<Self>) {

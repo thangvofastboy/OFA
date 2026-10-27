@@ -1,9 +1,5 @@
 use super::*;
-use crate::orchestrator::{
-    repo::parse,
-    repo::parse_remote_url,
-    service::{sources, sources_with},
-};
+use crate::orchestrator::{repo::parse, repo::parse_remote_url, service::sources};
 use herdr_client::ConnectTarget;
 
 #[test]
@@ -33,18 +29,6 @@ fn remote_urls_parse_as_agent_launcher_parses_them() {
             "git.example.com:8443",
             "team/app",
         ),
-        (
-            "git@gitlab.com:group/sub/app.git",
-            Provider::Gitlab,
-            "gitlab.com",
-            "group/sub/app",
-        ),
-        (
-            "https://code.example.com/group/sub/app",
-            Provider::Gitlab,
-            "code.example.com",
-            "group/sub/app",
-        ),
     ];
     for (url, provider, host, repository) in cases {
         let key = parse_remote_url(url).unwrap();
@@ -60,6 +44,9 @@ fn remote_urls_parse_as_agent_launcher_parses_them() {
         "file:///tmp/repo",
         "https://github.com/solo",
         "host:",
+        // GitLab is not read: its hosts and nested namespaces.
+        "git@gitlab.com:g/app.git",
+        "https://code.example.com/group/sub/app",
     ] {
         assert!(
             matches!(parse_remote_url(invalid), Err(Error::RemoteUrl(_))),
@@ -68,7 +55,7 @@ fn remote_urls_parse_as_agent_launcher_parses_them() {
     }
 }
 
-const OUTPUT: &str = "common\t/Users/me/src/app/.git\nmain\t/Users/me/src/app\nbeads\t1\n\
+const OUTPUT: &str = "common\t/Users/me/src/app/.git\nmain\t/Users/me/src/app\n\
 remote\tfork\tgit@github.com:me/app.git\nremote\tupstream\tgit@github.com:org/app.git\n";
 
 #[test]
@@ -101,7 +88,7 @@ fn detection_prefers_origin_then_upstream_then_the_first_remote() {
 }
 
 #[test]
-fn ssh_repositories_are_keyed_by_destination_and_beads_by_main_root() {
+fn ssh_repositories_are_keyed_by_destination() {
     let target = ConnectTarget::Ssh {
         target: "devbox".into(),
         session: "default".into(),
@@ -114,10 +101,6 @@ fn ssh_repositories_are_keyed_by_destination_and_beads_by_main_root() {
             git_dir: "/Users/me/src/app/.git".into(),
         }
     );
-    assert_eq!(
-        info.beads_source().unwrap().canonical(),
-        "beads:local:/Users/me/src/app"
-    );
 }
 
 #[test]
@@ -129,19 +112,15 @@ fn a_folder_outside_git_is_reported() {
 }
 
 #[test]
-fn github_dot_com_gitlab_and_beads_are_synced() {
-    let gitlab = "common\t/r/.git\nmain\t/r\nbeads\t1\nremote\torigin\tgit@gitlab.com:g/app.git\n";
-    let info = parse(&ConnectTarget::Local, gitlab).unwrap();
-    let found: Vec<_> = sources(&info, None)
-        .into_iter()
-        .map(|(key, supported)| (key.provider, supported))
-        .collect();
-    assert_eq!(found, [(Provider::Gitlab, true), (Provider::Beads, true)]);
+fn only_github_dot_com_is_synced() {
+    let github = "common\t/r/.git\nmain\t/r\nremote\torigin\tgit@github.com:o/app.git\n";
+    let info = parse(&ConnectTarget::Local, github).unwrap();
+    assert_eq!(sources(&info, None), [(info.remote.unwrap().source, true)]);
 
-    // A self-managed GitLab is read at its own host.
-    let managed = "common\t/r/.git\nmain\t/r\nremote\torigin\tgit@gitlab.acme.com:g/app.git\n";
-    let info = parse(&ConnectTarget::Local, managed).unwrap();
-    assert!(sources(&info, None)[0].1);
+    // A GitLab remote gives no source at all.
+    let gitlab = "common\t/r/.git\nmain\t/r\nremote\torigin\tgit@gitlab.com:g/app.git\n";
+    let info = parse(&ConnectTarget::Local, gitlab).unwrap();
+    assert!(sources(&info, None).is_empty());
 
     let enterprise = "common\t/r/.git\nmain\t/r\nremote\torigin\tgit@github.acme.com:g/app.git\n";
     let info = parse(&ConnectTarget::Local, enterprise).unwrap();
@@ -158,20 +137,4 @@ fn a_linear_team_adds_a_source_after_the_repositorys_own() {
     assert_eq!(found[1].0.repository, "ENG");
     assert!(found[1].1);
     assert_eq!(sources(&info, None).len(), 1);
-}
-
-#[test]
-fn a_jira_project_adds_a_source_after_the_others() {
-    let text = "common\t/r/.git\nmain\t/r\nremote\torigin\tgit@github.com:o/app.git\n";
-    let info = parse(&ConnectTarget::Local, text).unwrap();
-    let jira = SourceKey {
-        provider: Provider::Jira,
-        host: "acme.atlassian.net".into(),
-        repository: "ENG".into(),
-    };
-    let found = sources_with(&info, Some("OPS"), Some(&jira));
-    assert_eq!(found.len(), 3);
-    assert_eq!(found[1].0.provider, Provider::Linear);
-    assert_eq!(found[2], (jira, true));
-    assert_eq!(sources_with(&info, None, None).len(), 1);
 }

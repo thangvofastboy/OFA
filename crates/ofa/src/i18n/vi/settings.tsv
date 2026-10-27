@@ -136,9 +136,6 @@ Usage	Mức dùng
 Plan usage for signed-in AI services, detailed or compact.	Mức dùng gói của các dịch vụ AI đã đăng nhập, chi tiết hoặc gọn.
 CPU and memory	CPU và bộ nhớ
 Hiding CPU and memory also removes them from sidebar host rows.	Ẩn CPU và bộ nhớ cũng gỡ chúng khỏi dòng máy chủ ở thanh bên.
-Network latency and loss	Độ trễ và mất gói mạng
-Times one TCP connect to 1.1.1.1:443 every 15 seconds from this machine, about a megabyte a day.	Đo thời gian một kết nối TCP tới 1.1.1.1:443 mỗi 15 giây từ máy này, khoảng một megabyte mỗi ngày.
-Keep display awake	Giữ màn hình luôn sáng
 Theme	Chủ đề
 Shortcuts	Phím tắt
 Report issue	Báo lỗi
@@ -515,8 +512,6 @@ Claude profile	Profile Claude
 A claude-swap profile name, or auto for the one with the most quota left.	Tên profile claude-swap, hoặc auto để dùng profile còn nhiều hạn mức nhất.
 Skills	Skill
 auto, or skill names separated by commas.	auto, hoặc tên các skill cách nhau bằng dấu phẩy.
-Jira project	Dự án Jira
-A Jira project key such as ENG, whose open issues are listed here too. Read with JIRA_URL, JIRA_EMAIL and JIRA_API_TOKEN.	Mã dự án Jira như ENG, có các issue đang mở cũng được liệt kê ở đây. Đọc bằng JIRA_URL, JIRA_EMAIL và JIRA_API_TOKEN.
 Cursor shape	Kiểu con trỏ
 How the cursor looks in OFA's own text fields: search, rename and Settings.	Hình dạng con trỏ trong các ô nhập của OFA: tìm kiếm, đổi tên và Cài đặt.
 Cursor color	Màu con trỏ
@@ -600,9 +595,6 @@ Ignored tools	Công cụ đã bỏ qua
 Tools the startup dialog no longer offers. Reset offers them all again.	Công cụ hộp thoại khởi động không còn đề xuất. Đặt lại để đề xuất lại tất cả.
 Model prices	Giá model
 pricing.toml, your own prices for cost estimates.	pricing.toml, giá riêng của bạn cho ước tính chi phí.
-Sync company files	Đồng bộ tệp công ty
-Push or pull company files through Supabase, set by OFA_SUPABASE_URL and OFA_SUPABASE_KEY.	Đẩy hoặc kéo tệp công ty qua Supabase, cấu hình bằng OFA_SUPABASE_URL và OFA_SUPABASE_KEY.
-Open sync window	Mở cửa sổ đồng bộ
 Links & files	Liên kết & tệp
 Browser tabs are not available on Linux.	Tab trình duyệt chưa có trên Linux.
 Default browser	Trình duyệt mặc định
@@ -667,8 +659,6 @@ Icons that open the E2E dashboard, GitHub, Linear, Companies and Notes.	Icon m�
 E2E dashboard	E2E dashboard
 GitHub issues	Issue GitHub
 Linear issues	Issue Linear
-A soft glow around a pane while its agent works, is blocked, or finishes.	Viền sáng nhẹ quanh pane khi agent đang làm việc, bị chặn hoặc vừa xong.
-Aurora glow	Viền cực quang
 Power	Năng lượng
 Power profile	Chế độ năng lượng
 Power saver	Tiết kiệm điện

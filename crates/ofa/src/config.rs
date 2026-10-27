@@ -7,7 +7,6 @@ use crate::{
     contrast::Contrast,
     keymap::{Binding, DaemonKeys, Keymap, PaneKeys},
 };
-pub(crate) mod aurora;
 pub(crate) mod backdrop;
 mod bitmap_fonts;
 mod devices;
@@ -38,7 +37,6 @@ mod updates;
 pub(crate) mod watch;
 mod zen;
 
-pub use aurora::Aurora;
 pub use backdrop::Backdrop;
 use devices::MAX_DEVICES;
 pub(crate) use devices::{DeviceSettings, KeybindingSource};
@@ -103,8 +101,6 @@ pub struct Config {
     /// Snapshot a checkout's files each time one of its agents starts or
     /// finishes a turn, so they can be rolled back.
     pub agent_checkpoints: bool,
-    /// The glow around panes by agent status.
-    pub aurora: Aurora,
     /// What shows behind the main window's terminals and chrome.
     pub backdrop: Backdrop,
     pub bell: BellConfig,
@@ -181,8 +177,6 @@ pub struct Config {
     pub show_device_icons: bool,
     /// Ports each workspace listens on, in the sidebar and the status bar.
     pub show_listening_ports: bool,
-    /// Latency and loss from this machine, by timed TCP connects, in the status bar.
-    pub show_network_quality: bool,
     /// The repository owner's avatar, or the GitHub mark, before a space's name.
     pub show_repository_icons: bool,
     /// The search field at the top of the sidebar's spaces list.
@@ -390,7 +384,6 @@ impl Default for Config {
         Self {
             // keep-sorted start
             agent_checkpoints: true,
-            aurora: Aurora::default(),
             backdrop: Backdrop::default(),
             bell: BellConfig::default(),
             clipboard_overrides: ClipboardToastSettings::default(),
@@ -433,7 +426,6 @@ impl Default for Config {
             show_agents: true,
             show_device_icons: true,
             show_listening_ports: true,
-            show_network_quality: false,
             show_repository_icons: true,
             show_sidebar_search: true,
             show_system_load: true,
@@ -466,7 +458,6 @@ impl Default for Config {
 struct Settings {
     // keep-sorted start
     agent_checkpoints: Option<bool>,
-    aurora: Aurora,
     backdrop: Backdrop,
     bell: BellConfig,
     clipboard_toast: ClipboardToastSettings,
@@ -501,7 +492,6 @@ struct Settings {
     show_agents: Option<bool>,
     show_device_icons: Option<bool>,
     show_listening_ports: Option<bool>,
-    show_network_quality: Option<bool>,
     show_repository_icons: Option<bool>,
     show_sidebar_search: Option<bool>,
     show_system_load: Option<bool>,
@@ -882,7 +872,6 @@ impl Config {
         config.show_agents = settings.show_agents.unwrap_or(true);
         config.show_device_icons = settings.show_device_icons.unwrap_or(true);
         config.show_listening_ports = settings.show_listening_ports.unwrap_or(true);
-        config.show_network_quality = settings.show_network_quality.unwrap_or(false);
         config.show_repository_icons = settings.show_repository_icons.unwrap_or(true);
         config.show_sidebar_search = settings.show_sidebar_search.unwrap_or(true);
         config.show_system_load = settings.show_system_load.unwrap_or(true);
@@ -896,7 +885,6 @@ impl Config {
         crate::icons::set_colorful(config.colorful_icons);
         config.status_bar = settings.status_bar;
         config.right_bar = settings.right_bar;
-        config.aurora = settings.aurora;
         crate::orchestrator::linear::filter::set(&settings.linear);
         config.linear = settings.linear;
         config.power = settings.power;

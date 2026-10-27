@@ -380,8 +380,6 @@ impl HerdrWindow {
                 | Command::OpenCode
                 | Command::ToggleStatusBar
                 | Command::ToggleZenMode
-                | Command::OpenGraph
-                | Command::ReadSummary
                 | Command::DevicesOverview
                 | Command::IncreaseFontSize
                 | Command::DecreaseFontSize

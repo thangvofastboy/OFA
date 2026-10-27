@@ -50,10 +50,6 @@ pub enum Command {
     ToggleStatusBar,
     /// Hides the window's chrome and every group but the one in use.
     ToggleZenMode,
-    /// The checkout's recent commits, in lanes.
-    OpenGraph,
-    /// Says the focused pane's name and changed files aloud.
-    ReadSummary,
     DevicesOverview,
     IncreaseFontSize,
     DecreaseFontSize,
@@ -545,16 +541,6 @@ pub const COMMANDS: &[CommandInfo] = &[
         label: trk("Toggle Zen Mode"),
     },
     CommandInfo {
-        command: Command::ReadSummary,
-        name: "read_summary",
-        label: trk("Read Pane Summary Aloud"),
-    },
-    CommandInfo {
-        command: Command::OpenGraph,
-        name: "open_graph",
-        label: trk("Git Graph"),
-    },
-    CommandInfo {
         command: Command::DevicesOverview,
         name: "devices_overview",
         label: trk("Devices Overview"),
@@ -825,8 +811,6 @@ pub fn request(command: Command, snapshot: &ClientShellSnapshot) -> Option<(Meth
         | Command::ToggleSidebar
         | Command::ToggleStatusBar
         | Command::ToggleZenMode
-        | Command::OpenGraph
-        | Command::ReadSummary
         | Command::DevicesOverview
         | Command::IncreaseFontSize
         | Command::DecreaseFontSize

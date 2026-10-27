@@ -344,13 +344,6 @@ impl OrchestratorView {
             crate::orchestrator::Provider::Github => {
                 format!("GitHub \u{00b7} {}", item.key.source.repository)
             }
-            crate::orchestrator::Provider::Beads => "Beads".to_owned(),
-            crate::orchestrator::Provider::Gitlab => {
-                format!("GitLab \u{00b7} {}", item.key.source.repository)
-            }
-            crate::orchestrator::Provider::Jira => {
-                format!("Jira \u{00b7} {}", item.key.source.repository)
-            }
             crate::orchestrator::Provider::Linear => {
                 format!("Linear \u{00b7} {}", item.key.source.repository)
             }
@@ -583,9 +576,6 @@ impl OrchestratorView {
         let time = |value: Option<chrono::DateTime<chrono::Utc>>| {
             value.map_or_else(|| "\u{2014}".to_owned(), |value| value.to_rfc3339())
         };
-        let deletable = item.key.source.provider == crate::orchestrator::Provider::Beads
-            && self.snapshot.access == Some(Access::ReadWrite);
-        let (source, id) = (item.key.source.clone(), item.key.native_id.clone());
         rows.push((tr("Created"), time(item.created_at)));
         rows.push((tr("Updated"), time(item.updated_at)));
         div()
@@ -610,23 +600,6 @@ impl OrchestratorView {
                     )
                     .child(look.mono(value).min_w_0())
             }))
-            .when(deletable, |el| {
-                el.child(div().h_4()).child(
-                    div().flex().child(
-                        look.button("orchestrator-delete-bead", tr("Delete bead\u{2026}"), false)
-                            .text_color(rgb(look.hue(super::look::RED)))
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                this.ask(
-                                    Confirm::DeleteBead {
-                                        source: source.clone(),
-                                        id: id.clone(),
-                                    },
-                                    cx,
-                                );
-                            })),
-                    ),
-                )
-            })
             .children(self.linear_controls(item, cx))
             .into_any_element()
     }

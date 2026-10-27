@@ -226,7 +226,7 @@ impl Look {
         }
     }
 
-    /// The color of a Beads priority, P0 hottest.
+    /// The color of an issue's priority, P0 hottest.
     pub(crate) fn priority_hue(&self, priority: i64) -> usize {
         match priority {
             0 | 1 => RED,

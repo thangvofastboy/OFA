@@ -245,20 +245,8 @@ Add handoff	Thêm chuyển giao
 Linear team	Team Linear
 A Linear team key such as ENG, whose open issues are listed here too. Read with LINEAR_API_KEY.	Mã team Linear, ví dụ ENG; các issue đang mở của team cũng được liệt kê ở đây. Đọc bằng LINEAR_API_KEY.
 Digest {} at {}	Tóm tắt {} lúc {}
-Git Graph	Đồ thị Git
 Read the commit graph	Đọc đồ thị commit
-The Graph tab reads checkouts on this machine only.	Tab Graph chỉ đọc checkout trên máy này.
-Reading the commit graph…	Đang đọc đồ thị commit…
-commits	commit
-Graph	Đồ thị
-{} commits · {} lanes	{} commit · {} làn
-Showing the newest {} commits.	Đang hiện {} commit mới nhất.
 Found {} error rows in this pane.	Tìm thấy {} dòng lỗi trong pane này.
 Found {} error rows; the scan stopped there.	Tìm thấy {} dòng lỗi; quét đã dừng tại đó.
-Read Pane Summary Aloud	Đọc tóm tắt pane
-This pane	Pane này
-There is no focused pane to read	Không có pane đang chọn để đọc
-Sound is off: OFA_DISABLE_SOUND is set	Âm thanh đang tắt: OFA_DISABLE_SOUND được đặt
-This pane has no checkout to count	Pane này không có checkout để đếm
 Previous	Trước
 Page {} of {}	Trang {} / {}

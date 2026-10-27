@@ -64,8 +64,7 @@ fn the_package_manager_on_path_picks_the_command() {
         find(&all, "ssh").command.as_deref(),
         Some("sudo apt-get install -y openssh-client")
     );
-    // Apt carries no glab and Herdr has no apt package.
-    assert_eq!(find(&all, "glab").command, None);
+    // Herdr has no apt package.
     assert_eq!(find(&all, "herdr").command, None);
     fs::remove_dir_all(dir).ok();
 }

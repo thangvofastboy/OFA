@@ -183,18 +183,6 @@ impl SettingsWindow {
             )
             .children(self.right_bar_rows(cx))
             .child(
-                ui::row(theme, "general-aurora", tr("Aurora glow"))
-                    .description(tr(
-                        "A soft glow around a pane while its agent works, is blocked, or finishes.",
-                    ))
-                    .control(self.preference_toggle(
-                        "general-aurora-toggle",
-                        self.config.aurora.show,
-                        Preference::AuroraShow(!self.config.aurora.show),
-                        cx,
-                    )),
-            )
-            .child(
                 ui::row(theme, "general-smooth-scroll", tr("Smooth scrolling"))
                     .description(tr(
                         "Scroll terminal history between rows; off steps whole rows.",

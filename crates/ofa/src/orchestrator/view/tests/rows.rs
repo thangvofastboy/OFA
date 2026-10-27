@@ -1,13 +1,13 @@
 use super::*;
 use std::collections::HashSet;
 
-fn beads() -> Vec<Item> {
-    let mut epic = item(Provider::Beads, "hg-1", "Epic", "2026-10-01T00:00:00Z");
+fn tracker() -> Vec<Item> {
+    let mut epic = item(Provider::Linear, "hg-1", "Epic", "2026-10-01T00:00:00Z");
     epic.priority = Some(1);
-    let mut child = item(Provider::Beads, "hg-1.1", "Store", "2026-10-03T00:00:00Z");
+    let mut child = item(Provider::Linear, "hg-1.1", "Store", "2026-10-03T00:00:00Z");
     child.parent_id = Some("hg-1".into());
     let mut blocked = item(
-        Provider::Beads,
+        Provider::Linear,
         "hg-1.2",
         "Over SSH",
         "2026-10-02T00:00:00Z",
@@ -15,7 +15,7 @@ fn beads() -> Vec<Item> {
     blocked.parent_id = Some("hg-1".into());
     blocked.blocked_by = vec!["hg-1.1".into()];
     let mut closed = item(
-        Provider::Beads,
+        Provider::Linear,
         "hg-2",
         "Done thing",
         "2026-10-05T00:00:00Z",
@@ -38,7 +38,7 @@ fn ids(items: &[Item], rows: &[ItemRow]) -> Vec<(String, u8)> {
 
 #[test]
 fn beads_children_sit_under_their_parent_and_closed_items_hide() {
-    let items = beads();
+    let items = tracker();
     let runs = Runs::new(&[], &[], &[]);
     let rows = issue_rows(
         &items,
@@ -74,7 +74,7 @@ fn beads_children_sit_under_their_parent_and_closed_items_hide() {
 
 #[test]
 fn a_search_keeps_the_ancestors_of_a_match_and_opens_them() {
-    let items = beads();
+    let items = tracker();
     let runs = Runs::new(&[], &[], &[]);
     let collapsed = HashSet::from([items[0].key.canonical()]);
     let rows = issue_rows(
@@ -115,7 +115,7 @@ fn a_search_keeps_the_ancestors_of_a_match_and_opens_them() {
 
 #[test]
 fn filters_and_sorts_apply() {
-    let items = beads();
+    let items = tracker();
     let runs = Runs::new(&[], &[], &[]);
     let blocked = Filters {
         blocked: true,
@@ -145,7 +145,7 @@ fn filters_and_sorts_apply() {
 
 #[test]
 fn live_herdr_status_overrides_the_stored_state() {
-    let items = beads();
+    let items = tracker();
     let older = run("a", &items[4], RunState::Failed, "2026-10-04T01:00:00Z");
     let newer = run("b", &items[4], RunState::Running, "2026-10-04T02:00:00Z");
     let runs_list = vec![older.clone(), newer.clone()];
@@ -184,7 +184,7 @@ fn live_herdr_status_overrides_the_stored_state() {
 
 #[test]
 fn runs_group_by_what_needs_the_user_first() {
-    let items = beads();
+    let items = tracker();
     let done = run("a", &items[0], RunState::Completed, "2026-10-04T03:00:00Z");
     let working = run("b", &items[1], RunState::Running, "2026-10-04T02:00:00Z");
     let waiting = run("c", &items[2], RunState::NeedsInput, "2026-10-04T01:00:00Z");
@@ -274,7 +274,7 @@ fn pull_requests_open_on_their_conversation_and_have_checks() {
 fn a_run_without_a_session_is_found_by_its_workspace() {
     // agent-launcher builds before the shared sessions table record only the
     // run's Herdr workspace.
-    let items = beads();
+    let items = tracker();
     let theirs = run("old", &items[4], RunState::Running, "2026-10-04T01:00:00Z");
     let list = vec![theirs.clone()];
     let agents = vec![live(&theirs, "p3", AgentStatus::Blocked)];

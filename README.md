@@ -24,7 +24,6 @@
   <a href="docs/orchestrator.md"><b>🧭 Bàn Điều Phối</b></a> ·
   <a href="docs/multi-agent.md"><b>🤖 Đa Agent & Công Ty</b></a> ·
   <a href="docs/remote.md"><b>📱 Điều Khiển Từ Xa</b></a> ·
-  <a href="docs/config-sync.md"><b>☁️ Đồng Bộ Cấu Hình</b></a> ·
   <a href="AGENTS.md"><b>🛠️ Đóng Góp</b></a>
 </p>
 
@@ -51,11 +50,11 @@
 | 🎨 | **Giao Diện Kính Lỏng (Liquid Glass)** | Bo góc mềm mại khí động học, hiệu ứng mờ nền desktop (Backdrop Blur xuyên thấu), và 6 theme xu hướng (`Deep Ocean Glass`, `Kanagawa Wave`, `Vesper`, `Material Oceanic`, `Retro Synthwave 84`, `Retro Amber CRT`). |
 | 🏢 | **Mô Hình "Công Ty" Đa Agent** | Phân quyền vai trò, thiết lập trần ngân sách USD (`spend_cap_usd`), chuyển giao (`[[handoffs]]`) và chế độ tự chạy Autopilot với chính sách an toàn (`auto`, `confirm`, `deny`). |
 | 📱 | **Mobile Remote PWA Thế Hệ Mới** | Biến điện thoại thành remote đa năng qua LAN/Tailscale: Dải phím nổi **Mobile Dev Quick Bar** (`ESC`, `Ctrl+C`, `Tab`, `|`,...), báo rung & push notification khi gặp Bell, khóa vân tay/Face ID & PIN 4 số. |
-| 🚀 | **Công Cụ Nâng Cao** | Git Graph (lịch sử commit theo làn nhánh, chỉ đọc); Sandbox cho lệnh kiểm tra gate (container dùng một lần, giới hạn RAM/CPU tùy chọn); nén output trước khi Explain; Read Pane Summary Aloud (đọc tên pane và số file đã đổi); tự tạo checkpoint trước lệnh kiểm tra rủi ro. |
-| 🎨 | **Giao Diện Tương Tác** | Aurora glow theo trạng thái agent, chế độ năng lượng (Tiết kiệm điện, Cân bằng, Hiệu năng). |
-| 🎙️ | **Nhập Lệnh Bằng Giọng Nói** | Nhấn `Ctrl + Shift + V` hoặc chạm micro trên điện thoại để đọc yêu cầu bằng tiếng Việt / tiếng Anh, chuyển đổi trực tiếp thành prompt của Agent. |
+| 🚀 | **Công Cụ Nâng Cao** | Sandbox cho lệnh kiểm tra gate (container dùng một lần, giới hạn RAM/CPU tùy chọn); nén output trước khi Explain; tự tạo checkpoint trước lệnh kiểm tra rủi ro. |
+| 🎨 | **Giao Diện Tương Tác** | Chế độ năng lượng (Tiết kiệm điện, Cân bằng, Hiệu năng). |
+| 🎙️ | **Nhập Lệnh Bằng Giọng Nói (trên điện thoại)** | Chạm micro trong PWA trên điện thoại để đọc yêu cầu bằng tiếng Việt / tiếng Anh, chuyển thành prompt của Agent. App desktop không có nhập giọng nói. |
 | 🧰 | **Kho 313 Skill & Bài Học Dự Án** | 313 kỹ năng chuyên biệt chia làm 18 danh mục; lệnh `/redteam`, `/premortem`, `/tripwire`; `ofa lessons` ghi nhớ kinh nghiệm và `ofa docs` đọc dàn ý tiết kiệm token. |
-| 📖 | **Cẩm Nang Tra Cứu Tích Hợp Native** | Cửa sổ Hướng Dẫn Sử Dụng Native chia 6 tab trực quan, mở nhanh từ menu Hamburger hoặc Window Menu. |
+| 📖 | **Cẩm Nang Sử Dụng** | Mục "Hướng dẫn sử dụng" trong menu Hamburger hoặc Window Menu mở [docs/user-guide.md](docs/user-guide.md) trên trình duyệt. |
 | 🌏 | **Đa Ngôn Ngữ Song Ngữ Tức Thì** | Tiếng Việt & English, đổi ngôn ngữ ngay trong Cài đặt mà không cần khởi động lại app. |
 
 ---
@@ -65,7 +64,7 @@
 ```mermaid
 flowchart TB
     subgraph Client["OFA Client (Native Rust + GPUI)"]
-        UI["Cửa sổ UI, Renderer, Cẩm Nang Native"]
+        UI["Cửa sổ UI, Renderer"]
         Bridge["Connection Bridge & Socket Scheduler"]
         Input["Semantic Input"]
         UI --- Input
@@ -88,14 +87,12 @@ flowchart TB
     end
 
     subgraph CloudSources["Nguồn Dữ Liệu Đồng Bộ"]
-        GitSrc["GitHub · GitLab · Beads · Linear · Jira"]
-        Supabase["Đồng bộ Cấu hình Công ty (Supabase)"]
+        GitSrc["GitHub · Linear"]
     end
 
     Bridge <== "Bincode Wire Protocol" ==> Sock
     PWA <== "WebSocket / HTTP (LAN & Tailscale)" ==> Client
     GitSrc ==> UI
-    Supabase <==> Bridge
 ```
 
 ---
@@ -123,7 +120,6 @@ ofa lessons                     # Xem danh sách bài học, kinh nghiệm đã 
 ofa docs                        # Xuất dàn ý Markdown của repository để tiết kiệm token
 ofa assist "câu hỏi của bạn"    # Hỏi trợ lý AI về lỗi dòng lệnh hiện tại
 ofa theme "Kanagawa Wave"       # Đổi nhanh theme giao diện sang Kanagawa Wave
-ofa sync open                   # Mở cửa sổ đồng bộ cấu hình qua đám mây
 ofa status                      # Kiểm tra trạng thái kết nối daemon và số lượng agent
 ```
 
@@ -164,10 +160,10 @@ mode = "comfortable-rounded"
 | `Ctrl + Shift + W` | `Cmd + W` | Đóng tab / pane hiện tại |
 | `Ctrl + Shift + D` | `Cmd + D` | Chia đôi màn hình sang phải |
 | `Ctrl + Shift + E` | `Cmd + E` | Chia đôi màn hình xuống dưới |
-| `Ctrl + Shift + V` | `Cmd + Shift + V` | Đọc yêu cầu bằng giọng nói giao việc cho Agent |
+| `Ctrl + Shift + V` | `Cmd + V` | Dán văn bản vào terminal |
 | `Ctrl + Tab` | `Ctrl + Tab` | Lướt chuyển đổi giữa các tab |
 | `Ctrl + Shift + L` | `Cmd + Shift + L` | Mở cửa sổ theo dõi nhật ký log chẩn đoán |
-| `Escape` / `Ctrl + W` | `Escape` / `Cmd + W` | Đóng cửa sổ cẩm nang hoặc popover |
+| `Escape` | `Escape` | Đóng popover |
 
 > 📖 Xem toàn bộ danh sách phím tắt và hướng dẫn tính năng tại [docs/user-guide.md](docs/user-guide.md).
 
