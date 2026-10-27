@@ -456,7 +456,6 @@ impl UserGuideWindow {
                     "Git Graph: Tab Orchestrator liệt kê commit gần nhất của checkout theo làn nhánh (chỉ đọc).",
                     "Sandbox cho gate: đặt [sandbox] image để lệnh kiểm tra chạy trong container dùng một lần, checkout gắn vào /workspace.",
                     "Nén output cho Explain: bỏ thanh tiến trình, giữ dòng lỗi, trước khi gửi trợ lý.",
-                    "Đọc tóm tắt pane: lệnh Read Pane Summary Aloud đọc tên pane và số file đã đổi (spd-say hoặc say).",
                 ],
                 theme,
             ))

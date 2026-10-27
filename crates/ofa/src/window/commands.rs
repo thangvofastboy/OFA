@@ -412,10 +412,6 @@ impl HerdrWindow {
                 self.toggle_zen(window, cx);
                 return;
             }
-            Command::ReadSummary => {
-                self.read_pane_summary_aloud(cx);
-                return;
-            }
             Command::OpenGraph => {
                 self.open_graph_tab(window, cx);
                 return;

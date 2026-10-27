@@ -255,10 +255,5 @@ Graph	Đồ thị
 Showing the newest {} commits.	Đang hiện {} commit mới nhất.
 Found {} error rows in this pane.	Tìm thấy {} dòng lỗi trong pane này.
 Found {} error rows; the scan stopped there.	Tìm thấy {} dòng lỗi; quét đã dừng tại đó.
-Read Pane Summary Aloud	Đọc tóm tắt pane
-This pane	Pane này
-There is no focused pane to read	Không có pane đang chọn để đọc
-Sound is off: OFA_DISABLE_SOUND is set	Âm thanh đang tắt: OFA_DISABLE_SOUND được đặt
-This pane has no checkout to count	Pane này không có checkout để đếm
 Previous	Trước
 Page {} of {}	Trang {} / {}
