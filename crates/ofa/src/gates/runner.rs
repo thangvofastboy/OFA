@@ -358,11 +358,7 @@ fn attempt(grant: &Grant, job: &Job, cancelled: &AtomicBool) -> Result<Outcome, 
 /// this state.
 pub(super) fn checkpoint_before(worktree: &Path) -> crate::Result<Option<String>> {
     let checkout = checkpoint::local::checkout(worktree)?;
-    checkpoint::direct::create(
-        &checkout,
-        "Before a risky check",
-        checkpoint::direct::here,
-    )
+    checkpoint::direct::create(&checkout, "Before a risky check", checkpoint::direct::here)
 }
 
 /// Adds the checkpoint to a failed check, so the fix task and the user can go
