@@ -10,6 +10,7 @@ use gpui::{prelude::*, *};
 /// How far each level of the tree is indented.
 const INDENT: f32 = 12.;
 const ROW_HEIGHT: f32 = 22.;
+const HEADER_HEIGHT: f32 = 32.;
 /// A chevron's size; a row's icon is drawn a little larger.
 const ICON: f32 = 12.;
 
@@ -177,7 +178,7 @@ impl HerdrWindow {
         };
         div()
             .flex_none()
-            .h(px(32.))
+            .h(px(HEADER_HEIGHT))
             .px(px(10.))
             .flex()
             .items_center()
@@ -186,11 +187,34 @@ impl HerdrWindow {
             .border_color(rgb(theme.active))
             .child(
                 div()
+                    .id("ide-project")
+                    .debug_selector(|| "ide-project".into())
                     .flex_1()
                     .min_w_0()
-                    .truncate()
-                    .text_color(rgb(theme.muted))
-                    .child(name.to_uppercase()),
+                    .flex()
+                    .items_center()
+                    .gap(px(4.))
+                    .px(px(4.))
+                    .py(px(2.))
+                    .rounded(px(crate::config::corners::SMALL))
+                    .cursor_pointer()
+                    .hover(|project| project.bg(rgb(theme.active)))
+                    .tooltip(self.hint(crate::i18n::tr("Switch project")))
+                    .child(
+                        div()
+                            .min_w_0()
+                            .truncate()
+                            .text_color(rgb(theme.muted))
+                            .child(name.to_uppercase()),
+                    )
+                    .child(
+                        svg()
+                            .path("icons/chevron-down.svg")
+                            .size(px(10.))
+                            .flex_none()
+                            .text_color(rgb(theme.muted)),
+                    )
+                    .on_click(cx.listener(|this, _, _, cx| this.toggle_project_picker(cx))),
             )
             .child(
                 button("icons/refresh.svg", "ide-tree-refresh")
@@ -268,8 +292,10 @@ impl HerdrWindow {
             .bg(self.fill().ground())
             .text_font(&self.config.ui)
             .text_size(px(self.config.ui.size))
+            .relative()
             .child(self.tree_header(cx))
             .child(body)
+            .children(self.render_project_picker(HEADER_HEIGHT, cx))
             .into_any_element()
     }
 }

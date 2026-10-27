@@ -12,6 +12,7 @@
 
 mod explorer;
 mod file_kind;
+mod projects;
 mod render;
 
 use crate::{
@@ -57,6 +58,10 @@ pub(crate) struct Ide {
     scroll: UniformListScrollHandle,
     /// Reads the tree again while the mode is on; dropped when it ends.
     refresh: Option<Task<()>>,
+    /// The focused pane's folder the checkout was last looked for from.
+    located: Option<String>,
+    /// Whether the header's list of projects is open.
+    picking: bool,
 }
 
 impl HerdrWindow {
@@ -69,6 +74,7 @@ impl HerdrWindow {
         if self.ide.on {
             self.ide.on = false;
             self.ide.refresh = None;
+            self.ide.picking = false;
             window.focus(&self.focus, cx);
             cx.notify();
             return;
@@ -128,11 +134,8 @@ impl HerdrWindow {
 
     /// Finds the checkout holding the focused pane's folder, then lists it.
     fn locate_ide_checkout(&mut self, cx: &mut Context<Self>) {
-        let cwd = self.live.snapshot.as_deref().and_then(|snapshot| {
-            let id = snapshot.focused_pane_id.as_deref()?;
-            let pane = snapshot.panes.iter().find(|pane| pane.pane_id == id)?;
-            pane.foreground_cwd.clone().or_else(|| pane.cwd.clone())
-        });
+        let cwd = self.ide_focused_cwd();
+        self.ide.located.clone_from(&cwd);
         let Some(cwd) = cwd.filter(|_| !self.selected_is_remote()) else {
             self.ide.listing = Listing::Failed(crate::Error::CodeIndexRoot.to_string());
             return;

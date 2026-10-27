@@ -145,3 +145,4 @@ fn without_a_local_checkout_the_tree_says_why(cx: &mut TestAppContext) {
 }
 
 mod icons;
+mod projects;

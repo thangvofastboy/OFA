@@ -101,6 +101,7 @@ Nút chuyển nhanh dạng 3 biểu tượng nằm ngay cạnh thanh tìm kiếm
 ### 3.5. Chế Độ IDE & Sửa Code Ngay Trong App
 - **View › Bật/tắt chế độ IDE** (`Cmd + Shift + E` trên macOS, `Ctrl + Shift + E` trên Linux/Windows) biến cửa sổ thành một trình soạn thảo: cây thư mục của checkout đang focus nằm ở chỗ sidebar, tab code ở trên, terminal và agent ở dưới. Bấm lần nữa (hoặc nút ✕ trên cây) để quay lại giao diện cũ; các tab vẫn giữ nguyên.
 - Cây thư mục lấy danh sách file từ Git (cả file mới chưa commit, tối đa 200.000 file), đánh dấu file đã sửa, và tự cập nhật vài giây một lần khi agent thêm file. Thư mục có icon màu xanh dương, mỗi loại file có màu riêng (Rust, TypeScript, Python, file cấu hình, Markdown…); tắt bằng `colorful_icons = false`.
+- Bấm tên project ở đầu cây thư mục để chọn workspace (không gian) khác; cây thư mục tự chuyển sang checkout của workspace đó.
 - File đã sửa có nút **Xem thay đổi** bên cạnh: bấm để mở tab Review đúng chỗ thay đổi của file đó. Diff dùng màu như GitHub: dòng thêm nền xanh lá, dòng xoá nền đỏ, chữ thay đổi và cột số dòng đậm hơn, tiêu đề mỗi đoạn (hunk) nền xanh dương.
 - Editor tô màu cú pháp cho rất nhiều ngôn ngữ (bộ cú pháp của `bat`), gồm cả TypeScript/TSX, TOML, Kotlin, Swift, Dockerfile.
 - Tab code sửa được trực tiếp, chạy native trên cả Linux: gõ tiếng Việt qua Telex/VNI, `Cmd/Ctrl + S` để lưu, `Cmd/Ctrl + Z` để hoàn tác, `Tab`/`Shift + Tab` để thụt lề.

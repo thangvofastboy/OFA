@@ -1959,6 +1959,11 @@ editor:
   200,000 files are listed. Only checkouts on this machine are listed.
 - A changed file's diff button opens the [review](#reviewing-an-agents-changes)
   at that file's changes.
+- The tree's header names the project. Click it to list the daemon's
+  workspaces, with their branches, and pick one to switch to: it is
+  focused as the sidebar would focus it, and the tree follows the focused
+  pane to its checkout. It also follows a shell that changes directory into
+  another checkout.
 - The editor groups stack: code tabs in the top one, the workspace's
   terminal and its agent below. Drag the line between them to share the
   height. A window that was already split keeps its groups, stacked.
