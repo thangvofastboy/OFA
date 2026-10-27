@@ -148,3 +148,21 @@ fn an_excluded_folder_is_left_out_of_every_tab(cx: &mut TestAppContext) {
         assert!(code.hits.is_empty(), "lib.rs's definitions too")
     });
 }
+
+#[gpui::test]
+fn the_trigram_index_narrows_later_searches_to_the_same_lines(cx: &mut TestAppContext) {
+    let dir = checkout();
+    let (view, cx) = opened(&dir, Mode::Text, None, cx);
+    cx.simulate_input("alpha");
+    settle(cx);
+    let first = lines(&view, cx);
+    // The first keystroke started the index; the next search uses it.
+    cx.simulate_keystrokes("backspace");
+    cx.simulate_input("a");
+    settle(cx);
+    assert_eq!(lines(&view, cx), first);
+    search(&view, cx, |code| {
+        assert!(code.lines.indexed);
+        assert_eq!(code.lines.searched, 2, "only the files holding it are read");
+    });
+}

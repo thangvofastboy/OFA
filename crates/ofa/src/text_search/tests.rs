@@ -27,7 +27,7 @@ fn every_matching_line_is_found_in_file_and_line_order() {
     let dir = project();
     let files = ["README.md", "logo.png", "src/Controller.php", "missing.txt"];
     let regex = query("RENDER").compile().unwrap();
-    let found = search(dir.path(), &files, &regex, &AtomicBool::new(false));
+    let found = search(dir.path(), &files, &regex, None, &AtomicBool::new(false));
     let lines: Vec<(usize, u32)> = found.hits.iter().map(|hit| (hit.file, hit.line)).collect();
     assert_eq!(
         lines,
@@ -51,7 +51,7 @@ fn case_whole_words_and_regexes_narrow_the_search() {
     let files = ["src/Controller.php", "README.md"];
     let count = |query: Query| {
         let regex = query.compile().unwrap();
-        search(dir.path(), &files, &regex, &AtomicBool::new(false))
+        search(dir.path(), &files, &regex, None, &AtomicBool::new(false))
             .hits
             .len()
     };
@@ -101,11 +101,11 @@ fn a_cancelled_search_stops_and_results_are_bounded() {
     }
     let files: Vec<&str> = names.iter().map(String::as_str).collect();
     let regex = query("needle").compile().unwrap();
-    let found = search(dir.path(), &files, &regex, &AtomicBool::new(false));
+    let found = search(dir.path(), &files, &regex, None, &AtomicBool::new(false));
     assert_eq!(found.hits.len(), MAX_HITS);
     assert!(found.truncated);
     assert!(found.hits.iter().filter(|hit| hit.file == 0).count() <= MAX_FILE_HITS);
-    let stopped = search(dir.path(), &files, &regex, &AtomicBool::new(true));
+    let stopped = search(dir.path(), &files, &regex, None, &AtomicBool::new(true));
     assert!(stopped.hits.is_empty());
 }
 
@@ -117,3 +117,5 @@ fn a_long_line_is_cut_around_its_match() {
     assert!(text.starts_with('\u{2026}'));
     assert!(text.chars().count() < 2 * PREVIEW_CHARS + 10);
 }
+
+mod index;

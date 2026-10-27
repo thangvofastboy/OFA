@@ -7,6 +7,9 @@
 //! `memchr`. Results are bounded, and a newer query cancels an older one,
 //! so typing stays responsive in a project of any size. Blocking: run it
 //! on the background executor.
+mod index;
+
+pub(crate) use index::{Candidates, Stamp, TextIndex};
 use regex::bytes::{Regex, RegexBuilder};
 use std::{
     io::Read,
@@ -27,7 +30,7 @@ const MAX_FILE_BYTES: u64 = 4 << 20;
 const BINARY_PROBE: usize = 8 << 10;
 /// Characters of a line shown around its match.
 const PREVIEW_CHARS: usize = 240;
-/// Threads searching at once.
+/// Threads searching or indexing at once.
 const MAX_THREADS: usize = 16;
 
 #[derive(Debug, thiserror::Error)]
@@ -89,8 +92,13 @@ pub(crate) struct Found {
 }
 
 /// `file`'s text, or `None` when it is missing, too large, or binary.
-fn read(path: &Path) -> Option<Vec<u8>> {
+fn read(path: &Path) -> Option<(Stamp, Vec<u8>)> {
     let metadata = std::fs::symlink_metadata(path).ok()?;
+    read_known(path, &metadata).map(|bytes| (Stamp::of(&metadata), bytes))
+}
+
+/// [`read`] for a file already stat'ed as `metadata`.
+fn read_known(path: &Path, metadata: &std::fs::Metadata) -> Option<Vec<u8>> {
     if !metadata.is_file() || metadata.len() > MAX_FILE_BYTES {
         return None;
     }
@@ -103,6 +111,10 @@ fn read(path: &Path) -> Option<Vec<u8>> {
     let probe = &bytes[..bytes.len().min(BINARY_PROBE)];
     (!probe.contains(&0)).then_some(bytes)
 }
+
+/// A trigram index and the files a query's trigrams leave in it, to pass
+/// over the rest.
+pub(crate) type Narrowing<'a> = (&'a TextIndex, &'a Candidates);
 
 /// The part of `line` around `found`, at most `PREVIEW_CHARS` characters,
 /// as text, with where the match falls in it.
@@ -175,7 +187,13 @@ fn search_bytes(file: usize, bytes: &[u8], regex: &Regex) -> Vec<Hit> {
 /// Searches `files`, relative to `root`, for `regex`, on several threads,
 /// until `MAX_HITS` lines matched or `cancelled` is set. Hits come in file
 /// order, then line order.
-pub(crate) fn search(root: &Path, files: &[&str], regex: &Regex, cancelled: &AtomicBool) -> Found {
+pub(crate) fn search(
+    root: &Path,
+    files: &[&str],
+    regex: &Regex,
+    narrowing: Option<Narrowing>,
+    cancelled: &AtomicBool,
+) -> Found {
     let next = AtomicUsize::new(0);
     let kept = AtomicUsize::new(0);
     let searched = AtomicUsize::new(0);
@@ -199,7 +217,16 @@ pub(crate) fn search(root: &Path, files: &[&str], regex: &Regex, cancelled: &Ato
                     let Some(path) = files.get(file) else {
                         return;
                     };
-                    let Some(bytes) = read(&root.join(path)) else {
+                    let full = root.join(path);
+                    let Ok(metadata) = std::fs::symlink_metadata(&full) else {
+                        continue;
+                    };
+                    if narrowing.is_some_and(|(index, candidates)| {
+                        index.rules_out(path, Stamp::of(&metadata), candidates)
+                    }) {
+                        continue;
+                    }
+                    let Some(bytes) = read_known(&full, &metadata) else {
                         continue;
                     };
                     searched.fetch_add(1, Ordering::Relaxed);

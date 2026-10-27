@@ -8,7 +8,7 @@ use crate::{
     code_index::Index,
     editor::EditorTarget,
     search_scope::Exclusions,
-    text_search::{self, Hit},
+    text_search::{self, Hit, TextIndex},
 };
 use gpui::{prelude::*, *};
 use std::{
@@ -16,11 +16,29 @@ use std::{
         Arc,
         atomic::{AtomicBool, Ordering},
     },
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 /// How long typing pauses before the files are searched.
 const PAUSE: Duration = Duration::from_millis(90);
+/// A trigram index older than this is built again on the next search. It
+/// stays right meanwhile: files changed since are searched directly.
+const TEXT_FRESH: Duration = Duration::from_secs(10 * 60);
+
+impl super::Indexes {
+    fn text(&self, root: &std::path::Path) -> Option<(Arc<TextIndex>, Instant)> {
+        self.texts
+            .iter()
+            .find(|(kept, _, _)| kept == root)
+            .map(|(_, index, built)| (index.clone(), *built))
+    }
+
+    fn insert_text(&mut self, root: std::path::PathBuf, index: Arc<TextIndex>, now: Instant) {
+        self.texts.retain(|(kept, _, _)| *kept != root);
+        self.texts.insert(0, (root, index, now));
+        self.texts.truncate(super::CACHED);
+    }
+}
 
 /// How the text is matched, as the tab's toggles set it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -48,6 +66,8 @@ pub(crate) struct Lines {
     files: Vec<usize>,
     pub(crate) searched: usize,
     pub(crate) truncated: bool,
+    /// Whether the trigram index narrowed the files read.
+    pub(crate) indexed: bool,
     /// Why the query could not be searched, such as a bad regex.
     pub(crate) error: Option<String>,
 }
@@ -89,8 +109,45 @@ impl CodeSearch {
 }
 
 impl HerdrWindow {
+    /// The checkout's trigram index, when one is built; one is started in
+    /// the background when there is none or it has aged.
+    fn text_index_for(
+        &mut self,
+        index: &Arc<Index>,
+        cx: &mut Context<Self>,
+    ) -> Option<Arc<TextIndex>> {
+        let root = index.root().to_owned();
+        let cached = self.code_indexes.text(&root);
+        let stale = cached
+            .as_ref()
+            .is_none_or(|(_, built)| built.elapsed() >= TEXT_FRESH);
+        if stale && self.code_indexes.building.insert(root.clone()) {
+            let source = index.clone();
+            let build = cx.background_executor().spawn(async move {
+                let names: Vec<&str> = source.files().iter().map(String::as_str).collect();
+                TextIndex::build(source.root(), &names, &AtomicBool::new(false))
+            });
+            cx.spawn(async move |this, cx| {
+                let built = build.await;
+                let _ = this.update(cx, |this, _| {
+                    this.code_indexes.building.remove(&root);
+                    this.code_indexes
+                        .insert_text(root, Arc::new(built), Instant::now());
+                });
+            })
+            .detach();
+        }
+        cached.map(|(index, _)| index)
+    }
+
     /// Searches the files for the query, cancelling the search before.
     pub(super) fn search_text(&mut self, cx: &mut Context<Self>) {
+        let latest = self
+            .menu
+            .code_search
+            .as_ref()
+            .and_then(|code| code.latest.clone());
+        let text_index = latest.and_then(|index| self.text_index_for(&index, cx));
         let Some(code) = &mut self.menu.code_search else {
             return;
         };
@@ -148,8 +205,17 @@ impl HerdrWindow {
                         .iter()
                         .map(|&file| searched.files()[file].as_str())
                         .collect();
-                    let found = text_search::search(searched.root(), &names, &regex, &running);
-                    (files, found)
+                    let plan = TextIndex::plan(&query.text, query.case_sensitive, query.regex);
+                    let narrowed = text_index.as_ref().zip(plan).map(|(text, needed)| {
+                        let candidates = text.candidates(&needed);
+                        (text.clone(), candidates)
+                    });
+                    let narrowing = narrowed
+                        .as_ref()
+                        .map(|(text, candidates)| (&**text, candidates));
+                    let found =
+                        text_search::search(searched.root(), &names, &regex, narrowing, &running);
+                    (files, found, narrowed.is_some())
                 })
                 .await;
             let _ = this.update(cx, |this, cx| {
@@ -159,13 +225,14 @@ impl HerdrWindow {
                 if code.search != token || cancel.load(Ordering::Acquire) {
                     return;
                 }
-                let (files, found) = found;
+                let (files, found, indexed) = found;
                 code.lines = Lines {
                     hits: found.hits,
                     index: Some(index),
                     files,
                     searched: found.searched,
                     truncated: found.truncated,
+                    indexed,
                     error: None,
                 };
                 code.selected = 0;

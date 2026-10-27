@@ -40,6 +40,10 @@ const FRESH: Duration = Duration::from_secs(30);
 #[derive(Default)]
 pub(crate) struct Indexes {
     entries: Vec<(Arc<Index>, Instant)>,
+    /// Trigram indexes of the same checkouts' text, with when each was
+    /// built, and the checkouts whose one is being built.
+    texts: Vec<(PathBuf, Arc<crate::text_search::TextIndex>, Instant)>,
+    building: std::collections::HashSet<PathBuf>,
 }
 
 impl Indexes {

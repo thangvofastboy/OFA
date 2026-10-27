@@ -68,14 +68,18 @@ impl HerdrWindow {
                 None if code.query.trim().is_empty() => String::new(),
                 None => {
                     let more = if lines.truncated { "+" } else { "" };
-                    trf(
-                        "{} lines in {} files, {} searched",
-                        &[
-                            &format!("{}{more}", lines.hits.len()),
-                            &lines.file_count(),
-                            &lines.searched,
-                        ],
-                    )
+                    let shown = format!("{}{more}", lines.hits.len());
+                    let (files, read) = (lines.file_count(), lines.searched);
+                    match lines.indexed {
+                        true => trf(
+                            "{} lines in {} files, {} read with the index",
+                            &[&shown, &files, &read],
+                        ),
+                        false => trf(
+                            "{} lines in {} files, {} searched",
+                            &[&shown, &files, &read],
+                        ),
+                    }
                 }
             },
             (_, Some(count)) => {
