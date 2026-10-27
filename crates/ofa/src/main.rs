@@ -18,6 +18,7 @@ mod backdrop;
 mod bell;
 mod browser;
 mod caret;
+mod chat;
 mod checkpoint;
 mod claude_status;
 mod claude_swap;

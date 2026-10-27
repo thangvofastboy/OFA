@@ -101,6 +101,8 @@ pub struct Config {
     /// Snapshot a checkout's files each time one of its agents starts or
     /// finishes a turn, so they can be rolled back.
     pub agent_checkpoints: bool,
+    /// How a pane running an agent shows: its terminal, or a chat.
+    pub agent_view: AgentView,
     /// What shows behind the main window's terminals and chrome.
     pub backdrop: Backdrop,
     pub bell: BellConfig,
@@ -216,6 +218,18 @@ pub struct Config {
     /// What Toggle Zen Mode does beyond hiding the chrome.
     pub zen: Zen,
     // keep-sorted end
+}
+
+/// How a pane running an agent is shown.
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+pub enum AgentView {
+    /// The agent's terminal, as Herdr draws it.
+    #[default]
+    Terminal,
+    /// A conversation read from the agent's session, with a box to write
+    /// in. Agents the app cannot read show their terminal.
+    Chat,
 }
 
 /// Where a link-modifier click on a terminal's web link opens it. Holding
@@ -359,6 +373,7 @@ impl Default for Config {
         Self {
             // keep-sorted start
             agent_checkpoints: true,
+            agent_view: AgentView::default(),
             backdrop: Backdrop::default(),
             bell: BellConfig::default(),
             clipboard_overrides: ClipboardToastSettings::default(),
@@ -434,6 +449,7 @@ impl Default for Config {
 struct Settings {
     // keep-sorted start
     agent_checkpoints: Option<bool>,
+    agent_view: AgentView,
     backdrop: Backdrop,
     bell: BellConfig,
     clipboard_toast: ClipboardToastSettings,
@@ -838,6 +854,7 @@ impl Config {
         }
         // keep-sorted start
         config.agent_checkpoints = settings.agent_checkpoints.unwrap_or(true);
+        config.agent_view = settings.agent_view;
         config.colorful_icons = settings.colorful_icons.unwrap_or(true);
         config.confirm_close_pane = settings.confirm_close_pane.unwrap_or(true);
         config.confirm_close_tab = settings.confirm_close_tab.unwrap_or(true);

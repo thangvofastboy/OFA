@@ -647,6 +647,7 @@ impl Render for HerdrWindow {
             .then(|| self.active_group())
             .flatten();
         let mut terminal = Some(terminal);
+        let mut chat = self.render_chat(cx);
         let merged = slots
             .first()
             .is_some_and(|first| self.tabs_in_titlebar(first.id, cx));
@@ -662,10 +663,17 @@ impl Render for HerdrWindow {
                 _ => None,
             };
             let body = match (&shown, tab) {
-                (Shown::Terminal, _) if terminal_slot == Some(slot) => terminal
-                    .take()
-                    .map(IntoElement::into_any_element)
-                    .unwrap_or_else(|| div().into_any_element()),
+                // An agent shown as a chat takes the terminal's place.
+                (Shown::Terminal, _) if terminal_slot == Some(slot) && chat.is_some() => {
+                    chat.take().unwrap_or_else(|| div().into_any_element())
+                }
+                (Shown::Terminal, _) if terminal_slot == Some(slot) => {
+                    let terminal = terminal
+                        .take()
+                        .map(IntoElement::into_any_element)
+                        .unwrap_or_else(|| div().into_any_element());
+                    self.with_chat_return(terminal, cx)
+                }
                 (Shown::Terminal, _) if self.shows_parked_terminal(slot.id, cx) => {
                     self.render_parked_terminal(slot, parked_font.clone(), cell_height, cx)
                 }

@@ -10,6 +10,8 @@ pub(crate) enum Preference {
     RemoveMergedWorktrees(bool),
     ShowSystemLoad(bool),
     AgentCheckpoints(bool),
+    /// `agent_view`: an agent's terminal, or a chat.
+    AgentView(AgentView),
     ShowListeningPorts(bool),
     ShowSidebarSearch(bool),
     ShowRepositoryIcons(bool),
@@ -446,6 +448,13 @@ impl Config {
                         value.map(|value| i64::from(value).into()),
                     )
                 }
+                Preference::AgentView(view) => {
+                    let name = match view {
+                        AgentView::Terminal => "terminal",
+                        AgentView::Chat => "chat",
+                    };
+                    (None, "agent_view", Some(name.into()))
+                }
                 Preference::OpenLinksIn(target) => {
                     let name = match target {
                         LinkTarget::System => "system",
@@ -710,6 +719,19 @@ mod tests {
         let table: toml::Table = toml::from_str(&fs::read_to_string(&path)?)?;
         assert!(!table.contains_key("ignored_tools"));
         assert_eq!(table["theme"].as_str(), Some("x"));
+        Ok(())
+    }
+
+    #[test]
+    fn the_agent_view_reads_back() -> anyhow::Result<()> {
+        let directory = tempfile::tempdir()?;
+        let path = directory.path().join("local.toml");
+        assert_eq!(Config::parse("")?.agent_view, AgentView::Terminal);
+        for view in [AgentView::Chat, AgentView::Terminal] {
+            Config::save_preference_path(Preference::AgentView(view), &path)?;
+            assert_eq!(Config::parse(&fs::read_to_string(&path)?)?.agent_view, view);
+        }
+        assert!(Config::parse("agent_view = \"bubbles\"").is_err());
         Ok(())
     }
 

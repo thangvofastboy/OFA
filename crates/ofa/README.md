@@ -1967,6 +1967,34 @@ it ends: the daemon and its other clients see nothing change. Running the
 command again, or the tree's close button, brings back the sidebar and the
 groups side by side, with every tab where it was.
 
+## Chat View
+
+Settings > General > Show agents as, or top-level `agent_view = "chat"`,
+shows the focused tab's Claude Code agent as a conversation instead of its
+terminal; `"terminal"`, the default, keeps the terminal.
+
+- The conversation is read from the session Claude Code writes on this
+  machine, `~/.claude/projects/<folder>/<session>.jsonl`, where `<folder>`
+  is the pane's directory with every character other than a letter or digit
+  made `-`. The daemon names the agent in each pane but not its session, so
+  the chat reads the session Claude Code wrote last in that directory; two
+  Claude Code sessions in one directory show the newer. A newer session,
+  as `/clear` starts, replaces the old one within a few seconds.
+- What you typed shows on the right, the agent's replies as Markdown, and
+  each tool it ran as one line with what it ran on and whether it worked.
+  Claude Code's own wrappers, side chains and thinking are left out; the
+  newest 400 messages are kept, and a long history is read from its last
+  4 MiB. The session is read again every second while the chat shows.
+- The box at the foot sends what you write to the agent's pane as if pasted
+  there, then Enter. A message shows faded until the session holds it.
+  While the agent waits on a question of its own, such as a permission
+  prompt, nothing is sent: **Answer in terminal** shows its terminal until
+  it moves on, and the chat comes back by itself.
+- **Terminal** in the header shows that agent's terminal for the session;
+  the **Chat** button over the terminal's corner brings the chat back.
+- Other agents, agents on SSH hosts, and a Claude Code pane whose directory
+  has no session yet keep their terminal.
+
 ## Code Navigation
 
 OFA gets you to the right line quickly, next to the agent that is changing

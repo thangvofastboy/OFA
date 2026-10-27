@@ -522,6 +522,7 @@ pub(crate) fn fixture_window(window: &mut Window, cx: &mut Context<HerdrWindow>)
         usage: Default::default(),
         system_load: Default::default(),
         devices_overview: Default::default(),
+        chats: Default::default(),
         checkpoints: Default::default(),
         port_forwards: Default::default(),
         remote_browser: Vec::new(),

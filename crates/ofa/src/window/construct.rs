@@ -182,6 +182,7 @@ impl HerdrWindow {
             browser,
             catalog,
             cell_width: 9.,
+            chats: Default::default(),
             checkpoints: Default::default(),
             claude: Default::default(),
             code_indexes: Default::default(),

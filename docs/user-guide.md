@@ -105,7 +105,14 @@ Nút chuyển nhanh dạng 3 biểu tượng nằm ngay cạnh thanh tìm kiếm
 - Khi agent sửa file đang mở: nếu bạn chưa gõ gì, tab hiện bản mới ngay; nếu bạn có thay đổi chưa lưu, tab báo "Đã đổi trên đĩa" kèm nút Tải lại và Lưu.
 - Thích editor trong terminal? `Cmd/Ctrl + click` vào đường dẫn file mà terminal in ra để mở nó trong `$EDITOR` (Neovim, Helix, Vim…) ở một pane chia đôi, đúng dòng. Đặt `editor_command` để chọn editor khác.
 
-### 3.6. Điểm Khôi Phục Trước Lệnh Kiểm Tra Rủi Ro
+### 3.6. Hiện Agent Dạng Khung Chat
+- **Settings › General › Hiện agent dạng: Chat** (hoặc `agent_view = "chat"` trong config) hiện agent Claude Code của tab đang focus thành một cuộc trò chuyện thay cho terminal. Chọn **Terminal** để quay lại kiểu cũ.
+- Tin nhắn của bạn ở bên phải, câu trả lời của agent hiện dạng Markdown, mỗi lệnh agent chạy (Bash, Read, Edit…) là một dòng gọn có dấu ✓ khi xong hoặc ✗ khi lỗi.
+- Gõ vào ô dưới cùng rồi nhấn `Enter` để nhắn cho agent. Khi agent đang hỏi xác nhận (ví dụ xin quyền chạy lệnh), bấm **Trả lời trong terminal**; trả lời xong khung chat tự quay lại.
+- Nút **Terminal** ở đầu khung chat hiện terminal của agent đó; nút **Chat** ở góc terminal đưa khung chat trở lại.
+- Hiện chỉ hỗ trợ Claude Code chạy trên máy này. Agent khác (Codex, Gemini…) và agent trên máy SSH vẫn hiện terminal.
+
+### 3.7. Điểm Khôi Phục Trước Lệnh Kiểm Tra Rủi Ro
 - Lệnh kiểm tra (check) của một gate chạy không có người trông. Nếu nó khớp mẫu nguy hiểm (`rm -rf`, `git reset --hard`, `git push --force`, `drop database`, `git clean -f`, hoặc mẫu bạn thêm vào `[undo] patterns` trong config.toml), OFA tạo một checkpoint của checkout trước khi chạy (xem và khôi phục trong hộp thoại Checkpoints hoặc `ofa checkpoint`), và không chạy nếu không tạo được. Checkpoint chạy script POSIX shell nên trên Windows lệnh nguy hiểm bị từ chối.
 - Khi check thất bại, kết quả ghi tên ref và lệnh `git restore` để quay lại. Điểm khôi phục không gồm file mới chưa theo dõi.
 - Không áp dụng cho lệnh bạn tự gõ trong terminal: OFA không thấy nội dung dòng lệnh đó.

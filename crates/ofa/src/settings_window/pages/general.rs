@@ -6,8 +6,8 @@ use crate::settings_window::inputs::DropdownField;
 use crate::{
     agent_skill::{AgentSkill, Choice},
     config::{
-        ClipboardToast, Feature, FileTarget, LinkTarget, OptionAsAlt, RightBarItem, UpdateChannel,
-        preferences::Preference,
+        AgentView, ClipboardToast, Feature, FileTarget, LinkTarget, OptionAsAlt, RightBarItem,
+        UpdateChannel, preferences::Preference,
     },
     herdr_settings::Edit,
     i18n::{Language, tr, trk},
@@ -91,6 +91,26 @@ impl SettingsWindow {
                         true,
                         on_value(cx, |this, profile, _, cx| {
                             this.save_preference(Preference::PowerProfile(profile), cx)
+                        }),
+                    )),
+            )
+            .child(ui::section(theme, trk("Agents"), None))
+            .child(
+                ui::row(theme, "general-agent-view", tr("Show agents as"))
+                    .description(tr(
+                        "Chat reads Claude Code's session on this machine and shows it as a conversation, with a box to write in. Other agents keep their terminal.",
+                    ))
+                    .control(ui::segmented(
+                        theme,
+                        "general-agent-view-control",
+                        &[
+                            (AgentView::Terminal, tr("Terminal")),
+                            (AgentView::Chat, tr("Chat")),
+                        ],
+                        Some(self.config.agent_view),
+                        true,
+                        on_value(cx, |this, view, _, cx| {
+                            this.save_preference(Preference::AgentView(view), cx)
                         }),
                     )),
             )
