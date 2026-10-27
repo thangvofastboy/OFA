@@ -124,8 +124,6 @@ pub struct Config {
     pub contrast: Contrast,
     /// Per saved device, by catalog profile ID.
     pub(crate) devices: BTreeMap<String, DeviceSettings>,
-    /// How the editor starts; the pane's `$VISUAL` or `$EDITOR` when unset.
-    pub(crate) editor_command: Option<crate::editor::EditorCommand>,
     pub features: Features,
     /// Focus the split terminal pane under the pointer without clicking.
     pub focus_follows_mouse: bool,
@@ -161,8 +159,6 @@ pub struct Config {
     pub(crate) missing_weight: Option<font_weight::MissingWeight>,
     pub(crate) notification_overrides: NotificationSettings,
     pub notifications: NotificationConfig,
-    /// Where a link-modifier click on a printed file path opens it.
-    pub open_files_in: FileTarget,
     pub open_links_in: LinkTarget,
     pub option_as_alt: OptionAsAlt,
     /// The Orchestrator's text: its list, tabs and panels.
@@ -275,19 +271,6 @@ pub(crate) enum CodeEdit {
     Mode(CodeMode),
     Port(std::num::NonZeroU16),
     AcceptLicense,
-}
-
-/// Where a clicked file path opens. Alt-click (Option on macOS) opens it in
-/// the other one.
-#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "kebab-case")]
-pub enum FileTarget {
-    /// The terminal editor, in a pane beside the one that printed the path.
-    /// Folders, images, and PDFs still open in the system's application.
-    #[default]
-    Editor,
-    /// The system's default application.
-    System,
 }
 
 /// Whether macOS Option sends Alt shortcuts to a pane or types the character
@@ -419,7 +402,6 @@ impl Default for Config {
             confirm_close_workspace: true,
             contrast: Contrast::default(),
             devices: BTreeMap::new(),
-            editor_command: None,
             features: Features::default(),
             focus_follows_mouse: true,
             github: GitHubConfig::default(),
@@ -437,7 +419,6 @@ impl Default for Config {
             missing_weight: None,
             notification_overrides: NotificationSettings::default(),
             notifications: NotificationConfig::default(),
-            open_files_in: FileTarget::default(),
             open_links_in: LinkTarget::default(),
             option_as_alt: OptionAsAlt::default(),
             // The Orchestrator reads in the interface face at a size its own setting
@@ -496,7 +477,6 @@ struct Settings {
     confirm_close_workspace: Option<bool>,
     contrast: Contrast,
     devices: BTreeMap<String, DeviceSettings>,
-    editor_command: Option<crate::editor::EditorCommand>,
     features: Features,
     focus_follows_mouse: Option<bool>,
     github: GitHubConfig,
@@ -509,7 +489,6 @@ struct Settings {
     layout: Layout,
     linear: Linear,
     notifications: NotificationSettings,
-    open_files_in: FileTarget,
     open_links_in: LinkTarget,
     option_as_alt: OptionAsAlt,
     orchestrator: FontSettings,
@@ -935,8 +914,6 @@ impl Config {
         config.option_as_alt = settings.option_as_alt;
         config.open_links_in = settings.open_links_in;
         config.code = settings.code;
-        config.open_files_in = settings.open_files_in;
-        config.editor_command = settings.editor_command;
         config.keep_selection_after_copy = settings.keep_selection_after_copy.unwrap_or(true);
         config.hide_menu_bar = settings.hide_menu_bar.unwrap_or(false);
         fonts::apply_all(

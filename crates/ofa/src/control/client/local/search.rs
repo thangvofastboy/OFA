@@ -1,9 +1,11 @@
-//! `search`, answered by this process: Go to Symbol and Go to File over the
-//! current directory's checkout, indexed and ranked as the app's picker does.
+//! `search`, answered by this process: symbols and files of the current
+//! directory's checkout, indexed and ranked.
 use super::Output;
 use crate::{
-    code_index::{self, Index},
-    code_search::{Mode, Query, rank},
+    code_index::{
+        self, Index,
+        rank::{Mode, Query, rank},
+    },
     control::ErrorCode,
 };
 use serde::Serialize;

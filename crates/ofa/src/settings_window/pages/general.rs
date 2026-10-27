@@ -6,7 +6,7 @@ use crate::settings_window::inputs::DropdownField;
 use crate::{
     agent_skill::{AgentSkill, Choice},
     config::{
-        ClipboardToast, Feature, FileTarget, LinkTarget, OptionAsAlt, RightBarItem, UpdateChannel,
+        ClipboardToast, Feature, LinkTarget, OptionAsAlt, RightBarItem, UpdateChannel,
         preferences::Preference,
     },
     herdr_settings::Edit,
@@ -117,26 +117,6 @@ impl SettingsWindow {
                         }),
                     )),
             )
-            .child(
-                ui::row(theme, "general-open-files", tr("Open file paths in"))
-                    .description(tr(
-                        "Where a Cmd-click (Ctrl-click elsewhere) on a printed path opens it. Folders, images, and PDFs always use the system.",
-                    ))
-                    .control(ui::segmented(
-                        theme,
-                        "general-open-files-control",
-                        &[
-                            (FileTarget::Editor, tr("Terminal editor")),
-                            (FileTarget::System, tr("System application")),
-                        ],
-                        Some(self.config.open_files_in),
-                        true,
-                        on_value(cx, |this, target, _, cx| {
-                            this.save_preference(Preference::OpenFilesIn(target), cx)
-                        }),
-                    )),
-            )
-            .child(self.editor_command_row(cx))
             .children(self.option_as_alt_row(cx))
             .child(ui::section(theme, trk("Interface"), None))
             .child(

@@ -580,11 +580,7 @@ impl HerdrWindow {
                 self.dispatch_elsewhere(id, *request, &endpoint, cx)
             }
             Event::OpenWindow => self.detach_orchestrator(id, cx),
-            Event::OpenFile { path } => self.open_code_view(
-                &crate::editor::EditorTarget { path, line: None },
-                window,
-                cx,
-            ),
+            Event::OpenFile { path } => self.open_in_system_app(path, cx),
             Event::OpenReview => self.open_review(window, cx),
             Event::OpenRun {
                 endpoint, pane_id, ..

@@ -186,14 +186,6 @@ fn requests_for_unknown_workspaces_and_bad_paths_are_refused(cx: &mut gpui::Test
     for (op, caller, code) in [
         (TabOp::Review, missing, ErrorCode::WorkspaceNotFound),
         (
-            TabOp::Code {
-                path: "relative.rs".into(),
-                line: None,
-            },
-            Caller::default(),
-            ErrorCode::InvalidRequest,
-        ),
-        (
             TabOp::Orchestrator {
                 repo: Some("src".into()),
             },

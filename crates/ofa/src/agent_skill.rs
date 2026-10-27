@@ -274,7 +274,7 @@ mod tests {
         assert!(!bundled.contains("ofa browser"));
         // Every command, not only the browser's, names the executable.
         assert!(!bundled.contains("ofa "));
-        assert!(bundled.contains("/Applications/Herdr.app/Contents/MacOS/Herdr code open"));
+        assert!(bundled.contains("/Applications/Herdr.app/Contents/MacOS/Herdr gate status"));
         let spaced = text(Some(Path::new("/Users/a b/it's/Herdr")));
         assert!(spaced.contains(r"'/Users/a b/it'\''s/Herdr' browser open"));
     }

@@ -1,13 +1,14 @@
-//! A local checkout's files and the definitions in them, for Go to File, Go
-//! to Symbol, and the code viewer's outline. Building one lists the files
-//! Git knows (tracked, and untracked ones it does not ignore) and scans each
-//! source file's lines, so it is blocking work for a background executor.
+//! A local checkout's files and the definitions in them, for `ofa search`.
+//! Building one lists the files Git knows (tracked, and untracked ones it
+//! does not ignore) and scans each source file's lines, so it is blocking
+//! work for a background executor.
 //! Everything is bounded: the listing, the files scanned and their size, and
 //! the definitions kept. Only regular files are read, never through a
 //! symlink, so a FIFO or a device in the checkout cannot stall the build,
 //! and a symlinked folder cannot pass outside files off as the checkout's.
 
 mod changes;
+pub(crate) mod rank;
 mod symbols;
 
 pub(crate) use changes::Change;
@@ -45,7 +46,6 @@ pub(crate) struct Symbol {
 /// A checkout's files, relative to its root, and their definitions.
 #[derive(Debug, Default)]
 pub(crate) struct Index {
-    root: PathBuf,
     files: Vec<String>,
     symbols: Vec<Symbol>,
     /// Uncommitted changes, newest first, and each one's place by file.
@@ -75,7 +75,7 @@ impl Index {
             &["ls-files", "-z", "--others", "--exclude-standard"],
             "list untracked files",
         )?;
-        let mut index = Self::from_listing(root, &[tracked.as_slice(), &untracked].concat());
+        let mut index = Self::from_listing(&[tracked.as_slice(), &untracked].concat());
         // A checkout with no commit yet has nothing to compare with. Git's
         // warnings share the output's stream, and a `core.autocrlf` checkout
         // (the default on Windows) warns about line endings on every diff,
@@ -134,7 +134,7 @@ impl Index {
 
     /// The files of a NUL-separated `git ls-files -z` listing, sorted, with
     /// any name that is not UTF-8 or could leave the checkout left out.
-    fn from_listing(root: &Path, listing: &[u8]) -> Self {
+    fn from_listing(listing: &[u8]) -> Self {
         let mut files: Vec<String> = listing
             .split(|byte| *byte == 0)
             .filter_map(|name| std::str::from_utf8(name).ok())
@@ -146,7 +146,6 @@ impl Index {
         let truncated = files.len() > MAX_FILES;
         files.truncate(MAX_FILES);
         Self {
-            root: root.to_owned(),
             files,
             symbols: Vec::new(),
             changes: Vec::new(),
@@ -174,10 +173,6 @@ impl Index {
         self.changed.get(&file).map(|&place| &self.changes[place])
     }
 
-    pub(crate) fn root(&self) -> &Path {
-        &self.root
-    }
-
     pub(crate) fn files(&self) -> &[String] {
         &self.files
     }
@@ -192,9 +187,8 @@ impl Index {
 
     /// An index of `files` and `symbols`, as a build would make it.
     #[cfg(test)]
-    pub(crate) fn of(root: &Path, files: &[&str], symbols: Vec<Symbol>) -> Self {
+    pub(crate) fn of(files: &[&str], symbols: Vec<Symbol>) -> Self {
         Self {
-            root: root.to_owned(),
             files: files.iter().map(|file| (*file).to_owned()).collect(),
             symbols,
             changes: Vec::new(),
@@ -208,11 +202,6 @@ impl Index {
     pub(crate) fn with_changes(mut self, changes: Vec<Change>) -> Self {
         self.set_changes(changes);
         self
-    }
-
-    /// The absolute path of file `file`.
-    pub(crate) fn path(&self, file: usize) -> Option<PathBuf> {
-        self.files.get(file).map(|name| self.root.join(name))
     }
 }
 

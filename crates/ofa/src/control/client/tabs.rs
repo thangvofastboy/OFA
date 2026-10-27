@@ -5,7 +5,7 @@ pub(super) use items::git_common_dir;
 
 use super::{Context, Output, unexpected};
 use crate::{
-    cli::control::{CodeCommand, FileAt, OrchestratorCommand, TabCommand},
+    cli::control::{OrchestratorCommand, TabCommand},
     control::{
         ErrorCode,
         protocol::{
@@ -67,27 +67,6 @@ pub(super) fn tab(command: TabCommand, context: &Context) -> crate::Result<Outpu
     }
 }
 
-/// The app reads the file itself, so it gets an absolute, resolved path to
-/// a regular file, checked here where the caller's directory is known.
-fn local_file(path: &Path) -> crate::Result<String> {
-    let resolved = path.canonicalize().map_err(|error| {
-        rejected(
-            ErrorCode::NotFound,
-            format!("Cannot open {}: {error}", path.display()),
-        )
-    })?;
-    if !resolved.is_file() {
-        return Err(rejected(
-            ErrorCode::InvalidRequest,
-            format!("{} is not a regular file", resolved.display()),
-        ));
-    }
-    resolved
-        .into_os_string()
-        .into_string()
-        .map_err(|_| rejected(ErrorCode::InvalidRequest, "The path must be UTF-8"))
-}
-
 /// The folder `--repo` names, resolved here for the app.
 fn local_folder(path: &Path) -> crate::Result<String> {
     let resolved = path.canonicalize().map_err(|error| {
@@ -120,26 +99,6 @@ fn opened(what: &str, response: Response) -> crate::Result<Output> {
         },
         Response::Done { message } => Ok(Output::message(message)),
         response => Err(unexpected(response)),
-    }
-}
-
-pub(super) fn code(command: CodeCommand, context: &Context) -> crate::Result<Output> {
-    match command {
-        CodeCommand::Open(FileAt { path, line }) => {
-            let path = local_file(&path)?;
-            let response = context.call(
-                Request::Tab,
-                TabOp::Code {
-                    path: path.clone(),
-                    line,
-                },
-            )?;
-            opened(&path, response)
-        }
-        CodeCommand::Edit(FileAt { path, line }) => {
-            let path = local_file(&path)?;
-            context.act(Request::Tab, TabOp::Edit { path, line })
-        }
     }
 }
 

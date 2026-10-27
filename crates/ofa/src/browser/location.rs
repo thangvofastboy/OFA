@@ -69,10 +69,6 @@ pub(crate) enum Location {
     Orchestrator {
         repo: OrchestratorRepo,
     },
-    /// A local source file, drawn read-only by the app, never a page.
-    Code {
-        file: crate::code_view::CodeFile,
-    },
     /// Every device this window connects to, drawn by the app, never a page.
     Devices,
 }
@@ -197,7 +193,7 @@ impl Location {
             Self::Web { url } => url.as_str().to_owned(),
             Self::Local { file } => file.page_url(),
             // Never loaded: a review is drawn by the app.
-            Self::Review { .. } | Self::Code { .. } | Self::Orchestrator { .. } | Self::Devices => {
+            Self::Review { .. } | Self::Orchestrator { .. } | Self::Devices => {
                 "about:blank".to_owned()
             }
         }
@@ -207,7 +203,7 @@ impl Location {
     pub(crate) fn is_page(&self) -> bool {
         !matches!(
             self,
-            Self::Review { .. } | Self::Code { .. } | Self::Orchestrator { .. } | Self::Devices
+            Self::Review { .. } | Self::Orchestrator { .. } | Self::Devices
         )
     }
 
@@ -217,7 +213,6 @@ impl Location {
             Self::Web { url } => url.as_str().to_owned(),
             Self::Local { file } => file.path().display().to_string(),
             Self::Review { checkout } => format!("Review of {}", checkout.branch),
-            Self::Code { file } => file.path.clone(),
             Self::Orchestrator { repo } => format!("Orchestrator of {}", repo.name()),
             Self::Devices => "Devices overview".to_owned(),
         }
@@ -229,7 +224,6 @@ impl Location {
             Self::Web { url } => url.host().to_owned(),
             Self::Local { file } => file.entry.rsplit('/').next().unwrap_or_default().to_owned(),
             Self::Review { checkout } => trf("Review \u{00b7} {}", &[&checkout.branch]),
-            Self::Code { file } => file.name().to_owned(),
             Self::Orchestrator { repo } => trf("Orchestrator \u{00b7} {}", &[&repo.name()]),
             Self::Devices => tr("Devices").to_owned(),
         }

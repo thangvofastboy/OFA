@@ -114,16 +114,6 @@ option_as_alt = "auto"
 # workspace's terminals, macOS and Windows only). Holding Alt (Option) as well
 # opens a link in the other one.
 open_links_in = "system"
-# Where a Cmd-click (Ctrl-click elsewhere) on a file path a pane printed, such
-# as `src/main.rs:42`, opens it: "editor" (the terminal editor, at that line,
-# in a pane split beside the one that printed it) or "system" (the default
-# application). Folders, images, and PDFs always open in the system's
-# application, as does every file on Windows. Holding Alt (Option) as well opens a
-# file in the other one.
-open_files_in = "editor"
-# How that editor starts. Unset, the pane's $VISUAL or $EDITOR runs, then vi,
-# as `$EDITOR +LINE FILE`. `{file}` and `{line}` place the two yourself:
-# editor_command = "hx {file}:{line}"
 # Keep a terminal selection highlighted after releasing the mouse copies it,
 # until the next click or keystroke. Cmd-C and Edit > Copy copy it again, and
 # selection tools and screen readers can still read it. false clears it on
@@ -243,8 +233,6 @@ project_roots = []
 # workspace_picker = "cmd-p"
 # command_palette = "cmd-shift-p"
 # resume_palette = "cmd-shift-r"   # last query, filters, and selection
-# go_to_symbol = "cmd-shift-o"
-# go_to_file = "cmd-o"
 # open_notification_target = "cmd-alt-n"
 # quit = "cmd-q"
 # find_next = "cmd-g"

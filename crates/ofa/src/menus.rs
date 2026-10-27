@@ -172,18 +172,6 @@ pub(crate) fn menus(layout: Layout) -> Vec<Menu> {
                         command: Command::WorkspacePicker,
                     },
                 ),
-                MenuItem::action(
-                    trk("Go to Symbol..."),
-                    RunCommand {
-                        command: Command::GoToSymbol,
-                    },
-                ),
-                MenuItem::action(
-                    trk("Go to File..."),
-                    RunCommand {
-                        command: Command::GoToFile,
-                    },
-                ),
                 MenuItem::separator(),
                 MenuItem::action(
                     trk("Close Pane..."),
