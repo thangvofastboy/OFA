@@ -78,6 +78,8 @@ Every command accepts:
 | `browser back\|forward ID` | |
 | `browser text ID` | The page's visible text |
 | `browser screenshot ID PATH` | A PNG of the visible page, at most 2000 px a side (macOS) |
+| `code open FILE[:LINE]` | A read-only code tab at a line |
+| `code edit FILE[:LINE]` | Your terminal editor, in a new pane beside yours |
 | `devices` | The Devices overview |
 | `orchestrator [--repo PATH]` | The orchestrator of your checkout, or of PATH |
 | `orchestrator items\|issues\|prs` | What it last synced, from its local database (no app needed) |
@@ -141,7 +143,7 @@ Every command accepts:
 | `ports open PORT` | `localhost:PORT` in a tab, forwarded first when remote |
 | `usage`, `system` | Plan usage and load of the selected host |
 | `processes [--pane ID]` | The processes under a pane, with CPU and memory (no app needed) |
-| `search symbol\|file QUERY` | Definitions or files of the current checkout that match QUERY, ranked, with their paths and lines (no app needed) |
+| `search symbol\|file QUERY` | Go to Symbol or Go to File over the current checkout (no app needed) |
 
 ### Settings and services
 

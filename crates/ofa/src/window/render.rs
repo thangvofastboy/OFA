@@ -676,6 +676,9 @@ impl Render for HerdrWindow {
                         .is_some_and(|location| !location.is_page()) =>
                 {
                     match tab.location {
+                        Some(crate::browser::Location::Code { .. }) => {
+                            self.render_code_tab(slot, &tab, cx)
+                        }
                         Some(crate::browser::Location::Devices) => {
                             self.render_devices_tab(slot, &tab, cx)
                         }

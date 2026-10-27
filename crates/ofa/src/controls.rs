@@ -62,6 +62,10 @@ pub enum Command {
     Palette,
     /// Reopen the palette as it was last left: query, filters, and selection.
     ResumePalette,
+    /// Go to a definition in the focused pane's checkout.
+    GoToSymbol,
+    /// Go to a file in the focused pane's checkout.
+    GoToFile,
     Detach,
     Reconnect,
     Quit,
@@ -600,6 +604,16 @@ pub const COMMANDS: &[CommandInfo] = &[
         label: trk("Resume Palette"),
     },
     CommandInfo {
+        command: Command::GoToSymbol,
+        name: "go_to_symbol",
+        label: trk("Go to Symbol"),
+    },
+    CommandInfo {
+        command: Command::GoToFile,
+        name: "go_to_file",
+        label: trk("Go to File"),
+    },
+    CommandInfo {
         command: Command::Detach,
         name: "detach",
         label: trk("Detach"),
@@ -816,6 +830,8 @@ pub fn request(command: Command, snapshot: &ClientShellSnapshot) -> Option<(Meth
         | Command::WorkspacePicker
         | Command::Palette
         | Command::ResumePalette
+        | Command::GoToSymbol
+        | Command::GoToFile
         | Command::Detach
         | Command::Reconnect
         | Command::Quit

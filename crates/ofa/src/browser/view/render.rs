@@ -43,10 +43,11 @@ impl HerdrWindow {
             .map(|tab| {
                 let id = tab.id;
                 let (background, text) = self.tab_colors(shown == Some(id), slot.id);
-                // A review tab shows a diff, and the overview devices, not a
-                // page.
+                // A review tab shows a diff, a code tab a file, and the
+                // overview devices, not a page.
                 let icon = match tab.location {
                     Some(Location::Review { .. }) => "icons/diff-unified.svg",
+                    Some(Location::Code { .. }) => "icons/code.svg",
                     Some(Location::Orchestrator { .. }) => "icons/pulse.svg",
                     Some(Location::Devices) => "icons/devices.svg",
                     _ => GLOBE,

@@ -12,8 +12,31 @@ Close pane	Đóng ô
 Close tab	Đóng tab
 Symbols	Ký hiệu
 Files	Tệp
+{}m ago	{} phút trước
+{}h ago	{} giờ trước
+{}d ago	{} ngày trước
+New {}	Mới {}
+Changed {}	Đã đổi {}
+Changed	Đã đổi
 new	mới
+binary	nhị phân
+Reading the checkout...	Đang đọc checkout...
+ (checkout too large, some left out)	 (checkout quá lớn, đã bỏ bớt một phần)
 {} of {}	{} / {}
+Go to Symbol	Đi tới ký hiệu
+Go to File	Đi tới tệp
+  · changed	  · đã đổi
+No matching symbols.	Không có ký hiệu nào khớp.
+No matching files.	Không có tệp nào khớp.
+↑ / ↓ navigate · Tab symbols/files · Enter editor · ⌘Enter viewer · Esc cancel	↑ / ↓ di chuyển · Tab ký hiệu/tệp · Enter trình soạn thảo · ⌘Enter trình xem · Esc hủy
+↑ / ↓ navigate · Tab symbols/files · Enter editor · Ctrl-Enter viewer · Esc cancel	↑ / ↓ di chuyển · Tab ký hiệu/tệp · Enter trình soạn thảo · Ctrl-Enter trình xem · Esc hủy
+Go to a function, type, or module...	Đi tới hàm, kiểu hoặc module...
+Go to a file, or file:line...	Đi tới tệp, hoặc tệp:dòng...
+Outline · {}	Dàn ý · {}
+Hide Outline	Ẩn dàn ý
+Outline	Dàn ý
+Open in Editor	Mở trong trình soạn thảo
+Reading file…	Đang đọc tệp…
 Too many tabs are open	Đang mở quá nhiều tab
 Open Notification Target	Mở đích của thông báo
 Logs	Log
@@ -117,6 +140,7 @@ Split Editor	Chia trình soạn thảo
 Toggle Full Screen	Bật/tắt toàn màn hình
 Cycle Through Windows	Chuyển qua các cửa sổ
 Close Window	Đóng cửa sổ
+The editor did not open: {}	Trình soạn thảo không mở được: {}
 Menu	Menu
 Layout	Bố cục
 Check for Updates...	Kiểm tra cập nhật...
@@ -126,6 +150,8 @@ Show All	Hiện tất cả
 Quit OFA	Thoát OFA
 File	Tệp
 New Worktree...	Worktree mới...
+Go to Symbol...	Đi tới ký hiệu...
+Go to File...	Đi tới tệp...
 Close Pane...	Đóng ô...
 Close Tab...	Đóng tab...
 View	Xem

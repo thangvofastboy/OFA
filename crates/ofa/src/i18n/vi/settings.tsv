@@ -555,6 +555,8 @@ Show the status bar	Hiện thanh trạng thái
 View > Toggle Status Bar still hides it for the session.	View > Toggle Status Bar vẫn ẩn nó trong phiên hiện tại.
 Open web links in	Mở liên kết web bằng
 Where a Cmd-click (Ctrl-click elsewhere) on a link opens it. Alt opens it in the other.	Nơi mở liên kết khi Cmd-click (Ctrl-click ở nền tảng khác). Giữ Alt để mở ở nơi còn lại.
+Open file paths in	Mở đường dẫn tệp bằng
+Where a Cmd-click (Ctrl-click elsewhere) on a printed path opens it. Folders, images, and PDFs always use the system.	Nơi mở đường dẫn tệp khi Cmd-click (Ctrl-click ở nền tảng khác). Thư mục, ảnh và PDF luôn mở bằng hệ thống.
 Option as Alt	Option làm Alt
 Which Option key sends Alt to the pane; the other types accents. Auto uses the left one on U.S. and ABC layouts.	Phím Option nào gửi Alt tới pane; phím còn lại gõ dấu. Tự động dùng phím trái trên bố cục U.S. và ABC.
 Double Shift opens the palette	Nhấn Shift hai lần mở bảng lệnh
@@ -581,6 +583,8 @@ Links & files	Liên kết & tệp
 Browser tabs are not available on Linux.	Tab trình duyệt chưa có trên Linux.
 Default browser	Trình duyệt mặc định
 Browser tab	Tab trình duyệt
+Terminal editor	Trình soạn thảo terminal
+System application	Ứng dụng hệ thống
 Both	Cả hai
 Neither	Không phím nào
 Terminal bell	Chuông terminal
@@ -589,13 +593,17 @@ Zen mode	Chế độ zen
 At most 16 folders, without control characters.	Tối đa 16 thư mục, không có ký tự điều khiển.
 At most 8 families.	Tối đa 8 họ phông.
 Always show providers	Luôn hiện nhà cung cấp
+Editor command	Lệnh trình soạn thảo
 Families tried for glyphs the terminal font lacks, comma separated.	Các họ phông dùng cho ký tự mà phông terminal thiếu, cách nhau bằng dấu phẩy.
 Folders whose subfolders the palette offers to open, comma separated.	Thư mục có các thư mục con được bảng lệnh đề xuất mở, cách nhau bằng dấu phẩy.
+How the editor starts for a clicked path. Empty uses $VISUAL or $EDITOR.	Cách khởi động trình soạn thảo cho đường dẫn được bấm. Để trống dùng $VISUAL hoặc $EDITOR.
 Never show providers	Không bao giờ hiện nhà cung cấp
 Project folders	Thư mục dự án
 Provider ids hidden even when detected, comma separated.	Mã nhà cung cấp bị ẩn kể cả khi phát hiện được, cách nhau bằng dấu phẩy.
 Provider ids shown even without a sign-in here, comma separated.	Mã nhà cung cấp luôn hiện kể cả khi chưa đăng nhập ở máy này, cách nhau bằng dấu phẩy.
 Terminal fallback fonts	Phông dự phòng terminal
+The editor command needs a POSIX shell.	Lệnh trình soạn thảo cần shell POSIX.
+Use a command line without quotes or control characters.	Dùng dòng lệnh không có dấu nháy hay ký tự điều khiển.
 Use provider ids this build knows, such as claude or codex.	Dùng mã nhà cung cấp bản này hỗ trợ, vd claude hoặc codex.
 Default shell	Shell mặc định
 What a new terminal runs, such as /bin/zsh or /usr/bin/fish. Empty uses $SHELL.	Chương trình terminal mới chạy, vd /bin/zsh hoặc /usr/bin/fish. Để trống dùng $SHELL.

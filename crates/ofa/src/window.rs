@@ -133,6 +133,11 @@ pub(crate) struct HerdrWindow {
     pub(crate) checkpoints: crate::checkpoint::Checkpoints,
     /// The Claude Code session the status bar shows; see `claude_status`.
     pub(crate) claude: crate::claude_status::Status,
+    /// Checkouts indexed for Go to Symbol and Go to File.
+    pub(crate) code_indexes: crate::code_search::Indexes,
+    /// Code tabs' views, by tab.
+    pub(crate) code_views:
+        std::collections::HashMap<crate::browser::TabId, crate::code_view::CodeView>,
     pub(crate) collapsed_repos: std::collections::HashSet<String>,
     pub(crate) config: config::Config,
     pub(crate) config_load: Option<Task<()>>,
@@ -167,6 +172,10 @@ pub(crate) struct HerdrWindow {
     pub(crate) dispatch_job: Option<crate::dispatch::Job>,
     /// Dispatched worktrees' setup scripts, waiting for their hosts in order.
     pub(crate) dispatch_setups: std::collections::VecDeque<crate::dispatch::Setup>,
+    /// The editor pane being opened, if any.
+    pub(crate) editor_open: Option<crate::editor::Job>,
+    /// Editor panes whose Neovim later files open in.
+    pub(crate) editor_panes: Vec<crate::editor::EditorPane>,
     pub(crate) endpoints: Vec<endpoint::Endpoint>,
     /// The helper's explanation of terminal text, and the window's consent to
     /// send it.
@@ -566,6 +575,7 @@ impl HerdrWindow {
         self.poll_device_setup(window, cx);
         self.poll_tool_install(window, cx);
         self.poll_worktree_script(window, cx);
+        self.poll_editor_open(cx);
         self.poll_worktree_source(cx);
         self.poll_hover_menu(std::time::Instant::now(), window, cx);
         if self.tick_flash(std::time::Instant::now()) {

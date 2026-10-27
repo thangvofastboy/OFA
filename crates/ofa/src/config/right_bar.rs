@@ -82,6 +82,7 @@ macro_rules! items {
 // The strip draws the icons in this order, so it is not sorted.
 items! {
     project: Project, "icons/diff-split.svg", trk("Project files");
+    files: Files, "icons/code.svg", trk("Go to file");
     review: Review, "icons/diff-unified.svg", trk("Review changes");
     palette: Palette, "icons/search.svg", trk("Command palette");
     notes: Notes, "icons/file.svg", trk("Notes");

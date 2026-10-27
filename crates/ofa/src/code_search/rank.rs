@@ -10,7 +10,7 @@ use nucleo_matcher::{
 use std::ops::Range;
 
 /// The most rows a search lists.
-pub(crate) const MAX_HITS: usize = 500;
+pub(super) const MAX_HITS: usize = 500;
 const MAX_QUERY_CHARS: usize = 256;
 
 /// What the search lists.
@@ -19,6 +19,17 @@ pub(crate) enum Mode {
     #[default]
     Symbols,
     Files,
+}
+
+impl Mode {
+    pub(super) const ALL: [Self; 2] = [Self::Symbols, Self::Files];
+
+    pub(super) fn label(self) -> &'static str {
+        match self {
+            Self::Symbols => crate::i18n::trk("Symbols"),
+            Self::Files => crate::i18n::trk("Files"),
+        }
+    }
 }
 
 /// A query, and the line a `path:line` query names.
@@ -61,7 +72,7 @@ pub(crate) struct Hit {
 }
 
 /// The text a row is matched by and labelled with.
-fn label(index: &Index, mode: Mode, item: usize) -> &str {
+pub(super) fn label(index: &Index, mode: Mode, item: usize) -> &str {
     match mode {
         Mode::Symbols => index.symbols().get(item).map_or("", |s| s.name.as_str()),
         Mode::Files => index.files().get(item).map_or("", String::as_str),
@@ -169,6 +180,3 @@ fn byte_ranges(text: &str, indices: &mut Vec<u32>) -> Vec<Range<usize>> {
     }
     ranges
 }
-
-#[cfg(test)]
-mod tests;

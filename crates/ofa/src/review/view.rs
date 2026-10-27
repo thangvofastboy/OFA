@@ -21,6 +21,7 @@ use std::{
 };
 
 mod colours;
+pub(crate) use rows::code as styled_code;
 mod file_rows;
 mod files;
 mod header;
@@ -420,20 +421,6 @@ impl HerdrWindow {
         self.reviews.insert(id, review);
         self.show_browser_tab(id, window, cx);
         id
-    }
-
-    /// [`Self::seed_review`] on a one-line change, for tests elsewhere that
-    /// need a tab with its own keyboard handle. Its tab.
-    #[cfg(test)]
-    pub(crate) fn seed_sample_review(
-        &mut self,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> TabId {
-        let diff = crate::review::diff::Diff::parse(
-            "diff --git a/a.rs b/a.rs\n--- a/a.rs\n+++ b/a.rs\n@@ -1,1 +1,1 @@\n-old\n+new\n",
-        );
-        self.seed_review(Loaded::of(diff), window, cx)
     }
 
     fn review_loaded(&mut self, id: TabId, request: u64, result: crate::Result<Loaded>) {

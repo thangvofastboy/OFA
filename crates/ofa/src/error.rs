@@ -83,6 +83,8 @@ pub enum Error {
     #[error("Only a local Git checkout can be searched for files and symbols")]
     CodeIndexRoot,
     #[error(transparent)]
+    CodeView(#[from] crate::code_view::Error),
+    #[error(transparent)]
     Company(#[from] crate::company::Error),
     #[error("{0}")]
     Config(#[source] config_loader::ConfigError),
@@ -212,6 +214,8 @@ pub enum Error {
     },
     #[error("pane_keys: {0:?} is listed twice")]
     DuplicatePaneKey(String),
+    #[error(transparent)]
+    Editor(#[from] crate::editor::Error),
     #[error("{0}.fallback families must not be empty")]
     EmptyFontFallback(&'static str),
     #[error("{0}.family must not be empty")]

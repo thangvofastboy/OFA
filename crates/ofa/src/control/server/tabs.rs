@@ -38,6 +38,8 @@ pub(super) fn serve(
         TabOp::Forward { id } => incoming.respond(page::history(&caller, id, true, cx)),
         TabOp::Text { id } => page::text(caller, id, incoming, watches, cx),
         TabOp::Screenshot { id, path } => page::screenshot(caller, id, path, incoming, watches, cx),
+        TabOp::Code { path, line } => arrive::code(&caller, &path, line, incoming, watches, cx),
+        TabOp::Edit { path, line } => arrive::edit(&caller, &path, line, incoming, watches, cx),
         TabOp::Devices => arrive::devices(&caller, incoming, watches, cx),
         TabOp::Orchestrator { repo } => arrive::orchestrator(&caller, repo, incoming, watches, cx),
         TabOp::Review => arrive::review(&caller, incoming, watches, cx),
@@ -52,6 +54,7 @@ fn kind(tab: &Tab) -> TabKind {
         Some(Location::Local { .. }) => TabKind::File,
         Some(Location::Review { .. }) => TabKind::Review,
         Some(Location::Orchestrator { .. }) => TabKind::Orchestrator,
+        Some(Location::Code { .. }) => TabKind::Code,
         Some(Location::Devices) => TabKind::Devices,
     }
 }
@@ -66,6 +69,7 @@ fn location(tab: &Tab) -> Option<String> {
             .clone()
             .unwrap_or_else(|| checkout.repo_key.clone()),
         Location::Orchestrator { repo } => repo.checkout.clone(),
+        Location::Code { file } => file.path.clone(),
         Location::Devices => return None,
     })
 }

@@ -184,6 +184,8 @@ impl HerdrWindow {
             cell_width: 9.,
             checkpoints: Default::default(),
             claude: Default::default(),
+            code_indexes: Default::default(),
+            code_views: Default::default(),
             collapsed_repos: Default::default(),
             config,
             config_load: None,
@@ -202,6 +204,8 @@ impl HerdrWindow {
             devices_overview: Default::default(),
             dispatch_job: None,
             dispatch_setups: Default::default(),
+            editor_open: None,
+            editor_panes: Vec::new(),
             endpoints: vec![endpoint::Endpoint::new(
                 endpoint::LOCAL.into(),
                 "Local".into(),

@@ -28,6 +28,14 @@ fn tab_operations_round_trip() {
             id: 3,
             path: "/tmp/a.png".into(),
         },
+        TabOp::Code {
+            path: "/src/main.rs".into(),
+            line: Some(42),
+        },
+        TabOp::Edit {
+            path: "/src/main.rs".into(),
+            line: None,
+        },
         TabOp::Devices,
         TabOp::Orchestrator {
             repo: Some("/src".into()),
@@ -41,7 +49,7 @@ fn tab_operations_round_trip() {
 #[test]
 fn tab_requests_have_a_stable_wire_form() {
     let request: Request = serde_json::from_str(
-        r#"{"method":"tab","caller":{"workspace_id":"w_1"},"op":{"op":"orchestrator","repo":"/a"}}"#,
+        r#"{"method":"tab","caller":{"workspace_id":"w_1"},"op":{"op":"code","path":"/a.rs"}}"#,
     )
     .unwrap();
     let Request::Tab(call) = request else {
@@ -49,8 +57,9 @@ fn tab_requests_have_a_stable_wire_form() {
     };
     assert_eq!(
         call.op,
-        TabOp::Orchestrator {
-            repo: Some("/a".into())
+        TabOp::Code {
+            path: "/a.rs".into(),
+            line: None
         }
     );
     assert_eq!(
@@ -92,9 +101,9 @@ fn page_and_arrival_operations_extend_the_answer_timeout() {
 fn replies_round_trip() {
     let tab = TabInfo {
         id: 7,
-        kind: TabKind::File,
-        title: "index.html".into(),
-        location: Some("/src/index.html".into()),
+        kind: TabKind::Code,
+        title: "main.rs".into(),
+        location: Some("/src/main.rs".into()),
         workspace: "w_1".into(),
         host: "local:/tmp/herdr.sock".into(),
         opened_by: None,
@@ -129,6 +138,7 @@ fn kinds_are_named_as_json_spells_them() {
         TabKind::Blank,
         TabKind::Web,
         TabKind::File,
+        TabKind::Code,
         TabKind::Review,
         TabKind::Orchestrator,
         TabKind::Devices,

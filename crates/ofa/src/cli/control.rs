@@ -51,7 +51,7 @@ pub use settings::{
 };
 pub use skills::{SkillTarget, SkillsCommand};
 use std::ffi::OsString;
-pub use tabs::{Items, OrchestratorCommand, TabCommand};
+pub use tabs::{CodeCommand, FileAt, Items, OrchestratorCommand, TabCommand};
 pub use work::{CheckpointCommand, FanOut, NotesCommand, WaitFor};
 
 /// What to do, and how the answer is printed.
@@ -77,6 +77,7 @@ pub enum ControlCommand {
     Window(WindowCommand),
     Ui(UiCommand),
     Tab(TabCommand),
+    Code(CodeCommand),
     Devices,
     Orchestrator(OrchestratorCommand),
     /// A run's timeline from OFA's ledger, answered here.
@@ -211,6 +212,10 @@ pub const FAMILIES: &[(&str, &str)] = &[
     ),
     ("ui", "Sidebar, status bar, and terminal font size"),
     ("tab", "List, focus, or close the app's own tabs"),
+    (
+        "code",
+        "Show a file in a code tab or open it in your editor",
+    ),
     ("devices", "Open the Devices overview"),
     (
         "orchestrator",
@@ -424,6 +429,7 @@ fn command(family: &'static str, args: &mut Args) -> Result<ControlCommand, CliE
         "window" => ControlCommand::Window(app::window(args)?),
         "ui" => ControlCommand::Ui(app::ui(args)?),
         "tab" => ControlCommand::Tab(tabs::tab(args)?),
+        "code" => ControlCommand::Code(tabs::code(args)?),
         "devices" => {
             tabs::open_only(args)?;
             ControlCommand::Devices
