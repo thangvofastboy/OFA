@@ -15,11 +15,6 @@ impl OrchestratorView {
         self.select_tab(Tab::Files, cx);
     }
 
-    /// Shows the Graph tab.
-    pub(crate) fn show_graph(&mut self, cx: &mut Context<Self>) {
-        self.select_tab(Tab::Graph, cx);
-    }
-
     /// Shows the Notes tab, which the status bar's notes icon opens.
     pub(crate) fn show_notes(&mut self, cx: &mut Context<Self>) {
         self.select_tab(Tab::Notes, cx);

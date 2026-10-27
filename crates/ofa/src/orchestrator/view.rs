@@ -14,7 +14,6 @@ mod dispatch;
 mod event;
 mod files;
 mod gate;
-mod graph;
 mod hosts;
 mod inbox;
 mod linear_actions;
@@ -159,10 +158,6 @@ pub(crate) struct OrchestratorView {
     files_loading: bool,
     files_changed_only: bool,
     files_filter: Entity<SearchInput>,
-    /// The Graph tab: the checkout's recent commit lanes, read on a worker.
-    graph: Option<crate::git_canvas::GitGraphLayout>,
-    graph_error: Option<String>,
-    graph_loading: bool,
     /// Labels that put an issue in the Board's Ready column.
     ready_labels: Vec<String>,
     /// The Skills tab: which bundled skills are on, and the last failure.
@@ -303,9 +298,6 @@ impl OrchestratorView {
             files_loading: false,
             files_changed_only: false,
             files_filter,
-            graph: None,
-            graph_error: None,
-            graph_loading: false,
             ready_labels: vec!["ready".to_owned()],
             skills: Selection::default(),
             seen: Default::default(),
@@ -643,7 +635,7 @@ impl OrchestratorView {
                 .flatten()
                 .map(|card| items[card.item].key.canonical())
                 .collect(),
-            Tab::Skills | Tab::Companies | Tab::Notes | Tab::Files | Tab::Graph => Vec::new(),
+            Tab::Skills | Tab::Companies | Tab::Notes | Tab::Files => Vec::new(),
         }
     }
 
@@ -679,9 +671,6 @@ impl OrchestratorView {
         }
         if tab == Tab::Files {
             self.reload_files(cx);
-        }
-        if tab == Tab::Graph {
-            self.reload_graph(cx);
         }
         self.tab = tab;
         self.selected = None;
@@ -728,9 +717,7 @@ impl OrchestratorView {
                 |line| matches!(line, RunLine::Run(row) if self.snapshot.runs[row.run].id == key),
             ),
             // The board scrolls by column, not by line.
-            Tab::Board | Tab::Skills | Tab::Companies | Tab::Notes | Tab::Files | Tab::Graph => {
-                None
-            }
+            Tab::Board | Tab::Skills | Tab::Companies | Tab::Notes | Tab::Files => None,
         }
         .unwrap_or(0)
     }

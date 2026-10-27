@@ -193,7 +193,6 @@ Nút chuyển nhanh dạng 3 biểu tượng nằm ngay cạnh thanh tìm kiếm
 - OFA phát âm thanh khi một agent xong việc hoặc cần bạn chú ý. Chỉnh âm lượng trong Cài đặt; đặt biến môi trường `OFA_DISABLE_SOUND` để tắt hẳn.
 
 ### 6.6. Công Cụ Nâng Cao
-- **Git Graph**: Lệnh "Git Graph" mở tab Orchestrator liệt kê 300 commit gần nhất của checkout, mỗi commit ở một làn nhánh. Chỉ đọc; chưa vẽ đường nối giữa các commit.
 - **Sandbox cho lệnh kiểm tra gate**: Đặt `[sandbox] image = "rust:1"` trong config.toml để lệnh kiểm tra của gate chạy trong container Docker dùng một lần, với checkout gắn vào `/workspace`. Tùy chọn `memory_mb` và `cpus` giới hạn tài nguyên. Container cô lập môi trường và công cụ của máy, nhưng checkout vẫn đọc-ghi.
 - **Nén output cho Explain**: Lệnh "Explain Terminal Output" bỏ thanh tiến trình và spinner, giữ dòng lỗi và dòng ngay sau đó, rồi mới gửi cho trợ lý. Mức tiết kiệm phụ thuộc vào output.
 
