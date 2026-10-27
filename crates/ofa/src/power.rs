@@ -1,6 +1,6 @@
 //! The power profile: how much of the machine the app may spend on things the
 //! terminal in front of the user does not need. Power saver stops the effects
-//! (smooth scrolling, the aurora glow) and polls the background probes four
+//! (smooth scrolling) and polls the background probes four
 //! times less often; Performance drives the window's refresh loop faster.
 //! The profile is process-wide so the probes and the window loop, which run
 //! on their own timers, read the same one each time they wake.
@@ -58,7 +58,7 @@ impl Profile {
         base.saturating_mul(self.slowdown())
     }
 
-    /// Whether animations and glows may run.
+    /// Whether animations may run.
     pub(crate) fn effects(self) -> bool {
         self != Self::Saver
     }
@@ -105,7 +105,7 @@ pub(crate) fn scale(base: Duration) -> Duration {
     profile().scale(base)
 }
 
-/// Whether animations and glows may run under the active profile.
+/// Whether animations may run.under the active profile.
 pub(crate) fn effects() -> bool {
     profile().effects()
 }

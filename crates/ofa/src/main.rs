@@ -12,7 +12,6 @@ mod app;
 mod app_badge;
 mod app_icon;
 mod assist;
-pub(crate) mod aurora_glow;
 mod autopilot;
 mod avatars;
 mod backdrop;

@@ -52,7 +52,7 @@
 | 🏢 | **Mô Hình "Công Ty" Đa Agent** | Phân quyền vai trò, thiết lập trần ngân sách USD (`spend_cap_usd`), chuyển giao (`[[handoffs]]`) và chế độ tự chạy Autopilot với chính sách an toàn (`auto`, `confirm`, `deny`). |
 | 📱 | **Mobile Remote PWA Thế Hệ Mới** | Biến điện thoại thành remote đa năng qua LAN/Tailscale: Dải phím nổi **Mobile Dev Quick Bar** (`ESC`, `Ctrl+C`, `Tab`, `|`,...), báo rung & push notification khi gặp Bell, khóa vân tay/Face ID & PIN 4 số. |
 | 🚀 | **Công Cụ Nâng Cao** | Sandbox cho lệnh kiểm tra gate (container dùng một lần, giới hạn RAM/CPU tùy chọn); nén output trước khi Explain; tự tạo checkpoint trước lệnh kiểm tra rủi ro. |
-| 🎨 | **Giao Diện Tương Tác** | Aurora glow theo trạng thái agent, chế độ năng lượng (Tiết kiệm điện, Cân bằng, Hiệu năng). |
+| 🎨 | **Giao Diện Tương Tác** | Chế độ năng lượng (Tiết kiệm điện, Cân bằng, Hiệu năng). |
 | 🎙️ | **Nhập Lệnh Bằng Giọng Nói** | Nhấn `Ctrl + Shift + V` hoặc chạm micro trên điện thoại để đọc yêu cầu bằng tiếng Việt / tiếng Anh, chuyển đổi trực tiếp thành prompt của Agent. |
 | 🧰 | **Kho 313 Skill & Bài Học Dự Án** | 313 kỹ năng chuyên biệt chia làm 18 danh mục; lệnh `/redteam`, `/premortem`, `/tripwire`; `ofa lessons` ghi nhớ kinh nghiệm và `ofa docs` đọc dàn ý tiết kiệm token. |
 | 📖 | **Cẩm Nang Tra Cứu Tích Hợp Native** | Cửa sổ Hướng Dẫn Sử Dụng Native chia 6 tab trực quan, mở nhanh từ menu Hamburger hoặc Window Menu. |

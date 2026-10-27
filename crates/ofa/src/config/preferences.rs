@@ -24,8 +24,6 @@ pub(crate) enum Preference {
     RightBarShow(bool),
     /// One icon's key under `[right_bar]`.
     RightBarItem(RightBarItem, bool),
-    /// `[aurora] show`: the glow around panes by agent status.
-    AuroraShow(bool),
     /// `[power] profile`: how much the app may spend on effects and probes.
     PowerProfile(crate::power::Profile),
     /// `language`: the interface language.
@@ -196,7 +194,6 @@ impl Config {
                 Preference::RightBarItem(item, value) => {
                     (Some("right_bar"), item.key(), Some(value.into()))
                 }
-                Preference::AuroraShow(value) => (Some("aurora"), "show", Some(value.into())),
                 Preference::PowerProfile(profile) => {
                     (Some("power"), "profile", Some(profile.key().into()))
                 }
@@ -546,7 +543,6 @@ mod tests {
             Preference::ShowRepositoryIcons(false),
             Preference::ShowDeviceIcons(false),
             Preference::SmoothScroll(false),
-            Preference::AuroraShow(true),
             Preference::NotificationEnabled(Some(true)),
             Preference::NotificationDelay(Some(3600)),
             Preference::NotificationPosition(Some(ToastHerdrPosition::TopLeft)),

@@ -197,8 +197,7 @@ Nút chuyển nhanh dạng 3 biểu tượng nằm ngay cạnh thanh tìm kiếm
 - **Nén output cho Explain**: Lệnh "Explain Terminal Output" bỏ thanh tiến trình và spinner, giữ dòng lỗi và dòng ngay sau đó, rồi mới gửi cho trợ lý. Mức tiết kiệm phụ thuộc vào output.
 
 ### 6.7. Giao Diện Tương Tác
-- **Aurora glow**: Đặt `[aurora] show = true` để pane có viền sáng theo trạng thái agent (đang chạy: tím nhịp thở, bị chặn: đỏ, xong: xanh lục mờ dần). Tắt ở chế độ Tiết kiệm điện.
-- **Chế độ năng lượng**: Settings › General › Power profile gồm Tiết kiệm điện, Cân bằng, Hiệu năng. Tiết kiệm điện tắt cuộn mượt và Aurora, và đo nền thưa hơn bốn lần. Không giới hạn cứng CPU hay RAM.
+- **Chế độ năng lượng**: Settings › General › Power profile gồm Tiết kiệm điện, Cân bằng, Hiệu năng. Tiết kiệm điện tắt cuộn mượt và đo nền thưa hơn bốn lần. Không giới hạn cứng CPU hay RAM.
 
 ---
 

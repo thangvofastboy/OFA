@@ -461,7 +461,6 @@ impl UserGuideWindow {
             .child(card(
                 "🎨 Giao Diện Tương Tác",
                 vec![
-                    "Aurora glow: bật [aurora] show để pane có viền sáng theo trạng thái agent.",
                     "Chế độ năng lượng: Tiết kiệm điện, Cân bằng, Hiệu năng trong Settings > General; không giới hạn cứng CPU hay RAM.",
                 ],
                 theme,

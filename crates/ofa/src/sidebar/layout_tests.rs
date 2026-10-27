@@ -459,7 +459,6 @@ pub(crate) fn full_draw(window: &mut Window, cx: &mut App) -> ArenaClearNeeded {
 #[cfg(test)]
 pub(crate) fn fixture_window(window: &mut Window, cx: &mut Context<HerdrWindow>) -> HerdrWindow {
     HerdrWindow {
-        aurora: Default::default(),
         sound: Default::default(),
         bell: Default::default(),
         updater: crate::updater::Updater::default(),

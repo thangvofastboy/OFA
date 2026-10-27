@@ -5,7 +5,6 @@
 
 mod annotate;
 mod announcement;
-mod aurora;
 mod backdrop;
 mod claude_tab;
 mod clipboard;
@@ -122,8 +121,6 @@ pub(crate) struct HerdrWindow {
     pub(crate) app_update_notes_scroll: ScrollHandle,
     /// A tab torn off another window, waiting for its host to be listed.
     pub(crate) arrival: Option<tab_tear::TornTab>,
-    /// Each pane's glow by agent status, when `[aurora]` is on.
-    pub(crate) aurora: crate::aurora_glow::Tracker,
     pub(crate) avatars: Option<avatars::Avatars>,
     /// The picture and platform appearance `[backdrop]` asks for.
     pub(crate) backdrop: backdrop::State,

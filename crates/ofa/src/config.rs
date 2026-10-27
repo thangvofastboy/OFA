@@ -7,7 +7,6 @@ use crate::{
     contrast::Contrast,
     keymap::{Binding, DaemonKeys, Keymap, PaneKeys},
 };
-pub(crate) mod aurora;
 pub(crate) mod backdrop;
 mod bitmap_fonts;
 mod devices;
@@ -38,7 +37,6 @@ mod updates;
 pub(crate) mod watch;
 mod zen;
 
-pub use aurora::Aurora;
 pub use backdrop::Backdrop;
 use devices::MAX_DEVICES;
 pub(crate) use devices::{DeviceSettings, KeybindingSource};
@@ -103,8 +101,6 @@ pub struct Config {
     /// Snapshot a checkout's files each time one of its agents starts or
     /// finishes a turn, so they can be rolled back.
     pub agent_checkpoints: bool,
-    /// The glow around panes by agent status.
-    pub aurora: Aurora,
     /// What shows behind the main window's terminals and chrome.
     pub backdrop: Backdrop,
     pub bell: BellConfig,
@@ -390,7 +386,6 @@ impl Default for Config {
         Self {
             // keep-sorted start
             agent_checkpoints: true,
-            aurora: Aurora::default(),
             backdrop: Backdrop::default(),
             bell: BellConfig::default(),
             clipboard_overrides: ClipboardToastSettings::default(),
@@ -466,7 +461,6 @@ impl Default for Config {
 struct Settings {
     // keep-sorted start
     agent_checkpoints: Option<bool>,
-    aurora: Aurora,
     backdrop: Backdrop,
     bell: BellConfig,
     clipboard_toast: ClipboardToastSettings,
@@ -896,7 +890,6 @@ impl Config {
         crate::icons::set_colorful(config.colorful_icons);
         config.status_bar = settings.status_bar;
         config.right_bar = settings.right_bar;
-        config.aurora = settings.aurora;
         crate::orchestrator::linear::filter::set(&settings.linear);
         config.linear = settings.linear;
         config.power = settings.power;
