@@ -103,7 +103,9 @@ Nút chuyển nhanh dạng 3 biểu tượng nằm ngay cạnh thanh tìm kiếm
 - Cây thư mục lấy danh sách file từ Git (cả file mới chưa commit, tối đa 200.000 file), đánh dấu file đã sửa, và tự cập nhật vài giây một lần khi agent thêm file. Thư mục có icon màu xanh dương, mỗi loại file có màu riêng (Rust, TypeScript, Python, file cấu hình, Markdown…); tắt bằng `colorful_icons = false`.
 - File đã sửa có nút **Xem thay đổi** bên cạnh: bấm để mở tab Review đúng chỗ thay đổi của file đó. Diff dùng màu như GitHub: dòng thêm nền xanh lá, dòng xoá nền đỏ, chữ thay đổi và cột số dòng đậm hơn, tiêu đề mỗi đoạn (hunk) nền xanh dương.
 - Editor tô màu cú pháp cho rất nhiều ngôn ngữ (bộ cú pháp của `bat`), gồm cả TypeScript/TSX, TOML, Kotlin, Swift, Dockerfile.
-- Tab code sửa được trực tiếp, chạy native trên cả Linux: gõ tiếng Việt qua Telex/VNI, `Cmd/Ctrl + S` để lưu, `Cmd/Ctrl + Z` để hoàn tác, `Tab`/`Shift + Tab` để thụt lề. Dấu chấm trên tab là còn thay đổi chưa lưu; đóng tab khi chưa lưu sẽ được hỏi một lần.
+- Tab code sửa được trực tiếp, chạy native trên cả Linux: gõ tiếng Việt qua Telex/VNI, `Cmd/Ctrl + S` để lưu, `Cmd/Ctrl + Z` để hoàn tác, `Tab`/`Shift + Tab` để thụt lề.
+  - `Cmd/Ctrl + F`: tìm trong file (Enter/F3 tới kết quả sau, Shift + Enter/Shift + F3 về trước, Esc để đóng). `Ctrl + G`: đi tới dòng.
+  - `Cmd/Ctrl + /`: comment/bỏ comment các dòng đang chọn. `Alt + ↑/↓`: di chuyển dòng. `Alt + Shift + ↑/↓`: nhân đôi dòng. `Cmd/Ctrl + Shift + K`: xoá dòng. Dấu chấm trên tab là còn thay đổi chưa lưu; đóng tab khi chưa lưu sẽ được hỏi một lần.
 - Khi agent sửa file đang mở: nếu bạn chưa gõ gì, tab hiện bản mới ngay; nếu bạn có thay đổi chưa lưu, tab báo "Đã đổi trên đĩa" kèm nút Tải lại và Lưu.
 - Thích editor trong terminal? `Cmd/Ctrl + click` vào đường dẫn file mà terminal in ra để mở nó trong `$EDITOR` (Neovim, Helix, Vim…) ở một pane chia đôi, đúng dòng. Đặt `editor_command` để chọn editor khác.
 

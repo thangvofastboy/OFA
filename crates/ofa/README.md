@@ -2045,7 +2045,14 @@ the code, and lets you edit it there or in your own terminal editor.
   save never leaves half a file, and the file's permissions are kept.
   Cmd-Z and Cmd-Shift-Z (Ctrl-Z and Ctrl-Y) undo and redo, Tab and
   Shift-Tab indent and outdent the selected lines with the file's own
-  indentation, and Enter keeps the line's indentation. A file read with
+  indentation, and Enter keeps the line's indentation. Cmd-/ (Ctrl-/)
+  comments the selected lines out with the file's line comment, or back in;
+  Alt-Up and Alt-Down move them, Alt-Shift-Up or -Down copies them, and
+  Cmd-Shift-K (Ctrl-Shift-K) deletes them. Cmd-F (Ctrl-F) opens Find above
+  the text: it selects the first match after the caret, ignoring ASCII case,
+  and says which of how many it is; Enter and Shift-Enter, F3 and Shift-F3,
+  or Cmd-G and Cmd-Shift-G on macOS go to the next and previous, wrapping
+  round. Ctrl-G opens Go to Line. Escape closes either. A file read with
   `\r\n` line breaks is saved with them. A dot on the tab, and Unsaved in
   its header, mark changes not yet saved; closing such a tab asks once, and
   closing it again discards them. Agents change files while you look: the

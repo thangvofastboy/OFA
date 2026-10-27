@@ -8,6 +8,7 @@
 //! otherwise the editor says so and keeps your text until you reload or
 //! save over it.
 
+mod find;
 mod keys;
 mod paint;
 
@@ -89,6 +90,8 @@ pub(crate) struct CodeEditor {
     load: u64,
     /// The 1-based line to show once the file is read.
     pending_line: Option<u32>,
+    /// The Find or Go to Line bar, while it is open.
+    find: Option<find::Bar>,
     _watch: Task<()>,
 }
 
@@ -127,6 +130,7 @@ impl CodeEditor {
             save_error: None,
             load: 0,
             pending_line: line,
+            find: None,
             _watch: watch,
         };
         editor.read(cx);
@@ -343,6 +347,7 @@ impl CodeEditor {
 
     /// Called after every change to the text.
     fn edited(&mut self, cx: &mut Context<Self>) {
+        self.refresh_matches();
         self.reveal = true;
         self.recolour(RECOLOUR, cx);
         cx.emit(Changed);

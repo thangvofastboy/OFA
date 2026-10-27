@@ -33,6 +33,13 @@ pub(crate) enum Key {
     Undo,
     Redo,
     Save,
+    ToggleComment,
+    MoveLines { up: bool },
+    DuplicateLines,
+    DeleteLines,
+    Find,
+    FindNext { back: bool },
+    GoToLine,
 }
 
 /// Cmd on macOS, Ctrl elsewhere, with neither Alt nor the other.
@@ -58,9 +65,27 @@ pub(crate) fn key(key: &str, modifiers: Modifiers) -> Option<Key> {
     let extend = modifiers.shift;
     let plain = !modifiers.platform && !modifiers.control && !modifiers.alt && !modifiers.function;
     let mac = cfg!(target_os = "macos");
+    // Ctrl-G on every platform, as VS Code binds it; Cmd-G on macOS finds
+    // the next match.
+    if key == "g" && modifiers.control && !modifiers.platform && !modifiers.alt {
+        return (!extend).then_some(Key::GoToLine);
+    }
+    // Alt with Up or Down moves lines, and with Shift copies them; Alt on
+    // macOS still moves by words sideways.
+    if modifiers.alt && !modifiers.platform && !modifiers.control {
+        match key {
+            "up" | "down" if extend => return Some(Key::DuplicateLines),
+            "up" | "down" => return Some(Key::MoveLines { up: key == "up" }),
+            _ => {}
+        }
+    }
     if primary(modifiers) {
         return Some(match (key, modifiers.shift) {
             ("s", false) => Key::Save,
+            ("/", false) => Key::ToggleComment,
+            ("k", true) => Key::DeleteLines,
+            ("f", false) => Key::Find,
+            ("g", back) if mac => Key::FindNext { back },
             ("z", false) => Key::Undo,
             ("z", true) | ("y", false) => Key::Redo,
             ("a", false) => Key::SelectAll,
@@ -114,6 +139,7 @@ pub(crate) fn key(key: &str, modifiers: Modifiers) -> Option<Key> {
         "tab" if extend => Key::Outdent,
         "tab" => Key::Indent,
         "escape" => Key::Collapse,
+        "f3" => Key::FindNext { back: extend },
         _ => return None,
     })
 }
@@ -125,16 +151,37 @@ impl CodeEditor {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        // The input method owns every key while it composes.
-        if self.buffer.marked.is_some() || self.state != super::State::Ready {
+        // The input method owns every key while it composes, and the find
+        // bar's field its own keys, which pass the editor on their way out.
+        if self.buffer.marked.is_some()
+            || self.state != super::State::Ready
+            || !self.focus.is_focused(window)
+        {
             return;
         }
         let Some(key) = key(&event.keystroke.key, event.keystroke.modifiers) else {
             return;
         };
+        if matches!(key, Key::Find | Key::GoToLine) {
+            let mode = match key {
+                Key::Find => super::find::Mode::Find,
+                _ => super::find::Mode::Line,
+            };
+            self.open_find(mode, window, cx);
+            cx.stop_propagation();
+            window.prevent_default();
+            return;
+        }
         if self.press(key, cx) {
             cx.stop_propagation();
             window.prevent_default();
+        }
+    }
+
+    /// `press`, only while the text itself holds the keyboard.
+    pub(super) fn press_focused(&mut self, key: Key, window: &Window, cx: &mut Context<Self>) {
+        if self.focus.is_focused(window) {
+            self.press(key, cx);
         }
     }
 
@@ -243,6 +290,28 @@ impl CodeEditor {
                 self.save(cx);
                 return true;
             }
+            Key::ToggleComment => match super::super::comment::prefix(&self.name) {
+                Some(prefix) => {
+                    buffer.toggle_comment(prefix);
+                    true
+                }
+                None => false,
+            },
+            Key::MoveLines { up } => buffer.move_lines(up),
+            Key::DuplicateLines => {
+                buffer.duplicate_lines();
+                true
+            }
+            Key::DeleteLines => {
+                buffer.delete_lines();
+                true
+            }
+            Key::FindNext { back } => {
+                self.step_find(back, cx);
+                return true;
+            }
+            // Opened by `key_down`, which has the window to focus the bar.
+            Key::Find | Key::GoToLine => return false,
         };
         if edits {
             self.edited(cx);

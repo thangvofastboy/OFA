@@ -9,6 +9,7 @@
 //! changes.
 
 pub(crate) mod buffer;
+mod comment;
 mod edit;
 mod error;
 mod render;

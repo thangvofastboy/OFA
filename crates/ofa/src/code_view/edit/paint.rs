@@ -246,19 +246,22 @@ impl Render for CodeEditor {
             State::Ready => {}
         }
         base.track_focus(&self.focus)
+            .flex()
+            .flex_col()
             .cursor(CursorStyle::IBeam)
             .on_key_down(cx.listener(Self::key_down))
-            .on_action(cx.listener(|this, _: &actions::Cut, _, cx| {
-                this.press(super::keys::Key::Cut, cx);
+            // The find bar's field handles these itself while it is focused.
+            .on_action(cx.listener(|this, _: &actions::Cut, window, cx| {
+                this.press_focused(super::keys::Key::Cut, window, cx);
             }))
-            .on_action(cx.listener(|this, _: &actions::Copy, _, cx| {
-                this.press(super::keys::Key::Copy, cx);
+            .on_action(cx.listener(|this, _: &actions::Copy, window, cx| {
+                this.press_focused(super::keys::Key::Copy, window, cx);
             }))
-            .on_action(cx.listener(|this, _: &actions::Paste, _, cx| {
-                this.press(super::keys::Key::Paste, cx);
+            .on_action(cx.listener(|this, _: &actions::Paste, window, cx| {
+                this.press_focused(super::keys::Key::Paste, window, cx);
             }))
-            .on_action(cx.listener(|this, _: &actions::SelectAll, _, cx| {
-                this.press(super::keys::Key::SelectAll, cx);
+            .on_action(cx.listener(|this, _: &actions::SelectAll, window, cx| {
+                this.press_focused(super::keys::Key::SelectAll, window, cx);
             }))
             .on_mouse_down(MouseButton::Left, cx.listener(Self::mouse_down))
             .on_mouse_move(cx.listener(|this, event: &MouseMoveEvent, _, cx| {
@@ -280,12 +283,15 @@ impl Render for CodeEditor {
             .on_scroll_wheel(cx.listener(|this, event: &ScrollWheelEvent, _, cx| {
                 this.scroll_wheel(event, cx);
             }))
+            .children(self.render_find(cx))
             .child(
                 canvas(
                     move |bounds, window, cx| prepaint(&entity, bounds, window, cx),
                     move |bounds, gutter, window, cx| paint(&painter, bounds, gutter, window, cx),
                 )
-                .size_full(),
+                .flex_1()
+                .min_h_0()
+                .w_full(),
             )
             .into_any_element()
     }
