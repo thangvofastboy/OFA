@@ -36,6 +36,15 @@ pub(super) fn read(_path: &Path, _name: &CStr) -> Result<Option<SecretString>> {
 }
 
 #[cfg(not(unix))]
+pub(crate) fn read_checked(
+    _path: &Path,
+    _name: &CStr,
+    _validate: fn(&SecretString) -> Result<()>,
+) -> Result<Option<SecretString>> {
+    Ok(None)
+}
+
+#[cfg(not(unix))]
 pub(super) fn store(
     _path: &Path,
     _name: &CStr,
