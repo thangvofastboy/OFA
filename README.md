@@ -52,9 +52,9 @@
 | 📱 | **Mobile Remote PWA Thế Hệ Mới** | Biến điện thoại thành remote đa năng qua LAN/Tailscale: Dải phím nổi **Mobile Dev Quick Bar** (`ESC`, `Ctrl+C`, `Tab`, `|`,...), báo rung & push notification khi gặp Bell, khóa vân tay/Face ID & PIN 4 số. |
 | 🚀 | **Công Cụ Nâng Cao** | Sandbox cho lệnh kiểm tra gate (container dùng một lần, giới hạn RAM/CPU tùy chọn); nén output trước khi Explain; tự tạo checkpoint trước lệnh kiểm tra rủi ro. |
 | 🎨 | **Giao Diện Tương Tác** | Chế độ năng lượng (Tiết kiệm điện, Cân bằng, Hiệu năng). |
-| 🎙️ | **Nhập Lệnh Bằng Giọng Nói** | Nhấn `Ctrl + Shift + V` hoặc chạm micro trên điện thoại để đọc yêu cầu bằng tiếng Việt / tiếng Anh, chuyển đổi trực tiếp thành prompt của Agent. |
+| 🎙️ | **Nhập Lệnh Bằng Giọng Nói (trên điện thoại)** | Chạm micro trong PWA trên điện thoại để đọc yêu cầu bằng tiếng Việt / tiếng Anh, chuyển thành prompt của Agent. App desktop không có nhập giọng nói. |
 | 🧰 | **Kho 313 Skill & Bài Học Dự Án** | 313 kỹ năng chuyên biệt chia làm 18 danh mục; lệnh `/redteam`, `/premortem`, `/tripwire`; `ofa lessons` ghi nhớ kinh nghiệm và `ofa docs` đọc dàn ý tiết kiệm token. |
-| 📖 | **Cẩm Nang Tra Cứu Tích Hợp Native** | Cửa sổ Hướng Dẫn Sử Dụng Native chia 6 tab trực quan, mở nhanh từ menu Hamburger hoặc Window Menu. |
+| 📖 | **Cẩm Nang Sử Dụng** | Mục "Hướng dẫn sử dụng" trong menu Hamburger hoặc Window Menu mở [docs/user-guide.md](docs/user-guide.md) trên trình duyệt. |
 | 🌏 | **Đa Ngôn Ngữ Song Ngữ Tức Thì** | Tiếng Việt & English, đổi ngôn ngữ ngay trong Cài đặt mà không cần khởi động lại app. |
 
 ---
@@ -64,7 +64,7 @@
 ```mermaid
 flowchart TB
     subgraph Client["OFA Client (Native Rust + GPUI)"]
-        UI["Cửa sổ UI, Renderer, Cẩm Nang Native"]
+        UI["Cửa sổ UI, Renderer"]
         Bridge["Connection Bridge & Socket Scheduler"]
         Input["Semantic Input"]
         UI --- Input
@@ -160,10 +160,10 @@ mode = "comfortable-rounded"
 | `Ctrl + Shift + W` | `Cmd + W` | Đóng tab / pane hiện tại |
 | `Ctrl + Shift + D` | `Cmd + D` | Chia đôi màn hình sang phải |
 | `Ctrl + Shift + E` | `Cmd + E` | Chia đôi màn hình xuống dưới |
-| `Ctrl + Shift + V` | `Cmd + Shift + V` | Đọc yêu cầu bằng giọng nói giao việc cho Agent |
+| `Ctrl + Shift + V` | `Cmd + V` | Dán văn bản vào terminal |
 | `Ctrl + Tab` | `Ctrl + Tab` | Lướt chuyển đổi giữa các tab |
 | `Ctrl + Shift + L` | `Cmd + Shift + L` | Mở cửa sổ theo dõi nhật ký log chẩn đoán |
-| `Escape` / `Ctrl + W` | `Escape` / `Cmd + W` | Đóng cửa sổ cẩm nang hoặc popover |
+| `Escape` | `Escape` | Đóng popover |
 
 > 📖 Xem toàn bộ danh sách phím tắt và hướng dẫn tính năng tại [docs/user-guide.md](docs/user-guide.md).
 

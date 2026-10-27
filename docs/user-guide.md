@@ -141,8 +141,8 @@ Nút chuyển nhanh dạng 3 biểu tượng nằm ngay cạnh thanh tìm kiếm
 - **Dàn ý tài liệu (`ofa docs`)**: Trích xuất dàn ý Markdown của repository để Agent nắm cấu trúc dự án mà không tốn token đọc toàn bộ mã nguồn.
 
 ### 4.5. Ra Lệnh Bằng Giọng Nói (Voice Input)
-- Nhấn giữ tổ hợp phím `Ctrl + Shift + V` (hoặc nhấn nút Microphone trên PWA di động) để đọc câu lệnh bằng tiếng Việt hoặc tiếng Anh.
-- Giọng nói được chuyển đổi tức thì thành văn bản và truyền thẳng vào prompt của Agent.
+- Chỉ có trong PWA trên điện thoại: nhấn nút Microphone để đọc câu lệnh bằng tiếng Việt hoặc tiếng Anh.
+- Giọng nói được chuyển thành văn bản và truyền vào prompt của Agent. App desktop không có nhập giọng nói.
 
 ---
 
@@ -205,12 +205,11 @@ Nút chuyển nhanh dạng 3 biểu tượng nằm ngay cạnh thanh tìm kiếm
 | **Chia đôi sang phải** | `Ctrl + Shift + D` | `Cmd + D` | Tách màn hình theo chiều dọc (Vertical Split) |
 | **Chia đôi xuống dưới**| `Ctrl + Shift + E` | `Cmd + E` | Tách màn hình theo chiều ngang (Horizontal Split) |
 | **Chuyển đổi Tab** | `Ctrl + Tab` | `Ctrl + Tab` | Lướt tuần tự qua các tab đang mở |
-| **Nhập giọng nói** | `Ctrl + Shift + V` | `Cmd + Shift + V`| Kích hoạt ghi âm giọng nói giao việc cho Agent |
 | **Sao chép văn bản** | `Ctrl + Shift + C` | `Cmd + C` | Sao chép vùng chọn trong terminal |
 | **Dán văn bản** | `Ctrl + Shift + V` | `Cmd + V` | Dán văn bản vào terminal |
-| **Mở Cẩm Nang** | Menu Help › Hướng dẫn | Menu Help › Hướng dẫn | Mở cửa sổ Hướng Dẫn Sử Dụng Native |
+| **Mở Cẩm Nang** | Menu Help › Hướng dẫn | Menu Help › Hướng dẫn | Mở cẩm nang này trên trình duyệt |
 | **Xem Nhật ký Log** | `Ctrl + Shift + L` | `Cmd + Shift + L`| Mở cửa sổ theo dõi log chẩn đoán hệ thống |
-| **Đóng Cửa Sổ** | `Escape` hoặc `Ctrl + W` | `Escape` hoặc `Cmd + W`| Đóng popover hoặc cửa sổ tra cứu |
+| **Đóng Popover** | `Escape` | `Escape` | Đóng popover đang mở |
 
 ### 7.2. Danh Sách Lệnh OFA CLI Hoàn Chỉnh
 
@@ -231,4 +230,4 @@ Nút chuyển nhanh dạng 3 biểu tượng nằm ngay cạnh thanh tìm kiếm
 
 ---
 
-> 💡 **Mẹo**: Bạn có thể mở trực tiếp cửa sổ Hướng Dẫn Sử Dụng này ngay trong ứng dụng bất cứ lúc nào bằng cách click vào biểu tượng **Menu 3 dấu chấm (Hamburger)** ở góc trên thanh công cụ và chọn **"Hướng dẫn sử dụng"**!
+> 💡 **Mẹo**: Bạn có thể mở cẩm nang này từ ứng dụng bất cứ lúc nào: click vào biểu tượng **Menu 3 dấu chấm (Hamburger)** ở góc trên thanh công cụ và chọn **"Hướng dẫn sử dụng"**. Cẩm nang mở trên trình duyệt.
