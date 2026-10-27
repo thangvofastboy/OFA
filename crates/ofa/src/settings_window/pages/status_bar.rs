@@ -47,7 +47,6 @@ impl SettingsWindow {
         let usage = self.config.usage.show;
         let system_load = self.config.show_system_load;
         let network_quality = self.config.show_network_quality;
-        let keep_awake = items.keep_awake;
         let credits = items.usage_credits;
         let buttons = [
             ButtonRow {
@@ -148,16 +147,6 @@ impl SettingsWindow {
                     Preference::ShowNetworkQuality(!network_quality),
                     cx,
                 )),
-            )
-            .child(
-                ui::row(theme, "status-keep-awake", tr("Keep display awake")).control(
-                    self.preference_toggle(
-                        "status-keep-awake-toggle",
-                        keep_awake,
-                        Preference::StatusBar(Edit::KeepAwake(!keep_awake)),
-                        cx,
-                    ),
-                ),
             )
             .child(
                 ui::row(theme, "status-quick-launch", tr("Quick launch icons"))

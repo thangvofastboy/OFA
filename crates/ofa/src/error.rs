@@ -36,8 +36,6 @@ pub enum Error {
         source: io::Error,
     },
     #[error(transparent)]
-    Caffeine(#[from] crate::caffeine::CaffeineError),
-    #[error(transparent)]
     Caret(#[from] crate::caret::Error),
     #[error("That checkpoint was taken on another branch. Check that branch out to restore it.")]
     CheckpointBranch,

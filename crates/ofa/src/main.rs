@@ -17,7 +17,6 @@ mod avatars;
 mod backdrop;
 mod bell;
 mod browser;
-mod caffeine;
 mod caret;
 mod checkpoint;
 mod claude_status;

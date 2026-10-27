@@ -48,8 +48,7 @@ pub use review::MAX_NOTE;
 pub use review::ReviewCommand;
 pub use routine::RoutineCommand;
 pub use settings::{
-    CaffeineCommand, ConfigCommand, IntegrationsCommand, KeybindsCommand, SoundCommand,
-    ThemeCommand, UpdateCommand,
+    ConfigCommand, IntegrationsCommand, KeybindsCommand, SoundCommand, ThemeCommand, UpdateCommand,
 };
 pub use skills::{SkillTarget, SkillsCommand};
 use std::ffi::OsString;
@@ -163,7 +162,6 @@ pub enum ControlCommand {
     Theme(ThemeCommand),
     Font(ThemeCommand),
     Keybinds(KeybindsCommand),
-    Caffeine(CaffeineCommand),
     Sound(SoundCommand),
     Bell,
     Events {
@@ -307,7 +305,6 @@ pub const FAMILIES: &[(&str, &str)] = &[
     ("theme", "List or choose a color theme"),
     ("font", "List or choose the terminal font"),
     ("keybinds", "List shortcuts and check them for conflicts"),
-    ("caffeine", "Keep the machine awake"),
     ("sound", "List or play notification sounds"),
     ("bell", "Ring the terminal bell"),
     ("events", "What happened in the app, as a stream"),
@@ -543,7 +540,6 @@ fn command(family: &'static str, args: &mut Args) -> Result<ControlCommand, CliE
         "theme" => ControlCommand::Theme(settings::theme(args)?),
         "font" => ControlCommand::Font(settings::theme(args)?),
         "keybinds" => ControlCommand::Keybinds(settings::keybinds(args)?),
-        "caffeine" => ControlCommand::Caffeine(settings::caffeine(args)?),
         "sound" => ControlCommand::Sound(settings::sound(args)?),
         "bell" => ControlCommand::Bell,
         "events" => {
@@ -602,17 +598,4 @@ fn command(family: &'static str, args: &mut Args) -> Result<ControlCommand, CliE
         "message" => ControlCommand::Message(message::message(args)?),
         _ => return Err(CliError::UnknownOption(family.into())),
     })
-}
-
-/// `--for 90m`: seconds, minutes, or hours.
-fn duration(text: &str) -> Option<u64> {
-    let (number, unit) = text.split_at(text.find(|c: char| !c.is_ascii_digit())?);
-    let number: u64 = number.parse().ok()?;
-    let seconds = match unit {
-        "s" => number,
-        "m" => number.checked_mul(60)?,
-        "h" => number.checked_mul(3600)?,
-        _ => return None,
-    };
-    (seconds > 0).then_some(seconds)
 }

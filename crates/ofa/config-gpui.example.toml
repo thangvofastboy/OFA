@@ -487,8 +487,6 @@ size = 12
 # usage = "detailed"
 # "detailed" draws a CPU graph and a memory meter; "compact" shows the shares.
 # system_load = "detailed"
-# The cup that keeps the display awake; it stays while holding, so it can stop.
-# keep_awake = true
 # Buttons: "label" for icon and name, "icon" for the icon alone, or "hidden".
 # theme = "label"
 # shortcuts = "label"

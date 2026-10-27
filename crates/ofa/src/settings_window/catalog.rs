@@ -288,12 +288,6 @@ pub(super) const CATALOG: &[Entry] = &[
     ),
     entry(
         Section::StatusBar,
-        "status-keep-awake",
-        trk("Keep display awake"),
-        "",
-    ),
-    entry(
-        Section::StatusBar,
         "status-quick-launch",
         trk("Quick launch icons"),
         trk("Icons that open the E2E dashboard, GitHub, Linear, Companies and Notes."),
