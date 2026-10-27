@@ -279,7 +279,7 @@ Download	Tải về
 Install Update	Cài bản cập nhật
 Update with Homebrew	Cập nhật bằng Homebrew
 Restart	Khởi động lại
-Message the agent	Nhắn cho agent
+Message the agent (Shift-Enter for a new line)	Nhắn cho agent (Shift-Enter để xuống dòng)
 Waiting for you	Đang chờ bạn
 Ready	Sẵn sàng
 Show this agent's terminal instead	Hiện terminal của agent này

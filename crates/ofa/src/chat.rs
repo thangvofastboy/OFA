@@ -13,6 +13,7 @@
 //! shows, from where the last read stopped; drawing only reads the rows it
 //! prepared.
 
+mod composer;
 mod render;
 mod transcript;
 
@@ -168,7 +169,9 @@ pub(crate) struct Chats {
     /// each comes back as a chat once the agent moves on.
     answering: HashSet<Key>,
     /// The box messages are written in, made when a chat first shows.
-    composer: Option<Entity<crate::search_input::SearchInput>>,
+    composer: Option<Entity<composer::Composer>>,
+    /// Sends when the composer's Enter is pressed.
+    _submit: Option<Subscription>,
     pub(crate) list: ListState,
     /// The rows `list` was last told about.
     listed: Option<(Key, usize)>,
@@ -185,6 +188,7 @@ impl Default for Chats {
             terminal: HashSet::new(),
             answering: HashSet::new(),
             composer: None,
+            _submit: None,
             list: ListState::new(0, ListAlignment::Bottom, px(400.)),
             listed: None,
             home: None,
@@ -392,15 +396,23 @@ impl HerdrWindow {
         .detach();
     }
 
-    fn composer(&mut self, cx: &mut Context<Self>) -> Entity<crate::search_input::SearchInput> {
+    fn composer(&mut self, cx: &mut Context<Self>) -> Entity<composer::Composer> {
         if let Some(composer) = &self.chats.composer {
             return composer.clone();
         }
         let composer = cx.new(|cx| {
-            let mut input = crate::search_input::SearchInput::new(cx);
-            input.set_placeholder(crate::i18n::tr("Message the agent"), cx);
+            let mut input = composer::Composer::new(cx);
+            input.set_placeholder(
+                crate::i18n::tr("Message the agent (Shift-Enter for a new line)"),
+                cx,
+            );
             input
         });
+        self.chats._submit = Some(
+            cx.subscribe(&composer, |this, _, _: &composer::Submit, cx| {
+                this.send_chat(cx);
+            }),
+        );
         self.chats.composer = Some(composer.clone());
         composer
     }

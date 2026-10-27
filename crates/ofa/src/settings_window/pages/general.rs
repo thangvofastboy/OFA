@@ -98,14 +98,14 @@ impl SettingsWindow {
             .child(
                 ui::row(theme, "general-agent-view", tr("Show agents as"))
                     .description(tr(
-                        "Chat reads Claude Code's session on this machine and shows it as a conversation, with a box to write in. Other agents keep their terminal.",
+                        "Chat shows Claude Code, on this machine, as a conversation with a box to write in. Only Claude Code is supported for now; other agents keep their terminal.",
                     ))
                     .control(ui::segmented(
                         theme,
                         "general-agent-view-control",
                         &[
                             (AgentView::Terminal, tr("Terminal")),
-                            (AgentView::Chat, tr("Chat")),
+                            (AgentView::Chat, tr("Chat (Claude Code)")),
                         ],
                         Some(self.config.agent_view),
                         true,

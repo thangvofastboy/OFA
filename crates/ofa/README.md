@@ -1986,7 +1986,8 @@ terminal; `"terminal"`, the default, keeps the terminal.
   newest 400 messages are kept, and a long history is read from its last
   4 MiB. The session is read again every second while the chat shows.
 - The box at the foot sends what you write to the agent's pane as if pasted
-  there, then Enter. A message shows faded until the session holds it.
+  there, then Enter. Enter sends; Shift-Enter starts a new line. The box
+  wraps long lines and grows to eight rows, then scrolls. A message shows faded until the session holds it.
   While the agent waits on a question of its own, such as a permission
   prompt, nothing is sent: **Answer in terminal** shows its terminal until
   it moves on, and the chat comes back by itself.

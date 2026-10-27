@@ -232,3 +232,5 @@ fn sending_needs_a_connection_and_keeps_the_text_otherwise(cx: &mut TestAppConte
         assert_eq!(flash.text.as_ref(), crate::Error::NotConnected.to_string());
     });
 }
+
+mod composer;

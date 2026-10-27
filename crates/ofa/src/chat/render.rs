@@ -210,17 +210,7 @@ impl HerdrWindow {
             input.set_appearance(self.config.ui.clone(), theme.clone(), cx);
         });
         let blocked = target.status == AgentStatus::Blocked;
-        let field = div()
-            .flex_1()
-            .min_w_0()
-            .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
-                let keystroke = &event.keystroke;
-                if keystroke.key == "enter" && !keystroke.modifiers.modified() {
-                    this.send_chat(cx);
-                    cx.stop_propagation();
-                }
-            }))
-            .child(composer);
+        let field = div().flex_1().min_w_0().child(composer);
         let body = if blocked {
             div()
                 .debug_selector(|| "chat-blocked".into())

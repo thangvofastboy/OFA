@@ -108,7 +108,7 @@ Nút chuyển nhanh dạng 3 biểu tượng nằm ngay cạnh thanh tìm kiếm
 ### 3.6. Hiện Agent Dạng Khung Chat
 - **Settings › General › Hiện agent dạng: Chat** (hoặc `agent_view = "chat"` trong config) hiện agent Claude Code của tab đang focus thành một cuộc trò chuyện thay cho terminal. Chọn **Terminal** để quay lại kiểu cũ.
 - Tin nhắn của bạn ở bên phải, câu trả lời của agent hiện dạng Markdown, mỗi lệnh agent chạy (Bash, Read, Edit…) là một dòng gọn có dấu ✓ khi xong hoặc ✗ khi lỗi.
-- Gõ vào ô dưới cùng rồi nhấn `Enter` để nhắn cho agent. Khi agent đang hỏi xác nhận (ví dụ xin quyền chạy lệnh), bấm **Trả lời trong terminal**; trả lời xong khung chat tự quay lại.
+- Gõ vào ô dưới cùng rồi nhấn `Enter` để nhắn cho agent; `Shift + Enter` để xuống dòng. Ô nhập tự xuống dòng khi chữ dài và cao dần tới 8 dòng. Khi agent đang hỏi xác nhận (ví dụ xin quyền chạy lệnh), bấm **Trả lời trong terminal**; trả lời xong khung chat tự quay lại.
 - Nút **Terminal** ở đầu khung chat hiện terminal của agent đó; nút **Chat** ở góc terminal đưa khung chat trở lại.
 - Hiện chỉ hỗ trợ Claude Code chạy trên máy này. Agent khác (Codex, Gemini…) và agent trên máy SSH vẫn hiện terminal.
 

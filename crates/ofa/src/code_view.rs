@@ -8,11 +8,11 @@
 //! file; the outline is scanned again off the UI thread whenever the text
 //! changes.
 
-mod buffer;
+pub(crate) mod buffer;
 mod edit;
 mod error;
 mod render;
-mod shown;
+pub(crate) mod shown;
 
 pub(crate) use edit::CodeEditor;
 pub(crate) use error::Error;

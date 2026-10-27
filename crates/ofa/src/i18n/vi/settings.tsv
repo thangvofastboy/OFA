@@ -666,4 +666,5 @@ Use state names exactly as Linear shows them, at most 20.	Dùng tên trạng th�
 Specimen · Orchestrator	Mẫu · Bàn điều phối
 Show this icon on the quick access bar.	Hiện biểu tượng này trên thanh truy cập nhanh.
 Show agents as	Hiện agent dạng
-Chat reads Claude Code's session on this machine and shows it as a conversation, with a box to write in. Other agents keep their terminal.	Chat đọc phiên Claude Code trên máy này và hiện thành cuộc trò chuyện, có ô để nhắn. Các agent khác vẫn hiện terminal.
+Chat shows Claude Code, on this machine, as a conversation with a box to write in. Only Claude Code is supported for now; other agents keep their terminal.	Chat hiện Claude Code trên máy này thành cuộc trò chuyện, có ô để nhắn. Hiện chỉ hỗ trợ Claude Code; các agent khác vẫn hiện terminal.
+Chat (Claude Code)	Chat (Claude Code)
