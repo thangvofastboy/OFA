@@ -161,14 +161,7 @@ impl SettingsWindow {
         } else if let Some(status) = &self.status {
             status.clone()
         } else if pending.is_empty() {
-            match self.section {
-                // Its account fields are a form with their own Save button.
-                #[cfg(feature = "cloud")]
-                Section::CloudDevices => {
-                    tr("Account fields save with Save; sign-in and removal apply at once.").into()
-                }
-                _ => tr("All changes saved.").into(),
-            }
+            tr("All changes saved.").into()
         } else {
             let names: Vec<&str> = pending.into_iter().map(tr).collect();
             trf(

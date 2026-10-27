@@ -176,22 +176,6 @@ FINISHED	ĐÃ XONG
 The orchestrator needs a local or SSH host	Điều phối cần một máy chủ cục bộ hoặc SSH
 This workspace has no folder to read	Không gian làm việc này không có thư mục để đọc
 # Cloud devices
-Cloud devices are unavailable on Windows.	Thiết bị đám mây không khả dụng trên Windows.
-Creating…	Đang tạo…
-Connecting…	Đang kết nối…
-Starting…	Đang khởi động…
-Building ({})…	Đang dựng ({})…
-Checking for Herdr…	Đang kiểm tra Herdr…
-Installing Herdr…	Đang cài Herdr…
-Create a Boat sandbox in Settings	Tạo sandbox Boat trong Cài đặt
-Create or attach a Coder workspace	Tạo hoặc gắn một workspace Coder
-Create a Daytona sandbox in Settings	Tạo sandbox Daytona trong Cài đặt
-Set up a Railway VM in Settings	Thiết lập VM Railway trong Cài đặt
-Contacting {}…	Đang liên hệ {}…
-{} {} ready	{1} {0} đã sẵn sàng
-{} is ready. Choose it in the device picker to start working.	{} đã sẵn sàng. Chọn nó trong bộ chọn thiết bị để bắt đầu làm việc.
-{} {} setup failed	Thiết lập {1} {0} thất bại
-Use 1 to 64 letters, digits, dots, underscores or hyphens, not starting with a dot or hyphen and not ending in .pub.	Dùng 1 đến 64 chữ cái, chữ số, dấu chấm, gạch dưới hoặc gạch ngang, không bắt đầu bằng dấu chấm hay gạch ngang và không kết thúc bằng .pub.
 Herdr could not start the setup: {}	Herdr không thể bắt đầu thiết lập: {}
 # Integrations
 The host or integration list changed. Refresh before installing.	Máy chủ hoặc danh sách tích hợp đã thay đổi. Hãy làm mới trước khi cài.
@@ -520,17 +504,3 @@ An AI wrote this from untrusted output. Check it before you run anything.	AI vi�
 This text is sent to the model provider behind the company's helper, through Claude Code. Escapes are removed and secrets masked first. Nothing is sent until you press Send.	Nội dung này được gửi tới nhà cung cấp model của trợ lý công ty, qua Claude Code. Escape được bỏ và bí mật được che trước. Không gì được gửi cho đến khi bạn bấm Gửi.
 Copy text	Sao chép nội dung
 Post run result…	Đăng kết quả run…
-SSH hosts	Máy SSH
-Add host	Thêm máy
-SSH agent	SSH agent
-Key file	Tệp khóa
-Password	Mật khẩu
-One-time code	Mã một lần
-Leave empty to keep the saved password	Để trống để giữ mật khẩu đã lưu
-Saved in the system keyring, not in the host list	Lưu trong keyring của hệ thống, không nằm trong danh sách máy
-No saved hosts yet. Add one to connect in a new tab.	Chưa có máy nào được lưu. Thêm một máy để kết nối trong tab mới.
-Type the password for this host	Nhập mật khẩu cho máy này
-This machine has no state folder for SSH hosts	Máy này không có thư mục trạng thái cho máy SSH
-This machine has no state folder	Máy này không có thư mục trạng thái
-SSH hosts open from a Herdr on this machine	Máy SSH chỉ mở được từ Herdr trên máy này
-The saved hosts have not loaded, so nothing was saved	Danh sách máy chưa đọc xong, nên chưa lưu gì

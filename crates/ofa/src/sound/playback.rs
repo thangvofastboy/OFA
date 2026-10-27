@@ -135,7 +135,7 @@ fn check(
 
 fn wait(
     player: &Player,
-    errors: &mpsc::Receiver<rodio::cpal::StreamError>,
+    errors: &mpsc::Receiver<rodio::cpal::Error>,
     deadline: Instant,
     cancel: &[&AtomicBool],
     stop: &AtomicBool,

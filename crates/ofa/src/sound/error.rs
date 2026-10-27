@@ -21,7 +21,7 @@ pub enum Error {
     #[error("Sound must be a regular file of at most 16 MiB")]
     FileSize,
     #[error("Audio output failed: {0}")]
-    Stream(#[from] rodio::cpal::StreamError),
+    Stream(#[from] rodio::cpal::Error),
     #[error("Audio playback timed out")]
     Timeout,
     // keep-sorted end

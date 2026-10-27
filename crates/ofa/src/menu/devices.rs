@@ -3,8 +3,6 @@
 //! state; connection ownership stays in `endpoint`.
 mod activity_card;
 mod add_device;
-#[cfg(feature = "coder")]
-pub(super) mod coder;
 pub(crate) use add_device::enter;
 mod discover;
 mod host_key;
@@ -70,90 +68,6 @@ impl Render for SettingsHint {
 }
 
 impl HerdrWindow {
-    /// The cloud providers set up in the config or environment, in rail order.
-    #[cfg(feature = "cloud")]
-    pub(super) fn cloud_providers(&self) -> Vec<crate::cloud::CloudProvider> {
-        self.cloud_providers_with_env(|name| std::env::var_os(name))
-    }
-
-    #[cfg(feature = "cloud")]
-    // Providers that need no setting never read the environment.
-    #[cfg_attr(
-        not(any(feature = "boat", feature = "coder", feature = "daytona")),
-        allow(unused_variables)
-    )]
-    fn cloud_providers_with_env(
-        &self,
-        var: impl Fn(&str) -> Option<std::ffi::OsString>,
-    ) -> Vec<crate::cloud::CloudProvider> {
-        if crate::cloud::unavailable().is_some() {
-            return Vec::new();
-        }
-        crate::cloud::CloudProvider::ALL
-            .iter()
-            .copied()
-            .filter(|provider| match provider {
-                #[cfg(feature = "boat")]
-                crate::cloud::CloudProvider::Boat => {
-                    self.config.boat.api_url.is_some() || var("OFA_BOAT_API_URL").is_some()
-                }
-                #[cfg(feature = "coder")]
-                crate::cloud::CloudProvider::Coder => {
-                    self.config.coder.url.is_some() || var("OFA_CODER_URL").is_some()
-                }
-                #[cfg(feature = "daytona")]
-                crate::cloud::CloudProvider::Daytona => {
-                    self.config.daytona.api_url.is_some() || var("OFA_DAYTONA_API_URL").is_some()
-                }
-                // Has no account to configure; it is set up in Settings.
-                #[cfg(feature = "railway")]
-                crate::cloud::CloudProvider::Railway => false,
-            })
-            .collect()
-    }
-
-    /// Whether the open page is a cloud provider's pane of Add Device.
-    pub(in crate::menu) fn cloud_dialog_open(&self) -> bool {
-        #[cfg(feature = "coder")]
-        if self.menu.page == Some(Page::AddCoder) {
-            return true;
-        }
-        #[cfg(feature = "cloud")]
-        if matches!(self.menu.page, Some(Page::AddCloud(_))) {
-            return true;
-        }
-        false
-    }
-
-    /// The open cloud provider's pane of Add Device, if one is open.
-    pub(in crate::menu) fn render_cloud_dialog(
-        &self,
-        compact: bool,
-        cx: &mut Context<Self>,
-    ) -> Option<AnyElement> {
-        #[cfg(feature = "coder")]
-        if self.menu.page == Some(Page::AddCoder) {
-            return Some(self.render_add_coder(compact, cx).into_any_element());
-        }
-        #[cfg(feature = "cloud")]
-        if let Some(Page::AddCloud(provider)) = self.menu.page {
-            return Some(
-                self.render_add_cloud(provider, compact, cx)
-                    .into_any_element(),
-            );
-        }
-        let _ = (compact, cx);
-        None
-    }
-
-    /// How many cloud machines are still being added.
-    fn cloud_jobs_pending(&self) -> usize {
-        #[cfg(feature = "cloud")]
-        return self.cloud_jobs.len();
-        #[cfg(not(feature = "cloud"))]
-        0
-    }
-
     pub(crate) fn device_visible(&self, id: &str) -> bool {
         self.device_filter
             .as_deref()
@@ -187,7 +101,7 @@ impl HerdrWindow {
         self.config
             .sidebar_style
             .device_footer
-            .shown(self.endpoints.len(), self.cloud_jobs_pending())
+            .shown(self.endpoints.len())
     }
 
     /// Where the Sessions list opens while the footer is hidden: the sidebar's
@@ -257,40 +171,15 @@ impl HerdrWindow {
                     .cursor_pointer()
                     .hover(|s| s.bg(rgb(self.theme.active)))
                     .child(
-                        div()
-                            .relative()
-                            .flex_none()
-                            .child(
-                                svg()
-                                    .path("icons/devices.svg")
-                                    .size(px(16.))
-                                    .text_color(rgb(crate::icons::tint_for(
-                                        "icons/devices.svg",
-                                        self.theme.foreground,
-                                    ))),
-                            )
-                            // How many Coder workspaces are still being added,
-                            // on the icon's corner so the label keeps its room.
-                            .when(self.cloud_jobs_pending() > 0, |icon| {
-                                icon.child(
-                                    div()
-                                        .debug_selector(|| "device-footer-adding".into())
-                                        .absolute()
-                                        .top(px(-6.))
-                                        .right(px(-8.))
-                                        .min_w(px(13.))
-                                        .h(px(13.))
-                                        .px(px(3.))
-                                        .rounded_full()
-                                        .flex()
-                                        .items_center()
-                                        .justify_center()
-                                        .text_size(px(9.))
-                                        .bg(colors::accent(&self.theme))
-                                        .text_color(rgb(self.theme.background))
-                                        .child(self.cloud_jobs_pending().to_string()),
-                                )
-                            }),
+                        div().relative().flex_none().child(
+                            svg()
+                                .path("icons/devices.svg")
+                                .size(px(16.))
+                                .text_color(rgb(crate::icons::tint_for(
+                                    "icons/devices.svg",
+                                    self.theme.foreground,
+                                ))),
+                        ),
                     )
                     .child(div().flex_1().min_w_0().truncate().child(label.to_owned()))
                     .child(
@@ -435,13 +324,6 @@ impl HerdrWindow {
         rows.extend(self.endpoints.iter().map(|endpoint| {
             let detail = match &endpoint.connection.target {
                 ConnectTarget::Ssh { target, session } => format!("{target} · {session}"),
-                #[cfg(feature = "cloud")]
-                ConnectTarget::Cloud {
-                    provider,
-                    machine,
-                    session,
-                    ..
-                } => format!("{} {machine} · {session}", crate::cloud::name(*provider)),
                 ConnectTarget::Wsl { distro, session } => format!("WSL {distro} · {session}"),
                 ConnectTarget::Socket(path) => path.display().to_string(),
                 ConnectTarget::Session { name, .. } => trf("This device · {}", &[name]),
@@ -457,7 +339,7 @@ impl HerdrWindow {
         rows.push((
             tr("Add Device…").into(),
             self.device_setup_unavailable()
-                .unwrap_or_else(|| add_device_offer(self.cloud_offered()))
+                .unwrap_or_else(add_device_offer)
                 .into(),
             false,
             self.device_setup_unavailable().is_none(),
@@ -585,68 +467,12 @@ impl HerdrWindow {
                     })),
             );
         }
-        // Workspaces still being added: progress only, not selectable rows,
-        // so keyboard navigation keeps its indices.
-        #[cfg(feature = "cloud")]
-        {
-            view = self.cloud_job_rows(view);
-        }
         // The card stays put above the list, which scrolls on its own.
         div()
             .flex()
             .flex_col()
             .child(self.render_activity_card(cx))
             .child(view)
-    }
-
-    /// Machines still being added: progress only, not selectable rows, so
-    /// keyboard navigation keeps its indices.
-    #[cfg(feature = "cloud")]
-    fn cloud_job_rows(&self, mut view: Stateful<Div>) -> Stateful<Div> {
-        if !self.cloud_jobs.is_empty() {
-            view = view.child(
-                div()
-                    .p(px(8.))
-                    .text_color(rgb(self.theme.muted))
-                    .child(tr("ADDING")),
-            );
-        }
-        for (index, provision) in self.cloud_jobs.iter().enumerate() {
-            view = view.child(
-                div()
-                    .debug_selector(move || format!("device-adding-{index}"))
-                    .p(px(8.))
-                    .flex_none()
-                    .flex()
-                    .items_center()
-                    .gap(px(8.))
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .child(div().truncate().child(provision.name.clone()))
-                            .child(
-                                div()
-                                    .truncate()
-                                    .text_size(px(self.config.ui.size * 0.85))
-                                    .text_color(rgb(self.theme.muted))
-                                    .child(format!(
-                                        "{} · {}",
-                                        crate::cloud::name(provision.provider),
-                                        provision.status
-                                    )),
-                            ),
-                    )
-                    .child(
-                        div()
-                            .size(px(7.))
-                            .flex_none()
-                            .rounded_full()
-                            .bg(colors::accent(&self.theme)),
-                    ),
-            );
-        }
-        view
     }
 
     /// Shared by the picker and overview, including isolated-window guards.
@@ -662,23 +488,6 @@ impl HerdrWindow {
             self.open_add_device(window, cx);
         }
         cx.notify();
-    }
-
-    /// Opens Settings > Cloud devices on `provider`'s tab.
-    #[cfg(feature = "cloud")]
-    pub(super) fn open_provider_settings(
-        &mut self,
-        provider: crate::cloud::CloudProvider,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        self.dismiss_menu(window, cx);
-        #[cfg(not(test))]
-        crate::settings_window::open_cloud(cx.weak_entity(), Some(provider), cx);
-        #[cfg(test)]
-        {
-            self.menu.settings_opened = Some(provider);
-        }
     }
 
     fn choose_device(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {

@@ -3,14 +3,14 @@ use crate::config::status_bar::Detail;
 use crate::sidebar::layout_tests::{fixture_window, full_draw};
 use gpui::{Bounds, Pixels, TestAppContext, px, size};
 
-const SERVICES: [&str; 6] = ["grok", "claude", "codex", "copilot", "zed", "cursor"];
+const SERVICES: [&str; 6] = ["grok", "claude", "codex", "copilot", "kimi", "cursor"];
 
 const SELECTORS: [&str; 6] = [
     "usage-grok",
     "usage-claude",
     "usage-codex",
     "usage-copilot",
-    "usage-zed",
+    "usage-kimi",
     "usage-cursor",
 ];
 

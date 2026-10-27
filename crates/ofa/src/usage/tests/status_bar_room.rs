@@ -8,9 +8,9 @@ fn named(name: &str, used: f64) -> Window {
     Window::new(Kind::Named(name.into()), used, None, None)
 }
 
-/// Antigravity's shape: a 5-hour and a weekly quota per model family.
-fn antigravity() -> Reading {
-    let provider = provider("antigravity");
+/// A 5-hour and a weekly quota per model family.
+fn families() -> Reading {
+    let provider = provider("gemini");
     Reading {
         provider,
         report: Some(Report::new(
@@ -83,7 +83,7 @@ fn compact_usage_and_icon_buttons_give_the_bar_back(cx: &mut TestAppContext) {
         view.usage.entries.insert(
             super::super::Host::Local,
             super::super::Entry {
-                readings: vec![antigravity()],
+                readings: vec![families()],
                 ..Default::default()
             },
         );
@@ -98,7 +98,7 @@ fn compact_usage_and_icon_buttons_give_the_bar_back(cx: &mut TestAppContext) {
         cx.update(|window, cx| full_draw(window, cx).clear(cx));
         let mut width = |selector| cx.debug_bounds(selector).map(|bounds| bounds.size.width);
         (
-            width("usage-antigravity"),
+            width("usage-gemini"),
             width("status-theme"),
             width("status-keybinds"),
             width("report-issue"),

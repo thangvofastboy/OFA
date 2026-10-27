@@ -61,10 +61,9 @@ enum Identity {
 }
 
 impl Daemon {
-    /// The daemon behind `target`, or `None` for a cloud machine, whose ports
-    /// cannot be scanned without its provider's command.
+    /// The daemon behind `target`.
     pub(crate) fn of(target: &ConnectTarget) -> Option<Self> {
-        let host = Host::of(target)?;
+        let host = Host::of(target);
         let identity = match target.remote_session() {
             Some(session) => Some(Identity::Session(session.to_owned())),
             None => target.socket_path().ok().map(Identity::Client),

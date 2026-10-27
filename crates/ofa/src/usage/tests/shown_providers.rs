@@ -14,18 +14,14 @@ fn the_status_bar_orders_providers_by_selection_and_usage() {
             reading("gemini", None),
             reading("copilot", Some(4.)),
             reading("claude", Some(32.)),
-            reading("zed", Some(12.)),
+            reading("kimi", Some(12.)),
         ],
         ..Default::default()
     };
     // An answer with neither windows nor balances has nothing to show.
     entry.readings.push(Reading {
-        provider: provider("azureopenai"),
-        report: Some(Report::new(
-            provider("azureopenai"),
-            Account::default(),
-            vec![],
-        )),
+        provider: provider("openai"),
+        report: Some(Report::new(provider("openai"), Account::default(), vec![])),
         error: None,
         access: None,
     });
@@ -37,12 +33,12 @@ fn the_status_bar_orders_providers_by_selection_and_usage() {
             .collect::<Vec<_>>()
     };
     // Ties keep the registry order.
-    assert_eq!(ids(None), ["claude", "codex", "zed", "copilot"]);
+    assert_eq!(ids(None), ["claude", "codex", "kimi", "copilot"]);
     // A provider picked in the panel leads, then the closest to a limit.
-    assert_eq!(ids(Some("copilot")), ["copilot", "claude", "codex", "zed"]);
-    assert_eq!(ids(Some("codex")), ["codex", "claude", "zed", "copilot"]);
+    assert_eq!(ids(Some("copilot")), ["copilot", "claude", "codex", "kimi"]);
+    assert_eq!(ids(Some("codex")), ["codex", "claude", "kimi", "copilot"]);
     // One with nothing to show on this host leaves the bar as it was.
-    assert_eq!(ids(Some("gemini")), ["claude", "codex", "zed", "copilot"]);
+    assert_eq!(ids(Some("gemini")), ["claude", "codex", "kimi", "copilot"]);
 }
 
 #[test]

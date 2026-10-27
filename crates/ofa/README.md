@@ -224,13 +224,8 @@ saved-device management is unavailable on Windows or for disabled devices.
 Remote hosts need an installed Herdr supporting the session commands and
 noninteractive SSH authentication. The GUI does not install or update it.
 
-**Add Device…** opens one dialog for every kind of device. A rail on its left
-lists SSH hosts (WSL distributions on Windows) and, under **Cloud**, each cloud
-provider the build includes, shown by its logo: a green dot marks a provider
-whose account is configured, and **Set up** one that is not. Each entry keeps
-its own form, so switching between them keeps what was typed. **Ctrl-Tab** and
-**Ctrl-Shift-Tab** move through the rail from any field. In a narrow window the
-rail shows only the logos.
+**Add Device…** opens the form for an SSH host (a WSL distribution on
+Windows).
 
 The SSH form accepts an SSH target, label, and optional remote session (default:
 `default`). Herdr's `machine add` saves a new profile every time and takes no
@@ -277,10 +272,9 @@ A typed `user@` is kept. **Enter** otherwise adds exactly what the field shows:
 a row that matches only by the name a host announces is never chosen for you.
 
 Each device's header in the Spaces list starts with a mark for where it runs:
-a monitor for this machine, the provider's logo for a cloud device, and a
-terminal for an SSH host or WSL distribution. An SSH host shows the Coder logo
-when its name ends in `.coder`, as `coder config-ssh` names workspaces, and the
-Tailscale logo when it is a `*.ts.net` name or a Tailscale address
+a monitor for this machine and a terminal for an SSH host or WSL
+distribution. An SSH host shows the Tailscale logo when it is a `*.ts.net` name
+or a Tailscale address
 (`100.64.0.0/10` or `fd7a:115c:a1e0::/48`). Hover the mark to see what it means.
 Orca and Minimal draw no icons on their rows and draw no mark either. Set
 top-level `show_device_icons = false`, or turn off **Show device icons** under
@@ -293,14 +287,6 @@ an empty name falls back to the SSH target, as when adding. Removal runs the ins
 edits only the local catalog: the host's own Herdr keeps running. When the
 device has its own GitHub sign-in, the confirmation also offers to delete it,
 since its account panel goes away with the device. Local has no such menu.
-
-A cloud device's header (Coder, Daytona, or Railway) has a menu too:
-**Rename…** changes the name the sidebar shows, falling back to the machine's
-name when left empty; **Cloud device settings…** opens its provider under
-Settings > Cloud devices; and **Remove device…** forgets it on this computer,
-leaving the workspace, sandbox, or VM as it is at the provider. Port forwards
-and server keybindings need a saved SSH host, so a cloud device does not offer
-them.
 
 **Forward port…** in the same menu forwards one of the host's ports, such as a
 dev server an agent started there, to this computer. Each forward has its own
@@ -382,147 +368,6 @@ without an alert and without an entry you could turn on. This app cannot change
 how the daemon's processes are judged; that needs a change to how Herdr
 launches its daemon on macOS. Device setup is not affected, since it runs in
 the app.
-
-### Coder workspaces
-
-Settings > **Cloud devices** holds accounts with providers that create machines
-to use as devices: Coder, Daytona, and Railway. Coder's card edits the `[coder]`
-keys (see `config-gpui.example.toml`), saves the OAuth client secret to the
-credential store rather than the config file, signs in and out, and lists the
-saved Coder devices with a Remove action. A secret set in the config file or
-`OFA_CODER_OAUTH_CLIENT_SECRET` takes precedence over the saved one.
-
-Once Coder is configured, **Coder** in **Add Device…** shows its form; before
-that, it points to this Settings card. The form signs in with Coder's
-OAuth2 provider (authorization code with PKCE; the browser returns to the
-configured loopback redirect), then lists the account's templates, their presets,
-and existing workspaces. It opens with the first template, its default preset,
-and a random `prefix-adjective-noun` name already chosen, so creating takes one
-click; choosing an existing workspace attaches it instead.
-
-Creating or attaching runs in the background: the dialog closes at once and can
-start another while earlier ones are still building. The devices icon in the
-footer counts the workspaces being added, the device picker lists each under
-**Adding** with its latest status (creating, building, installing Herdr), and a
-toast reports each one ready to use, or why it was not added. Closing the window
-cancels unfinished jobs.
-
-Templates need not include Herdr. The dialog's **Install Herdr if it is missing**
-switch, on by default, is the approval to run Herdr's published installer
-(`curl -fsSL https://herdr.dev/install.sh | sh`) inside the new workspace, which
-verifies the release checksum and installs to `~/.local/bin`. This is the only
-remote installation the GUI performs, and only with that approval; reconnects
-never install anything. With the switch off, a workspace without Herdr is not
-added. A workspace without `curl` must get Herdr another way.
-
-Cloud devices, from every provider, are stored in the GUI's own
-`cloud-devices.json` in its state directory, because Herdr's `endpoints.json`
-schema is SSH-only. Each entry names its provider, so adding another provider
-needs no new file. They connect by
-running Herdr's remote bridge through `coder ssh`, with the deployment URL and
-access token passed only in that child's environment; Coder's tunnel
-authenticates the connection, so no SSH config or host key is involved. The
-`coder` CLI is required, found on PATH, in `/opt/homebrew/bin`, `/usr/local/bin`,
-`~/.local/bin`, or at `[coder] cli`. A stopped workspace (for example after
-autostop) is started before connecting. Selecting a saved workspace in the dialog
-offers **Remove device**, which forgets it without touching the workspace.
-
-The sign-in is saved under the same rules as the GitHub one: the Keychain in
-signed macOS release builds, the Secret Service on Linux, otherwise the private
-`coder-credentials` file beside the GUI config. It is tied
-to the deployment and OAuth client; changing either signs out. Tokens are renewed
-before expiry and on rejection. File drops are refused on Coder panes, and
-restoring the last selected device at startup covers SSH devices only. Coder
-devices are unavailable on Windows.
-
-### Boat sandboxes (experimental)
-
-Settings > **Cloud devices** > **Boat** holds a Boat account: the API URL
-(`https://boat.dev/api/v1` for Boat's cloud), an optional organization wallet,
-machine type, and environment, saved to `[boat]`, and an API key saved to the
-credential store (`OFA_BOAT_API_KEY` takes precedence). The key needs
-`sandbox.create`, `sandbox.read`, `sandbox.update`, `sandbox.resume`, and `ssh`
-actions. **Create sandbox** creates one with a generated name and, when the
-**Install Herdr** switch is on (the default), installs Herdr if it is missing.
-The device picker shows progress and a toast says when it is ready. The device
-is saved as soon as Boat returns its ID, before waiting for readiness or
-installing Herdr. If setup fails or is cancelled, **Finish setup** beside the
-saved device retries that same sandbox, using the **Install Herdr** switch
-above. It does not create a replacement. If saving the device itself fails,
-the error includes its sandbox ID so it can still be found in Boat. Removing
-a device leaves its sandbox in Boat.
-
-**Auto-stop after** defaults to `never`: the sandbox keeps running and billing
-until you stop it in Boat. To set a deadline, enter 1–2592000 seconds (30 days);
-trial accounts require a deadline of at most 7200 seconds. This is a fixed
-deadline, not an idle timeout: SSH activity does not extend it. The setting is
-sent explicitly on creation and resume. To extend a running sandbox from now,
-or disable its deadline, save the setting and click **Finish setup**. The config
-key is `[boat] auto_stop = "never"` (or, for example, `"7200"`).
-
-If creation's reply is lost, **Recover creation** retries the persisted
-idempotency key and original request, including its original machine options,
-even after restarting the app. It cannot create a replacement with a new key.
-Recovery is available for 23 hours; afterwards the app refuses to replay the
-request because Boat expires idempotency keys after 24 hours. Check the Boat
-dashboard before using **Forget pending request…** and its confirmation: the
-original sandbox may already exist and still be billed. Forgetting removes
-only the local recovery record. Credential or API errors retain that record.
-
-Each connection resumes an archived sandbox, authorizes a GUI-owned Ed25519
-public key through Boat's API, and runs Herdr's remote bridge with OpenSSH. The
-private key stays in the GUI state directory. Boat returns the current machine's
-host key over the authenticated API connection; the app pins that exact key, so
-a resume onto a different machine remains strict without trusting a first SSH
-connection. Boat devices need `ssh` and `ssh-keygen` on PATH and are unavailable
-on Windows. The API path is covered by tests against a scripted server, but has
-not yet been exercised against a live Boat account.
-
-### Daytona sandboxes (experimental)
-
-Settings > **Cloud devices** > **Daytona** holds a Daytona account: the API URL
-(`https://app.daytona.io/api` for Daytona's cloud), an optional organization,
-region, and snapshot, saved to `[daytona]`, and an API key saved to the
-credential store (`OFA_DAYTONA_API_KEY` takes precedence). **Create sandbox**
-creates one with a generated name and, when the **Install Herdr** switch is on
-(the default), installs Herdr in it if it is missing; the device picker shows
-its progress and a toast says when it is ready. **Daytona** in **Add Device…**
-opens this tab. Removing a device leaves
-its sandbox in Daytona.
-
-Each connection starts a stopped sandbox, asks the API for a 10-minute SSH
-token for it, and runs Herdr's remote bridge through Daytona's SSH gateway.
-The token goes in a private temporary `ssh` config file that also replaces your
-own, never on the command line. Daytona publishes no host key for its gateway,
-so the first key seen is pinned in `daytona_known_hosts` in the GUI's state
-directory and a changed key is refused. Daytona devices need `ssh` on the PATH
-and are unavailable on Windows. This provider is a proof of concept: the API
-path is covered by tests against a scripted server, but not yet exercised
-against a live Daytona account.
-
-### Railway free VMs (experimental)
-
-Settings > **Cloud devices** > **Railway**, which **Railway** in **Add Device…**
-also opens, sets up the temporary Linux VM that
-`ssh railway.new` gives out without an account. The SSH key is its identity, so
-pick an existing private key or generate one by name (an ed25519 key without a
-passphrase, in `~/.ssh` when that exists, otherwise in Herdr's state directory;
-an existing file is never replaced). **Connect and set up** creates the VM if the
-key has none, installs Herdr in it when the **Install Herdr** switch is on, and
-saves the device with the key's path (as its account). Every reconnect uses the
-same key, never creates a VM or installs anything, and refuses a key file whose
-fingerprint changed or whose readable private key disagrees with its `.pub`
-file. Removing a device keeps its key files. Connections run
-`ssh -F /dev/null` with options that offer only that key and pin `railway.new`'s
-host key on first use (`railway_known_hosts`). The VM is temporary: Railway
-limits its lifetime and how many a network can create. Needs
-`ssh` and `ssh-keygen` on the PATH; unavailable on Windows.
-
-Each provider is a Cargo feature of `ofa`, on by default: `boat`, `coder`,
-`daytona`, and `railway`. A build with `--no-default-features` has no Cloud
-Devices section and no provider rows in the device picker; it still accepts
-the `[boat]`, `[coder]`, and `[daytona]` tables, so one config file serves every
-build, but never reads them.
 
 Switching revokes the old host's focus before releasing its surface, then resizes
 and activates the selected host. Input waits for the activation acknowledgement
@@ -653,7 +498,7 @@ browser-skill installation/removal and configuration paths.
 
 Settings groups its pages: Appearance (Theme, Sidebar, Fonts, Status bar),
 Behaviour (General, Tabs & panes, Code, Notifications), Connect (Integrations,
-Plugins, Cloud devices) and Advanced (Configuration), with a search box above
+Plugins) and Advanced (Configuration), with a search box above
 them that finds any row. Every row shows whether it is shared with Herdr or
 local to this app. General has **Show listening ports**, **Checkpoint agent
 turns**, **Smooth scrolling**, the clipboard notification overrides, **Remove
@@ -1697,18 +1542,12 @@ Right-click a linked worktree and choose Teleport... to move it to another
 connected host: its branch and commits, staged, unstaged and untracked changes,
 tabs and splits, the programs running in them, and agent sessions. It is offered
 on Linux and macOS clients when the worktree's host is the local session or a
-saved SSH host or cloud device (Coder, Daytona, or Railway); custom socket and
+saved SSH host; custom socket and
 WSL endpoints are not scripted. Neither is a
 development (`--dev`) session: the `herdr` CLI names sessions of the release
 installation only, so Teleport, fan-out, and dispatch are not offered there,
 and an orchestrator action that drives that session through the CLI reports an
 error instead of reaching the release session of the same name.
-
-Cloud devices use the same saved account and machine identity as their sidebar
-connection, in either direction. Coder and Daytona wait for the saved machine to
-be ready; Railway uses its saved, verified SSH key. Teleport does not create a new
-cloud device or install Herdr. Cloud authentication and command preparation run
-only after a host is chosen, on the background worker.
 
 1. **Choose a host.** Every other enabled supported host is listed at once, connected or
    not; nothing is probed until one is chosen. The review then finds where the
@@ -2051,12 +1890,8 @@ wrap onto the next row; a daemon that offers `pane.link.resolve` reads it
 whole, and otherwise it needs explicit terminal hyperlink metadata. Paths are
 not links in panes on SSH hosts, whose files live on that host.
 
-A file opens in your terminal editor at the printed line, in a new pane split
-to the right of the pane that printed it (see [Code Navigation](#code-navigation)).
-Folders, images, videos, and PDFs open with the system's default application
-instead, as does every file with `open_files_in = "system"`. Holding Alt
-(Option on macOS) as well opens a file in the other one. There, terminal output
-is untrusted, so a click never launches anything: only a plain folder or a
+A file opens with the system's default application. Terminal output is
+untrusted, so a click never launches anything: only a plain folder or a
 non-executable document (text, source, Markdown, JSON, images, PDF, and
 similar) opens itself, judged by where symlinks lead. An application, script,
 or unknown file type opens the folder that holds it, and a network path opens
@@ -2134,64 +1969,19 @@ the daemon exposes to clients:
 
 ## Code Navigation
 
-OFA is not an editor, but it can get you to the right line quickly,
-next to the agent that is changing the code.
+`ofa search symbol|file QUERY` lists the definitions or files of the current
+directory's checkout that match QUERY, ranked, with their paths and lines; see
+[the command line](../../docs/cli.md).
 
-- **Open in your editor.** Cmd-click (Ctrl-click elsewhere) a printed path
-  such as `src/main.rs:42` to open it at that line in your terminal editor, in
-  a new pane split to the right of the pane that printed it. In a
-  [review](#reviewing-an-agents-changes), `e` opens the file at the top of the
-  diff the same way. Quitting the editor closes its pane. When the editor is
-  Neovim, later files for the same tab open in that Neovim instead of a new
-  split, as [herdr-nvim](https://github.com/ChmaraX/herdr-nvim)'s sidebar
-  does.
-- **Go to Symbol** (`cmd-shift-o`) lists the functions, types, modules, and
-  constants of the focused pane's checkout; **Go to File** (`cmd-o`) lists its
-  files, and takes `file:line` to open at a line. Tab switches between the two.
-  Before you type, both start with what the agent is changing: the checkout's
-  uncommitted files, newest first, with their `+added −removed` line counts,
-  or the definitions in them.
-  Enter opens the result in your editor beside the focused pane;
-  Cmd-Enter (Ctrl-Enter elsewhere) opens it in a code tab instead.
-- **Code tabs** show a file read-only with syntax colouring and an outline of
-  its definitions, beside the workspace's terminals like any other tab. Click
-  an outline entry to jump to it, or a line to mark it. `j`/`k` and the arrows
-  scroll, Space and Page Up/Down page, `g`/`G` go to the top and bottom, `o`
-  shows or hides the outline, and `e` opens the marked line, or the top line in
-  view, in your editor.
-
-The editor is `$VISUAL`, then `$EDITOR`, then `vi`, as the new pane's shell
-sees them, started as `EDITOR +LINE FILE`. Set `editor_command` to choose
-another, with `{file}` and `{line}` placeholders where it needs them, such as
-`editor_command = "hx {file}:{line}"`. Placeholders may sit inside double
-quotes, as in `subl "{file}:{line}"`; either way the path stays one word. The command is typed into the pane's
-shell, so the file's path must not contain a quote, backslash, or control
-character; such a file opens in the system's application instead.
-
-A Neovim editor is started with `--listen` on a socket in this app's private
-state folder (`herdr/gpui/nvim` under `$XDG_STATE_HOME` or `~/.local/state`,
-created with mode 700), and
-reused with `nvim --server … --remote-expr`, which opens the file with `:drop`,
-so `nvim` must be on the app's `PATH`. If that Neovim has quit, the file opens
-in a new split; if it is busy, such as on a swap-file prompt, its pane comes
-forward to be answered. An `editor_command`
-naming `nvim` listens too; one with `{file}` or `{line}` runs exactly as
-written and is never reused.
-On Windows, where a pane's shell has no `sh` to start the editor with, printed
-paths open in the system's application and Go to Symbol and Go to File open
-code tabs.
-
-The symbol index is built in the background from the files Git lists (tracked
-files and untracked ones it does not ignore), and kept for the next search;
-an index older than 30 seconds is read again while the last one stays usable.
-Symbols come from each line's leading keywords, as `ctags` reads them, for
-Rust, Swift, Ruby, Python, Go, JavaScript and TypeScript, Kotlin, Java, C#,
-Elixir, Zig, and the types and macros of C-family files. This is a heuristic, not a language server:
-a definition a macro generates, or one split oddly across lines, is missed, and
-C and C++ functions are not listed. Only local checkouts are indexed. Limits
-keep a huge repository responsive: at most 100,000 files are listed, files over
-1 MiB or that are not UTF-8 text are skipped, and at most 300,000 symbols are
-kept. Code tabs read files up to 1 MiB and colour their first 20,000 lines.
+The symbol index is built from the files Git lists (tracked files and
+untracked ones it does not ignore). Symbols come from each line's leading
+keywords, as `ctags` reads them, for Rust, Swift, Ruby, Python, Go, JavaScript
+and TypeScript, Kotlin, Java, C#, Elixir, Zig, and the types and macros of
+C-family files. This is a heuristic, not a language server: a definition a
+macro generates, or one split oddly across lines, is missed, and C and C++
+functions are not listed. Limits keep a huge repository responsive: at most
+100,000 files are listed, files over 1 MiB or that are not UTF-8 text are
+skipped, and at most 300,000 symbols are kept.
 
 ## Devices Overview
 
@@ -2229,8 +2019,7 @@ at least five seconds beyond monotonic elapsed time is treated like sleep;
 backward adjustments do not rewind or pause the history. CPU, memory, disk, and uptime
 come from the same sampling as the status bar's load, and every enabled host
 is sampled while an overview tab is open, even with the status bar's load
-hidden. A cloud machine has no host to sample, so its load columns stay
-empty.
+hidden.
 
 ## Editor Groups
 

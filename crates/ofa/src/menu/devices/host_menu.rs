@@ -23,9 +23,6 @@ enum Action {
     ForwardPort,
     /// Picks `[devices.<id>] theme`, the terminal's colors on this device.
     Theme,
-    /// Opens Settings > Cloud devices on the device's provider.
-    #[cfg(feature = "cloud")]
-    ProviderSettings,
     Remove,
 }
 
@@ -37,26 +34,11 @@ const SSH_ACTIONS: &[(Action, &str)] = &[
     (Action::Remove, trk("Remove device…")),
 ];
 
-/// Port forwards, server keybindings, and the terminal theme go through the
-/// SSH profile, which a cloud device does not have.
-#[cfg(feature = "cloud")]
-const CLOUD_ACTIONS: &[(Action, &str)] = &[
-    (Action::Rename, trk("Rename…")),
-    (Action::ProviderSettings, trk("Cloud device settings…")),
-    (Action::Remove, trk("Remove device…")),
-];
-
 /// The saved entry the menu acts on.
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Saved {
     /// A catalog profile, which the `herdr machine` commands name.
     Ssh { profile: String },
-    /// A machine in the GUI's cloud device list, keyed by its provider's ID.
-    #[cfg(feature = "cloud")]
-    Cloud {
-        provider: crate::cloud::CloudProvider,
-        id: String,
-    },
 }
 
 pub(crate) struct HostMenu {
@@ -84,8 +66,6 @@ impl HostMenu {
     fn actions(&self) -> &'static [(Action, &'static str)] {
         match self.saved {
             Saved::Ssh { .. } => SSH_ACTIONS,
-            #[cfg(feature = "cloud")]
-            Saved::Cloud { .. } => CLOUD_ACTIONS,
         }
     }
 
@@ -94,8 +74,6 @@ impl HostMenu {
     fn profile(&self) -> Option<&str> {
         match &self.saved {
             Saved::Ssh { profile } => Some(profile),
-            #[cfg(feature = "cloud")]
-            Saved::Cloud { .. } => None,
         }
     }
 
@@ -167,26 +145,11 @@ impl HerdrWindow {
                     session,
                 )
             }
-            #[cfg(feature = "cloud")]
-            ConnectTarget::Cloud {
-                provider,
-                id: machine_id,
-                machine,
-                session,
-                ..
-            } => (
-                Saved::Cloud {
-                    provider: *provider,
-                    id: machine_id.clone(),
-                },
-                machine,
-                session,
-            ),
             _ => {
                 tracing::info!(
                     category = "device_remove",
                     id,
-                    "Host menu refused: the device is not a saved SSH or cloud device"
+                    "Host menu refused: the device is not a saved SSH device"
                 );
                 return;
             }
@@ -254,17 +217,6 @@ impl HerdrWindow {
             }
             Action::ServerKeybindings => self.toggle_server_keybindings(cx),
             Action::Theme => self.open_device_theme(window, cx),
-            #[cfg(feature = "cloud")]
-            Action::ProviderSettings => {
-                if let Some(HostMenu {
-                    saved: Saved::Cloud { provider, .. },
-                    ..
-                }) = self.menu.host
-                {
-                    self.open_provider_settings(provider, window, cx);
-                }
-                return;
-            }
             Action::ForwardPort => {
                 let input = cx.new(SearchInput::new);
                 input.update(cx, |input, cx| {
@@ -396,12 +348,6 @@ impl HerdrWindow {
                         Some(account) => crate::github::forget(store, &account),
                         None => Ok(()),
                     })
-                }
-                // The machine itself is left as it is at the provider.
-                #[cfg(feature = "cloud")]
-                Saved::Cloud { provider, id } => {
-                    crate::cloud::remove(provider, &id)?;
-                    Ok(Ok(()))
                 }
             }
         });
@@ -844,8 +790,6 @@ impl HerdrWindow {
 fn rename(saved: &Saved, label: &str) -> crate::Result<()> {
     match saved {
         Saved::Ssh { profile } => setup::rename(profile, label),
-        #[cfg(feature = "cloud")]
-        Saved::Cloud { provider, id } => Ok(crate::cloud::rename(*provider, id, label)?),
     }
 }
 
@@ -856,16 +800,6 @@ fn removal_note(host: &HostMenu) -> String {
         Saved::Ssh { .. } => trf(
             "Remove {} ({} · {}) from this computer? Herdr keeps running on that host.",
             &[&host.label, &host.target, &host.session],
-        ),
-        #[cfg(feature = "cloud")]
-        Saved::Cloud { provider, .. } => trf(
-            "Remove {} ({}) from this computer? The {} {} itself is left as it is.",
-            &[
-                &host.label,
-                &host.target,
-                &crate::cloud::name(provider),
-                &crate::cloud::noun(provider),
-            ],
         ),
     }
 }

@@ -205,7 +205,7 @@ pub(super) const CATALOG: &[Entry] = &[
         Section::Sidebar,
         "sidebar-device-icons",
         trk("Show device icons"),
-        trk("A mark before each device's name: this machine, a cloud provider or SSH."),
+        trk("A mark before each device's name: this machine or SSH."),
     ),
     entry(
         Section::Sidebar,
@@ -365,20 +365,6 @@ pub(super) const CATALOG: &[Entry] = &[
             "Where a Cmd-click (Ctrl-click elsewhere) on a link opens it. Alt opens it in the other.",
         ),
     ),
-    entry(
-        Section::General,
-        "general-open-files",
-        trk("Open file paths in"),
-        trk(
-            "Where a Cmd-click (Ctrl-click elsewhere) on a printed path opens it. Folders, images, and PDFs always use the system.",
-        ),
-    ),
-    entry(
-        Section::General,
-        "general-editor-command",
-        trk("Editor command"),
-        trk("How the editor starts for a clicked path. Empty uses $VISUAL or $EDITOR."),
-    ),
     #[cfg(target_os = "macos")]
     entry(
         Section::General,
@@ -422,7 +408,6 @@ pub(super) const CATALOG: &[Entry] = &[
     ),
     // One per quick access bar icon; a test checks none is missing.
     right_bar(RightBarItem::Project),
-    right_bar(RightBarItem::Files),
     right_bar(RightBarItem::Review),
     right_bar(RightBarItem::Palette),
     right_bar(RightBarItem::Notes),
@@ -433,7 +418,6 @@ pub(super) const CATALOG: &[Entry] = &[
     right_bar(RightBarItem::E2e),
     right_bar(RightBarItem::Mods),
     right_bar(RightBarItem::Tutien),
-    right_bar(RightBarItem::Ssh),
     right_bar(RightBarItem::Zen),
     right_bar(RightBarItem::Settings),
     entry(
@@ -749,13 +733,6 @@ pub(super) const CATALOG: &[Entry] = &[
         "usage-accounts",
         trk("Usage accounts"),
         trk("Keys and cookies usage providers read, saved in the system keyring."),
-    ),
-    #[cfg(feature = "cloud")]
-    entry(
-        Section::CloudDevices,
-        "cloud-accounts",
-        trk("Cloud accounts"),
-        trk("Accounts for each cloud provider, and the machines saved as devices."),
     ),
     entry(
         Section::Configuration,

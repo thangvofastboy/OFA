@@ -10,9 +10,6 @@ use crate::{
 pub(crate) mod aurora;
 pub(crate) mod backdrop;
 mod bitmap_fonts;
-mod boat;
-mod coder;
-mod daytona;
 mod devices;
 mod edit;
 mod features;
@@ -24,7 +21,6 @@ mod input;
 mod keybindings;
 mod layout;
 pub(crate) mod linear;
-pub(crate) mod minimap;
 mod notifications;
 mod padding;
 pub(crate) mod power;
@@ -35,8 +31,6 @@ pub(crate) mod sidebar;
 mod sidebar_style;
 pub(crate) mod status_bar;
 mod status_icons;
-#[cfg(any(feature = "boat", feature = "coder", feature = "daytona"))]
-mod table;
 pub(crate) mod undo;
 pub(crate) use sidebar_style::parse_hex;
 mod theme;
@@ -46,15 +40,6 @@ mod zen;
 
 pub use aurora::Aurora;
 pub use backdrop::Backdrop;
-pub use boat::BoatConfig;
-#[cfg(feature = "boat")]
-pub(crate) use boat::BoatFields;
-pub use coder::CoderConfig;
-#[cfg(feature = "coder")]
-pub(crate) use coder::CoderFields;
-pub use daytona::DaytonaConfig;
-#[cfg(feature = "daytona")]
-pub(crate) use daytona::DaytonaFields;
 use devices::MAX_DEVICES;
 pub(crate) use devices::{DeviceSettings, KeybindingSource};
 pub(crate) use edit::{Layer, parse_value};
@@ -71,7 +56,6 @@ pub(crate) use github::{MAX_ACCOUNTS, valid_account_id, valid_owner};
 pub use input::Input;
 pub use layout::{Density, Layout, LayoutMode, Style};
 pub use linear::Linear;
-pub use minimap::Minimap;
 pub(crate) use notifications::NotificationDelivery;
 pub use notifications::{
     BellConfig, ClipboardToast, ClipboardToastPosition, NotificationConfig, SoundConfig,
@@ -124,13 +108,11 @@ pub struct Config {
     /// What shows behind the main window's terminals and chrome.
     pub backdrop: Backdrop,
     pub bell: BellConfig,
-    pub boat: BoatConfig,
     /// Only the keys this GUI's own file sets, so Settings can tell an
     /// override from the Herdr value it shadows.
     pub(crate) clipboard_overrides: ClipboardToastSettings,
     pub clipboard_toast: ClipboardToast,
     pub code: CodeConfig,
-    pub coder: CoderConfig,
     /// Accent colors on the chrome's icons; off draws them in the text colors.
     pub colorful_icons: bool,
     pub confirm_close_pane: bool,
@@ -140,11 +122,8 @@ pub struct Config {
     pub confirm_close_workspace: bool,
     /// How far the app's own marks and labels stand off its chrome.
     pub contrast: Contrast,
-    pub daytona: DaytonaConfig,
     /// Per saved device, by catalog profile ID.
     pub(crate) devices: BTreeMap<String, DeviceSettings>,
-    /// How the editor starts; the pane's `$VISUAL` or `$EDITOR` when unset.
-    pub(crate) editor_command: Option<crate::editor::EditorCommand>,
     pub features: Features,
     /// Focus the split terminal pane under the pointer without clicking.
     pub focus_follows_mouse: bool,
@@ -173,7 +152,6 @@ pub struct Config {
     /// How much the app may spend on effects and background probes.
     /// `[linear]`: which issues the Linear tab lists.
     pub linear: Linear,
-    pub minimap: Minimap,
     /// Configured families, sorted, that font resolution found no installed
     /// family for; `diagnostic` reports them.
     pub(crate) missing_fonts: Vec<String>,
@@ -181,8 +159,6 @@ pub struct Config {
     pub(crate) missing_weight: Option<font_weight::MissingWeight>,
     pub(crate) notification_overrides: NotificationSettings,
     pub notifications: NotificationConfig,
-    /// Where a link-modifier click on a printed file path opens it.
-    pub open_files_in: FileTarget,
     pub open_links_in: LinkTarget,
     pub option_as_alt: OptionAsAlt,
     /// The Orchestrator's text: its list, tabs and panels.
@@ -295,19 +271,6 @@ pub(crate) enum CodeEdit {
     Mode(CodeMode),
     Port(std::num::NonZeroU16),
     AcceptLicense,
-}
-
-/// Where a clicked file path opens. Alt-click (Option on macOS) opens it in
-/// the other one.
-#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "kebab-case")]
-pub enum FileTarget {
-    /// The terminal editor, in a pane beside the one that printed the path.
-    /// Folders, images, and PDFs still open in the system's application.
-    #[default]
-    Editor,
-    /// The system's default application.
-    System,
 }
 
 /// Whether macOS Option sends Alt shortcuts to a pane or types the character
@@ -430,19 +393,15 @@ impl Default for Config {
             aurora: Aurora::default(),
             backdrop: Backdrop::default(),
             bell: BellConfig::default(),
-            boat: BoatConfig::default(),
             clipboard_overrides: ClipboardToastSettings::default(),
             clipboard_toast: ClipboardToast::default(),
             code: CodeConfig::default(),
-            coder: CoderConfig::default(),
             colorful_icons: true,
             confirm_close_pane: true,
             confirm_close_tab: true,
             confirm_close_workspace: true,
             contrast: Contrast::default(),
-            daytona: DaytonaConfig::default(),
             devices: BTreeMap::new(),
-            editor_command: None,
             features: Features::default(),
             focus_follows_mouse: true,
             github: GitHubConfig::default(),
@@ -456,12 +415,10 @@ impl Default for Config {
             language: crate::i18n::Language::default(),
             layout: Layout::default(),
             linear: Linear::default(),
-            minimap: Minimap::default(),
             missing_fonts: Vec::new(),
             missing_weight: None,
             notification_overrides: NotificationSettings::default(),
             notifications: NotificationConfig::default(),
-            open_files_in: FileTarget::default(),
             open_links_in: LinkTarget::default(),
             option_as_alt: OptionAsAlt::default(),
             // The Orchestrator reads in the interface face at a size its own setting
@@ -512,18 +469,14 @@ struct Settings {
     aurora: Aurora,
     backdrop: Backdrop,
     bell: BellConfig,
-    boat: BoatConfig,
     clipboard_toast: ClipboardToastSettings,
     code: CodeConfig,
-    coder: CoderConfig,
     colorful_icons: Option<bool>,
     confirm_close_pane: Option<bool>,
     confirm_close_tab: Option<bool>,
     confirm_close_workspace: Option<bool>,
     contrast: Contrast,
-    daytona: DaytonaConfig,
     devices: BTreeMap<String, DeviceSettings>,
-    editor_command: Option<crate::editor::EditorCommand>,
     features: Features,
     focus_follows_mouse: Option<bool>,
     github: GitHubConfig,
@@ -535,9 +488,7 @@ struct Settings {
     language: crate::i18n::Language,
     layout: Layout,
     linear: Linear,
-    minimap: Minimap,
     notifications: NotificationSettings,
-    open_files_in: FileTarget,
     open_links_in: LinkTarget,
     option_as_alt: OptionAsAlt,
     orchestrator: FontSettings,
@@ -879,17 +830,6 @@ impl Config {
         settings.github.client_id_with_override(None)?;
         settings.github.check_accounts()?;
         config.github = settings.github;
-        #[cfg(feature = "boat")]
-        settings.boat.settings_with(|_| None)?;
-        config.boat = settings.boat;
-        // Check what the file says so a bad value is reported at load; the
-        // environment may still fill or override keys when Coder is used.
-        #[cfg(feature = "coder")]
-        settings.coder.check()?;
-        config.coder = settings.coder;
-        #[cfg(feature = "daytona")]
-        settings.daytona.settings_with(|_| None)?;
-        config.daytona = settings.daytona;
         config.features = settings.features;
         config.notification_overrides = settings.notifications;
         config.notifications = settings
@@ -959,9 +899,8 @@ impl Config {
         config.aurora = settings.aurora;
         crate::orchestrator::linear::filter::set(&settings.linear);
         config.linear = settings.linear;
-        config.minimap = settings.minimap;
         config.power = settings.power;
-        crate::undo::set_patterns(&settings.undo.patterns);
+        crate::gates::risk::set_patterns(&settings.undo.patterns);
         config.undo = settings.undo;
         crate::power::set(config.power.profile);
         crate::devcontainer::set(settings.sandbox.sandbox());
@@ -975,8 +914,6 @@ impl Config {
         config.option_as_alt = settings.option_as_alt;
         config.open_links_in = settings.open_links_in;
         config.code = settings.code;
-        config.open_files_in = settings.open_files_in;
-        config.editor_command = settings.editor_command;
         config.keep_selection_after_copy = settings.keep_selection_after_copy.unwrap_or(true);
         config.hide_menu_bar = settings.hide_menu_bar.unwrap_or(false);
         fonts::apply_all(

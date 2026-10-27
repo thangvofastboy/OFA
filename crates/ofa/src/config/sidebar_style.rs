@@ -72,8 +72,7 @@ pub enum SelectMode {
 pub enum DeviceFooter {
     #[default]
     Always,
-    /// Only while the picker has a choice to offer: two or more devices, or
-    /// a cloud machine still being added, whose count the footer carries.
+    /// Only while the picker has a choice to offer: two or more devices.
     Auto,
     Never,
 }
@@ -88,10 +87,10 @@ impl DeviceFooter {
         }
     }
 
-    pub(crate) fn shown(self, devices: usize, adding: usize) -> bool {
+    pub(crate) fn shown(self, devices: usize) -> bool {
         match self {
             Self::Always => true,
-            Self::Auto => devices > 1 || adding > 0,
+            Self::Auto => devices > 1,
             Self::Never => false,
         }
     }

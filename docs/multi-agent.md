@@ -495,8 +495,7 @@ sau. `ofa gate status --run ID` đọc trạng thái từ ledger;
   đích SSH). Dòng "this machine" của bảng Usage vẫn chỉ tính máy này; khi cửa
   sổ đang xem một host SSH, bảng hiện "Spend (est., remote HOST)".
 - Chưa làm: host WSL (Teleport không chạy host script vào WSL, và orchestrator
-  không dispatch tới WSL) và máy cloud (`run_meta` không ghi worktree của
-  chúng).
+  không dispatch tới WSL).
 
 ### Cổng chất lượng trên host từ xa
 

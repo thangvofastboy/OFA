@@ -99,7 +99,7 @@ Nút chuyển nhanh dạng 3 biểu tượng nằm ngay cạnh thanh tìm kiếm
 - Tiết kiệm thao tác chuyển đổi qua lại giữa trình duyệt Chrome và Terminal.
 
 ### 3.5. Điểm Khôi Phục Trước Lệnh Kiểm Tra Rủi Ro
-- Lệnh kiểm tra (check) của một gate chạy không có người trông. Nếu nó khớp mẫu nguy hiểm (`rm -rf`, `git reset --hard`, `git push --force`, `drop database`, `git clean -f`, hoặc mẫu bạn thêm vào `[undo] patterns` trong config.toml), OFA lưu một điểm khôi phục Git (ref `refs/ofa/restore/...`) trước khi chạy, và không chạy nếu không lưu được.
+- Lệnh kiểm tra (check) của một gate chạy không có người trông. Nếu nó khớp mẫu nguy hiểm (`rm -rf`, `git reset --hard`, `git push --force`, `drop database`, `git clean -f`, hoặc mẫu bạn thêm vào `[undo] patterns` trong config.toml), OFA tạo một checkpoint của checkout trước khi chạy (xem và khôi phục trong hộp thoại Checkpoints hoặc `ofa checkpoint`), và không chạy nếu không tạo được. Checkpoint chạy script POSIX shell nên trên Windows lệnh nguy hiểm bị từ chối.
 - Khi check thất bại, kết quả ghi tên ref và lệnh `git restore` để quay lại. Điểm khôi phục không gồm file mới chưa theo dõi.
 - Không áp dụng cho lệnh bạn tự gõ trong terminal: OFA không thấy nội dung dòng lệnh đó.
 
@@ -194,13 +194,11 @@ Nút chuyển nhanh dạng 3 biểu tượng nằm ngay cạnh thanh tìm kiếm
 
 ### 6.6. Công Cụ Nâng Cao
 - **Git Graph**: Lệnh "Git Graph" mở tab Orchestrator liệt kê 300 commit gần nhất của checkout, mỗi commit ở một làn nhánh. Chỉ đọc; chưa vẽ đường nối giữa các commit.
-- **Minimap (dải lỗi)**: Đặt `[minimap] show = true` trong config.toml, rồi chạy lệnh "Scan Errors in Pane" trong command palette. Dải mỏng bên phải pane đánh dấu các dòng có chữ "error" trong scrollback, tối đa 200 dòng; bấm vào dải để nhảy tới dòng lỗi gần nhất. Quét chỉ chạy khi bạn yêu cầu, và mỗi dòng là một lần hỏi daemon.
 - **Sandbox cho lệnh kiểm tra gate**: Đặt `[sandbox] image = "rust:1"` trong config.toml để lệnh kiểm tra của gate chạy trong container Docker dùng một lần, với checkout gắn vào `/workspace`. Tùy chọn `memory_mb` và `cpus` giới hạn tài nguyên. Container cô lập môi trường và công cụ của máy, nhưng checkout vẫn đọc-ghi.
 - **Nén output cho Explain**: Lệnh "Explain Terminal Output" bỏ thanh tiến trình và spinner, giữ dòng lỗi và dòng ngay sau đó, rồi mới gửi cho trợ lý. Mức tiết kiệm phụ thuộc vào output.
 - **Đọc tóm tắt pane**: Lệnh "Read Pane Summary Aloud" đọc tên pane, thư mục checkout và số file Git báo đã đổi bằng `spd-say` (Linux) hoặc `say` (macOS). Không đọc kết quả test vì OFA không biết chúng.
 
 ### 6.7. Giao Diện Tương Tác
-- **Radial Wheel**: Lệnh "Radial Wheel" mở vòng 8 hành động quanh con trỏ (chia pane, tab mới, Notes, Files, Review, palette, Zen). Bấm để chạy; Esc hoặc bấm ngoài vòng để đóng.
 - **Aurora glow**: Đặt `[aurora] show = true` để pane có viền sáng theo trạng thái agent (đang chạy: tím nhịp thở, bị chặn: đỏ, xong: xanh lục mờ dần). Tắt ở chế độ Tiết kiệm điện.
 - **Chế độ năng lượng**: Settings › General › Power profile gồm Tiết kiệm điện, Cân bằng, Hiệu năng. Tiết kiệm điện tắt cuộn mượt và Aurora, và đo nền thưa hơn bốn lần. Không giới hạn cứng CPU hay RAM.
 

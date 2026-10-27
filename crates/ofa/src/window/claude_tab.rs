@@ -1,5 +1,4 @@
-//! Opens a line in a new tab: a Claude Code command (`/mods`, `/tutien`) or
-//! an SSH connection. The daemon
+//! Opens a Claude Code command (`/mods`, `/tutien`) in a new tab. The daemon
 //! has no method that runs a command in a pane, so this makes a tab with
 //! `tab.create` and types one fixed line into its shell, as the worktree
 //! scripts do. The line holds nothing from outside the app. Like a script
@@ -10,7 +9,7 @@
 //! read the connection's single script-response slot.
 use super::{Flash, HerdrWindow};
 use crate::{NavigationTarget, i18n::tr, worktree_scripts::created_tab};
-use gpui::{App, Context};
+use gpui::Context;
 use herdr_client::{Method, protocol::ClientPaneInputEvent};
 use serde_json::{Value, json};
 
@@ -43,10 +42,10 @@ impl ClaudeCommand {
 }
 
 /// The `tab.create` for a launch: in `cwd` when the focused pane has one.
-pub(crate) fn tab_params(workspace: &str, cwd: Option<&str>, label: &str) -> Value {
+pub(crate) fn tab_params(workspace: &str, cwd: Option<&str>, command: ClaudeCommand) -> Value {
     let mut params = json!({
         "workspace_id": workspace,
-        "label": label,
+        "label": command.label(),
         "focus": true,
     });
     if let Some(cwd) = cwd {
@@ -55,43 +54,9 @@ pub(crate) fn tab_params(workspace: &str, cwd: Option<&str>, label: &str) -> Val
     params
 }
 
-/// A line typed into a new tab's shell, with the tab's label. `remote` marks a
-/// tab that connects to an SSH host.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct TypedLaunch {
-    pub(crate) label: String,
-    pub(crate) line: String,
-    pub(crate) remote: bool,
-    /// The password file the line reads, removed if the line is never typed.
-    pub(crate) secret: Option<std::path::PathBuf>,
-}
-
-impl TypedLaunch {
-    pub(crate) fn claude(command: ClaudeCommand) -> Self {
-        Self {
-            label: command.label().to_owned(),
-            line: command.line().to_owned(),
-            remote: false,
-            secret: None,
-        }
-    }
-}
-
-/// Removes a password file that no line was typed to read. The unlink runs
-/// on the background executor, not the window's thread.
-fn discard(launch: &TypedLaunch, cx: &App) {
-    if let Some(path) = launch.secret.clone() {
-        cx.background_executor()
-            .spawn(async move {
-                let _ = std::fs::remove_file(path);
-            })
-            .detach();
-    }
-}
-
 pub(crate) struct ClaudeTab {
     request: String,
-    launch: TypedLaunch,
+    command: ClaudeCommand,
     /// Selection epoch and connection generation, as menu actions are fenced.
     endpoint: (u64, u64),
     endpoint_id: String,
@@ -100,23 +65,7 @@ pub(crate) struct ClaudeTab {
 
 impl HerdrWindow {
     pub(crate) fn open_claude_command(&mut self, command: ClaudeCommand, cx: &mut Context<Self>) {
-        self.start_typed_tab(TypedLaunch::claude(command), cx);
-    }
-
-    /// Opens a new tab and types `launch.line` into its shell.
-    pub(crate) fn start_typed_tab(&mut self, launch: TypedLaunch, cx: &mut Context<Self>) {
-        // An SSH line needs the local machine, which may have changed while its
-        // password was read.
-        if launch.remote && !self.endpoint_is_local() {
-            discard(&launch, cx);
-            self.show_flash(
-                Flash::warning(tr("SSH hosts open from a Herdr on this machine")),
-                cx,
-            );
-            return;
-        }
         if self.claude_tab.is_some() || self.worktree_script.is_some() {
-            discard(&launch, cx);
             self.show_flash(Flash::warning(tr("Another tab is still opening")), cx);
             return;
         }
@@ -126,7 +75,6 @@ impl HerdrWindow {
                 snapshot.focused_workspace_id.clone()?,
             ))
         }) else {
-            discard(&launch, cx);
             self.show_flash(Flash::warning(tr("Open a workspace first")), cx);
             return;
         };
@@ -135,22 +83,19 @@ impl HerdrWindow {
         let request = endpoint.connection.request_script(
             &boot,
             Method::TabCreate,
-            tab_params(&workspace, cwd.as_deref(), &launch.label),
+            tab_params(&workspace, cwd.as_deref(), command),
         );
         match request {
             Ok(request) => {
                 self.claude_tab = Some(ClaudeTab {
                     request,
-                    launch,
+                    command,
                     endpoint: (self.selection_epoch, endpoint.generation),
                     endpoint_id: endpoint.id.clone(),
                     boot,
                 });
             }
-            Err(error) => {
-                discard(&launch, cx);
-                self.show_flash(Flash::warning(error.to_string()), cx);
-            }
+            Err(error) => self.show_flash(Flash::warning(error.to_string()), cx),
         }
     }
 
@@ -171,9 +116,7 @@ impl HerdrWindow {
                 .as_ref()
                 .is_some_and(|snapshot| snapshot.boot_id == job.boot);
         if !current {
-            if let Some(job) = self.claude_tab.take() {
-                discard(&job.launch, cx);
-            }
+            self.claude_tab = None;
             self.show_flash(
                 Flash::warning(tr("The connection changed; nothing was opened")),
                 cx,
@@ -209,17 +152,10 @@ impl HerdrWindow {
         let (tab, pane) = match opened {
             Ok(created) => created,
             Err(error) => {
-                discard(&job.launch, cx);
                 self.show_flash(Flash::warning(error), cx);
                 return;
             }
         };
-        if job.launch.remote {
-            let live = self.live.snapshot.as_ref();
-            self.hosts.mark_remote(tab.clone(), |id| {
-                live.is_some_and(|snapshot| snapshot.tabs.iter().any(|t| t.tab_id == id))
-            });
-        }
         let typed = self.endpoints[self.selected_endpoint]
             .connection
             .handle
@@ -230,13 +166,12 @@ impl HerdrWindow {
                     &job.boot,
                     &pane,
                     [
-                        ClientPaneInputEvent::TextCommit(job.launch.line.clone()),
+                        ClientPaneInputEvent::TextCommit(job.command.line().into()),
                         crate::menu::enter_key(),
                     ],
                 )?)
             });
         if let Err(error) = typed {
-            discard(&job.launch, cx);
             self.show_flash(Flash::warning(error.to_string()), cx);
             return;
         }

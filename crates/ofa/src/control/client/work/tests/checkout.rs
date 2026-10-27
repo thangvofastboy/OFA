@@ -1,4 +1,5 @@
 use super::*;
+use crate::checkpoint::local;
 use std::{fs, path::Path, process::Command};
 
 fn git(dir: &Path, args: &[&str]) {
@@ -40,25 +41,25 @@ fn the_current_checkout_is_named_as_the_daemon_names_it() {
     );
     let common = fs::canonicalize(main.join(".git")).unwrap();
     // From a subdirectory, and from a linked worktree: one repository.
-    let checkout = here::checkout(&main.join("src")).unwrap();
+    let checkout = local::checkout(&main.join("src")).unwrap();
     assert_eq!(checkout.repo_key, common.to_str().unwrap());
     assert_eq!(checkout.branch, "main");
     assert_eq!(checkout.host, crate::usage::Host::Local);
-    let checkout = here::checkout(&linked).unwrap();
+    let checkout = local::checkout(&linked).unwrap();
     assert_eq!(checkout.repo_key, common.to_str().unwrap());
     assert_eq!(checkout.branch, "feature");
     assert_eq!(
-        here::root(&main.join("src")).unwrap(),
+        local::root(&main.join("src")).unwrap(),
         fs::canonicalize(&main).unwrap()
     );
     git(&linked, &["checkout", "-q", "--detach"]);
     assert!(matches!(
-        here::checkout(&linked),
+        local::checkout(&linked),
         Err(crate::Error::DetachedHead)
     ));
     let outside = tempfile::tempdir().unwrap();
     assert!(matches!(
-        here::checkout(outside.path()),
+        local::checkout(outside.path()),
         Err(crate::Error::NotInCheckout)
     ));
     assert!(matches!(

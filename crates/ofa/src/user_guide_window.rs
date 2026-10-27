@@ -454,7 +454,6 @@ impl UserGuideWindow {
                 "🚀 Công Cụ Nâng Cao",
                 vec![
                     "Git Graph: Tab Orchestrator liệt kê commit gần nhất của checkout theo làn nhánh (chỉ đọc).",
-                    "Minimap: bật [minimap] show, rồi chạy Scan Errors in Pane để đánh dấu dòng lỗi bên phải pane; bấm vào dải để nhảy.",
                     "Sandbox cho gate: đặt [sandbox] image để lệnh kiểm tra chạy trong container dùng một lần, checkout gắn vào /workspace.",
                     "Nén output cho Explain: bỏ thanh tiến trình, giữ dòng lỗi, trước khi gửi trợ lý.",
                     "Đọc tóm tắt pane: lệnh Read Pane Summary Aloud đọc tên pane và số file đã đổi (spd-say hoặc say).",
@@ -464,7 +463,6 @@ impl UserGuideWindow {
             .child(card(
                 "🎨 Giao Diện Tương Tác",
                 vec![
-                    "Radial Wheel: vòng 8 hành động mở quanh con trỏ (chia pane, tab mới, Notes, Files, Review, palette, Zen).",
                     "Aurora glow: bật [aurora] show để pane có viền sáng theo trạng thái agent.",
                     "Chế độ năng lượng: Tiết kiệm điện, Cân bằng, Hiệu năng trong Settings > General; không giới hạn cứng CPU hay RAM.",
                 ],

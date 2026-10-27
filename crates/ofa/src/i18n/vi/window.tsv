@@ -46,7 +46,6 @@ Search devices and agents	Tìm thiết bị và agent
 This machine	Máy này
 Tailscale host over SSH	Máy Tailscale qua SSH
 WSL distribution	Bản phân phối WSL
- over SSH	 qua SSH
 copied to clipboard	đã sao chép vào bộ nhớ tạm
 Save host selection: {}	Lưu lựa chọn máy chủ: {}
 Host catalog: {}	Danh mục máy chủ: {}
@@ -213,7 +212,6 @@ Show Here	Hiện ở đây
 Link handler failed: {}	Trình xử lý liên kết thất bại: {}
 Copied the command	Đã sao chép lệnh
 Resize: {}	Đổi kích thước: {}
-Files not pasted: file drops are not supported on cloud devices yet.	Chưa dán được tệp: thiết bị đám mây chưa hỗ trợ kéo thả tệp.
 Files not pasted: {}	Chưa dán được tệp: {}
 Reconnecting to {}	Đang kết nối lại tới {}
 Reconnect now	Kết nối lại ngay
@@ -283,9 +281,6 @@ Approve the system authentication prompt to install the package...	Hãy chấp t
 Retrying Homebrew cask upgrade after refresh...	Đang thử lại nâng cấp cask Homebrew sau khi làm mới...
 Asking Homebrew to upgrade the cask...	Đang yêu cầu Homebrew nâng cấp cask...
 Checking the installed Homebrew cask version...	Đang kiểm tra phiên bản cask Homebrew đã cài...
-Signed in to Coder. You can close this tab and return to Herdr.	Đã đăng nhập Coder. Bạn có thể đóng tab này và quay lại Herdr.
-Coder did not authorize the sign-in. Return to Herdr and try again.	Coder không cho phép đăng nhập. Hãy quay lại Herdr và thử lại.
-Herdr could not finish signing in to Coder. Return to Herdr to see why.	Herdr không hoàn tất được việc đăng nhập Coder. Hãy quay lại Herdr để xem lý do.
 Review · {}	Review · {}
 Orchestrator · {}	Điều phối · {}
 Review Changes	Xem xét thay đổi
@@ -335,7 +330,6 @@ compact	nén
 {} cores	{} nhân
 load {}	tải {}
 Command palette	Bảng lệnh
-Go to file	Chuyển tới tệp
 Review changes	Xem lại thay đổi
 Switched Claude Code to {}.	Đã chuyển Claude Code sang {}.
 Switch to this profile	Chuyển sang profile này

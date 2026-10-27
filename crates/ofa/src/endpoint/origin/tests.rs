@@ -55,37 +55,6 @@ fn tailnet_names_and_addresses_are_tailscale() {
     }
 }
 
-#[cfg(feature = "coder")]
-#[test]
-fn coder_config_ssh_hosts_and_saved_workspaces_are_coder() {
-    use crate::cloud::CloudProvider;
-    let over_ssh = Origin::Cloud {
-        provider: CloudProvider::Coder,
-        ssh: true,
-    };
-    assert_eq!(ssh("main.herdr-1.fabienpenso-microsoft.coder"), over_ssh);
-    assert_eq!(ssh("me@workspace.owner.CODER"), over_ssh);
-    assert_eq!(ssh("coder.example.com"), Origin::Ssh);
-    assert_eq!(over_ssh.describe(), "Coder workspace over SSH");
-    assert_eq!(over_ssh.icon(), "icons/cloud/coder.svg");
-
-    let saved = Origin::of(&ConnectTarget::Cloud {
-        provider: CloudProvider::Coder,
-        account: "https://coder.example.com".into(),
-        id: "w1".into(),
-        machine: "herdr-tidy-lark-aa".into(),
-        session: "default".into(),
-    });
-    assert_eq!(
-        saved,
-        Origin::Cloud {
-            provider: CloudProvider::Coder,
-            ssh: false,
-        }
-    );
-    assert_eq!(saved.describe(), "Coder workspace");
-}
-
 #[test]
 fn every_mark_is_an_embedded_icon() {
     use gpui::AssetSource;

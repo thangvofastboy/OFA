@@ -285,15 +285,6 @@ impl HerdrWindow {
         // A new press goes wherever this decides; only the pane branch at the
         // end holds it again for its release.
         self.held_keys.forget(&event.keystroke.key);
-        // An open radial wheel is modal: Escape closes it, other keys wait.
-        if self.radial.is_some() {
-            if event.keystroke.key == "escape" {
-                self.close_radial(cx);
-            }
-            cx.stop_propagation();
-            window.prevent_default();
-            return;
-        }
         // A keystroke bubbling out of the find field, the terminal note field,
         // or the copy-mode search prompt is the field's: an unhandled one is
         // still on its way to the field's IME.

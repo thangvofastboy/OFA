@@ -17,8 +17,6 @@ mod autopilot;
 mod avatars;
 mod backdrop;
 mod bell;
-#[cfg(feature = "boat")]
-mod boat;
 mod browser;
 mod caffeine;
 mod caret;
@@ -27,27 +25,8 @@ mod claude_status;
 mod claude_swap;
 mod cli;
 mod close_modal;
-// `cloud` is the machinery every provider shares; alone it offers nothing to add.
-#[cfg(all(
-    feature = "cloud",
-    not(any(
-        feature = "boat",
-        feature = "coder",
-        feature = "daytona",
-        feature = "railway"
-    ))
-))]
-compile_error!(
-    "the `cloud` feature is enabled through a provider feature, such as `boat`, `coder`, `daytona`, or `railway`"
-);
-#[cfg(feature = "cloud")]
-mod cloud;
 mod code_index;
-mod code_search;
 mod code_server;
-mod code_view;
-#[cfg(feature = "coder")]
-mod coder;
 mod company;
 mod config;
 mod config_diagnostic;
@@ -60,8 +39,6 @@ mod controls;
 mod copy_mode;
 mod cost;
 mod daemon;
-#[cfg(feature = "daytona")]
-mod daytona;
 mod dependencies;
 mod dependencies_panel;
 pub(crate) mod devcontainer;
@@ -72,7 +49,6 @@ mod digest;
 mod discord;
 mod dispatch;
 mod doc_outline;
-mod editor;
 mod endpoint;
 mod error;
 mod extensions;
@@ -107,7 +83,6 @@ mod login_env;
 mod menu;
 mod menus;
 mod merged_cleanup;
-pub(crate) mod minimap;
 #[cfg(feature = "mockup")]
 mod mockup;
 mod motion;
@@ -133,9 +108,6 @@ mod processes;
 mod progress;
 mod project_files;
 mod pull_request;
-pub(crate) mod radial_menu;
-#[cfg(feature = "railway")]
-mod railway;
 mod release_notes;
 mod remote;
 mod remote_browser;
@@ -155,7 +127,6 @@ mod sidebar_groups;
 mod skill_library;
 mod smooth_scroll;
 mod sound;
-mod ssh_hosts;
 mod state;
 mod state_file;
 mod storage_warning;
@@ -168,7 +139,6 @@ mod terminal_painter;
 mod theme_picker;
 mod titlebar;
 mod toggles;
-mod undo;
 mod update_panel;
 mod updater;
 mod usage;

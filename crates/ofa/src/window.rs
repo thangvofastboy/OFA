@@ -20,8 +20,6 @@ mod file_drop;
 mod file_links;
 mod find;
 mod flash;
-mod hosts_page;
-mod minimap;
 mod orchestrator_popup;
 mod voice;
 pub(crate) use commands::run_window_command;
@@ -39,7 +37,6 @@ mod mouse;
 mod pending_input;
 mod plugin_selection;
 pub(crate) mod prefix;
-mod radial;
 mod reconnecting;
 mod regions;
 mod render;
@@ -143,14 +140,6 @@ pub(crate) struct HerdrWindow {
     pub(crate) claude: crate::claude_status::Status,
     /// A `/mods` or `/tutien` tab being opened.
     pub(crate) claude_tab: Option<claude_tab::ClaudeTab>,
-    /// Cloud machines being added; see `cloud::Jobs`.
-    #[cfg(feature = "cloud")]
-    pub(crate) cloud_jobs: crate::cloud::Jobs,
-    /// Checkouts indexed for Go to Symbol and Go to File.
-    pub(crate) code_indexes: crate::code_search::Indexes,
-    /// Code tabs' views, by tab.
-    pub(crate) code_views:
-        std::collections::HashMap<crate::browser::TabId, crate::code_view::CodeView>,
     pub(crate) collapsed_repos: std::collections::HashSet<String>,
     pub(crate) config: config::Config,
     pub(crate) config_load: Option<Task<()>>,
@@ -185,10 +174,6 @@ pub(crate) struct HerdrWindow {
     pub(crate) dispatch_job: Option<crate::dispatch::Job>,
     /// Dispatched worktrees' setup scripts, waiting for their hosts in order.
     pub(crate) dispatch_setups: std::collections::VecDeque<crate::dispatch::Setup>,
-    /// The editor pane being opened, if any.
-    pub(crate) editor_open: Option<crate::editor::Job>,
-    /// Editor panes whose Neovim later files open in.
-    pub(crate) editor_panes: Vec<crate::editor::EditorPane>,
     pub(crate) endpoints: Vec<endpoint::Endpoint>,
     /// The helper's explanation of terminal text, and the window's consent to
     /// send it.
@@ -208,8 +193,6 @@ pub(crate) struct HerdrWindow {
     /// Unknown keys in the GUI config, ignored but reported; follows `config`.
     pub(crate) gui_config_diagnostic: crate::config_diagnostic::ConfigDiagnostic,
     pub(crate) held_keys: crate::terminal::HeldKeys,
-    /// The SSH hosts tab's saved hosts and form, and the tabs connected to one.
-    pub(crate) hosts: hosts_page::HostsPage,
     /// The sidebar row the pointer is resting on, waiting to open its menu.
     pub(crate) hover: Option<sidebar::HoverRest>,
     /// The menu that resting opened, which the pointer closes by leaving it.
@@ -241,7 +224,6 @@ pub(crate) struct HerdrWindow {
     pub(crate) menu: menu::MenuState,
     /// Removing worktrees whose pull request is merged, when enabled.
     pub(crate) merged_cleanup: crate::merged_cleanup::Cleanup,
-    pub(crate) minimap: crate::minimap::Scan,
     /// The notes panel beside a review or an annotated page; both share it.
     /// The revision of the app-wide network reading this window last drew.
     pub(crate) network_quality_seen: u64,
@@ -276,8 +258,6 @@ pub(crate) struct HerdrWindow {
     /// The frame on screen, kept across the gap between two projections.
     pub(crate) presentation: Presentation,
     pub(crate) pressed_terminal_link: Option<PressedLink>,
-    /// The radial wheel, while it is open.
-    pub(crate) radial: Option<radial::Radial>,
     /// The terminal grid's cached regions; see `regions`.
     pub(crate) regions: Vec<regions::RegionLayers>,
     /// Pages remote agents asked for, waiting for their port's forward.
@@ -580,7 +560,6 @@ impl HerdrWindow {
         self.flush_scrollbar(cx);
         self.flush_split(cx);
         self.poll_find(window, cx);
-        self.poll_minimap(cx);
         self.follow_terminal_note(window, cx);
         self.follow_selection(cx);
         self.poll_copy_mode(window, cx);
@@ -598,7 +577,6 @@ impl HerdrWindow {
         self.poll_tool_install(window, cx);
         self.poll_worktree_script(window, cx);
         self.poll_claude_tab(cx);
-        self.poll_editor_open(cx);
         self.poll_worktree_source(cx);
         self.poll_hover_menu(std::time::Instant::now(), window, cx);
         if self.tick_flash(std::time::Instant::now()) {

@@ -77,7 +77,7 @@ pub(crate) enum EnvError {
         #[source]
         source: ReportError,
     },
-    #[error("The risky check command was not run, because no restore point could be saved")]
+    #[error("The risky check command was not run, because no checkpoint could be taken")]
     RestorePoint(#[source] Box<crate::Error>),
     #[error("The sandbox cannot mount this checkout: its path has a comma or a quote")]
     SandboxPath,

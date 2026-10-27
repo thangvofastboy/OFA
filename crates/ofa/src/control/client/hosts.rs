@@ -1,5 +1,4 @@
-//! `pr`, `host`, `cloud`, `ports`, `usage`, and `system`.
-mod cloud;
+//! `pr`, `host`, `ports`, `usage`, and `system`.
 mod text;
 
 pub(super) use text::bytes;
@@ -9,7 +8,7 @@ mod tests;
 
 use super::{Context, Output, unexpected};
 use crate::{
-    cli::control::{CloudCommand, HostCommand, PortsCommand, PrCommand},
+    cli::control::{HostCommand, PortsCommand, PrCommand},
     control::protocol::{
         Request, Response,
         hosts::{HostOp, Reply},
@@ -68,13 +67,6 @@ pub(super) fn host(command: HostCommand, context: &Context) -> crate::Result<Out
             reply: Reply::Hosts { hosts },
         } => Output::data(text::hosts(&hosts), &hosts),
         response => Err(unexpected(response)),
-    }
-}
-
-pub(super) fn cloud(command: CloudCommand, context: &Context) -> crate::Result<Output> {
-    match command {
-        CloudCommand::List => cloud::list(),
-        CloudCommand::Add => context.act(Request::Host, HostOp::Cloud),
     }
 }
 

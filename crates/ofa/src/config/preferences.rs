@@ -67,7 +67,6 @@ pub(crate) enum Preference {
     /// `[zen] fullscreen`.
     ZenFullscreen(bool),
     OpenLinksIn(LinkTarget),
-    OpenFilesIn(FileTarget),
     OptionAsAlt(OptionAsAlt),
     /// `[terminal] line_height`; `None` removes it.
     TerminalLineHeight(Option<f32>),
@@ -81,8 +80,6 @@ pub(crate) enum Preference {
     ZenPercent(u8),
     /// `[usage] browser_cookies`.
     UsageBrowserCookies(bool),
-    /// `editor_command`; `None` removes it.
-    EditorCommand(Option<crate::editor::EditorCommand>),
     /// `[palette] project_roots`; empty removes it.
     ProjectRoots(Vec<String>),
     /// `[usage] show_providers`; empty removes it.
@@ -384,11 +381,6 @@ impl Config {
                     "allow_plaintext_credentials",
                     Some(value.into()),
                 ),
-                Preference::EditorCommand(command) => (
-                    None,
-                    "editor_command",
-                    command.map(|command| command.as_str().into()),
-                ),
                 Preference::ProjectRoots(roots) => {
                     crate::palette::PaletteConfig {
                         double_shift: true,
@@ -459,13 +451,6 @@ impl Config {
                         LinkTarget::BrowserTab => "browser-tab",
                     };
                     (None, "open_links_in", Some(name.into()))
-                }
-                Preference::OpenFilesIn(target) => {
-                    let name = match target {
-                        FileTarget::Editor => "editor",
-                        FileTarget::System => "system",
-                    };
-                    (None, "open_files_in", Some(name.into()))
                 }
                 // The parser takes true and false for both Options, names otherwise.
                 Preference::OptionAsAlt(choice) => {
@@ -734,13 +719,6 @@ mod tests {
                 target
             );
         }
-        for target in [FileTarget::System, FileTarget::Editor] {
-            Config::save_preference_path(Preference::OpenFilesIn(target), &path)?;
-            assert_eq!(
-                Config::parse(&fs::read_to_string(&path)?)?.open_files_in,
-                target
-            );
-        }
         for choice in [
             OptionAsAlt::Always,
             OptionAsAlt::Never,
@@ -805,12 +783,10 @@ mod tests {
     }
 
     #[test]
-    fn text_lists_and_the_editor_command_read_back_and_clear() -> anyhow::Result<()> {
+    fn text_lists_read_back_and_clear() -> anyhow::Result<()> {
         let directory = tempfile::tempdir()?;
         let path = directory.path().join("local.toml");
-        let command = crate::editor::EditorCommand::try_from("hx {file}:{line}".to_owned())?;
         for edit in [
-            Preference::EditorCommand(Some(command.clone())),
             Preference::ProjectRoots(vec!["~/Code".into(), "$HOME/Projects".into()]),
             Preference::UsageShowProviders(vec!["claude".into()]),
             Preference::UsageHideProviders(vec!["codex".into()]),
@@ -819,7 +795,6 @@ mod tests {
             Config::save_preference_path(edit, &path)?;
         }
         let config = Config::parse(&fs::read_to_string(&path)?)?;
-        assert_eq!(config.editor_command, Some(command));
         assert_eq!(config.palette.project_roots, ["~/Code", "$HOME/Projects"]);
         assert_eq!(config.usage.show_providers, ["claude"]);
         assert_eq!(config.usage.hide_providers, ["codex"]);
@@ -828,7 +803,6 @@ mod tests {
             Some(&["Symbols Nerd Font Mono".to_owned()][..])
         );
         for edit in [
-            Preference::EditorCommand(None),
             Preference::ProjectRoots(Vec::new()),
             Preference::UsageShowProviders(Vec::new()),
             Preference::UsageHideProviders(Vec::new()),
@@ -837,7 +811,7 @@ mod tests {
             Config::save_preference_path(edit, &path)?;
         }
         let text = fs::read_to_string(&path)?;
-        for key in ["editor_command", "project_roots", "_providers", "fallback"] {
+        for key in ["project_roots", "_providers", "fallback"] {
             assert!(!text.contains(key), "{key}: {text}");
         }
         Ok(())

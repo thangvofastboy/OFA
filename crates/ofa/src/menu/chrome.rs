@@ -286,10 +286,7 @@ impl HerdrWindow {
         let theme = &self.theme;
         let viewport = window.viewport_size();
         let session_modal = page == Page::Sessions && self.menu.session_edit.is_some();
-        // Add Device's sources share one wide dialog; a narrow window keeps
-        // the rail to icons so the form still has room.
-        let add_device = rail::Source::of(page).is_some();
-        let compact_rail = viewport.width - px(32.) < px(rail::COMPACT_BELOW * (font.size / 12.));
+        let add_device = matches!(page, Page::AddDevice | Page::AddWsl);
         let footer_anchored =
             matches!(page, Page::Menu | Page::Devices | Page::Sessions) && !session_modal;
         // A GitHub tab of the new worktree dialog is a picker, not a form.
@@ -464,7 +461,6 @@ impl HerdrWindow {
                         | Page::Themes
                         | Page::DeviceTheme
                         | Page::Palette
-                        | Page::CodeSearch
                         | Page::AppUpdate
                         | Page::Dependencies
                         | Page::GitHub
@@ -474,7 +470,7 @@ impl HerdrWindow {
                         | Page::RenameDevice
                         | Page::SidebarGroup
                         | Page::ForwardPort
-                ) && !self.cloud_dialog_open(),
+                ),
                 |panel| {
                     // Dialogs draw their own full-bleed header and footer rules,
                     // so the panel's own inset would cut those rules short.
@@ -492,11 +488,7 @@ impl HerdrWindow {
             .when(
                 matches!(
                     page,
-                    Page::Keybinds
-                        | Page::Themes
-                        | Page::DeviceTheme
-                        | Page::Palette
-                        | Page::CodeSearch
+                    Page::Keybinds | Page::Themes | Page::DeviceTheme | Page::Palette
                 ),
                 |panel| {
                     panel
@@ -545,7 +537,7 @@ impl HerdrWindow {
                         | Page::RenameDevice
                         | Page::SidebarGroup
                         | Page::ForwardPort
-                ) || self.cloud_dialog_open(),
+                ),
                 |panel| panel.flex().flex_col().overflow_hidden().shadow_lg(),
             )
             .when(page == Page::About, |panel| {
@@ -609,11 +601,9 @@ impl HerdrWindow {
         } else if let Page::Usage(provider) = page {
             panel = panel.child(self.render_usage_panel(provider, cx));
         } else if page == Page::AddDevice {
-            panel = panel.child(self.render_add_device(compact_rail, cx));
-        } else if let Some(dialog) = self.render_cloud_dialog(compact_rail, cx) {
-            panel = panel.child(dialog);
+            panel = panel.child(self.render_add_device(cx));
         } else if page == Page::AddWsl {
-            panel = panel.child(self.render_add_wsl(compact_rail, cx));
+            panel = panel.child(self.render_add_wsl(cx));
         } else if page == Page::RemoveWsl {
             panel = panel.child(self.render_remove_wsl(cx));
         } else if page == Page::GitHub {
@@ -675,8 +665,6 @@ impl HerdrWindow {
             panel = panel.child(self.render_theme_picker(cx));
         } else if page == Page::Palette {
             panel = panel.child(self.render_palette(viewport, cx));
-        } else if page == Page::CodeSearch {
-            panel = panel.child(self.render_code_search(cx));
         } else if page == Page::ConfirmClose {
             panel = panel.child(self.render_close_confirmation(cx));
         } else if page == Page::AppUpdate {

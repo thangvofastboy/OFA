@@ -20,8 +20,6 @@ pub(super) enum Section {
     Discord,
     Remote,
     UsageAccounts,
-    #[cfg(feature = "cloud")]
-    CloudDevices,
     Configuration,
 }
 
@@ -70,8 +68,6 @@ impl Section {
         Self::Discord,
         Self::Remote,
         Self::UsageAccounts,
-        #[cfg(feature = "cloud")]
-        Self::CloudDevices,
         Self::Configuration,
     ];
 
@@ -92,8 +88,6 @@ impl Section {
             Self::Discord => trk("Discord"),
             Self::Remote => trk("Remote control"),
             Self::UsageAccounts => trk("Usage accounts"),
-            #[cfg(feature = "cloud")]
-            Self::CloudDevices => trk("Cloud devices"),
             Self::Configuration => trk("Configuration"),
         }
     }
@@ -120,10 +114,6 @@ impl Section {
             Self::Remote => Some(tr(
                 "Watch OFA and answer the autopilot from your phone, through a small web app.",
             )),
-            #[cfg(feature = "cloud")]
-            Self::CloudDevices => Some(tr(
-                "Create machines from your cloud accounts and use them as devices.",
-            )),
             Self::Configuration => Some(tr(
                 "Files behind these settings. Saved edits reload automatically.",
             )),
@@ -142,8 +132,6 @@ impl Section {
             | Self::Discord
             | Self::Remote
             | Self::UsageAccounts => Group::Connect,
-            #[cfg(feature = "cloud")]
-            Self::CloudDevices => Group::Connect,
             Self::Configuration => Group::Advanced,
         }
     }
@@ -165,8 +153,6 @@ impl Section {
             Self::Discord => "icons/globe.svg",
             Self::Remote => "icons/globe.svg",
             Self::UsageAccounts => "icons/lock.svg",
-            #[cfg(feature = "cloud")]
-            Self::CloudDevices => "icons/globe.svg",
             Self::Configuration => "icons/file.svg",
         }
     }

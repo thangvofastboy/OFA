@@ -7,15 +7,9 @@ use crate::{HerdrWindow, search_input::SearchInput, sidebar::layout_tests::fixtu
 use gpui::{AppContext, Context};
 use herdr_client::HostProbe;
 
-#[cfg(feature = "boat")]
-mod boat_rail;
-#[cfg(feature = "cloud")]
-mod cloud_providers;
 mod host_key;
 mod key_login;
 mod local_network;
-#[cfg(feature = "cloud")]
-mod rail;
 #[cfg(unix)]
 mod setup_workspace;
 

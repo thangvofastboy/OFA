@@ -22,8 +22,6 @@ use std::sync::Arc;
 mod agent_menu;
 #[cfg(test)]
 mod agent_rows;
-#[cfg(all(test, feature = "coder"))]
-mod coder_dialog;
 #[cfg(test)]
 mod configured_rows;
 #[cfg(test)]
@@ -472,8 +470,6 @@ pub(crate) fn fixture_window(window: &mut Window, cx: &mut Context<HerdrWindow>)
         removal: None,
         merged_cleanup: Default::default(),
         worktree_script: None,
-        editor_open: None,
-        editor_panes: Vec::new(),
         teleport: None,
         teleport_marks: crate::teleport::Marks::detached(),
         teleport_follow: None,
@@ -511,8 +507,6 @@ pub(crate) fn fixture_window(window: &mut Window, cx: &mut Context<HerdrWindow>)
         notes_width: crate::panel_resize::NOTES,
         review_files_width: crate::panel_resize::REVIEW_FILES,
         reviews: Default::default(),
-        code_views: Default::default(),
-        code_indexes: Default::default(),
         orchestrator_popup: None,
         orchestrators: Default::default(),
         orchestrator_live: Default::default(),
@@ -528,8 +522,6 @@ pub(crate) fn fixture_window(window: &mut Window, cx: &mut Context<HerdrWindow>)
         checkpoints: Default::default(),
         port_forwards: Default::default(),
         remote_browser: Vec::new(),
-        #[cfg(feature = "cloud")]
-        cloud_jobs: Default::default(),
         listening_ports: Default::default(),
         tunnels: Default::default(),
         sidebar_visible: true,
@@ -576,11 +568,8 @@ pub(crate) fn fixture_window(window: &mut Window, cx: &mut Context<HerdrWindow>)
         title: crate::WINDOW_TITLE.to_owned(),
         cell_width: 9.,
         hovered_terminal_link: false,
-        minimap: Default::default(),
         pressed_terminal_link: None,
         claude_tab: None,
-        hosts: Default::default(),
-        radial: None,
         links: Default::default(),
         terminal_mouse: None,
         scrollbar_drag: None,

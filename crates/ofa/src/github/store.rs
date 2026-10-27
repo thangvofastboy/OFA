@@ -243,14 +243,6 @@ pub(crate) struct Entry {
     pub(crate) validate: fn(&SecretString) -> Result<()>,
 }
 
-#[cfg(any(feature = "boat", feature = "coder", feature = "daytona"))]
-impl Store {
-    /// The store for another feature's credential, from its own plaintext opt-in.
-    pub(crate) const fn for_policy(allow_plaintext: bool) -> Self {
-        Self::choose(allow_plaintext && OPT_IN, KEYRING, FILE_DEFAULT)
-    }
-}
-
 #[cfg(target_os = "macos")]
 fn keychain_read(service: &str, account: &str) -> Result<Option<SecretString>> {
     match security_framework::passwords::get_generic_password(service, account) {
@@ -304,27 +296,8 @@ pub(crate) fn save_entry(store: Store, entry: &Entry, token: Option<&SecretStrin
         }
         #[cfg(not(any(target_os = "macos", target_os = "linux")))]
         Store::Keyring => Err(Error::CredentialPolicy),
-        // Removal stays allowed without an opt-in, as for GitHub sign-out.
-        // The private file is only there for the cloud providers; without
-        // them only the keyring is a store a caller can use.
-        #[cfg(any(feature = "boat", feature = "coder", feature = "daytona"))]
-        Store::Environment => credentials::store_checked(
-            &credential_directory()?,
-            entry.file,
-            token,
-            false,
-            entry.validate,
-        ),
-        #[cfg(not(any(feature = "boat", feature = "coder", feature = "daytona")))]
+        // Only the keyring is a store a caller can use.
         Store::Environment | Store::File => Err(Error::CredentialPolicy),
-        #[cfg(any(feature = "boat", feature = "coder", feature = "daytona"))]
-        Store::File => credentials::store_checked(
-            &credential_directory()?,
-            entry.file,
-            token,
-            true,
-            entry.validate,
-        ),
     }
 }
 
@@ -462,55 +435,3 @@ fn save_unlocked(token: Option<&SecretString>, store: Store, account: &Account) 
 
 #[cfg(test)]
 mod tests;
-
-/// A secret another feature keeps in the platform keyring under its own
-/// service and account. Blocks on the keyring: call it from a worker. Only the
-/// macOS Keychain and the Linux Secret Service hold one; elsewhere a read finds
-/// nothing and a save is refused rather than written to disk.
-#[cfg(target_os = "macos")]
-pub(crate) fn read_keyring(service: &str, account: &str) -> Result<Option<SecretString>> {
-    keychain_read(service, account)
-}
-
-#[cfg(target_os = "linux")]
-pub(crate) fn read_keyring(service: &str, account: &str) -> Result<Option<SecretString>> {
-    super::secret_service::read_in(service, account)
-}
-
-#[cfg(not(any(target_os = "macos", target_os = "linux")))]
-pub(crate) fn read_keyring(service: &str, account: &str) -> Result<Option<SecretString>> {
-    let _ = (service, account);
-    Ok(None)
-}
-
-/// Saves `secret` under `service` and `account`, or removes it when `None`.
-#[cfg(target_os = "macos")]
-pub(crate) fn save_keyring(
-    service: &str,
-    _label: &str,
-    account: &str,
-    secret: Option<&SecretString>,
-) -> Result<()> {
-    keychain_save(service, account, secret)
-}
-
-#[cfg(target_os = "linux")]
-pub(crate) fn save_keyring(
-    service: &str,
-    label: &str,
-    account: &str,
-    secret: Option<&SecretString>,
-) -> Result<()> {
-    super::secret_service::save_in(service, label, secret, account)
-}
-
-#[cfg(not(any(target_os = "macos", target_os = "linux")))]
-pub(crate) fn save_keyring(
-    service: &str,
-    label: &str,
-    account: &str,
-    secret: Option<&SecretString>,
-) -> Result<()> {
-    let _ = (service, label, account, secret);
-    Err(Error::CredentialPolicy)
-}

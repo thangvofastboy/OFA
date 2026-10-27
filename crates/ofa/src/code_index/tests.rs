@@ -149,9 +149,8 @@ fn a_listing_keeps_sorted_names_inside_the_checkout() {
     let listing =
         "src/b.rs\0src/a.rs\0../escape.rs\0/abs.rs\0bad\x1b.rs\0src/a.rs\0rs.\u{202e}exe\0";
     let listing = [listing.as_bytes(), b"\xff.rs\0"].concat();
-    let index = Index::from_listing(Path::new("/repo"), &listing);
+    let index = Index::from_listing(&listing);
     assert_eq!(index.files(), ["src/a.rs", "src/b.rs"]);
-    assert_eq!(index.path(1), Some(PathBuf::from("/repo/src/b.rs")));
     assert!(!index.truncated());
 }
 

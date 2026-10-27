@@ -1,6 +1,7 @@
 //! The Files tab: every file of the focused checkout, each with the mark Git
-//! gives a changed one. A row opens the file in a code tab; a changed row
-//! also opens the review of the checkout's changes. The listing is read on a
+//! gives a changed one. A row opens the file in the system's application, as
+//! a clicked path does; a deleted row opens the review of the checkout's
+//! changes. The listing is read on a
 //! worker when the tab is shown, so a large checkout never blocks drawing.
 
 use super::{

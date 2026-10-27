@@ -55,17 +55,11 @@ This device · {}	Thiết bị này · {}
 This device	Thiết bị này
 Add Device…	Thêm thiết bị…
 DEVICES	THIẾT BỊ
-ADDING	ĐANG THÊM
 SSH host	Máy chủ SSH
-A WSL distribution or a cloud machine	Một bản phân phối WSL hoặc một máy đám mây
 Attach to Herdr in a WSL distribution	Gắn vào Herdr trong một bản phân phối WSL
-An SSH host or a cloud machine	Một máy chủ SSH hoặc một máy đám mây
 Set up a remote host over SSH	Thiết lập máy chủ từ xa qua SSH
 Add Device	Thêm thiết bị
-CLOUD	ĐÁM MÂY
 Set up	Thiết lập
-Connect a Coder deployment in Settings, then create or attach workspaces here.	Kết nối một bản triển khai Coder trong Cài đặt, rồi tạo hoặc gắn không gian làm việc tại đây.
-Open Settings…	Mở Cài đặt…
 AGENT ACTIVITY · 2 H	HOẠT ĐỘNG AGENT · 2 GIỜ
 Overview	Tổng quan
 {} working	{} đang chạy
@@ -101,7 +95,6 @@ Use server keybindings	Dùng phím tắt của máy chủ
 Forward port…	Chuyển tiếp cổng…
 Terminal theme…	Chủ đề terminal…
 Remove device…	Gỡ thiết bị…
-Cloud device settings…	Cài đặt thiết bị đám mây…
 Remove {}: {}	Gỡ {}: {}
 Removed {}, but could not delete its GitHub sign-in: {}	Đã gỡ {}, nhưng không thể xóa thông tin đăng nhập GitHub của nó: {}
 Using local keybindings: {}	Đang dùng phím tắt cục bộ: {}
@@ -111,32 +104,6 @@ Rename device	Đổi tên thiết bị
 Name	Tên
 Renaming…	Đang đổi tên…
 Remove {} ({} · {}) from this computer? Herdr keeps running on that host.	Gỡ {} ({} · {}) khỏi máy tính này? Herdr vẫn tiếp tục chạy trên máy chủ đó.
-Remove {} ({}) from this computer? The {} {} itself is left as it is.	Gỡ {} ({}) khỏi máy tính này? Bản thân {3} {2} vẫn được giữ nguyên.
-Workspace name	Tên không gian làm việc
-Device name (defaults to the workspace name)	Tên thiết bị (mặc định là tên không gian làm việc)
-Finish signing in in your browser…	Hãy hoàn tất đăng nhập trong trình duyệt…
-Opening the Coder sign-in page…	Đang mở trang đăng nhập Coder…
-Choose a template or an existing workspace.	Hãy chọn một mẫu hoặc một không gian làm việc có sẵn.
-Workspace names use lowercase letters, digits, and single hyphens (at most 32).	Tên không gian làm việc chỉ gồm chữ thường, chữ số và dấu gạch nối đơn (tối đa 32 ký tự).
-A workspace with this name already exists.	Đã có không gian làm việc mang tên này.
-{} is already being added.	{} đang được thêm.
-NEW WORKSPACE	KHÔNG GIAN LÀM VIỆC MỚI
-No templates are available to this account.	Tài khoản này không có mẫu nào.
-EXISTING WORKSPACE	KHÔNG GIAN LÀM VIỆC CÓ SẴN
-{} · saved device	{} · thiết bị đã lưu
-Loading presets…	Đang tải cấu hình sẵn…
-Preset	Cấu hình sẵn
-Sign out	Đăng xuất
-Checking your Coder account…	Đang kiểm tra tài khoản Coder của bạn…
-Sign in with your Coder account to create workspaces and add them as devices.	Đăng nhập bằng tài khoản Coder để tạo không gian làm việc và thêm chúng làm thiết bị.
-Label	Nhãn
-Install Herdr if it is missing	Cài đặt Herdr nếu chưa có
-Runs curl -fsSL https://herdr.dev/install.sh | sh in the workspace; the installer verifies the release checksum	Chạy curl -fsSL https://herdr.dev/install.sh | sh trong không gian làm việc; trình cài đặt sẽ xác minh checksum của bản phát hành
-Sign in with Coder	Đăng nhập bằng Coder
-Waiting for browser…	Đang chờ trình duyệt…
-Add workspace	Thêm không gian làm việc
-Create workspace	Tạo không gian làm việc
-Working…	Đang xử lý…
 The host key of {} differs from the one you trusted before. Someone could be intercepting the connection; check it in a terminal.	Khóa máy chủ của {} khác với khóa bạn đã tin cậy trước đây. Có thể ai đó đang chặn kết nối; hãy kiểm tra trong terminal.
 Fetch the host key of {}: {}	Lấy khóa máy chủ của {}: {}
 {} is not a known host yet. Trust it only if this fingerprint matches the host's own key:	{} chưa phải là máy chủ đã biết. Chỉ tin cậy nếu dấu vân tay này khớp với khóa của chính máy chủ:
@@ -472,7 +439,6 @@ Move to group	Chuyển vào nhóm
 Groups fold their members in the sidebar. A name that exists adds to that group; any other name makes a new one.	Nhóm gom các mục trong thanh bên và thu gọn được. Tên đã có sẽ thêm mục vào nhóm đó; tên khác sẽ tạo nhóm mới.
 Give the group a name.	Hãy đặt tên cho nhóm.
 No room for another group here.	Không còn chỗ cho nhóm mới.
-Radial Wheel	Bánh xe thao tác
 Split down	Chia xuống
 Split right	Chia sang phải
 Force close	Buộc đóng

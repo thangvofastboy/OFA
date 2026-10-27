@@ -37,7 +37,7 @@ pub use discord::DiscordCommand;
 pub use docs::DocsCommand;
 pub use gate::GateCommand;
 pub use guard::GuardCommand;
-pub use hosts::{CloudCommand, HostCommand, PortsCommand, PrCommand};
+pub use hosts::{HostCommand, PortsCommand, PrCommand};
 pub use lessons::{LessonPick, LessonsCommand};
 pub use message::MessageCommand;
 pub use notebook::NotebookCommand;
@@ -54,7 +54,7 @@ pub use settings::{
 pub use skills::{SkillTarget, SkillsCommand};
 use std::ffi::OsString;
 pub use sync::SyncCommand;
-pub use tabs::{CodeCommand, FileAt, Items, OrchestratorCommand, TabCommand};
+pub use tabs::{Items, OrchestratorCommand, TabCommand};
 pub use work::{CheckpointCommand, FanOut, NotesCommand, WaitFor};
 
 /// What to do, and how the answer is printed.
@@ -80,7 +80,6 @@ pub enum ControlCommand {
     Window(WindowCommand),
     Ui(UiCommand),
     Tab(TabCommand),
-    Code(CodeCommand),
     Devices,
     Orchestrator(OrchestratorCommand),
     /// A run's timeline from OFA's ledger, answered here.
@@ -149,7 +148,6 @@ pub enum ControlCommand {
     Notebook(NotebookCommand),
     Pr(PrCommand),
     Host(HostCommand),
-    Cloud(CloudCommand),
     Ports(PortsCommand),
     Processes {
         pane: Option<String>,
@@ -218,10 +216,6 @@ pub const FAMILIES: &[(&str, &str)] = &[
     ),
     ("ui", "Sidebar, status bar, and terminal font size"),
     ("tab", "List, focus, or close the app's own tabs"),
-    (
-        "code",
-        "Show a file in a code tab or open it in your editor",
-    ),
     ("devices", "Open the Devices overview"),
     (
         "orchestrator",
@@ -301,7 +295,6 @@ pub const FAMILIES: &[(&str, &str)] = &[
     ),
     ("pr", "The pull request of the caller's branch"),
     ("host", "List the window's hosts, or show one"),
-    ("cloud", "Saved cloud machines, and adding one"),
     (
         "ports",
         "Listening ports, and forwarding them to this machine",
@@ -441,7 +434,6 @@ fn command(family: &'static str, args: &mut Args) -> Result<ControlCommand, CliE
         "window" => ControlCommand::Window(app::window(args)?),
         "ui" => ControlCommand::Ui(app::ui(args)?),
         "tab" => ControlCommand::Tab(tabs::tab(args)?),
-        "code" => ControlCommand::Code(tabs::code(args)?),
         "devices" => {
             tabs::open_only(args)?;
             ControlCommand::Devices
@@ -526,7 +518,6 @@ fn command(family: &'static str, args: &mut Args) -> Result<ControlCommand, CliE
         "discord" => ControlCommand::Discord(discord::discord(args)?),
         "pr" => ControlCommand::Pr(hosts::pr(args)?),
         "host" => ControlCommand::Host(hosts::host(args)?),
-        "cloud" => ControlCommand::Cloud(hosts::cloud(args)?),
         "ports" => ControlCommand::Ports(hosts::ports(args)?),
         "processes" => ControlCommand::Processes {
             pane: args.text_option("--pane")?,

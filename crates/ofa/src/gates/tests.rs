@@ -5,6 +5,7 @@ mod checks;
 mod controller;
 mod decide;
 mod report;
+mod risk;
 mod runner;
 mod sanitize;
 mod setup;

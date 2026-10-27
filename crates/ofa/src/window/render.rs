@@ -606,7 +606,6 @@ impl Render for HerdrWindow {
                     );
                 cells
                     .children(self.render_reconnecting(cx))
-                    .children(self.render_minimap(cx))
                     .when_some(find_bar, |terminal, bar| terminal.child(bar))
                     .when_some(terminal_note, |terminal, note| terminal.child(note))
                     .when_some(explain_card, |terminal, card| terminal.child(card))
@@ -706,14 +705,8 @@ impl Render for HerdrWindow {
                         .is_some_and(|location| !location.is_page()) =>
                 {
                     match tab.location {
-                        Some(crate::browser::Location::Code { .. }) => {
-                            self.render_code_tab(slot, &tab, cx)
-                        }
                         Some(crate::browser::Location::Devices) => {
                             self.render_devices_tab(slot, &tab, cx)
-                        }
-                        Some(crate::browser::Location::SshHosts) => {
-                            self.render_hosts_tab(slot, &tab, cx)
                         }
                         _ => self.render_review_tab(slot, &tab, cx),
                     }
@@ -910,7 +903,6 @@ impl Render for HerdrWindow {
             .children(self.render_tab_ghost(cx))
             .children(self.render_toasts(window, cx))
             .children(self.render_file_transfer(window, cx))
-            .children(self.render_radial(cx))
             .children(self.render_orchestrator_popup(cx))
             .when(self.menu.page.is_some(), |root| {
                 root.child(self.render_menu(window, cx))

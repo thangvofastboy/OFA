@@ -200,14 +200,10 @@ impl HerdrWindow {
         cx.notify();
     }
 
-    pub(in crate::menu) fn render_add_wsl(
-        &self,
-        compact: bool,
-        cx: &mut Context<Self>,
-    ) -> impl IntoElement {
+    pub(in crate::menu) fn render_add_wsl(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = &self.theme;
         let frame = |pane: Div, cx: &mut Context<Self>| {
-            self.add_device_frame("wsl-setup-dialog", "wsl-setup-close", compact, pane, cx)
+            self.add_device_frame("wsl-setup-dialog", "wsl-setup-close", pane, cx)
         };
         let Some(setup) = &self.menu.wsl_setup else {
             return frame(div(), cx);

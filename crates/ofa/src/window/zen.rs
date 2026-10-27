@@ -264,10 +264,9 @@ impl HerdrWindow {
                 _ => None,
             })
             .and_then(|id| {
-                let code = self.code_views.get(&id).map(|view| &view.focus);
-                let review = || self.reviews.get(&id).map(|review| review.focus());
+                let review = self.reviews.get(&id).map(|review| review.focus());
                 let devices = || self.devices_overview.pages.get(&id).map(|page| &page.focus);
-                code.or_else(review).or_else(devices)
+                review.or_else(devices)
             });
         match own {
             Some(focus) if focus.contains_focused(window, cx) => {}

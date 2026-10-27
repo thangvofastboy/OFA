@@ -59,10 +59,7 @@ fn family(name: &str) -> &'static str {
             "ofa ui sidebar [on|off|toggle]\nofa ui statusbar [on|off|toggle]\nofa ui font-size +|-|reset|POINTS\n    For this window and session; settings are changed with `config`."
         }
         "tab" => {
-            "ofa tab [list]\n    The app's own tabs: pages, code, reviews, the orchestrator, Devices.\n    Terminal tabs belong to Herdr: use `herdr tab`.\nofa tab focus|close ID\n    Show a tab, switching to its workspace, or close it."
-        }
-        "code" => {
-            "ofa code open FILE[:LINE]\n    Show a local file read-only in a code tab, at LINE.\nofa code edit FILE[:LINE]\n    Open it in your terminal editor ($VISUAL, $EDITOR) in a new pane."
+            "ofa tab [list]\n    The app's own tabs: pages, reviews, the orchestrator, Devices.\n    Terminal tabs belong to Herdr: use `herdr tab`.\nofa tab focus|close ID\n    Show a tab, switching to its workspace, or close it."
         }
         "devices" => {
             "ofa devices [open]\n    Open the Devices overview tab in the caller's workspace."
@@ -144,9 +141,6 @@ fn family(name: &str) -> &'static str {
         }
         "host" => {
             "ofa host [list]\n    The window's hosts and their status. Herdr's `machine` command\n    manages saved hosts.\nofa host select ID\n    Show that host in the window, as choosing it in the sidebar does."
-        }
-        "cloud" => {
-            "ofa cloud [list]\n    Saved cloud machines (OFA need not run).\nofa cloud add\n    Open the settings that add a machine. A machine is never created or\n    destroyed from the command line."
         }
         "ports" => {
             "ofa ports [list]\n    Ports the caller's workspace's processes listen on, and forwards.\n    Listening ports are known only while show_listening_ports is on.\nofa ports forward|unforward PORT\n    Forward a port of the workspace's SSH host to this machine, or stop.\nofa ports open PORT\n    Show localhost:PORT in a browser tab, forwarding it first if remote."

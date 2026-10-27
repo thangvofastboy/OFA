@@ -34,7 +34,7 @@ pub(crate) enum Event {
         request: Box<super::super::DispatchRequest>,
         endpoint: String,
     },
-    /// Open a file of the checkout in a code tab.
+    /// Open a file of the checkout in the system's application.
     OpenFile {
         path: std::path::PathBuf,
     },

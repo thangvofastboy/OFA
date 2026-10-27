@@ -5,13 +5,6 @@
 pub(crate) enum Page {
     // keep-sorted start
     About,
-    /// A cloud provider in the Add Device rail whose machines are set up in
-    /// Settings rather than in the dialog.
-    #[cfg(feature = "cloud")]
-    AddCloud(crate::cloud::CloudProvider),
-    /// Sign in to Coder and add one of its workspaces as a device.
-    #[cfg(feature = "coder")]
-    AddCoder,
     AddDevice,
     /// Picking a WSL distribution to save as a device.
     AddWsl,
@@ -27,8 +20,6 @@ pub(crate) enum Page {
     CarryPane,
     /// A checkout's agent checkpoints, and restoring one.
     Checkpoints,
-    /// Go to Symbol and Go to File over the focused pane's checkout.
-    CodeSearch,
     /// The sidebar's company switcher: which company agents work for.
     Company,
     ConfirmClose,

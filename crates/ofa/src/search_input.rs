@@ -184,7 +184,7 @@ impl SearchInput {
         &self.edit.text
     }
 
-    pub(crate) fn set_text_selected(&mut self, text: &str, cx: &mut Context<Self>) {
+    pub(super) fn set_text_selected(&mut self, text: &str, cx: &mut Context<Self>) {
         let text = single_line(text);
         let changed = self.edit.text != text;
         self.edit = Editing {

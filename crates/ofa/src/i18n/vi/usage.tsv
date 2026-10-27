@@ -22,97 +22,15 @@ Allow Keychain Access	Cho phép truy cập Keychain
 macOS was not allowed to share {}'s sign-in. Try again to have macOS ask once more.	macOS chưa được phép chia sẻ thông tin đăng nhập của {}. Thử lại để macOS hỏi thêm lần nữa.
 Try Again	Thử lại
  or {}	 hoặc {}
-Sign in to https://apps.abacus.ai, open Developer Tools > Application > Cookies for https://apps.abacus.ai, and copy its session cookies (names containing "session", "auth", or "sid"). Paste them as "name=value; name2=value2"; the whole Cookie header of any apps.abacus.ai request also works.	Đăng nhập https://apps.abacus.ai, mở Developer Tools > Application > Cookies của https://apps.abacus.ai, và sao chép các cookie phiên (tên chứa "session", "auth" hoặc "sid"). Dán theo dạng "name=value; name2=value2"; toàn bộ header Cookie của bất kỳ request apps.abacus.ai nào cũng được.
 Credits	Tín dụng
 Credits used	Tín dụng đã dùng
-credits	tín dụng
-An ai& API key (starts with sk-), created at https://console.aiand.com under Settings > API Keys > Create. Keys are shown only once.	Khóa API ai& (bắt đầu bằng sk-), tạo tại https://console.aiand.com trong Settings > API Keys > Create. Khóa chỉ hiển thị một lần.
-Spend, last 30 days	Chi tiêu 30 ngày qua
-Spend, last 30 days (partial)	Chi tiêu 30 ngày qua (một phần)
-The project-scoped Aixy API key your workload uses, from https://dash.aixy-gateway.com under the project's API keys. Usage is that key's own traffic from every machine.	Khóa API Aixy theo dự án mà công việc của bạn dùng, lấy từ https://dash.aixy-gateway.com trong mục API keys của dự án. Mức dùng là lưu lượng của chính khóa đó từ mọi máy.
-Optional gateway URL for a self-hosted or dedicated Aixy, with or without /v1. Defaults to https://api.aixy-gateway.com. It must be HTTPS unless it is on localhost, a private network, or a .local host.	URL gateway tùy chọn cho Aixy tự host hoặc chuyên dụng, có hoặc không có /v1. Mặc định là https://api.aixy-gateway.com. Phải là HTTPS trừ khi ở localhost, mạng riêng hoặc máy .local.
-Aixy key	Khóa Aixy
-Observed	Đã ghi nhận
-Applicable budgets	Ngân sách áp dụng
-Last 7 days, attributed	7 ngày qua, đã phân bổ
-Last 7 days · this key	7 ngày qua · khóa này
 Requests	Request
 Tokens	Token
-Attributed spend	Chi tiêu đã phân bổ
-Cost coverage	Độ phủ chi phí
-{} / {} requests, {} partial	{} / {} request, {} một phần
-Lifetime	Trọn đời
-Organization	Tổ chức
-Team	Nhóm
-User	Người dùng
-Personal	Cá nhân
-Hard	Cứng
-Monitor	Theo dõi
-{} of {} left, {} spent	Còn {} / {}, đã chi {}
-, {} reserved	, đã giữ chỗ {}
-Your Model Studio console session. Sign in to the Coding Plan page at https://modelstudio.console.alibabacloud.com (or https://bailian.console.aliyun.com in China), open Developer Tools > Application > Cookies for that site, and copy at least login_aliyunid_ticket, login_aliyunid_pk, login_aliyunid_csrf and cna. Paste them as "name=value; name2=value2", or copy the whole Cookie header of the data/api.json request from the Network tab.	Phiên console Model Studio của bạn. Đăng nhập trang Coding Plan tại https://modelstudio.console.alibabacloud.com (hoặc https://bailian.console.aliyun.com ở Trung Quốc), mở Developer Tools > Application > Cookies của trang đó, và sao chép ít nhất login_aliyunid_ticket, login_aliyunid_pk, login_aliyunid_csrf và cna. Dán theo dạng "name=value; name2=value2", hoặc sao chép toàn bộ header Cookie của request data/api.json trong tab Network.
-A Coding Plan API key (sk-sp-...) from the Coding Plan page of the Model Studio console. Used when no console cookie works; some mainland accounts only answer the cookie.	Khóa API Coding Plan (sk-sp-...) từ trang Coding Plan trong console Model Studio. Được dùng khi không có cookie console nào hoạt động; một số tài khoản ở Trung Quốc đại lục chỉ chấp nhận cookie.
-Optional. "intl" (modelstudio.console.alibabacloud.com) or "cn" (bailian.console.aliyun.com). Unset tries International, then China mainland.	Tùy chọn. "intl" (modelstudio.console.alibabacloud.com) hoặc "cn" (bailian.console.aliyun.com). Không đặt thì thử Quốc tế trước, rồi Trung Quốc đại lục.
-Optional. The console's sec_token, when it cannot be read from /tool/user/info.json: in Developer Tools > Network, the sec_token form field of the data/api.json request on the Coding Plan page.	Tùy chọn. sec_token của console, khi không đọc được từ /tool/user/info.json: trong Developer Tools > Network, trường form sec_token của request data/api.json trên trang Coding Plan.
-Active, quota not reported	Đang hoạt động, chưa báo hạn mức
-Requests used	Request đã dùng
-Which Token Plan to read: "intl" (International Team, the default), "cn" (China mainland Team), "intl-personal" or "cn-personal" (Personal/Solo).	Token Plan cần đọc: "intl" (International Team, mặc định), "cn" (China mainland Team), "intl-personal" hoặc "cn-personal" (Personal/Solo).
-Only needed without a signed-in Bailian CLI (bl). Sign in to the Token Plan page (https://modelstudio.console.alibabacloud.com, or https://bailian.console.aliyun.com in China), open Developer Tools > Application > Cookies for that site, and copy at least login_aliyunid_ticket, login_aliyunid_pk, login_aliyunid_csrf and cna. Paste them as "name=value; name2=value2", or copy the whole Cookie header of the data/api.json request from the Network tab.	Chỉ cần khi chưa đăng nhập Bailian CLI (bl). Đăng nhập trang Token Plan (https://modelstudio.console.alibabacloud.com, hoặc https://bailian.console.aliyun.com ở Trung Quốc), mở Developer Tools > Application > Cookies của trang đó, và sao chép ít nhất login_aliyunid_ticket, login_aliyunid_pk, login_aliyunid_csrf và cna. Dán theo dạng "name=value; name2=value2", hoặc sao chép toàn bộ header Cookie của request data/api.json trong tab Network.
-Optional. The console's sec_token, when it cannot be read from /tool/user/info.json: in Developer Tools > Network, the sec_token form field of any data/api.json request on the Token Plan page.	Tùy chọn. sec_token của console, khi không đọc được từ /tool/user/info.json: trong Developer Tools > Network, trường form sec_token của bất kỳ request data/api.json nào trên trang Token Plan.
-Credits left	Tín dụng còn lại
-Subscription	Gói đăng ký
-Active token plans	Token plan đang hoạt động
-{} / {} credits	{} / {} tín dụng
-An Amp access token, created in Amp's settings at https://ampcode.com/settings. Not needed when the Amp CLI is installed and signed in on the host (`amp login`).	Access token Amp, tạo trong cài đặt của Amp tại https://ampcode.com/settings. Không cần khi Amp CLI đã cài và đăng nhập trên máy chủ (`amp login`).
-Your ampcode.com browser session, used when neither the CLI nor a token is available; it shows Amp Free only. Sign in at https://ampcode.com, open Developer Tools → Application → Cookies → https://ampcode.com, and copy the `session` cookie as "session=value".	Phiên trình duyệt ampcode.com của bạn, dùng khi không có CLI lẫn token; chỉ hiện Amp Free. Đăng nhập https://ampcode.com, mở Developer Tools → Application → Cookies → https://ampcode.com, và sao chép cookie `session` dưới dạng "session=value".
-Orb usage	Mức dùng Orb
-Orb (a1.small hours)	Orb (giờ a1.small)
-Individual credits	Tín dụng cá nhân
-Workspace {}	Không gian {}
-Monthly allowances	Hạn mức hằng tháng
-Account	Tài khoản
-The agy executable on the probed host when it is not on the PATH (install it with `brew install --cask antigravity-cli`, run `agy` once, and sign in). agy runs only when this is set or antigravity is in show_providers, as a signed-out agy opens a browser to sign in.	Tệp thực thi agy trên máy chủ được dò khi nó không có trong PATH (cài bằng `brew install --cask antigravity-cli`, chạy `agy` một lần rồi đăng nhập). agy chỉ chạy khi mục này được đặt hoặc antigravity có trong show_providers, vì agy chưa đăng nhập sẽ mở trình duyệt để đăng nhập.
 Quota	Hạn mức
-{} 5-hour	{} 5 giờ
-{} weekly	{} hằng tuần
-A standard Atlas Cloud API key from https://www.atlascloud.ai/console. It needs account balance read permission: use the account owner's key, or an Account Admin or Finance key for a team. A public key ID (ak_…) cannot authenticate.	Khóa API Atlas Cloud tiêu chuẩn từ https://www.atlascloud.ai/console. Khóa cần quyền đọc số dư tài khoản: dùng khóa của chủ tài khoản, hoặc khóa Account Admin hay Finance cho nhóm. ID khóa công khai (ak_…) không xác thực được.
-Available balance	Số dư khả dụng
-Your app.augmentcode.com browser session, used when the Auggie CLI is not signed in. Sign in at https://app.augmentcode.com, open Developer Tools → Application → Cookies → https://app.augmentcode.com, and copy the session cookies (such as `_session`, `session`, `web_rpc_proxy_session`, or `auth0`), pasted as one header: "name=value; name2=value2".	Phiên trình duyệt app.augmentcode.com của bạn, dùng khi Auggie CLI chưa đăng nhập. Đăng nhập https://app.augmentcode.com, mở Developer Tools → Application → Cookies → https://app.augmentcode.com, và sao chép các cookie phiên (như `_session`, `session`, `web_rpc_proxy_session` hoặc `auth0`), dán thành một header: "name=value; name2=value2".
-{} credits/month	{} tín dụng/tháng
-An Azure OpenAI resource key: in the Azure portal open the Azure OpenAI resource, then Resource Management > Keys and Endpoint, and copy KEY 1.	Khóa tài nguyên Azure OpenAI: trong Azure portal mở tài nguyên Azure OpenAI, rồi Resource Management > Keys and Endpoint, và sao chép KEY 1.
-The resource endpoint from the same Keys and Endpoint page, e.g. https://my-resource.openai.azure.com. Only HTTPS is accepted.	Endpoint của tài nguyên trên cùng trang Keys and Endpoint, ví dụ https://my-resource.openai.azure.com. Chỉ chấp nhận HTTPS.
-The deployment name to check, as listed under Deployments in Azure AI Foundry (https://ai.azure.com), e.g. chat-prod.	Tên deployment cần kiểm tra, như liệt kê trong Deployments của Azure AI Foundry (https://ai.azure.com), ví dụ chat-prod.
-Optional. "v1" for the OpenAI-compatible v1 API, or a dated API version. Defaults to 2024-10-21.	Tùy chọn. "v1" cho API v1 tương thích OpenAI, hoặc một phiên bản API theo ngày. Mặc định là 2024-10-21.
-Resource	Tài nguyên
-Deployment	Deployment
 Model	Model
-API version	Phiên bản API
-Deployment reachable	Truy cập được deployment
-The AWS CLI profile to read Cost Explorer with, from ~/.aws/config on the selected host (run `aws sso login --profile <name>` first for SSO). Use "default" for the default credentials. The identity needs ce:GetCostAndUsage. AWS bills every Cost Explorer request, so this provider runs only once profile or budget is set here.	Profile AWS CLI dùng để đọc Cost Explorer, từ ~/.aws/config trên máy chủ đã chọn (với SSO hãy chạy `aws sso login --profile <name>` trước). Dùng "default" cho thông tin xác thực mặc định. Danh tính cần quyền ce:GetCostAndUsage. AWS tính phí mỗi request Cost Explorer, nên nhà cung cấp này chỉ chạy khi profile hoặc ngân sách được đặt ở đây.
-Optional monthly Bedrock budget in US dollars, e.g. 250, shown as a monthly limit. It does not cap AWS charges.	Ngân sách Bedrock hằng tháng tùy chọn theo đô la Mỹ, ví dụ 250, hiển thị như giới hạn tháng. Nó không giới hạn phí AWS.
-Optional path to the AWS CLI v2 on the selected host when `aws` is not on its PATH, e.g. /opt/homebrew/bin/aws.	Đường dẫn tùy chọn tới AWS CLI v2 trên máy chủ đã chọn khi `aws` không có trong PATH, ví dụ /opt/homebrew/bin/aws.
-Month to date	Từ đầu tháng
-Spend by service	Chi tiêu theo dịch vụ
-Your Bifrost virtual key (vk-…), from the gateway's Virtual Keys page. It is sent as the x-bf-vk header to base_url only.	Virtual key Bifrost của bạn (vk-…), lấy từ trang Virtual Keys của gateway. Nó chỉ được gửi dưới dạng header x-bf-vk tới base_url.
-Your Bifrost gateway's URL, e.g. https://bifrost.example.com. Bifrost has no public host. It must be HTTPS unless it is on localhost, a private network, or a .local host.	URL gateway Bifrost của bạn, ví dụ https://bifrost.example.com. Bifrost không có máy chủ công khai. Phải là HTTPS trừ khi ở localhost, mạng riêng hoặc máy .local.
-Provider {}	Nhà cung cấp {}
-Model {}	Model {}
-Budget	Ngân sách
 Spend	Chi tiêu
-Rate limits	Giới hạn tần suất
-Virtual key	Virtual key
-Inactive	Không hoạt động
 Budgets	Ngân sách
-Hourly	Hằng giờ
-Quarterly	Hằng quý
-Yearly	Hằng năm
-{} · {} tokens	{} · {} token
-Other models	Model khác
 Models	Model
-A Chutes API key (cpk_…), created as described at https://chutes.ai/docs/getting-started/authentication.	Khóa API Chutes (cpk_…), tạo theo hướng dẫn tại https://chutes.ai/docs/getting-started/authentication.
-Optional HTTPS management API URL. Defaults to https://api.chutes.ai.	URL API quản lý HTTPS tùy chọn. Mặc định là https://api.chutes.ai.
-No active subscription	Không có gói đăng ký đang hoạt động
-No usage data	Không có dữ liệu mức dùng
 last known	lần cuối biết
 token expired	token hết hạn
 keychain unavailable	không dùng được keychain
@@ -125,40 +43,12 @@ Other accounts	Tài khoản khác
 Extra usage	Mức dùng thêm
 This month	Tháng này
 This week by surface	Tuần này theo nền tảng
-A ClawRouter policy API key, created at https://clawrouter.openclaw.ai/dashboard/access.	Khóa API chính sách ClawRouter, tạo tại https://clawrouter.openclaw.ai/dashboard/access.
-Optional HTTPS service root or /v1 URL of another ClawRouter deployment. Defaults to https://clawrouter.openclaw.ai.	URL gốc dịch vụ HTTPS hoặc URL /v1 tùy chọn của một bản triển khai ClawRouter khác. Mặc định là https://clawrouter.openclaw.ai.
-{} · {} succeeded · {} failed	{} · {} thành công · {} thất bại
-{} · {} input · {} output	{} · {} đầu vào · {} đầu ra
-Actual cost	Chi phí thực tế
-Budget ledger	Sổ ngân sách
-Spent this month	Đã chi tháng này
  · {} remaining	 · còn {}
-Monthly budget	Ngân sách hằng tháng
-{} requests · {} · {} tokens	{} request · {} · {} token
-Routed providers	Nhà cung cấp được định tuyến
-Provider cost	Chi phí nhà cung cấp
-{} routed providers	{} nhà cung cấp được định tuyến
-Managed monthly budget	Ngân sách tháng được quản lý
-Unmetered	Không tính theo lượng
-A Cline API key for the account with the ClinePass subscription. Create one at https://app.cline.bot under Settings > API Keys.	Khóa API Cline cho tài khoản có gói ClinePass. Tạo tại https://app.cline.bot trong Settings > API Keys.
-A Codebuff API key from https://www.codebuff.com. It reads the credit balance only; without it, the session from `codebuff login` is used, which also reads the plan and weekly limit.	Khóa API Codebuff từ https://www.codebuff.com. Khóa chỉ đọc số dư tín dụng; nếu không có, phiên từ `codebuff login` sẽ được dùng, và nó đọc được cả gói lẫn giới hạn tuần.
-An https URL that replaces https://www.codebuff.com, e.g. for a staging server. Other schemes are ignored so the token never travels unencrypted.	URL https thay cho https://www.codebuff.com, ví dụ cho máy chủ staging. Các scheme khác bị bỏ qua để token không bao giờ đi qua kênh không mã hóa.
-Remaining	Còn lại
-Auto top-up	Tự động nạp
-The path of the coderabbit executable on the probed host, when it is not on the usual PATH (~/.local/bin, Homebrew). Sign in once with `coderabbit auth login`.	Đường dẫn tới tệp thực thi coderabbit trên máy chủ được dò, khi nó không nằm trong PATH thông thường (~/.local/bin, Homebrew). Đăng nhập một lần bằng `coderabbit auth login`.
-Usage billing	Tính phí theo mức dùng
-Period resets	Chu kỳ đặt lại
-Your reviews this period	Lượt review của bạn trong kỳ này
-reviews	lượt review
-Billing period	Kỳ thanh toán
 Code review	Review code
 Limit reset credits	Tín dụng đặt lại giới hạn
 Available	Khả dụng
 Balance	Số dư
 Unlimited	Không giới hạn
-Sign in to https://commandcode.ai, open Developer Tools > Application > Cookies for https://commandcode.ai, and copy the session cookie: __Secure-better-auth.session_token (or __Secure-commandcode_prod_.session_token, whichever is present). Paste it as "name=value".	Đăng nhập https://commandcode.ai, mở Developer Tools > Application > Cookies của https://commandcode.ai, và sao chép cookie phiên: __Secure-better-auth.session_token (hoặc __Secure-commandcode_prod_.session_token, tùy cái nào có). Dán theo dạng "name=value".
-Monthly credits left	Tín dụng tháng còn lại
-Purchased credits	Tín dụng đã mua
 A GitHub token of the account with Copilot, e.g. a fine-grained personal access token from https://github.com/settings/personal-access-tokens with no extra permissions, or the output of `gh auth token`. Not needed when a Copilot editor plugin is signed in on the host.	GitHub token của tài khoản có Copilot, ví dụ một fine-grained personal access token từ https://github.com/settings/personal-access-tokens không cần quyền thêm, hoặc kết quả của `gh auth token`. Không cần khi plugin Copilot trong trình soạn thảo đã đăng nhập trên máy chủ.
 For GitHub Enterprise Cloud with data residency: the host, such as octocorp.ghe.com. Usage is then read from api.<host>.	Cho GitHub Enterprise Cloud có lưu trữ dữ liệu theo vùng: tên máy chủ, như octocorp.ghe.com. Mức dùng khi đó được đọc từ api.<host>.
 Your cursor.com session. Sign in at https://cursor.com/dashboard, open Developer Tools > Application > Cookies > https://cursor.com, and copy the WorkosCursorSessionToken cookie (or __Secure-next-auth.session-token on older accounts). Paste it as "WorkosCursorSessionToken=value". Not needed when Cursor is listed in show_providers and you are signed in with Chrome or Safari.	Phiên cursor.com của bạn. Đăng nhập https://cursor.com/dashboard, mở Developer Tools > Application > Cookies > https://cursor.com, và sao chép cookie WorkosCursorSessionToken (hoặc __Secure-next-auth.session-token với tài khoản cũ). Dán theo dạng "WorkosCursorSessionToken=value". Không cần khi Cursor có trong show_providers và bạn đã đăng nhập bằng Chrome hoặc Safari.
@@ -171,114 +61,18 @@ Team on-demand	Theo yêu cầu (nhóm)
 {} spend	Chi {}
 Spent this cycle	Đã chi chu kỳ này
 Your share	Phần của bạn
-A Deepgram API key with the usage:read scope, created in the Deepgram Console (https://console.deepgram.com) under API Keys.	Khóa API Deepgram có scope usage:read, tạo trong Deepgram Console (https://console.deepgram.com) ở mục API Keys.
-Optional project UUID from the Deepgram Console. Leave unset to sum usage over every project the key can see.	UUID dự án tùy chọn từ Deepgram Console. Để trống để cộng mức dùng của mọi dự án mà khóa xem được.
-Optional HTTPS API URL for a proxy. Defaults to https://api.deepgram.com/v1.	URL API HTTPS tùy chọn cho proxy. Mặc định là https://api.deepgram.com/v1.
-No projects	Không có dự án
-Project: {}	Dự án: {}
-{} projects	{} dự án
-Audio	Âm thanh
-{} hours · {} billable	{} giờ · {} tính phí
-Agent hours	Giờ agent
-TTS characters	Ký tự TTS
 Period	Kỳ
-{} to {}	{} tới {}
-Usage summary	Tóm tắt mức dùng
-A DeepInfra API key from https://deepinfra.com/dash/api_keys, without a "Bearer " prefix. It must be allowed to read billing data.	Khóa API DeepInfra từ https://deepinfra.com/dash/api_keys, không có tiền tố "Bearer ". Khóa phải được phép đọc dữ liệu thanh toán.
-Owed	Còn nợ
-Billing cycle spend	Chi tiêu chu kỳ thanh toán
-Suspended	Bị tạm ngưng
 A DeepSeek API key from https://platform.deepseek.com/api_keys. It reads the remaining credit balance.	Khóa API DeepSeek từ https://platform.deepseek.com/api_keys. Khóa đọc số dư tín dụng còn lại.
 Used when no API key is set. Sign in to https://platform.deepseek.com, open Developer Tools > Application > Local Storage > https://platform.deepseek.com, and copy the value of the userToken entry (either the whole JSON value or just its "value" field).	Dùng khi chưa đặt khóa API. Đăng nhập https://platform.deepseek.com, mở Developer Tools > Application > Local Storage > https://platform.deepseek.com, và sao chép giá trị của mục userToken (toàn bộ giá trị JSON hoặc chỉ trường "value" của nó).
 Paid	Đã trả
 Granted	Được cấp
 Add credits at platform.deepseek.com	Nạp tín dụng tại platform.deepseek.com
 Balance unavailable for API calls	Không lấy được số dư qua API
-Sign in to https://app.devin.ai, open your organization's Usage & Limits page, then in Developer Tools > Network select the successful billing/quota/usage request and copy its Authorization request header without the leading "Bearer ". The value is a browser session token and expires with that session.	Đăng nhập https://app.devin.ai, mở trang Usage & Limits của tổ chức, rồi trong Developer Tools > Network chọn request billing/quota/usage thành công và sao chép header Authorization của nó, bỏ "Bearer " ở đầu. Giá trị này là token phiên trình duyệt và hết hạn cùng phiên đó.
-The x-cog-org-id request header of the same request (an org-… or org_… id). An organization slug or its app.devin.ai URL also works.	Header x-cog-org-id của cùng request đó (một id org-… hoặc org_…). Slug của tổ chức hoặc URL app.devin.ai của nó cũng được.
-Extra usage balance	Số dư mức dùng thêm
-A regular LLM Gateway API key from https://devpass.llmgateway.io/dashboard. Publishable keys cannot read plan usage.	Khóa API LLM Gateway thông thường từ https://devpass.llmgateway.io/dashboard. Khóa publishable không đọc được mức dùng gói.
-All-time key usage	Mức dùng khóa từ trước tới nay
-Key spending limit	Giới hạn chi tiêu của khóa
-API key (all time)	Khóa API (từ trước tới nay)
-Key usage (all time)	Mức dùng khóa (từ trước tới nay)
-Pay as you go	Trả theo mức dùng
-DevPass credits	Tín dụng DevPass
-Cycle used	Đã dùng trong chu kỳ
-Cycle remaining	Còn lại trong chu kỳ
-Premium weekly	Premium hằng tuần
-Plan credits left	Tín dụng gói còn lại
-An ElevenLabs API key with the user_read permission, from https://elevenlabs.io/app/settings/api-keys.	Khóa API ElevenLabs có quyền user_read, từ https://elevenlabs.io/app/settings/api-keys.
-Optional HTTPS API origin for a proxy. Defaults to https://api.elevenlabs.io.	Origin API HTTPS tùy chọn cho proxy. Mặc định là https://api.elevenlabs.io.
-Voice slots	Khe giọng nói
-Professional voices	Giọng chuyên nghiệp
-A Factory API key (fk-…) from https://app.factory.ai/settings/api-keys.	Khóa API Factory (fk-…) từ https://app.factory.ai/settings/api-keys.
-Used when no API key is set. Sign in to https://app.factory.ai, open Developer Tools > Application > Cookies > https://app.factory.ai, and copy the session cookies (wos-session, access-token, and any *.session-token) as "name=value; name2=value2".	Dùng khi chưa đặt khóa API. Đăng nhập https://app.factory.ai, mở Developer Tools > Application > Cookies > https://app.factory.ai, và sao chép các cookie phiên (wos-session, access-token và mọi *.session-token) dưới dạng "name=value; name2=value2".
-Core 5-hour	Core 5 giờ
-Core weekly	Core hằng tuần
-Core monthly	Core hằng tháng
-Fallback: {}	Dự phòng: {}
-A Fireworks API key from https://app.fireworks.ai/settings/users/api-keys. It reads the account's billing summary.	Khóa API Fireworks từ https://app.fireworks.ai/settings/users/api-keys. Khóa đọc bản tóm tắt thanh toán của tài khoản.
-The Fireworks account id, needed only when the API key can see several accounts. Find it in the account switcher on https://app.fireworks.ai or with `firectl whoami`.	ID tài khoản Fireworks, chỉ cần khi khóa API xem được nhiều tài khoản. Tìm trong bộ chuyển tài khoản trên https://app.fireworks.ai hoặc bằng `firectl whoami`.
-Slug	Slug
-Rated spend	Chi tiêu đã định giá
 The Gemini CLI's OAuth client id, used to refresh an expired sign-in. Normally found in the installed CLI (OAUTH_CLIENT_ID in @google/gemini-cli-core/dist/src/code_assist/oauth2.js); set it only when the CLI is not on the host's PATH.	OAuth client id của Gemini CLI, dùng để làm mới phiên đăng nhập đã hết hạn. Thường có sẵn trong CLI đã cài (OAUTH_CLIENT_ID trong @google/gemini-cli-core/dist/src/code_assist/oauth2.js); chỉ đặt khi CLI không có trong PATH của máy chủ.
 The matching OAUTH_CLIENT_SECRET from the same file.	OAUTH_CLIENT_SECRET tương ứng trong cùng tệp đó.
 Free	Miễn phí
 Legacy	Cũ
-A GitKraken account session access token. Sign in at https://gitkraken.dev/account#ai-usage, open Developer Tools > Network, select the successful ai-tasks/usage request, and copy only the value after "Bearer " in its Authorization header. Replace it when it expires.	Access token phiên tài khoản GitKraken. Đăng nhập https://gitkraken.dev/account#ai-usage, mở Developer Tools > Network, chọn request ai-tasks/usage thành công, và chỉ sao chép phần sau "Bearer " trong header Authorization. Thay token khi nó hết hạn.
-Optional organization ID: the gk-org-id header of the same request, to read that organization's shared pool.	ID tổ chức tùy chọn: header gk-org-id của cùng request, để đọc quỹ dùng chung của tổ chức đó.
-Shared pool	Quỹ dùng chung
-Your shared usage	Phần dùng chung của bạn
-Rest of organization	Phần còn lại của tổ chức
-Weekly usage	Mức dùng hằng tuần
-{} credits	{} tín dụng
-{} / {} credits used	Đã dùng {} / {} tín dụng
-{} credits used · Unlimited	Đã dùng {} tín dụng · Không giới hạn
-{} credits used · No allowance	Đã dùng {} tín dụng · Không có hạn mức
 A SuperGrok bearer token, only needed when the Grok CLI is not signed in on the selected host (run `grok login` there instead when you can). It is the "key" of the https://auth.x.ai entry in ~/.grok/auth.json. xai- API keys do not work.	Bearer token SuperGrok, chỉ cần khi Grok CLI chưa đăng nhập trên máy chủ đã chọn (nếu được, hãy chạy `grok login` ở đó). Nó là "key" của mục https://auth.x.ai trong ~/.grok/auth.json. Khóa API xai- không dùng được.
-A GroqCloud Enterprise API key from https://console.groq.com/keys. Only Enterprise organizations can read Prometheus metrics.	Khóa API GroqCloud Enterprise từ https://console.groq.com/keys. Chỉ tổ chức Enterprise mới đọc được số liệu Prometheus.
-Optional HTTPS API base URL for a private gateway. Defaults to https://api.groq.com/v1.	URL gốc API HTTPS tùy chọn cho gateway riêng. Mặc định là https://api.groq.com/v1.
-Requests / min	Request / phút
-Tokens / min	Token / phút
-Cache hits / min	Cache hit / phút
-Last 5 minutes	5 phút qua
-Metrics	Số liệu
-Prometheus metrics need a GroqCloud Enterprise key	Số liệu Prometheus cần khóa GroqCloud Enterprise
-Prometheus metrics	Số liệu Prometheus
-The dashboard session. Sign in to https://cloud.helmcode.com/dashboard (or https://cloud.nan.builders/dashboard for NaN Builders), open Developer Tools > Network, reload, and copy the Cookie request header of a request to cloud-api.helmcode.com (or cloud-api.nan.builders). Developer Tools > Application > Cookies lists the same cookies. Paste it as "name=value; name2=value2".	Phiên dashboard. Đăng nhập https://cloud.helmcode.com/dashboard (hoặc https://cloud.nan.builders/dashboard cho NaN Builders), mở Developer Tools > Network, tải lại, và sao chép header Cookie của một request tới cloud-api.helmcode.com (hoặc cloud-api.nan.builders). Developer Tools > Application > Cookies liệt kê cùng các cookie đó. Dán theo dạng "name=value; name2=value2".
-Which dashboard a pasted cookie belongs to: "helmcode" (default) or "nanBuilders".	Cookie đã dán thuộc dashboard nào: "helmcode" (mặc định) hoặc "nanBuilders".
-{} / {} tokens	{} / {} token
- · {} credit-funded	 · {} từ tín dụng
-Model quotas	Hạn mức model
-Prepaid balance	Số dư trả trước
-A Hugging Face access token from https://huggingface.co/settings/tokens. A classic read token works; a fine-grained token needs the Billing read permission. Not needed when `hf auth login` has saved a token on the host.	Access token Hugging Face từ https://huggingface.co/settings/tokens. Token read kiểu classic dùng được; token fine-grained cần quyền đọc Billing. Không cần khi `hf auth login` đã lưu token trên máy chủ.
-Optional, for the prepaid credit balance. Sign in at https://huggingface.co/settings/billing with the token's account, open Developer Tools > Application > Cookies > https://huggingface.co, and copy the token cookie as "token=value" (or every cookie there as "name=value; name2=value2").	Tùy chọn, cho số dư tín dụng trả trước. Đăng nhập https://huggingface.co/settings/billing bằng tài khoản của token, mở Developer Tools > Application > Cookies > https://huggingface.co, và sao chép cookie token dưới dạng "token=value" (hoặc mọi cookie ở đó dưới dạng "name=value; name2=value2").
-Billable usage	Mức dùng tính phí
-Gross inference usage	Tổng mức dùng inference
-Included inference amount	Lượng inference đã gồm
-Spending limit	Giới hạn chi tiêu
-GPU time used	Thời gian GPU đã dùng
-GPU time remaining	Thời gian GPU còn lại
-Inference this month	Inference tháng này
-Prepaid credits	Tín dụng trả trước
-{} min	{} phút
-A Charm Hyper API key from https://hyper.charm.land. Used when no browser session is available or the session has expired.	Khóa API Charm Hyper từ https://hyper.charm.land. Dùng khi không có phiên trình duyệt hoặc phiên đã hết hạn.
-Sign in at https://hyper.charm.land, open Developer Tools > Application > Cookies > https://hyper.charm.land, and copy every cookie there as one "name=value; name2=value2" header.	Đăng nhập https://hyper.charm.land, mở Developer Tools > Application > Cookies > https://hyper.charm.land, và sao chép mọi cookie ở đó thành một header "name=value; name2=value2".
-Browser session	Phiên trình duyệt
-An IBM Bob API key that can read subscription usage, created at https://bob.ibm.com (the same key Bob Shell uses as BOBSHELL_API_KEY).	Khóa API IBM Bob đọc được mức dùng gói, tạo tại https://bob.ibm.com (cùng khóa mà Bob Shell dùng làm BOBSHELL_API_KEY).
-Instead of an API key, an IBM Cloud bearer token (a JWT) for your Bob account. It is sent as "Authorization: Bearer <token>".	Thay cho khóa API, một bearer token IBM Cloud (JWT) cho tài khoản Bob của bạn. Nó được gửi dưới dạng "Authorization: Bearer <token>".
-Bobcoins used	Bobcoin đã dùng
-{} / {} Bobcoins	{} / {} Bobcoin
-{} Bobcoins used	Đã dùng {} Bobcoin
-Bobcoin usage	Mức dùng Bobcoin
-The config directory of the IDE to read, when the most recently used one is not the right one, e.g. "~/Library/Application Support/JetBrains/IntelliJIdea2025.3" on a Mac or "~/.config/JetBrains/PyCharm2025.3" on Linux. Its options/AIAssistantQuotaManager2.xml appears once AI Assistant has been used.	Thư mục cấu hình của IDE cần đọc, khi IDE dùng gần nhất không phải IDE đúng, ví dụ "~/Library/Application Support/JetBrains/IntelliJIdea2025.3" trên Mac hoặc "~/.config/JetBrains/PyCharm2025.3" trên Linux. Tệp options/AIAssistantQuotaManager2.xml của nó xuất hiện sau khi đã dùng AI Assistant.
- every {} days	 mỗi {} ngày
-Refill	Nạp lại
-{} credits{}	{} tín dụng{}
-A Kilo API key from https://app.kilo.ai (Profile → API keys). Without one, the Kilo CLI's sign-in in ~/.local/share/kilo/auth.json is used; run `kilo auth login` to create it.	Khóa API Kilo từ https://app.kilo.ai (Profile → API keys). Nếu không có, phiên đăng nhập của Kilo CLI trong ~/.local/share/kilo/auth.json sẽ được dùng; chạy `kilo auth login` để tạo nó.
- (+ {} bonus)	 (+ {} thưởng)
-Plan	Gói
 A Kimi Code API key from the Kimi Code console (https://www.kimi.com/code/console, or https://www.kimi.ai/code/console for International). Not needed when the Kimi Code CLI is signed in on the host.	Khóa API Kimi Code từ console Kimi Code (https://www.kimi.com/code/console, hoặc https://www.kimi.ai/code/console cho bản Quốc tế). Không cần khi Kimi Code CLI đã đăng nhập trên máy chủ.
 Which Kimi service the credentials belong to: "china" (the default, kimi.com) or "international" (kimi.ai). Moonshot Open Platform keys belong to the moonshot provider instead.	Thông tin xác thực thuộc dịch vụ Kimi nào: "china" (mặc định, kimi.com) hoặc "international" (kimi.ai). Khóa Moonshot Open Platform thuộc nhà cung cấp moonshot.
 An https Kimi Code API base to use with the API key instead of https://api.kimi.com, for a compatible proxy. Setting it stops the CLI's sign-in from being used.	URL gốc API Kimi Code dạng https để dùng với khóa API thay cho https://api.kimi.com, cho proxy tương thích. Đặt mục này sẽ không dùng phiên đăng nhập của CLI nữa.
@@ -288,100 +82,9 @@ Weekly requests	Request hằng tuần
 Rate limit requests	Request theo giới hạn tần suất
 Code 7-day	Code 7 ngày
 Total usage	Tổng mức dùng
-Bonus credits	Tín dụng thưởng
-Overages	Vượt hạn mức
-Overage credits used	Tín dụng vượt hạn mức đã dùng
-Estimated overage cost	Chi phí vượt hạn mức ước tính
-A LiteLLM virtual key (sk-…) issued by your LiteLLM proxy, e.g. from its admin UI under Virtual Keys. A master key is not needed.	Virtual key LiteLLM (sk-…) do proxy LiteLLM của bạn cấp, ví dụ từ giao diện quản trị trong mục Virtual Keys. Không cần master key.
-The LiteLLM proxy's URL, with or without /v1, e.g. https://litellm.example.com. It must be HTTPS unless it is on localhost, a private network, or a .local host.	URL của proxy LiteLLM, có hoặc không có /v1, ví dụ https://litellm.example.com. Phải là HTTPS trừ khi ở localhost, mạng riêng hoặc máy .local.
-Team {}	Nhóm {}
-{} budget	Ngân sách {}
-Key expires	Khóa hết hạn
-{} spend only	Chỉ chi tiêu {}
-Spend report	Báo cáo chi tiêu
-The llmman serve address, when not http://127.0.0.1:17434. A host without a scheme uses HTTP on port 17434, e.g. localhost:18000. Plain HTTP is allowed only for loopback, private-network, and .local hosts; others need HTTPS. Without it, LLMMAN_HOST on the probed host is used when set.	Địa chỉ llmman serve, khi không phải http://127.0.0.1:17434. Máy chủ không có scheme sẽ dùng HTTP ở cổng 17434, ví dụ localhost:18000. HTTP thường chỉ được phép với loopback, mạng riêng và máy .local; các máy khác cần HTTPS. Nếu không đặt, LLMMAN_HOST trên máy chủ được dò sẽ được dùng nếu có.
-Only when the daemon was started with LLMMAN_API_KEYS: one of those keys.	Chỉ khi daemon được khởi động với LLMMAN_API_KEYS: một trong các khóa đó.
-Loaded	Đã nạp
-Stored	Đã lưu
-Version	Phiên bản
-Local daemon	Daemon cục bộ
-Daemon	Daemon
-Loaded models	Model đã nạp
-The API key your LLM-API-Key-Proxy accepts (its PROXY_API_KEY), sent as a bearer token to base_url.	Khóa API mà LLM-API-Key-Proxy của bạn chấp nhận (PROXY_API_KEY của nó), gửi dưới dạng bearer token tới base_url.
-The proxy's URL, with or without /v1, e.g. https://proxy.example.com. It must be HTTPS unless it is on localhost, a private network, or a .local host.	URL của proxy, có hoặc không có /v1, ví dụ https://proxy.example.com. Phải là HTTPS trừ khi ở localhost, mạng riêng hoặc máy .local.
-{}/{} active keys	{}/{} khóa đang hoạt động
-Totals	Tổng
-Providers	Nhà cung cấp
-Approx. spend	Chi tiêu ước tính
-The LongCat console session. Sign in at https://longcat.chat/platform/usage, open Developer Tools > Application > Cookies > https://longcat.chat, and copy every cookie of the site (the console does not document which one holds the session). Paste them as "name=value; name2=value2", or copy the Cookie request header of a request to longcat.chat from the Network tab.	Phiên console LongCat. Đăng nhập https://longcat.chat/platform/usage, mở Developer Tools > Application > Cookies > https://longcat.chat, và sao chép mọi cookie của trang (console không ghi rõ cookie nào giữ phiên). Dán theo dạng "name=value; name2=value2", hoặc sao chép header Cookie của một request tới longcat.chat trong tab Network.
 Token quota	Hạn mức token
-Tokens used	Token đã dùng
-Fuel pack	Gói nhiên liệu
-Fuel pack left	Gói nhiên liệu còn lại
-Sign in to https://manus.im, open Developer Tools > Application > Cookies > https://manus.im, and copy the value of the session_id cookie (the value only, without "session_id="). Not needed when Manus is listed in show_providers and you are signed in with Chrome or Safari.	Đăng nhập https://manus.im, mở Developer Tools > Application > Cookies > https://manus.im, và sao chép giá trị cookie session_id (chỉ giá trị, không kèm "session_id="). Không cần khi Manus có trong show_providers và bạn đã đăng nhập bằng Chrome hoặc Safari.
-Instead of session_token, a whole manus.im Cookie header that includes session_id, as "session_id=value; …".	Thay cho session_token, toàn bộ header Cookie của manus.im có chứa session_id, dạng "session_id=value; …".
-Monthly credits	Tín dụng hằng tháng
-Daily refresh	Làm mới hằng ngày
-The MiMo console session. Sign in at https://platform.xiaomimimo.com/#/console/balance, open Developer Tools → Application → Cookies → https://platform.xiaomimimo.com, copy the api-platform_serviceToken and userId cookies (and api-platform_ph and api-platform_slh when present), and paste them as "api-platform_serviceToken=value; userId=value".	Phiên console MiMo. Đăng nhập https://platform.xiaomimimo.com/#/console/balance, mở Developer Tools → Application → Cookies → https://platform.xiaomimimo.com, sao chép cookie api-platform_serviceToken và userId (cùng api-platform_ph và api-platform_slh nếu có), và dán theo dạng "api-platform_serviceToken=value; userId=value".
-Optional HTTPS API URL. Defaults to https://platform.xiaomimimo.com/api/v1.	URL API HTTPS tùy chọn. Mặc định là https://platform.xiaomimimo.com/api/v1.
-Token plan	Token plan
-{} of {} credits	{} / {} tín dụng
 Expired	Đã hết hạn
-A MiniMax Coding Plan or Token Plan API key (sk-cp-…) from https://platform.minimax.io/user-center/basic-information/interface-key.	Khóa API MiniMax Coding Plan hoặc Token Plan (sk-cp-…) từ https://platform.minimax.io/user-center/basic-information/interface-key.
-Used when no API key is set. Sign in to https://platform.minimax.io, open Developer Tools > Application > Cookies > https://platform.minimax.io, and copy every cookie (including HERTZ-SESSION) as "name=value; name2=value2".	Dùng khi chưa đặt khóa API. Đăng nhập https://platform.minimax.io, mở Developer Tools > Application > Cookies > https://platform.minimax.io, và sao chép mọi cookie (kể cả HERTZ-SESSION) dưới dạng "name=value; name2=value2".
-"global" for minimax.io (the default) or "cn" for the China mainland platform at minimaxi.com.	"global" cho minimax.io (mặc định) hoặc "cn" cho nền tảng Trung Quốc đại lục tại minimaxi.com.
-Points	Điểm
-points	điểm
 Text	Văn bản
-Video	Video
-Speech	Giọng nói
-Image to video	Ảnh thành video
-Text to video	Văn bản thành video
-Image	Ảnh
-Music	Nhạc
-{} daily	{} hằng ngày
-Sign in to https://admin.mistral.ai/organization/usage, open Developer Tools > Application > Cookies for https://admin.mistral.ai, and copy the ory_session_… cookie (its name ends in a per-project suffix) and csrftoken. Paste them as "name=value; name2=value2"; the Cookie header of any admin.mistral.ai request also works.	Đăng nhập https://admin.mistral.ai/organization/usage, mở Developer Tools > Application > Cookies của https://admin.mistral.ai, và sao chép cookie ory_session_… (tên có hậu tố riêng theo dự án) và csrftoken. Dán theo dạng "name=value; name2=value2"; header Cookie của bất kỳ request admin.mistral.ai nào cũng được.
-API spend this month	Chi tiêu API tháng này
-Included API	API đã gồm
-{} used	Đã dùng {}
-Allowances	Hạn mức
-Tokens this month	Token tháng này
-Input	Đầu vào
-Output	Đầu ra
-Cached	Đã cache
-Spend by model	Chi tiêu theo model
-A Moonshot / Kimi Open Platform API key, from https://platform.moonshot.ai/console/api-keys (International) or https://platform.moonshot.cn/console/api-keys (China mainland). Use a key issued for the region set below.	Khóa API Moonshot / Kimi Open Platform, từ https://platform.moonshot.ai/console/api-keys (Quốc tế) hoặc https://platform.moonshot.cn/console/api-keys (Trung Quốc đại lục). Dùng khóa cấp cho vùng đặt bên dưới.
-Which platform issued the key: "international" (the default, api.moonshot.ai, balances in USD) or "china" (api.moonshot.cn, balances in CNY).	Nền tảng nào cấp khóa: "international" (mặc định, api.moonshot.ai, số dư theo USD) hoặc "china" (api.moonshot.cn, số dư theo CNY).
-Voucher	Phiếu
-Cash	Tiền mặt
-In deficit	Thiếu hụt
-A Muse CLI device-code access token (it starts with dca:), used when this host has no `muse login`. It is providers.meta.access_token in ~/.config/muse/auth.json on a machine where you ran `muse login`. Dashboard LLM_ keys and LLM| inference keys are not accepted.	Access token device-code của Muse CLI (bắt đầu bằng dca:), dùng khi máy chủ này chưa `muse login`. Nó là providers.meta.access_token trong ~/.config/muse/auth.json trên máy bạn đã chạy `muse login`. Khóa LLM_ của dashboard và khóa inference LLM| không được chấp nhận.
-Muse login	Đăng nhập Muse
-Payment method required; finish billing at https://dev.meta.ai	Cần phương thức thanh toán; hoàn tất thanh toán tại https://dev.meta.ai
-No active subscription on this login	Tài khoản đăng nhập này không có gói đăng ký đang hoạt động
-Quota not included in this login response	Phản hồi đăng nhập này không kèm hạn mức
-{} hours	{} giờ
-A Neuralwatt API key, created or copied at https://portal.neuralwatt.com/dashboard.	Khóa API Neuralwatt, tạo hoặc sao chép tại https://portal.neuralwatt.com/dashboard.
-Optional HTTPS API URL for a proxy. Defaults to https://api.neuralwatt.com.	URL API HTTPS tùy chọn cho proxy. Mặc định là https://api.neuralwatt.com.
-Energy	Năng lượng
-Key {}	Khóa {}
- · {} requests	 · {} request
-Your Notion session cookie. Sign in at https://app.notion.com, open Developer Tools > Application > Cookies for https://app.notion.com (or notion.so), copy the token_v2 cookie and paste it as "token_v2=value" (add "; notion_user_id=value" for accounts signed in to several users).	Cookie phiên Notion của bạn. Đăng nhập https://app.notion.com, mở Developer Tools > Application > Cookies của https://app.notion.com (hoặc notion.so), sao chép cookie token_v2 và dán theo dạng "token_v2=value" (thêm "; notion_user_id=value" với tài khoản đăng nhập nhiều người dùng).
-The workspace (space) ID to read, dashed or not, for accounts in several workspaces. Defaults to the first Business or Enterprise workspace. It is the x-notion-space-id header of requests in Developer Tools > Network.	ID không gian (space) cần đọc, có hoặc không có gạch nối, cho tài khoản thuộc nhiều không gian. Mặc định là không gian Business hoặc Enterprise đầu tiên. Đó là header x-notion-space-id của các request trong Developer Tools > Network.
-Rolling	Cuốn chiếu
-Allowance	Hạn mức
-Not tracked; allowances apply to Business and Enterprise workspaces	Không theo dõi; hạn mức áp dụng cho không gian Business và Enterprise
-Enforcement	Thực thi
-A Nous Portal OAuth access token, used instead of Hermes Agent's login in ~/.hermes/auth.json (sign in with `hermes auth add nous`). It lasts about an hour; portal API keys are not accepted.	Access token OAuth của Nous Portal, dùng thay cho phiên đăng nhập của Hermes Agent trong ~/.hermes/auth.json (đăng nhập bằng `hermes auth add nous`). Token có hiệu lực khoảng một giờ; khóa API của portal không được chấp nhận.
-An HTTPS portal origin such as https://portal.nousresearch.com, for a preview deployment. Plain HTTP is refused.	Origin portal HTTPS như https://portal.nousresearch.com, cho bản triển khai thử nghiệm. HTTP thường bị từ chối.
-Subscription credits	Tín dụng gói đăng ký
-Monthly grant	Cấp hằng tháng
-Top-up credits	Tín dụng nạp thêm
-Total usable	Tổng có thể dùng
-Rollover credits	Tín dụng chuyển kỳ
-Renews	Gia hạn
-The ollama.com browser session, needed for quota. Sign in at https://ollama.com/signin, open Developer Tools → Application → Cookies → https://ollama.com, copy the session cookie (wos-session, or __Secure-session on older sign-ins), and paste it as "name=value".	Phiên trình duyệt ollama.com, cần để xem hạn mức. Đăng nhập https://ollama.com/signin, mở Developer Tools → Application → Cookies → https://ollama.com, sao chép cookie phiên (wos-session, hoặc __Secure-session với phiên cũ), và dán theo dạng "name=value".
-An Ollama API key from https://ollama.com/settings/keys. It only verifies access: Ollama shows quota on its website, not through the API.	Khóa API Ollama từ https://ollama.com/settings/keys. Khóa chỉ xác minh quyền truy cập: Ollama hiển thị hạn mức trên trang web, không qua API.
 An organization Admin API key (sk-admin-...), created by an organization owner at https://platform.openai.com/settings/organization/admin-keys. Project and service-account keys cannot read organization usage.	Khóa Admin API của tổ chức (sk-admin-...), do chủ tổ chức tạo tại https://platform.openai.com/settings/organization/admin-keys. Khóa dự án và khóa service account không đọc được mức dùng của tổ chức.
 Optional. A project ID (proj_...) from https://platform.openai.com/settings/organization/projects to limit spend and usage to that project.	Tùy chọn. ID dự án (proj_...) từ https://platform.openai.com/settings/organization/projects để giới hạn chi tiêu và mức dùng trong dự án đó.
 Optional. How many days of spend to total, 1 to 365. Defaults to 30.	Tùy chọn. Tổng chi tiêu trong bao nhiêu ngày, từ 1 tới 365. Mặc định là 30.
@@ -402,14 +105,6 @@ Used	Đã dùng
 Next expiry	Hết hạn tiếp theo
 API balance	Số dư API
 Credit grants	Tín dụng được cấp
-Your opencode.ai session. Sign in at https://opencode.ai/auth, open Developer Tools > Application > Cookies > https://opencode.ai, and copy the auth and __Host-console_session cookies (either one alone also works). Paste them as "auth=value; __Host-console_session=value".	Phiên opencode.ai của bạn. Đăng nhập https://opencode.ai/auth, mở Developer Tools > Application > Cookies > https://opencode.ai, và sao chép cookie auth và __Host-console_session (chỉ một trong hai cũng được). Dán theo dạng "auth=value; __Host-console_session=value".
-Optional. The workspace to read, as a wrk_... ID or the https://opencode.ai/workspace/... URL of its dashboard. Defaults to the first workspace of the account.	Tùy chọn. Không gian cần đọc, dưới dạng ID wrk_... hoặc URL https://opencode.ai/workspace/... của dashboard. Mặc định là không gian đầu tiên của tài khoản.
-Zen balance	Số dư Zen
-Monthly limit left	Giới hạn tháng còn lại
-Spent	Đã chi
-An OpenCode API key for the account with the Go subscription, created at https://opencode.ai/auth under API Keys. Preferred over the cookie. When unset, the key `opencode auth login` saved in ~/.local/share/opencode/auth.json is used.	Khóa API OpenCode cho tài khoản có gói Go, tạo tại https://opencode.ai/auth trong API Keys. Được ưu tiên hơn cookie. Khi chưa đặt, khóa do `opencode auth login` lưu trong ~/.local/share/opencode/auth.json sẽ được dùng.
-Your opencode.ai session, used when no API key is set. Sign in at https://opencode.ai/auth, open Developer Tools > Application > Cookies > https://opencode.ai, and copy the __Host-console_session and auth cookies (either one alone also works). Paste them as "__Host-console_session=value; auth=value".	Phiên opencode.ai của bạn, dùng khi chưa đặt khóa API. Đăng nhập https://opencode.ai/auth, mở Developer Tools > Application > Cookies > https://opencode.ai, và sao chép cookie __Host-console_session và auth (chỉ một trong hai cũng được). Dán theo dạng "__Host-console_session=value; auth=value".
-Optional, for the cookie sign-in. The workspace to read, as a wrk_... or org_... ID or its https://opencode.ai/console/... URL. Defaults to the first workspace of the account.	Tùy chọn, cho đăng nhập bằng cookie. Không gian cần đọc, dưới dạng ID wrk_... hoặc org_... hay URL https://opencode.ai/console/... của nó. Mặc định là không gian đầu tiên của tài khoản.
 An OpenRouter API key (sk-or-v1-…) from https://openrouter.ai/settings/keys. A Management API key also works and adds the last 30 days of activity.	Khóa API OpenRouter (sk-or-v1-…) từ https://openrouter.ai/settings/keys. Khóa Management API cũng được và có thêm hoạt động 30 ngày qua.
 Optional Management API key from https://openrouter.ai/settings/management-keys, used only for the last 30 days of account activity.	Khóa Management API tùy chọn từ https://openrouter.ai/settings/management-keys, chỉ dùng cho hoạt động tài khoản 30 ngày qua.
 Optional HTTPS API URL for a proxy. Defaults to https://openrouter.ai/api/v1.	URL API HTTPS tùy chọn cho proxy. Mặc định là https://openrouter.ai/api/v1.
@@ -424,85 +119,6 @@ Key used	Khóa đã dùng
 No limit configured	Chưa cấu hình giới hạn
 Reset window	Khung đặt lại
 This week	Tuần này
-The perplexity.ai web session. Sign in at https://www.perplexity.ai, open Developer Tools → Application → Cookies → https://www.perplexity.ai, copy the session cookie (__Secure-next-auth.session-token, or __Secure-authjs.session-token on newer sign-ins), and paste it as "name=value".	Phiên web perplexity.ai. Đăng nhập https://www.perplexity.ai, mở Developer Tools → Application → Cookies → https://www.perplexity.ai, sao chép cookie phiên (__Secure-next-auth.session-token, hoặc __Secure-authjs.session-token với phiên mới hơn), và dán theo dạng "name=value".
-Alternatively, only the value of that session cookie; each session cookie name is tried in turn.	Hoặc chỉ giá trị của cookie phiên đó; từng tên cookie phiên sẽ được thử lần lượt.
-Bonus expires	Thưởng hết hạn
-A Poe API key, created or copied at https://poe.com/api/keys.	Khóa API Poe, tạo hoặc sao chép tại https://poe.com/api/keys.
-{} · {} requests	{} · {} request
-Current balance	Số dư hiện tại
-Top model	Model dùng nhiều nhất
-Points by model, last 30 days	Điểm theo model, 30 ngày qua
-{} points	{} điểm
-Your Qoder browser session. Sign in at https://qoder.com/account/usage (or https://qoder.com.cn/account/usage), open Developer Tools > Application > Cookies for qoder.com (or qoder.com.cn), and copy every cookie of the site as one header: "name=value; name2=value2".	Phiên trình duyệt Qoder của bạn. Đăng nhập https://qoder.com/account/usage (hoặc https://qoder.com.cn/account/usage), mở Developer Tools > Application > Cookies của qoder.com (hoặc qoder.com.cn), và sao chép mọi cookie của trang thành một header: "name=value; name2=value2".
-Which Qoder site the account belongs to: "global" for qoder.com (the default) or "china" for qoder.com.cn.	Tài khoản thuộc trang Qoder nào: "global" cho qoder.com (mặc định) hoặc "china" cho qoder.com.cn.
-Your Qwen Cloud console session. Sign in at https://home.qwencloud.com/billing/subscription/token-plan-individual, open Developer Tools > Application > Cookies > https://home.qwencloud.com, and copy the login ticket (login_qwencloud_ticket or login_aliyunid_ticket) together with login_aliyunid_csrf and cna. Paste them as "name=value; name2=value2", or copy the whole Cookie header of the data/api.json request from the Network tab.	Phiên console Qwen Cloud của bạn. Đăng nhập https://home.qwencloud.com/billing/subscription/token-plan-individual, mở Developer Tools > Application > Cookies > https://home.qwencloud.com, và sao chép ticket đăng nhập (login_qwencloud_ticket hoặc login_aliyunid_ticket) cùng login_aliyunid_csrf và cna. Dán theo dạng "name=value; name2=value2", hoặc sao chép toàn bộ header Cookie của request data/api.json trong tab Network.
-Optional. The console's sec_token, when it cannot be read from /tool/user/info.json: in Developer Tools > Network, the sec_token form field of the data/api.json request on the Token Plan page.	Tùy chọn. sec_token của console, khi không đọc được từ /tool/user/info.json: trong Developer Tools > Network, trường form sec_token của request data/api.json trên trang Token Plan.
-Sign in at https://www.raycast.com/settings, open Developer Tools > Application > Cookies > https://www.raycast.com, and copy __raycast_session (and csrf_token when present) as one "__raycast_session=value; csrf_token=value" header.	Đăng nhập https://www.raycast.com/settings, mở Developer Tools > Application > Cookies > https://www.raycast.com, và sao chép __raycast_session (cùng csrf_token nếu có) thành một header "__raycast_session=value; csrf_token=value".
-Total	Tổng
-Sign in at https://replicate.com/account/billing, open Developer Tools > Application > Cookies > https://replicate.com, and copy sessionid (and csrftoken when present) as one "sessionid=value; csrftoken=value" header. An API token does not work here.	Đăng nhập https://replicate.com/account/billing, mở Developer Tools > Application > Cookies > https://replicate.com, và sao chép sessionid (cùng csrftoken nếu có) thành một header "sessionid=value; csrftoken=value". API token không dùng được ở đây.
-Credit balance	Số dư tín dụng
-Sign in to https://console.sakana.ai, open Developer Tools > Application > Cookies for https://console.sakana.ai, and copy every cookie there (the sign-in session cookies are required). Paste them as "name=value; name2=value2"; the Cookie header of a request to console.sakana.ai/billing in the Network tab also works.	Đăng nhập https://console.sakana.ai, mở Developer Tools > Application > Cookies của https://console.sakana.ai, và sao chép mọi cookie ở đó (bắt buộc có cookie phiên đăng nhập). Dán theo dạng "name=value; name2=value2"; header Cookie của một request tới console.sakana.ai/billing trong tab Network cũng được.
-Pay-as-you-go usage	Mức dùng trả theo lượng
-Usage period	Kỳ sử dụng
-Your StepFun Oasis-Token. Sign in at https://platform.stepfun.com, open Developer Tools > Application > Cookies for platform.stepfun.com, and copy the value of the Oasis-Token cookie. Set webid too.	Oasis-Token StepFun của bạn. Đăng nhập https://platform.stepfun.com, mở Developer Tools > Application > Cookies của platform.stepfun.com, và sao chép giá trị cookie Oasis-Token. Hãy đặt cả webid.
-The value of the Oasis-Webid cookie next to Oasis-Token on platform.stepfun.com. StepFun rejects a token sent with another device's web id.	Giá trị cookie Oasis-Webid nằm cạnh Oasis-Token trên platform.stepfun.com. StepFun từ chối token gửi kèm web id của thiết bị khác.
-Instead of token and webid: sign in at https://platform.stepfun.com, open Developer Tools > Application > Cookies for platform.stepfun.com, and copy the Oasis-Token and Oasis-Webid cookies as "Oasis-Token=…; Oasis-Webid=…".	Thay cho token và webid: đăng nhập https://platform.stepfun.com, mở Developer Tools > Application > Cookies của platform.stepfun.com, và sao chép cookie Oasis-Token và Oasis-Webid dưới dạng "Oasis-Token=…; Oasis-Webid=…".
-Credit	Tín dụng
-A sub2api group API key (sk-…), created in your sub2api deployment's dashboard under API keys. Usage is scoped to that key's group.	Khóa API nhóm sub2api (sk-…), tạo trong dashboard của bản triển khai sub2api trong mục API keys. Mức dùng giới hạn trong nhóm của khóa đó.
-Your sub2api deployment, e.g. https://sub2api.example.com. HTTPS is required, except plain HTTP on a loopback address such as http://127.0.0.1:8080.	Bản triển khai sub2api của bạn, ví dụ https://sub2api.example.com. Bắt buộc HTTPS, trừ HTTP thường trên địa chỉ loopback như http://127.0.0.1:8080.
-Expires	Hết hạn
-A Synthetic API key, created as described in https://dev.synthetic.new/docs/api/getting-started.	Khóa API Synthetic, tạo theo hướng dẫn tại https://dev.synthetic.new/docs/api/getting-started.
-Search hourly	Tìm kiếm hằng giờ
-Weekly credits left	Tín dụng tuần còn lại
-Your t3.chat browser session. Sign in at https://t3.chat, open Developer Tools → Application → Cookies → https://t3.chat, and copy every cookie there (the session cookies change names between releases), pasted as one header: "name=value; name2=value2". It is sent only to t3.chat.	Phiên trình duyệt t3.chat của bạn. Đăng nhập https://t3.chat, mở Developer Tools → Application → Cookies → https://t3.chat, và sao chép mọi cookie ở đó (tên cookie phiên thay đổi giữa các bản phát hành), dán thành một header: "name=value; name2=value2". Nó chỉ được gửi tới t3.chat.
-Overage	Vượt hạn mức
-Sign in at https://console.typesafe.ai/settings/billing, open Developer Tools > Application > Cookies > https://console.typesafe.ai, and copy every cookie there as one "name=value; name2=value2" header. An inference API key does not work here.	Đăng nhập https://console.typesafe.ai/settings/billing, mở Developer Tools > Application > Cookies > https://console.typesafe.ai, và sao chép mọi cookie ở đó thành một header "name=value; name2=value2". Khóa API inference không dùng được ở đây.
-Additional credits	Tín dụng bổ sung
-A v0 Platform API key from https://v0.app/settings/keys.	Khóa API v0 Platform từ https://v0.app/settings/keys.
-Optional project ID or slug to read that scope's billing and rate limit.	ID hoặc slug dự án tùy chọn để đọc thanh toán và giới hạn tần suất của phạm vi đó.
-Rate limit	Giới hạn tần suất
-Billing remaining	Thanh toán còn lại
-On-demand balance	Số dư theo yêu cầu
-Rate-limit remaining	Giới hạn tần suất còn lại
-Billing type	Loại thanh toán
-Scope	Phạm vi
-A Venice API key from https://venice.ai/settings/api. It reads the USD and DIEM API balance.	Khóa API Venice từ https://venice.ai/settings/api. Khóa đọc số dư API USD và DIEM.
-Used when no API key is set, for subscription credits. Sign in to https://venice.ai, open Developer Tools > Application > Cookies for https://venice.ai, and copy the __venice-auth.session-token cookie (or every __venice-auth.session-token.N chunk when it is split). Paste them as "name=value; name2=value2".	Dùng khi chưa đặt khóa API, cho tín dụng gói đăng ký. Đăng nhập https://venice.ai, mở Developer Tools > Application > Cookies của https://venice.ai, và sao chép cookie __venice-auth.session-token (hoặc mọi phần __venice-auth.session-token.N khi nó bị tách). Dán theo dạng "name=value; name2=value2".
-DIEM allocation	Phân bổ DIEM
-API calls	Lượt gọi API
-Total credits	Tổng tín dụng
-Used this cycle	Đã dùng chu kỳ này
-Bank cap	Trần tích lũy
-Next refill	Lần nạp tiếp theo
-An AI Gateway API key from the Vercel dashboard: AI Gateway > API Keys. The balance is the key's team, so use a key of the team to show.	Khóa API AI Gateway từ dashboard Vercel: AI Gateway > API Keys. Số dư là của nhóm sở hữu khóa, nên hãy dùng khóa của nhóm cần hiển thị.
-Lifetime spend	Chi tiêu trọn đời
-The Google Cloud project id whose Vertex AI quotas to read, when gcloud has none set (`gcloud config set project PROJECT_ID`). Sign in with `gcloud auth application-default login`; the account needs Cloud Monitoring read access (roles/monitoring.viewer) on the project.	ID dự án Google Cloud cần đọc hạn mức Vertex AI, khi gcloud chưa đặt (`gcloud config set project PROJECT_ID`). Đăng nhập bằng `gcloud auth application-default login`; tài khoản cần quyền đọc Cloud Monitoring (roles/monitoring.viewer) trên dự án.
-Peak quota	Hạn mức cao nhất
-A Warp API key (wk-…). In Warp open your profile menu, then Settings → Platform → API Keys, and create one. See https://docs.warp.dev/reference/cli/api-keys.	Khóa API Warp (wk-…). Trong Warp mở menu hồ sơ, rồi Settings → Platform → API Keys, và tạo một khóa. Xem https://docs.warp.dev/reference/cli/api-keys.
-Add-on credits	Tín dụng add-on
-Next add-on expiry	Add-on hết hạn tiếp theo
-The Wayfinder gateway, started with `wayfinder-router serve`. Defaults to http://127.0.0.1:8088; another URL must be HTTPS, or plain HTTP on a loopback address.	Gateway Wayfinder, khởi động bằng `wayfinder-router serve`. Mặc định là http://127.0.0.1:8088; URL khác phải là HTTPS, hoặc HTTP thường trên địa chỉ loopback.
-Offline mode	Chế độ ngoại tuyến
-Dry run	Chạy thử
-Degraded	Suy giảm
-Degraded, 1 key missing	Suy giảm, thiếu 1 khóa
-Local gateway	Gateway cục bộ
-Gateway	Gateway
-Routed	Đã định tuyến
-Saved, last 30 days	Tiết kiệm 30 ngày qua
-Avg decision	Thời gian quyết định trung bình
-Requests by route, last 30 days	Request theo tuyến, 30 ngày qua
-The windsurf.com session bundle, for live quota. Sign in at https://windsurf.com/profile in Chrome, open Developer Tools → Application → Local Storage → https://windsurf.com (or https://app.devin.ai), and copy the values of devin_session_token, devin_auth1_token, devin_account_id, and devin_primary_org_id into one JSON object: {"devin_session_token": "…", "devin_auth1_token": "…", "devin_account_id": "…", "devin_primary_org_id": "…"}. Without it, the plan the Windsurf editor cached at its last launch is shown.	Gói phiên windsurf.com, cho hạn mức trực tiếp. Đăng nhập https://windsurf.com/profile trong Chrome, mở Developer Tools → Application → Local Storage → https://windsurf.com (hoặc https://app.devin.ai), và sao chép giá trị devin_session_token, devin_auth1_token, devin_account_id và devin_primary_org_id vào một đối tượng JSON: {"devin_session_token": "…", "devin_auth1_token": "…", "devin_account_id": "…", "devin_primary_org_id": "…"}. Nếu không có, gói mà trình soạn thảo Windsurf đã cache ở lần khởi động gần nhất sẽ được hiển thị.
-A Management API key from https://console.x.ai under Settings > Management Keys, with billing read access. Inference API keys are not accepted.	Khóa Management API từ https://console.x.ai trong Settings > Management Keys, có quyền đọc thanh toán. Khóa API inference không được chấp nhận.
-The xAI team ID to bill against, shown in the xAI Console URL and team settings. The Management key must belong to this team.	ID nhóm xAI để tính phí, hiển thị trong URL và cài đặt nhóm của xAI Console. Khóa Management phải thuộc nhóm này.
-An xKiro API key from your account at https://xkiro.com. It is sent only to api.xkiro.com; reading usage spends no tokens.	Khóa API xKiro từ tài khoản của bạn tại https://xkiro.com. Nó chỉ được gửi tới api.xkiro.com; đọc mức dùng không tốn token.
-Tokens used today	Token đã dùng hôm nay
-Daily allowance	Hạn mức hằng ngày
-No cap reported	Không báo trần
-Tokens remaining	Token còn lại
-Daily reset	Đặt lại hằng ngày
-Wallet	Ví
-Free tokens	Token miễn phí
 A z.ai API key from https://z.ai/manage-apikey/apikey-list, or for BigModel China one from https://bigmodel.cn/usercenter/proj-mgmt/apikeys.	Khóa API z.ai từ https://z.ai/manage-apikey/apikey-list, hoặc với BigModel Trung Quốc thì từ https://bigmodel.cn/usercenter/proj-mgmt/apikeys.
 "global" for api.z.ai (the default) or "bigmodel-cn" for open.bigmodel.cn, the China mainland GLM Coding Plan.	"global" cho api.z.ai (mặc định) hoặc "bigmodel-cn" cho open.bigmodel.cn, GLM Coding Plan của Trung Quốc đại lục.
 An HTTPS host that replaces the region's API host, e.g. a proxy.	Máy chủ HTTPS thay cho máy chủ API của vùng, ví dụ một proxy.
@@ -518,21 +134,6 @@ Peak	Cao điểm
 Off-peak	Thấp điểm
 Account balance	Số dư tài khoản
 Tokens, last 30 days	Token 30 ngày qua
-The zed.dev browser session, for token spend. Sign in at https://zed.dev in your browser (signing in inside the editor is not enough), open Developer Tools → Application → Cookies → https://zed.dev, copy the zed.session cookie, and paste it as "zed.session=value".	Phiên trình duyệt zed.dev, cho chi tiêu token. Đăng nhập https://zed.dev trong trình duyệt (đăng nhập trong trình soạn thảo là chưa đủ), mở Developer Tools → Application → Cookies → https://zed.dev, sao chép cookie zed.session, và dán theo dạng "zed.session=value".
-Edit predictions	Dự đoán chỉnh sửa
-Billing	Thanh toán
-Overdue invoices	Hóa đơn quá hạn
-Token spend	Chi tiêu token
-Spend limit	Giới hạn chi tiêu
-Not reported	Chưa báo cáo
-Remaining budget	Ngân sách còn lại
-Current billing period	Kỳ thanh toán hiện tại
-A Management API key created at https://zenmux.ai/platform/management. Normal inference API keys are rejected by the usage endpoints.	Khóa Management API tạo tại https://zenmux.ai/platform/management. Khóa API inference thông thường bị các endpoint mức dùng từ chối.
-Plan expires	Gói hết hạn
-PAYG balance	Số dư PAYG
-Your Zoom session cookies. Sign in at https://zoommate.zoom.us, open Developer Tools > Application > Cookies for https://zoommate.zoom.us (Zoom's sign-in cookies such as _zm_ssid, _zm_lang and cf_clearance live on zoom.us), and paste them all as "name=value; name2=value2". They are exchanged for a short-lived token on every refresh.	Cookie phiên Zoom của bạn. Đăng nhập https://zoommate.zoom.us, mở Developer Tools > Application > Cookies của https://zoommate.zoom.us (cookie đăng nhập của Zoom như _zm_ssid, _zm_lang và cf_clearance nằm trên zoom.us), và dán tất cả theo dạng "name=value; name2=value2". Chúng được đổi lấy token ngắn hạn mỗi lần làm mới.
-A bearer token instead of cookies: on https://zoommate.zoom.us open Developer Tools > Network, reload the AI credit usage page, select the credits/status request and copy its Authorization header without "Bearer ". It expires after about an hour.	Bearer token thay cho cookie: trên https://zoommate.zoom.us mở Developer Tools > Network, tải lại trang mức dùng tín dụng AI, chọn request credits/status và sao chép header Authorization bỏ "Bearer ". Token hết hạn sau khoảng một giờ.
-Exhausted	Đã cạn
 Usage unavailable	Không có dữ liệu mức dùng
 less than a minute	dưới một phút
 {} {}% left	{} còn {}%
@@ -543,25 +144,8 @@ Session token quota	Hạn mức token theo phiên
 {}-hour	{} giờ
 {}% used	Đã dùng {}%
  · {} limit	 · giới hạn {}
-Spent ({})	Đã chi ({})
-4-hour	4 giờ
 Premium	Cao cấp
 Chat	Trò chuyện
-Degraded, {} keys missing	Suy giảm, thiếu {} khóa
-1 model	1 mô hình
-{} models	{} mô hình
-{}% vs highest-cost route	{}% so với tuyến đắt nhất
-Standard	Tiêu chuẩn
-Quota {}	Hạn mức {}
-{} limit	Giới hạn {}
-Today requests	Request hôm nay
-Today tokens	Token hôm nay
-All time requests	Request, mọi lúc
-All time tokens	Token, mọi lúc
-Usage band	Mức sử dụng
-Not set: run `gcloud config set project PROJECT_ID`	Chưa đặt: chạy `gcloud config set project PROJECT_ID`
-Unavailable (limit {})	Không dùng được (giới hạn {})
-{} used · Unlimited	Đã dùng {} · Không giới hạn
 Profiles (claude-swap)	Profile (claude-swap)
 no usage	chưa có số liệu
 Resets {} · in {}	Đặt lại {} · còn {}

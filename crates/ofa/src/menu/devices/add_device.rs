@@ -230,20 +230,10 @@ impl HerdrWindow {
         true
     }
 
-    pub(in crate::menu) fn render_add_device(
-        &self,
-        compact: bool,
-        cx: &mut Context<Self>,
-    ) -> impl IntoElement {
+    pub(in crate::menu) fn render_add_device(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = &self.theme;
         let frame = |pane: Div, cx: &mut Context<Self>| {
-            self.add_device_frame(
-                "device-setup-dialog",
-                "device-setup-close",
-                compact,
-                pane,
-                cx,
-            )
+            self.add_device_frame("device-setup-dialog", "device-setup-close", pane, cx)
         };
         let Some(setup) = &self.menu.device_setup else {
             return frame(div(), cx);

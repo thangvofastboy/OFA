@@ -10,6 +10,7 @@
 //! an explicit, confirmed action that first checkpoints the current state.
 
 pub(crate) mod direct;
+pub(crate) mod local;
 mod script;
 #[cfg(test)]
 mod tests;
@@ -60,11 +61,7 @@ pub(crate) fn host_for(target: &ConnectTarget, live: &crate::LiveState) -> Optio
         ConnectTarget::Local | ConnectTarget::Session { .. } => {
             live.local_daemon_peer.then_some(Host::Local)
         }
-        // A cloud machine is reached only through its provider's command, which host
-        // scripts do not run over.
         ConnectTarget::Socket(_) => None,
-        #[cfg(feature = "cloud")]
-        ConnectTarget::Cloud { .. } => None,
     }
 }
 
