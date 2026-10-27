@@ -182,13 +182,13 @@ fn agent_launcher_runs_are_never_written() {
 fn a_full_sync_replaces_only_its_source() {
     let dir = tempfile::tempdir().unwrap();
     let mut store = Store::open(&database(&dir)).unwrap();
-    let mut bead = item(&beads(), "hg-a3f2", "Epic");
+    let mut bead = item(&tracker(), "hg-a3f2", "Epic");
     bead.priority = Some(1);
     bead.parent_id = None;
     bead.blocked_by = vec!["hg-a3f2.1".into()];
     store
         .replace_items(
-            &beads(),
+            &tracker(),
             std::slice::from_ref(&bead),
             &Checkpoint::default(),
         )
@@ -216,10 +216,10 @@ fn a_full_sync_replaces_only_its_source() {
 
     let mut items = store.items().unwrap();
     items.sort_by_key(|item| item.key.canonical());
-    assert_eq!(items, [bead, pr]);
+    assert_eq!(items, [pr, bead]);
     assert_eq!(store.checkpoint(&github()).unwrap(), Some(checkpoint));
     assert_eq!(
-        store.checkpoint(&beads()).unwrap(),
+        store.checkpoint(&tracker()).unwrap(),
         Some(Checkpoint::default())
     );
 }
@@ -293,9 +293,31 @@ fn saving_one_issue_keeps_the_rest_of_its_source_and_other_sources() {
 }
 
 #[test]
-fn only_jira_issues_cannot_be_started_by_hand() {
-    assert!(Provider::Linear.can_dispatch() && Provider::Github.can_dispatch());
-    assert!(!Provider::Jira.can_dispatch());
-    // Linear stays out of the autopilot's reach.
+fn linear_issues_stay_out_of_the_autopilot() {
     assert!(Provider::Linear.is_read_only());
+    assert!(!Provider::Github.is_read_only());
+}
+
+/// agent-launcher may list sources this app no longer reads, such as GitLab
+/// or Beads; their rows are left out and the others still load.
+#[test]
+fn rows_of_a_source_this_app_does_not_read_are_left_out() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = database(&dir);
+    let mut store = Store::open(&path).unwrap();
+    let kept = item(&github(), "1", "Kept");
+    let other = item(&github(), "2", "Elsewhere");
+    store
+        .replace_items(&github(), &[kept.clone(), other], &Checkpoint::default())
+        .unwrap();
+    drop(store);
+    Connection::open(&path)
+        .unwrap()
+        .execute(
+            "UPDATE issues SET provider = 'gitlab' WHERE native_id = '2'",
+            [],
+        )
+        .unwrap();
+    let store = Store::open(&path).unwrap();
+    assert_eq!(store.items().unwrap(), [kept]);
 }

@@ -108,7 +108,7 @@ Nút chuyển nhanh dạng 3 biểu tượng nằm ngay cạnh thanh tìm kiếm
 ## 4. 🤖 Trợ Lý AI, Bàn Điều Phối & Đội Ngũ Agent (Orchestrator)
 
 ### 4.1. Bàn Điều Phối (Orchestrator) & Bảng Kanban
-- Đồng bộ hóa các Issue và Pull Request từ nhiều nguồn: **GitHub**, **GitLab**, **Beads**, **Linear**, và **Jira**.
+- Đồng bộ hóa các Issue và Pull Request từ **GitHub** và **Linear**.
 - Bảng Kanban tự động chia thành 6 làn trực quan:
   - 📥 **Backlog**: Các công việc đang chờ.
   - 📋 **Ready**: Công việc đã sẵn sàng phân bổ cho Agent.

@@ -33,10 +33,10 @@ agent-launcher wrote it and check that migration keeps its rows.
 | Module | Responsibility |
 | --- | --- |
 | `model.rs`, `location.rs`, `store.rs` | Records in the database's shapes, its path, and SQLite access. |
-| `repo.rs` | Finding a checkout's repository, main checkout, Beads, and remote on its host. |
-| `github.rs`, `gitlab.rs`, `beads.rs` | The sources: a full listing each. GitHub reads only what changed since the last sync, with a full listing again every 30 minutes; GitLab lists its open issues in full on every sync. |
+| `repo.rs` | Finding a checkout's repository, main checkout, and remote on its host. |
+| `github.rs`, `linear.rs` | The sources. GitHub reads only what changed since the last sync, with a full listing again every 30 minutes. |
 | `service.rs` | The worker thread per open view: sync, reload, and the action queue. |
-| `actions.rs` | Dispatch, stop, send, remove, delete: each on its own thread. |
+| `actions.rs` | Dispatch, stop, send, remove: each on its own thread. |
 | `prompt.rs` | Prompt profiles, agent-launcher's built-in and review prompts, and OFA's framing: a persona's role ahead, parent and blocker context after. |
 | `naming.rs` | agent-launcher's branch names, and runs found from branches. |
 | `view/` | The view entity: inbox, preview, item pages, dialogs. Pure row logic is in `view/rows.rs`. |
@@ -98,33 +98,6 @@ The hash makes the branch the item's own, so work is found without a database:
 Each becomes a run owned by `branch`, shown like any other but never written,
 and only when no recorded run already has that branch. It opens its workspace;
 it has no Stop, Send, or Remove, since no application owns it.
-
-## GitLab
-
-`gitlab.rs` lists a GitLab project's open issues through the REST API
-(`/api/v4/projects/<escaped path>/issues`), on gitlab.com or a self-managed
-host, in agent-launcher's GitLab row format: `native_id` is the issue's
-project `iid`. The API is reached over HTTPS, or over HTTP when the remote's
-own URL is `http://`; the shared source key names only the host, so the scheme
-is read from the remote each time. A token is sent only over HTTPS: over HTTP
-the read is anonymous, and a project that is not public asks for an
-`https://` remote. Pages follow a cursor on creation time
-(`order_by=created_at`, `created_after`), which edits and closes cannot shift. Each sync is a complete listing of at most 2,000 issues, so it
-may replace the cache; a larger project is shown and not written, as GitHub's
-is.
-
-Its token is looked up once per view on the worker, and again on Refresh:
-
-1. `GITLAB_TOKEN`, then `GITLAB_ACCESS_TOKEN`, only for the host `GITLAB_HOST`
-   names (gitlab.com when unset), so a gitlab.com token never reaches another
-   host;
-2. else `glab config get token --host <host>`, the GitLab CLI's own sign-in,
-   with its environment tokens removed and the shared bounded process policy;
-3. else none: public projects still list, and a private one asks for a token.
-
-Merge requests are not listed yet. They would need `PullRequest`-like
-metadata in the shared schema, which is a contract change for both
-applications, and OFA has no native GitLab sign-in.
 
 ## Skills
 
@@ -225,7 +198,7 @@ You can start an agent on a Linear issue by hand with Dispatch. Because a run
 points at an issue row, OFA first keeps that one issue, with `provider =
 linear`, in the shared database; nothing else of the listing is written.
 agent-launcher's contract does not name Linear, so it may show or ignore that
-row. Jira issues still cannot be dispatched.
+row.
 
 When an agent has worked on a Linear issue, "Post run result..." opens the
 comment dialog with the run's outcome, branch, agent, and note filled in. It
@@ -244,29 +217,7 @@ once per run of the app that its text may be sent: "Summarize", "Find related",
 with every tool off and its answer is only shown. A drafted comment opens in the
 comment dialog for you to change; nothing is posted until you send it.
 
-## Jira
-
-A repository rule, or the Jira project field of the repository in Settings ›
-Companies, names a Jira Cloud project:
-
-```toml
-[repos."~/src/shop"]
-jira_project = "ENG"
-```
-
-The orchestrator then lists that project's issues that are not done, beside
-the repository's own, read through Jira's REST API v3 (`/rest/api/3/search/jql`).
-The account comes from the environment only and is never saved: `JIRA_URL`
-(an `https://` site address such as `https://acme.atlassian.net`, with no path
-or port), `JIRA_EMAIL` and `JIRA_API_TOKEN` (an Atlassian API token). The token
-is sent only to that site, over HTTPS, as Basic authentication. Issues keep
-their keys (such as `ENG-12`), priority (Highest is P0), labels, parent, and
-"is blocked by" links; the description is the document flattened to text. A
-missing account shows "sign in" on the source, and a refused one asks you to
-replace it.
-
-Like Linear's, Jira issues are read only: listed, filtered, and marked read or
-unread, never dispatched or picked up by the autopilot, and kept in memory.
-Notion is not supported: a database has no fixed issue shape to read.
-Jira Server and Data Center, which use another API and sign-in, are not
-supported either.
+Only GitHub and Linear are read. Rows agent-launcher keeps for other sources
+in the shared database, such as GitLab or Beads, are left out, and a GitLab
+remote gives the repository no source. A company file that still sets
+`jira_project` loads and the key is ignored.

@@ -94,11 +94,6 @@ pub(crate) enum Edit {
         repo: String,
         goal: Option<String>,
     },
-    /// The Jira project key a repository's issues are listed from, or none.
-    RepoJira {
-        repo: String,
-        project: Option<String>,
-    },
     /// The Linear team key a repository's issues are listed from, or none.
     RepoLinear {
         repo: String,
@@ -338,9 +333,6 @@ pub(crate) fn apply(document: &mut DocumentMut, edit: &Edit) -> Result<(), Misfi
                 })
                 .ok_or(Misfit)?;
             edges.remove(index);
-        }
-        Edit::RepoJira { repo, project } => {
-            set_text(repo_table(root, repo)?, "jira_project", project.as_deref());
         }
         Edit::RepoLinear { repo, team } => {
             set_text(repo_table(root, repo)?, "linear_team", team.as_deref());

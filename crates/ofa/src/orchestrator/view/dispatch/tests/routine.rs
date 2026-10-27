@@ -8,7 +8,7 @@ use gpui::VisualTestContext;
 fn issue(native_id: &str, labels: &[&str]) -> Item {
     let mut item = Item::stand_in(ItemKey {
         source: SourceKey {
-            provider: Provider::Beads,
+            provider: Provider::Linear,
             host: "local".into(),
             repository: "/repo".into(),
         },

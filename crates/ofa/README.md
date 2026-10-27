@@ -1668,14 +1668,12 @@ or macOS client and the local session or a saved SSH host on both ends.
 
 The Orchestrator row of a group's "…" menu, the Open Orchestrator command, or
 the Orchestrator row of a workspace's popover opens a tab listing that
-workspace's repository: its GitHub issues and pull requests or GitLab issues, its
-[Beads](https://github.com/steveyegge/beads) issues when the main checkout has
-a `.beads` folder, and the agent runs dispatched for them. It works for the
+workspace's repository: its GitHub issues and pull requests, the Linear issues
+a company rule names, and the agent runs dispatched for them. It works for the
 local session and saved SSH hosts.
 
-- **Issues** lists open GitHub or GitLab issues and beads together. A bead's children sit
-  under it; filters narrow to Beads, items with a run, or blocked ones; five
-  sorts are offered. Search matches every word you type across title, id,
+- **Issues** lists open issues. A child issue sits under its parent; filters
+  narrow to items with a run or blocked ones; five sorts are offered. Search matches every word you type across title, id,
   author, labels, state, and body, case-insensitively unless a word has a
   capital, and keeps a match's parents in view.
 - **Pull requests** lists open ones and the 50 most recently closed or merged,
@@ -1705,8 +1703,7 @@ there, and its run card then acts on that host. A pull
 request's **Review with agent** does the same on an `agent/review-…` branch with a
 read-only prompt: the agent verifies the pull request, reads its diff, and
 reports findings without writing to GitHub. A run's card sends it messages, stops
-it, or removes its worktree; a bead's details can delete it with `bd`. Each of
-those asks first. Closing the Orchestrator tab or its detached window leaves
+it, or removes its worktree. Each of those asks first. Closing the Orchestrator tab or its detached window leaves
 an already-started dispatch running; it does not remove the new worktree.
 
 The hash at the end of a branch name is the item's own, so the Orchestrator
@@ -1721,12 +1718,7 @@ updates only its own, and uses agent-launcher's prompt profiles from
 `~/.config/agent-launcher/agents/<name>/prompt.md` (the built-in prompt when
 none is chosen). Issues and runs are kept in agent-launcher's per-repository
 database under the platform data directory. GitHub is read as the account used
-for pull requests on that host. A GitLab remote, on gitlab.com or a
-self-managed host, lists its open issues (not yet its merge requests), read
-with `GITLAB_TOKEN` or `GITLAB_ACCESS_TOKEN` when `GITLAB_HOST` names that host
-(gitlab.com by default), else with the GitLab CLI's sign-in (`glab auth
-login`), and sent only over HTTPS; public projects need neither, and an
-`http://` remote is read without one. GitHub Enterprise is listed as not
+for pull requests on that host. A GitLab remote gives no source. GitHub Enterprise is listed as not
 supported yet. The window button in the tab's header moves the view into
 a window of its own.
 

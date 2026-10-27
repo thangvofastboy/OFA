@@ -232,10 +232,12 @@ fn repo(key: &str, table: &dyn TableLike, prefix: String) -> Result<RepoRule, Pr
         return Err(Problem::Empty { field: prefix });
     }
     let mut fields = Fields::new(table, prefix.clone());
+    // Jira issues are no longer listed; a file that still names a project
+    // loads, and the key is ignored.
+    let _ = fields.text("jira_project")?;
     let rule = RepoRule {
         path_or_remote: key.trim().to_owned(),
         goal: fields.text_up_to("goal", MAX_LONG_TEXT)?,
-        jira_project: jira_project(&mut fields)?,
         linear_team: linear_team(&mut fields)?,
         protected: fields
             .strings("protected", MAX_GLOBS)?
@@ -258,29 +260,6 @@ fn repo(key: &str, table: &dyn TableLike, prefix: String) -> Result<RepoRule, Pr
     };
     fields.finish()?;
     Ok(rule)
-}
-
-/// A Jira project key: a letter, then letters, digits or underscores, as
-/// Jira shows it.
-fn jira_project(fields: &mut Fields<'_>) -> Result<Option<String>, Problem> {
-    let Some(text) = fields.text("jira_project")? else {
-        return Ok(None);
-    };
-    let project = text.trim().to_ascii_uppercase();
-    if (2..=32).contains(&project.len())
-        && project.starts_with(|c: char| c.is_ascii_uppercase())
-        && project
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || b == b'_')
-    {
-        Ok(Some(project))
-    } else {
-        Err(Problem::UnknownValue {
-            field: fields.field("jira_project"),
-            value: text,
-            expected: "a Jira project key such as ENG",
-        })
-    }
 }
 
 /// A Linear team key: a few letters or digits, as Linear shows it.

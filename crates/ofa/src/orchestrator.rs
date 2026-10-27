@@ -10,12 +10,9 @@
 //! agent-launcher's `runtime.lock`.
 
 mod actions;
-mod beads;
 mod error;
 mod github;
-mod gitlab;
 mod headless;
-mod jira;
 pub(crate) mod linear;
 mod location;
 mod model;

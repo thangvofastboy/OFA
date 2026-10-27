@@ -87,7 +87,7 @@ flowchart TB
     end
 
     subgraph CloudSources["Nguồn Dữ Liệu Đồng Bộ"]
-        GitSrc["GitHub · GitLab · Beads · Linear · Jira"]
+        GitSrc["GitHub · Linear"]
     end
 
     Bridge <== "Bincode Wire Protocol" ==> Sock

@@ -11,9 +11,9 @@ fn github(error: crate::Error) -> Error {
 }
 
 #[test]
-fn a_beads_failure_ignores_a_pause_github_left_behind() {
-    assert_eq!(retry_wait(&Error::BeadsMissing, Some(HOUR)), FIVE_MINUTES);
-    assert_eq!(retry_wait(&Error::BeadsMissing, None), FIVE_MINUTES);
+fn another_failure_ignores_a_pause_github_left_behind() {
+    assert_eq!(retry_wait(&Error::NotARepository, Some(HOUR)), FIVE_MINUTES);
+    assert_eq!(retry_wait(&Error::NotARepository, None), FIVE_MINUTES);
 }
 
 #[test]

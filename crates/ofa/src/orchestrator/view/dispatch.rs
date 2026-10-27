@@ -58,10 +58,6 @@ pub(crate) enum Confirm {
         run: String,
         branch: String,
     },
-    DeleteBead {
-        source: SourceKey,
-        id: String,
-    },
     /// Forgetting a run's record; its worktree and Herdr pane stay.
     Forget {
         run: String,
@@ -170,12 +166,6 @@ impl Confirm {
                     .into(),
                 trk("Forget"),
             ),
-            Self::DeleteBead { id, .. } => (
-                trf("Delete {} permanently?", &[id]),
-                tr("Runs bd delete --force. This cannot be undone and removes it for everyone using this .beads.")
-                    .into(),
-                trk("Delete"),
-            ),
         }
     }
 
@@ -185,7 +175,6 @@ impl Confirm {
             Self::Stop { run, .. } => Some(Action::Stop { run }),
             Self::Remove { run, .. } => Some(Action::Remove { run }),
             Self::Forget { run } => Some(Action::Forget { run }),
-            Self::DeleteBead { source, id } => Some(Action::DeleteBead { source, id }),
             Self::LinearState {
                 source, id, kind, ..
             } => Some(Action::LinearState { source, id, kind }),
@@ -266,17 +255,6 @@ impl OrchestratorView {
         let Some(found) = self.item(&item) else {
             return;
         };
-        if !found.key.source.provider.can_dispatch() {
-            self.notice = Some(super::Notice {
-                outcome: Err(std::sync::Arc::new(
-                    crate::orchestrator::Error::ReadOnlySource {
-                        provider: super::inbox::provider_name(found.key.source.provider),
-                    },
-                )),
-            });
-            cx.notify();
-            return;
-        }
         let branch_name = match (&found.pull_request, review) {
             (Some(_), true) => crate::orchestrator::naming::review_branch(found),
             _ => crate::orchestrator::naming::branch(found),

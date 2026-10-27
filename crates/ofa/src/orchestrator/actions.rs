@@ -1,10 +1,10 @@
 //! What the user asks the orchestrator to do: dispatch an agent, stop it,
-//! send it text, remove its worktree, or delete a bead. Each runs on its own
+//! send it text, or remove its worktree. Each runs on its own
 //! short-lived thread with its own database connection, so a slow agent
 //! start never holds up syncing, and writes only runs OFA owns.
 
 use super::{
-    Error, HerdrSession, Owner, Result, Run, RunState, SourceKey, Store, beads,
+    Error, HerdrSession, Owner, Result, Run, RunState, SourceKey, Store,
     error::script,
     model::{Backend, Workspace},
 };
@@ -113,11 +113,6 @@ pub(crate) enum Action {
     Forget {
         run: String,
     },
-    /// Delete a bead for good.
-    DeleteBead {
-        source: SourceKey,
-        id: String,
-    },
     /// Make an issue in the Linear team `source` names.
     LinearCreate {
         source: SourceKey,
@@ -176,7 +171,6 @@ impl Action {
             Self::FixTask { .. } => trk("Fix task sent"),
             Self::Remove { .. } => trk("Run removed"),
             Self::Forget { .. } => trk("Run forgotten"),
-            Self::DeleteBead { .. } => trk("Bead deleted"),
             Self::LinearCreate { .. } => trk("Linear issue created"),
             Self::LinearState { .. } => trk("Linear issue updated"),
             Self::LinearEdit { .. } => trk("Linear issue edited"),
@@ -185,8 +179,7 @@ impl Action {
         }
     }
 
-    /// What the policy is asked to allow. Deleting a bead closes its issue
-    /// for good.
+    /// What the policy is asked to allow.
     pub(crate) fn intent(&self) -> Intent {
         match self {
             Self::Dispatch(_) => Intent::Dispatch,
@@ -195,7 +188,6 @@ impl Action {
             Self::FixTask { .. } => Intent::CreateFixTask,
             Self::Remove { .. } => Intent::DeleteWorktree,
             Self::Forget { .. } => Intent::ForgetRun,
-            Self::DeleteBead { .. } => Intent::CloseIssue,
             Self::LinearCreate { .. }
             | Self::LinearState { .. }
             | Self::LinearEdit { .. }
@@ -213,7 +205,6 @@ impl Action {
             | Self::Remove { run }
             | Self::Forget { run } => Some(run),
             Self::Dispatch(_)
-            | Self::DeleteBead { .. }
             | Self::LinearCreate { .. }
             | Self::LinearState { .. }
             | Self::LinearEdit { .. }
@@ -355,7 +346,6 @@ pub(crate) fn perform(
             let (mut store, found, _) = owned(site, run)?;
             store.delete_run(&found.id)?;
         }
-        Action::DeleteBead { source, id } => beads::delete(&site.host, source, id, cancelled)?,
         Action::LinearCreate {
             source,
             title,

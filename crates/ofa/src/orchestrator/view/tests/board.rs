@@ -137,7 +137,7 @@ fn the_board_sorts_cards_into_columns_with_their_runs() {
 #[test]
 fn the_search_and_the_provider_filter_narrow_every_column() {
     let mut bead = item(
-        Provider::Beads,
+        Provider::Linear,
         "hg-1",
         "Store the thing",
         "2026-10-01T00:00:00Z",
@@ -164,7 +164,7 @@ fn the_search_and_the_provider_filter_narrow_every_column() {
     );
     assert_eq!(found.iter().map(Vec::len).sum::<usize>(), 1);
     let beads = Filters {
-        provider: Some(Provider::Beads),
+        provider: Some(Provider::Linear),
         ..Filters::default()
     };
     let only = board(&items, &linked, "", beads, &labels(), Sort::Updated);

@@ -50,7 +50,6 @@ pub(in crate::settings_window) enum Field {
     NewRole,
     NewRoutine,
     RepoGoal(String),
-    RepoJira(String),
     RepoLinear(String),
     RepoProtected(String),
     RoleName(String),
@@ -709,10 +708,6 @@ pub(in crate::settings_window) fn edit_for(
         Field::RepoGoal(repo) => Edit::RepoGoal {
             repo: repo.clone(),
             goal: optional(),
-        },
-        Field::RepoJira(repo) => Edit::RepoJira {
-            repo: repo.clone(),
-            project: optional(),
         },
         Field::RepoLinear(repo) => Edit::RepoLinear {
             repo: repo.clone(),

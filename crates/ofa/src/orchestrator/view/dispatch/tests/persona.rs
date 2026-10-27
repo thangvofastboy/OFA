@@ -4,7 +4,7 @@ use crate::orchestrator::{Item, ItemKey, Provider, SourceKey};
 fn issue() -> Item {
     let mut item = Item::stand_in(ItemKey {
         source: SourceKey {
-            provider: Provider::Beads,
+            provider: Provider::Linear,
             host: "local".into(),
             repository: "/repo".into(),
         },

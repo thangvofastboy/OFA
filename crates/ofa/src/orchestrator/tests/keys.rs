@@ -42,7 +42,7 @@ fn canonical_keys_escape_the_escape_marker() {
 
 #[test]
 fn providers_and_owners_round_trip_and_reject_unknown_words() {
-    for provider in [Provider::Github, Provider::Gitlab, Provider::Beads] {
+    for provider in [Provider::Github, Provider::Linear] {
         assert_eq!(provider.as_str().parse::<Provider>().unwrap(), provider);
     }
     for owner in [Owner::AgentLauncher, Owner::HerdrGpui] {

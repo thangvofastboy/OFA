@@ -18,7 +18,6 @@ Run forgotten	Đã bỏ lượt chạy
 Forget this run?	Bỏ lượt chạy này?
 Removes the run from OFA with its events. Its worktree and Herdr pane are kept.	Xóa lượt chạy khỏi OFA cùng sự kiện của nó. Worktree và ô Herdr vẫn được giữ lại.
 Forget	Quên
-Bead deleted	Đã xóa bead
 Orchestrator	Điều phối
 Could not open a new window	Không thể mở cửa sổ mới
 Sent to {}.	Đã gửi tới {}.
@@ -67,8 +66,6 @@ Remove worktree?	Xóa worktree?
 Removes the checkout of {}, discarding uncommitted changes. Committed work stays on the branch.	Xóa bản checkout của {}, bỏ các thay đổi chưa commit. Phần đã commit vẫn nằm trên nhánh.
 Merges pull request #{} at head commit {}; GitHub refuses if the branch moved since.	Merge pull request #{} tại commit đầu {}; GitHub sẽ từ chối nếu nhánh đã thay đổi từ đó.
 Merge	Merge
-Delete {} permanently?	Xóa vĩnh viễn {}?
-Runs bd delete --force. This cannot be undone and removes it for everyone using this .beads.	Chạy bd delete --force. Không thể hoàn tác và sẽ xóa nó với mọi người dùng .beads này.
 Branch name	Tên nhánh
 Extra instructions, appended verbatim (optional)	Hướng dẫn thêm, nối nguyên văn (không bắt buộc)
 Agent default	Mặc định của agent
@@ -131,7 +128,6 @@ Comments	Bình luận
 Review comments	Bình luận review
 Commits	Commit
 Created	Tạo lúc
-Delete bead…	Xóa bead…
 Open pane	Mở ô
 Send	Gửi
 Reading the repository…	Đang đọc kho mã…

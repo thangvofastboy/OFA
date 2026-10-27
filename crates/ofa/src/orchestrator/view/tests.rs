@@ -32,7 +32,7 @@ fn at(value: &str) -> DateTime<Utc> {
 fn source(provider: Provider) -> SourceKey {
     SourceKey {
         provider,
-        host: if provider == Provider::Beads {
+        host: if provider == Provider::Linear {
             "local"
         } else {
             "github.com"

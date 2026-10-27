@@ -3,7 +3,7 @@
 
 use super::{
     OrchestratorView,
-    look::{BLUE, CYAN, GREEN, Look, MAGENTA, RED, YELLOW, age, agent_icon},
+    look::{BLUE, CYAN, GREEN, Look, RED, YELLOW, age, agent_icon},
     rows::{Group, ItemRow, RunLine, Tab},
 };
 use crate::{
@@ -582,9 +582,6 @@ pub(super) fn source_mark(look: &Look, provider: Provider) -> AnyElement {
         Provider::Github => look
             .icon("icons/github.svg", 13., look.theme.subtext())
             .into_any_element(),
-        Provider::Beads => look.badge("bd", MAGENTA).into_any_element(),
-        Provider::Gitlab => look.badge("gl", RED).into_any_element(),
-        Provider::Jira => look.badge("jr", BLUE).into_any_element(),
         Provider::Linear => look.badge("ln", BLUE).into_any_element(),
     }
 }

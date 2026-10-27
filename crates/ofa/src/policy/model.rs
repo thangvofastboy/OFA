@@ -98,6 +98,13 @@ impl Verdict {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(crate) enum Intent {
     // keep-sorted start
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "no action closes an issue since beads were removed"
+        )
+    )]
     CloseIssue,
     Comment,
     CreateFixTask,

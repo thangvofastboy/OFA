@@ -56,10 +56,6 @@ pub(crate) struct RepoRule {
     pub(crate) goal: Option<String>,
     /// Safeguards for this repository, over the company's.
     pub(crate) guard: super::guard::GuardTable,
-    /// The Jira project key (such as `ENG`) whose open issues the
-    /// orchestrator lists for this repository, read with `JIRA_URL`,
-    /// `JIRA_EMAIL` and `JIRA_API_TOKEN`.
-    pub(crate) jira_project: Option<String>,
     /// The Linear team key (such as `ENG`) whose open issues the orchestrator
     /// lists for this repository, read with `LINEAR_API_KEY`.
     pub(crate) linear_team: Option<String>,

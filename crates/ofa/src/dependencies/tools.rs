@@ -145,21 +145,6 @@ pub(crate) const TOOLS: &[Tool] = &[
         url: Some("https://cli.github.com"),
     },
     Tool {
-        id: "glab",
-        name: "GitLab CLI",
-        why: "Merge requests and issues on GitLab.",
-        need: Need::Optional,
-        binary: "glab",
-        packages: Packages {
-            brew: Some("glab"),
-            dnf: Some("glab"),
-            pacman: Some("glab"),
-            ..Packages::NONE
-        },
-        script: None,
-        url: Some("https://gitlab.com/gitlab-org/cli#installation"),
-    },
-    Tool {
         id: "claude",
         name: "Claude Code",
         why: "The Claude line on the status bar, and plugin updates.",
