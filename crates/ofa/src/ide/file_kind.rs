@@ -71,6 +71,7 @@ const EXTENSIONS: &[(&str, Hue)] = &[
     ("ts", Hue::Blue),
     ("tsv", Hue::Green),
     ("tsx", Hue::Blue),
+    ("twig", Hue::Green),
     ("txt", Hue::Cyan),
     ("vue", Hue::Green),
     ("webp", Hue::Magenta),

@@ -21,6 +21,21 @@ fn each_common_language_gets_coloured() {
         ("Dockerfile", "FROM rust:1\nRUN cargo build\n"),
         ("script.py", "def run():\n    return \"hi\"\n"),
         ("main.go", "package main\nfunc main() {}\n"),
+        (
+            "Controller.php",
+            "<?php\nclass A { public function b() { return 'x'; } }\n",
+        ),
+        (
+            "base.html.twig",
+            "{% block body %}{{ 'hi'|trans }}{% endblock %}\n",
+        ),
+        ("index.html", "<div class=\"a\">hi</div>\n"),
+        ("site.css", "a { color: red; content: \"x\"; }\n"),
+        (
+            "services.yaml",
+            "services:\n    app.x:\n        class: 'App\\X'\n",
+        ),
+        ("composer.json", "{\"name\": \"app\"}\n"),
     ] {
         let tokens = file_tokens(name, text);
         assert!(

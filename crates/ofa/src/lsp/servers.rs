@@ -57,6 +57,37 @@ const LUA: &[Server] = &[Server {
     args: &[],
 }];
 
+const PHP: &[Server] = &[
+    Server {
+        command: "intelephense",
+        args: &["--stdio"],
+    },
+    Server {
+        command: "phpactor",
+        args: &["language-server"],
+    },
+];
+const HTML: &[Server] = &[Server {
+    command: "vscode-html-language-server",
+    args: &["--stdio"],
+}];
+const CSS: &[Server] = &[Server {
+    command: "vscode-css-language-server",
+    args: &["--stdio"],
+}];
+const JSON: &[Server] = &[Server {
+    command: "vscode-json-language-server",
+    args: &["--stdio"],
+}];
+const YAML: &[Server] = &[Server {
+    command: "yaml-language-server",
+    args: &["--stdio"],
+}];
+const TWIG: &[Server] = &[Server {
+    command: "twiggy-language-server",
+    args: &["--stdio"],
+}];
+
 /// Extensions, lowercase, the language id servers know, and its servers.
 const EXTENSIONS: &[(&str, &str, &[Server])] = &[
     // keep-sorted start
@@ -64,21 +95,33 @@ const EXTENSIONS: &[(&str, &str, &[Server])] = &[
     ("cc", "cpp", C),
     ("cjs", "javascript", TYPESCRIPT),
     ("cpp", "cpp", C),
+    ("css", "css", CSS),
     ("cts", "typescript", TYPESCRIPT),
     ("cxx", "cpp", C),
     ("go", "go", GO),
     ("h", "c", C),
     ("hpp", "cpp", C),
+    ("htm", "html", HTML),
+    ("html", "html", HTML),
     ("js", "javascript", TYPESCRIPT),
+    ("json", "json", JSON),
+    ("jsonc", "jsonc", JSON),
     ("jsx", "javascriptreact", TYPESCRIPT),
+    ("less", "less", CSS),
     ("lua", "lua", LUA),
     ("mjs", "javascript", TYPESCRIPT),
     ("mts", "typescript", TYPESCRIPT),
+    ("php", "php", PHP),
+    ("phtml", "php", PHP),
     ("py", "python", PYTHON),
     ("pyi", "python", PYTHON),
     ("rs", "rust", RUST),
+    ("scss", "scss", CSS),
     ("ts", "typescript", TYPESCRIPT),
     ("tsx", "typescriptreact", TYPESCRIPT),
+    ("twig", "twig", TWIG),
+    ("yaml", "yaml", YAML),
+    ("yml", "yaml", YAML),
     ("zig", "zig", ZIG),
     // keep-sorted end
 ];
