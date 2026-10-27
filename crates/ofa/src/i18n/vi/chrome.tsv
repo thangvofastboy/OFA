@@ -136,6 +136,10 @@ New folder name	Tên thư mục mới
 New name	Tên mới
 Delete the folder {} and everything in it?	Xoá thư mục {} và mọi thứ bên trong?
 Delete {}?	Xoá {}?
+1 error	1 lỗi
+{} errors	{} lỗi
+1 warning	1 cảnh báo
+{} warnings	{} cảnh báo
 Find in file	Tìm trong file
 Go to line	Đi tới dòng
 1 to {}	1 đến {}

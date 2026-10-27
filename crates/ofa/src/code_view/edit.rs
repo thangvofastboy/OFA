@@ -8,9 +8,12 @@
 //! otherwise the editor says so and keeps your text until you reload or
 //! save over it.
 
+mod assist;
 mod find;
 mod keys;
 mod paint;
+
+pub(crate) use assist::LspAsk;
 
 use super::buffer::Buffer;
 use crate::{
@@ -92,6 +95,8 @@ pub(crate) struct CodeEditor {
     pending_line: Option<u32>,
     /// The Find or Go to Line bar, while it is open.
     find: Option<find::Bar>,
+    /// What the file's language server adds, and the save settings.
+    assist: assist::Assist,
     _watch: Task<()>,
 }
 
@@ -131,6 +136,7 @@ impl CodeEditor {
             load: 0,
             pending_line: line,
             find: None,
+            assist: assist::Assist::default(),
             _watch: watch,
         };
         editor.read(cx);
@@ -139,6 +145,38 @@ impl CodeEditor {
 
     pub(crate) fn path(&self) -> &Path {
         &self.path
+    }
+
+    /// The file's name, which picks its language.
+    pub(crate) fn name(&self) -> &str {
+        &self.name
+    }
+
+    /// Bumped by every change to the text.
+    pub(crate) fn revision(&self) -> u64 {
+        self.buffer.revision
+    }
+
+    /// The indentation a format should keep: its width and whether it is
+    /// spaces.
+    pub(crate) fn indent_style(&self) -> (usize, bool) {
+        self.buffer.indent_style()
+    }
+
+    /// The language server's part, as the window found it: whether one
+    /// serves this file, whether it formats, and what triggers completion.
+    pub(crate) fn set_server(&mut self, served: bool, formats: bool, triggers: &[String]) {
+        self.assist.served = served;
+        self.assist.formats = formats;
+        if self.assist.triggers != triggers {
+            self.assist.triggers = triggers.to_vec();
+        }
+    }
+
+    /// The `[code]` settings that change how the editor saves.
+    pub(crate) fn set_saving(&mut self, code: &crate::config::Code) {
+        self.assist.format_on_save = code.format_on_save;
+        self.assist.auto_save = code.auto_save;
     }
 
     pub(crate) fn text(&self) -> &str {
@@ -348,6 +386,7 @@ impl CodeEditor {
     /// Called after every change to the text.
     fn edited(&mut self, cx: &mut Context<Self>) {
         self.refresh_matches();
+        self.schedule_auto_save(cx);
         self.reveal = true;
         self.recolour(RECOLOUR, cx);
         cx.emit(Changed);

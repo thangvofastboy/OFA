@@ -599,6 +599,7 @@ pub(crate) fn fixture_window(window: &mut Window, cx: &mut Context<HerdrWindow>)
         hover: None,
         hover_menu: None,
         local_error: None,
+        lsp: Default::default(),
         menu: crate::menu::MenuState::new(cx),
         settings: Default::default(),
         integrations: Default::default(),

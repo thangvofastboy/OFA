@@ -9,6 +9,7 @@ use crate::{
 };
 pub(crate) mod backdrop;
 mod bitmap_fonts;
+mod code;
 mod devices;
 mod edit;
 mod features;
@@ -38,6 +39,8 @@ pub(crate) mod watch;
 mod zen;
 
 pub use backdrop::Backdrop;
+pub use code::Code;
+pub(crate) use code::Switch as CodeSwitch;
 use devices::MAX_DEVICES;
 pub(crate) use devices::{DeviceSettings, KeybindingSource};
 pub(crate) use edit::{Layer, parse_value};
@@ -108,6 +111,7 @@ pub struct Config {
     /// override from the Herdr value it shadows.
     pub(crate) clipboard_overrides: ClipboardToastSettings,
     pub clipboard_toast: ClipboardToast,
+    pub code: Code,
     /// Accent colors on the chrome's icons; off draws them in the text colors.
     pub colorful_icons: bool,
     pub confirm_close_pane: bool,
@@ -385,6 +389,7 @@ impl Default for Config {
             bell: BellConfig::default(),
             clipboard_overrides: ClipboardToastSettings::default(),
             clipboard_toast: ClipboardToast::default(),
+            code: Code::default(),
             colorful_icons: true,
             confirm_close_pane: true,
             confirm_close_tab: true,
@@ -460,6 +465,7 @@ struct Settings {
     backdrop: Backdrop,
     bell: BellConfig,
     clipboard_toast: ClipboardToastSettings,
+    code: Code,
     colorful_icons: Option<bool>,
     confirm_close_pane: Option<bool>,
     confirm_close_tab: Option<bool>,
@@ -886,6 +892,7 @@ impl Config {
         crate::caret::set_terminal_width(config.input.terminal_cursor_width);
         crate::icons::set_colorful(config.colorful_icons);
         config.status_bar = settings.status_bar;
+        config.code = settings.code;
         config.right_bar = settings.right_bar;
         crate::orchestrator::linear::filter::set(&settings.linear);
         config.linear = settings.linear;

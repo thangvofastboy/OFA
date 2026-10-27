@@ -502,6 +502,8 @@ pub enum Error {
         #[source]
         source: io::Error,
     },
+    #[error(transparent)]
+    Lsp(#[from] crate::lsp::Error),
     #[error("This link's address is not valid, so it opens nothing.")]
     MalformedLink,
     #[error("Reopen the deletion dialog.")]

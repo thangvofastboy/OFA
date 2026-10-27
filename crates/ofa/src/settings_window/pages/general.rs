@@ -114,6 +114,8 @@ impl SettingsWindow {
                         }),
                     )),
             )
+            .child(ui::section(theme, trk("Code"), None))
+            .children(self.code_rows(cx))
             .child(ui::section(theme, trk("Links & files"), None))
             .child(
                 ui::row(theme, "general-open-links", tr("Open web links in"))
@@ -387,6 +389,26 @@ impl SettingsWindow {
                         format!("{id}-toggle"),
                         on,
                         Preference::Feature(feature, !on),
+                        cx,
+                    ))
+            })
+            .collect()
+    }
+
+    /// One row per `[code]` switch.
+    fn code_rows(&self, cx: &mut Context<Self>) -> Vec<ui::Row> {
+        let code = self.config.code;
+        crate::config::CodeSwitch::ALL
+            .iter()
+            .map(|&switch| {
+                let id = format!("general-code-{}", switch.key());
+                let on = switch.of(&code);
+                ui::row(&self.theme, id.clone(), tr(switch.label()))
+                    .description(tr(switch.description()))
+                    .control(self.preference_toggle(
+                        format!("{id}-toggle"),
+                        on,
+                        Preference::Code(switch, !on),
                         cx,
                     ))
             })

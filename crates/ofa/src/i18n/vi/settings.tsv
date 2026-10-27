@@ -668,3 +668,10 @@ Show this icon on the quick access bar.	Hiện biểu tượng này trên thanh 
 Look	Giao diện
 App	App
 App shows Claude Code on this machine as a chat, and draws the sidebar and tabs in the interface font with rounded tabs. Only Claude Code shows as a chat for now; other agents keep their terminal.	App hiện Claude Code trên máy này thành khung chat, sidebar và thanh tab dùng font giao diện với tab bo góc. Hiện chỉ Claude Code hiện dạng chat; các agent khác vẫn hiện terminal.
+Code	Code
+Language servers	Language server
+Start the language server each language has installed, such as rust-analyzer or gopls, for errors as you type, Go to Definition (F12), completion (Ctrl-Space) and formatting (Shift-Alt-F).	Chạy language server mà mỗi ngôn ngữ đã cài (như rust-analyzer hay gopls) để báo lỗi khi gõ, Đi tới định nghĩa (F12), gợi ý code (Ctrl-Space) và format (Shift-Alt-F).
+Format on save	Format khi lưu
+Format a file with its language server each time you save it.	Format file bằng language server mỗi lần bạn lưu.
+Auto save	Tự lưu
+Save a file a second after you stop typing in it.	Lưu file một giây sau khi bạn ngừng gõ.

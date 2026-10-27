@@ -40,6 +40,9 @@ pub(crate) enum Key {
     Find,
     FindNext { back: bool },
     GoToLine,
+    Definition,
+    Complete,
+    Format,
 }
 
 /// Cmd on macOS, Ctrl elsewhere, with neither Alt nor the other.
@@ -70,10 +73,15 @@ pub(crate) fn key(key: &str, modifiers: Modifiers) -> Option<Key> {
     if key == "g" && modifiers.control && !modifiers.platform && !modifiers.alt {
         return (!extend).then_some(Key::GoToLine);
     }
+    // Ctrl-Space completes on every platform, as in VS Code.
+    if key == "space" && modifiers.control && !modifiers.platform && !modifiers.alt && !extend {
+        return Some(Key::Complete);
+    }
     // Alt with Up or Down moves lines, and with Shift copies them; Alt on
-    // macOS still moves by words sideways.
+    // macOS still moves by words sideways. Shift-Alt-F formats.
     if modifiers.alt && !modifiers.platform && !modifiers.control {
         match key {
+            "f" if extend => return Some(Key::Format),
             "up" | "down" if extend => return Some(Key::DuplicateLines),
             "up" | "down" => return Some(Key::MoveLines { up: key == "up" }),
             _ => {}
@@ -140,6 +148,7 @@ pub(crate) fn key(key: &str, modifiers: Modifiers) -> Option<Key> {
         "tab" => Key::Indent,
         "escape" => Key::Collapse,
         "f3" => Key::FindNext { back: extend },
+        "f12" if !extend => Key::Definition,
         _ => return None,
     })
 }
@@ -159,7 +168,14 @@ impl CodeEditor {
         {
             return;
         }
-        let Some(key) = key(&event.keystroke.key, event.keystroke.modifiers) else {
+        let keystroke = &event.keystroke;
+        let bare = !keystroke.modifiers.modified();
+        if bare && self.completing() && self.popup_key(&keystroke.key, cx) {
+            cx.stop_propagation();
+            window.prevent_default();
+            return;
+        }
+        let Some(key) = key(&keystroke.key, keystroke.modifiers) else {
             return;
         };
         if matches!(key, Key::Find | Key::GoToLine) {
@@ -187,6 +203,10 @@ impl CodeEditor {
 
     /// Does what `key` asks; whether the editor used it.
     pub(crate) fn press(&mut self, key: Key, cx: &mut Context<Self>) -> bool {
+        // Any key but a backspace within the word leaves the list.
+        if !matches!(key, Key::Backspace { word: false }) {
+            self.close_completions();
+        }
         let buffer = &mut self.buffer;
         let page = isize::try_from(self.painted.rows.max(2) - 1).unwrap_or(1);
         let edits = match key {
@@ -262,6 +282,7 @@ impl CodeEditor {
             },
             Key::Backspace { word } => {
                 buffer.delete_backward(word);
+                self.backspaced();
                 true
             }
             Key::Delete { word } => {
@@ -287,7 +308,27 @@ impl CodeEditor {
             Key::Undo => buffer.undo(),
             Key::Redo => buffer.redo(),
             Key::Save => {
-                self.save(cx);
+                self.save_or_format(cx);
+                return true;
+            }
+            Key::Definition => {
+                let offset = buffer.cursor;
+                if self.assist.served {
+                    cx.emit(super::LspAsk::Definition { offset });
+                }
+                return true;
+            }
+            Key::Complete => {
+                let offset = buffer.cursor;
+                if self.assist.served {
+                    cx.emit(super::LspAsk::Complete { offset });
+                }
+                return true;
+            }
+            Key::Format => {
+                if self.assist.formats {
+                    cx.emit(super::LspAsk::Format { save: false });
+                }
                 return true;
             }
             Key::ToggleComment => match super::super::comment::prefix(&self.name) {

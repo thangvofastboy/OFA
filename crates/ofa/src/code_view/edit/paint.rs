@@ -28,7 +28,7 @@ struct Row {
 pub(crate) struct Painted {
     /// The text area, right of the gutter.
     bounds: Option<Bounds<Pixels>>,
-    line_height: Pixels,
+    pub(super) line_height: Pixels,
     /// Rows that fit in view, which Page Up and Down move by.
     pub(crate) rows: usize,
     shaped: Vec<Row>,
@@ -66,7 +66,7 @@ impl CodeEditor {
     }
 
     /// Where source `offset` is drawn, on the window, if its row is shaped.
-    fn point_of(&self, offset: usize) -> Option<Point<Pixels>> {
+    pub(super) fn point_of(&self, offset: usize) -> Option<Point<Pixels>> {
         let bounds = self.painted.bounds?;
         let row = self.buffer.row_of(offset);
         let shaped = self
@@ -147,10 +147,34 @@ impl CodeEditor {
                     .collect()
             })
             .unwrap_or_default();
+        // Each diagnostic's part of this row, as drawn, with its colour.
+        let flagged: Vec<(Range<usize>, Hsla)> = self
+            .diagnostics()
+            .iter()
+            .filter(|found| found.range.start <= range.end && found.range.end >= range.start)
+            .map(|found| {
+                let start = found.range.start.max(range.start) - range.start;
+                let mut end = found.range.end.min(range.end) - range.start;
+                // An empty range still marks the character it stands on.
+                if end == start {
+                    end = (start + 1).min(range.len());
+                }
+                (
+                    shown.drawn_range(start..end),
+                    self.severity_colour(found.severity),
+                )
+            })
+            .filter(|(drawn, _)| !drawn.is_empty())
+            .collect();
         let mut edges: Vec<usize> = spans
             .iter()
             .flat_map(|(range, _)| [range.start, range.end])
             .chain(marked.iter().flat_map(|range| [range.start, range.end]))
+            .chain(
+                flagged
+                    .iter()
+                    .flat_map(|(range, _)| [range.start, range.end]),
+            )
             .chain([0, shown.text.len()])
             .filter(|edge| *edge <= shown.text.len() && shown.text.is_char_boundary(*edge))
             .collect();
@@ -174,6 +198,15 @@ impl CodeEditor {
                         thickness: px(1.),
                         wavy: false,
                     });
+                } else if let Some((_, colour)) = flagged
+                    .iter()
+                    .find(|(range, _)| range.start <= piece.start && piece.end <= range.end)
+                {
+                    run.underline = Some(UnderlineStyle {
+                        color: Some(*colour),
+                        thickness: px(1.),
+                        wavy: true,
+                    });
                 }
                 run
             })
@@ -183,6 +216,7 @@ impl CodeEditor {
 
     fn mouse_down(&mut self, event: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         window.focus(&self.focus, cx);
+        self.close_completions();
         cx.stop_propagation();
         if self.buffer.marked.is_some() || self.state != State::Ready {
             return;
@@ -293,6 +327,8 @@ impl Render for CodeEditor {
                 .min_h_0()
                 .w_full(),
             )
+            .children(self.render_diagnostic())
+            .children(self.render_completions(cx))
             .into_any_element()
     }
 }
@@ -520,6 +556,7 @@ impl EntityInputHandler for CodeEditor {
         }
         self.buffer.compose(range, text, false, None);
         self.edited(cx);
+        self.typed(text, cx);
     }
 
     fn replace_and_mark_text_in_range(

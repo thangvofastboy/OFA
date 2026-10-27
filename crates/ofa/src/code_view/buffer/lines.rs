@@ -154,3 +154,54 @@ impl Buffer {
         self.select_to(range.end, true);
     }
 }
+
+impl Buffer {
+    /// Replaces `range` with `text`, as one step, leaving the caret after
+    /// it: a completion taken.
+    pub(crate) fn replace(&mut self, range: Range<usize>, text: &str) {
+        let end = range.end.min(self.text.len());
+        let start = range.start.min(end);
+        if !self.text.is_char_boundary(start) || !self.text.is_char_boundary(end) {
+            return;
+        }
+        self.splice(start..end, text, Kind::Other);
+    }
+
+    /// Applies `edits`, last first, as one step of the history, keeping
+    /// the caret where it was as far as the new text allows: a file
+    /// formatted. Edits that do not fit the text are skipped. Whether the
+    /// text changed.
+    pub(crate) fn apply_edits(&mut self, edits: &[(Range<usize>, String)]) -> bool {
+        let mut text = self.text.clone();
+        let mut last = usize::MAX;
+        for (range, new) in edits {
+            let fits = range.end <= last
+                && range.end <= text.len()
+                && text.is_char_boundary(range.start)
+                && text.is_char_boundary(range.end);
+            if fits {
+                text.replace_range(range.clone(), new);
+                last = range.start;
+            }
+        }
+        if text == self.text {
+            return false;
+        }
+        let cursor = self.cursor;
+        let end = self.text.len();
+        self.splice(0..end, &text, Kind::Other);
+        self.select_to(cursor, false);
+        true
+    }
+}
+
+impl Buffer {
+    /// The indentation a new level takes: its width, and whether it is
+    /// spaces rather than a tab.
+    pub(crate) fn indent_style(&self) -> (usize, bool) {
+        match self.indent {
+            super::Indent::Tab => (4, false),
+            super::Indent::Spaces(count) => (count, true),
+        }
+    }
+}

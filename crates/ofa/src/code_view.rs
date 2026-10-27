@@ -15,7 +15,7 @@ mod error;
 mod render;
 pub(crate) mod shown;
 
-pub(crate) use edit::CodeEditor;
+pub(crate) use edit::{CodeEditor, LspAsk, State as EditorState};
 pub(crate) use error::Error;
 
 use crate::{
@@ -113,6 +113,8 @@ pub(crate) struct CodeView {
     /// fits.
     width: Rc<Cell<f32>>,
     _changed: Subscription,
+    /// The editor's asks of its language server.
+    _asked: Subscription,
 }
 
 impl CodeView {
@@ -216,6 +218,9 @@ impl HerdrWindow {
         let changed = cx.subscribe(&editor, move |this, _, _: &edit::Changed, cx| {
             this.code_view_changed(id, cx);
         });
+        let asked = cx.subscribe(&editor, move |this, _, ask: &LspAsk, cx| {
+            this.lsp_ask(id, *ask, cx);
+        });
         let focus = editor.read(cx).focus.clone();
         self.code_views.insert(
             id,
@@ -228,6 +233,7 @@ impl HerdrWindow {
                 warned_close: false,
                 width: Rc::default(),
                 _changed: changed,
+                _asked: asked,
             },
         );
         true

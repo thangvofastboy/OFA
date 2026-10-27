@@ -87,3 +87,24 @@ fn find_ignores_ascii_case() {
     buffer.select_range(11..16);
     assert_eq!(buffer.selected(), "alpha");
 }
+
+#[test]
+fn formatting_edits_apply_as_one_step_and_keep_the_caret() {
+    let mut buffer = at("fn  a(){}\nfn b(){}", 12);
+    // Last first, as a server's edits are sorted for applying.
+    let edits = [(18..18, "\n".to_owned()), (2..4, " ".to_owned())];
+    assert!(buffer.apply_edits(&edits));
+    assert_eq!(buffer.text(), "fn a(){}\nfn b(){}\n");
+    assert_eq!(buffer.cursor, 12);
+    assert!(
+        !buffer.apply_edits(&[(0..0, String::new())]),
+        "nothing changed"
+    );
+    assert!(buffer.undo());
+    assert_eq!(buffer.text(), "fn  a(){}\nfn b(){}");
+    // Edits out of order or past the end are skipped.
+    assert!(!buffer.apply_edits(&[(99..100, "x".to_owned())]));
+    buffer.replace(3..4, "x");
+    assert_eq!(buffer.text(), "fn xa(){}\nfn b(){}");
+    assert_eq!(buffer.cursor, 4);
+}

@@ -241,6 +241,7 @@ impl HerdrWindow {
             listening_ports: Default::default(),
             live: LiveState::default(),
             local_error: error,
+            lsp: Default::default(),
             marked: String::new(),
             marked_selection: None,
             menu,

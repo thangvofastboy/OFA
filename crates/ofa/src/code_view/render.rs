@@ -162,6 +162,13 @@ impl HerdrWindow {
                     .text_color(rgb(theme.muted))
                     .child(path),
             )
+            .children(editor.diagnostic_summary().map(|summary| {
+                div()
+                    .debug_selector(|| "code-diagnostics".into())
+                    .flex_none()
+                    .text_color(rgb(theme.ink(theme.palette[1])))
+                    .child(summary)
+            }))
             .children(status.map(|(text, color)| {
                 div()
                     .debug_selector(|| "code-status".into())
@@ -218,6 +225,7 @@ impl HerdrWindow {
         };
         view.editor.update(cx, |editor, cx| {
             editor.set_appearance(&self.config.terminal, &self.theme, cx);
+            editor.set_saving(&self.config.code);
         });
         let outline =
             view.outline && !view.entries.is_empty() && view.width.get() >= OUTLINE_MIN_TAB_WIDTH;

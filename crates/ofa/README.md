@@ -2025,6 +2025,43 @@ draws the window as an app rather than a terminal multiplexer;
 - Other agents, agents on SSH hosts, and a Claude Code pane whose directory
   has no session yet keep their terminal.
 
+## Language Servers
+
+A code tab whose language has a language server installed on the login
+shell's `PATH` starts it, once per project (the nearest folder above the
+file holding `.git`), and shares it between that project's tabs:
+
+| Language | Servers, first found wins |
+| --- | --- |
+| Rust | `rust-analyzer` |
+| Go | `gopls` |
+| TypeScript, JavaScript | `typescript-language-server --stdio` |
+| Python | `pyright-langserver --stdio`, `basedpyright-langserver --stdio`, `pylsp` |
+| C, C++ | `clangd` |
+| Zig | `zls` |
+| Lua | `lua-language-server` |
+
+- Errors and warnings are underlined as you type, the tab's header counts
+  them, and the message of the one under the caret shows below the text.
+- F12 goes to the definition under the caret, in its own code tab when it
+  is in another file.
+- Ctrl-Space lists completions at the caret, as do the server's trigger
+  characters (such as `.`) and the second letter of a word. Up and Down
+  choose, Enter or Tab takes one, Escape closes the list, and typing on
+  narrows it.
+- Shift-Alt-F formats the file. With `[code] format_on_save = true` each
+  save formats first; a server that has not answered within two seconds is
+  not waited for. `[code] auto_save = true` saves a second after typing
+  stops, without formatting, so the text never moves under the caret.
+
+Each server is its own process, talked to over its standard input and
+output: OFA itself stays as light for a language without one, and a
+server's memory is its own. A server left with no open file for ten
+minutes is stopped; one that fails to start or exits is not tried again
+until OFA restarts. `[code] language_servers = false`, or Settings >
+General > Code, stops them all. Only files on this machine are served, and
+nothing is installed for you.
+
 ## Code Navigation
 
 OFA gets you to the right line quickly, next to the agent that is changing

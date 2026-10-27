@@ -141,6 +141,20 @@ keep_selection_after_copy = true
 # its agents under it, and a search over them. View > Layout lists them all.
 layout = "normal"
 
+# How code tabs edit and save, also under Settings > General > Code.
+[code]
+# Start the language server a file's language has installed on the login
+# shell's PATH (rust-analyzer, gopls, typescript-language-server,
+# pyright-langserver or pylsp, clangd, zls, lua-language-server) for errors
+# as you type, Go to Definition (F12), completion (Ctrl-Space) and
+# formatting (Shift-Alt-F). Nothing is installed for you.
+language_servers = true
+# Format with the language server on each save; a server that takes longer
+# than two seconds is not waited for.
+format_on_save = false
+# Save a file a second after typing in it stops, without formatting.
+auto_save = false
+
 [palette]
 # Two short Shift taps open the unified palette in the focused GUI window.
 # Cmd-Shift-P opens All; Cmd-P starts on Navigation. Ordinary Shift typing and

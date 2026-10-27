@@ -48,6 +48,8 @@ pub(crate) enum Preference {
     UpdateChannel(UpdateChannel),
     /// One `[features]` flag.
     Feature(Feature, bool),
+    /// One `[code]` switch.
+    Code(CodeSwitch, bool),
     KeepSelectionAfterCopy(bool),
     /// `hide_menu_bar`.
     HideMenuBar(bool),
@@ -337,6 +339,7 @@ impl Config {
                 Preference::Feature(feature, value) => {
                     (Some("features"), feature.key(), Some(value.into()))
                 }
+                Preference::Code(switch, value) => (Some("code"), switch.key(), Some(value.into())),
                 Preference::KeepSelectionAfterCopy(value) => {
                     (None, "keep_selection_after_copy", Some(value.into()))
                 }
