@@ -24,7 +24,6 @@
   <a href="docs/orchestrator.md"><b>🧭 Bàn Điều Phối</b></a> ·
   <a href="docs/multi-agent.md"><b>🤖 Đa Agent & Công Ty</b></a> ·
   <a href="docs/remote.md"><b>📱 Điều Khiển Từ Xa</b></a> ·
-  <a href="docs/config-sync.md"><b>☁️ Đồng Bộ Cấu Hình</b></a> ·
   <a href="AGENTS.md"><b>🛠️ Đóng Góp</b></a>
 </p>
 
@@ -89,13 +88,11 @@ flowchart TB
 
     subgraph CloudSources["Nguồn Dữ Liệu Đồng Bộ"]
         GitSrc["GitHub · GitLab · Beads · Linear · Jira"]
-        Supabase["Đồng bộ Cấu hình Công ty (Supabase)"]
     end
 
     Bridge <== "Bincode Wire Protocol" ==> Sock
     PWA <== "WebSocket / HTTP (LAN & Tailscale)" ==> Client
     GitSrc ==> UI
-    Supabase <==> Bridge
 ```
 
 ---
@@ -123,7 +120,6 @@ ofa lessons                     # Xem danh sách bài học, kinh nghiệm đã 
 ofa docs                        # Xuất dàn ý Markdown của repository để tiết kiệm token
 ofa assist "câu hỏi của bạn"    # Hỏi trợ lý AI về lỗi dòng lệnh hiện tại
 ofa theme "Kanagawa Wave"       # Đổi nhanh theme giao diện sang Kanagawa Wave
-ofa sync open                   # Mở cửa sổ đồng bộ cấu hình qua đám mây
 ofa status                      # Kiểm tra trạng thái kết nối daemon và số lượng agent
 ```
 

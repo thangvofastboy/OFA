@@ -74,22 +74,6 @@ impl SettingsWindow {
                 ),
                 crate::cost::pricing_path().filter(|path| path.exists()),
             ))
-            .child(
-                ui::row(theme, "config-sync", tr("Sync company files"))
-                    .description(tr(
-                        "Push or pull company files through Supabase, set by OFA_SUPABASE_URL and OFA_SUPABASE_KEY.",
-                    ))
-                    .control(
-                        ui::button(theme, "config-sync-button", tr("Open sync window"), true)
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                crate::config_sync::open_panel(
-                                    this.theme.clone(),
-                                    this.config.ui.clone(),
-                                    cx,
-                                );
-                            })),
-                    ),
-            )
             .child(ui::section(theme, trk("Trusted worktree scripts"), None))
             .children(self.trusted_script_rows(cx))
             .child(ui::section(theme, trk("GitHub"), None))

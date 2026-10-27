@@ -98,8 +98,6 @@ pub enum Error {
     ConfigKeyNotTable { key: String },
     #[error("Cannot migrate {}: {} already contains different settings. Merge your old settings into the local file, then remove the old config; it will be regenerated.", original.display(), local.display())]
     ConfigMigrationConflict { original: PathBuf, local: PathBuf },
-    #[error(transparent)]
-    ConfigSync(#[from] crate::config_sync::Error),
     #[error("Connection is busy. Try again.")]
     ConnectionBusy,
     #[error("The connection is not ready. Try again.")]

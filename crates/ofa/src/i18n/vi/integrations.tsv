@@ -421,24 +421,13 @@ Healthcare	Y tế
 Unread	Chưa đọc
 Mark read	Đánh dấu đã đọc
 Mark unread	Đánh dấu chưa đọc
-Sync companies	Đồng bộ công ty
-Push to Supabase	Đẩy lên Supabase
-Pull from Supabase	Kéo từ Supabase
 Back	Quay lại
 Confirm	Xác nhận
 Cancel	Hủy
 Reading the company files	Đang đọc các file công ty
 Sending	Đang gửi
-Reading from Supabase	Đang đọc từ Supabase
 Writing the company files	Đang ghi các file công ty
-replaces yours	thay file của bạn
 new	mới
-same	giống nhau
-Sent {} company files.	Đã gửi {} file công ty.
-Wrote {} company files.	Đã ghi {} file công ty.
-Send {} company files to {}? Files there with the same name are replaced.	Gửi {} file công ty tới {}? File cùng tên ở đó sẽ bị thay.
-Bring {} company files from {}? {} of yours will be replaced; each is first copied to a .bak file.	Lấy {} file công ty từ {}? {} file của bạn sẽ bị thay; mỗi file được sao lưu sang .bak trước.
-Company files only: no tokens, pairing data or Herdr settings. Set OFA_SUPABASE_URL and OFA_SUPABASE_KEY in your environment; they are never saved.	Chỉ file công ty: không có token, dữ liệu ghép đôi hay cài đặt Herdr. Đặt OFA_SUPABASE_URL và OFA_SUPABASE_KEY trong môi trường; chúng không bao giờ được lưu.
 Packs	Gói
 Developer	Lập trình viên
 Web and apps	Web và ứng dụng

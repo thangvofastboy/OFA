@@ -52,9 +52,6 @@ pub(crate) enum WorkOp {
     /// Open the remote-control window, where a phone is paired and removed.
     /// The pairing code appears only there, never in the answer.
     RemoteOpen,
-    /// Open the window that pushes or pulls the company files; each
-    /// direction is confirmed there.
-    SyncOpen,
     /// Ask the user in the app whether to type `text` into the agent in pane
     /// `to`, as a message from the caller's pane. Nothing is typed before
     /// they confirm.

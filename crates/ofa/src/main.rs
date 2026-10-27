@@ -28,7 +28,6 @@ mod code_server;
 mod company;
 mod config;
 mod config_diagnostic;
-mod config_sync;
 mod connection;
 mod constants;
 mod contrast;

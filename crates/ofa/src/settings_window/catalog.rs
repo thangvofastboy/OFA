@@ -766,14 +766,6 @@ pub(super) const CATALOG: &[Entry] = &[
     ),
     entry(
         Section::Configuration,
-        "config-sync",
-        trk("Sync company files"),
-        trk(
-            "Push or pull company files through Supabase, set by OFA_SUPABASE_URL and OFA_SUPABASE_KEY.",
-        ),
-    ),
-    entry(
-        Section::Configuration,
         "config-reload",
         trk("Reload configuration"),
         trk("Re-reads both files. Does not restart the daemon."),

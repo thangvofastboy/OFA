@@ -597,9 +597,6 @@ Ignored tools	Công cụ đã bỏ qua
 Tools the startup dialog no longer offers. Reset offers them all again.	Công cụ hộp thoại khởi động không còn đề xuất. Đặt lại để đề xuất lại tất cả.
 Model prices	Giá model
 pricing.toml, your own prices for cost estimates.	pricing.toml, giá riêng của bạn cho ước tính chi phí.
-Sync company files	Đồng bộ tệp công ty
-Push or pull company files through Supabase, set by OFA_SUPABASE_URL and OFA_SUPABASE_KEY.	Đẩy hoặc kéo tệp công ty qua Supabase, cấu hình bằng OFA_SUPABASE_URL và OFA_SUPABASE_KEY.
-Open sync window	Mở cửa sổ đồng bộ
 Links & files	Liên kết & tệp
 Browser tabs are not available on Linux.	Tab trình duyệt chưa có trên Linux.
 Default browser	Trình duyệt mặc định

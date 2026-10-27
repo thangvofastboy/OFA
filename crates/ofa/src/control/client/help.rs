@@ -191,9 +191,6 @@ fn family(name: &str) -> &'static str {
         "integrations" => {
             "ofa integrations [list]\n    The agent integrations Herdr offers the window's host. Install them\n    from OFA's integrations settings.\nofa integrations install-skill\n    Install or update the agent skill for Claude Code and other agents.\n    Runs here; OFA need not run."
         }
-        "sync" => {
-            "ofa sync [status]\n    Whether syncing the company files with Supabase is set up\n    (OFA_SUPABASE_URL and OFA_SUPABASE_KEY in the environment), and how many\n    company files are here. Runs here, without the network; never prints the\n    key.\nofa sync open\n    Open OFA's sync window, where pushing to or pulling from Supabase shows\n    what will be sent or replaced and waits for your confirmation. No\n    command pushes or pulls by itself."
-        }
         "docs" => {
             "ofa docs [outline] [FILE...] [--repo PATH]\n    The headings of the repository's Markdown files (all, or the FILEs), each\n    with a rough token size, so you read the outline before the text.\nofa docs section FILE TITLE\n    Print one section (at most 16 KiB) of a Markdown file in the repository.\n    Runs here; OFA need not run."
         }

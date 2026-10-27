@@ -179,24 +179,17 @@ Nút chuyển nhanh dạng 3 biểu tượng nằm ngay cạnh thanh tìm kiếm
 - Mở nhanh bằng phím tắt `Ctrl + Shift + L` (hoặc từ menu Hamburger).
 - Xem toàn bộ log giao tiếp giữa OFA client và Herdr daemon, lọc theo cấp độ `INFO`, `WARN`, `ERROR` phục vụ việc debug lỗi kết nối.
 
-### 6.3. Đồng Bộ Cấu Hình Đám Mây (Config Sync)
-- Đồng bộ an toàn các tệp cấu hình công ty, danh sách vai trò và phím tắt thông qua Supabase:
-  ```bash
-  ofa sync open
-  ```
-- Có cơ chế kiểm tra tính toàn vẹn và tự động tạo tệp sao lưu `.bak` trước khi áp dụng cấu hình mới.
-
-### 6.4. Cổng Mạng Đang Lắng Nghe
+### 6.3. Cổng Mạng Đang Lắng Nghe
 - Bật `show_listening_ports` để thanh trạng thái liệt kê các cổng đang mở trên máy. Danh sách chỉ hiển thị cổng, không phân loại dịch vụ hay kiểm tra sức khỏe.
 
-### 6.5. Âm Thanh Thông Báo
+### 6.4. Âm Thanh Thông Báo
 - OFA phát âm thanh khi một agent xong việc hoặc cần bạn chú ý. Chỉnh âm lượng trong Cài đặt; đặt biến môi trường `OFA_DISABLE_SOUND` để tắt hẳn.
 
-### 6.6. Công Cụ Nâng Cao
+### 6.5. Công Cụ Nâng Cao
 - **Sandbox cho lệnh kiểm tra gate**: Đặt `[sandbox] image = "rust:1"` trong config.toml để lệnh kiểm tra của gate chạy trong container Docker dùng một lần, với checkout gắn vào `/workspace`. Tùy chọn `memory_mb` và `cpus` giới hạn tài nguyên. Container cô lập môi trường và công cụ của máy, nhưng checkout vẫn đọc-ghi.
 - **Nén output cho Explain**: Lệnh "Explain Terminal Output" bỏ thanh tiến trình và spinner, giữ dòng lỗi và dòng ngay sau đó, rồi mới gửi cho trợ lý. Mức tiết kiệm phụ thuộc vào output.
 
-### 6.7. Giao Diện Tương Tác
+### 6.6. Giao Diện Tương Tác
 - **Chế độ năng lượng**: Settings › General › Power profile gồm Tiết kiệm điện, Cân bằng, Hiệu năng. Tiết kiệm điện tắt cuộn mượt và đo nền thưa hơn bốn lần. Không giới hạn cứng CPU hay RAM.
 
 ---
@@ -233,7 +226,6 @@ Nút chuyển nhanh dạng 3 biểu tượng nằm ngay cạnh thanh tìm kiếm
 | `ofa docs` | Xuất dàn ý Markdown của repository kèm ước tính dung lượng token |
 | `ofa company list` | Liệt kê các tổ chức / công ty đa agent đã cấu hình |
 | `ofa company init <mẫu> --name <tên>` | Khởi tạo cấu hình công ty mới từ mẫu (dev, marketing,...) |
-| `ofa sync open` | Mở cửa sổ đồng bộ hóa cấu hình qua đám mây |
 | `ofa status` | Kiểm tra tình trạng kết nối tới Herdr daemon và số lượng agent |
 | `ofa stop` | Dừng khẩn cấp toàn bộ các autopilot và agent đang chạy |
 

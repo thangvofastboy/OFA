@@ -416,7 +416,6 @@ impl UserGuideWindow {
                 vec![
                     "Tự động dò tìm các daemon Herdr trong mạng LAN (mDNS) và SSH hosts.",
                     "Teleport: Dịch chuyển toàn bộ không gian làm việc sang máy khác không gián đoạn.",
-                    "Đồng bộ cấu hình qua đám mây với 'ofa sync open' (tự động sao lưu .bak).",
                 ],
                 theme,
             ))
@@ -474,7 +473,6 @@ impl UserGuideWindow {
                     "ofa lessons              : Quản lý bài học và ngữ cảnh dự án đã ghi nhớ",
                     "ofa docs                 : Xuất dàn ý tài liệu Markdown để tiết kiệm token",
                     "ofa company list         : Xem danh sách tổ chức / công ty đa agent",
-                    "ofa sync open            : Mở hộp thoại đồng bộ cấu hình qua đám mây",
                     "ofa assist 'câu hỏi'     : Hỏi nhanh trợ lý AI về lỗi terminal",
                     "ofa theme 'Tên Theme'    : Đổi nhanh theme giao diện",
                     "ofa status               : Xem trạng thái daemon và số lượng agent",
