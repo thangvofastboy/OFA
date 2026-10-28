@@ -98,6 +98,7 @@ fn catalog_has_all_native_commands_and_gpui_shortcuts() {
         (ToggleZenMode, &["ctrl-cmd-z"]),
         (ToggleIdeMode, &["cmd-shift-e"]),
         (DevicesOverview, &[]),
+        (AppProcesses, &[]),
         (IncreaseFontSize, &["cmd-=", "cmd-+"]),
         (DecreaseFontSize, &["cmd--"]),
         (ResetFontSize, &["cmd-0"]),

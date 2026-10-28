@@ -200,15 +200,15 @@ impl Drop for Watch {
 
 impl Watch {
     pub(crate) fn start(daemon: Daemon, pane: String) -> Result<Self> {
-        Self::watch(Root::Pane { daemon, pane })
+        Self::spawn(Root::Pane { daemon, pane })
     }
 
     /// Lists this app's own process and every process it started.
     pub(crate) fn app() -> Result<Self> {
-        Self::watch(Root::App)
+        Self::spawn(Root::App)
     }
 
-    fn watch(root: Root) -> Result<Self> {
+    fn spawn(root: Root) -> Result<Self> {
         let (commands, received) = mpsc::sync_channel(1);
         let (sender, updates) = mpsc::sync_channel(4);
         let cancelled = Arc::new(AtomicBool::new(false));
