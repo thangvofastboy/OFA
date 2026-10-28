@@ -2116,11 +2116,14 @@ the code, and lets you edit it there or in your own terminal editor.
 - **Replace in Files**: Replace (Alt-R) in the Text tab shows a field for
   what each match becomes, and every listed line shows the change, the match
   struck out and its replacement after it. **Replace** on the selected line,
-  or Alt-Enter, rewrites that line; **Replace All** asks first, takes a
+  or Alt-Enter, takes a checkpoint and rewrites that line; **Replace All**
+  asks first, takes a
   checkpoint of the checkout (restore it from the Checkpoints dialog or
   `ofa checkpoint`) so it can be rolled back, then
   rewrites every match in the files searched, not only the lines listed. A
-  regex replacement takes `$1` and `${name}` for its groups; plain text is
+  regex replacement takes `$1` and `${name}` for its groups. A checkpoint
+  needs a Git branch with a commit; where none can be taken, the
+  replacement still goes ahead and says so. Plain text is
   written as typed. Files open with unsaved edits are left alone and named,
   a regex that can match empty text is refused, and each file is replaced
   through a file beside it, keeping its permissions.

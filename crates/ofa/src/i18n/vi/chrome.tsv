@@ -337,3 +337,4 @@ Put {} files back as they were	Đã trả {} file về như cũ
 Put {} files back; {} edited since and {} that could not be written were left as they are	Đã trả {} file về như cũ; giữ nguyên {} file đã sửa sau đó và {} file không ghi được
 The last Replace All changed {} files	Lần Thay tất cả gần nhất đã đổi {} file
 Replaced on {}	Đã thay ở {}
+Replaced (no checkpoint was taken)	Đã thay (không tạo được checkpoint)

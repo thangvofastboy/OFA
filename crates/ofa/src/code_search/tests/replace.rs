@@ -182,3 +182,48 @@ fn line_replaces_undo_one_at_a_time_newest_first(cx: &mut TestAppContext) {
         "nothing left to undo"
     );
 }
+
+#[gpui::test]
+fn a_line_replace_takes_a_checkpoint_first(cx: &mut TestAppContext) {
+    let dir = checkout();
+    // A checkpoint needs a branch with a commit to hang from.
+    std::fs::write(dir.path().join("README.md"), "Alpha and beta\n").unwrap();
+    let git = |args: &[&str]| {
+        let status = std::process::Command::new("git")
+            .args([
+                "-c",
+                "user.name=t",
+                "-c",
+                "user.email=t@t",
+                "-c",
+                "commit.gpgsign=false",
+            ])
+            .args(args)
+            .current_dir(dir.path())
+            .status()
+            .unwrap();
+        assert!(status.success());
+    };
+    git(&["add", "-A"]);
+    git(&["commit", "-q", "-m", "start"]);
+    let (_view, cx) = opened(&dir, Mode::Text, None, cx);
+    cx.simulate_input("alpha");
+    settle(cx);
+    cx.simulate_keystrokes("alt-r");
+    cx.simulate_input("omega");
+    cx.simulate_keystrokes("alt-enter");
+    settle(cx);
+    assert_eq!(
+        std::fs::read_to_string(dir.path().join("README.md")).unwrap(),
+        "omega and beta\n"
+    );
+    let checkout = crate::checkpoint::local::checkout(dir.path()).unwrap();
+    let saved =
+        crate::checkpoint::direct::list(&checkout, crate::checkpoint::direct::here).unwrap();
+    assert!(
+        saved
+            .iter()
+            .any(|checkpoint| checkpoint.label == "Before replacing a line"),
+        "{saved:?}"
+    );
+}

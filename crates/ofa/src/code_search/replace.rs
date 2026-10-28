@@ -2,8 +2,8 @@
 //! becomes, a preview of it on every listed line, and two ways to apply it.
 //! Replace on a line rewrites that line's matches; Replace All rewrites
 //! every match in the files searched, not only the lines listed, after
-//! asking, and first takes a checkpoint of the checkout so the change can
-//! be rolled back. Files open with unsaved edits are left alone. The
+//! asking. Either first takes a checkpoint of the checkout, so the change
+//! can be rolled back from the Checkpoints dialog as well as undone here. Files open with unsaved edits are left alone. The
 //! writing runs on the background executor; the search runs again after.
 use super::{CodeSearch, Mode, rank::within};
 use crate::{
@@ -59,6 +59,14 @@ impl super::Indexes {
     fn newest(&self, root: &std::path::Path) -> Option<usize> {
         self.undos.iter().rposition(|step| step.root == root)
     }
+}
+
+/// Takes a checkpoint of the checkout at `root`, labelled `label`, before
+/// a replacement writes to it. `Ok(None)` when the latest checkpoint
+/// already holds this state. Blocking: it runs Git.
+fn checkpoint(root: &std::path::Path, label: &str) -> crate::Result<Option<String>> {
+    let checkout = crate::checkpoint::local::checkout(root)?;
+    crate::checkpoint::direct::create(&checkout, label, crate::checkpoint::direct::here)
 }
 
 /// The replace field and the state around it.
@@ -168,13 +176,7 @@ impl HerdrWindow {
         );
         let root = index.root().to_owned();
         let work = cx.background_executor().spawn(async move {
-            let saved = crate::checkpoint::local::checkout(index.root()).and_then(|checkout| {
-                crate::checkpoint::direct::create(
-                    &checkout,
-                    "Before Replace in Files",
-                    crate::checkpoint::direct::here,
-                )
-            });
+            let saved = checkpoint(index.root(), "Before Replace in Files");
             let names: Vec<&str> = index
                 .files()
                 .iter()
@@ -354,12 +356,18 @@ impl HerdrWindow {
                 cx,
             );
         }
+        let checked = root.clone();
         let work = cx.background_executor().spawn(async move {
-            text_search::replace_line(&target.path, line, &regex, &replacement)
+            let saved = checkpoint(&checked, "Before replacing a line");
+            let done = text_search::replace_line(&target.path, line, &regex, &replacement);
+            (saved.is_ok(), done)
         });
         cx.spawn(async move |this, cx| {
-            let done = work.await;
+            let (checkpointed, done) = work.await;
             let _ = this.update(cx, |this, cx| {
+                if done.is_ok() && !checkpointed {
+                    this.show_flash(Flash::success(tr("Replaced (no checkpoint was taken)")), cx);
+                }
                 match done {
                     Ok((_, undo)) => this.code_indexes.remember(Step {
                         root,
