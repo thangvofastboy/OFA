@@ -187,7 +187,7 @@ impl CodeEditor {
 
     /// Asks the window to show the commit of 0-based line `row`.
     pub(super) fn open_blamed(&mut self, row: usize, cx: &mut Context<Self>) {
-        let Some(commit) = self.gutter_blame().and_then(|blame| blame.line(row)) else {
+        let Some(commit) = self.shown_blame().and_then(|blame| blame.line(row)) else {
             return;
         };
         if commit.uncommitted() {

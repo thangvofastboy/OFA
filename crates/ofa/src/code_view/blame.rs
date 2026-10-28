@@ -22,6 +22,8 @@ const UNCOMMITTED: &str = "0000000000000000000000000000000000000000";
 pub(crate) struct Commit {
     pub(crate) hash: String,
     pub(crate) author: String,
+    /// The author's address, without its angle brackets.
+    pub(crate) mail: String,
     /// Unix seconds, as the author's clock had it.
     pub(crate) time: i64,
     pub(crate) summary: String,
@@ -98,6 +100,7 @@ pub(crate) fn parse(text: &str) -> Blame {
                 blame.commits.push(Commit {
                     hash: key.to_owned(),
                     author: String::new(),
+                    mail: String::new(),
                     time: 0,
                     summary: String::new(),
                 });
@@ -110,12 +113,50 @@ pub(crate) fn parse(text: &str) -> Blame {
         };
         match key {
             "author" => commit.author = clean(value),
+            "author-mail" => {
+                commit.mail = clean(value.trim_start_matches('<').trim_end_matches('>'));
+            }
             "author-time" => commit.time = value.parse().unwrap_or(0),
             "summary" => commit.summary = clean(value),
             _ => {}
         }
     }
     blame
+}
+
+/// Bytes of a commit message read for a hover.
+const MAX_MESSAGE: usize = 16 << 10;
+
+/// Commit `hash`'s whole message, of the repository holding the file at
+/// `path`, each line cleaned and the whole bounded. Blocking: it runs Git.
+pub(crate) fn message(path: &Path, hash: &str) -> crate::Result<String> {
+    let folder = path.parent().and_then(Path::to_str);
+    let (Some(folder), true) = (folder, is_hash(hash)) else {
+        return Err(crate::Error::CodeView(super::Error::NotBlamed));
+    };
+    let bytes = crate::git::git_bytes(
+        folder,
+        &[
+            "show",
+            "--no-patch",
+            "--no-color",
+            "--format=%B",
+            hash,
+            "--",
+        ],
+        "read a commit's message",
+        Instant::now() + TIMEOUT,
+        &|| false,
+        MAX_MESSAGE,
+    )
+    .or_else(|error| match error {
+        // A longer message is cut, not refused.
+        crate::Error::PrSize => Ok(Vec::new()),
+        error => Err(error),
+    })?;
+    let text = String::from_utf8_lossy(&bytes);
+    let lines: Vec<String> = text.trim_end().lines().map(clean).collect();
+    Ok(lines.join("\n"))
 }
 
 /// Blames the file at `path` as it is on disk. Blocking: it runs Git.

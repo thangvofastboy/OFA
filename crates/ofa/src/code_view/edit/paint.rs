@@ -27,7 +27,7 @@ struct Row {
 #[derive(Default)]
 pub(crate) struct Painted {
     /// The text area, right of the gutter.
-    bounds: Option<Bounds<Pixels>>,
+    pub(super) bounds: Option<Bounds<Pixels>>,
     pub(super) line_height: Pixels,
     /// Rows that fit in view, which Page Up and Down move by.
     pub(crate) rows: usize,
@@ -38,7 +38,9 @@ pub(crate) struct Painted {
     widest: Pixels,
     /// Where the blame column ends, while one is drawn: a press left of it
     /// asks for that line's commit.
-    blame_right: Option<Pixels>,
+    pub(super) blame_right: Option<Pixels>,
+    /// Where the inline blame was drawn, which hovers and clicks find.
+    pub(super) inline_at: Option<Bounds<Pixels>>,
 }
 
 /// A token's colour, as the review draws it.
@@ -220,8 +222,18 @@ impl CodeEditor {
     fn mouse_down(&mut self, event: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         window.focus(&self.focus, cx);
         self.close_completions();
+        self.end_blame_hover(cx);
         cx.stop_propagation();
         if self.buffer.marked.is_some() || self.state != State::Ready {
+            return;
+        }
+        if self
+            .painted
+            .inline_at
+            .is_some_and(|bounds| bounds.contains(&event.position))
+        {
+            let row = self.buffer.row_of(self.buffer.cursor);
+            self.open_blamed(row, cx);
             return;
         }
         if let (Some(right), Some(text)) = (self.painted.blame_right, self.painted.bounds)
@@ -292,7 +304,14 @@ impl Render for CodeEditor {
             }
             State::Ready => {}
         }
-        base.track_focus(&self.focus)
+        base.id("code-editor-body")
+            .track_focus(&self.focus)
+            // Blame's card goes with the pointer.
+            .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
+                if !hovered {
+                    this.end_blame_hover(cx);
+                }
+            }))
             .flex()
             .flex_col()
             .cursor(CursorStyle::IBeam)
@@ -312,6 +331,9 @@ impl Render for CodeEditor {
             }))
             .on_mouse_down(MouseButton::Left, cx.listener(Self::mouse_down))
             .on_mouse_move(cx.listener(|this, event: &MouseMoveEvent, _, cx| {
+                if !this.selecting {
+                    this.hover_blame(event.position, cx);
+                }
                 if this.selecting && this.buffer.marked.is_none() {
                     let offset = this.offset_at(event.position);
                     this.buffer.select_to(offset, true);
@@ -340,6 +362,7 @@ impl Render for CodeEditor {
                 .min_h_0()
                 .w_full(),
             )
+            .children(self.render_blame_hover())
             .children(self.render_blame())
             .children(self.render_diagnostic())
             .children(self.render_completions(cx))
@@ -533,6 +556,7 @@ fn paint(
                 );
             }
         });
+        let mut inline_at = None;
         window.with_content_mask(Some(ContentMask { bounds: text }), |window| {
             let origin = text.left() - editor.scroll.x;
             for shaped in &editor.painted.shaped {
@@ -581,10 +605,12 @@ fn paint(
                     // Three spaces past the text, as GitLens leaves.
                     let gap = px(editor.font.size * 0.6 * 3.);
                     let at = point(origin + shaped.line.width + gap, y);
+                    inline_at = Some(Bounds::new(at, size(label.width, height)));
                     let _ = label.paint(at, height, TextAlign::Left, None, window, cx);
                 }
             }
         });
+        editor.painted.inline_at = inline_at;
     });
 }
 

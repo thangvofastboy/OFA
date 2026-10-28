@@ -10,6 +10,7 @@
 
 mod annotate;
 mod assist;
+mod blame_hover;
 mod find;
 mod keys;
 mod paint;
@@ -101,6 +102,9 @@ pub(crate) struct CodeEditor {
     assist: assist::Assist,
     /// Who last changed each line, while blame is on.
     blaming: annotate::Blaming,
+    /// The blame the pointer rests on, and the commit messages read for it.
+    blame_hover: Option<blame_hover::Hover>,
+    messages: blame_hover::Messages,
     _watch: Task<()>,
 }
 
@@ -146,6 +150,8 @@ impl CodeEditor {
             find: None,
             assist: assist::Assist::default(),
             blaming: annotate::Blaming::default(),
+            blame_hover: None,
+            messages: blame_hover::Messages::default(),
             _watch: watch,
         };
         editor.read(cx);

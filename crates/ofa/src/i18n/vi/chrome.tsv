@@ -34,6 +34,7 @@ Outline · {}	Dàn ý · {}
 Hide Outline	Ẩn dàn ý
 Blame	Blame
 Hide Blame	Ẩn blame
+Click to open the commit in the review	Bấm để mở commit trong tab Review
 Not committed	Chưa commit
 Not committed yet	Chưa được commit
 Too many lines to blame	File quá nhiều dòng để blame
