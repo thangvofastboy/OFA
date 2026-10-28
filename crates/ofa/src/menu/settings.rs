@@ -384,6 +384,7 @@ impl HerdrWindow {
                 | Command::ToggleZenMode
                 | Command::ToggleIdeMode
                 | Command::DevicesOverview
+                | Command::AppProcesses
                 | Command::IncreaseFontSize
                 | Command::DecreaseFontSize
                 | Command::ResetFontSize

@@ -14,6 +14,8 @@ pub(crate) enum Page {
     AgentSkill,
     /// The Linux window's application menu, from the native menu definitions.
     Application,
+    /// This app's processes, with their CPU and memory, and ending one.
+    AppProcesses,
     AppUpdate,
     /// Reviewing, then following, a move of the pane menu's pane to another
     /// device.

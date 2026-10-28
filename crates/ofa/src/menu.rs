@@ -4,6 +4,7 @@
 //! it was started under.
 
 mod agent_message;
+mod app_processes;
 mod checkpoints;
 mod chrome;
 mod colors;

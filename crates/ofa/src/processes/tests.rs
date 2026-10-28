@@ -271,3 +271,25 @@ fn usage_is_shown_from_a_processs_third_listing() {
     assert_eq!(list(&[]), [] as [bool; 0]);
     assert_eq!(list(&[reused]), [false]);
 }
+
+/// The app's own listing is rooted at this process, found without Herdr.
+#[test]
+fn the_app_listing_starts_at_this_process() {
+    let watch = Watch::app().unwrap();
+    let deadline = Instant::now() + Duration::from_secs(10);
+    loop {
+        match watch.try_update().unwrap() {
+            Some(Update::Listing(Ok(listing))) => {
+                assert_eq!(
+                    listing.root().map(|root| root.pid),
+                    Some(std::process::id())
+                );
+                assert!(listing.memory > 0);
+                break;
+            }
+            Some(_) => {}
+            None if Instant::now() < deadline => thread::sleep(Duration::from_millis(20)),
+            None => panic!("no listing within ten seconds"),
+        }
+    }
+}

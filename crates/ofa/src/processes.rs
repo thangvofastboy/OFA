@@ -1,13 +1,14 @@
-//! The processes running under one pane: its own process (usually the shell
-//! or agent Herdr started), and every process below it, with CPU and memory,
-//! and a way to signal exactly the ones the user picked.
+//! The processes running under one root, with CPU and memory, and a way to
+//! signal exactly the ones the user picked. The root is a pane's own process
+//! (usually the shell or agent Herdr started), or this app, whose children
+//! are the language servers, debug adapters and tools it started.
 //!
-//! Herdr names the pane's process; its GUI connection does not carry process
+//! Herdr names a pane's process; its GUI connection does not carry process
 //! details, so a worker asks the `herdr` CLI (`pane process-info`) as Teleport
 //! does, then lists this machine's processes with `sysinfo` and keeps the
-//! pane's subtree. Only a daemon on this machine is watched: a remote pane's
+//! root's subtree. Only a daemon on this machine is watched: a remote pane's
 //! pids mean nothing here. The worker samples every couple of seconds while a
-//! pane's process list is open, and stops when it closes.
+//! process list is open, and stops when it closes.
 
 mod tree;
 
@@ -111,6 +112,58 @@ impl Daemon {
     }
 }
 
+/// Whose processes a worker lists.
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Root {
+    /// A pane's process on a daemon of this machine.
+    Pane { daemon: Daemon, pane: String },
+    /// This app's own process. It is listed but never signalled: quitting
+    /// is the app's to do.
+    App,
+}
+
+impl Root {
+    /// The root's pid and the pids in its terminal's foreground job.
+    fn find(&self, cancelled: &AtomicBool) -> Result<(u32, Vec<u32>)> {
+        match self {
+            Self::Pane { daemon, pane } => {
+                let info = daemon.process_info(pane, cancelled)?;
+                let root = info.shell_pid.ok_or(Error::ProcessesNoRoot)?;
+                Ok((root, info.foreground_pids()))
+            }
+            Self::App => Ok((std::process::id(), Vec::new())),
+        }
+    }
+
+    fn thread_name(&self) -> &'static str {
+        match self {
+            Self::Pane { .. } => "herdr-pane-processes",
+            Self::App => "ofa-app-processes",
+        }
+    }
+}
+
+/// Share of one core: whole percents once they are large.
+pub(crate) fn cpu_text(cpu: Option<f32>) -> String {
+    match cpu {
+        None => "–".into(),
+        Some(cpu) if cpu < 9.95 => format!("{cpu:.1}%"),
+        Some(cpu) => format!("{cpu:.0}%"),
+    }
+}
+
+pub(crate) fn memory_text(bytes: u64) -> String {
+    const MIB: f64 = (1u64 << 20) as f64;
+    let mib = bytes as f64 / MIB;
+    if mib >= 1024. {
+        format!("{:.1} GB", mib / 1024.)
+    } else if mib >= 10. {
+        format!("{mib:.0} MB")
+    } else {
+        format!("{mib:.1} MB")
+    }
+}
+
 /// What became of one process the user asked to end.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Outcome {
@@ -147,13 +200,22 @@ impl Drop for Watch {
 
 impl Watch {
     pub(crate) fn start(daemon: Daemon, pane: String) -> Result<Self> {
+        Self::watch(Root::Pane { daemon, pane })
+    }
+
+    /// Lists this app's own process and every process it started.
+    pub(crate) fn app() -> Result<Self> {
+        Self::watch(Root::App)
+    }
+
+    fn watch(root: Root) -> Result<Self> {
         let (commands, received) = mpsc::sync_channel(1);
         let (sender, updates) = mpsc::sync_channel(4);
         let cancelled = Arc::new(AtomicBool::new(false));
         let shared = cancelled.clone();
         thread::Builder::new()
-            .name("herdr-pane-processes".into())
-            .spawn(move || run(&daemon, &pane, &received, &sender, &shared))
+            .name(root.thread_name().into())
+            .spawn(move || run(&root, &received, &sender, &shared))
             .map_err(Error::ProcessesWorker)?;
         Ok(Self {
             commands,
@@ -200,8 +262,7 @@ impl Watch {
 }
 
 fn run(
-    daemon: &Daemon,
-    pane: &str,
+    root_of: &Root,
     commands: &mpsc::Receiver<Command>,
     updates: &mpsc::SyncSender<Update>,
     cancelled: &AtomicBool,
@@ -228,7 +289,7 @@ fn run(
             Err(mpsc::RecvTimeoutError::Timeout) => {}
             Err(mpsc::RecvTimeoutError::Disconnected) => return,
         }
-        let result = sample(daemon, pane, &mut system, &mut sightings, cancelled);
+        let result = sample(root_of, &mut system, &mut sightings, cancelled);
         // Without a current listing nothing is known to be below the pane,
         // so kills are refused until the next one.
         root = result.as_ref().ok().and_then(Listing::root);
@@ -250,14 +311,12 @@ fn run(
 }
 
 fn sample(
-    daemon: &Daemon,
-    pane: &str,
+    root_of: &Root,
     system: &mut System,
     sightings: &mut HashMap<Identity, u8>,
     cancelled: &AtomicBool,
 ) -> Result<Listing> {
-    let info = daemon.process_info(pane, cancelled)?;
-    let root = info.shell_pid.ok_or(Error::ProcessesNoRoot)?;
+    let (root, foreground) = root_of.find(cancelled)?;
     refresh(system);
     let previous = std::mem::take(sightings);
     let entries = system
@@ -284,8 +343,7 @@ fn sample(
             cpu: measured.then(|| process.cpu_usage().max(0.)),
             memory: process.memory(),
         });
-    tree::listing(entries, root, &info.foreground_pids(), ROW_LIMIT)
-        .ok_or(Error::ProcessesRootExited)
+    tree::listing(entries, root, &foreground, ROW_LIMIT).ok_or(Error::ProcessesRootExited)
 }
 
 /// Records that `identity` is listed now, given how often the last listing

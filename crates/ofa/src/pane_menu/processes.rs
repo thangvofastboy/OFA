@@ -8,7 +8,7 @@ use super::PaneMenu;
 use crate::{
     HerdrWindow,
     menu::Page,
-    processes::{Identity, Listing, Outcome, Refusal, Update, Watch},
+    processes::{Identity, Listing, Outcome, Refusal, Update, Watch, cpu_text, memory_text},
 };
 use gpui::{prelude::*, *};
 use std::collections::BTreeSet;
@@ -138,27 +138,6 @@ fn report(outcomes: &[(Identity, Outcome)]) -> String {
         parts.push(trf("{} could not be signalled.", &[&failed]));
     }
     parts.join(" ")
-}
-
-/// Share of one core: whole percents once they are large.
-pub(super) fn cpu_text(cpu: Option<f32>) -> String {
-    match cpu {
-        None => "–".into(),
-        Some(cpu) if cpu < 9.95 => format!("{cpu:.1}%"),
-        Some(cpu) => format!("{cpu:.0}%"),
-    }
-}
-
-pub(super) fn memory_text(bytes: u64) -> String {
-    const MIB: f64 = (1u64 << 20) as f64;
-    let mib = bytes as f64 / MIB;
-    if mib >= 1024. {
-        format!("{:.1} GB", mib / 1024.)
-    } else if mib >= 10. {
-        format!("{mib:.0} MB")
-    } else {
-        format!("{mib:.1} MB")
-    }
 }
 
 impl HerdrWindow {

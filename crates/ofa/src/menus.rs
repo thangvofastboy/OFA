@@ -255,6 +255,12 @@ pub(crate) fn menus(layout: Layout) -> Vec<Menu> {
                         command: Command::DevicesOverview,
                     },
                 ),
+                MenuItem::action(
+                    trk("App Processes"),
+                    RunCommand {
+                        command: Command::AppProcesses,
+                    },
+                ),
                 MenuItem::separator(),
                 MenuItem::action(
                     trk("Toggle Full Screen"),

@@ -65,6 +65,8 @@ pub(crate) struct MenuState {
     pub(super) session_edit: Option<super::sessions::Edit>,
     /// The message the agent-message question is about.
     pub(crate) agent_message: Option<crate::agent_message::AgentMessage>,
+    /// The app's process list, while its dialog is open.
+    pub(super) app_processes: Option<super::app_processes::AppProcesses>,
     /// The address the open-link question is about.
     pub(super) open_link: Option<crate::terminal::ExternalUrl>,
     pub(super) devices_scroll: ScrollHandle,
@@ -316,6 +318,7 @@ impl MenuState {
             wsl_remove: None,
             session_edit: None,
             agent_message: None,
+            app_processes: None,
             open_link: None,
             devices_scroll: ScrollHandle::new(),
             sessions_scroll: ScrollHandle::new(),

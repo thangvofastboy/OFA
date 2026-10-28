@@ -225,6 +225,8 @@ Nút chuyển nhanh dạng 3 biểu tượng nằm ngay cạnh thanh tìm kiếm
 - Theo dõi theo thời gian thực mức tiêu thụ CPU, RAM, GPU và tốc độ đọc/ghi I/O của toàn bộ các tiến trình terminal và agent.
 - Cảnh báo trực quan khi tiến trình chiếm dụng quá nhiều bộ nhớ hoặc vượt ngưỡng ngân sách chi tiêu của công ty.
 
+- **Tiến trình của app**: **View › Tiến trình của app** (hoặc Command Palette → "App Processes") liệt kê chính OFA và mọi tiến trình nó khởi chạy (language server, trình gỡ lỗi, công cụ đang chạy) dạng cây, với CPU và RAM cập nhật vài giây một lần khi hộp thoại mở. Nút **Kết thúc** ở mỗi dòng hỏi lại trước khi gửi SIGTERM cho đúng tiến trình đó; dòng của chính app không có nút. Tiến trình trong terminal thuộc Herdr: xem trong menu chuột phải của pane → **Tiến trình**.
+
 ### 6.2. Cửa Sổ Nhật Ký Chẩn Đoán (Diagnostics & Log Window)
 - Mở nhanh bằng phím tắt `Ctrl + Shift + L` (hoặc từ menu Hamburger).
 - Xem toàn bộ log giao tiếp giữa OFA client và Herdr daemon, lọc theo cấp độ `INFO`, `WARN`, `ERROR` phục vụ việc debug lỗi kết nối.
