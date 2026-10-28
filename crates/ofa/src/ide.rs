@@ -71,6 +71,8 @@ pub(crate) struct Ide {
     naming: Option<naming::Naming>,
     /// What the project leaves out of search, dimmed in the tree.
     excluded: crate::search_scope::Matcher,
+    /// The tree lists only the files Git reports a change in.
+    changed_only: bool,
 }
 
 impl HerdrWindow {
@@ -198,12 +200,18 @@ impl HerdrWindow {
                 if this.ide.root.as_ref() != Some(&root) {
                     return;
                 }
-                let open = match &this.ide.listing {
-                    Listing::Ready(tree) => tree.open_folders(),
+                let changed_only = this.ide.changed_only;
+                // Flipped folders mean the opposite once the filter changes.
+                let flipped = match &this.ide.listing {
+                    Listing::Ready(tree) if tree.changed_only == changed_only => {
+                        tree.flipped_folders()
+                    }
                     _ => Default::default(),
                 };
                 this.ide.listing = match listing {
-                    Ok(listing) => Listing::Ready(explorer::Tree::new(&listing, open)),
+                    Ok(listing) => {
+                        Listing::Ready(explorer::Tree::new(&listing, flipped, changed_only))
+                    }
                     Err(error) => Listing::Failed(error.to_string()),
                 };
                 cx.notify();
@@ -247,6 +255,13 @@ impl HerdrWindow {
     }
 
     /// Opens or closes a folder of the tree.
+    /// Lists only the changed files, or every file again.
+    fn toggle_changed_only(&mut self, cx: &mut Context<Self>) {
+        self.ide.changed_only = !self.ide.changed_only;
+        self.read_ide_tree(cx);
+        cx.notify();
+    }
+
     fn toggle_tree_folder(&mut self, path: &str, cx: &mut Context<Self>) {
         if let Listing::Ready(tree) = &mut self.ide.listing {
             tree.toggle(path);

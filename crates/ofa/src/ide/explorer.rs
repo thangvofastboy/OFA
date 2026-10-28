@@ -37,7 +37,12 @@ struct Folder {
 #[derive(Debug, Default)]
 pub(crate) struct Tree {
     root: Folder,
-    open: HashSet<String>,
+    /// The folders the user flipped from how they start: closed, or open
+    /// when only changes show.
+    flipped: HashSet<String>,
+    /// Only the files Git reports a change in, every folder open at first,
+    /// as a review lists them.
+    pub(crate) changed_only: bool,
     /// The rows to draw, worked out again only when a folder opens or
     /// closes, never per frame.
     rows: Vec<Row>,
@@ -47,10 +52,16 @@ pub(crate) struct Tree {
 }
 
 impl Tree {
-    /// The tree of `listing`, keeping the folders `open` that still exist.
-    pub(crate) fn new(listing: &Listing, open: HashSet<String>) -> Self {
+    /// The tree of `listing`, keeping the folders `flipped` that still
+    /// exist; `changed_only` leaves out the files without a change.
+    pub(crate) fn new(listing: &Listing, flipped: HashSet<String>, changed_only: bool) -> Self {
         let mut root = Folder::default();
+        let mut count = 0;
         for entry in &listing.files {
+            if changed_only && entry.change.is_none() {
+                continue;
+            }
+            count += 1;
             let mut folder = &mut root;
             let mut parts = entry.path.split('/').peekable();
             while let Some(part) = parts.next() {
@@ -69,24 +80,29 @@ impl Tree {
         }
         let mut tree = Self {
             root,
-            open,
+            flipped,
+            changed_only,
             rows: Vec::new(),
             truncated: listing.truncated,
-            count: listing.files.len(),
+            count,
         };
         tree.layout();
         tree
     }
 
-    /// The folders open now, to keep across a fresh listing.
-    pub(crate) fn open_folders(&self) -> HashSet<String> {
-        self.open.clone()
+    /// The folders flipped now, to keep across a fresh listing.
+    pub(crate) fn flipped_folders(&self) -> HashSet<String> {
+        self.flipped.clone()
+    }
+
+    fn is_open(&self, path: &str) -> bool {
+        self.flipped.contains(path) != self.changed_only
     }
 
     /// Opens a closed folder or closes an open one.
     pub(crate) fn toggle(&mut self, path: &str) {
-        if !self.open.remove(path) {
-            self.open.insert(path.to_owned());
+        if !self.flipped.remove(path) {
+            self.flipped.insert(path.to_owned());
         }
         self.layout();
     }
@@ -96,7 +112,11 @@ impl Tree {
         let mut end = 0;
         while let Some(slash) = path[end..].find('/') {
             end += slash;
-            self.open.insert(path[..end].to_owned());
+            let folder = &path[..end];
+            match self.changed_only {
+                true => self.flipped.remove(folder),
+                false => self.flipped.insert(folder.to_owned()),
+            };
             end += 1;
         }
         self.layout();
@@ -124,7 +144,7 @@ impl Tree {
         };
         for (name, inner) in &folder.folders {
             let path = path(name);
-            let open = self.open.contains(&path);
+            let open = self.is_open(&path);
             rows.push(Row {
                 path: path.clone(),
                 name: name.clone(),

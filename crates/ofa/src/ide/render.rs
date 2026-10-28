@@ -257,6 +257,16 @@ impl HerdrWindow {
                         this.begin_naming(ask, window, cx);
                     })),
             )
+            .child({
+                let on = self.ide.changed_only;
+                button("icons/diff-unified.svg", "ide-changed-only")
+                    .when(on, |button| button.bg(rgb(theme.active)))
+                    .tooltip(self.hint(match on {
+                        true => crate::i18n::tr("Show All Files"),
+                        false => crate::i18n::tr("Show Changed Files Only"),
+                    }))
+                    .on_click(cx.listener(|this, _, _, cx| this.toggle_changed_only(cx)))
+            })
             .child(
                 button("icons/refresh.svg", "ide-tree-refresh")
                     .tooltip(self.hint(crate::i18n::tr("Refresh")))
@@ -313,6 +323,16 @@ impl HerdrWindow {
                         .flex_1()
                         .min_h_0(),
                     )
+                    .when(tree.changed_only && count == 0, |panel| {
+                        panel.child(
+                            div()
+                                .debug_selector(|| "ide-tree-no-changes".into())
+                                .flex_none()
+                                .p_3()
+                                .text_color(rgb(theme.muted))
+                                .child(crate::i18n::tr("No changes against Git")),
+                        )
+                    })
                     .when(tree.truncated, |panel| {
                         panel.child(div().flex_none().p_2().text_color(rgb(theme.muted)).child(
                             crate::i18n::trf("Showing the first {} files", &[&tree.count]),
