@@ -85,17 +85,12 @@ fn hover_references_rename_signature_and_actions(cx: &mut TestAppContext) {
         cx.update(|_, cx| view.update(cx, |view, _| view.serve_over_pipes(id, &path)));
     let server = std::thread::spawn(move || serve(input, output, other_uri));
     until(&view, cx, |view, cx| {
-        view.code_views[&id]
-            .editor
-            .read(cx)
-            .text()
-            .contains("total")
+        view.code_views[&id].editor.read(cx).status().served
     });
 
     // Resting on `total` shows its documentation.
     draw(cx);
-    let code = cx.debug_bounds("code-editor").unwrap();
-    let word = gpui::point(code.left() + gpui::px(70.), code.top() + gpui::px(6.));
+    let word = editor.read_with(cx, |editor, _| editor.drawn_at(4).unwrap());
     cx.simulate_mouse_move(word, None, gpui::Modifiers::default());
     cx.executor().advance_clock(Duration::from_millis(600));
     until(&view, cx, |_, _| true);

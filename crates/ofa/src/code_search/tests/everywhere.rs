@@ -111,7 +111,8 @@ fn all_lists_files_and_symbols_and_tab_cycles_through_every_tab(cx: &mut TestApp
         code.target(symbol).unwrap()
     });
     assert_eq!(target.line, Some(3));
-    for expected in [Mode::Symbols, Mode::Files, Mode::Text, Mode::All] {
+    // From All, Tab visits every tab once and comes back round.
+    for &expected in Mode::ALL.iter().cycle().skip(1).take(Mode::ALL.len()) {
         cx.simulate_keystrokes("tab");
         search(&view, cx, |code| assert_eq!(code.mode, expected));
     }

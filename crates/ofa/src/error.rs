@@ -154,10 +154,10 @@ pub enum Error {
     },
     #[error("Timed out waiting for herdr server at {}. Check the Herdr server log and use Terminal > Reconnect.", .0.display())]
     DaemonTimeout(PathBuf),
-    #[error("Checkout lookup failed. Dismiss and reopen the menu.")]
-    DeletionLookup,
     #[error(transparent)]
     Dap(#[from] crate::dap::Error),
+    #[error("Checkout lookup failed. Dismiss and reopen the menu.")]
+    DeletionLookup,
     #[error(transparent)]
     Dependencies(#[from] crate::dependencies::Error),
     #[error("HEAD is detached. Check a branch out first.")]

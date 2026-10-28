@@ -392,7 +392,11 @@ pub(super) fn paint(
                     ));
                 }
                 // A source offset of the line, as drawn on this row.
-                let drawn = |offset: usize| shaped.shown.drawn(offset.min(range.end) - range.start);
+                let drawn = |offset: usize| {
+                    shaped
+                        .shown
+                        .drawn(offset.clamp(range.start, range.end) - range.start)
+                };
                 let x = |drawn: usize| {
                     shaped
                         .line

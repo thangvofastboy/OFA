@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn long_lines_wrap_after_a_space_that_fits() {
-    assert_eq!(wrap("short", 20), [0..5]);
+    assert_eq!(wrap("short", 20), std::slice::from_ref(&(0..5)));
     assert_eq!(wrap("one two three four", 9), [0..8, 8..14, 14..18]);
     let solid = "x".repeat(20);
     assert_eq!(wrap(&solid, 8), [0..8, 8..16, 16..20]);
