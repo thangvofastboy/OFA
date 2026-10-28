@@ -107,6 +107,9 @@ pub struct Config {
     /// What shows behind the main window's terminals and chrome.
     pub backdrop: Backdrop,
     pub bell: BellConfig,
+    /// Checkpoints kept per checkout; older ones are deleted as new ones
+    /// arrive.
+    pub checkpoint_limit: usize,
     /// Only the keys this GUI's own file sets, so Settings can tell an
     /// override from the Herdr value it shadows.
     pub(crate) clipboard_overrides: ClipboardToastSettings,
@@ -387,6 +390,7 @@ impl Default for Config {
             agent_checkpoints: true,
             backdrop: Backdrop::default(),
             bell: BellConfig::default(),
+            checkpoint_limit: crate::checkpoint::KEEP,
             clipboard_overrides: ClipboardToastSettings::default(),
             clipboard_toast: ClipboardToast::default(),
             code: Code::default(),
@@ -464,6 +468,7 @@ struct Settings {
     agent_checkpoints: Option<bool>,
     backdrop: Backdrop,
     bell: BellConfig,
+    checkpoint_limit: Option<u16>,
     clipboard_toast: ClipboardToastSettings,
     code: Code,
     colorful_icons: Option<bool>,
@@ -904,6 +909,12 @@ impl Config {
         config.sandbox = settings.sandbox;
         config.status_icons = settings.status_icons;
         config.zen = settings.zen.try_into()?;
+        if let Some(limit) = settings.checkpoint_limit {
+            if !crate::checkpoint::LIMIT_RANGE.contains(&usize::from(limit)) {
+                return Err(Error::InvalidCheckpointLimit);
+            }
+            config.checkpoint_limit = usize::from(limit);
+        }
         settings.backdrop.validate()?;
         config.backdrop = settings.backdrop;
         config.contrast = settings.contrast;

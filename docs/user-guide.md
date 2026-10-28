@@ -90,6 +90,7 @@ Nút chuyển nhanh dạng 3 biểu tượng nằm ngay cạnh thanh tìm kiếm
 ### 3.3. Điểm Khôi Phục Phiên (Checkpoints & Snapshots)
 - Lưu lại trạng thái của toàn bộ cửa sổ, tab và đường dẫn làm việc thành các Checkpoint.
 - Khi cần phục hồi ngữ cảnh dự án cũ, chỉ cần chọn Checkpoint tương ứng để tái hiện toàn bộ không gian làm việc.
+- Số checkpoint giữ lại cho mỗi checkout (mặc định 50, từ 1 đến 500) chỉnh ở **Cài đặt > Chung > Số checkpoint tối đa** hoặc khoá `checkpoint_limit`; bản cũ nhất bị xoá khi có bản mới.
 
 ### 3.4. Tab Trình Duyệt Web Tích Hợp (In-App Browser Tabs)
 - Mở trang web hoặc giao diện preview ứng dụng web ngay cạnh terminal:

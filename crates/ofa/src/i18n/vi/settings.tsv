@@ -143,6 +143,8 @@ Show listening ports	Hiện cổng đang lắng nghe
 Port chips on workspaces with a dev server.	Nhãn cổng trên các không gian có máy chủ dev.
 Checkpoint agent turns	Tạo điểm khôi phục sau mỗi lượt agent
 Snapshot the worktree after each agent turn.	Chụp lại worktree sau mỗi lượt của agent.
+Checkpoints kept	Số checkpoint tối đa
+Per checkout; the oldest go as new ones are taken.	Cho mỗi checkout; bản cũ nhất bị xoá khi tạo bản mới.
 Smooth scrolling	Cuộn mượt
 Scroll terminal history between rows; off steps whole rows.	Cuộn lịch sử terminal giữa các dòng; tắt thì cuộn theo từng dòng.
 Copy on select	Sao chép khi chọn

@@ -1,5 +1,5 @@
-//! Number rows for keys that are unset by default: the terminal's line height
-//! and weight, and zen mode's font size and width. Each shows a Reset while
+//! Number rows for keys that are unset by default: the checkpoints kept, the
+//! terminal's line height and weight, and zen mode's font size and width. Each shows a Reset while
 //! the file sets it, which removes the key.
 use super::super::{SettingsWindow, inputs::NumberField, ui};
 use crate::{
@@ -21,6 +21,26 @@ struct Spec {
 }
 
 impl SettingsWindow {
+    pub(in crate::settings_window) fn checkpoint_limit_row(
+        &self,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let limit = self.config.checkpoint_limit;
+        self.number_row(
+            Spec {
+                row: "general-checkpoint-limit",
+                title: tr("Checkpoints kept"),
+                description: tr("Per checkout; the oldest go as new ones are taken."),
+                field: NumberField::CheckpointLimit,
+                value: limit as f32,
+                unit: "",
+                reset: (limit != crate::checkpoint::KEEP)
+                    .then_some(Preference::CheckpointLimit(None)),
+            },
+            cx,
+        )
+    }
+
     pub(in crate::settings_window) fn terminal_number_rows(
         &self,
         cx: &mut Context<Self>,

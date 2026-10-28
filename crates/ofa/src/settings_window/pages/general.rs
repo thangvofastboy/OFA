@@ -211,6 +211,7 @@ impl SettingsWindow {
                         cx,
                     )),
             )
+            .child(self.checkpoint_limit_row(cx))
             .child(
                 ui::row(theme, "general-right-bar", tr("Quick access bar"))
                     .description(tr(

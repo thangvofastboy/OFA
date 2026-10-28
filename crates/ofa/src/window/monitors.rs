@@ -88,6 +88,7 @@ impl HerdrWindow {
     /// may run Git on, and finished restores are reported wherever the user is.
     pub(super) fn update_checkpoints(&mut self, cx: &mut Context<Self>) {
         self.close_stale_checkpoints();
+        self.checkpoints.set_limit(self.config.checkpoint_limit);
         let enabled = self.config.agent_checkpoints;
         let mut watched = Vec::new();
         for (index, endpoint) in self.endpoints.iter().enumerate() {

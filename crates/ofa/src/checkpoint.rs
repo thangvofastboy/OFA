@@ -32,8 +32,11 @@ use std::{
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
-/// Checkpoints kept per checkout; older ones are deleted as new ones arrive.
+/// Checkpoints kept per checkout unless `checkpoint_limit` says otherwise;
+/// older ones are deleted as new ones arrive.
 pub(crate) const KEEP: usize = 50;
+/// The values `checkpoint_limit` may take.
+pub(crate) const LIMIT_RANGE: std::ops::RangeInclusive<usize> = 1..=500;
 /// Jobs waiting per host. Captures for one checkout merge, so this is only
 /// reached by many checkouts finishing turns at once.
 const QUEUE_LIMIT: usize = 32;
@@ -131,6 +134,8 @@ impl Request {
 struct Job {
     checkout: Checkout,
     request: Request,
+    /// Checkpoints the checkout keeps once this job has run.
+    keep: usize,
 }
 
 enum Answer {
@@ -143,7 +148,7 @@ fn execute(job: &Job, stamp: &str) -> Answer {
     let checkout = &job.checkout;
     match &job.request {
         Request::Capture { label } => Answer::Captured(
-            run(checkout, &script::capture(checkout, label, stamp, KEEP))
+            run(checkout, &script::capture(checkout, label, stamp, job.keep))
                 .and_then(|output| script::parse_capture(&output)),
         ),
         Request::List => Answer::Listed(
@@ -152,7 +157,13 @@ fn execute(job: &Job, stamp: &str) -> Answer {
         Request::Restore { id } => Answer::Restored(
             run(
                 checkout,
-                &script::restore(checkout, id, "Before restoring a checkpoint", stamp, KEEP),
+                &script::restore(
+                    checkout,
+                    id,
+                    "Before restoring a checkpoint",
+                    stamp,
+                    job.keep,
+                ),
             )
             .map(drop),
         ),
@@ -290,6 +301,8 @@ pub(crate) struct Checkpoints {
     pub view: Option<View>,
     /// Last stamp handed out, so two checkpoints never share a name.
     last_stamp: u128,
+    /// The user's `checkpoint_limit`, once the window has passed it on.
+    limit: Option<usize>,
 }
 
 /// The name an agent goes by in a checkpoint label.
@@ -353,6 +366,15 @@ impl Checkpoints {
         }
     }
 
+    /// Keep `limit` checkpoints per checkout from the next job on.
+    pub fn set_limit(&mut self, limit: usize) {
+        self.limit = Some(limit);
+    }
+
+    fn keep(&self) -> usize {
+        self.limit.unwrap_or(KEEP)
+    }
+
     /// Forget endpoints no longer watched, so a reconnect starts afresh.
     pub fn retain_endpoints(&mut self, keep: impl Fn(&str) -> bool) {
         self.watches.retain(|endpoint, _| keep(endpoint));
@@ -372,6 +394,7 @@ impl Checkpoints {
     /// Queue a checkpoint of `checkout`. One still waiting for the same
     /// checkout takes the newer label instead: it will snapshot the same files.
     fn capture(&mut self, checkout: Checkout, label: String) {
+        let keep = self.keep();
         let Some(lane) = self.lane(&checkout.host) else {
             return;
         };
@@ -390,18 +413,21 @@ impl Checkpoints {
         lane.queue.push_back(Job {
             checkout,
             request: Request::Capture { label },
+            keep,
         });
     }
 
     /// Ask for `checkout`'s list ahead of any waiting checkpoints: the user
     /// is looking at it.
     fn list(&mut self, checkout: Checkout) {
+        let keep = self.keep();
         let Some(lane) = self.lane(&checkout.host) else {
             return;
         };
         let job = Job {
             checkout,
             request: Request::List,
+            keep,
         };
         if !lane.queue.contains(&job) {
             lane.queue.push_front(job);
@@ -440,6 +466,7 @@ impl Checkpoints {
 
     /// Start restoring the checkpoint the dialog is confirming.
     pub fn restore(&mut self) {
+        let keep = self.keep();
         let Some(view) = &mut self.view else {
             return;
         };
@@ -458,6 +485,7 @@ impl Checkpoints {
         let job = Job {
             checkout: view.checkout.clone(),
             request: Request::Restore { id },
+            keep,
         };
         match self.lane(&job.checkout.host) {
             Some(lane) => lane.queue.push_front(job),

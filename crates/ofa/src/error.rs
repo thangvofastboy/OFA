@@ -380,6 +380,8 @@ pub enum Error {
     InvalidBrowserTabs,
     #[error("Browser tabs open only http and https addresses with a host, of at most 8 KiB.")]
     InvalidBrowserUrl,
+    #[error("checkpoint_limit must be between 1 and 500")]
+    InvalidCheckpointLimit,
     #[error(
         "{0} must be 1..256 ASCII letters, digits, '.', '_' or '-' (public client ID, not a secret)"
     )]
