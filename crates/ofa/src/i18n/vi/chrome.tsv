@@ -383,3 +383,11 @@ Running {}	Đang chạy {}
 No code actions here	Không có code action nào ở đây
 {} files could not be changed	Không sửa được {} file
 Changed {} files	Đã sửa {} file
+{} carets	{} con trỏ
+Ln {}, Col {}	Dòng {}, Cột {}
+Ln {}, Col {} ({} selected)	Dòng {}, Cột {} (đã chọn {})
+Spaces: {}	Dấu cách: {}
+Wrap	Ngắt dòng
+No Wrap	Không ngắt dòng
+Language server	Máy chủ ngôn ngữ
+No language server	Không có máy chủ ngôn ngữ

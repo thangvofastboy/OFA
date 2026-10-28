@@ -31,10 +31,18 @@ impl HerdrWindow {
     /// A row's icon colour: folders in the palette's blue and files in their
     /// kind's hue, or all quiet with `colorful_icons` off.
     pub(super) fn tree_icon_colour(&self, row: &Row) -> u32 {
-        let hue = match row.kind {
-            RowKind::Folder { .. } => Some(Hue::Blue),
-            RowKind::File(_) => file_kind::hue(&row.name),
-        };
+        match row.kind {
+            RowKind::Folder { .. } => self.hue_colour(Some(Hue::Blue)),
+            RowKind::File(_) => self.file_icon_colour(&row.name),
+        }
+    }
+
+    /// The icon colour of a file named `name`, wherever it is shown.
+    pub(crate) fn file_icon_colour(&self, name: &str) -> u32 {
+        self.hue_colour(file_kind::hue(name))
+    }
+
+    fn hue_colour(&self, hue: Option<Hue>) -> u32 {
         match hue.filter(|_| self.config.colorful_icons) {
             Some(hue) => self.theme.ink(self.theme.palette[hue as usize]),
             None => self.theme.muted,
@@ -82,9 +90,32 @@ impl HerdrWindow {
             .flex()
             .items_center()
             .gap(px(6.))
+            .relative()
             .cursor_pointer()
             .when(selected, |row| row.bg(rgb(theme.active)))
             .hover(|row| row.bg(rgb(theme.active)))
+            // A guide under each folder the row is in, through its chevron's
+            // middle, as an IDE draws the tree's nesting.
+            .children((0..row.depth).map(|level| {
+                div()
+                    .absolute()
+                    .top_0()
+                    .bottom_0()
+                    .left(px(8. + INDENT * level as f32 + ICON / 2.))
+                    .w(px(1.))
+                    .bg(rgb(theme.active))
+            }))
+            .when(selected, |row| {
+                row.child(
+                    div()
+                        .absolute()
+                        .left_0()
+                        .top_0()
+                        .bottom_0()
+                        .w(px(2.))
+                        .bg(rgb(theme.ink(theme.palette[Hue::Blue as usize]))),
+                )
+            })
             // Files keep the chevron's room empty, so their icons line up
             // under their folder's.
             .child(

@@ -3,7 +3,7 @@ use super::editing::{open, primary};
 use super::*;
 
 /// Whether the bar shows.
-fn bar_open(cx: &mut VisualTestContext) -> bool {
+pub(super) fn bar_open(cx: &mut VisualTestContext) -> bool {
     draw(cx);
     cx.debug_bounds("code-find").is_some()
 }

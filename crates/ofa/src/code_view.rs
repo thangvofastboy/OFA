@@ -14,6 +14,7 @@ mod changes;
 mod comment;
 mod edit;
 mod error;
+mod header;
 pub(crate) mod navigate;
 mod preview;
 mod references;

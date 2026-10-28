@@ -19,6 +19,7 @@ mod keys;
 mod layout;
 mod lsp_ui;
 mod paint;
+mod status;
 
 pub(crate) use annotate::OpenCommit;
 pub(crate) use assist::LspAsk;
@@ -131,6 +132,8 @@ pub(crate) struct CodeEditor {
     /// on, both 1-based.
     breakpoints: std::collections::BTreeSet<u32>,
     exec_line: Option<u32>,
+    /// The language the text is coloured as, once known.
+    language: Option<&'static str>,
     _watch: Task<()>,
 }
 
@@ -187,6 +190,7 @@ impl CodeEditor {
             changes: changes_ui::Changes::default(),
             breakpoints: Default::default(),
             exec_line: None,
+            language: None,
             _watch: watch,
         };
         editor.read(cx);
@@ -272,9 +276,16 @@ impl CodeEditor {
         self.layout.len()
     }
 
-    #[cfg(test)]
+    /// The text's size, zoom included.
     pub(crate) fn font_size(&self) -> f32 {
         self.font.size
+    }
+
+    /// The middle of the row where source `offset` is drawn, on the window.
+    #[cfg(test)]
+    pub(crate) fn drawn_at(&self, offset: usize) -> Option<Point<Pixels>> {
+        let at = self.point_of(offset)?;
+        Some(point(at.x + px(1.), at.y + self.painted.line_height / 2.))
     }
 
     #[cfg(test)]
@@ -504,11 +515,15 @@ impl CodeEditor {
             if !delay.is_zero() {
                 cx.background_executor().timer(delay).await;
             }
-            let spans = cx
+            let (spans, language) = cx
                 .background_executor()
-                .spawn(async move { highlight::colour_file(&name, &text, MAX_COLOURED_LINES) })
+                .spawn(async move {
+                    let spans = highlight::colour_file(&name, &text, MAX_COLOURED_LINES);
+                    (spans, highlight::language_name(&name))
+                })
                 .await;
             let _ = this.update(cx, |this, cx| {
+                this.language = language;
                 if this.buffer.revision == revision {
                     this.spans = Arc::new(spans);
                     this.coloured = Some(revision);

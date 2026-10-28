@@ -520,9 +520,7 @@ impl CodeEditor {
                 return true;
             }
             Key::ToggleWrap => {
-                self.wrap = !self.wrap;
-                self.scroll.x = gpui::px(0.);
-                cx.notify();
+                self.toggle_wrap(cx);
                 return true;
             }
             Key::References | Key::Rename | Key::Signature | Key::CodeActions => {

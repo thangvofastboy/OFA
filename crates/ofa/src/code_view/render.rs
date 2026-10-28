@@ -1,7 +1,7 @@
 //! A code tab draws its header, its editor, and its outline; the editor
 //! draws its own text.
 
-use super::{CodeView, edit::State};
+use super::CodeView;
 use crate::{
     HerdrWindow,
     browser::{Slot, Tab, TabId},
@@ -157,153 +157,7 @@ impl HerdrWindow {
         Some(bar)
     }
 
-    fn code_header(&self, id: TabId, tab: &Tab, view: &CodeView, cx: &mut Context<Self>) -> Div {
-        let theme = &self.theme;
-        let editor = view.editor.read(cx);
-        let path = tab
-            .location
-            .as_ref()
-            .map(crate::browser::Location::display)
-            .unwrap_or_default();
-        let status = if editor.is_saving() {
-            Some((crate::i18n::tr("Saving\u{2026}").to_owned(), theme.muted))
-        } else if let Some(error) = &editor.save_error {
-            Some((
-                crate::i18n::trf("Not saved: {}", &[error]),
-                theme.palette[1],
-            ))
-        } else if editor.conflict {
-            Some((
-                crate::i18n::tr("Changed on disk").to_owned(),
-                theme.palette[3],
-            ))
-        } else {
-            editor
-                .is_dirty()
-                .then(|| (crate::i18n::tr("Unsaved").to_owned(), theme.palette[3]))
-        };
-        let ready = editor.state == State::Ready;
-        let dirty = editor.is_dirty();
-        let conflict = editor.conflict;
-        let button = |label: &'static str, selector: &'static str| {
-            div()
-                .id(selector)
-                .debug_selector(move || selector.into())
-                .flex_none()
-                .px_2()
-                .py_1()
-                .rounded(px(crate::config::corners::CONTROL))
-                .cursor_pointer()
-                .hover(|button| button.bg(rgb(theme.active)))
-                .child(label)
-        };
-        div()
-            .flex_none()
-            .px(px(10.))
-            .py(px(6.))
-            .flex()
-            .items_center()
-            .gap(px(8.))
-            .border_b_1()
-            .border_color(rgb(theme.active))
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .truncate()
-                    .text_color(rgb(theme.muted))
-                    .child(path),
-            )
-            .children(editor.diagnostic_summary().map(|summary| {
-                div()
-                    .debug_selector(|| "code-diagnostics".into())
-                    .flex_none()
-                    .text_color(rgb(theme.ink(theme.palette[1])))
-                    .child(summary)
-            }))
-            .children(status.map(|(text, color)| {
-                div()
-                    .debug_selector(|| "code-status".into())
-                    .flex_none()
-                    .text_color(rgb(theme.ink(color)))
-                    .child(text)
-            }))
-            .when(ready && conflict, |header| {
-                header.child(button(crate::i18n::tr("Reload"), "code-reload").on_click(
-                    cx.listener(move |this, _, _, cx| {
-                        if let Some(view) = this.code_views.get(&id) {
-                            view.editor.update(cx, |editor, cx| editor.reload(cx));
-                        }
-                    }),
-                ))
-            })
-            .when(ready && (dirty || conflict), |header| {
-                header.child(
-                    button(crate::i18n::tr("Save"), "code-save").on_click(cx.listener(
-                        move |this, _, _, cx| {
-                            if let Some(view) = this.code_views.get(&id) {
-                                view.editor.update(cx, |editor, cx| editor.save(cx));
-                            }
-                        },
-                    )),
-                )
-            })
-            .when(super::preview::is_markdown(editor.path()), |header| {
-                header.child(
-                    button(
-                        if view.markdown.on {
-                            crate::i18n::tr("Hide Preview")
-                        } else {
-                            crate::i18n::tr("Preview")
-                        },
-                        "code-markdown-toggle",
-                    )
-                    .on_click(
-                        cx.listener(move |this, _, _, cx| this.toggle_markdown_preview(id, cx)),
-                    ),
-                )
-            })
-            .when(ready, |header| {
-                header.child(
-                    button(
-                        if editor.blame_on() {
-                            crate::i18n::tr("Hide Blame")
-                        } else {
-                            crate::i18n::tr("Blame")
-                        },
-                        "code-blame-toggle",
-                    )
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        if let Some(view) = this.code_views.get(&id) {
-                            view.editor.update(cx, |editor, cx| editor.toggle_blame(cx));
-                        }
-                    })),
-                )
-            })
-            .child(
-                button(
-                    if view.outline {
-                        crate::i18n::tr("Hide Outline")
-                    } else {
-                        crate::i18n::tr("Outline")
-                    },
-                    "code-outline-toggle",
-                )
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    if let Some(view) = this.code_views.get_mut(&id) {
-                        view.outline = !view.outline;
-                        cx.notify();
-                    }
-                })),
-            )
-            .child(
-                button(crate::i18n::tr("Open in Editor"), "code-open-editor").on_click(
-                    cx.listener(move |this, _, _, cx| this.open_code_view_in_editor(id, cx)),
-                ),
-            )
-    }
-
-    fn render_code(&self, id: TabId, tab: &Tab, cx: &mut Context<Self>) -> AnyElement {
+    fn render_code(&self, id: TabId, cx: &mut Context<Self>) -> AnyElement {
         let Some(view) = self.code_views.get(&id) else {
             return div().into_any_element();
         };
@@ -335,12 +189,13 @@ impl HerdrWindow {
             .flex()
             .flex_col()
             .child(measure(view.width.clone()))
-            .child(self.code_header(id, tab, view, cx))
+            .child(self.code_header(id, view, cx))
             .children(self.code_breadcrumbs(id, view, cx))
             .children(self.render_symbol_rename(id, cx))
             .child(body)
             .children(self.render_references(id, cx))
             .children(self.render_debug_panel(cx))
+            .children(self.code_status_bar(id, view, cx))
             .into_any_element()
     }
 
@@ -363,7 +218,7 @@ impl HerdrWindow {
             .size_full()
             .min_w_0()
             .bg(rgb(self.theme.background))
-            .child(self.render_code(id, tab, cx))
+            .child(self.render_code(id, cx))
             .into_any_element()
     }
 }

@@ -118,6 +118,8 @@ Nút chuyển nhanh dạng 3 biểu tượng nằm ngay cạnh thanh tìm kiếm
   - **Gập code**: bấm mũi tên ở lề cạnh số dòng, hoặc `Cmd + Alt + [` / `]` (macOS), `Ctrl + Shift + [` / `]` (Linux/Windows).
   - **Tự xuống dòng**: `Alt + Z` cho tab hiện tại, hoặc bật mặc định ở **Cài đặt › Chung › Code › Tự xuống dòng** (`[code] word_wrap`). Có đường gióng thụt lề cho từng cấp.
   - **Phóng to/thu nhỏ chữ** trong tab code: `Cmd/Ctrl + =`, `Cmd/Ctrl + -`, `Cmd/Ctrl + 0` để về cỡ gốc.
+  - **Đầu tab code** hiện icon theo loại file, tên file (chấm vàng khi chưa lưu) và thư mục; số lỗi và trạng thái lưu là các nhãn nhỏ; các nút (Lưu, Preview, Blame, Outline, Mở trong editor) là icon, rê chuột để xem tên.
+  - **Thanh trạng thái** dưới tab code: dòng/cột (bấm để mở **Đi tới dòng**), số ký tự đang chọn hoặc số con trỏ, mức phóng chữ, **Ngắt dòng** (bấm để bật/tắt), kiểu thụt lề, LF/CRLF, mã hoá, ngôn ngữ và chấm xanh khi có language server.
   - **Breadcrumb** dưới đầu tab code: tên file › lớp › hàm đang đặt con trỏ; bấm để nhảy tới.
 - **Language server (thêm)**: rê chuột lên một từ để xem tài liệu và kiểu; `Shift + F12` liệt kê mọi nơi dùng (bấm để mở); `F2` đổi tên ký hiệu trên toàn project (file đang mở được sửa như gõ, hoàn tác được; file chưa mở được ghi thẳng); gõ `(` hoặc `,` hiện chữ ký hàm và tham số đang nhập (`Ctrl + Shift + Space` để gọi lại); `Cmd/Ctrl + .` hiện code action / quick fix.
 - **Điều hướng**: `Cmd + [` / `Cmd + ]` (macOS) hoặc `Ctrl + Alt + ←/→` để quay lại/tiến tới vị trí trước khi nhảy (F12, nơi dùng, mở file từ Search Everywhere); `Cmd/Ctrl + E` mở **File gần đây** (tab **Recent** của Search Everywhere).
