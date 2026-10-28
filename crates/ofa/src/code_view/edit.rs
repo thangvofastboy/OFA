@@ -8,11 +8,13 @@
 //! otherwise the editor says so and keeps your text until you reload or
 //! save over it.
 
+mod annotate;
 mod assist;
 mod find;
 mod keys;
 mod paint;
 
+pub(crate) use annotate::OpenCommit;
 pub(crate) use assist::LspAsk;
 
 use super::buffer::Buffer;
@@ -97,6 +99,8 @@ pub(crate) struct CodeEditor {
     find: Option<find::Bar>,
     /// What the file's language server adds, and the save settings.
     assist: assist::Assist,
+    /// Who last changed each line, while blame is on.
+    annotations: annotate::Annotations,
     _watch: Task<()>,
 }
 
@@ -109,7 +113,11 @@ impl CodeEditor {
         let watch = cx.spawn(async move |this, cx| {
             loop {
                 cx.background_executor().timer(WATCH).await;
-                if this.update(cx, |this, cx| this.check_disk(cx)).is_err() {
+                let checked = this.update(cx, |this, cx| {
+                    this.check_disk(cx);
+                    this.refresh_blame(cx);
+                });
+                if checked.is_err() {
                     return;
                 }
             }
@@ -137,6 +145,7 @@ impl CodeEditor {
             pending_line: line,
             find: None,
             assist: assist::Assist::default(),
+            annotations: annotate::Annotations::default(),
             _watch: watch,
         };
         editor.read(cx);

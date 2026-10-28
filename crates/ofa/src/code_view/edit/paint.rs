@@ -36,6 +36,9 @@ pub(crate) struct Painted {
     pub(crate) center: bool,
     /// The widest row shaped so far, which bounds sideways scrolling.
     widest: Pixels,
+    /// Where the blame column ends, while one is drawn: a press left of it
+    /// asks for that line's commit.
+    blame_right: Option<Pixels>,
 }
 
 /// A token's colour, as the review draws it.
@@ -221,6 +224,16 @@ impl CodeEditor {
         if self.buffer.marked.is_some() || self.state != State::Ready {
             return;
         }
+        if let (Some(right), Some(text)) = (self.painted.blame_right, self.painted.bounds)
+            && event.position.x < right
+        {
+            let height = self.painted.line_height.max(px(1.));
+            let row = ((event.position.y - text.top() + self.scroll.y) / height).floor();
+            if row >= 0. {
+                self.open_blamed(row as usize, cx);
+            }
+            return;
+        }
         let offset = self.offset_at(event.position);
         match event.click_count {
             2 => self.buffer.select_word(offset),
@@ -327,16 +340,19 @@ impl Render for CodeEditor {
                 .min_h_0()
                 .w_full(),
             )
+            .children(self.render_blame())
             .children(self.render_diagnostic())
             .children(self.render_completions(cx))
             .into_any_element()
     }
 }
 
-/// The line numbers of the rows in view, shaped, and how wide they are.
+/// The line numbers of the rows in view, shaped, and how wide they are,
+/// with each blame annotation in view when blame shows.
 struct Gutter {
     width: Pixels,
     numbers: Vec<(usize, ShapedLine)>,
+    blame: Vec<(usize, ShapedLine)>,
 }
 
 /// Lays out the rows in view: scrolls the caret in if asked, then shapes
@@ -363,17 +379,26 @@ fn prepaint(
             underline: None,
             strikethrough: None,
         };
-        let sample: SharedString = "0".repeat(digits.max(3)).into();
-        let width = window
-            .text_system()
-            .shape_line(
-                sample.clone(),
-                size,
-                &[number_run(sample.len(), muted)],
-                None,
-            )
-            .width
-            + px(GUTTER_PAD * 2.);
+        let sample_width = |chars: usize, window: &mut Window| {
+            let sample: SharedString = "0".repeat(chars).into();
+            window
+                .text_system()
+                .shape_line(
+                    sample.clone(),
+                    size,
+                    &[number_run(sample.len(), muted)],
+                    None,
+                )
+                .width
+        };
+        let blame_width = editor
+            .shown_blame()
+            .is_some()
+            .then(|| sample_width(super::annotate::WIDTH_CHARS, window) + px(GUTTER_PAD));
+        let width = sample_width(digits.max(3), window)
+            + px(GUTTER_PAD * 2.)
+            + blame_width.unwrap_or_default();
+        editor.painted.blame_right = blame_width.map(|blame| bounds.left() + blame);
         let text = Bounds::from_corners(
             point(bounds.left() + width, bounds.top()),
             bounds.bottom_right(),
@@ -424,7 +449,25 @@ fn prepaint(
                 )
             })
             .collect();
-        Gutter { width, numbers }
+        let blame = match editor.shown_blame() {
+            Some(blame) => (first..last)
+                .filter(|&row| blame.starts_run(row))
+                .filter_map(|row| {
+                    let label: SharedString = super::annotate::label(blame.line(row)?).into();
+                    let run = number_run(label.len(), muted);
+                    Some((
+                        row,
+                        window.text_system().shape_line(label, size, &[run], None),
+                    ))
+                })
+                .collect(),
+            None => Vec::new(),
+        };
+        Gutter {
+            width,
+            numbers,
+            blame,
+        }
     })
 }
 
@@ -447,6 +490,17 @@ fn paint(
         let selection = editor.buffer.selection();
         let caret_row = editor.buffer.row_of(editor.buffer.cursor);
         window.with_content_mask(Some(ContentMask { bounds }), |window| {
+            for (row, label) in &gutter.blame {
+                let x = bounds.left() + px(GUTTER_PAD / 2.);
+                let _ = label.paint(
+                    point(x, top(*row)),
+                    height,
+                    TextAlign::Left,
+                    None,
+                    window,
+                    cx,
+                );
+            }
             for (row, number) in &gutter.numbers {
                 let x = bounds.left() + gutter.width - px(GUTTER_PAD) - number.width;
                 let _ = number.paint(

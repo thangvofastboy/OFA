@@ -196,6 +196,23 @@ impl HerdrWindow {
                     )),
                 )
             })
+            .when(ready, |header| {
+                header.child(
+                    button(
+                        if editor.blame_on() {
+                            crate::i18n::tr("Hide Blame")
+                        } else {
+                            crate::i18n::tr("Blame")
+                        },
+                        "code-blame-toggle",
+                    )
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        if let Some(view) = this.code_views.get(&id) {
+                            view.editor.update(cx, |editor, cx| editor.toggle_blame(cx));
+                        }
+                    })),
+                )
+            })
             .child(
                 button(
                     if view.outline {

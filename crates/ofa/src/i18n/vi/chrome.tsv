@@ -32,6 +32,14 @@ Go to a function, type, or module...	Đi tới hàm, kiểu hoặc module...
 Go to a file, or file:line...	Đi tới tệp, hoặc tệp:dòng...
 Outline · {}	Dàn ý · {}
 Hide Outline	Ẩn dàn ý
+Blame	Blame
+Hide Blame	Ẩn blame
+Not committed	Chưa commit
+Not committed yet	Chưa được commit
+Too many lines to blame	File quá nhiều dòng để blame
+Git has no history for this file	Git không có lịch sử cho file này
+Reading blame…	Đang đọc blame…
+Save to see the blame of the edited text	Lưu file để xem blame của nội dung đã sửa
 Outline	Dàn ý
 Open in Editor	Mở trong trình soạn thảo
 Reading file…	Đang đọc tệp…

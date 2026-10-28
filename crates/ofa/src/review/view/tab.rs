@@ -38,6 +38,19 @@ impl HerdrWindow {
         }
     }
 
+    /// Brings the focused checkout's open review to the changes to `path`
+    /// once they are read.
+    pub(crate) fn reveal_review_file(&mut self, path: &str) {
+        let tracked = self.git.tracked().cloned();
+        for review in self.reviews.values_mut() {
+            if Some(&review.checkout) == tracked.as_ref() {
+                review.restore = Some(super::Anchor::File {
+                    path: path.to_owned(),
+                });
+            }
+        }
+    }
+
     /// Opens the review as `open_review` does, at the changes to `path`,
     /// relative to the checkout, once they are read. A path the review does
     /// not list, such as one changed only outside its scope, opens it at

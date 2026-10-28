@@ -1,0 +1,43 @@
+//! Blame in a code tab: the header turns it on, the gutter shows it while
+//! the text is the file's, and a click asks for the line's commit.
+use super::editing::open;
+use super::*;
+
+#[gpui::test]
+fn blame_shows_while_the_text_is_the_files(cx: &mut TestAppContext) {
+    let directory = crate::code_view::blame::tests::repository();
+    let path = directory.path().join("lib.rs");
+    let (view, editor, cx) = open(&path, cx);
+    let toggle = |cx: &mut VisualTestContext| {
+        let button = cx.debug_bounds("code-blame-toggle").unwrap();
+        cx.simulate_click(button.center(), gpui::Modifiers::default());
+    };
+    toggle(cx);
+    cx.run_until_parked();
+    draw(cx);
+    editor.read_with(cx, |editor, _| {
+        assert!(editor.blame_on());
+        let blame = editor.shown_blame().unwrap();
+        assert_eq!(blame.line(1).unwrap().summary, "second");
+    });
+    assert!(cx.debug_bounds("code-blame").is_some());
+
+    // A click on an annotation asks the window for its commit; the next
+    // tick takes the ask, and this fixture has no checkout to review.
+    let id = view.read_with(cx, |view, _| *view.code_views.keys().next().unwrap());
+    let code = cx.debug_bounds("code-editor").unwrap();
+    let annotation = gpui::point(code.left() + gpui::px(4.), code.top() + gpui::px(4.));
+    cx.simulate_click(annotation, gpui::Modifiers::default());
+    view.read_with(cx, |view, _| assert!(view.code_views[&id].blamed.is_some()));
+    cx.update(|window, cx| view.update(cx, |view, cx| view.open_blamed_commits(window, cx)));
+    view.read_with(cx, |view, _| assert!(view.code_views[&id].blamed.is_none()));
+
+    // Edited text has no blame until it is saved.
+    cx.simulate_input("x");
+    editor.read_with(cx, |editor, _| assert!(editor.shown_blame().is_none()));
+
+    toggle(cx);
+    draw(cx);
+    editor.read_with(cx, |editor, _| assert!(!editor.blame_on()));
+    assert!(cx.debug_bounds("code-blame").is_none());
+}

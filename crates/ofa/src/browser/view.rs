@@ -333,6 +333,7 @@ impl HerdrWindow {
         self.poll_reveal(window, cx);
         self.poll_reviews(cx);
         self.poll_code_views(cx);
+        self.open_blamed_commits(window, cx);
         self.poll_lsp(window, cx);
         self.poll_ide(cx);
         self.poll_chats(window, cx);

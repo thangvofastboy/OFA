@@ -184,3 +184,5 @@ mod lines;
 
 mod lsp;
 mod saving;
+
+mod blame;
