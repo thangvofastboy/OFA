@@ -1,5 +1,10 @@
 # Release Packaging
 
+> **No CI/CD.** The GitHub Actions workflows (CI, release, promote, installers,
+> updater, site, supply chain) were removed; builds and releases are made by
+> hand with the local scripts. Passages below that name a workflow or a CI job
+> describe the former pipeline.
+
 Run with Bash; packaging scripts never build or execute the GUI, bundle a daemon,
 or publish artifacts. Output directories must already exist. Existing
 artifacts are refused. Versions are calendar versions `YYYYMMDD.COUNTER`: an
@@ -414,8 +419,6 @@ PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s scripts/release/tests 
 PYTHONDONTWRITEBYTECODE=1 python3 scripts/release/test-release-security.py
 OPENSSL="$(brew --prefix openssl@3)/bin/openssl" \
   python3 -m unittest discover -s scripts -p 'test_*manifest.py' -v
-actionlint .github/workflows/release.yml
-zizmor --offline .github/workflows/release.yml
 ```
 
 Tests run on macOS and Linux with Python 3, Git and `jq`. They use dummy credentials

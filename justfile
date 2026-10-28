@@ -203,9 +203,9 @@ ci: format-check check-file-size check-sorted check-i18n lint test test-mockup-w
 setup-ci:
     bash scripts/setup-ci.sh
 
-# Cross type-check the Windows target without a Windows machine. CI lints the
-# MSVC target on a Windows runner; this uses the GNU target because a Mac or
-# Linux host cannot supply the MSVC C toolchain some dependencies build against.
+# Cross type-check the Windows target without a Windows machine. This uses the
+# GNU target because a Mac or Linux host cannot supply the MSVC C toolchain
+# some dependencies build against.
 # Needs `rustup target add x86_64-pc-windows-gnu` and mingw-w64
 # (`brew install mingw-w64`, or `apt install gcc-mingw-w64-x86-64`).
 lint-windows:
@@ -218,16 +218,12 @@ lint-windows:
     cargo clippy --locked --workspace --all-targets --no-default-features \
         --target x86_64-pc-windows-gnu -- -D warnings
 
-# Clippy for Linux in the Ubuntu 24.04 that CI uses, from any host with Docker.
+# Clippy for Linux in Ubuntu 24.04, from any host with Docker.
 # A cfg gate that is wrong only on Linux is invisible from macOS, and
 # lint-windows only covers Windows. The container runs the host architecture;
 # pass a platform, for example linux/amd64 on Apple Silicon, for the other one.
 lint-linux platform="":
     bash scripts/lint-linux.sh {{platform}}
-
-# Audit the GitHub workflows for injection, over-broad permissions, and unpinned actions.
-audit-workflows:
-    zizmor .github/
 
 # License, advisory, and source checks over the dependency graph.
 audit-deps:
@@ -241,7 +237,7 @@ sign-release *args:
 verify-release *args:
     ./scripts/verify-release.sh {{args}}
 
-# Check commit subjects the way CI does; the changelog is generated from them.
+# Check commit subjects; the changelog is generated from them.
 check-commits base="origin/main":
     python3 scripts/release/check-commit-messages.py range "{{base}}..HEAD"
 
@@ -267,28 +263,13 @@ changelog:
 changelog-release version output:
     bash scripts/release/generate-changelog.sh "{{version}}" "{{output}}"
 
-# Owner-only remote release; CI derives the YYYYMMDD.COUNTER version itself.
-release:
-    bash scripts/release/dispatch.sh
-
-# Owner-only beta: a GitHub prerelease that only `[updates] channel = "beta"`
-# installs see, kept out of Homebrew until promoted.
-release-beta:
-    bash scripts/release/dispatch.sh --beta
-
-# Owner-only: make a published beta the latest stable release, then update Homebrew.
-release-promote version:
-    bash scripts/release/dispatch.sh --promote "{{version}}"
-
 # Local universal signed/notarized DMG; does not publish anything.
 dmg $VERSION:
     bash scripts/release/build-macos.sh "$VERSION"
 
-# Static checks and mocked release tests; does not dispatch or publish anything.
+# Static checks and mocked release tests; does not publish anything.
 release-check:
     for script in scripts/*.sh scripts/release/*.sh; do bash -n "$script" || exit; done
     PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s scripts/release/tests -v
     PYTHONDONTWRITEBYTECODE=1 python3 scripts/release/test-release-security.py
-    actionlint .github/workflows/*.yml
-    zizmor .github/
     git diff --check

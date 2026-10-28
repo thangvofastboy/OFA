@@ -49,6 +49,11 @@ open a normal issue for those rather than a private advisory.
 
 ## Verifying a Release
 
+> **No CI/CD.** The GitHub Actions workflows (CI, release, promote, installers,
+> updater, site, supply chain) were removed; builds and releases are made by
+> hand with the local scripts. Passages below that name a workflow or a CI job
+> describe the former pipeline.
+
 Each of the nineteen base artifacts (universal DMG; experimental x86_64 and ARM64
 manual Linux archives with their `.deb`, `.rpm` and Arch packages; experimental
 x86_64 and ARM64 Windows zips; CycloneDX SBOM; three updater archives; updater

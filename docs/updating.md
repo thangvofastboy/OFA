@@ -1,5 +1,10 @@
 # Shared Rust Updater Releases
 
+> **No CI/CD.** The GitHub Actions workflows (CI, release, promote, installers,
+> updater, site, supply chain) were removed; builds and releases are made by
+> hand with the local scripts. Passages below that name a workflow or a CI job
+> describe the former pipeline.
+
 The updater authenticates a small JSON manifest using an Ed25519 public key
 embedded in the executable. macOS updates replace `Herdr.app`; the Linux archive
 contract replaces a standalone executable. Installation requires explicit user
@@ -290,14 +295,11 @@ Run the standalone contract tests locally:
 ```sh
 OPENSSL="$(brew --prefix openssl@3)/bin/openssl" \
   python3 -m unittest discover -s scripts -p 'test_*manifest.py' -v
-actionlint .github/workflows/release.yml .github/workflows/promote.yml .github/workflows/updater.yml
-zizmor --offline .github/workflows/release.yml .github/workflows/promote.yml .github/workflows/updater.yml
 git diff --check
 ```
 
-On Linux use `OPENSSL=/usr/bin/openssl`. `.github/workflows/updater.yml` runs these
-Python tests and the updater-only Rust harness on Linux and macOS without secrets
-or a desktop:
+On Linux use `OPENSSL=/usr/bin/openssl`. These Python tests and the updater-only
+Rust harness run on Linux and macOS without secrets or a desktop:
 
 ```sh
 python3 scripts/test-updater.py

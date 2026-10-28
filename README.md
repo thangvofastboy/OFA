@@ -10,7 +10,6 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/thangvofastboy/OFA/actions/workflows/ci.yml"><img src="https://github.com/thangvofastboy/OFA/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <img src="https://img.shields.io/badge/Engine-Rust%20GPUI-dea584?logo=rust&logoColor=white" alt="Rust + GPUI">
   <img src="https://img.shields.io/badge/Platforms-macOS%20%7C%20Linux%20%7C%20Windows-6c63ff" alt="Nền tảng">
   <img src="https://img.shields.io/badge/Ngôn%20ngữ-Tiếng%20Việt%20%2F%20English-22c55e" alt="Ngôn ngữ">
