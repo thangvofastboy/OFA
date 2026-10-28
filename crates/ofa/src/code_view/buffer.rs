@@ -9,7 +9,9 @@
 use std::ops::Range;
 use unicode_segmentation::UnicodeSegmentation;
 
+mod carets;
 mod lines;
+mod pairs;
 
 /// Edits undone at most; the oldest is forgotten first.
 const MAX_UNDO: usize = 200;
@@ -101,6 +103,10 @@ pub(crate) struct Buffer {
     /// The text last read from or written to the file, so undoing back to
     /// it leaves nothing unsaved.
     saved: String,
+    /// Carets besides the first, as `(anchor, cursor)`.
+    carets: Vec<(usize, usize)>,
+    /// While an edit runs at every caret: whether its undo step is taken.
+    batch: Option<bool>,
 }
 
 impl Buffer {
@@ -130,6 +136,8 @@ impl Buffer {
             redo: Vec::new(),
             last: None,
             revision: 0,
+            carets: Vec::new(),
+            batch: None,
         };
         buffer.index();
         buffer
@@ -351,6 +359,12 @@ impl Buffer {
     }
 
     fn remember(&mut self, kind: Kind) {
+        // An edit at every caret is one step, taken before the first.
+        match self.batch {
+            Some(true) => return,
+            Some(false) => self.batch = Some(true),
+            None => {}
+        }
         let joins = self.last == Some(kind) && kind != Kind::Other;
         if !joins {
             self.undo.push(Snapshot {
@@ -551,6 +565,7 @@ impl Buffer {
         self.marked = None;
         self.goal = None;
         self.last = None;
+        self.carets.clear();
         self.revision += 1;
         self.index();
         true

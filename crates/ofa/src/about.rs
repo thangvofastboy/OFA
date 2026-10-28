@@ -130,7 +130,7 @@ impl HerdrWindow {
                     .border_color(rgb(theme.active))
                     .bg(rgb(theme.active))
                     .cursor_pointer()
-                    .child("OK")
+                    .child(tr("OK"))
                     .on_click(cx.listener(|this, _, window, cx| {
                         cx.stop_propagation();
                         this.dismiss_menu(window, cx);

@@ -1,7 +1,7 @@
 //! A code tab draws its header, its editor, and its outline; the editor
 //! draws its own text.
 
-use super::{CodeView, edit::State};
+use super::CodeView;
 use crate::{
     HerdrWindow,
     browser::{Slot, Tab, TabId},
@@ -105,138 +105,59 @@ impl HerdrWindow {
             )
     }
 
-    fn code_header(&self, id: TabId, tab: &Tab, view: &CodeView, cx: &mut Context<Self>) -> Div {
-        let theme = &self.theme;
+    /// The definitions holding the caret, outermost first, as breadcrumbs
+    /// under the header: each goes to its line when clicked.
+    fn code_breadcrumbs(&self, id: TabId, view: &CodeView, cx: &mut Context<Self>) -> Option<Div> {
         let editor = view.editor.read(cx);
-        let path = tab
-            .location
-            .as_ref()
-            .map(crate::browser::Location::display)
-            .unwrap_or_default();
-        let status = if editor.is_saving() {
-            Some((crate::i18n::tr("Saving\u{2026}").to_owned(), theme.muted))
-        } else if let Some(error) = &editor.save_error {
-            Some((
-                crate::i18n::trf("Not saved: {}", &[error]),
-                theme.palette[1],
-            ))
-        } else if editor.conflict {
-            Some((
-                crate::i18n::tr("Changed on disk").to_owned(),
-                theme.palette[3],
-            ))
-        } else {
-            editor
-                .is_dirty()
-                .then(|| (crate::i18n::tr("Unsaved").to_owned(), theme.palette[3]))
-        };
-        let ready = editor.state == State::Ready;
-        let dirty = editor.is_dirty();
-        let conflict = editor.conflict;
-        let button = |label: &'static str, selector: &'static str| {
-            div()
-                .id(selector)
-                .debug_selector(move || selector.into())
-                .flex_none()
-                .px_2()
-                .py_1()
-                .rounded(px(crate::config::corners::CONTROL))
-                .cursor_pointer()
-                .hover(|button| button.bg(rgb(theme.active)))
-                .child(label)
-        };
-        div()
+        let caret = editor.caret_line().saturating_sub(1) as usize;
+        let holding: Vec<(String, u32)> = view
+            .entries
+            .iter()
+            .filter(|entry| {
+                let start = entry.line.saturating_sub(1) as usize;
+                start == caret || editor.block_holds(start, caret)
+            })
+            .map(|entry| (entry.name.clone(), entry.line))
+            .take(8)
+            .collect();
+        if holding.is_empty() {
+            return None;
+        }
+        let theme = &self.theme;
+        let mut bar = div()
+            .debug_selector(|| "code-breadcrumbs".into())
             .flex_none()
             .px(px(10.))
-            .py(px(6.))
+            .py(px(2.))
             .flex()
             .items_center()
-            .gap(px(8.))
-            .border_b_1()
-            .border_color(rgb(theme.active))
-            .child(
+            .gap(px(4.))
+            .overflow_hidden()
+            .text_color(rgb(theme.muted))
+            .child(div().flex_none().child(editor.name().to_owned()));
+        for (index, (name, line)) in holding.into_iter().enumerate() {
+            bar = bar.child(div().flex_none().child("\u{203a}")).child(
                 div()
-                    .flex_1()
-                    .min_w_0()
+                    .id(("code-breadcrumb", index))
+                    .debug_selector(move || format!("code-breadcrumb-{index}"))
+                    .flex_none()
+                    .max_w(px(240.))
                     .truncate()
-                    .text_color(rgb(theme.muted))
-                    .child(path),
-            )
-            .children(editor.diagnostic_summary().map(|summary| {
-                div()
-                    .debug_selector(|| "code-diagnostics".into())
-                    .flex_none()
-                    .text_color(rgb(theme.ink(theme.palette[1])))
-                    .child(summary)
-            }))
-            .children(status.map(|(text, color)| {
-                div()
-                    .debug_selector(|| "code-status".into())
-                    .flex_none()
-                    .text_color(rgb(theme.ink(color)))
-                    .child(text)
-            }))
-            .when(ready && conflict, |header| {
-                header.child(button(crate::i18n::tr("Reload"), "code-reload").on_click(
-                    cx.listener(move |this, _, _, cx| {
+                    .cursor_pointer()
+                    .hover(|crumb| crumb.text_color(rgb(theme.foreground)))
+                    .child(name)
+                    .on_click(cx.listener(move |this, _, window, cx| {
                         if let Some(view) = this.code_views.get(&id) {
-                            view.editor.update(cx, |editor, cx| editor.reload(cx));
-                        }
-                    }),
-                ))
-            })
-            .when(ready && (dirty || conflict), |header| {
-                header.child(
-                    button(crate::i18n::tr("Save"), "code-save").on_click(cx.listener(
-                        move |this, _, _, cx| {
-                            if let Some(view) = this.code_views.get(&id) {
-                                view.editor.update(cx, |editor, cx| editor.save(cx));
-                            }
-                        },
-                    )),
-                )
-            })
-            .when(ready, |header| {
-                header.child(
-                    button(
-                        if editor.blame_on() {
-                            crate::i18n::tr("Hide Blame")
-                        } else {
-                            crate::i18n::tr("Blame")
-                        },
-                        "code-blame-toggle",
-                    )
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        if let Some(view) = this.code_views.get(&id) {
-                            view.editor.update(cx, |editor, cx| editor.toggle_blame(cx));
+                            window.focus(&view.focus, cx);
+                            view.editor.update(cx, |editor, cx| editor.go_to(line, cx));
                         }
                     })),
-                )
-            })
-            .child(
-                button(
-                    if view.outline {
-                        crate::i18n::tr("Hide Outline")
-                    } else {
-                        crate::i18n::tr("Outline")
-                    },
-                    "code-outline-toggle",
-                )
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    if let Some(view) = this.code_views.get_mut(&id) {
-                        view.outline = !view.outline;
-                        cx.notify();
-                    }
-                })),
-            )
-            .child(
-                button(crate::i18n::tr("Open in Editor"), "code-open-editor").on_click(
-                    cx.listener(move |this, _, _, cx| this.open_code_view_in_editor(id, cx)),
-                ),
-            )
+            );
+        }
+        Some(bar)
     }
 
-    fn render_code(&self, id: TabId, tab: &Tab, cx: &mut Context<Self>) -> AnyElement {
+    fn render_code(&self, id: TabId, cx: &mut Context<Self>) -> AnyElement {
         let Some(view) = self.code_views.get(&id) else {
             return div().into_any_element();
         };
@@ -245,8 +166,22 @@ impl HerdrWindow {
             editor.set_saving(&self.config.code);
             editor.set_inline_blame(self.config.code.inline_blame, cx);
         });
-        let outline =
-            view.outline && !view.entries.is_empty() && view.width.get() >= OUTLINE_MIN_TAB_WIDTH;
+        let outline = view.outline
+            && !view.entries.is_empty()
+            && !view.markdown.on
+            && view.width.get() >= OUTLINE_MIN_TAB_WIDTH;
+        let path = view.editor.read(cx).path().to_owned();
+        let body = match super::preview::is_image(&path) {
+            true => self.image_preview(&path).into_any_element(),
+            false => div()
+                .flex_1()
+                .min_h_0()
+                .flex()
+                .child(div().flex_1().min_w_0().child(view.editor.clone()))
+                .children(self.markdown_preview(view))
+                .when(outline, |row| row.child(self.code_outline(id, view, cx)))
+                .into_any_element(),
+        };
         div()
             .debug_selector(|| "code-view".into())
             .relative()
@@ -254,15 +189,13 @@ impl HerdrWindow {
             .flex()
             .flex_col()
             .child(measure(view.width.clone()))
-            .child(self.code_header(id, tab, view, cx))
-            .child(
-                div()
-                    .flex_1()
-                    .min_h_0()
-                    .flex()
-                    .child(div().flex_1().min_w_0().child(view.editor.clone()))
-                    .when(outline, |row| row.child(self.code_outline(id, view, cx))),
-            )
+            .child(self.code_header(id, view, cx))
+            .children(self.code_breadcrumbs(id, view, cx))
+            .children(self.render_symbol_rename(id, cx))
+            .child(body)
+            .children(self.render_references(id, cx))
+            .children(self.render_debug_panel(cx))
+            .children(self.code_status_bar(id, view, cx))
             .into_any_element()
     }
 
@@ -285,7 +218,7 @@ impl HerdrWindow {
             .size_full()
             .min_w_0()
             .bg(rgb(self.theme.background))
-            .child(self.render_code(id, tab, cx))
+            .child(self.render_code(id, cx))
             .into_any_element()
     }
 }

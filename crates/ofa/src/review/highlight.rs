@@ -163,6 +163,12 @@ fn grammar(name: &str) -> Option<&'static SyntaxReference> {
         .or_else(|| file.and_then(|file| syntaxes().find_syntax_by_extension(file)))
 }
 
+/// The name of the language a file named `name` is coloured as. Blocking
+/// the first time, while the grammars load: call it off the UI thread.
+pub(crate) fn language_name(name: &str) -> Option<&'static str> {
+    grammar(name).map(|syntax| syntax.name.as_str())
+}
+
 /// The spans of each line of `lines` in `range`, a stretch of one hunk,
 /// for a file named `name`. Blocking: it runs on the background executor.
 pub(crate) fn colour(name: &str, lines: &Lines, range: Range<usize>) -> Vec<Vec<Span>> {

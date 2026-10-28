@@ -239,4 +239,6 @@ fn the_undo_history_is_bounded() {
     assert_eq!(undone, MAX_UNDO);
 }
 
+mod carets;
 mod lines;
+mod pairs;

@@ -23,14 +23,17 @@ const IDLE: Duration = Duration::from_secs(10 * 60);
 
 #[derive(Default)]
 pub(crate) struct Lsp {
-    sessions: HashMap<Key, Session>,
+    pub(super) sessions: HashMap<Key, Session>,
     /// Each code tab's server once looked for: `None` when none serves it.
-    tabs: HashMap<TabId, Option<Key>>,
+    pub(super) tabs: HashMap<TabId, Option<Key>>,
     /// Tabs whose server is being looked for, and servers being started.
     looking: HashSet<TabId>,
     starting: HashSet<Key>,
     /// Servers that failed to start or stopped; not tried again.
     stopped: HashSet<Key>,
+    /// What `features` keeps per tab: diagnostics as sent, and the code
+    /// actions last offered.
+    pub(super) extra: super::features::Kept,
 }
 
 /// What a message asks of the window once the sessions are let go.
@@ -54,6 +57,8 @@ enum Landed {
         params: Value,
         key: Key,
     },
+    /// The richer answers, handled in `features`.
+    More(super::features::Landed),
 }
 
 impl Lsp {
@@ -314,6 +319,11 @@ impl HerdrWindow {
                                     key: key.clone(),
                                 });
                             }
+                            (pending, Ok(result)) => {
+                                landed.extend(
+                                    super::features::landed(pending, result, key).map(Landed::More),
+                                );
+                            }
                             (_, Err(_)) => {}
                         }
                     }
@@ -327,6 +337,15 @@ impl HerdrWindow {
                                 params,
                                 key: key.clone(),
                             });
+                        }
+                    }
+                    Incoming::Request { id, method, params } if method == "workspace/applyEdit" => {
+                        let _ = session.connection.reply(id, json!({"applied": true}));
+                        if let Some(edit) = params.get("edit") {
+                            landed.push(Landed::More(super::features::Landed::Edit {
+                                key: key.clone(),
+                                edit: edit.clone(),
+                            }));
                         }
                     }
                     Incoming::Request { id, method, params } => {
@@ -354,7 +373,7 @@ impl HerdrWindow {
                 .unwrap_or_default()
         };
         match landed {
-            Landed::Jump(target) => self.open_code_view(&target, window, cx),
+            Landed::Jump(target) => self.jump_to(&target, window, cx),
             Landed::Completions {
                 tab,
                 offset,
@@ -391,7 +410,9 @@ impl HerdrWindow {
                     });
                 }
             }
+            Landed::More(landed) => self.land_more(landed, cx),
             Landed::Diagnostics { tab, params, key } => {
+                self.lsp.extra.diagnostics.insert(tab, params.clone());
                 let encoding = encoding(self, &key);
                 if let Some(view) = self.code_views.get(&tab) {
                     view.editor.update(cx, |editor, cx| {
@@ -471,6 +492,20 @@ impl HerdrWindow {
                     params,
                     Pending::Complete { tab, offset },
                 )
+            }
+            LspAsk::Rename { .. } | LspAsk::ChooseAction { .. } => {
+                return self.ask_more(tab, ask, cx);
+            }
+            LspAsk::Hover { .. }
+            | LspAsk::References { .. }
+            | LspAsk::Signature { .. }
+            | LspAsk::CodeActions { .. } => {
+                let params =
+                    super::features::params(&uri, &lines, encoding, ask, &self.lsp.extra, tab);
+                match params {
+                    Some((method, params, pending)) => session.ask(method, params, pending),
+                    None => return,
+                }
             }
             LspAsk::Format { save } => session.ask(
                 "textDocument/formatting",

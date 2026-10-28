@@ -30,6 +30,31 @@ pub(crate) enum LspAsk {
     Format {
         save: bool,
     },
+    /// The documentation of the word at `offset`.
+    Hover {
+        offset: usize,
+    },
+    /// Every place the symbol at `offset` is used.
+    References {
+        offset: usize,
+    },
+    /// A new name for the symbol at `offset`, asked of the user first.
+    Rename {
+        offset: usize,
+    },
+    /// The signature of the call the caret is in.
+    Signature {
+        offset: usize,
+    },
+    /// The code actions for the selection `start..end`.
+    CodeActions {
+        start: usize,
+        end: usize,
+    },
+    /// The user picked code action `index` of those last offered.
+    ChooseAction {
+        index: usize,
+    },
 }
 
 impl EventEmitter<LspAsk> for CodeEditor {}
@@ -55,6 +80,8 @@ pub(crate) struct Assist {
     pub(crate) triggers: Vec<String>,
     pub(crate) format_on_save: bool,
     pub(crate) auto_save: bool,
+    /// Brackets and quotes are typed in pairs.
+    pub(crate) auto_close: bool,
     /// The automatic save waiting for typing to pause.
     pub(super) saving_soon: Option<Task<()>>,
 }
@@ -215,6 +242,18 @@ impl CodeEditor {
 
     pub(crate) fn diagnostics(&self) -> &[Diagnostic] {
         &self.assist.diagnostics
+    }
+
+    /// A rename's or a code action's edits, placed in this text, as one
+    /// step of the undo history.
+    pub(crate) fn apply_edits(
+        &mut self,
+        edits: &[(std::ops::Range<usize>, String)],
+        cx: &mut Context<Self>,
+    ) {
+        if self.buffer.apply_edits(edits) {
+            self.edited(cx);
+        }
     }
 
     /// The edits a format returned, unless the text moved on since it was

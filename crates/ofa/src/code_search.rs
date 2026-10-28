@@ -135,7 +135,7 @@ impl CodeSearch {
                     line: Some(symbol.line),
                 }
             }
-            Mode::Files | Mode::All | Mode::Text => EditorTarget {
+            Mode::Files | Mode::All | Mode::Text | Mode::Recent => EditorTarget {
                 path: index.path(hit.item)?,
                 line: self.query().line,
             },
@@ -323,6 +323,7 @@ impl HerdrWindow {
     }
 
     fn rank_code_search_keeping(&mut self, keep: bool, cx: &mut Context<Self>) {
+        let recent: Vec<PathBuf> = self.ide.history.recent().cloned().collect();
         let Some(code) = &mut self.menu.code_search else {
             return;
         };
@@ -336,9 +337,10 @@ impl HerdrWindow {
         let scope = code.scope.clone();
         let excluded = crate::search_scope::Exclusions::matcher(cx, index.root());
         let ranked = index.clone();
-        let ranking = cx
-            .background_executor()
-            .spawn(async move { rank(&ranked, mode, &query, &excluded, scope.as_deref()) });
+        let ranking = cx.background_executor().spawn(async move {
+            let recent = recent_items(&ranked, &recent);
+            rank(&ranked, mode, &query, &excluded, scope.as_deref(), &recent)
+        });
         code.rank_task = Some(cx.spawn(async move |this, cx| {
             let hits = ranking.await;
             let _ = this.update(cx, |this, cx| {
@@ -425,7 +427,7 @@ impl HerdrWindow {
         let beside = code.beside.clone();
         self.dismiss_menu(window, cx);
         if in_viewer || !crate::editor::SUPPORTED {
-            self.open_code_view(&target, window, cx);
+            self.jump_to(&target, window, cx);
         } else {
             self.open_in_editor(&target, beside.as_deref(), cx);
         }
@@ -509,12 +511,38 @@ impl HerdrWindow {
     }
 }
 
+/// The files of `index` among `recent`, absolute paths newest first, as
+/// the index numbers them.
+fn recent_items(index: &Index, recent: &[PathBuf]) -> Vec<usize> {
+    let wanted: Vec<String> = recent
+        .iter()
+        .filter_map(|path| path.strip_prefix(index.root()).ok())
+        .filter_map(|path| path.to_str())
+        .map(|path| path.replace('\\', "/"))
+        .collect();
+    if wanted.is_empty() {
+        return Vec::new();
+    }
+    let found: std::collections::HashMap<&str, usize> = index
+        .files()
+        .iter()
+        .enumerate()
+        .filter(|(_, file)| wanted.iter().any(|wanted| wanted == *file))
+        .map(|(item, file)| (file.as_str(), item))
+        .collect();
+    wanted
+        .iter()
+        .filter_map(|path| found.get(path.as_str()).copied())
+        .collect()
+}
+
 fn placeholder(mode: Mode) -> &'static str {
     match mode {
         Mode::All => crate::i18n::tr("Search files and symbols by name..."),
         Mode::Symbols => crate::i18n::tr("Go to a function, type, or module..."),
         Mode::Files => crate::i18n::tr("Go to a file, or file:line..."),
         Mode::Text => crate::i18n::tr("Find text in the project's files..."),
+        Mode::Recent => crate::i18n::tr("Go to a file opened recently..."),
     }
 }
 

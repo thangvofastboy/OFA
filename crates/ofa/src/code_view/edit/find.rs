@@ -32,6 +32,11 @@ pub(crate) struct Bar {
 }
 
 impl CodeEditor {
+    /// Opens Go to Line, as the status bar's position does when clicked.
+    pub(crate) fn open_go_to_line(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.open_find(Mode::Line, window, cx);
+    }
+
     /// Opens the bar in `mode`, or brings the keyboard back to it. Find
     /// starts from the selected text when it is on one line.
     pub(super) fn open_find(&mut self, mode: Mode, window: &mut Window, cx: &mut Context<Self>) {

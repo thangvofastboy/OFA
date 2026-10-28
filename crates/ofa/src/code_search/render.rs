@@ -55,7 +55,7 @@ impl HerdrWindow {
         let counted = code.index.as_ref().map(|index| match code.mode {
             Mode::Symbols => index.symbols().len(),
             Mode::All => index.symbols().len() + index.files().len(),
-            Mode::Files | Mode::Text => index.files().len(),
+            Mode::Files | Mode::Text | Mode::Recent => index.files().len(),
         });
         let lines = &code.lines;
         let summary = match (&code.status, counted) {
@@ -119,6 +119,7 @@ impl HerdrWindow {
                                 Mode::Symbols => tr("Go to Symbol"),
                                 Mode::Files => tr("Go to File"),
                                 Mode::Text => tr("Find in Files"),
+                                Mode::Recent => tr("Recent Files"),
                             }),
                     )
                     .child(
@@ -193,7 +194,7 @@ impl HerdrWindow {
                     .items_center()
                     .gap(px(6.))
                     .pt(px(10.))
-                    .children(Mode::ALL.into_iter().map(|mode| {
+                    .children(Mode::ALL.iter().copied().map(|mode| {
                         div()
                             .id(("code-search-mode", mode as usize))
                             .debug_selector(move || {
@@ -364,7 +365,7 @@ impl HerdrWindow {
                     .child(symbol.kind.label());
                 (format!("{file}:{}{changed}", symbol.line), badge)
             }
-            Mode::Files | Mode::All | Mode::Text => match index.change(hit.item) {
+            Mode::Files | Mode::All | Mode::Text | Mode::Recent => match index.change(hit.item) {
                 Some(change) => (changed_detail(change), change_badge(theme, change)),
                 None => (String::new(), div()),
             },
@@ -435,6 +436,7 @@ impl HerdrWindow {
                 Mode::Symbols => tr("No matching symbols.").into(),
                 Mode::Files | Mode::All => tr("No matching files.").into(),
                 Mode::Text => tr("No matching lines.").into(),
+                Mode::Recent => tr("No files opened recently.").into(),
             }),
             _ => None,
         };

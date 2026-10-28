@@ -38,6 +38,7 @@ mod controls;
 mod copy_mode;
 mod cost;
 mod daemon;
+mod dap;
 mod dependencies;
 mod dependencies_panel;
 pub(crate) mod devcontainer;

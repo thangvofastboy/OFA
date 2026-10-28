@@ -154,6 +154,8 @@ pub enum Error {
     },
     #[error("Timed out waiting for herdr server at {}. Check the Herdr server log and use Terminal > Reconnect.", .0.display())]
     DaemonTimeout(PathBuf),
+    #[error(transparent)]
+    Dap(#[from] crate::dap::Error),
     #[error("Checkout lookup failed. Dismiss and reopen the menu.")]
     DeletionLookup,
     #[error(transparent)]
@@ -346,6 +348,8 @@ pub enum Error {
     Guard(#[from] crate::guard::Error),
     #[error(transparent)]
     Ide(#[from] crate::ide::Error),
+    #[error(transparent)]
+    IdeCommit(#[from] crate::ide::source_control::Error),
     #[error("Oversized GIF, WebP, and animated PNG images cannot be resized safely.")]
     ImageAnimationResize,
     #[error("Could not decode the oversized image.")]

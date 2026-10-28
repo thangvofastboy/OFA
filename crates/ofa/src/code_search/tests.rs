@@ -40,6 +40,7 @@ fn labels(index: &Index, mode: Mode, query: &str) -> Vec<String> {
         &Query::parse(query, mode),
         &Matcher::default(),
         None,
+        &[],
     )
     .iter()
     .map(|hit| rank::label(index, hit.of, hit.item).to_owned())
@@ -66,6 +67,7 @@ fn symbols_rank_by_match_then_by_shorter_name() {
         &Query::parse("main", Mode::Symbols),
         &Matcher::default(),
         None,
+        &[],
     );
     assert_eq!(hits[0].highlights.len(), 1);
     assert_eq!(hits[0].highlights[0], 0..4);

@@ -44,6 +44,21 @@ pub(crate) enum Pending {
         save: bool,
         asked: Instant,
     },
+    Hover {
+        tab: TabId,
+        offset: usize,
+    },
+    References {
+        tab: TabId,
+    },
+    /// A rename's workspace edit, or a command's, applied wherever it lands.
+    Edit,
+    Signature {
+        tab: TabId,
+    },
+    Actions {
+        tab: TabId,
+    },
 }
 
 #[derive(Debug, PartialEq, Eq)]

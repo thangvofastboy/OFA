@@ -15,6 +15,7 @@ fn listing(files: &[(&str, Option<Change>)]) -> Listing {
             .collect(),
         truncated: false,
         changed: files.iter().filter(|(_, change)| change.is_some()).count(),
+        staged: Default::default(),
     }
 }
 

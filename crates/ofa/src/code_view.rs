@@ -10,9 +10,14 @@
 
 pub(crate) mod blame;
 pub(crate) mod buffer;
+mod changes;
 mod comment;
 mod edit;
 mod error;
+mod header;
+pub(crate) mod navigate;
+mod preview;
+mod references;
 mod render;
 pub(crate) mod shown;
 
@@ -116,6 +121,16 @@ pub(crate) struct CodeView {
     /// The commit a click on a blame annotation asked to see, shown on the
     /// next window tick, which has the window to open the review in.
     blamed: Option<String>,
+    /// The places the last Shift-F12 found, listed under the text.
+    references: Option<references::References>,
+    /// The rename field, while it is open, and whether it waits for focus.
+    renaming: Option<references::Renaming>,
+    focus_rename: bool,
+    /// A Markdown file's preview beside its text.
+    markdown: preview::Markdown,
+    /// What the editor asked of the window since the last tick.
+    window_asks: Vec<navigate::WindowAsk>,
+    _window_asked: Subscription,
     _blamed: Subscription,
     _changed: Subscription,
     /// The editor's asks of its language server.
@@ -179,6 +194,7 @@ impl HerdrWindow {
             );
             return;
         };
+        self.ide.history.opened(target.path.clone());
         let made = self.ensure_code_view(id, cx);
         let Some(view) = self.code_views.get(&id) else {
             return;
@@ -226,6 +242,12 @@ impl HerdrWindow {
         let asked = cx.subscribe(&editor, move |this, _, ask: &LspAsk, cx| {
             this.lsp_ask(id, *ask, cx);
         });
+        let window_asked = cx.subscribe(&editor, move |this, _, ask: &navigate::WindowAsk, cx| {
+            if let Some(view) = this.code_views.get_mut(&id) {
+                view.window_asks.push(*ask);
+                cx.notify();
+            }
+        });
         let blamed = cx.subscribe(&editor, move |this, _, open: &OpenCommit, cx| {
             if let Some(view) = this.code_views.get_mut(&id) {
                 view.blamed = Some(open.hash.clone());
@@ -244,6 +266,12 @@ impl HerdrWindow {
                 warned_close: false,
                 width: Rc::default(),
                 blamed: None,
+                references: None,
+                renaming: None,
+                focus_rename: false,
+                markdown: Default::default(),
+                window_asks: Vec::new(),
+                _window_asked: window_asked,
                 _blamed: blamed,
                 _changed: changed,
                 _asked: asked,
@@ -260,6 +288,10 @@ impl HerdrWindow {
             return;
         };
         view.warned_close = false;
+        self.prepare_markdown(id, cx);
+        let Some(view) = self.code_views.get_mut(&id) else {
+            return;
+        };
         let editor = view.editor.read(cx);
         if editor.state != edit::State::Ready || view.outlined.as_deref() == Some(editor.text()) {
             return;
