@@ -149,3 +149,36 @@ fn undo_puts_a_replace_all_back_even_after_the_picker_closed(cx: &mut TestAppCon
         "undone once"
     );
 }
+
+#[gpui::test]
+fn line_replaces_undo_one_at_a_time_newest_first(cx: &mut TestAppContext) {
+    let dir = checkout();
+    let (_view, cx) = opened(&dir, Mode::Text, None, cx);
+    cx.simulate_input("alpha");
+    settle(cx);
+    cx.simulate_keystrokes("alt-r");
+    cx.simulate_input("omega");
+    // The README's line, then lib.rs's, which is first once the README's
+    // no longer matches.
+    cx.simulate_keystrokes("alt-enter");
+    settle(cx);
+    cx.simulate_keystrokes("alt-enter");
+    settle(cx);
+    let read = |name: &str| std::fs::read_to_string(dir.path().join(name)).unwrap();
+    assert_eq!(read("README.md"), "omega and beta\n");
+    assert!(read("src/lib.rs").contains("omega"));
+    draw(cx);
+    assert!(cx.debug_bounds("code-search-replace-undo").is_some());
+    click(cx, "code-search-replace-undo");
+    settle(cx);
+    assert!(read("src/lib.rs").contains("alpha"), "the newest first");
+    assert_eq!(read("README.md"), "omega and beta\n");
+    click(cx, "code-search-replace-undo");
+    settle(cx);
+    assert_eq!(read("README.md"), "Alpha and beta\n");
+    draw(cx);
+    assert!(
+        cx.debug_bounds("code-search-replace-undo").is_none(),
+        "nothing left to undo"
+    );
+}

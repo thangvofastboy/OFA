@@ -20,6 +20,47 @@ use std::{
     sync::{Arc, atomic::AtomicBool},
 };
 
+/// Replacements kept to undo, at most, and the original text they keep
+/// in all; the oldest go first.
+const MAX_STEPS: usize = 20;
+const MAX_UNDO_BYTES: usize = 64 << 20;
+
+/// What a replacement was, as its undo names it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Kind {
+    All,
+    Line { path: String, line: u32 },
+}
+
+/// One replacement that can be undone, in the checkout `root`.
+pub(crate) struct Step {
+    root: std::path::PathBuf,
+    undo: Arc<text_search::Undo>,
+    kind: Kind,
+}
+
+impl super::Indexes {
+    /// Keeps `step` as the newest to undo.
+    fn remember(&mut self, step: Step) {
+        self.undos.push(step);
+        while self.undos.len() > MAX_STEPS
+            || self
+                .undos
+                .iter()
+                .map(|step| step.undo.bytes())
+                .sum::<usize>()
+                > MAX_UNDO_BYTES
+        {
+            self.undos.remove(0);
+        }
+    }
+
+    /// The newest step that changed `root`, by its place.
+    fn newest(&self, root: &std::path::Path) -> Option<usize> {
+        self.undos.iter().rposition(|step| step.root == root)
+    }
+}
+
 /// The replace field and the state around it.
 pub(crate) struct Replacing {
     pub(super) input: Entity<SearchInput>,
@@ -159,7 +200,11 @@ impl HerdrWindow {
                 this.set_replacing(|replacing| replacing.busy = false, cx);
                 let done = done.map(|mut done| {
                     if let Some(undo) = done.undo.take().filter(|undo| undo.len() > 0) {
-                        this.code_indexes.last_replace = Some((root.clone(), Arc::new(undo)));
+                        this.code_indexes.remember(Step {
+                            root: root.clone(),
+                            undo: Arc::new(undo),
+                            kind: Kind::All,
+                        });
                     }
                     done
                 });
@@ -187,27 +232,28 @@ impl HerdrWindow {
         .detach();
     }
 
-    /// The last Replace All's undo, when it changed this picker's checkout.
-    fn undo_here(&self, code: &CodeSearch) -> Option<Arc<text_search::Undo>> {
+    /// The newest replacement in this picker's checkout, to undo.
+    fn undo_here(&self, code: &CodeSearch) -> Option<&Step> {
         let root = code.latest.as_ref()?.root();
-        self.code_indexes
-            .last_replace
-            .as_ref()
-            .filter(|(changed, _)| changed == root)
-            .map(|(_, undo)| undo.clone())
+        let at = self.code_indexes.newest(root)?;
+        self.code_indexes.undos.get(at)
     }
 
-    /// Puts back what the last Replace All changed, file by file, leaving
-    /// any file edited since as it is.
-    pub(super) fn undo_replace_all(&mut self, cx: &mut Context<Self>) {
+    /// Puts back what the newest replacement in this checkout changed,
+    /// file by file, leaving any file edited since as it is. Pressed
+    /// again, it undoes the one before.
+    pub(super) fn undo_replace(&mut self, cx: &mut Context<Self>) {
         let Some(code) = &self.menu.code_search else {
             return;
         };
-        let (Some(undo), Some(index)) = (self.undo_here(code), code.latest.clone()) else {
+        let Some(index) = code.latest.clone() else {
             return;
         };
-        // Taken now, so a second press cannot undo twice.
-        self.code_indexes.last_replace = None;
+        // Taken now, so a second press cannot undo the same one twice.
+        let Some(at) = self.code_indexes.newest(index.root()) else {
+            return;
+        };
+        let undo = self.code_indexes.undos.remove(at).undo;
         self.set_replacing(|replacing| replacing.busy = true, cx);
         let work = cx
             .background_executor()
@@ -230,7 +276,7 @@ impl HerdrWindow {
         .detach();
     }
 
-    /// The button that undoes the last Replace All in this checkout.
+    /// The button that undoes the newest replacement in this checkout.
     pub(super) fn render_undo_replace(
         &self,
         code: &CodeSearch,
@@ -244,7 +290,11 @@ impl HerdrWindow {
         {
             return None;
         }
-        let undo = self.undo_here(code)?;
+        let step = self.undo_here(code)?;
+        let what = match &step.kind {
+            Kind::All => trf("The last Replace All changed {} files", &[&step.undo.len()]),
+            Kind::Line { path, line } => trf("Replaced on {}", &[&format!("{path}:{line}")]),
+        };
         let theme = &self.theme;
         Some(
             div()
@@ -253,13 +303,7 @@ impl HerdrWindow {
                 .items_center()
                 .gap(px(8.))
                 .text_color(rgb(theme.muted))
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .truncate()
-                        .child(trf("The last Replace All changed {} files", &[&undo.len()])),
-                )
+                .child(div().flex_1().min_w_0().truncate().child(what))
                 .child(
                     div()
                         .id("code-search-replace-undo")
@@ -273,8 +317,8 @@ impl HerdrWindow {
                         .border_color(rgb(theme.active))
                         .text_color(rgb(theme.foreground))
                         .hover(|button| button.bg(rgb(theme.active)))
-                        .child(tr("Undo Replace All"))
-                        .on_click(cx.listener(|this, _, _, cx| this.undo_replace_all(cx))),
+                        .child(tr("Undo"))
+                        .on_click(cx.listener(|this, _, _, cx| this.undo_replace(cx))),
                 ),
         )
     }
@@ -289,6 +333,12 @@ impl HerdrWindow {
             return;
         };
         let Some(line) = target.line else {
+            return;
+        };
+        let (Some(path), Some(root)) = (
+            code.lines.path(row).map(str::to_owned),
+            code.latest.as_ref().map(|index| index.root().to_owned()),
+        ) else {
             return;
         };
         let regex = match code.text_query().compile() {
@@ -310,8 +360,15 @@ impl HerdrWindow {
         cx.spawn(async move |this, cx| {
             let done = work.await;
             let _ = this.update(cx, |this, cx| {
-                if let Err(error) = done {
-                    this.show_flash(Flash::warning(crate::Error::from(error).to_string()), cx);
+                match done {
+                    Ok((_, undo)) => this.code_indexes.remember(Step {
+                        root,
+                        undo: Arc::new(undo),
+                        kind: Kind::Line { path, line },
+                    }),
+                    Err(error) => {
+                        this.show_flash(Flash::warning(crate::Error::from(error).to_string()), cx);
+                    }
                 }
                 this.search_text(cx);
             });

@@ -60,6 +60,11 @@ impl Undo {
         self.files.len()
     }
 
+    /// The original text it keeps, in bytes.
+    pub(crate) fn bytes(&self) -> usize {
+        self.files.iter().map(|file| file.original.len()).sum()
+    }
+
     /// Writes each file back as it was before the replacement, unless it
     /// changed since, so later edits are never lost. Paths in the result
     /// are relative to `root`. Blocking.
@@ -225,14 +230,14 @@ pub(crate) fn replace_all(
 }
 
 /// Replaces the matches of `regex` on 1-based line `line` of the file at
-/// `path`, and how many there were. A line that no longer matches, as when
-/// the file changed since the search, is refused.
+/// `path`: how many there were, and what undoes it. A line that no longer
+/// matches, as when the file changed since the search, is refused.
 pub(crate) fn replace_line(
     path: &Path,
     line: u32,
     regex: &Regex,
     replacement: &Replacement,
-) -> Result<usize, Error> {
+) -> Result<(usize, Undo), Error> {
     usable(regex)?;
     let (_, bytes) = read(path).ok_or(Error::Moved)?;
     let row = usize::try_from(line.saturating_sub(1)).map_err(|_| Error::Moved)?;
@@ -265,5 +270,12 @@ pub(crate) fn replace_line(
         path: path.to_owned(),
         source,
     })?;
-    Ok(count)
+    let undo = Undo {
+        files: vec![Rewritten {
+            path: path.to_owned(),
+            written: fingerprint(&out),
+            original: bytes,
+        }],
+    };
+    Ok((count, undo))
 }

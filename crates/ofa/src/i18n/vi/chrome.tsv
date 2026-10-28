@@ -336,4 +336,4 @@ Replaced {} matches in {} files; {} with unsaved edits and {} that could not be 
 Put {} files back as they were	Đã trả {} file về như cũ
 Put {} files back; {} edited since and {} that could not be written were left as they are	Đã trả {} file về như cũ; giữ nguyên {} file đã sửa sau đó và {} file không ghi được
 The last Replace All changed {} files	Lần Thay tất cả gần nhất đã đổi {} file
-Undo Replace All	Hoàn tác Thay tất cả
+Replaced on {}	Đã thay ở {}

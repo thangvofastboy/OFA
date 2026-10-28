@@ -92,11 +92,19 @@ fn one_line_is_replaced_and_a_moved_line_is_refused() {
     let path = dir.path().join("a.txt");
     std::fs::write(&path, "red\nred red\nblue\n").unwrap();
     let red = regex("red", false);
-    assert_eq!(replace_line(&path, 2, &red, &plain("green")).unwrap(), 2);
+    let (count, undo) = replace_line(&path, 2, &red, &plain("green")).unwrap();
+    assert_eq!(count, 2);
     assert_eq!(
         std::fs::read_to_string(&path).unwrap(),
         "red\ngreen green\nblue\n"
     );
+    // Its undo puts the line back.
+    assert_eq!(undo.apply(dir.path()).restored, 1);
+    assert_eq!(
+        std::fs::read_to_string(&path).unwrap(),
+        "red\nred red\nblue\n"
+    );
+    replace_line(&path, 2, &red, &plain("green")).unwrap();
     assert!(matches!(
         replace_line(&path, 3, &red, &plain("x")),
         Err(Error::Moved)
