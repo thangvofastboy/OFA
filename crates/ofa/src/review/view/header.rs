@@ -87,6 +87,18 @@ impl HerdrWindow {
                     this.toggle_review_whitespace(id, cx);
                 })),
             )
+            .child(
+                self.review_icon_button(
+                    "review-blame-toggle",
+                    "icons/user.svg",
+                    tr("Blame each line"),
+                    review.blaming.on,
+                )
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    cx.stop_propagation();
+                    this.toggle_review_blame(id, cx);
+                })),
+            )
             .child(self.render_review_layout(id, review.layout, cx))
             .child(self.render_review_panel_toggle(id, review, panels::Panel::Notes, cx))
             .child(

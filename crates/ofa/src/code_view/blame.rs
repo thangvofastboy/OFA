@@ -178,5 +178,23 @@ pub(crate) fn read(path: &Path) -> crate::Result<Blame> {
     Ok(parse(&String::from_utf8_lossy(&bytes)))
 }
 
+/// Blames `path`, relative to the checkout at `checkout`, as it is in
+/// commit `revision`, or in the working tree when that is `None`. Blocking:
+/// it runs Git.
+pub(crate) fn read_at(checkout: &str, revision: Option<&str>, path: &str) -> crate::Result<Blame> {
+    let mut args = vec!["blame", "--porcelain"];
+    args.extend(revision);
+    args.extend(["--", path]);
+    let bytes = crate::git::git_bytes(
+        checkout,
+        &args,
+        "blame the file",
+        Instant::now() + TIMEOUT,
+        &|| false,
+        MAX_OUTPUT,
+    )?;
+    Ok(parse(&String::from_utf8_lossy(&bytes)))
+}
+
 #[cfg(test)]
 pub(crate) mod tests;

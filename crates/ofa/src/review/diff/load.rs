@@ -39,6 +39,12 @@ pub(crate) struct Source {
 }
 
 impl Source {
+    /// The commit removed lines are from, and the one added lines are
+    /// from, or `None` for the working tree: where each side is blamed.
+    pub(crate) fn sides(&self) -> (&str, Option<&str>) {
+        (&self.revision, self.to.as_deref())
+    }
+
     #[cfg(test)]
     pub(crate) fn local(checkout: &str) -> Self {
         Self {

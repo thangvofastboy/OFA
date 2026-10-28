@@ -408,6 +408,12 @@ impl FileDiff {
         &self.git_path
     }
 
+    /// Where a renamed file was, as Git named it; its name when it was not
+    /// moved.
+    pub(crate) fn git_old_path(&self) -> &str {
+        self.git_old_path.as_deref().unwrap_or(&self.git_path)
+    }
+
     /// Where a renamed file was, as Git named it.
     pub(crate) fn set_old_path(&mut self, old: String) {
         self.old_path = Some(clean_path(&old));

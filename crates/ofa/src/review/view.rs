@@ -20,6 +20,7 @@ use std::{
     rc::Rc,
 };
 
+mod blame;
 mod colours;
 pub(crate) use rows::token_colour;
 mod file_rows;
@@ -195,6 +196,8 @@ pub(crate) struct Review {
     restore: Option<Anchor>,
     /// The Compare or History picker, while it is open.
     git_picker: Option<git_picker::Picker>,
+    /// Each line's commit, while blame is on.
+    blaming: blame::Blaming,
     /// The filter's and the search field's edits, followed while it lives.
     _subscriptions: Vec<Subscription>,
 }

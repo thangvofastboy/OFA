@@ -351,6 +351,7 @@ impl HerdrWindow {
             seen: None,
             restore: None,
             git_picker: None,
+            blaming: Default::default(),
             _subscriptions: subscriptions,
         }
     }

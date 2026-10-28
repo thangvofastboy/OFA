@@ -244,6 +244,7 @@ impl HerdrWindow {
         let Some(read) = lines_of(review, file) else {
             return;
         };
+        let blamed = review.blaming.on;
         let needed: Vec<usize> = lines
             .into_iter()
             .flatten()
@@ -258,6 +259,11 @@ impl HerdrWindow {
             .collect();
         for line in needed {
             self.want_review_colours(id, file, line, cx);
+        }
+        if blamed {
+            for line in lines.into_iter().flatten() {
+                self.want_review_blame(id, file, line, cx);
+            }
         }
     }
 
@@ -448,7 +454,8 @@ impl HerdrWindow {
                 }
             }))
             .child(styled);
-        Some(cell.child(gutter).child(code))
+        let blame = self.review_line_blame(id, review, file, index, cx);
+        Some(cell.child(gutter).child(code).children(blame))
     }
 
     /// The hunk header's button that copies the hunk.

@@ -219,6 +219,7 @@ tag	tag
 Commit {}	Commit {}
 Compare…	So sánh…
 History…	Lịch sử…
+Blame each line	Blame từng dòng
 No {} script in {}	Không có script {} trong {}
 The {} script did not start: {}	Script {} không khởi động được: {}
 Remove worktree: {}	Gỡ worktree: {}

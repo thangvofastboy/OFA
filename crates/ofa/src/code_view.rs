@@ -8,7 +8,7 @@
 //! file; the outline is scanned again off the UI thread whenever the text
 //! changes.
 
-mod blame;
+pub(crate) mod blame;
 pub(crate) mod buffer;
 mod comment;
 mod edit;
