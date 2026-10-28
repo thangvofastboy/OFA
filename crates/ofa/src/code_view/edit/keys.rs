@@ -4,23 +4,50 @@
 //! the platform: Cmd on macOS, Ctrl elsewhere, with Option or Ctrl for word
 //! moves.
 use super::CodeEditor;
+use crate::code_view::buffer::Buffer;
 use gpui::{ClipboardItem, Context, KeyDownEvent, Modifiers, Window};
 
 /// What a key asks of the editor.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Key {
-    Left { extend: bool, word: bool },
-    Right { extend: bool, word: bool },
-    Up { extend: bool },
-    Down { extend: bool },
-    Home { extend: bool },
-    End { extend: bool },
-    Top { extend: bool },
-    Bottom { extend: bool },
-    PageUp { extend: bool },
-    PageDown { extend: bool },
-    Backspace { word: bool },
-    Delete { word: bool },
+    Left {
+        extend: bool,
+        word: bool,
+    },
+    Right {
+        extend: bool,
+        word: bool,
+    },
+    Up {
+        extend: bool,
+    },
+    Down {
+        extend: bool,
+    },
+    Home {
+        extend: bool,
+    },
+    End {
+        extend: bool,
+    },
+    Top {
+        extend: bool,
+    },
+    Bottom {
+        extend: bool,
+    },
+    PageUp {
+        extend: bool,
+    },
+    PageDown {
+        extend: bool,
+    },
+    Backspace {
+        word: bool,
+    },
+    Delete {
+        word: bool,
+    },
     DeleteToLineStart,
     Newline,
     Indent,
@@ -34,15 +61,63 @@ pub(crate) enum Key {
     Redo,
     Save,
     ToggleComment,
-    MoveLines { up: bool },
+    MoveLines {
+        up: bool,
+    },
     DuplicateLines,
     DeleteLines,
     Find,
-    FindNext { back: bool },
+    FindNext {
+        back: bool,
+    },
     GoToLine,
     Definition,
     Complete,
     Format,
+    /// Cmd-D or Ctrl-D: the next match of the selection gets a caret.
+    AddNextMatch,
+    /// A caret on the line above or below.
+    AddCaret {
+        down: bool,
+    },
+    References,
+    Rename,
+    CodeActions,
+    Signature,
+    Back,
+    Forward,
+    RecentFiles,
+    /// Cmd or Ctrl with `=`, `-` or `0`: the text larger, smaller, or as set.
+    Zoom(i8),
+    Fold,
+    Unfold,
+    ToggleWrap,
+    Debug(crate::dap::DebugKey),
+}
+
+impl Key {
+    /// Whether the key acts at every caret; the rest leave only the first.
+    fn at_every_caret(self) -> bool {
+        matches!(
+            self,
+            Self::Left { .. }
+                | Self::Right { .. }
+                | Self::Up { .. }
+                | Self::Down { .. }
+                | Self::Home { .. }
+                | Self::End { .. }
+                | Self::Backspace { .. }
+                | Self::Delete { .. }
+                | Self::Newline
+                | Self::Indent
+                | Self::Outdent
+                | Self::Copy
+                | Self::Cut
+                | Self::Paste
+                | Self::AddNextMatch
+                | Self::AddCaret { .. }
+        )
+    }
 }
 
 /// Cmd on macOS, Ctrl elsewhere, with neither Alt nor the other.
@@ -73,22 +148,69 @@ pub(crate) fn key(key: &str, modifiers: Modifiers) -> Option<Key> {
     if key == "g" && modifiers.control && !modifiers.platform && !modifiers.alt {
         return (!extend).then_some(Key::GoToLine);
     }
-    // Ctrl-Space completes on every platform, as in VS Code.
-    if key == "space" && modifiers.control && !modifiers.platform && !modifiers.alt && !extend {
-        return Some(Key::Complete);
+    // Ctrl-Space completes on every platform, as in VS Code, and with
+    // Shift shows the signature of the call.
+    if key == "space" && modifiers.control && !modifiers.platform && !modifiers.alt {
+        return Some(if extend {
+            Key::Signature
+        } else {
+            Key::Complete
+        });
     }
     // Alt with Up or Down moves lines, and with Shift copies them; Alt on
     // macOS still moves by words sideways. Shift-Alt-F formats.
     if modifiers.alt && !modifiers.platform && !modifiers.control {
         match key {
             "f" if extend => return Some(Key::Format),
+            "z" if !extend => return Some(Key::ToggleWrap),
             "up" | "down" if extend => return Some(Key::DuplicateLines),
             "up" | "down" => return Some(Key::MoveLines { up: key == "up" }),
             _ => {}
         }
     }
+    // Cmd-Alt or Ctrl-Alt with Up or Down adds a caret there.
+    let caret_keys = if mac {
+        modifiers.platform && modifiers.alt && !modifiers.control
+    } else {
+        modifiers.control && modifiers.alt && !modifiers.platform
+    };
+    // Fold and unfold: Cmd-Alt-[ and ] on macOS, Ctrl-Shift-[ and ] elsewhere.
+    let fold_keys = if mac {
+        caret_keys
+    } else {
+        modifiers.control && extend && !modifiers.alt && !modifiers.platform
+    };
+    if fold_keys {
+        match key {
+            "[" | "{" => return Some(Key::Fold),
+            "]" | "}" => return Some(Key::Unfold),
+            _ => {}
+        }
+    }
+    if caret_keys && !extend && matches!(key, "up" | "down") {
+        return Some(Key::AddCaret {
+            down: key == "down",
+        });
+    }
+    // Back and Forward as PhpStorm binds them: Cmd-[ and Cmd-] on macOS,
+    // Ctrl-Alt-Left and Right elsewhere.
+    if !mac && caret_keys && !extend && matches!(key, "left" | "right") {
+        return Some(if key == "left" {
+            Key::Back
+        } else {
+            Key::Forward
+        });
+    }
     if primary(modifiers) {
         return Some(match (key, modifiers.shift) {
+            ("d", false) => Key::AddNextMatch,
+            ("e", false) => Key::RecentFiles,
+            ("[", false) if mac => Key::Back,
+            ("]", false) if mac => Key::Forward,
+            ("=" | "+", _) => Key::Zoom(1),
+            ("-", false) => Key::Zoom(-1),
+            ("0", false) => Key::Zoom(0),
+            (".", false) => Key::CodeActions,
             ("s", false) => Key::Save,
             ("/", false) => Key::ToggleComment,
             ("k", true) => Key::DeleteLines,
@@ -148,7 +270,18 @@ pub(crate) fn key(key: &str, modifiers: Modifiers) -> Option<Key> {
         "tab" => Key::Indent,
         "escape" => Key::Collapse,
         "f3" => Key::FindNext { back: extend },
+        "f5" => Key::Debug(match extend {
+            true => crate::dap::DebugKey::Stop,
+            false => crate::dap::DebugKey::StartOrContinue,
+        }),
+        "f10" if !extend => Key::Debug(crate::dap::DebugKey::StepOver),
+        "f11" => Key::Debug(match extend {
+            true => crate::dap::DebugKey::StepOut,
+            false => crate::dap::DebugKey::StepIn,
+        }),
         "f12" if !extend => Key::Definition,
+        "f12" => Key::References,
+        "f2" if !extend => Key::Rename,
         _ => return None,
     })
 }
@@ -170,6 +303,11 @@ impl CodeEditor {
         }
         let keystroke = &event.keystroke;
         let bare = !keystroke.modifiers.modified();
+        if bare && self.help_key(&keystroke.key, cx) {
+            cx.stop_propagation();
+            window.prevent_default();
+            return;
+        }
         if bare && self.completing() && self.popup_key(&keystroke.key, cx) {
             cx.stop_propagation();
             window.prevent_default();
@@ -207,23 +345,35 @@ impl CodeEditor {
         if !matches!(key, Key::Backspace { word: false }) {
             self.close_completions();
         }
+        if !key.at_every_caret() {
+            self.buffer.clear_carets();
+        }
+        let pairs = self.assist.auto_close;
         let buffer = &mut self.buffer;
         let page = isize::try_from(self.painted.rows.max(2) - 1).unwrap_or(1);
         let edits = match key {
             Key::Left { extend, word } => {
-                buffer.move_left(extend, word);
+                buffer.at_each_caret(|buffer| buffer.move_left(extend, word));
                 false
             }
             Key::Right { extend, word } => {
-                buffer.move_right(extend, word);
+                buffer.at_each_caret(|buffer| buffer.move_right(extend, word));
                 false
             }
             Key::Up { extend } => {
-                buffer.move_rows(-1, extend);
+                buffer.at_each_caret(|buffer| buffer.move_rows(-1, extend));
                 false
             }
             Key::Down { extend } => {
-                buffer.move_rows(1, extend);
+                buffer.at_each_caret(|buffer| buffer.move_rows(1, extend));
+                false
+            }
+            Key::AddNextMatch => {
+                buffer.add_next_match();
+                false
+            }
+            Key::AddCaret { down } => {
+                buffer.add_caret_vertically(down);
                 false
             }
             Key::PageUp { extend } => {
@@ -235,11 +385,11 @@ impl CodeEditor {
                 false
             }
             Key::Home { extend } => {
-                buffer.move_home(extend);
+                buffer.at_each_caret(|buffer| buffer.move_home(extend));
                 false
             }
             Key::End { extend } => {
-                buffer.move_end(extend);
+                buffer.at_each_caret(|buffer| buffer.move_end(extend));
                 false
             }
             Key::Top { extend } => {
@@ -260,11 +410,22 @@ impl CodeEditor {
                 false
             }
             Key::Copy => {
-                let selected = buffer.selected();
+                let selected = buffer.selected_everywhere();
                 if !selected.is_empty() {
-                    cx.write_to_clipboard(ClipboardItem::new_string(selected.to_owned()));
+                    cx.write_to_clipboard(ClipboardItem::new_string(selected));
                 }
                 false
+            }
+            Key::Cut if buffer.has_carets() => {
+                let selected = buffer.selected_everywhere();
+                if selected.is_empty() {
+                    return true;
+                }
+                cx.write_to_clipboard(ClipboardItem::new_string(selected));
+                buffer.at_each_caret(|buffer| {
+                    let _ = buffer.cut();
+                });
+                true
             }
             Key::Cut => match buffer.cut() {
                 Some(cut) => {
@@ -275,18 +436,22 @@ impl CodeEditor {
             },
             Key::Paste => match cx.read_from_clipboard().and_then(|item| item.text()) {
                 Some(text) => {
-                    self.buffer.insert(&text);
+                    self.buffer.at_each_caret(|buffer| buffer.insert(&text));
                     true
                 }
                 None => false,
             },
             Key::Backspace { word } => {
-                buffer.delete_backward(word);
+                buffer.at_each_caret(|buffer| {
+                    if word || !pairs || !buffer.delete_pair() {
+                        buffer.delete_backward(word);
+                    }
+                });
                 self.backspaced();
                 true
             }
             Key::Delete { word } => {
-                buffer.delete_forward(word);
+                buffer.at_each_caret(|buffer| buffer.delete_forward(word));
                 true
             }
             Key::DeleteToLineStart => {
@@ -294,15 +459,17 @@ impl CodeEditor {
                 true
             }
             Key::Newline => {
-                buffer.newline();
+                self.help = Default::default();
+                let buffer = &mut self.buffer;
+                buffer.at_each_caret(Buffer::newline);
                 true
             }
             Key::Indent => {
-                buffer.indent();
+                buffer.at_each_caret(Buffer::indent);
                 true
             }
             Key::Outdent => {
-                buffer.outdent();
+                buffer.at_each_caret(Buffer::outdent);
                 true
             }
             Key::Undo => buffer.undo(),
@@ -322,6 +489,55 @@ impl CodeEditor {
                 let offset = buffer.cursor;
                 if self.assist.served {
                     cx.emit(super::LspAsk::Complete { offset });
+                }
+                return true;
+            }
+            Key::Back | Key::Forward | Key::RecentFiles | Key::Debug(_) => {
+                use crate::code_view::navigate::WindowAsk;
+                cx.emit(match key {
+                    Key::Back => WindowAsk::Back,
+                    Key::Forward => WindowAsk::Forward,
+                    Key::Debug(debug) => WindowAsk::Debug(debug),
+                    _ => WindowAsk::RecentFiles,
+                });
+                return true;
+            }
+            Key::Zoom(step) => {
+                self.zoom(step, cx);
+                return true;
+            }
+            Key::Fold | Key::Unfold => {
+                let line = buffer.row_of(buffer.cursor);
+                match key {
+                    Key::Fold => self.folds.fold_around(&self.buffer, line),
+                    _ => {
+                        if !self.folds.toggle_if_folded(line) {
+                            self.folds.unfold_around(&self.buffer, line);
+                        }
+                    }
+                }
+                cx.notify();
+                return true;
+            }
+            Key::ToggleWrap => {
+                self.wrap = !self.wrap;
+                self.scroll.x = gpui::px(0.);
+                cx.notify();
+                return true;
+            }
+            Key::References | Key::Rename | Key::Signature | Key::CodeActions => {
+                let offset = buffer.cursor;
+                let selection = buffer.selection();
+                if self.assist.served {
+                    cx.emit(match key {
+                        Key::References => super::LspAsk::References { offset },
+                        Key::Rename => super::LspAsk::Rename { offset },
+                        Key::Signature => super::LspAsk::Signature { offset },
+                        _ => super::LspAsk::CodeActions {
+                            start: selection.start,
+                            end: selection.end,
+                        },
+                    });
                 }
                 return true;
             }
