@@ -117,7 +117,9 @@ fn a_code_tab_shows_its_file_at_a_line_and_keeps_one_tab_per_file(cx: &mut TestA
 }
 
 #[gpui::test]
-fn a_restored_code_tab_reads_its_file_and_a_closed_one_is_forgotten(cx: &mut TestAppContext) {
+fn a_restored_code_tab_reads_its_file_once_shown_and_a_closed_one_is_forgotten(
+    cx: &mut TestAppContext,
+) {
     let (view, cx) = window(cx);
     let id = cx.update(|_, cx| {
         let tab_scope = scope(&view.read(cx).endpoints[0]);
@@ -134,7 +136,15 @@ fn a_restored_code_tab_reads_its_file_and_a_closed_one_is_forgotten(cx: &mut Tes
         })
         .unwrap()
     });
+    // A tab no group shows is not read until it is brought up.
     cx.update(|_, cx| view.update(cx, |view, cx| view.poll_code_views(cx)));
+    view.read_with(cx, |view, _| assert!(view.code_views.is_empty()));
+    cx.update(|window, cx| {
+        view.update(cx, |view, cx| {
+            view.show_browser_tab(id, window, cx);
+            view.poll_code_views(cx);
+        })
+    });
     cx.run_until_parked();
     view.read_with(cx, |view, cx| {
         let editor = view.code_views[&id].editor.read(cx);

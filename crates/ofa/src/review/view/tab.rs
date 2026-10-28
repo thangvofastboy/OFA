@@ -182,10 +182,14 @@ impl HerdrWindow {
             return;
         };
         let snapshot = self.live.snapshot.clone();
+        // Only a review a group shows is loaded: a diff is read and coloured
+        // when the user brings its tab up, not for every tab restored.
+        let shown = self.shown_pages();
         let missing: Vec<(TabId, Option<Agent>)> = store
             .in_workspace(&scope, &workspace)
             .filter(|tab| {
-                matches!(tab.location, Some(Location::Review { .. }))
+                shown.contains(&tab.id)
+                    && matches!(tab.location, Some(Location::Review { .. }))
                     && !self.reviews.contains_key(&tab.id)
             })
             .map(|tab| {
