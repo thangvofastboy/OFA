@@ -25,6 +25,43 @@ fn indent(line: &str) -> Option<usize> {
     )
 }
 
+/// Whether `start` begins a block: its next line that is not blank is
+/// indented deeper. As [`block_end`] would say, without walking the block,
+/// so the gutter can ask it of every row it draws, every frame.
+pub(crate) fn starts_block(buffer: &Buffer, start: usize) -> bool {
+    let Some(base) = indent(buffer.line(start)) else {
+        return false;
+    };
+    (start + 1..buffer.line_count().min(start + 1 + REACH))
+        .find_map(|line| indent(buffer.line(line)))
+        .is_some_and(|depth| depth > base)
+}
+
+/// The lines beginning the blocks that hold `line`, innermost first, in one
+/// walk up the text: each is the nearest line above the last that is
+/// indented less, as every line between them is deeper, so its block runs
+/// on past `line`. A blank line belongs where the next line with text is.
+pub(crate) fn holding(buffer: &Buffer, line: usize) -> Vec<usize> {
+    let count = buffer.line_count();
+    let Some(mut depth) = (line..count.min(line + REACH)).find_map(|at| indent(buffer.line(at)))
+    else {
+        return Vec::new();
+    };
+    let mut starts = Vec::new();
+    for at in (line.saturating_sub(REACH)..line).rev() {
+        if depth == 0 {
+            break;
+        }
+        if let Some(found) = indent(buffer.line(at))
+            && found < depth
+        {
+            starts.push(at);
+            depth = found;
+        }
+    }
+    starts
+}
+
 /// The last line of the block `start` begins, if it begins one.
 pub(crate) fn block_end(buffer: &Buffer, start: usize) -> Option<usize> {
     let base = indent(buffer.line(start))?;
@@ -62,7 +99,7 @@ impl Folds {
             self.generation += 1;
             return true;
         }
-        if block_end(buffer, line).is_none() {
+        if !starts_block(buffer, line) {
             return false;
         }
         self.folded.insert(line);
@@ -81,10 +118,10 @@ impl Folds {
 
     /// Folds the innermost block holding `line`, or the one it begins.
     pub(crate) fn fold_around(&mut self, buffer: &Buffer, line: usize) {
-        let start = (0..=line)
-            .rev()
-            .take(REACH)
-            .find(|&start| block_end(buffer, start).is_some_and(|end| end >= line));
+        let start = match starts_block(buffer, line) {
+            true => Some(line),
+            false => holding(buffer, line).first().copied(),
+        };
         if let Some(start) = start
             && self.folded.insert(start)
         {

@@ -25,3 +25,24 @@ fn folding_hides_a_block_until_the_caret_needs_it() {
     assert!(folds.is_folded(0));
     assert!(folds.toggle_if_folded(0));
 }
+
+/// The quick answers the gutter and breadcrumbs use agree with walking each
+/// block to its end.
+#[test]
+fn quick_block_answers_match_walking_the_blocks() {
+    let text = "mod m {\n    fn a() {\n        one();\n\n        if x {\n            two();\n        }\n    }\n\n    fn b() {}\n}\n\nfn c() {\n\tthree();\n}\n";
+    let buffer = Buffer::new(text);
+    let count = buffer.line_count();
+    for line in 0..count {
+        assert_eq!(
+            starts_block(&buffer, line),
+            block_end(&buffer, line).is_some(),
+            "line {line}"
+        );
+        let mut walked: Vec<usize> = (0..line)
+            .filter(|&start| block_end(&buffer, start).is_some_and(|end| end >= line))
+            .collect();
+        walked.reverse();
+        assert_eq!(holding(&buffer, line), walked, "line {line}");
+    }
+}

@@ -49,6 +49,17 @@ pub(crate) struct Painted {
     pub(super) blame_right: Option<Pixels>,
     /// Where the inline blame was drawn, which hovers and clicks find.
     pub(super) inline_at: Option<Bounds<Pixels>>,
+    /// The brackets matched at a revision and caret, kept while neither
+    /// moves: finding a match can walk far through the text.
+    pub(super) brackets: Option<Brackets>,
+}
+
+/// The text's revision and caret, and the brackets matched there.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Brackets {
+    pub(super) revision: u64,
+    pub(super) cursor: usize,
+    pub(super) found: Option<(Range<usize>, Range<usize>)>,
 }
 
 /// A token's colour, as the review draws it.

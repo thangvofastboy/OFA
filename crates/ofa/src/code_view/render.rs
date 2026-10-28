@@ -110,13 +110,11 @@ impl HerdrWindow {
     fn code_breadcrumbs(&self, id: TabId, view: &CodeView, cx: &mut Context<Self>) -> Option<Div> {
         let editor = view.editor.read(cx);
         let caret = editor.caret_line().saturating_sub(1) as usize;
+        let starts = editor.blocks_holding(caret);
         let holding: Vec<(String, u32)> = view
             .entries
             .iter()
-            .filter(|entry| {
-                let start = entry.line.saturating_sub(1) as usize;
-                start == caret || editor.block_holds(start, caret)
-            })
+            .filter(|entry| starts.contains(&(entry.line.saturating_sub(1) as usize)))
             .map(|entry| (entry.name.clone(), entry.line))
             .take(8)
             .collect();
