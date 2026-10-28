@@ -10,6 +10,7 @@
 //! `autopilot` plans from the `[autopilot]` policy.
 
 mod active;
+mod activity;
 mod assistant;
 mod budget;
 mod edit;
@@ -34,6 +35,7 @@ mod tests;
 pub(crate) use active::{
     Companies, active, all, read_choice, skipped, state_path, tracker_rules, write_choice,
 };
+pub(crate) use activity::{Activity, MemberActivity, activity};
 #[cfg(test)]
 pub(crate) use assistant::AssistantPolicy;
 pub(crate) use assistant::DEFAULT_MODEL as DEFAULT_ASSISTANT_MODEL;

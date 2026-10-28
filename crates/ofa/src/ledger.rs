@@ -17,6 +17,7 @@ mod cost;
 mod digest;
 mod error;
 mod handle;
+mod members;
 mod migrate;
 mod review;
 mod routines;
@@ -40,6 +41,7 @@ pub(crate) use handle::read_timeline;
 pub(crate) use handle::{
     LedgerHandle, read_company_cost, read_company_member_costs, read_company_run_costs,
 };
+pub(crate) use members::read_company_open_runs;
 #[cfg(test)]
 pub(crate) use migrate::SCHEMA_VERSION;
 pub(crate) use review::{ReviewEvent, ReviewState, transition};

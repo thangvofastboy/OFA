@@ -5,6 +5,7 @@ mod cost;
 mod gate_failure;
 mod handle;
 mod hosts;
+mod members;
 mod migrate;
 mod review;
 mod routine_fires;

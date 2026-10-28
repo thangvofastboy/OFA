@@ -232,7 +232,14 @@ của vai trò. Mỗi lần từ chối được ghi vào timeline.
 - **Cài đặt › Công ty:** danh sách công ty (bấm vào một dòng để sửa công ty đó;
   chỉ dòng đang chọn có Đổi tên, Mở TOML, Xoá) và nút **+ Tạo công ty**. Cài
   đặt của công ty đang chọn chia thành tab:
-  - **Tổng quan** (mở đầu tiên): các thẻ Autopilot (chế độ, số đề xuất chờ
+  - **Tổng quan** (mở đầu tiên): **sơ đồ hoạt động** — sơ đồ tổ chức, mỗi
+    thành viên là một thẻ màu theo việc đang làm: Cần bạn (agent chờ bạn trả
+    lời), Đang làm việc, Cần sửa, Chờ duyệt, Chờ merge, Đang mở (có lượt chạy
+    nhưng agent đang nghỉ), Rảnh; kèm nhánh đang làm, số lượt chạy và chú thích
+    đếm từng trạng thái. Lượt chạy chưa merge của 7 ngày gần nhất (ledger,
+    `run_meta.member_id`) được khớp theo nhánh với workspace của daemon để biết
+    agent đang làm gì; đọc lại mỗi 30 giây khi tab đang mở. Tiếp theo là các
+    thẻ Autopilot (chế độ, số đề xuất chờ
     duyệt, nút Mở hàng chờ và Dừng khẩn cấp), Chi tiêu (chi tiêu kỳ này so với
     ngân sách, thanh tiến độ), Hôm nay (digest từ ledger: chi tiêu, hoạt động,
     thành viên tốn nhất), Đội ngũ và Kho mã. Đây là phần trong app của

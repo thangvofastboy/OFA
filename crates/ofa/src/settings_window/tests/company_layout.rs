@@ -146,3 +146,34 @@ fn a_members_persona_shows_its_role_text(cx: &mut TestAppContext) {
     click(cx, "companies-member-persona-text-0");
     assert!(cx.debug_bounds("companies-member-persona-body").is_none());
 }
+
+#[gpui::test]
+fn the_overview_charts_who_is_doing_what(cx: &mut TestAppContext) {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(
+        dir.path().join("shop.toml"),
+        "name = \"Shop\"\n[[roles]]\nid = \"lead\"\n\
+         [[agents]]\nid = \"ada\"\nname = \"Ada\"\nrole = \"lead\"\n\
+         [[agents]]\nid = \"bob\"\nname = \"Bob\"\nrole = \"lead\"\nreports_to = \"ada\"\n",
+    )
+    .unwrap();
+    std::fs::write(dir.path().join("company.json"), "{\"company\":\"shop\"}").unwrap();
+    cx.update(|cx| cx.set_global(Companies::fixture_in(dir.path())));
+    let (_page, cx) = company_page(cx);
+    cx.simulate_resize(size(px(960.), px(3000.)));
+    draw(cx);
+    // Every member is a card of the chart, the manager first; with no
+    // open runs both are free.
+    for selector in [
+        "companies-activity",
+        "companies-activity-0",
+        "companies-activity-1",
+        "companies-activity-state-0",
+        "companies-activity-state-1",
+    ] {
+        assert!(cx.debug_bounds(selector).is_some(), "no {selector}");
+    }
+    let manager = cx.debug_bounds("companies-activity-0").unwrap();
+    let report = cx.debug_bounds("companies-activity-1").unwrap();
+    assert!(report.top() > manager.top(), "the report is drawn below");
+}

@@ -3,8 +3,10 @@
 //! and `ofa org` print: the autopilot's mode and waiting approvals (with
 //! the queue and the emergency stop a click away), the period's spend
 //! against the budgets, today's activity, and the team and repositories.
-//! Today's digest is read from the ledger on the background executor, once
-//! per company until Refresh asks again.
+//! Today's digest and the members' open runs are read from the ledger on
+//! the background executor, again every half minute while the tab shows,
+//! or at once on Refresh; the activity chart (`activity_chart`) matches
+//! the runs to what the daemons' agents are doing as it draws.
 use super::{CompaniesPage, tabs::Tab, ui};
 use crate::{
     company::{self, BudgetPeriod, BudgetState, Company},
@@ -12,18 +14,35 @@ use crate::{
     digest::Digest,
     i18n::{tr, trf},
 };
-use chrono::Local;
+use chrono::{Local, Utc};
 use gpui::{prelude::*, *};
+use std::time::{Duration, Instant};
 
 /// Members and repositories a card lists before "and N more".
 const LISTED: usize = 5;
 
-/// Today's digest for one company, as last read.
+/// How often the shown tab reads the ledger again.
+const REFRESH: Duration = Duration::from_secs(30);
+/// Runs untouched for longer than this are not counted as open work.
+const OPEN_FOR: chrono::Duration = chrono::Duration::days(7);
+
+/// What the ledger said for one company.
+pub(super) struct Read {
+    pub(super) digest: Digest,
+    pub(super) runs: Vec<crate::ledger::StoredMeta>,
+}
+
+/// Today's digest and the open runs for one company, as last read.
 pub(in crate::settings_window) struct Today {
     slug: String,
-    reading: Option<Task<()>>,
+    /// A read is with the background executor.
+    reading: bool,
+    /// The read and the redraw after it; dropping it cancels both.
+    _task: Option<Task<()>>,
+    /// When the last read started, so the tab reads again when it is old.
+    read_at: Instant,
     /// What the ledger said, or why it could not, as display text.
-    read: Option<Result<Digest, String>>,
+    pub(super) read: Option<Result<Read, String>>,
 }
 
 impl CompaniesPage {
@@ -32,14 +51,19 @@ impl CompaniesPage {
         let current = self
             .today
             .as_ref()
-            .is_some_and(|today| today.slug == company.slug);
-        if current && !refresh {
+            .filter(|today| today.slug == company.slug);
+        let stale = current.is_none_or(|today| {
+            !today.reading && today.read_at.elapsed() >= REFRESH && self.ledger.is_some()
+        });
+        if current.is_some_and(|today| today.reading) || (!stale && !refresh) {
             return;
         }
         let Some(path) = self.ledger.clone() else {
             self.today = Some(Today {
                 slug: company.slug.clone(),
-                reading: None,
+                reading: false,
+                _task: None,
+                read_at: Instant::now(),
                 read: Some(Err(
                     tr("No activity is recorded on this machine yet.").to_owned()
                 )),
@@ -49,22 +73,32 @@ impl CompaniesPage {
         let (slug, name) = (company.slug.clone(), company.display_name().to_owned());
         let day = Local::now().date_naive();
         let read_slug = slug.clone();
-        let read = cx
-            .background_executor()
-            .spawn(async move { Digest::read(&path, &read_slug, &name, day) });
+        let since = Utc::now() - OPEN_FOR;
+        let read = cx.background_executor().spawn(async move {
+            let digest = Digest::read(&path, &read_slug, &name, day)?;
+            let runs = crate::ledger::read_company_open_runs(&path, &read_slug, since)?;
+            Ok::<_, crate::ledger::Error>(Read { digest, runs })
+        });
+        let timer = cx.background_executor().clone();
         let reading = cx.spawn(async move |this, cx| {
             let result = read.await;
             let _ = this.update(cx, |this, cx| {
                 if let Some(today) = this.today.as_mut().filter(|today| today.slug == slug) {
                     today.read = Some(result.map_err(|error| error.to_string()));
-                    today.reading = None;
+                    today.reading = false;
                     cx.notify();
                 }
             });
+            // A redraw once the read is old, which reads again if the tab
+            // still shows; a page no longer drawn reads nothing.
+            timer.timer(REFRESH).await;
+            let _ = this.update(cx, |_, cx| cx.notify());
         });
         self.today = Some(Today {
             slug: company.slug.clone(),
-            reading: Some(reading),
+            reading: true,
+            _task: Some(reading),
+            read_at: Instant::now(),
             read: self
                 .today
                 .take()
@@ -117,6 +151,7 @@ impl CompaniesPage {
             .flex()
             .flex_wrap()
             .gap(px(12.))
+            .child(self.activity_chart(company, cx))
             .child(self.autopilot_card(company, cx))
             .child(self.budget_card(company, cx))
             .child(self.today_card(company, cx))
@@ -241,12 +276,12 @@ impl CompaniesPage {
             .today
             .as_ref()
             .filter(|today| today.slug == company.slug);
-        let reading = today.is_some_and(|today| today.reading.is_some());
+        let reading = today.is_some_and(|today| today.reading);
         let card = self.card("companies-overview-today", tr("Today").to_owned());
         let card = match today.and_then(|today| today.read.as_ref()) {
             None => card.child(self.small(tr("Reading today's activity\u{2026}").to_owned())),
             Some(Err(error)) => card.child(self.small(error.clone())),
-            Some(Ok(digest)) => {
+            Some(Ok(Read { digest, .. })) => {
                 let activity: Vec<String> = digest
                     .activity
                     .iter()

@@ -5,6 +5,7 @@
 //! a typed [`Edit`] written off the UI thread by `company::edit_file`, which
 //! keeps the file's comments and refuses a change that would not load;
 //! "Open TOML" is the fallback for everything else.
+mod activity_chart;
 mod autopilot;
 mod create;
 mod gates;
