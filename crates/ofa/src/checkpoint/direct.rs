@@ -41,7 +41,7 @@ pub(crate) fn create(
     label: &str,
     run: impl FnOnce(&Checkout, &str, ScriptLimits) -> Result<String>,
 ) -> Result<Option<String>> {
-    let body = script::capture(checkout, label, &stamp(), KEEP);
+    let body = script::capture(checkout, label, &stamp(), limit());
     script::parse_capture(&run(checkout, &body, LIMITS)?)
 }
 
@@ -57,6 +57,13 @@ pub(crate) fn diff(
         return Err(Error::CheckpointMissing);
     }
     run(checkout, &script::diff(checkout, from, to), DIFF_LIMITS)
+}
+
+/// The user's `checkpoint_limit`, read as the app reads it at startup:
+/// without writing anything. A capture that left it out would trim a
+/// checkout down to the default.
+fn limit() -> usize {
+    crate::config::Config::load_startup().map_or(KEEP, |config| config.checkpoint_limit)
 }
 
 /// Milliseconds since the epoch, zero-padded, as the app stamps them.

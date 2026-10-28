@@ -1,8 +1,9 @@
 #![allow(clippy::unwrap_used)]
 // Not a glob: the parent's `gpui::*` would shadow the `#[test]` that
 // `gpui::test` expands to.
-use super::{CodeSearch, HerdrWindow, Indexes, Mode, Query, Status, rank};
+use super::{CodeSearch, HerdrWindow, Indexes, Mode, Query, Status, Toggle, rank};
 use crate::code_index::{Change, Index, Kind, Symbol};
+use crate::search_scope::Matcher;
 use gpui::{Entity, TestAppContext, VisualTestContext};
 use std::{
     path::{Path, PathBuf},
@@ -33,10 +34,16 @@ fn fixture() -> Index {
 }
 
 fn labels(index: &Index, mode: Mode, query: &str) -> Vec<String> {
-    rank(index, mode, &Query::parse(query, mode))
-        .iter()
-        .map(|hit| rank::label(index, mode, hit.item).to_owned())
-        .collect()
+    rank(
+        index,
+        mode,
+        &Query::parse(query, mode),
+        &Matcher::default(),
+        None,
+    )
+    .iter()
+    .map(|hit| rank::label(index, hit.of, hit.item).to_owned())
+    .collect()
 }
 
 #[test]
@@ -53,7 +60,13 @@ fn symbols_rank_by_match_then_by_shorter_name() {
     // Without a query every symbol lists, in index order.
     assert_eq!(labels(&index, Mode::Symbols, "  ").len(), 4);
     assert!(labels(&index, Mode::Symbols, "zzz").is_empty());
-    let hits = rank(&index, Mode::Symbols, &Query::parse("main", Mode::Symbols));
+    let hits = rank(
+        &index,
+        Mode::Symbols,
+        &Query::parse("main", Mode::Symbols),
+        &Matcher::default(),
+        None,
+    );
     assert_eq!(hits[0].highlights.len(), 1);
     assert_eq!(hits[0].highlights[0], 0..4);
 }
@@ -332,3 +345,6 @@ fn shown_hits_keep_the_index_they_were_ranked_against(cx: &mut TestAppContext) {
     });
     assert!(selected.ends_with("src/lib.rs"));
 }
+
+mod everywhere;
+mod replace;

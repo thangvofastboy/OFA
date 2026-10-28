@@ -10,6 +10,8 @@ pub(crate) enum Preference {
     RemoveMergedWorktrees(bool),
     ShowSystemLoad(bool),
     AgentCheckpoints(bool),
+    /// `checkpoint_limit`; `None` removes it, keeping the default.
+    CheckpointLimit(Option<u16>),
     /// `interface`: an agent's terminal, or a chat.
     Interface(Interface),
     ShowListeningPorts(bool),
@@ -48,6 +50,8 @@ pub(crate) enum Preference {
     UpdateChannel(UpdateChannel),
     /// One `[features]` flag.
     Feature(Feature, bool),
+    /// One `[code]` switch.
+    Code(CodeSwitch, bool),
     KeepSelectionAfterCopy(bool),
     /// `hide_menu_bar`.
     HideMenuBar(bool),
@@ -176,6 +180,18 @@ impl Config {
                 Preference::ShowSystemLoad(value) => (None, "show_system_load", Some(value.into())),
                 Preference::AgentCheckpoints(value) => {
                     (None, "agent_checkpoints", Some(value.into()))
+                }
+                Preference::CheckpointLimit(value) => {
+                    if value.is_some_and(|value| {
+                        !crate::checkpoint::LIMIT_RANGE.contains(&usize::from(value))
+                    }) {
+                        return Err(Error::InvalidCheckpointLimit);
+                    }
+                    (
+                        None,
+                        "checkpoint_limit",
+                        value.map(|value| i64::from(value).into()),
+                    )
                 }
                 Preference::ShowListeningPorts(value) => {
                     (None, "show_listening_ports", Some(value.into()))
@@ -337,6 +353,7 @@ impl Config {
                 Preference::Feature(feature, value) => {
                     (Some("features"), feature.key(), Some(value.into()))
                 }
+                Preference::Code(switch, value) => (Some("code"), switch.key(), Some(value.into())),
                 Preference::KeepSelectionAfterCopy(value) => {
                     (None, "keep_selection_after_copy", Some(value.into()))
                 }

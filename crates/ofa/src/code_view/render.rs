@@ -162,6 +162,13 @@ impl HerdrWindow {
                     .text_color(rgb(theme.muted))
                     .child(path),
             )
+            .children(editor.diagnostic_summary().map(|summary| {
+                div()
+                    .debug_selector(|| "code-diagnostics".into())
+                    .flex_none()
+                    .text_color(rgb(theme.ink(theme.palette[1])))
+                    .child(summary)
+            }))
             .children(status.map(|(text, color)| {
                 div()
                     .debug_selector(|| "code-status".into())
@@ -187,6 +194,23 @@ impl HerdrWindow {
                             }
                         },
                     )),
+                )
+            })
+            .when(ready, |header| {
+                header.child(
+                    button(
+                        if editor.blame_on() {
+                            crate::i18n::tr("Hide Blame")
+                        } else {
+                            crate::i18n::tr("Blame")
+                        },
+                        "code-blame-toggle",
+                    )
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        if let Some(view) = this.code_views.get(&id) {
+                            view.editor.update(cx, |editor, cx| editor.toggle_blame(cx));
+                        }
+                    })),
                 )
             })
             .child(
@@ -218,6 +242,8 @@ impl HerdrWindow {
         };
         view.editor.update(cx, |editor, cx| {
             editor.set_appearance(&self.config.terminal, &self.theme, cx);
+            editor.set_saving(&self.config.code);
+            editor.set_inline_blame(self.config.code.inline_blame, cx);
         });
         let outline =
             view.outline && !view.entries.is_empty() && view.width.get() >= OUTLINE_MIN_TAB_WIDTH;

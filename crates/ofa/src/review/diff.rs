@@ -11,12 +11,14 @@ use std::{collections::HashMap, ops::Range, sync::Arc};
 
 mod budget;
 mod context;
+pub(crate) mod history;
 mod load;
 mod parse;
 mod words;
 
 pub(crate) use budget::{EAGER_LINES, batch};
 pub(crate) use context::read_lines;
+pub(crate) use history::Revision;
 pub(crate) use load::{Loaded, Request, bodies, load};
 pub(crate) use words::emphasis;
 
@@ -406,6 +408,12 @@ impl FileDiff {
         &self.git_path
     }
 
+    /// Where a renamed file was, as Git named it; its name when it was not
+    /// moved.
+    pub(crate) fn git_old_path(&self) -> &str {
+        self.git_old_path.as_deref().unwrap_or(&self.git_path)
+    }
+
     /// Where a renamed file was, as Git named it.
     pub(crate) fn set_old_path(&mut self, old: String) {
         self.old_path = Some(clean_path(&old));
@@ -495,11 +503,14 @@ pub(crate) struct Diff {
     pub files: Vec<FileDiff>,
     /// The revision removed lines are numbered in, as a prompt names it.
     pub before: String,
+    /// The revision added and unchanged lines are numbered in, when it is
+    /// not the working tree: the commit a history review shows.
+    pub after: Option<String>,
 }
 
-/// Which changes a review shows. Either way the diff ends at the working
-/// tree, so added and unchanged lines carry the numbers the files have now.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+/// Which changes a review shows. All but `Commit` end at the working tree,
+/// so added and unchanged lines carry the numbers the files have now.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) enum Scope {
     /// What is not committed yet: against HEAD.
     #[default]
@@ -507,6 +518,20 @@ pub(crate) enum Scope {
     /// Everything the branch adds, as its pull request will: against the
     /// merge base with the base branch, uncommitted work included.
     Branch,
+    /// Against a revision the user picked, such as another branch, a tag
+    /// or an older commit, uncommitted work included.
+    Against(Revision),
+    /// One commit's own changes, against its first parent, as the history
+    /// shows them; its added lines are numbered as that commit has them.
+    Commit(Revision),
+}
+
+impl Scope {
+    /// Whether the diff ends at the working tree, so its files can be read
+    /// there for more context.
+    pub(crate) fn ends_at_working_tree(&self) -> bool {
+        !matches!(self, Self::Commit(_))
+    }
 }
 
 /// Which version of a file a line number counts in.
@@ -528,7 +553,8 @@ pub(crate) enum Anchor {
         side: Side,
         number: u32,
         code: String,
-        /// For a removed line, the revision its number counts in.
+        /// The revision its number counts in: always for a removed line, and
+        /// for another only when that is not the working tree.
         before: Option<String>,
     },
 }
@@ -551,6 +577,7 @@ impl Diff {
                 })
                 .collect(),
             before: String::new(),
+            after: None,
         }
     }
 
@@ -582,7 +609,10 @@ impl Diff {
             side,
             number,
             code: lines.text_of(found).to_owned(),
-            before: (side == Side::Removed).then(|| self.before.clone()),
+            before: match side {
+                Side::Removed => Some(self.before.clone()),
+                Side::Added | Side::Unchanged => self.after.clone(),
+            },
         })
     }
 

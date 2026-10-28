@@ -1,8 +1,9 @@
 //! Ranking an index's symbols or files against a query, off the UI thread
 //! for a large checkout. Scoring is nucleo's fzf algorithm, as the palette
-//! uses; only the best hits are kept, and only they get highlights.
+//! uses; only the best hits are kept, and only they get highlights. Files
+//! the project excludes from search, and their definitions, are left out.
 
-use crate::code_index::Index;
+use crate::{code_index::Index, search_scope::Matcher as Excluded};
 use nucleo_matcher::{
     Config, Matcher, Utf32Str,
     pattern::{CaseMatching, Normalization, Pattern},
@@ -16,19 +17,32 @@ const MAX_QUERY_CHARS: usize = 256;
 /// What the search lists.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum Mode {
+    /// Files and symbols together, by how well they match, as an IDE's
+    /// Search Everywhere.
+    All,
     #[default]
     Symbols,
     Files,
+    /// Every line holding the text: Find in Files.
+    Text,
 }
 
 impl Mode {
-    pub(super) const ALL: [Self; 2] = [Self::Symbols, Self::Files];
+    pub(super) const ALL: [Self; 4] = [Self::All, Self::Symbols, Self::Files, Self::Text];
 
     pub(super) fn label(self) -> &'static str {
         match self {
+            Self::All => crate::i18n::trk("All"),
             Self::Symbols => crate::i18n::trk("Symbols"),
             Self::Files => crate::i18n::trk("Files"),
+            Self::Text => crate::i18n::trk("Text"),
         }
+    }
+
+    /// The tab after this one, round to the first.
+    pub(super) fn next(self) -> Self {
+        let at = Self::ALL.iter().position(|mode| *mode == self).unwrap_or(0);
+        Self::ALL[(at + 1) % Self::ALL.len()]
     }
 }
 
@@ -67,16 +81,39 @@ impl Query {
 /// byte ranges of its label the query matched.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Hit {
+    /// What `item` counts: files or symbols.
+    pub(crate) of: Mode,
     pub(crate) item: usize,
     pub(super) highlights: Vec<Range<usize>>,
 }
 
 /// The text a row is matched by and labelled with.
-pub(super) fn label(index: &Index, mode: Mode, item: usize) -> &str {
-    match mode {
+pub(super) fn label(index: &Index, of: Mode, item: usize) -> &str {
+    match of {
         Mode::Symbols => index.symbols().get(item).map_or("", |s| s.name.as_str()),
-        Mode::Files => index.files().get(item).map_or("", String::as_str),
+        Mode::Files | Mode::All | Mode::Text => index.files().get(item).map_or("", String::as_str),
     }
+}
+
+/// Whether `item` lies in a file the project excludes, or outside `scope`,
+/// a folder of the project.
+fn hidden(index: &Index, of: Mode, item: usize, excluded: &Excluded, scope: Option<&str>) -> bool {
+    let file = match of {
+        Mode::Symbols => index.symbols().get(item).map(|symbol| symbol.file),
+        _ => Some(item),
+    };
+    let Some(path) = file.and_then(|file| index.files().get(file)) else {
+        return true;
+    };
+    excluded.excludes(path) || scope.is_some_and(|scope| !within(path, scope))
+}
+
+/// Whether `path` is `scope`, a folder, or under it.
+pub(crate) fn within(path: &str, scope: &str) -> bool {
+    scope.is_empty()
+        || path
+            .strip_prefix(scope)
+            .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
 }
 
 /// The rows an empty query lists: the uncommitted changes newest first, or
@@ -84,7 +121,7 @@ pub(super) fn label(index: &Index, mode: Mode, item: usize) -> &str {
 fn unranked(index: &Index, mode: Mode) -> Vec<usize> {
     let changed = index.changes().iter().map(|change| change.file);
     match mode {
-        Mode::Files => changed
+        Mode::Files | Mode::All | Mode::Text => changed
             .chain((0..index.files().len()).filter(|&file| index.change(file).is_none()))
             .take(MAX_HITS)
             .collect(),
@@ -106,31 +143,71 @@ fn unranked(index: &Index, mode: Mode) -> Vec<usize> {
     }
 }
 
-/// The best rows of `index` for `query`, best first. Ties keep the shorter
-/// label first. An empty query lists [`unranked`] rows.
-pub(crate) fn rank(index: &Index, mode: Mode, query: &Query) -> Vec<Hit> {
-    let count = match mode {
-        Mode::Symbols => index.symbols().len(),
-        Mode::Files => index.files().len(),
+/// The best rows of `index` for `query`, best first, leaving out what
+/// `excluded` or `scope` hides. Ties keep the shorter label first. An empty
+/// query lists [`unranked`] rows. All merges files and symbols by score;
+/// Text has no rows here, since its lines come from the files themselves.
+pub(crate) fn rank(
+    index: &Index,
+    mode: Mode,
+    query: &Query,
+    excluded: &Excluded,
+    scope: Option<&str>,
+) -> Vec<Hit> {
+    let of = match mode {
+        Mode::Text => return Vec::new(),
+        Mode::All if query.text.is_empty() => Mode::Files,
+        Mode::All => {
+            let mut both = scored(index, Mode::Symbols, query, excluded, scope);
+            both.extend(scored(index, Mode::Files, query, excluded, scope));
+            both.sort_by_key(|(score, _)| std::cmp::Reverse(*score));
+            return both
+                .into_iter()
+                .take(MAX_HITS)
+                .map(|(_, hit)| hit)
+                .collect();
+        }
+        mode => mode,
     };
     if query.text.is_empty() {
-        return unranked(index, mode)
+        return unranked(index, of)
             .into_iter()
+            .filter(|&item| !hidden(index, of, item, excluded, scope))
             .map(|item| Hit {
+                of,
                 item,
                 highlights: Vec::new(),
             })
             .collect();
     }
-    let mut matcher = Matcher::new(match mode {
+    scored(index, of, query, excluded, scope)
+        .into_iter()
+        .map(|(_, hit)| hit)
+        .collect()
+}
+
+/// The best `MAX_HITS` rows of one kind, `of`, with their scores.
+fn scored(
+    index: &Index,
+    of: Mode,
+    query: &Query,
+    excluded: &Excluded,
+    scope: Option<&str>,
+) -> Vec<(u32, Hit)> {
+    let count = match of {
+        Mode::Symbols => index.symbols().len(),
+        _ => index.files().len(),
+    };
+    let mut matcher = Matcher::new(match of {
         Mode::Symbols => Config::DEFAULT,
-        Mode::Files => Config::DEFAULT.match_paths(),
+        _ => Config::DEFAULT.match_paths(),
     });
     let pattern = Pattern::parse(&query.text, CaseMatching::Smart, Normalization::Smart);
     let mut buffer = Vec::new();
     let mut scored: Vec<(u32, usize, usize)> = (0..count)
+        .filter(|&item| !hidden(index, of, item, excluded, scope))
         .filter_map(|item| {
-            let text = label(index, mode, item);
+            let text = label(index, of, item);
             let score = pattern.score(Utf32Str::new(text, &mut buffer), &mut matcher)?;
             Some((score, text.len(), item))
         })
@@ -146,14 +223,18 @@ pub(crate) fn rank(index: &Index, mode: Mode, query: &Query) -> Vec<Hit> {
     let mut indices = Vec::new();
     scored
         .into_iter()
-        .map(|(_, _, item)| {
-            let text = label(index, mode, item);
+        .map(|(score, _, item)| {
+            let text = label(index, of, item);
             indices.clear();
             pattern.indices(Utf32Str::new(text, &mut buffer), &mut matcher, &mut indices);
-            Hit {
-                item,
-                highlights: byte_ranges(text, &mut indices),
-            }
+            (
+                score,
+                Hit {
+                    of,
+                    item,
+                    highlights: byte_ranges(text, &mut indices),
+                },
+            )
         })
         .collect()
 }

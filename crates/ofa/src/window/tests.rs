@@ -8,6 +8,7 @@ use crate::{
 };
 use std::sync::Arc;
 
+mod app_chrome;
 mod backdrop;
 mod close_window;
 mod detach;

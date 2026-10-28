@@ -80,6 +80,7 @@ mod listening_ports;
 mod local_path;
 mod log_window;
 mod login_env;
+mod lsp;
 mod menu;
 mod menus;
 mod merged_cleanup;
@@ -116,6 +117,7 @@ mod review;
 mod routines;
 mod scrollback;
 mod search_input;
+mod search_scope;
 mod sessions;
 mod settings_panel;
 mod settings_window;
@@ -156,6 +158,7 @@ mod smoke;
 mod test_executable;
 #[cfg(test)]
 mod test_tempdir;
+mod text_search;
 
 pub use error::{Error, Result};
 

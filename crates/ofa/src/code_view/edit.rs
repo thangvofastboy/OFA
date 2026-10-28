@@ -8,8 +8,15 @@
 //! otherwise the editor says so and keeps your text until you reload or
 //! save over it.
 
+mod annotate;
+mod assist;
+mod blame_hover;
+mod find;
 mod keys;
 mod paint;
+
+pub(crate) use annotate::OpenCommit;
+pub(crate) use assist::LspAsk;
 
 use super::buffer::Buffer;
 use crate::{
@@ -89,6 +96,15 @@ pub(crate) struct CodeEditor {
     load: u64,
     /// The 1-based line to show once the file is read.
     pending_line: Option<u32>,
+    /// The Find or Go to Line bar, while it is open.
+    find: Option<find::Bar>,
+    /// What the file's language server adds, and the save settings.
+    assist: assist::Assist,
+    /// Who last changed each line, while blame is on.
+    blaming: annotate::Blaming,
+    /// The blame the pointer rests on, and the commit messages read for it.
+    blame_hover: Option<blame_hover::Hover>,
+    messages: blame_hover::Messages,
     _watch: Task<()>,
 }
 
@@ -101,7 +117,11 @@ impl CodeEditor {
         let watch = cx.spawn(async move |this, cx| {
             loop {
                 cx.background_executor().timer(WATCH).await;
-                if this.update(cx, |this, cx| this.check_disk(cx)).is_err() {
+                let checked = this.update(cx, |this, cx| {
+                    this.check_disk(cx);
+                    this.refresh_blame(cx);
+                });
+                if checked.is_err() {
                     return;
                 }
             }
@@ -127,6 +147,11 @@ impl CodeEditor {
             save_error: None,
             load: 0,
             pending_line: line,
+            find: None,
+            assist: assist::Assist::default(),
+            blaming: annotate::Blaming::default(),
+            blame_hover: None,
+            messages: blame_hover::Messages::default(),
             _watch: watch,
         };
         editor.read(cx);
@@ -135,6 +160,45 @@ impl CodeEditor {
 
     pub(crate) fn path(&self) -> &Path {
         &self.path
+    }
+
+    /// Types `text` at the caret, as the input method would.
+    #[cfg(test)]
+    pub(crate) fn insert_for_test(&mut self, text: &str, cx: &mut Context<Self>) {
+        self.buffer.insert(text);
+        self.edited(cx);
+    }
+
+    /// The file's name, which picks its language.
+    pub(crate) fn name(&self) -> &str {
+        &self.name
+    }
+
+    /// Bumped by every change to the text.
+    pub(crate) fn revision(&self) -> u64 {
+        self.buffer.revision
+    }
+
+    /// The indentation a format should keep: its width and whether it is
+    /// spaces.
+    pub(crate) fn indent_style(&self) -> (usize, bool) {
+        self.buffer.indent_style()
+    }
+
+    /// The language server's part, as the window found it: whether one
+    /// serves this file, whether it formats, and what triggers completion.
+    pub(crate) fn set_server(&mut self, served: bool, formats: bool, triggers: &[String]) {
+        self.assist.served = served;
+        self.assist.formats = formats;
+        if self.assist.triggers != triggers {
+            self.assist.triggers = triggers.to_vec();
+        }
+    }
+
+    /// The `[code]` settings that change how the editor saves.
+    pub(crate) fn set_saving(&mut self, code: &crate::config::Code) {
+        self.assist.format_on_save = code.format_on_save;
+        self.assist.auto_save = code.auto_save;
     }
 
     pub(crate) fn text(&self) -> &str {
@@ -230,6 +294,8 @@ impl CodeEditor {
             self.go_to(line, cx);
         }
         self.recolour(Duration::ZERO, cx);
+        // The file read is a new one to blame, when blame is wanted.
+        self.refresh_blame(cx);
         cx.emit(Changed);
         cx.notify();
     }
@@ -343,6 +409,8 @@ impl CodeEditor {
 
     /// Called after every change to the text.
     fn edited(&mut self, cx: &mut Context<Self>) {
+        self.refresh_matches();
+        self.schedule_auto_save(cx);
         self.reveal = true;
         self.recolour(RECOLOUR, cx);
         cx.emit(Changed);
@@ -352,7 +420,7 @@ impl CodeEditor {
 
 /// Replaces `path`'s contents with `bytes` through a temporary file in the
 /// same folder, keeping the file's permissions.
-fn write(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+pub(crate) fn write(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     use std::io::Write as _;
     let folder = path.parent().unwrap_or(Path::new("."));
     let permissions = std::fs::metadata(path)

@@ -1952,9 +1952,24 @@ editor:
 - The focused pane's checkout, as Git lists it (tracked files and untracked
   ones it does not ignore), is a file tree where the sidebar is, at its
   width. Folders open and close with a click; changed files and the folders
-  holding them carry their change's colour and mark. The tree is read again
-  every five seconds, so files an agent adds show up. Only checkouts on this
-  machine are listed.
+  holding them carry their change's colour and mark. Folders show a blue
+  folder and each file an icon in its kind's colour (Rust, TypeScript,
+  Python, config, Markdown...), unless `colorful_icons = false`. The tree is
+  read again every five seconds, so files an agent adds show up. Up to
+  200,000 files are listed. Only checkouts on this machine are listed.
+- A changed file's diff button opens the [review](#reviewing-an-agents-changes)
+  at that file's changes.
+- Right-click a row for New File, New Folder, Rename and Delete; the
+  header's + and folder buttons make one at the project's top. A field
+  under the header takes the name, which may hold `/` to make folders on
+  the way, and must stay inside the project; nothing that exists is
+  replaced. Delete asks first, there, and a folder goes with everything
+  in it. A new file opens in a code tab.
+- The tree's header names the project. Click it to list the daemon's
+  workspaces, with their branches, and pick one to switch to: it is
+  focused as the sidebar would focus it, and the tree follows the focused
+  pane to its checkout. It also follows a shell that changes directory into
+  another checkout.
 - The editor groups stack: code tabs in the top one, the workspace's
   terminal and its agent below. Drag the line between them to share the
   height. A window that was already split keeps its groups, stacked.
@@ -1979,6 +1994,11 @@ draws the window as an app rather than a terminal multiplexer;
   monospace one, unless `[sidebar]` or `[tabs]` names a family of its own.
 - Tabs draw as rounded pills with room around them instead of cells divided
   by rules. The `-rounded` sidebar layouts suit it best.
+- The header sits on the same surface as the status bar instead of a
+  lighter shade, and a hairline parts the header, each tab strip and the
+  status bar from the body. The status bar's
+  buttons, model, Claude Code session and version light up as rounded pills
+  inside the bar rather than cells as tall as it.
 
 ### Chat
 
@@ -2005,6 +2025,53 @@ draws the window as an app rather than a terminal multiplexer;
 - Other agents, agents on SSH hosts, and a Claude Code pane whose directory
   has no session yet keep their terminal.
 
+## Language Servers
+
+A code tab whose language has a language server installed on the login
+shell's `PATH` starts it, once per project (the nearest folder above the
+file holding `.git`), and shares it between that project's tabs:
+
+| Language | Servers, first found wins |
+| --- | --- |
+| Rust | `rust-analyzer` |
+| Go | `gopls` |
+| TypeScript, JavaScript | `typescript-language-server --stdio` |
+| Python | `pyright-langserver --stdio`, `basedpyright-langserver --stdio`, `pylsp` |
+| C, C++ | `clangd` |
+| Zig | `zls` |
+| Lua | `lua-language-server` |
+| PHP (and Symfony) | `intelephense --stdio`, `phpactor language-server` |
+| Twig | `twiggy-language-server --stdio` |
+| HTML | `vscode-html-language-server --stdio` |
+| CSS, SCSS, Less | `vscode-css-language-server --stdio` |
+| JSON | `vscode-json-language-server --stdio` |
+| YAML | `yaml-language-server --stdio` |
+
+The `vscode-*-language-server` programs come from the
+`vscode-langservers-extracted` npm package. Symfony has no server of its own:
+its PHP, Twig templates and YAML configuration each use the one above.
+
+- Errors and warnings are underlined as you type, the tab's header counts
+  them, and the message of the one under the caret shows below the text.
+- F12 goes to the definition under the caret, in its own code tab when it
+  is in another file.
+- Ctrl-Space lists completions at the caret, as do the server's trigger
+  characters (such as `.`) and the second letter of a word. Up and Down
+  choose, Enter or Tab takes one, Escape closes the list, and typing on
+  narrows it.
+- Shift-Alt-F formats the file. With `[code] format_on_save = true` each
+  save formats first; a server that has not answered within two seconds is
+  not waited for. `[code] auto_save = true` saves a second after typing
+  stops, without formatting, so the text never moves under the caret.
+
+Each server is its own process, talked to over its standard input and
+output: OFA itself stays as light for a language without one, and a
+server's memory is its own. A server left with no open file for ten
+minutes is stopped; one that fails to start or exits is not tried again
+until OFA restarts. `[code] language_servers = false`, or Settings >
+General > Code, stops them all. Only files on this machine are served, and
+nothing is installed for you.
+
 ## Code Navigation
 
 OFA gets you to the right line quickly, next to the agent that is changing
@@ -2020,21 +2087,81 @@ the code, and lets you edit it there or in your own terminal editor.
   does.
 - **Go to Symbol** (`cmd-shift-o`) lists the functions, types, modules, and
   constants of the focused pane's checkout; **Go to File** (`cmd-o`) lists its
-  files, and takes `file:line` to open at a line. Tab switches between the two.
+  files, and takes `file:line` to open at a line. The same picker has an
+  **All** tab, files and symbols ranked together as JetBrains' Search
+  Everywhere ranks them, and a **Text** tab, **Find in Files** (`cmd-shift-f`,
+  `ctrl-alt-shift-f` on Linux, where `ctrl-shift-f` finds in the terminal).
+  Tab moves to the next tab. In IDE mode, double-tapping Shift opens the
+  picker on All instead of the command palette.
   Before you type, both start with what the agent is changing: the checkout's
   uncommitted files, newest first, with their `+added −removed` line counts,
   or the definitions in them.
   Enter opens the result in your editor beside the focused pane;
   Cmd-Enter (Ctrl-Enter elsewhere) opens it in a code tab instead.
+- **Find in Files** lists every line of the checkout holding the text, as
+  you type, with the match lit, its file and its line. It reads the files the
+  index already lists (Git's tracked and unignored files), skips binary files
+  and files over 4 MiB, and searches them on all cores at once; a newer query
+  cancels the search under way. Plain text is found literally, ignoring case;
+  Aa (Alt-C) matches case, W (Alt-W) whole words, and .* (Alt-X) takes a
+  regular expression. At most 2,000 lines are listed, 200 from one file.
+  The first text search of a checkout also builds a **trigram index** of it
+  in the background, as Google Code Search and Zoekt do: for each three
+  bytes, the files holding them. Later searches read only the files a
+  query's trigrams leave, and the summary says how few. The index never
+  changes what is found: a file changed since it was built is searched
+  directly, and a regex, a query under three characters, or letters outside
+  ASCII when case is ignored search every file. It stays in memory, bounded
+  to some tens of megabytes, and is built again after ten minutes.
+- **Replace in Files**: Replace (Alt-R) in the Text tab shows a field for
+  what each match becomes, and every listed line shows the change, the match
+  struck out and its replacement after it. **Replace** on the selected line,
+  or Alt-Enter, takes a checkpoint and rewrites that line; **Replace All**
+  asks first, takes a
+  checkpoint of the checkout (restore it from the Checkpoints dialog or
+  `ofa checkpoint`) so it can be rolled back, then
+  rewrites every match in the files searched, not only the lines listed. A
+  regex replacement takes `$1` and `${name}` for its groups. A checkpoint
+  needs a Git branch with a commit; where none can be taken, the
+  replacement still goes ahead and says so. Plain text is
+  written as typed. Files open with unsaved edits are left alone and named,
+  a regex that can match empty text is refused, and each file is replaced
+  through a file beside it, keeping its permissions.
+- **Undo** then shows in the Text tab, also after the picker closes and
+  opens again, naming the newest replacement in the checkout: a Replace All
+  or one line's. Each press undoes one, newest first, as far back as the
+  last 20 replacements (and 64 MiB of kept text; past that, use the
+  checkpoint). It puts each changed file back as it was and leaves alone,
+  and names, any file edited since, so a later edit is never lost. It works
+  without Git.
+  Right-click a folder in the IDE tree for **Find in Folder**, which
+  searches only that folder (the × beside its name searches the whole
+  project again), or use the tree header's search button.
+- **Excluded from search**: right-click a folder or file in the IDE tree for
+  **Exclude from Search**, as an IDE marks a folder excluded, and again for
+  **Include in Search**. Go to File, Go to Symbol, All and Find in Files then
+  leave it out, as does `ofa search`, and the tree draws it dimmed. Each
+  project keeps its own list in `search-exclusions.json` in OFA's state
+  folder, so nothing is written into the checkout. Folders Git ignores, such
+  as a Symfony project's `vendor/` and `var/`, are left out already.
 - **Code tabs** edit a file beside the workspace's terminals like any other
-  tab, with syntax colouring, line numbers, and an outline of its
+  tab, with syntax colouring (syntect's grammars and the many more `bat`
+  ships, among them TypeScript, TSX, TOML, Kotlin, Swift and Dockerfile),
+  line numbers, and an outline of its
   definitions; click an outline entry to jump to it. Type as anywhere else,
   including through an input method such as Telex or VNI. Cmd-S (Ctrl-S
   elsewhere) saves, through a file beside it that replaces it, so a failed
   save never leaves half a file, and the file's permissions are kept.
   Cmd-Z and Cmd-Shift-Z (Ctrl-Z and Ctrl-Y) undo and redo, Tab and
   Shift-Tab indent and outdent the selected lines with the file's own
-  indentation, and Enter keeps the line's indentation. A file read with
+  indentation, and Enter keeps the line's indentation. Cmd-/ (Ctrl-/)
+  comments the selected lines out with the file's line comment, or back in;
+  Alt-Up and Alt-Down move them, Alt-Shift-Up or -Down copies them, and
+  Cmd-Shift-K (Ctrl-Shift-K) deletes them. Cmd-F (Ctrl-F) opens Find above
+  the text: it selects the first match after the caret, ignoring ASCII case,
+  and says which of how many it is; Enter and Shift-Enter, F3 and Shift-F3,
+  or Cmd-G and Cmd-Shift-G on macOS go to the next and previous, wrapping
+  round. Ctrl-G opens Go to Line. Escape closes either. A file read with
   `\r\n` line breaks is saved with them. A dot on the tab, and Unsaved in
   its header, mark changes not yet saved; closing such a tab asks once, and
   closing it again discards them. Agents change files while you look: the
@@ -2330,6 +2457,10 @@ comments on a pull request.
   their numbers carry over when switching, and the choice is remembered.
   Side by side, drag the line between the halves to give either more room
   (each keeps at least a fifth); a double-click on it evens them again.
+- Changes take GitHub's colours whatever the theme: added lines a green
+  wash and removed ones a red wash, their numbers and their changed words a
+  stronger one, the `+` and `-` signs in full colour, and each hunk's header
+  a blue band.
 - A list of the changed files sits left of the diff, as on a pull request:
   a tree of folders, a folder holding only one other sharing its line
   (`src/review/`), each file with how it changed (A, M, D, R), its added

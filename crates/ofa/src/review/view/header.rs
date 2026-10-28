@@ -1,7 +1,7 @@
 //! The review's header: the panels' toggles, which changes show and against
 //! what, and how they are drawn: unified or side by side, with or without
 //! changes in whitespace alone, with a field to find text in them.
-use super::{Layout, Review, panels};
+use super::{Layout, Review, git_picker::Kind, panels};
 use crate::i18n::{tr, trf};
 use crate::{HerdrWindow, browser::TabId, review::diff::Scope};
 use gpui::{prelude::*, *};
@@ -33,7 +33,7 @@ impl HerdrWindow {
                     .font_weight(FontWeight::SEMIBOLD)
                     .child(tr("Review changes")),
             )
-            .child(self.render_review_scope(id, review.scope, cx))
+            .child(self.render_review_scope(id, &review.scope, cx))
             .child(
                 div()
                     .debug_selector(|| "review-against".into())
@@ -42,10 +42,14 @@ impl HerdrWindow {
                     .truncate()
                     .text_color(rgb(theme.muted))
                     .child(
-                        match review.loaded().and_then(|loaded| loaded.base.as_deref()) {
-                            Some(base) if review.scope == Scope::Branch => {
+                        match (
+                            &review.scope,
+                            review.loaded().and_then(|loaded| loaded.base.as_deref()),
+                        ) {
+                            (Scope::Branch | Scope::Against(_), Some(base)) => {
                                 trf("{} against {}", &[&review.checkout.branch, &base])
                             }
+                            (Scope::Commit(_), Some(commit)) => trf("Commit {}", &[&commit]),
                             _ => review.checkout.branch.clone(),
                         },
                     ),
@@ -81,6 +85,18 @@ impl HerdrWindow {
                 .on_click(cx.listener(move |this, _, _, cx| {
                     cx.stop_propagation();
                     this.toggle_review_whitespace(id, cx);
+                })),
+            )
+            .child(
+                self.review_icon_button(
+                    "review-blame-toggle",
+                    "icons/user.svg",
+                    tr("Blame each line"),
+                    review.blaming.on,
+                )
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    cx.stop_propagation();
+                    this.toggle_review_blame(id, cx);
                 })),
             )
             .child(self.render_review_layout(id, review.layout, cx))
@@ -171,10 +187,9 @@ impl HerdrWindow {
             ))
     }
 
-    fn render_review_scope(&self, id: TabId, current: Scope, cx: &mut Context<Self>) -> Div {
+    fn render_review_scope(&self, id: TabId, current: &Scope, cx: &mut Context<Self>) -> Div {
         let theme = &self.theme;
-        let segment = |name: &'static str, label: &'static str, scope: Scope| {
-            let chosen = scope == current;
+        let look = |name: &'static str, label: &'static str, chosen: bool| {
             div()
                 .id(name)
                 .debug_selector(move || name.into())
@@ -192,10 +207,18 @@ impl HerdrWindow {
                         .hover(|segment| segment.text_color(rgb(theme.foreground)))
                 })
                 .child(label)
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    cx.stop_propagation();
-                    this.set_review_scope(id, scope, cx);
-                }))
+        };
+        let segment = |name: &'static str, label: &'static str, scope: Scope| {
+            look(name, label, *current == scope).on_click(cx.listener(move |this, _, _, cx| {
+                cx.stop_propagation();
+                this.set_review_scope(id, scope.clone(), cx);
+            }))
+        };
+        let picker = |name: &'static str, label: &'static str, chosen: bool, kind: Kind| {
+            look(name, label, chosen).on_click(cx.listener(move |this, _, window, cx| {
+                cx.stop_propagation();
+                this.open_git_picker(id, kind, None, window, cx);
+            }))
         };
         div()
             .flex()
@@ -207,5 +230,17 @@ impl HerdrWindow {
                 Scope::Uncommitted,
             ))
             .child(segment("review-scope-branch", tr("Branch"), Scope::Branch))
+            .child(picker(
+                "review-scope-compare",
+                tr("Compare\u{2026}"),
+                matches!(current, Scope::Against(_)),
+                Kind::Compare,
+            ))
+            .child(picker(
+                "review-scope-history",
+                tr("History\u{2026}"),
+                matches!(current, Scope::Commit(_)),
+                Kind::History,
+            ))
     }
 }

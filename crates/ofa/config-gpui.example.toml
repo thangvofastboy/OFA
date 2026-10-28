@@ -79,10 +79,15 @@ show_system_load = true
 # Checkpoint a worktree each time one of its agents starts or finishes a turn,
 # locally or over SSH, so its files can be rolled back from the workspace
 # menu's Checkpoints. Snapshots include untracked (not ignored) files, live in
-# hidden refs/ofa/checkpoints/ refs, and the newest 50 per branch are
-# kept. Taking one never changes the index or files. Also under
+# hidden refs/ofa/checkpoints/ refs, and the newest checkpoint_limit per
+# branch are kept. Taking one never changes the index or files. Also under
 # Settings > General.
 agent_checkpoints = true
+# Checkpoints kept per checkout, 1 to 500, by every checkpoint the app takes:
+# agent turns, Replace in Files, risky gate checks, and `ofa checkpoint
+# create`. The oldest are deleted as new ones arrive. Also under
+# Settings > General.
+checkpoint_limit = 50
 # Show the TCP ports each workspace's servers listen on, under its sidebar row
 # and in the status bar; click one to open it in a browser tab. Hosts are
 # scanned every five seconds with ss or lsof, a remote one over SSH; false
@@ -140,6 +145,25 @@ keep_selection_after_copy = true
 # only) draw rows with a design of their own. "devices" lists each device with
 # its agents under it, and a search over them. View > Layout lists them all.
 layout = "normal"
+
+# How code tabs edit and save, also under Settings > General > Code.
+[code]
+# Start the language server a file's language has installed on the login
+# shell's PATH (rust-analyzer, gopls, typescript-language-server,
+# pyright-langserver or pylsp, clangd, zls, lua-language-server) for errors
+# as you type, Go to Definition (F12), completion (Ctrl-Space) and
+# formatting (Shift-Alt-F). Nothing is installed for you.
+language_servers = true
+# Format with the language server on each save; a server that takes longer
+# than two seconds is not waited for.
+format_on_save = false
+# Save a file a second after typing in it stops, without formatting.
+auto_save = false
+# Write the caret line's author, age and commit title after its text, dimmed,
+# as GitLens does, from `git blame` of the file on disk; hidden while the
+# text has unsaved edits. The Blame button in a code tab's header shows
+# every line's blame in the gutter. Also under Settings > General > Code.
+inline_blame = true
 
 [palette]
 # Two short Shift taps open the unified palette in the focused GUI window.
@@ -247,6 +271,7 @@ project_roots = []
 # resume_palette = "cmd-shift-r"   # last query, filters, and selection
 # go_to_symbol = "cmd-shift-o"
 # go_to_file = "cmd-o"
+# find_in_files = "cmd-shift-f"
 # open_notification_target = "cmd-alt-n"
 # quit = "cmd-q"
 # find_next = "cmd-g"

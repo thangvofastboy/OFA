@@ -11,6 +11,11 @@
 //! change files while you look.
 
 mod explorer;
+mod file_kind;
+mod files;
+mod last_commit;
+mod naming;
+mod projects;
 mod render;
 
 use crate::{
@@ -20,6 +25,7 @@ use crate::{
     editor::EditorTarget,
     project_files,
 };
+pub(crate) use files::Error;
 use gpui::{prelude::*, *};
 use std::{
     path::{Path, PathBuf},
@@ -56,6 +62,20 @@ pub(crate) struct Ide {
     scroll: UniformListScrollHandle,
     /// Reads the tree again while the mode is on; dropped when it ends.
     refresh: Option<Task<()>>,
+    /// The focused pane's folder the checkout was last looked for from.
+    located: Option<String>,
+    /// Whether the header's list of projects is open.
+    picking: bool,
+    /// A row's right-click menu, while it is open.
+    menu: Option<naming::Menu>,
+    /// The name being typed for a new or renamed file, or a delete asked.
+    naming: Option<naming::Naming>,
+    /// What the project leaves out of search, dimmed in the tree.
+    excluded: crate::search_scope::Matcher,
+    /// The tree lists only the files Git reports a change in.
+    changed_only: bool,
+    /// Each hovered row's last commit, for its tooltip.
+    last_commits: last_commit::LastCommits,
 }
 
 impl HerdrWindow {
@@ -68,6 +88,9 @@ impl HerdrWindow {
         if self.ide.on {
             self.ide.on = false;
             self.ide.refresh = None;
+            self.ide.picking = false;
+            self.ide.menu = None;
+            self.ide.naming = None;
             window.focus(&self.focus, cx);
             cx.notify();
             return;
@@ -127,11 +150,8 @@ impl HerdrWindow {
 
     /// Finds the checkout holding the focused pane's folder, then lists it.
     fn locate_ide_checkout(&mut self, cx: &mut Context<Self>) {
-        let cwd = self.live.snapshot.as_deref().and_then(|snapshot| {
-            let id = snapshot.focused_pane_id.as_deref()?;
-            let pane = snapshot.panes.iter().find(|pane| pane.pane_id == id)?;
-            pane.foreground_cwd.clone().or_else(|| pane.cwd.clone())
-        });
+        let cwd = self.ide_focused_cwd();
+        self.ide.located.clone_from(&cwd);
         let Some(cwd) = cwd.filter(|_| !self.selected_is_remote()) else {
             self.ide.listing = Listing::Failed(crate::Error::CodeIndexRoot.to_string());
             return;
@@ -148,6 +168,7 @@ impl HerdrWindow {
                             this.ide.listing = Listing::Locating;
                             this.ide.selected = None;
                         }
+                        this.ide.excluded = crate::search_scope::Exclusions::matcher(cx, &root);
                         this.ide.root = Some(root);
                         this.read_ide_tree(cx);
                     }
@@ -182,12 +203,20 @@ impl HerdrWindow {
                 if this.ide.root.as_ref() != Some(&root) {
                     return;
                 }
-                let open = match &this.ide.listing {
-                    Listing::Ready(tree) => tree.open_folders(),
+                // Files may have been committed since.
+                this.ide.last_commits.clear();
+                let changed_only = this.ide.changed_only;
+                // Flipped folders mean the opposite once the filter changes.
+                let flipped = match &this.ide.listing {
+                    Listing::Ready(tree) if tree.changed_only == changed_only => {
+                        tree.flipped_folders()
+                    }
                     _ => Default::default(),
                 };
                 this.ide.listing = match listing {
-                    Ok(listing) => Listing::Ready(explorer::Tree::new(&listing, open)),
+                    Ok(listing) => {
+                        Listing::Ready(explorer::Tree::new(&listing, flipped, changed_only))
+                    }
                     Err(error) => Listing::Failed(error.to_string()),
                 };
                 cx.notify();
@@ -208,6 +237,22 @@ impl HerdrWindow {
             line: None,
         };
         self.open_code_view(&target, window, cx);
+    }
+
+    /// Opens `path` as `open_from_tree` does, with every line's blame in
+    /// the gutter.
+    fn blame_from_tree(&mut self, path: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(full) = self.ide.root.as_ref().map(|root| root.join(path)) else {
+            return;
+        };
+        self.open_from_tree(path, window, cx);
+        if let Some(view) = self
+            .code_views
+            .values()
+            .find(|view| view.editor.read(cx).path() == full)
+        {
+            view.editor.update(cx, |editor, cx| editor.show_blame(cx));
+        }
     }
 
     /// Marks `path` in the tree, opening the folders above it, when it is
@@ -231,6 +276,13 @@ impl HerdrWindow {
     }
 
     /// Opens or closes a folder of the tree.
+    /// Lists only the changed files, or every file again.
+    fn toggle_changed_only(&mut self, cx: &mut Context<Self>) {
+        self.ide.changed_only = !self.ide.changed_only;
+        self.read_ide_tree(cx);
+        cx.notify();
+    }
+
     fn toggle_tree_folder(&mut self, path: &str, cx: &mut Context<Self>) {
         if let Listing::Ready(tree) = &mut self.ide.listing {
             tree.toggle(path);

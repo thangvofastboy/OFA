@@ -79,6 +79,8 @@ objc2-user-notifications ={ default-features = false, features = ["UNUserNotific
 raw-window-handle    = "0.6"
 rusqlite             = { features = ["bundled"], version = "0.40" }
 rodio                = { default-features = false, features = ["playback", "symphonia-mp3", "tracing"], version = "0.23.0" }
+# Find in Files: literal and regex text search, already built for others.
+regex                = { default-features = false, features = ["perf", "std", "unicode"], version = "1.13" }
 rustix               = { features = ["event", "fs", "process", "pty", "termios"], version = "=1.1.5" }
 # Already in the lockfile through ureq; the Discord gateway reuses it.
 rustls               = { default-features = false, features = ["ring", "std", "tls12"], version = "0.23" }
@@ -106,6 +108,9 @@ tracing              = "0.1"
 tracing-subscriber   = { default-features = false, features = ["registry", "std"], version = "0.3" }
 # The Discord gateway socket; TLS is done by rustls above, not by this crate.
 tungstenite          = { default-features = false, features = ["handshake"], version = "0.30" }
+# More grammars for syntect (TypeScript, TOML, Kotlin, Swift, Dockerfile...),
+# the set `bat` ships, in the same pure-Rust regex flavour.
+two-face             = { default-features = false, features = ["syntect-fancy"], version = "0.5.1" }
 unicode-properties   = { version = "0.1.4", default-features = false, features = ["emoji"] }
 unicode-segmentation = "1"
 unicode-width        = "0.2.2"

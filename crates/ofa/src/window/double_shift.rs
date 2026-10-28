@@ -89,7 +89,12 @@ impl HerdrWindow {
             && self.split_drag.is_none()
             && self.scrollbar_drag.is_none();
         if self.shift_taps.changed(event, eligible, Instant::now()) {
-            self.open_palette(crate::palette::Filter::All, window, cx);
+            // In IDE mode it is Search Everywhere, as in JetBrains' IDEs.
+            if self.ide_on() {
+                self.open_code_search(crate::code_search::Mode::All, window, cx);
+            } else {
+                self.open_palette(crate::palette::Filter::All, window, cx);
+            }
         }
     }
 }

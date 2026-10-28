@@ -8,8 +8,11 @@
 
 mod rank;
 mod render;
+mod replace;
+mod text;
 
 pub(crate) use rank::{Mode, Query, rank};
+pub(crate) use text::Toggle;
 
 use crate::{
     HerdrWindow,
@@ -38,6 +41,13 @@ const FRESH: Duration = Duration::from_secs(30);
 #[derive(Default)]
 pub(crate) struct Indexes {
     entries: Vec<(Arc<Index>, Instant)>,
+    /// Trigram indexes of the same checkouts' text, with when each was
+    /// built, and the checkouts whose one is being built.
+    texts: Vec<(PathBuf, Arc<crate::text_search::TextIndex>, Instant)>,
+    building: std::collections::HashSet<PathBuf>,
+    /// What undoes the latest replacements, newest last. Kept here, with
+    /// the window, so it outlives the picker.
+    undos: Vec<replace::Step>,
 }
 
 impl Indexes {
@@ -80,16 +90,36 @@ pub(crate) struct CodeSearch {
     /// Stops a background read nobody waits for any more.
     cancelled: Arc<AtomicBool>,
     rank_task: Option<Task<()>>,
+    /// The folder of the project searched, or all of it.
+    scope: Option<String>,
+    /// The Text tab: its toggles, its lines, and the search under way.
+    options: text::Options,
+    lines: text::Lines,
+    text_cancel: Arc<AtomicBool>,
+    text_task: Option<Task<()>>,
+    /// The replace field, while Replace in Files is open.
+    replacing: Option<replace::Replacing>,
     _subscription: Subscription,
 }
 
 impl Drop for CodeSearch {
     fn drop(&mut self) {
         self.cancelled.store(true, Ordering::Release);
+        self.text_cancel.store(true, Ordering::Release);
     }
 }
 
 impl CodeSearch {
+    #[cfg(test)]
+    pub(crate) fn mode(&self) -> Mode {
+        self.mode
+    }
+
+    #[cfg(test)]
+    pub(crate) fn scope(&self) -> Option<&str> {
+        self.scope.as_deref()
+    }
+
     fn query(&self) -> Query {
         Query::parse(&self.query, self.mode)
     }
@@ -97,7 +127,7 @@ impl CodeSearch {
     /// The file and line the selected row opens at.
     fn target(&self, hit: &Hit) -> Option<EditorTarget> {
         let index = self.index.as_ref()?;
-        Some(match self.mode {
+        Some(match hit.of {
             Mode::Symbols => {
                 let symbol = index.symbols().get(hit.item)?;
                 EditorTarget {
@@ -105,7 +135,7 @@ impl CodeSearch {
                     line: Some(symbol.line),
                 }
             }
-            Mode::Files => EditorTarget {
+            Mode::Files | Mode::All | Mode::Text => EditorTarget {
                 path: index.path(hit.item)?,
                 line: self.query().line,
             },
@@ -118,6 +148,18 @@ impl HerdrWindow {
     pub(crate) fn open_code_search(
         &mut self,
         mode: Mode,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.open_code_search_in(mode, None, window, cx);
+    }
+
+    /// Opens the picker in `mode`, searching only `scope`, a folder of the
+    /// focused pane's checkout, when one is given: Find in Folder.
+    pub(crate) fn open_code_search_in(
+        &mut self,
+        mode: Mode,
+        scope: Option<String>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -157,6 +199,12 @@ impl HerdrWindow {
             beside: focused.map(|pane| pane.pane_id.clone()),
             cancelled: Arc::default(),
             rank_task: None,
+            scope: scope.filter(|scope| !scope.is_empty()),
+            options: text::Options::default(),
+            lines: text::Lines::default(),
+            text_cancel: Arc::default(),
+            text_task: None,
+            replacing: None,
             _subscription: subscription,
         };
         match cwd.filter(|_| !self.selected_is_remote()) {
@@ -281,11 +329,16 @@ impl HerdrWindow {
         let Some(index) = code.latest.clone() else {
             return;
         };
+        if code.mode == Mode::Text {
+            return self.search_text(cx);
+        }
         let (mode, query, token) = (code.mode, code.query(), code.search.clone());
+        let scope = code.scope.clone();
+        let excluded = crate::search_scope::Exclusions::matcher(cx, index.root());
         let ranked = index.clone();
         let ranking = cx
             .background_executor()
-            .spawn(async move { rank(&ranked, mode, &query) });
+            .spawn(async move { rank(&ranked, mode, &query, &excluded, scope.as_deref()) });
         code.rank_task = Some(cx.spawn(async move |this, cx| {
             let hits = ranking.await;
             let _ = this.update(cx, |this, cx| {
@@ -320,6 +373,15 @@ impl HerdrWindow {
         }));
     }
 
+    /// Searches the whole project again, not just the folder it opened on.
+    fn clear_code_search_scope(&mut self, cx: &mut Context<Self>) {
+        if let Some(code) = &mut self.menu.code_search {
+            code.scope = None;
+        }
+        self.rank_code_search(cx);
+        cx.notify();
+    }
+
     pub(crate) fn set_code_search_mode(
         &mut self,
         mode: Mode,
@@ -331,6 +393,8 @@ impl HerdrWindow {
         };
         code.mode = mode;
         code.hits.clear();
+        code.lines = text::Lines::default();
+        code.selected = 0;
         let search = code.search.clone();
         search.update(cx, |input, cx| {
             input.set_placeholder(placeholder(mode), cx);
@@ -351,7 +415,11 @@ impl HerdrWindow {
         let Some(code) = &self.menu.code_search else {
             return;
         };
-        let Some(target) = code.hits.get(row).and_then(|hit| code.target(hit)) else {
+        let target = match code.mode {
+            Mode::Text => code.lines.target(row),
+            _ => code.hits.get(row).and_then(|hit| code.target(hit)),
+        };
+        let Some(target) = target else {
             return;
         };
         let beside = code.beside.clone();
@@ -381,8 +449,8 @@ impl HerdrWindow {
                 self.dismiss_menu(window, cx);
                 true
             }
-            key @ ("up" | "down") if !code.hits.is_empty() => {
-                let count = code.hits.len();
+            key @ ("up" | "down") if code.row_count() > 0 => {
+                let count = code.row_count();
                 let step = if key == "up" { count - 1 } else { 1 };
                 code.selected = (code.selected + step) % count;
                 code.scroll
@@ -391,11 +459,40 @@ impl HerdrWindow {
                 true
             }
             "tab" => {
-                let mode = match code.mode {
-                    Mode::Symbols => Mode::Files,
-                    Mode::Files => Mode::Symbols,
-                };
+                let mode = code.mode.next();
                 self.set_code_search_mode(mode, window, cx);
+                true
+            }
+            // Alt-R shows or hides the replace field; Alt-Enter replaces
+            // the selected line.
+            "r" if code.mode == Mode::Text
+                && keystroke.modifiers.alt
+                && !keystroke.modifiers.control =>
+            {
+                self.toggle_replace(window, cx);
+                true
+            }
+            "enter"
+                if code.mode == Mode::Text
+                    && code.replacing.is_some()
+                    && keystroke.modifiers.alt =>
+            {
+                let row = code.selected;
+                self.replace_row(row, cx);
+                true
+            }
+            // As in JetBrains' Find in Files: Alt-C, Alt-W and Alt-X.
+            key @ ("c" | "w" | "x")
+                if code.mode == Mode::Text
+                    && keystroke.modifiers.alt
+                    && !keystroke.modifiers.control =>
+            {
+                let toggle = match key {
+                    "c" => Toggle::Case,
+                    "w" => Toggle::Word,
+                    _ => Toggle::Regex,
+                };
+                self.toggle_text_option(toggle, cx);
                 true
             }
             "enter" => {
@@ -414,8 +511,10 @@ impl HerdrWindow {
 
 fn placeholder(mode: Mode) -> &'static str {
     match mode {
+        Mode::All => crate::i18n::tr("Search files and symbols by name..."),
         Mode::Symbols => crate::i18n::tr("Go to a function, type, or module..."),
         Mode::Files => crate::i18n::tr("Go to a file, or file:line..."),
+        Mode::Text => crate::i18n::tr("Find text in the project's files..."),
     }
 }
 

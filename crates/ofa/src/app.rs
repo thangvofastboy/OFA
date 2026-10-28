@@ -361,6 +361,12 @@ pub(crate) fn run() -> std::process::ExitCode {
     } else {
         crate::company::Companies::default()
     };
+    // Nor with what the user left out of search.
+    let search_exclusions = if mode == LaunchMode::Normal {
+        crate::search_scope::Exclusions::load()
+    } else {
+        crate::search_scope::Exclusions::default()
+    };
     // Nor with where the user's worktrees went.
     let dispatch_history = if mode == LaunchMode::Normal {
         crate::dispatch::History::load()
@@ -378,6 +384,7 @@ pub(crate) fn run() -> std::process::ExitCode {
             group_layouts.install(cx);
             worktree_notes.install(cx);
             palette_frecency.install(cx);
+            search_exclusions.install(cx);
             dispatch_history.install(cx);
             companies.install(cx);
             agent_skill.install_global(cx);

@@ -5,7 +5,7 @@ use gpui::EntityInputHandler as _;
 use std::time::Duration;
 
 /// The platform's shortcut for `key`: Cmd on macOS, Ctrl elsewhere.
-fn primary(key: &str) -> String {
+pub(super) fn primary(key: &str) -> String {
     if cfg!(target_os = "macos") {
         format!("cmd-{key}")
     } else {
@@ -13,7 +13,7 @@ fn primary(key: &str) -> String {
     }
 }
 
-fn open<'a>(
+pub(super) fn open<'a>(
     path: &std::path::Path,
     cx: &'a mut TestAppContext,
 ) -> (

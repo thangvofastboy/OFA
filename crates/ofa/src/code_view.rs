@@ -8,13 +8,15 @@
 //! file; the outline is scanned again off the UI thread whenever the text
 //! changes.
 
+pub(crate) mod blame;
 pub(crate) mod buffer;
+mod comment;
 mod edit;
 mod error;
 mod render;
 pub(crate) mod shown;
 
-pub(crate) use edit::CodeEditor;
+pub(crate) use edit::{CodeEditor, LspAsk, OpenCommit, State as EditorState, write};
 pub(crate) use error::Error;
 
 use crate::{
@@ -111,7 +113,13 @@ pub(crate) struct CodeView {
     /// The tab's width as last laid out, which decides whether the outline
     /// fits.
     width: Rc<Cell<f32>>,
+    /// The commit a click on a blame annotation asked to see, shown on the
+    /// next window tick, which has the window to open the review in.
+    blamed: Option<String>,
+    _blamed: Subscription,
     _changed: Subscription,
+    /// The editor's asks of its language server.
+    _asked: Subscription,
 }
 
 impl CodeView {
@@ -215,6 +223,15 @@ impl HerdrWindow {
         let changed = cx.subscribe(&editor, move |this, _, _: &edit::Changed, cx| {
             this.code_view_changed(id, cx);
         });
+        let asked = cx.subscribe(&editor, move |this, _, ask: &LspAsk, cx| {
+            this.lsp_ask(id, *ask, cx);
+        });
+        let blamed = cx.subscribe(&editor, move |this, _, open: &OpenCommit, cx| {
+            if let Some(view) = this.code_views.get_mut(&id) {
+                view.blamed = Some(open.hash.clone());
+                cx.notify();
+            }
+        });
         let focus = editor.read(cx).focus.clone();
         self.code_views.insert(
             id,
@@ -226,7 +243,10 @@ impl HerdrWindow {
                 outline: true,
                 warned_close: false,
                 width: Rc::default(),
+                blamed: None,
+                _blamed: blamed,
                 _changed: changed,
+                _asked: asked,
             },
         );
         true
@@ -288,6 +308,32 @@ impl HerdrWindow {
             .collect();
         for id in missing {
             self.ensure_code_view(id, cx);
+        }
+    }
+
+    /// Shows the commits blame annotations were clicked for, each in the
+    /// review at its file. Runs every window tick.
+    pub(crate) fn open_blamed_commits(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let asked: Vec<(String, std::path::PathBuf)> = self
+            .code_views
+            .values_mut()
+            .filter_map(|view| Some((view.blamed.take()?, view.editor.read(cx).path().to_owned())))
+            .collect();
+        for (hash, path) in asked {
+            let Ok(revision) = crate::review::Revision::parse(&hash) else {
+                continue;
+            };
+            let relative = self
+                .git
+                .tracked()
+                .and_then(|input| input.checkout.as_deref())
+                .and_then(|checkout| path.strip_prefix(checkout).ok())
+                .and_then(Path::to_str)
+                .map(|relative| relative.replace('\\', "/"));
+            self.open_review_scoped(crate::review::Scope::Commit(revision), window, cx);
+            if let Some(relative) = relative {
+                self.reveal_review_file(&relative);
+            }
         }
     }
 

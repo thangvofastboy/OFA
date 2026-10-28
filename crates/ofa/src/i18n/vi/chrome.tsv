@@ -28,12 +28,19 @@ Go to File	Đi tới tệp
   · changed	  · đã đổi
 No matching symbols.	Không có ký hiệu nào khớp.
 No matching files.	Không có tệp nào khớp.
-↑ / ↓ navigate · Tab symbols/files · Enter editor · ⌘Enter viewer · Esc cancel	↑ / ↓ di chuyển · Tab ký hiệu/tệp · Enter trình soạn thảo · ⌘Enter trình xem · Esc hủy
-↑ / ↓ navigate · Tab symbols/files · Enter editor · Ctrl-Enter viewer · Esc cancel	↑ / ↓ di chuyển · Tab ký hiệu/tệp · Enter trình soạn thảo · Ctrl-Enter trình xem · Esc hủy
 Go to a function, type, or module...	Đi tới hàm, kiểu hoặc module...
 Go to a file, or file:line...	Đi tới tệp, hoặc tệp:dòng...
 Outline · {}	Dàn ý · {}
 Hide Outline	Ẩn dàn ý
+Blame	Blame
+Hide Blame	Ẩn blame
+Click to open the commit in the review	Bấm để mở commit trong tab Review
+Not committed	Chưa commit
+Not committed yet	Chưa được commit
+Too many lines to blame	File quá nhiều dòng để blame
+Git has no history for this file	Git không có lịch sử cho file này
+Reading blame…	Đang đọc blame…
+Save to see the blame of the edited text	Lưu file để xem blame của nội dung đã sửa
 Outline	Dàn ý
 Open in Editor	Mở trong trình soạn thảo
 Reading file…	Đang đọc tệp…
@@ -126,6 +133,27 @@ Toggle Status Bar	Bật/tắt thanh trạng thái
 Toggle Zen Mode	Bật/tắt chế độ Zen
 Toggle IDE Mode	Bật/tắt chế độ IDE
 Leave IDE Mode	Thoát chế độ IDE
+Show changes	Xem thay đổi
+Show Git History	Xem lịch sử Git
+Show All Files	Hiện tất cả file
+Show Changed Files Only	Chỉ hiện file đã thay đổi
+No changes against Git	Không có thay đổi so với Git
+Switch project	Đổi project
+No workspaces	Chưa có workspace
+New File	File mới
+New Folder	Thư mục mới
+New file name	Tên file mới
+New folder name	Tên thư mục mới
+New name	Tên mới
+Delete the folder {} and everything in it?	Xoá thư mục {} và mọi thứ bên trong?
+Delete {}?	Xoá {}?
+1 error	1 lỗi
+{} errors	{} lỗi
+1 warning	1 cảnh báo
+{} warnings	{} cảnh báo
+Find in file	Tìm trong file
+Go to line	Đi tới dòng
+1 to {}	1 đến {}
 Explorer	Trình duyệt tệp
 Reading the checkout…	Đang đọc thư mục mã nguồn…
 Showing the first {} files	Đang hiện {} tệp đầu tiên
@@ -286,3 +314,40 @@ Show this agent's terminal instead	Hiện terminal của agent này
 The agent is asking something only its terminal can answer.	Agent đang hỏi một điều chỉ trả lời được trong terminal.
 Answer in terminal	Trả lời trong terminal
 Write a message to start.	Viết tin nhắn để bắt đầu.
+Find text in the project's files...	Tìm chữ trong các file của project...
+Exclude from Search	Loại khỏi tìm kiếm
+Find in Files	Tìm trong các file
+Find in Folder…	Tìm trong thư mục…
+Find in Project	Tìm trong project
+Find in This Folder…	Tìm trong thư mục này…
+Include in Search	Đưa lại vào tìm kiếm
+Match case (Alt-C)	Phân biệt hoa thường (Alt-C)
+No matching lines.	Không có dòng nào khớp.
+Regular expression (Alt-X)	Biểu thức chính quy (Alt-X)
+Search Everywhere	Tìm mọi nơi
+Search files and symbols by name...	Tìm file và ký hiệu theo tên...
+Searching...	Đang tìm...
+Type to search every file of the project.	Gõ để tìm trong mọi file của project.
+Whole words (Alt-W)	Nguyên từ (Alt-W)
+↑ / ↓ navigate · Tab next tab · Enter editor · Ctrl-Enter viewer · Esc cancel	↑ / ↓ di chuyển · Tab sang tab kế · Enter mở editor · Ctrl-Enter mở tab code · Esc hủy
+↑ / ↓ navigate · Tab next tab · Enter editor · ⌘Enter viewer · Esc cancel	↑ / ↓ di chuyển · Tab sang tab kế · Enter mở editor · ⌘Enter mở tab code · Esc hủy
+In folder {}	Trong thư mục {}
+{} is left out of search	Đã loại {} khỏi tìm kiếm
+{} is searched again	{} đã được tìm lại
+{} lines in {} files, {} searched	{} dòng trong {} file, đã tìm {} file
+Save or discard the file's unsaved edits first	Hãy lưu hoặc bỏ các thay đổi chưa lưu của file trước
+ (no checkpoint was taken)	 (không tạo được checkpoint)
+Replace (Alt-R)	Thay thế (Alt-R)
+Replace All	Thay tất cả
+Replace every match in the files searched? A checkpoint is taken first.	Thay mọi chỗ khớp trong các file đã tìm? Một checkpoint sẽ được tạo trước.
+Replace with...	Thay bằng...
+Replace	Thay
+Replacing...	Đang thay...
+Replaced {} matches in {} files	Đã thay {} chỗ trong {} file
+Replaced {} matches in {} files; {} with unsaved edits and {} that could not be written were left alone	Đã thay {} chỗ trong {} file; bỏ qua {} file có thay đổi chưa lưu và {} file không ghi được
+{} lines in {} files, {} read with the index	{} dòng trong {} file, chỉ đọc {} file nhờ index
+Put {} files back as they were	Đã trả {} file về như cũ
+Put {} files back; {} edited since and {} that could not be written were left as they are	Đã trả {} file về như cũ; giữ nguyên {} file đã sửa sau đó và {} file không ghi được
+The last Replace All changed {} files	Lần Thay tất cả gần nhất đã đổi {} file
+Replaced on {}	Đã thay ở {}
+Replaced (no checkpoint was taken)	Đã thay (không tạo được checkpoint)

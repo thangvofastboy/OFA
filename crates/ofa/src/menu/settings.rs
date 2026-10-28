@@ -367,6 +367,7 @@ impl HerdrWindow {
                 | Command::WorkspacePicker
                 | Command::GoToSymbol
                 | Command::GoToFile
+                | Command::FindInFiles
                 | Command::WorktreeNotes
                 | Command::LastPane
                 | Command::Back

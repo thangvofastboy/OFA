@@ -63,8 +63,14 @@ pub(crate) enum TabOp {
         #[serde(default)]
         repo: Option<String>,
     },
-    /// The review of the caller's workspace's uncommitted changes.
-    Review,
+    /// The review of the caller's workspace's changes: compared with
+    /// revision `against`, or showing commit `commit`, when one is named.
+    Review {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        against: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        commit: Option<String>,
+    },
 }
 
 impl TabOp {
@@ -76,7 +82,7 @@ impl TabOp {
             | Self::Edit { .. }
             | Self::Devices
             | Self::Orchestrator { .. }
-            | Self::Review => ARRIVE_WAIT_SECONDS,
+            | Self::Review { .. } => ARRIVE_WAIT_SECONDS,
             Self::List { .. }
             | Self::Focus { .. }
             | Self::Close { .. }

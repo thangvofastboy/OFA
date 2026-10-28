@@ -48,6 +48,7 @@ impl HerdrWindow {
             .gap(px(6.))
             .px_3()
             .bg(self.fill().panel(self.theme.surface))
+            .children(self.hairline(super::app_chrome::Edge::Top))
             .text_color(rgb(self.theme.foreground))
             .children(self.render_agent_model(cx))
             .children(usage)
@@ -140,9 +141,12 @@ impl HerdrWindow {
                 )
             })
             .child(
-                div()
+                self.status_pill(div())
                     .id("status-version")
                     .debug_selector(|| "status-version".into())
+                    .flex()
+                    .items_center()
+                    .when(self.config.interface.is_app(), |version| version.px_2())
                     .flex_none()
                     .whitespace_nowrap()
                     .cursor_pointer()
@@ -172,16 +176,16 @@ impl HerdrWindow {
     fn render_agent_model(&self, cx: &mut Context<Self>) -> Option<Stateful<Div>> {
         let agent = self.focused_agent()?;
         let label = model_label(agent)?;
-        let segment = div()
+        let segment = self
+            .status_pill(div().flex().items_center())
             .id("agent-model")
             .debug_selector(|| "agent-model".into())
             .flex_none()
             .max_w(px(MODEL_WIDTH))
-            .truncate()
             .px(px(6.))
             .rounded(px(crate::config::corners::CONTROL))
             .text_color(rgb(self.theme.muted))
-            .child(label);
+            .child(div().min_w_0().truncate().child(label));
         if !has_model_picker(agent) {
             return Some(segment);
         }
@@ -278,6 +282,7 @@ impl HerdrWindow {
                 .h_full()
                 .flex()
                 .items_center()
+                .map(|part| self.status_pill(part))
                 .child(label)
                 .when(clickable, |part| {
                     part.cursor_pointer()
@@ -439,13 +444,14 @@ impl HerdrWindow {
             .cursor_pointer()
             .hover(|s| s.bg(rgb(self.theme.active)))
             .child(icon);
-        match style {
+        let button = match style {
             Button::Label => button
                 .flex_shrink_1()
                 .min_w(px(33.))
                 .child(div().min_w_0().truncate().child(label)),
             Button::Icon | Button::Hidden => button.flex_none().h_full().tooltip(self.hint(label)),
-        }
+        };
+        self.status_pill(button)
     }
 
     pub(crate) fn hint(

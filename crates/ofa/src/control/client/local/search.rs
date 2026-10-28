@@ -31,12 +31,14 @@ pub(super) struct Results {
 }
 
 /// The best `limit` matches of `query` in `index`, best first.
+/// Files the app's user excluded from search are left out here too.
 pub(super) fn find(index: &Index, files: bool, query: &str, limit: usize) -> Vec<Found> {
     let mode = if files { Mode::Files } else { Mode::Symbols };
     let query = Query::parse(query, mode);
-    rank(index, mode, &query)
+    let excluded = crate::search_scope::Exclusions::read_matcher(index.root());
+    rank(index, mode, &query, &excluded, None)
         .into_iter()
-        .filter_map(|hit| match mode {
+        .filter_map(|hit| match hit.of {
             Mode::Files => Some(Found {
                 path: index.files().get(hit.item)?.clone(),
                 line: query.line,
@@ -52,6 +54,7 @@ pub(super) fn find(index: &Index, files: bool, query: &str, limit: usize) -> Vec
                     kind: Some(symbol.kind.label()),
                 })
             }
+            Mode::All | Mode::Text => None,
         })
         .take(limit)
         .collect()

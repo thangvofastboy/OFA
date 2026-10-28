@@ -17,6 +17,8 @@ use std::ops::RangeInclusive;
 /// Every number field the pages show; the selector is the control's id.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::settings_window) enum NumberField {
+    /// `checkpoint_limit`: checkpoints kept per checkout.
+    CheckpointLimit,
     Spacing(Spacing),
     FontSize(FontFace),
     ToastDelay,
@@ -33,6 +35,7 @@ pub(in crate::settings_window) enum NumberField {
 impl NumberField {
     pub(in crate::settings_window) fn selector(self) -> &'static str {
         match self {
+            Self::CheckpointLimit => "general-checkpoint-limit-control",
             Self::Spacing(spacing) => spacing.control(),
             Self::FontSize(face) => size_control(face),
             Self::ToastDelay => "notif-delay-control",
@@ -49,6 +52,10 @@ impl NumberField {
     /// The values the field accepts.
     pub(in crate::settings_window) fn range(self) -> RangeInclusive<f32> {
         match self {
+            Self::CheckpointLimit => {
+                let range = crate::checkpoint::LIMIT_RANGE;
+                *range.start() as f32..=*range.end() as f32
+            }
             Self::Spacing(spacing) => spacing.range(),
             Self::FontSize(_) => FONT_SIZE_RANGE,
             Self::ToastDelay => 0.0..=3600.0,
@@ -288,6 +295,9 @@ impl SettingsWindow {
         let started = valid && !self.busy();
         if valid {
             match field {
+                NumberField::CheckpointLimit => {
+                    self.save_preference(Preference::CheckpointLimit(Some(value as u16)), cx);
+                }
                 NumberField::ToastDelay => {
                     self.save_preference(Preference::NotificationDelay(Some(value as u64)), cx);
                 }

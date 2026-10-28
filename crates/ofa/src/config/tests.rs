@@ -6,6 +6,8 @@ mod backdrop;
 mod bitmap_fonts;
 mod bold_color;
 mod builtin_names;
+mod checkpoint_limit;
+mod code;
 mod code_navigation;
 mod default_fonts;
 mod device_footer;

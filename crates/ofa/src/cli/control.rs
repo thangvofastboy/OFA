@@ -44,7 +44,7 @@ pub use persona::PersonaCommand;
 pub use remote::RemoteCommand;
 #[cfg(test)]
 pub use review::MAX_NOTE;
-pub use review::ReviewCommand;
+pub use review::{ReviewCommand, ReviewShows};
 pub use routine::RoutineCommand;
 pub use settings::{
     ConfigCommand, IntegrationsCommand, KeybindsCommand, SoundCommand, ThemeCommand, UpdateCommand,

@@ -14,6 +14,7 @@ use crate::{
         server::{Watches, socket, target, window_for},
     },
     editor::EditorTarget,
+    review::Scope,
 };
 use gpui::{App, Context, Window, WindowHandle};
 use std::{path::Path, time::Duration};
@@ -310,8 +311,30 @@ pub(super) fn review(
     caller: &Caller,
     incoming: socket::Incoming,
     watches: &mut Watches,
+    (against, commit): (Option<String>, Option<String>),
     cx: &mut App,
 ) {
+    // Checked here too: the request is a peer's text.
+    let scope = match (against, commit) {
+        (None, None) => Ok(None),
+        (Some(against), None) => {
+            crate::review::Revision::parse(&against).map(|rev| Some(Scope::Against(rev)))
+        }
+        (None, Some(commit)) => {
+            crate::review::Revision::parse(&commit).map(|rev| Some(Scope::Commit(rev)))
+        }
+        (Some(against), Some(_)) => Err(crate::review::HistoryError::Invalid(against)),
+    };
+    let scope = match scope {
+        Ok(scope) => scope,
+        Err(error) => {
+            incoming.respond(Response::error(
+                ErrorCode::InvalidRequest,
+                error.to_string(),
+            ));
+            return;
+        }
+    };
     open_there(
         caller,
         incoming,
@@ -321,7 +344,7 @@ pub(super) fn review(
             let input = view.git_input();
             input.is_none() || view.git.tracked() == input.as_ref()
         },
-        |view, workspace, window, cx| {
+        move |view, workspace, window, cx| {
             let Some(checkout) = view
                 .git_input()
                 .and_then(|input| ReviewCheckout::try_from(&input).ok())
@@ -331,7 +354,10 @@ pub(super) fn review(
                     format!("Workspace {workspace} has no local Git checkout to review"),
                 );
             };
-            view.open_review(window, cx);
+            match scope.clone() {
+                Some(scope) => view.open_review_scoped(scope, window, cx),
+                None => view.open_review(window, cx),
+            }
             opened(
                 view,
                 workspace,

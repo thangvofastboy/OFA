@@ -1,6 +1,6 @@
 use super::*;
 use crate::policy::Verdict;
-use control::{ControlCommand, Invocation, MAX_NOTE, ReviewCommand};
+use control::{ControlCommand, Invocation, MAX_NOTE, ReviewCommand, ReviewShows};
 
 fn parse(args: &[&str]) -> Result<Invocation, CliError> {
     LaunchOptions::parse(args.iter().copied()).map(|options| match options.mode {
@@ -14,7 +14,7 @@ fn review_alone_still_opens_the_review() {
     for args in [&["review"][..], &["review", "open"]] {
         assert_eq!(
             parse(args).unwrap().command,
-            ControlCommand::Review(ReviewCommand::Open)
+            ControlCommand::Review(ReviewCommand::Open(ReviewShows::Kept))
         );
     }
     assert!(parse(&["review", "open", "--run", "r"]).is_err());

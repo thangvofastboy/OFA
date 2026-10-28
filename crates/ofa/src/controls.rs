@@ -68,6 +68,8 @@ pub enum Command {
     GoToSymbol,
     /// Go to a file in the focused pane's checkout.
     GoToFile,
+    /// Find text in every file of the focused pane's checkout.
+    FindInFiles,
     Detach,
     Reconnect,
     Quit,
@@ -621,6 +623,11 @@ pub const COMMANDS: &[CommandInfo] = &[
         label: trk("Go to File"),
     },
     CommandInfo {
+        command: Command::FindInFiles,
+        name: "find_in_files",
+        label: trk("Find in Files"),
+    },
+    CommandInfo {
         command: Command::Detach,
         name: "detach",
         label: trk("Detach"),
@@ -840,6 +847,7 @@ pub fn request(command: Command, snapshot: &ClientShellSnapshot) -> Option<(Meth
         | Command::ResumePalette
         | Command::GoToSymbol
         | Command::GoToFile
+        | Command::FindInFiles
         | Command::Detach
         | Command::Reconnect
         | Command::Quit

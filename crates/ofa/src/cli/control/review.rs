@@ -10,8 +10,9 @@ pub const MAX_NOTE: usize = 2000;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ReviewCommand {
-    /// Open the review of the caller's workspace's uncommitted changes.
-    Open,
+    /// Open the review of the caller's workspace's changes, compared with
+    /// what `shows` names.
+    Open(ReviewShows),
     /// Record a verdict on a run, as the policy allows the caller.
     Verdict {
         verdict: Verdict,
@@ -22,16 +23,56 @@ pub enum ReviewCommand {
     },
 }
 
+/// What `review open` compares the working tree with.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub enum ReviewShows {
+    /// The scope the review already shows: uncommitted changes at first.
+    #[default]
+    Kept,
+    /// `--against REV`: a branch, tag, or commit, uncommitted work included.
+    Against(String),
+    /// `--commit REV`: that commit's own changes.
+    Commit(String),
+}
+
+/// `--against` or `--commit`, at most one, each a revision Git may be asked
+/// about.
+fn shows(against: Option<String>, commit: Option<String>) -> Result<ReviewShows, CliError> {
+    let valid = |text: String, flag| {
+        crate::review::Revision::parse(&text)
+            .map(|revision| revision.to_string())
+            .map_err(|_| CliError::InvalidValue(flag))
+    };
+    match (against, commit) {
+        (None, None) => Ok(ReviewShows::Kept),
+        (Some(against), None) => valid(against, "--against").map(ReviewShows::Against),
+        (None, Some(commit)) => valid(commit, "--commit").map(ReviewShows::Commit),
+        (Some(_), Some(_)) => Err(CliError::InvalidValue("--against with --commit")),
+    }
+}
+
 pub(super) fn review(args: &mut Args) -> Result<ReviewCommand, CliError> {
     // Options first, so `--run ID` is never taken for the verdict.
     let run = args.text_option("--run")?;
     let repo = args.option("--repo")?.map(PathBuf::from);
     let note = args.text_option("--note")?;
+    let against = args.text_option("--against")?;
+    let commit = args.text_option("--commit")?;
     let Some(verb) = args.verb() else {
-        return open_only(run, repo, note);
+        return open_only(run, repo, note).and(shows(against, commit).map(ReviewCommand::Open));
     };
     match verb.to_str() {
-        Some("open") => open_only(run, repo, note),
+        Some("open") => {
+            open_only(run, repo, note).and(shows(against, commit).map(ReviewCommand::Open))
+        }
+        Some("verdict") if against.is_some() || commit.is_some() => {
+            let flag = if against.is_some() {
+                "--against"
+            } else {
+                "--commit"
+            };
+            Err(CliError::UnknownOption(flag.into()))
+        }
         Some("verdict") => {
             let verdict = args
                 .verb()
@@ -65,7 +106,7 @@ fn open_only(
     run: Option<String>,
     repo: Option<PathBuf>,
     note: Option<String>,
-) -> Result<ReviewCommand, CliError> {
+) -> Result<(), CliError> {
     let flag = [
         run.map(|_| "--run"),
         repo.map(|_| "--repo"),
@@ -76,7 +117,7 @@ fn open_only(
     .next();
     match flag {
         Some(flag) => Err(CliError::UnknownOption(flag.into())),
-        None => Ok(ReviewCommand::Open),
+        None => Ok(()),
     }
 }
 

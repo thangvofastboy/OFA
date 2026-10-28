@@ -40,7 +40,18 @@ fn tab_operations_round_trip() {
         TabOp::Orchestrator {
             repo: Some("/src".into()),
         },
-        TabOp::Review,
+        TabOp::Review {
+            against: None,
+            commit: None,
+        },
+        TabOp::Review {
+            against: Some("main".into()),
+            commit: None,
+        },
+        TabOp::Review {
+            against: None,
+            commit: Some("HEAD~1".into()),
+        },
     ] {
         round_trip(op);
     }
@@ -93,7 +104,13 @@ fn page_and_arrival_operations_extend_the_answer_timeout() {
         }),
         PAGE_WAIT_SECONDS
     );
-    assert_eq!(wait(TabOp::Review), ARRIVE_WAIT_SECONDS);
+    assert_eq!(
+        wait(TabOp::Review {
+            against: None,
+            commit: None
+        }),
+        ARRIVE_WAIT_SECONDS
+    );
     assert_eq!(wait(TabOp::Focus { id: 1 }), 0);
 }
 
@@ -149,4 +166,21 @@ fn kinds_are_named_as_json_spells_them() {
         );
         assert_eq!(kind.is_page(), matches!(kind, TabKind::Web | TabKind::File));
     }
+}
+
+#[test]
+fn a_plain_review_keeps_its_wire_form() {
+    let plain = TabOp::Review {
+        against: None,
+        commit: None,
+    };
+    assert_eq!(serde_json::to_string(&plain).unwrap(), r#"{"op":"review"}"#);
+    let op: TabOp = serde_json::from_str(r#"{"op":"review","commit":"abc1234"}"#).unwrap();
+    assert_eq!(
+        op,
+        TabOp::Review {
+            against: None,
+            commit: Some("abc1234".into()),
+        }
+    );
 }

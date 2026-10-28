@@ -5,6 +5,7 @@
 
 mod annotate;
 mod announcement;
+pub(crate) mod app_chrome;
 mod backdrop;
 mod clipboard;
 mod commands;
@@ -223,6 +224,8 @@ pub(crate) struct HerdrWindow {
     pub(crate) listening_ports: crate::listening_ports::ListeningPorts,
     pub(crate) live: LiveState,
     pub(crate) local_error: Option<String>,
+    /// The language servers of the window's code tabs.
+    pub(crate) lsp: crate::lsp::Lsp,
     pub(crate) marked: String,
     /// Where the IME's caret or converted clause is within `marked`, in
     /// UTF-16; `None` puts the caret after it.

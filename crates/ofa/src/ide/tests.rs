@@ -143,3 +143,8 @@ fn without_a_local_checkout_the_tree_says_why(cx: &mut TestAppContext) {
     });
     assert!(cx.debug_bounds("ide-tree-error").is_some());
 }
+
+mod blame;
+mod files;
+mod icons;
+mod projects;

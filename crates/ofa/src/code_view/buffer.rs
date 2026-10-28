@@ -9,6 +9,8 @@
 use std::ops::Range;
 use unicode_segmentation::UnicodeSegmentation;
 
+mod lines;
+
 /// Edits undone at most; the oldest is forgotten first.
 const MAX_UNDO: usize = 200;
 

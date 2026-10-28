@@ -9,8 +9,10 @@ use std::time::{Duration, Instant};
 mod tests;
 
 const TIMEOUT: Duration = Duration::from_secs(15);
-/// Files listed at most; a larger checkout is cut and says so.
-pub(crate) const MAX_FILES: usize = 5_000;
+/// Files listed at most; a larger checkout is cut and says so. High enough
+/// for any real project: the tree and the file list draw only the rows in
+/// view, so this bounds memory (some tens of megabytes), not drawing.
+pub(crate) const MAX_FILES: usize = 200_000;
 
 /// How Git sees a file: in the index, in the working tree, or both.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

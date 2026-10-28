@@ -9,6 +9,7 @@ use crate::{
 };
 pub(crate) mod backdrop;
 mod bitmap_fonts;
+mod code;
 mod devices;
 mod edit;
 mod features;
@@ -38,6 +39,8 @@ pub(crate) mod watch;
 mod zen;
 
 pub use backdrop::Backdrop;
+pub use code::Code;
+pub(crate) use code::Switch as CodeSwitch;
 use devices::MAX_DEVICES;
 pub(crate) use devices::{DeviceSettings, KeybindingSource};
 pub(crate) use edit::{Layer, parse_value};
@@ -104,10 +107,14 @@ pub struct Config {
     /// What shows behind the main window's terminals and chrome.
     pub backdrop: Backdrop,
     pub bell: BellConfig,
+    /// Checkpoints kept per checkout; older ones are deleted as new ones
+    /// arrive.
+    pub checkpoint_limit: usize,
     /// Only the keys this GUI's own file sets, so Settings can tell an
     /// override from the Herdr value it shadows.
     pub(crate) clipboard_overrides: ClipboardToastSettings,
     pub clipboard_toast: ClipboardToast,
+    pub code: Code,
     /// Accent colors on the chrome's icons; off draws them in the text colors.
     pub colorful_icons: bool,
     pub confirm_close_pane: bool,
@@ -383,8 +390,10 @@ impl Default for Config {
             agent_checkpoints: true,
             backdrop: Backdrop::default(),
             bell: BellConfig::default(),
+            checkpoint_limit: crate::checkpoint::KEEP,
             clipboard_overrides: ClipboardToastSettings::default(),
             clipboard_toast: ClipboardToast::default(),
+            code: Code::default(),
             colorful_icons: true,
             confirm_close_pane: true,
             confirm_close_tab: true,
@@ -459,7 +468,9 @@ struct Settings {
     agent_checkpoints: Option<bool>,
     backdrop: Backdrop,
     bell: BellConfig,
+    checkpoint_limit: Option<u16>,
     clipboard_toast: ClipboardToastSettings,
+    code: Code,
     colorful_icons: Option<bool>,
     confirm_close_pane: Option<bool>,
     confirm_close_tab: Option<bool>,
@@ -886,6 +897,7 @@ impl Config {
         crate::caret::set_terminal_width(config.input.terminal_cursor_width);
         crate::icons::set_colorful(config.colorful_icons);
         config.status_bar = settings.status_bar;
+        config.code = settings.code;
         config.right_bar = settings.right_bar;
         crate::orchestrator::linear::filter::set(&settings.linear);
         config.linear = settings.linear;
@@ -897,6 +909,12 @@ impl Config {
         config.sandbox = settings.sandbox;
         config.status_icons = settings.status_icons;
         config.zen = settings.zen.try_into()?;
+        if let Some(limit) = settings.checkpoint_limit {
+            if !crate::checkpoint::LIMIT_RANGE.contains(&usize::from(limit)) {
+                return Err(Error::InvalidCheckpointLimit);
+            }
+            config.checkpoint_limit = usize::from(limit);
+        }
         settings.backdrop.validate()?;
         config.backdrop = settings.backdrop;
         config.contrast = settings.contrast;

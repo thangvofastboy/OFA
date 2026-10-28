@@ -1,6 +1,8 @@
 use super::*;
 use crate::project_files::Entry;
 
+mod changed_only;
+
 fn listing(files: &[(&str, Option<Change>)]) -> Listing {
     Listing {
         files: files
@@ -31,7 +33,7 @@ fn folders_come_first_and_open_one_level_at_a_time() {
         ("src/ui/view.rs", Some(Change::Modified)),
         ("Cargo.toml", None),
     ]);
-    let mut tree = Tree::new(&listing, HashSet::new());
+    let mut tree = Tree::new(&listing, HashSet::new(), false);
     assert_eq!(
         names(&tree),
         [
@@ -61,7 +63,7 @@ fn a_folder_holding_a_change_is_marked() {
         ("src/ui/view.rs", Some(Change::Modified)),
         ("docs/guide.md", None),
     ]);
-    let tree = Tree::new(&listing, HashSet::from(["src".to_owned()]));
+    let tree = Tree::new(&listing, HashSet::from(["src".to_owned()]), false);
     let rows = tree.rows();
     let kind = |name: &str| rows.iter().find(|row| row.name == name).map(|row| row.kind);
     assert_eq!(
@@ -90,12 +92,12 @@ fn a_folder_holding_a_change_is_marked() {
 #[test]
 fn revealing_a_file_opens_the_folders_above_it() {
     let listing = listing(&[("a/b/c.rs", None)]);
-    let mut tree = Tree::new(&listing, HashSet::new());
+    let mut tree = Tree::new(&listing, HashSet::new(), false);
     tree.reveal("a/b/c.rs");
     let rows = tree.rows();
     assert_eq!(rows.last().map(|row| row.path.as_str()), Some("a/b/c.rs"));
     assert_eq!(rows.last().map(|row| row.depth), Some(2));
     // Open folders survive a fresh listing.
-    let again = Tree::new(&listing, tree.open_folders());
+    let again = Tree::new(&listing, tree.flipped_folders(), false);
     assert_eq!(again.rows().len(), 3);
 }

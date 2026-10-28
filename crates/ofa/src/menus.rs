@@ -184,6 +184,12 @@ pub(crate) fn menus(layout: Layout) -> Vec<Menu> {
                         command: Command::GoToFile,
                     },
                 ),
+                MenuItem::action(
+                    trk("Find in Files..."),
+                    RunCommand {
+                        command: Command::FindInFiles,
+                    },
+                ),
                 MenuItem::separator(),
                 MenuItem::action(
                     trk("Close Pane..."),

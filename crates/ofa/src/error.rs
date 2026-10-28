@@ -260,6 +260,8 @@ pub enum Error {
         details: String,
     },
     #[error(transparent)]
+    GitHistory(#[from] crate::review::HistoryError),
+    #[error(transparent)]
     GitHubAccounts(#[from] GitHubAccountsError),
     #[error(
         "GitHub authentication required. Use menu > GitHub sign-in or set GH_TOKEN / GITHUB_TOKEN."
@@ -342,6 +344,8 @@ pub enum Error {
     GitWorker,
     #[error(transparent)]
     Guard(#[from] crate::guard::Error),
+    #[error(transparent)]
+    Ide(#[from] crate::ide::Error),
     #[error("Oversized GIF, WebP, and animated PNG images cannot be resized safely.")]
     ImageAnimationResize,
     #[error("Could not decode the oversized image.")]
@@ -378,6 +382,8 @@ pub enum Error {
     InvalidBrowserTabs,
     #[error("Browser tabs open only http and https addresses with a host, of at most 8 KiB.")]
     InvalidBrowserUrl,
+    #[error("checkpoint_limit must be between 1 and 500")]
+    InvalidCheckpointLimit,
     #[error(
         "{0} must be 1..256 ASCII letters, digits, '.', '_' or '-' (public client ID, not a secret)"
     )]
@@ -500,6 +506,8 @@ pub enum Error {
         #[source]
         source: io::Error,
     },
+    #[error(transparent)]
+    Lsp(#[from] crate::lsp::Error),
     #[error("This link's address is not valid, so it opens nothing.")]
     MalformedLink,
     #[error("Reopen the deletion dialog.")]
@@ -788,6 +796,8 @@ pub enum Error {
     TailscaleTimeout,
     #[error(transparent)]
     Teleport(#[from] crate::teleport::Error),
+    #[error(transparent)]
+    TextSearch(#[from] crate::text_search::Error),
     #[error("line {line}: {key}: {source}")]
     ThemeLine {
         line: usize,
