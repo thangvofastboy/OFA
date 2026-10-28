@@ -316,9 +316,6 @@ Quality gates started	Đã bắt đầu cổng chất lượng
 Looking up pull request #{} to merge it	Đang tra cứu pull request #{} để merge
 Supervised	Có giám sát
 Autopilot	Autopilot
-Supervised · {} waiting · {} repositories synced	Có giám sát · {} đang chờ · đã đồng bộ {} kho mã
-Auto · {} waiting · {} repositories synced	Tự động · {} đang chờ · đã đồng bộ {} kho mã
-Autopilot · {}	Autopilot · {}
 The autopilot only proposes. Nothing runs until you approve it here; each approval acts as you, through the company's permissions.	Autopilot chỉ đề xuất. Không gì chạy cho tới khi bạn duyệt ở đây; mỗi lần duyệt hành động với tư cách của bạn, qua quyền của công ty.
 Approve selected ({})	Duyệt mục đã chọn ({})
 Reject all	Từ chối tất cả
@@ -330,11 +327,8 @@ Unreadable proposal	Đề xuất không đọc được
 Rejected	Đã từ chối
 Failed	Thất bại
 Reject	Từ chối
-WAITING	ĐANG CHỜ
 Nothing waits for your approval.	Không có gì chờ bạn duyệt.
 The autopilot needs OFA's ledger, which this window does not keep.	Autopilot cần ledger của OFA, mà cửa sổ này không có.
-OUTCOMES	KẾT QUẢ
-RECENT DECISIONS	QUYẾT ĐỊNH GẦN ĐÂY
 {} is open, unblocked, and labelled {}; {} of {} agent slots are free.	{} đang mở, không bị chặn và có nhãn {}; còn trống {} trên {} chỗ cho agent.
 {} takes it: their persona {} matches a label.	{} nhận việc: persona {} khớp với một nhãn.
 {} takes it, next in turn among members who may dispatch.	{} nhận việc, theo lượt trong các thành viên được giao việc.

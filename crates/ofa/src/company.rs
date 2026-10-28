@@ -36,6 +36,7 @@ pub(crate) use active::{
 };
 #[cfg(test)]
 pub(crate) use assistant::AssistantPolicy;
+pub(crate) use assistant::DEFAULT_MODEL as DEFAULT_ASSISTANT_MODEL;
 #[cfg(test)]
 pub(crate) use budget::period_start;
 pub(crate) use budget::{BudgetState, current_period_start, state as budget_state};

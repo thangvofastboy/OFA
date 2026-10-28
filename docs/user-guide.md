@@ -169,7 +169,8 @@ Nút chuyển nhanh dạng 3 biểu tượng nằm ngay cạnh thanh tìm kiếm
 
 ### 4.2. Mô Hình "Công Ty" Đa Agent (Multi-Agent Organization)
 - **Tạo công ty:** mở **Cài đặt › Công ty** → **+ Tạo công ty**, chọn một đội có sẵn (thẻ mẫu), "Mô tả để AI tạo" hoặc "Trống", nhập tên (hoặc mô tả) rồi bấm **Tạo**. Công ty mới được chọn ngay.
-- **Sửa công ty:** bấm vào công ty trong danh sách. Tab **Cơ bản** (tên, mục tiêu, GitHub, kho mã) và **Đội ngũ** (vai trò, thành viên, sơ đồ) luôn hiện; bật **Hiện cài đặt nâng cao** để thấy tab **Tự động** (autopilot, routine, handoff) và **Quy tắc** (ngân sách, cổng chất lượng, quyền).
+- **Xem nhanh:** tab **Tổng quan** của công ty có các thẻ Autopilot (chế độ, số đề xuất chờ duyệt, Mở hàng chờ, Dừng khẩn cấp), Chi tiêu so với ngân sách, Hôm nay, Đội ngũ và Kho mã, nên không cần gõ `ofa autopilot status`, `ofa budget` hay `ofa digest`.
+- **Sửa công ty:** bấm vào công ty trong danh sách. Tab **Cơ bản** (tên, mục tiêu, GitHub, kho mã) và **Đội ngũ** (vai trò, thành viên, sơ đồ) luôn hiện; bật **Hiện cài đặt nâng cao** để thấy tab **Tự động** (autopilot, model phụ, routine, handoff) và **Quy tắc** (duyệt trước khi merge, ngân sách, cổng chất lượng, quyền). Mọi mục đều sửa được trong app; **Mở TOML** chỉ còn là đường dự phòng.
 - Thiết lập cơ cấu tổ chức đội ngũ Agent trong tệp cấu hình `companies/<slug>.toml`:
   - **Phân vai (Roles)**: Tech Lead, Backend Dev, Frontend Dev, QA Engineer, Security Auditor.
   - **Trần ngân sách (`spend_cap_usd`)**: Giới hạn chi phí tối đa cho từng Agent hoặc toàn bộ phiên làm việc.

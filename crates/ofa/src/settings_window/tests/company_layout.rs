@@ -2,7 +2,8 @@
 //! behind a switch, and a new company made in the two-step panel.
 use super::companies::company_page;
 use super::*;
-use crate::company::{self, Companies};
+use crate::company::{self, Companies, Company, Edit};
+use pages::companies::{Field, Tab, edit_for};
 
 fn draw(cx: &mut VisualTestContext) {
     cx.update(|window, cx| crate::sidebar::layout_tests::full_draw(window, cx).clear(cx));
@@ -29,19 +30,66 @@ fn advanced_tabs_wait_behind_their_switch(cx: &mut TestAppContext) {
     let (_page, cx) = company_page(cx);
     cx.simulate_resize(size(px(960.), px(3000.)));
     draw(cx);
-    // Basics and Team only, until the switch shows the rest.
-    assert!(cx.debug_bounds("companies-tab-1").is_some());
-    assert!(cx.debug_bounds("companies-tab-2").is_none());
-    click(cx, "companies-tab-1");
+    // Overview, Basics and Team only, until the switch shows the rest.
+    assert!(cx.debug_bounds("companies-overview").is_some());
+    assert!(cx.debug_bounds("companies-tab-2").is_some());
+    assert!(cx.debug_bounds("companies-tab-3").is_none());
+    click(cx, "companies-tab-2");
     assert!(cx.debug_bounds("companies-role-0").is_some());
     click(cx, "companies-advanced-toggle");
-    click(cx, "companies-tab-3");
+    click(cx, "companies-tab-4");
     assert!(cx.debug_bounds("companies-budget-soft").is_some());
-    // Hiding the advanced settings again leaves their tab for Basics.
+    // Hiding the advanced settings again leaves their tab for the overview.
     click(cx, "companies-advanced-toggle");
-    assert!(cx.debug_bounds("companies-tab-2").is_none());
+    assert!(cx.debug_bounds("companies-tab-3").is_none());
     assert!(cx.debug_bounds("companies-budget-soft").is_none());
-    assert!(cx.debug_bounds("companies-name").is_some());
+    assert!(cx.debug_bounds("companies-overview").is_some());
+}
+
+#[gpui::test]
+fn switches_the_file_used_to_hold_are_on_their_tabs(cx: &mut TestAppContext) {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("shop.toml");
+    std::fs::write(&file, "name = \"Shop\"\n").unwrap();
+    std::fs::write(dir.path().join("company.json"), "{\"company\":\"shop\"}").unwrap();
+    cx.update(|cx| cx.set_global(Companies::fixture_in(dir.path())));
+    let (page, cx) = company_page(cx);
+    cx.simulate_resize(size(px(960.), px(3000.)));
+    let read = || std::fs::read_to_string(&file).unwrap();
+    page.update(cx, |page, cx| page.open_tab(Tab::Rules, cx));
+    draw(cx);
+    click(cx, "companies-review-gate-toggle");
+    cx.run_until_parked();
+    assert!(read().contains("review_gate = true"), "{}", read());
+    page.update(cx, |page, cx| page.open_tab(Tab::Automation, cx));
+    draw(cx);
+    assert!(cx.debug_bounds("companies-assistant-model").is_none());
+    click(cx, "companies-assistant-toggle");
+    cx.run_until_parked();
+    draw(cx);
+    assert!(
+        read().contains("[assistant]") && read().contains("enabled = true"),
+        "{}",
+        read()
+    );
+    assert!(cx.debug_bounds("companies-assistant-model").is_some());
+}
+
+#[test]
+fn a_helper_model_must_be_a_model_name() {
+    let company = Company::default();
+    assert_eq!(
+        edit_for(&Field::AssistantModel, "", &company),
+        Some(Edit::AssistantModel(None))
+    );
+    assert_eq!(
+        edit_for(&Field::AssistantModel, "sonnet", &company),
+        Some(Edit::AssistantModel(Some("sonnet".into())))
+    );
+    assert_eq!(
+        edit_for(&Field::AssistantModel, "bad model; rm", &company),
+        None
+    );
 }
 
 #[gpui::test]
@@ -73,4 +121,28 @@ fn a_new_company_starts_from_a_team_and_opens_on_its_basics(cx: &mut TestAppCont
     cx.update(|_, cx| assert_eq!(company::active(cx).slug, "acme"));
     assert!(cx.debug_bounds("companies-create").is_none());
     assert!(cx.debug_bounds("companies-name").is_some());
+}
+
+#[gpui::test]
+fn a_members_persona_shows_its_role_text(cx: &mut TestAppContext) {
+    let persona = crate::personas::all()[0].id;
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(
+        dir.path().join("shop.toml"),
+        format!(
+            "name = \"Shop\"\n[[roles]]\nid = \"lead\"\n[[agents]]\nid = \"ada\"\nname = \"Ada\"\nrole = \"lead\"\npersona = \"{persona}\"\n"
+        ),
+    )
+    .unwrap();
+    std::fs::write(dir.path().join("company.json"), "{\"company\":\"shop\"}").unwrap();
+    cx.update(|cx| cx.set_global(Companies::fixture_in(dir.path())));
+    let (page, cx) = company_page(cx);
+    cx.simulate_resize(size(px(960.), px(3000.)));
+    page.update(cx, |page, cx| page.open_tab(Tab::Team, cx));
+    draw(cx);
+    assert!(cx.debug_bounds("companies-member-persona-body").is_none());
+    click(cx, "companies-member-persona-text-0");
+    assert!(cx.debug_bounds("companies-member-persona-body").is_some());
+    click(cx, "companies-member-persona-text-0");
+    assert!(cx.debug_bounds("companies-member-persona-body").is_none());
 }

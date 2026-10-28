@@ -34,7 +34,11 @@ fn the_page_shows_the_chosen_company(cx: &mut TestAppContext) {
             assert!(cx.debug_bounds(selector).is_some(), "no {selector}");
         }
     };
-    // Basics opens first; the other tabs' settings wait for their tab.
+    // The overview opens first; each tab's settings wait for their tab.
+    draw(cx);
+    shown(cx, &["companies-overview", "companies-overview-team"]);
+    assert!(cx.debug_bounds("companies-name").is_none());
+    page.update(cx, |page, cx| page.open_tab(Tab::Basics, cx));
     draw(cx);
     shown(
         cx,

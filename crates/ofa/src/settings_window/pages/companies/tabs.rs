@@ -1,6 +1,6 @@
 //! The page's tabs, so a company is set up a part at a time instead of on
-//! one long page: the basics and the team are what every company needs, and
-//! show by default; automation and rules wait behind "Show advanced
+//! one long page: the overview, the basics and the team are what every
+//! company needs, and show by default; automation and rules wait behind "Show advanced
 //! settings", so a new company is not a wall of budgets, gates, routines and
 //! permission levels before it has a member.
 use super::{CompaniesPage, ui};
@@ -12,8 +12,10 @@ use gpui::{prelude::*, *};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(in crate::settings_window) enum Tab {
-    /// Name, goal, GitHub account and repositories.
+    /// Where the company stands: autopilot, spend, today, team, repositories.
     #[default]
+    Overview,
+    /// Name, goal, GitHub account and repositories.
     Basics,
     /// Roles, members and the organization chart.
     Team,
@@ -25,10 +27,17 @@ pub(in crate::settings_window) enum Tab {
 
 impl Tab {
     /// In the order the tab bar shows them.
-    const ALL: &[Self] = &[Self::Basics, Self::Team, Self::Automation, Self::Rules];
+    const ALL: &[Self] = &[
+        Self::Overview,
+        Self::Basics,
+        Self::Team,
+        Self::Automation,
+        Self::Rules,
+    ];
 
     fn label(self) -> &'static str {
         match self {
+            Self::Overview => trk("Overview"),
             Self::Basics => trk("Basics"),
             Self::Team => trk("Team"),
             Self::Automation => trk("Automation"),
@@ -43,11 +52,11 @@ impl Tab {
 }
 
 impl CompaniesPage {
-    /// The tab the page shows: the chosen one, or Basics while the chosen
+    /// The tab the page shows: the chosen one, or Overview while the chosen
     /// one is hidden with the advanced settings.
     pub(super) fn shown_tab(&self) -> Tab {
         match self.tab.advanced() && !self.advanced {
-            true => Tab::Basics,
+            true => Tab::Overview,
             false => self.tab,
         }
     }
@@ -108,7 +117,7 @@ impl CompaniesPage {
                             cx.listener(move |this, _, _, cx| {
                                 this.advanced = !advanced;
                                 if !this.advanced && this.tab.advanced() {
-                                    this.tab = Tab::Basics;
+                                    this.tab = Tab::Overview;
                                 }
                                 cx.notify();
                             }),
@@ -133,6 +142,7 @@ impl CompaniesPage {
         let theme = &self.theme;
         let page = div().flex().flex_col();
         match self.shown_tab() {
+            Tab::Overview => page.child(self.render_overview(company, cx)),
             Tab::Basics => page
                 .child(self.render_general(company, cx))
                 .child(self.render_repos(company, cx)),
@@ -142,9 +152,11 @@ impl CompaniesPage {
                 .child(self.render_org(company)),
             Tab::Automation => page
                 .child(self.render_autopilot(company, cx))
+                .child(self.render_assistant(company, cx))
                 .child(self.render_routines(company, cx))
                 .child(self.render_handoffs(company, cx)),
             Tab::Rules => page
+                .child(self.render_review_gate(company, cx))
                 .child(self.render_budgets(company, cx))
                 .child(self.render_gates(company, cx))
                 .child(ui::section(theme, trk("Permissions"), None))

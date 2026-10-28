@@ -688,3 +688,34 @@ Automation	Tự động
 Rules	Quy tắc
 Show advanced settings	Hiện cài đặt nâng cao
 Autopilot, routines, handoffs, budgets, quality gates and permission levels are under the advanced settings.	Autopilot, routine, handoff, ngân sách, cổng chất lượng và mức quyền nằm trong cài đặt nâng cao.
+{} waiting · {} repositories synced	{} đang chờ · {} kho mã đã đồng bộ
+Nothing is planned while the autopilot is off.	Autopilot đang tắt nên không lập kế hoạch gì.
+Waiting for approval	Đang chờ duyệt
+Outcomes	Kết quả
+Recent decisions	Quyết định gần đây
+Hide role	Ẩn vai trò
+View role	Xem vai trò
+Review before merge	Duyệt trước khi merge
+A run's work is merged only after a reviewer approves it.	Kết quả của một lượt chạy chỉ được merge sau khi người duyệt chấp thuận.
+Helper model	Model phụ
+Use a helper model	Dùng model phụ
+A small model filters, classifies and summarizes so the main agents spend less.	Một model nhỏ lọc, phân loại và tóm tắt để agent chính tốn ít chi phí hơn.
+Empty uses the default.	Để trống để dùng mặc định.
+No activity is recorded on this machine yet.	Máy này chưa ghi nhận hoạt động nào.
+Turn it on under Automation.	Bật trong tab Tự động.
+Works for the active company only.	Chỉ chạy cho công ty đang dùng.
+{} waiting for your approval	{} đề xuất đang chờ bạn duyệt
+Open queue	Mở hàng chờ
+today	hôm nay
+this week	tuần này
+this month	tháng này
+of ${} {}	trên ${} {}
+{} · no budget set	{} · chưa đặt ngân sách
+Reading today's activity…	Đang đọc hoạt động hôm nay…
+No run activity yet today	Hôm nay chưa có lượt chạy nào
+Most spent: {} (${})	Tốn nhiều nhất: {} (${})
+{} members · {} roles	{} thành viên · {} vai trò
+and {} more	và {} mục khác
+Edit team	Sửa đội ngũ
+Add the repositories agents work in.	Thêm các kho mã mà agent làm việc.
+Edit repositories	Sửa kho mã

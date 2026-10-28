@@ -9,7 +9,9 @@ mod autopilot;
 mod create;
 mod gates;
 mod handoffs;
+mod helpers;
 mod matrix;
+mod overview;
 mod people;
 mod picker;
 mod routines;
@@ -34,6 +36,8 @@ use std::{path::PathBuf, sync::Arc};
 /// A text the page is asking for, and what saving it does.
 #[derive(Clone, Debug, PartialEq)]
 pub(in crate::settings_window) enum Field {
+    /// The `[assistant]` model.
+    AssistantModel,
     /// An `[autopilot]` setting written as text.
     Autopilot(company::AutopilotField),
     BudgetAmount(company::BudgetField),
@@ -90,6 +94,9 @@ pub(crate) struct CompaniesPage {
     /// Edits not yet written; controls stay usable, each edit applies to the
     /// file as it is when it runs.
     in_flight: usize,
+    /// The ledger the Overview reads today's digest from; never the user's
+    /// in tests.
+    ledger: Option<PathBuf>,
     /// The open choice list, if any.
     pick: Option<Pick>,
     /// The repository whose overrides the matrix edits; `None` is the
@@ -97,9 +104,13 @@ pub(crate) struct CompaniesPage {
     scope: Option<String>,
     /// The company being edited, by slug.
     selected: Option<String>,
+    /// The member whose persona's role text is unfolded.
+    persona_shown: Option<String>,
     /// The tab chosen; [`Self::shown_tab`] is the one drawn.
     tab: Tab,
     theme: Theme,
+    /// Today's digest of the company the Overview shows.
+    today: Option<overview::Today>,
 }
 
 impl CompaniesPage {
@@ -115,11 +126,18 @@ impl CompaniesPage {
             handoff_from: None,
             handoff_to: None,
             in_flight: 0,
+            ledger: if cfg!(test) {
+                None
+            } else {
+                crate::ledger::path()
+            },
             pick: None,
             scope: None,
+            persona_shown: None,
             selected: None,
             tab: Tab::default(),
             theme,
+            today: None,
         }
     }
 
@@ -451,6 +469,10 @@ pub(in crate::settings_window) fn edit_for(
     Some(match field {
         Field::NewCompany | Field::GenerateCompany => return None,
         Field::Name => Edit::Name(optional()?),
+        Field::AssistantModel => Edit::AssistantModel(match optional() {
+            Some(model) if !crate::orchestrator::valid_model(&model) => return None,
+            model => model,
+        }),
         Field::Goal => Edit::Goal(optional()),
         Field::GithubAccount => Edit::GithubAccount(optional()),
         Field::NewRepo => Edit::AddRepo(optional()?),
@@ -543,6 +565,10 @@ pub(in crate::settings_window) fn edit_for(
 impl Render for CompaniesPage {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let company = self.current(cx);
+        // The digest is read in the background, once per company shown.
+        if !company.implicit && self.creating.is_none() && self.shown_tab() == Tab::Overview {
+            self.want_today(&company, false, cx);
+        }
         let theme = &self.theme;
         let page = div()
             .flex()

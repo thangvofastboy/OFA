@@ -39,6 +39,10 @@ pub(crate) enum Edit {
         id: String,
         name: String,
     },
+    /// Whether the `[assistant]` helper model may be asked.
+    AssistantEnabled(bool),
+    /// The `[assistant]` model; `None` removes it so the default applies.
+    AssistantModel(Option<String>),
     /// An `[autopilot]` setting; `None` removes it so its default applies.
     Autopilot {
         field: AutopilotField,
@@ -103,6 +107,8 @@ pub(crate) enum Edit {
         repo: String,
         globs: Vec<String>,
     },
+    /// `review_gate`: a run's work needs an approved review before a merge.
+    ReviewGate(bool),
     RoleFlag {
         id: String,
         flag: RoleFlag,
@@ -274,6 +280,11 @@ pub(crate) fn apply(document: &mut DocumentMut, edit: &Edit) -> Result<(), Misfi
             child_table(root, "repos")?.remove(repo).ok_or(Misfit)?;
         }
         Edit::RepoGoal { repo, goal } => set_text(repo_table(root, repo)?, "goal", goal.as_deref()),
+        Edit::ReviewGate(on) => set_flag(root, "review_gate", *on),
+        Edit::AssistantEnabled(on) => set_flag(child_table(root, "assistant")?, "enabled", *on),
+        Edit::AssistantModel(model) => {
+            set_text(child_table(root, "assistant")?, "model", model.as_deref())
+        }
         Edit::RepoProtected { repo, globs } => {
             let table = repo_table(root, repo)?;
             let globs: toml_edit::Array = globs
@@ -431,6 +442,18 @@ pub(crate) fn apply(document: &mut DocumentMut, edit: &Edit) -> Result<(), Misfi
         Edit::PrePush { repo, on } => guard::apply(root, repo.as_deref(), *on)?,
     }
     Ok(())
+}
+
+/// `key = true`, or no key at all for false, which is every flag's default.
+fn set_flag(table: &mut dyn TableLike, key: &str, on: bool) {
+    match on {
+        true => {
+            table.insert(key, value(true));
+        }
+        false => {
+            table.remove(key);
+        }
+    }
 }
 
 fn set_text(table: &mut dyn TableLike, key: &str, text: Option<&str>) {
