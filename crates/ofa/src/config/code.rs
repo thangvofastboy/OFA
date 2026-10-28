@@ -9,6 +9,8 @@ pub struct Code {
     pub auto_save: bool,
     /// Format a file with its language server each time it is saved.
     pub format_on_save: bool,
+    /// Write the caret line's author, age and commit after its text.
+    pub inline_blame: bool,
     /// Start the language server a file's language has installed, for
     /// diagnostics, definitions, completion and formatting.
     pub language_servers: bool,
@@ -20,6 +22,7 @@ impl Default for Code {
         Self {
             auto_save: false,
             format_on_save: false,
+            inline_blame: true,
             language_servers: true,
         }
     }
@@ -31,11 +34,17 @@ pub(crate) enum Switch {
     LanguageServers,
     FormatOnSave,
     AutoSave,
+    InlineBlame,
 }
 
 impl Switch {
     /// Every switch, in the order Settings lists them.
-    pub(crate) const ALL: &[Self] = &[Self::LanguageServers, Self::FormatOnSave, Self::AutoSave];
+    pub(crate) const ALL: &[Self] = &[
+        Self::LanguageServers,
+        Self::FormatOnSave,
+        Self::AutoSave,
+        Self::InlineBlame,
+    ];
 
     /// The key under `[code]`.
     pub(crate) const fn key(self) -> &'static str {
@@ -43,6 +52,7 @@ impl Switch {
             Self::LanguageServers => "language_servers",
             Self::FormatOnSave => "format_on_save",
             Self::AutoSave => "auto_save",
+            Self::InlineBlame => "inline_blame",
         }
     }
 
@@ -52,6 +62,7 @@ impl Switch {
             Self::LanguageServers => trk("Language servers"),
             Self::FormatOnSave => trk("Format on save"),
             Self::AutoSave => trk("Auto save"),
+            Self::InlineBlame => trk("Inline blame"),
         }
     }
 
@@ -65,6 +76,9 @@ impl Switch {
                 trk("Format a file with its language server each time you save it.")
             }
             Self::AutoSave => trk("Save a file a second after you stop typing in it."),
+            Self::InlineBlame => trk(
+                "Show who last changed the caret's line, how long ago, and the commit's title after the line, as GitLens does.",
+            ),
         }
     }
 
@@ -73,6 +87,7 @@ impl Switch {
             Self::LanguageServers => code.language_servers,
             Self::FormatOnSave => code.format_on_save,
             Self::AutoSave => code.auto_save,
+            Self::InlineBlame => code.inline_blame,
         }
     }
 }

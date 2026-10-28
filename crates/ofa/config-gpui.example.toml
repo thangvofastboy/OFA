@@ -159,6 +159,11 @@ language_servers = true
 format_on_save = false
 # Save a file a second after typing in it stops, without formatting.
 auto_save = false
+# Write the caret line's author, age and commit title after its text, dimmed,
+# as GitLens does, from `git blame` of the file on disk; hidden while the
+# text has unsaved edits. The Blame button in a code tab's header shows
+# every line's blame in the gutter. Also under Settings > General > Code.
+inline_blame = true
 
 [palette]
 # Two short Shift taps open the unified palette in the focused GUI window.

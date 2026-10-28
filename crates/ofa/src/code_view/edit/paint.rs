@@ -353,6 +353,8 @@ struct Gutter {
     width: Pixels,
     numbers: Vec<(usize, ShapedLine)>,
     blame: Vec<(usize, ShapedLine)>,
+    /// Inline blame, after the caret row's text when that row is in view.
+    inline: Option<(usize, ShapedLine)>,
 }
 
 /// Lays out the rows in view: scrolls the caret in if asked, then shapes
@@ -392,7 +394,7 @@ fn prepaint(
                 .width
         };
         let blame_width = editor
-            .shown_blame()
+            .gutter_blame()
             .is_some()
             .then(|| sample_width(super::annotate::WIDTH_CHARS, window) + px(GUTTER_PAD));
         let width = sample_width(digits.max(3), window)
@@ -449,7 +451,7 @@ fn prepaint(
                 )
             })
             .collect();
-        let blame = match editor.shown_blame() {
+        let blame = match editor.gutter_blame() {
             Some(blame) => (first..last)
                 .filter(|&row| blame.starts_run(row))
                 .filter_map(|row| {
@@ -463,10 +465,28 @@ fn prepaint(
                 .collect(),
             None => Vec::new(),
         };
+        let inline = editor
+            .inline_blame()
+            .filter(|_| (first..last).contains(&caret_row))
+            .map(|label| {
+                let label: SharedString = label.into();
+                let run = TextRun {
+                    font: Font {
+                        style: FontStyle::Italic,
+                        ..font.clone()
+                    },
+                    ..number_run(label.len(), muted.opacity(0.75))
+                };
+                (
+                    caret_row,
+                    window.text_system().shape_line(label, size, &[run], None),
+                )
+            });
         Gutter {
             width,
             numbers,
             blame,
+            inline,
         }
     })
 }
@@ -554,6 +574,14 @@ fn paint(
                         .map(|c| shaped.line.x_for_index(at + c.len_utf8()) - x);
                     let glyph = next.unwrap_or(px(editor.font.size * 0.55));
                     crate::caret::paint(window, &theme, point(origin + x, y), height, glyph);
+                }
+                if let Some((_, label)) =
+                    gutter.inline.as_ref().filter(|(row, _)| *row == shaped.row)
+                {
+                    // Three spaces past the text, as GitLens leaves.
+                    let gap = px(editor.font.size * 0.6 * 3.);
+                    let at = point(origin + shaped.line.width + gap, y);
+                    let _ = label.paint(at, height, TextAlign::Left, None, window, cx);
                 }
             }
         });

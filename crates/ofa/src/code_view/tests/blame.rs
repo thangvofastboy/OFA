@@ -41,3 +41,30 @@ fn blame_shows_while_the_text_is_the_files(cx: &mut TestAppContext) {
     editor.read_with(cx, |editor, _| assert!(!editor.blame_on()));
     assert!(cx.debug_bounds("code-blame").is_none());
 }
+
+#[gpui::test]
+fn inline_blame_follows_the_caret_and_its_setting(cx: &mut TestAppContext) {
+    let directory = crate::code_view::blame::tests::repository();
+    let (view, editor, cx) = open(&directory.path().join("lib.rs"), cx);
+    cx.run_until_parked();
+    draw(cx);
+    let inline =
+        |cx: &mut VisualTestContext| editor.read_with(cx, |editor, _| editor.inline_blame());
+    // On by default, without the gutter's blame.
+    editor.read_with(cx, |editor, _| assert!(!editor.blame_on()));
+    let first = inline(cx).unwrap();
+    assert!(first.starts_with("Ann, "), "{first}");
+    assert!(first.ends_with(" \u{b7} first"), "{first}");
+
+    cx.simulate_keystrokes("down");
+    assert!(inline(cx).unwrap().ends_with(" \u{b7} second"));
+    cx.simulate_keystrokes("down");
+    assert_eq!(inline(cx).unwrap(), "Not committed yet");
+
+    cx.simulate_input("x");
+    assert_eq!(inline(cx), None, "edited text has no blame");
+
+    cx.update(|_, cx| view.update(cx, |view, _| view.config.code.inline_blame = false));
+    draw(cx);
+    assert_eq!(inline(cx), None);
+}

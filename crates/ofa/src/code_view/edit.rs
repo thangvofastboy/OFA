@@ -100,7 +100,7 @@ pub(crate) struct CodeEditor {
     /// What the file's language server adds, and the save settings.
     assist: assist::Assist,
     /// Who last changed each line, while blame is on.
-    annotations: annotate::Annotations,
+    blaming: annotate::Blaming,
     _watch: Task<()>,
 }
 
@@ -145,7 +145,7 @@ impl CodeEditor {
             pending_line: line,
             find: None,
             assist: assist::Assist::default(),
-            annotations: annotate::Annotations::default(),
+            blaming: annotate::Blaming::default(),
             _watch: watch,
         };
         editor.read(cx);
@@ -288,6 +288,8 @@ impl CodeEditor {
             self.go_to(line, cx);
         }
         self.recolour(Duration::ZERO, cx);
+        // The file read is a new one to blame, when blame is wanted.
+        self.refresh_blame(cx);
         cx.emit(Changed);
         cx.notify();
     }

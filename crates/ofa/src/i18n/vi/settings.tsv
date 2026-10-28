@@ -677,3 +677,5 @@ Format on save	Format khi lưu
 Format a file with its language server each time you save it.	Format file bằng language server mỗi lần bạn lưu.
 Auto save	Tự lưu
 Save a file a second after you stop typing in it.	Lưu file một giây sau khi bạn ngừng gõ.
+Inline blame	Blame trên dòng
+Show who last changed the caret's line, how long ago, and the commit's title after the line, as GitLens does.	Hiện ai sửa dòng đang đặt con trỏ gần nhất, cách đây bao lâu và tiêu đề commit ở cuối dòng, giống GitLens.
