@@ -425,8 +425,6 @@ The daemon that owns your terminals; OFA is its window.	Daemon giữ các termin
 Worktrees, branches, checkpoints and repository status all use it.	Worktree, nhánh, checkpoint và trạng thái kho đều dùng git.
 Connects to remote devices.	Kết nối tới thiết bị từ xa.
 Pull requests and issues on GitHub.	Pull request và issue trên GitHub.
-Merge requests and issues on GitLab.	Merge request và issue trên GitLab.
-The editor that opens when you click a file path in a terminal.	Trình soạn thảo mở khi bạn bấm vào đường dẫn tệp trong terminal.
 The Claude line on the status bar, and plugin updates.	Dòng Claude trên thanh trạng thái và cập nhật plugin.
 A dashboard for end-to-end test runs, history and triage.	Bảng điều khiển cho các lần chạy test e2e, lịch sử và phân loại lỗi.
 Reviewer and tester agents and desktop notifications.	Agent review, agent test và thông báo trên màn hình.
@@ -438,7 +436,5 @@ Move to group	Chuyển vào nhóm
 Groups fold their members in the sidebar. A name that exists adds to that group; any other name makes a new one.	Nhóm gom các mục trong thanh bên và thu gọn được. Tên đã có sẽ thêm mục vào nhóm đó; tên khác sẽ tạo nhóm mới.
 Give the group a name.	Hãy đặt tên cho nhóm.
 No room for another group here.	Không còn chỗ cho nhóm mới.
-Split down	Chia xuống
-Split right	Chia sang phải
 Force close	Buộc đóng
 Find in Files...	Tìm trong các file...

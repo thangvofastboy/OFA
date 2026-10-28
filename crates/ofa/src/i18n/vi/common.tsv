@@ -2,7 +2,6 @@
 # Format: English<TAB>Tiếng Việt. Escapes: \n, \t, \\.
 Add	Thêm
 All	Tất cả
-Apply	Áp dụng
 Back	Quay lại
 Cancel	Hủy
 Clear	Xóa sạch
@@ -15,20 +14,14 @@ Create	Tạo
 Cut	Cắt
 Default	Mặc định
 Delete	Xóa
-Disable	Tắt
 Disabled	Đã tắt
-Disconnect	Ngắt kết nối
 Done	Xong
 Edit	Sửa
-Enable	Bật
 Enabled	Đã bật
-Error	Lỗi
-Help	Trợ giúp
 Hide	Ẩn
 Install	Cài đặt
 Language	Ngôn ngữ
 Loading…	Đang tải…
-More	Thêm nữa
 Never	Không bao giờ
 New	Mới
 Next	Tiếp
@@ -48,14 +41,12 @@ Reset	Đặt lại
 Retry	Thử lại
 Save	Lưu
 Search	Tìm kiếm
-Search…	Tìm kiếm…
 Select All	Chọn tất cả
 Settings	Cài đặt
 Show	Hiện
 Start	Bắt đầu
 Stop	Dừng
 Undo	Hoàn tác
-Redo	Làm lại
 Update	Cập nhật
 User Guide	Hướng dẫn sử dụng
 Yes	Có
