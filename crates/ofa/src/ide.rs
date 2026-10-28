@@ -13,6 +13,7 @@
 mod explorer;
 mod file_kind;
 mod files;
+mod last_commit;
 mod naming;
 mod projects;
 mod render;
@@ -73,6 +74,8 @@ pub(crate) struct Ide {
     excluded: crate::search_scope::Matcher,
     /// The tree lists only the files Git reports a change in.
     changed_only: bool,
+    /// Each hovered row's last commit, for its tooltip.
+    last_commits: last_commit::LastCommits,
 }
 
 impl HerdrWindow {
@@ -200,6 +203,8 @@ impl HerdrWindow {
                 if this.ide.root.as_ref() != Some(&root) {
                     return;
                 }
+                // Files may have been committed since.
+                this.ide.last_commits.clear();
                 let changed_only = this.ide.changed_only;
                 // Flipped folders mean the opposite once the filter changes.
                 let flipped = match &this.ide.listing {
@@ -232,6 +237,22 @@ impl HerdrWindow {
             line: None,
         };
         self.open_code_view(&target, window, cx);
+    }
+
+    /// Opens `path` as `open_from_tree` does, with every line's blame in
+    /// the gutter.
+    fn blame_from_tree(&mut self, path: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(full) = self.ide.root.as_ref().map(|root| root.join(path)) else {
+            return;
+        };
+        self.open_from_tree(path, window, cx);
+        if let Some(view) = self
+            .code_views
+            .values()
+            .find(|view| view.editor.read(cx).path() == full)
+        {
+            view.editor.update(cx, |editor, cx| editor.show_blame(cx));
+        }
     }
 
     /// Marks `path` in the tree, opening the folders above it, when it is

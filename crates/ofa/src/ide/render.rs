@@ -120,6 +120,15 @@ impl HerdrWindow {
                     .text_color(rgb(self.change_colour(change)))
                     .child(change.mark())
             }))
+            .tooltip(self.last_commit_hint(&row.path))
+            .on_hover({
+                let path = path.clone();
+                cx.listener(move |this, hovered: &bool, _, cx| {
+                    if *hovered {
+                        this.want_last_commit(&path, cx);
+                    }
+                })
+            })
             .on_mouse_down(MouseButton::Right, {
                 let path = path.clone();
                 cx.listener(move |this, event: &MouseDownEvent, _, cx| {

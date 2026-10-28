@@ -84,6 +84,13 @@ impl CodeEditor {
         cx.notify();
     }
 
+    /// Turns the gutter's blame on, if it is off.
+    pub(crate) fn show_blame(&mut self, cx: &mut Context<Self>) {
+        if !self.blaming.gutter {
+            self.toggle_blame(cx);
+        }
+    }
+
     /// Follows `[code] inline_blame`.
     pub(crate) fn set_inline_blame(&mut self, on: bool, cx: &mut Context<Self>) {
         if self.blaming.inline != on {

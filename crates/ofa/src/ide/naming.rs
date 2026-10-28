@@ -23,6 +23,7 @@ pub(super) struct Menu {
 /// A menu item that acts at once, with no field to fill.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Action {
+    Blame,
     FindInFolder,
     History,
     ToggleExcluded,
@@ -302,6 +303,7 @@ impl HerdrWindow {
                             window,
                             cx,
                         ),
+                        Action::Blame => this.blame_from_tree(&path, window, cx),
                         Action::History => this.open_review_history(&path, window, cx),
                         Action::ToggleExcluded => this.toggle_excluded(&path, cx),
                     }
@@ -349,6 +351,9 @@ impl HerdrWindow {
                         tr("Show Git History"),
                         Action::History,
                     ))
+                    .when(!folder, |menu| {
+                        menu.child(action("ide-menu-blame", tr("Blame"), Action::Blame))
+                    })
                     .child(rule())
                     .child(item(
                         "ide-menu-new-file",
