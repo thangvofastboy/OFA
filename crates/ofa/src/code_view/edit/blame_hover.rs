@@ -33,12 +33,10 @@ impl CodeEditor {
     /// or the caret's line when the pointer is on its inline blame.
     fn blame_under(&self, position: Point<Pixels>) -> Option<usize> {
         let text = self.painted.bounds?;
-        let height = self.painted.line_height.max(px(1.));
-        let row = ((position.y - text.top() + self.scroll.y) / height).floor();
-        if row < 0. || position.y < text.top() || position.y > text.bottom() {
+        if position.y < text.top() || position.y > text.bottom() {
             return None;
         }
-        let row = row as usize;
+        let row = self.layout.row(self.row_at(position.y))?.line;
         if self
             .painted
             .blame_right

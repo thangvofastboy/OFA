@@ -105,6 +105,58 @@ impl HerdrWindow {
             )
     }
 
+    /// The definitions holding the caret, outermost first, as breadcrumbs
+    /// under the header: each goes to its line when clicked.
+    fn code_breadcrumbs(&self, id: TabId, view: &CodeView, cx: &mut Context<Self>) -> Option<Div> {
+        let editor = view.editor.read(cx);
+        let caret = editor.caret_line().saturating_sub(1) as usize;
+        let holding: Vec<(String, u32)> = view
+            .entries
+            .iter()
+            .filter(|entry| {
+                let start = entry.line.saturating_sub(1) as usize;
+                start == caret || editor.block_holds(start, caret)
+            })
+            .map(|entry| (entry.name.clone(), entry.line))
+            .take(8)
+            .collect();
+        if holding.is_empty() {
+            return None;
+        }
+        let theme = &self.theme;
+        let mut bar = div()
+            .debug_selector(|| "code-breadcrumbs".into())
+            .flex_none()
+            .px(px(10.))
+            .py(px(2.))
+            .flex()
+            .items_center()
+            .gap(px(4.))
+            .overflow_hidden()
+            .text_color(rgb(theme.muted))
+            .child(div().flex_none().child(editor.name().to_owned()));
+        for (index, (name, line)) in holding.into_iter().enumerate() {
+            bar = bar.child(div().flex_none().child("\u{203a}")).child(
+                div()
+                    .id(("code-breadcrumb", index))
+                    .debug_selector(move || format!("code-breadcrumb-{index}"))
+                    .flex_none()
+                    .max_w(px(240.))
+                    .truncate()
+                    .cursor_pointer()
+                    .hover(|crumb| crumb.text_color(rgb(theme.foreground)))
+                    .child(name)
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        if let Some(view) = this.code_views.get(&id) {
+                            window.focus(&view.focus, cx);
+                            view.editor.update(cx, |editor, cx| editor.go_to(line, cx));
+                        }
+                    })),
+            );
+        }
+        Some(bar)
+    }
+
     fn code_header(&self, id: TabId, tab: &Tab, view: &CodeView, cx: &mut Context<Self>) -> Div {
         let theme = &self.theme;
         let editor = view.editor.read(cx);
@@ -196,6 +248,21 @@ impl HerdrWindow {
                     )),
                 )
             })
+            .when(super::preview::is_markdown(editor.path()), |header| {
+                header.child(
+                    button(
+                        if view.markdown.on {
+                            crate::i18n::tr("Hide Preview")
+                        } else {
+                            crate::i18n::tr("Preview")
+                        },
+                        "code-markdown-toggle",
+                    )
+                    .on_click(
+                        cx.listener(move |this, _, _, cx| this.toggle_markdown_preview(id, cx)),
+                    ),
+                )
+            })
             .when(ready, |header| {
                 header.child(
                     button(
@@ -245,8 +312,22 @@ impl HerdrWindow {
             editor.set_saving(&self.config.code);
             editor.set_inline_blame(self.config.code.inline_blame, cx);
         });
-        let outline =
-            view.outline && !view.entries.is_empty() && view.width.get() >= OUTLINE_MIN_TAB_WIDTH;
+        let outline = view.outline
+            && !view.entries.is_empty()
+            && !view.markdown.on
+            && view.width.get() >= OUTLINE_MIN_TAB_WIDTH;
+        let path = view.editor.read(cx).path().to_owned();
+        let body = match super::preview::is_image(&path) {
+            true => self.image_preview(&path).into_any_element(),
+            false => div()
+                .flex_1()
+                .min_h_0()
+                .flex()
+                .child(div().flex_1().min_w_0().child(view.editor.clone()))
+                .children(self.markdown_preview(view))
+                .when(outline, |row| row.child(self.code_outline(id, view, cx)))
+                .into_any_element(),
+        };
         div()
             .debug_selector(|| "code-view".into())
             .relative()
@@ -255,14 +336,11 @@ impl HerdrWindow {
             .flex_col()
             .child(measure(view.width.clone()))
             .child(self.code_header(id, tab, view, cx))
-            .child(
-                div()
-                    .flex_1()
-                    .min_h_0()
-                    .flex()
-                    .child(div().flex_1().min_w_0().child(view.editor.clone()))
-                    .when(outline, |row| row.child(self.code_outline(id, view, cx))),
-            )
+            .children(self.code_breadcrumbs(id, view, cx))
+            .children(self.render_symbol_rename(id, cx))
+            .child(body)
+            .children(self.render_references(id, cx))
+            .children(self.render_debug_panel(cx))
             .into_any_element()
     }
 

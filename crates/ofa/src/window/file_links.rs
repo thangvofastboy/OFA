@@ -319,6 +319,12 @@ impl HerdrWindow {
             // The window may have closed meanwhile; the file is no longer
             // asked for then.
             let _ = this.update(cx, |this, cx| match opened {
+                // In IDE mode a path opens in a code tab, as an IDE's
+                // terminal opens it.
+                Opened::Editor(target) if this.ide_on() => {
+                    this.ide.pending_open = Some(target);
+                    cx.notify();
+                }
                 Opened::Editor(target) => this.open_in_editor(&target, Some(&pane), cx),
                 Opened::System(url) => cx.open_url(url.as_str()),
                 Opened::Missing(path) => this.show_flash(

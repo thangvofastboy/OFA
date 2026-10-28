@@ -25,10 +25,18 @@ pub(crate) enum Mode {
     Files,
     /// Every line holding the text: Find in Files.
     Text,
+    /// The files opened most recently, newest first.
+    Recent,
 }
 
 impl Mode {
-    pub(super) const ALL: [Self; 4] = [Self::All, Self::Symbols, Self::Files, Self::Text];
+    pub(super) const ALL: &[Self] = &[
+        Self::All,
+        Self::Symbols,
+        Self::Files,
+        Self::Text,
+        Self::Recent,
+    ];
 
     pub(super) fn label(self) -> &'static str {
         match self {
@@ -36,6 +44,7 @@ impl Mode {
             Self::Symbols => crate::i18n::trk("Symbols"),
             Self::Files => crate::i18n::trk("Files"),
             Self::Text => crate::i18n::trk("Text"),
+            Self::Recent => crate::i18n::trk("Recent"),
         }
     }
 
@@ -63,7 +72,7 @@ impl Query {
             .map_or(text.len(), |(start, _)| start);
         let mut text = text[..end].trim();
         let mut line = None;
-        if mode == Mode::Files
+        if matches!(mode, Mode::Files | Mode::Recent)
             && let Some((path, number)) = text.rsplit_once(':')
             && let Ok(number) = number.parse::<u32>()
         {
@@ -91,7 +100,9 @@ pub(crate) struct Hit {
 pub(super) fn label(index: &Index, of: Mode, item: usize) -> &str {
     match of {
         Mode::Symbols => index.symbols().get(item).map_or("", |s| s.name.as_str()),
-        Mode::Files | Mode::All | Mode::Text => index.files().get(item).map_or("", String::as_str),
+        Mode::Files | Mode::All | Mode::Text | Mode::Recent => {
+            index.files().get(item).map_or("", String::as_str)
+        }
     }
 }
 
@@ -121,7 +132,7 @@ pub(crate) fn within(path: &str, scope: &str) -> bool {
 fn unranked(index: &Index, mode: Mode) -> Vec<usize> {
     let changed = index.changes().iter().map(|change| change.file);
     match mode {
-        Mode::Files | Mode::All | Mode::Text => changed
+        Mode::Files | Mode::All | Mode::Text | Mode::Recent => changed
             .chain((0..index.files().len()).filter(|&file| index.change(file).is_none()))
             .take(MAX_HITS)
             .collect(),
@@ -153,9 +164,30 @@ pub(crate) fn rank(
     query: &Query,
     excluded: &Excluded,
     scope: Option<&str>,
+    recent: &[usize],
 ) -> Vec<Hit> {
     let of = match mode {
         Mode::Text => return Vec::new(),
+        // Recent files in the order they were opened, or by how well they
+        // match once something is typed.
+        Mode::Recent if query.text.is_empty() => {
+            return recent
+                .iter()
+                .filter(|&&item| !hidden(index, Mode::Files, item, excluded, scope))
+                .map(|&item| Hit {
+                    of: Mode::Files,
+                    item,
+                    highlights: Vec::new(),
+                })
+                .collect();
+        }
+        Mode::Recent => {
+            return scored(index, Mode::Files, query, excluded, scope)
+                .into_iter()
+                .map(|(_, hit)| hit)
+                .filter(|hit| recent.contains(&hit.item))
+                .collect();
+        }
         Mode::All if query.text.is_empty() => Mode::Files,
         Mode::All => {
             let mut both = scored(index, Mode::Symbols, query, excluded, scope);

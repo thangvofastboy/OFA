@@ -82,6 +82,8 @@ pub(crate) struct Listing {
     /// Whether more files exist than `files` holds.
     pub(crate) truncated: bool,
     pub(crate) changed: usize,
+    /// The files with changes staged for the next commit.
+    pub(crate) staged: std::collections::HashSet<String>,
 }
 
 /// The `path -> change` pairs of `git status --porcelain -z`. A rename or copy
@@ -102,6 +104,27 @@ pub(crate) fn parse_status(text: &str) -> Vec<(String, Change)> {
         }
         if let Some(change) = Change::from_codes(index, worktree) {
             found.push((path.to_owned(), change));
+        }
+    }
+    found
+}
+
+/// The paths of `git status --porcelain -z` with a change in the index:
+/// staged for the next commit.
+pub(crate) fn parse_staged(text: &str) -> std::collections::HashSet<String> {
+    let mut found = std::collections::HashSet::new();
+    let mut fields = text.split('\0');
+    while let Some(entry) = fields.next() {
+        let Some(index) = entry.chars().next() else {
+            continue;
+        };
+        if index == 'R' || index == 'C' {
+            fields.next();
+        }
+        if !matches!(index, ' ' | '?' | '!')
+            && let Some(path) = entry.get(3..).filter(|path| !path.is_empty())
+        {
+            found.insert(path.to_owned());
         }
     }
     found
@@ -184,5 +207,6 @@ pub(crate) fn read(checkout: &str) -> crate::Result<Listing> {
         files,
         truncated,
         changed,
+        staged: parse_staged(&status),
     })
 }

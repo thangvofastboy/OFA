@@ -157,6 +157,8 @@ pub enum Error {
     #[error("Checkout lookup failed. Dismiss and reopen the menu.")]
     DeletionLookup,
     #[error(transparent)]
+    Dap(#[from] crate::dap::Error),
+    #[error(transparent)]
     Dependencies(#[from] crate::dependencies::Error),
     #[error("HEAD is detached. Check a branch out first.")]
     DetachedHead,
@@ -346,6 +348,8 @@ pub enum Error {
     Guard(#[from] crate::guard::Error),
     #[error(transparent)]
     Ide(#[from] crate::ide::Error),
+    #[error(transparent)]
+    IdeCommit(#[from] crate::ide::source_control::Error),
     #[error("Oversized GIF, WebP, and animated PNG images cannot be resized safely.")]
     ImageAnimationResize,
     #[error("Could not decode the oversized image.")]

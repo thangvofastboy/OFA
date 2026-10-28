@@ -4,23 +4,25 @@
 //! clicks and the input method's questions, so the caret, a click, and an
 //! IME's candidate window never disagree about where a character is.
 use super::{CodeEditor, State};
-use crate::{
-    actions, code_view::shown::Shown, fonts::StyledFont, input::ViewInputHandler,
-    review::highlight::Span,
-};
+use crate::{actions, code_view::shown::Shown, fonts::StyledFont, review::highlight::Span};
 use gpui::{prelude::*, *};
 use std::ops::Range;
 
 /// Room between the line numbers and the text.
-const GUTTER_PAD: f32 = 14.;
+pub(super) const GUTTER_PAD: f32 = 14.;
 /// Room kept right of the caret when it scrolls into view.
-const MARGIN: f32 = 24.;
+pub(super) const MARGIN: f32 = 24.;
 
-/// A row as last shaped: which line, how it was drawn, and its layout.
-struct Row {
-    row: usize,
-    shown: Shown,
-    line: ShapedLine,
+/// A row as last shaped: which row and line, the part of the line it draws
+/// (bytes of the line as shown), and its layout.
+pub(super) struct Row {
+    pub(super) row: usize,
+    pub(super) line_number: usize,
+    pub(super) part: Range<usize>,
+    /// The line's last row.
+    pub(super) last: bool,
+    pub(super) shown: Shown,
+    pub(super) line: ShapedLine,
 }
 
 /// What the last frame drew, for clicks, the input method, and paging.
@@ -31,11 +33,17 @@ pub(crate) struct Painted {
     pub(super) line_height: Pixels,
     /// Rows that fit in view, which Page Up and Down move by.
     pub(crate) rows: usize,
-    shaped: Vec<Row>,
+    pub(super) shaped: Vec<Row>,
     /// Center the caret's row rather than only bring it into view.
     pub(crate) center: bool,
     /// The widest row shaped so far, which bounds sideways scrolling.
-    widest: Pixels,
+    pub(super) widest: Pixels,
+    /// The gutter's strip of fold chevrons, across.
+    pub(super) fold_zone: Option<Range<Pixels>>,
+    /// The gutter's strip of change marks, across.
+    pub(super) change_zone: Option<Range<Pixels>>,
+    /// The line numbers, across, where a click sets a breakpoint.
+    pub(super) number_zone: Option<Range<Pixels>>,
     /// Where the blame column ends, while one is drawn: a press left of it
     /// asks for that line's commit.
     pub(super) blame_right: Option<Pixels>,
@@ -51,45 +59,65 @@ fn colour(theme: &crate::config::Theme, span: &Span) -> Hsla {
 impl CodeEditor {
     /// The source offset under `position`, from the rows last shaped, or
     /// from the row height and a typical character width elsewhere.
-    fn offset_at(&self, position: Point<Pixels>) -> usize {
+    pub(super) fn offset_at(&self, position: Point<Pixels>) -> usize {
         let Some(bounds) = self.painted.bounds else {
             return self.buffer.cursor;
         };
-        let height = self.painted.line_height.max(px(1.));
-        let y = position.y - bounds.top() + self.scroll.y;
-        let row = (y / height).floor().max(0.) as usize;
-        let row = row.min(self.buffer.line_count() - 1);
-        let start = self.buffer.line_range(row).start;
+        let index = self.row_at(position.y);
         let x = (position.x - bounds.left() + self.scroll.x).max(px(0.));
-        match self.painted.shaped.iter().find(|shaped| shaped.row == row) {
-            Some(shaped) => start + shaped.shown.source(shaped.line.closest_index_for_x(x)),
+        match self
+            .painted
+            .shaped
+            .iter()
+            .find(|shaped| shaped.row == index)
+        {
+            Some(shaped) => {
+                let start = self.buffer.line_range(shaped.line_number).start;
+                let drawn = shaped.part.start + shaped.line.closest_index_for_x(x);
+                start + shaped.shown.source(drawn)
+            }
             None => {
+                let line = self.layout.row(index).map_or(0, |row| row.line);
                 let column = (x / px(self.font.size * 0.6)).round() as usize;
-                self.buffer.offset_at(row, column)
+                self.buffer.offset_at(line, column)
             }
         }
+    }
+
+    /// The drawn row at height `y` on the window.
+    pub(super) fn row_at(&self, y: Pixels) -> usize {
+        let Some(bounds) = self.painted.bounds else {
+            return 0;
+        };
+        let height = self.painted.line_height.max(px(1.));
+        let row = ((y - bounds.top() + self.scroll.y) / height)
+            .floor()
+            .max(0.) as usize;
+        row.min(self.layout.len() - 1)
     }
 
     /// Where source `offset` is drawn, on the window, if its row is shaped.
     pub(super) fn point_of(&self, offset: usize) -> Option<Point<Pixels>> {
         let bounds = self.painted.bounds?;
-        let row = self.buffer.row_of(offset);
-        let shaped = self
-            .painted
-            .shaped
-            .iter()
-            .find(|shaped| shaped.row == row)?;
-        let start = self.buffer.line_range(row).start;
-        let x = shaped.line.x_for_index(shaped.shown.drawn(offset - start));
+        let line = self.buffer.row_of(offset);
+        let start = self.buffer.line_range(line).start;
+        let shaped = self.painted.shaped.iter().find(|shaped| {
+            let drawn = shaped.shown.drawn(offset - start);
+            shaped.line_number == line
+                && shaped.part.start <= drawn
+                && (drawn < shaped.part.end || shaped.last)
+        })?;
+        let drawn = shaped.shown.drawn(offset - start) - shaped.part.start;
+        let x = shaped.line.x_for_index(drawn);
         Some(point(
             bounds.left() + x - self.scroll.x,
-            bounds.top() + self.painted.line_height * row as f32 - self.scroll.y,
+            bounds.top() + self.painted.line_height * shaped.row as f32 - self.scroll.y,
         ))
     }
 
-    fn max_scroll(&self, bounds: Bounds<Pixels>) -> Point<Pixels> {
+    pub(super) fn max_scroll(&self, bounds: Bounds<Pixels>) -> Point<Pixels> {
         let height = self.painted.line_height;
-        let rows = self.buffer.line_count().saturating_sub(1) as f32;
+        let rows = self.layout.len().saturating_sub(1) as f32;
         point(
             (self.painted.widest + px(MARGIN) - bounds.size.width).max(px(0.)),
             (height * rows).max(px(0.)),
@@ -97,8 +125,16 @@ impl CodeEditor {
     }
 
     /// Scrolls so the caret's row and column are in view.
-    fn reveal_caret(&mut self, bounds: Bounds<Pixels>, height: Pixels, caret_x: Option<Pixels>) {
-        let row = self.buffer.row_of(self.buffer.cursor) as f32;
+    pub(super) fn reveal_caret(
+        &mut self,
+        bounds: Bounds<Pixels>,
+        height: Pixels,
+        row: usize,
+        caret_x: Option<Pixels>,
+    ) {
+        let row = row as f32;
+        // Wrapped rows fit the width, so only an unwrapped one scrolls sideways.
+        let caret_x = caret_x.filter(|_| !self.wrap);
         let top = height * row;
         let view = bounds.size.height;
         if self.painted.center {
@@ -121,7 +157,13 @@ impl CodeEditor {
 
     /// The runs that draw `row`: its colours where known, the composing
     /// text underlined.
-    fn runs(&self, row: usize, shown: &Shown, font: &Font, foreground: Hsla) -> Vec<TextRun> {
+    pub(super) fn runs(
+        &self,
+        row: usize,
+        shown: &Shown,
+        font: &Font,
+        foreground: Hsla,
+    ) -> Vec<TextRun> {
         let run = |len, color| TextRun {
             len,
             font: font.clone(),
@@ -236,17 +278,64 @@ impl CodeEditor {
             self.open_blamed(row, cx);
             return;
         }
-        if let (Some(right), Some(text)) = (self.painted.blame_right, self.painted.bounds)
+        if let Some(zone) = &self.painted.change_zone
+            && zone.contains(&event.position.x)
+        {
+            let line = self
+                .layout
+                .row(self.row_at(event.position.y))
+                .map(|row| row.line);
+            if let Some(line) = line.filter(|&line| self.change_mark(line).is_some()) {
+                self.open_hunk(line, event.position, cx);
+                return;
+            }
+        }
+        if let Some(zone) = &self.painted.number_zone
+            && zone.contains(&event.position.x)
+        {
+            let line = self
+                .layout
+                .row(self.row_at(event.position.y))
+                .map(|row| row.line);
+            if let Some(line) = line.and_then(|line| u32::try_from(line + 1).ok()) {
+                cx.emit(crate::code_view::navigate::WindowAsk::Breakpoint(line));
+            }
+            return;
+        }
+        if let Some(zone) = &self.painted.fold_zone
+            && zone.contains(&event.position.x)
+        {
+            let line = self
+                .layout
+                .row(self.row_at(event.position.y))
+                .map(|row| row.line);
+            if let Some(line) = line
+                && self.folds.toggle(&self.buffer, line)
+            {
+                cx.notify();
+            }
+            return;
+        }
+        if let Some(right) = self.painted.blame_right
             && event.position.x < right
         {
-            let height = self.painted.line_height.max(px(1.));
-            let row = ((event.position.y - text.top() + self.scroll.y) / height).floor();
-            if row >= 0. {
-                self.open_blamed(row as usize, cx);
+            let line = self
+                .layout
+                .row(self.row_at(event.position.y))
+                .map(|row| row.line);
+            if let Some(line) = line {
+                self.open_blamed(line, cx);
             }
             return;
         }
         let offset = self.offset_at(event.position);
+        // Alt-click puts another caret there, or takes one away.
+        if event.modifiers.alt && event.click_count == 1 {
+            self.buffer.add_caret(offset);
+            cx.notify();
+            return;
+        }
+        self.buffer.clear_carets();
         match event.click_count {
             2 => self.buffer.select_word(offset),
             3.. => {
@@ -310,6 +399,7 @@ impl Render for CodeEditor {
             .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
                 if !hovered {
                     this.end_blame_hover(cx);
+                    this.leave_text(cx);
                 }
             }))
             .flex()
@@ -333,6 +423,7 @@ impl Render for CodeEditor {
             .on_mouse_move(cx.listener(|this, event: &MouseMoveEvent, _, cx| {
                 if !this.selecting {
                     this.hover_blame(event.position, cx);
+                    this.rest_on_text(event.position, cx);
                 }
                 if this.selecting && this.buffer.marked.is_none() {
                     let offset = this.offset_at(event.position);
@@ -355,263 +446,25 @@ impl Render for CodeEditor {
             .children(self.render_find(cx))
             .child(
                 canvas(
-                    move |bounds, window, cx| prepaint(&entity, bounds, window, cx),
-                    move |bounds, gutter, window, cx| paint(&painter, bounds, gutter, window, cx),
+                    move |bounds, window, cx| super::draw::prepaint(&entity, bounds, window, cx),
+                    move |bounds, gutter, window, cx| {
+                        super::draw::paint(&painter, bounds, gutter, window, cx);
+                    },
                 )
                 .flex_1()
                 .min_h_0()
                 .w_full(),
             )
             .children(self.render_blame_hover())
+            .children(self.render_hunk(cx))
+            .children(self.render_hover())
+            .children(self.render_signature())
+            .children(self.render_actions(cx))
             .children(self.render_blame())
             .children(self.render_diagnostic())
             .children(self.render_completions(cx))
             .into_any_element()
     }
-}
-
-/// The line numbers of the rows in view, shaped, and how wide they are,
-/// with each blame annotation in view when blame shows.
-struct Gutter {
-    width: Pixels,
-    numbers: Vec<(usize, ShapedLine)>,
-    blame: Vec<(usize, ShapedLine)>,
-    /// Inline blame, after the caret row's text when that row is in view.
-    inline: Option<(usize, ShapedLine)>,
-}
-
-/// Lays out the rows in view: scrolls the caret in if asked, then shapes
-/// each visible row and its number.
-fn prepaint(
-    entity: &Entity<CodeEditor>,
-    bounds: Bounds<Pixels>,
-    window: &mut Window,
-    cx: &mut App,
-) -> Gutter {
-    entity.update(cx, |editor, _| {
-        let font = window.text_style().font();
-        let size = px(editor.font.size);
-        let height = px(editor.font.line_height());
-        let theme = editor.theme.clone();
-        let foreground: Hsla = rgb(theme.foreground).into();
-        let muted: Hsla = rgb(theme.muted).into();
-        let digits = editor.buffer.line_count().max(1).ilog10() as usize + 1;
-        let number_run = |len, color| TextRun {
-            len,
-            font: font.clone(),
-            color,
-            background_color: None,
-            underline: None,
-            strikethrough: None,
-        };
-        let sample_width = |chars: usize, window: &mut Window| {
-            let sample: SharedString = "0".repeat(chars).into();
-            window
-                .text_system()
-                .shape_line(
-                    sample.clone(),
-                    size,
-                    &[number_run(sample.len(), muted)],
-                    None,
-                )
-                .width
-        };
-        let blame_width = editor
-            .gutter_blame()
-            .is_some()
-            .then(|| sample_width(super::annotate::WIDTH_CHARS, window) + px(GUTTER_PAD));
-        let width = sample_width(digits.max(3), window)
-            + px(GUTTER_PAD * 2.)
-            + blame_width.unwrap_or_default();
-        editor.painted.blame_right = blame_width.map(|blame| bounds.left() + blame);
-        let text = Bounds::from_corners(
-            point(bounds.left() + width, bounds.top()),
-            bounds.bottom_right(),
-        );
-        editor.painted.line_height = height;
-        editor.painted.rows = (text.size.height / height).floor().max(1.) as usize;
-        let shape = |editor: &CodeEditor, row: usize, window: &mut Window| {
-            let shown = Shown::new(editor.buffer.line(row));
-            let runs = editor.runs(row, &shown, &font, foreground);
-            let line =
-                window
-                    .text_system()
-                    .shape_line(shown.text.clone().into(), size, &runs, None);
-            Row { row, shown, line }
-        };
-        if std::mem::take(&mut editor.reveal) {
-            let caret_row = editor.buffer.row_of(editor.buffer.cursor);
-            let caret = shape(editor, caret_row, window);
-            let start = editor.buffer.line_range(caret_row).start;
-            let x = caret
-                .line
-                .x_for_index(caret.shown.drawn(editor.buffer.cursor - start));
-            editor.reveal_caret(text, height, Some(x));
-        }
-        let max = editor.max_scroll(text);
-        editor.scroll.y = editor.scroll.y.min(max.y.max(px(0.)));
-        let first = (editor.scroll.y / height).floor().max(0.) as usize;
-        let last = (first + editor.painted.rows + 1).min(editor.buffer.line_count());
-        let caret_row = editor.buffer.row_of(editor.buffer.cursor);
-        editor.painted.shaped = (first..last)
-            .map(|row| shape(editor, row, window))
-            .collect();
-        editor.painted.widest = editor
-            .painted
-            .shaped
-            .iter()
-            .map(|row| row.line.width)
-            .fold(editor.painted.widest, Pixels::max);
-        editor.painted.bounds = Some(text);
-        let numbers = (first..last)
-            .map(|row| {
-                let label: SharedString = (row + 1).to_string().into();
-                let color = if row == caret_row { foreground } else { muted };
-                let run = number_run(label.len(), color);
-                (
-                    row,
-                    window.text_system().shape_line(label, size, &[run], None),
-                )
-            })
-            .collect();
-        let blame = match editor.gutter_blame() {
-            Some(blame) => (first..last)
-                .filter(|&row| blame.starts_run(row))
-                .filter_map(|row| {
-                    let label: SharedString = super::annotate::label(blame.line(row)?).into();
-                    let run = number_run(label.len(), muted);
-                    Some((
-                        row,
-                        window.text_system().shape_line(label, size, &[run], None),
-                    ))
-                })
-                .collect(),
-            None => Vec::new(),
-        };
-        let inline = editor
-            .inline_blame()
-            .filter(|_| (first..last).contains(&caret_row))
-            .map(|label| {
-                let label: SharedString = label.into();
-                let run = TextRun {
-                    font: Font {
-                        style: FontStyle::Italic,
-                        ..font.clone()
-                    },
-                    ..number_run(label.len(), muted.opacity(0.75))
-                };
-                (
-                    caret_row,
-                    window.text_system().shape_line(label, size, &[run], None),
-                )
-            });
-        Gutter {
-            width,
-            numbers,
-            blame,
-            inline,
-        }
-    })
-}
-
-fn paint(
-    entity: &Entity<CodeEditor>,
-    bounds: Bounds<Pixels>,
-    gutter: Gutter,
-    window: &mut Window,
-    cx: &mut App,
-) {
-    entity.update(cx, |editor, cx| {
-        let Some(text) = editor.painted.bounds else {
-            return;
-        };
-        let height = editor.painted.line_height;
-        let focused = editor.focus.is_focused(window);
-        window.handle_input(&editor.focus, ViewInputHandler::new(text, cx.entity()), cx);
-        let top = |row: usize| bounds.top() + height * row as f32 - editor.scroll.y;
-        let theme = editor.theme.clone();
-        let selection = editor.buffer.selection();
-        let caret_row = editor.buffer.row_of(editor.buffer.cursor);
-        window.with_content_mask(Some(ContentMask { bounds }), |window| {
-            for (row, label) in &gutter.blame {
-                let x = bounds.left() + px(GUTTER_PAD / 2.);
-                let _ = label.paint(
-                    point(x, top(*row)),
-                    height,
-                    TextAlign::Left,
-                    None,
-                    window,
-                    cx,
-                );
-            }
-            for (row, number) in &gutter.numbers {
-                let x = bounds.left() + gutter.width - px(GUTTER_PAD) - number.width;
-                let _ = number.paint(
-                    point(x, top(*row)),
-                    height,
-                    TextAlign::Left,
-                    None,
-                    window,
-                    cx,
-                );
-            }
-        });
-        let mut inline_at = None;
-        window.with_content_mask(Some(ContentMask { bounds: text }), |window| {
-            let origin = text.left() - editor.scroll.x;
-            for shaped in &editor.painted.shaped {
-                let y = top(shaped.row);
-                let range = editor.buffer.line_range(shaped.row);
-                if shaped.row == caret_row && selection.is_empty() {
-                    window.paint_quad(fill(
-                        Bounds::new(point(text.left(), y), size(text.size.width, height)),
-                        rgba((theme.active << 8) | 0x55),
-                    ));
-                }
-                let start = selection.start.max(range.start);
-                // A selected line break shows as a sliver past the text.
-                let end = selection.end.min(range.end + 1);
-                if start < end {
-                    let x = |offset: usize| {
-                        let offset = offset.min(range.end) - range.start;
-                        shaped.line.x_for_index(shaped.shown.drawn(offset))
-                    };
-                    let extra = if end > range.end { px(6.) } else { px(0.) };
-                    window.paint_quad(fill(
-                        Bounds::from_corners(
-                            point(origin + x(start), y),
-                            point(origin + x(end) + extra, y + height),
-                        ),
-                        rgba((theme.palette[4] << 8) | 0x66),
-                    ));
-                }
-                let _ =
-                    shaped
-                        .line
-                        .paint(point(origin, y), height, TextAlign::Left, None, window, cx);
-                if focused && shaped.row == caret_row {
-                    let at = shaped.shown.drawn(editor.buffer.cursor - range.start);
-                    let x = shaped.line.x_for_index(at);
-                    let next = shaped.shown.text[at..]
-                        .chars()
-                        .next()
-                        .map(|c| shaped.line.x_for_index(at + c.len_utf8()) - x);
-                    let glyph = next.unwrap_or(px(editor.font.size * 0.55));
-                    crate::caret::paint(window, &theme, point(origin + x, y), height, glyph);
-                }
-                if let Some((_, label)) =
-                    gutter.inline.as_ref().filter(|(row, _)| *row == shaped.row)
-                {
-                    // Three spaces past the text, as GitLens leaves.
-                    let gap = px(editor.font.size * 0.6 * 3.);
-                    let at = point(origin + shaped.line.width + gap, y);
-                    inline_at = Some(Bounds::new(at, size(label.width, height)));
-                    let _ = label.paint(at, height, TextAlign::Left, None, window, cx);
-                }
-            }
-        });
-        editor.painted.inline_at = inline_at;
-    });
 }
 
 impl EntityInputHandler for CodeEditor {
@@ -662,9 +515,20 @@ impl EntityInputHandler for CodeEditor {
         if self.state != State::Ready {
             return;
         }
-        self.buffer.compose(range, text, false, None);
+        if range.is_none() && self.buffer.marked.is_none() {
+            let pairs = self.assist.auto_close;
+            self.buffer.at_each_caret(|buffer| {
+                if !(pairs && buffer.type_paired(text)) {
+                    buffer.insert(text);
+                }
+            });
+        } else {
+            self.buffer.clear_carets();
+            self.buffer.compose(range, text, false, None);
+        }
         self.edited(cx);
         self.typed(text, cx);
+        self.signature_typed(text, cx);
     }
 
     fn replace_and_mark_text_in_range(
@@ -678,6 +542,7 @@ impl EntityInputHandler for CodeEditor {
         if self.state != State::Ready {
             return;
         }
+        self.buffer.clear_carets();
         self.buffer.compose(range, text, true, selection);
         self.edited(cx);
     }

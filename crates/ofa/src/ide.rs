@@ -17,6 +17,8 @@ mod last_commit;
 mod naming;
 mod projects;
 mod render;
+pub(crate) mod source_control;
+mod tasks;
 
 use crate::{
     HerdrWindow,
@@ -76,9 +78,27 @@ pub(crate) struct Ide {
     changed_only: bool,
     /// Each hovered row's last commit, for its tooltip.
     last_commits: last_commit::LastCommits,
+    /// Where code tabs jumped from, and the files opened recently.
+    pub(crate) history: crate::code_view::navigate::History,
+    /// The files staged for the next commit, and the commit message field.
+    staged: std::collections::HashSet<String>,
+    commit_message: Option<Entity<crate::search_input::SearchInput>>,
+    /// The project's tasks, while their list is open.
+    tasks: Option<Vec<tasks::Task>>,
+    /// A file a clicked terminal path asked to open in a code tab, on the
+    /// next tick, which has the window to open it with.
+    pub(crate) pending_open: Option<EditorTarget>,
+    /// The debugger, and the file its keys were last pressed in.
+    pub(crate) debugger: crate::dap::Debugger,
+    pub(crate) debug_file: Option<PathBuf>,
 }
 
 impl HerdrWindow {
+    /// The checkout the tree lists, if any.
+    pub(crate) fn ide_root(&self) -> Option<PathBuf> {
+        self.ide.root.clone()
+    }
+
     /// Whether this window is drawn as an editor.
     pub(crate) fn ide_on(&self) -> bool {
         self.ide.on && !self.zen_layout()
@@ -215,6 +235,7 @@ impl HerdrWindow {
                 };
                 this.ide.listing = match listing {
                     Ok(listing) => {
+                        this.ide.staged = listing.staged.clone();
                         Listing::Ready(explorer::Tree::new(&listing, flipped, changed_only))
                     }
                     Err(error) => Listing::Failed(error.to_string()),
@@ -279,6 +300,9 @@ impl HerdrWindow {
     /// Lists only the changed files, or every file again.
     fn toggle_changed_only(&mut self, cx: &mut Context<Self>) {
         self.ide.changed_only = !self.ide.changed_only;
+        if self.ide.changed_only {
+            self.commit_input(cx);
+        }
         self.read_ide_tree(cx);
         cx.notify();
     }

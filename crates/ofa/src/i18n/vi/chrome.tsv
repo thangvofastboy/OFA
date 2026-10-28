@@ -351,3 +351,35 @@ Put {} files back; {} edited since and {} that could not be written were left as
 The last Replace All changed {} files	Lần Thay tất cả gần nhất đã đổi {} file
 Replaced on {}	Đã thay ở {}
 Replaced (no checkpoint was taken)	Đã thay (không tạo được checkpoint)
+Go to a file opened recently...	Mở file vừa mở gần đây...
+Recent	Gần đây
+Recent Files	File gần đây
+No files opened recently.	Chưa mở file nào gần đây.
+Added since the last commit	Được thêm từ commit gần nhất
+Revert	Hoàn tác
+This image could not be shown	Không hiển thị được ảnh này
+No references found	Không tìm thấy nơi dùng nào
+Rename to	Đổi tên thành
+{} references	{} nơi dùng
+Hide Preview	Ẩn xem trước
+Debugging {}	Đang gỡ lỗi {}
+Not running	Chưa chạy
+Starting…	Đang khởi động…
+Paused ({})	Đang tạm dừng ({})
+Ended	Đã kết thúc
+Step Over	Bước qua
+Step Into	Bước vào
+Step Out	Bước ra
+Run Task	Chạy task
+Staged {}	Đã stage {}
+Unstaged {}	Đã bỏ stage {}
+Commit message	Nội dung commit
+Commit All	Commit tất cả
+Commit {} Staged	Commit {} file đã stage
+Unstage	Bỏ stage
+Stage	Stage
+This project lists no tasks	Project này không có task nào
+Running {}	Đang chạy {}
+No code actions here	Không có code action nào ở đây
+{} files could not be changed	Không sửa được {} file
+Changed {} files	Đã sửa {} file

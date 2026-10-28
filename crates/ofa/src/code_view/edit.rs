@@ -11,8 +11,13 @@
 mod annotate;
 mod assist;
 mod blame_hover;
+mod changes_ui;
+mod draw;
 mod find;
+mod fold;
 mod keys;
+mod layout;
+mod lsp_ui;
 mod paint;
 
 pub(crate) use annotate::OpenCommit;
@@ -35,6 +40,9 @@ use std::{
 const MAX_COLOURED_LINES: usize = 20_000;
 /// How often the file is checked for changes made elsewhere.
 const WATCH: Duration = Duration::from_secs(2);
+/// The sizes zooming keeps the text within.
+const MIN_FONT: f32 = 6.;
+const MAX_FONT: f32 = 48.;
 /// How long typing pauses before the text is coloured again.
 const RECOLOUR: Duration = Duration::from_millis(150);
 
@@ -42,6 +50,8 @@ const RECOLOUR: Duration = Duration::from_millis(150);
 pub(crate) struct Changed;
 
 impl EventEmitter<Changed> for CodeEditor {}
+
+impl EventEmitter<crate::code_view::navigate::WindowAsk> for CodeEditor {}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum State {
@@ -105,6 +115,22 @@ pub(crate) struct CodeEditor {
     /// The blame the pointer rests on, and the commit messages read for it.
     blame_hover: Option<blame_hover::Hover>,
     messages: blame_hover::Messages,
+    /// The server's documentation, signature and code actions shown.
+    help: lsp_ui::Help,
+    /// Points added to the font size by zooming this tab.
+    zoom: f32,
+    /// The blocks folded, the rows drawn, and whether long lines wrap.
+    folds: fold::Folds,
+    layout: layout::Layout,
+    wrap: bool,
+    /// The wrap the settings last asked for, so Alt-Z holds until they change.
+    wrap_setting: Option<bool>,
+    /// What the text changed since the last commit, for the gutter.
+    changes: changes_ui::Changes,
+    /// The debugger's breakpoints in this file, and the line it stopped
+    /// on, both 1-based.
+    breakpoints: std::collections::BTreeSet<u32>,
+    exec_line: Option<u32>,
     _watch: Task<()>,
 }
 
@@ -152,6 +178,15 @@ impl CodeEditor {
             blaming: annotate::Blaming::default(),
             blame_hover: None,
             messages: blame_hover::Messages::default(),
+            help: lsp_ui::Help::default(),
+            zoom: 0.,
+            folds: fold::Folds::default(),
+            layout: layout::Layout::default(),
+            wrap: false,
+            wrap_setting: None,
+            changes: changes_ui::Changes::default(),
+            breakpoints: Default::default(),
+            exec_line: None,
             _watch: watch,
         };
         editor.read(cx);
@@ -199,6 +234,64 @@ impl CodeEditor {
     pub(crate) fn set_saving(&mut self, code: &crate::config::Code) {
         self.assist.format_on_save = code.format_on_save;
         self.assist.auto_save = code.auto_save;
+        self.assist.auto_close = code.auto_close_brackets;
+        if self.wrap_setting != Some(code.word_wrap) {
+            self.wrap_setting = Some(code.word_wrap);
+            self.wrap = code.word_wrap;
+        }
+    }
+
+    pub(crate) fn set_breakpoints(
+        &mut self,
+        lines: &std::collections::BTreeSet<u32>,
+        cx: &mut Context<Self>,
+    ) {
+        if &self.breakpoints != lines {
+            self.breakpoints = lines.clone();
+            cx.notify();
+        }
+    }
+
+    /// The line the debugger stopped on, 1-based, or none.
+    pub(crate) fn set_exec_line(&mut self, line: Option<u32>, cx: &mut Context<Self>) {
+        if self.exec_line != line {
+            self.exec_line = line;
+            cx.notify();
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn breakpoints(&self) -> &std::collections::BTreeSet<u32> {
+        &self.breakpoints
+    }
+
+    /// The rows drawn, the font size, and where the line numbers and rows
+    /// are, for tests.
+    #[cfg(test)]
+    pub(crate) fn drawn_rows(&self) -> usize {
+        self.layout.len()
+    }
+
+    #[cfg(test)]
+    pub(crate) fn font_size(&self) -> f32 {
+        self.font.size
+    }
+
+    #[cfg(test)]
+    pub(crate) fn number_zone_x(&self) -> Option<Pixels> {
+        let zone = self.painted.number_zone.as_ref()?;
+        Some((zone.start + zone.end) / 2.)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn row_height(&self) -> f32 {
+        f32::from(self.painted.line_height)
+    }
+
+    /// Whether the block 0-based line `start` begins holds line `line`, for
+    /// the breadcrumbs.
+    pub(crate) fn block_holds(&self, start: usize, line: usize) -> bool {
+        start <= line && fold::block_end(&self.buffer, start).is_some_and(|end| end >= line)
     }
 
     pub(crate) fn text(&self) -> &str {
@@ -224,11 +317,27 @@ impl CodeEditor {
         theme: &Theme,
         cx: &mut Context<Self>,
     ) {
-        if &self.font == font && &self.theme == theme {
+        let mut font = font.clone();
+        font.size = (font.size + self.zoom).clamp(MIN_FONT, MAX_FONT);
+        if self.font == font && &self.theme == theme {
             return;
         }
-        self.font = font.clone();
+        self.font = font;
         self.theme = theme.clone();
+        cx.notify();
+    }
+
+    /// The text a point larger (`1`), smaller (`-1`), or back to the size
+    /// set (`0`), for this tab.
+    pub(super) fn zoom(&mut self, step: i8, cx: &mut Context<Self>) {
+        let before = self.zoom;
+        self.zoom = match step {
+            0 => 0.,
+            step => self.zoom + f32::from(step),
+        };
+        let size = (self.font.size - before + self.zoom).clamp(MIN_FONT, MAX_FONT);
+        self.zoom += size - (self.font.size - before + self.zoom);
+        self.font.size = size;
         cx.notify();
     }
 
@@ -296,6 +405,7 @@ impl CodeEditor {
         self.recolour(Duration::ZERO, cx);
         // The file read is a new one to blame, when blame is wanted.
         self.refresh_blame(cx);
+        self.refresh_base(cx);
         cx.emit(Changed);
         cx.notify();
     }
@@ -367,6 +477,7 @@ impl CodeEditor {
                 match written {
                     Ok(stamp) => {
                         this.buffer.mark_saved(text);
+                        this.refresh_base(cx);
                         this.stamp = stamp;
                         this.conflict = false;
                     }
@@ -410,6 +521,7 @@ impl CodeEditor {
     /// Called after every change to the text.
     fn edited(&mut self, cx: &mut Context<Self>) {
         self.refresh_matches();
+        self.compare_after_edit(cx);
         self.schedule_auto_save(cx);
         self.reveal = true;
         self.recolour(RECOLOUR, cx);

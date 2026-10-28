@@ -186,3 +186,6 @@ mod lsp;
 mod saving;
 
 mod blame;
+mod changes;
+mod ide_features;
+mod lsp_more;

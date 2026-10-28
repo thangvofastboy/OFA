@@ -5,6 +5,8 @@ use serde::Deserialize;
 #[serde(default, deny_unknown_fields)]
 pub struct Code {
     // keep-sorted start
+    /// Type brackets and quotes in pairs, and step over the closing one.
+    pub auto_close_brackets: bool,
     /// Save a file a second after typing in it stops.
     pub auto_save: bool,
     /// Format a file with its language server each time it is saved.
@@ -14,16 +16,20 @@ pub struct Code {
     /// Start the language server a file's language has installed, for
     /// diagnostics, definitions, completion and formatting.
     pub language_servers: bool,
+    /// Wrap lines longer than the tab is wide; Alt-Z switches a tab.
+    pub word_wrap: bool,
     // keep-sorted end
 }
 
 impl Default for Code {
     fn default() -> Self {
         Self {
+            auto_close_brackets: true,
             auto_save: false,
             format_on_save: false,
             inline_blame: true,
             language_servers: true,
+            word_wrap: false,
         }
     }
 }
@@ -35,6 +41,8 @@ pub(crate) enum Switch {
     FormatOnSave,
     AutoSave,
     InlineBlame,
+    AutoClose,
+    WordWrap,
 }
 
 impl Switch {
@@ -44,6 +52,8 @@ impl Switch {
         Self::FormatOnSave,
         Self::AutoSave,
         Self::InlineBlame,
+        Self::AutoClose,
+        Self::WordWrap,
     ];
 
     /// The key under `[code]`.
@@ -53,6 +63,8 @@ impl Switch {
             Self::FormatOnSave => "format_on_save",
             Self::AutoSave => "auto_save",
             Self::InlineBlame => "inline_blame",
+            Self::AutoClose => "auto_close_brackets",
+            Self::WordWrap => "word_wrap",
         }
     }
 
@@ -63,6 +75,8 @@ impl Switch {
             Self::FormatOnSave => trk("Format on save"),
             Self::AutoSave => trk("Auto save"),
             Self::InlineBlame => trk("Inline blame"),
+            Self::AutoClose => trk("Close brackets"),
+            Self::WordWrap => trk("Word wrap"),
         }
     }
 
@@ -79,6 +93,12 @@ impl Switch {
             Self::InlineBlame => trk(
                 "Show who last changed the caret's line, how long ago, and the commit's title after the line, as GitLens does.",
             ),
+            Self::AutoClose => trk(
+                "Type brackets and quotes in pairs, wrap a selection in them, and step over the closing one.",
+            ),
+            Self::WordWrap => {
+                trk("Wrap lines longer than the tab is wide. Alt-Z switches one tab.")
+            }
         }
     }
 
@@ -88,6 +108,8 @@ impl Switch {
             Self::FormatOnSave => code.format_on_save,
             Self::AutoSave => code.auto_save,
             Self::InlineBlame => code.inline_blame,
+            Self::AutoClose => code.auto_close_brackets,
+            Self::WordWrap => code.word_wrap,
         }
     }
 }

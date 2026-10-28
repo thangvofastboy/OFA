@@ -133,9 +133,25 @@ pub(crate) fn initialize(root: &str, name: &str) -> Value {
                     "contextSupport": true
                 },
                 "definition": {"linkSupport": true},
-                "formatting": {"dynamicRegistration": false}
+                "formatting": {"dynamicRegistration": false},
+                "hover": {"contentFormat": ["markdown", "plaintext"]},
+                "references": {"dynamicRegistration": false},
+                "rename": {"prepareSupport": false},
+                "signatureHelp": {
+                    "signatureInformation": {"parameterInformation": {"labelOffsetSupport": true}}
+                },
+                "codeAction": {
+                    "codeActionLiteralSupport": {
+                        "codeActionKind": {"valueSet": ["", "quickfix", "refactor", "source"]}
+                    }
+                }
             },
-            "workspace": {"workspaceFolders": true, "configuration": true}
+            "workspace": {
+                "workspaceFolders": true,
+                "configuration": true,
+                "applyEdit": true,
+                "workspaceEdit": {"documentChanges": true}
+            }
         }
     })
 }

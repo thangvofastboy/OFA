@@ -679,3 +679,7 @@ Auto save	Tự lưu
 Save a file a second after you stop typing in it.	Lưu file một giây sau khi bạn ngừng gõ.
 Inline blame	Blame trên dòng
 Show who last changed the caret's line, how long ago, and the commit's title after the line, as GitLens does.	Hiện ai sửa dòng đang đặt con trỏ gần nhất, cách đây bao lâu và tiêu đề commit ở cuối dòng, giống GitLens.
+Close brackets	Tự đóng ngoặc
+Word wrap	Tự xuống dòng
+Type brackets and quotes in pairs, wrap a selection in them, and step over the closing one.	Gõ ngoặc và nháy theo cặp, bọc vùng chọn trong cặp ngoặc, và bỏ qua ký tự đóng khi gõ lại.
+Wrap lines longer than the tab is wide. Alt-Z switches one tab.	Xuống dòng những dòng dài hơn bề rộng tab. Alt-Z bật/tắt cho từng tab.

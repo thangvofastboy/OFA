@@ -9,8 +9,10 @@
 
 mod connection;
 mod error;
+mod features;
 mod manager;
 mod protocol;
+mod results;
 mod servers;
 mod session;
 pub(crate) mod transport;
@@ -18,3 +20,4 @@ pub(crate) mod transport;
 pub use error::Error;
 pub(crate) use manager::Lsp;
 pub(crate) use protocol::{Completion, Diagnostic, Severity};
+pub(crate) use results::{Location, Signature};

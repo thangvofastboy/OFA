@@ -113,6 +113,10 @@ impl HerdrWindow {
                     .text_color(rgb(text))
                     .child(row.name.clone()),
             )
+            .children(
+                mark.filter(|_| self.ide.changed_only)
+                    .map(|_| self.stage_button(&row.path, cx)),
+            )
             .children(mark.map(|_| self.tree_diff_button(&row.path, cx)))
             .children(mark.map(|change| {
                 div()
@@ -266,6 +270,11 @@ impl HerdrWindow {
                         this.begin_naming(ask, window, cx);
                     })),
             )
+            .child(
+                button("icons/play.svg", "ide-run-task")
+                    .tooltip(self.hint(crate::i18n::tr("Run Task")))
+                    .on_click(cx.listener(|this, _, _, cx| this.open_task_list(cx))),
+            )
             .child({
                 let on = self.ide.changed_only;
                 button("icons/diff-unified.svg", "ide-changed-only")
@@ -364,9 +373,11 @@ impl HerdrWindow {
             .text_size(px(self.config.ui.size))
             .relative()
             .child(self.tree_header(cx))
+            .children(self.render_commit_bar(cx))
             .children(self.render_naming(cx))
             .child(body)
             .children(self.render_project_picker(HEADER_HEIGHT, cx))
+            .children(self.render_task_list(HEADER_HEIGHT, cx))
             .children(self.render_tree_menu(cx))
             .into_any_element()
     }

@@ -334,6 +334,9 @@ impl HerdrWindow {
         self.poll_reviews(cx);
         self.poll_code_views(cx);
         self.open_blamed_commits(window, cx);
+        self.focus_symbol_renames(window, cx);
+        self.answer_editor_asks(window, cx);
+        self.poll_debugger(window, cx);
         self.poll_lsp(window, cx);
         self.poll_ide(cx);
         self.poll_chats(window, cx);

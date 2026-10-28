@@ -36,7 +36,7 @@ pub(super) fn find(index: &Index, files: bool, query: &str, limit: usize) -> Vec
     let mode = if files { Mode::Files } else { Mode::Symbols };
     let query = Query::parse(query, mode);
     let excluded = crate::search_scope::Exclusions::read_matcher(index.root());
-    rank(index, mode, &query, &excluded, None)
+    rank(index, mode, &query, &excluded, None, &[])
         .into_iter()
         .filter_map(|hit| match hit.of {
             Mode::Files => Some(Found {
@@ -54,7 +54,7 @@ pub(super) fn find(index: &Index, files: bool, query: &str, limit: usize) -> Vec
                     kind: Some(symbol.kind.label()),
                 })
             }
-            Mode::All | Mode::Text => None,
+            Mode::All | Mode::Text | Mode::Recent => None,
         })
         .take(limit)
         .collect()

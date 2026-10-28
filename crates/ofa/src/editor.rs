@@ -342,6 +342,35 @@ impl HerdrWindow {
             self.config.editor_command.as_ref(),
             socket.as_deref(),
         )?;
+        let cwd = target
+            .path
+            .parent()
+            .and_then(Path::to_str)
+            .map(str::to_owned);
+        self.split_and_type(line, socket, beside, cwd, true)
+    }
+
+    /// Runs `line`, a command line made only of quotable words, in a new
+    /// pane beside the focused one, in folder `cwd`: an IDE task.
+    pub(crate) fn run_in_split(&mut self, line: String, cwd: &Path) -> crate::Result<()> {
+        if self.editor_open.is_some() && self.editor_current() {
+            return Err(crate::Error::Editor(Error::Busy));
+        }
+        let cwd = cwd.to_str().map(str::to_owned);
+        self.split_and_type(line, None, None, cwd, false)
+    }
+
+    /// Splits the pane `beside`, or the focused one, and types `line` into
+    /// the new pane once the daemon answers; the pane starts in the source
+    /// pane's folder, else `folder`, or in `folder` first unless `pane_first`.
+    fn split_and_type(
+        &mut self,
+        line: String,
+        socket: Option<PathBuf>,
+        beside: Option<&str>,
+        folder: Option<String>,
+        pane_first: bool,
+    ) -> crate::Result<()> {
         if self.selected_is_remote() {
             return Err(crate::Error::Editor(Error::NoPane));
         }
@@ -355,17 +384,17 @@ impl HerdrWindow {
             .or(snapshot.focused_pane_id.as_deref())
             .and_then(|id| snapshot.panes.iter().find(|pane| pane.pane_id == id))
             .ok_or(crate::Error::Editor(Error::NoPane))?;
-        let cwd = pane
-            .foreground_cwd
-            .clone()
-            .or_else(|| pane.cwd.clone())
-            .or_else(|| {
-                target
-                    .path
-                    .parent()
-                    .and_then(Path::to_str)
-                    .map(str::to_owned)
-            });
+        // An editor opens where the user was working; a task in its project.
+        let cwd = match pane_first {
+            true => pane
+                .foreground_cwd
+                .clone()
+                .or_else(|| pane.cwd.clone())
+                .or(folder),
+            false => folder
+                .or_else(|| pane.foreground_cwd.clone())
+                .or_else(|| pane.cwd.clone()),
+        };
         let mut params = json!({
             "target_pane_id": pane.pane_id,
             "direction": "right",
