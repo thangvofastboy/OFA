@@ -241,6 +241,7 @@ mod colours;
 mod editor;
 mod files;
 mod find_again;
+mod git_picker;
 mod keys;
 mod layout;
 mod loading;

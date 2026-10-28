@@ -125,6 +125,7 @@ Toggle Zen Mode	Bật/tắt chế độ Zen
 Toggle IDE Mode	Bật/tắt chế độ IDE
 Leave IDE Mode	Thoát chế độ IDE
 Show changes	Xem thay đổi
+Show Git History	Xem lịch sử Git
 Show All Files	Hiện tất cả file
 Show Changed Files Only	Chỉ hiện file đã thay đổi
 No changes against Git	Không có thay đổi so với Git

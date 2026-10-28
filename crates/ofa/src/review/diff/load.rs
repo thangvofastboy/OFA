@@ -4,7 +4,7 @@
 use super::{
     Body, Diff, FileDiff, Lines, Scope, Status,
     budget::{self, ASKED_OUTPUT, AUTO_FILE_BYTES, BATCH_OUTPUT, MAX_UNTRACKED},
-    lockfile,
+    history, lockfile,
     parse::parse,
 };
 use crate::i18n::tr;
@@ -32,6 +32,8 @@ const ATTRIBUTE_FILES: usize = 10_000;
 pub(crate) struct Source {
     pub checkout: String,
     revision: String,
+    /// The commit the diff ends at, or the working tree when `None`.
+    to: Option<String>,
     /// Changes in whitespace alone are left out.
     whitespace: bool,
 }
@@ -42,6 +44,7 @@ impl Source {
         Self {
             checkout: checkout.into(),
             revision: "HEAD".into(),
+            to: None,
             whitespace: false,
         }
     }
@@ -52,7 +55,9 @@ impl Source {
 pub(crate) struct Loaded {
     pub source: Source,
     pub scope: Scope,
-    /// The ref the branch is compared with, for `Scope::Branch`.
+    /// What the changes are compared with, for display: the base branch
+    /// for `Scope::Branch`, the revision picked for `Scope::Against`, the
+    /// commit for `Scope::Commit`.
     pub base: Option<String>,
     pub diff: Diff,
 }
@@ -235,18 +240,37 @@ pub(crate) fn load(
 ) -> crate::Result<Loaded> {
     let deadline = Instant::now() + LOAD_TIMEOUT;
     let checkout = crate::pull_request::local_checkout(input, deadline, &|| false)?;
-    let (base, revision, before) = match scope {
-        Scope::Uncommitted => (None, "HEAD".to_owned(), "HEAD".to_owned()),
+    let short = |commit: &str| commit.chars().take(7).collect::<String>();
+    let (base, revision, to, before) = match &scope {
+        Scope::Uncommitted => (None, "HEAD".to_owned(), None, "HEAD".to_owned()),
         Scope::Branch => {
             let (label, commit) = branch_base(&checkout, base_hint, deadline)?;
-            let short: String = commit.chars().take(7).collect();
-            let before = format!("{label} at {short}");
-            (Some(label), commit, before)
+            let before = format!("{label} at {}", short(&commit));
+            (Some(label), commit, None, before)
+        }
+        Scope::Against(revision) => {
+            let commit = history::resolve(&checkout, revision)?;
+            let before = format!("{revision} at {}", short(&commit));
+            (Some(revision.to_string()), commit, None, before)
+        }
+        Scope::Commit(revision) => {
+            let commit = history::resolve(&checkout, revision)?;
+            let parent = history::parent(&checkout, &commit);
+            let before = match parent.as_str() {
+                history::EMPTY_TREE => "an empty tree".to_owned(),
+                parent => format!("{} (the parent of {})", short(parent), short(&commit)),
+            };
+            (Some(short(&commit)), parent, Some(commit), before)
         }
     };
+    // A commit's own lines are numbered as that commit has them.
+    let after = to
+        .as_deref()
+        .map(|commit| format!("commit {}", short(commit)));
     let source = Source {
         checkout,
         revision,
+        to,
         whitespace,
     };
     let listing = |format: &'static str, operation| {
@@ -263,7 +287,9 @@ pub(crate) fn load(
         if source.whitespace {
             args.push("--ignore-all-space");
         }
-        args.extend([source.revision.as_str(), "--"]);
+        args.push(source.revision.as_str());
+        args.extend(source.to.as_deref());
+        args.push("--");
         list(&source.checkout, &args, operation)
     };
     let counted = budget::parse_numstat(&listing("--numstat", "count working tree changes")?);
@@ -289,7 +315,11 @@ pub(crate) fn load(
                 .map(|removed| removed.min(u32::MAX.into()) as u32);
             file.body = if counted.binary() {
                 Body::Binary
-            } else if budget::too_large(counted.lines(), size(root, &counted.path)) {
+            } else if budget::too_large(
+                counted.lines(),
+                // A commit's file need not be the size it is now.
+                size(root, &counted.path).filter(|_| source.to.is_none()),
+            ) {
                 Body::Large
             } else {
                 Body::Pending
@@ -297,11 +327,15 @@ pub(crate) fn load(
             file
         })
         .collect();
-    let untracked = list(
-        &source.checkout,
-        &["ls-files", "--others", "--exclude-standard", "-z"],
-        "list untracked files",
-    )?;
+    // Untracked files are part of the working tree, which a commit is not.
+    let untracked = match source.to {
+        Some(_) => String::new(),
+        None => list(
+            &source.checkout,
+            &["ls-files", "--others", "--exclude-standard", "-z"],
+            "list untracked files",
+        )?,
+    };
     for name in untracked
         .split('\0')
         .filter(|name| inside(name))
@@ -326,7 +360,11 @@ pub(crate) fn load(
         source,
         scope,
         base,
-        diff: Diff { files, before },
+        diff: Diff {
+            files,
+            before,
+            after,
+        },
     })
 }
 
@@ -491,7 +529,9 @@ fn diff_text(source: &Source, files: &[&Request], limit: usize) -> crate::Result
     if source.whitespace {
         args.push("--ignore-all-space".into());
     }
-    args.extend([source.revision.clone(), "--".into()]);
+    args.push(source.revision.clone());
+    args.extend(source.to.clone());
+    args.push("--".into());
     for file in files {
         args.push(budget::literal(&file.git_path));
         // A rename is only found with both its names.

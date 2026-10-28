@@ -199,7 +199,12 @@ impl HerdrWindow {
         ) else {
             return;
         };
-        let Some(gap) = lines.gap(header) else {
+        // A commit's files are not the working tree's, so nothing more of
+        // them is read there.
+        let Some(gap) = lines
+            .gap(header)
+            .filter(|_| review.scope.ends_at_working_tree())
+        else {
             return;
         };
         let range = gap.next();

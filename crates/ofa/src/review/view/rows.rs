@@ -482,7 +482,9 @@ impl HerdrWindow {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let theme = &self.theme;
-        let gap = lines_of(review, file).and_then(|lines| lines.gap(header));
+        let gap = lines_of(review, file)
+            .and_then(|lines| lines.gap(header))
+            .filter(|_| review.scope.ends_at_working_tree());
         let Some(gap) = gap else {
             // Lines up with the numbers' column on rows that have them.
             return div().flex_none().w(px(104.)).into_any_element();

@@ -26,6 +26,18 @@ impl HerdrWindow {
         self.open_review_tab(window, cx);
     }
 
+    /// Opens the review as `open_review` does, showing `scope`.
+    pub(crate) fn open_review_scoped(
+        &mut self,
+        scope: super::Scope,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(id) = self.open_review_tab(window, cx) {
+            self.set_review_scope(id, scope, cx);
+        }
+    }
+
     /// Opens the review as `open_review` does, at the changes to `path`,
     /// relative to the checkout, once they are read. A path the review does
     /// not list, such as one changed only outside its scope, opens it at
@@ -47,7 +59,11 @@ impl HerdrWindow {
     }
 
     /// `open_review`, saying which tab it showed.
-    fn open_review_tab(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<TabId> {
+    pub(super) fn open_review_tab(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<TabId> {
         let Some(checkout) = self
             .git
             .tracked()
@@ -321,6 +337,7 @@ impl HerdrWindow {
             width: Default::default(),
             seen: None,
             restore: None,
+            git_picker: None,
             _subscriptions: subscriptions,
         }
     }

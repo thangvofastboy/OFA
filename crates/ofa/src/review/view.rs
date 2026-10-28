@@ -8,7 +8,7 @@ use super::{
     notes::{self, MAX_NOTES, Note},
 };
 use crate::browser::TabId;
-use crate::i18n::tr;
+use crate::i18n::{tr, trf};
 use crate::{
     HerdrWindow, fonts::StyledFont, pull_request::Input, search_input::SearchInput, window::Flash,
 };
@@ -24,6 +24,7 @@ mod colours;
 pub(crate) use rows::token_colour;
 mod file_rows;
 mod files;
+mod git_picker;
 mod header;
 mod keys;
 mod loader;
@@ -192,6 +193,8 @@ pub(crate) struct Review {
     seen: Option<crate::git::Status>,
     /// Where the view was before a reload, to return to.
     restore: Option<Anchor>,
+    /// The Compare or History picker, while it is open.
+    git_picker: Option<git_picker::Picker>,
     /// The filter's and the search field's edits, followed while it lives.
     _subscriptions: Vec<Subscription>,
 }
@@ -307,7 +310,7 @@ impl HerdrWindow {
         let (request, checkout, scope, whitespace) = (
             review.request,
             review.checkout.clone(),
-            review.scope,
+            review.scope.clone(),
             review.ignore_whitespace,
         );
         let loading = cx.background_executor().spawn(async move {
@@ -366,7 +369,8 @@ impl HerdrWindow {
         };
         let mut moved = Vec::new();
         for (id, review) in &mut self.reviews {
-            if review.checkout != tracked {
+            // A commit does not move with the working tree.
+            if review.checkout != tracked || !review.scope.ends_at_working_tree() {
                 continue;
             }
             match review.seen {
@@ -415,7 +419,7 @@ impl HerdrWindow {
         })
         .expect("a tab");
         let mut review = self.new_review(id, input_checkout, agent, cx);
-        review.scope = loaded.scope;
+        review.scope = loaded.scope.clone();
         review.request = 1;
         review.set_loaded(loaded);
         review.refresh_shown();
@@ -699,9 +703,11 @@ impl HerdrWindow {
             State::Loaded(loaded) if loaded.diff.files.is_empty() => div()
                 .p_3()
                 .text_color(rgb(theme.muted))
-                .child(match loaded.scope {
-                    Scope::Uncommitted => tr("No uncommitted changes"),
-                    Scope::Branch => tr("No changes on this branch"),
+                .child(match &loaded.scope {
+                    Scope::Uncommitted => tr("No uncommitted changes").to_owned(),
+                    Scope::Branch => tr("No changes on this branch").to_owned(),
+                    Scope::Against(revision) => trf("No changes against {}", &[revision]),
+                    Scope::Commit(_) => tr("The commit changes no files").to_owned(),
                 })
                 .into_any_element(),
             State::Loaded(_) => div()
@@ -740,6 +746,7 @@ impl HerdrWindow {
             .flex_col()
             .child(panels::measure(review.width.clone()))
             .child(self.render_review_header(id, review, cx))
+            .children(self.render_git_picker(id, review, cx))
             .child(
                 div()
                     .flex_1()

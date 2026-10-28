@@ -16,6 +16,7 @@ mod message_commands;
 mod notebook_commands;
 mod persona_commands;
 mod remote_commands;
+mod review_scope;
 mod review_verdict;
 mod routine_commands;
 mod skills_commands;

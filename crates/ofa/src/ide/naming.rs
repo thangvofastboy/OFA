@@ -24,6 +24,7 @@ pub(super) struct Menu {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Action {
     FindInFolder,
+    History,
     ToggleExcluded,
 }
 
@@ -301,6 +302,7 @@ impl HerdrWindow {
                             window,
                             cx,
                         ),
+                        Action::History => this.open_review_history(&path, window, cx),
                         Action::ToggleExcluded => this.toggle_excluded(&path, cx),
                     }
                 }))
@@ -341,6 +343,11 @@ impl HerdrWindow {
                             false => tr("Exclude from Search"),
                         },
                         Action::ToggleExcluded,
+                    ))
+                    .child(action(
+                        "ide-menu-history",
+                        tr("Show Git History"),
+                        Action::History,
                     ))
                     .child(rule())
                     .child(item(

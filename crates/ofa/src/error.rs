@@ -260,6 +260,8 @@ pub enum Error {
         details: String,
     },
     #[error(transparent)]
+    GitHistory(#[from] crate::review::HistoryError),
+    #[error(transparent)]
     GitHubAccounts(#[from] GitHubAccountsError),
     #[error(
         "GitHub authentication required. Use menu > GitHub sign-in or set GH_TOKEN / GITHUB_TOKEN."

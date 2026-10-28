@@ -42,7 +42,9 @@ pub(super) fn serve(
         TabOp::Edit { path, line } => arrive::edit(&caller, &path, line, incoming, watches, cx),
         TabOp::Devices => arrive::devices(&caller, incoming, watches, cx),
         TabOp::Orchestrator { repo } => arrive::orchestrator(&caller, repo, incoming, watches, cx),
-        TabOp::Review => arrive::review(&caller, incoming, watches, cx),
+        TabOp::Review { against, commit } => {
+            arrive::review(&caller, incoming, watches, (against, commit), cx)
+        }
     }
 }
 

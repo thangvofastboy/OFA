@@ -5,7 +5,7 @@ pub(super) use items::git_common_dir;
 
 use super::{Context, Output, unexpected};
 use crate::{
-    cli::control::{CodeCommand, FileAt, OrchestratorCommand, TabCommand},
+    cli::control::{CodeCommand, FileAt, OrchestratorCommand, ReviewShows, TabCommand},
     control::{
         ErrorCode,
         protocol::{
@@ -162,8 +162,13 @@ pub(super) fn orchestrator(
     }
 }
 
-pub(super) fn review(context: &Context) -> crate::Result<Output> {
-    let response = context.call(Request::Tab, TabOp::Review)?;
+pub(super) fn review(shows: ReviewShows, context: &Context) -> crate::Result<Output> {
+    let (against, commit) = match shows {
+        ReviewShows::Kept => (None, None),
+        ReviewShows::Against(against) => (Some(against), None),
+        ReviewShows::Commit(commit) => (None, Some(commit)),
+    };
+    let response = context.call(Request::Tab, TabOp::Review { against, commit })?;
     opened("the review", response)
 }
 
