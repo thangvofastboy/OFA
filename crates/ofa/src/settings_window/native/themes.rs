@@ -43,7 +43,7 @@ pub(super) async fn verify_themes(
         window.draw(cx).clear(cx);
         for key in ["n", "o", "r", "d"] {
             ensure!(
-                window.dispatch_keystroke(Keystroke::parse(key)?, cx),
+                window.dispatch_keystroke(crate::host_keys::parse(key)?, cx),
                 "theme search key {key} was not handled"
             );
         }
@@ -284,8 +284,8 @@ pub(super) async fn verify_themes(
         window.focus(&focus, cx);
     })?;
     AnyWindowHandle::from(settings).update(cx, |_, window, cx| -> Result<()> {
-        window.dispatch_keystroke(Keystroke::parse("cmd-a")?, cx);
-        window.dispatch_keystroke(Keystroke::parse("backspace")?, cx);
+        window.dispatch_keystroke(crate::host_keys::parse("cmd-a")?, cx);
+        window.dispatch_keystroke(crate::host_keys::parse("backspace")?, cx);
         Ok(())
     })??;
     let deadline = Instant::now() + Duration::from_secs(3);
@@ -330,10 +330,10 @@ pub(super) async fn verify_themes(
     AnyWindowHandle::from(settings).update(cx, |_, window, cx| -> Result<()> {
         window.draw(cx).clear(cx);
         ensure!(
-            window.dispatch_keystroke(Keystroke::parse("cmd-,")?, cx),
+            window.dispatch_keystroke(crate::host_keys::parse("cmd-,")?, cx),
             "Settings Cmd-, was not handled"
         );
-        window.dispatch_keystroke(Keystroke::parse("cmd-w")?, cx);
+        window.dispatch_keystroke(crate::host_keys::parse("cmd-w")?, cx);
         Ok(())
     })??;
     let deadline = Instant::now() + Duration::from_secs(2);

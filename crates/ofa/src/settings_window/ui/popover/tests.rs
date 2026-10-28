@@ -175,7 +175,7 @@ fn dropdown_opens_picks_and_dismisses(cx: &mut TestAppContext) {
     view.update(cx, |view, _| {
         let open = view.open.as_mut().unwrap();
         let key = |s: &str| KeyDownEvent {
-            keystroke: Keystroke::parse(s).unwrap(),
+            keystroke: crate::host_keys::parse(s).unwrap(),
             is_held: false,
             prefer_character_input: false,
         };
@@ -191,7 +191,7 @@ fn dropdown_opens_picks_and_dismisses(cx: &mut TestAppContext) {
         let open = view.open.as_mut().unwrap();
         open.selected = 9;
         let enter = KeyDownEvent {
-            keystroke: Keystroke::parse("enter").unwrap(),
+            keystroke: crate::host_keys::parse("enter").unwrap(),
             is_held: false,
             prefer_character_input: false,
         };

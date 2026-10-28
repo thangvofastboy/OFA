@@ -40,7 +40,7 @@ fn do_not_ask_again_is_a_pane_only_checkbox_and_a_refused_close_saves_nothing(
 ) {
     let (view, cx) = fixture(cx);
     let space = KeyDownEvent {
-        keystroke: Keystroke::parse("space").unwrap(),
+        keystroke: crate::host_keys::parse("space").unwrap(),
         is_held: false,
         prefer_character_input: false,
     };
@@ -84,7 +84,7 @@ fn do_not_ask_again_is_a_pane_only_checkbox_and_a_refused_close_saves_nothing(
 fn refused_immediate_pane_close_does_not_offer_do_not_ask_again(cx: &mut TestAppContext) {
     let (view, cx) = fixture(cx);
     let space = KeyDownEvent {
-        keystroke: Keystroke::parse("space").unwrap(),
+        keystroke: crate::host_keys::parse("space").unwrap(),
         is_held: false,
         prefer_character_input: false,
     };

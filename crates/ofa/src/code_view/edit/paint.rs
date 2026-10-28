@@ -361,7 +361,7 @@ impl CodeEditor {
         cx.notify();
     }
 
-    fn scroll_wheel(&mut self, event: &ScrollWheelEvent, cx: &mut Context<Self>) {
+    fn scroll_wheel(&mut self, event: &ScrollEvent, cx: &mut Context<Self>) {
         let Some(bounds) = self.painted.bounds else {
             return;
         };
@@ -451,7 +451,7 @@ impl Render for CodeEditor {
                 MouseButton::Left,
                 cx.listener(|this, _, _, _| this.selecting = false),
             )
-            .on_scroll_wheel(cx.listener(|this, event: &ScrollWheelEvent, _, cx| {
+            .on_scroll(cx.listener(|this, event: &ScrollEvent, _, cx| {
                 this.scroll_wheel(event, cx);
             }))
             .children(self.render_find(cx))

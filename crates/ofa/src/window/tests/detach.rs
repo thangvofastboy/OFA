@@ -37,8 +37,8 @@ fn detach_default_chord_routes_to_the_local_command(cx: &mut gpui::TestAppContex
     cx.update(|window, cx| {
         window.focus(&view.read(cx).focus.clone(), cx);
         window.draw(cx).clear(cx);
-        assert!(window.dispatch_keystroke(gpui::Keystroke::parse("ctrl-b").unwrap(), cx));
-        assert!(window.dispatch_keystroke(gpui::Keystroke::parse("q").unwrap(), cx));
+        assert!(window.dispatch_keystroke(crate::host_keys::parse("ctrl-b").unwrap(), cx));
+        assert!(window.dispatch_keystroke(crate::host_keys::parse("q").unwrap(), cx));
     });
     view.read_with(cx, |view, _| {
         assert_eq!(view.live.status, ConnectionStatus::Detached);

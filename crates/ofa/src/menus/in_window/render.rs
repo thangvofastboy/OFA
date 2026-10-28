@@ -196,7 +196,7 @@ impl HerdrWindow {
                 binding
                     .keystrokes()
                     .iter()
-                    .map(ToString::to_string)
+                    .map(|keystroke| keystroke.display(crate::host_keys::OS).to_string())
                     .collect::<Vec<_>>()
                     .join(" ")
             })
@@ -230,7 +230,7 @@ impl HerdrWindow {
                     this.dismiss_menu(window, cx);
                 }),
             )
-            .on_scroll_wheel(|_, _, cx| cx.stop_propagation());
+            .on_scroll(|_, _, cx| cx.stop_propagation());
         let Some(menu) = &self.menu.application else {
             return overlay;
         };

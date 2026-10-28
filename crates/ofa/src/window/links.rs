@@ -275,8 +275,7 @@ impl HerdrWindow {
     ) {
         self.links.pointer = Some((position, modifiers));
         let mut examined = false;
-        let local = modifiers
-            .secondary()
+        let local = crate::host_keys::secondary(&modifiers)
             .then(|| self.local_link_at(position))
             .flatten()
             .and_then(|link| {
@@ -303,7 +302,7 @@ impl HerdrWindow {
             self.links.local = local;
             cx.notify();
         }
-        let cell = (modifiers.secondary() && self.live.supports_link_resolve)
+        let cell = (crate::host_keys::secondary(&modifiers) && self.live.supports_link_resolve)
             .then(|| self.link_cell_at(position))
             .flatten();
         if cell == self.links.hover {
@@ -433,7 +432,7 @@ impl HerdrWindow {
         position: Point<Pixels>,
         modifiers: Modifiers,
     ) -> Option<PressedLink> {
-        if !modifiers.secondary() {
+        if !crate::host_keys::secondary(&modifiers) {
             return None;
         }
         let url = self.terminal_link_at(position);

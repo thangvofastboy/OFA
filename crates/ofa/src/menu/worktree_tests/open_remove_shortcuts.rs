@@ -5,7 +5,7 @@ use crate::{
     keymap::{DaemonKeys, Keymap},
     state::ConnectionStatus,
 };
-use gpui::{KeyDownEvent, Keystroke, PlatformInput};
+use gpui::{KeyDownEvent, PlatformInput};
 
 /// Herdr leaves both actions unbound, so the window answers what a user's
 /// `[keys]` binds them to: a prefix chord and a direct key.
@@ -66,7 +66,7 @@ fn press(command: Command, cx: &mut VisualTestContext) {
     cx.update(|window, cx| {
         for key in keys {
             assert!(
-                window.dispatch_keystroke(Keystroke::parse(key).unwrap(), cx),
+                window.dispatch_keystroke(crate::host_keys::parse(key).unwrap(), cx),
                 "{key}"
             );
         }
@@ -149,7 +149,7 @@ fn worktree_keys_open_the_focused_workspace_dialogs(cx: &mut gpui::TestAppContex
     cx.update(|window, cx| {
         window.dispatch_event(
             PlatformInput::KeyDown(KeyDownEvent {
-                keystroke: Keystroke::parse("enter").unwrap(),
+                keystroke: crate::host_keys::parse("enter").unwrap(),
                 is_held: true,
                 prefer_character_input: false,
             }),

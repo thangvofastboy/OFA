@@ -365,7 +365,6 @@ fn config_reload_rebinds_the_keymap(cx: &mut gpui::TestAppContext) {
         config::Config,
         keymap::{Binding, Keymap},
     };
-    use gpui::Keystroke;
 
     let (view, cx) = cx.add_window_view(crate::sidebar::layout_tests::fixture_window);
     cx.update(|_, cx| crate::bind_keys(cx));
@@ -373,7 +372,7 @@ fn config_reload_rebinds_the_keymap(cx: &mut gpui::TestAppContext) {
         cx.update(|_, cx| {
             cx.key_bindings()
                 .borrow()
-                .all_bindings_for_input(&[Keystroke::parse(keystroke).unwrap()])
+                .all_bindings_for_input(&[crate::host_keys::parse(keystroke).unwrap()])
                 .iter()
                 .any(|binding| binding.action().partial_eq(&RunCommand { command }))
         })
@@ -413,13 +412,14 @@ fn config_reload_rebinds_the_keymap(cx: &mut gpui::TestAppContext) {
     cx.update(|_, cx| {
         let keymap = cx.key_bindings();
         let keymap = keymap.borrow();
-        let console =
-            keymap.all_bindings_for_input(&[Keystroke::parse(if cfg!(target_os = "linux") {
+        let console = keymap.all_bindings_for_input(&[crate::host_keys::parse(
+            if cfg!(target_os = "linux") {
                 "ctrl-l"
             } else {
                 "cmd-l"
-            })
-            .unwrap()]);
+            },
+        )
+        .unwrap()]);
         assert_eq!(console.len(), 1);
     });
     view.read_with(cx, |view, _| {

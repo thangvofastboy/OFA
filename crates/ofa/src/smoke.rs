@@ -286,7 +286,7 @@ pub fn start(handle: WindowHandle<HerdrWindow>, cx: &mut App) {
                 let focused_workspace = snapshot.focused_workspace_id.as_deref().unwrap_or_default();
                 let key = |name: &str, window: &mut Window, cx: &mut App| -> Result<()> {
                     let before = view.read(cx).input_probe;
-                    let key = Keystroke::parse(name).with_context(|| format!("parsing keystroke {name}"))?;
+                    let key = crate::host_keys::parse(name).with_context(|| format!("parsing keystroke {name}"))?;
                     if !window.dispatch_keystroke(key, cx) { bail!("unhandled keystroke {name}"); }
                     let after = view.read(cx).input_probe;
                     let delivered = if name.starts_with("cmd-") {
@@ -596,7 +596,7 @@ async fn second_window(first: WindowHandle<HerdrWindow>, cx: &mut AsyncApp) -> R
 
 #[cfg(target_os = "macos")]
 fn key(name: &str, window: &mut Window, cx: &mut App) -> Result<()> {
-    if !window.dispatch_keystroke(Keystroke::parse(name)?, cx) {
+    if !window.dispatch_keystroke(crate::host_keys::parse(name)?, cx) {
         bail!("unhandled CJK fixture key {name}");
     }
     Ok(())

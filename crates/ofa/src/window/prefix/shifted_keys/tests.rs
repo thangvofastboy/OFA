@@ -77,7 +77,8 @@ fn shift_is_restored_on_the_key_gpui_names_on_each_layout() {
         assert_eq!(
             restored(&typed, &chars(keys, false)),
             shifted(typed.modifiers, expected),
-            "{layout}: {typed}"
+            "{layout}: {}",
+            typed.display(crate::host_keys::OS)
         );
     }
     // Russian letters are not ASCII, so GPUI names every key from the
@@ -93,7 +94,8 @@ fn shift_is_restored_on_the_key_gpui_names_on_each_layout() {
             assert_eq!(
                 restored(&typed, &chars(keys, true)),
                 shifted(modifiers, expected),
-                "Russian: {typed}"
+                "Russian: {}",
+                typed.display(crate::host_keys::OS)
             );
         }
     }
@@ -117,13 +119,18 @@ fn the_event_is_read_only_for_a_character_without_shift() {
     let unread = || -> Option<(u16, bool)> { panic!("the event was read") };
     let unlooked = |_| -> Option<KeyChars> { panic!("the layout was read") };
     for typed in [
-        Keystroke::parse("shift-1").unwrap(),
-        Keystroke::parse("shift-a").unwrap(),
-        Keystroke::parse("escape").unwrap(),
-        Keystroke::parse("f20").unwrap(),
+        crate::host_keys::parse("shift-1").unwrap(),
+        crate::host_keys::parse("shift-a").unwrap(),
+        crate::host_keys::parse("escape").unwrap(),
+        crate::host_keys::parse("f20").unwrap(),
         key(NONE, ""),
     ] {
-        assert_eq!(restore(&typed, unread, unlooked), None, "{typed}");
+        assert_eq!(
+            restore(&typed, unread, unlooked),
+            None,
+            "{}",
+            typed.display(crate::host_keys::OS)
+        );
     }
     // Shift is not down, or there is no key event: nothing was dropped.
     assert_eq!(
@@ -181,8 +188,9 @@ fn window<'a>(
 }
 
 fn press(keystroke: &str, cx: &mut VisualTestContext) -> bool {
-    let handled =
-        cx.update(|window, cx| window.dispatch_keystroke(Keystroke::parse(keystroke).unwrap(), cx));
+    let handled = cx.update(|window, cx| {
+        window.dispatch_keystroke(crate::host_keys::parse(keystroke).unwrap(), cx)
+    });
     cx.run_until_parked();
     handled
 }

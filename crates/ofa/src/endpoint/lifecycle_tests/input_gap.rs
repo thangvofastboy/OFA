@@ -26,7 +26,7 @@ fn type_across_gap(
     let view = fixture.update(cx, |fixture, _| fixture.0.clone());
     let (endpoint, server) = connected_endpoint("gap");
     let enter = gpui::KeyDownEvent {
-        keystroke: gpui::Keystroke::parse("enter").unwrap(),
+        keystroke: crate::host_keys::parse("enter").unwrap(),
         is_held: false,
         prefer_character_input: false,
     };
@@ -88,7 +88,7 @@ fn input_typed_during_snapshot_surface_gap_reaches_pane_once_in_order(
     let (mut server, view, cx) = type_across_gap(cx, Gap::SameTarget);
     let enter = crate::terminal::key_input(
         &gpui::KeyDownEvent {
-            keystroke: gpui::Keystroke::parse("enter").unwrap(),
+            keystroke: crate::host_keys::parse("enter").unwrap(),
             is_held: false,
             prefer_character_input: false,
         },

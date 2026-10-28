@@ -221,7 +221,7 @@ fn composition_does_not_activate_or_dismiss_the_palette(cx: &mut TestAppContext)
             for key in ["enter", "escape", "tab", "ctrl-tab", "alt-b"] {
                 view.palette_key(
                     &KeyDownEvent {
-                        keystroke: Keystroke::parse(key).unwrap(),
+                        keystroke: crate::host_keys::parse(key).unwrap(),
                         is_held: false,
                         prefer_character_input: false,
                     },
@@ -237,7 +237,7 @@ fn composition_does_not_activate_or_dismiss_the_palette(cx: &mut TestAppContext)
             search.update(cx, |input, cx| input.unmark_text(window, cx));
             view.palette_key(
                 &KeyDownEvent {
-                    keystroke: Keystroke::parse("escape").unwrap(),
+                    keystroke: crate::host_keys::parse("escape").unwrap(),
                     is_held: false,
                     prefer_character_input: false,
                 },

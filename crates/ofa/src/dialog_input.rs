@@ -324,7 +324,6 @@ impl HerdrWindow {
 #[cfg(test)]
 mod tests {
     use super::DialogInput;
-    use gpui::Keystroke;
 
     #[test]
     fn utf16_replacement_and_composition_use_relative_selection() {
@@ -355,14 +354,20 @@ mod tests {
         cx.update(|cx| {
             let mut input =
                 DialogInput::new("e\u{301}\u{1f468}\u{200d}\u{1f469}\u{200d}\u{1f467}".into());
-            input.key(&Keystroke::parse("end").unwrap_or_default(), cx);
-            input.key(&Keystroke::parse("backspace").unwrap_or_default(), cx);
+            input.key(&crate::host_keys::parse("end").unwrap_or_default(), cx);
+            input.key(
+                &crate::host_keys::parse("backspace").unwrap_or_default(),
+                cx,
+            );
             assert_eq!(input.text, "e\u{301}");
-            input.key(&Keystroke::parse("shift-left").unwrap_or_default(), cx);
+            input.key(
+                &crate::host_keys::parse("shift-left").unwrap_or_default(),
+                cx,
+            );
             assert_eq!(input.selection, 0..3);
-            input.key(&Keystroke::parse("cmd-x").unwrap_or_default(), cx);
+            input.key(&crate::host_keys::parse("cmd-x").unwrap_or_default(), cx);
             assert_eq!(input.text, "");
-            input.key(&Keystroke::parse("cmd-v").unwrap_or_default(), cx);
+            input.key(&crate::host_keys::parse("cmd-v").unwrap_or_default(), cx);
             assert_eq!(input.text, "e\u{301}");
             input.replace(None, "\n\r\tX", false, None);
             assert_eq!(input.text, "e\u{301}X");
@@ -375,14 +380,20 @@ mod tests {
     fn cmd_backspace_and_cmd_delete_reach_the_line_ends(cx: &mut gpui::TestAppContext) {
         cx.update(|cx| {
             let mut input = DialogInput::new("one two".into());
-            input.key(&Keystroke::parse("cmd-left").unwrap_or_default(), cx);
+            input.key(&crate::host_keys::parse("cmd-left").unwrap_or_default(), cx);
             for _ in 0..3 {
-                input.key(&Keystroke::parse("right").unwrap_or_default(), cx);
+                input.key(&crate::host_keys::parse("right").unwrap_or_default(), cx);
             }
-            input.key(&Keystroke::parse("cmd-delete").unwrap_or_default(), cx);
+            input.key(
+                &crate::host_keys::parse("cmd-delete").unwrap_or_default(),
+                cx,
+            );
             assert_eq!(input.text, "one");
-            input.key(&Keystroke::parse("left").unwrap_or_default(), cx);
-            input.key(&Keystroke::parse("cmd-backspace").unwrap_or_default(), cx);
+            input.key(&crate::host_keys::parse("left").unwrap_or_default(), cx);
+            input.key(
+                &crate::host_keys::parse("cmd-backspace").unwrap_or_default(),
+                cx,
+            );
             assert_eq!(input.text, "e");
             assert_eq!(input.selection, 0..0);
         });

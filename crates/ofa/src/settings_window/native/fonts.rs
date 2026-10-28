@@ -165,7 +165,7 @@ pub(super) async fn verify_fonts(
         })??;
         // Close the editor so the next face's click starts clean.
         AnyWindowHandle::from(settings).update(cx, |_, window, cx| -> Result<()> {
-            window.dispatch_keystroke(Keystroke::parse("escape")?, cx);
+            window.dispatch_keystroke(crate::host_keys::parse("escape")?, cx);
             Ok(())
         })??;
         let deadline = Instant::now() + Duration::from_secs(2);
@@ -241,7 +241,7 @@ pub(super) async fn verify_fonts(
             AnyWindowHandle::from(settings).update(cx, |_, window, cx| -> Result<()> {
                 for key in ["m", "e", "n", "l", "o"] {
                     ensure!(
-                        window.dispatch_keystroke(Keystroke::parse(key)?, cx),
+                        window.dispatch_keystroke(crate::host_keys::parse(key)?, cx),
                         "font query key not handled"
                     );
                 }
@@ -269,7 +269,7 @@ pub(super) async fn verify_fonts(
                 capture_settings(settings, "font-picker.png", cx).await?;
             }
             AnyWindowHandle::from(settings).update(cx, |_, window, cx| -> Result<()> {
-                window.dispatch_keystroke(Keystroke::parse("escape")?, cx);
+                window.dispatch_keystroke(crate::host_keys::parse("escape")?, cx);
                 Ok(())
             })??;
         } else {
@@ -307,7 +307,7 @@ pub(super) async fn verify_fonts(
     AnyWindowHandle::from(settings).update(cx, |root, window, cx| -> Result<()> {
         window.draw(cx).clear(cx);
         for key in ["1", "8"] {
-            window.dispatch_keystroke(Keystroke::parse(key)?, cx);
+            window.dispatch_keystroke(crate::host_keys::parse(key)?, cx);
         }
         let view = root
             .downcast::<SettingsWindow>()
@@ -318,7 +318,7 @@ pub(super) async fn verify_fonts(
                 .is_some_and(|(_, text)| text == "18"),
             "native numeric typing did not replace selected value"
         );
-        window.dispatch_keystroke(Keystroke::parse("escape")?, cx);
+        window.dispatch_keystroke(crate::host_keys::parse("escape")?, cx);
         Ok(())
     })??;
     settings.update(cx, |view, window, cx| -> Result<()> {
