@@ -8,6 +8,7 @@ use std::sync::{
 
 mod companies;
 mod company_gates;
+mod company_layout;
 mod company_routines;
 mod config_watch;
 mod cursor_choice;

@@ -229,9 +229,19 @@ của vai trò. Mỗi lần từ chối được ghi vào timeline.
 - **Orchestrator:** timeline, thanh duyệt, chi phí cho từng run; hộp thoại
   dispatch có chọn persona, thành viên và ngữ cảnh.
 - **Fan-out:** chọn persona cho từng lane.
-- **Cài đặt › Công ty:** kho mã, nhánh bảo vệ, vai trò, thành viên, ngân sách,
-  autopilot (chế độ, nhãn sẵn sàng, số agent cùng lúc, đề xuất merge, cách
-  merge, thời gian tạm hoãn), tài khoản GitHub.
+- **Cài đặt › Công ty:** danh sách công ty (bấm vào một dòng để sửa công ty đó;
+  chỉ dòng đang chọn có Đổi tên, Mở TOML, Xoá) và nút **+ Tạo công ty**. Cài
+  đặt của công ty đang chọn chia thành tab:
+  - **Cơ bản:** tên, mục tiêu, tài khoản GitHub, kho mã (nhánh bảo vệ, team
+    Linear).
+  - **Đội ngũ:** vai trò, thành viên, sơ đồ tổ chức.
+  - **Tự động** và **Quy tắc** chỉ hiện khi bật **Hiện cài đặt nâng cao**:
+    autopilot (chế độ, nhãn sẵn sàng, số agent cùng lúc, đề xuất merge, cách
+    merge, thời gian tạm hoãn), routine, handoff; ngân sách, cổng chất lượng,
+    ma trận quyền.
+- **Tạo công ty** là bảng hai bước thay chỗ trang cho đến khi xong: (1) bắt đầu
+  từ một đội có sẵn (thẻ mẫu), mô tả để Claude soạn, hoặc trống; (2) nhập tên
+  hay mô tả rồi **Tạo**. Công ty mới được chọn và mở ở tab Cơ bản; Esc huỷ.
 
 ## Dòng lệnh
 

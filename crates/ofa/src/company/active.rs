@@ -284,6 +284,21 @@ impl Companies {
         this.resolve();
         this
     }
+
+    /// The companies in `dir`, as the app reads them, so a test can write
+    /// and read real company files without the user's.
+    pub(crate) fn fixture_in(dir: &Path) -> Self {
+        let paths = Paths {
+            dir: dir.to_owned(),
+            state: dir.join("company.json"),
+        };
+        let mut this = Self {
+            paths: Some(paths.clone()),
+            ..Self::default()
+        };
+        this.apply(paths.read());
+        this
+    }
 }
 
 /// The active company's repository rules that name a Linear team.

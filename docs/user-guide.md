@@ -168,6 +168,8 @@ Nút chuyển nhanh dạng 3 biểu tượng nằm ngay cạnh thanh tìm kiếm
   - ✅ **Done**: Công việc đã hoàn tất và được merge vào nhánh chính.
 
 ### 4.2. Mô Hình "Công Ty" Đa Agent (Multi-Agent Organization)
+- **Tạo công ty:** mở **Cài đặt › Công ty** → **+ Tạo công ty**, chọn một đội có sẵn (thẻ mẫu), "Mô tả để AI tạo" hoặc "Trống", nhập tên (hoặc mô tả) rồi bấm **Tạo**. Công ty mới được chọn ngay.
+- **Sửa công ty:** bấm vào công ty trong danh sách. Tab **Cơ bản** (tên, mục tiêu, GitHub, kho mã) và **Đội ngũ** (vai trò, thành viên, sơ đồ) luôn hiện; bật **Hiện cài đặt nâng cao** để thấy tab **Tự động** (autopilot, routine, handoff) và **Quy tắc** (ngân sách, cổng chất lượng, quyền).
 - Thiết lập cơ cấu tổ chức đội ngũ Agent trong tệp cấu hình `companies/<slug>.toml`:
   - **Phân vai (Roles)**: Tech Lead, Backend Dev, Frontend Dev, QA Engineer, Security Auditor.
   - **Trần ngân sách (`spend_cap_usd`)**: Giới hạn chi phí tối đa cho từng Agent hoặc toàn bộ phiên làm việc.

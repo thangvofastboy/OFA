@@ -36,7 +36,6 @@ Allowed users	Người dùng được phép
 An SEO lead who reviews, a content writer, and a technical SEO	Trưởng nhóm SEO duyệt, người viết nội dung và chuyên viên SEO kỹ thuật
 An editor with a writer and a fact checker	Biên tập viên cùng người viết và người kiểm chứng thông tin
 Appearance	Giao diện
-Blank company	Công ty trống
 Bot token	Token bot
 Changed only	Chỉ file đã đổi
 Check usage every	Kiểm tra mức dùng mỗi
@@ -59,7 +58,6 @@ No notes here yet. Add one above, or put Markdown files in the notebook folder.	
 On this system the token cannot be saved.	Trên hệ thống này không thể lưu token.
 Only these Discord users can type into an agent. With nobody listed the bot obeys no one. Copy a user ID with Developer Mode on, then add it.	Chỉ những người dùng Discord này mới gõ được vào agent. Nếu danh sách trống, bot không nghe ai. Sao chép ID người dùng khi bật Developer Mode, rồi thêm vào đây.
 Paste token	Dán token
-Pick a ready-made team for the kind of work, or a blank company.	Chọn một nhóm dựng sẵn cho loại công việc, hoặc một công ty trống.
 Pick a theme for light and dark, or follow the system.	Chọn chủ đề cho chế độ sáng và tối, hoặc theo hệ thống.
 Editing	Đang sửa
 Pick where the phone will reach OFA: this machine, the local network, or Tailscale.	Chọn nơi điện thoại truy cập OFA: máy này, mạng nội bộ hoặc Tailscale.
@@ -380,7 +378,6 @@ Delete a worktree	Xóa worktree
 Spend over the soft budget	Chi vượt ngân sách mềm
 Companies	Công ty
 New company	Công ty mới
-Creates a company file beside the GUI configuration.	Tạo tệp công ty cạnh cấu hình GUI.
 Organization chart	Sơ đồ tổ chức
 No members yet.	Chưa có thành viên.
 Soft budget	Ngân sách mềm
@@ -415,7 +412,6 @@ Add member	Thêm thành viên
 Not set	Chưa đặt
 Companies are unavailable in this window.	Không dùng được công ty trong cửa sổ này.
 Used while no company is chosen; changes nothing.	Dùng khi chưa chọn công ty nào; không thay đổi gì.
-{} · {} member(s) · {} repo(s)	{} · {} thành viên · {} kho mã
 Use	Dùng
 Open TOML	Mở TOML
 Confirm delete	Xác nhận xóa
@@ -522,8 +518,6 @@ Set LINEAR_API_KEY instead.	Hãy đặt LINEAR_API_KEY thay thế.
 Paste key	Dán khóa
 Remove saved key	Xóa khóa đã lưu
 Removes the key from the keyring. LINEAR_API_KEY is not changed.	Xóa khóa khỏi kho khóa. LINEAR_API_KEY không đổi.
-Generate with AI	Tạo bằng AI
-Describe the business and how it works; Claude drafts the roles and agents.	Mô tả nghiệp vụ và cách vận hành; Claude soạn các vai trò và agent.
 What the company does and how it works	Công ty làm gì và vận hành thế nào
 # Remote control
 Address	Địa chỉ
@@ -679,3 +673,18 @@ Close brackets	Tự đóng ngoặc
 Word wrap	Tự xuống dòng
 Type brackets and quotes in pairs, wrap a selection in them, and step over the closing one.	Gõ ngoặc và nháy theo cặp, bọc vùng chọn trong cặp ngoặc, và bỏ qua ký tự đóng khi gõ lại.
 Wrap lines longer than the tab is wide. Alt-Z switches one tab.	Xuống dòng những dòng dài hơn bề rộng tab. Alt-Z bật/tắt cho từng tab.
+A company gives agents roles, a team and shared rules. Start from a ready-made team, or describe yours and let Claude draft it.	Công ty cho agent vai trò, đội ngũ và quy tắc chung. Bắt đầu từ một đội có sẵn, hoặc mô tả công ty của bạn để Claude soạn giúp.
+Create a company	Tạo công ty
+Describe it	Mô tả để AI tạo
+Say what the business does; Claude drafts the roles and agents.	Nói công ty làm gì; Claude soạn vai trò và agent.
+Blank	Trống
+An empty company to fill in yourself.	Công ty trống để bạn tự điền.
+Generate	Tạo bằng AI
++ New company	+ Tạo công ty
+{} member(s) · {} repo(s)	{} thành viên · {} kho mã
+Basics	Cơ bản
+Team	Đội ngũ
+Automation	Tự động
+Rules	Quy tắc
+Show advanced settings	Hiện cài đặt nâng cao
+Autopilot, routines, handoffs, budgets, quality gates and permission levels are under the advanced settings.	Autopilot, routine, handoff, ngân sách, cổng chất lượng và mức quyền nằm trong cài đặt nâng cao.
