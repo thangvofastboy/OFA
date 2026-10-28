@@ -41,3 +41,11 @@ fn the_active_profile_is_the_one_set() {
     assert_eq!(scale(Duration::from_secs(5)), Duration::from_secs(5));
     assert!(effects());
 }
+
+#[test]
+fn a_window_behind_the_others_ticks_at_power_savers_pace() {
+    for profile in Profile::ALL {
+        assert_eq!(profile.window_tick(true), profile.tick());
+        assert_eq!(profile.window_tick(false), Profile::Saver.tick());
+    }
+}

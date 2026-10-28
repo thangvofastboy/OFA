@@ -72,6 +72,15 @@ impl Profile {
         }
     }
 
+    /// [`tick`](Self::tick) for a window in front, and no faster than
+    /// power saver's for one behind.
+    pub(crate) fn window_tick(self, active: bool) -> Duration {
+        match active {
+            true => self.tick(),
+            false => self.tick().max(Self::Saver.tick()),
+        }
+    }
+
     fn code(self) -> u8 {
         match self {
             Self::Saver => 0,
@@ -98,6 +107,14 @@ pub(crate) fn set(profile: Profile) {
 
 pub(crate) fn profile() -> Profile {
     Profile::from_code(ACTIVE.load(Ordering::Relaxed))
+}
+
+/// How often a window folds worker results in: the profile's pace while
+/// the window is in front, and no faster than power saver's while it is
+/// not, so windows left behind keep their terminals current, at 20 frames
+/// a second, without spending the CPU of the one being used.
+pub(crate) fn window_tick(active: bool) -> Duration {
+    profile().window_tick(active)
 }
 
 /// `base`, stretched for the active profile. For a background probe's wait.

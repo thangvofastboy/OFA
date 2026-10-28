@@ -49,14 +49,16 @@ impl HerdrWindow {
         let sidebar_view = cx.new(|_| sidebar::SidebarView::new(weak, indicators));
         let timer = cx.background_executor().clone();
         let poll = cx.spawn_in(window, async move |this, cx| {
+            let mut active = true;
             loop {
-                timer.timer(crate::power::profile().tick()).await;
-                if this
-                    .update_in(cx, |this, window, cx| this.tick(window, cx))
-                    .is_err()
-                {
+                timer.timer(crate::power::window_tick(active)).await;
+                let Ok(now_active) = this.update_in(cx, |this, window, cx| {
+                    this.tick(window, cx);
+                    this.active
+                }) else {
                     break;
-                }
+                };
+                active = now_active;
             }
         });
         // Reads the Claude session off the UI thread, and repaints only when it changes.
