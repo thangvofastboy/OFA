@@ -748,3 +748,12 @@ Open workspace	Mở workspace
 Timeline	Timeline
 Reading the timeline…	Đang đọc timeline…
 Nothing recorded yet	Chưa có gì được ghi lại
+Flow	Luồng công việc
+{} runs from dispatch to merge	{} việc từ lúc giao đến lúc merge
+No runs yet	Chưa có việc nào
+Spend today by member	Chi phí hôm nay theo thành viên
+${} in all	Tổng ${}
+Nothing spent yet today	Hôm nay chưa tiêu gì
+Merged this week by member	Đã merge tuần này theo thành viên
+{} in all	Tổng {}
+Nothing merged yet this week	Tuần này chưa merge việc nào

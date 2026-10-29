@@ -173,7 +173,7 @@ impl CompaniesPage {
         self.error.as_deref()
     }
 
-    fn card(&self, id: &'static str, title: String) -> Div {
+    pub(super) fn card(&self, id: &'static str, title: String) -> Div {
         let theme = &self.theme;
         div()
             .debug_selector(move || id.into())
@@ -202,7 +202,7 @@ impl CompaniesPage {
             .child(text)
     }
 
-    fn small(&self, text: String) -> Div {
+    pub(super) fn small(&self, text: String) -> Div {
         div()
             .text_size(rems(12. / 16.))
             .text_color(rgb(self.theme.subtext()))
@@ -217,6 +217,7 @@ impl CompaniesPage {
             .flex_wrap()
             .gap(px(12.))
             .child(self.activity_chart(company, cx))
+            .children(self.reports(company, cx))
             .child(self.autopilot_card(company, cx))
             .child(self.budget_card(company, cx))
             .child(self.today_card(company, cx))

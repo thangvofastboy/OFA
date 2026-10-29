@@ -46,7 +46,7 @@ pub(in crate::settings_window) struct Picked {
     _task: Option<Task<()>>,
 }
 
-fn stage_label(stage: Stage) -> &'static str {
+pub(super) fn stage_label(stage: Stage) -> &'static str {
     match stage.activity() {
         Some(activity) => label(activity),
         None => trk("Done this week"),

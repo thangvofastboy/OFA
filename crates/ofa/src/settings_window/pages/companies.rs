@@ -15,6 +15,7 @@ mod matrix;
 mod overview;
 mod people;
 mod picker;
+mod reports;
 mod routines;
 mod switcher;
 mod tabs;
