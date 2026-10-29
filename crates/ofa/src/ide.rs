@@ -114,6 +114,9 @@ impl HerdrWindow {
     /// window redraws at once; the save follows off the UI thread.
     pub(crate) fn move_ide_terminal(&mut self, cx: &mut Context<Self>) {
         use crate::config::{Config, preferences::Preference};
+        if self.theme_save_in_flight() {
+            return;
+        }
         let side = self.config.code.terminal.next();
         self.config.code.terminal = side;
         cx.notify();
