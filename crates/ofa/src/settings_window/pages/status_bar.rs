@@ -131,18 +131,6 @@ impl SettingsWindow {
                     )),
             )
             .child(
-                ui::row(theme, "status-quick-launch", tr("Quick launch icons"))
-                    .description(tr(
-                        "Icons that open the E2E dashboard, GitHub, Linear, Companies and Notes.",
-                    ))
-                    .control(self.preference_toggle(
-                        "status-quick-launch-toggle",
-                        items.quick_launch,
-                        Preference::StatusBar(Edit::QuickLaunch(!items.quick_launch)),
-                        cx,
-                    )),
-            )
-            .child(
                 ui::row(theme, "status-usage-credits", tr("Show credits")).control(
                     self.preference_toggle(
                         "status-usage-credits-toggle",

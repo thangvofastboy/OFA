@@ -90,27 +90,23 @@ fn a_new_window_starts_with_the_configured_status_bar(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn quick_launch_icons_follow_the_setting(cx: &mut TestAppContext) {
-    let ids = [
+fn the_bar_has_no_quick_launch_icons(cx: &mut TestAppContext) {
+    // The right bar opens these pages; the status bar no longer repeats them,
+    // whatever an old config says.
+    let (view, cx) = cx.add_window_view(fixture_window);
+    view.update(cx, |view, cx| {
+        view.config.status_bar.quick_launch = true;
+        cx.notify();
+    });
+    cx.simulate_resize(size(px(1400.), px(600.)));
+    assert!(status_bar(cx).is_some());
+    for id in [
         "status-quick-e2e",
         "status-quick-github",
         "status-quick-linear",
         "status-quick-companies",
         "status-quick-notes",
-    ];
-    let (view, cx) = cx.add_window_view(fixture_window);
-    cx.simulate_resize(size(px(1400.), px(600.)));
-    assert!(status_bar(cx).is_some());
-    for id in ids {
-        assert!(cx.debug_bounds(id).is_some(), "{id}");
-    }
-
-    view.update(cx, |view, cx| {
-        view.config.status_bar.quick_launch = false;
-        cx.notify();
-    });
-    assert!(status_bar(cx).is_some());
-    for id in ids {
+    ] {
         assert!(cx.debug_bounds(id).is_none(), "{id}");
     }
 }

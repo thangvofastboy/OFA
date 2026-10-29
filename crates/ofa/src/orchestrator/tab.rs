@@ -98,23 +98,6 @@ impl HerdrWindow {
         self.open_orchestrator_with(window, cx, |view, cx| view.show_companies(cx));
     }
 
-    /// Opens the focused workspace's orchestrator on its Notes tab, where the
-    /// notebook's notes, prompts and tasks are kept.
-    pub(crate) fn open_notes_tab(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.open_orchestrator_with(window, cx, |view, cx| view.show_notes(cx));
-    }
-
-    /// Opens the focused workspace's orchestrator on the issues of one
-    /// source, such as GitHub or Linear.
-    pub(crate) fn open_orchestrator_source(
-        &mut self,
-        provider: super::Provider,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        self.open_orchestrator_with(window, cx, move |view, cx| view.show_source(provider, cx));
-    }
-
     /// Opens the focused workspace's orchestrator, then lets `apply` set what
     /// it shows.
     fn open_orchestrator_with(

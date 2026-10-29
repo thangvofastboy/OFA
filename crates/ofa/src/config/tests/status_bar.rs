@@ -127,14 +127,8 @@ fn usage_credits_default_on_and_edit_writes_key() {
 }
 
 #[test]
-fn quick_launch_icons_are_on_by_default_and_save_in_place() -> anyhow::Result<()> {
-    assert!(Config::parse("")?.status_bar.quick_launch);
-    let directory = tempfile::tempdir()?;
-    let path = directory.path().join("local.toml");
-    fs::write(&path, "[status_bar]\ntheme = 'icon' # keep\n")?;
-    Config::save_preference_path(Preference::StatusBar(Edit::QuickLaunch(false)), &path)?;
-    let text = fs::read_to_string(&path)?;
-    assert!(text.contains("# keep"));
-    assert!(!Config::parse(&text)?.status_bar.quick_launch);
+fn a_saved_quick_launch_key_still_loads_without_a_warning() -> anyhow::Result<()> {
+    let config = Config::parse("[status_bar]\nquick_launch = false\n")?;
+    assert!(config.unknown_keys.is_empty(), "{:?}", config.unknown_keys);
     Ok(())
 }

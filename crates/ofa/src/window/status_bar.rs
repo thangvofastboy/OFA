@@ -107,7 +107,6 @@ impl HerdrWindow {
             .children(self.render_listening_ports(cx))
             .children(self.render_system_load())
             .children(self.render_claude_status(cx))
-            .children(self.render_quick_launch(cx))
             .when(items.theme.shown(), |bar| {
                 bar.child(
                     self.status_button("status-theme", glyph("icons/theme.svg", self.icon_tint(4, self.theme.foreground)), tr("Theme"), items.theme)
@@ -348,81 +347,6 @@ impl HerdrWindow {
                     .bg(rgb(self.icon_tint(5, self.theme.foreground))),
             )
             .into_any_element()
-    }
-
-    /// The icons that open the E2E dashboard, GitHub, Linear and Companies.
-    /// The dashboard is the local server the e2e-dashboard plugin starts, on
-    /// its default port; the other three open the orchestrator.
-    fn render_quick_launch(&self, cx: &mut Context<Self>) -> Option<Div> {
-        use crate::orchestrator::Provider;
-        if !self.config.status_bar.quick_launch {
-            return None;
-        }
-        let tint = |slot| self.icon_tint(slot, self.theme.foreground);
-        // The least important group: in a narrow window it shrinks and clips
-        // before it can push Theme, Shortcuts, or Report issue out of the bar.
-        Some(
-            div()
-                .flex()
-                .items_center()
-                .h_full()
-                .min_w_0()
-                .flex_shrink_1()
-                .overflow_hidden()
-                .child(
-                    self.status_button(
-                        "status-quick-e2e",
-                        glyph("icons/pass.svg", tint(2)),
-                        tr("E2E dashboard"),
-                        Button::Icon,
-                    )
-                    .on_click(|_, _, cx| cx.open_url("http://127.0.0.1:4477")),
-                )
-                .child(
-                    self.status_button(
-                        "status-quick-github",
-                        glyph("icons/github.svg", tint(3)),
-                        tr("GitHub issues"),
-                        Button::Icon,
-                    )
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        this.open_orchestrator_source(Provider::Github, window, cx);
-                    })),
-                )
-                .child(
-                    self.status_button(
-                        "status-quick-linear",
-                        glyph("icons/linear.svg", tint(4)),
-                        tr("Linear issues"),
-                        Button::Icon,
-                    )
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        this.open_orchestrator_source(Provider::Linear, window, cx);
-                    })),
-                )
-                .child(
-                    self.status_button(
-                        "status-quick-companies",
-                        glyph("icons/user.svg", tint(5)),
-                        tr("Companies"),
-                        Button::Icon,
-                    )
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        this.open_companies_tab(window, cx);
-                    })),
-                )
-                .child(
-                    self.status_button(
-                        "status-quick-notes",
-                        glyph("icons/file.svg", tint(6)),
-                        tr("Notes"),
-                        Button::Icon,
-                    )
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        this.open_notes_tab(window, cx);
-                    })),
-                ),
-        )
     }
 
     /// A button with its name beside the icon, or the icon alone with the

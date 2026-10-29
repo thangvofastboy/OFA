@@ -31,7 +31,6 @@ fn status_bar_controls_save_typed_edits(cx: &mut TestAppContext) {
             "status-system-load-detail-1",
             Edit::SystemLoad(Detail::Compact),
         ),
-        ("status-quick-launch-toggle", Edit::QuickLaunch(false)),
         ("status-usage-credits-toggle", Edit::UsageCredits(false)),
         ("status-theme-toggle", Edit::Theme(Button::Hidden)),
         ("status-theme-style-1", Edit::Theme(Button::Icon)),

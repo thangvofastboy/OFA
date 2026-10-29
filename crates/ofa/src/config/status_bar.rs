@@ -58,7 +58,9 @@ pub struct StatusBar {
     /// The money or credit balance of a service that meters no window.
     pub usage_credits: bool,
     pub system_load: Detail,
-    /// The icons that open the E2E dashboard, GitHub, Linear and Companies.
+    /// Read and ignored: the quick-launch icons were removed from the bar,
+    /// as the right bar opens the same pages. Kept so a config that saved
+    /// it is not warned about.
     pub quick_launch: bool,
     pub theme: Button,
     pub shortcuts: Button,
@@ -87,7 +89,6 @@ pub(crate) enum Edit {
     Usage(Detail),
     UsageCredits(bool),
     SystemLoad(Detail),
-    QuickLaunch(bool),
     Theme(Button),
     Shortcuts(Button),
     ReportIssue(Button),
@@ -100,7 +101,6 @@ impl Edit {
             Self::Usage(detail) => ("usage", detail.name().into()),
             Self::UsageCredits(shown) => ("usage_credits", shown.into()),
             Self::SystemLoad(detail) => ("system_load", detail.name().into()),
-            Self::QuickLaunch(shown) => ("quick_launch", shown.into()),
             Self::Theme(button) => ("theme", button.name().into()),
             Self::Shortcuts(button) => ("shortcuts", button.name().into()),
             Self::ReportIssue(button) => ("report_issue", button.name().into()),
