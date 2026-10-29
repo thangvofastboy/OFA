@@ -242,7 +242,7 @@ fn theme_save_updates_only_local_overrides() -> anyhow::Result<()> {
 
 #[test]
 fn graphite_keeps_its_accent_apart_from_status_colours() {
-    let theme = Theme::builtin("Graphite").unwrap();
+    let theme = Theme::builtin("Graphite").unwrap_or_else(|| panic!("missing Graphite"));
     // The accent is its own colour: not the terminal's magenta, nor the
     // green of things that pass or the red of things that fail.
     assert_eq!(theme.primary(), 0x38bdf8);
