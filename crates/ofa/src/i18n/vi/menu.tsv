@@ -440,3 +440,8 @@ Force close	Buộc đóng
 Find in Files...	Tìm trong các file...
 App Processes	Tiến trình của app
 Switch Interface (Terminal / App)	Chuyển giao diện (Terminal / App)
+CPU {}	CPU {}
+RAM {}	RAM {}
+PID	PID
+CPU	CPU
+End process	Kết thúc tiến trình

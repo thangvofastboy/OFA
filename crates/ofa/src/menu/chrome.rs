@@ -552,6 +552,26 @@ impl HerdrWindow {
             .border_1()
             .border_color(rgb(theme.active))
             .bg(rgb(theme.surface))
+            // The process monitor is a drawer down the window's left side.
+            .when(page == Page::AppProcesses, |panel| {
+                panel
+                    .absolute()
+                    .top_0()
+                    .bottom_0()
+                    .left_0()
+                    .w(drawer_width(viewport))
+                    .max_h(viewport.height)
+                    .p_0()
+                    .rounded_none()
+                    .rounded_tr(px(crate::config::corners::PANEL))
+                    .rounded_br(px(crate::config::corners::PANEL))
+                    .border_0()
+                    .border_r_1()
+                    .flex()
+                    .flex_col()
+                    .overflow_hidden()
+                    .shadow_lg()
+            })
             .text_color(rgb(theme.foreground))
             .text_font(font)
             .text_size(px(font.size))
@@ -833,8 +853,23 @@ impl HerdrWindow {
                     .snap_to_window_with_margin(Edges::all(px(12.)))
                     .child(panel)
                     .into_any_element()
+            } else if page == Page::AppProcesses {
+                let width = f32::from(drawer_width(viewport));
+                panel
+                    .with_animation(
+                        "app-processes-slide",
+                        Animation::new(std::time::Duration::from_millis(180))
+                            .with_easing(ease_out_quint()),
+                        move |panel, delta| panel.left(px(-width * (1. - delta))),
+                    )
+                    .into_any_element()
             } else {
                 panel.into_any_element()
             })
     }
+}
+
+/// The process drawer's width: its own, at most 70% of the window.
+fn drawer_width(viewport: Size<Pixels>) -> Pixels {
+    px(super::app_processes::DRAWER_WIDTH).min(viewport.width * 0.7)
 }

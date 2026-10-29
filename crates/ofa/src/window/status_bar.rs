@@ -50,6 +50,17 @@ impl HerdrWindow {
             .bg(self.fill().panel(self.theme.surface))
             .children(self.hairline(super::app_chrome::Edge::Top))
             .text_color(rgb(self.theme.foreground))
+            // First, at the bar's left end: the process monitor, which
+            // opens as a drawer down the window's left side.
+            .child(
+                self.status_button(
+                    "status-processes",
+                    glyph("icons/pulse.svg", self.icon_tint(2, self.theme.foreground)),
+                    tr("App Processes"),
+                    Button::Icon,
+                )
+                .on_click(cx.listener(|this, _, window, cx| this.open_app_processes(window, cx))),
+            )
             .children(self.render_agent_model(cx))
             .children(usage)
             .when_some(
