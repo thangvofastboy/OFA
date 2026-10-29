@@ -118,6 +118,17 @@ color_keys! {
 }
 
 impl Colors {
+    /// The `[colors]` table the file writes for these colours.
+    pub(super) fn table(&self) -> toml_edit::Table {
+        let mut table = toml_edit::Table::new();
+        for &key in ColorKey::ALL {
+            if let Some(color) = key.of(self) {
+                table.insert(key.key(), toml_edit::value(format(color)));
+            }
+        }
+        table
+    }
+
     /// `theme` with every colour the user set in place of its own.
     pub(crate) fn apply(&self, theme: &mut Theme) {
         for &key in ColorKey::ALL {

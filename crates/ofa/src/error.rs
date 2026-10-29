@@ -815,13 +815,13 @@ pub enum Error {
         #[source]
         source: ThemeParseError,
     },
-    #[error(transparent)]
-    ThemeSchedule(#[from] crate::config::theme_schedule::Error),
     #[error("theme {name:?} not found in {directories:?}")]
     ThemeNotFound {
         name: String,
         directories: Vec<PathBuf>,
     },
+    #[error(transparent)]
+    ThemeSchedule(#[from] crate::config::theme_schedule::Error),
     #[error("{0}")]
     Toml(#[from] toml::de::Error),
     #[error("{0}")]

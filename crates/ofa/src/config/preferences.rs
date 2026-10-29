@@ -313,28 +313,15 @@ impl Config {
                     Some(toml_edit::Value::from(footer.as_str())),
                 ),
                 Preference::Colors(colors) => {
-                    let mut table = toml_edit::Table::new();
-                    for &key in colors::ColorKey::ALL {
-                        if let Some(color) = key.of(&colors) {
-                            table.insert(key.key(), toml_edit::value(colors::format(color)));
-                        }
-                    }
-                    document.insert("colors", toml_edit::Item::Table(table));
+                    document.insert("colors", toml_edit::Item::Table(colors.table()));
                     return write_config(path, &document.to_string());
                 }
                 Preference::ThemeSchedule(schedule) => {
                     schedule.validate()?;
-                    match (schedule.light, schedule.dark) {
-                        (Some(light), Some(dark)) => {
-                            let mut table = toml_edit::Table::new();
-                            table.insert("light", toml_edit::value(light.to_string()));
-                            table.insert("dark", toml_edit::value(dark.to_string()));
-                            document.insert("theme_schedule", toml_edit::Item::Table(table));
-                        }
-                        _ => {
-                            document.remove("theme_schedule");
-                        }
-                    }
+                    match schedule.table() {
+                        Some(table) => document.insert("theme_schedule", table.into()),
+                        None => document.remove("theme_schedule"),
+                    };
                     return write_config(path, &document.to_string());
                 }
                 Preference::PaneKey { key, value } => {

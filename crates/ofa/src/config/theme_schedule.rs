@@ -79,6 +79,15 @@ impl ThemeSchedule {
         schedule.validate().ok().map(|()| schedule)
     }
 
+    /// The `[theme_schedule]` table the file writes, or none for no schedule.
+    pub(super) fn table(&self) -> Option<toml_edit::Table> {
+        let (light, dark) = (self.light?, self.dark?);
+        let mut table = toml_edit::Table::new();
+        table.insert("light", toml_edit::value(light.to_string()));
+        table.insert("dark", toml_edit::value(dark.to_string()));
+        Some(table)
+    }
+
     /// The schedule as `parse_range` reads it.
     pub(crate) fn range_text(&self) -> String {
         match (self.light, self.dark) {
