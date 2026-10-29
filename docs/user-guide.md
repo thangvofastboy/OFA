@@ -170,6 +170,10 @@ Nút chuyển nhanh dạng 3 biểu tượng nằm ngay cạnh thanh tìm kiếm
 ### 4.2. Mô Hình "Công Ty" Đa Agent (Multi-Agent Organization)
 - **Tạo công ty:** mở **Cài đặt › Công ty** → **+ Tạo công ty**, chọn một đội có sẵn (thẻ mẫu), "Mô tả để AI tạo" hoặc "Trống", nhập tên (hoặc mô tả) rồi bấm **Tạo**. Công ty mới được chọn ngay.
 - **Ai đang làm, ai đang rảnh:** tab **Tổng quan** mở đầu bằng sơ đồ hoạt động: sơ đồ tổ chức, mỗi người là một thẻ có chấm màu và nhãn trạng thái (Cần bạn, Đang làm việc, Cần sửa, Chờ duyệt, Chờ merge, Đang mở, Rảnh), nhánh đang làm và số lượt chạy; dòng đầu ghi "N / M người đang bận" và đếm từng trạng thái. Trạng thái đổi ngay khi agent đổi, và đọc lại ledger mỗi 30 giây.
+  - Mỗi thẻ ghi lượt chạy bắt đầu bao lâu rồi, chi tiêu hôm nay và số việc đã merge tuần này.
+  - **Bấm vào thẻ** để mở workspace thành viên đang làm (hoặc orchestrator nếu chưa có workspace nào hiện nhánh đó).
+  - Thành viên Rảnh của công ty đang dùng có nút **Giao việc**: chọn một mục trong orchestrator, hộp thoại giao việc mở sẵn cấu hình của người đó; bạn xác nhận để giao.
+  - Khi ai đó **Cần bạn**, nút công ty trên sidebar hiện chấm đỏ có số người đang chờ và app gửi thông báo desktop (trừ khi đã tắt thông báo); bấm thông báo để tới workspace đó.
 - **Xem nhanh:** tab **Tổng quan** của công ty có các thẻ Autopilot (chế độ, số đề xuất chờ duyệt, Mở hàng chờ, Dừng khẩn cấp), Chi tiêu so với ngân sách, Hôm nay, Đội ngũ và Kho mã, nên không cần gõ `ofa autopilot status`, `ofa budget` hay `ofa digest`.
 - **Sửa công ty:** bấm vào công ty trong danh sách. Tab **Cơ bản** (tên, mục tiêu, GitHub, kho mã) và **Đội ngũ** (vai trò, thành viên, sơ đồ) luôn hiện; bật **Hiện cài đặt nâng cao** để thấy tab **Tự động** (autopilot, model phụ, routine, handoff) và **Quy tắc** (duyệt trước khi merge, ngân sách, cổng chất lượng, quyền). Mọi mục đều sửa được trong app; **Mở TOML** chỉ còn là đường dự phòng.
 - Thiết lập cơ cấu tổ chức đội ngũ Agent trong tệp cấu hình `companies/<slug>.toml`:

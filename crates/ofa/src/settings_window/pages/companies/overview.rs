@@ -14,7 +14,7 @@ use crate::{
     digest::Digest,
     i18n::{tr, trf},
 };
-use chrono::{Local, Utc};
+use chrono::{Datelike, Local, Utc};
 use gpui::{prelude::*, *};
 use std::time::{Duration, Instant};
 
@@ -29,7 +29,24 @@ const OPEN_FOR: chrono::Duration = chrono::Duration::days(7);
 /// What the ledger said for one company.
 pub(super) struct Read {
     pub(super) digest: Digest,
-    pub(super) runs: Vec<crate::ledger::StoredMeta>,
+    pub(super) runs: Vec<crate::ledger::OpenRun>,
+    /// Runs each member got merged this week, by member id.
+    pub(super) merged: Vec<(String, usize)>,
+}
+
+/// The start of this week, Monday at midnight local time, in UTC; a week
+/// ago where that midnight does not exist.
+fn week_start() -> chrono::DateTime<Utc> {
+    let now = Local::now();
+    let monday =
+        now.date_naive() - chrono::Duration::days(i64::from(now.weekday().num_days_from_monday()));
+    monday
+        .and_hms_opt(0, 0, 0)
+        .and_then(|midnight| midnight.and_local_timezone(Local).earliest())
+        .map_or_else(
+            || Utc::now() - chrono::Duration::days(7),
+            |start| start.with_timezone(&Utc),
+        )
 }
 
 /// Today's digest and the open runs for one company, as last read.
@@ -73,11 +90,16 @@ impl CompaniesPage {
         let (slug, name) = (company.slug.clone(), company.display_name().to_owned());
         let day = Local::now().date_naive();
         let read_slug = slug.clone();
-        let since = Utc::now() - OPEN_FOR;
+        let (since, week) = (Utc::now() - OPEN_FOR, week_start());
         let read = cx.background_executor().spawn(async move {
             let digest = Digest::read(&path, &read_slug, &name, day)?;
             let runs = crate::ledger::read_company_open_runs(&path, &read_slug, since)?;
-            Ok::<_, crate::ledger::Error>(Read { digest, runs })
+            let merged = crate::ledger::read_company_merged_counts(&path, &read_slug, week)?;
+            Ok::<_, crate::ledger::Error>(Read {
+                digest,
+                runs,
+                merged,
+            })
         });
         let timer = cx.background_executor().clone();
         let reading = cx.spawn(async move |this, cx| {
@@ -105,6 +127,44 @@ impl CompaniesPage {
                 .filter(|today| today.slug == company.slug)
                 .and_then(|today| today.read),
         });
+    }
+
+    /// Shows `company` as if the ledger had said this, as tests never read
+    /// the user's ledger.
+    #[cfg(test)]
+    pub(in crate::settings_window) fn show_ledger(
+        &mut self,
+        company: &Company,
+        runs: Vec<crate::ledger::OpenRun>,
+        members: Vec<(String, f64)>,
+        merged: Vec<(String, usize)>,
+    ) {
+        let digest = Digest {
+            slug: company.slug.clone(),
+            name: company.display_name().to_owned(),
+            day: Local::now().date_naive(),
+            spend_usd: members.iter().map(|(_, usd)| usd).sum(),
+            members,
+            activity: Vec::new(),
+            waiting: 0,
+        };
+        self.today = Some(Today {
+            slug: company.slug.clone(),
+            reading: false,
+            _task: None,
+            read_at: Instant::now(),
+            read: Some(Ok(Read {
+                digest,
+                runs,
+                merged,
+            })),
+        });
+    }
+
+    /// The error the page shows, if any.
+    #[cfg(test)]
+    pub(in crate::settings_window) fn shown_error(&self) -> Option<&str> {
+        self.error.as_deref()
     }
 
     fn card(&self, id: &'static str, title: String) -> Div {

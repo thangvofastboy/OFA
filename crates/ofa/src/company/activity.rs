@@ -3,7 +3,8 @@
 //! workspaces the daemons report, whose agent says whether it is working,
 //! waiting for the user, or done. A member with nothing open is free.
 use super::model::Company;
-use crate::ledger::{ReviewState, StoredMeta};
+use crate::ledger::{OpenRun, ReviewState, StoredMeta};
+use chrono::{DateTime, Utc};
 use herdr_client::protocol::{AgentStatus, ClientShellWorkspace};
 
 /// One member's state, most pressing first: a member with several runs
@@ -52,6 +53,8 @@ pub(crate) struct MemberActivity {
     pub(crate) runs: usize,
     /// The branch of the run that sets their state.
     pub(crate) branch: Option<String>,
+    /// When the run that sets their state was dispatched.
+    pub(crate) since: Option<DateTime<Utc>>,
 }
 
 fn run_activity(run: &StoredMeta, workspaces: &[ClientShellWorkspace]) -> Activity {
@@ -80,24 +83,25 @@ fn run_activity(run: &StoredMeta, workspaces: &[ClientShellWorkspace]) -> Activi
 /// open `runs` and the daemons' `workspaces`.
 pub(crate) fn activity(
     company: &Company,
-    runs: &[StoredMeta],
+    runs: &[OpenRun],
     workspaces: &[ClientShellWorkspace],
 ) -> Vec<MemberActivity> {
     company
         .agents
         .iter()
         .map(|member| {
-            let theirs: Vec<(Activity, &StoredMeta)> = runs
+            let theirs: Vec<(Activity, &OpenRun)> = runs
                 .iter()
-                .filter(|run| run.meta.member_id.as_deref() == Some(member.id.as_str()))
-                .map(|run| (run_activity(run, workspaces), run))
+                .filter(|run| run.stored.meta.member_id.as_deref() == Some(member.id.as_str()))
+                .map(|run| (run_activity(&run.stored, workspaces), run))
                 .collect();
             let top = theirs.iter().min_by_key(|(activity, _)| *activity);
             MemberActivity {
                 member: member.id.clone(),
                 activity: top.map_or(Activity::Free, |(activity, _)| *activity),
                 runs: theirs.len(),
-                branch: top.and_then(|(_, run)| run.meta.branch.clone()),
+                branch: top.and_then(|(_, run)| run.stored.meta.branch.clone()),
+                since: top.and_then(|(_, run)| run.started),
             }
         })
         .collect()

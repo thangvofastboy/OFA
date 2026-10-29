@@ -137,13 +137,23 @@ fn the_template_wins_over_the_member() {
     nightly.template.prompt = "Triage".into();
     let prefill = Prefill::new(&company, &nightly);
     assert_eq!(prefill.company, "shop");
-    assert_eq!(prefill.routine, "nightly");
+    assert_eq!(prefill.routine.as_deref(), Some("nightly"));
     assert_eq!(prefill.model.as_deref(), Some("opus"));
     assert_eq!(prefill.kind, Some(AgentKind::Codex));
     assert_eq!(prefill.persona, Some("code-reviewer"));
     assert_eq!(prefill.host.as_deref(), Some("builder"));
     assert_eq!(prefill.issue, Some(ItemQuery::Label("ready".into())));
     assert_eq!(prefill.prompt, "Triage");
+    assert_eq!(prefill.member.as_deref(), Some("ada"));
+    // Work given to Ada by hand takes her choices and names no routine.
+    let ada = company.member("ada").unwrap();
+    let by_hand = Prefill::for_member(&company, ada);
+    assert_eq!(by_hand.member.as_deref(), Some("ada"));
+    assert_eq!(by_hand.routine, None);
+    assert_eq!(by_hand.issue, None);
+    assert_eq!(by_hand.kind, Some(AgentKind::Codex));
+    assert_eq!(by_hand.persona, Some("code-reviewer"));
+    assert_eq!(by_hand.host.as_deref(), Some("builder"));
 }
 
 fn workspace(id: &str, key: &str, linked: bool, focused: bool) -> ClientShellWorkspace {

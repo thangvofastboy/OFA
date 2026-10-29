@@ -74,6 +74,12 @@ impl Registry {
 pub(crate) fn install(cx: &mut App) {
     cx.set_global(Registry::default());
     cx.on_system_notification_response(|response, cx| {
+        // A company alert shows the waiting member's work.
+        if response.tag.starts_with(crate::company::ALERT_TAG) {
+            let branch = crate::company::alert_branch(&response.tag).map(str::to_owned);
+            crate::company::show_work(branch.as_deref(), cx);
+            return;
+        }
         // No actions are offered: any activation opens the target.
         let Some((window, endpoint, generation, inbox, id)) =
             cx.try_global::<Registry>().and_then(|registry| {
@@ -107,6 +113,43 @@ fn body(label: Option<&str>, body: Option<&str>) -> SharedString {
         (Some(text), None) | (None, Some(text)) => SharedString::from(text.to_owned()),
         (None, None) => SharedString::default(),
     }
+}
+
+/// Posts that `needing` of `company` waits for the user, unless the
+/// frontmost window's notifications are off. A no-op without the registry,
+/// which only normal launches install.
+pub(crate) fn post_company_alert(
+    company: &crate::company::Company,
+    needing: &crate::company::Needing,
+    cx: &mut App,
+) {
+    let Some(registry) = cx.try_global::<Registry>() else {
+        return;
+    };
+    let identity = registry.identity;
+    let delivery = crate::autopilot::windows(cx)
+        .first()
+        .and_then(|handle| handle.read(cx).ok())
+        .map(|view| view.config.notifications.delivery());
+    if delivery.is_none_or(|delivery| delivery == crate::config::NotificationDelivery::Off) {
+        return;
+    }
+    if !identity {
+        cx.set_app_identity(crate::constants::APP_ID, crate::constants::WINDOW_TITLE);
+        cx.global_mut::<Registry>().identity = true;
+    }
+    let name = crate::notifications::safe_text(&needing.name, 80);
+    let place = crate::notifications::safe_text(company.display_name(), 80);
+    let body = match &needing.branch {
+        Some(branch) => format!("{place} · {}", crate::notifications::safe_text(branch, 120)),
+        None => place,
+    };
+    cx.show_system_notification(SystemNotification {
+        tag: crate::company::alert_tag(&company.slug, needing).into(),
+        title: crate::i18n::trf("{} needs you", &[&name]).into(),
+        body: body.into(),
+        actions: Vec::new(),
+    });
 }
 
 impl HerdrWindow {

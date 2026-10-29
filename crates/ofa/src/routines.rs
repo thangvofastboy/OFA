@@ -10,11 +10,13 @@
 //!   notices the main windows show.
 //! - `prefill` turns a routine into what the dispatch dialog starts with,
 //!   and finds the workspace and item it names.
+//! - `assign` opens the same dialog for work given to a member by hand.
 //! - `notice` draws the "routine is due" card and opens the dialog.
 //!
 //! Runs missed while the app was closed are skipped, unless a routine sets
 //! `catch_up = "once"`: then it comes due once when the app opens.
 
+mod assign;
 mod cron;
 mod describe;
 mod notice;
@@ -26,6 +28,7 @@ mod scheduler;
 #[allow(clippy::unwrap_used)]
 mod tests;
 
+pub(crate) use assign::assign;
 pub use cron::Error as CronError;
 pub(crate) use cron::Schedule;
 pub(crate) use describe::next_run;
@@ -39,6 +42,8 @@ pub(crate) use scheduler::{Scheduler, install, record_manual};
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     // keep-sorted start
+    #[error("Company {slug:?} is not the active company; choose Use on it first")]
+    InactiveCompany { slug: String },
     #[error("Routine {name:?} shows a digest; it has no dispatch dialog")]
     NotADispatch { name: String },
     #[error("No ofa window is open")]
@@ -47,6 +52,8 @@ pub enum Error {
     NoWorkspace,
     #[error("No company {slug:?}; `ofa company list` names them")]
     UnknownCompany { slug: String },
+    #[error("Company {company:?} has no member {member:?}")]
+    UnknownMember { company: String, member: String },
     #[error("Company {company:?} has no routine {name:?}; `ofa routine list` names them")]
     UnknownRoutine { company: String, name: String },
     #[error("The orchestrator needs a local or SSH host")]

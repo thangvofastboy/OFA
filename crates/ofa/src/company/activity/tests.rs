@@ -19,15 +19,18 @@ fn company() -> Company {
     super::super::load_file(&path).unwrap()
 }
 
-fn run(member: &str, branch: &str, review: ReviewState) -> StoredMeta {
-    StoredMeta {
-        repo: uuid::Uuid::nil(),
-        meta: RunMeta {
-            branch: Some(branch.into()),
-            member_id: Some(member.into()),
-            ..RunMeta::default()
+fn run(member: &str, branch: &str, review: ReviewState) -> OpenRun {
+    OpenRun {
+        stored: StoredMeta {
+            repo: uuid::Uuid::nil(),
+            meta: RunMeta {
+                branch: Some(branch.into()),
+                member_id: Some(member.into()),
+                ..RunMeta::default()
+            },
+            review,
         },
-        review,
+        started: None,
     }
 }
 
@@ -83,4 +86,22 @@ fn a_run_whose_agent_stopped_is_open_not_working() {
         activity(&company(), &changes, &idle)[0].activity,
         Activity::Changes
     );
+}
+
+#[test]
+fn a_member_is_busy_since_the_run_that_sets_their_state() {
+    let at = |hour| {
+        DateTime::parse_from_rfc3339(&format!("2026-10-28T{hour:02}:00:00Z"))
+            .unwrap()
+            .with_timezone(&Utc)
+    };
+    let mut review = run("ada", "ada-1", ReviewState::NeedsReview);
+    review.started = Some(at(8));
+    let mut working = run("ada", "ada-2", ReviewState::Running);
+    working.started = Some(at(10));
+    let workspaces = [workspace("ada-2", AgentStatus::Working)];
+    let lines = activity(&company(), &[review, working], &workspaces);
+    assert_eq!(lines[0].branch.as_deref(), Some("ada-2"));
+    assert_eq!(lines[0].since, Some(at(10)));
+    assert_eq!(lines[1].since, None);
 }

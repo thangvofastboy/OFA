@@ -238,7 +238,16 @@ của vai trò. Mỗi lần từ chối được ghi vào timeline.
     nhưng agent đang nghỉ), Rảnh; kèm nhánh đang làm, số lượt chạy và chú thích
     đếm từng trạng thái. Lượt chạy chưa merge của 7 ngày gần nhất (ledger,
     `run_meta.member_id`) được khớp theo nhánh với workspace của daemon để biết
-    agent đang làm gì; đọc lại mỗi 30 giây khi tab đang mở. Tiếp theo là các
+    agent đang làm gì; đọc lại mỗi 30 giây khi tab đang mở. Mỗi thẻ còn ghi
+    lượt chạy hiện tại bắt đầu bao lâu rồi (lần ghi đầu tiên vào timeline), chi
+    tiêu hôm nay và số lượt chạy đã merge từ thứ Hai tuần này. Bấm vào thẻ để mở
+    workspace có nhánh của lượt chạy đó (ở cửa sổ có daemon hiện nó), hoặc mở
+    orchestrator — nơi liệt kê lượt chạy và timeline — khi chưa workspace nào
+    hiện nhánh đó. Thành viên Rảnh của công ty đang dùng có nút **Giao việc**:
+    orchestrator của kho mã công ty (hoặc workspace đang mở) hiện banner, bạn
+    chọn một mục, hộp thoại giao việc mở sẵn agent, model, persona và host của
+    thành viên, và lượt chạy được ghi `member_id` của họ. Bạn vẫn phải xác nhận
+    hộp thoại. Tiếp theo là các
     thẻ Autopilot (chế độ, số đề xuất chờ
     duyệt, nút Mở hàng chờ và Dừng khẩn cấp), Chi tiêu (chi tiêu kỳ này so với
     ngân sách, thanh tiến độ), Hôm nay (digest từ ledger: chi tiêu, hoạt động,
@@ -256,6 +265,16 @@ của vai trò. Mỗi lần từ chối được ghi vào timeline.
 - **Tạo công ty** là bảng hai bước thay chỗ trang cho đến khi xong: (1) bắt đầu
   từ một đội có sẵn (thẻ mẫu), mô tả để Claude soạn, hoặc trống; (2) nhập tên
   hay mô tả rồi **Tạo**. Công ty mới được chọn và mở ở tab Cơ bản; Esc huỷ.
+- **Khi cần bạn:** khi một thành viên của công ty đang dùng chuyển sang Cần
+  bạn (agent trên nhánh của lượt chạy chờ bạn trả lời), nút chuyển công ty trên
+  sidebar hiện chấm đỏ đếm số người đang chờ, và app gửi một thông báo desktop
+  "Ada cần bạn" (tên công ty · nhánh) — trừ khi thông báo đang tắt trong Cài
+  đặt. Bấm thông báo để mở workspace đó. Người đã chờ sẵn lúc mở app hay đổi
+  công ty chỉ được đếm, không báo lại. Vòng kiểm tra chạy nền: đọc lượt chạy
+  từ ledger mỗi 30 giây và so với agent mỗi 3 giây. Thông báo này có thêm
+  tên thành viên và công ty; Herdr vẫn có thể gửi thông báo "Needs attention"
+  của riêng nó cho cùng pane.
+- Routine có `member` giờ cũng ghi `member_id` của thành viên đó vào lượt chạy.
 
 ## Dòng lệnh
 

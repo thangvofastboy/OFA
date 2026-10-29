@@ -85,7 +85,7 @@ fn routine_run_opens_the_repository_and_stages_the_dialog(cx: &mut gpui::TestApp
         // The main checkout's workspace, w3, waits for its routine.
         let target = herdr_client::ConnectTarget::Local;
         let staged = Staged::take(&target, "w3", cx).unwrap();
-        assert_eq!(staged.routine, "nightly");
+        assert_eq!(staged.routine.as_deref(), Some("nightly"));
         assert_eq!(staged.prompt, "Triage");
         assert!(Staged::take(&target, "w3", cx).is_none());
     });

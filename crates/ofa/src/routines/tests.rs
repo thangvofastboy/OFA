@@ -4,6 +4,7 @@
 use super::*;
 use chrono::{DateTime, FixedOffset, LocalResult, NaiveDate, NaiveDateTime, TimeZone, Utc};
 
+mod assign;
 mod cron;
 mod describe;
 mod digest;

@@ -11,6 +11,7 @@
 
 mod active;
 mod activity;
+mod alerts;
 mod assistant;
 mod budget;
 mod edit;
@@ -23,6 +24,7 @@ mod load;
 mod model;
 mod org;
 mod permissions;
+mod show_work;
 mod spend;
 mod templates;
 mod tuning;
@@ -36,6 +38,10 @@ pub(crate) use active::{
     Companies, active, all, read_choice, skipped, state_path, tracker_rules, write_choice,
 };
 pub(crate) use activity::{Activity, MemberActivity, activity};
+pub(crate) use alerts::{
+    Needing, TAG as ALERT_TAG, branch_of as alert_branch, install as install_alerts, needing,
+    tag as alert_tag, workspaces as live_workspaces,
+};
 #[cfg(test)]
 pub(crate) use assistant::AssistantPolicy;
 pub(crate) use assistant::DEFAULT_MODEL as DEFAULT_ASSISTANT_MODEL;
@@ -64,6 +70,7 @@ pub(crate) use model::{
 };
 pub(crate) use org::rows;
 pub(crate) use permissions::{Action, PermissionLevel};
+pub(crate) use show_work::show_work;
 pub(crate) use spend::{Spend, capped_members, member_spend, run_spend, spend};
 pub(crate) use templates::{TEMPLATES, Template};
 pub(crate) use tuning::{AUTO, Effort, Mode, Setting, Tuning, valid_name};

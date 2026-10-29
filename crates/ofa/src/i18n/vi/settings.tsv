@@ -729,3 +729,12 @@ Activity	Hoạt động
 Add members on the Team tab to see who is working.	Thêm thành viên ở tab Đội ngũ để xem ai đang làm việc.
 {} open run(s)	{} lượt chạy đang mở
 Not busy	Rảnh
+Give work	Giao việc
+No ofa window is open	Chưa có cửa sổ ofa nào đang mở
+{}m	{} phút
+{}h {}m	{} giờ {} phút
+{}d {}h	{} ngày {} giờ
+Started {} ago	Bắt đầu {} trước
+${} today	${} hôm nay
+{} merged this week	{} việc đã merge tuần này
+Work for {}: pick an item and choose Dispatch; the dialog starts filled in.	Việc cho {}: hãy chọn một mục rồi bấm Giao việc; hộp thoại sẽ được điền sẵn.

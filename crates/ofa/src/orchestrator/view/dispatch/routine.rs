@@ -27,8 +27,12 @@ pub(crate) struct Applied {
 }
 
 impl Applied {
-    pub(super) fn routine(&self) -> &str {
-        &self.prefill.routine
+    pub(super) fn routine(&self) -> Option<&str> {
+        self.prefill.routine.as_deref()
+    }
+
+    pub(super) fn member(&self) -> Option<&str> {
+        self.prefill.member.as_deref()
     }
 }
 
@@ -151,16 +155,11 @@ impl OrchestratorView {
     pub(crate) fn render_routine_banner(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let waiting = self.routine.as_ref().filter(|_| self.dialog.is_none())?;
         let look = &self.look;
-        let name = &waiting.prefill.routine;
-        let text = match (&waiting.prefill.issue, waiting.missed) {
-            (Some(query), false) => trf("Routine {}: looking for {}\u{2026}", &[name, query]),
-            (Some(query), true) => trf(
-                "Routine {}: nothing open matches {}. Pick an item and choose Dispatch; the dialog starts filled in.",
-                &[name, query],
-            ),
-            (None, _) => trf(
-                "Routine {}: pick an item and choose Dispatch; the dialog starts filled in.",
-                &[name],
+        let text = match &waiting.prefill.routine {
+            Some(name) => routine_text(name, waiting),
+            None => trf(
+                "Work for {}: pick an item and choose Dispatch; the dialog starts filled in.",
+                &[&member_name(&waiting.prefill, cx)],
             ),
         };
         Some(
@@ -217,4 +216,28 @@ impl HerdrWindow {
             }
         }
     }
+}
+
+fn routine_text(name: &str, waiting: &Waiting) -> String {
+    match (&waiting.prefill.issue, waiting.missed) {
+        (Some(query), false) => trf("Routine {}: looking for {}\u{2026}", &[&name, query]),
+        (Some(query), true) => trf(
+            "Routine {}: nothing open matches {}. Pick an item and choose Dispatch; the dialog starts filled in.",
+            &[&name, query],
+        ),
+        (None, _) => trf(
+            "Routine {}: pick an item and choose Dispatch; the dialog starts filled in.",
+            &[&name],
+        ),
+    }
+}
+
+/// The name of the member `prefill` gives work to, else their id.
+fn member_name(prefill: &Prefill, cx: &App) -> String {
+    let id = prefill.member.as_deref().unwrap_or_default();
+    crate::company::all(cx)
+        .into_iter()
+        .find(|company| company.slug == prefill.company)
+        .and_then(|company| company.member(id).map(|member| member.name.clone()))
+        .unwrap_or_else(|| id.to_owned())
 }

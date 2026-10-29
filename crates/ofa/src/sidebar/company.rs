@@ -1,6 +1,7 @@
 //! The company switcher in the spaces header, and the menu it opens. It
 //! shows only once a company is configured, so the sidebar of a user
-//! without companies is unchanged.
+//! without companies is unchanged. A red count on it says how many of the
+//! active company's members wait for the user.
 use super::label_text;
 use crate::{
     HerdrWindow,
@@ -26,6 +27,7 @@ pub(super) fn company_switcher(
     let theme = &window.theme;
     let active = company::active(cx);
     let state = company::budget_state(&active.budgets, company::spend(&active, cx));
+    let needing = company::needing(cx);
     let (chip, selector) = match state {
         company::BudgetState::OverHard => (BUDGET_RED, "company-budget-chip-hard"),
         _ => (BUDGET_AMBER, "company-budget-chip"),
@@ -58,6 +60,26 @@ pub(super) fn company_switcher(
                         .size(px(7.))
                         .rounded_full()
                         .bg(rgb(theme.ink(chip))),
+                )
+            })
+            // How many members wait for the user, as `company::alerts` says.
+            .when(needing > 0, |switcher| {
+                switcher.child(
+                    div()
+                        .debug_selector(|| "company-needs-you".into())
+                        .flex_none()
+                        .min_w(px(14.))
+                        .h(px(14.))
+                        .px(px(3.))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .rounded_full()
+                        .bg(rgb(theme.ink(BUDGET_RED)))
+                        .text_color(rgb(theme.background))
+                        .text_size(px(9.))
+                        .font_weight(FontWeight::BOLD)
+                        .child(needing.min(99).to_string()),
                 )
             })
             .on_click(cx.listener(|this, event: &ClickEvent, window, cx| {

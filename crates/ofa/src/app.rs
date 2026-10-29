@@ -401,6 +401,7 @@ pub(crate) fn run() -> std::process::ExitCode {
                 crate::remote::install(cx);
                 crate::discord::install(cx);
                 crate::company::Spend::install(cx);
+                crate::company::install_alerts(cx);
                 crate::window::system_notifications::install(cx);
             }
             cx.set_global(appearance.select(light_appearance(cx)));

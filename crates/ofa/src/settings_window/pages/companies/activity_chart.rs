@@ -3,16 +3,63 @@
 //! waiting for you, in review, free...), with a legend that counts each
 //! state. It is drawn from the open runs the Overview last read and the
 //! daemons' live agents, so a status changes as soon as an agent does.
-use super::{CompaniesPage, overview::Read};
+//!
+//! Each card says how long the member has been at their current run, what
+//! they spent today and how many runs they got merged this week. A click
+//! shows their work (its workspace, or the orchestrator listing the run),
+//! and a free member of the active company has Give work, which opens the
+//! dispatch dialog filled in from them.
+use super::{CompaniesPage, overview::Read, ui};
 use crate::{
     company::{self, Activity, Company, Member, MemberActivity},
     config::{Theme, corners},
     i18n::{tr, trf, trk},
 };
+use chrono::{DateTime, Utc};
 use gpui::{prelude::*, *};
 
 /// How far each level of the chart is indented.
 const INDENT: f32 = 28.;
+
+/// One member's numbers on their card.
+#[derive(Clone, Debug, Default, PartialEq)]
+struct Stats {
+    /// When the run that sets their state was dispatched.
+    since: Option<DateTime<Utc>>,
+    /// What their runs spent today.
+    spent_usd: Option<f64>,
+    /// Runs merged this week.
+    merged: usize,
+}
+
+/// How long ago `since` was, `now`, in the largest two units.
+pub(super) fn ago(since: DateTime<Utc>, now: DateTime<Utc>) -> String {
+    let minutes = (now - since).num_minutes().max(0);
+    let (days, hours) = (minutes / (24 * 60), minutes / 60 % 24);
+    match (days, hours) {
+        (0, 0) => trf("{}m", &[&minutes]),
+        (0, _) => trf("{}h {}m", &[&hours, &(minutes % 60)]),
+        _ => trf("{}d {}h", &[&days, &hours]),
+    }
+}
+
+impl Stats {
+    /// The card's line of numbers; nothing for a member with none.
+    fn line(&self, now: DateTime<Utc>) -> Option<String> {
+        let parts: Vec<String> = [
+            self.since
+                .map(|since| trf("Started {} ago", &[&ago(since, now)])),
+            self.spent_usd
+                .filter(|usd| *usd > 0.)
+                .map(|usd| trf("${} today", &[&format!("{usd:.2}")])),
+            (self.merged > 0).then(|| trf("{} merged this week", &[&self.merged])),
+        ]
+        .into_iter()
+        .flatten()
+        .collect();
+        (!parts.is_empty()).then(|| parts.join(" \u{b7} "))
+    }
+}
 
 fn label(activity: Activity) -> &'static str {
     match activity {
@@ -43,16 +90,39 @@ impl CompaniesPage {
     /// before the first read lands.
     fn member_activity(&self, company: &Company, cx: &App) -> Vec<MemberActivity> {
         let runs = self
-            .today
+            .last_read()
+            .map_or(&[][..], |Read { runs, .. }| runs.as_slice());
+        company::activity(company, runs, &company::live_workspaces(cx))
+    }
+
+    /// What the Overview last read, when it read anything.
+    fn last_read(&self) -> Option<&Read> {
+        self.today
             .as_ref()
             .and_then(|today| today.read.as_ref())
             .and_then(|read| read.as_ref().ok())
-            .map_or(&[][..], |Read { runs, .. }| runs.as_slice());
-        let workspaces = crate::autopilot::window_facts(cx).workspaces;
-        company::activity(company, runs, &workspaces)
     }
 
-    pub(super) fn activity_chart(&self, company: &Company, cx: &App) -> Div {
+    fn stats(&self, member: &str, line: Option<&MemberActivity>) -> Stats {
+        let read = self.last_read();
+        Stats {
+            since: line
+                .filter(|line| line.activity.busy())
+                .and_then(|line| line.since),
+            spent_usd: read.and_then(|read| {
+                read.digest
+                    .members
+                    .iter()
+                    .find(|(id, _)| id == member)
+                    .map(|(_, usd)| *usd)
+            }),
+            merged: read
+                .and_then(|read| read.merged.iter().find(|(id, _)| id == member))
+                .map_or(0, |(_, count)| *count),
+        }
+    }
+
+    pub(super) fn activity_chart(&self, company: &Company, cx: &mut Context<Self>) -> Div {
         let theme = &self.theme;
         let lines = self.member_activity(company, cx);
         let busy = lines.iter().filter(|line| line.activity.busy()).count();
@@ -122,24 +192,82 @@ impl CompaniesPage {
                     .child(tr("Add members on the Team tab to see who is working.")),
             );
         }
-        chart.children(company::rows(company).into_iter().enumerate().map(
-            |(index, (depth, member))| {
+        let assignable = company::active(cx).slug == company.slug;
+        let now = Utc::now();
+        let nodes: Vec<Div> = company::rows(company)
+            .into_iter()
+            .enumerate()
+            .map(|(index, (depth, member))| {
                 let line = lines.iter().find(|line| line.member == member.id);
-                self.activity_node(index, depth, company, member, line)
-            },
-        ))
+                let node = Node {
+                    index,
+                    depth,
+                    line,
+                    stats: self.stats(&member.id, line).line(now),
+                    assignable,
+                };
+                self.activity_node(node, company, member, cx)
+            })
+            .collect();
+        chart.children(nodes)
+    }
+
+    /// Shows the work on `branch` once the click is handled, as the main
+    /// window cannot be updated while this page's window handles it.
+    fn show_work(&self, branch: Option<String>, cx: &mut Context<Self>) {
+        let page = cx.entity().downgrade();
+        cx.defer(move |cx| {
+            if !company::show_work(branch.as_deref(), cx) {
+                let _ = page.update(cx, |page, cx| {
+                    page.error = Some(tr("No ofa window is open").to_owned());
+                    cx.notify();
+                });
+            }
+        });
+    }
+
+    /// Opens the dispatch dialog for work by `member`, as `show_work` does.
+    fn give_work(&self, company: String, member: String, cx: &mut Context<Self>) {
+        let page = cx.entity().downgrade();
+        cx.defer(move |cx| {
+            let result = crate::routines::assign(&company, &member, cx);
+            let _ = page.update(cx, |page, cx| {
+                page.error = result.err().map(|error| error.to_string());
+                cx.notify();
+            });
+        });
     }
 
     fn activity_node(
         &self,
-        index: usize,
-        depth: usize,
+        node: Node<'_>,
         company: &Company,
         member: &Member,
-        line: Option<&MemberActivity>,
+        cx: &mut Context<Self>,
     ) -> Div {
         let theme = &self.theme;
+        let Node {
+            index,
+            depth,
+            line,
+            stats,
+            assignable,
+        } = node;
         let activity = line.map_or(Activity::Free, |line| line.activity);
+        let branch = line.and_then(|line| line.branch.clone());
+        let give = (assignable && activity == Activity::Free).then(|| {
+            let (slug, id) = (company.slug.clone(), member.id.clone());
+            ui::button(
+                theme,
+                format!("companies-activity-give-{index}"),
+                tr("Give work"),
+                true,
+            )
+            .on_click(cx.listener(move |this, _, _, cx| {
+                cx.stop_propagation();
+                this.give_work(slug.clone(), id.clone(), cx);
+            }))
+        });
         let tone = colour(theme, activity);
         let role = company
             .role(&member.role)
@@ -172,9 +300,14 @@ impl CompaniesPage {
             })
             .child(
                 div()
+                    .id(("companies-activity-card", index))
+                    .debug_selector(move || format!("companies-activity-open-{index}"))
                     .flex_1()
                     .min_w_0()
-                    .max_w(px(520.))
+                    .max_w(px(560.))
+                    .cursor_pointer()
+                    .hover(|card| card.border_color(rgb(tone)))
+                    .on_click(cx.listener(move |this, _, _, cx| this.show_work(branch.clone(), cx)))
                     .px(px(10.))
                     .py(px(6.))
                     .flex()
@@ -208,14 +341,20 @@ impl CompaniesPage {
                                             .child(role.to_owned()),
                                     ),
                             )
-                            .children(detail.map(|detail| {
-                                div()
-                                    .text_size(rems(11. / 16.))
-                                    .text_color(rgb(theme.subtext()))
-                                    .truncate()
-                                    .child(detail)
-                            })),
+                            .children(detail.into_iter().chain(stats).enumerate().map(
+                                |(row, text)| {
+                                    div()
+                                        .debug_selector(move || {
+                                            format!("companies-activity-detail-{index}-{row}")
+                                        })
+                                        .text_size(rems(11. / 16.))
+                                        .text_color(rgb(theme.subtext()))
+                                        .truncate()
+                                        .child(text)
+                                },
+                            )),
                     )
+                    .children(give)
                     .child(
                         div()
                             .debug_selector(move || format!("companies-activity-state-{index}"))
@@ -231,3 +370,17 @@ impl CompaniesPage {
             )
     }
 }
+
+/// What one card of the chart shows besides its member.
+struct Node<'a> {
+    index: usize,
+    depth: usize,
+    line: Option<&'a MemberActivity>,
+    /// The card's line of numbers.
+    stats: Option<String>,
+    /// Whether Give work is offered: the company is the active one.
+    assignable: bool,
+}
+
+#[cfg(test)]
+mod tests;

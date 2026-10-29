@@ -7,6 +7,7 @@ use std::sync::{
 };
 
 mod companies;
+mod company_activity;
 mod company_gates;
 mod company_layout;
 mod company_routines;
