@@ -58,6 +58,7 @@ pub struct StatusBar {
     /// The money or credit balance of a service that meters no window.
     pub usage_credits: bool,
     pub system_load: Detail,
+    pub keep_awake: bool,
     /// Read and ignored: the quick-launch icons were removed from the bar,
     /// as the right bar opens the same pages. Kept so a config that saved
     /// it is not warned about.
@@ -74,6 +75,7 @@ impl Default for StatusBar {
             usage: Detail::default(),
             usage_credits: true,
             system_load: Detail::default(),
+            keep_awake: true,
             quick_launch: true,
             theme: Button::default(),
             shortcuts: Button::default(),
@@ -89,6 +91,7 @@ pub(crate) enum Edit {
     Usage(Detail),
     UsageCredits(bool),
     SystemLoad(Detail),
+    KeepAwake(bool),
     Theme(Button),
     Shortcuts(Button),
     ReportIssue(Button),
@@ -101,6 +104,7 @@ impl Edit {
             Self::Usage(detail) => ("usage", detail.name().into()),
             Self::UsageCredits(shown) => ("usage_credits", shown.into()),
             Self::SystemLoad(detail) => ("system_load", detail.name().into()),
+            Self::KeepAwake(shown) => ("keep_awake", shown.into()),
             Self::Theme(button) => ("theme", button.name().into()),
             Self::Shortcuts(button) => ("shortcuts", button.name().into()),
             Self::ReportIssue(button) => ("report_issue", button.name().into()),

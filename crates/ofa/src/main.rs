@@ -17,6 +17,7 @@ mod avatars;
 mod backdrop;
 mod bell;
 mod browser;
+mod caffeine;
 mod caret;
 mod chat;
 mod checkpoint;

@@ -134,6 +134,7 @@ Usage	Mức dùng
 Plan usage for signed-in AI services, detailed or compact.	Mức dùng gói của các dịch vụ AI đã đăng nhập, chi tiết hoặc gọn.
 CPU and memory	CPU và bộ nhớ
 Hiding CPU and memory also removes them from sidebar host rows.	Ẩn CPU và bộ nhớ cũng gỡ chúng khỏi dòng máy chủ ở thanh bên.
+Keep display awake	Giữ màn hình luôn sáng
 Theme	Chủ đề
 Shortcuts	Phím tắt
 Report issue	Báo lỗi

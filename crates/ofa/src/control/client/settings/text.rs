@@ -76,6 +76,33 @@ pub(super) fn unreachable(custom: &[CustomInfo]) -> String {
     text
 }
 
+/// `90` as `1m 30s`, `7200` as `2h`.
+pub(super) fn duration(seconds: u64) -> String {
+    let (hours, minutes, seconds) = (seconds / 3600, seconds / 60 % 60, seconds % 60);
+    [(hours, "h"), (minutes, "m"), (seconds, "s")]
+        .into_iter()
+        .filter(|(count, _)| *count > 0)
+        .map(|(count, unit)| format!("{count}{unit}"))
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+pub(super) fn caffeine(state: &str, seconds: Option<u64>) -> String {
+    match (state, seconds) {
+        ("on", Some(0)) => "Caffeine is on, ending now".to_owned(),
+        ("on", Some(seconds)) => {
+            format!("Caffeine is on for another {}", duration(seconds))
+        }
+        ("on", None) => "Caffeine is on: the display and the machine stay awake".to_owned(),
+        ("pending", _) => "Caffeine is changing".to_owned(),
+        ("until_agents_finish", _) => {
+            "Caffeine is on until the agents finish: the display and the machine stay awake"
+                .to_owned()
+        }
+        _ => "Caffeine is off".to_owned(),
+    }
+}
+
 pub(super) fn sound_use(sound: Sound) -> &'static str {
     match sound {
         Sound::Done => "when an agent finishes",

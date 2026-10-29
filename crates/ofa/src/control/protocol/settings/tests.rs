@@ -23,6 +23,14 @@ fn requests_round_trip_with_a_stable_form() {
             name: Some("JetBrains Mono".into()),
         },
         SettingsOp::Keybinds,
+        SettingsOp::Caffeine {
+            switch: Some(Switch::On),
+            seconds: Some(1800),
+        },
+        SettingsOp::Caffeine {
+            switch: None,
+            seconds: None,
+        },
         SettingsOp::Sound {
             sound: Sound::Request,
         },
@@ -38,6 +46,16 @@ fn requests_round_trip_with_a_stable_form() {
     assert_eq!(
         serde_json::to_string(&request(SettingsOp::Sound { sound: Sound::Done })).unwrap(),
         r#"{"method":"settings","caller":{"pane_id":null,"workspace_id":null,"daemon_socket":null},"op":{"op":"sound","sound":"done"}}"#
+    );
+    let minimal: Request =
+        serde_json::from_str(r#"{"method":"settings","caller":{},"op":{"op":"caffeine"}}"#)
+            .unwrap();
+    assert_eq!(
+        minimal,
+        request(SettingsOp::Caffeine {
+            switch: None,
+            seconds: None
+        })
     );
 }
 
@@ -78,6 +96,10 @@ fn replies_round_trip() {
                 reach: "shadowed".into(),
             }],
         },
+        Reply::Caffeine {
+            state: "on".into(),
+            seconds: Some(60),
+        },
         Reply::Update {
             state: "disabled".into(),
             latest: None,
@@ -95,6 +117,15 @@ fn replies_round_trip() {
         let text = serde_json::to_string(&response).unwrap();
         assert_eq!(serde_json::from_str::<Response>(&text).unwrap(), response);
     }
+    // Optional details are left out rather than sent as null.
+    assert_eq!(
+        serde_json::to_string(&Reply::Caffeine {
+            state: "off".into(),
+            seconds: None
+        })
+        .unwrap(),
+        r#"{"kind":"caffeine","state":"off"}"#
+    );
 }
 
 #[test]

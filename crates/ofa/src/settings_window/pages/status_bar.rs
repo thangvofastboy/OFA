@@ -46,6 +46,7 @@ impl SettingsWindow {
         let items = self.config.status_bar;
         let usage = self.config.usage.show;
         let system_load = self.config.show_system_load;
+        let keep_awake = items.keep_awake;
         let credits = items.usage_credits;
         let buttons = [
             ButtonRow {
@@ -129,6 +130,16 @@ impl SettingsWindow {
                         Preference::ShowSystemLoad(!system_load),
                         cx,
                     )),
+            )
+            .child(
+                ui::row(theme, "status-keep-awake", tr("Keep display awake")).control(
+                    self.preference_toggle(
+                        "status-keep-awake-toggle",
+                        keep_awake,
+                        Preference::StatusBar(Edit::KeepAwake(!keep_awake)),
+                        cx,
+                    ),
+                ),
             )
             .child(
                 ui::row(theme, "status-usage-credits", tr("Show credits")).control(

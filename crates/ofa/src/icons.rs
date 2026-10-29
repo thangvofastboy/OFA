@@ -327,6 +327,8 @@ embedded_icons! {
     "chevron-up.svg",
     "close.svg",
     "code.svg",
+    "coffee-full.svg",
+    "coffee.svg",
     "computer.svg",
     "copy.svg",
     "devices.svg",
