@@ -738,3 +738,13 @@ Started {} ago	Bắt đầu {} trước
 ${} today	${} hôm nay
 {} merged this week	{} việc đã merge tuần này
 Work for {}: pick an item and choose Dispatch; the dialog starts filled in.	Việc cho {}: hãy chọn một mục rồi bấm Giao việc; hộp thoại sẽ được điền sẵn.
+Workflow	Tiến độ
+Done this week	Xong tuần này
+{} in progress · {} need you · {} done this week	{} việc đang chạy · {} cần bạn · {} xong tuần này
+Everyone has work.	Ai cũng đang có việc.
+{} free:	{} người rảnh:
+${} spent today	Hôm nay đã tiêu ${}
+Open workspace	Mở workspace
+Timeline	Timeline
+Reading the timeline…	Đang đọc timeline…
+Nothing recorded yet	Chưa có gì được ghi lại

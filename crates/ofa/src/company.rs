@@ -29,6 +29,7 @@ mod spend;
 mod templates;
 mod tuning;
 mod validate;
+mod workflow;
 
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
@@ -75,6 +76,7 @@ pub(crate) use spend::{Spend, capped_members, member_spend, run_spend, spend};
 pub(crate) use templates::{TEMPLATES, Template};
 pub(crate) use tuning::{AUTO, Effort, Mode, Setting, Tuning, valid_name};
 pub(crate) use validate::{slug_for, valid_id};
+pub(crate) use workflow::{Card, STEPS as WORKFLOW_STEPS, Stage, board};
 
 /// Whether `text` is a valid company file for `slug`, as one read from a
 /// file would be.

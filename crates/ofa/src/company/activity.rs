@@ -57,7 +57,7 @@ pub(crate) struct MemberActivity {
     pub(crate) since: Option<DateTime<Utc>>,
 }
 
-fn run_activity(run: &StoredMeta, workspaces: &[ClientShellWorkspace]) -> Activity {
+pub(super) fn run_activity(run: &StoredMeta, workspaces: &[ClientShellWorkspace]) -> Activity {
     let agent = run.meta.branch.as_deref().and_then(|branch| {
         workspaces
             .iter()

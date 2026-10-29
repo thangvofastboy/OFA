@@ -76,6 +76,7 @@ fn a_waiting_member_is_counted_on_the_switcher(cx: &mut gpui::TestAppContext) {
     });
     cx.simulate_resize(gpui::size(gpui::px(800.), gpui::px(700.)));
     let runs = [OpenRun {
+        run: "r1".into(),
         stored: StoredMeta {
             repo: uuid::Uuid::nil(),
             meta: RunMeta {

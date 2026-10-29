@@ -21,6 +21,7 @@ fn company() -> Company {
 
 fn run(member: &str, branch: &str, review: ReviewState) -> OpenRun {
     OpenRun {
+        run: branch.into(),
         stored: StoredMeta {
             repo: uuid::Uuid::nil(),
             meta: RunMeta {

@@ -18,6 +18,7 @@ mod picker;
 mod routines;
 mod switcher;
 mod tabs;
+mod workflow;
 
 #[cfg(test)]
 pub(in crate::settings_window) use handoffs::new_handoff;
@@ -112,6 +113,8 @@ pub(crate) struct CompaniesPage {
     theme: Theme,
     /// Today's digest of the company the Overview shows.
     today: Option<overview::Today>,
+    /// The workflow board's picked run and its timeline.
+    workflow: workflow::Picked,
 }
 
 impl CompaniesPage {
@@ -139,6 +142,7 @@ impl CompaniesPage {
             tab: Tab::default(),
             theme,
             today: None,
+            workflow: workflow::Picked::default(),
         }
     }
 
@@ -567,7 +571,8 @@ impl Render for CompaniesPage {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let company = self.current(cx);
         // The digest is read in the background, once per company shown.
-        if !company.implicit && self.creating.is_none() && self.shown_tab() == Tab::Overview {
+        let reads = matches!(self.shown_tab(), Tab::Overview | Tab::Workflow);
+        if !company.implicit && self.creating.is_none() && reads {
             self.want_today(&company, false, cx);
         }
         let theme = &self.theme;

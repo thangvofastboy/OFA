@@ -85,10 +85,23 @@ fn open_runs_start_at_their_first_entry_and_merges_count_by_member() {
         read_company_merged_counts(&path, "shop", week).unwrap(),
         [("ada".to_owned(), 2), ("bob".to_owned(), 1)]
     );
+    let merged: Vec<_> = read_company_merged_runs(&path, "shop", week)
+        .unwrap()
+        .into_iter()
+        .map(|run| run.run)
+        .collect();
+    let mut sorted = merged.clone();
+    sorted.sort();
+    assert_eq!(sorted, ["r1", "r2", "r3"]);
     // Merges before `since` are not this week's.
     let later = chrono::Utc::now() + chrono::Duration::days(1);
     assert!(
         read_company_merged_counts(&path, "shop", later)
+            .unwrap()
+            .is_empty()
+    );
+    assert!(
+        read_company_merged_runs(&path, "shop", later)
             .unwrap()
             .is_empty()
     );
@@ -98,6 +111,7 @@ fn open_runs_start_at_their_first_entry_and_merges_count_by_member() {
         panic!("expected one open run: {open:?}");
     };
     assert_eq!(open.stored.meta.branch.as_deref(), Some("r4"));
+    assert_eq!(open.run, "r4");
     let started = open.started.unwrap();
     assert!((chrono::Utc::now() - started).num_seconds() < 60);
 }

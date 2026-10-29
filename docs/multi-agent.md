@@ -253,6 +253,16 @@ của vai trò. Mỗi lần từ chối được ghi vào timeline.
     ngân sách, thanh tiến độ), Hôm nay (digest từ ledger: chi tiêu, hoạt động,
     thành viên tốn nhất), Đội ngũ và Kho mã. Đây là phần trong app của
     `ofa autopilot status`, `ofa budget`, `ofa digest`, `ofa org`.
+  - **Tiến độ** (workflow): bảng chia cột theo giai đoạn, mỗi cột một màu:
+    Đang làm việc, Cần bạn, Đang mở, Cần sửa, Chờ duyệt, Chờ merge, Xong tuần
+    này. Mỗi lượt chạy là một thẻ: avatar màu riêng của thành viên, tên, nhánh,
+    bắt đầu bao lâu rồi và thanh tiến độ 5 bước (Đã giao → Đang làm → Chờ duyệt
+    → Đã duyệt → Đã merge). Dòng đầu đếm việc đang chạy, số cần bạn và số xong
+    tuần này; người rảnh hiện thành chip có nút **Giao việc** (công ty đang
+    dùng). Bấm một thẻ để mở chi tiết dưới bảng: các bước đã qua, chi tiêu hôm
+    nay, timeline của lượt chạy (đọc từ ledger ở nền, mới nhất trước) và nút
+    **Mở workspace**; bấm lại thẻ hoặc **Đóng** để ẩn. Dữ liệu lấy cùng lần đọc
+    với Tổng quan (lượt chạy mở trong 7 ngày, lượt merge từ thứ Hai).
   - **Cơ bản:** tên, mục tiêu, tài khoản GitHub, kho mã (nhánh bảo vệ, team
     Linear).
   - **Đội ngũ:** vai trò, thành viên, sơ đồ tổ chức. Thành viên có persona

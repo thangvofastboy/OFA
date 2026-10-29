@@ -32,6 +32,8 @@ pub(super) struct Read {
     pub(super) runs: Vec<crate::ledger::OpenRun>,
     /// Runs each member got merged this week, by member id.
     pub(super) merged: Vec<(String, usize)>,
+    /// The runs merged this week, newest first, for the workflow board.
+    pub(super) done: Vec<crate::ledger::OpenRun>,
 }
 
 /// The start of this week, Monday at midnight local time, in UTC; a week
@@ -95,10 +97,12 @@ impl CompaniesPage {
             let digest = Digest::read(&path, &read_slug, &name, day)?;
             let runs = crate::ledger::read_company_open_runs(&path, &read_slug, since)?;
             let merged = crate::ledger::read_company_merged_counts(&path, &read_slug, week)?;
+            let done = crate::ledger::read_company_merged_runs(&path, &read_slug, week)?;
             Ok::<_, crate::ledger::Error>(Read {
                 digest,
                 runs,
                 merged,
+                done,
             })
         });
         let timer = cx.background_executor().clone();
@@ -138,6 +142,7 @@ impl CompaniesPage {
         runs: Vec<crate::ledger::OpenRun>,
         members: Vec<(String, f64)>,
         merged: Vec<(String, usize)>,
+        done: Vec<crate::ledger::OpenRun>,
     ) {
         let digest = Digest {
             slug: company.slug.clone(),
@@ -157,6 +162,7 @@ impl CompaniesPage {
                 digest,
                 runs,
                 merged,
+                done,
             })),
         });
     }

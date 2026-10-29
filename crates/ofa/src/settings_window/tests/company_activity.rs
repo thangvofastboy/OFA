@@ -21,6 +21,7 @@ fn click(cx: &mut VisualTestContext, selector: &'static str) {
 
 fn open_run(member: &str, branch: &str) -> OpenRun {
     OpenRun {
+        run: branch.into(),
         stored: StoredMeta {
             repo: uuid::Uuid::nil(),
             meta: RunMeta {
@@ -65,6 +66,7 @@ fn cards_show_numbers_and_offer_work_to_free_members(cx: &mut TestAppContext) {
             vec![open_run("bob", "bob-1")],
             vec![("bob".into(), 1.5)],
             vec![("ada".into(), 3)],
+            Vec::new(),
         );
     });
     draw(cx);

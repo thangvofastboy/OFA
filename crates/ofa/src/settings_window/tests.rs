@@ -11,6 +11,7 @@ mod company_activity;
 mod company_gates;
 mod company_layout;
 mod company_routines;
+mod company_workflow;
 mod config_watch;
 mod cursor_choice;
 mod extensions;

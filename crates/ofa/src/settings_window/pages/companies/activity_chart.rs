@@ -61,7 +61,7 @@ impl Stats {
     }
 }
 
-fn label(activity: Activity) -> &'static str {
+pub(super) fn label(activity: Activity) -> &'static str {
     match activity {
         Activity::NeedsYou => trk("Needs you"),
         Activity::Working => trk("Working"),
@@ -73,7 +73,7 @@ fn label(activity: Activity) -> &'static str {
     }
 }
 
-fn colour(theme: &Theme, activity: Activity) -> u32 {
+pub(super) fn colour(theme: &Theme, activity: Activity) -> u32 {
     match activity {
         Activity::NeedsYou => theme.ink(0xd96b6b),
         Activity::Working => theme.ink(theme.palette[2]),
@@ -96,7 +96,7 @@ impl CompaniesPage {
     }
 
     /// What the Overview last read, when it read anything.
-    fn last_read(&self) -> Option<&Read> {
+    pub(super) fn last_read(&self) -> Option<&Read> {
         self.today
             .as_ref()
             .and_then(|today| today.read.as_ref())
@@ -214,7 +214,7 @@ impl CompaniesPage {
 
     /// Shows the work on `branch` once the click is handled, as the main
     /// window cannot be updated while this page's window handles it.
-    fn show_work(&self, branch: Option<String>, cx: &mut Context<Self>) {
+    pub(super) fn show_work(&self, branch: Option<String>, cx: &mut Context<Self>) {
         let page = cx.entity().downgrade();
         cx.defer(move |cx| {
             if !company::show_work(branch.as_deref(), cx) {
@@ -227,7 +227,7 @@ impl CompaniesPage {
     }
 
     /// Opens the dispatch dialog for work by `member`, as `show_work` does.
-    fn give_work(&self, company: String, member: String, cx: &mut Context<Self>) {
+    pub(super) fn give_work(&self, company: String, member: String, cx: &mut Context<Self>) {
         let page = cx.entity().downgrade();
         cx.defer(move |cx| {
             let result = crate::routines::assign(&company, &member, cx);

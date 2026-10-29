@@ -30,18 +30,18 @@ fn advanced_tabs_wait_behind_their_switch(cx: &mut TestAppContext) {
     let (_page, cx) = company_page(cx);
     cx.simulate_resize(size(px(960.), px(3000.)));
     draw(cx);
-    // Overview, Basics and Team only, until the switch shows the rest.
+    // Overview, Workflow, Basics and Team only, until the switch shows the rest.
     assert!(cx.debug_bounds("companies-overview").is_some());
-    assert!(cx.debug_bounds("companies-tab-2").is_some());
-    assert!(cx.debug_bounds("companies-tab-3").is_none());
-    click(cx, "companies-tab-2");
+    assert!(cx.debug_bounds("companies-tab-3").is_some());
+    assert!(cx.debug_bounds("companies-tab-4").is_none());
+    click(cx, "companies-tab-3");
     assert!(cx.debug_bounds("companies-role-0").is_some());
     click(cx, "companies-advanced-toggle");
-    click(cx, "companies-tab-4");
+    click(cx, "companies-tab-5");
     assert!(cx.debug_bounds("companies-budget-soft").is_some());
     // Hiding the advanced settings again leaves their tab for the overview.
     click(cx, "companies-advanced-toggle");
-    assert!(cx.debug_bounds("companies-tab-3").is_none());
+    assert!(cx.debug_bounds("companies-tab-4").is_none());
     assert!(cx.debug_bounds("companies-budget-soft").is_none());
     assert!(cx.debug_bounds("companies-overview").is_some());
 }

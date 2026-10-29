@@ -1,5 +1,5 @@
 //! The page's tabs, so a company is set up a part at a time instead of on
-//! one long page: the overview, the basics and the team are what every
+//! one long page: the overview, the workflow board, the basics and the team are what every
 //! company needs, and show by default; automation and rules wait behind "Show advanced
 //! settings", so a new company is not a wall of budgets, gates, routines and
 //! permission levels before it has a member.
@@ -15,6 +15,8 @@ pub(in crate::settings_window) enum Tab {
     /// Where the company stands: autopilot, spend, today, team, repositories.
     #[default]
     Overview,
+    /// Every run on a board, by stage, with its progress and timeline.
+    Workflow,
     /// Name, goal, GitHub account and repositories.
     Basics,
     /// Roles, members and the organization chart.
@@ -29,6 +31,7 @@ impl Tab {
     /// In the order the tab bar shows them.
     const ALL: &[Self] = &[
         Self::Overview,
+        Self::Workflow,
         Self::Basics,
         Self::Team,
         Self::Automation,
@@ -38,6 +41,7 @@ impl Tab {
     fn label(self) -> &'static str {
         match self {
             Self::Overview => trk("Overview"),
+            Self::Workflow => trk("Workflow"),
             Self::Basics => trk("Basics"),
             Self::Team => trk("Team"),
             Self::Automation => trk("Automation"),
@@ -143,6 +147,7 @@ impl CompaniesPage {
         let page = div().flex().flex_col();
         match self.shown_tab() {
             Tab::Overview => page.child(self.render_overview(company, cx)),
+            Tab::Workflow => page.child(self.render_workflow(company, cx)),
             Tab::Basics => page
                 .child(self.render_general(company, cx))
                 .child(self.render_repos(company, cx)),
