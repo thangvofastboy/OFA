@@ -169,6 +169,8 @@ inline_blame = true
 auto_close_brackets = true
 # Wrap lines longer than a code tab is wide; Alt-Z switches one tab.
 word_wrap = false
+# Where IDE mode puts the terminal: "bottom", "top", "left" or "right".
+terminal = "bottom"
 
 [palette]
 # Two short Shift taps open the unified palette in the focused GUI window.

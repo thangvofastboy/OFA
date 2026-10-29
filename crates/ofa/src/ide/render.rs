@@ -324,6 +324,15 @@ impl HerdrWindow {
                     }))
                     .on_click(cx.listener(|this, _, _, cx| this.toggle_changed_only(cx)))
             })
+            .child({
+                let next = self.config.code.terminal.next();
+                button("icons/split.svg", "ide-terminal-side")
+                    .tooltip(self.hint(crate::i18n::trf(
+                        "Move the terminal: {}",
+                        &[&crate::i18n::tr(next.label())],
+                    )))
+                    .on_click(cx.listener(|this, _, _, cx| this.move_ide_terminal(cx)))
+            })
             .child(
                 button("icons/refresh.svg", "ide-tree-refresh")
                     .tooltip(self.hint(crate::i18n::tr("Refresh")))

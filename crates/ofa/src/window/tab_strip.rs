@@ -852,8 +852,9 @@ impl HerdrWindow {
         let zen = self.zen_layout();
         let share = (!zen && (self.is_split() || !self.folding_groups().is_empty()))
             .then(|| self.group_share(slot.id));
-        let stacked = self.ide_on();
-        let opened = self.group_opened(slot.id).filter(|_| !zen && !stacked);
+        let ide = self.ide_side();
+        let stacked = ide.is_some_and(|side| side.stacked());
+        let opened = self.group_opened(slot.id).filter(|_| !zen && ide.is_none());
         // The body's ground, beside the strip rather than under it, so the
         // strip's own color is no more solid than the rest of the window.
         let body = self.with_ground(
@@ -930,10 +931,10 @@ impl HerdrWindow {
                 (None, _) => frame.flex_1(),
             })
             .child(column)
-            // Last, so the grips lie over what the group shows. Stacked
-            // groups are dragged by their dividers alone.
+            // Last, so the grips lie over what the group shows. IDE groups
+            // are dragged by their dividers alone.
             .children(
-                (!stacked)
+                ide.is_none()
                     .then(|| reach.grips(slot.index))
                     .into_iter()
                     .flatten(),

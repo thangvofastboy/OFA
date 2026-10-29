@@ -148,3 +148,4 @@ mod blame;
 mod files;
 mod icons;
 mod projects;
+mod terminal_side;

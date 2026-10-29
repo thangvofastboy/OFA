@@ -104,6 +104,25 @@ impl HerdrWindow {
         self.ide.on && !self.zen_layout()
     }
 
+    /// Where the terminal sits against the code, while the window is drawn
+    /// as an editor.
+    pub(crate) fn ide_side(&self) -> Option<crate::config::TerminalSide> {
+        self.ide_on().then_some(self.config.code.terminal)
+    }
+
+    /// Moves the terminal to the next side of the code and saves it. The
+    /// window redraws at once; the save follows off the UI thread.
+    pub(crate) fn move_ide_terminal(&mut self, cx: &mut Context<Self>) {
+        use crate::config::{Config, preferences::Preference};
+        let side = self.config.code.terminal.next();
+        self.config.code.terminal = side;
+        cx.notify();
+        self.save_preference(
+            move || Config::save_preference(Preference::CodeTerminal(side)),
+            cx,
+        );
+    }
+
     pub(crate) fn toggle_ide(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.ide.on {
             self.ide.on = false;

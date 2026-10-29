@@ -758,3 +758,8 @@ Nothing spent yet today	Hôm nay chưa tiêu gì
 Merged this week by member	Đã merge tuần này theo thành viên
 {} in all	Tổng {}
 Nothing merged yet this week	Tuần này chưa merge việc nào
+Below	Dưới
+Above	Trên
+Move the terminal: {}	Chuyển terminal: {}
+IDE terminal	Terminal trong IDE
+Where IDE mode shows the terminal: below, beside or above the code.	Chế độ IDE đặt terminal ở đâu: dưới, cạnh hoặc trên phần code.

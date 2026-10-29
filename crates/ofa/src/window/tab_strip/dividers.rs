@@ -113,11 +113,15 @@ impl HerdrWindow {
             .enumerate()
             .map(|(index, group)| (Some(index), group))
             .collect();
-        // IDE mode stacks the groups: code tabs above, the terminal below.
-        let stacked = self.ide_on();
+        // IDE mode puts the terminal's group on the side `[code] terminal`
+        // names: stacked below or above the code, or beside it. The layout
+        // keeps the code first; a terminal drawn first runs the row reversed.
+        let ide = self.ide_side();
+        let stacked = ide.is_some_and(|side| side.stacked());
+        let reversed = ide.is_some_and(|side| side.first());
         // Zen mode draws no group beside the one in use, folding or not, and
-        // stacked groups do not fold sideways.
-        let mut folding = if self.zen_layout() || stacked {
+        // IDE groups do not fold sideways.
+        let mut folding = if self.zen_layout() || ide.is_some() {
             Vec::new()
         } else {
             self.folding_groups()
@@ -131,6 +135,8 @@ impl HerdrWindow {
             .id("groups")
             .flex()
             .when(stacked, |row| row.flex_col())
+            .when(reversed && stacked, |row| row.flex_col_reverse())
+            .when(reversed && !stacked, |row| row.flex_row_reverse())
             .flex_1()
             .min_h_0()
             .min_w_0()
@@ -148,6 +154,8 @@ impl HerdrWindow {
                             event.bounds.size.width,
                         )
                     };
+                    // Reversed, the code's share is measured from the far end.
+                    let offset = if reversed { length - offset } else { offset };
                     if this.drag_divider(divider, f32::from(offset), f32::from(length)) {
                         cx.notify();
                     }

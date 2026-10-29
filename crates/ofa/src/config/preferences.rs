@@ -52,6 +52,8 @@ pub(crate) enum Preference {
     Feature(Feature, bool),
     /// One `[code]` switch.
     Code(CodeSwitch, bool),
+    /// `[code] terminal`: where IDE mode puts the terminal.
+    CodeTerminal(TerminalSide),
     KeepSelectionAfterCopy(bool),
     /// `hide_menu_bar`.
     HideMenuBar(bool),
@@ -354,6 +356,9 @@ impl Config {
                     (Some("features"), feature.key(), Some(value.into()))
                 }
                 Preference::Code(switch, value) => (Some("code"), switch.key(), Some(value.into())),
+                Preference::CodeTerminal(side) => {
+                    (Some("code"), "terminal", Some(side.key().into()))
+                }
                 Preference::KeepSelectionAfterCopy(value) => {
                     (None, "keep_selection_after_copy", Some(value.into()))
                 }

@@ -41,6 +41,7 @@ mod zen;
 pub use backdrop::Backdrop;
 pub use code::Code;
 pub(crate) use code::Switch as CodeSwitch;
+pub(crate) use code::TerminalSide;
 use devices::MAX_DEVICES;
 pub(crate) use devices::{DeviceSettings, KeybindingSource};
 pub(crate) use edit::{Layer, parse_value};

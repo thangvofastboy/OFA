@@ -116,6 +116,7 @@ impl SettingsWindow {
             )
             .child(ui::section(theme, trk("Code"), None))
             .children(self.code_rows(cx))
+            .child(self.terminal_side_row(cx))
             .child(ui::section(theme, trk("Links & files"), None))
             .child(
                 ui::row(theme, "general-open-links", tr("Open web links in"))
@@ -414,6 +415,29 @@ impl SettingsWindow {
                     ))
             })
             .collect()
+    }
+
+    /// Where IDE mode puts the terminal against the code.
+    fn terminal_side_row(&self, cx: &mut Context<Self>) -> ui::Row {
+        use crate::config::TerminalSide;
+        let options: Vec<(TerminalSide, &'static str)> = TerminalSide::ALL
+            .iter()
+            .map(|side| (*side, tr(side.label())))
+            .collect();
+        ui::row(&self.theme, "general-code-terminal", tr("IDE terminal"))
+            .description(tr(
+                "Where IDE mode shows the terminal: below, beside or above the code.",
+            ))
+            .control(ui::segmented(
+                &self.theme,
+                "general-code-terminal-control",
+                &options,
+                Some(self.config.code.terminal),
+                true,
+                on_value(cx, |this, side, _, cx| {
+                    this.save_preference(Preference::CodeTerminal(side), cx)
+                }),
+            ))
     }
 
     /// One row per quick access bar icon while the bar is shown, generated
