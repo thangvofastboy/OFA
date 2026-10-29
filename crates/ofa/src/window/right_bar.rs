@@ -3,12 +3,37 @@
 //! feature the user reaches often; its tooltip names it, and its own
 //! `[right_bar]` key hides it.
 use super::HerdrWindow;
-use crate::{config::RightBarItem as Item, controls::Command, i18n::tr, orchestrator::Provider};
+use crate::{
+    config::RightBarItem as Item,
+    controls::Command,
+    i18n::tr,
+    orchestrator::{MAX_POPUP_WIDTH, OrchestratorView, Provider},
+};
 use gpui::{prelude::*, *};
 
 /// Width of the strip, in logical pixels.
 const WIDTH: f32 = 40.;
 const ICON: f32 = 16.;
+
+/// The share of the window an item's drawer takes, sized to what its page
+/// shows: notes and the file tree are a column, while the orchestrator's
+/// lists, companies and issues have details beside them. Items that open no
+/// drawer have none.
+pub(crate) fn drawer_width(item: Item) -> Option<f32> {
+    match item {
+        Item::Notes => Some(0.45),
+        Item::Project => Some(0.5),
+        Item::Linear | Item::Orchestrator => Some(0.6),
+        Item::Companies => Some(MAX_POPUP_WIDTH),
+        Item::E2e
+        | Item::Files
+        | Item::Palette
+        | Item::Profiles
+        | Item::Review
+        | Item::Settings
+        | Item::Zen => None,
+    }
+}
 
 impl HerdrWindow {
     /// Opens the usage panel on Claude, where the profile list and its switch
@@ -27,17 +52,48 @@ impl HerdrWindow {
         self.open_usage(provider, anchor, window, cx);
     }
 
+    /// Opens one of the orchestrator's pages in the drawer, as wide as it
+    /// needs.
+    fn open_drawer(
+        &mut self,
+        item: Item,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+        apply: impl FnOnce(&mut OrchestratorView, &mut Context<OrchestratorView>),
+    ) {
+        let width = drawer_width(item).unwrap_or(MAX_POPUP_WIDTH);
+        self.open_orchestrator_popup(width, window, cx, apply);
+    }
+
+    /// How much of the window's right edge the strip takes.
+    pub(super) fn right_bar_width(&self) -> f32 {
+        if self.config.right_bar.show && !self.zen_layout() {
+            WIDTH
+        } else {
+            0.
+        }
+    }
+
     /// What clicking one icon of the strip does.
-    fn right_bar_click(&mut self, item: Item, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn right_bar_click(
+        &mut self,
+        item: Item,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         match item {
-            Item::Project => self.open_files_tab(window, cx),
+            Item::Project => self.open_drawer(item, window, cx, |view, cx| view.show_files(cx)),
             Item::Files => self.command(Command::GoToFile, window, cx),
             Item::Review => self.open_review(window, cx),
             Item::Palette => self.command(Command::Palette, window, cx),
-            Item::Notes => self.open_notes_tab(window, cx),
-            Item::Orchestrator => self.open_orchestrator_popup(window, cx),
-            Item::Linear => self.open_orchestrator_source(Provider::Linear, window, cx),
-            Item::Companies => self.open_companies_tab(window, cx),
+            Item::Notes => self.open_drawer(item, window, cx, |view, cx| view.show_notes(cx)),
+            Item::Orchestrator => self.open_drawer(item, window, cx, |_, _| {}),
+            Item::Linear => self.open_drawer(item, window, cx, |view, cx| {
+                view.show_source(Provider::Linear, cx);
+            }),
+            Item::Companies => {
+                self.open_drawer(item, window, cx, |view, cx| view.show_companies(cx));
+            }
             Item::Profiles => self.open_claude_profiles(window, cx),
             Item::E2e => cx.open_url("http://127.0.0.1:4477"),
             // The strip hides in zen mode, so this only ever enters it.
@@ -49,7 +105,7 @@ impl HerdrWindow {
     /// The strip, or nothing while it is off or zen mode hides the chrome.
     pub(super) fn render_right_bar(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let bar = &self.config.right_bar;
-        if !bar.show || self.zen_layout() {
+        if self.right_bar_width() == 0. {
             return None;
         }
         let theme = &self.theme;

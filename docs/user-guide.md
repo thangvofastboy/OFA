@@ -68,6 +68,7 @@ Chuyển đổi tức thì trong **Cài đặt › Giao diện** hoặc dùng l�
 7. ⬛ **`Graphite`**: Theme cho code và terminal dùng cả ngày: các lớp xám trung tính (không ngả xanh navy), sidebar cùng màu nền, hai mức chữ xám dễ phân biệt, một màu nhấn xanh trời chỉ cho thứ đang chọn; xanh lá dành cho thứ đang chạy/đạt, đỏ cho thứ lỗi.
 
 - **Icon và màu trên giao diện:** mỗi lệnh trong thanh menu và Command Palette có icon viền xám cùng một bộ, mục đang chọn sáng lên thay vì tô màu. Cây thư mục IDE dùng hàng bo góc: file đang mở nằm trên nền xám đậm hơn, hàng đang rê chuột nhạt hơn. Màu đỏ/vàng dùng chung một token cho lỗi và cảnh báo trên mọi theme.
+- **Thanh bên phải mở panel trượt:** các nút Project, Notes, Orchestrator, Linear và Companies trên thanh bên phải không mở tab mới mà mở một panel trượt vào từ cạnh phải, cao hết cửa sổ, rộng theo nội dung (Notes 45%, Project 50%, Orchestrator/Linear 60%, Companies 70%, không bao giờ quá 70%). Phần còn lại của cửa sổ tối đi; bấm vào đó, nhấn `Esc` hoặc **Close** để đóng, **Full screen** để biến panel thành tab. Bấm nút khác trên thanh bên phải sẽ thay trang trong cùng panel. Review, Files (Go to File), Palette, Settings vẫn mở như cũ.
 
 ### 2.3. Bộ Chuyển Nhanh Chế Độ Xem (1-Click Quick View)
 Nút chuyển nhanh dạng 3 biểu tượng nằm ngay cạnh thanh tìm kiếm ở Sidebar bên trái:

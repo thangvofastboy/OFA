@@ -46,19 +46,27 @@ pub(crate) struct LiveCache {
     branches: Arc<Vec<LiveBranch>>,
 }
 
-/// The orchestrator the popup shows: a tab only the popup shows (`Hidden`),
-/// or the workspace's tab that already was in the strip (`Shown`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum OrchestratorPopup {
-    Hidden(TabId),
-    Shown(TabId),
+/// The orchestrator the popup shows and how wide it is drawn. Its tab is one
+/// only the popup shows unless `in_strip`, when it is the workspace's tab
+/// that already was in the strip.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct OrchestratorPopup {
+    in_strip: bool,
+    tab: TabId,
+    /// The share of the window it takes, at most [`MAX_POPUP_WIDTH`].
+    width: f32,
 }
+
+/// The widest the popup is drawn: what it covers stays in sight beside it.
+pub(crate) const MAX_POPUP_WIDTH: f32 = 0.7;
 
 impl OrchestratorPopup {
     pub(crate) fn tab(self) -> TabId {
-        match self {
-            Self::Hidden(id) | Self::Shown(id) => id,
-        }
+        self.tab
+    }
+
+    pub(crate) fn width(self) -> f32 {
+        self.width
     }
 }
 
@@ -88,12 +96,6 @@ impl HerdrWindow {
     /// the companies the agents work for are managed.
     pub(crate) fn open_companies_tab(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.open_orchestrator_with(window, cx, |view, cx| view.show_companies(cx));
-    }
-
-    /// Opens the focused workspace's orchestrator on its Files tab: the
-    /// checkout's files, with the changed ones marked and openable as diffs.
-    pub(crate) fn open_files_tab(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.open_orchestrator_with(window, cx, |view, cx| view.show_files(cx));
     }
 
     /// Opens the focused workspace's orchestrator on its Notes tab, where the
@@ -210,44 +212,62 @@ impl HerdrWindow {
         Some(id)
     }
 
-    /// Shows the focused workspace's orchestrator in half the window, beside
-    /// the content, instead of as a tab. Its full-screen button then makes it
-    /// the tab. A tab made for the popup stays out of the strip until then.
-    pub(crate) fn open_orchestrator_popup(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    /// Shows the focused workspace's orchestrator in the popup beside the
+    /// content, `width` of the window wide, instead of as a tab, and lets
+    /// `apply` set what it shows. An open popup is reused: only its width and
+    /// page change. Its full-screen button then makes it the tab; a tab made
+    /// for the popup stays out of the strip until then.
+    pub(crate) fn open_orchestrator_popup(
+        &mut self,
+        width: f32,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+        apply: impl FnOnce(&mut OrchestratorView, &mut Context<OrchestratorView>),
+    ) {
         // A popup whose tab was closed elsewhere has nothing to show; it is
         // replaced rather than blocking the button.
         let open = self.orchestrator_popup.filter(|popup| {
             cx.try_global::<Store>()
                 .is_some_and(|store| store.get(popup.tab()).is_some())
         });
-        if open.is_some() {
-            return;
-        }
         let Some((_, workspace)) = self.browser_key() else {
             self.show_flash(Flash::warning(tr("Open a workspace first")), cx);
             return;
         };
         let scope = crate::browser::scope(&self.endpoints[self.selected_endpoint]);
-        let in_strip = existing_orchestrator_tab(&scope, &workspace, cx).is_some();
+        let existing = existing_orchestrator_tab(&scope, &workspace, cx);
         let checkout = self.focused_checkout();
         let Some(id) = self.orchestrator_tab_for(workspace, checkout, cx) else {
             return;
         };
+        // Another workspace's popup gives way to this one's.
+        let in_strip = match open {
+            Some(popup) if popup.tab == id => popup.in_strip,
+            Some(_) => {
+                self.close_orchestrator_popup(window, cx);
+                existing.is_some()
+            }
+            None => existing.is_some(),
+        };
         self.dismiss_menu(window, cx);
-        self.orchestrator_popup = Some(if in_strip {
-            OrchestratorPopup::Shown(id)
-        } else {
-            OrchestratorPopup::Hidden(id)
+        self.orchestrator_popup = Some(OrchestratorPopup {
+            in_strip,
+            tab: id,
+            width: width.clamp(0.2, MAX_POPUP_WIDTH),
         });
+        if let Some(orchestrator) = self.orchestrators.get(&id) {
+            let view = orchestrator.view.clone();
+            view.update(cx, apply);
+            let focus = view.read(cx).focus_handle().clone();
+            window.focus(&focus, cx);
+        }
         cx.notify();
     }
 
     /// The tab the popup shows that the strip must not list, if any.
     pub(crate) fn popup_hidden_tab(&self) -> Option<TabId> {
-        match self.orchestrator_popup? {
-            OrchestratorPopup::Hidden(id) => Some(id),
-            OrchestratorPopup::Shown(_) => None,
-        }
+        let popup = self.orchestrator_popup?;
+        (!popup.in_strip).then_some(popup.tab)
     }
 
     /// Makes the popup's orchestrator the full tab and shows it.
@@ -264,8 +284,8 @@ impl HerdrWindow {
         let Some(popup) = self.orchestrator_popup.take() else {
             return;
         };
-        if let OrchestratorPopup::Hidden(id) = popup {
-            self.close_browser_tab(id, window, cx);
+        if !popup.in_strip {
+            self.close_browser_tab(popup.tab, window, cx);
         }
         cx.notify();
     }
