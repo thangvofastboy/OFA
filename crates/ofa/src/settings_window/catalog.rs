@@ -349,6 +349,12 @@ pub(super) const CATALOG: &[Entry] = &[
         trk("Show the status bar"),
         trk("View > Toggle Status Bar still hides it for the session."),
     ),
+    entry(
+        Section::StatusBar,
+        "status-processes",
+        trk("App Processes"),
+        "",
+    ),
     entry(Section::StatusBar, "status-theme", trk("Theme"), ""),
     entry(Section::StatusBar, "status-shortcuts", trk("Shortcuts"), ""),
     entry(

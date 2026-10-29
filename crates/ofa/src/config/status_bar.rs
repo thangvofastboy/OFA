@@ -63,6 +63,8 @@ pub struct StatusBar {
     /// as the right bar opens the same pages. Kept so a config that saved
     /// it is not warned about.
     pub quick_launch: bool,
+    /// The process monitor's pulse at the bar's left end.
+    pub processes: Button,
     pub theme: Button,
     pub shortcuts: Button,
     pub report_issue: Button,
@@ -77,6 +79,7 @@ impl Default for StatusBar {
             system_load: Detail::default(),
             keep_awake: true,
             quick_launch: true,
+            processes: Button::Icon,
             theme: Button::default(),
             shortcuts: Button::default(),
             report_issue: Button::default(),
@@ -92,6 +95,7 @@ pub(crate) enum Edit {
     UsageCredits(bool),
     SystemLoad(Detail),
     KeepAwake(bool),
+    Processes(Button),
     Theme(Button),
     Shortcuts(Button),
     ReportIssue(Button),
@@ -105,6 +109,7 @@ impl Edit {
             Self::UsageCredits(shown) => ("usage_credits", shown.into()),
             Self::SystemLoad(detail) => ("system_load", detail.name().into()),
             Self::KeepAwake(shown) => ("keep_awake", shown.into()),
+            Self::Processes(button) => ("processes", button.name().into()),
             Self::Theme(button) => ("theme", button.name().into()),
             Self::Shortcuts(button) => ("shortcuts", button.name().into()),
             Self::ReportIssue(button) => ("report_issue", button.name().into()),

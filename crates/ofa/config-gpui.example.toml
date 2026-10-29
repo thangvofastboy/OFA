@@ -490,6 +490,8 @@ size = 12
 # The cup that keeps the display awake; it stays while holding, so it can stop.
 # keep_awake = true
 # Buttons: "label" for icon and name, "icon" for the icon alone, or "hidden".
+# The process monitor's pulse starts as "icon".
+# processes = "icon"
 # theme = "label"
 # shortcuts = "label"
 # report_issue = "label"

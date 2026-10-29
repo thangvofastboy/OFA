@@ -50,6 +50,14 @@ impl SettingsWindow {
         let credits = items.usage_credits;
         let buttons = [
             ButtonRow {
+                id: "status-processes",
+                toggle: "status-processes-toggle",
+                style: "status-processes-style",
+                title: trk("App Processes"),
+                current: items.processes,
+                edit: Edit::Processes,
+            },
+            ButtonRow {
                 id: "status-theme",
                 toggle: "status-theme-toggle",
                 style: "status-theme-style",
