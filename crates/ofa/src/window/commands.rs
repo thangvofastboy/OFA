@@ -343,7 +343,7 @@ impl HerdrWindow {
                 return;
             }
             Command::Themes => {
-                self.open_theme_picker(window, cx);
+                self.open_theme_settings(window, cx);
                 return;
             }
             Command::Settings => {

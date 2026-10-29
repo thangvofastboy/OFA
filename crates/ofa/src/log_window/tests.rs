@@ -38,30 +38,6 @@ fn concrete_default_fonts_and_shared_native_decoration() {
 }
 
 #[gpui::test]
-fn picker_preview_and_cancel_keep_console_appearance_in_sync(cx: &mut TestAppContext) {
-    let (view, cx) = cx.add_window_view(crate::sidebar::layout_tests::fixture_window);
-    let original = view.read_with(cx, |view, _| view.theme.clone());
-    cx.update(|window, cx| {
-        view.update(cx, |view, cx| view.open_theme_picker(window, cx));
-    });
-    cx.simulate_input("Nord");
-    cx.run_until_parked();
-    cx.update(|_, cx| {
-        assert_eq!(
-            cx.global::<Appearance>().theme,
-            Theme::builtin("Nord").unwrap()
-        );
-        assert_eq!(view.read(cx).theme, cx.global::<Appearance>().theme);
-        assert_eq!(view.read(cx).config.theme, "Default");
-    });
-    cx.update(|window, cx| {
-        view.update(cx, |view, cx| view.dismiss_menu(window, cx));
-        assert_eq!(view.read(cx).theme, original);
-        assert_eq!(cx.global::<Appearance>().theme, original);
-    });
-}
-
-#[gpui::test]
 fn appearance_updates_open_paused_console_and_geometry(cx: &mut TestAppContext) {
     let mut config = Config {
         theme: "Nord".into(),

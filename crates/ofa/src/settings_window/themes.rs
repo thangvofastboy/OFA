@@ -469,33 +469,6 @@ impl SettingsWindow {
             .detach();
             return;
         }
-        // A main picker at its commit boundary must reconcile before we replace it.
-        if cx.windows().into_iter().any(|window| {
-            window
-                .downcast::<crate::HerdrWindow>()
-                .is_some_and(|window| {
-                    window
-                        .read(cx)
-                        .is_ok_and(|view| view.theme_save_in_flight())
-                })
-        }) {
-            if self.theme_waiting {
-                return;
-            }
-            self.theme_waiting = true;
-            let retained = cx.entity();
-            cx.spawn(async move |_, cx| {
-                cx.background_executor()
-                    .timer(std::time::Duration::from_millis(10))
-                    .await;
-                retained.update(cx, |this, cx| {
-                    this.theme_waiting = false;
-                    this.drive_theme_intent(cx);
-                });
-            })
-            .detach();
-            return;
-        }
         if let Some(theme) = intent.theme {
             if intent.choice.scope == Scope::App {
                 self.config.theme = intent.choice.name.clone();
@@ -531,13 +504,7 @@ impl SettingsWindow {
     pub(super) fn broadcast_theme(&mut self, cx: &mut Context<Self>) {
         for handle in cx.windows() {
             if let Some(handle) = handle.downcast::<crate::HerdrWindow>() {
-                let _ = handle.update(cx, |view, window, cx| {
-                    if view.theme_save_in_flight() {
-                        return;
-                    }
-                    if view.menu.page == Some(crate::menu::Page::Themes) {
-                        view.dismiss_menu(window, cx);
-                    }
+                let _ = handle.update(cx, |view, _, cx| {
                     view.config.theme = self.config.theme.clone();
                     view.config.contrast = self.config.contrast;
                     view.theme = self.theme.clone();
@@ -576,7 +543,6 @@ impl SettingsWindow {
                     .any(|(_, _, settled)| !settled)
                 || self.themes.running.is_some()
                 || self.theme_loading
-                || self.theme_waiting
                 || self.saving,
         )
     }
@@ -750,9 +716,6 @@ impl SettingsWindow {
         for handle in cx.windows() {
             if let Some(handle) = handle.downcast::<crate::HerdrWindow>() {
                 let _ = handle.update(cx, |view, _, cx| {
-                    if view.theme_save_in_flight() {
-                        return;
-                    }
                     view.theme = theme.clone();
                     cx.notify();
                 });

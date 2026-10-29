@@ -17,9 +17,6 @@ impl HerdrWindow {
         save: impl FnOnce() -> crate::Result<()> + Send + 'static,
         cx: &mut Context<Self>,
     ) {
-        if self.theme_save_in_flight() {
-            return;
-        }
         if self.config_load.is_some() {
             // A combined write and reload would be refused here, discarding
             // the click. The config lock serializes the write with other
@@ -50,10 +47,9 @@ impl HerdrWindow {
     /// UI thread and keep it, so the switch does not wait on the disk.
     pub(crate) fn toggle_interface(&mut self, cx: &mut Context<Self>) {
         use crate::config::preferences::Preference;
-        // A theme being saved refuses the write, and a press while the last
-        // switch still saves would race it; flipping anyway would show a
-        // choice the next reload takes back.
-        if self.theme_save_in_flight() || self.config_load.is_some() {
+        // A press while the last switch still saves would race it; flipping
+        // anyway would show a choice the next reload takes back.
+        if self.config_load.is_some() {
             return;
         }
         let next = self.config.interface.other();

@@ -76,7 +76,6 @@ pub(crate) enum Page {
     Tab,
     /// Moving a linked worktree to another host.
     Teleport,
-    Themes,
     Update,
     /// Plan usage details for one agent on the selected host.
     Usage(crate::usage::Provider),

@@ -327,35 +327,3 @@ fn accepted_close_survives_source_close_and_reactivation_and_fences_late_theme_r
         assert_eq!(theme, Theme::builtin("Nord").unwrap());
     });
 }
-
-#[gpui::test]
-fn theme_selection_cancels_main_picker_and_preserves_focus(cx: &mut TestAppContext) {
-    let source = cx.add_window(crate::sidebar::layout_tests::fixture_window);
-    let writes = Arc::new(Mutex::new(Vec::new()));
-    cx.update(|cx| {
-        let weak = source
-            .update(cx, |view, window, cx| {
-                view.open_theme_picker(window, cx);
-                cx.weak_entity()
-            })
-            .unwrap();
-        open_fixture(weak, cx);
-        cx.global::<SettingsWindowHandle>()
-            .window
-            .unwrap()
-            .update(cx, |view, _, cx| {
-                view.theme_io = Some(recording_themes(writes, false));
-                choose(view, "Nord", cx);
-            })
-            .unwrap();
-        source
-            .update(cx, |view, window, cx| {
-                assert!(view.menu.page.is_none());
-                assert_eq!(view.theme, Theme::builtin("Nord").unwrap());
-                view.dismiss_menu(window, cx);
-                assert_eq!(view.theme, Theme::builtin("Nord").unwrap());
-            })
-            .unwrap();
-    });
-    cx.run_until_parked();
-}

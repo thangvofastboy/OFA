@@ -70,16 +70,28 @@ pub(crate) fn appearance_changed(cx: &mut App) {
 }
 
 pub(crate) fn open(source: WeakEntity<HerdrWindow>, cx: &mut App) {
+    cx.defer(move |cx| open_with(source, cx, initialize));
+}
+
+/// Opens Settings on its Theme page, where every theme is chosen.
+pub(crate) fn open_themes(source: WeakEntity<HerdrWindow>, cx: &mut App) {
     cx.defer(move |cx| {
-        open_with(source, cx, |view, window, cx| {
-            view.initialize_theme_browser(window, cx);
-            view.initialize_controls(cx);
-            // Theme, the first page, shows the custom colour fields.
-            view.open_text_fields(window, cx);
-            view.reload(cx);
-            view.watch_config(cx);
-        })
+        open_with(source, cx, initialize);
+        if let Some(handle) = cx.default_global::<SettingsWindowHandle>().window {
+            let _ = handle.update(cx, |view, window, cx| {
+                view.select_section(Section::Theme, window, cx);
+            });
+        }
     });
+}
+
+fn initialize(view: &mut SettingsWindow, window: &mut Window, cx: &mut Context<SettingsWindow>) {
+    view.initialize_theme_browser(window, cx);
+    view.initialize_controls(cx);
+    // Theme, the first page, shows the custom colour fields.
+    view.open_text_fields(window, cx);
+    view.reload(cx);
+    view.watch_config(cx);
 }
 
 fn open_with(
@@ -224,7 +236,6 @@ struct SettingsWindow {
     layout_io: Option<layouts::LayoutIo>,
     remote_history: remote_history::RemoteHistory,
     theme_loading: bool,
-    theme_waiting: bool,
     theme_light: bool,
     theme_load_failed: bool,
     closing: Option<AnyWindowHandle>,
@@ -339,7 +350,6 @@ impl SettingsWindow {
             layout_io: None,
             remote_history: Default::default(),
             theme_loading: false,
-            theme_waiting: false,
             theme_light: false,
             theme_load_failed: false,
             closing: None,
@@ -456,16 +466,8 @@ impl SettingsWindow {
             previous.is_none_or(|previous| previous.config.keybindings != self.config.keybindings);
         let layout_changed =
             previous.is_some_and(|previous| previous.config.layout.mode != self.config.layout.mode);
-        // Future windows inherit an explicit Settings draft, but not a main
-        // picker's cancellable hover preview. Logs follow live appearance.
-        let previewing = cx.windows().into_iter().any(|window| {
-            window.downcast::<HerdrWindow>().is_some_and(|window| {
-                window.read(cx).map_or(true, |source| {
-                    source.menu.page == Some(crate::menu::Page::Themes)
-                        || source.theme_save_in_flight()
-                })
-            })
-        });
+        // Future windows inherit an explicit Settings draft. Logs follow live
+        // appearance.
         let mut appearance = crate::app::InitialAppearance {
             config: self.config.clone(),
             theme: self.theme.clone(),
@@ -473,9 +475,7 @@ impl SettingsWindow {
         };
         apply_theme_draft(&mut appearance.config, &mut appearance.theme, cx);
         cx.set_global(appearance);
-        if !previewing {
-            crate::log_window::set_appearance(&self.config, &self.theme, cx);
-        }
+        crate::log_window::set_appearance(&self.config, &self.theme, cx);
         if keys_changed {
             crate::actions::rebind_keys(cx);
         } else if layout_changed {

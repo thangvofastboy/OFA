@@ -76,8 +76,6 @@ impl HerdrWindow {
                     if watch.observe(sample)
                         && this.config_load.is_none()
                         && this.settings.task.is_none()
-                        && !matches!(this.menu.page, Some(Page::Themes))
-                        && !this.theme_save_in_flight()
                     {
                         this.load_gui_config(cx);
                         this.load_shared_settings(cx);
@@ -115,17 +113,18 @@ impl HerdrWindow {
     }
 
     pub(crate) fn open_preferences(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.theme_save_in_flight() {
-            return;
-        }
         self.dismiss_menu(window, cx);
         crate::settings_window::open(cx.weak_entity(), cx);
     }
 
+    /// Themes are chosen on Settings' Theme page, which previews each one
+    /// in this window while the pointer rests on it.
+    pub(crate) fn open_theme_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.dismiss_menu(window, cx);
+        crate::settings_window::open_themes(cx.weak_entity(), cx);
+    }
+
     pub(crate) fn reload_gui_config(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.theme_save_in_flight() {
-            return;
-        }
         self.load_gui_config(cx);
         self.dismiss_menu(window, cx);
     }

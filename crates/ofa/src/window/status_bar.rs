@@ -127,7 +127,7 @@ impl HerdrWindow {
                 bar.child(
                     self.status_button("status-theme", glyph("icons/theme.svg", self.icon_tint(4, self.theme.foreground)), self.theme_label(cx), items.theme)
                         .on_click(cx.listener(|this, _, window, cx| {
-                            this.open_theme_picker(window, cx);
+                            this.open_theme_settings(window, cx);
                         })),
                 )
             })

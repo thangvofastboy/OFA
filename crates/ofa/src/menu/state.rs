@@ -110,7 +110,6 @@ pub(crate) struct MenuState {
     pub(crate) keybinds_search: Option<Entity<crate::search_input::SearchInput>>,
     pub(super) shortcut_editor: Option<super::shortcut_editor::Editor>,
     pub(super) _keybinds_subscription: Option<Subscription>,
-    pub(crate) themes: Option<crate::theme_picker::ThemePicker>,
     pub(crate) palette: Option<crate::palette::Palette>,
     /// Whether Go To shows its preview; Alt-P toggles it for the session.
     pub(crate) palette_preview: bool,
@@ -350,7 +349,6 @@ impl MenuState {
             keybinds_search: None,
             shortcut_editor: None,
             _keybinds_subscription: None,
-            themes: None,
             palette: None,
             palette_resume: None,
             palette_preview: true,

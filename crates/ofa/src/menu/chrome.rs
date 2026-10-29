@@ -25,9 +25,6 @@ impl HerdrWindow {
 
     pub(crate) fn open_menu(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
         self.shift_taps.cancel();
-        if !self.cancel_theme_preview(cx) {
-            return false;
-        }
         self.menu.reset();
         self.apply_shared_theme(cx);
         self.menu.endpoint_target = (
@@ -42,9 +39,6 @@ impl HerdrWindow {
     }
 
     pub(crate) fn dismiss_menu(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if !self.cancel_theme_preview(cx) {
-            return;
-        }
         // Whatever the pointer was resting on, this dismissal ends that intent.
         self.hover = None;
         self.hover_menu = None;
@@ -149,7 +143,7 @@ impl HerdrWindow {
                 cx.open_url(crate::app::USER_GUIDE_PAGE);
             }
             "shortcuts" => self.open_keybinds(window, cx),
-            "themes" => self.open_theme_picker(window, cx),
+            "themes" => self.open_theme_settings(window, cx),
             "increase font size" | "decrease font size" | "reset font size" => {
                 use crate::config::FONT_SIZE_STEP;
                 let size = match item {
@@ -458,7 +452,6 @@ impl HerdrWindow {
                 !matches!(
                     page,
                     Page::Keybinds
-                        | Page::Themes
                         | Page::DeviceTheme
                         | Page::Palette
                         | Page::CodeSearch
@@ -489,11 +482,7 @@ impl HerdrWindow {
             .when(
                 matches!(
                     page,
-                    Page::Keybinds
-                        | Page::Themes
-                        | Page::DeviceTheme
-                        | Page::Palette
-                        | Page::CodeSearch
+                    Page::Keybinds | Page::DeviceTheme | Page::Palette | Page::CodeSearch
                 ),
                 |panel| {
                     panel
@@ -688,8 +677,6 @@ impl HerdrWindow {
             panel = panel.child(self.render_pane_menu(cx));
         } else if page == Page::Keybinds {
             panel = panel.child(self.render_keybinds(cx));
-        } else if page == Page::Themes {
-            panel = panel.child(self.render_theme_picker(cx));
         } else if page == Page::Palette {
             panel = panel.child(self.render_palette(viewport, cx));
         } else if page == Page::CodeSearch {
