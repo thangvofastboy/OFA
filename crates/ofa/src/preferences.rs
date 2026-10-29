@@ -50,9 +50,10 @@ impl HerdrWindow {
     /// UI thread and keep it, so the switch does not wait on the disk.
     pub(crate) fn toggle_interface(&mut self, cx: &mut Context<Self>) {
         use crate::config::preferences::Preference;
-        // A theme being saved refuses the write; flipping anyway would show a
-        // switch the next reload takes back.
-        if self.theme_save_in_flight() {
+        // A theme being saved refuses the write, and a press while the last
+        // switch still saves would race it; flipping anyway would show a
+        // choice the next reload takes back.
+        if self.theme_save_in_flight() || self.config_load.is_some() {
             return;
         }
         let next = self.config.interface.other();

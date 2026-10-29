@@ -72,24 +72,20 @@ pub(crate) fn shown(rows: &[Row], sort: Sort, collapsed: &HashSet<Identity>) -> 
         path.push(index);
     }
     let order = |list: &mut Vec<usize>| {
-        if sort.column == Column::Tree {
-            return;
+        match sort.column {
+            Column::Tree => return,
+            // Each name is lowered once, not once per comparison.
+            Column::Name => list.sort_by_cached_key(|&index| rows[index].entry.name.to_lowercase()),
+            Column::Pid => list.sort_by_key(|&index| rows[index].entry.identity.pid),
+            Column::Cpu => list.sort_by(|&a, &b| {
+                let cpu = |index: usize| rows[index].entry.cpu.unwrap_or(0.);
+                cpu(a).total_cmp(&cpu(b))
+            }),
+            Column::Memory => list.sort_by_key(|&index| rows[index].entry.memory),
         }
-        list.sort_by(|&a, &b| {
-            let (a, b) = (&rows[a].entry, &rows[b].entry);
-            let ordering = match sort.column {
-                Column::Tree => std::cmp::Ordering::Equal,
-                Column::Name => a.name.to_lowercase().cmp(&b.name.to_lowercase()),
-                Column::Pid => a.identity.pid.cmp(&b.identity.pid),
-                Column::Cpu => a.cpu.unwrap_or(0.).total_cmp(&b.cpu.unwrap_or(0.)),
-                Column::Memory => a.memory.cmp(&b.memory),
-            };
-            if sort.descending {
-                ordering.reverse()
-            } else {
-                ordering
-            }
-        });
+        if sort.descending {
+            list.reverse();
+        }
     };
     order(&mut roots);
     let mut out = Vec::with_capacity(rows.len());

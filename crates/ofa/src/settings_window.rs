@@ -427,7 +427,7 @@ impl SettingsWindow {
                 WindowAppearance::Light | WindowAppearance::VibrantLight
             );
             match shared.theme(light) {
-                Ok(theme) => self.theme = theme.with_contrast(self.config.contrast),
+                Ok(theme) => self.theme = theme.finished(self.config.contrast, &self.config.colors),
                 Err(error) => self.error = Some(trf("Apply system appearance: {}", &[&error])),
             }
         }

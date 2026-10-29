@@ -71,7 +71,7 @@ impl HerdrWindow {
             );
             match shared.theme(light) {
                 Ok(theme) => {
-                    self.theme = theme.with_contrast(self.config.contrast);
+                    self.theme = theme.finished(self.config.contrast, &self.config.colors);
                     if let Some(mut appearance) =
                         cx.try_global::<crate::app::InitialAppearance>().cloned()
                         && appearance.config.theme == "Follow Herdr"

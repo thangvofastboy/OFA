@@ -152,10 +152,7 @@ impl Config {
     /// `light:…,dark:…` value, and Herdr's light palette for `Follow Herdr`.
     pub fn theme(&self, light: bool) -> Result<Theme> {
         self.theme_with_directories(light, theme_directories)
-            .map(|mut theme| {
-                self.colors.apply(&mut theme);
-                theme.with_contrast(self.contrast)
-            })
+            .map(|theme| theme.finished(self.contrast, &self.colors))
     }
 
     /// Resolves every side, so a pair is refused before it is saved rather
@@ -440,6 +437,15 @@ impl Theme {
 
     /// High contrast parts selected rows further from the surface and raises
     /// dim labels to text contrast. Standard leaves the theme as drawn.
+    /// The theme the app's chrome draws with: `contrast` applied, then the
+    /// user's `[colors]` laid over it, so a chosen colour is shown exactly
+    /// as picked rather than re-mixed by High contrast.
+    pub(crate) fn finished(self, contrast: Contrast, colors: &super::Colors) -> Self {
+        let mut theme = self.with_contrast(contrast);
+        colors.apply(&mut theme);
+        theme
+    }
+
     pub fn with_contrast(mut self, contrast: Contrast) -> Self {
         self.contrast = contrast;
         if contrast == Contrast::High {

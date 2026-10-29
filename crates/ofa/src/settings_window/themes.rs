@@ -62,7 +62,7 @@ pub(crate) fn apply_theme_draft(config: &mut Config, theme: &mut Theme, cx: &App
         .and_then(|draft| draft.appearance.as_ref())
     {
         config.theme = name.clone();
-        *theme = raw.clone().with_contrast(config.contrast);
+        *theme = raw.clone().finished(config.contrast, &config.colors);
     }
 }
 
@@ -82,7 +82,7 @@ pub(crate) fn apply_loaded_theme(config: &mut Config, theme: &mut Theme, revisio
         // This read began before the final draft was committed. Its other
         // fields remain usable, but its older theme must not replace the commit.
         config.theme = name.clone();
-        *theme = raw.clone().with_contrast(config.contrast);
+        *theme = raw.clone().finished(config.contrast, &config.colors);
     }
 }
 
@@ -342,7 +342,10 @@ impl SettingsWindow {
                         None => herdr_settings::Settings::load()?,
                     };
                     let theme = shared.preview_theme(&config.theme, light)?;
-                    Ok((theme.with_contrast(config.contrast), Some(shared)))
+                    Ok((
+                        theme.finished(config.contrast, &config.colors),
+                        Some(shared),
+                    ))
                 }
                 (Scope::App, Some(shared)) if ThemeName::side(&config.theme, light) == FOLLOW => {
                     Ok((shared.theme(light)?, None))
@@ -498,12 +501,12 @@ impl SettingsWindow {
                 self.config.theme = intent.choice.name.clone();
                 cx.default_global::<ThemeDraft>().appearance =
                     Some((self.config.theme.clone(), theme.clone()));
-                self.theme = theme.with_contrast(self.config.contrast);
+                self.theme = theme.finished(self.config.contrast, &self.config.colors);
                 self.broadcast_theme(cx);
             } else if self.config.theme == FOLLOW {
                 cx.default_global::<ThemeDraft>().appearance =
                     Some((self.config.theme.clone(), theme.clone()));
-                self.theme = theme.with_contrast(self.config.contrast);
+                self.theme = theme.finished(self.config.contrast, &self.config.colors);
                 self.broadcast_theme(cx);
             }
         }
@@ -697,7 +700,7 @@ impl SettingsWindow {
                 Scope::Herdr => shared
                     .map_or_else(herdr_settings::Settings::load, Ok)?
                     .preview_theme(&config.theme, light)
-                    .map(|theme| theme.with_contrast(contrast)),
+                    .map(|theme| theme.finished(contrast, &config.colors)),
                 Scope::App => config.theme(light),
             }
         })

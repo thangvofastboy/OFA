@@ -235,7 +235,7 @@ impl HerdrWindow {
                 .desired
                 .as_deref()
                 .and_then(|name| Theme::builtin(name.trim()))
-                .map(|theme| theme.with_contrast(self.config.contrast))
+                .map(|theme| theme.finished(self.config.contrast, &self.config.colors))
             {
                 self.theme = theme;
                 picker.loaded = picker.desired.clone();

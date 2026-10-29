@@ -213,7 +213,9 @@ impl SettingsWindow {
                 Ok(shared) => {
                     config.apply_shared_notifications(&shared);
                     let theme = if config.theme == "Follow Herdr" {
-                        shared.theme(light)?.with_contrast(config.contrast)
+                        shared
+                            .theme(light)?
+                            .finished(config.contrast, &config.colors)
                     } else {
                         config.theme(light)?
                     };
@@ -426,6 +428,8 @@ impl SettingsWindow {
             retained.update(cx, |this, cx| {
                 this.saving = false;
                 this.save_completion = None;
+                // Its switch shows the saved state again, whatever happened.
+                this.controls.pending_preference = None;
                 this.saved_sample = written;
                 if saved.is_ok() {
                     on_saved(cx);

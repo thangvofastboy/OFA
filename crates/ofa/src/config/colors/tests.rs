@@ -39,3 +39,15 @@ fn every_key_reads_its_own_field_and_offers_swatches() {
         assert_eq!(key.of(&Colors::default()), None);
     }
 }
+
+#[test]
+fn high_contrast_keeps_a_chosen_colour_exactly() {
+    let colors = Colors {
+        active: Some(Hex(0x1c2b4a)),
+        muted: Some(Hex(0xa9b8d0)),
+        ..Colors::default()
+    };
+    let theme = Theme::default().finished(crate::contrast::Contrast::High, &colors);
+    assert_eq!(theme.active, 0x1c2b4a);
+    assert_eq!(theme.muted, 0xa9b8d0);
+}
