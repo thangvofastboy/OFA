@@ -143,7 +143,7 @@ impl CompaniesPage {
             .flex()
             .flex_col()
             .gap(px(2.))
-            .rounded(px(corners::CONTROL))
+            .rounded(px(corners::control()))
             .border_1()
             .border_color(rgb(if chosen {
                 theme.primary()
@@ -220,7 +220,7 @@ impl CompaniesPage {
             .p(px(14.))
             .flex()
             .flex_col()
-            .rounded(px(corners::CONTROL))
+            .rounded(px(corners::control()))
             .border_1()
             .border_color(rgb(theme.active))
             .bg(rgb(theme.surface))

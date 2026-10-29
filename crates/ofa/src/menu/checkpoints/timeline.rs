@@ -152,7 +152,7 @@ impl HerdrWindow {
                 .pl(px(4.))
                 .pr(px(8.))
                 .h(px(height))
-                .rounded(px(corners::SMALL))
+                .rounded(px(corners::small()))
                 .when(selected, |row| row.bg(rgb(theme.active)))
                 .hover(|row| row.bg(rgb(theme.active)))
                 .child(

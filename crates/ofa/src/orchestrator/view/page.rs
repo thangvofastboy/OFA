@@ -83,7 +83,7 @@ impl OrchestratorView {
                 .id(id)
                 .px_2()
                 .py(px(2.))
-                .rounded(px(crate::config::corners::SMALL))
+                .rounded(px(crate::config::corners::small()))
                 .border_1()
                 .border_color(rgb(theme.active))
                 .bg(rgb(theme.surface))

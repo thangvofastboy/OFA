@@ -130,6 +130,9 @@ pub struct Config {
     pub confirm_close_workspace: bool,
     /// How far the app's own marks and labels stand off its chrome.
     pub contrast: Contrast,
+    /// `corner_radius`: the chrome's corners in percent of their default
+    /// radius, 0 for square to 200 for twice as round.
+    pub corner_radius: u16,
     /// Per saved device, by catalog profile ID.
     pub(crate) devices: BTreeMap<String, DeviceSettings>,
     /// How the editor starts; the pane's `$VISUAL` or `$EDITOR` when unset.
@@ -416,6 +419,7 @@ impl Default for Config {
             confirm_close_tab: true,
             confirm_close_workspace: true,
             contrast: Contrast::default(),
+            corner_radius: corners::DEFAULT_PERCENT,
             devices: BTreeMap::new(),
             editor_command: None,
             features: Features::default(),
@@ -495,6 +499,7 @@ struct Settings {
     confirm_close_tab: Option<bool>,
     confirm_close_workspace: Option<bool>,
     contrast: Contrast,
+    corner_radius: Option<u16>,
     devices: BTreeMap<String, DeviceSettings>,
     editor_command: Option<crate::editor::EditorCommand>,
     features: Features,
@@ -941,6 +946,12 @@ impl Config {
         settings.backdrop.validate()?;
         config.backdrop = settings.backdrop;
         config.contrast = settings.contrast;
+        if let Some(radius) = settings.corner_radius {
+            if !corners::RANGE.contains(&radius) {
+                return Err(Error::InvalidCornerRadius);
+            }
+            config.corner_radius = radius;
+        }
         config.usage = settings.usage;
         config.option_as_alt = settings.option_as_alt;
         config.open_links_in = settings.open_links_in;

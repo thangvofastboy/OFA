@@ -364,7 +364,7 @@ impl HerdrWindow {
             .flex_none()
             .px(px(12.))
             .py(px(7.))
-            .rounded(px(crate::config::corners::CONTROL))
+            .rounded(px(crate::config::corners::control()))
             .border_1()
             .border_color(if selected {
                 if danger {
@@ -501,7 +501,7 @@ impl HerdrWindow {
                 .child(
                     div()
                         .p(px(16.))
-                        .rounded(px(crate::config::corners::CONTROL))
+                        .rounded(px(crate::config::corners::control()))
                         .border_1()
                         .border_color(rgb(theme.active))
                         .bg(rgb(theme.background))
@@ -558,7 +558,7 @@ impl HerdrWindow {
                     .debug_selector(|| "github-status".into())
                     .mt(px(16.))
                     .p(px(10.))
-                    .rounded(px(crate::config::corners::CONTROL))
+                    .rounded(px(crate::config::corners::control()))
                     .bg(rgb(theme.background))
                     .text_color(rgb(if auth.failed {
                         theme.ink(theme.palette[1])
@@ -666,7 +666,7 @@ impl HerdrWindow {
                             .cursor_pointer()
                             .px(px(8.))
                             .py(px(4.))
-                            .rounded(px(crate::config::corners::CONTROL))
+                            .rounded(px(crate::config::corners::control()))
                             .when(self.menu.github_selected == Some(Action::Close), |style| {
                                 style.bg(rgb(theme.active))
                             })

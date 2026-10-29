@@ -47,7 +47,7 @@ impl CompaniesPage {
             .debug_selector(|| "companies-member-persona-body".into())
             .my(px(6.))
             .p(px(10.))
-            .rounded(px(crate::config::corners::CONTROL))
+            .rounded(px(crate::config::corners::control()))
             .bg(rgb(theme.surface))
             .border_1()
             .border_color(rgb(theme.active))

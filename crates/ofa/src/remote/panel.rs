@@ -84,7 +84,7 @@ impl Panel {
             .flex_none()
             .px(px(10.))
             .py_1()
-            .rounded(px(corners::CONTROL))
+            .rounded(px(corners::control()))
             .child(label.to_owned());
         crate::button_style::tinted(button, theme, crate::button_style::accent(theme), enabled)
     }
@@ -263,7 +263,7 @@ impl Render for Panel {
                     .items_center()
                     .gap_2()
                     .p_2()
-                    .rounded(px(corners::CONTROL))
+                    .rounded(px(corners::control()))
                     .bg(rgb(self.theme.surface))
                     .child(
                         div()

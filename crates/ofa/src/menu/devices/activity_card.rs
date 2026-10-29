@@ -37,7 +37,7 @@ impl HerdrWindow {
             .flex_none()
             .m(px(4.))
             .p(px(10.))
-            .rounded(px(crate::config::corners::CONTROL))
+            .rounded(px(crate::config::corners::control()))
             .border_1()
             .border_color(rgb(theme.active))
             .bg(rgb(theme.background))

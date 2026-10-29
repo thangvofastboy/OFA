@@ -131,7 +131,7 @@ impl HerdrWindow {
                             .flex()
                             .items_center()
                             .justify_center()
-                            .rounded(px(corners::SMALL))
+                            .rounded(px(corners::small()))
                             .cursor_pointer()
                             .hover(|style| style.bg(rgb(theme.active)))
                             .on_click(cx.listener(move |this, _, window, cx| {
@@ -192,7 +192,7 @@ impl HerdrWindow {
             .flex()
             .items_center()
             .justify_center()
-            .rounded(px(corners::SMALL))
+            .rounded(px(corners::small()))
             .cursor_pointer()
             .hover(|style| style.bg(rgb(theme.active)))
             .tooltip(move |_, cx| {

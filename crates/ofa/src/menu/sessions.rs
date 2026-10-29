@@ -365,7 +365,7 @@ impl HerdrWindow {
             .p(px(8.))
             .h(px(height))
             .line_height(px(font.line_height()))
-            .rounded(px(crate::config::corners::CONTROL))
+            .rounded(px(crate::config::corners::control()))
             .flex_none()
             .flex()
             .items_center()

@@ -57,7 +57,7 @@ impl Card {
             .max_w(px(MAX_WIDTH))
             .px(px(12.))
             .py(px(6.))
-            .rounded(px(crate::config::corners::CONTROL))
+            .rounded(px(crate::config::corners::control()))
             .bg(rgb(self.background))
             .border_1()
             .border_color(rgb(self.border))

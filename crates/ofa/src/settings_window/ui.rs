@@ -31,7 +31,7 @@ pub(in crate::settings_window) fn tag(theme: &Theme, source: Source) -> Div {
         .text_size(rems(9. / 16.))
         .line_height(px(13.))
         .px(px(5.))
-        .rounded(px(corners::SMALL))
+        .rounded(px(corners::small()))
         .border_1()
         .border_color(rgb(theme.active))
         .text_color(rgb(color))
@@ -275,7 +275,7 @@ fn tinted(
         .whitespace_nowrap()
         .px(px(12.))
         .py(px(4.))
-        .rounded(px(corners::CONTROL))
+        .rounded(px(corners::control()))
         .font_weight(FontWeight::MEDIUM)
         .child(label.into());
     crate::button_style::tinted(button, theme, tone, enabled)
@@ -313,7 +313,7 @@ pub(in crate::settings_window) fn segmented_elements<T: Copy + PartialEq + 'stat
         .flex()
         .flex_none()
         .p(px(2.))
-        .rounded(px(corners::CONTROL))
+        .rounded(px(corners::control()))
         .border_1()
         .border_color(rgb(theme.active))
         .bg(rgb(theme.surface))
@@ -331,7 +331,7 @@ pub(in crate::settings_window) fn segmented_elements<T: Copy + PartialEq + 'stat
                         .debug_selector(move || format!("{id}-{index}"))
                         .px(px(10.))
                         .py(px(3.))
-                        .rounded(px(corners::SMALL))
+                        .rounded(px(corners::small()))
                         .whitespace_nowrap()
                         .text_color(rgb(if on {
                             theme.foreground

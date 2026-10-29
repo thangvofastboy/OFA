@@ -80,7 +80,7 @@ fn action_icon(
         .flex()
         .items_center()
         .justify_center()
-        .rounded(px(crate::config::corners::CONTROL))
+        .rounded(px(crate::config::corners::control()))
         .child(
             svg()
                 .path(path)

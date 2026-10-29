@@ -120,7 +120,7 @@ impl HerdrWindow {
             .flex_col()
             .gap(px(4.))
             .p(px(8.))
-            .rounded(px(crate::config::corners::CONTROL))
+            .rounded(px(crate::config::corners::control()))
             .bg(rgb(theme.active))
             .font_family(self.config.terminal.family.clone());
         for key in &key.fingerprints {

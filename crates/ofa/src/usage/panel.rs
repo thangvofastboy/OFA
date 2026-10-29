@@ -328,7 +328,7 @@ impl HerdrWindow {
                     .items_center()
                     .gap(px(2.))
                     .py(px(6.))
-                    .rounded(px(crate::config::corners::CONTROL))
+                    .rounded(px(crate::config::corners::control()))
                     .cursor_pointer()
                     .text_color(rgb(text))
                     .when_some(background, |tab, background| tab.bg(rgb(background)))
@@ -419,7 +419,7 @@ impl HerdrWindow {
             .flex()
             .items_center()
             .gap(px(8.))
-            .rounded(px(crate::config::corners::CONTROL))
+            .rounded(px(crate::config::corners::control()))
             .cursor_pointer()
             .hover(|s| s.bg(rgb(theme.active)))
             .child(

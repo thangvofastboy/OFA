@@ -47,7 +47,7 @@ impl HerdrWindow {
             .flex_none()
             .px(px(10.))
             .py(px(4.))
-            .rounded(px(crate::config::corners::CONTROL))
+            .rounded(px(crate::config::corners::control()))
             .child(label);
         crate::button_style::tinted(button, theme, crate::button_style::accent(theme), true)
     }

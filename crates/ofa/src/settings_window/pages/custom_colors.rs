@@ -183,7 +183,7 @@ impl SettingsWindow {
                             .flex()
                             .items_center()
                             .gap(px(6.))
-                            .rounded(px(corners::CONTROL))
+                            .rounded(px(corners::control()))
                             .bg(rgb(theme.active))
                             .when(warned, |chip| {
                                 chip.border_1().border_color(rgb(theme.warning()))

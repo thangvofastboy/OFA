@@ -337,7 +337,7 @@ fn agents(look: &Look, device: &Device) -> Div {
                 div()
                     .flex_none()
                     .px(px(5.))
-                    .rounded(px(crate::config::corners::SMALL))
+                    .rounded(px(crate::config::corners::small()))
                     .bg(rgb(crate::config::mix(theme.background, blocked, 18)))
                     .text_color(rgb(blocked))
                     .text_size(look.small())

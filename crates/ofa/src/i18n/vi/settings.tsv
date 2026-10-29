@@ -797,3 +797,9 @@ Type two different times, light first, such as 07:00-19:00.	Nhập hai mốc gi�
 Switch by time	Đổi theo giờ
 When System is chosen, show the light side between these times and the dark side otherwise, such as 07:00-19:00. Empty follows the system.	Khi chọn Hệ thống, dùng bản sáng trong khoảng giờ này và bản tối ngoài khoảng đó, ví dụ 07:00-19:00. Để trống thì theo hệ điều hành.
 Type two different times, light first, such as 07:00-19:00.	Nhập hai mốc giờ khác nhau, giờ sáng trước, ví dụ 07:00-19:00.
+Corners	Bo góc
+How round buttons, fields, cards and panels are drawn.	Độ bo tròn của nút, ô nhập, thẻ và bảng.
+Square	Vuông
+Soft	Mềm
+Round	Tròn
+Extra round	Rất tròn

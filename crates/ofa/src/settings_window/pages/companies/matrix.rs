@@ -69,7 +69,7 @@ impl CompaniesPage {
                                 div()
                                     .text_size(rems(10. / 16.))
                                     .px(px(5.))
-                                    .rounded(px(crate::config::corners::SMALL))
+                                    .rounded(px(crate::config::corners::small()))
                                     .border_1()
                                     .border_color(rgb(theme.active))
                                     .text_color(rgb(theme.primary()))

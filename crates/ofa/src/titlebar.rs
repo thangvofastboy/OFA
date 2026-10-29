@@ -91,7 +91,7 @@ impl HerdrWindow {
                                 .gap(px(4.))
                                 .h(px(24.))
                                 .px(px(6.))
-                                .rounded(px(crate::config::corners::CONTROL))
+                                .rounded(px(crate::config::corners::control()))
                                 .cursor_pointer()
                                 .hover(|link| {
                                     link.bg(background.blend(rgba((theme.foreground << 8) | 0x14)))
@@ -180,7 +180,7 @@ impl HerdrWindow {
                         .gap(px(4.))
                         .h(px(24.))
                         .px(px(6.))
-                        .rounded(px(crate::config::corners::CONTROL))
+                        .rounded(px(crate::config::corners::control()))
                         .cursor_pointer()
                         .hover(|button| {
                             button.bg(background.blend(rgba((theme.foreground << 8) | 0x14)))
@@ -269,7 +269,7 @@ impl HerdrWindow {
             .flex()
             .items_center()
             .justify_center()
-            .rounded(px(crate::config::corners::CONTROL))
+            .rounded(px(crate::config::corners::control()))
             .cursor_pointer()
             .hover(|style| style.bg(rgb(self.theme.active)))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())

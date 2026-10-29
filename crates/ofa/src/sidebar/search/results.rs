@@ -100,7 +100,7 @@ impl HerdrWindow {
                     .mx(px(4.))
                     .px(px((content_x - 4.).max(0.)))
                     .py(px(2.))
-                    .rounded(px(corners::SMALL))
+                    .rounded(px(corners::small()))
                     .cursor_pointer()
                     .when(index == selected, |row| row.bg(rgb(theme.active)))
                     .when(index != selected, |row| {

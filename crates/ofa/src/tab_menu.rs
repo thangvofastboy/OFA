@@ -368,7 +368,7 @@ impl HerdrWindow {
                                 div()
                                     .id("tab-rename-submit")
                                     .p(px(6.))
-                                    .rounded(px(crate::config::corners::CONTROL))
+                                    .rounded(px(crate::config::corners::control()))
                                     .bg(rgb(theme.active))
                                     .cursor_pointer()
                                     .child(if tab.pending.is_some() {

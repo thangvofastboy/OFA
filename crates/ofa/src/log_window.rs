@@ -420,7 +420,7 @@ fn button(id: &'static str, label: impl Into<SharedString>, theme: &Theme) -> St
         .debug_selector(move || id.into())
         .px(px(10.))
         .py_1()
-        .rounded(px(crate::config::corners::CONTROL))
+        .rounded(px(crate::config::corners::control()))
         .child(label.into());
     crate::button_style::tinted(button, theme, crate::button_style::accent(theme), true)
 }

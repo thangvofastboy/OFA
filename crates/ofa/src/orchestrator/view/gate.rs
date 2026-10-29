@@ -132,7 +132,7 @@ impl OrchestratorView {
                 div()
                     .debug_selector(|| "review-state".into())
                     .px_2()
-                    .rounded(px(crate::config::corners::SMALL))
+                    .rounded(px(crate::config::corners::small()))
                     .bg(rgb(theme.active))
                     .text_size(look.small())
                     .text_color(rgb(theme.foreground))

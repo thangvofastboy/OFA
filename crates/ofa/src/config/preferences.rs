@@ -23,6 +23,8 @@ pub(crate) enum Preference {
     StatusIcons(Option<StatusIcons>),
     ShowDeviceIcons(bool),
     SmoothScroll(bool),
+    /// `corner_radius`, in percent.
+    CornerRadius(u16),
     /// `[input] ctrl_scroll_zoom`.
     CtrlScrollZoom(bool),
     /// `[right_bar] show`: the quick-access strip on the right edge.
@@ -217,6 +219,12 @@ impl Config {
                     (None, "show_device_icons", Some(value.into()))
                 }
                 Preference::SmoothScroll(value) => (None, "smooth_scroll", Some(value.into())),
+                Preference::CornerRadius(value) => {
+                    if !corners::RANGE.contains(&value) {
+                        return Err(Error::InvalidCornerRadius);
+                    }
+                    (None, "corner_radius", Some(i64::from(value).into()))
+                }
                 Preference::CtrlScrollZoom(value) => {
                     (Some("input"), "ctrl_scroll_zoom", Some(value.into()))
                 }

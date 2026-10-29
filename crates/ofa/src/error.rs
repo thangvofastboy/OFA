@@ -396,6 +396,8 @@ pub enum Error {
         "{0} must be 1..256 ASCII letters, digits, '.', '_' or '-' (public client ID, not a secret)"
     )]
     InvalidClientId(&'static str),
+    #[error("corner_radius must be a percent from 0 to 200")]
+    InvalidCornerRadius,
     #[error("devices.{0:?} is not a saved device ID")]
     InvalidDeviceId(String),
     #[error("devices and each devices.<id> must be tables")]

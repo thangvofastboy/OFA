@@ -205,7 +205,7 @@ impl HerdrWindow {
                 .debug_selector(move || id.into())
                 .px(px(8.))
                 .py(px(4.))
-                .rounded(px(crate::config::corners::CONTROL))
+                .rounded(px(crate::config::corners::control()))
                 .bg(rgb(theme.active))
                 .when(!editor.saving, |button| {
                     button

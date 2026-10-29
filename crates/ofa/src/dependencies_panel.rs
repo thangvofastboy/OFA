@@ -259,7 +259,7 @@ impl HerdrWindow {
                 .id(id)
                 .px(px(12.))
                 .py(px(6.))
-                .rounded(px(crate::config::corners::CONTROL))
+                .rounded(px(crate::config::corners::control()))
                 .border_1()
                 .border_color(rgb(theme.foreground))
                 .cursor_pointer()
@@ -276,7 +276,7 @@ impl HerdrWindow {
                 .flex_col()
                 .gap(px(6.))
                 .p(px(10.))
-                .rounded(px(crate::config::corners::CONTROL))
+                .rounded(px(crate::config::corners::control()))
                 .border_1()
                 .border_color(rgb(theme.active))
                 .child(
@@ -293,7 +293,7 @@ impl HerdrWindow {
                         div()
                             .px(px(8.))
                             .py(px(4.))
-                            .rounded(px(crate::config::corners::SMALL))
+                            .rounded(px(crate::config::corners::small()))
                             .bg(rgb(theme.active))
                             .child(command),
                     )

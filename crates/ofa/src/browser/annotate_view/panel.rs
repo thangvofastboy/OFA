@@ -53,7 +53,7 @@ impl HerdrWindow {
                 .debug_selector(move || id.into())
                 .px_2()
                 .py_1()
-                .rounded(px(crate::config::corners::CONTROL))
+                .rounded(px(crate::config::corners::control()))
                 .cursor_pointer()
                 .bg(rgb(background))
                 .text_color(rgb(theme.text_on(background)))
@@ -63,7 +63,7 @@ impl HerdrWindow {
             img(image)
                 .max_w_full()
                 .max_h(px(96.))
-                .rounded(px(crate::config::corners::CONTROL))
+                .rounded(px(crate::config::corners::control()))
                 .border_1()
                 .border_color(rgb(theme.active))
         };
@@ -189,7 +189,7 @@ impl HerdrWindow {
                         .items_center()
                         .justify_center()
                         .cursor_pointer()
-                        .rounded(px(crate::config::corners::CONTROL))
+                        .rounded(px(crate::config::corners::control()))
                         .hover(|s| s.bg(rgb(theme.active)))
                         .child(svg().path("icons/close.svg").size(px(12.)).text_color(rgb(
                             crate::icons::tint_for("icons/close.svg", theme.muted),

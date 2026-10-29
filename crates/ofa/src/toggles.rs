@@ -35,7 +35,7 @@ pub(crate) fn checkbox(theme: &Theme, size: f32, checked: bool) -> Div {
         .flex()
         .items_center()
         .justify_center()
-        .rounded(px(corners::SMALL))
+        .rounded(px(corners::small()))
         .border_1()
         .when(checked, |mark| {
             mark.bg(rgb(fill)).border_color(rgb(fill)).child(

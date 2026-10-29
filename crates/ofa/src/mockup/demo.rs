@@ -69,7 +69,7 @@ fn pill(look: &Look, _: &mut Window, _: &mut App) -> AnyElement {
             div()
                 .min_w_0()
                 .px_2()
-                .rounded(px(corners::CONTROL))
+                .rounded(px(corners::control()))
                 .bg(rgb(theme.active))
                 .text_color(rgb(theme.subtext()))
                 .text_font(&look.config.terminal)
@@ -197,7 +197,7 @@ impl Render for Expandable {
                 el.child(
                     div()
                         .p_2()
-                        .rounded(px(corners::SMALL))
+                        .rounded(px(corners::small()))
                         .bg(rgb(theme.surface))
                         .text_color(rgb(theme.subtext()))
                         .child(MESSAGE),

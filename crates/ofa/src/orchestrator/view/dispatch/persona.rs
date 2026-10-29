@@ -24,7 +24,7 @@ impl OrchestratorView {
             .flex_wrap()
             .p(px(2.))
             .gap(px(2.))
-            .rounded(px(corners::CONTROL))
+            .rounded(px(corners::control()))
             .bg(rgb(theme.surface))
             .children(choices.map(|(id, name)| {
                 let on = id == dialog.persona;
@@ -34,7 +34,7 @@ impl OrchestratorView {
                     .debug_selector(move || selector.clone())
                     .px_3()
                     .py(px(3.))
-                    .rounded(px(corners::SMALL))
+                    .rounded(px(corners::small()))
                     .cursor_pointer()
                     .when(on, |el| el.bg(rgb(theme.background)))
                     .text_size(look.small())

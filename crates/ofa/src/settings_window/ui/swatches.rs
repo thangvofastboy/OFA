@@ -51,7 +51,7 @@ pub(in crate::settings_window) fn swatch_row(
             .id(SharedString::from(format!("host-colour-{index}-none")))
             .debug_selector(move || format!("host-colour-{index}-none"))
             .size(px(SWATCH_SIZE))
-            .rounded(px(corners::SMALL))
+            .rounded(px(corners::small()))
             .border_1()
             .border_dashed()
             .border_color(rgb(if current.is_none() {
@@ -71,7 +71,7 @@ pub(in crate::settings_window) fn swatch_row(
             )))
             .debug_selector(move || format!("host-colour-{index}-swatch-{k}"))
             .size(px(SWATCH_SIZE))
-            .rounded(px(corners::SMALL))
+            .rounded(px(corners::small()))
             .bg(rgb(color))
             .border_2()
             .border_color(if selected {
@@ -102,7 +102,7 @@ pub(in crate::settings_window) fn swatch_row(
         .map(|hex| match hex_input {
             // A typed colour that does not parse keeps the field, outlined.
             Some((input, invalid)) => hex
-                .rounded(px(corners::SMALL))
+                .rounded(px(corners::small()))
                 .border_1()
                 .border_color(rgb(if invalid {
                     theme.ink(0xd45b5b)

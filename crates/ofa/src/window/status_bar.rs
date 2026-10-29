@@ -73,7 +73,7 @@ impl HerdrWindow {
                             .debug_selector(|| "prefix-armed".into())
                             .flex_none()
                             .px(px(6.))
-                            .rounded(px(crate::config::corners::SMALL))
+                            .rounded(px(crate::config::corners::small()))
                             .bg(rgb(self.theme.active))
                             .child(prefix),
                     )
@@ -86,7 +86,7 @@ impl HerdrWindow {
                         .debug_selector(|| "resize-mode".into())
                         .flex_none()
                         .px(px(6.))
-                        .rounded(px(crate::config::corners::SMALL))
+                        .rounded(px(crate::config::corners::small()))
                         .bg(rgb(self.theme.active))
                         .child(tr("Resize")),
                 )
@@ -194,7 +194,7 @@ impl HerdrWindow {
             .flex_none()
             .max_w(px(MODEL_WIDTH))
             .px(px(6.))
-            .rounded(px(crate::config::corners::CONTROL))
+            .rounded(px(crate::config::corners::control()))
             .text_color(rgb(self.theme.muted))
             .child(div().min_w_0().truncate().child(label));
         if !has_model_picker(agent) {

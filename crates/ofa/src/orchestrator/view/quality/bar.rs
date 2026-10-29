@@ -97,7 +97,7 @@ impl OrchestratorView {
                 .gap_2()
                 .px_3()
                 .py_2()
-                .rounded(px(crate::config::corners::SMALL))
+                .rounded(px(crate::config::corners::small()))
                 .bg(rgb(look.wash(YELLOW)))
                 .child(
                     div()
@@ -134,7 +134,7 @@ impl OrchestratorView {
                 .gap_1()
                 .px_3()
                 .py_2()
-                .rounded(px(crate::config::corners::SMALL))
+                .rounded(px(crate::config::corners::small()))
                 .border_1()
                 .border_color(rgb(theme.active))
                 .child(

@@ -241,7 +241,7 @@ impl OrchestratorView {
                 .items_center()
                 .gap_1()
                 .px_1()
-                .rounded(px(corners::SMALL))
+                .rounded(px(corners::small()))
                 .cursor_pointer()
                 .hover(move |style| style.bg(rgb(hover)))
                 .text_color(rgb(theme.subtext()))
@@ -472,7 +472,7 @@ impl OrchestratorView {
         let index = row.run;
         div()
             .flex()
-            .rounded(px(corners::PANEL))
+            .rounded(px(corners::panel()))
             .border_1()
             .border_color(rgb(if current {
                 mix(theme.active, color, 40)
@@ -535,7 +535,7 @@ impl OrchestratorView {
                             div()
                                 .px_2()
                                 .py_1()
-                                .rounded(px(corners::SMALL))
+                                .rounded(px(corners::small()))
                                 .bg(rgb(theme.surface))
                                 .text_font(&look.mono)
                                 .text_size(look.small())
@@ -647,7 +647,7 @@ impl OrchestratorView {
                         .min_w(px(160.))
                         .px_2()
                         .py(px(4.))
-                        .rounded(px(corners::CONTROL))
+                        .rounded(px(corners::control()))
                         .border_1()
                         .border_color(rgb(theme.active))
                         .child(self.message.clone()),

@@ -39,9 +39,9 @@ impl Style {
     /// Each button's size and corner radius.
     pub(crate) fn button(self) -> (Size<Pixels>, f32) {
         match self {
-            Self::Segmented => (size(px(30.), px(22.)), corners::SMALL + 2.),
-            Self::Fluent => (size(px(32.), px(28.)), corners::SMALL),
-            Self::Adwaita => (size(px(30.), px(28.)), corners::SMALL + 2.),
+            Self::Segmented => (size(px(30.), px(22.)), corners::small() + 2.),
+            Self::Fluent => (size(px(32.), px(28.)), corners::small()),
+            Self::Adwaita => (size(px(30.), px(28.)), corners::small() + 2.),
         }
     }
 

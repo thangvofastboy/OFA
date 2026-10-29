@@ -57,7 +57,7 @@ impl HerdrWindow {
                     .px_2()
                     .py_1()
                     .cursor_pointer()
-                    .rounded(px(crate::config::corners::CONTROL))
+                    .rounded(px(crate::config::corners::control()))
                     .hover(|s| s.bg(rgb(theme.active)))
                     .child(tr("Search again"))
                     .on_click(cx.listener(|this, _, _, cx| this.start_device_discovery(cx))),
@@ -107,7 +107,7 @@ impl HerdrWindow {
                     .items_center()
                     .gap(px(8.))
                     .px(px(8.))
-                    .rounded(px(crate::config::corners::CONTROL))
+                    .rounded(px(crate::config::corners::control()))
                     .cursor_pointer()
                     .when(completion.highlight == Some(index), |row| {
                         row.bg(rgb(theme.active))

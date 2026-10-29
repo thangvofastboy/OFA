@@ -174,7 +174,7 @@ impl OrchestratorView {
                 .gap_2()
                 .px_3()
                 .py_2()
-                .rounded(px(corners::CONTROL))
+                .rounded(px(corners::control()))
                 .bg(rgb(look.theme.primary_wash()))
                 .child(look.dot(look.theme.primary(), 7.))
                 .child(div().flex_1().min_w_0().text_size(look.small()).child(text))

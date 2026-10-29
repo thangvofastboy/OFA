@@ -379,7 +379,7 @@ impl HerdrWindow {
                             .flex()
                             .items_center()
                             .gap(px(8.))
-                            .rounded(px(crate::config::corners::CONTROL))
+                            .rounded(px(crate::config::corners::control()))
                             .when(processes.cursor == Some(index), |row| {
                                 row.bg(rgb(theme.active))
                             })
@@ -486,7 +486,7 @@ impl HerdrWindow {
                     .debug_selector(|| "pane-processes-end".into())
                     .px(px(12.))
                     .py(px(6.))
-                    .rounded(px(crate::config::corners::CONTROL))
+                    .rounded(px(crate::config::corners::control()))
                     .when(count > 0 && !processes.ending, |button| {
                         button
                             .bg(rgb(theme.active))
@@ -554,7 +554,7 @@ impl HerdrWindow {
                             .debug_selector(|| "pane-processes-cancel".into())
                             .px(px(12.))
                             .py(px(6.))
-                            .rounded(px(crate::config::corners::CONTROL))
+                            .rounded(px(crate::config::corners::control()))
                             .border_1()
                             .border_color(rgb(theme.active))
                             .cursor_pointer()
@@ -571,7 +571,7 @@ impl HerdrWindow {
                             .debug_selector(|| "pane-processes-confirm".into())
                             .px(px(12.))
                             .py(px(6.))
-                            .rounded(px(crate::config::corners::CONTROL))
+                            .rounded(px(crate::config::corners::control()))
                             .bg(rgb(theme.active))
                             .text_color(crate::menu::danger(theme))
                             .cursor_pointer()

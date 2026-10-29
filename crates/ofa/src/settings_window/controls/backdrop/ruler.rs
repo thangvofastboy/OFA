@@ -144,7 +144,7 @@ impl SettingsWindow {
                 div()
                     .debug_selector(|| "settings-backdrop-opacity".into())
                     .px(px(6.))
-                    .rounded(px(corners::SMALL))
+                    .rounded(px(corners::small()))
                     .bg(accent)
                     .text_color(rgb(theme.text_on(on_accent)))
                     .text_size(rems(11. / 16.))

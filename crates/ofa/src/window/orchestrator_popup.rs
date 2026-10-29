@@ -27,7 +27,7 @@ impl HerdrWindow {
                 .gap(px(6.))
                 .px(px(8.))
                 .h(px(26.))
-                .rounded(px(corners::CONTROL))
+                .rounded(px(corners::control()))
                 .text_color(rgb(theme.subtext()))
                 .cursor_pointer()
                 .hover(|style| {

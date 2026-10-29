@@ -623,7 +623,7 @@ impl Render for HerdrWindow {
                                         .gap(px(8.))
                                         .px(px(12.))
                                         .py(px(6.))
-                                        .rounded(px(crate::config::corners::CONTROL))
+                                        .rounded(px(crate::config::corners::control()))
                                         .border_1()
                                         .border_color(rgb(flash.accent(&self.theme)))
                                         .bg(rgb(self.theme.surface))

@@ -258,6 +258,7 @@ impl SettingsWindow {
                     .theme_intent
                     .as_ref()
                     .map(|_| (self.config.theme.clone(), self.theme.clone()));
+                crate::config::corners::set_percent(loaded.config.corner_radius);
                 self.config = loaded.config;
                 if let Some(mode) = self.layout_intent {
                     self.config.layout.mode = mode;

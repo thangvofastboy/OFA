@@ -183,7 +183,7 @@ impl CompaniesPage {
             .flex()
             .flex_col()
             .gap(px(6.))
-            .rounded(px(corners::CONTROL))
+            .rounded(px(corners::control()))
             .border_1()
             .border_color(rgb(theme.active))
             .bg(rgb(theme.surface))

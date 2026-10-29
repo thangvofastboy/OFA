@@ -295,7 +295,7 @@ impl CompaniesPage {
             div()
                 .w(px(260.))
                 .border_1()
-                .rounded(px(crate::config::corners::CONTROL))
+                .rounded(px(crate::config::corners::control()))
                 .border_color(rgb(if editing.invalid {
                     theme.danger()
                 } else {
@@ -605,7 +605,7 @@ impl Render for CompaniesPage {
                         .flex()
                         .items_center()
                         .gap(px(12.))
-                        .rounded(px(crate::config::corners::CONTROL))
+                        .rounded(px(crate::config::corners::control()))
                         .border_1()
                         .border_color(rgb(theme.active))
                         .bg(rgb(theme.surface))

@@ -106,7 +106,7 @@ pub(super) fn activity(
         .gap_1()
         .px_2()
         .py(px(2.))
-        .rounded(px(crate::config::corners::CONTROL))
+        .rounded(px(crate::config::corners::control()))
         .cursor_pointer()
         .text_size(look.small())
         .text_color(rgb(theme.subtext()))

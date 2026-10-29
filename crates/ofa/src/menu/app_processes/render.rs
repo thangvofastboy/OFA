@@ -71,7 +71,7 @@ impl HerdrWindow {
                     .flex()
                     .items_center()
                     .justify_center()
-                    .rounded(px(corners::CONTROL))
+                    .rounded(px(corners::control()))
                     .cursor_pointer()
                     .hover(|button| button.bg(rgb(theme.hover())))
                     .tooltip(self.hint(tr("Close")))
@@ -183,7 +183,7 @@ impl HerdrWindow {
                 .gap(px(3.))
                 .px(px(4.))
                 .py(px(2.))
-                .rounded(px(corners::SMALL))
+                .rounded(px(corners::small()))
                 .cursor_pointer()
                 .hover(|header| header.bg(rgb(theme.hover())))
                 .text_color(rgb(tone))
@@ -250,7 +250,7 @@ impl HerdrWindow {
                 .flex()
                 .items_center()
                 .justify_center()
-                .rounded(px(corners::SMALL))
+                .rounded(px(corners::small()))
                 .cursor_pointer()
                 .hover(|button| button.bg(rgb(theme.active)))
                 .child(
@@ -275,7 +275,7 @@ impl HerdrWindow {
             .px(px(6.))
             .flex()
             .items_center()
-            .rounded(px(corners::CONTROL))
+            .rounded(px(corners::control()))
             .when(waiting, |line| line.bg(rgb(theme.active)))
             .hover(|line| line.bg(rgb(theme.hover())))
             .child(
@@ -344,7 +344,7 @@ impl HerdrWindow {
                     .flex()
                     .items_center()
                     .justify_center()
-                    .rounded(px(corners::SMALL))
+                    .rounded(px(corners::small()))
                     .when(endable, |button| {
                         let danger = theme.danger();
                         button
@@ -372,7 +372,7 @@ impl HerdrWindow {
                 .debug_selector(move || selector.into())
                 .px(px(12.))
                 .py(px(6.))
-                .rounded(px(corners::CONTROL))
+                .rounded(px(corners::control()))
                 .cursor_pointer()
         };
         let danger = theme.danger();
@@ -383,7 +383,7 @@ impl HerdrWindow {
             .flex()
             .flex_col()
             .gap(px(8.))
-            .rounded(px(corners::PANEL))
+            .rounded(px(corners::panel()))
             .border_1()
             .border_color(rgb(danger))
             .bg(rgb(danger).opacity(0.06))

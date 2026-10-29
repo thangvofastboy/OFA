@@ -139,7 +139,7 @@ pub(super) fn copy_button(theme: &Theme, line_height: f32) -> Div {
         .items_center()
         .justify_center()
         .cursor_pointer()
-        .rounded(px(crate::config::corners::CONTROL))
+        .rounded(px(crate::config::corners::control()))
         .hover(|button| button.bg(rgb(theme.surface)))
         .child(
             svg()
@@ -518,7 +518,7 @@ impl HerdrWindow {
             .px_1()
             .text_color(rgb(theme.foreground))
             .cursor_pointer()
-            .rounded(px(crate::config::corners::CONTROL))
+            .rounded(px(crate::config::corners::control()))
             .hover(|button| button.bg(rgb(theme.active)))
             .child(label)
             .on_click(cx.listener(move |this, _, _, cx| {

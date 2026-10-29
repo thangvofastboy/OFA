@@ -59,7 +59,7 @@ impl HerdrWindow {
                         .debug_selector(|| "release-notes-command".into())
                         .mx(px(8.))
                         .p(px(8.))
-                        .rounded(px(crate::config::corners::CONTROL))
+                        .rounded(px(crate::config::corners::control()))
                         .bg(rgb(theme.active))
                         .text_font(&self.config.terminal)
                         .child(command.map_or_else(

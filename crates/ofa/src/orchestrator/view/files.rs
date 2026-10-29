@@ -84,7 +84,7 @@ impl OrchestratorView {
             .id("orchestrator-files-refresh")
             .px_2()
             .py(px(3.))
-            .rounded(px(crate::config::corners::SMALL))
+            .rounded(px(crate::config::corners::small()))
             .border_1()
             .border_color(rgb(theme.active))
             .bg(rgb(theme.surface))
@@ -100,7 +100,7 @@ impl OrchestratorView {
             .id("orchestrator-files-changed")
             .px_2()
             .py(px(3.))
-            .rounded(px(crate::config::corners::SMALL))
+            .rounded(px(crate::config::corners::small()))
             .border_1()
             .border_color(rgb(theme.active))
             .bg(rgb(if self.files_changed_only {

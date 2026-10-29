@@ -125,7 +125,7 @@ impl HerdrWindow {
                 .id(id)
                 .debug_selector(move || id.into())
                 .p(px(8.))
-                .rounded(px(crate::config::corners::CONTROL))
+                .rounded(px(crate::config::corners::control()))
                 .when(primary, |button| button.bg(rgb(theme.active)))
                 .when(!primary, |button| button.hover(|s| s.bg(rgb(theme.active))))
                 .cursor_pointer()
@@ -153,7 +153,7 @@ impl HerdrWindow {
                         .debug_selector(|| "version-mismatch-command".into())
                         .mx(px(8.))
                         .p(px(8.))
-                        .rounded(px(crate::config::corners::CONTROL))
+                        .rounded(px(crate::config::corners::control()))
                         .bg(rgb(theme.active))
                         .text_font(&self.config.terminal)
                         .child(UPDATE_COMMAND),

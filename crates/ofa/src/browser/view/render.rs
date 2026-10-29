@@ -110,7 +110,7 @@ impl HerdrWindow {
                                 .flex()
                                 .items_center()
                                 .justify_center()
-                                .rounded(px(crate::config::corners::CONTROL))
+                                .rounded(px(crate::config::corners::control()))
                                 .hover(move |s| s.bg(rgba((text << 8) | 0x24)))
                                 .child(svg().path("icons/close.svg").size(px(12.)).text_color(
                                     crate::icons::tint_rgba("icons/close.svg", rgb(text)),
@@ -152,7 +152,7 @@ impl HerdrWindow {
             .flex()
             .items_center()
             .justify_center()
-            .rounded(px(crate::config::corners::CONTROL))
+            .rounded(px(crate::config::corners::control()))
             .when(enabled, |button| {
                 button
                     .cursor_pointer()
@@ -223,7 +223,7 @@ impl HerdrWindow {
                             .gap(px(4.))
                             .h(px(24.))
                             .px(px(6.))
-                            .rounded(px(crate::config::corners::CONTROL))
+                            .rounded(px(crate::config::corners::control()))
                             .when(annotating, |button| {
                                 button.bg(rgb(self.theme.primary_wash()))
                             })
@@ -421,7 +421,7 @@ impl HerdrWindow {
                     .gap(px(6.))
                     .px(px(10.))
                     .py(px(2.))
-                    .rounded(px(crate::config::corners::CONTROL))
+                    .rounded(px(crate::config::corners::control()))
                     .border_1()
                     .border_color(rgb(theme.active))
                     .cursor_pointer()

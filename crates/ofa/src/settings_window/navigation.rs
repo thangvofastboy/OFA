@@ -117,7 +117,7 @@ impl SettingsWindow {
             .gap(px(10.))
             .px(px(10.))
             .py(px(6.))
-            .rounded(px(corners::CONTROL))
+            .rounded(px(corners::control()))
             .cursor_pointer()
             .when(selected, |el| el.bg(rgb(theme.primary_wash())))
             .hover(|el| el.bg(rgb(theme.active)))

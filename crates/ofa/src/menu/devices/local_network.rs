@@ -35,7 +35,7 @@ impl HerdrWindow {
                 .px_2()
                 .py_1()
                 .cursor_pointer()
-                .rounded(px(crate::config::corners::CONTROL))
+                .rounded(px(crate::config::corners::control()))
                 .hover(|s| s.bg(rgb(theme.active)))
                 .child(crate::i18n::tr("Open Local Network Settings"))
                 .on_click(cx.listener(|_, _, _, cx| cx.open_url(SETTINGS_URL))),

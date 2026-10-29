@@ -320,7 +320,7 @@ impl SettingsWindow {
                 .gap(px(2.))
                 .p(px(8.))
                 .min_w_0()
-                .rounded(px(corners::CONTROL))
+                .rounded(px(corners::control()))
                 .when(selected, |block| block.bg(rgb(theme.active)))
                 .children(rows.into_iter().map(|row| self.preview_row(row)))
         };
@@ -334,7 +334,7 @@ impl SettingsWindow {
             .max_w(px(240.))
             .min_w_0()
             .p(px(10.))
-            .rounded(px(corners::PANEL))
+            .rounded(px(corners::panel()))
             .bg(rgb(mix(theme.surface, theme.background, 25)))
             .border_1()
             .border_color(rgb(theme.active))

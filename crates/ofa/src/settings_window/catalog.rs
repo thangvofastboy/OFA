@@ -93,6 +93,12 @@ pub(super) const CATALOG: &[Entry] = &[
     ),
     entry(
         Section::Theme,
+        "theme-corners",
+        trk("Corners"),
+        trk("How round buttons, fields, cards and panels are drawn."),
+    ),
+    entry(
+        Section::Theme,
         "theme-follow",
         trk("Follow Herdr's theme"),
         trk("Use the theme set in Herdr's own config instead of a GUI choice."),

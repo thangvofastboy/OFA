@@ -79,7 +79,7 @@ impl SettingsWindow {
                     .overflow_hidden()
                     .border_1()
                     .border_color(rgb(theme.active))
-                    .rounded(px(corners::CONTROL))
+                    .rounded(px(corners::control()))
                     .when(browser.filtered.is_empty(), |el| {
                         el.child(
                             div()
@@ -157,7 +157,7 @@ impl SettingsWindow {
                                                 .py(px(4.))
                                                 .flex()
                                                 .flex_col()
-                                                .rounded(px(corners::CONTROL))
+                                                .rounded(px(corners::control()))
                                                 .border_2()
                                                 .border_color(rgb(if this.themes.selected == Some(index) { this.theme.primary() } else { this.theme.active }))
                                                  .when(choice.scope.editable(), |el| el.cursor_pointer())

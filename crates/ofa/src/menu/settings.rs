@@ -215,6 +215,7 @@ impl HerdrWindow {
                             }
                         }
                         crate::config::theme_schedule::set(config.theme_schedule);
+                        crate::config::corners::set_percent(config.corner_radius);
                         this.config = config.clone();
                         if this.config.theme != "Follow Herdr" {
                             this.theme = theme;
@@ -526,7 +527,7 @@ impl HerdrWindow {
                                                     .flex_none()
                                                     .px(px(6.))
                                                     .py(px(2.))
-                                                    .rounded(px(crate::config::corners::SMALL))
+                                                    .rounded(px(crate::config::corners::small()))
                                                     .border_1()
                                                     .border_color(rgb(theme.active))
                                                     .bg(rgb(theme.background))
@@ -637,7 +638,7 @@ impl HerdrWindow {
                             .flex_none()
                             .px(px(8.))
                             .py(px(4.))
-                            .rounded(px(crate::config::corners::CONTROL))
+                            .rounded(px(crate::config::corners::control()))
                             .cursor_pointer()
                             .text_color(rgb(theme.muted))
                             .hover(|style| {

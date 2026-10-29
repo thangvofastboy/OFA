@@ -252,7 +252,7 @@ impl SettingsWindow {
             .px(px(14.))
             .py(px(10.))
             .min_w_0()
-            .rounded(px(corners::CONTROL))
+            .rounded(px(corners::control()))
             .border_1()
             .border_color(if selected {
                 crate::menu::accent(&self.theme)

@@ -64,7 +64,7 @@ impl HerdrWindow {
                                     })
                                     .px_2()
                                     .py_1()
-                                    .rounded(px(crate::config::corners::CONTROL))
+                                    .rounded(px(crate::config::corners::control()))
                                     .cursor_pointer()
                                     .when(filter == palette.filter, |tab| {
                                         tab.bg(rgb(theme.active)).text_color(rgb(theme.foreground))
@@ -115,7 +115,7 @@ impl HerdrWindow {
                     })
                     .px_2()
                     .py_1()
-                    .rounded(px(crate::config::corners::CONTROL))
+                    .rounded(px(crate::config::corners::control()))
                     .cursor_pointer()
                     .when(filter == palette.agent_filter, |chip| {
                         chip.bg(rgb(theme.active)).text_color(rgb(theme.foreground))

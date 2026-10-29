@@ -206,7 +206,7 @@ impl HerdrWindow {
             .h(px(self.config.ui.line_height() + 10.))
             .px(px(6.))
             .py(px(5.))
-            .rounded(px(crate::config::corners::CONTROL))
+            .rounded(px(crate::config::corners::control()))
             .bg(rgb(self.theme.active))
             .overflow_hidden()
             .on_mouse_down(

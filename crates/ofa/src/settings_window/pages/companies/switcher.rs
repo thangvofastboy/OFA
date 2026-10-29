@@ -105,7 +105,7 @@ impl CompaniesPage {
             .id(("companies-row", index))
             .debug_selector(move || format!("companies-select-{index}"))
             .px(px(6.))
-            .rounded(px(corners::CONTROL))
+            .rounded(px(corners::control()))
             .border_l_2()
             .border_color(if picked {
                 rgb(theme.primary())

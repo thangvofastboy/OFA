@@ -382,7 +382,7 @@ fn status_icon(status: AgentStatus, font: &FontConfig, icons: StatusIcons, color
         return slot.size(px(size)).child(mark.size(px(size)));
     }
     slot.size(px(tile_size(font)))
-        .rounded(px(crate::config::corners::SMALL))
+        .rounded(px(crate::config::corners::small()))
         .bg(rgba((color << 8) | 0x30))
         .border_1()
         .border_color(rgba((color << 8) | 0x70))

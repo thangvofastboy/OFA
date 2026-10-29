@@ -35,7 +35,7 @@ impl HerdrWindow {
             .flex()
             .items_center()
             .justify_center()
-            .rounded(px(crate::config::corners::CONTROL))
+            .rounded(px(crate::config::corners::control()))
             .cursor_pointer()
             .when(on, |button| button.bg(rgb(theme.active)))
             .hover(|button| button.bg(rgb(theme.active)))
@@ -251,7 +251,7 @@ impl HerdrWindow {
                 .h_full()
                 .flex()
                 .items_center()
-                .rounded(px(crate::config::corners::SMALL))
+                .rounded(px(crate::config::corners::small()))
                 .child(text)
         };
         let position = match (status.selected, status.carets) {

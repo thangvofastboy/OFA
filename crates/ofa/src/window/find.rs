@@ -387,7 +387,7 @@ impl HerdrWindow {
                 .flex()
                 .items_center()
                 .justify_center()
-                .rounded(px(crate::config::corners::CONTROL))
+                .rounded(px(crate::config::corners::control()))
                 .when(step.is_none() || has_matches, |button| {
                     button
                         .cursor_pointer()
@@ -436,7 +436,7 @@ impl HerdrWindow {
                         .items_center()
                         .gap(px(4.))
                         .p(px(4.))
-                        .rounded(px(crate::config::corners::CONTROL))
+                        .rounded(px(crate::config::corners::control()))
                         .border_1()
                         .border_color(rgb(theme.active))
                         .bg(rgb(theme.surface))

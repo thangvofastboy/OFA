@@ -53,6 +53,6 @@ impl HerdrWindow {
             return item;
         }
         item.h(px(self.status_bar_height() - 2. * PILL_INSET))
-            .rounded(px(crate::config::corners::CONTROL))
+            .rounded(px(crate::config::corners::control()))
     }
 }

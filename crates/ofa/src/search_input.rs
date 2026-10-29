@@ -500,7 +500,7 @@ impl Render for SearchInput {
                 field
                     .px_2()
                     .py_1()
-                    .rounded(px(crate::config::corners::CONTROL))
+                    .rounded(px(crate::config::corners::control()))
                     .border_1()
                     .border_color(rgb(self.theme.active))
                     .bg(rgb(self.theme.background))

@@ -66,7 +66,7 @@ impl HerdrWindow {
                         .gap(px(8.))
                         .px(px(10.))
                         .py(px(3.))
-                        .rounded(px(crate::config::corners::CONTROL))
+                        .rounded(px(crate::config::corners::control()))
                         .bg(rgb(theme.surface))
                         .child(
                             svg()

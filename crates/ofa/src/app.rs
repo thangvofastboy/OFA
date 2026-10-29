@@ -442,6 +442,7 @@ pub(crate) fn run() -> std::process::ExitCode {
                 crate::window::system_notifications::install(cx);
             }
             crate::config::theme_schedule::set(appearance.dark.config.theme_schedule);
+            crate::config::corners::set_percent(appearance.dark.config.corner_radius);
             cx.set_global(appearance.select(light_appearance(cx)));
             app_icon::install();
             crate::caffeine::install(cx);

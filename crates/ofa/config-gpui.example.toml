@@ -31,6 +31,9 @@ theme = "Default"
 # [theme_schedule]
 # light = "07:00"
 # dark = "19:00"
+# How round the chrome's corners are, in percent of the default radius: 0 is
+# square, 200 twice as round. Also under Settings > Appearance > Corners.
+# corner_radius = 100
 # How far the app's own colors (status dots, pull request badges, diff counts,
 # warnings, dim labels) stand off the sidebar and menus. "standard" moves a
 # color only when it would fall below 3:1, as pastels do on light themes.

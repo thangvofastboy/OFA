@@ -48,7 +48,7 @@ impl HerdrWindow {
                     .gap(px(5.))
                     .px(px(10.))
                     .py(px(5.))
-                    .rounded(px(crate::config::corners::CONTROL))
+                    .rounded(px(crate::config::corners::control()))
                     .border_1()
                     .border_color(if inert {
                         transparent_black()

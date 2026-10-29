@@ -137,7 +137,7 @@ impl HerdrWindow {
                 .debug_selector(move || id.into())
                 .px(px(12.))
                 .py(px(6.))
-                .rounded(px(corners::CONTROL))
+                .rounded(px(corners::control()))
                 .border_1()
                 .border_color(rgb(theme.active))
                 .cursor_pointer()
@@ -175,7 +175,7 @@ impl HerdrWindow {
                     .children(self.menu.error.as_ref().map(|error| {
                         div()
                             .debug_selector(|| "dialog-error".into())
-                            .rounded(px(corners::CONTROL))
+                            .rounded(px(corners::control()))
                             .bg(rgb(theme.active))
                             .px(px(10.))
                             .py(px(6.))

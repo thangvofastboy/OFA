@@ -183,7 +183,7 @@ impl HerdrWindow {
             .occlude()
             .size_full()
             .overflow_y_scroll()
-            .rounded(px(corners::CONTROL))
+            .rounded(px(corners::control()))
             .bg(rgb(theme.surface))
             .shadow_xl()
             .on_key_down(cx.listener(Self::terminal_note_key_down))
@@ -252,7 +252,7 @@ impl HerdrWindow {
                             .flex_none()
                             .min_w_0()
                             .p_3()
-                            .rounded(px(corners::CONTROL))
+                            .rounded(px(corners::control()))
                             .bg(rgb(theme.background))
                             .child(composer.input.clone()),
                     )

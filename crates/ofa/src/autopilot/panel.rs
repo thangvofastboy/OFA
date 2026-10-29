@@ -81,7 +81,7 @@ impl Panel {
             .flex_none()
             .px(px(10.))
             .py_1()
-            .rounded(px(corners::CONTROL))
+            .rounded(px(corners::control()))
             .child(label.to_owned());
         crate::button_style::tinted(button, theme, crate::button_style::accent(theme), enabled)
     }
@@ -256,7 +256,7 @@ impl Panel {
             .items_start()
             .gap_2()
             .p_3()
-            .rounded(px(corners::CONTROL))
+            .rounded(px(corners::control()))
             .border_1()
             .border_color(rgb(theme.active))
             .bg(rgb(theme.surface));
@@ -268,7 +268,7 @@ impl Panel {
                     .w(px(16.))
                     .h(px(16.))
                     .mt(px(2.))
-                    .rounded(px(corners::SMALL))
+                    .rounded(px(corners::small()))
                     .border_1()
                     .border_color(rgb(theme.active))
                     .when(ticked, |tick| tick.bg(rgb(theme.primary())))

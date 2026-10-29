@@ -651,7 +651,7 @@ impl HerdrWindow {
                 .id(id)
                 .debug_selector(move || id.into())
                 .p(px(8.))
-                .rounded(px(crate::config::corners::CONTROL))
+                .rounded(px(crate::config::corners::control()))
                 .when(primary, |button| button.bg(rgb(theme.active)))
                 .when(!primary, |button| button.hover(|s| s.bg(rgb(theme.active))))
                 .cursor_pointer()

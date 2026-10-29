@@ -342,3 +342,20 @@ fn colors_from_the_file_apply_to_the_chosen_theme_and_save_back() -> anyhow::Res
     assert_eq!(ColorKey::Danger.of(&cleared.colors), None);
     Ok(())
 }
+
+#[test]
+fn corner_radius_defaults_to_full_and_saves_back_in_range() -> anyhow::Result<()> {
+    use crate::config::{corners, preferences::Preference};
+    assert_eq!(Config::parse("")?.corner_radius, corners::DEFAULT_PERCENT);
+    assert_eq!(Config::parse("corner_radius = 0")?.corner_radius, 0);
+    assert!(Config::parse("corner_radius = 201").is_err());
+    let dir = tempfile::tempdir()?;
+    let path = dir.path().join("config-gpui.toml");
+    Config::save_preference_path(Preference::CornerRadius(150), &path)?;
+    assert_eq!(
+        Config::parse(&fs::read_to_string(&path)?)?.corner_radius,
+        150
+    );
+    assert!(Config::save_preference_path(Preference::CornerRadius(300), &path).is_err());
+    Ok(())
+}
