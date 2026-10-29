@@ -25,6 +25,8 @@ pub(crate) enum Preference {
     SmoothScroll(bool),
     /// `corner_radius`, in percent.
     CornerRadius(u16),
+    /// `[panes] dim_unfocused`.
+    DimUnfocusedPanes(bool),
     /// `[input] ctrl_scroll_zoom`.
     CtrlScrollZoom(bool),
     /// `[right_bar] show`: the quick-access strip on the right edge.
@@ -219,6 +221,9 @@ impl Config {
                     (None, "show_device_icons", Some(value.into()))
                 }
                 Preference::SmoothScroll(value) => (None, "smooth_scroll", Some(value.into())),
+                Preference::DimUnfocusedPanes(value) => {
+                    (Some("panes"), "dim_unfocused", Some(value.into()))
+                }
                 Preference::CornerRadius(value) => {
                     if !corners::RANGE.contains(&value) {
                         return Err(Error::InvalidCornerRadius);

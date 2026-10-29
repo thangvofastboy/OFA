@@ -524,6 +524,12 @@ pub(super) const CATALOG: &[Entry] = &[
     ),
     entry(
         Section::Tabs,
+        "tabs-dim-unfocused",
+        trk("Dim unfocused panes"),
+        trk("Fade every pane but the one in focus when a tab is split."),
+    ),
+    entry(
+        Section::Tabs,
         "tabs-confirm-workspace",
         trk("Confirm before closing a workspace"),
         "",

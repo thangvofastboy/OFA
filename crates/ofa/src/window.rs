@@ -32,6 +32,7 @@ mod links;
 mod monitors;
 pub(crate) use links::PressedLink;
 mod mouse;
+mod pane_dim;
 mod pending_input;
 mod plugin_selection;
 pub(crate) mod prefix;

@@ -803,3 +803,5 @@ Square	Vuông
 Soft	Mềm
 Round	Tròn
 Extra round	Rất tròn
+Dim unfocused panes	Làm mờ pane không focus
+Fade every pane but the one in focus when a tab is split.	Làm mờ mọi pane trừ pane đang focus khi tab được chia.

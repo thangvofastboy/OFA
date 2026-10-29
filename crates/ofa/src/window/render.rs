@@ -171,6 +171,12 @@ impl Render for HerdrWindow {
             })
             .unwrap_or_default();
         highlights.extend(pane_selection);
+        // The background the veil over unfocused panes is drawn in.
+        let veil = self
+            .config
+            .panes
+            .dim_unfocused
+            .then(|| self.terminal_theme().background);
         let look = super::regions::Look {
             font: font.clone(),
             font_size: self.config.terminal.size,
@@ -514,6 +520,15 @@ impl Render for HerdrWindow {
                                         // Regions place no images, so nothing
                                         // else releases the ones that went away.
                                         painter.borrow_mut().release_idle_images(window);
+                                    }
+                                    if let Some(veil) = veil {
+                                        super::pane_dim::paint(
+                                            &surface.panes,
+                                            bounds.origin,
+                                            (cell_width, cell_height),
+                                            veil,
+                                            window,
+                                        );
                                     }
                                     let paint_link = |window: &mut Window, shift| {
                                         painter.borrow().paint_link(

@@ -24,6 +24,7 @@ mod layout;
 pub(crate) mod linear;
 mod notifications;
 mod padding;
+pub(crate) mod panes;
 pub(crate) mod power;
 pub(crate) mod preferences;
 pub(crate) mod right_bar;
@@ -184,6 +185,8 @@ pub struct Config {
     /// The `[pane_keys]` table `keybindings` was built from, for the same
     /// reason.
     pub(crate) pane_keys: PaneKeys,
+    /// `[panes]`: how panes beside the focused one are drawn.
+    pub panes: panes::Panes,
     pub power: Power,
     /// Whether a linked worktree whose pull request is merged is removed, and
     /// its workspace closed, without asking. The focused workspace still asks.
@@ -448,6 +451,7 @@ impl Default for Config {
             orchestrator: font(ui, 14.0),
             palette: crate::palette::PaletteConfig::default(),
             pane_keys: PaneKeys::new(),
+            panes: panes::Panes::default(),
             power: Power::default(),
             remove_merged_worktrees: false,
             right_bar: RightBar::default(),
@@ -521,6 +525,7 @@ struct Settings {
     orchestrator: FontSettings,
     palette: crate::palette::PaletteConfig,
     pane_keys: PaneKeys,
+    panes: panes::Panes,
     power: Power,
     remove_merged_worktrees: Option<bool>,
     right_bar: RightBar,
@@ -880,6 +885,7 @@ impl Config {
             Keymap::with_overrides(&settings.keybindings, &settings.pane_keys, &base.keys)?;
         config.keybinding_overrides = settings.keybindings;
         config.pane_keys = settings.pane_keys;
+        config.panes = settings.panes;
         if settings.devices.len() > MAX_DEVICES {
             return Err(Error::TooManyDevices(MAX_DEVICES));
         }

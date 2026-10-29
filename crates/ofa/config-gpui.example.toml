@@ -307,6 +307,11 @@ project_roots = []
 # Unbound by default: themes, reconnect, logs, about, worktree_notes,
 # edit_worktree_note.
 
+# Fade every pane but the focused one when a tab is split. Also under
+# Settings > Tabs. Default false.
+# [panes]
+# dim_unfocused = true
+
 # What the focused pane receives instead of a keystroke, as Ghostty's text:
 # binds do. The value is a key a terminal can receive (ctrl-a, home, alt-b,
 # shift-enter), or "text:" and the text to type, at most 1024 bytes; an empty

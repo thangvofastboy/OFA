@@ -1,0 +1,35 @@
+use super::*;
+use core::prelude::v1::test;
+
+fn pane(x: u16, focused: bool) -> PaneSurfacePane {
+    let rect = SurfaceRect {
+        x,
+        y: 0,
+        width: 40,
+        height: 24,
+    };
+    PaneSurfacePane {
+        pane_id: format!("p{x}"),
+        content_revision: 1,
+        rect,
+        inner_rect: rect,
+        scrollbar_rect: None,
+        scroll: None,
+        focused,
+        mouse_reporting: false,
+        sgr_pixel_mouse: false,
+        alternate_screen_active: false,
+        pixel_width: 400,
+        pixel_height: 480,
+    }
+}
+
+#[test]
+fn only_the_panes_beside_the_focused_one_are_veiled() {
+    let split = [pane(0, true), pane(40, false), pane(80, false)];
+    let xs: Vec<u16> = veiled(&split).map(|rect| rect.x).collect();
+    assert_eq!(xs, [40, 80]);
+    // One pane, or a split with none focused, leaves everything clear.
+    assert_eq!(veiled(&[pane(0, false)]).count(), 0);
+    assert_eq!(veiled(&[pane(0, false), pane(40, false)]).count(), 0);
+}

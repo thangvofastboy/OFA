@@ -359,3 +359,24 @@ fn corner_radius_defaults_to_full_and_saves_back_in_range() -> anyhow::Result<()
     assert!(Config::save_preference_path(Preference::CornerRadius(300), &path).is_err());
     Ok(())
 }
+
+#[test]
+fn dimming_unfocused_panes_is_off_until_chosen_and_saves_back() -> anyhow::Result<()> {
+    use crate::config::preferences::Preference;
+    assert!(!Config::parse("")?.panes.dim_unfocused);
+    assert!(
+        Config::parse("[panes]\ndim_unfocused = true\n")?
+            .panes
+            .dim_unfocused
+    );
+    assert!(Config::parse("[panes]\nfade = true\n").is_err());
+    let dir = tempfile::tempdir()?;
+    let path = dir.path().join("config-gpui.toml");
+    Config::save_preference_path(Preference::DimUnfocusedPanes(true), &path)?;
+    assert!(
+        Config::parse(&fs::read_to_string(&path)?)?
+            .panes
+            .dim_unfocused
+    );
+    Ok(())
+}
