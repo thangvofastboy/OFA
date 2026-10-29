@@ -8,6 +8,9 @@
 //! It opens as a drawer down the window's left side, as System Monitor
 //! lists processes: headers that sort each parent's children by name, pid,
 //! CPU or memory (`order`), parents that collapse, and an icon to end one.
+//! Typing filters the tree, each row graphs its recent CPU (`history`), and
+//! the sort and folds are remembered for the next time it opens.
+mod history;
 mod order;
 mod render;
 
@@ -35,13 +38,22 @@ pub(crate) struct AppProcesses {
     /// What the last kill did.
     report: Option<String>,
     scroll: ScrollHandle,
+    view: Remembered,
+    /// What was typed to narrow the list.
+    filter: String,
+    history: history::History,
+}
+
+/// What the drawer keeps from one opening to the next: its sort and the
+/// parents folded away.
+#[derive(Debug, Default)]
+pub(crate) struct Remembered {
     sort: Sort,
-    /// Parents whose children are folded away.
     collapsed: std::collections::HashSet<Identity>,
 }
 
 impl AppProcesses {
-    fn new(watch: Watch) -> Self {
+    fn new(watch: Watch, view: Remembered) -> Self {
         Self {
             watch: Some(watch),
             listing: None,
@@ -50,9 +62,20 @@ impl AppProcesses {
             error: None,
             report: None,
             scroll: ScrollHandle::new(),
-            sort: Sort::default(),
-            collapsed: std::collections::HashSet::new(),
+            view,
+            filter: String::new(),
+            history: history::History::default(),
         }
+    }
+
+    /// The sort and folds to keep, without folds for processes now gone.
+    fn into_remembered(self) -> Remembered {
+        let mut view = self.view;
+        if let Some(listing) = &self.listing {
+            view.collapsed
+                .retain(|identity| listing.contains(*identity));
+        }
+        view
     }
 
     fn apply(&mut self, update: Update) {
@@ -66,6 +89,7 @@ impl AppProcesses {
                 {
                     self.confirming = None;
                 }
+                self.history.record(&listing);
                 self.listing = Some(listing);
                 self.error = None;
             }
@@ -127,7 +151,8 @@ impl HerdrWindow {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.menu.app_processes = Some(AppProcesses::new(watch));
+        let view = std::mem::take(&mut self.menu.app_process_view);
+        self.menu.app_processes = Some(AppProcesses::new(watch, view));
         self.menu.page = Some(Page::AppProcesses);
         self.menu.error = None;
         window.focus(&self.menu.focus, cx);
@@ -138,7 +163,9 @@ impl HerdrWindow {
     /// worker once it closes. Runs every window tick.
     pub(crate) fn poll_app_processes(&mut self, cx: &mut Context<Self>) {
         if self.menu.page != Some(Page::AppProcesses) {
-            self.menu.app_processes = None;
+            if let Some(processes) = self.menu.app_processes.take() {
+                self.menu.app_process_view = processes.into_remembered();
+            }
             return;
         }
         let Some(processes) = &mut self.menu.app_processes else {
@@ -167,15 +194,15 @@ impl HerdrWindow {
 
     fn sort_app_processes(&mut self, column: Column, cx: &mut Context<Self>) {
         if let Some(processes) = &mut self.menu.app_processes {
-            processes.sort = processes.sort.clicked(column);
+            processes.view.sort = processes.view.sort.clicked(column);
             cx.notify();
         }
     }
 
     fn fold_app_process(&mut self, identity: Identity, cx: &mut Context<Self>) {
         if let Some(processes) = &mut self.menu.app_processes {
-            if !processes.collapsed.remove(&identity) {
-                processes.collapsed.insert(identity);
+            if !processes.view.collapsed.remove(&identity) {
+                processes.view.collapsed.insert(identity);
             }
             cx.notify();
         }
@@ -233,12 +260,69 @@ impl HerdrWindow {
             .app_processes
             .as_ref()
             .is_some_and(|processes| processes.confirming.is_some());
+        let filtering = self
+            .menu
+            .app_processes
+            .as_ref()
+            .is_some_and(|processes| !processes.filter.is_empty());
         match event.keystroke.key.as_str() {
             "escape" if confirming => self.cancel_end_app_process(cx),
             "enter" if confirming => self.end_app_process(cx),
+            // Escape clears a filter before it closes the drawer.
+            "escape" if filtering => self.filter_app_processes(Filter::Clear, cx),
             "escape" => self.dismiss_menu(window, cx),
-            _ => {}
+            "backspace" => self.filter_app_processes(Filter::Back, cx),
+            _ if confirming => {}
+            _ => {
+                let held = event.keystroke.modifiers;
+                if let Some(text) = event
+                    .keystroke
+                    .key_char
+                    .as_deref()
+                    .filter(|_| !held.control && !held.platform && !held.alt)
+                    .filter(|text| !text.chars().any(char::is_control))
+                {
+                    self.filter_app_processes(Filter::Type(text), cx);
+                }
+            }
         }
+    }
+
+    fn filter_app_processes(&mut self, edit: Filter<'_>, cx: &mut Context<Self>) {
+        let Some(processes) = &mut self.menu.app_processes else {
+            return;
+        };
+        match edit {
+            Filter::Type(text) if processes.filter.len() + text.len() <= MAX_FILTER => {
+                processes.filter.push_str(text);
+            }
+            Filter::Type(_) => return,
+            Filter::Back => {
+                processes.filter.pop();
+            }
+            Filter::Clear => processes.filter.clear(),
+        }
+        cx.notify();
+    }
+}
+
+/// Longer than any process name worth typing.
+const MAX_FILTER: usize = 64;
+
+/// A keystroke's change to the filter.
+enum Filter<'a> {
+    Type(&'a str),
+    Back,
+    Clear,
+}
+
+impl HerdrWindow {
+    #[cfg(test)]
+    pub(crate) fn app_process_filter(&self) -> Option<&str> {
+        self.menu
+            .app_processes
+            .as_ref()
+            .map(|processes| processes.filter.as_str())
     }
 }
 

@@ -37,7 +37,7 @@ fn pids(rows: &[Row], shown: &[Shown]) -> Vec<u32> {
 #[test]
 fn the_tree_keeps_its_listed_order_and_marks_parents() {
     let rows = rows();
-    let shown = shown(&rows, Sort::default(), &HashSet::new());
+    let shown = shown(&rows, Sort::default(), &HashSet::new(), "");
     assert_eq!(pids(&rows, &shown), [1, 2, 4, 3]);
     assert!(shown[0].parent && shown[1].parent);
     assert!(!shown[2].parent && !shown[3].parent);
@@ -51,7 +51,7 @@ fn a_sort_orders_each_parents_children_and_keeps_them_under_it() {
         descending: true,
     };
     assert_eq!(
-        pids(&rows, &shown(&rows, cpu, &HashSet::new())),
+        pids(&rows, &shown(&rows, cpu, &HashSet::new(), "")),
         [1, 3, 2, 4]
     );
     let memory = Sort {
@@ -59,7 +59,7 @@ fn a_sort_orders_each_parents_children_and_keeps_them_under_it() {
         descending: false,
     };
     assert_eq!(
-        pids(&rows, &shown(&rows, memory, &HashSet::new())),
+        pids(&rows, &shown(&rows, memory, &HashSet::new(), "")),
         [1, 2, 4, 3]
     );
 }
@@ -68,7 +68,7 @@ fn a_sort_orders_each_parents_children_and_keeps_them_under_it() {
 fn a_collapsed_parent_hides_its_descendants() {
     let rows = rows();
     let folded: HashSet<Identity> = [Identity { pid: 2, started: 1 }].into();
-    let shown = shown(&rows, Sort::default(), &folded);
+    let shown = shown(&rows, Sort::default(), &folded, "");
     assert_eq!(pids(&rows, &shown), [1, 2, 3]);
     assert!(shown[1].collapsed);
 }
@@ -88,4 +88,19 @@ fn header_clicks_flip_then_go_back_to_the_tree() {
     assert_eq!(cpu.clicked(Column::Cpu), Sort::default());
     let name = Sort::default().clicked(Column::Name);
     assert!(!name.descending);
+}
+
+#[test]
+fn a_filter_keeps_matches_and_their_parents_unfolded() {
+    let rows = rows();
+    let folded: HashSet<Identity> = [Identity { pid: 2, started: 1 }].into();
+    // p4 is under p2, which is folded: the filter opens the way to it.
+    let shown = shown(&rows, Sort::default(), &folded, "P4");
+    assert_eq!(pids(&rows, &shown), [1, 2, 4]);
+    assert!(!shown[1].collapsed);
+    assert_eq!(
+        pids(&rows, &super::shown(&rows, Sort::default(), &folded, "3")),
+        [1, 3]
+    );
+    assert!(super::shown(&rows, Sort::default(), &folded, "nothing").is_empty());
 }

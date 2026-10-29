@@ -1,6 +1,7 @@
 //! The order the process list shows its rows in: the tree as the OS listed
 //! it, or each parent's children sorted by a column, as System Monitor does,
-//! with the children of a collapsed parent left out.
+//! with the children of a collapsed parent left out. A filter keeps the rows
+//! that match it and the parents above them, unfolded, so the tree holds.
 use crate::processes::{Identity, Row};
 use std::collections::HashSet;
 
@@ -55,10 +56,24 @@ pub(crate) struct Shown {
     pub(crate) collapsed: bool,
 }
 
+/// Whether `row` matches `filter`, already lowercase: its name or command
+/// holds it, or its pid starts with it.
+fn matches(row: &Row, filter: &str) -> bool {
+    row.entry.name.to_lowercase().contains(filter)
+        || row.entry.command.to_lowercase().contains(filter)
+        || row.entry.identity.pid.to_string().starts_with(filter)
+}
+
 /// The rows to show, in order. `rows` is depth first, as listed.
-pub(crate) fn shown(rows: &[Row], sort: Sort, collapsed: &HashSet<Identity>) -> Vec<Shown> {
+pub(crate) fn shown(
+    rows: &[Row],
+    sort: Sort,
+    collapsed: &HashSet<Identity>,
+    filter: &str,
+) -> Vec<Shown> {
     // Each row's children, from the depth-first listing.
     let mut children: Vec<Vec<usize>> = vec![Vec::new(); rows.len()];
+    let mut parents: Vec<Option<usize>> = vec![None; rows.len()];
     let mut roots = Vec::new();
     let mut path: Vec<usize> = Vec::new();
     for (index, row) in rows.iter().enumerate() {
@@ -66,10 +81,32 @@ pub(crate) fn shown(rows: &[Row], sort: Sort, collapsed: &HashSet<Identity>) -> 
             path.pop();
         }
         match path.last() {
-            Some(&parent) => children[parent].push(index),
+            Some(&parent) => {
+                children[parent].push(index);
+                parents[index] = Some(parent);
+            }
             None => roots.push(index),
         }
         path.push(index);
+    }
+    let filter = filter.trim().to_lowercase();
+    let filtering = !filter.is_empty();
+    if filtering {
+        let mut kept = vec![false; rows.len()];
+        for (index, row) in rows.iter().enumerate() {
+            if !matches(row, &filter) {
+                continue;
+            }
+            let mut at = Some(index);
+            while let Some(index) = at.filter(|&index| !kept[index]) {
+                kept[index] = true;
+                at = parents[index];
+            }
+        }
+        roots.retain(|&index| kept[index]);
+        for list in &mut children {
+            list.retain(|&index| kept[index]);
+        }
     }
     let order = |list: &mut Vec<usize>| {
         match sort.column {
@@ -92,7 +129,7 @@ pub(crate) fn shown(rows: &[Row], sort: Sort, collapsed: &HashSet<Identity>) -> 
     let mut stack: Vec<usize> = roots.into_iter().rev().collect();
     while let Some(index) = stack.pop() {
         let mut kids = std::mem::take(&mut children[index]);
-        let folded = collapsed.contains(&rows[index].entry.identity);
+        let folded = !filtering && collapsed.contains(&rows[index].entry.identity);
         out.push(Shown {
             index,
             parent: !kids.is_empty(),

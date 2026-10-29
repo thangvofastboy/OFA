@@ -67,6 +67,8 @@ pub(crate) struct MenuState {
     pub(crate) agent_message: Option<crate::agent_message::AgentMessage>,
     /// The app's process list, while its dialog is open.
     pub(super) app_processes: Option<super::app_processes::AppProcesses>,
+    /// The process drawer's sort and folds, kept while it is closed.
+    pub(super) app_process_view: super::app_processes::Remembered,
     /// The address the open-link question is about.
     pub(super) open_link: Option<crate::terminal::ExternalUrl>,
     pub(super) devices_scroll: ScrollHandle,
@@ -319,6 +321,7 @@ impl MenuState {
             session_edit: None,
             agent_message: None,
             app_processes: None,
+            app_process_view: Default::default(),
             open_link: None,
             devices_scroll: ScrollHandle::new(),
             sessions_scroll: ScrollHandle::new(),

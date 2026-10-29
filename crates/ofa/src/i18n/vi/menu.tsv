@@ -445,3 +445,5 @@ RAM {}	RAM {}
 PID	PID
 CPU	CPU
 End process	Kết thúc tiến trình
+Type to filter by name, command or PID	Gõ để lọc theo tên, lệnh hoặc PID
+No process matches the filter.	Không có tiến trình nào khớp bộ lọc.

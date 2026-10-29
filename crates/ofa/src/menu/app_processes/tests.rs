@@ -6,6 +6,7 @@ use core::prelude::v1::test;
 use gpui::{Modifiers, TestAppContext, VisualTestContext, px, size};
 
 mod drawer;
+mod filter;
 
 fn row(pid: u32, depth: usize) -> Row {
     Row {

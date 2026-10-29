@@ -1,7 +1,8 @@
 //! The process drawer as drawn: a header with the totals, sortable column
 //! headers, the tree of rows, and the question before ending one. Grey for
 //! everything but the data: the sorted column's header, a busy process's
-//! CPU and the end button's hover are the only colour.
+//! CPU and the end button's hover are the only colour. Each row's CPU has a
+//! small graph of its recent samples, drawn as bars on one canvas.
 use super::{AppProcesses, Column, order::Shown};
 use crate::i18n::{tr, trf};
 use crate::{
@@ -15,6 +16,7 @@ use gpui::{prelude::*, *};
 const PID: f32 = 64.;
 const CPU: f32 = 64.;
 const MEMORY: f32 = 80.;
+const GRAPH: f32 = 56.;
 const END: f32 = 28.;
 /// How far each level of the tree is indented.
 const INDENT: f32 = 14.;
@@ -78,6 +80,37 @@ impl HerdrWindow {
                     .child(svg().path("icons/x.svg").size(px(14.)).text_color(muted))
                     .on_click(cx.listener(|this, _, window, cx| this.dismiss_menu(window, cx))),
             );
+        let filter = div()
+            .debug_selector(|| "app-processes-filter".into())
+            .mx(px(12.))
+            .px(px(10.))
+            .py(px(4.))
+            .flex()
+            .items_center()
+            .gap(px(6.))
+            .rounded(px(corners::control()))
+            .bg(rgb(theme.surface))
+            .border_1()
+            .border_color(rgb(if processes.filter.is_empty() {
+                theme.active
+            } else {
+                theme.primary()
+            }))
+            .text_size(small)
+            .child(
+                svg()
+                    .path("icons/search.svg")
+                    .size(px(12.))
+                    .flex_none()
+                    .text_color(muted),
+            )
+            .child(if processes.filter.is_empty() {
+                div()
+                    .text_color(muted)
+                    .child(tr("Type to filter by name, command or PID"))
+            } else {
+                div().child(processes.filter.clone())
+            });
         let mut list = div()
             .id("app-processes-list")
             .debug_selector(|| "app-processes-list".into())
@@ -100,9 +133,22 @@ impl HerdrWindow {
             None => {}
             Some(listing) => {
                 let root = listing.root();
-                for shown in
-                    super::order::shown(&listing.rows, processes.sort, &processes.collapsed)
-                {
+                let shown = super::order::shown(
+                    &listing.rows,
+                    processes.view.sort,
+                    &processes.view.collapsed,
+                    &processes.filter,
+                );
+                if shown.is_empty() {
+                    list = list.child(
+                        div()
+                            .debug_selector(|| "app-processes-no-match".into())
+                            .p(px(8.))
+                            .text_color(muted)
+                            .child(tr("No process matches the filter.")),
+                    );
+                }
+                for shown in shown {
                     let row = &listing.rows[shown.index];
                     let endable = Some(row.entry.identity) != root;
                     list = list.child(self.app_process_row(shown, row, endable, processes, cx));
@@ -130,6 +176,7 @@ impl HerdrWindow {
             .flex_col()
             .gap(px(6.))
             .child(header)
+            .child(filter)
             .child(self.process_headers(processes, cx))
             .child(list)
             .children(processes.confirming.and_then(|identity| {
@@ -162,7 +209,7 @@ impl HerdrWindow {
     /// The column headers; a click sorts by that column.
     fn process_headers(&self, processes: &AppProcesses, cx: &mut Context<Self>) -> Div {
         let theme = &self.theme;
-        let sort = processes.sort;
+        let sort = processes.view.sort;
         let header = |column: Column, label: &'static str, selector: &'static str| {
             let active = sort.column == column;
             let arrow = if sort.descending {
@@ -213,6 +260,7 @@ impl HerdrWindow {
                 tr("PID"),
                 "app-processes-sort-pid",
             )))
+            .child(div().w(px(GRAPH)))
             .child(div().w(px(CPU)).flex().justify_end().child(header(
                 Column::Cpu,
                 tr("CPU"),
@@ -319,6 +367,7 @@ impl HerdrWindow {
                     .text_color(muted)
                     .child(identity.pid.to_string()),
             )
+            .child(self.cpu_graph(processes, identity, index))
             .child(
                 div()
                     .w(px(CPU))
@@ -361,6 +410,43 @@ impl HerdrWindow {
                                 this.ask_end_app_process(identity, cx)
                             }))
                     }),
+            )
+    }
+
+    /// The recent CPU of `identity` as bars, scaled to the largest sample
+    /// or a whole core, whichever is more.
+    fn cpu_graph(
+        &self,
+        processes: &AppProcesses,
+        identity: crate::processes::Identity,
+        index: usize,
+    ) -> Div {
+        let samples: Vec<f32> = processes.history.cpu(identity).collect();
+        let color = rgb(self.theme.primary()).opacity(0.7);
+        div()
+            .debug_selector(move || format!("app-process-graph-{index}"))
+            .w(px(GRAPH))
+            .h(px(14.))
+            .flex_none()
+            .child(
+                canvas(
+                    |_, _, _| (),
+                    move |bounds, _, window, _| {
+                        let peak = samples.iter().copied().fold(100_f32, f32::max);
+                        let slot = bounds.size.width / super::history::SAMPLES as f32;
+                        // The newest sample sits at the right edge.
+                        let start = super::history::SAMPLES - samples.len();
+                        for (offset, sample) in samples.iter().enumerate() {
+                            let height = (bounds.size.height * (sample / peak)).max(px(1.));
+                            let x = bounds.origin.x + slot * (start + offset) as f32;
+                            let y = bounds.origin.y + bounds.size.height - height;
+                            let bar =
+                                Bounds::new(point(x, y), size((slot - px(1.)).max(px(1.)), height));
+                            window.paint_quad(fill(bar, color));
+                        }
+                    },
+                )
+                .size_full(),
             )
     }
 
