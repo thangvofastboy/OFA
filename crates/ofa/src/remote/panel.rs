@@ -79,23 +79,14 @@ impl Panel {
 
     fn button(&self, id: impl Into<ElementId>, label: &str, enabled: bool) -> Stateful<Div> {
         let theme = &self.theme;
-        let active = theme.active;
-        div()
+        let button = div()
             .id(id)
             .flex_none()
-            .px_2()
+            .px(px(10.))
             .py_1()
             .rounded(px(corners::CONTROL))
-            .bg(rgb(theme.surface))
-            .border_1()
-            .border_color(rgb(theme.active))
-            .when(enabled, |button| {
-                button
-                    .cursor_pointer()
-                    .hover(move |style| style.bg(rgb(active)))
-            })
-            .when(!enabled, |button| button.text_color(rgb(theme.muted)))
-            .child(label.to_owned())
+            .child(label.to_owned());
+        crate::button_style::tinted(button, theme, crate::button_style::accent(theme), enabled)
     }
 
     fn muted(&self, text: impl Into<SharedString>) -> Div {

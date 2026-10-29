@@ -419,7 +419,7 @@ impl SettingsWindow {
                     format!("{key} \u{2192} {value}"),
                 )
                 .control(
-                    ui::button(
+                    ui::danger_button(
                         &self.theme,
                         format!("tabs-pane-key-{index}-remove"),
                         tr("Remove"),

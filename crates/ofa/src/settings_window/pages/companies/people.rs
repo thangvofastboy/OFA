@@ -53,7 +53,7 @@ impl CompaniesPage {
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
         let slug = self.current(cx).slug.clone();
-        ui::button(&self.theme, id, tr("Remove"), true).on_click(cx.listener(
+        ui::danger_button(&self.theme, id, tr("Remove"), true).on_click(cx.listener(
             move |this, _, _, cx| {
                 this.submit(&slug, edit.clone(), cx);
                 cx.notify();

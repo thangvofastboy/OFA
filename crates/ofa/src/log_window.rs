@@ -415,17 +415,14 @@ impl LogWindow {
 }
 
 fn button(id: &'static str, label: impl Into<SharedString>, theme: &Theme) -> Stateful<Div> {
-    let active = theme.active;
-    div()
+    let button = div()
         .id(id)
         .debug_selector(move || id.into())
-        .px_2()
+        .px(px(10.))
         .py_1()
         .rounded(px(crate::config::corners::CONTROL))
-        .bg(rgb(theme.surface))
-        .cursor_pointer()
-        .hover(move |style| style.bg(rgb(active)))
-        .child(label.into())
+        .child(label.into());
+    crate::button_style::tinted(button, theme, crate::button_style::accent(theme), true)
 }
 
 fn styled_body(record: &Record, theme: &Theme) -> StyledText {

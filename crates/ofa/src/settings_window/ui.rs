@@ -232,31 +232,53 @@ pub(in crate::settings_window) fn toggle(
 }
 
 /// A bordered text button; the caller adds `.on_click` when it is enabled.
+/// A button tinted in the accent: its text in the accent, on a faint wash
+/// of it that deepens on hover, so an action reads as one at a glance.
 pub(in crate::settings_window) fn button(
     theme: &Theme,
     id: impl Into<SharedString>,
     label: impl Into<SharedString>,
     enabled: bool,
 ) -> Stateful<Div> {
+    tinted(
+        theme,
+        crate::button_style::accent(theme),
+        id,
+        label,
+        enabled,
+    )
+}
+
+/// A button for what cannot be taken back, such as Remove or Uninstall, in
+/// the chrome's red.
+pub(in crate::settings_window) fn danger_button(
+    theme: &Theme,
+    id: impl Into<SharedString>,
+    label: impl Into<SharedString>,
+    enabled: bool,
+) -> Stateful<Div> {
+    tinted(theme, theme.danger(), id, label, enabled)
+}
+
+fn tinted(
+    theme: &Theme,
+    tone: u32,
+    id: impl Into<SharedString>,
+    label: impl Into<SharedString>,
+    enabled: bool,
+) -> Stateful<Div> {
     let id = id.into();
-    div()
+    let button = div()
         .id(ElementId::Name(id.clone()))
         .debug_selector(move || id.to_string())
         .flex_none()
         .whitespace_nowrap()
-        .px(px(10.))
-        .py(px(3.))
+        .px(px(12.))
+        .py(px(4.))
         .rounded(px(corners::CONTROL))
-        .border_1()
-        .border_color(rgb(theme.active))
-        .bg(rgb(theme.surface))
-        .when(enabled, |button| {
-            button
-                .cursor_pointer()
-                .hover(|style| style.bg(rgb(theme.active)))
-        })
-        .when(!enabled, |button| button.opacity(0.5))
-        .child(label.into())
+        .font_weight(FontWeight::MEDIUM)
+        .child(label.into());
+    crate::button_style::tinted(button, theme, tone, enabled)
 }
 
 pub(in crate::settings_window) fn segmented<T: Copy + PartialEq + 'static>(

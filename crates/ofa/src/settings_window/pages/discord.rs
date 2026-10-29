@@ -86,7 +86,7 @@ impl SettingsWindow {
                 ui::row(theme, "discord-token-clear", tr("Remove saved token"))
                     .description(tr("Removes the token from the keyring."))
                     .control(
-                        ui::button(theme, "discord-token-clear-button", tr("Remove"), can_clear)
+                        ui::danger_button(theme, "discord-token-clear-button", tr("Remove"), can_clear)
                             .when(can_clear, |button| {
                                 button.on_click(cx.listener(|this, _, _, cx| {
                                     this.save_native(|| Ok(discord::clear_token()?), cx);
@@ -126,7 +126,7 @@ impl SettingsWindow {
             let id = user.clone();
             page = page.child(
                 ui::row(theme, format!("discord-user-{index}"), user.clone()).control(
-                    ui::button(
+                    ui::danger_button(
                         theme,
                         format!("discord-user-remove-{index}"),
                         tr("Remove"),

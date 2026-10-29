@@ -266,7 +266,7 @@ impl CompaniesPage {
                     )
                     .when(mode.proposes(), |row| {
                         row.child(
-                            ui::button(
+                            ui::danger_button(
                                 theme,
                                 "companies-overview-stop",
                                 tr("Emergency stop"),
