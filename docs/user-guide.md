@@ -66,6 +66,8 @@ Chuyển đổi tức thì trong **Cài đặt › Giao diện** hoặc dùng l�
 5. 🌆 **`Retro Synthwave 84`**: Tông neon cyberpunk hồng tím (neon magenta & cyan) phong cách thập niên 80.
 6. 📺 **`Retro Amber CRT`**: Giả lập màn hình đèn phosphor màu hổ phách ấm áp của máy tính cổ điển.
 7. ⬛ **`Graphite`**: Theme cho code và terminal dùng cả ngày: các lớp xám trung tính (không ngả xanh navy), sidebar cùng màu nền, hai mức chữ xám dễ phân biệt, một màu nhấn xanh trời chỉ cho thứ đang chọn; xanh lá dành cho thứ đang chạy/đạt, đỏ cho thứ lỗi.
+8. 🌌 **`Midnight Navy`**: Cùng bố cục với Graphite nhưng chủ đạo xanh navy đậm: các lớp nền xanh thẫm tăng dần độ sáng, chữ xám xanh dịu, màu nhấn xanh da trời sáng cho thứ đang chọn.
+9. 🤍 **`Porcelain`**: Theme sáng cùng tinh thần: nền trắng ngà ấm, chữ gần đen với tông xám đậm thứ hai, màu nhấn xanh dương đậm.
 
 - **Icon và màu trên giao diện:** mỗi lệnh trong thanh menu và Command Palette có icon viền xám cùng một bộ, mục đang chọn sáng lên thay vì tô màu. Cây thư mục IDE dùng hàng bo góc: file đang mở nằm trên nền xám đậm hơn, hàng đang rê chuột nhạt hơn. Màu đỏ/vàng dùng chung một token cho lỗi và cảnh báo trên mọi theme.
 - **Xóa sạch ô nhập:** `Cmd + Shift + Backspace` (`Ctrl + Shift + Backspace` trên Linux/Windows) xóa toàn bộ nội dung ô đang gõ: khung chat của agent, ô tìm kiếm và ô trong các hộp thoại. Trong khung chat, `Cmd/Ctrl + Z` lấy lại nội dung vừa xóa. Ô terminal không đổi: dùng `Ctrl + U` như thường lệ.

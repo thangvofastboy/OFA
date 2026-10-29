@@ -280,3 +280,46 @@ fn graphite_keeps_its_accent_apart_from_status_colours() {
         );
     }
 }
+
+#[test]
+fn the_app_themes_layer_their_chrome_and_keep_text_readable() {
+    let luminance = |color: u32| {
+        let linear = |shift: u32| {
+            let value = ((color >> shift) & 255) as f32 / 255.;
+            if value <= 0.04045 {
+                value / 12.92
+            } else {
+                ((value + 0.055) / 1.055).powf(2.4)
+            }
+        };
+        0.2126 * linear(16) + 0.7152 * linear(8) + 0.0722 * linear(0)
+    };
+    let ratio = |a: u32, b: u32| {
+        let (a, b) = (luminance(a), luminance(b));
+        (a.max(b) + 0.05) / (a.min(b) + 0.05)
+    };
+    for name in ["Graphite", "Midnight Navy", "Porcelain"] {
+        let theme = Theme::builtin(name).unwrap_or_else(|| panic!("missing {name}"));
+        // Each has its own accent, apart from the pass and fail colours.
+        assert!(theme.accent.is_some(), "{name}");
+        assert_ne!(theme.primary(), theme.palette[1], "{name}");
+        assert_ne!(theme.primary(), theme.palette[2], "{name}");
+        for layer in [theme.background, theme.surface, theme.active] {
+            assert!(
+                ratio(theme.foreground, layer) >= 4.5,
+                "{name}: text on {layer:06x}"
+            );
+            assert!(
+                ratio(theme.muted, layer) >= 4.5,
+                "{name}: muted on {layer:06x}"
+            );
+        }
+        // The layers step away from the ground, whichever way it is lit.
+        assert!(ratio(theme.background, theme.active) > ratio(theme.background, theme.surface));
+    }
+    // Midnight Navy's ground is blue: its blue channel leads its red.
+    let navy = Theme::builtin("Midnight Navy").unwrap_or_else(|| panic!("missing"));
+    for layer in [navy.background, navy.surface, navy.active] {
+        assert!((layer & 255) > (layer >> 16) + 16, "{layer:06x} is navy");
+    }
+}

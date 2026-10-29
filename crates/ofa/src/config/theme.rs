@@ -352,6 +352,8 @@ impl Theme {
         "Retro Synthwave 84",
         "Retro Amber CRT",
         "Graphite",
+        "Midnight Navy",
+        "Porcelain",
     ];
 
     /// The theme's primary accent, used for selection colors that must read as
@@ -580,6 +582,8 @@ impl Theme {
                 ],
             ),
             "Graphite" => return Some(Self::graphite()),
+            "Midnight Navy" => return Some(Self::midnight_navy()),
+            "Porcelain" => return Some(Self::porcelain()),
             _ => return None,
         };
         let mut theme = Self {
@@ -614,6 +618,49 @@ impl Theme {
         theme.palette[..16].copy_from_slice(&[
             0x27272a, 0xef4444, 0x22c55e, 0xeab308, 0x3b82f6, 0xc084fc, 0x06b6d4, 0xd4d4d8,
             0x52525b, 0xf87171, 0x4ade80, 0xfacc15, 0x60a5fa, 0xd8b4fe, 0x22d3ee, 0xfafafa,
+        ]);
+        theme
+    }
+
+    /// Graphite's layout in deep navy: layers that step up from a near-black
+    /// blue, soft blue-grey text, and a brighter azure accent that reads as
+    /// the chosen thing against the blue around it.
+    fn midnight_navy() -> Self {
+        let mut theme = Self {
+            background: 0x0b1324,
+            foreground: 0xe6edf7,
+            cursor: 0x6cb6ff,
+            surface: 0x111c33,
+            active: 0x1c2b4a,
+            muted: 0xa9b8d0,
+            sidebar: Some(0x0b1324),
+            accent: Some(0x6cb6ff),
+            ..Self::default()
+        };
+        theme.palette[..16].copy_from_slice(&[
+            0x1c2b4a, 0xf87171, 0x4ade80, 0xfbbf24, 0x60a5fa, 0xc4b5fd, 0x22d3ee, 0xd5deeb,
+            0x4a5d80, 0xfca5a5, 0x86efac, 0xfcd34d, 0x93c5fd, 0xddd6fe, 0x67e8f9, 0xf8fafc,
+        ]);
+        theme
+    }
+
+    /// A light theme in Graphite's spirit: warm off-white layers, near-black
+    /// text with a dark grey second tone, and a deep blue accent.
+    fn porcelain() -> Self {
+        let mut theme = Self {
+            background: 0xfafaf9,
+            foreground: 0x1c1917,
+            cursor: 0x2563eb,
+            surface: 0xf3f2f0,
+            active: 0xe4e2de,
+            muted: 0x57534e,
+            sidebar: Some(0xf3f2f0),
+            accent: Some(0x2563eb),
+            ..Self::default()
+        };
+        theme.palette[..16].copy_from_slice(&[
+            0x1c1917, 0xb91c1c, 0x15803d, 0xa16207, 0x1d4ed8, 0x7e22ce, 0x0e7490, 0xe7e5e4,
+            0x78716c, 0xdc2626, 0x16a34a, 0xca8a04, 0x2563eb, 0x9333ea, 0x0891b2, 0xfafaf9,
         ]);
         theme
     }
