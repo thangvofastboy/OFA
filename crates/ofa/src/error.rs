@@ -87,6 +87,8 @@ pub enum Error {
     #[error(transparent)]
     CodeView(#[from] crate::code_view::Error),
     #[error(transparent)]
+    ColorsFile(#[from] crate::config::colors::file::Error),
+    #[error(transparent)]
     Company(#[from] crate::company::Error),
     #[error("{0}")]
     Config(#[source] config_loader::ConfigError),

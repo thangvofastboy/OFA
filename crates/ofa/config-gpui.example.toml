@@ -174,7 +174,8 @@ terminal = "bottom"
 
 # Your own colour for each part of the chrome, laid over any theme. Keys:
 # accent, background, surface, active, sidebar, foreground, muted, danger,
-# warning, cursor. Also under Settings > Appearance > Custom colors.
+# warning, cursor. Also under Settings > Appearance > Custom colors, which can
+# export them to a file and import a shared one.
 # [colors]
 # accent = "#38bdf8"
 # danger = "#ef4444"

@@ -23,11 +23,79 @@ impl SettingsWindow {
             .flex()
             .flex_col()
             .child(ui::section(&self.theme, trk("Custom colors"), None))
+            .child(
+                ui::row(&self.theme, "theme-colors-file", tr("Share colours"))
+                    .description(tr(
+                        "Save these colours to a file, or load a set someone shared.",
+                    ))
+                    .control(
+                        div()
+                            .flex()
+                            .gap(px(6.))
+                            .child(
+                                ui::button(&self.theme, "theme-colors-export", tr("Export…"), true)
+                                    .on_click(cx.listener(|this, _, _, cx| this.export_colors(cx))),
+                            )
+                            .child(
+                                ui::button(&self.theme, "theme-colors-import", tr("Import…"), true)
+                                    .on_click(cx.listener(|this, _, _, cx| this.import_colors(cx))),
+                            ),
+                    ),
+            )
             .children(
                 ColorKey::ALL
                     .iter()
                     .map(|key| self.custom_color_row(*key, cx)),
             )
+    }
+
+    /// Asks where to save the colours in use, then writes them there.
+    fn export_colors(&mut self, cx: &mut Context<Self>) {
+        let colors = self.config.colors;
+        let theme = self.config.theme.clone();
+        // The save dialog starts in the home folder, or here without one.
+        let start = crate::config::home().unwrap_or_else(|_| ".".into());
+        let chosen = cx.prompt_for_new_path(&start, Some("ofa-colors.toml"));
+        cx.spawn(async move |this, cx| {
+            let Ok(Ok(Some(path))) = chosen.await else {
+                return;
+            };
+            let _ = this.update(cx, |this, cx| {
+                this.save_native(
+                    move || Ok(colors::file::export(&path, &colors, &theme)?),
+                    cx,
+                );
+            });
+        })
+        .detach();
+    }
+
+    /// Asks for a colours file, then puts its `[colors]` in place of these.
+    fn import_colors(&mut self, cx: &mut Context<Self>) {
+        let chosen = cx.prompt_for_paths(PathPromptOptions {
+            files: true,
+            directories: false,
+            multiple: false,
+            prompt: Some(tr("Import").into()),
+        });
+        cx.spawn(async move |this, cx| {
+            let Ok(Ok(Some(paths))) = chosen.await else {
+                return;
+            };
+            let Some(path) = paths.into_iter().next() else {
+                return;
+            };
+            let _ = this.update(cx, |this, cx| {
+                this.save_native(
+                    move || {
+                        let colors = colors::file::import(&path)?;
+                        crate::config::Config::save_preference(Preference::Colors(colors))
+                    },
+                    cx,
+                );
+            });
+        })
+        .detach();
     }
 
     /// Previews `color` for `key` in every window while the pointer rests on

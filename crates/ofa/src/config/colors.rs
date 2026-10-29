@@ -5,6 +5,8 @@
 use super::Theme;
 use serde::{Deserialize, Deserializer};
 
+pub(crate) mod file;
+
 /// One colour as the file writes it, `"#rrggbb"`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Hex(pub u32);

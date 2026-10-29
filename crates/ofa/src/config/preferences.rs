@@ -56,6 +56,8 @@ pub(crate) enum Preference {
     Code(CodeSwitch, bool),
     /// `[colors] <key>`: a part's own colour, or none to follow the theme.
     Color(colors::ColorKey, Option<u32>),
+    /// The whole `[colors]` table, as an imported file sets it.
+    Colors(Colors),
     /// `[code] terminal`: where IDE mode puts the terminal.
     CodeTerminal(TerminalSide),
     KeepSelectionAfterCopy(bool),
@@ -295,6 +297,16 @@ impl Config {
                     "device_footer",
                     Some(toml_edit::Value::from(footer.as_str())),
                 ),
+                Preference::Colors(colors) => {
+                    let mut table = toml_edit::Table::new();
+                    for &key in colors::ColorKey::ALL {
+                        if let Some(color) = key.of(&colors) {
+                            table.insert(key.key(), toml_edit::value(colors::format(color)));
+                        }
+                    }
+                    document.insert("colors", toml_edit::Item::Table(table));
+                    return write_config(path, &document.to_string());
+                }
                 Preference::PaneKey { key, value } => {
                     let table = document
                         .entry("pane_keys")
