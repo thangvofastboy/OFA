@@ -22,9 +22,7 @@ fn no_drawer_is_wider_than_the_limit() {
 
 /// A window whose focused workspace can run the orchestrator, on a folder
 /// that does not exist so nothing is read.
-fn drawer_window(
-    cx: &mut TestAppContext,
-) -> (Entity<HerdrWindow>, &mut VisualTestContext) {
+fn drawer_window(cx: &mut TestAppContext) -> (Entity<HerdrWindow>, &mut VisualTestContext) {
     let (view, cx) = cx.add_window_view(fixture_window);
     cx.update(|_, cx| {
         view.update(cx, |view, _| {
