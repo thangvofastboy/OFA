@@ -135,7 +135,9 @@ fn switch_colors_follow_primary_and_contrast_in_every_theme() {
                     "{name} {contrast:?} checked={checked}: {thumb:06x} on {track:06x}"
                 );
             }
-            // Shared/custom themes can use a dark purple accent even on light chrome.
+            // Shared/custom themes can use a dark purple accent even on light
+            // chrome; such a theme takes its accent from ANSI 5.
+            theme.accent = None;
             theme.palette[5] = 0x8839ef;
             let (track, thumb) = switch_colors(&theme, true);
             assert_eq!(track, 0x8839ef);

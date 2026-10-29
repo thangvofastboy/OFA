@@ -296,7 +296,7 @@ impl CompaniesPage {
                 .border_1()
                 .rounded(px(crate::config::corners::CONTROL))
                 .border_color(rgb(if editing.invalid {
-                    theme.ink(0xd96b6b)
+                    theme.danger()
                 } else {
                     theme.active
                 }))
@@ -586,7 +586,7 @@ impl Render for CompaniesPage {
                     .debug_selector(|| "companies-error".into())
                     .mt(px(12.))
                     .text_size(rems(11. / 16.))
-                    .text_color(rgb(theme.ink(0xd96b6b)))
+                    .text_color(rgb(theme.danger()))
                     .child(error)
             }))
             .child(self.render_list(cx));

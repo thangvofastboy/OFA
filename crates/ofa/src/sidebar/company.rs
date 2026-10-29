@@ -11,11 +11,6 @@ use crate::{
 };
 use gpui::{prelude::*, *};
 
-/// The amber of the soft-budget chip, before contrast adjustment.
-const BUDGET_AMBER: u32 = 0xd9a441;
-/// The red of the chip once the hard budget is reached.
-const BUDGET_RED: u32 = 0xd9534f;
-
 /// The switcher, or nothing while the implicit company is the only one.
 pub(super) fn company_switcher(
     window: &HerdrWindow,
@@ -29,8 +24,8 @@ pub(super) fn company_switcher(
     let state = company::budget_state(&active.budgets, company::spend(&active, cx));
     let needing = company::needing(cx);
     let (chip, selector) = match state {
-        company::BudgetState::OverHard => (BUDGET_RED, "company-budget-chip-hard"),
-        _ => (BUDGET_AMBER, "company-budget-chip"),
+        company::BudgetState::OverHard => (theme.danger(), "company-budget-chip-hard"),
+        _ => (theme.warning(), "company-budget-chip"),
     };
     Some(
         div()
@@ -59,7 +54,7 @@ pub(super) fn company_switcher(
                         .flex_none()
                         .size(px(7.))
                         .rounded_full()
-                        .bg(rgb(theme.ink(chip))),
+                        .bg(rgb(chip)),
                 )
             })
             // How many members wait for the user, as `company::alerts` says.
@@ -75,7 +70,7 @@ pub(super) fn company_switcher(
                         .items_center()
                         .justify_center()
                         .rounded_full()
-                        .bg(rgb(theme.ink(BUDGET_RED)))
+                        .bg(rgb(theme.danger()))
                         .text_color(rgb(theme.background))
                         .text_size(px(9.))
                         .font_weight(FontWeight::BOLD)

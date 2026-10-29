@@ -117,7 +117,7 @@ impl Render for Panel {
         let header = crate::titlebar::header(&self.theme, window, |window, _| {
             window.remove_window();
         });
-        let red = self.theme.ink(0xd96b6b);
+        let red = self.theme.danger();
         let mut list = div()
             .id("remote-list")
             .flex_1()

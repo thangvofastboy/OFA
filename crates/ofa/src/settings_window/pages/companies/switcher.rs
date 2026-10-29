@@ -49,7 +49,7 @@ impl CompaniesPage {
         list.children(company::skipped(cx).into_iter().map(|problem| {
             div()
                 .text_size(rems(11. / 16.))
-                .text_color(rgb(theme.ink(0xd96b6b)))
+                .text_color(rgb(theme.danger()))
                 .child(problem)
         }))
     }

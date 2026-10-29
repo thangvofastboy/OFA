@@ -1,4 +1,8 @@
-//! The IDE mode's file tree panel, drawn where the sidebar is.
+//! The IDE mode's file tree panel, drawn where the sidebar is. Rows are
+//! inset neutral pills: the open file on the chosen shade with its label
+//! at full brightness, a hovered row on the half shade below it, so what is
+//! chosen never reads as merely pointed at and the accent stays off the
+//! chrome. Icons keep two sizes, the chevrons' and the files'.
 use super::{
     Listing,
     explorer::{Row, RowKind},
@@ -10,10 +14,16 @@ use gpui::{prelude::*, *};
 
 /// How far each level of the tree is indented.
 const INDENT: f32 = 12.;
-const ROW_HEIGHT: f32 = 22.;
+const ROW_HEIGHT: f32 = 24.;
 const HEADER_HEIGHT: f32 = 32.;
-/// A chevron's size; a row's icon is drawn a little larger.
+/// A chevron's size.
 const ICON: f32 = 12.;
+/// A file or folder icon's, and the header buttons'.
+const FILE_ICON: f32 = 14.;
+/// How far a row's pill stands in from the panel's sides.
+const INSET: f32 = 4.;
+/// A header button's square.
+const BUTTON: f32 = 24.;
 
 impl HerdrWindow {
     /// The colour of a change's mark, as the review tints it.
@@ -85,15 +95,17 @@ impl HerdrWindow {
             .id(SharedString::from(selector.clone()))
             .debug_selector(move || selector.clone())
             .h(px(ROW_HEIGHT))
-            .pl(px(8. + INDENT * row.depth as f32))
-            .pr(px(8.))
+            .mx(px(INSET))
+            .pl(px(8. - INSET + INDENT * row.depth as f32))
+            .pr(px(8. - INSET))
             .flex()
             .items_center()
             .gap(px(6.))
             .relative()
+            .rounded(px(crate::config::corners::SMALL))
             .cursor_pointer()
             .when(selected, |row| row.bg(rgb(theme.active)))
-            .hover(|row| row.bg(rgb(theme.active)))
+            .when(!selected, |row| row.hover(|row| row.bg(rgb(theme.hover()))))
             // A guide under each folder the row is in, through its chevron's
             // middle, as an IDE draws the tree's nesting.
             .children((0..row.depth).map(|level| {
@@ -101,21 +113,10 @@ impl HerdrWindow {
                     .absolute()
                     .top_0()
                     .bottom_0()
-                    .left(px(8. + INDENT * level as f32 + ICON / 2.))
+                    .left(px(8. - INSET + INDENT * level as f32 + ICON / 2.))
                     .w(px(1.))
                     .bg(rgb(theme.active))
             }))
-            .when(selected, |row| {
-                row.child(
-                    div()
-                        .absolute()
-                        .left_0()
-                        .top_0()
-                        .bottom_0()
-                        .w(px(2.))
-                        .bg(rgb(theme.ink(theme.palette[Hue::Blue as usize]))),
-                )
-            })
             // Files keep the chevron's room empty, so their icons line up
             // under their folder's.
             .child(
@@ -132,7 +133,7 @@ impl HerdrWindow {
             .child(
                 svg()
                     .path(icon)
-                    .size(px(ICON + 2.))
+                    .size(px(FILE_ICON))
                     .flex_none()
                     .text_color(rgb(self.tree_icon_colour(row))),
             )
@@ -223,22 +224,28 @@ impl HerdrWindow {
                 .id(selector)
                 .debug_selector(move || selector.into())
                 .flex_none()
-                .size(px(22.))
+                .size(px(BUTTON))
                 .flex()
                 .items_center()
                 .justify_center()
-                .rounded(px(crate::config::corners::CONTROL))
+                .rounded(px(crate::config::corners::SMALL))
                 .cursor_pointer()
                 .hover(|button| button.bg(rgb(theme.active)))
-                .child(svg().path(icon).size(px(12.)).text_color(rgb(theme.muted)))
+                .child(
+                    svg()
+                        .path(icon)
+                        .size(px(FILE_ICON))
+                        .text_color(rgb(theme.muted)),
+                )
         };
         div()
             .flex_none()
             .h(px(HEADER_HEIGHT))
-            .px(px(10.))
+            .pl(px(8.))
+            .pr(px(6.))
             .flex()
             .items_center()
-            .gap(px(4.))
+            .gap(px(2.))
             .border_b_1()
             .border_color(rgb(theme.active))
             .child(
@@ -260,8 +267,9 @@ impl HerdrWindow {
                         div()
                             .min_w_0()
                             .truncate()
-                            .text_color(rgb(theme.muted))
-                            .child(name.to_uppercase()),
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(rgb(theme.foreground))
+                            .child(name),
                     )
                     .child(
                         svg()

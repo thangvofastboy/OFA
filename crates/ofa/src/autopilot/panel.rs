@@ -166,7 +166,7 @@ impl Panel {
             _ => self.theme.muted,
         };
         let summary = autopilot.and_then(|autopilot| autopilot.summary(&company.slug));
-        let red = self.theme.ink(0xd96b6b);
+        let red = self.theme.danger();
         div()
             .flex()
             .flex_col()
@@ -393,7 +393,7 @@ impl Render for Panel {
             list = list.child(self.heading(tr("Outcomes"), notices.len()));
             for notice in notices {
                 let color = if notice.failed {
-                    self.theme.ink(0xd96b6b)
+                    self.theme.danger()
                 } else {
                     self.theme.foreground
                 };

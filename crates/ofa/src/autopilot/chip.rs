@@ -50,7 +50,7 @@ impl HerdrWindow {
             .on_click(cx.listener(|this, _, _, cx| {
                 super::open_panel(this.theme.clone(), this.config.ui.clone(), cx);
             }));
-        let red = theme.ink(0xd96b6b);
+        let red = theme.danger();
         Some(
             div()
                 .flex()

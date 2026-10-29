@@ -440,7 +440,7 @@ impl Render for NotesPage {
                     .debug_selector(|| "notes-error".into())
                     .mt(px(12.))
                     .text_size(rems(11. / 16.))
-                    .text_color(rgb(theme.ink(0xd96b6b)))
+                    .text_color(rgb(theme.danger()))
                     .child(error)
             }))
             .child(ui::section(&theme, trk("Notes"), None))

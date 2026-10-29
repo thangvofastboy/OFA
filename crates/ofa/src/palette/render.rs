@@ -1,6 +1,6 @@
 //! The palette paints prepared entries; input and daemon operations live elsewhere.
 
-use super::{Action, AgentFilter, Filter, Palette, preview};
+use super::{Action, AgentFilter, Entry, Filter, Palette, preview};
 use crate::HerdrWindow;
 use crate::i18n::{tr, trf, trk};
 use gpui::{prelude::*, *};
@@ -132,6 +132,33 @@ impl HerdrWindow {
             }))
     }
 
+    /// The row's icon, in a fixed slot so every label lines up: the
+    /// command's own, or what kind of place the row goes to.
+    fn palette_icon(&self, entry: &Entry, selected: bool) -> Div {
+        let icon = match &entry.action {
+            Action::Native(command) => command.icon(),
+            Action::Go { .. } => Some("icons/terminal.svg"),
+            Action::Configured(..) => Some("icons/play.svg"),
+            Action::Project(_) => Some("icons/folder.svg"),
+            Action::NewProject(_) => Some("icons/plus.svg"),
+            Action::Note { .. } => Some("icons/note.svg"),
+        };
+        // Grey, brightening on the chosen row, and in no box: the accent and
+        // tinted squares stay off the chrome.
+        let colour = if selected {
+            self.theme.foreground
+        } else {
+            self.theme.muted
+        };
+        div()
+            .flex_none()
+            .size(px(20.))
+            .flex()
+            .items_center()
+            .justify_center()
+            .children(icon.map(|icon| svg().path(icon).size(px(16.)).text_color(rgb(colour))))
+    }
+
     fn palette_row(
         &self,
         palette: &Palette,
@@ -170,7 +197,10 @@ impl HerdrWindow {
             .when(index == palette.selected, |row| {
                 row.bg(rgb(self.theme.active))
             })
-            .hover(|s| s.bg(rgb(self.theme.active)))
+            .when(index != palette.selected, |row| {
+                row.hover(|s| s.bg(rgb(self.theme.hover())))
+            })
+            .child(self.palette_icon(entry, index == palette.selected))
             .child(
                 div()
                     .flex_1()

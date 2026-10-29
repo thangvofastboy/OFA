@@ -1,9 +1,10 @@
 //! The Workflow tab: every run of the company's members on a board, one
-//! coloured column per stage (working, waiting for you, idle, changes
+//! column per stage, coloured only where it needs the eye (working, waiting for you, idle, changes
 //! asked, in review, to merge, done this week), so who does what and how far
 //! each piece of work has come shows at a glance. Each card names the
 //! member, the branch and how long ago the run started, over a five-step
-//! progress bar from dispatch to merge.
+//! progress bar from dispatch to merge. People get neutral initials, so the
+//! few hues on the board all mean a state.
 //!
 //! A click on a card opens its details under the board: the steps it has
 //! reached, what it spent, its timeline (read from the ledger on the
@@ -55,16 +56,8 @@ fn stage_label(stage: Stage) -> &'static str {
 fn stage_colour(theme: &Theme, stage: Stage) -> u32 {
     match stage.activity() {
         Some(activity) => colour(theme, activity),
-        None => theme.primary(),
+        None => theme.muted,
     }
-}
-
-/// A member's colour, the same on every card of theirs.
-fn member_colour(theme: &Theme, member: &str) -> u32 {
-    let hash = member.bytes().fold(0usize, |hash, byte| {
-        hash.wrapping_mul(31) ^ usize::from(byte)
-    });
-    theme.ink(theme.palette[1 + hash % 6])
 }
 
 /// Up to two initials of `name`.
@@ -76,7 +69,9 @@ pub(super) fn initials(name: &str) -> String {
         .collect()
 }
 
-fn avatar(theme: &Theme, member: &str, name: &str, size: f32) -> Div {
+/// A member's initials on a neutral disc: colour stays on the states, not
+/// on the people.
+fn avatar(theme: &Theme, name: &str, size: f32) -> Div {
     div()
         .flex_none()
         .size(px(size))
@@ -84,8 +79,8 @@ fn avatar(theme: &Theme, member: &str, name: &str, size: f32) -> Div {
         .flex()
         .items_center()
         .justify_center()
-        .bg(rgb(member_colour(theme, member)))
-        .text_color(rgb(theme.background))
+        .bg(rgb(theme.active))
+        .text_color(rgb(theme.foreground))
         .text_size(px(size * 0.42))
         .font_weight(FontWeight::BOLD)
         .child(initials(name))
@@ -300,7 +295,7 @@ impl CompaniesPage {
                     .border_1()
                     .border_color(rgb(theme.active))
                     .bg(rgb(theme.surface))
-                    .child(avatar(theme, &member.id, &member.name, 20.))
+                    .child(avatar(theme, &member.name, 20.))
                     .child(
                         div()
                             .text_size(rems(12. / 16.))
@@ -352,7 +347,7 @@ impl CompaniesPage {
             .flex_col()
             .gap(px(8.))
             .rounded(px(corners::CONTROL))
-            .bg(rgb(tone).opacity(0.07))
+            .bg(rgb(theme.surface))
             .border_t_2()
             .border_color(rgb(tone))
             .child(
@@ -453,7 +448,7 @@ impl CompaniesPage {
                     .flex()
                     .items_center()
                     .gap(px(6.))
-                    .child(avatar(theme, member, name, 22.))
+                    .child(avatar(theme, name, 22.))
                     .child(
                         div()
                             .flex_1()
@@ -526,7 +521,7 @@ impl CompaniesPage {
                         .flex()
                         .items_center()
                         .gap(px(10.))
-                        .child(avatar(theme, card.member(), name, 34.))
+                        .child(avatar(theme, name, 34.))
                         .child(
                             div()
                                 .flex_1()
@@ -658,10 +653,9 @@ impl CompaniesPage {
             .gap(px(4.))
             .child(
                 div()
-                    .text_size(rems(11. / 16.))
-                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_size(rems(12. / 16.))
                     .text_color(rgb(theme.subtext()))
-                    .child(tr("Timeline").to_uppercase()),
+                    .child(tr("Timeline")),
             );
         let entries = match &self.workflow.timeline {
             None => {

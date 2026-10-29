@@ -73,14 +73,17 @@ pub(super) fn label(activity: Activity) -> &'static str {
     }
 }
 
+/// A state's colour. Four hues at most: red for what waits on the user,
+/// amber for changes asked, green for work under way, the accent for work
+/// ready to merge; the rest stay grey, since grey is for what is fine.
 pub(super) fn colour(theme: &Theme, activity: Activity) -> u32 {
     match activity {
-        Activity::NeedsYou => theme.ink(0xd96b6b),
+        Activity::NeedsYou => theme.danger(),
         Activity::Working => theme.ink(theme.palette[2]),
-        Activity::Changes => theme.ink(theme.palette[5]),
-        Activity::InReview => theme.ink(theme.palette[4]),
-        Activity::ToMerge => theme.ink(theme.palette[6]),
-        Activity::Open => theme.ink(theme.palette[3]),
+        Activity::Changes => theme.warning(),
+        Activity::ToMerge => theme.ink(theme.primary()),
+        Activity::InReview => theme.foreground,
+        Activity::Open => theme.muted,
         Activity::Free => theme.subtext(),
     }
 }
@@ -164,10 +167,9 @@ impl CompaniesPage {
                     .gap(px(14.))
                     .child(
                         div()
-                            .text_size(rems(11. / 16.))
-                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_size(rems(12. / 16.))
                             .text_color(rgb(theme.subtext()))
-                            .child(tr("Activity").to_uppercase()),
+                            .child(tr("Activity")),
                     )
                     .child(
                         div()

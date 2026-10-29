@@ -57,7 +57,7 @@ just install
 - **Thanh Tab Strip phát quang**: Hiệu ứng chuyển động mờ kính khi di chuột và thanh gạch chân màu dạ quang (neon accent) đánh dấu tab đang hoạt động.
 - **Chế độ tập trung (Zen Mode)**: Ẩn toàn bộ thanh tiêu đề và sidebar để bạn hoàn toàn tập trung vào nội dung terminal.
 
-### 2.2. Hệ Thống 6 Theme Xu Hướng & Retro
+### 2.2. Hệ Thống Theme Xu Hướng & Retro
 Chuyển đổi tức thì trong **Cài đặt › Giao diện** hoặc dùng lệnh `ofa theme "Tên Theme"`:
 1. 🌊 **`Deep Ocean Glass`**: Tông màu đại dương xanh thẳm dạ quang huyền bí, tối ưu hóa cho phong cách kính lỏng.
 2. 🌊 **`Kanagawa Wave`**: Tông màu nghệ thuật sóng biển Nhật Bản cổ điển, dịu mắt và thanh lịch cho ngày làm việc dài.
@@ -65,6 +65,9 @@ Chuyển đổi tức thì trong **Cài đặt › Giao diện** hoặc dùng l�
 4. 🧊 **`Material Oceanic`**: Phong cách thiết kế Google Material Design chuẩn mực cho lập trình viên.
 5. 🌆 **`Retro Synthwave 84`**: Tông neon cyberpunk hồng tím (neon magenta & cyan) phong cách thập niên 80.
 6. 📺 **`Retro Amber CRT`**: Giả lập màn hình đèn phosphor màu hổ phách ấm áp của máy tính cổ điển.
+7. ⬛ **`Graphite`**: Theme cho code và terminal dùng cả ngày: các lớp xám trung tính (không ngả xanh navy), sidebar cùng màu nền, hai mức chữ xám dễ phân biệt, một màu nhấn xanh trời chỉ cho thứ đang chọn; xanh lá dành cho thứ đang chạy/đạt, đỏ cho thứ lỗi.
+
+- **Icon và màu trên giao diện:** mỗi lệnh trong thanh menu và Command Palette có icon viền xám cùng một bộ, mục đang chọn sáng lên thay vì tô màu. Cây thư mục IDE dùng hàng bo góc: file đang mở nằm trên nền xám đậm hơn, hàng đang rê chuột nhạt hơn. Màu đỏ/vàng dùng chung một token cho lỗi và cảnh báo trên mọi theme.
 
 ### 2.3. Bộ Chuyển Nhanh Chế Độ Xem (1-Click Quick View)
 Nút chuyển nhanh dạng 3 biểu tượng nằm ngay cạnh thanh tìm kiếm ở Sidebar bên trái:

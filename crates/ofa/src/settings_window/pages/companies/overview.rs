@@ -189,10 +189,9 @@ impl CompaniesPage {
             .bg(rgb(theme.surface))
             .child(
                 div()
-                    .text_size(rems(11. / 16.))
-                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_size(rems(12. / 16.))
                     .text_color(rgb(theme.subtext()))
-                    .child(title.to_uppercase()),
+                    .child(title),
             )
     }
 
@@ -272,7 +271,7 @@ impl CompaniesPage {
                                 tr("Emergency stop"),
                                 true,
                             )
-                            .text_color(rgb(theme.ink(0xd96b6b)))
+                            .text_color(rgb(theme.danger()))
                             .on_click(cx.listener(|this, _, _, cx| {
                                 if let Err(error) = crate::autopilot::emergency_stop(cx) {
                                     this.error = Some(error.to_string());
@@ -296,8 +295,8 @@ impl CompaniesPage {
             BudgetPeriod::Month => tr("this month"),
         };
         let tone = match state {
-            BudgetState::OverHard => theme.ink(0xd96b6b),
-            BudgetState::OverSoft => theme.ink(0xd9a441),
+            BudgetState::OverHard => theme.danger(),
+            BudgetState::OverSoft => theme.warning(),
             BudgetState::Within | BudgetState::Unknown => theme.primary(),
         };
         let share = spend
