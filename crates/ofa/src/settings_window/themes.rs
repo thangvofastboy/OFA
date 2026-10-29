@@ -373,10 +373,7 @@ impl SettingsWindow {
         self.theme_load_failed = false;
         self.error = None;
         self.theme_revision = self.theme_revision.wrapping_add(1);
-        self.theme_light = matches!(
-            cx.window_appearance(),
-            WindowAppearance::Light | WindowAppearance::VibrantLight
-        );
+        self.theme_light = crate::app::light_appearance(cx);
         let theme = match (choice.scope, self.shared.as_ref()) {
             (Scope::Herdr, Some(shared)) => {
                 shared.preview_theme(&choice.name, self.theme_light).ok()

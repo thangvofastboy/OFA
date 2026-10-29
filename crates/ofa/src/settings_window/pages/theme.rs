@@ -44,6 +44,14 @@ impl SettingsWindow {
     ) -> Div {
         let mode_row = self.theme_mode_row(cx);
         let side_row = self.theme_side_row(cx);
+        let schedule_row = self.text_row(
+            super::text_fields::TextKey::ThemeSchedule,
+            "theme-schedule",
+            tr("Switch by time"),
+            tr("When System is chosen, show the light side between these times and the dark side otherwise, such as 07:00-19:00. Empty follows the system."),
+            tr("Type two different times, light first, such as 07:00-19:00."),
+            cx,
+        );
         let follow_row = self.theme_follow_row(cx);
         let contrast_row = self.theme_contrast_row(cx);
         let colorful_row = self.theme_colorful_row(cx);
@@ -63,6 +71,7 @@ impl SettingsWindow {
             .child(ui::section(theme, trk("Mode"), None))
             .child(mode_row)
             .children(side_row)
+            .child(schedule_row)
             .child(follow_row)
             .child(contrast_row)
             .child(colorful_row)

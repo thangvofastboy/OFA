@@ -85,6 +85,14 @@ pub(super) const CATALOG: &[Entry] = &[
     .only(Availability::FollowingSystemTheme),
     entry(
         Section::Theme,
+        "theme-schedule",
+        trk("Switch by time"),
+        trk(
+            "When System is chosen, show the light side between these times and the dark side otherwise, such as 07:00-19:00. Empty follows the system.",
+        ),
+    ),
+    entry(
+        Section::Theme,
         "theme-follow",
         trk("Follow Herdr's theme"),
         trk("Use the theme set in Herdr's own config instead of a GUI choice."),

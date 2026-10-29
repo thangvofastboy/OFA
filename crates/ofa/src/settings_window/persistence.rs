@@ -195,10 +195,7 @@ impl SettingsWindow {
         &self,
         cx: &App,
     ) -> impl FnOnce() -> crate::Result<Loaded> + Send + 'static + use<> {
-        let light = matches!(
-            cx.window_appearance(),
-            WindowAppearance::Light | WindowAppearance::VibrantLight
-        );
+        let light = crate::app::light_appearance(cx);
         let text_system = cx.text_system().clone();
         let installed = self.installed_fonts.clone();
         move || {

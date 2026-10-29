@@ -172,10 +172,7 @@ impl HerdrWindow {
         let indicators = Indicators::new(
             self.settings.shared.as_ref(),
             self.config.status_icons,
-            matches!(
-                cx.window_appearance(),
-                WindowAppearance::Light | WindowAppearance::VibrantLight
-            ),
+            crate::app::light_appearance(cx),
             &self.theme,
         );
         // What the strip lists, measured, so the ones that just opened grow

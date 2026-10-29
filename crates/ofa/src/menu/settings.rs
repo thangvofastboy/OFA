@@ -214,6 +214,7 @@ impl HerdrWindow {
                                 orchestrator.refresh(cx);
                             }
                         }
+                        crate::config::theme_schedule::set(config.theme_schedule);
                         this.config = config.clone();
                         if this.config.theme != "Follow Herdr" {
                             this.theme = theme;

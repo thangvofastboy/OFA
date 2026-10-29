@@ -115,10 +115,7 @@ impl HerdrWindow {
             indicators: Indicators::new(
                 self.settings.shared.as_ref(),
                 self.config.status_icons,
-                matches!(
-                    cx.window_appearance(),
-                    WindowAppearance::Light | WindowAppearance::VibrantLight
-                ),
+                crate::app::light_appearance(cx),
                 &self.theme,
             ),
         }

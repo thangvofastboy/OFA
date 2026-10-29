@@ -61,6 +61,14 @@ struct SettingsWindowHandle {
 }
 impl Global for SettingsWindowHandle {}
 
+/// Re-applies the open Settings window's appearance, as a change of the
+/// system's does; `[theme_schedule]` calls it when it switches sides.
+pub(crate) fn appearance_changed(cx: &mut App) {
+    if let Some(handle) = cx.default_global::<SettingsWindowHandle>().window {
+        let _ = handle.update(cx, |view, _, cx| view.apply_window_appearance(cx));
+    }
+}
+
 pub(crate) fn open(source: WeakEntity<HerdrWindow>, cx: &mut App) {
     cx.defer(move |cx| {
         open_with(source, cx, |view, window, cx| {
@@ -424,10 +432,7 @@ impl SettingsWindow {
             && self.theme_intent.is_none()
             && let Some(shared) = &self.shared
         {
-            let light = matches!(
-                cx.window_appearance(),
-                WindowAppearance::Light | WindowAppearance::VibrantLight
-            );
+            let light = crate::app::light_appearance(cx);
             match shared.theme(light) {
                 Ok(theme) => self.theme = theme.finished(self.config.contrast, &self.config.colors),
                 Err(error) => self.error = Some(trf("Apply system appearance: {}", &[&error])),

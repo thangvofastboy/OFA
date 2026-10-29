@@ -65,10 +65,7 @@ impl HerdrWindow {
             && !self.theme_save_in_flight()
             && let Some(shared) = &self.settings.shared
         {
-            let light = matches!(
-                cx.window_appearance(),
-                WindowAppearance::Light | WindowAppearance::VibrantLight
-            );
+            let light = crate::app::light_appearance(cx);
             match shared.theme(light) {
                 Ok(theme) => {
                     self.theme = theme.finished(self.config.contrast, &self.config.colors);

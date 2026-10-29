@@ -46,13 +46,50 @@ impl InitialAppearance {
     }
 }
 
-/// Whether the system appearance is light, which picks the side of a
+/// Whether the appearance is light, which picks the side of a
 /// `light:…,dark:…` theme and Herdr's light palette.
 pub(crate) fn light_appearance(cx: &App) -> bool {
+    // `[theme_schedule]` picks the side by the clock instead.
+    if let Some(light) = crate::config::theme_schedule::light_now() {
+        return light;
+    }
     matches!(
         cx.window_appearance(),
         WindowAppearance::Light | WindowAppearance::VibrantLight
     )
+}
+
+/// How often `[theme_schedule]` is checked: a switch lands within this of
+/// its time, at the cost of one clock read per tick.
+const SCHEDULE_TICK: std::time::Duration = std::time::Duration::from_secs(30);
+
+/// Re-applies every window's appearance when `[theme_schedule]` moves to the
+/// other side, as a change of the system appearance does.
+fn watch_theme_schedule(cx: &mut App) {
+    cx.spawn(async move |cx| {
+        let mut last = crate::config::theme_schedule::light_now();
+        loop {
+            cx.background_executor().timer(SCHEDULE_TICK).await;
+            let now = crate::config::theme_schedule::light_now();
+            if now == last {
+                continue;
+            }
+            last = now;
+            cx.update(|cx| {
+                for handle in cx.windows() {
+                    if let Some(handle) = handle.downcast::<HerdrWindow>() {
+                        let _ = handle.update(cx, |view, _, cx| {
+                            view.apply_shared_theme(cx);
+                            view.apply_system_theme(cx);
+                            cx.notify();
+                        });
+                    }
+                }
+                crate::settings_window::appearance_changed(cx);
+            });
+        }
+    })
+    .detach();
 }
 
 /// Startup reads settings before the event loop, when the system appearance
@@ -404,9 +441,11 @@ pub(crate) fn run() -> std::process::ExitCode {
                 crate::company::install_alerts(cx);
                 crate::window::system_notifications::install(cx);
             }
+            crate::config::theme_schedule::set(appearance.dark.config.theme_schedule);
             cx.set_global(appearance.select(light_appearance(cx)));
             app_icon::install();
             crate::caffeine::install(cx);
+            watch_theme_schedule(cx);
             #[cfg(target_os = "macos")]
             crate::app_badge::install(cx);
             cx.on_action(|_: &Quit, cx| cx.quit());

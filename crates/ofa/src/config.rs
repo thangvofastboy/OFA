@@ -35,6 +35,7 @@ mod status_icons;
 pub(crate) mod undo;
 pub(crate) use sidebar_style::parse_hex;
 mod theme;
+pub(crate) mod theme_schedule;
 mod updates;
 pub(crate) mod watch;
 mod zen;
@@ -217,6 +218,8 @@ pub struct Config {
     /// Blank space around every terminal's cells.
     pub terminal_padding: Padding,
     pub theme: String,
+    /// `[theme_schedule]`: the times a `light:…,dark:…` theme switches sides.
+    pub theme_schedule: theme_schedule::ThemeSchedule,
     pub ui: FontConfig,
     /// `[undo]`: extra patterns that make a check command risky.
     pub undo: Undo,
@@ -464,6 +467,7 @@ impl Default for Config {
             terminal: font(monospace, 14.0),
             terminal_padding: Padding::default(),
             theme: "Default".into(),
+            theme_schedule: Default::default(),
             ui: font(ui, 12.0),
             undo: Undo::default(),
             unknown_keys: Vec::new(),
@@ -530,6 +534,7 @@ struct Settings {
     tabs: FontSettings,
     terminal: FontSettings,
     theme: Option<String>,
+    theme_schedule: theme_schedule::ThemeSchedule,
     ui: FontSettings,
     undo: Undo,
     updates: UpdatesConfig,
@@ -914,6 +919,8 @@ impl Config {
         config.status_bar = settings.status_bar;
         config.code = settings.code;
         config.colors = settings.colors;
+        settings.theme_schedule.validate()?;
+        config.theme_schedule = settings.theme_schedule;
         config.right_bar = settings.right_bar;
         crate::orchestrator::linear::filter::set(&settings.linear);
         config.linear = settings.linear;

@@ -48,10 +48,7 @@ impl SettingsWindow {
         icon_choices
             .extend(crate::config::StatusIcons::ALL.map(|icons| (Some(icons), icon_label(icons))));
         let source_alive = self.source.upgrade().is_some();
-        let light = matches!(
-            cx.window_appearance(),
-            WindowAppearance::Light | WindowAppearance::VibrantLight
-        );
+        let light = crate::app::light_appearance(cx);
         let styles = [
             (IndicatorStyle::Dots, tr("Dots")),
             (IndicatorStyle::Symbols, tr("Symbols")),

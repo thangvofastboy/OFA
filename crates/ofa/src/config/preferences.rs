@@ -58,6 +58,8 @@ pub(crate) enum Preference {
     Color(colors::ColorKey, Option<u32>),
     /// The whole `[colors]` table, as an imported file sets it.
     Colors(Colors),
+    /// `[theme_schedule]`; none removes the table.
+    ThemeSchedule(theme_schedule::ThemeSchedule),
     /// `[code] terminal`: where IDE mode puts the terminal.
     CodeTerminal(TerminalSide),
     KeepSelectionAfterCopy(bool),
@@ -305,6 +307,21 @@ impl Config {
                         }
                     }
                     document.insert("colors", toml_edit::Item::Table(table));
+                    return write_config(path, &document.to_string());
+                }
+                Preference::ThemeSchedule(schedule) => {
+                    schedule.validate()?;
+                    match (schedule.light, schedule.dark) {
+                        (Some(light), Some(dark)) => {
+                            let mut table = toml_edit::Table::new();
+                            table.insert("light", toml_edit::value(light.to_string()));
+                            table.insert("dark", toml_edit::value(dark.to_string()));
+                            document.insert("theme_schedule", toml_edit::Item::Table(table));
+                        }
+                        _ => {
+                            document.remove("theme_schedule");
+                        }
+                    }
                     return write_config(path, &document.to_string());
                 }
                 Preference::PaneKey { key, value } => {

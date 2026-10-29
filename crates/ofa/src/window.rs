@@ -400,10 +400,7 @@ impl HerdrWindow {
             let indicators = sidebar::Indicators::new(
                 this.settings.shared.as_ref(),
                 this.config.status_icons,
-                matches!(
-                    cx.window_appearance(),
-                    WindowAppearance::Light | WindowAppearance::VibrantLight
-                ),
+                crate::app::light_appearance(cx),
                 &this.theme,
             );
             this.sidebar_view.update(cx, |view, cx| {

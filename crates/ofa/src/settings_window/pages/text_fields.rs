@@ -1,6 +1,6 @@
 //! Text rows for keys a person types: the editor command, the palette's
 //! project roots, the usage providers shown or hidden, the terminal's
-//! fallback fonts, and the custom colours' hex codes. Lists are typed comma separated. A field saves on Enter
+//! fallback fonts, the custom colours' hex codes, and the theme schedule. Lists are typed comma separated. A field saves on Enter
 //! or blur; an empty one removes its key; Escape puts the saved text back.
 use super::super::{SettingsWindow, ui};
 use crate::{
@@ -34,6 +34,8 @@ pub(in crate::settings_window) enum TextKey {
     PaneKey,
     /// `[colors] <key>`, typed `#rrggbb`; empty follows the theme.
     Color(ColorKey),
+    /// `[theme_schedule]`, typed `07:00-19:00`; empty follows the system.
+    ThemeSchedule,
 }
 
 /// Where a field's text is saved: this GUI's file, or Herdr's shared one.
@@ -54,6 +56,7 @@ impl TextKey {
         Self::LinearAssignees,
         Self::LinearStatuses,
         Self::PaneKey,
+        Self::ThemeSchedule,
     ];
 
     /// Every field, in the order they are made.
@@ -84,6 +87,7 @@ impl TextKey {
                 .of(&config.colors)
                 .map(colors::format)
                 .unwrap_or_default(),
+            Self::ThemeSchedule => config.theme_schedule.range_text(),
             Self::GitHubClientId => config.github.oauth_client_id.clone().unwrap_or_default(),
             Self::DefaultShell => {
                 shared.map_or_else(String::new, |shared| shared.default_shell.clone())
@@ -164,6 +168,8 @@ impl TextKey {
             Self::Color(key) => {
                 colors::parse(text).map(|color| Preference::Color(key, Some(color)))
             }
+            Self::ThemeSchedule => crate::config::theme_schedule::ThemeSchedule::parse_range(text)
+                .map(Preference::ThemeSchedule),
             Self::DefaultShell | Self::PaneKey => None,
         }
     }
@@ -181,6 +187,7 @@ impl TextKey {
             Self::GitHubClientId => "Iv23li…",
             Self::PaneKey => "alt-7 = text:|",
             Self::Color(_) => "#3b82f6",
+            Self::ThemeSchedule => "07:00-19:00",
         }
     }
 
@@ -197,6 +204,7 @@ impl TextKey {
             Self::GitHubClientId => "settings-github-client-id",
             Self::PaneKey => "settings-pane-key",
             Self::Color(key) => key.hex_selector(),
+            Self::ThemeSchedule => "settings-theme-schedule",
         }
     }
 }

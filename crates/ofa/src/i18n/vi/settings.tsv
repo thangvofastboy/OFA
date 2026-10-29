@@ -791,3 +791,9 @@ Save these colours to a file, or load a set someone shared.	Lưu bộ màu này 
 Export…	Xuất…
 Import…	Nhập…
 Import	Nhập
+Switch by time	Đổi theo giờ
+When System is chosen, show the light side between these times and the dark side otherwise, such as 07:00-19:00. Empty follows the system.	Khi chọn Hệ thống, dùng bản sáng trong khoảng giờ này và bản tối ngoài khoảng đó, ví dụ 07:00-19:00. Để trống thì theo hệ điều hành.
+Type two different times, light first, such as 07:00-19:00.	Nhập hai mốc giờ khác nhau, giờ sáng trước, ví dụ 07:00-19:00.
+Switch by time	Đổi theo giờ
+When System is chosen, show the light side between these times and the dark side otherwise, such as 07:00-19:00. Empty follows the system.	Khi chọn Hệ thống, dùng bản sáng trong khoảng giờ này và bản tối ngoài khoảng đó, ví dụ 07:00-19:00. Để trống thì theo hệ điều hành.
+Type two different times, light first, such as 07:00-19:00.	Nhập hai mốc giờ khác nhau, giờ sáng trước, ví dụ 07:00-19:00.

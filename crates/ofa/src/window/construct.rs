@@ -40,10 +40,7 @@ impl HerdrWindow {
         let indicators = sidebar::Indicators::new(
             None,
             initial_icons,
-            matches!(
-                cx.window_appearance(),
-                WindowAppearance::Light | WindowAppearance::VibrantLight
-            ),
+            crate::app::light_appearance(cx),
             &initial_theme,
         );
         let sidebar_view = cx.new(|_| sidebar::SidebarView::new(weak, indicators));
