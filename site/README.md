@@ -1,8 +1,8 @@
 # Website
 
 The project site, served at <https://herdrui.dev> by the `herdrui-site`
-Cloudflare Worker. `.github/workflows/site.yml` deploys it whenever `site/`
-changes on `main`. It is plain
+Cloudflare Worker. There is no deploy workflow: publish `site/` to the Worker
+by hand. It is plain
 HTML, CSS and JavaScript with no build step. Its one external request is the
 GitHub API call in `assets/site.js` that fills in the star count on the GitHub
 button; if it fails, the button simply reads "GitHub".

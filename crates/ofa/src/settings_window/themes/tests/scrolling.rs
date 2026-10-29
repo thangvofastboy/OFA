@@ -36,7 +36,7 @@ fn offsets(view: &Entity<SettingsWindow>, cx: &VisualTestContext) -> [Point<Pixe
 }
 
 fn scroll(cx: &mut VisualTestContext, position: Point<Pixels>, delta: ScrollDelta) {
-    cx.simulate_event(ScrollWheelEvent {
+    cx.simulate_event(ScrollEvent {
         position,
         delta,
         ..Default::default()

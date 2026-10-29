@@ -43,6 +43,29 @@ pub(crate) fn install(cx: &mut App) {
     cx.set_menus(menus.into_iter().map(localize).collect::<Vec<_>>());
 }
 
+/// The icon a menu row shows beside `action`'s name: the command's own for
+/// the commands the palette and keymap run, else the edit and app actions'
+/// that have a fitting one.
+pub(crate) fn action_icon(action: &dyn gpui::Action) -> Option<&'static str> {
+    let any = action.as_any();
+    if let Some(run) = any.downcast_ref::<RunCommand>() {
+        return run.command.icon();
+    }
+    if any.is::<Copy>() {
+        Some("icons/copy.svg")
+    } else if any.is::<ShowLogs>() {
+        Some("icons/terminal.svg")
+    } else if any.is::<ShowUserGuide>() {
+        Some("icons/note.svg")
+    } else if any.is::<CheckForUpdates>() {
+        Some("icons/refresh.svg")
+    } else if any.is::<Quit>() {
+        Some("icons/x.svg")
+    } else {
+        None
+    }
+}
+
 /// A menu label in the current language. The tree is built with English
 /// names, which double as the in-window menu's selectors, and translated
 /// only where it is shown.
@@ -253,6 +276,12 @@ pub(crate) fn menus(layout: Layout) -> Vec<Menu> {
                     trk("Devices Overview"),
                     RunCommand {
                         command: Command::DevicesOverview,
+                    },
+                ),
+                MenuItem::action(
+                    trk("App Processes"),
+                    RunCommand {
+                        command: Command::AppProcesses,
                     },
                 ),
                 MenuItem::separator(),

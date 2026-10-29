@@ -1,6 +1,6 @@
 # Herdr Native Shell
 
-A GPUI 0.3.6 (`gpui-pre`) client for a Local daemon and saved SSH hosts, with macOS
+A GPUI 0.3.10 (`gpui-pre`) client for a Local daemon and saved SSH hosts, with macOS
 support, experimental Linux x86_64/ARM64 builds, and an experimental Windows build with
 headless CI coverage. See [Windows](#windows) for what is unavailable there.
 It starts an installed local `herdr server` when absent; explicit socket and

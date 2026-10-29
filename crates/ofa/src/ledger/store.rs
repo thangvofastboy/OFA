@@ -316,7 +316,7 @@ fn entry_from_row(row: &Row<'_>) -> Result<Entry> {
     })
 }
 
-fn meta_from_row(row: &Row<'_>) -> Result<StoredMeta> {
+pub(super) fn meta_from_row(row: &Row<'_>) -> Result<StoredMeta> {
     Ok(StoredMeta {
         repo: parse_uuid(row.get(0)?)?,
         meta: RunMeta {

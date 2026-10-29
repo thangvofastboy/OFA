@@ -10,8 +10,8 @@ fn primary_selection_text_contrasts_in_every_builtin_theme() {
         let theme = Theme::builtin(name).unwrap_or_else(|| panic!("missing theme {name}"));
         assert_eq!(
             theme.primary(),
-            theme.palette[5],
-            "{name}: accent is ANSI 5"
+            theme.accent.unwrap_or(theme.palette[5]),
+            "{name}: accent is the theme's own, else ANSI 5"
         );
         // The tab fill is the softened wash, not the raw accent.
         let primary = theme.primary_wash();
@@ -238,4 +238,45 @@ fn theme_save_updates_only_local_overrides() -> anyhow::Result<()> {
     assert_eq!(config.theme, "Nord");
     assert_eq!(config.terminal.size, 19.);
     Ok(())
+}
+
+#[test]
+fn graphite_keeps_its_accent_apart_from_status_colours() {
+    let theme = Theme::builtin("Graphite").unwrap_or_else(|| panic!("missing Graphite"));
+    // The accent is its own colour: not the terminal's magenta, nor the
+    // green of things that pass or the red of things that fail.
+    assert_eq!(theme.primary(), 0x38bdf8);
+    assert_ne!(theme.primary(), theme.palette[5]);
+    assert_ne!(theme.primary(), theme.palette[2]);
+    assert_ne!(theme.primary(), theme.palette[1]);
+    // Each layer steps up from the ground, and text reads on all of them.
+    let luminance = |color: u32| {
+        let linear = |shift: u32| {
+            let value = ((color >> shift) & 255) as f32 / 255.;
+            if value <= 0.04045 {
+                value / 12.92
+            } else {
+                ((value + 0.055) / 1.055).powf(2.4)
+            }
+        };
+        0.2126 * linear(16) + 0.7152 * linear(8) + 0.0722 * linear(0)
+    };
+    let ratio = |a: u32, b: u32| {
+        let (a, b) = (luminance(a), luminance(b));
+        (a.max(b) + 0.05) / (a.min(b) + 0.05)
+    };
+    // True neutral: no channel leans blue, as a navy or slate ground does.
+    let lean = |color: u32| (color & 255) as i32 - ((color >> 16) & 255) as i32;
+    for layer in [theme.background, theme.surface, theme.active] {
+        assert!(lean(layer) <= 4, "{layer:06x} leans blue");
+    }
+    assert!(luminance(theme.background) < luminance(theme.surface));
+    assert!(luminance(theme.surface) < luminance(theme.active));
+    for layer in [theme.background, theme.surface, theme.active] {
+        assert!(ratio(theme.foreground, layer) >= 4.5, "text on {layer:06x}");
+        assert!(
+            ratio(theme.muted, layer) >= 4.5,
+            "secondary text on {layer:06x}"
+        );
+    }
 }

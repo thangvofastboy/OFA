@@ -806,13 +806,16 @@ impl OrchestratorView {
         }
     }
 
-    fn on_key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
-        if (self.dialog.is_some()
+    /// Whether a dialog of the view is open, which takes Escape itself.
+    pub(crate) fn has_dialog(&self) -> bool {
+        self.dialog.is_some()
             || self.confirm.is_some()
             || self.linear_create.is_some()
-            || self.linear_search.is_some())
-            && self.dialog_key(&event.keystroke.key, window, cx)
-        {
+            || self.linear_search.is_some()
+    }
+
+    fn on_key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        if self.has_dialog() && self.dialog_key(&event.keystroke.key, window, cx) {
             cx.stop_propagation();
             return;
         }

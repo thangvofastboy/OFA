@@ -57,7 +57,7 @@ just install
 - **Thanh Tab Strip phát quang**: Hiệu ứng chuyển động mờ kính khi di chuột và thanh gạch chân màu dạ quang (neon accent) đánh dấu tab đang hoạt động.
 - **Chế độ tập trung (Zen Mode)**: Ẩn toàn bộ thanh tiêu đề và sidebar để bạn hoàn toàn tập trung vào nội dung terminal.
 
-### 2.2. Hệ Thống 6 Theme Xu Hướng & Retro
+### 2.2. Hệ Thống Theme Xu Hướng & Retro
 Chuyển đổi tức thì trong **Cài đặt › Giao diện** hoặc dùng lệnh `ofa theme "Tên Theme"`:
 1. 🌊 **`Deep Ocean Glass`**: Tông màu đại dương xanh thẳm dạ quang huyền bí, tối ưu hóa cho phong cách kính lỏng.
 2. 🌊 **`Kanagawa Wave`**: Tông màu nghệ thuật sóng biển Nhật Bản cổ điển, dịu mắt và thanh lịch cho ngày làm việc dài.
@@ -65,6 +65,10 @@ Chuyển đổi tức thì trong **Cài đặt › Giao diện** hoặc dùng l�
 4. 🧊 **`Material Oceanic`**: Phong cách thiết kế Google Material Design chuẩn mực cho lập trình viên.
 5. 🌆 **`Retro Synthwave 84`**: Tông neon cyberpunk hồng tím (neon magenta & cyan) phong cách thập niên 80.
 6. 📺 **`Retro Amber CRT`**: Giả lập màn hình đèn phosphor màu hổ phách ấm áp của máy tính cổ điển.
+7. ⬛ **`Graphite`**: Theme cho code và terminal dùng cả ngày: các lớp xám trung tính (không ngả xanh navy), sidebar cùng màu nền, hai mức chữ xám dễ phân biệt, một màu nhấn xanh trời chỉ cho thứ đang chọn; xanh lá dành cho thứ đang chạy/đạt, đỏ cho thứ lỗi.
+
+- **Icon và màu trên giao diện:** mỗi lệnh trong thanh menu và Command Palette có icon viền xám cùng một bộ, mục đang chọn sáng lên thay vì tô màu. Cây thư mục IDE dùng hàng bo góc: file đang mở nằm trên nền xám đậm hơn, hàng đang rê chuột nhạt hơn. Màu đỏ/vàng dùng chung một token cho lỗi và cảnh báo trên mọi theme.
+- **Thanh bên phải mở panel trượt:** các nút Project, Notes, Orchestrator, Linear và Companies trên thanh bên phải không mở tab mới mà mở một panel trượt vào từ cạnh phải, cao hết cửa sổ, rộng theo nội dung (Notes 45%, Project 50%, Orchestrator/Linear 60%, Companies 70%, không bao giờ quá 70%). Phần còn lại của cửa sổ tối đi; bấm vào đó, nhấn `Esc` hoặc **Close** để đóng, **Full screen** để biến panel thành tab. Bấm nút khác trên thanh bên phải sẽ thay trang trong cùng panel. Review, Files (Go to File), Palette, Settings vẫn mở như cũ.
 
 ### 2.3. Bộ Chuyển Nhanh Chế Độ Xem (1-Click Quick View)
 Nút chuyển nhanh dạng 3 biểu tượng nằm ngay cạnh thanh tìm kiếm ở Sidebar bên trái:
@@ -168,6 +172,16 @@ Nút chuyển nhanh dạng 3 biểu tượng nằm ngay cạnh thanh tìm kiếm
   - ✅ **Done**: Công việc đã hoàn tất và được merge vào nhánh chính.
 
 ### 4.2. Mô Hình "Công Ty" Đa Agent (Multi-Agent Organization)
+- **Tạo công ty:** mở **Cài đặt › Công ty** → **+ Tạo công ty**, chọn một đội có sẵn (thẻ mẫu), "Mô tả để AI tạo" hoặc "Trống", nhập tên (hoặc mô tả) rồi bấm **Tạo**. Công ty mới được chọn ngay.
+- **Ai đang làm, ai đang rảnh:** tab **Tổng quan** mở đầu bằng sơ đồ hoạt động: sơ đồ tổ chức, mỗi người là một thẻ có chấm màu và nhãn trạng thái (Cần bạn, Đang làm việc, Cần sửa, Chờ duyệt, Chờ merge, Đang mở, Rảnh), nhánh đang làm và số lượt chạy; dòng đầu ghi "N / M người đang bận" và đếm từng trạng thái. Trạng thái đổi ngay khi agent đổi, và đọc lại ledger mỗi 30 giây.
+  - Mỗi thẻ ghi lượt chạy bắt đầu bao lâu rồi, chi tiêu hôm nay và số việc đã merge tuần này.
+  - **Bấm vào thẻ** để mở workspace thành viên đang làm (hoặc orchestrator nếu chưa có workspace nào hiện nhánh đó).
+  - Thành viên Rảnh của công ty đang dùng có nút **Giao việc**: chọn một mục trong orchestrator, hộp thoại giao việc mở sẵn cấu hình của người đó; bạn xác nhận để giao.
+  - Khi ai đó **Cần bạn**, nút công ty trên sidebar hiện chấm đỏ có số người đang chờ và app gửi thông báo desktop (trừ khi đã tắt thông báo); bấm thông báo để tới workspace đó.
+- **Tiến độ công việc:** tab **Tiến độ** là bảng workflow: mỗi cột một giai đoạn có màu riêng (Đang làm việc, Cần bạn, Đang mở, Cần sửa, Chờ duyệt, Chờ merge, Xong tuần này), mỗi việc là một thẻ có avatar người làm, nhánh, thời gian và thanh tiến độ 5 bước. Bấm thẻ để xem việc đó đã tới bước nào, timeline từng bước và nút **Mở workspace**. Người đang rảnh hiện ở đầu bảng kèm nút **Giao việc**.
+- **Báo cáo so sánh:** dưới sơ đồ hoạt động, tab **Tổng quan** có ba biểu đồ thanh cùng một màu, mỗi thanh ghi kèm số: **Luồng công việc** (số việc ở từng giai đoạn, từ Đang làm việc tới Xong tuần này), **Chi phí hôm nay theo thành viên** và **Đã merge tuần này theo thành viên**. Thanh dài nhất là người cao nhất, nên so sánh được ngay bằng mắt.
+- **Xem nhanh:** tab **Tổng quan** của công ty có các thẻ Autopilot (chế độ, số đề xuất chờ duyệt, Mở hàng chờ, Dừng khẩn cấp), Chi tiêu so với ngân sách, Hôm nay, Đội ngũ và Kho mã, nên không cần gõ `ofa autopilot status`, `ofa budget` hay `ofa digest`.
+- **Sửa công ty:** bấm vào công ty trong danh sách. Tab **Cơ bản** (tên, mục tiêu, GitHub, kho mã) và **Đội ngũ** (vai trò, thành viên, sơ đồ) luôn hiện; bật **Hiện cài đặt nâng cao** để thấy tab **Tự động** (autopilot, model phụ, routine, handoff) và **Quy tắc** (duyệt trước khi merge, ngân sách, cổng chất lượng, quyền). Mọi mục đều sửa được trong app; **Mở TOML** chỉ còn là đường dự phòng.
 - Thiết lập cơ cấu tổ chức đội ngũ Agent trong tệp cấu hình `companies/<slug>.toml`:
   - **Phân vai (Roles)**: Tech Lead, Backend Dev, Frontend Dev, QA Engineer, Security Auditor.
   - **Trần ngân sách (`spend_cap_usd`)**: Giới hạn chi phí tối đa cho từng Agent hoặc toàn bộ phiên làm việc.
@@ -224,6 +238,8 @@ Nút chuyển nhanh dạng 3 biểu tượng nằm ngay cạnh thanh tìm kiếm
 ### 6.1. Giám Sát Tải Hệ Thống (System Load)
 - Theo dõi theo thời gian thực mức tiêu thụ CPU, RAM, GPU và tốc độ đọc/ghi I/O của toàn bộ các tiến trình terminal và agent.
 - Cảnh báo trực quan khi tiến trình chiếm dụng quá nhiều bộ nhớ hoặc vượt ngưỡng ngân sách chi tiêu của công ty.
+
+- **Tiến trình của app**: **View › Tiến trình của app** (hoặc Command Palette → "App Processes") liệt kê chính OFA và mọi tiến trình nó khởi chạy (language server, trình gỡ lỗi, công cụ đang chạy) dạng cây, với CPU và RAM cập nhật vài giây một lần khi hộp thoại mở. Nút **Kết thúc** ở mỗi dòng hỏi lại trước khi gửi SIGTERM cho đúng tiến trình đó; dòng của chính app không có nút. Tiến trình trong terminal thuộc Herdr: xem trong menu chuột phải của pane → **Tiến trình**.
 
 ### 6.2. Cửa Sổ Nhật Ký Chẩn Đoán (Diagnostics & Log Window)
 - Mở nhanh bằng phím tắt `Ctrl + Shift + L` (hoặc từ menu Hamburger).

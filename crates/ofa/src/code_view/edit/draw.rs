@@ -189,7 +189,7 @@ pub(super) fn prepaint(
             .collect();
         let chevrons = starts
             .iter()
-            .filter(|&&(_, line)| super::fold::block_end(&editor.buffer, line).is_some())
+            .filter(|&&(_, line)| super::fold::starts_block(&editor.buffer, line))
             .map(|&(index, line)| {
                 let mark = match editor.folds.is_folded(line) {
                     true => "\u{25b8}",
@@ -292,7 +292,24 @@ pub(super) fn paint(
             std::iter::once((selection.clone(), editor.buffer.cursor))
                 .chain(editor.buffer.other_carets())
                 .collect();
-        let brackets = editor.buffer.matching_brackets();
+        let (revision, cursor) = (editor.buffer.revision, editor.buffer.cursor);
+        let known = editor
+            .painted
+            .brackets
+            .as_ref()
+            .is_some_and(|known| known.revision == revision && known.cursor == cursor);
+        if !known {
+            editor.painted.brackets = Some(super::paint::Brackets {
+                revision,
+                cursor,
+                found: editor.buffer.matching_brackets(),
+            });
+        }
+        let brackets = editor
+            .painted
+            .brackets
+            .as_ref()
+            .and_then(|known| known.found.clone());
         let (indent_width, _) = editor.buffer.indent_style();
         window.with_content_mask(Some(ContentMask { bounds }), |window| {
             for (row, label) in &gutter.blame {

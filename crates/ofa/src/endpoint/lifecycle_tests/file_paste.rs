@@ -13,7 +13,7 @@ fn file_copy(paths: &[PathBuf], name: &str) -> ClipboardItem {
 
 fn cmd_v() -> gpui::KeyDownEvent {
     gpui::KeyDownEvent {
-        keystroke: gpui::Keystroke::parse("cmd-v").unwrap(),
+        keystroke: crate::host_keys::parse("cmd-v").unwrap(),
         is_held: false,
         prefer_character_input: false,
     }

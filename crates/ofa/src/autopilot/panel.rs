@@ -95,6 +95,38 @@ impl Panel {
             .child(label.to_owned())
     }
 
+    /// A rounded label in `colour`, for a mode or a decision.
+    fn badge(&self, id: &'static str, text: &str, colour: u32) -> Div {
+        div()
+            .debug_selector(move || id.into())
+            .flex_none()
+            .px(px(8.))
+            .py(px(1.))
+            .rounded_full()
+            .bg(rgb(colour).opacity(0.16))
+            .text_color(rgb(self.theme.ink(colour)))
+            .text_size(px(self.font.size - 1.))
+            .child(text.to_owned())
+    }
+
+    /// A list section's heading, with how many it holds.
+    fn heading(&self, text: &str, count: usize) -> Div {
+        div()
+            .mt_2()
+            .flex()
+            .items_center()
+            .gap_2()
+            .text_size(px(self.font.size - 1.))
+            .font_weight(FontWeight::SEMIBOLD)
+            .text_color(rgb(self.theme.subtext()))
+            .child(text.to_owned())
+            .child(self.badge(
+                "autopilot-section-count",
+                &count.to_string(),
+                self.theme.muted,
+            ))
+    }
+
     fn muted(&self, text: impl Into<SharedString>) -> Div {
         div()
             .text_size(px(self.font.size - 1.))
@@ -120,24 +152,21 @@ impl Panel {
             .copied()
             .filter(|id| self.selected.contains(id))
             .collect();
-        let status = if mode.proposes() {
-            let synced = autopilot.map_or(0, Autopilot::synced);
-            if mode.acts() {
-                trf(
-                    "Auto · {} waiting · {} repositories synced",
-                    &[&waiting.len(), &synced],
-                )
-            } else {
-                trf(
-                    "Supervised · {} waiting · {} repositories synced",
-                    &[&waiting.len(), &synced],
-                )
-            }
-        } else {
-            tr("Off").to_owned()
+        let synced = autopilot.map_or(0, Autopilot::synced);
+        let status = match mode.proposes() {
+            true => trf(
+                "{} waiting · {} repositories synced",
+                &[&waiting.len(), &synced],
+            ),
+            false => tr("Nothing is planned while the autopilot is off.").to_owned(),
+        };
+        let tone = match (mode.acts(), mode.proposes()) {
+            (true, _) => self.theme.palette[2],
+            (false, true) => self.theme.palette[4],
+            _ => self.theme.muted,
         };
         let summary = autopilot.and_then(|autopilot| autopilot.summary(&company.slug));
-        let red = self.theme.ink(0xd96b6b);
+        let red = self.theme.danger();
         div()
             .flex()
             .flex_col()
@@ -145,8 +174,16 @@ impl Panel {
             .p_3()
             .child(
                 div()
-                    .text_size(px(self.font.size + 4.))
-                    .child(trf("Autopilot · {}", &[&company.display_name()])),
+                    .flex()
+                    .items_center()
+                    .gap_2()
+                    .child(
+                        div()
+                            .text_size(px(self.font.size + 4.))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .child(company.display_name().to_owned()),
+                    )
+                    .child(self.badge("autopilot-mode", tr(mode.label()), tone)),
             )
             .child(div().debug_selector(|| "autopilot-status".into()).child(status))
             .children(summary.map(|summary| self.muted(summary.to_owned())))
@@ -227,8 +264,10 @@ impl Panel {
             .flex()
             .items_start()
             .gap_2()
-            .p_2()
+            .p_3()
             .rounded(px(corners::CONTROL))
+            .border_1()
+            .border_color(rgb(theme.active))
             .bg(rgb(theme.surface));
         if waiting {
             line = line.child(
@@ -257,22 +296,30 @@ impl Panel {
             .flex()
             .flex_col()
             .gap(px(2.))
-            .child(div().child(title))
+            .child(div().font_weight(FontWeight::SEMIBOLD).child(title))
             .child(div().text_size(px(self.font.size - 1.)).child(reason))
             .when(!meta.is_empty(), |body| body.child(self.muted(meta)));
         if !waiting {
-            let status = match row.stored.status {
-                ProposalStatus::Approved => tr("Approved"),
-                ProposalStatus::Rejected => tr("Rejected"),
-                ProposalStatus::Expired => tr("Expired"),
-                ProposalStatus::Failed => tr("Failed"),
-                ProposalStatus::Pending => tr("Waiting"),
+            let (status, colour) = match row.stored.status {
+                ProposalStatus::Approved => (tr("Approved"), theme.palette[2]),
+                ProposalStatus::Rejected => (tr("Rejected"), theme.palette[1]),
+                ProposalStatus::Expired => (tr("Expired"), theme.muted),
+                ProposalStatus::Failed => (tr("Failed"), theme.palette[1]),
+                ProposalStatus::Pending => (tr("Waiting"), theme.palette[4]),
             };
-            let text = match &row.stored.outcome {
-                Some(outcome) => format!("{status}: {outcome}"),
-                None => status.to_owned(),
-            };
-            body = body.child(self.muted(text));
+            body = body.child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_2()
+                    .child(self.badge("autopilot-decision", status, colour))
+                    .children(
+                        row.stored
+                            .outcome
+                            .clone()
+                            .map(|outcome| self.muted(outcome)),
+                    ),
+            );
         }
         line = line.child(body);
         if waiting {
@@ -331,7 +378,7 @@ impl Render for Panel {
             .gap_2()
             .px_3()
             .pb_3()
-            .child(div().text_color(rgb(self.theme.muted)).child(tr("WAITING")));
+            .child(self.heading(tr("Waiting for approval"), waiting.len()));
         if waiting.is_empty() {
             list = list.child(self.muted(if cx.has_global::<Autopilot>() {
                 tr("Nothing waits for your approval.")
@@ -343,32 +390,31 @@ impl Render for Panel {
             list = list.child(self.row(row, cx));
         }
         if !notices.is_empty() {
-            list = list.child(
-                div()
-                    .text_color(rgb(self.theme.muted))
-                    .child(tr("OUTCOMES")),
-            );
+            list = list.child(self.heading(tr("Outcomes"), notices.len()));
             for notice in notices {
                 let color = if notice.failed {
-                    self.theme.ink(0xd96b6b)
+                    self.theme.danger()
                 } else {
                     self.theme.foreground
                 };
                 let at = notice.at.with_timezone(&chrono::Local).format("%H:%M");
                 list = list.child(
                     div()
+                        .flex()
+                        .gap_3()
                         .text_size(px(self.font.size - 1.))
-                        .text_color(rgb(color))
-                        .child(format!("{at}  {}", notice.text)),
+                        .child(
+                            div()
+                                .flex_none()
+                                .text_color(rgb(self.theme.muted))
+                                .child(at.to_string()),
+                        )
+                        .child(div().min_w_0().text_color(rgb(color)).child(notice.text)),
                 );
             }
         }
         if !decided.is_empty() {
-            list = list.child(
-                div()
-                    .text_color(rgb(self.theme.muted))
-                    .child(tr("RECENT DECISIONS")),
-            );
+            list = list.child(self.heading(tr("Recent decisions"), decided.len()));
             for row in decided {
                 list = list.child(self.row(row, cx));
             }
@@ -386,3 +432,6 @@ impl Render for Panel {
             .child(list)
     }
 }
+
+#[cfg(test)]
+mod tests;

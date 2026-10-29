@@ -196,7 +196,7 @@ impl HerdrWindow {
                 binding
                     .keystrokes()
                     .iter()
-                    .map(ToString::to_string)
+                    .map(|keystroke| keystroke.display(crate::host_keys::OS).to_string())
                     .collect::<Vec<_>>()
                     .join(" ")
             })
@@ -230,7 +230,7 @@ impl HerdrWindow {
                     this.dismiss_menu(window, cx);
                 }),
             )
-            .on_scroll_wheel(|_, _, cx| cx.stop_propagation());
+            .on_scroll(|_, _, cx| cx.stop_propagation());
         let Some(menu) = &self.menu.application else {
             return overlay;
         };
@@ -269,7 +269,7 @@ impl HerdrWindow {
             .overflow_y_scroll()
             .track_scroll(&menu.scroll);
         for (index, item) in items.into_iter().enumerate() {
-            let (name, disabled, checked, detail) = match item {
+            let (name, disabled, checked, detail, icon) = match item {
                 OwnedMenuItem::Separator => {
                     rows = rows.child(
                         div()
@@ -281,9 +281,13 @@ impl HerdrWindow {
                     );
                     continue;
                 }
-                OwnedMenuItem::Submenu(menu) => {
-                    (menu.name.to_string(), menu.disabled, false, "›".to_owned())
-                }
+                OwnedMenuItem::Submenu(menu) => (
+                    menu.name.to_string(),
+                    menu.disabled,
+                    false,
+                    "›".to_owned(),
+                    None,
+                ),
                 OwnedMenuItem::Action {
                     name,
                     action,
@@ -292,10 +296,11 @@ impl HerdrWindow {
                     ..
                 } => {
                     let detail = self.application_shortcut(action.as_ref(), cx);
-                    (name, disabled, checked, detail)
+                    let icon = crate::menus::action_icon(action.as_ref());
+                    (name, disabled, checked, detail, icon)
                 }
                 OwnedMenuItem::SystemMenu(menu) => {
-                    (menu.name.to_string(), true, false, String::new())
+                    (menu.name.to_string(), true, false, String::new(), None)
                 }
             };
             let selector = format!("application-item-{name}");
@@ -315,11 +320,27 @@ impl HerdrWindow {
                     })
                     .when(disabled, |row| row.text_color(rgb(theme.muted)))
                     .when(!disabled, |row| row.cursor_pointer())
+                    // A tick when the item is on, else its icon, in one
+                    // column so every label starts at the same place.
                     .child(
                         div()
                             .flex_none()
-                            .w(px(14.))
-                            .child(if checked { "✓" } else { "" }),
+                            .size(px(16.))
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .when(checked, |slot| {
+                                slot.text_color(rgb(theme.primary())).child("✓")
+                            })
+                            .when_some(icon.filter(|_| !checked), |slot, icon| {
+                                slot.child(svg().path(icon).size(px(14.)).text_color(rgb(
+                                    if disabled {
+                                        theme.dimmed(theme.muted)
+                                    } else {
+                                        theme.muted
+                                    },
+                                )))
+                            }),
                     )
                     .child(
                         div()

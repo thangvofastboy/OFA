@@ -248,12 +248,11 @@ impl HerdrWindow {
             let ready = session
                 .as_ref()
                 .is_some_and(|session| session.phase == Phase::Ready);
-            let (formats, triggers) = session
-                .as_ref()
-                .map(|session| (session.formats, session.triggers.clone()))
-                .unwrap_or_default();
+            // Runs every tick: the triggers are compared in place, not cloned.
+            let formats = session.as_ref().is_some_and(|session| session.formats);
+            let triggers: &[String] = session.as_ref().map_or(&[], |session| &session.triggers);
             view.editor.update(cx, |editor, _| {
-                editor.set_server(ready, ready && formats, &triggers)
+                editor.set_server(ready, ready && formats, triggers)
             });
             let Some(session) = session.filter(|_| ready) else {
                 continue;

@@ -299,10 +299,12 @@ impl CodeEditor {
         f32::from(self.painted.line_height)
     }
 
-    /// Whether the block 0-based line `start` begins holds line `line`, for
-    /// the breadcrumbs.
-    pub(crate) fn block_holds(&self, start: usize, line: usize) -> bool {
-        start <= line && fold::block_end(&self.buffer, start).is_some_and(|end| end >= line)
+    /// The 0-based lines beginning the blocks that hold line `line`, and
+    /// `line` itself, for the breadcrumbs.
+    pub(crate) fn blocks_holding(&self, line: usize) -> Vec<usize> {
+        let mut starts = fold::holding(&self.buffer, line);
+        starts.push(line);
+        starts
     }
 
     pub(crate) fn text(&self) -> &str {
@@ -510,11 +512,15 @@ impl CodeEditor {
             return;
         }
         let name = self.name.clone();
-        let text = self.buffer.text().to_owned();
         self.colouring = Some(cx.spawn(async move |this, cx| {
             if !delay.is_zero() {
                 cx.background_executor().timer(delay).await;
             }
+            // The text is copied once typing pauses, not on every keystroke
+            // that restarts the wait.
+            let Ok(text) = this.update(cx, |this, _| this.buffer.text().to_owned()) else {
+                return;
+            };
             let (spans, language) = cx
                 .background_executor()
                 .spawn(async move {

@@ -431,7 +431,7 @@ fn held_keys_release_what_was_pressed_only_under_report_all() {
     let press = |s: &str| {
         key_input(
             &KeyDownEvent {
-                keystroke: Keystroke::parse(s).unwrap(),
+                keystroke: crate::host_keys::parse(s).unwrap(),
                 is_held: true,
                 prefer_character_input: false,
             },
@@ -481,7 +481,7 @@ fn held_keys_release_what_was_pressed_only_under_report_all() {
 
 #[test]
 fn special_keys_and_text_are_separate() {
-    let key = |s| Keystroke::parse(s).unwrap();
+    let key = |s| crate::host_keys::parse(s).unwrap();
     for alt_keys in [false, true] {
         let code = |s| key_code(&key(s), alt_keys);
         assert_eq!(code("ctrl-c"), Some(ClientKeyCode::Char('c')));
@@ -500,7 +500,7 @@ fn special_keys_and_text_are_separate() {
 #[test]
 fn a_pane_key_sends_its_target_held_as_typed() {
     let typed = KeyDownEvent {
-        keystroke: Keystroke::parse("cmd-left").unwrap(),
+        keystroke: crate::host_keys::parse("cmd-left").unwrap(),
         is_held: true,
         prefer_character_input: false,
     };
@@ -510,7 +510,10 @@ fn a_pane_key_sends_its_target_held_as_typed() {
         modifiers,
         kind,
         ..
-    }) = pane_key_input(&typed, &PaneKey::Key(Keystroke::parse("ctrl-a").unwrap()))
+    }) = pane_key_input(
+        &typed,
+        &PaneKey::Key(crate::host_keys::parse("ctrl-a").unwrap()),
+    )
     else {
         panic!("no key sent");
     };
@@ -524,10 +527,10 @@ fn a_pane_key_sends_its_target_held_as_typed() {
         Some(ClientPaneInputEvent::TextCommit("|".into()))
     );
     // Alt-modified targets are sent whatever option_as_alt says.
-    assert!(reaches_pane(&Keystroke::parse("alt-b").unwrap()));
+    assert!(reaches_pane(&crate::host_keys::parse("alt-b").unwrap()));
     for unsendable in ["cmd-a", "a", "shift-a"] {
         assert!(
-            !reaches_pane(&Keystroke::parse(unsendable).unwrap()),
+            !reaches_pane(&crate::host_keys::parse(unsendable).unwrap()),
             "{unsendable}"
         );
     }
@@ -538,7 +541,7 @@ fn alt_characters_reach_the_pane_as_shortcuts() {
     let alt = |s| {
         key_input(
             &KeyDownEvent {
-                keystroke: Keystroke::parse(s).unwrap(),
+                keystroke: crate::host_keys::parse(s).unwrap(),
                 is_held: false,
                 prefer_character_input: false,
             },

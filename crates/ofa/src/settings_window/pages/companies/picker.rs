@@ -22,8 +22,6 @@ pub(super) enum Target {
     MemberManager(String),
     MemberPersona(String),
     MemberRole(String),
-    /// The template a new company starts from; `None` is a blank company.
-    NewTemplate,
     /// A routine's member, persona, or agent, by the routine's name.
     Routine(String, RoutineField),
     /// Which table the matrix edits: the company's, or a repository's.
@@ -173,11 +171,6 @@ impl CompaniesPage {
             }
             Target::HandoffTo => {
                 self.handoff_to = value;
-                cx.notify();
-                return;
-            }
-            Target::NewTemplate => {
-                self.new_template = value;
                 cx.notify();
                 return;
             }

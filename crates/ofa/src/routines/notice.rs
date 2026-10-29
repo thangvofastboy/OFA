@@ -177,21 +177,24 @@ pub(crate) fn open_due(company: &str, routine: &str, cx: &mut App) -> Result<()>
 }
 
 fn open_in_front(company: &str, routine: &str, cx: &mut App) -> Result<()> {
-    let active = cx.active_window();
-    let mut windows: Vec<WindowHandle<HerdrWindow>> = cx
-        .windows()
-        .into_iter()
-        .filter_map(|handle| handle.downcast::<HerdrWindow>())
-        .collect();
-    windows.sort_by_key(|handle| Some(handle.window_id()) != active.map(|a| a.window_id()));
-    let handle = *windows.first().ok_or(Error::NoWindow)?;
-    handle
-        .update(cx, |view, window, cx| {
-            view.open_routine(Some(company), routine, None, window, cx)
-        })
-        .map_err(|_| Error::NoWindow)??;
-    // Forward, where the user confirms; outside the update above, since
-    // activating a window updates it.
+    in_front(cx, |view, window, cx| {
+        view.open_routine(Some(company), routine, None, window, cx)
+            .map(drop)
+    })
+}
+
+/// Runs `open` in the frontmost main window, then brings that window
+/// forward, where the user confirms the dialog it opened.
+pub(super) fn in_front(
+    cx: &mut App,
+    open: impl FnOnce(&mut HerdrWindow, &mut Window, &mut Context<HerdrWindow>) -> Result<()>,
+) -> Result<()> {
+    let handle = *crate::autopilot::windows(cx)
+        .first()
+        .ok_or(Error::NoWindow)?;
+    handle.update(cx, open).map_err(|_| Error::NoWindow)??;
+    // Forward, outside the update above, since activating a window updates
+    // it.
     cx.activate(true);
     let _ = handle.update(cx, |_, window, _| window.activate_window());
     Ok(())

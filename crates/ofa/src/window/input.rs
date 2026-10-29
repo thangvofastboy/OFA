@@ -12,8 +12,7 @@ use crate::{
     },
 };
 use gpui::{
-    Bounds, Context, KeyDownEvent, KeyUpEvent, Pixels, Point, ScrollWheelEvent, Window, point, px,
-    size,
+    Bounds, Context, KeyDownEvent, KeyUpEvent, Pixels, Point, ScrollEvent, Window, point, px, size,
 };
 
 impl HerdrWindow {
@@ -62,7 +61,7 @@ impl HerdrWindow {
         modifiers: gpui::Modifiers,
     ) -> bool {
         modifiers.shift
-            || (modifiers.secondary()
+            || (crate::host_keys::secondary(&modifiers)
                 && (self.terminal_link_at(position).is_some()
                     || self.daemon_link_at(position).is_some()
                     || self
@@ -79,7 +78,7 @@ impl HerdrWindow {
         position: Point<Pixels>,
         modifiers: gpui::Modifiers,
     ) -> bool {
-        modifiers.secondary()
+        crate::host_keys::secondary(&modifiers)
             && (self.terminal_link_at(position).is_some()
                 || self.daemon_link_at(position).is_some()
                 || self.terminal_hyperlink_at(position)
@@ -188,7 +187,7 @@ impl HerdrWindow {
 
     pub(crate) fn scroll_wheel(
         &mut self,
-        event: &ScrollWheelEvent,
+        event: &ScrollEvent,
         _: &mut Window,
         cx: &mut Context<Self>,
     ) {

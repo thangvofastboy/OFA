@@ -45,6 +45,21 @@ impl HerdrWindow {
         self.browser.layouts.get(&self.browser_key()?)
     }
 
+    /// The page tabs the focused workspace's groups show now: the ones
+    /// whose content is worth reading before the user brings them up.
+    pub(crate) fn shown_pages(&self) -> Vec<TabId> {
+        let Some(layout) = self.layout() else {
+            return Vec::new();
+        };
+        layout
+            .slots()
+            .filter_map(|slot| match layout.pick(slot.id, None) {
+                Some(Pick::Page(id)) => Some(id),
+                _ => None,
+            })
+            .collect()
+    }
+
     /// `key`'s groups, made on first use from the layout saved for it, if
     /// any, or else as one group following the terminal.
     fn layout_for(&mut self, key: (Scope, String)) -> &mut Layout {

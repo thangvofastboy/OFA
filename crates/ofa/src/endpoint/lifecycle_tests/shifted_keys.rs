@@ -59,7 +59,9 @@ fn window(
 
 fn press(keys: &[&str], cx: &mut gpui::VisualTestContext) {
     for key in keys {
-        cx.update(|window, cx| window.dispatch_keystroke(gpui::Keystroke::parse(key).unwrap(), cx));
+        cx.update(|window, cx| {
+            window.dispatch_keystroke(crate::host_keys::parse(key).unwrap(), cx)
+        });
     }
 }
 
@@ -127,7 +129,7 @@ fn a_key_held_as_named_is_not_taken_by_a_restored_custom_command(cx: &mut gpui::
     ] {
         let _server = connect(&view, "ctrl+alt+shift+1", keys, pane_keys, cx);
         let claimed = cx.update(|window, cx| {
-            window.dispatch_keystroke(gpui::Keystroke::parse("ctrl-alt-!").unwrap(), cx)
+            window.dispatch_keystroke(crate::host_keys::parse("ctrl-alt-!").unwrap(), cx)
         });
         assert!(
             !claimed,

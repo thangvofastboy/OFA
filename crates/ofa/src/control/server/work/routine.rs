@@ -48,11 +48,12 @@ pub(super) fn open(
 fn code(error: &Error) -> ErrorCode {
     match error {
         Error::UnknownCompany { .. }
+        | Error::UnknownMember { .. }
         | Error::UnknownRoutine { .. }
         | Error::WorkspaceNotFound { .. }
         | Error::NoWorkspace => ErrorCode::NotFound,
         Error::NoWindow => ErrorCode::NoWindow,
-        Error::NotADispatch { .. } => ErrorCode::InvalidRequest,
+        Error::InactiveCompany { .. } | Error::NotADispatch { .. } => ErrorCode::InvalidRequest,
         Error::Unsupported => ErrorCode::Unsupported,
     }
 }

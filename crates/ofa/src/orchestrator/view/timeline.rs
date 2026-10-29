@@ -217,7 +217,7 @@ impl OrchestratorView {
             .map(|entry| {
                 format!(
                     "{}: {}",
-                    label(entry.kind),
+                    entry.kind.label(),
                     entry.summary().unwrap_or_default()
                 )
             })
@@ -325,7 +325,7 @@ impl OrchestratorView {
                             .w(px(140.))
                             .truncate()
                             .text_color(rgb(theme.foreground))
-                            .child(label(entry.kind)),
+                            .child(entry.kind.label()),
                     )
                     .child(
                         look.mono(entry.summary().unwrap_or_default())
@@ -349,30 +349,6 @@ pub(super) fn summary_of_current_run(timeline: &Timeline) -> Option<&Summary> {
     (timeline.summary_run.as_deref() == Some(current))
         .then_some(timeline.summary.as_ref())
         .flatten()
-}
-
-fn label(kind: TimelineKind) -> &'static str {
-    match kind {
-        TimelineKind::Dispatched => tr("Dispatched"),
-        TimelineKind::Prompted => tr("Prompted"),
-        TimelineKind::Checkpoint => tr("Checkpoint taken"),
-        TimelineKind::ReviewNote => tr("Review notes sent"),
-        TimelineKind::ReviewVerdict => tr("Review verdict"),
-        TimelineKind::Merged => tr("Merged"),
-        TimelineKind::Denied => tr("Denied"),
-        TimelineKind::BudgetWarn => tr("Budget warning"),
-        TimelineKind::BudgetPause => tr("Paused for budget"),
-        TimelineKind::AutopilotOn => tr("Autopilot on"),
-        TimelineKind::AutopilotOff => tr("Autopilot off"),
-        TimelineKind::Stopped => tr("Stopped"),
-        TimelineKind::GateStarted => tr("Gate started"),
-        TimelineKind::GatePassed => tr("Gate passed"),
-        TimelineKind::GateFailed => tr("Gate failed"),
-        TimelineKind::GateError => tr("Gate error"),
-        TimelineKind::FixTaskCreated => tr("Fix task sent"),
-        TimelineKind::AutopilotPlan => tr("Autopilot planned"),
-        TimelineKind::AutopilotDecision => tr("Autopilot proposal decided"),
-    }
 }
 
 /// "now", "5m ago": how long ago `at` was.

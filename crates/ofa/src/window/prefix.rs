@@ -207,7 +207,7 @@ mod tests {
         keymap::{DaemonKeys, Keymap},
         state::ConnectionStatus,
     };
-    use gpui::{Keystroke, TestAppContext, VisualTestContext};
+    use gpui::{TestAppContext, VisualTestContext};
     use herdr_client::protocol::{ClientShellCommand, ClientShellCommandAction};
     use std::sync::Arc;
 
@@ -215,7 +215,7 @@ mod tests {
     /// the terminal ignores cmd keys, so only the prefix can claim it.
     fn press(keystroke: &str, cx: &mut VisualTestContext) -> bool {
         let handled = cx.update(|window, cx| {
-            window.dispatch_keystroke(Keystroke::parse(keystroke).unwrap(), cx)
+            window.dispatch_keystroke(crate::host_keys::parse(keystroke).unwrap(), cx)
         });
         cx.run_until_parked();
         handled
@@ -384,7 +384,7 @@ mod tests {
     #[gpui::test]
     fn custom_commands_run_only_while_connected(cx: &mut TestAppContext) {
         let (view, cx) = cx.add_window_view(crate::sidebar::layout_tests::fixture_window);
-        let typed = Keystroke::parse("ctrl-alt-y").unwrap();
+        let typed = crate::host_keys::parse("ctrl-alt-y").unwrap();
         view.update(cx, |view, _| {
             Arc::make_mut(view.live.snapshot.as_mut().unwrap()).commands =
                 vec![ClientShellCommand {

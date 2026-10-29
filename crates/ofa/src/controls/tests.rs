@@ -98,6 +98,7 @@ fn catalog_has_all_native_commands_and_gpui_shortcuts() {
         (ToggleZenMode, &["ctrl-cmd-z"]),
         (ToggleIdeMode, &["cmd-shift-e"]),
         (DevicesOverview, &[]),
+        (AppProcesses, &[]),
         (IncreaseFontSize, &["cmd-=", "cmd-+"]),
         (DecreaseFontSize, &["cmd--"]),
         (ResetFontSize, &["cmd-0"]),
@@ -160,10 +161,10 @@ fn catalog_has_all_native_commands_and_gpui_shortcuts() {
 fn every_catalog_shortcut_parses_as_a_keystroke() {
     for shortcut in COMMANDS.iter().flat_map(|info| info.base_shortcuts()) {
         let keystroke =
-            gpui::Keystroke::parse(shortcut).unwrap_or_else(|error| panic!("{shortcut}: {error}"));
+            crate::host_keys::parse(shortcut).unwrap_or_else(|error| panic!("{shortcut}: {error}"));
         assert!(keystroke.modifiers.platform, "{shortcut}");
     }
-    let minus = gpui::Keystroke::parse("cmd--").unwrap();
+    let minus = crate::host_keys::parse("cmd--").unwrap();
     assert_eq!(minus.key, "-");
     assert!(!minus.modifiers.shift);
 }

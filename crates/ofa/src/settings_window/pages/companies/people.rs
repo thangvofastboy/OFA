@@ -311,7 +311,8 @@ impl CompaniesPage {
                 .as_deref()
                 .and_then(|manager| company.member(manager))
                 .map_or_else(|| tr("Nobody").to_owned(), |manager| manager.name.clone());
-            let persona_label = member.persona.and_then(personas::find).map_or_else(
+            let persona = member.persona.and_then(personas::find);
+            let persona_label = persona.map_or_else(
                 || tr("No persona").to_owned(),
                 |persona| tr(persona.name).to_owned(),
             );
@@ -408,6 +409,10 @@ impl CompaniesPage {
                             format!("companies-member-agent-{index}"),
                             tr("Persona and agent"),
                         )
+                        .when_some(persona, |row, persona| {
+                            row.description(tr(persona.description))
+                                .control(self.persona_toggle(index, &id, cx))
+                        })
                         .control(self.choice_button(
                             format!("companies-member-persona-{index}").into(),
                             Target::MemberPersona(id.clone()),
@@ -422,6 +427,11 @@ impl CompaniesPage {
                             kinds.clone(),
                             cx,
                         )),
+                    )
+                    .children(
+                        persona
+                            .filter(|_| self.persona_shown.as_deref() == Some(id.as_str()))
+                            .map(|persona| self.persona_body(persona)),
                     )
                     .child(
                         ui::row(

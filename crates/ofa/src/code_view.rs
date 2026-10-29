@@ -318,9 +318,9 @@ impl HerdrWindow {
         .detach();
     }
 
-    /// Runs every window tick: code tabs of the focused workspace with no
-    /// view yet, such as ones restored from the last run, get one; the
-    /// views of closed tabs go.
+    /// Runs every window tick: code tabs a group of the focused workspace
+    /// shows with no view yet, such as ones restored from the last run, get
+    /// one; the views of closed tabs go.
     pub(crate) fn poll_code_views(&mut self, cx: &mut Context<Self>) {
         let Some(store) = cx.try_global::<Store>() else {
             self.code_views.clear();
@@ -330,10 +330,15 @@ impl HerdrWindow {
         let Some((scope, workspace)) = self.browser_key() else {
             return;
         };
+        // Only a tab a group shows is read: a restored or background code
+        // tab costs nothing (no file read, colouring or language server)
+        // until it is brought up.
+        let shown = self.shown_pages();
         let missing: Vec<TabId> = store
             .in_workspace(&scope, &workspace)
             .filter(|tab| {
-                matches!(tab.location, Some(Location::Code { .. }))
+                shown.contains(&tab.id)
+                    && matches!(tab.location, Some(Location::Code { .. }))
                     && !self.code_views.contains_key(&tab.id)
             })
             .map(|tab| tab.id)

@@ -276,6 +276,9 @@ pub struct Theme {
     /// Herdr's optional `sidebar_bg`, which colors only the sidebar. Unset,
     /// the sidebar stays on [`Self::surface`].
     pub sidebar: Option<u32>,
+    /// The chrome's accent where the theme names one apart from its ANSI
+    /// magenta, which [`Self::primary`] otherwise borrows.
+    pub accent: Option<u32>,
     pub palette: [u32; 256],
     /// Applied by [`Theme::with_contrast`]; every theme loads as `Standard`.
     pub contrast: Contrast,
@@ -307,11 +310,17 @@ impl Default for Theme {
             active: 0x26344a,
             muted: 0x8393ab,
             sidebar: None,
+            accent: None,
             palette,
             contrast: Contrast::Standard,
         }
     }
 }
+
+/// The red of errors and refusals on the chrome, before contrast.
+const DANGER: u32 = 0xd96b6b;
+/// The amber of warnings on the chrome, before contrast.
+const WARNING: u32 = 0xd9a441;
 
 /// `percent` of `over` blended onto `base`, per channel.
 pub(crate) fn mix(base: u32, over: u32, percent: u32) -> u32 {
@@ -342,12 +351,29 @@ impl Theme {
         "Material Oceanic",
         "Retro Synthwave 84",
         "Retro Amber CRT",
+        "Graphite",
     ];
 
     /// The theme's primary accent, used for selection colors that must read as
     /// chosen rather than merely hovered.
     pub fn primary(&self) -> u32 {
-        self.palette[5]
+        self.accent.unwrap_or(self.palette[5])
+    }
+
+    /// A row under the pointer: half a step toward [`Self::active`], which
+    /// marks the chosen row, so pointing never reads as choosing.
+    pub fn hover(&self) -> u32 {
+        mix(self.surface, self.active, 55)
+    }
+
+    /// Errors, refusals and over-budget marks, readable on this chrome.
+    pub fn danger(&self) -> u32 {
+        self.ink(DANGER)
+    }
+
+    /// Warnings such as a soft budget passed, readable on this chrome.
+    pub fn warning(&self) -> u32 {
+        self.ink(WARNING)
     }
 
     /// The sidebar's fill: Herdr's `sidebar_bg` when set, else the surface.
@@ -553,6 +579,7 @@ impl Theme {
                     0x4a3a10, 0xff7711, 0xdd9911, 0xffc011, 0xeeaa11, 0xffbb11, 0xffcc22, 0xffd966,
                 ],
             ),
+            "Graphite" => return Some(Self::graphite()),
             _ => return None,
         };
         let mut theme = Self {
@@ -564,6 +591,31 @@ impl Theme {
         theme.palette[..16].copy_from_slice(&ansi);
         theme.derive_chrome();
         Some(theme)
+    }
+
+    /// A theme made for code and terminals, read all day: true neutral
+    /// darks (no navy or slate) that step up one shade per layer, the
+    /// sidebar on the ground itself, two greys of text that read apart, and
+    /// a sky-blue accent kept for the one chosen thing. Green stays for what
+    /// runs or passes and red for what failed, so the accent never reads as
+    /// a status.
+    fn graphite() -> Self {
+        let mut theme = Self {
+            background: 0x111113,
+            foreground: 0xededef,
+            cursor: 0x38bdf8,
+            surface: 0x18181b,
+            active: 0x27272b,
+            muted: 0xb4b4b8,
+            sidebar: Some(0x111113),
+            accent: Some(0x38bdf8),
+            ..Self::default()
+        };
+        theme.palette[..16].copy_from_slice(&[
+            0x27272a, 0xef4444, 0x22c55e, 0xeab308, 0x3b82f6, 0xc084fc, 0x06b6d4, 0xd4d4d8,
+            0x52525b, 0xf87171, 0x4ade80, 0xfacc15, 0x60a5fa, 0xd8b4fe, 0x22d3ee, 0xfafafa,
+        ]);
+        theme
     }
 
     pub(super) fn parse_ghostty(text: &str) -> Result<Self> {

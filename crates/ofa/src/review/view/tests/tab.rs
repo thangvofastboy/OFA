@@ -1,5 +1,5 @@
 //! A review lives in a tab: opened once per checkout, restored with the
-//! other tabs, and gone when its tab closes.
+//! other tabs and read once shown, and gone when its tab closes.
 use super::window;
 use crate::browser::{Location, ReviewCheckout, Store, scope};
 
@@ -12,7 +12,9 @@ fn checkout() -> ReviewCheckout {
 }
 
 #[gpui::test]
-fn a_restored_review_tab_gets_its_state_and_a_closed_one_loses_it(cx: &mut gpui::TestAppContext) {
+fn a_restored_review_tab_gets_its_state_once_shown_and_a_closed_one_loses_it(
+    cx: &mut gpui::TestAppContext,
+) {
     let (view, cx) = window(cx, None);
     // A review tab as the last run saved it: in the store, with no state.
     let id = cx.update(|_, cx| {
@@ -29,9 +31,12 @@ fn a_restored_review_tab_gets_its_state_and_a_closed_one_loses_it(cx: &mut gpui:
         })
         .unwrap()
     });
-    cx.update(|_, cx| {
+    // Not read while no group shows it.
+    cx.update(|_, cx| view.update(cx, |view, cx| view.poll_reviews(cx)));
+    cx.update(|window, cx| {
         view.update(cx, |view, cx| {
             assert!(view.reviews.is_empty());
+            view.show_browser_tab(id, window, cx);
             view.poll_reviews(cx);
             // Made and reading; the next tick does not make another.
             assert_eq!(view.reviews.len(), 1);

@@ -183,7 +183,7 @@ impl Render for ExtensionsPage {
                 div()
                     .debug_selector(|| "extensions-error".into())
                     .py(px(6.))
-                    .text_color(rgb(theme.ink(0xd96b6b)))
+                    .text_color(rgb(theme.danger()))
                     .child(error),
             );
         }

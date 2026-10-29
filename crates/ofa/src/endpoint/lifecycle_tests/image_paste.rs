@@ -10,7 +10,7 @@ fn text_paste_survives_a_settled_navigation(cx: &mut gpui::TestAppContext) {
     let view = fixture.update(cx, |fixture, _| fixture.0.clone());
     let (endpoint, mut server) = connected_endpoint("image");
     let paste = gpui::KeyDownEvent {
-        keystroke: gpui::Keystroke::parse("cmd-v").unwrap(),
+        keystroke: crate::host_keys::parse("cmd-v").unwrap(),
         is_held: false,
         prefer_character_input: false,
     };
@@ -81,7 +81,7 @@ fn connected_image_paste_captures_pane_before_immediate_text_and_enter(
     let view = fixture.update(cx, |fixture, _| fixture.0.clone());
     let (endpoint, mut server) = connected_endpoint("ssh:image");
     let enter = gpui::KeyDownEvent {
-        keystroke: gpui::Keystroke::parse("enter").unwrap(),
+        keystroke: crate::host_keys::parse("enter").unwrap(),
         is_held: false,
         prefer_character_input: false,
     };

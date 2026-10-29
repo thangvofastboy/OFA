@@ -1,5 +1,6 @@
 //! What happened to a run, oldest first: the entries the app records and
 //! the bounds every read and write keeps.
+use crate::i18n::tr;
 use chrono::{DateTime, Utc};
 use serde::Serialize;
 use std::fmt;
@@ -72,6 +73,31 @@ kinds! {
 }
 
 impl TimelineKind {
+    /// The kind's name, in the user's language.
+    pub(crate) fn label(self) -> &'static str {
+        match self {
+            Self::Dispatched => tr("Dispatched"),
+            Self::Prompted => tr("Prompted"),
+            Self::Checkpoint => tr("Checkpoint taken"),
+            Self::ReviewNote => tr("Review notes sent"),
+            Self::ReviewVerdict => tr("Review verdict"),
+            Self::Merged => tr("Merged"),
+            Self::Denied => tr("Denied"),
+            Self::BudgetWarn => tr("Budget warning"),
+            Self::BudgetPause => tr("Paused for budget"),
+            Self::AutopilotOn => tr("Autopilot on"),
+            Self::AutopilotOff => tr("Autopilot off"),
+            Self::Stopped => tr("Stopped"),
+            Self::GateStarted => tr("Gate started"),
+            Self::GatePassed => tr("Gate passed"),
+            Self::GateFailed => tr("Gate failed"),
+            Self::GateError => tr("Gate error"),
+            Self::FixTaskCreated => tr("Fix task sent"),
+            Self::AutopilotPlan => tr("Autopilot planned"),
+            Self::AutopilotDecision => tr("Autopilot proposal decided"),
+        }
+    }
+
     pub(crate) fn parse(stored: &str) -> Option<Self> {
         Self::ALL
             .iter()

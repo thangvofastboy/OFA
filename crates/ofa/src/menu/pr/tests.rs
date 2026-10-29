@@ -165,7 +165,7 @@ fn compact_pr_is_the_only_metadata_action(cx: &mut gpui::TestAppContext) {
     });
     // The card sits below the window's fold; scroll the popover to it first.
     let body = cx.debug_bounds("workspace-menu-body").unwrap().center();
-    cx.simulate_event(gpui::ScrollWheelEvent {
+    cx.simulate_event(gpui::ScrollEvent {
         position: body,
         delta: gpui::ScrollDelta::Pixels(point(px(0.), px(-400.))),
         touch_phase: gpui::TouchPhase::Moved,

@@ -31,7 +31,7 @@ Closing or detaching the GUI must leave the daemon and its terminals running.
 - Keep session transitions separate from socket scheduling, and connection ownership separate from window rendering.
 - Reuse `ConnectionBridge`, domain targets, geometry helpers, and the test sandbox rather than duplicating their policies.
 - **File size limit: 1,000 lines.** No Rust, Python, shell, or Swift file may exceed it,
-  tests included; `just check-file-size` enforces it in `just ci` and CI's checks job.
+  tests included; `just check-file-size` enforces it in `just ci`.
   There is no allowlist: when a change would cross the limit, split the file by
   responsibility in the same change rather than adding an exception.
 - Split modules by responsibility; the line limit is a ceiling, not a reason for arbitrary cuts. Prefer wiring and exports in entry points as code grows; do not perform unrelated file reshuffles.
@@ -167,10 +167,11 @@ agents in Herdr panes can use what only this client shows or keeps
 ## Changelog
 
 Users learn what changed from the GitHub release body, which is generated from
-git history by `git-cliff` (`cliff.toml`) rather than written by hand. The
-release workflow's `changelog` job runs `scripts/release/generate-changelog.sh`
-and `publish` passes its `RELEASE_NOTES.md` to `gh release create --notes-file`.
-`CHANGELOG.md` is generated for each release and is not tracked in git.
+git history by `git-cliff` (`cliff.toml`) rather than written by hand.
+Releases are built by hand; there is no CI/CD. `just changelog-release VERSION
+OUTPUT` runs `scripts/release/generate-changelog.sh`, whose `RELEASE_NOTES.md`
+goes to `gh release create --notes-file`. `CHANGELOG.md` is generated for each
+release and is not tracked in git.
 
 - Commit subjects are the changelog entries, verbatim apart from a capitalized
   first letter. Write the subject line for a user reading a release page, and
@@ -183,13 +184,11 @@ and `publish` passes its `RELEASE_NOTES.md` to `gh release create --notes-file`.
   so nothing user-visible may ship under those types. A breaking change is the
   exception: `type!:` or a `BREAKING CHANGE:` footer is always published, under
   Changed and prefixed `**BREAKING:**`, whatever its type.
-- Previewing the generated changelog before a release is covered by the
-  `release` skill.
+- Preview the generated changelog before a release with
+  `just changelog-unreleased`.
 - These rules are enforced, not advisory. `just hooks` installs a `commit-msg`
-  hook that refuses a bad subject before the commit exists, and CI's `commits`
-  job checks every commit in a pull request; it is part of the `Format, lint,
-  and test` gate. Run `just hooks` once per clone, and `just check-commits`
-  to check a branch by hand. Fix a rejected subject with `git commit --amend`
+  hook that refuses a bad subject before the commit exists. Run `just hooks`
+  once per clone, and `just check-commits` to check a branch by hand. Fix a rejected subject with `git commit --amend`
   rather than `--no-verify`.
 
 ## Verification
@@ -203,10 +202,9 @@ just ci
 ```
 
 - For linking, startup, or packaging changes, also use `just test-build` to build the release executable and exercise its CLI without a desktop.
-- The `windows` CI job checks formatting, lints every target and feature, and
-  runs workspace tests with default and all features, including headless UI and
-  CLI tests. Optimized Windows builds and CLI tests run in the release workflow;
-  native GUI behavior is unproven. Keep the `cfg(unix)`/`cfg(windows)`
+- There is no CI: nothing builds or tests Windows unless someone does it on a
+  Windows machine, and `just lint-windows` only cross-checks it. Native Windows
+  GUI behavior is unproven. Keep the `cfg(unix)`/`cfg(windows)`
   split honest and say plainly what a platform cannot do instead of stubbing
   behavior that appears to work.
 - A `cfg` gate is only proven on the platform it names. Before handing off a
@@ -254,8 +252,8 @@ just test-perf
   them in the current request.
 - Before creating a PR, review every included commit and the full diff from its base. Include a summary, exact validation commands/results, and remaining manual/native QA.
 - Run `just ci` on the exact commit before creating a PR or pushing to one, so
-  failures surface locally instead of minutes later in CI. `just setup-ci`
-  installs the tools it and the other CI-equivalent recipes need. Fix every
+  failures surface before review. `just setup-ci` installs the tools it and the
+  other check recipes need. Fix every
   failure first; do not open or update a PR on a red or skipped run.
 - After a green run, create or update a single PR comment saying `just ci`
   ran locally and passed: the commit SHA, the platform (for example macOS
@@ -268,7 +266,7 @@ just test-perf
   layout changes. If no desktop was available to capture them, say so in the
   PR instead of leaving the section empty.
 - Give every PR description a QA checklist. List each check as a checkbox:
-  tick the ones that were actually run (automated tests, CI gates, native
+  tick the ones that were actually run (automated tests, check recipes, native
   checks you performed) with their result, and leave unticked the manual QA a
   reviewer still has to do, phrased as concrete steps. Never tick a box for a
   check that did not run.

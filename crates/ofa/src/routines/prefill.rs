@@ -2,7 +2,7 @@
 //! names, and the hand-off from the window that opens a routine to the
 //! orchestrator view that shows its dialog.
 use crate::{
-    company::{Company, RepoRef, RepoRule, Routine},
+    company::{Company, Member, RepoRef, RepoRule, Routine},
     orchestrator::{Item, Run},
     teleport::AgentKind,
 };
@@ -14,11 +14,15 @@ use std::{
 };
 
 /// A routine's choices for the dispatch dialog: the routine's own, else
-/// its member's.
+/// its member's; or a member's own, when work is given to them from the
+/// company's activity chart.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Prefill {
     pub(crate) company: String,
-    pub(crate) routine: String,
+    /// The member the run works as, by id.
+    pub(crate) member: Option<String>,
+    /// The routine it comes from; none when a member is given work by hand.
+    pub(crate) routine: Option<String>,
     /// The item it works on, when the routine names one.
     pub(crate) issue: Option<ItemQuery>,
     /// Appended to the item's prompt as extra instructions.
@@ -36,7 +40,8 @@ impl Prefill {
         let member = template.member.as_deref().and_then(|id| company.member(id));
         Self {
             company: company.slug.clone(),
-            routine: routine.name.clone(),
+            member: member.map(|member| member.id.clone()),
+            routine: Some(routine.name.clone()),
             issue: template.issue.as_deref().and_then(ItemQuery::parse),
             prompt: template.prompt.clone(),
             kind: template.kind.or(member.and_then(|member| member.kind)),
@@ -51,6 +56,22 @@ impl Prefill {
                 .host
                 .clone()
                 .or_else(|| member.and_then(|member| member.host.clone())),
+        }
+    }
+
+    /// Work given to `member` by hand: their agent, model, persona and
+    /// host, on an item the user picks.
+    pub(crate) fn for_member(company: &Company, member: &Member) -> Self {
+        Self {
+            company: company.slug.clone(),
+            member: Some(member.id.clone()),
+            routine: None,
+            issue: None,
+            prompt: String::new(),
+            kind: member.kind,
+            model: member.model.clone(),
+            persona: member.persona,
+            host: member.host.clone(),
         }
     }
 }

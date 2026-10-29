@@ -65,7 +65,7 @@ fn notification_command_is_searchable_and_targetless_activation_is_inert(cx: &mu
         crate::bind_keys(cx);
         window.focus(&view.read(cx).focus.clone(), cx);
         window.draw(cx).clear(cx);
-        window.dispatch_keystroke(Keystroke::parse("cmd-alt-n").unwrap(), cx);
+        window.dispatch_keystroke(crate::host_keys::parse("cmd-alt-n").unwrap(), cx);
         assert!(view.read(cx).pending_navigation.is_none());
         assert_eq!(view.read(cx).endpoints[0].toasts.entries.len(), 1);
     });

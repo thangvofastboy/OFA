@@ -418,7 +418,7 @@ fn accept_completion_retains_preview_and_failure_remains_cancellable(cx: &mut Te
             picker.in_flight = Some(token);
             view.theme_picker_key(
                 &KeyDownEvent {
-                    keystroke: Keystroke::parse("enter").unwrap(),
+                    keystroke: crate::host_keys::parse("enter").unwrap(),
                     is_held: false,
                     prefer_character_input: false,
                 },

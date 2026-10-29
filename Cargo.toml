@@ -45,8 +45,8 @@ fontdb               = "0.24"
 foreign-types        = "0.5"
 futures-lite         = "2"
 getrandom            = "0.4.3"
-gpui                 = { package = "gpui-pre", version = "=0.3.6" }
-gpui_platform        = { package = "gpui-pre-platform", version = "=0.3.6" }
+gpui                 = { package = "gpui-pre", version = "=0.3.10" }
+gpui_platform        = { package = "gpui-pre-platform", version = "=0.3.10" }
 # The web views behind browser tabs; `browser::page` lays them out in the window.
 wry                  = { package = "lb-wry", version = "=0.53.3" }
 herdr-client         = { path = "crates/herdr-client" }
@@ -77,7 +77,7 @@ objc2-web-kit        = { default-features = false, features = ["WKSnapshotConfig
 # Asks for Dock badge permission; the version GPUI's macOS platform already links.
 objc2-user-notifications ={ default-features = false, features = ["UNUserNotificationCenter", "block2", "std"], version = "0.3.2" }
 raw-window-handle    = "0.6"
-rusqlite             = { features = ["bundled"], version = "0.40" }
+rusqlite             = { features = ["bundled"], version = "0.41" }
 rodio                = { default-features = false, features = ["playback", "symphonia-mp3", "tracing"], version = "0.23.0" }
 # Find in Files: literal and regex text search, already built for others.
 regex                = { default-features = false, features = ["perf", "std", "unicode"], version = "1.13" }

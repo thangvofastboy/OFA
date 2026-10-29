@@ -537,7 +537,7 @@ pub fn start_sidebar(handle: WindowHandle<HerdrWindow>, cx: &mut App) {
                     }
                     let before = view.read(cx).input_probe;
                     for key in keys.split(' ') {
-                        window.dispatch_keystroke(Keystroke::parse(key)?, cx);
+                        window.dispatch_keystroke(crate::host_keys::parse(key)?, cx);
                     }
                     window.draw(cx).clear(cx);
                     if view.read(cx).menu.page != Some(menu::Page::Dialog(action)) {
@@ -567,9 +567,9 @@ pub fn start_sidebar(handle: WindowHandle<HerdrWindow>, cx: &mut App) {
                     };
                     // Only the editable dialogs carry a text field; confirmations do not.
                     if matches!(action, menu::WorkspaceAction::Rename | menu::WorkspaceAction::NewWorktree) {
-                        window.dispatch_keystroke(Keystroke::parse("cmd-a")?, cx);
+                        window.dispatch_keystroke(crate::host_keys::parse("cmd-a")?, cx);
                         for ch in "long-label-\u{65e5}\u{672c}-\u{1f600}".repeat(4).chars() {
-                            window.dispatch_keystroke(Keystroke::parse(&ch.to_string())?, cx);
+                            window.dispatch_keystroke(crate::host_keys::parse(&ch.to_string())?, cx);
                         }
                         window.draw(cx).clear(cx);
                         if let Some(name) = name {
@@ -610,7 +610,7 @@ pub fn start_sidebar(handle: WindowHandle<HerdrWindow>, cx: &mut App) {
                         })?;
                         }
                     }
-                    window.dispatch_keystroke(Keystroke::parse("escape")?, cx);
+                    window.dispatch_keystroke(crate::host_keys::parse("escape")?, cx);
                     let state = view.read(cx);
                     if state.menu.page.is_some() || state.input_probe.text != before.text || state.input_probe.keys != before.keys || state.input_probe.actions != before.actions || !state.focus.is_focused(window) { bail!("workspace dialog leaked input or lost focus"); }
                     Ok(())
@@ -654,8 +654,8 @@ pub fn start_sidebar(handle: WindowHandle<HerdrWindow>, cx: &mut App) {
                         if signout.bounds.bottom() - close.bounds.top() > px(230.) { bail!("connected GitHub panel is oversized"); }
                     }
                     let before = view.read(cx).input_probe;
-                    window.dispatch_keystroke(Keystroke::parse("c")?, cx);
-                    window.dispatch_keystroke(Keystroke::parse("escape")?, cx);
+                    window.dispatch_keystroke(crate::host_keys::parse("c")?, cx);
+                    window.dispatch_keystroke(crate::host_keys::parse("escape")?, cx);
                     let state = view.read(cx);
                     if state.menu.page.is_some() || state.input_probe.text != before.text || state.input_probe.keys != before.keys || !state.focus.is_focused(window) { bail!("GitHub sign-in leaked input or lost focus"); }
                     Ok(())

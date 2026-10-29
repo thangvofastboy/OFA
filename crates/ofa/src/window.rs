@@ -591,6 +591,7 @@ impl HerdrWindow {
         self.poll_tab_rename(window, cx);
         self.poll_pane_rename(window, cx);
         self.poll_pane_processes(cx);
+        self.poll_app_processes(cx);
         if old_pane
             != self
                 .live

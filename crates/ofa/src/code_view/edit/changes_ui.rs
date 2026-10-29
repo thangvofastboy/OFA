@@ -49,10 +49,13 @@ impl CodeEditor {
             self.changes.hunks = Arc::default();
             return;
         };
-        let text = self.buffer.text().to_owned();
         let background = cx.background_executor().clone();
         self.changes.task = Some(cx.spawn(async move |this, cx| {
             background.timer(pause).await;
+            // Copied once the pause is over, not on every keystroke.
+            let Ok(text) = this.update(cx, |this, _| this.buffer.text().to_owned()) else {
+                return;
+            };
             let found = background
                 .spawn(async move { changes::hunks(&base, &text) })
                 .await;

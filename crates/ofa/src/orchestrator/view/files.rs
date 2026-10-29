@@ -125,11 +125,7 @@ impl OrchestratorView {
         );
         if let Some(error) = &self.files_error {
             return page
-                .child(
-                    div()
-                        .text_color(rgb(theme.ink(0xd96b6b)))
-                        .child(error.clone()),
-                )
+                .child(div().text_color(rgb(theme.danger())).child(error.clone()))
                 .into_any_element();
         }
         let Some(listing) = &self.files else {

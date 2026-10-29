@@ -246,3 +246,12 @@ A Linear team key such as ENG, whose open issues are listed here too. Read with 
 Digest {} at {}	Tóm tắt {} lúc {}
 Previous	Trước
 Page {} of {}	Trang {} / {}
+Asked the process to quit.	Đã yêu cầu tiến trình thoát.
+The process had already exited.	Tiến trình đã thoát từ trước.
+The process is no longer this app's, left running.	Tiến trình không còn thuộc app này, để nguyên.
+The process could not be signalled.	Không gửi được tín hiệu cho tiến trình.
+This app and the processes it started, such as language servers and debug adapters. Terminals belong to Herdr: a pane's processes are in its menu.	App này và các tiến trình nó khởi chạy, như language server và trình gỡ lỗi. Terminal thuộc về Herdr: tiến trình của một pane nằm trong menu của pane đó.
+this app	app này
+End	Kết thúc
+End {} (pid {})?	Kết thúc {} (pid {})?
+It is asked to quit (SIGTERM) and may lose unsaved work. A language server ended here starts again only when the app does; a debug session ends.	Tiến trình được yêu cầu thoát (SIGTERM) và có thể mất dữ liệu chưa lưu. Language server bị kết thúc ở đây chỉ chạy lại khi app khởi động lại; phiên gỡ lỗi sẽ dừng.

@@ -10,6 +10,8 @@
 //! `autopilot` plans from the `[autopilot]` policy.
 
 mod active;
+mod activity;
+mod alerts;
 mod assistant;
 mod budget;
 mod edit;
@@ -22,10 +24,12 @@ mod load;
 mod model;
 mod org;
 mod permissions;
+mod show_work;
 mod spend;
 mod templates;
 mod tuning;
 mod validate;
+mod workflow;
 
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
@@ -34,8 +38,14 @@ mod tests;
 pub(crate) use active::{
     Companies, active, all, read_choice, skipped, state_path, tracker_rules, write_choice,
 };
+pub(crate) use activity::{Activity, MemberActivity, activity};
+pub(crate) use alerts::{
+    Needing, TAG as ALERT_TAG, branch_of as alert_branch, install as install_alerts, needing,
+    tag as alert_tag, workspaces as live_workspaces,
+};
 #[cfg(test)]
 pub(crate) use assistant::AssistantPolicy;
+pub(crate) use assistant::DEFAULT_MODEL as DEFAULT_ASSISTANT_MODEL;
 #[cfg(test)]
 pub(crate) use budget::period_start;
 pub(crate) use budget::{BudgetState, current_period_start, state as budget_state};
@@ -61,10 +71,12 @@ pub(crate) use model::{
 };
 pub(crate) use org::rows;
 pub(crate) use permissions::{Action, PermissionLevel};
+pub(crate) use show_work::show_work;
 pub(crate) use spend::{Spend, capped_members, member_spend, run_spend, spend};
 pub(crate) use templates::{TEMPLATES, Template};
 pub(crate) use tuning::{AUTO, Effort, Mode, Setting, Tuning, valid_name};
 pub(crate) use validate::{slug_for, valid_id};
+pub(crate) use workflow::{Card, STEPS as WORKFLOW_STEPS, Stage, board};
 
 /// Whether `text` is a valid company file for `slug`, as one read from a
 /// file would be.

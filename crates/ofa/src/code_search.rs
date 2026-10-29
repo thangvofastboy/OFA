@@ -499,7 +499,12 @@ impl HerdrWindow {
             }
             "enter" => {
                 let row = code.selected;
-                self.activate_code_search(row, keystroke.modifiers.secondary(), window, cx);
+                self.activate_code_search(
+                    row,
+                    crate::host_keys::secondary(&keystroke.modifiers),
+                    window,
+                    cx,
+                );
                 true
             }
             _ => false,

@@ -121,6 +121,8 @@ impl HerdrWindow {
         let asks: Vec<(PathBuf, WindowAsk)> = self
             .code_views
             .values_mut()
+            // Runs every tick: only a tab that asked has its path copied.
+            .filter(|view| !view.window_asks.is_empty())
             .flat_map(|view| {
                 let path = view.editor.read(cx).path().to_owned();
                 std::mem::take(&mut view.window_asks)

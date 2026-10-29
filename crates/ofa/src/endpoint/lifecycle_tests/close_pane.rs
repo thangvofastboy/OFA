@@ -8,7 +8,7 @@ fn do_not_ask_again_persists_only_with_a_sent_pane_close(cx: &mut gpui::TestAppC
     });
     let view = fixture.update(cx, |fixture, _| fixture.0.clone());
     let space = gpui::KeyDownEvent {
-        keystroke: gpui::Keystroke::parse("space").unwrap(),
+        keystroke: crate::host_keys::parse("space").unwrap(),
         is_held: false,
         prefer_character_input: false,
     };

@@ -191,7 +191,7 @@ fn edit_menu_carries_standard_items_and_shortcut_labels(cx: &mut gpui::TestAppCo
             assert_eq!(bindings.len(), 1, "{name}");
             assert_eq!(
                 bindings[0].keystrokes()[0].inner(),
-                &gpui::Keystroke::parse(keystroke).unwrap()
+                &crate::host_keys::parse(keystroke).unwrap()
             );
             // No element sets the context, so the keystroke never dispatches
             // the action ahead of the focused element's own key handler.
@@ -308,6 +308,7 @@ fn view_menu_carries_the_font_size_full_screen_and_zen_commands() {
         ("Decrease Font Size", Command::DecreaseFontSize),
         ("Reset Font Size", Command::ResetFontSize),
         ("Devices Overview", Command::DevicesOverview),
+        ("App Processes", Command::AppProcesses),
         ("Toggle Full Screen", Command::ToggleFullScreen),
         ("Toggle Zen Mode", Command::ToggleZenMode),
         ("Toggle IDE Mode", Command::ToggleIdeMode),
@@ -377,12 +378,15 @@ fn macos_menus_carry_hide_and_minimize(cx: &mut gpui::TestAppContext) {
                 .map(|binding| binding.keystrokes()[0].inner().clone())
                 .collect::<Vec<_>>()
         };
-        assert_eq!(bound(&Hide), [gpui::Keystroke::parse("cmd-h").unwrap()]);
+        assert_eq!(bound(&Hide), [crate::host_keys::parse("cmd-h").unwrap()]);
         assert_eq!(
             bound(&HideOthers),
-            [gpui::Keystroke::parse("cmd-alt-h").unwrap()]
+            [crate::host_keys::parse("cmd-alt-h").unwrap()]
         );
-        assert_eq!(bound(&Minimize), [gpui::Keystroke::parse("cmd-m").unwrap()]);
+        assert_eq!(
+            bound(&Minimize),
+            [crate::host_keys::parse("cmd-m").unwrap()]
+        );
         // Show All carries the standard no-shortcut.
         assert!(bound(&ShowAll).is_empty());
     });

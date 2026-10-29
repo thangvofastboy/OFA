@@ -229,9 +229,62 @@ của vai trò. Mỗi lần từ chối được ghi vào timeline.
 - **Orchestrator:** timeline, thanh duyệt, chi phí cho từng run; hộp thoại
   dispatch có chọn persona, thành viên và ngữ cảnh.
 - **Fan-out:** chọn persona cho từng lane.
-- **Cài đặt › Công ty:** kho mã, nhánh bảo vệ, vai trò, thành viên, ngân sách,
-  autopilot (chế độ, nhãn sẵn sàng, số agent cùng lúc, đề xuất merge, cách
-  merge, thời gian tạm hoãn), tài khoản GitHub.
+- **Cài đặt › Công ty:** danh sách công ty (bấm vào một dòng để sửa công ty đó;
+  chỉ dòng đang chọn có Đổi tên, Mở TOML, Xoá) và nút **+ Tạo công ty**. Cài
+  đặt của công ty đang chọn chia thành tab:
+  - **Tổng quan** (mở đầu tiên): **sơ đồ hoạt động** — sơ đồ tổ chức, mỗi
+    thành viên là một thẻ màu theo việc đang làm: Cần bạn (agent chờ bạn trả
+    lời), Đang làm việc, Cần sửa, Chờ duyệt, Chờ merge, Đang mở (có lượt chạy
+    nhưng agent đang nghỉ), Rảnh; kèm nhánh đang làm, số lượt chạy và chú thích
+    đếm từng trạng thái. Lượt chạy chưa merge của 7 ngày gần nhất (ledger,
+    `run_meta.member_id`) được khớp theo nhánh với workspace của daemon để biết
+    agent đang làm gì; đọc lại mỗi 30 giây khi tab đang mở. Mỗi thẻ còn ghi
+    lượt chạy hiện tại bắt đầu bao lâu rồi (lần ghi đầu tiên vào timeline), chi
+    tiêu hôm nay và số lượt chạy đã merge từ thứ Hai tuần này. Bấm vào thẻ để mở
+    workspace có nhánh của lượt chạy đó (ở cửa sổ có daemon hiện nó), hoặc mở
+    orchestrator — nơi liệt kê lượt chạy và timeline — khi chưa workspace nào
+    hiện nhánh đó. Thành viên Rảnh của công ty đang dùng có nút **Giao việc**:
+    orchestrator của kho mã công ty (hoặc workspace đang mở) hiện banner, bạn
+    chọn một mục, hộp thoại giao việc mở sẵn agent, model, persona và host của
+    thành viên, và lượt chạy được ghi `member_id` của họ. Bạn vẫn phải xác nhận
+    hộp thoại. Tiếp theo là các
+    thẻ Autopilot (chế độ, số đề xuất chờ
+    duyệt, nút Mở hàng chờ và Dừng khẩn cấp), Chi tiêu (chi tiêu kỳ này so với
+    ngân sách, thanh tiến độ), Hôm nay (digest từ ledger: chi tiêu, hoạt động,
+    thành viên tốn nhất), Đội ngũ và Kho mã. Đây là phần trong app của
+    `ofa autopilot status`, `ofa budget`, `ofa digest`, `ofa org`.
+  - **Tiến độ** (workflow): bảng chia cột theo giai đoạn, mỗi cột một màu:
+    Đang làm việc, Cần bạn, Đang mở, Cần sửa, Chờ duyệt, Chờ merge, Xong tuần
+    này. Mỗi lượt chạy là một thẻ: avatar màu riêng của thành viên, tên, nhánh,
+    bắt đầu bao lâu rồi và thanh tiến độ 5 bước (Đã giao → Đang làm → Chờ duyệt
+    → Đã duyệt → Đã merge). Dòng đầu đếm việc đang chạy, số cần bạn và số xong
+    tuần này; người rảnh hiện thành chip có nút **Giao việc** (công ty đang
+    dùng). Bấm một thẻ để mở chi tiết dưới bảng: các bước đã qua, chi tiêu hôm
+    nay, timeline của lượt chạy (đọc từ ledger ở nền, mới nhất trước) và nút
+    **Mở workspace**; bấm lại thẻ hoặc **Đóng** để ẩn. Dữ liệu lấy cùng lần đọc
+    với Tổng quan (lượt chạy mở trong 7 ngày, lượt merge từ thứ Hai).
+  - **Cơ bản:** tên, mục tiêu, tài khoản GitHub, kho mã (nhánh bảo vệ, team
+    Linear).
+  - **Đội ngũ:** vai trò, thành viên, sơ đồ tổ chức. Thành viên có persona
+    hiện mô tả persona và nút **Xem vai trò** (nội dung `ofa persona show`).
+  - **Tự động** và **Quy tắc** chỉ hiện khi bật **Hiện cài đặt nâng cao**:
+    autopilot (chế độ, nhãn sẵn sàng, số agent cùng lúc, đề xuất merge, cách
+    merge, thời gian tạm hoãn), **model phụ** (`[assistant]`: bật/tắt, model),
+    routine, handoff; **duyệt trước khi merge** (`review_gate`), ngân sách,
+    cổng chất lượng, ma trận quyền.
+- **Tạo công ty** là bảng hai bước thay chỗ trang cho đến khi xong: (1) bắt đầu
+  từ một đội có sẵn (thẻ mẫu), mô tả để Claude soạn, hoặc trống; (2) nhập tên
+  hay mô tả rồi **Tạo**. Công ty mới được chọn và mở ở tab Cơ bản; Esc huỷ.
+- **Khi cần bạn:** khi một thành viên của công ty đang dùng chuyển sang Cần
+  bạn (agent trên nhánh của lượt chạy chờ bạn trả lời), nút chuyển công ty trên
+  sidebar hiện chấm đỏ đếm số người đang chờ, và app gửi một thông báo desktop
+  "Ada cần bạn" (tên công ty · nhánh) — trừ khi thông báo đang tắt trong Cài
+  đặt. Bấm thông báo để mở workspace đó. Người đã chờ sẵn lúc mở app hay đổi
+  công ty chỉ được đếm, không báo lại. Vòng kiểm tra chạy nền: đọc lượt chạy
+  từ ledger mỗi 30 giây và so với agent mỗi 3 giây. Thông báo này có thêm
+  tên thành viên và công ty; Herdr vẫn có thể gửi thông báo "Needs attention"
+  của riêng nó cho cùng pane.
+- Routine có `member` giờ cũng ghi `member_id` của thành viên đó vào lượt chạy.
 
 ## Dòng lệnh
 

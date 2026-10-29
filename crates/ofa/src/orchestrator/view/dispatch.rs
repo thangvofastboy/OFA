@@ -438,12 +438,17 @@ impl OrchestratorView {
             workspace_id: self.request.workspace_id.clone(),
             base: None,
             elsewhere: None,
-            member: None,
+            member: dialog
+                .routine
+                .as_ref()
+                .and_then(|applied| applied.member())
+                .map(str::to_owned),
             persona: dialog.persona.map(str::to_owned),
             routine: dialog
                 .routine
                 .as_ref()
-                .map(|applied| applied.routine().to_owned()),
+                .and_then(|applied| applied.routine())
+                .map(str::to_owned),
             tuning: None,
         };
         match host {

@@ -22,7 +22,8 @@ fn issue(native_id: &str, labels: &[&str]) -> Item {
 fn prefill(issue: Option<&str>) -> Prefill {
     Prefill {
         company: "shop".into(),
-        routine: "nightly".into(),
+        member: None,
+        routine: Some("nightly".into()),
         issue: issue.and_then(ItemQuery::parse),
         prompt: "Triage the backlog".into(),
         kind: Some(AgentKind::Codex),
@@ -80,7 +81,7 @@ fn a_routine_opens_the_dialog_on_its_item_filled_in(cx: &mut TestAppContext) {
         assert_eq!(dialog.model.read(cx).text(), "gpt-5");
         assert_eq!(dialog.extra.read(cx).text(), "Triage the backlog");
         assert_eq!(
-            dialog.routine.as_ref().map(|r| r.routine()),
+            dialog.routine.as_ref().and_then(|r| r.routine()),
             Some("nightly")
         );
     });

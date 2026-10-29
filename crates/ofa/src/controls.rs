@@ -2,6 +2,7 @@ use crate::i18n::trk;
 use herdr_client::{Method, protocol::ClientShellSnapshot};
 use serde_json::{Value, json};
 
+mod icon;
 mod shortcuts;
 #[cfg(test)]
 pub(crate) use shortcuts::platform_default;
@@ -53,6 +54,8 @@ pub enum Command {
     /// The window's IDE layout: a file tree, code tabs above, terminal below.
     ToggleIdeMode,
     DevicesOverview,
+    /// This app's processes, with their CPU and memory.
+    AppProcesses,
     IncreaseFontSize,
     DecreaseFontSize,
     ResetFontSize,
@@ -558,6 +561,11 @@ pub const COMMANDS: &[CommandInfo] = &[
         label: trk("Devices Overview"),
     },
     CommandInfo {
+        command: Command::AppProcesses,
+        name: "app_processes",
+        label: trk("App Processes"),
+    },
+    CommandInfo {
         command: Command::IncreaseFontSize,
         name: "increase_font_size",
         label: trk("Increase Font Size"),
@@ -835,6 +843,7 @@ pub fn request(command: Command, snapshot: &ClientShellSnapshot) -> Option<(Meth
         | Command::ToggleZenMode
         | Command::ToggleIdeMode
         | Command::DevicesOverview
+        | Command::AppProcesses
         | Command::IncreaseFontSize
         | Command::DecreaseFontSize
         | Command::ResetFontSize

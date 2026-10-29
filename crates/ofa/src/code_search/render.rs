@@ -334,7 +334,7 @@ impl HerdrWindow {
                         .children(replace),
                 )
                 .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
-                    let viewer = event.modifiers().secondary();
+                    let viewer = crate::host_keys::secondary(&event.modifiers());
                     this.activate_code_search(row, viewer, window, cx);
                 })),
         )
@@ -408,7 +408,7 @@ impl HerdrWindow {
                 )
                 .child(badge.flex_none())
                 .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
-                    let viewer = event.modifiers().secondary();
+                    let viewer = crate::host_keys::secondary(&event.modifiers());
                     this.activate_code_search(row, viewer, window, cx);
                 })),
         )

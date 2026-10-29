@@ -204,7 +204,7 @@ impl Keymap {
         for (typed, _) in &pane_keys {
             if let Some(command) = claimed.insert(identity(typed), "pane_keys") {
                 return Err(Error::PaneKeyBound {
-                    keystroke: typed.unparse(),
+                    keystroke: typed.unparse(crate::host_keys::OS),
                     command,
                 });
             }
@@ -244,7 +244,7 @@ impl Keymap {
                     if !has_modifier(keystroke) || !taken.insert(identity(keystroke)) {
                         continue;
                     }
-                    Shortcut::direct(keystroke.unparse())
+                    Shortcut::direct(keystroke.unparse(crate::host_keys::OS))
                 }
                 Trigger::Prefixed(keystroke) => {
                     // A prefix typed after a prefix sends it to the terminal
@@ -260,7 +260,11 @@ impl Keymap {
                         continue;
                     }
                     Shortcut {
-                        label: format!("{} {}", prefix.unparse(), keystroke.unparse()),
+                        label: format!(
+                            "{} {}",
+                            prefix.unparse(crate::host_keys::OS),
+                            keystroke.unparse(crate::host_keys::OS)
+                        ),
                         chord: Some(keystroke.clone()),
                     }
                 }
@@ -277,7 +281,7 @@ impl Keymap {
                     .default_shortcuts()
                     .iter()
                     .filter(|shortcut| {
-                        Keystroke::parse(shortcut)
+                        crate::host_keys::parse(shortcut)
                             .is_ok_and(|parsed| !taken.contains(&identity(&parsed)))
                     })
                     .map(|&shortcut| Shortcut::direct(shortcut))
@@ -335,7 +339,9 @@ impl Keymap {
 
     /// The first prefix as shown to the user, while chords can use one.
     pub(crate) fn prefix_label(&self) -> Option<String> {
-        self.prefixes.first().map(Keystroke::unparse)
+        self.prefixes
+            .first()
+            .map(|prefix| prefix.unparse(crate::host_keys::OS))
     }
 
     /// Whether `typed` is one of the keystrokes that start a chord.
@@ -371,7 +377,7 @@ impl Keymap {
             .flatten()
             .any(|shortcut| match (&shortcut.chord, prefixed) {
                 (Some(chord), true) => typed_matches(typed, chord),
-                (None, false) => Keystroke::parse(&shortcut.label)
+                (None, false) => crate::host_keys::parse(&shortcut.label)
                     .is_ok_and(|bound| typed_matches(typed, &bound)),
                 _ => false,
             })
@@ -425,8 +431,8 @@ fn default_pane_keys() -> impl Iterator<Item = (Keystroke, PaneKey)> {
         .chain(PORTABLE_PANE_KEYS)
         .filter_map(|(typed, sent)| {
             Some((
-                Keystroke::parse(typed).ok()?,
-                PaneKey::Key(Keystroke::parse(sent).ok()?),
+                crate::host_keys::parse(typed).ok()?,
+                PaneKey::Key(crate::host_keys::parse(sent).ok()?),
             ))
         })
 }
@@ -441,7 +447,7 @@ fn resolve_pane_keys(
         return Err(Error::TooManyPaneKeys(MAX_PANE_KEYS));
     }
     let parse = |keystroke: &str| {
-        Keystroke::parse(keystroke).map_err(|source| Error::InvalidPaneKey {
+        crate::host_keys::parse(keystroke).map_err(|source| Error::InvalidPaneKey {
             keystroke: keystroke.to_owned(),
             source,
         })
@@ -490,7 +496,7 @@ fn resolve_pane_keys(
 }
 
 fn parse(command: &'static str, keystroke: &str) -> Result<Keystroke> {
-    let parsed = Keystroke::parse(keystroke).map_err(|source| Error::InvalidKeystroke {
+    let parsed = crate::host_keys::parse(keystroke).map_err(|source| Error::InvalidKeystroke {
         command,
         keystroke: keystroke.to_owned(),
         source,

@@ -630,6 +630,8 @@ impl HerdrWindow {
             panel = panel.child(self.render_teleport(cx));
         } else if page == Page::Checkpoints {
             panel = panel.child(self.render_checkpoints(cx));
+        } else if page == Page::AppProcesses {
+            panel = panel.child(self.render_app_processes(cx));
         } else if page == Page::FanOut {
             panel = panel.child(self.render_fan_out(cx));
         } else if page == Page::Git {
@@ -795,7 +797,7 @@ impl HerdrWindow {
                     this.dismiss_menu(window, cx);
                 }),
             )
-            .on_scroll_wheel(|_, _, cx| cx.stop_propagation())
+            .on_scroll(|_, _, cx| cx.stop_propagation())
             .on_mouse_down(
                 MouseButton::Right,
                 cx.listener(|this, _, window, cx| {

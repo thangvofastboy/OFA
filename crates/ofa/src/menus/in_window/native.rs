@@ -14,7 +14,7 @@ async fn settle(cx: &mut AsyncApp) {
 fn key(handle: WindowHandle<HerdrWindow>, key: &str, cx: &mut AsyncApp) -> Result<()> {
     AnyWindowHandle::from(handle).update(cx, |_, window, cx| {
         let event = KeyDownEvent {
-            keystroke: Keystroke::parse(key)?,
+            keystroke: crate::host_keys::parse(key)?,
             is_held: false,
             prefer_character_input: false,
         };

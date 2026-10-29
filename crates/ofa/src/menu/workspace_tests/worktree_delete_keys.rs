@@ -1,5 +1,5 @@
 use super::*;
-use gpui::{KeyDownEvent, Keystroke, PlatformInput};
+use gpui::{KeyDownEvent, PlatformInput};
 
 #[gpui::test]
 fn held_enter_cannot_confirm_removal_or_its_force_retry(cx: &mut gpui::TestAppContext) {
@@ -23,7 +23,7 @@ fn held_enter_cannot_confirm_removal_or_its_force_retry(cx: &mut gpui::TestAppCo
         cx.update(|window, cx| {
             window.dispatch_event(
                 PlatformInput::KeyDown(KeyDownEvent {
-                    keystroke: Keystroke::parse("enter").unwrap(),
+                    keystroke: crate::host_keys::parse("enter").unwrap(),
                     is_held,
                     prefer_character_input: false,
                 }),

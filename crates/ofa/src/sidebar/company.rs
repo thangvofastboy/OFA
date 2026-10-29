@@ -1,6 +1,7 @@
 //! The company switcher in the spaces header, and the menu it opens. It
 //! shows only once a company is configured, so the sidebar of a user
-//! without companies is unchanged.
+//! without companies is unchanged. A red count on it says how many of the
+//! active company's members wait for the user.
 use super::label_text;
 use crate::{
     HerdrWindow,
@@ -9,11 +10,6 @@ use crate::{
     menu::Page,
 };
 use gpui::{prelude::*, *};
-
-/// The amber of the soft-budget chip, before contrast adjustment.
-const BUDGET_AMBER: u32 = 0xd9a441;
-/// The red of the chip once the hard budget is reached.
-const BUDGET_RED: u32 = 0xd9534f;
 
 /// The switcher, or nothing while the implicit company is the only one.
 pub(super) fn company_switcher(
@@ -26,9 +22,10 @@ pub(super) fn company_switcher(
     let theme = &window.theme;
     let active = company::active(cx);
     let state = company::budget_state(&active.budgets, company::spend(&active, cx));
+    let needing = company::needing(cx);
     let (chip, selector) = match state {
-        company::BudgetState::OverHard => (BUDGET_RED, "company-budget-chip-hard"),
-        _ => (BUDGET_AMBER, "company-budget-chip"),
+        company::BudgetState::OverHard => (theme.danger(), "company-budget-chip-hard"),
+        _ => (theme.warning(), "company-budget-chip"),
     };
     Some(
         div()
@@ -57,7 +54,27 @@ pub(super) fn company_switcher(
                         .flex_none()
                         .size(px(7.))
                         .rounded_full()
-                        .bg(rgb(theme.ink(chip))),
+                        .bg(rgb(chip)),
+                )
+            })
+            // How many members wait for the user, as `company::alerts` says.
+            .when(needing > 0, |switcher| {
+                switcher.child(
+                    div()
+                        .debug_selector(|| "company-needs-you".into())
+                        .flex_none()
+                        .min_w(px(14.))
+                        .h(px(14.))
+                        .px(px(3.))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .rounded_full()
+                        .bg(rgb(theme.danger()))
+                        .text_color(rgb(theme.background))
+                        .text_size(px(9.))
+                        .font_weight(FontWeight::BOLD)
+                        .child(needing.min(99).to_string()),
                 )
             })
             .on_click(cx.listener(|this, event: &ClickEvent, window, cx| {

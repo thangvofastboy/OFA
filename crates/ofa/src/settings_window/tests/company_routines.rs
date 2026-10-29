@@ -1,7 +1,7 @@
 use super::companies::company_page;
 use super::*;
 use crate::company::{self, Companies, Company, Edit, RoutineField};
-use pages::companies::{Field, edit_for};
+use pages::companies::{Field, Tab, edit_for};
 
 fn shop() -> Company {
     let dir = tempfile::tempdir().unwrap();
@@ -17,7 +17,8 @@ fn shop() -> Company {
 #[gpui::test]
 fn the_page_lists_routines_with_their_controls(cx: &mut TestAppContext) {
     cx.update(|cx| cx.set_global(Companies::fixture(vec![shop()], Some("shop"))));
-    let (_page, cx) = company_page(cx);
+    let (page, cx) = company_page(cx);
+    page.update(cx, |page, cx| page.open_tab(Tab::Automation, cx));
     cx.simulate_resize(size(px(960.), px(6000.)));
     cx.update(|window, cx| crate::sidebar::layout_tests::full_draw(window, cx).clear(cx));
     for selector in [
