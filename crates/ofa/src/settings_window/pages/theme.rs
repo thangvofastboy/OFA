@@ -81,6 +81,7 @@ impl SettingsWindow {
                     .child(results),
             )
             .child(window_rows)
+            .child(self.render_custom_colors(cx))
     }
 
     /// Whether the theme in effect is light, read from the drafted choice

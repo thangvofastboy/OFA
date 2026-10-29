@@ -152,7 +152,10 @@ impl Config {
     /// `light:…,dark:…` value, and Herdr's light palette for `Follow Herdr`.
     pub fn theme(&self, light: bool) -> Result<Theme> {
         self.theme_with_directories(light, theme_directories)
-            .map(|theme| theme.with_contrast(self.contrast))
+            .map(|mut theme| {
+                self.colors.apply(&mut theme);
+                theme.with_contrast(self.contrast)
+            })
     }
 
     /// Resolves every side, so a pair is refused before it is saved rather
@@ -279,6 +282,10 @@ pub struct Theme {
     /// The chrome's accent where the theme names one apart from its ANSI
     /// magenta, which [`Self::primary`] otherwise borrows.
     pub accent: Option<u32>,
+    /// `[colors] danger` and `warning`, in place of the chrome's own red and
+    /// amber.
+    pub danger: Option<u32>,
+    pub warning: Option<u32>,
     pub palette: [u32; 256],
     /// Applied by [`Theme::with_contrast`]; every theme loads as `Standard`.
     pub contrast: Contrast,
@@ -311,6 +318,8 @@ impl Default for Theme {
             muted: 0x8393ab,
             sidebar: None,
             accent: None,
+            danger: None,
+            warning: None,
             palette,
             contrast: Contrast::Standard,
         }
@@ -370,12 +379,12 @@ impl Theme {
 
     /// Errors, refusals and over-budget marks, readable on this chrome.
     pub fn danger(&self) -> u32 {
-        self.ink(DANGER)
+        self.ink(self.danger.unwrap_or(DANGER))
     }
 
     /// Warnings such as a soft budget passed, readable on this chrome.
     pub fn warning(&self) -> u32 {
-        self.ink(WARNING)
+        self.ink(self.warning.unwrap_or(WARNING))
     }
 
     /// The sidebar's fill: Herdr's `sidebar_bg` when set, else the surface.

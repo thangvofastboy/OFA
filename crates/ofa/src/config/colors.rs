@@ -1,0 +1,153 @@
+//! `[colors]`: a colour of the user's own for each part of the chrome, laid
+//! over whichever theme is chosen. Each key takes `"#rrggbb"`; a key left out
+//! keeps the theme's colour. Settings › Appearance › Custom colors writes
+//! them, from swatches that suit each part.
+use super::Theme;
+use serde::{Deserialize, Deserializer};
+
+/// One colour as the file writes it, `"#rrggbb"`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Hex(pub u32);
+
+impl<'de> Deserialize<'de> for Hex {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let text = String::deserialize(deserializer)?;
+        parse(&text).map(Self).ok_or_else(|| {
+            serde::de::Error::custom(format!("{text:?} is not a colour like \"#3b82f6\""))
+        })
+    }
+}
+
+/// `#rrggbb`, or `rrggbb`, as a packed colour.
+pub(crate) fn parse(text: &str) -> Option<u32> {
+    let hex = text.trim().strip_prefix('#').unwrap_or(text.trim());
+    (hex.len() == 6 && hex.bytes().all(|byte| byte.is_ascii_hexdigit()))
+        .then(|| u32::from_str_radix(hex, 16).ok())
+        .flatten()
+}
+
+/// `color` as the file writes it.
+pub(crate) fn format(color: u32) -> String {
+    format!("#{color:06x}")
+}
+
+/// What a part of the chrome is, which decides the swatches offered.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Kind {
+    /// A colour that marks: the accent, errors, warnings, the cursor.
+    Ink,
+    /// A ground the chrome is drawn on.
+    Layer,
+    /// Text.
+    Text,
+}
+
+macro_rules! color_keys {
+    ($($variant:ident => $field:ident, $label:literal, $description:literal, $kind:ident;)+) => {
+        /// The parts of the chrome `[colors]` can set.
+        #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
+        #[serde(default, deny_unknown_fields)]
+        pub struct Colors {
+            $(pub $field: Option<Hex>,)+
+        }
+
+        /// One key of `[colors]`.
+        #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+        pub(crate) enum ColorKey {
+            $($variant,)+
+        }
+
+        impl ColorKey {
+            /// Every key, in the order Settings lists them.
+            pub(crate) const ALL: &[Self] = &[$(Self::$variant,)+];
+
+            pub(crate) const fn key(self) -> &'static str {
+                match self {
+                    $(Self::$variant => stringify!($field),)+
+                }
+            }
+
+            pub(crate) const fn label(self) -> &'static str {
+                match self {
+                    $(Self::$variant => crate::i18n::trk($label),)+
+                }
+            }
+
+            pub(crate) const fn description(self) -> &'static str {
+                match self {
+                    $(Self::$variant => crate::i18n::trk($description),)+
+                }
+            }
+
+            pub(crate) const fn kind(self) -> Kind {
+                match self {
+                    $(Self::$variant => Kind::$kind,)+
+                }
+            }
+
+            /// The colour the user set for this part, if any.
+            pub(crate) fn of(self, colors: &Colors) -> Option<u32> {
+                match self {
+                    $(Self::$variant => colors.$field.map(|hex| hex.0),)+
+                }
+            }
+        }
+    };
+}
+
+color_keys! {
+    Accent => accent, "Accent", "What is chosen: the selected tab, switches that are on, the focused row.", Ink;
+    Background => background, "Background", "The window's ground, behind terminals and pages.", Layer;
+    Surface => surface, "Panels", "Bars, menus, cards and dialogs.", Layer;
+    Active => active, "Raised", "Hovered and selected rows, borders and dividers.", Layer;
+    Sidebar => sidebar, "Sidebar", "The sidebar's ground.", Layer;
+    Foreground => foreground, "Text", "The chrome's main text.", Text;
+    Muted => muted, "Secondary text", "Hints, paths, counts and other quieter text.", Text;
+    Danger => danger, "Errors", "Failures, destructive buttons and what needs you.", Ink;
+    Warning => warning, "Warnings", "Changes asked for, soft budget limits and busy processes.", Ink;
+    Cursor => cursor, "Cursor", "The terminal's and the code editor's caret.", Ink;
+}
+
+impl Colors {
+    /// `theme` with every colour the user set in place of its own.
+    pub(crate) fn apply(&self, theme: &mut Theme) {
+        for &key in ColorKey::ALL {
+            let Some(color) = key.of(self) else {
+                continue;
+            };
+            match key {
+                ColorKey::Accent => theme.accent = Some(color),
+                ColorKey::Background => theme.background = color,
+                ColorKey::Surface => theme.surface = color,
+                ColorKey::Active => theme.active = color,
+                ColorKey::Sidebar => theme.sidebar = Some(color),
+                ColorKey::Foreground => theme.foreground = color,
+                ColorKey::Muted => theme.muted = color,
+                ColorKey::Danger => theme.danger = Some(color),
+                ColorKey::Warning => theme.warning = Some(color),
+                ColorKey::Cursor => theme.cursor = color,
+            }
+        }
+    }
+}
+
+/// The swatches Settings offers for a part: bright hues for what marks,
+/// neutral and navy darks and warm lights for grounds, greys for text.
+pub(crate) const fn swatches(kind: Kind) -> &'static [u32] {
+    match kind {
+        Kind::Ink => &[
+            0x38bdf8, 0x3b82f6, 0x8b5cf6, 0xec4899, 0xef4444, 0xf97316, 0xf59e0b, 0x22c55e,
+            0x14b8a6,
+        ],
+        Kind::Layer => &[
+            0x0b0b0c, 0x111113, 0x18181b, 0x27272b, 0x0b1324, 0x111c33, 0x1c2b4a, 0xfafaf9,
+            0xf3f2f0, 0xe4e2de,
+        ],
+        Kind::Text => &[
+            0xfafafa, 0xededef, 0xd4d4d8, 0xb4b4b8, 0xa9b8d0, 0x57534e, 0x1c1917,
+        ],
+    }
+}
+
+#[cfg(test)]
+mod tests;

@@ -2,6 +2,7 @@
 //! shared row and control builders in `ui`.
 pub(crate) mod companies;
 mod configuration;
+mod custom_colors;
 mod discord;
 pub(in crate::settings_window) mod extensions;
 mod fonts;

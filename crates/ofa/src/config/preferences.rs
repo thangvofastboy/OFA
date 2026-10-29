@@ -52,6 +52,8 @@ pub(crate) enum Preference {
     Feature(Feature, bool),
     /// One `[code]` switch.
     Code(CodeSwitch, bool),
+    /// `[colors] <key>`: a part's own colour, or none to follow the theme.
+    Color(colors::ColorKey, Option<u32>),
     /// `[code] terminal`: where IDE mode puts the terminal.
     CodeTerminal(TerminalSide),
     KeepSelectionAfterCopy(bool),
@@ -359,6 +361,11 @@ impl Config {
                 Preference::CodeTerminal(side) => {
                     (Some("code"), "terminal", Some(side.key().into()))
                 }
+                Preference::Color(key, color) => (
+                    Some("colors"),
+                    key.key(),
+                    color.map(|color| colors::format(color).into()),
+                ),
                 Preference::KeepSelectionAfterCopy(value) => {
                     (None, "keep_selection_after_copy", Some(value.into()))
                 }

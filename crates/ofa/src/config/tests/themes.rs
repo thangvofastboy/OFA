@@ -323,3 +323,22 @@ fn the_app_themes_layer_their_chrome_and_keep_text_readable() {
         assert!((layer & 255) > (layer >> 16) + 16, "{layer:06x} is navy");
     }
 }
+
+#[test]
+fn colors_from_the_file_apply_to_the_chosen_theme_and_save_back() -> anyhow::Result<()> {
+    use crate::config::{colors::ColorKey, preferences::Preference};
+    let config = Config::parse("theme = 'Graphite'\n[colors]\naccent = '#ec4899'\n")?;
+    assert_eq!(config.theme(false)?.primary(), 0xec4899);
+    assert!(Config::parse("[colors]\naccent = 'pink'\n").is_err());
+    assert!(Config::parse("[colors]\nborder = '#ffffff'\n").is_err());
+
+    let dir = tempfile::tempdir()?;
+    let path = dir.path().join("config-gpui.toml");
+    Config::save_preference_path(Preference::Color(ColorKey::Danger, Some(0xff0000)), &path)?;
+    let saved = Config::parse(&fs::read_to_string(&path)?)?;
+    assert_eq!(ColorKey::Danger.of(&saved.colors), Some(0xff0000));
+    Config::save_preference_path(Preference::Color(ColorKey::Danger, None), &path)?;
+    let cleared = Config::parse(&fs::read_to_string(&path)?)?;
+    assert_eq!(ColorKey::Danger.of(&cleared.colors), None);
+    Ok(())
+}

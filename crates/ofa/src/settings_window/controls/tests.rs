@@ -4,6 +4,7 @@ use crate::settings_window::inputs::NumberField;
 use core::prelude::v1::test;
 
 mod backdrop;
+mod custom_colors;
 mod device_icons;
 mod features;
 mod focus_follows_mouse;

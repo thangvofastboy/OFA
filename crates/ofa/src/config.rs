@@ -10,6 +10,7 @@ use crate::{
 pub(crate) mod backdrop;
 mod bitmap_fonts;
 mod code;
+pub(crate) mod colors;
 mod devices;
 mod edit;
 mod features;
@@ -42,6 +43,7 @@ pub use backdrop::Backdrop;
 pub use code::Code;
 pub(crate) use code::Switch as CodeSwitch;
 pub(crate) use code::TerminalSide;
+pub use colors::Colors;
 use devices::MAX_DEVICES;
 pub(crate) use devices::{DeviceSettings, KeybindingSource};
 pub(crate) use edit::{Layer, parse_value};
@@ -118,6 +120,8 @@ pub struct Config {
     pub code: Code,
     /// Accent colors on the chrome's icons; off draws them in the text colors.
     pub colorful_icons: bool,
+    /// `[colors]`: the user's own colour for each part of the chrome.
+    pub colors: Colors,
     pub confirm_close_pane: bool,
     pub confirm_close_tab: bool,
     /// Whether a workspace close shows its dialog when the check finds no
@@ -404,6 +408,7 @@ impl Default for Config {
             clipboard_toast: ClipboardToast::default(),
             code: Code::default(),
             colorful_icons: true,
+            colors: Colors::default(),
             confirm_close_pane: true,
             confirm_close_tab: true,
             confirm_close_workspace: true,
@@ -481,6 +486,7 @@ struct Settings {
     clipboard_toast: ClipboardToastSettings,
     code: Code,
     colorful_icons: Option<bool>,
+    colors: Colors,
     confirm_close_pane: Option<bool>,
     confirm_close_tab: Option<bool>,
     confirm_close_workspace: Option<bool>,
@@ -907,6 +913,7 @@ impl Config {
         crate::icons::set_colorful(config.colorful_icons);
         config.status_bar = settings.status_bar;
         config.code = settings.code;
+        config.colors = settings.colors;
         config.right_bar = settings.right_bar;
         crate::orchestrator::linear::filter::set(&settings.linear);
         config.linear = settings.linear;

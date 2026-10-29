@@ -763,3 +763,22 @@ Above	Trên
 Move the terminal: {}	Chuyển terminal: {}
 IDE terminal	Terminal trong IDE
 Where IDE mode shows the terminal: below, beside or above the code.	Chế độ IDE đặt terminal ở đâu: dưới, cạnh hoặc trên phần code.
+Custom colors	Màu tùy chỉnh
+Accent	Màu nhấn
+Background	Nền
+Panels	Bảng
+Raised	Lớp nổi
+Secondary text	Chữ phụ
+Errors	Lỗi
+Warnings	Cảnh báo
+Cursor	Con trỏ
+What is chosen: the selected tab, switches that are on, the focused row.	Thứ đang được chọn: tab đang mở, công tắc đang bật, dòng đang focus.
+The window's ground, behind terminals and pages.	Nền của cửa sổ, phía sau terminal và các trang.
+Bars, menus, cards and dialogs.	Thanh, menu, thẻ và hộp thoại.
+Hovered and selected rows, borders and dividers.	Dòng đang rê chuột hoặc được chọn, viền và đường chia.
+The sidebar's ground.	Nền của sidebar.
+The chrome's main text.	Chữ chính của giao diện.
+Hints, paths, counts and other quieter text.	Gợi ý, đường dẫn, số đếm và các chữ nhạt khác.
+Failures, destructive buttons and what needs you.	Lỗi, nút xóa và những thứ cần bạn.
+Changes asked for, soft budget limits and busy processes.	Yêu cầu sửa, vượt ngân sách mềm và tiến trình đang bận.
+The terminal's and the code editor's caret.	Con trỏ nhập của terminal và trình soạn thảo code.

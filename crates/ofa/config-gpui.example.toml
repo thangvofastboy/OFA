@@ -172,6 +172,13 @@ word_wrap = false
 # Where IDE mode puts the terminal: "bottom", "top", "left" or "right".
 terminal = "bottom"
 
+# Your own colour for each part of the chrome, laid over any theme. Keys:
+# accent, background, surface, active, sidebar, foreground, muted, danger,
+# warning, cursor. Also under Settings > Appearance > Custom colors.
+# [colors]
+# accent = "#38bdf8"
+# danger = "#ef4444"
+
 [palette]
 # Two short Shift taps open the unified palette in the focused GUI window.
 # Cmd-Shift-P opens All; Cmd-P starts on Navigation. Ordinary Shift typing and
