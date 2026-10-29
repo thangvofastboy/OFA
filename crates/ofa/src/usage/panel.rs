@@ -236,14 +236,16 @@ impl HerdrWindow {
         }
         if let Some(report) = reading.and_then(|r| r.report.as_ref()) {
             view = view.child(rule()).child(service.render(report, &ui, cx));
-            if provider.id() == "claude"
-                && let Some(profiles) = self.render_swap_profiles(&ui, cx)
-            {
-                view = view.child(rule()).child(profiles);
-            }
         } else if access.is_none() && !service.meta().settings.is_empty() {
             // Nothing to show yet: say what would sign it in.
             view = view.child(rule()).child(setup(service, &ui));
+        }
+        // claude-swap's profiles are read from their own files, so they are
+        // listed, and can be switched to, even while the usage read fails.
+        if provider.id() == "claude"
+            && let Some(profiles) = self.render_swap_profiles(&ui, cx)
+        {
+            view = view.child(rule()).child(profiles);
         }
         let body = view
             .child(rule())

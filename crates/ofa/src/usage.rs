@@ -102,14 +102,23 @@ pub(crate) struct Entry {
 impl Entry {
     /// The providers the status bar shows: those with numbers to show, the
     /// one chosen in the panel first, then the ones closest to a limit.
-    /// The layout decides how many fit. A provider that has no report yet,
-    /// or no windows or balances, waits in the panel.
+    /// The layout decides how many fit. While none has numbers, the ones
+    /// whose read failed are shown, marked, so the bar says that usage could
+    /// not be read instead of going empty; a provider that simply has no
+    /// windows or balances waits in the panel.
     pub fn headline(&self, chosen: Option<Provider>) -> Vec<&Reading> {
         let mut shown: Vec<&Reading> = self
             .readings
             .iter()
             .filter(|reading| has_numbers(reading) || reading.access.is_some())
             .collect();
+        if shown.is_empty() {
+            shown = self
+                .readings
+                .iter()
+                .filter(|reading| failed(reading))
+                .collect();
+        }
         // Stable: equally used providers keep the registry's order.
         shown.sort_by(|a, b| urgency(b).total_cmp(&urgency(a)));
         if let Some(index) = shown
@@ -136,6 +145,11 @@ impl Entry {
             })
             .collect()
     }
+}
+
+/// A read that failed while there is no report to show instead.
+fn failed(reading: &Reading) -> bool {
+    reading.report.is_none() && reading.error.is_some()
 }
 
 fn has_numbers(reading: &Reading) -> bool {

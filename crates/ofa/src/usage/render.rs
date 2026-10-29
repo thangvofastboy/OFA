@@ -180,16 +180,30 @@ impl HerdrWindow {
             }));
         let Some(report) = &reading.report else {
             // Waiting on Keychain access: the lock says why there are no
-            // numbers, and the click opens the panel that asks.
-            return segment.when(reading.access.is_some(), |segment| {
-                segment.child(
-                    svg()
-                        .path("icons/lock.svg")
-                        .size(px(11.))
-                        .flex_none()
-                        .text_color(rgb(crate::icons::tint_for("icons/lock.svg", theme.muted))),
-                )
-            });
+            // numbers, and the click opens the panel that asks. A failed
+            // read says so, and the panel shows why.
+            return segment
+                .when(reading.access.is_some(), |segment| {
+                    segment.child(
+                        svg()
+                            .path("icons/lock.svg")
+                            .size(px(11.))
+                            .flex_none()
+                            .text_color(rgb(crate::icons::tint_for("icons/lock.svg", theme.muted))),
+                    )
+                })
+                .when(
+                    reading.access.is_none() && reading.error.is_some(),
+                    |segment| {
+                        segment.child(
+                            div()
+                                .debug_selector(move || format!("usage-{key}-error"))
+                                .flex_none()
+                                .text_color(rgb(theme.warning()))
+                                .child(tr("Usage unavailable")),
+                        )
+                    },
+                );
         };
         let mut labels = div()
             .flex()
