@@ -107,6 +107,10 @@ impl DialogInput {
             .find(|i| *i > cursor)
             .unwrap_or(self.text.len());
         match key.key.as_str() {
+            name if crate::actions::clears_input(name, key.modifiers) => {
+                self.selection = 0..self.text.len();
+                self.replace(None, "", false, None);
+            }
             "a" if crate::actions::edit_modifiers(key.modifiers) => {
                 self.selection = 0..self.text.len();
                 self.reversed = false;
@@ -324,6 +328,19 @@ impl HerdrWindow {
 #[cfg(test)]
 mod tests {
     use super::DialogInput;
+
+    #[gpui::test]
+    fn the_clear_shortcut_empties_a_dialog_field(cx: &mut gpui::TestAppContext) {
+        let mut input = DialogInput::new("feature/branch".into());
+        let shortcut = if cfg!(target_os = "macos") {
+            "cmd-shift-backspace"
+        } else {
+            "ctrl-shift-backspace"
+        };
+        let key = crate::host_keys::parse(shortcut).unwrap_or_default();
+        cx.update(|cx| assert!(input.key(&key, cx)));
+        assert_eq!(input.text, "");
+    }
 
     #[test]
     fn utf16_replacement_and_composition_use_relative_selection() {

@@ -290,6 +290,13 @@ impl SearchInput {
         if matches!(key, "up" | "down" | "enter" | "escape") {
             return;
         }
+        if actions::clears_input(key, modifiers) {
+            self.edit.anchor = 0;
+            self.edit.cursor = self.edit.text.len();
+            self.replace_text_in_range(None, "", window, cx);
+            cx.stop_propagation();
+            return;
+        }
         let edit = actions::edit_modifiers(modifiers) && matches!(key, "a" | "c" | "v" | "x");
         if edit || (modifiers.platform && !modifiers.control && !modifiers.alt) {
             match key {
@@ -707,6 +714,7 @@ impl Render for SearchInput {
 mod tests {
     use super::*;
 
+    mod clear_all;
     mod completion;
     mod vietnamese;
 

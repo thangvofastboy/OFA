@@ -95,3 +95,19 @@ fn the_input_method_composes_vietnamese_in_place(cx: &mut TestAppContext) {
     cx.update(|_, cx| composer.update(cx, |composer, cx| composer.clear(cx)));
     assert_eq!(text(&composer, cx), "");
 }
+
+#[gpui::test]
+fn the_clear_shortcut_empties_the_box_and_undo_brings_it_back(cx: &mut TestAppContext) {
+    let (composer, sent, cx) = composer(cx);
+    cx.simulate_input("first line");
+    let (clear, undo) = if cfg!(target_os = "macos") {
+        ("cmd-shift-backspace", "cmd-z")
+    } else {
+        ("ctrl-shift-backspace", "ctrl-z")
+    };
+    cx.simulate_keystrokes(clear);
+    assert_eq!(text(&composer, cx), "");
+    assert_eq!(sent.get(), 0);
+    cx.simulate_keystrokes(undo);
+    assert_eq!(text(&composer, cx), "first line");
+}
