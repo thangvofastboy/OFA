@@ -520,9 +520,24 @@ impl HerdrWindow {
                                                 }),
                                         )
                                         .when(current, |row| {
+                                            let tone = this.theme.ink(this.theme.primary());
                                             row.child(
                                                 div()
-                                                    .text_color(rgb(this.theme.muted))
+                                                    .debug_selector(|| "theme-current".into())
+                                                    .flex()
+                                                    .items_center()
+                                                    .gap(px(4.))
+                                                    .px(px(8.))
+                                                    .py(px(1.))
+                                                    .rounded_full()
+                                                    .bg(rgb(tone).opacity(0.14))
+                                                    .text_color(rgb(tone))
+                                                    .child(
+                                                        svg()
+                                                            .path("icons/check.svg")
+                                                            .size(px(12.))
+                                                            .text_color(rgb(tone)),
+                                                    )
                                                     .child(tr("Current")),
                                             )
                                         })

@@ -2,7 +2,7 @@
 //! its items show and how compactly, so a crowded bar can give room back.
 
 use super::HerdrWindow;
-use crate::i18n::tr;
+use crate::i18n::{tr, trf};
 use crate::{APP_VERSION, config::status_bar::Button, state::ConnectionStatus};
 use gpui::{prelude::*, *};
 use std::time::Duration;
@@ -110,7 +110,7 @@ impl HerdrWindow {
             .children(self.caffeine_button(items.keep_awake, cx))
             .when(items.theme.shown(), |bar| {
                 bar.child(
-                    self.status_button("status-theme", glyph("icons/theme.svg", self.icon_tint(4, self.theme.foreground)), tr("Theme"), items.theme)
+                    self.status_button("status-theme", glyph("icons/theme.svg", self.icon_tint(4, self.theme.foreground)), self.theme_label(cx), items.theme)
                         .on_click(cx.listener(|this, _, window, cx| {
                             this.open_theme_picker(window, cx);
                         })),
@@ -452,9 +452,10 @@ impl HerdrWindow {
         &self,
         id: &'static str,
         icon: impl IntoElement,
-        label: &'static str,
+        label: impl Into<SharedString>,
         style: Button,
     ) -> Stateful<Div> {
+        let label = label.into();
         let button = div()
             .id(id)
             .debug_selector(move || id.into())
@@ -475,14 +476,28 @@ impl HerdrWindow {
         self.status_pill(button)
     }
 
+    /// The theme button's name for itself: the theme in use, so the bar
+    /// says which one is chosen.
+    pub(super) fn theme_label(&self, cx: &App) -> String {
+        let name =
+            crate::config::ThemeName::side(&self.config.theme, crate::app::light_appearance(cx));
+        let name = if name == "Follow Herdr" {
+            tr("Follow Herdr")
+        } else {
+            name
+        };
+        trf("Theme: {}", &[&name])
+    }
+
     pub(crate) fn hint(
         &self,
-        text: &'static str,
+        text: impl Into<SharedString>,
     ) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
         let (foreground, surface) = (self.theme.foreground, self.theme.surface);
+        let text = text.into();
         move |_, cx| {
             cx.new(|_| crate::usage::Hint {
-                text: text.into(),
+                text: text.clone(),
                 foreground,
                 surface,
             })

@@ -110,3 +110,15 @@ fn the_bar_has_no_quick_launch_icons(cx: &mut TestAppContext) {
         assert!(cx.debug_bounds(id).is_none(), "{id}");
     }
 }
+
+#[gpui::test]
+fn the_theme_button_names_the_theme_in_use(cx: &mut TestAppContext) {
+    let (view, cx) = cx.add_window_view(fixture_window);
+    let label = cx.update(|_, cx| {
+        view.update(cx, |view, cx| {
+            view.config.theme = "Graphite".into();
+            view.theme_label(cx)
+        })
+    });
+    assert_eq!(label, "Theme: Graphite");
+}
