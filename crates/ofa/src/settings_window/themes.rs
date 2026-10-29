@@ -139,6 +139,8 @@ pub(super) struct ThemeBrowser {
     preview_error: Option<String>,
     /// The card under the pointer; main windows show it until it leaves.
     hovered: Option<Choice>,
+    /// The custom colour swatch under the pointer, which windows preview.
+    pub(super) swatch: Option<(crate::config::colors::ColorKey, u32)>,
     contrast: Contrast,
     grid: grid::Grid,
     /// Which side of a theme that follows the system the grid edits.
@@ -178,6 +180,7 @@ impl ThemeBrowser {
             preview_name: None,
             preview_error: None,
             hovered: None,
+            swatch: None,
             contrast: Contrast::Standard,
             grid: grid::Grid::default(),
             editing_light: false,

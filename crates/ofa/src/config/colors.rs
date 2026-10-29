@@ -67,6 +67,13 @@ macro_rules! color_keys {
                 }
             }
 
+            /// The selector of the field the hex code is typed into.
+            pub(crate) const fn hex_selector(self) -> &'static str {
+                match self {
+                    $(Self::$variant => concat!("theme-color-", stringify!($field), "-hex"),)+
+                }
+            }
+
             pub(crate) const fn label(self) -> &'static str {
                 match self {
                     $(Self::$variant => crate::i18n::trk($label),)+
@@ -112,23 +119,70 @@ impl Colors {
     /// `theme` with every colour the user set in place of its own.
     pub(crate) fn apply(&self, theme: &mut Theme) {
         for &key in ColorKey::ALL {
-            let Some(color) = key.of(self) else {
-                continue;
-            };
-            match key {
-                ColorKey::Accent => theme.accent = Some(color),
-                ColorKey::Background => theme.background = color,
-                ColorKey::Surface => theme.surface = color,
-                ColorKey::Active => theme.active = color,
-                ColorKey::Sidebar => theme.sidebar = Some(color),
-                ColorKey::Foreground => theme.foreground = color,
-                ColorKey::Muted => theme.muted = color,
-                ColorKey::Danger => theme.danger = Some(color),
-                ColorKey::Warning => theme.warning = Some(color),
-                ColorKey::Cursor => theme.cursor = color,
+            if let Some(color) = key.of(self) {
+                key.set(theme, color);
             }
         }
     }
+}
+
+impl ColorKey {
+    /// Paints this part of `theme` in `color`.
+    pub(crate) fn set(self, theme: &mut Theme, color: u32) {
+        match self {
+            Self::Accent => theme.accent = Some(color),
+            Self::Background => theme.background = color,
+            Self::Surface => theme.surface = color,
+            Self::Active => theme.active = color,
+            Self::Sidebar => theme.sidebar = Some(color),
+            Self::Foreground => theme.foreground = color,
+            Self::Muted => theme.muted = color,
+            Self::Danger => theme.danger = Some(color),
+            Self::Warning => theme.warning = Some(color),
+            Self::Cursor => theme.cursor = color,
+        }
+    }
+
+    /// The colour `theme` shows for this part.
+    pub(crate) fn current(self, theme: &Theme) -> u32 {
+        match self {
+            Self::Accent => theme.primary(),
+            Self::Background => theme.background,
+            Self::Surface => theme.surface,
+            Self::Active => theme.active,
+            Self::Sidebar => theme.sidebar_background(),
+            Self::Foreground => theme.foreground,
+            Self::Muted => theme.muted,
+            Self::Danger => theme.danger(),
+            Self::Warning => theme.warning(),
+            Self::Cursor => theme.cursor,
+        }
+    }
+
+    /// The contrast this part has in `theme` against what it is read with,
+    /// when it is below what WCAG asks: 4.5:1 for the main text on its
+    /// grounds, 3:1 for quieter text, marks and the raised layer.
+    pub(crate) fn low_contrast(self, theme: &Theme) -> Option<f32> {
+        use crate::contrast::ratio;
+        let grounds = [theme.background, theme.surface];
+        let text_on = |color: u32| grounds.map(|ground| ratio(color, ground));
+        let (contrast, needed) = match self {
+            Self::Foreground => (min(text_on(theme.foreground)), 4.5),
+            Self::Muted => (min(text_on(theme.muted)), 3.),
+            Self::Background | Self::Surface | Self::Sidebar => {
+                (ratio(theme.foreground, self.current(theme)), 4.5)
+            }
+            Self::Active => (ratio(theme.foreground, theme.active), 3.),
+            Self::Accent | Self::Danger | Self::Warning | Self::Cursor => {
+                (ratio(self.current(theme), theme.background), 3.)
+            }
+        };
+        (contrast < needed).then_some(contrast)
+    }
+}
+
+fn min<const N: usize>(values: [f32; N]) -> f32 {
+    values.into_iter().fold(f32::INFINITY, f32::min)
 }
 
 /// The swatches Settings offers for a part: bright hues for what marks,

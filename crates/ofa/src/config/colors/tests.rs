@@ -51,3 +51,27 @@ fn high_contrast_keeps_a_chosen_colour_exactly() {
     assert_eq!(theme.active, 0x1c2b4a);
     assert_eq!(theme.muted, 0xa9b8d0);
 }
+
+#[test]
+fn hard_to_read_parts_report_their_contrast() {
+    let mut theme = Theme::default();
+    assert_eq!(ColorKey::Foreground.low_contrast(&theme), None);
+    theme.foreground = theme.background;
+    let contrast = ColorKey::Foreground.low_contrast(&theme);
+    assert!(contrast.is_some_and(|contrast| contrast < 1.1));
+    // The ground is blamed too, since text is read on it.
+    assert!(ColorKey::Background.low_contrast(&theme).is_some());
+}
+
+#[test]
+fn set_and_current_agree_for_every_part() {
+    // Errors and warnings are lifted to stay readable, so they need not match.
+    let exact = ColorKey::ALL
+        .iter()
+        .filter(|key| !matches!(key, ColorKey::Danger | ColorKey::Warning));
+    for &key in exact {
+        let mut theme = Theme::default();
+        key.set(&mut theme, 0x123456);
+        assert_eq!(key.current(&theme), 0x123456, "{}", key.key());
+    }
+}

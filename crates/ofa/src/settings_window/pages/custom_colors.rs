@@ -1,14 +1,16 @@
 //! Appearance › Custom colors: a row per part of the chrome, each with the
-//! colour it shows now, swatches that suit it, and Reset when the user chose
-//! one. A click writes `[colors] <key>`, which is laid over every theme.
-use super::{SettingsWindow, ui};
+//! colour it shows now, swatches that suit it, a field for any `#rrggbb`, and
+//! Reset when the user chose one. A click or Enter writes `[colors] <key>`,
+//! which is laid over every theme. Resting on a swatch previews it in every
+//! window, and a row whose colour is hard to read says so.
+use super::{SettingsWindow, text_fields::TextKey, ui};
 use crate::{
     config::{
         colors::{self, ColorKey},
         corners,
         preferences::Preference,
     },
-    i18n::{tr, trk},
+    i18n::{tr, trf, trk},
 };
 use gpui::{prelude::*, *};
 
@@ -28,10 +30,25 @@ impl SettingsWindow {
             )
     }
 
+    /// Previews `color` for `key` in every window while the pointer rests on
+    /// its swatch, and puts the real colours back once it leaves.
+    fn hover_swatch(&mut self, key: ColorKey, color: u32, hovered: bool, cx: &mut Context<Self>) {
+        if hovered {
+            self.themes.swatch = Some((key, color));
+            let mut preview = self.theme.clone();
+            key.set(&mut preview, color);
+            self.broadcast_preview_theme(Some(&preview), cx);
+        } else if self.themes.swatch == Some((key, color)) {
+            // Moving to the next swatch may report the leave after the enter.
+            self.themes.swatch = None;
+            self.broadcast_preview_theme(None, cx);
+        }
+    }
+
     fn custom_color_row(&self, key: ColorKey, cx: &mut Context<Self>) -> ui::Row {
         let theme = &self.theme;
         let chosen = key.of(&self.config.colors);
-        let shown = chosen.unwrap_or_else(|| current(theme, key));
+        let shown = chosen.unwrap_or_else(|| key.current(theme));
         let id = format!("theme-color-{}", key.key());
         let swatches = colors::swatches(key.kind()).iter().map(|&color| {
             let picked = chosen == Some(color);
@@ -53,7 +70,11 @@ impl SettingsWindow {
                 }))
                 .cursor_pointer()
                 .hover(|swatch| swatch.border_color(rgb(theme.muted)))
+                .on_hover(cx.listener(move |this, hovered: &bool, _, cx| {
+                    this.hover_swatch(key, color, *hovered, cx);
+                }))
                 .on_click(cx.listener(move |this, _, _, cx| {
+                    this.hover_swatch(key, color, false, cx);
                     this.save_preference(Preference::Color(key, Some(color)), cx);
                 }))
         });
@@ -62,8 +83,20 @@ impl SettingsWindow {
                 move |this, _, _, cx| this.save_preference(Preference::Color(key, None), cx),
             ))
         });
+        let contrast = key.low_contrast(theme);
+        let description: SharedString = if self.text_refused(TextKey::Color(key)) {
+            tr("Type a colour like #3b82f6, or leave it empty to follow the theme.").into()
+        } else if let Some(contrast) = contrast {
+            SharedString::from(trf(
+                "Hard to read: contrast {}:1 is below what text needs.",
+                &[&format!("{contrast:.1}")],
+            ))
+        } else {
+            tr(key.description()).into()
+        };
+        let warned = contrast.is_some();
         ui::row(theme, id.clone(), tr(key.label()))
-            .description(tr(key.description()))
+            .description(description)
             .control(
                 div()
                     .flex()
@@ -84,27 +117,15 @@ impl SettingsWindow {
                             .gap(px(6.))
                             .rounded(px(corners::CONTROL))
                             .bg(rgb(theme.active))
+                            .when(warned, |chip| {
+                                chip.border_1().border_color(rgb(theme.warning()))
+                            })
                             .child(div().size(px(12.)).rounded_full().bg(rgb(shown)))
                             .child(colors::format(shown)),
                     )
                     .children(swatches)
+                    .child(self.text_input(TextKey::Color(key), px(84.), cx))
                     .children(reset),
             )
-    }
-}
-
-/// The colour the theme in use shows for `key`.
-fn current(theme: &crate::config::Theme, key: ColorKey) -> u32 {
-    match key {
-        ColorKey::Accent => theme.primary(),
-        ColorKey::Background => theme.background,
-        ColorKey::Surface => theme.surface,
-        ColorKey::Active => theme.active,
-        ColorKey::Sidebar => theme.sidebar_background(),
-        ColorKey::Foreground => theme.foreground,
-        ColorKey::Muted => theme.muted,
-        ColorKey::Danger => theme.danger(),
-        ColorKey::Warning => theme.warning(),
-        ColorKey::Cursor => theme.cursor,
     }
 }

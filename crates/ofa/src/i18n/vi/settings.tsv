@@ -784,3 +784,5 @@ Hints, paths, counts and other quieter text.	Gợi ý, đường dẫn, số đ�
 Failures, destructive buttons and what needs you.	Lỗi, nút xóa và những thứ cần bạn.
 Changes asked for, soft budget limits and busy processes.	Yêu cầu sửa, vượt ngân sách mềm và tiến trình đang bận.
 The terminal's and the code editor's caret.	Con trỏ nhập của terminal và trình soạn thảo code.
+Type a colour like #3b82f6, or leave it empty to follow the theme.	Nhập màu dạng #3b82f6, hoặc để trống để theo theme.
+Hard to read: contrast {}:1 is below what text needs.	Khó đọc: độ tương phản {}:1 thấp hơn mức chữ cần.

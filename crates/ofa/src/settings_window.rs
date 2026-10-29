@@ -66,6 +66,8 @@ pub(crate) fn open(source: WeakEntity<HerdrWindow>, cx: &mut App) {
         open_with(source, cx, |view, window, cx| {
             view.initialize_theme_browser(window, cx);
             view.initialize_controls(cx);
+            // Theme, the first page, shows the custom colour fields.
+            view.open_text_fields(window, cx);
             view.reload(cx);
             view.watch_config(cx);
         })
@@ -627,7 +629,8 @@ impl SettingsWindow {
         }
         if matches!(
             section,
-            Section::General
+            Section::Theme
+                | Section::General
                 | Section::StatusBar
                 | Section::Fonts
                 | Section::Tabs

@@ -5,7 +5,7 @@ use crate::config::{
     colors::{ColorKey, Hex},
     preferences::Preference,
 };
-use crate::settings_window::controls::preferences::PreferenceIo;
+use crate::settings_window::{controls::preferences::PreferenceIo, pages::text_fields::TextKey};
 use std::sync::{Arc, Mutex};
 
 #[gpui::test]
@@ -53,4 +53,48 @@ fn a_swatch_sets_a_part_and_reset_clears_it(cx: &mut TestAppContext) {
         edits.lock().unwrap().pop(),
         Some(Preference::Color(ColorKey::Accent, None))
     );
+}
+
+#[gpui::test]
+fn a_typed_hex_code_sets_a_part_and_bad_text_is_refused(cx: &mut TestAppContext) {
+    let (view, cx) = cx.add_window_view(skill_fixture);
+    let edits = Arc::new(Mutex::new(Vec::new()));
+    let captured = edits.clone();
+    cx.update(|window, cx| {
+        view.update(cx, |view, cx| {
+            view.controls.preference_io = Some(PreferenceIo {
+                write: Arc::new(move |edit| {
+                    captured.lock().unwrap().push(edit);
+                    Ok(())
+                }),
+                load: Arc::new(skill_load),
+            });
+            view.section = Section::Theme;
+            view.open_text_fields(window, cx);
+        });
+    });
+    cx.simulate_resize(size(px(960.), px(4000.)));
+    let draw = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| crate::sidebar::layout_tests::full_draw(window, cx).clear(cx));
+    };
+    draw(cx);
+    let field = cx.debug_bounds("theme-color-surface-hex").unwrap();
+    cx.simulate_click(field.center(), Default::default());
+    cx.simulate_input("#112233");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert_eq!(
+        edits.lock().unwrap().pop(),
+        Some(Preference::Color(ColorKey::Surface, Some(0x112233)))
+    );
+
+    let field = cx.debug_bounds("theme-color-muted-hex").unwrap();
+    cx.simulate_click(field.center(), Default::default());
+    cx.simulate_input("nope");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert!(edits.lock().unwrap().is_empty());
+    view.read_with(cx, |view, _| {
+        assert!(view.text_refused(TextKey::Color(ColorKey::Muted)));
+    });
 }

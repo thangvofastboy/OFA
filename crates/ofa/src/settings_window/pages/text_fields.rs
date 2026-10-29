@@ -1,10 +1,15 @@
 //! Text rows for keys a person types: the editor command, the palette's
-//! project roots, the usage providers shown or hidden, and the terminal's
-//! fallback fonts. Lists are typed comma separated. A field saves on Enter
+//! project roots, the usage providers shown or hidden, the terminal's
+//! fallback fonts, and the custom colours' hex codes. Lists are typed comma separated. A field saves on Enter
 //! or blur; an empty one removes its key; Escape puts the saved text back.
 use super::super::{SettingsWindow, ui};
 use crate::{
-    config::{Config, linear, preferences::Preference},
+    config::{
+        Config,
+        colors::{self, ColorKey},
+        linear,
+        preferences::Preference,
+    },
     herdr_settings::{self, Edit},
     i18n::tr,
     search_input::SearchInput,
@@ -27,6 +32,8 @@ pub(in crate::settings_window) enum TextKey {
     LinearStatuses,
     /// A new `[pane_keys]` entry, typed `key = sends`; empty once saved.
     PaneKey,
+    /// `[colors] <key>`, typed `#rrggbb`; empty follows the theme.
+    Color(ColorKey),
 }
 
 /// Where a field's text is saved: this GUI's file, or Herdr's shared one.
@@ -36,7 +43,7 @@ enum Save {
 }
 
 impl TextKey {
-    const ALL: [Self; 10] = [
+    const PLAIN: &[Self] = &[
         Self::EditorCommand,
         Self::ProjectRoots,
         Self::ShowProviders,
@@ -49,8 +56,14 @@ impl TextKey {
         Self::PaneKey,
     ];
 
+    /// Every field, in the order they are made.
+    fn all() -> impl Iterator<Item = Self> {
+        let colors = ColorKey::ALL.iter().map(|&key| Self::Color(key));
+        Self::PLAIN.iter().copied().chain(colors)
+    }
+
     fn index(self) -> usize {
-        self as usize
+        Self::all().position(|key| key == self).unwrap_or_default()
     }
 
     fn saved(self, config: &Config, shared: Option<&herdr_settings::Settings>) -> String {
@@ -67,6 +80,10 @@ impl TextKey {
             Self::LinearStatuses => list(&config.linear.statuses),
             Self::TerminalFallback => list(config.terminal.fallbacks.as_deref().unwrap_or(&[])),
             Self::PaneKey => String::new(),
+            Self::Color(key) => key
+                .of(&config.colors)
+                .map(colors::format)
+                .unwrap_or_default(),
             Self::GitHubClientId => config.github.oauth_client_id.clone().unwrap_or_default(),
             Self::DefaultShell => {
                 shared.map_or_else(String::new, |shared| shared.default_shell.clone())
@@ -143,6 +160,10 @@ impl TextKey {
                 config.client_id_with_override(None).ok()?;
                 Some(Preference::GitHubClientId(Some(text.to_owned())))
             }
+            Self::Color(key) if text.is_empty() => Some(Preference::Color(key, None)),
+            Self::Color(key) => {
+                colors::parse(text).map(|color| Preference::Color(key, Some(color)))
+            }
             Self::DefaultShell | Self::PaneKey => None,
         }
     }
@@ -159,6 +180,7 @@ impl TextKey {
             Self::DefaultShell => "$SHELL",
             Self::GitHubClientId => "Iv23li…",
             Self::PaneKey => "alt-7 = text:|",
+            Self::Color(_) => "#3b82f6",
         }
     }
 
@@ -174,6 +196,7 @@ impl TextKey {
             Self::DefaultShell => "settings-default-shell",
             Self::GitHubClientId => "settings-github-client-id",
             Self::PaneKey => "settings-pane-key",
+            Self::Color(key) => key.hex_selector(),
         }
     }
 }
@@ -203,7 +226,7 @@ impl SettingsWindow {
             self.sync_text_fields(cx);
             return;
         }
-        let fields = TextKey::ALL
+        let fields = TextKey::all()
             .map(|key| {
                 let shown = key.saved(&self.config, self.shared.as_ref());
                 let input = cx.new(SearchInput::new);
@@ -222,7 +245,7 @@ impl SettingsWindow {
                     _blur: blur,
                 }
             })
-            .into();
+            .collect();
         self.text_fields.fields = Some(fields);
         cx.notify();
     }
@@ -241,8 +264,7 @@ impl SettingsWindow {
         let Some(fields) = &mut self.text_fields.fields else {
             return;
         };
-        for key in TextKey::ALL {
-            let field = &mut fields[key.index()];
+        for (key, field) in TextKey::all().zip(fields.iter_mut()) {
             let saved = key.saved(&self.config, self.shared.as_ref());
             if invalid == Some(key) || field.input.read(cx).text() != field.shown {
                 continue;
@@ -263,7 +285,7 @@ impl SettingsWindow {
     ) -> bool {
         // Every field finishes, even after one that does not.
         let mut finished = true;
-        for key in TextKey::ALL {
+        for key in TextKey::all() {
             finished &= self.finish_text_edit(key, save, cx);
         }
         finished
@@ -276,7 +298,9 @@ impl SettingsWindow {
         let Some(fields) = &mut self.text_fields.fields else {
             return true;
         };
-        let field = &mut fields[key.index()];
+        let Some(field) = fields.get_mut(key.index()) else {
+            return true;
+        };
         let input = field.input.read(cx);
         if input.is_composing() {
             return false;
@@ -343,26 +367,41 @@ impl SettingsWindow {
         cx: &mut Context<Self>,
     ) -> ui::Row {
         let wrong = self.text_fields.invalid == Some(key);
+        ui::row(&self.theme, row, title)
+            .description(if wrong { invalid } else { description })
+            .control(self.text_input(key, px(220.), cx))
+    }
+
+    /// The field `key` is typed into, underlined while its text is refused.
+    pub(in crate::settings_window) fn text_input(
+        &self,
+        key: TextKey,
+        width: Pixels,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        let wrong = self.text_fields.invalid == Some(key);
         let input = self
             .text_fields
             .fields
             .as_ref()
-            .map(|fields| fields[key.index()].input.clone());
+            .and_then(|fields| fields.get(key.index()))
+            .map(|field| field.input.clone());
         let selector = key.selector();
-        ui::row(&self.theme, row, title)
-            .description(if wrong { invalid } else { description })
-            .control(
-                div()
-                    .debug_selector(move || selector.into())
-                    .w(px(220.))
-                    .on_key_down(cx.listener(move |this, event, window, cx| {
-                        this.text_key(key, event, window, cx);
-                    }))
-                    .when(wrong, |field| {
-                        field.border_b_1().border_color(rgb(self.theme.primary()))
-                    })
-                    .children(input),
-            )
+        div()
+            .debug_selector(move || selector.into())
+            .w(width)
+            .on_key_down(cx.listener(move |this, event, window, cx| {
+                this.text_key(key, event, window, cx);
+            }))
+            .when(wrong, |field| {
+                field.border_b_1().border_color(rgb(self.theme.primary()))
+            })
+            .children(input)
+    }
+
+    /// Whether `key`'s field holds text it does not take.
+    pub(in crate::settings_window) fn text_refused(&self, key: TextKey) -> bool {
+        self.text_fields.invalid == Some(key)
     }
 
     pub(in crate::settings_window) fn editor_command_row(&self, cx: &mut Context<Self>) -> ui::Row {
