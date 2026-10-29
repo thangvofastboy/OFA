@@ -425,6 +425,12 @@ pub(super) const CATALOG: &[Entry] = &[
         trk("Smooth scrolling"),
         trk("Scroll terminal history between rows; off steps whole rows."),
     ),
+    entry(
+        Section::General,
+        "general-ctrl-scroll-zoom",
+        trk("Ctrl + scroll to zoom"),
+        trk("Hold Ctrl and turn the wheel to make terminal and editor text larger or smaller."),
+    ),
     // One per `[features]` flag; a test checks none is missing.
     // keep-sorted start
     feature(Feature::SidebarHoverMenu),

@@ -362,6 +362,14 @@ impl CodeEditor {
     }
 
     fn scroll_wheel(&mut self, event: &ScrollEvent, cx: &mut Context<Self>) {
+        if crate::wheel_zoom::WheelZoom::wants(self.wheel_zoom.0, event) {
+            cx.stop_propagation();
+            let steps = self.wheel_zoom.1.steps(event, self.painted.line_height);
+            for _ in 0..steps.unsigned_abs().min(8) {
+                self.zoom(steps.signum() as i8, cx);
+            }
+            return;
+        }
         let Some(bounds) = self.painted.bounds else {
             return;
         };

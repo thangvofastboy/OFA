@@ -147,6 +147,7 @@ mod toggles;
 mod update_panel;
 mod updater;
 mod usage;
+mod wheel_zoom;
 mod window;
 mod window_state;
 mod worktree;

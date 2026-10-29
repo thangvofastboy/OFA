@@ -326,6 +326,7 @@ impl HerdrWindow {
             viewport_width: 0.,
             wake: endpoint::WakeClock::new(std::time::Instant::now(), std::time::SystemTime::now()),
             wheel: WheelAccumulator::default(),
+            wheel_zoom: Default::default(),
             workspace_drag: None,
             worktree_script: None,
             zen: Default::default(),

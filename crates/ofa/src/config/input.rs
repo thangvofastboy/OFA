@@ -15,6 +15,9 @@ pub struct Input {
     /// How much of a character cell the terminal's block cursor covers, in
     /// percent, 10 to 100. Bars and underlines keep their thickness.
     pub terminal_cursor_width: u8,
+    /// Ctrl and the scroll wheel make the terminal's and editor's text
+    /// larger or smaller.
+    pub ctrl_scroll_zoom: bool,
 }
 
 impl Default for Input {
@@ -24,6 +27,7 @@ impl Default for Input {
             cursor_color: Color::default(),
             cursor_width: 1,
             terminal_cursor_width: 100,
+            ctrl_scroll_zoom: true,
         }
     }
 }

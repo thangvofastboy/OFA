@@ -146,6 +146,8 @@ Checkpoints kept	Số checkpoint tối đa
 Per checkout; the oldest go as new ones are taken.	Cho mỗi checkout; bản cũ nhất bị xoá khi tạo bản mới.
 Smooth scrolling	Cuộn mượt
 Scroll terminal history between rows; off steps whole rows.	Cuộn lịch sử terminal giữa các dòng; tắt thì cuộn theo từng dòng.
+Ctrl + scroll to zoom	Ctrl + cuộn chuột để phóng to
+Hold Ctrl and turn the wheel to make terminal and editor text larger or smaller.	Giữ Ctrl và lăn chuột để phóng to hoặc thu nhỏ chữ trong terminal và trình soạn code.
 Copy on select	Sao chép khi chọn
 Off: ⌘C / Ctrl-C copies the highlighted selection.	Tắt: ⌘C / Ctrl-C sao chép vùng đang chọn.
 Copied notification	Thông báo đã sao chép

@@ -23,6 +23,8 @@ pub(crate) enum Preference {
     StatusIcons(Option<StatusIcons>),
     ShowDeviceIcons(bool),
     SmoothScroll(bool),
+    /// `[input] ctrl_scroll_zoom`.
+    CtrlScrollZoom(bool),
     /// `[right_bar] show`: the quick-access strip on the right edge.
     RightBarShow(bool),
     /// One icon's key under `[right_bar]`.
@@ -211,6 +213,9 @@ impl Config {
                     (None, "show_device_icons", Some(value.into()))
                 }
                 Preference::SmoothScroll(value) => (None, "smooth_scroll", Some(value.into())),
+                Preference::CtrlScrollZoom(value) => {
+                    (Some("input"), "ctrl_scroll_zoom", Some(value.into()))
+                }
                 Preference::RightBarShow(value) => (Some("right_bar"), "show", Some(value.into())),
                 Preference::RightBarItem(item, value) => {
                     (Some("right_bar"), item.key(), Some(value.into()))

@@ -64,3 +64,19 @@ fn the_terminal_cursor_covers_its_whole_cell_unless_narrowed() -> anyhow::Result
     }
     Ok(())
 }
+
+#[test]
+fn ctrl_scroll_zoom_defaults_on_and_saves_back() -> anyhow::Result<()> {
+    use crate::config::preferences::Preference;
+    assert!(Config::parse("")?.input.ctrl_scroll_zoom);
+    assert!(Config::parse("[input]\nctrl_scroll_zoom = 1\n").is_err());
+    let dir = tempfile::tempdir()?;
+    let path = dir.path().join("config-gpui.toml");
+    Config::save_preference_path(Preference::CtrlScrollZoom(false), &path)?;
+    assert!(
+        !Config::parse(&fs::read_to_string(&path)?)?
+            .input
+            .ctrl_scroll_zoom
+    );
+    Ok(())
+}

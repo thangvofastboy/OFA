@@ -441,6 +441,10 @@ size = 12
 # cursor_color = "theme"
 # Thickness in logical pixels, 1 to 4: a bar's width, an underline's height.
 # cursor_width = 1
+# Ctrl and the scroll wheel make the terminal's and the code editor's text
+# larger or smaller, as View > Increase/Decrease Font Size does. Also under
+# Settings > General. Default true.
+# ctrl_scroll_zoom = true
 
 # What shows behind the main window, also under Settings > Theme > Window. At the
 # default opacity the window paints as it always has.

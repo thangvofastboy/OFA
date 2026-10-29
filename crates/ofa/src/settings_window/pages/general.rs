@@ -239,6 +239,18 @@ impl SettingsWindow {
                     )),
             )
             .child(
+                ui::row(theme, "general-ctrl-scroll-zoom", tr("Ctrl + scroll to zoom"))
+                    .description(tr(
+                        "Hold Ctrl and turn the wheel to make terminal and editor text larger or smaller.",
+                    ))
+                    .control(self.preference_toggle(
+                        "general-ctrl-scroll-zoom-toggle",
+                        self.config.input.ctrl_scroll_zoom,
+                        Preference::CtrlScrollZoom(!self.config.input.ctrl_scroll_zoom),
+                        cx,
+                    )),
+            )
+            .child(
                 self.gate_shared(
                     ui::row(theme, "general-kitty-graphics", tr("Show images in terminal"))
                         .tag(ui::Source::Shared)

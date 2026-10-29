@@ -371,6 +371,8 @@ pub(crate) struct HerdrWindow {
     /// Tells a sleep from the clocks, so connections are checked on waking.
     pub(crate) wake: endpoint::WakeClock,
     pub(crate) wheel: WheelAccumulator,
+    /// Ctrl and the wheel's motion toward the next font size step.
+    pub(crate) wheel_zoom: crate::wheel_zoom::WheelZoom,
     /// A press on a workspace row that may lift it for reordering.
     pub(crate) workspace_drag: Option<sidebar::WorkspaceDrag>,
     /// The worktree script being located, read, trusted, or opened.
