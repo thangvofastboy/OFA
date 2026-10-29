@@ -21,3 +21,9 @@ fn the_app_interface_draws_the_sidebar_and_tabs_in_the_interface_face() -> anyho
     assert_eq!(classic.sidebar.family, terminal.sidebar.family);
     Ok(())
 }
+
+#[test]
+fn the_quick_switch_goes_to_the_other_interface() {
+    assert_eq!(Interface::Terminal.other(), Interface::App);
+    assert_eq!(Interface::App.other(), Interface::Terminal);
+}

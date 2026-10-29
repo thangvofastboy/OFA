@@ -420,6 +420,10 @@ impl HerdrWindow {
                 self.toggle_ide(window, cx);
                 return;
             }
+            Command::ToggleInterface => {
+                self.toggle_interface(cx);
+                return;
+            }
             Command::DevicesOverview => {
                 self.open_devices_overview(window, cx);
                 return;

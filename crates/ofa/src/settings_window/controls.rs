@@ -43,6 +43,10 @@ pub(super) struct Controls {
     discovering: bool,
     initialized: bool,
     pending_sizes: Vec<(FontFace, f32)>,
+    /// The switch edit being saved, which its switch shows at once rather
+    /// than after the write and reload.
+    pub(in crate::settings_window) pending_preference:
+        Option<crate::config::preferences::Preference>,
     saving_sizes: Vec<(FontFace, f32)>,
     pub(in crate::settings_window) local_path: String,
     pub(in crate::settings_window) local_file: Option<std::path::PathBuf>,
@@ -78,6 +82,7 @@ impl Controls {
             search,
             picker: None,
             active_face: FontFace::Terminal,
+            pending_preference: None,
             selected: 0,
             #[cfg(test)]
             family_io: None,

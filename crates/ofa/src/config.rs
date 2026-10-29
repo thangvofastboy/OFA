@@ -242,6 +242,14 @@ pub enum Interface {
 }
 
 impl Interface {
+    /// The interface the quick switch goes to from this one.
+    pub(crate) fn other(self) -> Self {
+        match self {
+            Self::Terminal => Self::App,
+            Self::App => Self::Terminal,
+        }
+    }
+
     pub(crate) fn is_app(self) -> bool {
         self == Self::App
     }

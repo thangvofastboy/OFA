@@ -45,6 +45,20 @@ impl HerdrWindow {
         );
     }
 
+    /// Switches between the Terminal and App interfaces. The window
+    /// redraws in the new one at once; the save and reload follow off the
+    /// UI thread and keep it, so the switch does not wait on the disk.
+    pub(crate) fn toggle_interface(&mut self, cx: &mut Context<Self>) {
+        use crate::config::preferences::Preference;
+        let next = self.config.interface.other();
+        self.config.interface = next;
+        cx.notify();
+        self.save_preference(
+            move || Config::save_preference(Preference::Interface(next)),
+            cx,
+        );
+    }
+
     pub(crate) fn write_preference(
         &mut self,
         save: impl FnOnce() -> crate::Result<()> + Send + 'static,

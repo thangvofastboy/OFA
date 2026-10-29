@@ -383,6 +383,7 @@ impl HerdrWindow {
                 | Command::ToggleStatusBar
                 | Command::ToggleZenMode
                 | Command::ToggleIdeMode
+                | Command::ToggleInterface
                 | Command::DevicesOverview
                 | Command::AppProcesses
                 | Command::IncreaseFontSize

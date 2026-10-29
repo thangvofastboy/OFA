@@ -303,6 +303,12 @@ pub(crate) fn menus(layout: Layout) -> Vec<Menu> {
                         command: Command::ToggleIdeMode,
                     },
                 ),
+                MenuItem::action(
+                    trk("Switch Interface (Terminal / App)"),
+                    RunCommand {
+                        command: Command::ToggleInterface,
+                    },
+                ),
             ],
         },
         Menu {
