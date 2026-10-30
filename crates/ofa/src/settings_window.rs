@@ -193,6 +193,8 @@ struct SettingsWindow {
     hex_edit: Option<sidebar::HexEdit>,
     error: Option<String>,
     status: Option<String>,
+    /// What the GUI overrides file changes, listed under Configuration.
+    changed: Vec<crate::config::changed::Changed>,
     focus: FocusHandle,
     body_scroll: ScrollHandle,
     /// The section list scrolls when the window is too short for it.
@@ -318,6 +320,7 @@ impl SettingsWindow {
             hex_edit: None,
             error: appearance.error,
             status: None,
+            changed: Vec::new(),
             focus: cx.focus_handle(),
             body_scroll: ScrollHandle::new(),
             navigation_scroll: ScrollHandle::new(),

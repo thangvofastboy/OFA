@@ -123,6 +123,9 @@ pub(crate) enum Preference {
     GitHubPlaintext(bool),
     /// Removes `ignored_tools`, so the startup dialog offers every tool again.
     ClearIgnoredTools,
+    /// Removes the key at this dotted path, and the tables it empties, so
+    /// its default applies again.
+    Unset(Vec<String>),
     /// `None` removes the override so the layout preset's value applies.
     SidebarIndent(Option<f32>),
     SidebarRowPadding(Option<f32>),
@@ -331,6 +334,10 @@ impl Config {
                         Some(table) => document.insert("theme_schedule", table.into()),
                         None => document.remove("theme_schedule"),
                     };
+                    return write_config(path, &document.to_string());
+                }
+                Preference::Unset(keys) => {
+                    changed::unset(&mut document, &keys)?;
                     return write_config(path, &document.to_string());
                 }
                 Preference::PaneKey { key, value } => {

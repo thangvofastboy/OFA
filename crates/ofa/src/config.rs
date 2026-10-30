@@ -9,6 +9,7 @@ use crate::{
 };
 pub(crate) mod backdrop;
 mod bitmap_fonts;
+pub(crate) mod changed;
 mod code;
 pub(crate) mod colors;
 mod devices;

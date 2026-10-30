@@ -816,3 +816,5 @@ Ring the focused pane	Viền pane đang focus
 Draw the accent colour around the pane in focus when a tab is split.	Vẽ viền màu nhấn quanh pane đang focus khi tab được chia.
 Font size per tab	Cỡ chữ riêng từng tab
 Each terminal tab keeps the size it was zoomed to; switching tabs puts it back.	Mỗi tab terminal giữ cỡ chữ đã phóng; chuyển tab thì cỡ chữ đổi theo.
+Changed settings	Cài đặt đã thay đổi
+Nothing here differs from the defaults.	Chưa có cài đặt nào khác mặc định.

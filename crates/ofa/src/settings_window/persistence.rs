@@ -17,6 +17,8 @@ pub(super) struct Loaded {
     pub(super) linear_key: crate::linear_key::Status,
     pub(super) remote: std::result::Result<crate::remote::Settings, crate::remote::Error>,
     pub(super) usage_keys: crate::usage::saved::Status,
+    /// What the GUI overrides file changes from the defaults.
+    pub(super) changed: Vec<crate::config::changed::Changed>,
 }
 
 pub(super) type SaveCompletion =
@@ -233,6 +235,12 @@ impl SettingsWindow {
                 discord: crate::discord::report(),
                 linear_key: crate::linear_key::status(),
                 usage_keys: crate::usage::saved::status(),
+                // A file not made yet changes nothing.
+                changed: Config::local_path()
+                    .ok()
+                    .and_then(|path| std::fs::read_to_string(path).ok())
+                    .map(|text| crate::config::changed::list(&text))
+                    .unwrap_or_default(),
                 remote: crate::remote::settings_path().map_or_else(
                     || Ok(Default::default()),
                     |path| crate::remote::Settings::load(&path),
@@ -260,6 +268,7 @@ impl SettingsWindow {
                     .map(|_| (self.config.theme.clone(), self.theme.clone()));
                 crate::config::corners::set_percent(loaded.config.corner_radius);
                 self.config = loaded.config;
+                self.changed = loaded.changed;
                 if let Some(mode) = self.layout_intent {
                     self.config.layout.mode = mode;
                 }
