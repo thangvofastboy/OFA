@@ -526,6 +526,8 @@ pub enum Error {
     MissingHome,
     #[error("neither XDG_STATE_HOME nor HOME is set")]
     MissingStateRoot,
+    #[error(transparent)]
+    MyTheme(#[from] crate::config::my_theme::Error),
     #[error("No captured daemon session. Reopen the palette.")]
     NoPaletteSession,
     #[error("No current daemon snapshot.")]
@@ -536,8 +538,6 @@ pub enum Error {
     NotAGitRepository { path: PathBuf },
     #[error("Not connected to a daemon.")]
     NotConnected,
-    #[error(transparent)]
-    MyTheme(#[from] crate::config::my_theme::Error),
     #[error(transparent)]
     Notebook(#[from] crate::notebook::Error),
     #[error("The current directory is not in a Git checkout.")]
@@ -756,6 +756,8 @@ pub enum Error {
     ServerKeybindingsParse(#[source] toml::de::Error),
     #[error("the host's keybindings exceed {max} bytes")]
     ServerKeybindingsTooLarge { max: usize },
+    #[error(transparent)]
+    SettingsRevert(#[from] crate::config::revert::Error),
     #[error("Could not finish saving Settings: {0}")]
     SettingsSave(#[source] std::sync::Arc<Error>),
     #[cfg(unix)]
@@ -773,8 +775,6 @@ pub enum Error {
     #[cfg(unix)]
     #[error("The device setup needs a terminal.")]
     SetupRelayTerminal,
-    #[error(transparent)]
-    SettingsRevert(#[from] crate::config::revert::Error),
     #[error(transparent)]
     SkillLibrary(#[from] crate::skill_library::Error),
     #[error(transparent)]
