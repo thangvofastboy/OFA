@@ -1,12 +1,13 @@
 //! Appearance › Custom colors: a row per part of the chrome, each with the
 //! colour it shows now, swatches that suit it, a field for any `#rrggbb`, and
-//! Reset when the user chose one. A click or Enter writes `[colors] <key>`,
-//! which is laid over every theme. Resting on a swatch previews it in every
+//! Reset when the user chose one. A strip above picks the table they edit:
+//! `[colors]` for every theme, or `[colors.light]` or `[colors.dark]` for
+//! one side. A click or Enter writes the key there. Resting on a swatch previews it in every
 //! window, and a row whose colour is hard to read says so.
 use super::{SettingsWindow, text_fields::TextKey, ui};
 use crate::{
     config::{
-        colors::{self, ColorKey},
+        colors::{self, ColorKey, Scope},
         corners,
         preferences::Preference,
     },
@@ -41,6 +42,27 @@ impl SettingsWindow {
                                     .on_click(cx.listener(|this, _, _, cx| this.import_colors(cx))),
                             ),
                     ),
+            )
+            .child(
+                ui::row(&self.theme, "theme-colors-scope", tr("Colours for"))
+                    .description(tr(
+                        "Every theme, or only light or only dark themes, which then take these over the ones for every theme.",
+                    ))
+                    .control(ui::segmented(
+                        &self.theme,
+                        "theme-colors-scope-control",
+                        &[
+                            (Scope::All, tr("Every theme")),
+                            (Scope::Light, tr("Light themes")),
+                            (Scope::Dark, tr("Dark themes")),
+                        ],
+                        Some(self.themes.color_scope),
+                        true,
+                        super::on_value(cx, |this, scope, _, cx| {
+                            this.themes.color_scope = scope;
+                            cx.notify();
+                        }),
+                    )),
             )
             .children(
                 ColorKey::ALL
@@ -115,7 +137,8 @@ impl SettingsWindow {
 
     fn custom_color_row(&self, key: ColorKey, cx: &mut Context<Self>) -> ui::Row {
         let theme = &self.theme;
-        let chosen = key.of(&self.config.colors);
+        let scope = self.themes.color_scope;
+        let chosen = key.chosen(&self.config.colors, scope);
         let shown = chosen.unwrap_or_else(|| key.current(theme));
         let id = format!("theme-color-{}", key.key());
         let swatches = colors::swatches(key.kind()).iter().map(|&color| {
@@ -143,16 +166,16 @@ impl SettingsWindow {
                 }))
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.hover_swatch(key, color, false, cx);
-                    this.save_preference(Preference::Color(key, Some(color)), cx);
+                    this.save_preference(Preference::Color(key, scope, Some(color)), cx);
                 }))
         });
         let reset = chosen.map(|_| {
             ui::button(theme, format!("{id}-reset"), tr("Reset"), true).on_click(cx.listener(
-                move |this, _, _, cx| this.save_preference(Preference::Color(key, None), cx),
+                move |this, _, _, cx| this.save_preference(Preference::Color(key, scope, None), cx),
             ))
         });
         let contrast = key.low_contrast(theme);
-        let description: SharedString = if self.text_refused(TextKey::Color(key)) {
+        let description: SharedString = if self.text_refused(TextKey::Color(key, scope)) {
             tr("Type a colour like #3b82f6, or leave it empty to follow the theme.").into()
         } else if let Some(contrast) = contrast {
             SharedString::from(trf(
@@ -192,7 +215,7 @@ impl SettingsWindow {
                             .child(colors::format(shown)),
                     )
                     .children(swatches)
-                    .child(self.text_input(TextKey::Color(key), px(84.), cx))
+                    .child(self.text_input(TextKey::Color(key, scope), px(84.), cx))
                     .children(reset),
             )
     }

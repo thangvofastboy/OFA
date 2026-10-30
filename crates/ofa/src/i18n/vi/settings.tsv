@@ -805,3 +805,8 @@ Round	Tròn
 Extra round	Rất tròn
 Dim unfocused panes	Làm mờ pane không focus
 Fade every pane but the one in focus when a tab is split.	Làm mờ mọi pane trừ pane đang focus khi tab được chia.
+Colours for	Áp dụng màu cho
+Every theme, or only light or only dark themes, which then take these over the ones for every theme.	Mọi theme, hoặc chỉ theme sáng hay chỉ theme tối; màu riêng cho từng loại sẽ được ưu tiên hơn màu chung.
+Every theme	Mọi theme
+Light themes	Theme sáng
+Dark themes	Theme tối

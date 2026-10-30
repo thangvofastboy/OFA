@@ -6,7 +6,7 @@ use super::super::{SettingsWindow, ui};
 use crate::{
     config::{
         Config,
-        colors::{self, ColorKey},
+        colors::{self, ColorKey, Scope},
         linear,
         preferences::Preference,
     },
@@ -33,7 +33,7 @@ pub(in crate::settings_window) enum TextKey {
     /// A new `[pane_keys]` entry, typed `key = sends`; empty once saved.
     PaneKey,
     /// `[colors] <key>`, typed `#rrggbb`; empty follows the theme.
-    Color(ColorKey),
+    Color(ColorKey, Scope),
     /// `[theme_schedule]`, typed `07:00-19:00`; empty follows the system.
     ThemeSchedule,
 }
@@ -61,7 +61,11 @@ impl TextKey {
 
     /// Every field, in the order they are made.
     fn all() -> impl Iterator<Item = Self> {
-        let colors = ColorKey::ALL.iter().map(|&key| Self::Color(key));
+        let colors = Scope::ALL.into_iter().flat_map(|scope| {
+            ColorKey::ALL
+                .iter()
+                .map(move |&key| Self::Color(key, scope))
+        });
         Self::PLAIN.iter().copied().chain(colors)
     }
 
@@ -83,8 +87,8 @@ impl TextKey {
             Self::LinearStatuses => list(&config.linear.statuses),
             Self::TerminalFallback => list(config.terminal.fallbacks.as_deref().unwrap_or(&[])),
             Self::PaneKey => String::new(),
-            Self::Color(key) => key
-                .of(&config.colors)
+            Self::Color(key, scope) => key
+                .chosen(&config.colors, scope)
                 .map(colors::format)
                 .unwrap_or_default(),
             Self::ThemeSchedule => config.theme_schedule.range_text(),
@@ -164,9 +168,9 @@ impl TextKey {
                 config.client_id_with_override(None).ok()?;
                 Some(Preference::GitHubClientId(Some(text.to_owned())))
             }
-            Self::Color(key) if text.is_empty() => Some(Preference::Color(key, None)),
-            Self::Color(key) => {
-                colors::parse(text).map(|color| Preference::Color(key, Some(color)))
+            Self::Color(key, scope) if text.is_empty() => Some(Preference::Color(key, scope, None)),
+            Self::Color(key, scope) => {
+                colors::parse(text).map(|color| Preference::Color(key, scope, Some(color)))
             }
             Self::ThemeSchedule => crate::config::theme_schedule::ThemeSchedule::parse_range(text)
                 .map(Preference::ThemeSchedule),
@@ -186,7 +190,7 @@ impl TextKey {
             Self::DefaultShell => "$SHELL",
             Self::GitHubClientId => "Iv23li…",
             Self::PaneKey => "alt-7 = text:|",
-            Self::Color(_) => "#3b82f6",
+            Self::Color(..) => "#3b82f6",
             Self::ThemeSchedule => "07:00-19:00",
         }
     }
@@ -203,7 +207,7 @@ impl TextKey {
             Self::DefaultShell => "settings-default-shell",
             Self::GitHubClientId => "settings-github-client-id",
             Self::PaneKey => "settings-pane-key",
-            Self::Color(key) => key.hex_selector(),
+            Self::Color(key, _) => key.hex_selector(),
             Self::ThemeSchedule => "settings-theme-schedule",
         }
     }

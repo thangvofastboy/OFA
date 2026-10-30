@@ -188,6 +188,10 @@ terminal = "bottom"
 # [colors]
 # accent = "#38bdf8"
 # danger = "#ef4444"
+# [colors.light] and [colors.dark] take the same keys and lie over [colors]
+# on themes with a light or a dark background.
+# [colors.dark]
+# background = "#0b1324"
 
 [palette]
 # Two short Shift taps open the unified palette in the focused GUI window.

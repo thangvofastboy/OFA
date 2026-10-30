@@ -1,7 +1,9 @@
 //! `[colors]`: a colour of the user's own for each part of the chrome, laid
 //! over whichever theme is chosen. Each key takes `"#rrggbb"`; a key left out
-//! keeps the theme's colour. Settings › Appearance › Custom colors writes
-//! them, from swatches that suit each part.
+//! keeps the theme's colour. `[colors.light]` and `[colors.dark]` take the
+//! same keys and lie over those on light and dark themes, so a background
+//! picked for one does not make the other unreadable. Settings › Appearance ›
+//! Custom colors writes them, from swatches that suit each part.
 use super::Theme;
 use serde::{Deserialize, Deserializer};
 
@@ -51,6 +53,17 @@ macro_rules! color_keys {
         #[serde(default, deny_unknown_fields)]
         pub struct Colors {
             $(pub $field: Option<Hex>,)+
+            /// Over the above on themes with a light background.
+            pub light: Shade,
+            /// Over the above on themes with a dark background.
+            pub dark: Shade,
+        }
+
+        /// `[colors.light]` or `[colors.dark]`: the same parts, for one side.
+        #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
+        #[serde(default, deny_unknown_fields)]
+        pub struct Shade {
+            $(pub $field: Option<Hex>,)+
         }
 
         /// One key of `[colors]`.
@@ -94,10 +107,17 @@ macro_rules! color_keys {
                 }
             }
 
-            /// The colour the user set for this part, if any.
+            /// The colour the user set for this part on every theme, if any.
             pub(crate) fn of(self, colors: &Colors) -> Option<u32> {
                 match self {
                     $(Self::$variant => colors.$field.map(|hex| hex.0),)+
+                }
+            }
+
+            /// The colour the user set for this part on one side, if any.
+            pub(crate) fn of_shade(self, shade: &Shade) -> Option<u32> {
+                match self {
+                    $(Self::$variant => shade.$field.map(|hex| hex.0),)+
                 }
             }
         }
@@ -117,26 +137,124 @@ color_keys! {
     Cursor => cursor, "Cursor", "The terminal's and the code editor's caret.", Ink;
 }
 
+/// Which of `[colors]`' tables a colour is set in.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum Scope {
+    /// `[colors]`, for every theme.
+    #[default]
+    All,
+    /// `[colors.light]`.
+    Light,
+    /// `[colors.dark]`.
+    Dark,
+}
+
+impl Scope {
+    pub(crate) const ALL: [Self; 3] = [Self::All, Self::Light, Self::Dark];
+
+    /// The subtable under `[colors]`, or none for `[colors]` itself.
+    const fn table(self) -> Option<&'static str> {
+        match self {
+            Self::All => None,
+            Self::Light => Some("light"),
+            Self::Dark => Some("dark"),
+        }
+    }
+}
+
+impl ColorKey {
+    /// The colour set for this part in `scope`'s table, if any.
+    pub(crate) fn chosen(self, colors: &Colors, scope: Scope) -> Option<u32> {
+        match scope {
+            Scope::All => self.of(colors),
+            Scope::Light => self.of_shade(&colors.light),
+            Scope::Dark => self.of_shade(&colors.dark),
+        }
+    }
+}
+
+/// Whether `theme` reads as light, judged by its own background.
+fn light(theme: &Theme) -> bool {
+    crate::contrast::luminance(theme.background) > 0.4
+}
+
 impl Colors {
-    /// The `[colors]` table the file writes for these colours.
+    /// The `[colors]` table the file writes for these colours, with its
+    /// light and dark subtables when they set anything.
     pub(super) fn table(&self) -> toml_edit::Table {
         let mut table = toml_edit::Table::new();
-        for &key in ColorKey::ALL {
-            if let Some(color) = key.of(self) {
-                table.insert(key.key(), toml_edit::value(format(color)));
+        for scope in Scope::ALL {
+            let mut part = toml_edit::Table::new();
+            for &key in ColorKey::ALL {
+                if let Some(color) = key.chosen(self, scope) {
+                    part.insert(key.key(), toml_edit::value(format(color)));
+                }
+            }
+            match scope.table() {
+                None => table = part,
+                Some(name) if !part.is_empty() => {
+                    table.insert(name, toml_edit::Item::Table(part));
+                }
+                Some(_) => {}
             }
         }
         table
     }
 
-    /// `theme` with every colour the user set in place of its own.
+    /// `theme` with every colour the user set in place of its own: those for
+    /// every theme, then those for its side.
     pub(crate) fn apply(&self, theme: &mut Theme) {
-        for &key in ColorKey::ALL {
-            if let Some(color) = key.of(self) {
-                key.set(theme, color);
+        let side = if light(theme) {
+            Scope::Light
+        } else {
+            Scope::Dark
+        };
+        for scope in [Scope::All, side] {
+            for &key in ColorKey::ALL {
+                if let Some(color) = key.chosen(self, scope) {
+                    key.set(theme, color);
+                }
             }
         }
     }
+}
+
+/// Sets, or with `None` removes, `key` in `scope`'s table of `document`.
+pub(super) fn write(
+    document: &mut toml_edit::DocumentMut,
+    key: ColorKey,
+    scope: Scope,
+    color: Option<u32>,
+) -> crate::Result<()> {
+    fn table<'a>(
+        item: &'a mut toml_edit::Item,
+        name: &'static str,
+    ) -> Result<&'a mut dyn toml_edit::TableLike, crate::herdr_settings::Error> {
+        item.as_table_like_mut()
+            .ok_or(crate::herdr_settings::Error::Table(name))
+    }
+    let colors = document
+        .entry("colors")
+        .or_insert(toml_edit::Item::Table(toml_edit::Table::new()));
+    let colors = table(colors, "colors")?;
+    let part = match scope.table() {
+        None => colors,
+        Some(name) => {
+            let part = colors
+                .entry(name)
+                .or_insert(toml_edit::Item::Table(toml_edit::Table::new()));
+            table(part, name)?
+        }
+    };
+    match color {
+        Some(color) => {
+            part.insert(key.key(), toml_edit::value(format(color)));
+        }
+        None => {
+            part.remove(key.key());
+        }
+    }
+    Ok(())
 }
 
 impl ColorKey {

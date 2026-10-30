@@ -7,6 +7,10 @@ fn exported_colours_import_back_the_same() -> anyhow::Result<()> {
     let colors = Colors {
         accent: Some(Hex(0xec4899)),
         background: Some(Hex(0x0b1324)),
+        dark: super::super::Shade {
+            muted: Some(Hex(0xa9b8d0)),
+            ..Default::default()
+        },
         ..Colors::default()
     };
     let dir = tempfile::tempdir()?;

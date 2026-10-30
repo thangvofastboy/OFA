@@ -58,8 +58,9 @@ pub(crate) enum Preference {
     Feature(Feature, bool),
     /// One `[code]` switch.
     Code(CodeSwitch, bool),
-    /// `[colors] <key>`: a part's own colour, or none to follow the theme.
-    Color(colors::ColorKey, Option<u32>),
+    /// `[colors] <key>`, or the same under `[colors.light]` or
+    /// `[colors.dark]`: a part's own colour, or none to follow the theme.
+    Color(colors::ColorKey, colors::Scope, Option<u32>),
     /// The whole `[colors]` table, as an imported file sets it.
     Colors(Colors),
     /// `[theme_schedule]`; none removes the table.
@@ -395,11 +396,10 @@ impl Config {
                 Preference::CodeTerminal(side) => {
                     (Some("code"), "terminal", Some(side.key().into()))
                 }
-                Preference::Color(key, color) => (
-                    Some("colors"),
-                    key.key(),
-                    color.map(|color| colors::format(color).into()),
-                ),
+                Preference::Color(key, scope, color) => {
+                    colors::write(&mut document, key, scope, color)?;
+                    return write_config(path, &document.to_string());
+                }
                 Preference::KeepSelectionAfterCopy(value) => {
                     (None, "keep_selection_after_copy", Some(value.into()))
                 }

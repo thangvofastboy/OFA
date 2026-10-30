@@ -75,3 +75,56 @@ fn set_and_current_agree_for_every_part() {
         assert_eq!(key.current(&theme), 0x123456, "{}", key.key());
     }
 }
+
+#[test]
+fn a_side_lies_over_every_theme_only_on_its_own_themes() {
+    let colors = Colors {
+        accent: Some(Hex(0x111111)),
+        light: Shade {
+            accent: Some(Hex(0x2563eb)),
+            ..Shade::default()
+        },
+        dark: Shade {
+            accent: Some(Hex(0x6cb6ff)),
+            muted: Some(Hex(0x999999)),
+            ..Shade::default()
+        },
+        ..Colors::default()
+    };
+    let mut dark = Theme::default();
+    colors.apply(&mut dark);
+    assert_eq!((dark.primary(), dark.muted), (0x6cb6ff, 0x999999));
+    let mut light = Theme {
+        background: 0xfafaf9,
+        ..Theme::default()
+    };
+    let muted = light.muted;
+    colors.apply(&mut light);
+    assert_eq!((light.primary(), light.muted), (0x2563eb, muted));
+    assert_eq!(ColorKey::Accent.chosen(&colors, Scope::All), Some(0x111111));
+}
+
+#[test]
+fn colours_save_into_their_own_table_and_read_back() -> anyhow::Result<()> {
+    let mut document = toml_edit::DocumentMut::new();
+    write(&mut document, ColorKey::Accent, Scope::All, Some(0xec4899))?;
+    write(&mut document, ColorKey::Accent, Scope::Dark, Some(0x6cb6ff))?;
+    write(&mut document, ColorKey::Muted, Scope::Light, Some(0x57534e))?;
+    write(&mut document, ColorKey::Muted, Scope::Light, None)?;
+    let text = document.to_string();
+    assert!(text.contains("[colors.dark]"), "{text}");
+    let colors: Colors = toml::from_str::<toml::Table>(&text)?["colors"]
+        .clone()
+        .try_into()?;
+    assert_eq!(colors.accent, Some(Hex(0xec4899)));
+    assert_eq!(colors.dark.accent, Some(Hex(0x6cb6ff)));
+    assert_eq!(colors.light, Shade::default());
+    // The table written whole keeps the sides too.
+    let mut whole = toml_edit::DocumentMut::new();
+    whole.insert("colors", toml_edit::Item::Table(colors.table()));
+    let again: Colors = toml::from_str::<toml::Table>(&whole.to_string())?["colors"]
+        .clone()
+        .try_into()?;
+    assert_eq!(again, colors);
+    Ok(())
+}

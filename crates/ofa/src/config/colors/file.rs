@@ -1,7 +1,7 @@
 //! A set of custom colours as its own file, to share or keep: Export writes
 //! the `[colors]` in use, Import replaces them with a file's. Any TOML with a
 //! `[colors]` table imports, so a whole `config-gpui.toml` does too.
-use super::{ColorKey, Colors, format};
+use super::Colors;
 use serde::Deserialize;
 use std::{
     fs,
@@ -45,16 +45,12 @@ struct File {
 
 /// `colors` as a file's text, with the theme they were chosen over noted.
 pub(crate) fn text(colors: &Colors, theme: &str) -> String {
-    let mut text = format!(
+    let mut document = toml_edit::DocumentMut::new();
+    document.insert("colors", toml_edit::Item::Table(colors.table()));
+    format!(
         "# OFA custom colours, chosen over the theme {theme:?}.\n\
-         # Import under Settings > Appearance > Custom colors.\n[colors]\n"
-    );
-    for &key in ColorKey::ALL {
-        if let Some(color) = key.of(colors) {
-            text.push_str(&format!("{} = \"{}\"\n", key.key(), format(color)));
-        }
-    }
-    text
+         # Import under Settings > Appearance > Custom colors.\n{document}"
+    )
 }
 
 /// The colours `text` sets.

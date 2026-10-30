@@ -1,4 +1,5 @@
 use super::*;
+use crate::config::colors::Scope;
 
 #[test]
 fn primary_selection_text_contrasts_in_every_builtin_theme() {
@@ -334,10 +335,13 @@ fn colors_from_the_file_apply_to_the_chosen_theme_and_save_back() -> anyhow::Res
 
     let dir = tempfile::tempdir()?;
     let path = dir.path().join("config-gpui.toml");
-    Config::save_preference_path(Preference::Color(ColorKey::Danger, Some(0xff0000)), &path)?;
+    Config::save_preference_path(
+        Preference::Color(ColorKey::Danger, Scope::All, Some(0xff0000)),
+        &path,
+    )?;
     let saved = Config::parse(&fs::read_to_string(&path)?)?;
     assert_eq!(ColorKey::Danger.of(&saved.colors), Some(0xff0000));
-    Config::save_preference_path(Preference::Color(ColorKey::Danger, None), &path)?;
+    Config::save_preference_path(Preference::Color(ColorKey::Danger, Scope::All, None), &path)?;
     let cleared = Config::parse(&fs::read_to_string(&path)?)?;
     assert_eq!(ColorKey::Danger.of(&cleared.colors), None);
     Ok(())
