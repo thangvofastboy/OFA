@@ -606,12 +606,39 @@ impl SettingsWindow {
             .or_else(|| self.new_window_target.clone())
     }
 
+    /// A page drawn as part of another one: its name and lead, over it.
+    fn merged_heading(&self, section: Section) -> Div {
+        let theme = &self.theme;
+        div()
+            .debug_selector(move || section.selector())
+            .mt(px(28.))
+            .pb(px(6.))
+            .flex()
+            .flex_col()
+            .gap(px(2.))
+            .border_b_1()
+            .border_color(rgb(theme.active))
+            .child(
+                div()
+                    .text_size(rems(15. / 16.))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(tr(section.label())),
+            )
+            .children(section.lead().map(|lead| {
+                div()
+                    .text_size(rems(12. / 16.))
+                    .text_color(rgb(theme.muted))
+                    .child(lead)
+            }))
+    }
+
     pub(super) fn select_section(
         &mut self,
         section: Section,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        let section = section.page();
         self.hover_theme(None, cx);
         self.drop_number_preview(cx);
         if !self.finish_number_edit(true, cx) {
@@ -643,7 +670,7 @@ impl SettingsWindow {
                 | Section::Fonts
                 | Section::Tabs
                 | Section::Configuration
-                | Section::Linear
+                | Section::Integrations
         ) {
             self.open_text_fields(window, cx);
         }
@@ -673,13 +700,22 @@ impl Render for SettingsWindow {
         let searching = self.search_results.clone();
         let content = match &searching {
             Some(_) => self.render_search_results(cx),
-            None => match self.section {
+            None => match self.section.page() {
                 Section::Theme => self.render_theme(window, cx),
-                Section::Integrations => self.render_integration_controls(cx),
-                Section::Plugins => self.render_plugin_controls(cx),
-                Section::Extensions => self.render_extensions(cx),
-                Section::Linear => self.render_linear(cx),
-                Section::Discord => self.render_discord(cx),
+                Section::Integrations => div()
+                    .flex()
+                    .flex_col()
+                    .child(self.render_integration_controls(cx))
+                    .child(self.merged_heading(Section::Linear))
+                    .child(self.render_linear(cx))
+                    .child(self.merged_heading(Section::Discord))
+                    .child(self.render_discord(cx)),
+                Section::Plugins => div()
+                    .flex()
+                    .flex_col()
+                    .child(self.render_plugin_controls(cx))
+                    .child(self.merged_heading(Section::Extensions))
+                    .child(self.render_extensions(cx)),
                 Section::Remote => self.render_remote(cx),
                 Section::UsageAccounts => self.render_usage_accounts(cx),
                 _ => self.render_controls(window, cx),

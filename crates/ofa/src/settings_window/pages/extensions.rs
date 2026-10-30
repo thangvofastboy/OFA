@@ -1,4 +1,4 @@
-//! Settings › Extensions: Herdr's plugins, Claude Code's plugins, MCP servers,
+//! Settings › Plugins › Extensions: Herdr's plugins, Claude Code's plugins, MCP servers,
 //! skills, and agents. Turning a plugin on or off and removing an MCP server
 //! run at once; installing and uninstalling wait for a second click, since
 //! they change what runs. Every read and change runs on a worker through
