@@ -3,10 +3,12 @@ use core::prelude::v1::test;
 
 #[test]
 fn a_saved_theme_reads_back_with_its_chrome_colours() -> anyhow::Result<()> {
-    let mut theme = Theme::default();
-    theme.surface = 0x101820;
-    theme.accent = Some(0xec4899);
-    theme.danger = Some(0xff0000);
+    let theme = Theme {
+        surface: 0x101820,
+        accent: Some(0xec4899),
+        danger: Some(0xff0000),
+        ..Theme::default()
+    };
     let dir = tempfile::tempdir()?;
     let path = save_in(dir.path(), " Mine ", &theme)?;
     assert_eq!(
