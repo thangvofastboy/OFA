@@ -449,3 +449,5 @@ Type to filter by name, command or PID	Gõ để lọc theo tên, lệnh hoặc 
 No process matches the filter.	Không có tiến trình nào khớp bộ lọc.
 End with {} below it	Kết thúc kèm {} tiến trình con
 Asked {} of {} processes to quit.	Đã yêu cầu {} trên {} tiến trình thoát.
+busy 30s+	bận 30s+
+{} holding the CPU	{} tiến trình ngốn CPU

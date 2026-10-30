@@ -39,3 +39,17 @@ fn samples_are_bounded_and_leave_with_their_process() {
     history.record(&listing(&[(2, 1.)]));
     assert_eq!(history.cpu(one).count(), 0);
 }
+
+#[test]
+fn half_a_minute_at_a_full_core_flags_a_hog() {
+    let mut history = History::default();
+    let one = Identity { pid: 1, started: 1 };
+    for _ in 0..HOG_SAMPLES - 1 {
+        history.record(&listing(&[(1, 99.)]));
+    }
+    assert!(!history.hog(one), "not yet long enough");
+    history.record(&listing(&[(1, 120.)]));
+    assert!(history.hog(one));
+    history.record(&listing(&[(1, 40.)]));
+    assert!(!history.hog(one), "a quieter sample ends it");
+}

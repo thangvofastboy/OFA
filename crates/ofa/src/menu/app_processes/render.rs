@@ -61,7 +61,19 @@ impl HerdrWindow {
                         .flex()
                         .gap(px(6.))
                         .child(self.process_chip(trf("CPU {}", &[&cpu_text(Some(listing.cpu))])))
-                        .child(self.process_chip(trf("RAM {}", &[&memory_text(listing.memory)]))),
+                        .child(self.process_chip(trf("RAM {}", &[&memory_text(listing.memory)])))
+                        .children({
+                            let hogs = listing
+                                .rows
+                                .iter()
+                                .filter(|row| processes.history.hog(row.entry.identity))
+                                .count();
+                            (hogs > 0).then(|| {
+                                self.process_chip(trf("{} holding the CPU", &[&hogs]))
+                                    .debug_selector(|| "app-processes-hogs".into())
+                                    .text_color(rgb(self.theme.danger()))
+                            })
+                        }),
                 )
             })
             .child(
@@ -288,8 +300,10 @@ impl HerdrWindow {
         let index = shown.index;
         let identity = row.entry.identity;
         let waiting = processes.confirming == Some(identity);
-        // A process using a core's worth or more stands out.
+        // A process using a core's worth or more stands out, and one that
+        // has held a core for half a minute is named as such.
         let busy = row.entry.cpu.is_some_and(|cpu| cpu >= 50.);
+        let hog = processes.history.hog(identity);
         let fold = shown.parent.then(|| {
             div()
                 .id(("app-process-fold", index))
@@ -350,6 +364,20 @@ impl HerdrWindow {
                                 .bg(rgb(theme.active))
                                 .text_size(px(self.config.ui.size * 0.8))
                                 .child(tr("this app")),
+                        )
+                    })
+                    .when(hog, |line| {
+                        let danger = self.theme.danger();
+                        line.child(
+                            div()
+                                .debug_selector(move || format!("app-process-hog-{index}"))
+                                .flex_none()
+                                .px(px(6.))
+                                .rounded_full()
+                                .bg(rgb(danger).opacity(0.16))
+                                .text_color(rgb(danger))
+                                .text_size(px(self.config.ui.size * 0.8))
+                                .child(tr("busy 30s+")),
                         )
                     })
                     .child(
