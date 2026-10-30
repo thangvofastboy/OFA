@@ -11,7 +11,7 @@ contract replaces a standalone executable. Installation follows the user's
 approval in the update panel, or `[updates] auto` (on by default): the check
 made at launch downloads, installs and restarts into a newer release, while
 later hourly checks only download it. Updating the GUI must not stop or upgrade
-the daemon or its terminals; `[updates] herdr`, off by default, is the separate
+the daemon or its terminals; `[updates] herdr`, on by default, is the separate
 switch that runs `herdr update` at launch.
 
 The protected release pipeline builds macOS on Apple Silicon and Intel, combining

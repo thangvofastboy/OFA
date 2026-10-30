@@ -52,12 +52,11 @@ fn update_channel_saves_in_place() -> anyhow::Result<()> {
 }
 
 #[test]
-fn the_app_updates_itself_at_launch_and_herdr_and_extensions_only_when_asked() -> anyhow::Result<()>
-{
+fn the_app_herdr_and_extensions_update_at_launch_unless_turned_off() -> anyhow::Result<()> {
     let updates = Config::parse("")?.updates;
-    assert!(updates.auto);
-    assert!(!updates.herdr && !updates.extensions);
-    let set = Config::parse("[updates]\nauto = false\nherdr = true\nextensions = true\n")?.updates;
-    assert!(!set.auto && set.herdr && set.extensions);
+    assert!(updates.auto && updates.herdr && updates.extensions);
+    let set =
+        Config::parse("[updates]\nauto = false\nherdr = false\nextensions = false\n")?.updates;
+    assert!(!set.auto && !set.herdr && !set.extensions);
     Ok(())
 }

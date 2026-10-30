@@ -255,10 +255,10 @@ project_roots = []
 # Each launch downloads, installs and restarts into a newer release; later
 # checks only download it. Default true.
 # auto = true
-# Each launch runs `herdr update` when a newer Herdr is out. Default false.
-# herdr = false
-# Each launch updates the installed Herdr and Claude Code plugins. Default false.
-# extensions = false
+# Each launch runs `herdr update` when a newer Herdr is out. Default true.
+# herdr = true
+# Each launch updates the installed Herdr and Claude Code plugins. Default true.
+# extensions = true
 
 # Native shortcuts. Each key is a command; the value is one keystroke or a list,
 # primary first. "" or [] unbinds it. Assigning a keystroke here takes it away

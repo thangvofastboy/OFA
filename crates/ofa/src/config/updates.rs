@@ -9,11 +9,12 @@ pub struct UpdatesConfig {
     /// Each launch downloads, installs and restarts into a newer release on
     /// its own; later checks only download it. See `updater::auto`.
     pub auto: bool,
-    /// Each launch runs `herdr update` when the daemon reports a newer Herdr.
-    /// Off by default: it is the one time the app changes Herdr unasked.
+    /// Each launch runs `herdr update` when a newer Herdr is out. On by
+    /// default, as the user asked; it is the one time the app changes Herdr
+    /// without a click, and turning it off brings back the dialog's button.
     pub herdr: bool,
-    /// Each launch updates the installed Herdr and Claude Code plugins.
-    /// Off by default.
+    /// Each launch updates the installed Herdr and Claude Code plugins. On
+    /// by default.
     pub extensions: bool,
 }
 
@@ -22,8 +23,8 @@ impl Default for UpdatesConfig {
         Self {
             channel: UpdateChannel::default(),
             auto: true,
-            herdr: false,
-            extensions: false,
+            herdr: true,
+            extensions: true,
         }
     }
 }

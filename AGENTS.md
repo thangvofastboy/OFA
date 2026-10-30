@@ -152,7 +152,7 @@ agents in Herdr panes can use what only this client shows or keeps
 - Cancellation must not flush queued work, replay commands, or join a worker on the UI thread. Do not add automatic reconnect/replay as an incidental refactor.
 - Crossbeam receiver clones compete for events; they are not broadcast subscribers.
 - Treat terminal content and daemon messages as untrusted data. Do not execute terminal escapes, follow graphics file paths, or run displayed update commands automatically. The one exception is the daemon's OSC 52 `ServerMessage::Clipboard`: decode it and put only its bounded UTF-8 text on the pasteboard, never arbitrary bytes, files, or images.
-- The normal app never installs, starts, stops, or upgrades a personal daemon, except that the startup dependency dialog (`dependencies_panel.rs`) runs `herdr update` after the user clicks Update Herdr, or at launch when the user turned on `[updates] herdr` (off by default). It never does so otherwise. Explicit sockets refer to the binary client socket, not the JSON API socket.
+- The normal app never installs, starts, stops, or upgrades a personal daemon, except that the startup dependency dialog (`dependencies_panel.rs`) runs `herdr update` after the user clicks Update Herdr, or at launch while `[updates] herdr` is on (the default; the user can turn it off). It never does so otherwise. Explicit sockets refer to the binary client socket, not the JSON API socket.
 - Never commit secrets, credentials, private terminal output, or machine-local configuration.
 
 ## Dependencies And Features

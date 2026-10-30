@@ -1,7 +1,7 @@
 //! The startup dialog for what OFA works with: a newer Herdr, the installed
 //! Claude plugins, and the programs this machine lacks. Every action runs only
 //! when its button is clicked, and an install is typed into a terminal the
-//! user can watch, except what `[updates] herdr` and `extensions` (both off
+//! user can watch, except what `[updates] herdr` and `extensions` (both on
 //! by default) ask each launch to update on its own.
 use crate::i18n::{tr, trf};
 use crate::{

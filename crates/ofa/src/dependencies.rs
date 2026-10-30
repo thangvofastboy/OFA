@@ -2,7 +2,7 @@
 //! Herdr is offered in a dialog the user confirms. The checks run on a
 //! background task, and the dialog's actions run `herdr update` and
 //! `claude plugin update` after a click, or at launch when `[updates] herdr`
-//! or `extensions`, both off by default, ask for it.
+//! or `extensions`, both on by default, ask for it.
 use serde::Deserialize;
 use std::{
     process::{Command, Output},
