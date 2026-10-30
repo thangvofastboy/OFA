@@ -181,7 +181,8 @@ impl HerdrWindow {
             .child(list)
             .children(processes.confirming.and_then(|identity| {
                 let row = processes.row(identity)?;
-                Some(self.app_process_confirmation(row, processes.ending, cx))
+                let children = processes.descendants(identity).len();
+                Some(self.app_process_confirmation(row, children, processes.ending, cx))
             }))
             .when_some(status, |body, status| {
                 body.child(
@@ -450,7 +451,13 @@ impl HerdrWindow {
             )
     }
 
-    fn app_process_confirmation(&self, row: &Row, ending: bool, cx: &mut Context<Self>) -> Div {
+    fn app_process_confirmation(
+        &self,
+        row: &Row,
+        children: usize,
+        ending: bool,
+        cx: &mut Context<Self>,
+    ) -> Div {
         let theme = &self.theme;
         let button = |selector: &'static str| {
             div()
@@ -496,13 +503,27 @@ impl HerdrWindow {
                                 cx.listener(|this, _, _, cx| this.cancel_end_app_process(cx)),
                             ),
                     )
+                    .when(children > 0, |row| {
+                        row.child(
+                            button("app-processes-end-branch")
+                                .border_1()
+                                .border_color(rgb(danger))
+                                .text_color(rgb(danger))
+                                .hover(|s| s.bg(rgb(danger).opacity(0.12)))
+                                .when(ending, |button| button.opacity(0.5))
+                                .child(trf("End with {} below it", &[&children]))
+                                .on_click(
+                                    cx.listener(|this, _, _, cx| this.end_app_process(true, cx)),
+                                ),
+                        )
+                    })
                     .child(
                         button("app-processes-end")
                             .bg(rgb(danger))
                             .text_color(rgb(theme.text_on(danger)))
                             .when(ending, |button| button.opacity(0.5))
                             .child(tr("End Process"))
-                            .on_click(cx.listener(|this, _, _, cx| this.end_app_process(cx))),
+                            .on_click(cx.listener(|this, _, _, cx| this.end_app_process(false, cx))),
                     ),
             )
     }

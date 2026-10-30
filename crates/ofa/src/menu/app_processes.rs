@@ -18,7 +18,7 @@ pub(crate) use order::{Column, Sort};
 pub(crate) use render::DRAWER_WIDTH;
 
 use super::Page;
-use crate::i18n::tr;
+use crate::i18n::{tr, trf};
 use crate::{
     HerdrWindow,
     processes::{Identity, Listing, Outcome, Refusal, Row, Update, Watch},
@@ -97,9 +97,42 @@ impl AppProcesses {
             Update::Killed(outcomes) => {
                 self.ending = false;
                 self.confirming = None;
-                self.report = outcomes.first().map(|(_, outcome)| report(*outcome));
+                self.report = match outcomes.as_slice() {
+                    [] => None,
+                    [(_, outcome)] => Some(report(*outcome)),
+                    many => {
+                        let signalled = many
+                            .iter()
+                            .filter(|(_, outcome)| *outcome == Outcome::Signalled)
+                            .count();
+                        Some(trf(
+                            "Asked {} of {} processes to quit.",
+                            &[&signalled, &many.len()],
+                        ))
+                    }
+                };
             }
         }
+    }
+
+    /// The processes below `identity` in the tree, deepest first, so a
+    /// branch ends from its leaves up and no child is left to its parent's
+    /// exit.
+    fn descendants(&self, identity: Identity) -> Vec<Identity> {
+        let Some(rows) = self.listing.as_ref().map(|listing| &listing.rows) else {
+            return Vec::new();
+        };
+        let Some(at) = rows.iter().position(|row| row.entry.identity == identity) else {
+            return Vec::new();
+        };
+        let depth = rows[at].depth;
+        let mut below: Vec<Identity> = rows[at + 1..]
+            .iter()
+            .take_while(|row| row.depth > depth)
+            .map(|row| row.entry.identity)
+            .collect();
+        below.reverse();
+        below
     }
 
     fn row(&self, identity: Identity) -> Option<&Row> {
@@ -225,18 +258,26 @@ impl HerdrWindow {
         }
     }
 
-    fn end_app_process(&mut self, cx: &mut Context<Self>) {
+    /// Ends the process asked about, and with `branch` every process below
+    /// it first.
+    fn end_app_process(&mut self, branch: bool, cx: &mut Context<Self>) {
         let Some(processes) = &mut self.menu.app_processes else {
             return;
         };
         let Some(identity) = processes.confirming.filter(|_| !processes.ending) else {
             return;
         };
+        let mut victims = if branch {
+            processes.descendants(identity)
+        } else {
+            Vec::new()
+        };
+        victims.push(identity);
         let sent = processes
             .watch
             .as_ref()
             .ok_or(crate::Error::ProcessesStopped)
-            .and_then(|watch| watch.kill(vec![identity]));
+            .and_then(|watch| watch.kill(victims));
         match sent {
             Ok(()) => processes.ending = true,
             Err(error) => {
@@ -267,7 +308,7 @@ impl HerdrWindow {
             .is_some_and(|processes| !processes.filter.is_empty());
         match event.keystroke.key.as_str() {
             "escape" if confirming => self.cancel_end_app_process(cx),
-            "enter" if confirming => self.end_app_process(cx),
+            "enter" if confirming => self.end_app_process(false, cx),
             // Escape clears a filter before it closes the drawer.
             "escape" if filtering => self.filter_app_processes(Filter::Clear, cx),
             "escape" => self.dismiss_menu(window, cx),

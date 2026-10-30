@@ -5,6 +5,7 @@ use crate::processes::{Command, Entry};
 use core::prelude::v1::test;
 use gpui::{Modifiers, TestAppContext, VisualTestContext, px, size};
 
+mod branch;
 mod drawer;
 mod filter;
 
