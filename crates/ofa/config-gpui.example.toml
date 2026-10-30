@@ -501,6 +501,9 @@ size = 12
 # Buttons: "label" for icon and name, "icon" for the icon alone, or "hidden".
 # The process monitor's pulse starts as "icon".
 # processes = "icon"
+# The order of the buttons at the right end; names left out keep their
+# default places: keep_awake, theme, shortcuts, report_issue.
+# order = ["theme", "keep_awake"]
 # theme = "label"
 # shortcuts = "label"
 # report_issue = "label"

@@ -3,7 +3,11 @@
 
 use super::HerdrWindow;
 use crate::i18n::{tr, trf};
-use crate::{APP_VERSION, config::status_bar::Button, state::ConnectionStatus};
+use crate::{
+    APP_VERSION,
+    config::status_bar::{Button, Slot, StatusBar},
+    state::ConnectionStatus,
+};
 use gpui::{prelude::*, *};
 use std::time::Duration;
 
@@ -122,39 +126,13 @@ impl HerdrWindow {
             .children(self.render_listening_ports(cx))
             .children(self.render_system_load())
             .children(self.render_claude_status(cx))
-            .children(self.caffeine_button(items.keep_awake, cx))
-            .when(items.theme.shown(), |bar| {
-                bar.child(
-                    self.status_button("status-theme", glyph("icons/theme.svg", self.icon_tint(4, self.theme.foreground)), self.theme_label(cx), items.theme)
-                        .on_click(cx.listener(|this, _, window, cx| {
-                            this.open_theme_settings(window, cx);
-                        })),
-                )
-            })
-            .when(items.shortcuts.shown(), |bar| {
-                bar.child(
-                    self.status_button(
-                        "status-keybinds",
-                        glyph("icons/keyboard.svg", self.icon_tint(6, self.theme.foreground)),
-                        tr("Shortcuts"),
-                        items.shortcuts,
-                    )
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        this.open_keybinds(window, cx);
-                    })),
-                )
-            })
-            .when(items.report_issue.shown(), |bar| {
-                bar.child(
-                    self.status_button("report-issue", self.issue_ring(), tr("Report issue"), items.report_issue)
-                        .on_click(|_, _, cx| {
-                            cx.open_url(&format!(
-                                "https://github.com/thangvofastboy/OFA/issues/new?template=bug_report.yml&version={}",
-                                APP_VERSION.replace('+', "%2B"),
-                            ));
-                        }),
-                )
-            })
+            .children(
+                items
+                    .order
+                    .0
+                    .iter()
+                    .filter_map(|slot| self.status_slot(*slot, items, cx)),
+            )
             .child(
                 self.status_pill(div())
                     .id("status-version")
@@ -304,6 +282,49 @@ impl HerdrWindow {
     /// Hidden by `keep_awake = false` only while off: the cup is the one
     /// way to let the display sleep again. A click holds until clicked again;
     /// a right-click holds until every agent finishes.
+    /// One of the buttons `[status_bar] order` places, when it shows.
+    fn status_slot(
+        &self,
+        slot: Slot,
+        items: StatusBar,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        let button = match slot {
+            Slot::KeepAwake => self.caffeine_button(items.keep_awake, cx)?,
+            Slot::Theme if items.theme.shown() => self
+                .status_button(
+                    "status-theme",
+                    glyph("icons/theme.svg", self.icon_tint(4, self.theme.foreground)),
+                    self.theme_label(cx),
+                    items.theme,
+                )
+                .on_click(cx.listener(|this, _, window, cx| this.open_theme_settings(window, cx))),
+            Slot::Shortcuts if items.shortcuts.shown() => self
+                .status_button(
+                    "status-keybinds",
+                    glyph("icons/keyboard.svg", self.icon_tint(6, self.theme.foreground)),
+                    tr("Shortcuts"),
+                    items.shortcuts,
+                )
+                .on_click(cx.listener(|this, _, window, cx| this.open_keybinds(window, cx))),
+            Slot::ReportIssue if items.report_issue.shown() => self
+                .status_button(
+                    "report-issue",
+                    self.issue_ring(),
+                    tr("Report issue"),
+                    items.report_issue,
+                )
+                .on_click(|_, _, cx| {
+                    cx.open_url(&format!(
+                        "https://github.com/thangvofastboy/OFA/issues/new?template=bug_report.yml&version={}",
+                        APP_VERSION.replace('+', "%2B"),
+                    ));
+                }),
+            Slot::Theme | Slot::Shortcuts | Slot::ReportIssue => return None,
+        };
+        Some(button.into_any_element())
+    }
+
     fn caffeine_button(&self, shown: bool, cx: &mut Context<Self>) -> Option<Stateful<Div>> {
         use crate::caffeine::{Cup, Mode};
         let cup = crate::caffeine::cup(cx);

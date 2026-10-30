@@ -3,6 +3,9 @@
 //! `show_system_load`, which also gate their sampling.
 use serde::Deserialize;
 
+mod order;
+pub use order::{Order, Slot};
+
 /// How much of a reading an item spells out.
 #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
@@ -68,6 +71,8 @@ pub struct StatusBar {
     pub theme: Button,
     pub shortcuts: Button,
     pub report_issue: Button,
+    /// The order of the buttons at the bar's right end.
+    pub order: Order,
 }
 
 impl Default for StatusBar {
@@ -83,6 +88,7 @@ impl Default for StatusBar {
             theme: Button::default(),
             shortcuts: Button::default(),
             report_issue: Button::default(),
+            order: Order::default(),
         }
     }
 }
@@ -99,6 +105,7 @@ pub(crate) enum Edit {
     Theme(Button),
     Shortcuts(Button),
     ReportIssue(Button),
+    Order(Order),
 }
 
 impl Edit {
@@ -113,6 +120,7 @@ impl Edit {
             Self::Theme(button) => ("theme", button.name().into()),
             Self::Shortcuts(button) => ("shortcuts", button.name().into()),
             Self::ReportIssue(button) => ("report_issue", button.name().into()),
+            Self::Order(order) => ("order", order.value()),
         }
     }
 }

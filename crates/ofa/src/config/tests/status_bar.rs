@@ -38,6 +38,7 @@ fn status_bar_items_parse_and_report_unknown_keys() -> anyhow::Result<()> {
             theme: Button::Icon,
             shortcuts: Button::Hidden,
             report_issue: Button::Icon,
+            order: Default::default(),
         }
     );
     assert_eq!(config.unknown_keys, ["status_bar.clock"]);
@@ -90,6 +91,7 @@ fn status_bar_edits_round_trip_through_the_overrides_file() -> anyhow::Result<()
             theme: Button::Icon,
             shortcuts: Button::Hidden,
             report_issue: Button::Icon,
+            order: Default::default(),
         }
     );
     for edit in [
@@ -142,5 +144,18 @@ fn usage_credits_default_on_and_edit_writes_key() {
 fn a_saved_quick_launch_key_still_loads_without_a_warning() -> anyhow::Result<()> {
     let config = Config::parse("[status_bar]\nquick_launch = false\n")?;
     assert!(config.unknown_keys.is_empty(), "{:?}", config.unknown_keys);
+    Ok(())
+}
+
+#[test]
+fn the_button_order_saves_back() -> anyhow::Result<()> {
+    use crate::config::status_bar::{Order, Slot};
+    let temp = TempDirectory::new()?;
+    let path = temp.0.join("local.toml");
+    let moved = Order::default().moved(Slot::ReportIssue, true);
+    Config::save_preference_path(Preference::StatusBar(Edit::Order(moved)), &path)?;
+    let config = Config::parse(&fs::read_to_string(&path)?)?;
+    assert_eq!(config.status_bar.order, moved);
+    assert!(Config::parse("[status_bar]\norder = [\"clock\"]\n").is_err());
     Ok(())
 }
