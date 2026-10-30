@@ -108,14 +108,14 @@ impl LayoutMode {
 
     /// Whether `self` and `other` are the same choice in [`Self::choices`].
     pub const fn same_choice(self, other: Self) -> bool {
-        match (self, other) {
-            (Self::Classic { .. }, Self::Classic { .. }) => true,
-            (Self::Superset, Self::Superset)
-            | (Self::Orca, Self::Orca)
-            | (Self::Minimal, Self::Minimal)
-            | (Self::Devices, Self::Devices) => true,
-            _ => false,
-        }
+        matches!(
+            (self, other),
+            (Self::Classic { .. }, Self::Classic { .. })
+                | (Self::Superset, Self::Superset)
+                | (Self::Orca, Self::Orca)
+                | (Self::Minimal, Self::Minimal)
+                | (Self::Devices, Self::Devices)
+        )
     }
 
     /// The name of its choice: Classic for every Classic variant.
