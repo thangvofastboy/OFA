@@ -31,6 +31,8 @@ pub(crate) enum Preference {
     FocusRing(bool),
     /// `[input] ctrl_scroll_zoom`.
     CtrlScrollZoom(bool),
+    /// `[input] zoom_per_tab`.
+    ZoomPerTab(bool),
     /// `[right_bar] show`: the quick-access strip on the right edge.
     RightBarShow(bool),
     /// One icon's key under `[right_bar]`.
@@ -236,6 +238,9 @@ impl Config {
                 }
                 Preference::CtrlScrollZoom(value) => {
                     (Some("input"), "ctrl_scroll_zoom", Some(value.into()))
+                }
+                Preference::ZoomPerTab(value) => {
+                    (Some("input"), "zoom_per_tab", Some(value.into()))
                 }
                 Preference::RightBarShow(value) => (Some("right_bar"), "show", Some(value.into())),
                 Preference::RightBarItem(item, value) => {

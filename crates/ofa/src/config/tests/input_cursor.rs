@@ -80,3 +80,18 @@ fn ctrl_scroll_zoom_defaults_on_and_saves_back() -> anyhow::Result<()> {
     );
     Ok(())
 }
+
+#[test]
+fn zoom_per_tab_is_off_until_chosen_and_saves_back() -> anyhow::Result<()> {
+    use crate::config::preferences::Preference;
+    assert!(!Config::parse("")?.input.zoom_per_tab);
+    let dir = tempfile::tempdir()?;
+    let path = dir.path().join("config-gpui.toml");
+    Config::save_preference_path(Preference::ZoomPerTab(true), &path)?;
+    assert!(
+        Config::parse(&fs::read_to_string(&path)?)?
+            .input
+            .zoom_per_tab
+    );
+    Ok(())
+}

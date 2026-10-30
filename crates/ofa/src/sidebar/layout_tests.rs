@@ -606,6 +606,7 @@ pub(crate) fn fixture_window(window: &mut Window, cx: &mut Context<HerdrWindow>)
         install_warning_shown: false,
         version_notice_shown: false,
         collapsed_repos: Default::default(),
+        tab_zoom: Default::default(),
         wheel: WheelAccumulator::default(),
         wheel_zoom: Default::default(),
         sidebar_width: None,

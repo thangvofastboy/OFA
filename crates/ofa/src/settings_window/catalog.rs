@@ -451,6 +451,12 @@ pub(super) const CATALOG: &[Entry] = &[
         trk("Ctrl + scroll to zoom"),
         trk("Hold Ctrl and turn the wheel to make terminal and editor text larger or smaller."),
     ),
+    entry(
+        Section::General,
+        "general-zoom-per-tab",
+        trk("Font size per tab"),
+        trk("Each terminal tab keeps the size it was zoomed to; switching tabs puts it back."),
+    ),
     // One per `[features]` flag; a test checks none is missing.
     // keep-sorted start
     feature(Feature::SidebarHoverMenu),

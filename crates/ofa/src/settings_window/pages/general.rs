@@ -251,6 +251,18 @@ impl SettingsWindow {
                     )),
             )
             .child(
+                ui::row(theme, "general-zoom-per-tab", tr("Font size per tab"))
+                    .description(tr(
+                        "Each terminal tab keeps the size it was zoomed to; switching tabs puts it back.",
+                    ))
+                    .control(self.preference_toggle(
+                        "general-zoom-per-tab-toggle",
+                        self.config.input.zoom_per_tab,
+                        Preference::ZoomPerTab(!self.config.input.zoom_per_tab),
+                        cx,
+                    )),
+            )
+            .child(
                 self.gate_shared(
                     ui::row(theme, "general-kitty-graphics", tr("Show images in terminal"))
                         .tag(ui::Source::Shared)

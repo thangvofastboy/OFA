@@ -311,6 +311,7 @@ impl HerdrWindow {
             surface_signal,
             system_load: Default::default(),
             tab_drag: None,
+            tab_zoom: Default::default(),
             teleport: None,
             teleport_follow: None,
             teleport_marks,

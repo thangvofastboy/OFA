@@ -51,6 +51,7 @@ mod tab_float;
 mod tab_ghost;
 mod tab_strip;
 mod tab_tear;
+mod tab_zoom;
 mod toasts;
 mod transfers;
 mod zen;
@@ -342,6 +343,8 @@ pub(crate) struct HerdrWindow {
     pub(crate) system_load: crate::system_load::SystemLoad,
     /// A press on a tab that may lift it for reordering.
     pub(crate) tab_drag: Option<tab_drag::TabDrag>,
+    /// The terminal font size each tab was zoomed to; see `tab_zoom`.
+    pub(crate) tab_zoom: tab_zoom::TabZoom,
     /// A teleport being set up or under way; a move outlives its dialog.
     pub(crate) teleport: Option<crate::teleport::Teleport>,
     /// The workspace a finished teleport keeps steering to until focused.
@@ -548,6 +551,7 @@ impl HerdrWindow {
             (old_tab, focused_tab(&self.live))
             && (old_workspace != workspace || old_tab.as_ref() != Some(&tab))
         {
+            self.follow_tab_zoom(&tab, cx);
             self.terminal_focus_moved(&tab, old_workspace != workspace, cx);
         }
         // After the focus check: a swap replaces `live` with another

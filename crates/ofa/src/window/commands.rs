@@ -191,6 +191,13 @@ impl HerdrWindow {
     /// retry, on default fonts; a landing reload merely discards the
     /// adjustment, which is what reloading is for.
     pub(crate) fn set_terminal_font_size(&mut self, size: f32, cx: &mut Context<Self>) {
+        self.apply_terminal_font_size(size, cx);
+        self.record_tab_zoom();
+    }
+
+    /// Sets the size without remembering it for the tab in focus, as moving
+    /// to a tab that was left at another size does.
+    pub(crate) fn apply_terminal_font_size(&mut self, size: f32, cx: &mut Context<Self>) {
         let size = size.clamp(*FONT_SIZE_RANGE.start(), *FONT_SIZE_RANGE.end());
         if size == self.config.terminal.size {
             return;

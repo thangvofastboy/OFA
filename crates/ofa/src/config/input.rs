@@ -18,6 +18,8 @@ pub struct Input {
     /// Ctrl and the scroll wheel make the terminal's and editor's text
     /// larger or smaller.
     pub ctrl_scroll_zoom: bool,
+    /// Each tab keeps the terminal font size it was zoomed to.
+    pub zoom_per_tab: bool,
 }
 
 impl Default for Input {
@@ -28,6 +30,7 @@ impl Default for Input {
             cursor_width: 1,
             terminal_cursor_width: 100,
             ctrl_scroll_zoom: true,
+            zoom_per_tab: false,
         }
     }
 }

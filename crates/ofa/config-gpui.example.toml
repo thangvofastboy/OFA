@@ -466,6 +466,9 @@ size = 12
 # larger or smaller, as View > Increase/Decrease Font Size does. Also under
 # Settings > General. Default true.
 # ctrl_scroll_zoom = true
+# Each Herdr tab keeps the terminal font size it was zoomed to, and switching
+# tabs puts it back. Also under Settings > General. Default false.
+# zoom_per_tab = false
 
 # What shows behind the main window, also under Settings > Theme > Window. At the
 # default opacity the window paints as it always has.
