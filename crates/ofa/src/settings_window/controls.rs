@@ -51,6 +51,10 @@ pub(super) struct Controls {
     pub(in crate::settings_window) local_path: String,
     pub(in crate::settings_window) local_file: Option<std::path::PathBuf>,
     pub(in crate::settings_window) ruler: backdrop::Ruler,
+    /// How to take back the last preference written, filled by the write
+    /// on its worker and offered in the footer.
+    pub(in crate::settings_window) revert:
+        std::sync::Arc<std::sync::Mutex<Option<crate::config::revert::Revert>>>,
     _search_changed: Subscription,
 }
 
@@ -98,6 +102,7 @@ impl Controls {
                 .unwrap_or_else(|error| trf("Unavailable ({})", &[&error])),
             local_file: Config::local_path().ok(),
             ruler: backdrop::Ruler::default(),
+            revert: Default::default(),
             _search_changed: subscription,
         }
     }

@@ -28,6 +28,7 @@ mod padding;
 pub(crate) mod panes;
 pub(crate) mod power;
 pub(crate) mod preferences;
+pub(crate) mod revert;
 pub(crate) mod right_bar;
 pub(crate) mod sandbox;
 pub(crate) mod sidebar;

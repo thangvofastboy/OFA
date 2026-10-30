@@ -772,6 +772,8 @@ pub enum Error {
     #[error("The device setup needs a terminal.")]
     SetupRelayTerminal,
     #[error(transparent)]
+    SettingsRevert(#[from] crate::config::revert::Error),
+    #[error(transparent)]
     SkillLibrary(#[from] crate::skill_library::Error),
     #[error(transparent)]
     Sound(#[from] crate::sound::Error),

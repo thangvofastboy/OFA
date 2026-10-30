@@ -62,7 +62,37 @@ impl SettingsWindow {
             self.save_with(move || (io.write)(edit), move || (io.load)(), false, cx);
             return;
         }
-        self.save_native(move || Config::save_preference(edit), cx);
+        let slot = self.controls.revert.clone();
+        self.save_native(
+            move || {
+                let revert = Config::save_preference_revertible(edit)?;
+                if let Ok(mut slot) = slot.lock() {
+                    *slot = Some(revert);
+                }
+                Ok(())
+            },
+            cx,
+        );
+    }
+
+    /// Whether the footer offers to take the last preference back.
+    pub(in crate::settings_window) fn can_revert(&self) -> bool {
+        !self.busy() && self.controls.revert.lock().is_ok_and(|slot| slot.is_some())
+    }
+
+    /// Takes back the last preference written, if the file is still as it
+    /// left it; otherwise says why it was not.
+    pub(in crate::settings_window) fn revert_preference(&mut self, cx: &mut Context<Self>) {
+        let Some(revert) = self
+            .controls
+            .revert
+            .lock()
+            .ok()
+            .and_then(|mut slot| slot.take())
+        else {
+            return;
+        };
+        self.save_native(move || Config::revert_preference(&revert), cx);
     }
 
     pub(in crate::settings_window) fn render_integration_controls(
