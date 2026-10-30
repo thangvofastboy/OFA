@@ -831,3 +831,9 @@ Flat rows, or rounded cards for the selected one.	Dòng phẳng, hoặc thẻ bo
 Flat	Phẳng
 Rounded	Bo tròn
 Classic, or a layout with a design of its own; spacing below starts from it.	Cổ điển, hoặc một bố cục có thiết kế riêng; khoảng cách bên dưới tính từ đó.
+Update the app when it opens	Tự cập nhật app khi mở
+A newer release found at launch is downloaded, installed and restarted into. Later checks only download it.	Khi mở app, nếu có bản mới thì tự tải, cài và khởi động lại vào bản mới. Các lần kiểm tra sau chỉ tải về sẵn.
+Update Herdr when the app opens	Tự cập nhật Herdr khi mở app
+Runs herdr update at launch when Herdr reports a newer release. Terminals keep running in the daemon.	Chạy herdr update khi mở app nếu Herdr có bản mới. Các terminal vẫn chạy trong daemon.
+Update extensions when the app opens	Tự cập nhật extension khi mở app
+Updates the installed Herdr and Claude Code plugins at launch.	Cập nhật các plugin Herdr và Claude Code đã cài khi mở app.

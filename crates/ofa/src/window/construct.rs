@@ -101,7 +101,10 @@ impl HerdrWindow {
             let _ = this.update_in(cx, |this, window, cx| {
                 let update = report.herdr.is_some();
                 this.dependencies.report = Some(report);
-                if update || !this.visible_missing().is_empty() {
+                // What `[updates]` asks to update on its own starts now; the
+                // dialog then shows how it went.
+                let updating = this.auto_update_dependencies(cx);
+                if update || updating || !this.visible_missing().is_empty() {
                     this.open_dependencies(window, cx);
                 }
             });

@@ -1,7 +1,8 @@
 //! The startup dialog for what OFA works with: a newer Herdr, the installed
 //! Claude plugins, and the programs this machine lacks. Every action runs only
 //! when its button is clicked, and an install is typed into a terminal the
-//! user can watch.
+//! user can watch, except what `[updates] herdr` and `extensions` (both off
+//! by default) ask each launch to update on its own.
 use crate::i18n::{tr, trf};
 use crate::{
     HerdrWindow, NavigationTarget,
@@ -64,6 +65,47 @@ impl HerdrWindow {
         });
         self.dependencies.task = Some(task);
         cx.notify();
+    }
+
+    /// At launch, updates what `[updates] herdr` and `extensions` ask for:
+    /// a newer Herdr, then the installed Claude Code and Herdr plugins.
+    /// Whether it started.
+    pub(crate) fn auto_update_dependencies(&mut self, cx: &mut Context<Self>) -> bool {
+        let updates = self.config.updates;
+        let Some(report) = &self.dependencies.report else {
+            return false;
+        };
+        let herdr = updates.herdr && report.herdr.is_some();
+        let plugins = if updates.extensions {
+            report.plugins.clone()
+        } else {
+            Vec::new()
+        };
+        let extensions = updates.extensions;
+        if !herdr && !extensions {
+            return false;
+        }
+        self.start_dependency_action(
+            move || {
+                let mut done = Vec::new();
+                if herdr {
+                    dependencies::update_herdr()?;
+                    done.push(tr(
+                        "Herdr is updated. Restart the Herdr daemon to run the new version.",
+                    ));
+                }
+                if extensions {
+                    dependencies::update_herdr_plugins()?;
+                    dependencies::update_plugins(&plugins)?;
+                    done.push(tr(
+                        "The extensions are updated. Restart Claude Code to use them.",
+                    ));
+                }
+                Ok(done.join(" "))
+            },
+            cx,
+        );
+        true
     }
 
     pub(super) fn start_herdr_update(&mut self, cx: &mut Context<Self>) {

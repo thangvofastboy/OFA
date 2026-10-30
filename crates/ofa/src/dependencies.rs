@@ -1,7 +1,8 @@
 //! Herdr and the Claude Code plugins, checked when the app opens. A newer
-//! Herdr is offered in a dialog the user confirms; nothing installs on its
-//! own. The checks run on a background task, and the dialog's actions run
-//! `herdr update` and `claude plugin update` only after a click.
+//! Herdr is offered in a dialog the user confirms. The checks run on a
+//! background task, and the dialog's actions run `herdr update` and
+//! `claude plugin update` after a click, or at launch when `[updates] herdr`
+//! or `extensions`, both off by default, ask for it.
 use serde::Deserialize;
 use std::{
     process::{Command, Output},
@@ -118,6 +119,11 @@ pub(crate) fn check() -> Report {
 /// Installs the latest Herdr with its own updater.
 pub(crate) fn update_herdr() -> Result<()> {
     run("herdr", &["update"]).map(drop)
+}
+
+/// Updates every installed Herdr plugin.
+pub(crate) fn update_herdr_plugins() -> Result<()> {
+    run("herdr", &["plugin", "update"]).map(drop)
 }
 
 /// Updates each plugin in turn, stopping at the first failure.

@@ -398,6 +398,66 @@ impl SettingsWindow {
                         cx,
                     )),
             )
+            .children(self.auto_update_rows(cx))
+    }
+
+    /// What each launch updates on its own: this app, Herdr and the
+    /// extensions, each a `[updates]` switch.
+    fn auto_update_rows(&self, cx: &mut Context<Self>) -> Vec<ui::Row> {
+        let updates = self.config.updates;
+        let ready = !self.busy();
+        let row = |id: &'static str,
+                   key: &'static str,
+                   title: &'static str,
+                   description: &'static str,
+                   on: bool,
+                   cx: &mut Context<Self>| {
+            ui::row(&self.theme, id, title)
+                .description(description)
+                .control(
+                    ui::toggle(&self.theme, format!("{id}-toggle"), on, ready).when(
+                        ready,
+                        |toggle| {
+                            toggle.on_click(cx.listener(move |this, _, _, cx| {
+                                this.save_native(
+                                    move || crate::config::Config::set_key(key, (!on).into()),
+                                    cx,
+                                );
+                            }))
+                        },
+                    ),
+                )
+        };
+        vec![
+            row(
+                "general-update-auto",
+                "updates.auto",
+                tr("Update the app when it opens"),
+                tr(
+                    "A newer release found at launch is downloaded, installed and restarted into. Later checks only download it.",
+                ),
+                updates.auto,
+                cx,
+            ),
+            row(
+                "general-update-herdr",
+                "updates.herdr",
+                tr("Update Herdr when the app opens"),
+                tr(
+                    "Runs herdr update at launch when Herdr reports a newer release. Terminals keep running in the daemon.",
+                ),
+                updates.herdr,
+                cx,
+            ),
+            row(
+                "general-update-extensions",
+                "updates.extensions",
+                tr("Update extensions when the app opens"),
+                tr("Updates the installed Herdr and Claude Code plugins at launch."),
+                updates.extensions,
+                cx,
+            ),
+        ]
     }
 
     /// One row per `[features]` flag, generated from [`Feature::ALL`] so a
