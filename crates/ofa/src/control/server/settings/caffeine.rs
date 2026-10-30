@@ -21,6 +21,8 @@ use std::{
 const SETTLE: Duration = Duration::from_secs(5);
 /// How often a timed hold looks whether it has settled.
 const POLL: Duration = Duration::from_millis(50);
+/// How often a timed hold redraws the time left beside the status bar cup.
+const COUNTDOWN: Duration = Duration::from_secs(30);
 
 /// A timed hold: released at `until`, unless caffeine has changed since
 /// `changes` holds and releases had settled.
@@ -51,6 +53,17 @@ pub(super) fn state_name(cup: Cup) -> &'static str {
         Cup::On(Mode::Indefinite) => "on",
         Cup::On(Mode::UntilAgentsFinish) => "until_agents_finish",
     }
+}
+
+/// How long the timed hold in force has left, for the status bar.
+pub(crate) fn time_left(cx: &App) -> Option<Duration> {
+    let timer = cx.try_global::<Timed>().and_then(|timed| timed.0)?;
+    remaining(
+        timer,
+        caffeine::changes(cx),
+        caffeine::cup(cx),
+        Instant::now(),
+    )
 }
 
 fn state(cx: &App) -> Response {
@@ -206,9 +219,9 @@ fn arm(timer: Option<Timer>, cx: &mut App) {
     };
     let clock = cx.background_executor().clone();
     cx.spawn(async move |cx| {
-        clock
-            .timer(timer.until.saturating_duration_since(Instant::now()))
-            .await;
+        // Waking every so often lets the status bar count down.
+        let left = timer.until.saturating_duration_since(Instant::now());
+        clock.timer(left.min(COUNTDOWN)).await;
         cx.update(|cx| {
             let current = cx.try_global::<Timed>().and_then(|timed| timed.0);
             if current != Some(timer) {
@@ -220,8 +233,11 @@ fn arm(timer: Option<Timer>, cx: &mut App) {
                 caffeine::cup(cx),
                 Instant::now(),
             ) {
-                // Timers may wake a little early.
-                Some(left) if !left.is_zero() => arm(Some(timer), cx),
+                // A countdown wake, or a timer woken a little early.
+                Some(left) if !left.is_zero() => {
+                    cx.refresh_windows();
+                    arm(Some(timer), cx);
+                }
                 Some(_) => {
                     cx.set_global(Timed(None));
                     caffeine::toggle(cx, |error, _| {

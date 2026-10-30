@@ -3,6 +3,7 @@
 //! the background executor; the config watcher then applies them as it
 //! applies any edit, so a request only waits for the write to finish.
 mod caffeine;
+pub(crate) use caffeine::time_left as caffeine_time_left;
 mod keys;
 mod saves;
 mod services;

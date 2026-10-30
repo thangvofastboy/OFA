@@ -7,6 +7,7 @@ mod browser;
 mod events;
 mod hosts;
 mod settings;
+pub(crate) use settings::caffeine_time_left;
 mod tabs;
 mod work;
 

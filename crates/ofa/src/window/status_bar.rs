@@ -315,6 +315,11 @@ impl HerdrWindow {
             Cup::Pending => ("icons/coffee.svg", self.theme.muted),
             Cup::Off => ("icons/coffee.svg", self.icon_tint(3, self.theme.foreground)),
         };
+        // A hold `ofa caffeine --for` timed counts down beside the cup.
+        #[cfg(unix)]
+        let left = crate::control::caffeine_time_left(cx).map(crate::caffeine::countdown);
+        #[cfg(not(unix))]
+        let left: Option<String> = None;
         let button = div()
             .id("status-caffeine")
             .debug_selector(|| "status-caffeine".into())
@@ -344,6 +349,14 @@ impl HerdrWindow {
                     )
                 },
             ))
+            .when_some(left, |button, left| {
+                button.gap_1().child(
+                    div()
+                        .debug_selector(|| "status-caffeine-left".into())
+                        .text_color(rgb(color))
+                        .child(left),
+                )
+            })
             .tooltip(self.hint(match cup {
                 Cup::On(Mode::UntilAgentsFinish) => {
                     tr("Keeping the display awake until agents finish")

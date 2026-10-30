@@ -99,6 +99,18 @@ pub(crate) fn changes(cx: &App) -> u64 {
         .map_or(0, |caffeine| caffeine.changes)
 }
 
+/// A timed hold's time left as the status bar shows it beside the cup:
+/// hours and minutes, minutes, or under a minute.
+pub(crate) fn countdown(left: std::time::Duration) -> String {
+    let minutes = left.as_secs().div_ceil(60);
+    match (minutes / 60, minutes % 60) {
+        (0, 0) | (0, 1) if left.as_secs() < 60 => "<1m".into(),
+        (0, minutes) => format!("{minutes}m"),
+        (hours, 0) => format!("{hours}h"),
+        (hours, minutes) => format!("{hours}h {minutes}m"),
+    }
+}
+
 /// Forgets closed windows, so their last working agents keep nothing awake.
 pub(crate) fn install(cx: &mut App) {
     cx.on_window_closed(|cx, _| {
