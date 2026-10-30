@@ -152,7 +152,9 @@ keep_selection_after_copy = true
 # "comfortable-rounded") for inset rows with rounded, bordered highlights.
 # "superset" (single-line rows), "orca" (cards), and "minimal" (status and name
 # only) draw rows with a design of their own. "devices" lists each device with
-# its agents under it, and a search over them. View > Layout lists them all.
+# its agents under it, and a search over them. View > Layout and Settings >
+# Sidebar offer Classic (the first six, set by Density and Rows there) and the
+# other four.
 layout = "normal"
 
 # How code tabs edit and save, also under Settings > General > Code.

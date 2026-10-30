@@ -88,6 +88,44 @@ impl LayoutMode {
         Self::Classic { density, style }
     }
 
+    /// The layouts menus offer: one Classic, at `current`'s density and row
+    /// shape when it is one, then each layout with a design of its own. The
+    /// Classic variants differ only in those two, which Settings sets apart.
+    pub fn choices(current: Self) -> Vec<Self> {
+        let classic = if current.is_classic() {
+            current
+        } else {
+            Self::default()
+        };
+        let mut choices = vec![classic];
+        choices.extend(Self::ALL.iter().copied().filter(|mode| !mode.is_classic()));
+        choices
+    }
+
+    pub const fn is_classic(self) -> bool {
+        matches!(self, Self::Classic { .. })
+    }
+
+    /// Whether `self` and `other` are the same choice in [`Self::choices`].
+    pub const fn same_choice(self, other: Self) -> bool {
+        match (self, other) {
+            (Self::Classic { .. }, Self::Classic { .. }) => true,
+            (Self::Superset, Self::Superset)
+            | (Self::Orca, Self::Orca)
+            | (Self::Minimal, Self::Minimal)
+            | (Self::Devices, Self::Devices) => true,
+            _ => false,
+        }
+    }
+
+    /// The name of its choice: Classic for every Classic variant.
+    pub const fn choice_label(self) -> &'static str {
+        match self {
+            Self::Classic { .. } => trk("Classic"),
+            other => other.label(),
+        }
+    }
+
     /// The spacing the list around the rows uses. Layouts with their own
     /// design fix theirs, so no second setting half-changes them.
     pub const fn density(self) -> Density {

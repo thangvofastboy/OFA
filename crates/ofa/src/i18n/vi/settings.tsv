@@ -823,3 +823,11 @@ Type a name and press Enter: the theme in use, with these colours, joins the lis
 Use one to 64 characters, without slashes or a leading dot.	Dùng 1 đến 64 ký tự, không có dấu gạch chéo và không bắt đầu bằng dấu chấm.
 Saved the theme {}: pick it under Themes.	Đã lưu theme {}: chọn nó trong danh sách Themes.
 Order	Thứ tự
+Classic	Cổ điển
+Density	Độ dày
+How much room each row takes.	Mỗi dòng chiếm bao nhiêu chỗ.
+Rows	Kiểu dòng
+Flat rows, or rounded cards for the selected one.	Dòng phẳng, hoặc thẻ bo tròn cho dòng đang chọn.
+Flat	Phẳng
+Rounded	Bo tròn
+Classic, or a layout with a design of its own; spacing below starts from it.	Cổ điển, hoặc một bố cục có thiết kế riêng; khoảng cách bên dưới tính từ đó.

@@ -157,7 +157,8 @@ impl SettingsWindow {
         let flag = local.map(|choice| choice == 0);
         let edit = match field {
             DropdownField::Layout => {
-                if let Some(mode) = crate::config::LayoutMode::ALL.get(index) {
+                let choices = crate::config::LayoutMode::choices(self.config.layout.mode);
+                if let Some(mode) = choices.get(index) {
                     self.accept_layout_choice(*mode, cx);
                 }
                 cx.notify();

@@ -93,7 +93,7 @@ fn view_menu_lists_every_layout_in_groups_and_checks_the_current_one() {
                 _ => None,
             })
             .unwrap();
-        // Densities, their rounded versions, the other designs, then Devices.
+        // One Classic, the other designs, then Devices apart.
         let separators: Vec<usize> = layout
             .items
             .iter()
@@ -101,7 +101,12 @@ fn view_menu_lists_every_layout_in_groups_and_checks_the_current_one() {
             .filter(|(_, item)| matches!(item, MenuItem::Separator))
             .map(|(index, _)| index)
             .collect();
-        assert_eq!(separators, vec![3, 7, 11]);
+        let choices = LayoutMode::choices(current);
+        let devices = choices
+            .iter()
+            .position(|mode| *mode == LayoutMode::Devices)
+            .unwrap();
+        assert_eq!(separators, vec![devices]);
         let actions: Vec<_> = layout
             .items
             .iter()
@@ -115,11 +120,15 @@ fn view_menu_lists_every_layout_in_groups_and_checks_the_current_one() {
                 _ => None,
             })
             .collect();
-        assert_eq!(actions.len(), LayoutMode::ALL.len());
-        for ((name, action, checked), mode) in actions.into_iter().zip(LayoutMode::ALL) {
-            assert_eq!(name.as_ref(), mode.label());
+        assert_eq!(actions.len(), choices.len());
+        for ((name, action, checked), mode) in actions.into_iter().zip(choices) {
+            assert_eq!(name.as_ref(), mode.choice_label());
             assert!(action.partial_eq(&SetLayout { mode }));
-            assert_eq!(checked, mode == current, "{current}");
+            assert_eq!(checked, mode.same_choice(current), "{current}");
+        }
+        // Classic keeps the density and row shape in use.
+        if current.is_classic() {
+            assert_eq!(LayoutMode::choices(current)[0], current);
         }
     }
 }

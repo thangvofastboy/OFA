@@ -104,18 +104,18 @@ fn localize(menu: Menu) -> Menu {
     }
 }
 
-/// View > Layout: Herdr's densities, their rounded versions, the layouts
-/// with a design of their own, then Devices, which lists agents by device;
-/// the one in use checked.
+/// View > Layout: Classic, at the density and row shape in use (Settings
+/// sets those), the layouts with a design of their own, then Devices, which
+/// lists agents by device; the one in use checked.
 fn layout_menu(current: LayoutMode) -> MenuItem {
-    let items = LayoutMode::ALL
-        .iter()
-        .enumerate()
-        .flat_map(|(index, &mode)| {
-            let group = matches!(index, 3 | 6 | 9).then(MenuItem::separator);
-            group.into_iter().chain([
-                MenuItem::action(mode.label(), SetLayout { mode }).checked(mode == current)
-            ])
+    let items = LayoutMode::choices(current)
+        .into_iter()
+        .flat_map(move |mode| {
+            let group = (mode == LayoutMode::Devices).then(MenuItem::separator);
+            group
+                .into_iter()
+                .chain([MenuItem::action(mode.choice_label(), SetLayout { mode })
+                    .checked(mode.same_choice(current))])
         });
     MenuItem::submenu(Menu::new(trk("Layout")).items(items))
 }

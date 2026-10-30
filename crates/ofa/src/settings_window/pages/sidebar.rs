@@ -3,7 +3,8 @@
 use super::{SettingsWindow, on_value, ui};
 use crate::{
     config::{
-        Config, DeviceFooter, LayoutMode, SelectMode, SidebarOverrides, preferences::Preference,
+        Config, Density, DeviceFooter, LayoutMode, SelectMode, SidebarOverrides, Style,
+        preferences::Preference,
     },
     i18n::{tr, trk},
     settings_window::{
@@ -159,10 +160,11 @@ impl SettingsWindow {
                 ui::row(theme, "sidebar-layout", tr("Layout preset"))
                     .tag(ui::Source::Local)
                     .description(tr(
-                        "Row shape and density; spacing below starts from the preset.",
+                        "Classic, or a layout with a design of its own; spacing below starts from it.",
                     ))
                     .control(self.layout_dropdown(ready, cx)),
             )
+            .children(self.classic_rows(ready, cx))
             .child(
                 ui::row(theme, "sidebar-select", tr("Selection marks"))
                     .description(tr(
@@ -328,23 +330,62 @@ impl SettingsWindow {
         page
     }
 
+    /// Classic's two settings, its density and row shape, while it is in use.
+    fn classic_rows(&self, ready: bool, cx: &mut Context<Self>) -> Vec<ui::Row> {
+        let LayoutMode::Classic { density, style } = self.config.layout.mode else {
+            return Vec::new();
+        };
+        let theme = &self.theme;
+        vec![
+            ui::row(theme, "sidebar-density", tr("Density"))
+                .description(tr("How much room each row takes."))
+                .control(ui::segmented(
+                    theme,
+                    "sidebar-density-control",
+                    &[
+                        (Density::Compact, tr("Compact")),
+                        (Density::Normal, tr("Normal")),
+                        (Density::Comfortable, tr("Comfortable")),
+                    ],
+                    Some(density),
+                    ready,
+                    on_value(cx, move |this, density, _, cx| {
+                        this.accept_layout_choice(LayoutMode::new(density, style), cx);
+                    }),
+                )),
+            ui::row(theme, "sidebar-row-shape", tr("Rows"))
+                .description(tr("Flat rows, or rounded cards for the selected one."))
+                .control(ui::segmented(
+                    theme,
+                    "sidebar-row-shape-control",
+                    &[(Style::Flat, tr("Flat")), (Style::Rounded, tr("Rounded"))],
+                    Some(style),
+                    ready,
+                    on_value(cx, move |this, style, _, cx| {
+                        this.accept_layout_choice(LayoutMode::new(density, style), cx);
+                    }),
+                )),
+        ]
+    }
+
     fn layout_dropdown(&self, ready: bool, cx: &mut Context<Self>) -> Stateful<Div> {
         const FIELD: DropdownField = DropdownField::Layout;
         let mode = self.config.layout.mode;
-        let options: Vec<SharedString> = LayoutMode::ALL
+        let choices = LayoutMode::choices(mode);
+        let options: Vec<SharedString> = choices
             .iter()
-            .map(|mode| SharedString::from(tr(mode.label())))
+            .map(|mode| SharedString::from(tr(mode.choice_label())))
             .collect();
-        let selected = LayoutMode::ALL
+        let selected = choices
             .iter()
-            .position(|candidate| *candidate == mode)
+            .position(|candidate| candidate.same_choice(mode))
             .unwrap_or(0);
         let view = cx.entity().downgrade();
         let (opener, picker, dismisser) = (view.clone(), view.clone(), view);
         ui::dropdown(
             &self.theme,
             FIELD.selector(),
-            tr(mode.label()),
+            tr(mode.choice_label()),
             false,
             ready,
             self.dropdown.as_ref().filter(|open| open.field == FIELD),
