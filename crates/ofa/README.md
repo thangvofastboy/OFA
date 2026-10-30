@@ -2577,6 +2577,12 @@ the page go back to it. The command talks to the running app over a socket at
 `$XDG_STATE_HOME/herdr/gpui/control.sock`, readable only by you, and exits with
 3 when the app is not running. Only processes on this machine can reach it.
 
+On Linux, an AppImage runs from a mount under `/tmp` that changes on every
+launch, so the skill names the image (`APPIMAGE`) rather than the loaded
+executable, and the app writes a launcher at `~/.local/bin/ofa` on every start
+so `ofa` works in a terminal. Only a launcher carrying the app's marker is
+rewritten; your own file under that name is kept.
+
 Agents on a saved SSH host open pages another way, since that host cannot
 reach this machine. The app writes a small `ofa` shim there, at
 `~/.local/state/herdr/gpui/bin/ofa`; it needs only `sh`, `cut`, and

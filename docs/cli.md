@@ -17,6 +17,11 @@ and every other command exits 8. A few commands work from files alone and
 need no running app; they say so below.
 Windows builds have no control socket yet: commands that need the app exit 8.
 
+On Linux, an AppImage is on no `PATH`, so on every start the app writes a
+launcher at `~/.local/bin/ofa` that runs the image, and the agent skill names
+the image itself. Only a launcher the app wrote is ever rewritten (when the
+image moves); a file of your own under that name is left alone.
+
 ```sh
 ofa --help              # every command
 ofa COMMAND --help      # one command

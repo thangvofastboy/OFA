@@ -476,6 +476,9 @@ pub enum Error {
         command: &'static str,
         keystroke: String,
     },
+    #[cfg(unix)]
+    #[error(transparent)]
+    Launcher(#[from] crate::launcher::Error),
     #[error(transparent)]
     Ledger(#[from] crate::ledger::Error),
     #[error(transparent)]

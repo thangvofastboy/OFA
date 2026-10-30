@@ -82,7 +82,7 @@ impl Places {
         Self {
             companies: company::directory().ok(),
             home: crate::config::home().ok(),
-            ofa: std::env::current_exe().ok(),
+            ofa: crate::launcher::path().ok(),
         }
     }
 

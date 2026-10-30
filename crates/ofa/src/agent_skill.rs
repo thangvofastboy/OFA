@@ -248,7 +248,7 @@ fn refresh_installed(cx: &mut App) {
     };
     cx.background_executor()
         .spawn(async move {
-            let text = text(std::env::current_exe().ok().as_deref());
+            let text = text(crate::launcher::path().ok().as_deref());
             if let Err(error) = install(&home, &text) {
                 tracing::warn!(%error, "Cannot refresh the agent skill");
             }

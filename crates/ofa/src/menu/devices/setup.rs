@@ -609,7 +609,7 @@ impl TerminalSetup {
 /// the file system: call it off the UI thread.
 #[cfg(unix)]
 pub(super) fn terminal_setup(request: &Request, install_key: bool) -> Result<TerminalSetup> {
-    let app = std::env::current_exe()?;
+    let app = crate::launcher::path()?;
     let dir = crate::preferences::state_dir()
         .ok_or(Error::DeviceSetupInput(tr("OFA has no state directory.")))?;
     let mut command = setup_command(
