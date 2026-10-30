@@ -58,16 +58,12 @@ just install
 - **Chế độ tập trung (Zen Mode)**: Ẩn toàn bộ thanh tiêu đề và sidebar để bạn hoàn toàn tập trung vào nội dung terminal.
 
 ### 2.2. Hệ Thống Theme Xu Hướng & Retro
-Chuyển đổi tức thì trong **Cài đặt › Giao diện** hoặc dùng lệnh `ofa theme "Tên Theme"`. Nhãn **Theme: …** trên bottom bar và lệnh **Themes** trong Command Palette đều mở thẳng trang này; rê chuột qua một theme để xem trước trên cửa sổ chính:
-1. 🌊 **`Deep Ocean Glass`**: Tông màu đại dương xanh thẳm dạ quang huyền bí, tối ưu hóa cho phong cách kính lỏng.
-2. 🌊 **`Kanagawa Wave`**: Tông màu nghệ thuật sóng biển Nhật Bản cổ điển, dịu mắt và thanh lịch cho ngày làm việc dài.
-3. 🖤 **`Vesper`**: Nền đen OLED tuyền tối giản với điểm nhấn vàng cam ấm cúng.
-4. 🧊 **`Material Oceanic`**: Phong cách thiết kế Google Material Design chuẩn mực cho lập trình viên.
-5. 🌆 **`Retro Synthwave 84`**: Tông neon cyberpunk hồng tím (neon magenta & cyan) phong cách thập niên 80.
-6. 📺 **`Retro Amber CRT`**: Giả lập màn hình đèn phosphor màu hổ phách ấm áp của máy tính cổ điển.
-7. ⬛ **`Graphite`**: Theme cho code và terminal dùng cả ngày: các lớp xám trung tính (không ngả xanh navy), sidebar cùng màu nền, hai mức chữ xám dễ phân biệt, một màu nhấn xanh trời chỉ cho thứ đang chọn; xanh lá dành cho thứ đang chạy/đạt, đỏ cho thứ lỗi.
-8. 🌌 **`Midnight Navy`**: Cùng bố cục với Graphite nhưng chủ đạo xanh navy đậm: các lớp nền xanh thẫm tăng dần độ sáng, chữ xám xanh dịu, màu nhấn xanh da trời sáng cho thứ đang chọn.
-9. 🤍 **`Porcelain`**: Theme sáng cùng tinh thần: nền trắng ngà ấm, chữ gần đen với tông xám đậm thứ hai, màu nhấn xanh dương đậm.
+Chuyển đổi tức thì trong **Cài đặt › Giao diện** hoặc dùng lệnh `ofa theme "Tên Theme"`. Nhãn **Theme: …** trên bottom bar và lệnh **Themes** trong Command Palette đều mở thẳng trang này; rê chuột qua một theme để xem trước trên cửa sổ chính. Các theme cũ Deep Ocean Glass, Material Oceanic, Retro Synthwave 84 và Retro Amber CRT đã được bỏ vì trùng lặp hoặc màu khó dùng lâu; config còn ghi tên chúng sẽ tự dùng Midnight Navy, One Dark, Tokyo Night và Gruvbox Dark:
+1. 🌊 **`Kanagawa Wave`**: Tông màu nghệ thuật sóng biển Nhật Bản cổ điển, dịu mắt và thanh lịch cho ngày làm việc dài.
+2. 🖤 **`Vesper`**: Nền đen OLED tuyền tối giản với điểm nhấn vàng cam ấm cúng.
+3. ⬛ **`Graphite`**: Theme cho code và terminal dùng cả ngày: các lớp xám trung tính (không ngả xanh navy), sidebar cùng màu nền, hai mức chữ xám dễ phân biệt, một màu nhấn xanh trời chỉ cho thứ đang chọn; xanh lá dành cho thứ đang chạy/đạt, đỏ cho thứ lỗi.
+4. 🌌 **`Midnight Navy`**: Cùng bố cục với Graphite nhưng chủ đạo xanh navy đậm: các lớp nền xanh thẫm tăng dần độ sáng, chữ xám xanh dịu, màu nhấn xanh da trời sáng cho thứ đang chọn.
+5. 🤍 **`Porcelain`**: Theme sáng cùng tinh thần: nền trắng ngà ấm, chữ gần đen với tông xám đậm thứ hai, màu nhấn xanh dương đậm.
 
 - **Nút có màu:** các nút hành động trong Settings, Orchestrator, Autopilot, Remote, cửa sổ Log và khung chat có chữ màu nhấn trên nền nhạt cùng màu (đậm hơn khi rê chuột), nên nhìn là biết bấm được. Nút không thể hoàn tác (Remove, Uninstall, Forget, Emergency stop) dùng màu đỏ. Đổi màu nhấn ở **Màu tùy chỉnh** thì mọi nút đổi theo.
 - **Ít trang Settings hơn:** danh sách trang Settings gọn còn 12 mục: **Linear** và **Discord** nằm ngay trong trang **Integrations** (bên dưới danh sách agent), **Extensions** nằm trong trang **Plugins**. Ô tìm kiếm trong Settings vẫn đưa thẳng tới từng mục như trước.
@@ -229,13 +225,13 @@ Nút chuyển nhanh dạng 3 biểu tượng nằm ngay cạnh thanh tìm kiếm
 ## 5. 📱 Điều Khiển Từ Xa Di Động (Remote PWA) & Dịch Chuyển (Teleport)
 
 ### 5.1. Ghép Đôi Điện Thoại Qua PWA
-1. Chạy lệnh mở cổng ghép đôi trên máy tính:
+6. Chạy lệnh mở cổng ghép đôi trên máy tính:
    ```bash
    ofa remote open
    ```
-2. Ứng dụng sẽ hiển thị mã QR cùng dãy 6 chữ số xác thực.
-3. Dùng camera điện thoại quét mã QR (hỗ trợ cả mạng LAN nội bộ và mạng an toàn Tailscale).
-4. Nhập 6 chữ số và chọn **"Thêm vào Màn hình chính" (Add to Home Screen)** để sử dụng như app native độc lập.
+7. Ứng dụng sẽ hiển thị mã QR cùng dãy 6 chữ số xác thực.
+8. Dùng camera điện thoại quét mã QR (hỗ trợ cả mạng LAN nội bộ và mạng an toàn Tailscale).
+9. Nhập 6 chữ số và chọn **"Thêm vào Màn hình chính" (Add to Home Screen)** để sử dụng như app native độc lập.
 
 ### 5.2. Các Tính Năng Đột Phá Trên Mobile Remote
 - ⌨️ **Mobile Dev Quick Bar**: Dải phím nổi tiện lợi phía trên bàn phím ảo gồm các phím lập trình thiết yếu (`ESC`, `Ctrl+C`, `Tab`, `|`, `~`, `/`, `-`, `↑`, `↓`) cùng các macro 1 chạm (`git status`, `cargo test`, `pnpm dev`, `clear`). Có phản hồi xúc giác rung nhẹ (Haptics) mỗi khi chạm phím.

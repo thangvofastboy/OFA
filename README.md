@@ -46,7 +46,7 @@
 | Biểu tượng | Nhóm Tính Năng | Chi Tiết Nổi Bật |
 | :---: | :--- | :--- |
 | ⚡ | **Terminal Gốc** | Vẽ trực tiếp qua GPU bằng engine GPUI. Chia ô đa chiều (Vertical, Horizontal, Trio Grid). |
-| 🎨 | **Giao Diện Kính Lỏng (Liquid Glass)** | Bo góc mềm mại khí động học, hiệu ứng mờ nền desktop (Backdrop Blur xuyên thấu), và 6 theme xu hướng (`Deep Ocean Glass`, `Kanagawa Wave`, `Vesper`, `Material Oceanic`, `Retro Synthwave 84`, `Retro Amber CRT`). |
+| 🎨 | **Giao Diện Kính Lỏng (Liquid Glass)** | Bo góc mềm mại khí động học, hiệu ứng mờ nền desktop (Backdrop Blur xuyên thấu), và các theme dùng cả ngày (`Graphite`, `Midnight Navy`, `Porcelain`, `Kanagawa Wave`, `Vesper`). |
 | 🏢 | **Mô Hình "Công Ty" Đa Agent** | Phân quyền vai trò, thiết lập trần ngân sách USD (`spend_cap_usd`), chuyển giao (`[[handoffs]]`) và chế độ tự chạy Autopilot với chính sách an toàn (`auto`, `confirm`, `deny`). |
 | 📱 | **Mobile Remote PWA Thế Hệ Mới** | Biến điện thoại thành remote đa năng qua LAN/Tailscale: Dải phím nổi **Mobile Dev Quick Bar** (`ESC`, `Ctrl+C`, `Tab`, `|`,...), báo rung & push notification khi gặp Bell, khóa vân tay/Face ID & PIN 4 số. |
 | 🚀 | **Công Cụ Nâng Cao** | Sandbox cho lệnh kiểm tra gate (container dùng một lần, giới hạn RAM/CPU tùy chọn); nén output trước khi Explain; tự tạo checkpoint trước lệnh kiểm tra rủi ro. |
@@ -133,7 +133,7 @@ Bạn có thể tùy biến phong cách kính lỏng trong file `~/.config/herdr
 language = "vi"
 
 # Bộ theme ưa thích
-theme = "Deep Ocean Glass"
+theme = "Midnight Navy"
 
 # Hiệu ứng mờ nền desktop (Backdrop Blur)
 [backdrop]

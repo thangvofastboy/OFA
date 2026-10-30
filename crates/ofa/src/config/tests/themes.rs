@@ -386,3 +386,24 @@ fn dimming_unfocused_panes_is_off_until_chosen_and_saves_back() -> anyhow::Resul
     assert!(Config::parse(&fs::read_to_string(&path)?)?.panes.focus_ring);
     Ok(())
 }
+
+#[test]
+fn retired_themes_are_not_offered_but_still_load_as_their_nearest() -> anyhow::Result<()> {
+    for (retired, kept) in [
+        ("Deep Ocean Glass", "Midnight Navy"),
+        ("Material Oceanic", "One Dark"),
+        ("Retro Synthwave 84", "Tokyo Night"),
+        ("Retro Amber CRT", "Gruvbox Dark"),
+    ] {
+        assert!(!Theme::BUILTIN_NAMES.contains(&retired), "{retired}");
+        assert!(Theme::BUILTIN_NAMES.contains(&kept), "{kept}");
+        assert_eq!(Theme::builtin(retired), Theme::builtin(kept), "{retired}");
+        let config = Config::parse(&format!("theme = {retired:?}"))?;
+        assert_eq!(config.theme(false)?, config_theme(kept)?);
+    }
+    Ok(())
+}
+
+fn config_theme(name: &str) -> anyhow::Result<Theme> {
+    Ok(Config::parse(&format!("theme = {name:?}"))?.theme(false)?)
+}

@@ -357,16 +357,27 @@ impl Theme {
         "GitHub Light",
         "One Dark",
         "Rose Pine",
-        "Deep Ocean Glass",
         "Kanagawa Wave",
         "Vesper",
-        "Material Oceanic",
-        "Retro Synthwave 84",
-        "Retro Amber CRT",
         "Graphite",
         "Midnight Navy",
         "Porcelain",
     ];
+
+    /// The built-in that stands in for one no longer offered: those repeated
+    /// another (Deep Ocean Glass is Midnight Navy's, Material Oceanic One
+    /// Dark's) or were too loud or too narrow in colour to work in all day
+    /// (Synthwave's neon, Amber CRT's single hue). A config that names one
+    /// keeps loading, with the nearest theme still offered.
+    pub(crate) const fn retired(name: &str) -> Option<&'static str> {
+        match name.as_bytes() {
+            b"Deep Ocean Glass" => Some("Midnight Navy"),
+            b"Material Oceanic" => Some("One Dark"),
+            b"Retro Synthwave 84" => Some("Tokyo Night"),
+            b"Retro Amber CRT" => Some("Gruvbox Dark"),
+            _ => None,
+        }
+    }
 
     /// The theme's primary accent, used for selection colors that must read as
     /// chosen rather than merely hovered.
@@ -469,6 +480,9 @@ impl Theme {
     }
 
     pub(crate) fn builtin(name: &str) -> Option<Self> {
+        if let Some(kept) = Self::retired(name) {
+            return Self::builtin(kept);
+        }
         // Small hand-authored palettes; no external theme assets are bundled.
         let (background, foreground, ansi) = match name {
             "Default" => return Some(Self::default()),
@@ -552,14 +566,6 @@ impl Theme {
                     0x6e6a86, 0xeb6f92, 0x9ccfd8, 0xf6c177, 0x31748f, 0xc4a7e7, 0xebbcba, 0xe0def4,
                 ],
             ),
-            "Deep Ocean Glass" => (
-                0x08131d,
-                0xd8f3f8,
-                [
-                    0x0c1b29, 0xf43f5e, 0x10b981, 0xf59e0b, 0x00d2ff, 0x00d2ff, 0x38bdf8, 0xcde6ed,
-                    0x2c4356, 0xfb7185, 0x34d399, 0xfbbf24, 0x60a5fa, 0xa78bfa, 0x67e8f9, 0xf0fdfa,
-                ],
-            ),
             "Kanagawa Wave" => (
                 0x1f1f28,
                 0xdcd7ba,
@@ -574,32 +580,6 @@ impl Theme {
                 [
                     0x101010, 0xf5a191, 0x90b99f, 0xe6b99d, 0xaca1cf, 0xe29eca, 0xea83a5, 0x99ffe4,
                     0x505050, 0xff8080, 0x99ffe4, 0xffc799, 0xbdaee0, 0xf0a8d8, 0xff99b3, 0xffffff,
-                ],
-            ),
-            "Material Oceanic" => (
-                0x263238,
-                0xeeffff,
-                [
-                    0x000000, 0xf07178, 0xc3e88d, 0xffcb6b, 0x82aaff, 0xc792ea, 0x89ddff, 0xeeffff,
-                    0x546e7a, 0xf07178, 0xc3e88d, 0xffcb6b, 0x82aaff, 0xc792ea, 0x89ddff, 0xffffff,
-                ],
-            ),
-            "Retro Synthwave 84" => (
-                0x241b2f,
-                0xfdfdfd,
-                [
-                    0x262335, 0xfe4450, 0x72f1b8, 0xfede5d, 0x03edf9, 0xff7edb, 0x03edf9, 0xfdfdfd,
-                    0x614d85, 0xfe4450, 0x72f1b8, 0xfede5d, 0x03edf9, 0xff7edb, 0x03edf9, 0xffffff,
-                ],
-            ),
-            "Retro Amber CRT" => (
-                0x121008,
-                // Pale amber: a saturated 0xffb000 sits at mid luminance and
-                // leaves no contrast against hover washes or purple accents.
-                0xffd98a,
-                [
-                    0x121008, 0xff6600, 0xcc8800, 0xffb000, 0xdd9900, 0xffaa00, 0xeebb00, 0xffc83b,
-                    0x4a3a10, 0xff7711, 0xdd9911, 0xffc011, 0xeeaa11, 0xffbb11, 0xffcc22, 0xffd966,
                 ],
             ),
             "Graphite" => return Some(Self::graphite()),
