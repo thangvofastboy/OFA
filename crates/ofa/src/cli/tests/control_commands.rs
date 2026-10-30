@@ -195,6 +195,13 @@ fn host_and_settings_commands() {
         ControlCommand::Caffeine(control::CaffeineCommand::Status)
     );
     assert_eq!(
+        command(&["caffeine", "--for", "2h"]),
+        ControlCommand::Caffeine(control::CaffeineCommand::Set {
+            switch: Switch::On,
+            seconds: Some(7200)
+        })
+    );
+    assert_eq!(
         parse(&["caffeine", "off", "--for", "1h"]).unwrap_err(),
         CliError::InvalidValue("--for with on or toggle")
     );

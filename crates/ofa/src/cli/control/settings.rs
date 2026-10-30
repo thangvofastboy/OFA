@@ -133,7 +133,12 @@ pub(super) fn caffeine(args: &mut Args) -> Result<CaffeineCommand, CliError> {
     if verb.is_none() && seconds.is_none() {
         return Ok(CaffeineCommand::Status);
     }
-    let switch = switch(verb)?;
+    // `--for 2h` alone asks for a while awake, so it means on, not toggle,
+    // which would turn a hold already on off and refuse the time.
+    let switch = match verb {
+        None => Switch::On,
+        verb => switch(verb)?,
+    };
     if seconds.is_some() && switch == Switch::Off {
         return Err(CliError::InvalidValue("--for with on or toggle"));
     }

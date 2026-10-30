@@ -252,6 +252,10 @@ fn send(
     match sent {
         Ok(worker) => caffeine.worker = Some(worker),
         Err(error) => {
+            // A worker that is gone took its guard with it: nothing is held,
+            // so the cup must not stay full.
+            caffeine.cup = Cup::Off;
+            cx.refresh_windows();
             cx.defer(move |cx| report(error, cx));
             return;
         }

@@ -169,7 +169,7 @@ fn family(name: &str) -> &'static str {
             "ofa keybinds [list]\n    The window's shortcuts.\nofa keybinds check\n    Herdr's custom commands this client cannot reach; exits 1 if any."
         }
         "caffeine" => {
-            "ofa caffeine [status]\nofa caffeine on|off|toggle [--for 90s|30m|2h]\n    Keep the display and the machine awake. With --for (at most 24h),\n    caffeine turns off then, unless it was changed in the meantime."
+            "ofa caffeine [status]\nofa caffeine [on|off|toggle] [--for 90s|30m|2h]\n    Keep the display and the machine awake. With --for (at most 24h),\n    caffeine turns off then, unless it was changed in the meantime;\n    --for alone means on."
         }
         "sound" => {
             "ofa sound [list]\n    The notification sounds.\nofa sound play [done|request]\n    Play one now, from the file Herdr's sound settings name or the\n    built-in one."

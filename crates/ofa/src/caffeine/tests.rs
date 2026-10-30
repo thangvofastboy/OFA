@@ -9,6 +9,7 @@ use std::{
 
 #[cfg(unix)]
 mod changes;
+mod dead_worker;
 mod hidden_cup;
 mod right_click;
 mod toggle;
