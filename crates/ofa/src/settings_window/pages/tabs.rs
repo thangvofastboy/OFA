@@ -93,6 +93,18 @@ impl SettingsWindow {
                     )),
             )
             .child(
+                ui::row(theme, "tabs-focus-ring", tr("Ring the focused pane"))
+                    .description(tr(
+                        "Draw the accent colour around the pane in focus when a tab is split.",
+                    ))
+                    .control(self.preference_toggle(
+                        "tabs-focus-ring-toggle",
+                        self.config.panes.focus_ring,
+                        Preference::FocusRing(!self.config.panes.focus_ring),
+                        cx,
+                    )),
+            )
+            .child(
                 ui::row(
                     theme,
                     "tabs-confirm-workspace",

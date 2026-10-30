@@ -382,5 +382,7 @@ fn dimming_unfocused_panes_is_off_until_chosen_and_saves_back() -> anyhow::Resul
             .panes
             .dim_unfocused
     );
+    Config::save_preference_path(Preference::FocusRing(true), &path)?;
+    assert!(Config::parse(&fs::read_to_string(&path)?)?.panes.focus_ring);
     Ok(())
 }

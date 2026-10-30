@@ -7,4 +7,6 @@ pub struct Panes {
     /// Lays the background over every pane but the focused one, so the pane
     /// being typed into stands out when a tab is split.
     pub dim_unfocused: bool,
+    /// Rings the focused pane in the accent colour when a tab is split.
+    pub focus_ring: bool,
 }

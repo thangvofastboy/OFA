@@ -27,6 +27,8 @@ pub(crate) enum Preference {
     CornerRadius(u16),
     /// `[panes] dim_unfocused`.
     DimUnfocusedPanes(bool),
+    /// `[panes] focus_ring`.
+    FocusRing(bool),
     /// `[input] ctrl_scroll_zoom`.
     CtrlScrollZoom(bool),
     /// `[right_bar] show`: the quick-access strip on the right edge.
@@ -225,6 +227,7 @@ impl Config {
                 Preference::DimUnfocusedPanes(value) => {
                     (Some("panes"), "dim_unfocused", Some(value.into()))
                 }
+                Preference::FocusRing(value) => (Some("panes"), "focus_ring", Some(value.into())),
                 Preference::CornerRadius(value) => {
                     if !corners::RANGE.contains(&value) {
                         return Err(Error::InvalidCornerRadius);

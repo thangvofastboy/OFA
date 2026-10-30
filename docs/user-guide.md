@@ -90,7 +90,7 @@ Nút chuyển nhanh dạng 3 biểu tượng nằm ngay cạnh thanh tìm kiếm
 ## 3. 💻 Quản Trị Terminal, Worktree & Không Gian Làm Việc
 
 ### 3.1. Chia Màn Hình Linh Hoạt (Split Panes) & Mẫu Layout
-- **Làm mờ pane không focus:** bật **Settings › Tabs › Làm mờ pane không focus** (`[panes] dim_unfocused = true`). Khi tab được chia nhiều pane, mọi pane trừ pane đang gõ sẽ mờ đi để dễ thấy mình đang ở đâu. Muốn phóng một pane ra cả cửa sổ thì dùng **View › Toggle Pane Zoom**; bấm lại để trả về bố cục cũ.
+- **Làm mờ pane không focus:** bật **Settings › Tabs › Làm mờ pane không focus** (`[panes] dim_unfocused = true`). Khi tab được chia nhiều pane, mọi pane trừ pane đang gõ sẽ mờ đi để dễ thấy mình đang ở đâu. Bật thêm **Viền pane đang focus** (`[panes] focus_ring = true`) để pane đang gõ có viền màu nhấn. Muốn phóng một pane ra cả cửa sổ thì dùng **View › Toggle Pane Zoom**; bấm lại để trả về bố cục cũ.
 - **Chia đôi linh hoạt**: Dùng phím tắt hoặc chuột kéo thả tab để chia đôi màn hình sang phải (`Ctrl+Shift+D`) hoặc xuống dưới (`Ctrl+Shift+E`).
 - **Mẫu bố cục sẵn có (Layout Presets)**:
   - *Full Terminal*: 1 màn hình dòng lệnh duy nhất.

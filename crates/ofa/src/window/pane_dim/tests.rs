@@ -33,3 +33,17 @@ fn only_the_panes_beside_the_focused_one_are_veiled() {
     assert_eq!(veiled(&[pane(0, false)]).count(), 0);
     assert_eq!(veiled(&[pane(0, false), pane(40, false)]).count(), 0);
 }
+
+#[test]
+fn only_the_focused_pane_of_a_split_is_ringed() {
+    let split = [pane(0, false), pane(40, true)];
+    assert_eq!(ringed(&split).map(|rect| rect.x), Some(40));
+    assert_eq!(ringed(&[pane(0, true)]), None);
+    let none = crate::config::panes::Panes::default();
+    assert_eq!(Look::new(none, 0, 0), None);
+    let ring = crate::config::panes::Panes {
+        focus_ring: true,
+        ..none
+    };
+    assert!(Look::new(ring, 0, 0x3b82f6).is_some());
+}

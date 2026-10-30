@@ -315,6 +315,8 @@ project_roots = []
 # Settings > Tabs. Default false.
 # [panes]
 # dim_unfocused = true
+# Ring the focused pane in the accent colour. Default false.
+# focus_ring = true
 
 # What the focused pane receives instead of a keystroke, as Ghostty's text:
 # binds do. The value is a key a terminal can receive (ctrl-a, home, alt-b,

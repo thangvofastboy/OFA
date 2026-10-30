@@ -536,6 +536,12 @@ pub(super) const CATALOG: &[Entry] = &[
     ),
     entry(
         Section::Tabs,
+        "tabs-focus-ring",
+        trk("Ring the focused pane"),
+        trk("Draw the accent colour around the pane in focus when a tab is split."),
+    ),
+    entry(
+        Section::Tabs,
         "tabs-confirm-workspace",
         trk("Confirm before closing a workspace"),
         "",
