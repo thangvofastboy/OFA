@@ -146,6 +146,9 @@ impl HerdrWindow {
         self.ide.refresh = Some(cx.spawn(async move |this, cx| {
             loop {
                 cx.background_executor().timer(REFRESH).await;
+                if !crate::power::foreground() {
+                    continue;
+                }
                 if this.update(cx, |this, cx| this.read_ide_tree(cx)).is_err() {
                     return;
                 }

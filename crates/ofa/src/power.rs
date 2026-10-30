@@ -3,10 +3,13 @@
 //! (smooth scrolling) and polls the background probes four
 //! times less often; Performance drives the window's refresh loop faster.
 //! The profile is process-wide so the probes and the window loop, which run
-//! on their own timers, read the same one each time they wake.
+//! on their own timers, read the same one each time they wake. So is whether
+//! any window is in front: probes that only feed what the user is looking at
+//! (open files on disk, the IDE tree, Claude's status) skip their reads while
+//! the app is in the background and catch up on their next tick after.
 use serde::Deserialize;
 use std::{
-    sync::atomic::{AtomicU8, Ordering},
+    sync::atomic::{AtomicBool, AtomicU8, Ordering},
     time::Duration,
 };
 
@@ -107,6 +110,19 @@ pub(crate) fn set(profile: Profile) {
 
 pub(crate) fn profile() -> Profile {
     Profile::from_code(ACTIVE.load(Ordering::Relaxed))
+}
+
+static FOREGROUND: AtomicBool = AtomicBool::new(true);
+
+/// Records whether any of the app's windows is in front.
+pub(crate) fn set_foreground(foreground: bool) {
+    FOREGROUND.store(foreground, Ordering::Relaxed);
+}
+
+/// Whether any of the app's windows is in front, so a probe that only feeds
+/// what is on screen is worth its read.
+pub(crate) fn foreground() -> bool {
+    FOREGROUND.load(Ordering::Relaxed)
 }
 
 /// How often a window folds worker results in: the profile's pace while

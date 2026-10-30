@@ -148,6 +148,10 @@ impl CodeEditor {
         let watch = cx.spawn(async move |this, cx| {
             loop {
                 cx.background_executor().timer(WATCH).await;
+                // Nobody sees the file change while the app is behind others.
+                if !crate::power::foreground() {
+                    continue;
+                }
                 let checked = this.update(cx, |this, cx| {
                     this.check_disk(cx);
                     this.refresh_blame(cx);

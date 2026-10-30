@@ -68,6 +68,9 @@ impl HerdrWindow {
                 claude_timer
                     .timer(crate::power::scale(crate::claude_status::INTERVAL))
                     .await;
+                if !crate::power::foreground() {
+                    continue;
+                }
                 let home = home.clone();
                 let status = claude_read
                     .spawn(async move { crate::claude_status::read(&home) })
@@ -132,6 +135,8 @@ impl HerdrWindow {
         let prefix_interceptor = Self::intercept_prefix(window, cx);
         let activation = cx.observe_window_activation(window, |this, window, cx| {
             this.active = window.is_window_active();
+            // Another of the app's windows may be the one that took the front.
+            crate::power::set_foreground(this.active || cx.active_window().is_some());
             if this.active {
                 this.publish_server_keymap(cx);
             } else {
