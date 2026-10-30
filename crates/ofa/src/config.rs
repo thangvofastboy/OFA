@@ -23,6 +23,7 @@ mod input;
 mod keybindings;
 mod layout;
 pub(crate) mod linear;
+pub(crate) mod my_theme;
 mod notifications;
 mod padding;
 pub(crate) mod panes;

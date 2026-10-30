@@ -818,3 +818,7 @@ Font size per tab	Cỡ chữ riêng từng tab
 Each terminal tab keeps the size it was zoomed to; switching tabs puts it back.	Mỗi tab terminal giữ cỡ chữ đã phóng; chuyển tab thì cỡ chữ đổi theo.
 Changed settings	Cài đặt đã thay đổi
 Nothing here differs from the defaults.	Chưa có cài đặt nào khác mặc định.
+Save as my theme	Lưu thành theme của tôi
+Type a name and press Enter: the theme in use, with these colours, joins the list.	Gõ tên rồi nhấn Enter: theme đang dùng cùng các màu này sẽ được thêm vào danh sách.
+Use one to 64 characters, without slashes or a leading dot.	Dùng 1 đến 64 ký tự, không có dấu gạch chéo và không bắt đầu bằng dấu chấm.
+Saved the theme {}: pick it under Themes.	Đã lưu theme {}: chọn nó trong danh sách Themes.

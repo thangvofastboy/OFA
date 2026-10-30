@@ -537,6 +537,8 @@ pub enum Error {
     #[error("Not connected to a daemon.")]
     NotConnected,
     #[error(transparent)]
+    MyTheme(#[from] crate::config::my_theme::Error),
+    #[error(transparent)]
     Notebook(#[from] crate::notebook::Error),
     #[error("The current directory is not in a Git checkout.")]
     NotInCheckout,

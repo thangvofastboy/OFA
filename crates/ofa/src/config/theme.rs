@@ -82,7 +82,13 @@ impl<'a> ThemeName<'a> {
 
 fn theme_directories() -> Result<Vec<PathBuf>> {
     let root = config_root()?;
-    let mut directories = vec![root.join("herdr/themes"), root.join("ghostty/themes")];
+    // This app's own saved themes come first, so one named like a Ghostty
+    // theme is the one the user saved.
+    let mut directories = vec![
+        root.join("herdr/gui-themes"),
+        root.join("herdr/themes"),
+        root.join("ghostty/themes"),
+    ];
     if let Some(resources) = env::var_os("GHOSTTY_RESOURCES_DIR").filter(|value| !value.is_empty())
     {
         directories.push(PathBuf::from(resources).join("themes"));
@@ -683,6 +689,9 @@ impl Theme {
     pub(super) fn parse_ghostty(text: &str) -> Result<Self> {
         let mut theme = Self::default();
         let mut cursor_set = false;
+        // This app's own chrome keys, from a theme it saved; applied after
+        // the chrome is derived, since they replace it.
+        let mut chrome: Vec<(&str, u32)> = Vec::new();
         for (index, line) in text.lines().enumerate() {
             let line = line.trim();
             if line.is_empty() || line.starts_with('#') {
@@ -725,6 +734,8 @@ impl Theme {
                     }
                     theme.palette[index] = color(value.trim())?;
                 }
+                "ofa-surface" | "ofa-active" | "ofa-muted" | "ofa-sidebar" | "ofa-accent"
+                | "ofa-danger" | "ofa-warning" => chrome.push((key, color(value)?)),
                 _ => {} // Never interpret includes, commands, or unrelated Ghostty settings.
             }
         }
@@ -732,6 +743,17 @@ impl Theme {
             theme.cursor = theme.foreground;
         }
         theme.derive_chrome();
+        for (key, color) in chrome {
+            match key {
+                "ofa-surface" => theme.surface = color,
+                "ofa-active" => theme.active = color,
+                "ofa-muted" => theme.muted = color,
+                "ofa-sidebar" => theme.sidebar = Some(color),
+                "ofa-accent" => theme.accent = Some(color),
+                "ofa-danger" => theme.danger = Some(color),
+                _ => theme.warning = Some(color),
+            }
+        }
         Ok(theme)
     }
 }

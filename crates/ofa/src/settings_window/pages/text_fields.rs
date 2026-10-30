@@ -36,12 +36,16 @@ pub(in crate::settings_window) enum TextKey {
     Color(ColorKey, Scope),
     /// `[theme_schedule]`, typed `07:00-19:00`; empty follows the system.
     ThemeSchedule,
+    /// A name to save the theme in use as; empty once saved.
+    ThemeName,
 }
 
 /// Where a field's text is saved: this GUI's file, or Herdr's shared one.
 enum Save {
     Local(Preference),
     Shared(Edit),
+    /// A theme file of the user's own, written by name.
+    Theme(String),
 }
 
 impl TextKey {
@@ -57,6 +61,7 @@ impl TextKey {
         Self::LinearStatuses,
         Self::PaneKey,
         Self::ThemeSchedule,
+        Self::ThemeName,
     ];
 
     /// Every field, in the order they are made.
@@ -92,6 +97,7 @@ impl TextKey {
                 .map(colors::format)
                 .unwrap_or_default(),
             Self::ThemeSchedule => config.theme_schedule.range_text(),
+            Self::ThemeName => String::new(),
             Self::GitHubClientId => config.github.oauth_client_id.clone().unwrap_or_default(),
             Self::DefaultShell => {
                 shared.map_or_else(String::new, |shared| shared.default_shell.clone())
@@ -111,6 +117,10 @@ impl TextKey {
                 key,
                 value: Some(value),
             }));
+        }
+        if self == Self::ThemeName {
+            let fine = crate::config::my_theme::valid_name(text);
+            return fine.then(|| Save::Theme(text.trim().to_owned()));
         }
         if self == Self::DefaultShell {
             let fine = text.len() <= 4096 && !text.chars().any(char::is_control);
@@ -174,7 +184,7 @@ impl TextKey {
             }
             Self::ThemeSchedule => crate::config::theme_schedule::ThemeSchedule::parse_range(text)
                 .map(Preference::ThemeSchedule),
-            Self::DefaultShell | Self::PaneKey => None,
+            Self::DefaultShell | Self::PaneKey | Self::ThemeName => None,
         }
     }
 
@@ -192,6 +202,7 @@ impl TextKey {
             Self::PaneKey => "alt-7 = text:|",
             Self::Color(..) => "#3b82f6",
             Self::ThemeSchedule => "07:00-19:00",
+            Self::ThemeName => "My theme",
         }
     }
 
@@ -209,6 +220,7 @@ impl TextKey {
             Self::PaneKey => "settings-pane-key",
             Self::Color(key, _) => key.hex_selector(),
             Self::ThemeSchedule => "settings-theme-schedule",
+            Self::ThemeName => "settings-theme-name",
         }
     }
 }
@@ -346,6 +358,7 @@ impl SettingsWindow {
         match edit {
             Save::Local(edit) => self.save_preference(edit, cx),
             Save::Shared(edit) => self.save_shared(edit, cx),
+            Save::Theme(name) => self.save_my_theme(name, cx),
         }
         true
     }
@@ -409,6 +422,25 @@ impl SettingsWindow {
                 field.border_b_1().border_color(rgb(self.theme.primary()))
             })
             .children(input)
+    }
+
+    /// Empties `key`'s field, as after the name it held was used.
+    pub(in crate::settings_window) fn clear_text_field(
+        &mut self,
+        key: TextKey,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(field) = self
+            .text_fields
+            .fields
+            .as_mut()
+            .and_then(|fields| fields.get_mut(key.index()))
+        {
+            field
+                .input
+                .update(cx, |input, cx| input.set_text_selected("", cx));
+            field.shown.clear();
+        }
     }
 
     /// Whether `key`'s field holds text it does not take.

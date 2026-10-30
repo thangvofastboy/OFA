@@ -599,7 +599,7 @@ impl SettingsWindow {
         self.request_theme_preview(cx);
     }
 
-    fn discover_settings_themes(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn discover_settings_themes(&mut self, cx: &mut Context<Self>) {
         if self.themes.discovering {
             return;
         }

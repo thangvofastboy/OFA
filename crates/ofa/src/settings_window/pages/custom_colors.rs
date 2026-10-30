@@ -43,6 +43,14 @@ impl SettingsWindow {
                             ),
                     ),
             )
+            .child(self.text_row(
+                TextKey::ThemeName,
+                "theme-save-as",
+                tr("Save as my theme"),
+                tr("Type a name and press Enter: the theme in use, with these colours, joins the list."),
+                tr("Use one to 64 characters, without slashes or a leading dot."),
+                cx,
+            ))
             .child(
                 ui::row(&self.theme, "theme-colors-scope", tr("Colours for"))
                     .description(tr(
@@ -69,6 +77,35 @@ impl SettingsWindow {
                     .iter()
                     .map(|key| self.custom_color_row(*key, cx)),
             )
+    }
+
+    /// Writes the theme in use as a theme file named `name`, then lists the
+    /// themes again so it shows among them.
+    pub(in crate::settings_window) fn save_my_theme(
+        &mut self,
+        name: String,
+        cx: &mut Context<Self>,
+    ) {
+        let theme = self.theme.clone();
+        let write = cx
+            .background_executor()
+            .spawn(async move { crate::config::my_theme::save(&name, &theme).map(|_| name) });
+        cx.spawn(async move |this, cx| {
+            let result = write.await;
+            let _ = this.update(cx, |this, cx| {
+                match result {
+                    Ok(name) => {
+                        this.clear_text_field(TextKey::ThemeName, cx);
+                        this.status =
+                            Some(trf("Saved the theme {}: pick it under Themes.", &[&name]));
+                        this.discover_settings_themes(cx);
+                    }
+                    Err(error) => this.error = Some(error.to_string()),
+                }
+                cx.notify();
+            });
+        })
+        .detach();
     }
 
     /// Asks where to save the colours in use, then writes them there.
