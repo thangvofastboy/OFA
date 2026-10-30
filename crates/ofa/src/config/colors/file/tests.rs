@@ -62,7 +62,7 @@ fn an_imported_set_replaces_the_whole_colors_table() -> anyhow::Result<()> {
         muted: Some(Hex(0x999999)),
         ..Colors::default()
     };
-    Config::save_preference_path(Preference::Colors(imported), &path)?;
+    Config::save_preference_path(Preference::Colors(Box::new(imported)), &path)?;
     let config = Config::parse(&fs::read_to_string(&path)?)?;
     assert_eq!(config.colors, imported);
     assert_eq!(config.theme, "Nord");

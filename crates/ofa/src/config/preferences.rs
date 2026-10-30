@@ -62,7 +62,7 @@ pub(crate) enum Preference {
     /// `[colors.dark]`: a part's own colour, or none to follow the theme.
     Color(colors::ColorKey, colors::Scope, Option<u32>),
     /// The whole `[colors]` table, as an imported file sets it.
-    Colors(Colors),
+    Colors(Box<Colors>),
     /// `[theme_schedule]`; none removes the table.
     ThemeSchedule(theme_schedule::ThemeSchedule),
     /// `[code] terminal`: where IDE mode puts the terminal.

@@ -111,7 +111,7 @@ impl SettingsWindow {
                 this.save_native(
                     move || {
                         let colors = colors::file::import(&path)?;
-                        crate::config::Config::save_preference(Preference::Colors(colors))
+                        crate::config::Config::save_preference(Preference::Colors(Box::new(colors)))
                     },
                     cx,
                 );
