@@ -58,7 +58,7 @@ fn the_find_bar_follows_its_pane_across_tabs(cx: &mut TestAppContext) {
 }
 
 /// A bar the user closed stays closed when its pane comes back, and opening
-/// it there again starts from the last query.
+/// it there again starts from the last query, as a pane never searched does.
 #[gpui::test]
 fn a_closed_bar_reopens_with_its_last_query(cx: &mut TestAppContext) {
     let (view, mut peer, cx) = open(cx, &["pane.copy_search", "pane.scroll"]);
@@ -74,10 +74,10 @@ fn a_closed_bar_reopens_with_its_last_query(cx: &mut TestAppContext) {
 
     find(&view, cx);
     assert_eq!(query(&view, cx), "x");
-    // A pane never searched opens empty.
+    // A pane never searched opens on the last query searched anywhere.
     focus_tab_of(&view, cx, "w1:p2");
     find(&view, cx);
-    assert_eq!(query(&view, cx), "");
+    assert_eq!(query(&view, cx), "x");
 }
 
 /// Copy mode holds the keyboard, so it ends when its pane leaves the screen

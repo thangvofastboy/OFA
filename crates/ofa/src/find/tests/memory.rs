@@ -60,3 +60,27 @@ fn the_oldest_panes_are_forgotten_past_the_bound() {
     assert_eq!(memory.query("boot", "p1"), Some("r"));
     assert_eq!(memory.query("boot", "p2"), None);
 }
+
+#[test]
+fn recent_queries_are_recalled_newest_first_across_panes() {
+    let mut memory = Memory::default();
+    memory.remember("boot", "a", "error", Left::Closed);
+    memory.remember("boot", "b", "warning", Left::Closed);
+    memory.record("panic");
+    memory.record("error");
+    assert_eq!(memory.last(), Some("error"));
+    // A pane with no query of its own opens on the last one.
+    assert_eq!(memory.query("boot", "c"), None);
+    assert_eq!(memory.recall("", true), Some("error"));
+    assert_eq!(memory.recall("error", true), Some("panic"));
+    assert_eq!(memory.recall("panic", true), Some("warning"));
+    assert_eq!(memory.recall("warning", true), None);
+    assert_eq!(memory.recall("panic", false), Some("error"));
+    assert_eq!(memory.recall("error", false), None);
+    // The list stays bounded at twenty: the oldest kept is q5.
+    for index in 0..25 {
+        memory.record(&format!("q{index}"));
+    }
+    assert_eq!(memory.recall("q6", true), Some("q5"));
+    assert_eq!(memory.recall("q5", true), None);
+}
