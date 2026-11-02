@@ -30,9 +30,13 @@ pub(super) fn start(handle: WindowHandle<HerdrWindow>, field: String, cx: &mut A
                     view.menu.focus.clone()
                 }
                 "search" => {
-                    view.open_theme_picker(window, cx);
-                    let picker = view.menu.themes.as_ref().context("search did not open")?;
-                    let focus = picker.search.read(cx).focus.clone();
+                    view.open_keybinds(window, cx);
+                    let search = view
+                        .menu
+                        .keybinds_search
+                        .as_ref()
+                        .context("search did not open")?;
+                    let focus = search.read(cx).focus.clone();
                     anyhow::ensure!(focus.is_focused(window), "search lacks focus");
                     focus
                 }

@@ -172,10 +172,7 @@ impl HerdrWindow {
         let indicators = Indicators::new(
             self.settings.shared.as_ref(),
             self.config.status_icons,
-            matches!(
-                cx.window_appearance(),
-                WindowAppearance::Light | WindowAppearance::VibrantLight
-            ),
+            crate::app::light_appearance(cx),
             &self.theme,
         );
         // What the strip lists, measured, so the ones that just opened grow
@@ -345,7 +342,7 @@ impl HerdrWindow {
                                 .flex()
                                 .items_center()
                                 .justify_center()
-                                .rounded(px(crate::config::corners::CONTROL))
+                                .rounded(px(crate::config::corners::control()))
                                 .hover(move |s| s.bg(rgba((text << 8) | 0x24)))
                                 .child(
                                     svg()
@@ -620,7 +617,7 @@ impl HerdrWindow {
             .right(px(-wide))
             .top(px(-tall))
             .bottom(px(-tall))
-            .rounded(px(crate::config::corners::CONTROL))
+            .rounded(px(crate::config::corners::control()))
             .bg(rgb(background))
             .border_1()
             .border_color(rgb(self.theme.active))
@@ -790,7 +787,7 @@ impl HerdrWindow {
                         .debug_selector(move || slot.selector("show-here"))
                         .px(px(10.))
                         .py(px(5.))
-                        .rounded(px(crate::config::corners::CONTROL))
+                        .rounded(px(crate::config::corners::control()))
                         .border_1()
                         .border_color(rgb(self.theme.active))
                         .text_color(rgb(self.theme.foreground))
@@ -852,8 +849,9 @@ impl HerdrWindow {
         let zen = self.zen_layout();
         let share = (!zen && (self.is_split() || !self.folding_groups().is_empty()))
             .then(|| self.group_share(slot.id));
-        let stacked = self.ide_on();
-        let opened = self.group_opened(slot.id).filter(|_| !zen && !stacked);
+        let ide = self.ide_side();
+        let stacked = ide.is_some_and(|side| side.stacked());
+        let opened = self.group_opened(slot.id).filter(|_| !zen && ide.is_none());
         // The body's ground, beside the strip rather than under it, so the
         // strip's own color is no more solid than the rest of the window.
         let body = self.with_ground(
@@ -930,10 +928,10 @@ impl HerdrWindow {
                 (None, _) => frame.flex_1(),
             })
             .child(column)
-            // Last, so the grips lie over what the group shows. Stacked
-            // groups are dragged by their dividers alone.
+            // Last, so the grips lie over what the group shows. IDE groups
+            // are dragged by their dividers alone.
             .children(
-                (!stacked)
+                ide.is_none()
                     .then(|| reach.grips(slot.index))
                     .into_iter()
                     .flatten(),

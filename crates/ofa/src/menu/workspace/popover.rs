@@ -248,7 +248,7 @@ impl HerdrWindow {
             .items_center()
             .justify_center()
             .gap(px(6.))
-            .rounded(px(crate::config::corners::CONTROL))
+            .rounded(px(crate::config::corners::control()))
             .bg(if selected { rgb(theme.active) } else { resting })
             .text_color(ink)
             .text_size(px((self.config.ui.size - 1.).max(8.)))
@@ -304,7 +304,7 @@ impl HerdrWindow {
             .items_center()
             .gap(px(ROW_GAP))
             .cursor_pointer()
-            .rounded(px(crate::config::corners::CONTROL))
+            .rounded(px(crate::config::corners::control()))
             .when(selected, |row| row.bg(rgb(theme.active)))
             .on_hover(Self::workspace_hover(action, cx))
             .child(leading_icon(
@@ -352,7 +352,7 @@ impl HerdrWindow {
             .items_center()
             .gap(px(ROW_GAP))
             .cursor_pointer()
-            .rounded(px(crate::config::corners::CONTROL))
+            .rounded(px(crate::config::corners::control()))
             .bg(Rgba {
                 a: if selected { 0.26 } else { 0.12 },
                 ..red

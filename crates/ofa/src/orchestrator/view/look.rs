@@ -85,7 +85,7 @@ impl Look {
             .flex_none()
             .whitespace_nowrap()
             .px(px(6.))
-            .rounded(px(corners::SMALL))
+            .rounded(px(corners::small()))
             .bg(rgb(self.wash(index)))
             .text_color(rgb(self.hue(index)))
             .text_size(self.tiny())
@@ -99,7 +99,7 @@ impl Look {
             .whitespace_nowrap()
             .px(px(6.))
             .py(px(1.))
-            .rounded(px(corners::SMALL))
+            .rounded(px(corners::small()))
             .bg(rgb(self.theme.active))
             .text_color(rgb(self.theme.subtext()))
             .text_size(self.small())
@@ -142,7 +142,7 @@ impl Look {
             theme.surface
         };
         let hover = mix(fill, theme.foreground, 8);
-        div()
+        let button = div()
             .id(id)
             .flex_none()
             .flex()
@@ -150,19 +150,25 @@ impl Look {
             .gap_1()
             .px_3()
             .py(px(4.))
-            .rounded(px(corners::CONTROL))
+            .rounded(px(corners::control()))
+            .text_size(self.small())
+            .font_weight(FontWeight::MEDIUM)
+            .whitespace_nowrap()
+            .child(label.into());
+        // The rest wear the accent's tint, so they still read as actions.
+        if !primary {
+            return crate::button_style::tinted(
+                button,
+                theme,
+                crate::button_style::accent(theme),
+                true,
+            );
+        }
+        button
             .bg(rgb(fill))
             .hover(move |style| style.bg(rgb(hover)))
             .cursor_pointer()
-            .when(!primary, |el| el.border_1().border_color(rgb(theme.active)))
-            .text_color(rgb(if primary {
-                theme.text_on(fill)
-            } else {
-                theme.foreground
-            }))
-            .text_size(self.small())
-            .whitespace_nowrap()
-            .child(label.into())
+            .text_color(rgb(theme.text_on(fill)))
     }
 
     pub(crate) fn icon_button(
@@ -178,7 +184,7 @@ impl Look {
             .flex()
             .items_center()
             .justify_center()
-            .rounded(px(corners::SMALL))
+            .rounded(px(corners::small()))
             .hover(move |style| style.bg(rgb(hover)))
             .cursor_pointer()
             .child(self.icon(path, 14., self.theme.subtext()))

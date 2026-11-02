@@ -85,6 +85,20 @@ pub(super) const CATALOG: &[Entry] = &[
     .only(Availability::FollowingSystemTheme),
     entry(
         Section::Theme,
+        "theme-schedule",
+        trk("Switch by time"),
+        trk(
+            "When System is chosen, show the light side between these times and the dark side otherwise, such as 07:00-19:00. Empty follows the system.",
+        ),
+    ),
+    entry(
+        Section::Theme,
+        "theme-corners",
+        trk("Corners"),
+        trk("How round buttons, fields, cards and panels are drawn."),
+    ),
+    entry(
+        Section::Theme,
         "theme-follow",
         trk("Follow Herdr's theme"),
         trk("Use the theme set in Herdr's own config instead of a GUI choice."),
@@ -280,9 +294,9 @@ pub(super) const CATALOG: &[Entry] = &[
     ),
     entry(
         Section::StatusBar,
-        "status-quick-launch",
-        trk("Quick launch icons"),
-        trk("Icons that open the E2E dashboard, GitHub, Linear, Companies and Notes."),
+        "status-keep-awake",
+        trk("Keep display awake"),
+        "",
     ),
     entry(
         Section::StatusBar,
@@ -334,6 +348,12 @@ pub(super) const CATALOG: &[Entry] = &[
         "status-show",
         trk("Show the status bar"),
         trk("View > Toggle Status Bar still hides it for the session."),
+    ),
+    entry(
+        Section::StatusBar,
+        "status-processes",
+        trk("App Processes"),
+        "",
     ),
     entry(Section::StatusBar, "status-theme", trk("Theme"), ""),
     entry(Section::StatusBar, "status-shortcuts", trk("Shortcuts"), ""),
@@ -425,6 +445,18 @@ pub(super) const CATALOG: &[Entry] = &[
         trk("Smooth scrolling"),
         trk("Scroll terminal history between rows; off steps whole rows."),
     ),
+    entry(
+        Section::General,
+        "general-ctrl-scroll-zoom",
+        trk("Ctrl + scroll to zoom"),
+        trk("Hold Ctrl and turn the wheel to make terminal and editor text larger or smaller."),
+    ),
+    entry(
+        Section::General,
+        "general-zoom-per-tab",
+        trk("Font size per tab"),
+        trk("Each terminal tab keeps the size it was zoomed to; switching tabs puts it back."),
+    ),
     // One per `[features]` flag; a test checks none is missing.
     // keep-sorted start
     feature(Feature::SidebarHoverMenu),
@@ -501,6 +533,18 @@ pub(super) const CATALOG: &[Entry] = &[
         "tabs-confirm-pane",
         trk("Confirm before closing a pane"),
         "",
+    ),
+    entry(
+        Section::Tabs,
+        "tabs-dim-unfocused",
+        trk("Dim unfocused panes"),
+        trk("Fade every pane but the one in focus when a tab is split."),
+    ),
+    entry(
+        Section::Tabs,
+        "tabs-focus-ring",
+        trk("Ring the focused pane"),
+        trk("Draw the accent colour around the pane in focus when a tab is split."),
     ),
     entry(
         Section::Tabs,

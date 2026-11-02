@@ -201,7 +201,7 @@ pub(in crate::settings_window) fn number(
         .debug_selector(move || format!("{id}-field"))
         .flex()
         .items_center()
-        .rounded(px(corners::CONTROL))
+        .rounded(px(corners::control()))
         .border_1()
         .border_color(rgb(border))
         .bg(rgb(theme.surface))

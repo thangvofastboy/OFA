@@ -188,7 +188,7 @@ impl HerdrWindow {
                 .child(
                     div()
                         .debug_selector(|| "dialog-checkout".into())
-                        .rounded(px(crate::config::corners::CONTROL))
+                        .rounded(px(crate::config::corners::control()))
                         .bg(rgb(theme.active))
                         .px(px(10.))
                         .py(px(6.))
@@ -212,7 +212,7 @@ impl HerdrWindow {
                 .child(
                     div()
                         .debug_selector(|| "dialog-path".into())
-                        .rounded(px(crate::config::corners::CONTROL))
+                        .rounded(px(crate::config::corners::control()))
                         .bg(rgb(theme.active))
                         .px(px(10.))
                         .py(px(6.))
@@ -250,7 +250,7 @@ impl HerdrWindow {
             body = body.child(
                 div()
                     .debug_selector(|| "dialog-error".into())
-                    .rounded(px(crate::config::corners::CONTROL))
+                    .rounded(px(crate::config::corners::control()))
                     .bg(rgb(theme.active))
                     .px(px(10.))
                     .py(px(6.))
@@ -277,7 +277,7 @@ impl HerdrWindow {
                 .debug_selector(move || id.into())
                 .px(px(12.))
                 .py(px(6.))
-                .rounded(px(crate::config::corners::CONTROL))
+                .rounded(px(crate::config::corners::control()))
                 .border_1()
                 .cursor_pointer()
         };
@@ -347,7 +347,7 @@ impl HerdrWindow {
                                 .flex_none()
                                 .px_2()
                                 .py_1()
-                                .rounded(px(crate::config::corners::CONTROL))
+                                .rounded(px(crate::config::corners::control()))
                                 .cursor_pointer()
                                 .text_color(rgb(theme.muted))
                                 .hover(|button| {

@@ -213,7 +213,7 @@ impl HerdrWindow {
             .debug_selector(|| "review-hide-viewed".into())
             .flex_none()
             .px_1()
-            .rounded(px(crate::config::corners::CONTROL))
+            .rounded(px(crate::config::corners::control()))
             .cursor_pointer()
             .text_color(rgb(if review.hide_viewed {
                 theme.foreground
@@ -277,7 +277,7 @@ impl HerdrWindow {
                     .flex()
                     .items_center()
                     .gap_1()
-                    .rounded(px(crate::config::corners::CONTROL))
+                    .rounded(px(crate::config::corners::control()))
                     .border_1()
                     .border_color(rgb(theme.active))
                     .child(
@@ -349,7 +349,7 @@ impl HerdrWindow {
                     .whitespace_nowrap()
                     .overflow_hidden()
                     .cursor_pointer()
-                    .rounded(px(crate::config::corners::CONTROL))
+                    .rounded(px(crate::config::corners::control()))
                     .when(review.picked == Some(line), |row| {
                         row.border_1().border_color(rgb(theme.muted))
                     })

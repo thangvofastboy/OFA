@@ -298,7 +298,7 @@ impl HerdrWindow {
                 .top(px(72.))
                 .w((realm - px(24.)).max(px(0.)).min(px(340.)))
                 .occlude()
-                .rounded(px(crate::config::corners::PANEL))
+                .rounded(px(crate::config::corners::panel()))
                 .border_1()
                 .border_color(rgb(accent))
                 .bg(rgb(self.theme.surface))
@@ -319,7 +319,7 @@ impl HerdrWindow {
                         .debug_selector(|| "file-transfer-track".into())
                         .w_full()
                         .h(px(6.))
-                        .rounded(px(crate::config::corners::CONTROL))
+                        .rounded(px(crate::config::corners::control()))
                         .overflow_hidden()
                         .bg(rgb(self.theme.active))
                         .child(

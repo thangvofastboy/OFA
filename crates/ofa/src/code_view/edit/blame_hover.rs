@@ -145,7 +145,7 @@ impl CodeEditor {
             .flex()
             .flex_col()
             .gap(px(6.))
-            .rounded(px(crate::config::corners::CONTROL))
+            .rounded(px(crate::config::corners::control()))
             .border_1()
             .border_color(rgb(theme.active))
             .bg(rgb(theme.surface))

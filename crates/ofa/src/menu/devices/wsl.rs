@@ -241,7 +241,7 @@ impl HerdrWindow {
                             .debug_selector(move || format!("wsl-distro-{index}"))
                             .px(px(8.))
                             .py(px(6.))
-                            .rounded(px(crate::config::corners::CONTROL))
+                            .rounded(px(crate::config::corners::control()))
                             .flex()
                             .items_center()
                             .gap(px(8.))
@@ -320,7 +320,7 @@ impl HerdrWindow {
                     .id("wsl-setup-submit")
                     .debug_selector(|| "wsl-setup-submit".into())
                     .p(px(8.))
-                    .rounded(px(crate::config::corners::CONTROL))
+                    .rounded(px(crate::config::corners::control()))
                     .bg(rgb(theme.active))
                     .when(ready, |button| {
                         button.cursor_pointer().hover(|s| {
@@ -447,7 +447,7 @@ impl HerdrWindow {
                             .id("remove-wsl-submit")
                             .debug_selector(|| "remove-wsl-submit".into())
                             .p(px(6.))
-                            .rounded(px(crate::config::corners::CONTROL))
+                            .rounded(px(crate::config::corners::control()))
                             .bg(rgb(theme.active))
                             .text_color(crate::menu::danger(theme))
                             .cursor_pointer()

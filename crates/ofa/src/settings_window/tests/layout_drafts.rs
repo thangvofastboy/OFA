@@ -17,14 +17,15 @@ fn layout_clicks_apply_live_without_writing_and_close_commits_only_final(cx: &mu
     view.update(cx, |view, _| view.section = Section::Sidebar);
     cx.simulate_resize(size(px(960.), px(2200.)));
     let revision = cx.update(|_, cx| layout_load_revision(cx));
-    // Options follow `LayoutMode::ALL`.
+    // Options follow `LayoutMode::choices`.
     for (mode, selector) in [
-        (LayoutMode::Orca, "sidebar-layout-control-option-7"),
-        (LayoutMode::Minimal, "sidebar-layout-control-option-8"),
-        (LayoutMode::Superset, "sidebar-layout-control-option-6"),
+        (LayoutMode::Orca, "sidebar-layout-control-option-2"),
+        (LayoutMode::Minimal, "sidebar-layout-control-option-3"),
+        (LayoutMode::Superset, "sidebar-layout-control-option-1"),
     ] {
+        let current = view.read_with(cx, |view, _| view.config.layout.mode);
         assert_eq!(
-            LayoutMode::ALL[selector[30..].parse::<usize>().unwrap()],
+            LayoutMode::choices(current)[selector[30..].parse::<usize>().unwrap()],
             mode
         );
         cx.update(|window, cx| crate::sidebar::layout_tests::full_draw(window, cx).clear(cx));

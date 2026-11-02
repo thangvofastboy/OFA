@@ -76,8 +76,6 @@ impl HerdrWindow {
                     if watch.observe(sample)
                         && this.config_load.is_none()
                         && this.settings.task.is_none()
-                        && !matches!(this.menu.page, Some(Page::Themes))
-                        && !this.theme_save_in_flight()
                     {
                         this.load_gui_config(cx);
                         this.load_shared_settings(cx);
@@ -115,17 +113,18 @@ impl HerdrWindow {
     }
 
     pub(crate) fn open_preferences(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.theme_save_in_flight() {
-            return;
-        }
         self.dismiss_menu(window, cx);
         crate::settings_window::open(cx.weak_entity(), cx);
     }
 
+    /// Themes are chosen on Settings' Theme page, which previews each one
+    /// in this window while the pointer rests on it.
+    pub(crate) fn open_theme_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.dismiss_menu(window, cx);
+        crate::settings_window::open_themes(cx.weak_entity(), cx);
+    }
+
     pub(crate) fn reload_gui_config(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.theme_save_in_flight() {
-            return;
-        }
         self.load_gui_config(cx);
         self.dismiss_menu(window, cx);
     }
@@ -214,6 +213,8 @@ impl HerdrWindow {
                                 orchestrator.refresh(cx);
                             }
                         }
+                        crate::config::theme_schedule::set(config.theme_schedule);
+                        crate::config::corners::set_percent(config.corner_radius);
                         this.config = config.clone();
                         if this.config.theme != "Follow Herdr" {
                             this.theme = theme;
@@ -383,6 +384,7 @@ impl HerdrWindow {
                 | Command::ToggleStatusBar
                 | Command::ToggleZenMode
                 | Command::ToggleIdeMode
+                | Command::ToggleInterface
                 | Command::DevicesOverview
                 | Command::AppProcesses
                 | Command::IncreaseFontSize
@@ -524,7 +526,7 @@ impl HerdrWindow {
                                                     .flex_none()
                                                     .px(px(6.))
                                                     .py(px(2.))
-                                                    .rounded(px(crate::config::corners::SMALL))
+                                                    .rounded(px(crate::config::corners::small()))
                                                     .border_1()
                                                     .border_color(rgb(theme.active))
                                                     .bg(rgb(theme.background))
@@ -635,7 +637,7 @@ impl HerdrWindow {
                             .flex_none()
                             .px(px(8.))
                             .py(px(4.))
-                            .rounded(px(crate::config::corners::CONTROL))
+                            .rounded(px(crate::config::corners::control()))
                             .cursor_pointer()
                             .text_color(rgb(theme.muted))
                             .hover(|style| {

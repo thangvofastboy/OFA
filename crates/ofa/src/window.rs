@@ -32,6 +32,7 @@ mod links;
 mod monitors;
 pub(crate) use links::PressedLink;
 mod mouse;
+mod pane_dim;
 mod pending_input;
 mod plugin_selection;
 pub(crate) mod prefix;
@@ -50,6 +51,7 @@ mod tab_float;
 mod tab_ghost;
 mod tab_strip;
 mod tab_tear;
+mod tab_zoom;
 mod toasts;
 mod transfers;
 mod zen;
@@ -341,6 +343,8 @@ pub(crate) struct HerdrWindow {
     pub(crate) system_load: crate::system_load::SystemLoad,
     /// A press on a tab that may lift it for reordering.
     pub(crate) tab_drag: Option<tab_drag::TabDrag>,
+    /// The terminal font size each tab was zoomed to; see `tab_zoom`.
+    pub(crate) tab_zoom: tab_zoom::TabZoom,
     /// A teleport being set up or under way; a move outlives its dialog.
     pub(crate) teleport: Option<crate::teleport::Teleport>,
     /// The workspace a finished teleport keeps steering to until focused.
@@ -371,6 +375,8 @@ pub(crate) struct HerdrWindow {
     /// Tells a sleep from the clocks, so connections are checked on waking.
     pub(crate) wake: endpoint::WakeClock,
     pub(crate) wheel: WheelAccumulator,
+    /// Ctrl and the wheel's motion toward the next font size step.
+    pub(crate) wheel_zoom: crate::wheel_zoom::WheelZoom,
     /// A press on a workspace row that may lift it for reordering.
     pub(crate) workspace_drag: Option<sidebar::WorkspaceDrag>,
     /// The worktree script being located, read, trusted, or opened.
@@ -398,10 +404,7 @@ impl HerdrWindow {
             let indicators = sidebar::Indicators::new(
                 this.settings.shared.as_ref(),
                 this.config.status_icons,
-                matches!(
-                    cx.window_appearance(),
-                    WindowAppearance::Light | WindowAppearance::VibrantLight
-                ),
+                crate::app::light_appearance(cx),
                 &this.theme,
             );
             this.sidebar_view.update(cx, |view, cx| {
@@ -490,6 +493,7 @@ impl HerdrWindow {
 
     fn tick(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.updater.set_channel(self.config.updates.channel);
+        self.updater.set_auto(self.config.updates.auto);
         if self.updater.poll() {
             match self.updater.commit_restart() {
                 Ok(true) => {
@@ -548,6 +552,7 @@ impl HerdrWindow {
             (old_tab, focused_tab(&self.live))
             && (old_workspace != workspace || old_tab.as_ref() != Some(&tab))
         {
+            self.follow_tab_zoom(&tab, cx);
             self.terminal_focus_moved(&tab, old_workspace != workspace, cx);
         }
         // After the focus check: a swap replaces `live` with another
@@ -572,6 +577,7 @@ impl HerdrWindow {
         self.poll_copy_mode(window, cx);
         #[cfg(target_os = "macos")]
         crate::app_badge::sync(window.window_handle().window_id(), &self.endpoints, cx);
+        self.observe_agent_work(window, cx);
         self.cancel_stale_image();
         self.poll_file_transfer(cx);
         self.update_workspace_dialog(window, cx);

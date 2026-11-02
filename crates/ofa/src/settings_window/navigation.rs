@@ -117,7 +117,7 @@ impl SettingsWindow {
             .gap(px(10.))
             .px(px(10.))
             .py(px(6.))
-            .rounded(px(corners::CONTROL))
+            .rounded(px(corners::control()))
             .cursor_pointer()
             .when(selected, |el| el.bg(rgb(theme.primary_wash())))
             .hover(|el| el.bg(rgb(theme.active)))
@@ -212,6 +212,16 @@ impl SettingsWindow {
                     .px(px(10.))
                     .py(px(3.))
                     .on_click(cx.listener(|this, _, _, cx| this.save_pending_drafts(cx))),
+                )
+            })
+            .when(self.can_revert(), |footer| {
+                footer.child(
+                    self.control_choice("settings-footer-undo", tr("Undo"), false, true)
+                        .debug_selector(|| "settings-footer-undo".into())
+                        .flex_none()
+                        .px(px(10.))
+                        .py(px(3.))
+                        .on_click(cx.listener(|this, _, _, cx| this.revert_preference(cx))),
                 )
             })
             .child(

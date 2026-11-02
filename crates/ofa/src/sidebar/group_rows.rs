@@ -126,7 +126,7 @@ impl HerdrWindow {
             .mt(px(4.))
             .px(px(8.))
             .py(px(3.))
-            .rounded(px(corners::CONTROL))
+            .rounded(px(corners::control()))
             .cursor_pointer()
             .hover(|style| style.bg(rgb(theme.active)))
             .child(

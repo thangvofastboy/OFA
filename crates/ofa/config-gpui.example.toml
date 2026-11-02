@@ -19,12 +19,22 @@
 # Saved changes to the local file reload automatically in every GUI window.
 
 # Built-ins: Default, Nord, Dracula, Catppuccin Mocha, Catppuccin Latte, Tokyo Night,
-# Gruvbox Dark, Monokai, GitHub Light, One Dark, Rose Pine.
+# Gruvbox Dark, Monokai, GitHub Light, One Dark, Rose Pine, Kanagawa Wave, Vesper,
+# Graphite, Midnight Navy, Porcelain.
 # Also accepts a Ghostty theme name, an absolute path, or a ~/ path.
 # Set "Follow Herdr" in config-gpui.local.toml to follow the local Herdr theme.
 # To follow the system light/dark appearance, name a theme for each side, as
 # Ghostty does: theme = "light:Catppuccin Latte,dark:Catppuccin Mocha"
 theme = "Default"
+# With such a pair, [theme_schedule] picks the side by the clock instead of
+# the system: light from `light` until `dark`, local time, "HH:MM". Also under
+# Settings > Appearance > Switch by time.
+# [theme_schedule]
+# light = "07:00"
+# dark = "19:00"
+# How round the chrome's corners are, in percent of the default radius: 0 is
+# square, 200 twice as round. Also under Settings > Appearance > Corners.
+# corner_radius = 100
 # How far the app's own colors (status dots, pull request badges, diff counts,
 # warnings, dim labels) stand off the sidebar and menus. "standard" moves a
 # color only when it would fall below 3:1, as pastels do on light themes.
@@ -143,7 +153,9 @@ keep_selection_after_copy = true
 # "comfortable-rounded") for inset rows with rounded, bordered highlights.
 # "superset" (single-line rows), "orca" (cards), and "minimal" (status and name
 # only) draw rows with a design of their own. "devices" lists each device with
-# its agents under it, and a search over them. View > Layout lists them all.
+# its agents under it, and a search over them. View > Layout and Settings >
+# Sidebar offer Classic (the first six, set by Density and Rows there) and the
+# other four.
 layout = "normal"
 
 # How code tabs edit and save, also under Settings > General > Code.
@@ -169,6 +181,20 @@ inline_blame = true
 auto_close_brackets = true
 # Wrap lines longer than a code tab is wide; Alt-Z switches one tab.
 word_wrap = false
+# Where IDE mode puts the terminal: "bottom", "top", "left" or "right".
+terminal = "bottom"
+
+# Your own colour for each part of the chrome, laid over any theme. Keys:
+# accent, background, surface, active, sidebar, foreground, muted, danger,
+# warning, cursor. Also under Settings > Appearance > Custom colors, which can
+# export them to a file and import a shared one.
+# [colors]
+# accent = "#38bdf8"
+# danger = "#ef4444"
+# [colors.light] and [colors.dark] take the same keys and lie over [colors]
+# on themes with a light or a dark background.
+# [colors.dark]
+# background = "#0b1324"
 
 [palette]
 # Two short Shift taps open the unified palette in the focused GUI window.
@@ -226,6 +252,13 @@ project_roots = []
 # which are promoted to stable once they prove out; Homebrew only sees stable.
 # [updates]
 # channel = "stable"
+# Each launch downloads, installs and restarts into a newer release; later
+# checks only download it. Default true.
+# auto = true
+# Each launch runs `herdr update` when a newer Herdr is out. Default true.
+# herdr = true
+# Each launch updates the installed Herdr and Claude Code plugins. Default true.
+# extensions = true
 
 # Native shortcuts. Each key is a command; the value is one keystroke or a list,
 # primary first. "" or [] unbinds it. Assigning a keystroke here takes it away
@@ -287,6 +320,13 @@ project_roots = []
 # close_window = "cmd-alt-shift-w"
 # Unbound by default: themes, reconnect, logs, about, worktree_notes,
 # edit_worktree_note.
+
+# Fade every pane but the focused one when a tab is split. Also under
+# Settings > Tabs. Default false.
+# [panes]
+# dim_unfocused = true
+# Ring the focused pane in the accent colour. Default false.
+# focus_ring = true
 
 # What the focused pane receives instead of a keystroke, as Ghostty's text:
 # binds do. The value is a key a terminal can receive (ctrl-a, home, alt-b,
@@ -432,6 +472,13 @@ size = 12
 # cursor_color = "theme"
 # Thickness in logical pixels, 1 to 4: a bar's width, an underline's height.
 # cursor_width = 1
+# Ctrl and the scroll wheel make the terminal's and the code editor's text
+# larger or smaller, as View > Increase/Decrease Font Size does. Also under
+# Settings > General. Default true.
+# ctrl_scroll_zoom = true
+# Each Herdr tab keeps the terminal font size it was zoomed to, and switching
+# tabs puts it back. Also under Settings > General. Default false.
+# zoom_per_tab = false
 
 # What shows behind the main window, also under Settings > Theme > Window. At the
 # default opacity the window paints as it always has.
@@ -459,7 +506,14 @@ size = 12
 # usage = "detailed"
 # "detailed" draws a CPU graph and a memory meter; "compact" shows the shares.
 # system_load = "detailed"
+# The cup that keeps the display awake; it stays while holding, so it can stop.
+# keep_awake = true
 # Buttons: "label" for icon and name, "icon" for the icon alone, or "hidden".
+# The process monitor's pulse starts as "icon".
+# processes = "icon"
+# The order of the buttons at the right end; names left out keep their
+# default places: keep_awake, theme, shortcuts, report_issue.
+# order = ["theme", "keep_awake"]
 # theme = "label"
 # shortcuts = "label"
 # report_issue = "label"

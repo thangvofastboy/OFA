@@ -843,7 +843,7 @@ impl HerdrWindow {
                                 div()
                                     .id("pane-rename-submit")
                                     .p(px(6.))
-                                    .rounded(px(crate::config::corners::CONTROL))
+                                    .rounded(px(crate::config::corners::control()))
                                     .bg(rgb(self.theme.active))
                                     .cursor_pointer()
                                     .child(if pane.pending.is_some() {

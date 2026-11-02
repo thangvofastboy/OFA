@@ -25,9 +25,6 @@ impl HerdrWindow {
 
     pub(crate) fn open_menu(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
         self.shift_taps.cancel();
-        if !self.cancel_theme_preview(cx) {
-            return false;
-        }
         self.menu.reset();
         self.apply_shared_theme(cx);
         self.menu.endpoint_target = (
@@ -42,9 +39,6 @@ impl HerdrWindow {
     }
 
     pub(crate) fn dismiss_menu(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if !self.cancel_theme_preview(cx) {
-            return;
-        }
         // Whatever the pointer was resting on, this dismissal ends that intent.
         self.hover = None;
         self.hover_menu = None;
@@ -149,7 +143,7 @@ impl HerdrWindow {
                 cx.open_url(crate::app::USER_GUIDE_PAGE);
             }
             "shortcuts" => self.open_keybinds(window, cx),
-            "themes" => self.open_theme_picker(window, cx),
+            "themes" => self.open_theme_settings(window, cx),
             "increase font size" | "decrease font size" | "reset font size" => {
                 use crate::config::FONT_SIZE_STEP;
                 let size = match item {
@@ -201,7 +195,7 @@ impl HerdrWindow {
                 )
                 .overflow_y_scroll()
                 .p(px(6.))
-                .rounded(px(crate::config::corners::PANEL))
+                .rounded(px(crate::config::corners::panel()))
                 .border_1()
                 .border_color(rgb(theme.active))
                 .bg(rgb(theme.surface))
@@ -458,7 +452,6 @@ impl HerdrWindow {
                 !matches!(
                     page,
                     Page::Keybinds
-                        | Page::Themes
                         | Page::DeviceTheme
                         | Page::Palette
                         | Page::CodeSearch
@@ -489,11 +482,7 @@ impl HerdrWindow {
             .when(
                 matches!(
                     page,
-                    Page::Keybinds
-                        | Page::Themes
-                        | Page::DeviceTheme
-                        | Page::Palette
-                        | Page::CodeSearch
+                    Page::Keybinds | Page::DeviceTheme | Page::Palette | Page::CodeSearch
                 ),
                 |panel| {
                     panel
@@ -548,10 +537,30 @@ impl HerdrWindow {
             .when(page == Page::About, |panel| {
                 panel.w((viewport.width - px(24.)).max(px(0.)).min(px(340.)))
             })
-            .rounded(px(crate::config::corners::PANEL))
+            .rounded(px(crate::config::corners::panel()))
             .border_1()
             .border_color(rgb(theme.active))
             .bg(rgb(theme.surface))
+            // The process monitor is a drawer down the window's left side.
+            .when(page == Page::AppProcesses, |panel| {
+                panel
+                    .absolute()
+                    .top_0()
+                    .bottom_0()
+                    .left_0()
+                    .w(drawer_width(viewport))
+                    .max_h(viewport.height)
+                    .p_0()
+                    .rounded_none()
+                    .rounded_tr(px(crate::config::corners::panel()))
+                    .rounded_br(px(crate::config::corners::panel()))
+                    .border_0()
+                    .border_r_1()
+                    .flex()
+                    .flex_col()
+                    .overflow_hidden()
+                    .shadow_lg()
+            })
             .text_color(rgb(theme.foreground))
             .text_font(font)
             .text_size(px(font.size))
@@ -668,8 +677,6 @@ impl HerdrWindow {
             panel = panel.child(self.render_pane_menu(cx));
         } else if page == Page::Keybinds {
             panel = panel.child(self.render_keybinds(cx));
-        } else if page == Page::Themes {
-            panel = panel.child(self.render_theme_picker(cx));
         } else if page == Page::Palette {
             panel = panel.child(self.render_palette(viewport, cx));
         } else if page == Page::CodeSearch {
@@ -709,7 +716,7 @@ impl HerdrWindow {
                                 .id("menu-install")
                                 .debug_selector(|| "menu-install".into())
                                 .p(px(8.))
-                                .rounded(px(crate::config::corners::CONTROL))
+                                .rounded(px(crate::config::corners::control()))
                                 .bg(rgb(theme.active))
                                 .cursor_pointer()
                                 .child(tr("Install"))
@@ -723,7 +730,7 @@ impl HerdrWindow {
                                 .id("menu-dismiss")
                                 .debug_selector(|| "menu-dismiss".into())
                                 .p(px(8.))
-                                .rounded(px(crate::config::corners::CONTROL))
+                                .rounded(px(crate::config::corners::control()))
                                 .hover(|button| button.bg(rgb(theme.active)))
                                 .cursor_pointer()
                                 .child(tr("Dismiss"))
@@ -833,8 +840,23 @@ impl HerdrWindow {
                     .snap_to_window_with_margin(Edges::all(px(12.)))
                     .child(panel)
                     .into_any_element()
+            } else if page == Page::AppProcesses {
+                let width = f32::from(drawer_width(viewport));
+                panel
+                    .with_animation(
+                        "app-processes-slide",
+                        Animation::new(std::time::Duration::from_millis(180))
+                            .with_easing(ease_out_quint()),
+                        move |panel, delta| panel.left(px(-width * (1. - delta))),
+                    )
+                    .into_any_element()
             } else {
                 panel.into_any_element()
             })
     }
+}
+
+/// The process drawer's width: its own, at most 70% of the window.
+fn drawer_width(viewport: Size<Pixels>) -> Pixels {
+    px(super::app_processes::DRAWER_WIDTH).min(viewport.width * 0.7)
 }

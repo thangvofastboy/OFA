@@ -269,7 +269,7 @@ impl OrchestratorView {
                             .debug_selector(|| "run-cost".into())
                             .flex_none()
                             .px_2()
-                            .rounded_md()
+                            .rounded(px(crate::config::corners::small()))
                             .bg(rgb(theme.active))
                             .text_size(look.small())
                             .text_color(rgb(theme.foreground))

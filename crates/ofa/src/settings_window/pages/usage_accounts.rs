@@ -38,44 +38,43 @@ impl SettingsWindow {
                 let key = setting.name;
                 let can_paste = true;
                 let can_remove = source == Source::Keyring;
-                page =
-                    page.child(
-                        ui::row(
-                            theme,
-                            id.clone(),
-                            format!("{} \u{b7} {label}", setting.name),
-                        )
-                        .description(tr(setting.help))
-                        .control(
-                            ui::button(theme, format!("{id}-paste"), tr("Paste"), can_paste).when(
-                                can_paste,
-                                |button| {
-                                    button.on_click(cx.listener(move |this, _, _, cx| {
-                                        let Some(text) =
-                                            cx.read_from_clipboard().and_then(|item| item.text())
-                                        else {
-                                            return;
-                                        };
-                                        this.save_native(
-                                            move || Ok(saved::save(provider, key, Some(&text))?),
-                                            cx,
-                                        );
-                                    }))
-                                },
-                            ),
-                        )
-                        .control(
-                            ui::button(theme, format!("{id}-remove"), tr("Remove"), can_remove)
-                                .when(can_remove, |button| {
-                                    button.on_click(cx.listener(move |this, _, _, cx| {
-                                        this.save_native(
-                                            move || Ok(saved::save(provider, key, None)?),
-                                            cx,
-                                        );
-                                    }))
-                                }),
+                page = page.child(
+                    ui::row(
+                        theme,
+                        id.clone(),
+                        format!("{} \u{b7} {label}", setting.name),
+                    )
+                    .description(tr(setting.help))
+                    .control(
+                        ui::button(theme, format!("{id}-paste"), tr("Paste"), can_paste).when(
+                            can_paste,
+                            |button| {
+                                button.on_click(cx.listener(move |this, _, _, cx| {
+                                    let Some(text) =
+                                        cx.read_from_clipboard().and_then(|item| item.text())
+                                    else {
+                                        return;
+                                    };
+                                    this.save_native(
+                                        move || Ok(saved::save(provider, key, Some(&text))?),
+                                        cx,
+                                    );
+                                }))
+                            },
                         ),
-                    );
+                    )
+                    .control(
+                        ui::danger_button(theme, format!("{id}-remove"), tr("Remove"), can_remove)
+                            .when(can_remove, |button| {
+                                button.on_click(cx.listener(move |this, _, _, cx| {
+                                    this.save_native(
+                                        move || Ok(saved::save(provider, key, None)?),
+                                        cx,
+                                    );
+                                }))
+                            }),
+                    ),
+                );
             }
         }
         page

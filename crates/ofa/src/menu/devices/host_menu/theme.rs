@@ -408,7 +408,7 @@ impl HerdrWindow {
                             .px_2()
                             .py_1()
                             .cursor_pointer()
-                            .rounded(px(crate::config::corners::CONTROL))
+                            .rounded(px(crate::config::corners::control()))
                             .hover(|s| s.bg(rgb(theme.active)))
                             .child(tr("Close"))
                             .on_click(

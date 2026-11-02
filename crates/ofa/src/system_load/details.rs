@@ -49,7 +49,7 @@ impl Render for LoadDetails {
             .gap(px(5.))
             .px(px(10.))
             .py(px(8.))
-            .rounded(px(crate::config::corners::CONTROL))
+            .rounded(px(crate::config::corners::control()))
             .shadow_md()
             .text_size(px(12.))
             .text_color(rgb(theme.foreground))

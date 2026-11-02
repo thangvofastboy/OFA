@@ -50,7 +50,7 @@ impl HerdrWindow {
             .debug_selector(|| "routine-due-open".into())
             .px(px(10.))
             .py(px(4.))
-            .rounded(px(corners::CONTROL))
+            .rounded(px(corners::control()))
             .bg(rgb(fill))
             .text_color(rgb(theme.text_on(fill)))
             .cursor_pointer()

@@ -75,7 +75,7 @@ fn miniature(theme: &Theme, alpha: f32) -> Div {
         .h(px(60.))
         .flex()
         .flex_col()
-        .rounded(px(corners::SMALL))
+        .rounded(px(corners::small()))
         .overflow_hidden()
         .border_1()
         .border_color(rgb(theme.active))
@@ -189,7 +189,7 @@ impl SettingsWindow {
             .items_center()
             .gap(px(8.))
             .p(px(10.))
-            .rounded(px(corners::CONTROL))
+            .rounded(px(corners::control()))
             .border_2()
             .border_color(if selected {
                 crate::menu::accent(theme)
@@ -202,7 +202,7 @@ impl SettingsWindow {
                     .relative()
                     .w_full()
                     .h(px(76.))
-                    .rounded(px(corners::SMALL))
+                    .rounded(px(corners::small()))
                     .overflow_hidden()
                     .child(
                         div()

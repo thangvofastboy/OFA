@@ -5,6 +5,10 @@ use crate::processes::{Command, Entry};
 use core::prelude::v1::test;
 use gpui::{Modifiers, TestAppContext, VisualTestContext, px, size};
 
+mod branch;
+mod drawer;
+mod filter;
+
 fn row(pid: u32, depth: usize) -> Row {
     Row {
         entry: Entry {
@@ -65,6 +69,9 @@ fn a_started_process_ends_after_asking_and_the_app_itself_cannot(cx: &mut TestAp
             window.draw(cx).clear(cx);
         })
     };
+    tick(cx);
+    // The drawer slides in on the clock; clicks land once it has.
+    std::thread::sleep(std::time::Duration::from_millis(300));
     tick(cx);
     for selector in ["app-process-0", "app-process-1", "app-process-2"] {
         assert!(cx.debug_bounds(selector).is_some(), "{selector}");

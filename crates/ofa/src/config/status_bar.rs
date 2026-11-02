@@ -3,6 +3,9 @@
 //! `show_system_load`, which also gate their sampling.
 use serde::Deserialize;
 
+mod order;
+pub use order::{Order, Slot};
+
 /// How much of a reading an item spells out.
 #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
@@ -58,11 +61,18 @@ pub struct StatusBar {
     /// The money or credit balance of a service that meters no window.
     pub usage_credits: bool,
     pub system_load: Detail,
-    /// The icons that open the E2E dashboard, GitHub, Linear and Companies.
+    pub keep_awake: bool,
+    /// Read and ignored: the quick-launch icons were removed from the bar,
+    /// as the right bar opens the same pages. Kept so a config that saved
+    /// it is not warned about.
     pub quick_launch: bool,
+    /// The process monitor's pulse at the bar's left end.
+    pub processes: Button,
     pub theme: Button,
     pub shortcuts: Button,
     pub report_issue: Button,
+    /// The order of the buttons at the bar's right end.
+    pub order: Order,
 }
 
 impl Default for StatusBar {
@@ -72,10 +82,13 @@ impl Default for StatusBar {
             usage: Detail::default(),
             usage_credits: true,
             system_load: Detail::default(),
+            keep_awake: true,
             quick_launch: true,
+            processes: Button::Icon,
             theme: Button::default(),
             shortcuts: Button::default(),
             report_issue: Button::default(),
+            order: Order::default(),
         }
     }
 }
@@ -87,10 +100,12 @@ pub(crate) enum Edit {
     Usage(Detail),
     UsageCredits(bool),
     SystemLoad(Detail),
-    QuickLaunch(bool),
+    KeepAwake(bool),
+    Processes(Button),
     Theme(Button),
     Shortcuts(Button),
     ReportIssue(Button),
+    Order(Order),
 }
 
 impl Edit {
@@ -100,10 +115,12 @@ impl Edit {
             Self::Usage(detail) => ("usage", detail.name().into()),
             Self::UsageCredits(shown) => ("usage_credits", shown.into()),
             Self::SystemLoad(detail) => ("system_load", detail.name().into()),
-            Self::QuickLaunch(shown) => ("quick_launch", shown.into()),
+            Self::KeepAwake(shown) => ("keep_awake", shown.into()),
+            Self::Processes(button) => ("processes", button.name().into()),
             Self::Theme(button) => ("theme", button.name().into()),
             Self::Shortcuts(button) => ("shortcuts", button.name().into()),
             Self::ReportIssue(button) => ("report_issue", button.name().into()),
+            Self::Order(order) => ("order", order.value()),
         }
     }
 }

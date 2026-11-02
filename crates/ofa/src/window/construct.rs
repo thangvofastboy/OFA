@@ -40,10 +40,7 @@ impl HerdrWindow {
         let indicators = sidebar::Indicators::new(
             None,
             initial_icons,
-            matches!(
-                cx.window_appearance(),
-                WindowAppearance::Light | WindowAppearance::VibrantLight
-            ),
+            crate::app::light_appearance(cx),
             &initial_theme,
         );
         let sidebar_view = cx.new(|_| sidebar::SidebarView::new(weak, indicators));
@@ -71,6 +68,9 @@ impl HerdrWindow {
                 claude_timer
                     .timer(crate::power::scale(crate::claude_status::INTERVAL))
                     .await;
+                if !crate::power::foreground() {
+                    continue;
+                }
                 let home = home.clone();
                 let status = claude_read
                     .spawn(async move { crate::claude_status::read(&home) })
@@ -101,7 +101,10 @@ impl HerdrWindow {
             let _ = this.update_in(cx, |this, window, cx| {
                 let update = report.herdr.is_some();
                 this.dependencies.report = Some(report);
-                if update || !this.visible_missing().is_empty() {
+                // What `[updates]` asks to update on its own starts now; the
+                // dialog then shows how it went.
+                let updating = this.auto_update_dependencies(cx);
+                if update || updating || !this.visible_missing().is_empty() {
                     this.open_dependencies(window, cx);
                 }
             });
@@ -135,6 +138,8 @@ impl HerdrWindow {
         let prefix_interceptor = Self::intercept_prefix(window, cx);
         let activation = cx.observe_window_activation(window, |this, window, cx| {
             this.active = window.is_window_active();
+            // Another of the app's windows may be the one that took the front.
+            crate::power::set_foreground(this.active || cx.active_window().is_some());
             if this.active {
                 this.publish_server_keymap(cx);
             } else {
@@ -309,6 +314,7 @@ impl HerdrWindow {
             surface_signal,
             system_load: Default::default(),
             tab_drag: None,
+            tab_zoom: Default::default(),
             teleport: None,
             teleport_follow: None,
             teleport_marks,
@@ -326,6 +332,7 @@ impl HerdrWindow {
             viewport_width: 0.,
             wake: endpoint::WakeClock::new(std::time::Instant::now(), std::time::SystemTime::now()),
             wheel: WheelAccumulator::default(),
+            wheel_zoom: Default::default(),
             workspace_drag: None,
             worktree_script: None,
             zen: Default::default(),

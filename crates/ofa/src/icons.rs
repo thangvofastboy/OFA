@@ -242,7 +242,7 @@ pub(super) fn uncommitted(theme: &crate::config::Theme, size: f32) -> gpui::Div 
         .flex()
         .items_center()
         .justify_center()
-        .rounded(px(crate::config::corners::SMALL))
+        .rounded(px(crate::config::corners::small()))
         .bg(rgba((theme.palette[3] << 8) | 0x30))
         .border_1()
         .border_color(rgba((theme.palette[3] << 8) | 0x90))
@@ -267,7 +267,7 @@ pub(super) fn note(theme: &crate::config::Theme, size: f32) -> gpui::Div {
         .flex()
         .items_center()
         .justify_center()
-        .rounded(px(crate::config::corners::SMALL))
+        .rounded(px(crate::config::corners::small()))
         .bg(rgba((theme.palette[4] << 8) | 0x30))
         .border_1()
         .border_color(rgba((theme.palette[4] << 8) | 0x90))
@@ -290,7 +290,7 @@ pub(super) fn teleported(theme: &crate::config::Theme, size: f32) -> gpui::Div {
         .flex()
         .items_center()
         .justify_center()
-        .rounded(px(crate::config::corners::SMALL))
+        .rounded(px(crate::config::corners::small()))
         .bg(faded(0.22))
         .border_1()
         .border_color(faded(0.7))
@@ -327,6 +327,8 @@ embedded_icons! {
     "chevron-up.svg",
     "close.svg",
     "code.svg",
+    "coffee-full.svg",
+    "coffee.svg",
     "computer.svg",
     "copy.svg",
     "devices.svg",

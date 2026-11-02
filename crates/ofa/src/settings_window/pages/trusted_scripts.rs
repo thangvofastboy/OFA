@@ -19,7 +19,7 @@ impl SettingsWindow {
                     "Worktree scripts you allowed to run. Forgetting one asks again before it next runs.",
                 ))
                 .control(
-                    ui::button(theme, "config-trusted-scripts-forget-all", tr("Forget all"), any)
+                    ui::danger_button(theme, "config-trusted-scripts-forget-all", tr("Forget all"), any)
                         .when(any, |button| {
                             button.on_click(cx.listener(|_, _, _, cx| {
                                 cx.default_global::<Trust>()
@@ -37,7 +37,7 @@ impl SettingsWindow {
                 ui::row(theme, format!("config-trusted-script-{index}"), title)
                     .description(digest)
                     .control(
-                        ui::button(
+                        ui::danger_button(
                             theme,
                             format!("config-trusted-script-{index}-forget"),
                             tr("Forget"),

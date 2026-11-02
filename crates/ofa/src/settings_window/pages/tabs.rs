@@ -81,6 +81,30 @@ impl SettingsWindow {
                 )),
             )
             .child(
+                ui::row(theme, "tabs-dim-unfocused", tr("Dim unfocused panes"))
+                    .description(tr(
+                        "Fade every pane but the one in focus when a tab is split.",
+                    ))
+                    .control(self.preference_toggle(
+                        "tabs-dim-unfocused-toggle",
+                        self.config.panes.dim_unfocused,
+                        Preference::DimUnfocusedPanes(!self.config.panes.dim_unfocused),
+                        cx,
+                    )),
+            )
+            .child(
+                ui::row(theme, "tabs-focus-ring", tr("Ring the focused pane"))
+                    .description(tr(
+                        "Draw the accent colour around the pane in focus when a tab is split.",
+                    ))
+                    .control(self.preference_toggle(
+                        "tabs-focus-ring-toggle",
+                        self.config.panes.focus_ring,
+                        Preference::FocusRing(!self.config.panes.focus_ring),
+                        cx,
+                    )),
+            )
+            .child(
                 ui::row(
                     theme,
                     "tabs-confirm-workspace",

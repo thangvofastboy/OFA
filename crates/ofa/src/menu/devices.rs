@@ -58,7 +58,7 @@ impl Render for SettingsHint {
         div()
             .px(px(8.))
             .py(px(4.))
-            .rounded(px(crate::config::corners::CONTROL))
+            .rounded(px(crate::config::corners::control()))
             .shadow_md()
             .text_size(px(12.))
             .text_color(rgb(self.foreground))
@@ -167,7 +167,7 @@ impl HerdrWindow {
                     .items_center()
                     .gap(px(6.))
                     .p(px(6.))
-                    .rounded(px(crate::config::corners::CONTROL))
+                    .rounded(px(crate::config::corners::control()))
                     .cursor_pointer()
                     .hover(|s| s.bg(rgb(self.theme.active)))
                     .child(
@@ -234,7 +234,7 @@ impl HerdrWindow {
                     .flex()
                     .items_center()
                     .justify_center()
-                    .rounded(px(crate::config::corners::CONTROL))
+                    .rounded(px(crate::config::corners::control()))
                     .cursor_pointer()
                     .tooltip(move |_, cx| {
                         cx.new(|_| SettingsHint {
@@ -278,7 +278,7 @@ impl HerdrWindow {
                     .flex()
                     .items_center()
                     .justify_center()
-                    .rounded(px(crate::config::corners::CONTROL))
+                    .rounded(px(crate::config::corners::control()))
                     .cursor_pointer()
                     .tooltip(move |_, cx| {
                         cx.new(|_| SettingsHint {
@@ -365,7 +365,7 @@ impl HerdrWindow {
                     .id(("device-row", index))
                     .debug_selector(move || format!("device-row-{index}"))
                     .p(px(8.))
-                    .rounded(px(crate::config::corners::CONTROL))
+                    .rounded(px(crate::config::corners::control()))
                     .flex_none()
                     .flex()
                     .items_center()

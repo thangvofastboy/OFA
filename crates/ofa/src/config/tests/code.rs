@@ -26,3 +26,20 @@ fn code_switches_default_to_language_servers_only_and_save_back() -> anyhow::Res
     }
     Ok(())
 }
+
+#[test]
+fn the_ide_terminal_side_parses_and_saves_back() -> anyhow::Result<()> {
+    use crate::config::TerminalSide;
+    assert_eq!(Config::parse("")?.code.terminal, TerminalSide::Bottom);
+    let dir = tempfile::tempdir()?;
+    let path = dir.path().join("config-gpui.toml");
+    for &side in TerminalSide::ALL {
+        Config::save_preference_path(Preference::CodeTerminal(side), &path)?;
+        assert_eq!(
+            Config::parse(&fs::read_to_string(&path)?)?.code.terminal,
+            side
+        );
+    }
+    assert!(Config::parse("[code]\nterminal = 'diagonal'\n").is_err());
+    Ok(())
+}

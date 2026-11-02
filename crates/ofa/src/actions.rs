@@ -168,6 +168,18 @@ pub(crate) fn edit_modifiers(modifiers: Modifiers) -> bool {
             || (cfg!(target_os = "linux") && modifiers.control && !modifiers.platform))
 }
 
+/// Whether `key` clears a whole text field: Cmd-Shift-Backspace on macOS,
+/// Ctrl-Shift-Backspace elsewhere. Cmd-Backspace alone still deletes to the
+/// line's start, as macOS fields do.
+pub(crate) fn clears_input(key: &str, modifiers: Modifiers) -> bool {
+    let primary = if cfg!(target_os = "macos") {
+        modifiers.platform && !modifiers.control
+    } else {
+        modifiers.control && !modifiers.platform
+    };
+    key == "backspace" && primary && modifiers.shift && !modifiers.alt && !modifiers.function
+}
+
 /// macOS's Hide, Hide Others, and Minimize, bound there alone.
 const SYSTEM_KEYS: [&str; 3] = ["cmd-h", "cmd-alt-h", "cmd-m"];
 

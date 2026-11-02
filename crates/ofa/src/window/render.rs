@@ -171,6 +171,12 @@ impl Render for HerdrWindow {
             })
             .unwrap_or_default();
         highlights.extend(pane_selection);
+        // What marks the focused pane of a split tab.
+        let pane_look = super::pane_dim::Look::new(
+            self.config.panes,
+            self.terminal_theme().background,
+            self.theme.primary(),
+        );
         let look = super::regions::Look {
             font: font.clone(),
             font_size: self.config.terminal.size,
@@ -515,6 +521,10 @@ impl Render for HerdrWindow {
                                         // else releases the ones that went away.
                                         painter.borrow_mut().release_idle_images(window);
                                     }
+                                    if let Some(look) = pane_look {
+                                        let cell = (cell_width, cell_height);
+                                        look.paint(&surface.panes, bounds.origin, cell, window);
+                                    }
                                     let paint_link = |window: &mut Window, shift| {
                                         painter.borrow().paint_link(
                                             &surface.frame,
@@ -623,7 +633,7 @@ impl Render for HerdrWindow {
                                         .gap(px(8.))
                                         .px(px(12.))
                                         .py(px(6.))
-                                        .rounded(px(crate::config::corners::CONTROL))
+                                        .rounded(px(crate::config::corners::control()))
                                         .border_1()
                                         .border_color(rgb(flash.accent(&self.theme)))
                                         .bg(rgb(self.theme.surface))

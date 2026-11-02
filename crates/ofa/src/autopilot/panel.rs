@@ -76,23 +76,14 @@ impl Panel {
 
     fn button(&self, id: impl Into<ElementId>, label: &str, enabled: bool) -> Stateful<Div> {
         let theme = &self.theme;
-        let active = theme.active;
-        div()
+        let button = div()
             .id(id)
             .flex_none()
-            .px_2()
+            .px(px(10.))
             .py_1()
-            .rounded(px(corners::CONTROL))
-            .bg(rgb(theme.surface))
-            .border_1()
-            .border_color(rgb(theme.active))
-            .when(enabled, |button| {
-                button
-                    .cursor_pointer()
-                    .hover(move |style| style.bg(rgb(active)))
-            })
-            .when(!enabled, |button| button.text_color(rgb(theme.muted)))
-            .child(label.to_owned())
+            .rounded(px(corners::control()))
+            .child(label.to_owned());
+        crate::button_style::tinted(button, theme, crate::button_style::accent(theme), enabled)
     }
 
     /// A rounded label in `colour`, for a mode or a decision.
@@ -265,7 +256,7 @@ impl Panel {
             .items_start()
             .gap_2()
             .p_3()
-            .rounded(px(corners::CONTROL))
+            .rounded(px(corners::control()))
             .border_1()
             .border_color(rgb(theme.active))
             .bg(rgb(theme.surface));
@@ -277,7 +268,7 @@ impl Panel {
                     .w(px(16.))
                     .h(px(16.))
                     .mt(px(2.))
-                    .rounded(px(corners::SMALL))
+                    .rounded(px(corners::small()))
                     .border_1()
                     .border_color(rgb(theme.active))
                     .when(ticked, |tick| tick.bg(rgb(theme.primary())))

@@ -36,6 +36,8 @@ pub enum Error {
         source: io::Error,
     },
     #[error(transparent)]
+    Caffeine(#[from] crate::caffeine::CaffeineError),
+    #[error(transparent)]
     Caret(#[from] crate::caret::Error),
     #[error("That checkpoint was taken on another branch. Check that branch out to restore it.")]
     CheckpointBranch,
@@ -84,6 +86,8 @@ pub enum Error {
     CodeIndexRoot,
     #[error(transparent)]
     CodeView(#[from] crate::code_view::Error),
+    #[error(transparent)]
+    ColorsFile(#[from] crate::config::colors::file::Error),
     #[error(transparent)]
     Company(#[from] crate::company::Error),
     #[error("{0}")]
@@ -392,6 +396,8 @@ pub enum Error {
         "{0} must be 1..256 ASCII letters, digits, '.', '_' or '-' (public client ID, not a secret)"
     )]
     InvalidClientId(&'static str),
+    #[error("corner_radius must be a percent from 0 to 200")]
+    InvalidCornerRadius,
     #[error("devices.{0:?} is not a saved device ID")]
     InvalidDeviceId(String),
     #[error("devices and each devices.<id> must be tables")]
@@ -520,6 +526,8 @@ pub enum Error {
     MissingHome,
     #[error("neither XDG_STATE_HOME nor HOME is set")]
     MissingStateRoot,
+    #[error(transparent)]
+    MyTheme(#[from] crate::config::my_theme::Error),
     #[error("No captured daemon session. Reopen the palette.")]
     NoPaletteSession,
     #[error("No current daemon snapshot.")]
@@ -748,6 +756,8 @@ pub enum Error {
     ServerKeybindingsParse(#[source] toml::de::Error),
     #[error("the host's keybindings exceed {max} bytes")]
     ServerKeybindingsTooLarge { max: usize },
+    #[error(transparent)]
+    SettingsRevert(#[from] crate::config::revert::Error),
     #[error("Could not finish saving Settings: {0}")]
     SettingsSave(#[source] std::sync::Arc<Error>),
     #[cfg(unix)]
@@ -814,6 +824,8 @@ pub enum Error {
         name: String,
         directories: Vec<PathBuf>,
     },
+    #[error(transparent)]
+    ThemeSchedule(#[from] crate::config::theme_schedule::Error),
     #[error("{0}")]
     Toml(#[from] toml::de::Error),
     #[error("{0}")]

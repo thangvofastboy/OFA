@@ -16,9 +16,62 @@ pub struct Code {
     /// Start the language server a file's language has installed, for
     /// diagnostics, definitions, completion and formatting.
     pub language_servers: bool,
+    /// Where IDE mode puts the terminal against the code.
+    pub terminal: TerminalSide,
     /// Wrap lines longer than the tab is wide; Alt-Z switches a tab.
     pub word_wrap: bool,
     // keep-sorted end
+}
+
+/// Which side of the code IDE mode puts the terminal on.
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+pub enum TerminalSide {
+    #[default]
+    Bottom,
+    Top,
+    Left,
+    Right,
+}
+
+impl TerminalSide {
+    /// Every side, in the order Settings and the IDE's button offer them.
+    pub(crate) const ALL: &[Self] = &[Self::Bottom, Self::Right, Self::Top, Self::Left];
+
+    pub(crate) const fn key(self) -> &'static str {
+        match self {
+            Self::Bottom => "bottom",
+            Self::Top => "top",
+            Self::Left => "left",
+            Self::Right => "right",
+        }
+    }
+
+    pub(crate) const fn label(self) -> &'static str {
+        use crate::i18n::trk;
+        match self {
+            Self::Bottom => trk("Below"),
+            Self::Top => trk("Above"),
+            Self::Left => trk("Left"),
+            Self::Right => trk("Right"),
+        }
+    }
+
+    /// The groups stack top to bottom, rather than side by side.
+    pub(crate) const fn stacked(self) -> bool {
+        matches!(self, Self::Bottom | Self::Top)
+    }
+
+    /// The terminal is drawn before the code, so the groups run reversed.
+    pub(crate) const fn first(self) -> bool {
+        matches!(self, Self::Top | Self::Left)
+    }
+
+    /// The next side the IDE's button moves the terminal to.
+    pub(crate) fn next(self) -> Self {
+        let at = Self::ALL.iter().position(|side| *side == self).unwrap_or(0);
+        Self::ALL[(at + 1) % Self::ALL.len()]
+    }
 }
 
 impl Default for Code {
@@ -29,6 +82,7 @@ impl Default for Code {
             format_on_save: false,
             inline_blame: true,
             language_servers: true,
+            terminal: TerminalSide::default(),
             word_wrap: false,
         }
     }

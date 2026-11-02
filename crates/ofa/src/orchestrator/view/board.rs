@@ -245,7 +245,7 @@ impl OrchestratorView {
             .flex_col()
             .gap_1()
             .p_2()
-            .rounded(px(corners::CONTROL))
+            .rounded(px(corners::control()))
             .bg(rgb(theme.surface))
             .border_1()
             .border_color(rgb(if selected {

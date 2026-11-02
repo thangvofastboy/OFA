@@ -180,7 +180,7 @@ impl HerdrWindow {
                         .flex_none()
                         .px_2()
                         .py(px(2.))
-                        .rounded(px(crate::config::corners::SMALL))
+                        .rounded(px(crate::config::corners::small()))
                         .cursor_pointer()
                         .bg(rgb(theme.active))
                         .child(label)
@@ -210,7 +210,7 @@ impl HerdrWindow {
             .flex()
             .items_center()
             .justify_center()
-            .rounded(px(crate::config::corners::SMALL))
+            .rounded(px(crate::config::corners::small()))
             .cursor_pointer()
             .text_color(rgb(match staged {
                 true => theme.ink(theme.palette[2]),

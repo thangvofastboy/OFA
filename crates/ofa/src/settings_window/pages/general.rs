@@ -116,6 +116,7 @@ impl SettingsWindow {
             )
             .child(ui::section(theme, trk("Code"), None))
             .children(self.code_rows(cx))
+            .child(self.terminal_side_row(cx))
             .child(ui::section(theme, trk("Links & files"), None))
             .child(
                 ui::row(theme, "general-open-links", tr("Open web links in"))
@@ -234,6 +235,30 @@ impl SettingsWindow {
                         "general-smooth-scroll-toggle",
                         self.config.smooth_scroll,
                         Preference::SmoothScroll(!self.config.smooth_scroll),
+                        cx,
+                    )),
+            )
+            .child(
+                ui::row(theme, "general-ctrl-scroll-zoom", tr("Ctrl + scroll to zoom"))
+                    .description(tr(
+                        "Hold Ctrl and turn the wheel to make terminal and editor text larger or smaller.",
+                    ))
+                    .control(self.preference_toggle(
+                        "general-ctrl-scroll-zoom-toggle",
+                        self.config.input.ctrl_scroll_zoom,
+                        Preference::CtrlScrollZoom(!self.config.input.ctrl_scroll_zoom),
+                        cx,
+                    )),
+            )
+            .child(
+                ui::row(theme, "general-zoom-per-tab", tr("Font size per tab"))
+                    .description(tr(
+                        "Each terminal tab keeps the size it was zoomed to; switching tabs puts it back.",
+                    ))
+                    .control(self.preference_toggle(
+                        "general-zoom-per-tab-toggle",
+                        self.config.input.zoom_per_tab,
+                        Preference::ZoomPerTab(!self.config.input.zoom_per_tab),
                         cx,
                     )),
             )
@@ -373,6 +398,66 @@ impl SettingsWindow {
                         cx,
                     )),
             )
+            .children(self.auto_update_rows(cx))
+    }
+
+    /// What each launch updates on its own: this app, Herdr and the
+    /// extensions, each a `[updates]` switch.
+    fn auto_update_rows(&self, cx: &mut Context<Self>) -> Vec<ui::Row> {
+        let updates = self.config.updates;
+        let ready = !self.busy();
+        let row = |id: &'static str,
+                   key: &'static str,
+                   title: &'static str,
+                   description: &'static str,
+                   on: bool,
+                   cx: &mut Context<Self>| {
+            ui::row(&self.theme, id, title)
+                .description(description)
+                .control(
+                    ui::toggle(&self.theme, format!("{id}-toggle"), on, ready).when(
+                        ready,
+                        |toggle| {
+                            toggle.on_click(cx.listener(move |this, _, _, cx| {
+                                this.save_native(
+                                    move || crate::config::Config::set_key(key, (!on).into()),
+                                    cx,
+                                );
+                            }))
+                        },
+                    ),
+                )
+        };
+        vec![
+            row(
+                "general-update-auto",
+                "updates.auto",
+                tr("Update the app when it opens"),
+                tr(
+                    "A newer release found at launch is downloaded, installed and restarted into. Later checks only download it.",
+                ),
+                updates.auto,
+                cx,
+            ),
+            row(
+                "general-update-herdr",
+                "updates.herdr",
+                tr("Update Herdr when the app opens"),
+                tr(
+                    "Runs herdr update at launch when Herdr reports a newer release. Terminals keep running in the daemon.",
+                ),
+                updates.herdr,
+                cx,
+            ),
+            row(
+                "general-update-extensions",
+                "updates.extensions",
+                tr("Update extensions when the app opens"),
+                tr("Updates the installed Herdr and Claude Code plugins at launch."),
+                updates.extensions,
+                cx,
+            ),
+        ]
     }
 
     /// One row per `[features]` flag, generated from [`Feature::ALL`] so a
@@ -414,6 +499,29 @@ impl SettingsWindow {
                     ))
             })
             .collect()
+    }
+
+    /// Where IDE mode puts the terminal against the code.
+    fn terminal_side_row(&self, cx: &mut Context<Self>) -> ui::Row {
+        use crate::config::TerminalSide;
+        let options: Vec<(TerminalSide, &'static str)> = TerminalSide::ALL
+            .iter()
+            .map(|side| (*side, tr(side.label())))
+            .collect();
+        ui::row(&self.theme, "general-code-terminal", tr("IDE terminal"))
+            .description(tr(
+                "Where IDE mode shows the terminal: below, beside or above the code.",
+            ))
+            .control(ui::segmented(
+                &self.theme,
+                "general-code-terminal-control",
+                &options,
+                Some(self.config.code.terminal),
+                true,
+                on_value(cx, |this, side, _, cx| {
+                    this.save_preference(Preference::CodeTerminal(side), cx)
+                }),
+            ))
     }
 
     /// One row per quick access bar icon while the bar is shown, generated

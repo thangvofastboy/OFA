@@ -2,8 +2,12 @@
 //! its items show and how compactly, so a crowded bar can give room back.
 
 use super::HerdrWindow;
-use crate::i18n::tr;
-use crate::{APP_VERSION, config::status_bar::Button, state::ConnectionStatus};
+use crate::i18n::{tr, trf};
+use crate::{
+    APP_VERSION,
+    config::status_bar::{Button, Slot, StatusBar},
+    state::ConnectionStatus,
+};
 use gpui::{prelude::*, *};
 use std::time::Duration;
 
@@ -50,6 +54,21 @@ impl HerdrWindow {
             .bg(self.fill().panel(self.theme.surface))
             .children(self.hairline(super::app_chrome::Edge::Top))
             .text_color(rgb(self.theme.foreground))
+            // First, at the bar's left end: the process monitor, which
+            // opens as a drawer down the window's left side.
+            .when(items.processes.shown(), |bar| {
+                bar.child(
+                    self.status_button(
+                        "status-processes",
+                        glyph("icons/pulse.svg", self.icon_tint(2, self.theme.foreground)),
+                        tr("App Processes"),
+                        items.processes,
+                    )
+                    .on_click(
+                        cx.listener(|this, _, window, cx| this.open_app_processes(window, cx)),
+                    ),
+                )
+            })
             .children(self.render_agent_model(cx))
             .children(usage)
             .when_some(
@@ -62,7 +81,7 @@ impl HerdrWindow {
                             .debug_selector(|| "prefix-armed".into())
                             .flex_none()
                             .px(px(6.))
-                            .rounded(px(crate::config::corners::SMALL))
+                            .rounded(px(crate::config::corners::small()))
                             .bg(rgb(self.theme.active))
                             .child(prefix),
                     )
@@ -75,7 +94,7 @@ impl HerdrWindow {
                         .debug_selector(|| "resize-mode".into())
                         .flex_none()
                         .px(px(6.))
-                        .rounded(px(crate::config::corners::SMALL))
+                        .rounded(px(crate::config::corners::small()))
                         .bg(rgb(self.theme.active))
                         .child(tr("Resize")),
                 )
@@ -107,39 +126,13 @@ impl HerdrWindow {
             .children(self.render_listening_ports(cx))
             .children(self.render_system_load())
             .children(self.render_claude_status(cx))
-            .children(self.render_quick_launch(cx))
-            .when(items.theme.shown(), |bar| {
-                bar.child(
-                    self.status_button("status-theme", glyph("icons/theme.svg", self.icon_tint(4, self.theme.foreground)), tr("Theme"), items.theme)
-                        .on_click(cx.listener(|this, _, window, cx| {
-                            this.open_theme_picker(window, cx);
-                        })),
-                )
-            })
-            .when(items.shortcuts.shown(), |bar| {
-                bar.child(
-                    self.status_button(
-                        "status-keybinds",
-                        glyph("icons/keyboard.svg", self.icon_tint(6, self.theme.foreground)),
-                        tr("Shortcuts"),
-                        items.shortcuts,
-                    )
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        this.open_keybinds(window, cx);
-                    })),
-                )
-            })
-            .when(items.report_issue.shown(), |bar| {
-                bar.child(
-                    self.status_button("report-issue", self.issue_ring(), tr("Report issue"), items.report_issue)
-                        .on_click(|_, _, cx| {
-                            cx.open_url(&format!(
-                                "https://github.com/thangvofastboy/OFA/issues/new?template=bug_report.yml&version={}",
-                                APP_VERSION.replace('+', "%2B"),
-                            ));
-                        }),
-                )
-            })
+            .children(
+                items
+                    .order
+                    .0
+                    .iter()
+                    .filter_map(|slot| self.status_slot(*slot, items, cx)),
+            )
             .child(
                 self.status_pill(div())
                     .id("status-version")
@@ -183,7 +176,7 @@ impl HerdrWindow {
             .flex_none()
             .max_w(px(MODEL_WIDTH))
             .px(px(6.))
-            .rounded(px(crate::config::corners::CONTROL))
+            .rounded(px(crate::config::corners::control()))
             .text_color(rgb(self.theme.muted))
             .child(div().min_w_0().truncate().child(label));
         if !has_model_picker(agent) {
@@ -257,6 +250,158 @@ impl HerdrWindow {
                 .bg(rgb(self.theme.ink(self.theme.palette[1])))
                 .into_any_element()
         }
+    }
+
+    /// Lets an `UntilAgentsFinish` hold go once no window's agents work.
+    pub(crate) fn observe_agent_work(&self, window: &Window, cx: &mut Context<Self>) {
+        let work = crate::caffeine::Work::of(
+            self.endpoints
+                .iter()
+                .filter(|endpoint| endpoint.enabled)
+                .map(|endpoint| {
+                    endpoint
+                        .live
+                        .snapshot
+                        .as_deref()
+                        .filter(|_| endpoint.live.status.is_connected())
+                }),
+        );
+        let report = Self::caffeine_report(cx);
+        crate::caffeine::observe(window.window_handle().window_id(), work, cx, report);
+    }
+
+    /// Shows a keep-awake failure in this window, if it is still open.
+    fn caffeine_report(cx: &Context<Self>) -> impl FnOnce(crate::Error, &mut App) + 'static {
+        let view = cx.entity().downgrade();
+        move |error, cx| {
+            let flash = super::Flash::warning(error.to_string());
+            let _ = view.update(cx, |this, cx| this.show_flash(flash, cx));
+        }
+    }
+
+    /// Hidden by `keep_awake = false` only while off: the cup is the one
+    /// way to let the display sleep again. A click holds until clicked again;
+    /// a right-click holds until every agent finishes.
+    /// One of the buttons `[status_bar] order` places, when it shows.
+    fn status_slot(
+        &self,
+        slot: Slot,
+        items: StatusBar,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        let button = match slot {
+            Slot::KeepAwake => self.caffeine_button(items.keep_awake, cx)?,
+            Slot::Theme if items.theme.shown() => self
+                .status_button(
+                    "status-theme",
+                    glyph("icons/theme.svg", self.icon_tint(4, self.theme.foreground)),
+                    self.theme_label(cx),
+                    items.theme,
+                )
+                .on_click(cx.listener(|this, _, window, cx| this.open_theme_settings(window, cx))),
+            Slot::Shortcuts if items.shortcuts.shown() => self
+                .status_button(
+                    "status-keybinds",
+                    glyph("icons/keyboard.svg", self.icon_tint(6, self.theme.foreground)),
+                    tr("Shortcuts"),
+                    items.shortcuts,
+                )
+                .on_click(cx.listener(|this, _, window, cx| this.open_keybinds(window, cx))),
+            Slot::ReportIssue if items.report_issue.shown() => self
+                .status_button(
+                    "report-issue",
+                    self.issue_ring(),
+                    tr("Report issue"),
+                    items.report_issue,
+                )
+                .on_click(|_, _, cx| {
+                    cx.open_url(&format!(
+                        "https://github.com/thangvofastboy/OFA/issues/new?template=bug_report.yml&version={}",
+                        APP_VERSION.replace('+', "%2B"),
+                    ));
+                }),
+            Slot::Theme | Slot::Shortcuts | Slot::ReportIssue => return None,
+        };
+        Some(button.into_any_element())
+    }
+
+    fn caffeine_button(&self, shown: bool, cx: &mut Context<Self>) -> Option<Stateful<Div>> {
+        use crate::caffeine::{Cup, Mode};
+        let cup = crate::caffeine::cup(cx);
+        if !shown && cup == Cup::Off {
+            return None;
+        }
+        let (icon, color) = match cup {
+            Cup::On(_) => ("icons/coffee-full.svg", self.theme.primary()),
+            Cup::Pending => ("icons/coffee.svg", self.theme.muted),
+            Cup::Off => ("icons/coffee.svg", self.icon_tint(3, self.theme.foreground)),
+        };
+        // A hold `ofa caffeine --for` timed counts down beside the cup.
+        #[cfg(unix)]
+        let left = crate::control::caffeine_time_left(cx).map(crate::caffeine::countdown);
+        #[cfg(not(unix))]
+        let left: Option<String> = None;
+        let button = div()
+            .id("status-caffeine")
+            .debug_selector(|| "status-caffeine".into())
+            .flex_none()
+            .flex()
+            .items_center()
+            .px_2()
+            .h_full()
+            .cursor_pointer()
+            .hover(|s| s.bg(rgb(self.theme.active)))
+            .child(div().relative().flex().child(glyph(icon, color)).when(
+                cup == Cup::On(Mode::UntilAgentsFinish),
+                // The dot marks a hold that ends on its own.
+                |cup| {
+                    cup.child(
+                        div()
+                            .id("status-caffeine-until-agents")
+                            .debug_selector(|| "status-caffeine-until-agents".into())
+                            .absolute()
+                            .right(px(-1.))
+                            .bottom(px(0.))
+                            .size(px(6.))
+                            .rounded_full()
+                            .border_1()
+                            .border_color(rgb(self.theme.surface))
+                            .bg(rgb(color)),
+                    )
+                },
+            ))
+            .when_some(left, |button, left| {
+                button.gap_1().child(
+                    div()
+                        .debug_selector(|| "status-caffeine-left".into())
+                        .text_color(rgb(color))
+                        .child(left),
+                )
+            })
+            .tooltip(self.hint(match cup {
+                Cup::On(Mode::UntilAgentsFinish) => {
+                    tr("Keeping the display awake until agents finish")
+                }
+                Cup::On(Mode::Indefinite) => {
+                    tr("Keeping the display awake · Right-click: until agents finish")
+                }
+                Cup::Off | Cup::Pending => {
+                    tr("Keep the display awake · Right-click: until agents finish")
+                }
+            }))
+            .on_click(cx.listener(|_, _, _, cx| {
+                let report = Self::caffeine_report(cx);
+                crate::caffeine::toggle(cx, report);
+            }))
+            .on_mouse_down(
+                MouseButton::Right,
+                cx.listener(|_, _, _, cx| {
+                    cx.stop_propagation();
+                    let report = Self::caffeine_report(cx);
+                    crate::caffeine::toggle_until_agents_finish(cx, report);
+                }),
+            );
+        Some(button)
     }
 
     /// The report-issue button's ring, drawn rather than an SVG.
@@ -350,90 +495,16 @@ impl HerdrWindow {
             .into_any_element()
     }
 
-    /// The icons that open the E2E dashboard, GitHub, Linear and Companies.
-    /// The dashboard is the local server the e2e-dashboard plugin starts, on
-    /// its default port; the other three open the orchestrator.
-    fn render_quick_launch(&self, cx: &mut Context<Self>) -> Option<Div> {
-        use crate::orchestrator::Provider;
-        if !self.config.status_bar.quick_launch {
-            return None;
-        }
-        let tint = |slot| self.icon_tint(slot, self.theme.foreground);
-        // The least important group: in a narrow window it shrinks and clips
-        // before it can push Theme, Shortcuts, or Report issue out of the bar.
-        Some(
-            div()
-                .flex()
-                .items_center()
-                .h_full()
-                .min_w_0()
-                .flex_shrink_1()
-                .overflow_hidden()
-                .child(
-                    self.status_button(
-                        "status-quick-e2e",
-                        glyph("icons/pass.svg", tint(2)),
-                        tr("E2E dashboard"),
-                        Button::Icon,
-                    )
-                    .on_click(|_, _, cx| cx.open_url("http://127.0.0.1:4477")),
-                )
-                .child(
-                    self.status_button(
-                        "status-quick-github",
-                        glyph("icons/github.svg", tint(3)),
-                        tr("GitHub issues"),
-                        Button::Icon,
-                    )
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        this.open_orchestrator_source(Provider::Github, window, cx);
-                    })),
-                )
-                .child(
-                    self.status_button(
-                        "status-quick-linear",
-                        glyph("icons/linear.svg", tint(4)),
-                        tr("Linear issues"),
-                        Button::Icon,
-                    )
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        this.open_orchestrator_source(Provider::Linear, window, cx);
-                    })),
-                )
-                .child(
-                    self.status_button(
-                        "status-quick-companies",
-                        glyph("icons/user.svg", tint(5)),
-                        tr("Companies"),
-                        Button::Icon,
-                    )
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        this.open_companies_tab(window, cx);
-                    })),
-                )
-                .child(
-                    self.status_button(
-                        "status-quick-notes",
-                        glyph("icons/file.svg", tint(6)),
-                        tr("Notes"),
-                        Button::Icon,
-                    )
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        this.open_notes_tab(window, cx);
-                    })),
-                ),
-        )
-    }
-
     /// A button with its name beside the icon, or the icon alone with the
     /// name in a tooltip. Labelled buttons yield their text to a crowded bar.
     fn status_button(
         &self,
         id: &'static str,
         icon: impl IntoElement,
-        label: &'static str,
+        label: impl Into<SharedString>,
         style: Button,
     ) -> Stateful<Div> {
+        let label = label.into();
         let button = div()
             .id(id)
             .debug_selector(move || id.into())
@@ -454,14 +525,28 @@ impl HerdrWindow {
         self.status_pill(button)
     }
 
+    /// The theme button's name for itself: the theme in use, so the bar
+    /// says which one is chosen.
+    pub(super) fn theme_label(&self, cx: &App) -> String {
+        let name =
+            crate::config::ThemeName::side(&self.config.theme, crate::app::light_appearance(cx));
+        let name = if name == "Follow Herdr" {
+            tr("Follow Herdr")
+        } else {
+            name
+        };
+        trf("Theme: {}", &[&name])
+    }
+
     pub(crate) fn hint(
         &self,
-        text: &'static str,
+        text: impl Into<SharedString>,
     ) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
         let (foreground, surface) = (self.theme.foreground, self.theme.surface);
+        let text = text.into();
         move |_, cx| {
             cx.new(|_| crate::usage::Hint {
-                text: text.into(),
+                text: text.clone(),
                 foreground,
                 surface,
             })

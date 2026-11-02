@@ -107,6 +107,10 @@ impl DialogInput {
             .find(|i| *i > cursor)
             .unwrap_or(self.text.len());
         match key.key.as_str() {
+            name if crate::actions::clears_input(name, key.modifiers) => {
+                self.selection = 0..self.text.len();
+                self.replace(None, "", false, None);
+            }
             "a" if crate::actions::edit_modifiers(key.modifiers) => {
                 self.selection = 0..self.text.len();
                 self.reversed = false;
@@ -202,7 +206,7 @@ impl HerdrWindow {
             .h(px(self.config.ui.line_height() + 10.))
             .px(px(6.))
             .py(px(5.))
-            .rounded(px(crate::config::corners::CONTROL))
+            .rounded(px(crate::config::corners::control()))
             .bg(rgb(self.theme.active))
             .overflow_hidden()
             .on_mouse_down(
@@ -324,6 +328,8 @@ impl HerdrWindow {
 #[cfg(test)]
 mod tests {
     use super::DialogInput;
+
+    mod clear;
 
     #[test]
     fn utf16_replacement_and_composition_use_relative_selection() {

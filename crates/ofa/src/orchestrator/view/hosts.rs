@@ -75,7 +75,7 @@ impl OrchestratorView {
                 .flex()
                 .flex_col()
                 .gap_1()
-                .rounded(px(corners::CONTROL))
+                .rounded(px(corners::control()))
                 .border_1()
                 .border_color(rgb(if on { theme.primary() } else { theme.active }))
                 .when(on, |el| el.bg(rgb(theme.primary_wash())))

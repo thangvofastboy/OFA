@@ -303,7 +303,7 @@ impl HerdrWindow {
                 .truncate()
                 .px(px(8.))
                 .py(px(3.))
-                .rounded(px(crate::config::corners::CONTROL))
+                .rounded(px(crate::config::corners::control()))
                 .border_1()
                 .border_color(rgb(if selected {
                     theme.foreground

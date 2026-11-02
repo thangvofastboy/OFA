@@ -184,6 +184,28 @@ fn host_and_settings_commands() {
         CliError::InvalidValue("KEY")
     );
     assert_eq!(
+        command(&["caffeine", "on", "--for", "30m"]),
+        ControlCommand::Caffeine(control::CaffeineCommand::Set {
+            switch: Switch::On,
+            seconds: Some(1800)
+        })
+    );
+    assert_eq!(
+        command(&["caffeine"]),
+        ControlCommand::Caffeine(control::CaffeineCommand::Status)
+    );
+    assert_eq!(
+        command(&["caffeine", "--for", "2h"]),
+        ControlCommand::Caffeine(control::CaffeineCommand::Set {
+            switch: Switch::On,
+            seconds: Some(7200)
+        })
+    );
+    assert_eq!(
+        parse(&["caffeine", "off", "--for", "1h"]).unwrap_err(),
+        CliError::InvalidValue("--for with on or toggle")
+    );
+    assert_eq!(
         command(&[
             "events",
             "--kind",

@@ -4,10 +4,13 @@ use crate::settings_window::inputs::NumberField;
 use core::prelude::v1::test;
 
 mod backdrop;
+mod changed_settings;
+mod custom_colors;
 mod device_icons;
 mod features;
 mod focus_follows_mouse;
 mod repository_icons;
+mod revert;
 mod right_bar_items;
 mod session_restore;
 mod sidebar_search;
@@ -169,8 +172,8 @@ fn sidebar_rows_stack_inside_the_body_and_layout_picks_are_drafts(cx: &mut TestA
     let opener = cx.debug_bounds("sidebar-layout-control").unwrap();
     cx.simulate_click(opener.center(), Default::default());
     cx.update(|window, cx| crate::sidebar::layout_tests::full_draw(window, cx).clear(cx));
-    // Option 7 of `LayoutMode::ALL` is Orca.
-    let choice = cx.debug_bounds("sidebar-layout-control-option-7").unwrap();
+    // Option 2 of `LayoutMode::choices` is Orca.
+    let choice = cx.debug_bounds("sidebar-layout-control-option-2").unwrap();
     cx.simulate_click(choice.center(), Default::default());
     view.update(cx, |view, _| {
         assert_eq!(view.layout_intent, Some(LayoutMode::Orca));

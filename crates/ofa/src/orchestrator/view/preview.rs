@@ -307,7 +307,7 @@ impl OrchestratorView {
             .flex()
             .flex_col()
             .gap_1()
-            .rounded(px(corners::CONTROL))
+            .rounded(px(corners::control()))
             .bg(rgb(theme.surface))
             .child(
                 div()

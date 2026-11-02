@@ -1,6 +1,6 @@
-//! `config`, `theme`, `font`, `keybinds`, `sound`, `update`, and
+//! `config`, `theme`, `font`, `keybinds`, `caffeine`, `sound`, `update`, and
 //! `integrations`.
-use super::{Args, CliError, Sound, unknown};
+use super::{Args, CliError, Sound, Switch, duration, switch, unknown};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ConfigCommand {
@@ -31,6 +31,15 @@ pub enum ThemeCommand {
 pub enum KeybindsCommand {
     List,
     Check,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CaffeineCommand {
+    Status,
+    Set {
+        switch: Switch,
+        seconds: Option<u64>,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -110,6 +119,30 @@ pub(super) fn keybinds(args: &mut Args) -> Result<KeybindsCommand, CliError> {
         Some("check") => KeybindsCommand::Check,
         _ => return Err(unknown("keybinds", verb)),
     })
+}
+
+pub(super) fn caffeine(args: &mut Args) -> Result<CaffeineCommand, CliError> {
+    let seconds = args
+        .text_option("--for")?
+        .map(|text| duration(&text).ok_or(CliError::InvalidValue("--for (90s, 30m, 2h)")))
+        .transpose()?;
+    let verb = args.verb();
+    if verb.as_ref().is_some_and(|verb| verb == "status") {
+        return Ok(CaffeineCommand::Status);
+    }
+    if verb.is_none() && seconds.is_none() {
+        return Ok(CaffeineCommand::Status);
+    }
+    // `--for 2h` alone asks for a while awake, so it means on, not toggle,
+    // which would turn a hold already on off and refuse the time.
+    let switch = match verb {
+        None => Switch::On,
+        verb => switch(verb)?,
+    };
+    if seconds.is_some() && switch == Switch::Off {
+        return Err(CliError::InvalidValue("--for with on or toggle"));
+    }
+    Ok(CaffeineCommand::Set { switch, seconds })
 }
 
 pub(super) fn sound(args: &mut Args) -> Result<SoundCommand, CliError> {

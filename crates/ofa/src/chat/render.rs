@@ -41,18 +41,15 @@ impl HerdrWindow {
 
     fn chat_button(&self, label: &'static str, selector: &'static str) -> Stateful<Div> {
         let theme = &self.theme;
-        div()
+        let button = div()
             .id(selector)
             .debug_selector(move || selector.into())
             .flex_none()
             .px(px(10.))
             .py(px(4.))
-            .rounded(px(crate::config::corners::CONTROL))
-            .border_1()
-            .border_color(rgb(theme.active))
-            .cursor_pointer()
-            .hover(|button| button.bg(rgb(theme.active)))
-            .child(label)
+            .rounded(px(crate::config::corners::control()))
+            .child(label);
+        crate::button_style::tinted(button, theme, crate::button_style::accent(theme), true)
     }
 
     fn chat_header(&self, target: &Target, cx: &mut Context<Self>) -> Div {

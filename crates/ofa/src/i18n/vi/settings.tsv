@@ -134,6 +134,7 @@ Usage	Mức dùng
 Plan usage for signed-in AI services, detailed or compact.	Mức dùng gói của các dịch vụ AI đã đăng nhập, chi tiết hoặc gọn.
 CPU and memory	CPU và bộ nhớ
 Hiding CPU and memory also removes them from sidebar host rows.	Ẩn CPU và bộ nhớ cũng gỡ chúng khỏi dòng máy chủ ở thanh bên.
+Keep display awake	Giữ màn hình luôn sáng
 Theme	Chủ đề
 Shortcuts	Phím tắt
 Report issue	Báo lỗi
@@ -145,6 +146,8 @@ Checkpoints kept	Số checkpoint tối đa
 Per checkout; the oldest go as new ones are taken.	Cho mỗi checkout; bản cũ nhất bị xoá khi tạo bản mới.
 Smooth scrolling	Cuộn mượt
 Scroll terminal history between rows; off steps whole rows.	Cuộn lịch sử terminal giữa các dòng; tắt thì cuộn theo từng dòng.
+Ctrl + scroll to zoom	Ctrl + cuộn chuột để phóng to
+Hold Ctrl and turn the wheel to make terminal and editor text larger or smaller.	Giữ Ctrl và lăn chuột để phóng to hoặc thu nhỏ chữ trong terminal và trình soạn code.
 Copy on select	Sao chép khi chọn
 Off: ⌘C / Ctrl-C copies the highlighted selection.	Tắt: ⌘C / Ctrl-C sao chép vùng đang chọn.
 Copied notification	Thông báo đã sao chép
@@ -757,3 +760,80 @@ Nothing spent yet today	Hôm nay chưa tiêu gì
 Merged this week by member	Đã merge tuần này theo thành viên
 {} in all	Tổng {}
 Nothing merged yet this week	Tuần này chưa merge việc nào
+Below	Dưới
+Above	Trên
+Move the terminal: {}	Chuyển terminal: {}
+IDE terminal	Terminal trong IDE
+Where IDE mode shows the terminal: below, beside or above the code.	Chế độ IDE đặt terminal ở đâu: dưới, cạnh hoặc trên phần code.
+Custom colors	Màu tùy chỉnh
+Accent	Màu nhấn
+Background	Nền
+Panels	Bảng
+Raised	Lớp nổi
+Secondary text	Chữ phụ
+Errors	Lỗi
+Warnings	Cảnh báo
+Cursor	Con trỏ
+What is chosen: the selected tab, switches that are on, the focused row.	Thứ đang được chọn: tab đang mở, công tắc đang bật, dòng đang focus.
+The window's ground, behind terminals and pages.	Nền của cửa sổ, phía sau terminal và các trang.
+Bars, menus, cards and dialogs.	Thanh, menu, thẻ và hộp thoại.
+Hovered and selected rows, borders and dividers.	Dòng đang rê chuột hoặc được chọn, viền và đường chia.
+The sidebar's ground.	Nền của sidebar.
+The chrome's main text.	Chữ chính của giao diện.
+Hints, paths, counts and other quieter text.	Gợi ý, đường dẫn, số đếm và các chữ nhạt khác.
+Failures, destructive buttons and what needs you.	Lỗi, nút xóa và những thứ cần bạn.
+Changes asked for, soft budget limits and busy processes.	Yêu cầu sửa, vượt ngân sách mềm và tiến trình đang bận.
+The terminal's and the code editor's caret.	Con trỏ nhập của terminal và trình soạn thảo code.
+Type a colour like #3b82f6, or leave it empty to follow the theme.	Nhập màu dạng #3b82f6, hoặc để trống để theo theme.
+Hard to read: contrast {}:1 is below what text needs.	Khó đọc: độ tương phản {}:1 thấp hơn mức chữ cần.
+Share colours	Chia sẻ bộ màu
+Save these colours to a file, or load a set someone shared.	Lưu bộ màu này ra file, hoặc nạp bộ màu người khác chia sẻ.
+Export…	Xuất…
+Import…	Nhập…
+Import	Nhập
+Switch by time	Đổi theo giờ
+When System is chosen, show the light side between these times and the dark side otherwise, such as 07:00-19:00. Empty follows the system.	Khi chọn Hệ thống, dùng bản sáng trong khoảng giờ này và bản tối ngoài khoảng đó, ví dụ 07:00-19:00. Để trống thì theo hệ điều hành.
+Type two different times, light first, such as 07:00-19:00.	Nhập hai mốc giờ khác nhau, giờ sáng trước, ví dụ 07:00-19:00.
+Switch by time	Đổi theo giờ
+When System is chosen, show the light side between these times and the dark side otherwise, such as 07:00-19:00. Empty follows the system.	Khi chọn Hệ thống, dùng bản sáng trong khoảng giờ này và bản tối ngoài khoảng đó, ví dụ 07:00-19:00. Để trống thì theo hệ điều hành.
+Type two different times, light first, such as 07:00-19:00.	Nhập hai mốc giờ khác nhau, giờ sáng trước, ví dụ 07:00-19:00.
+Corners	Bo góc
+How round buttons, fields, cards and panels are drawn.	Độ bo tròn của nút, ô nhập, thẻ và bảng.
+Square	Vuông
+Soft	Mềm
+Round	Tròn
+Extra round	Rất tròn
+Dim unfocused panes	Làm mờ pane không focus
+Fade every pane but the one in focus when a tab is split.	Làm mờ mọi pane trừ pane đang focus khi tab được chia.
+Colours for	Áp dụng màu cho
+Every theme, or only light or only dark themes, which then take these over the ones for every theme.	Mọi theme, hoặc chỉ theme sáng hay chỉ theme tối; màu riêng cho từng loại sẽ được ưu tiên hơn màu chung.
+Every theme	Mọi theme
+Light themes	Theme sáng
+Dark themes	Theme tối
+Ring the focused pane	Viền pane đang focus
+Draw the accent colour around the pane in focus when a tab is split.	Vẽ viền màu nhấn quanh pane đang focus khi tab được chia.
+Ring the focused pane	Viền pane đang focus
+Draw the accent colour around the pane in focus when a tab is split.	Vẽ viền màu nhấn quanh pane đang focus khi tab được chia.
+Font size per tab	Cỡ chữ riêng từng tab
+Each terminal tab keeps the size it was zoomed to; switching tabs puts it back.	Mỗi tab terminal giữ cỡ chữ đã phóng; chuyển tab thì cỡ chữ đổi theo.
+Changed settings	Cài đặt đã thay đổi
+Nothing here differs from the defaults.	Chưa có cài đặt nào khác mặc định.
+Save as my theme	Lưu thành theme của tôi
+Type a name and press Enter: the theme in use, with these colours, joins the list.	Gõ tên rồi nhấn Enter: theme đang dùng cùng các màu này sẽ được thêm vào danh sách.
+Use one to 64 characters, without slashes or a leading dot.	Dùng 1 đến 64 ký tự, không có dấu gạch chéo và không bắt đầu bằng dấu chấm.
+Saved the theme {}: pick it under Themes.	Đã lưu theme {}: chọn nó trong danh sách Themes.
+Order	Thứ tự
+Classic	Cổ điển
+Density	Độ dày
+How much room each row takes.	Mỗi dòng chiếm bao nhiêu chỗ.
+Rows	Kiểu dòng
+Flat rows, or rounded cards for the selected one.	Dòng phẳng, hoặc thẻ bo tròn cho dòng đang chọn.
+Flat	Phẳng
+Rounded	Bo tròn
+Classic, or a layout with a design of its own; spacing below starts from it.	Cổ điển, hoặc một bố cục có thiết kế riêng; khoảng cách bên dưới tính từ đó.
+Update the app when it opens	Tự cập nhật app khi mở
+A newer release found at launch is downloaded, installed and restarted into. Later checks only download it.	Khi mở app, nếu có bản mới thì tự tải, cài và khởi động lại vào bản mới. Các lần kiểm tra sau chỉ tải về sẵn.
+Update Herdr when the app opens	Tự cập nhật Herdr khi mở app
+Runs herdr update at launch when Herdr reports a newer release. Terminals keep running in the daemon.	Chạy herdr update khi mở app nếu Herdr có bản mới. Các terminal vẫn chạy trong daemon.
+Update extensions when the app opens	Tự cập nhật extension khi mở app
+Updates the installed Herdr and Claude Code plugins at launch.	Cập nhật các plugin Herdr và Claude Code đã cài khi mở app.

@@ -1,4 +1,5 @@
 use super::*;
+use crate::config::colors::Scope;
 
 #[test]
 fn primary_selection_text_contrasts_in_every_builtin_theme() {
@@ -279,4 +280,130 @@ fn graphite_keeps_its_accent_apart_from_status_colours() {
             "secondary text on {layer:06x}"
         );
     }
+}
+
+#[test]
+fn the_app_themes_layer_their_chrome_and_keep_text_readable() {
+    let luminance = |color: u32| {
+        let linear = |shift: u32| {
+            let value = ((color >> shift) & 255) as f32 / 255.;
+            if value <= 0.04045 {
+                value / 12.92
+            } else {
+                ((value + 0.055) / 1.055).powf(2.4)
+            }
+        };
+        0.2126 * linear(16) + 0.7152 * linear(8) + 0.0722 * linear(0)
+    };
+    let ratio = |a: u32, b: u32| {
+        let (a, b) = (luminance(a), luminance(b));
+        (a.max(b) + 0.05) / (a.min(b) + 0.05)
+    };
+    for name in ["Graphite", "Midnight Navy", "Porcelain"] {
+        let theme = Theme::builtin(name).unwrap_or_else(|| panic!("missing {name}"));
+        // Each has its own accent, apart from the pass and fail colours.
+        assert!(theme.accent.is_some(), "{name}");
+        assert_ne!(theme.primary(), theme.palette[1], "{name}");
+        assert_ne!(theme.primary(), theme.palette[2], "{name}");
+        for layer in [theme.background, theme.surface, theme.active] {
+            assert!(
+                ratio(theme.foreground, layer) >= 4.5,
+                "{name}: text on {layer:06x}"
+            );
+            assert!(
+                ratio(theme.muted, layer) >= 4.5,
+                "{name}: muted on {layer:06x}"
+            );
+        }
+        // The layers step away from the ground, whichever way it is lit.
+        assert!(ratio(theme.background, theme.active) > ratio(theme.background, theme.surface));
+    }
+    // Midnight Navy's ground is blue: its blue channel leads its red.
+    let navy = Theme::builtin("Midnight Navy").unwrap_or_else(|| panic!("missing"));
+    for layer in [navy.background, navy.surface, navy.active] {
+        assert!((layer & 255) > (layer >> 16) + 16, "{layer:06x} is navy");
+    }
+}
+
+#[test]
+fn colors_from_the_file_apply_to_the_chosen_theme_and_save_back() -> anyhow::Result<()> {
+    use crate::config::{colors::ColorKey, preferences::Preference};
+    let config = Config::parse("theme = 'Graphite'\n[colors]\naccent = '#ec4899'\n")?;
+    assert_eq!(config.theme(false)?.primary(), 0xec4899);
+    assert!(Config::parse("[colors]\naccent = 'pink'\n").is_err());
+    assert!(Config::parse("[colors]\nborder = '#ffffff'\n").is_err());
+
+    let dir = tempfile::tempdir()?;
+    let path = dir.path().join("config-gpui.toml");
+    Config::save_preference_path(
+        Preference::Color(ColorKey::Danger, Scope::All, Some(0xff0000)),
+        &path,
+    )?;
+    let saved = Config::parse(&fs::read_to_string(&path)?)?;
+    assert_eq!(ColorKey::Danger.of(&saved.colors), Some(0xff0000));
+    Config::save_preference_path(Preference::Color(ColorKey::Danger, Scope::All, None), &path)?;
+    let cleared = Config::parse(&fs::read_to_string(&path)?)?;
+    assert_eq!(ColorKey::Danger.of(&cleared.colors), None);
+    Ok(())
+}
+
+#[test]
+fn corner_radius_defaults_to_full_and_saves_back_in_range() -> anyhow::Result<()> {
+    use crate::config::{corners, preferences::Preference};
+    assert_eq!(Config::parse("")?.corner_radius, corners::DEFAULT_PERCENT);
+    assert_eq!(Config::parse("corner_radius = 0")?.corner_radius, 0);
+    assert!(Config::parse("corner_radius = 201").is_err());
+    let dir = tempfile::tempdir()?;
+    let path = dir.path().join("config-gpui.toml");
+    Config::save_preference_path(Preference::CornerRadius(150), &path)?;
+    assert_eq!(
+        Config::parse(&fs::read_to_string(&path)?)?.corner_radius,
+        150
+    );
+    assert!(Config::save_preference_path(Preference::CornerRadius(300), &path).is_err());
+    Ok(())
+}
+
+#[test]
+fn dimming_unfocused_panes_is_off_until_chosen_and_saves_back() -> anyhow::Result<()> {
+    use crate::config::preferences::Preference;
+    assert!(!Config::parse("")?.panes.dim_unfocused);
+    assert!(
+        Config::parse("[panes]\ndim_unfocused = true\n")?
+            .panes
+            .dim_unfocused
+    );
+    assert!(Config::parse("[panes]\nfade = true\n").is_err());
+    let dir = tempfile::tempdir()?;
+    let path = dir.path().join("config-gpui.toml");
+    Config::save_preference_path(Preference::DimUnfocusedPanes(true), &path)?;
+    assert!(
+        Config::parse(&fs::read_to_string(&path)?)?
+            .panes
+            .dim_unfocused
+    );
+    Config::save_preference_path(Preference::FocusRing(true), &path)?;
+    assert!(Config::parse(&fs::read_to_string(&path)?)?.panes.focus_ring);
+    Ok(())
+}
+
+#[test]
+fn retired_themes_are_not_offered_but_still_load_as_their_nearest() -> anyhow::Result<()> {
+    for (retired, kept) in [
+        ("Deep Ocean Glass", "Midnight Navy"),
+        ("Material Oceanic", "One Dark"),
+        ("Retro Synthwave 84", "Tokyo Night"),
+        ("Retro Amber CRT", "Gruvbox Dark"),
+    ] {
+        assert!(!Theme::BUILTIN_NAMES.contains(&retired), "{retired}");
+        assert!(Theme::BUILTIN_NAMES.contains(&kept), "{kept}");
+        assert_eq!(Theme::builtin(retired), Theme::builtin(kept), "{retired}");
+        let config = Config::parse(&format!("theme = {retired:?}"))?;
+        assert_eq!(config.theme(false)?, config_theme(kept)?);
+    }
+    Ok(())
+}
+
+fn config_theme(name: &str) -> anyhow::Result<Theme> {
+    Ok(Config::parse(&format!("theme = {name:?}"))?.theme(false)?)
 }

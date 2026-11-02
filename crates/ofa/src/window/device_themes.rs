@@ -202,9 +202,6 @@ impl HerdrWindow {
         write: impl FnOnce() -> crate::Result<()> + Send + 'static,
         cx: &mut Context<Self>,
     ) {
-        if self.theme_save_in_flight() {
-            return;
-        }
         let state = &mut self.device_themes;
         state.saves += 1;
         let save = state.saves;

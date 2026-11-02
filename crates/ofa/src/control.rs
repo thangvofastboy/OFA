@@ -11,6 +11,8 @@ mod protocol;
 #[cfg(unix)]
 mod server;
 #[cfg(unix)]
+pub(crate) use server::caffeine_time_left;
+#[cfg(unix)]
 mod socket;
 
 #[cfg(unix)]

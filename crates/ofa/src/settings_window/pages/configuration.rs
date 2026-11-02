@@ -40,6 +40,39 @@ pub(in crate::settings_window) fn open_path(reveal: bool, path: PathBuf, cx: &mu
 }
 
 impl SettingsWindow {
+    /// Each key the overrides file sets, with Reset to take it back to its
+    /// default.
+    fn changed_rows(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let theme = &self.theme;
+        if self.changed.is_empty() {
+            return vec![
+                self.control_note(tr("Nothing here differs from the defaults."))
+                    .into_any_element(),
+            ];
+        }
+        self.changed
+            .iter()
+            .enumerate()
+            .map(|(index, changed)| {
+                let path = changed.path.clone();
+                ui::row(theme, format!("config-changed-{index}"), changed.key())
+                    .description(changed.value.clone())
+                    .control(
+                        ui::button(
+                            theme,
+                            format!("config-changed-{index}-reset"),
+                            tr("Reset"),
+                            true,
+                        )
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.save_preference(Preference::Unset(path.clone()), cx);
+                        })),
+                    )
+                    .into_any_element()
+            })
+            .collect()
+    }
+
     pub(in crate::settings_window) fn render_configuration(&self, cx: &mut Context<Self>) -> Div {
         let theme = &self.theme;
         let shared_path = self.shared.as_ref().map(|shared| shared.path.clone());
@@ -74,6 +107,8 @@ impl SettingsWindow {
                 ),
                 crate::cost::pricing_path().filter(|path| path.exists()),
             ))
+            .child(ui::section(theme, trk("Changed settings"), Some(ui::Source::Local)))
+            .children(self.changed_rows(cx))
             .child(ui::section(theme, trk("Trusted worktree scripts"), None))
             .children(self.trusted_script_rows(cx))
             .child(ui::section(theme, trk("GitHub"), None))

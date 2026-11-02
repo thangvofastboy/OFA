@@ -191,6 +191,13 @@ impl HerdrWindow {
     /// retry, on default fonts; a landing reload merely discards the
     /// adjustment, which is what reloading is for.
     pub(crate) fn set_terminal_font_size(&mut self, size: f32, cx: &mut Context<Self>) {
+        self.apply_terminal_font_size(size, cx);
+        self.record_tab_zoom();
+    }
+
+    /// Sets the size without remembering it for the tab in focus, as moving
+    /// to a tab that was left at another size does.
+    pub(crate) fn apply_terminal_font_size(&mut self, size: f32, cx: &mut Context<Self>) {
         let size = size.clamp(*FONT_SIZE_RANGE.start(), *FONT_SIZE_RANGE.end());
         if size == self.config.terminal.size {
             return;
@@ -343,7 +350,7 @@ impl HerdrWindow {
                 return;
             }
             Command::Themes => {
-                self.open_theme_picker(window, cx);
+                self.open_theme_settings(window, cx);
                 return;
             }
             Command::Settings => {
@@ -418,6 +425,10 @@ impl HerdrWindow {
             }
             Command::ToggleIdeMode => {
                 self.toggle_ide(window, cx);
+                return;
+            }
+            Command::ToggleInterface => {
+                self.toggle_interface(cx);
                 return;
             }
             Command::DevicesOverview => {
@@ -647,7 +658,7 @@ impl HerdrWindow {
                 .id(id)
                 .debug_selector(move || id.into())
                 .p(px(8.))
-                .rounded(px(crate::config::corners::CONTROL))
+                .rounded(px(crate::config::corners::control()))
                 .when(primary, |button| button.bg(rgb(theme.active)))
                 .when(!primary, |button| button.hover(|s| s.bg(rgb(theme.active))))
                 .cursor_pointer()

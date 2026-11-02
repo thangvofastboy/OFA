@@ -42,6 +42,7 @@ pub(super) fn defaults(command: Command) -> &'static [&'static str] {
         ToggleSidebar => &["cmd-b"],
         ToggleZenMode => &["ctrl-cmd-z"],
         ToggleIdeMode => &["cmd-shift-e"],
+        ToggleInterface => &["cmd-alt-i"],
         IncreaseFontSize => &["cmd-=", "cmd-+"],
         DecreaseFontSize => &["cmd--"],
         ResetFontSize => &["cmd-0"],

@@ -11,6 +11,7 @@ use std::sync::Arc;
 mod app_chrome;
 mod backdrop;
 mod close_window;
+mod ctrl_scroll_zoom;
 mod detach;
 mod padding;
 mod sound_volume;

@@ -534,7 +534,7 @@ impl HerdrWindow {
                             .debug_selector(move || format!("teleport-host-{index}"))
                             .px(px(10.))
                             .py(px(6.))
-                            .rounded(px(crate::config::corners::CONTROL))
+                            .rounded(px(crate::config::corners::control()))
                             .cursor_pointer()
                             .when(selected, |row| row.bg(rgb(theme.active)))
                             .hover(|row| row.bg(rgb(theme.active)))
@@ -702,7 +702,7 @@ impl HerdrWindow {
                 .debug_selector(move || id.into())
                 .px(px(12.))
                 .py(px(6.))
-                .rounded(px(crate::config::corners::CONTROL))
+                .rounded(px(crate::config::corners::control()))
                 .border_1()
                 .cursor_pointer()
         };

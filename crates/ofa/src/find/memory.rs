@@ -2,12 +2,17 @@
 //! coming back finds the bar as it was, and opening it again offers the last
 //! query. Pane IDs mean something only within one daemon boot, so a new boot
 //! forgets everything, and the oldest panes are forgotten past a fixed count.
+//! The queries searched lately are kept apart from any pane, newest first:
+//! a pane with none of its own opens on the last one, and Alt-Up and
+//! Alt-Down step through the rest.
 
 use std::collections::VecDeque;
 
 /// Panes remembered at once. Each entry is a pane ID and a query, so the
 /// bound only keeps a long session's closed panes from accumulating.
 const CAPACITY: usize = 64;
+/// Queries kept for recalling, newest first.
+const RECENT: usize = 20;
 
 /// How the bar was left over a pane.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -40,6 +45,8 @@ pub(crate) struct Memory {
     boot_id: String,
     /// Oldest first.
     entries: VecDeque<Entry>,
+    /// Queries searched lately, over any pane and boot, newest first.
+    recent: VecDeque<String>,
 }
 
 impl Memory {
@@ -49,6 +56,7 @@ impl Memory {
             self.entries.clear();
         }
         self.entries.retain(|entry| entry.pane_id != pane_id);
+        self.record(query);
         if query.is_empty() && left == Left::Closed {
             return;
         }
@@ -60,6 +68,39 @@ impl Memory {
             query: query.to_owned(),
             left,
         });
+    }
+
+    /// Puts `query` first among the recent ones.
+    pub(crate) fn record(&mut self, query: &str) {
+        let query = query.trim();
+        if query.is_empty() {
+            return;
+        }
+        self.recent.retain(|recent| recent != query);
+        self.recent.push_front(query.to_owned());
+        self.recent.truncate(RECENT);
+    }
+
+    /// The query searched last over any pane.
+    pub(crate) fn last(&self) -> Option<&str> {
+        self.recent.front().map(String::as_str)
+    }
+
+    /// The recent query before `current` (`older`) or after it. From a
+    /// query not among them, older starts at the newest.
+    pub(crate) fn recall(&self, current: &str, older: bool) -> Option<&str> {
+        let at = self
+            .recent
+            .iter()
+            .position(|recent| recent == current.trim());
+        let next = match (at, older) {
+            (None, true) => Some(0),
+            (None, false) => None,
+            (Some(at), true) => Some(at + 1),
+            (Some(at), false) => at.checked_sub(1),
+        };
+        next.and_then(|next| self.recent.get(next))
+            .map(String::as_str)
     }
 
     /// The last query searched over `pane_id`, to open the bar with.

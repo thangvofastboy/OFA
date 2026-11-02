@@ -5,6 +5,7 @@
 use super::HerdrWindow;
 use crate::i18n::trf;
 use crate::{
+    config::FONT_SIZE_STEP,
     connection::ConnectionBridge,
     terminal::{
         InputTarget, WheelAccumulator, cursor_offset, key_input, pane_key_input, wheel_rows,
@@ -193,6 +194,16 @@ impl HerdrWindow {
     ) {
         self.shift_taps.cancel();
         if self.menu.page.is_some() {
+            return;
+        }
+        if crate::wheel_zoom::WheelZoom::wants(self.config.input.ctrl_scroll_zoom, event) {
+            cx.stop_propagation();
+            let line = px(self.config.terminal.line_height());
+            let steps = self.wheel_zoom.steps(event, line);
+            if steps != 0 {
+                let size = self.config.terminal.size + steps as f32 * FONT_SIZE_STEP;
+                self.set_terminal_font_size(size, cx);
+            }
             return;
         }
         // A wheel over the panes is use even before the frame is ready, so the

@@ -187,7 +187,7 @@ impl OrchestratorView {
                             .items_start()
                             .gap_3()
                             .p_2()
-                            .rounded(px(corners::CONTROL))
+                            .rounded(px(corners::control()))
                             .bg(rgb(theme.surface))
                             .child(
                                 look.toggle(

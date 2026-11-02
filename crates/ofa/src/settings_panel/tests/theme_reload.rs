@@ -27,13 +27,4 @@ fn reloading_reads_a_theme_file_rewritten_in_place(cx: &mut TestAppContext) {
     view.update(cx, |view, cx| assert!(view.reload_theme(cx)));
     cx.run_until_parked();
     view.read_with(cx, |view, _| assert_eq!(view.theme.background, 0x1a1b26));
-
-    // The picker owns the theme it previews.
-    write("eff1f5");
-    view.update(cx, |view, cx| {
-        view.menu.page = Some(crate::menu::Page::Themes);
-        assert!(!view.reload_theme(cx));
-    });
-    cx.run_until_parked();
-    view.read_with(cx, |view, _| assert_eq!(view.theme.background, 0x1a1b26));
 }

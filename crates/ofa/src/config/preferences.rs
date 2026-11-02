@@ -23,6 +23,16 @@ pub(crate) enum Preference {
     StatusIcons(Option<StatusIcons>),
     ShowDeviceIcons(bool),
     SmoothScroll(bool),
+    /// `corner_radius`, in percent.
+    CornerRadius(u16),
+    /// `[panes] dim_unfocused`.
+    DimUnfocusedPanes(bool),
+    /// `[panes] focus_ring`.
+    FocusRing(bool),
+    /// `[input] ctrl_scroll_zoom`.
+    CtrlScrollZoom(bool),
+    /// `[input] zoom_per_tab`.
+    ZoomPerTab(bool),
     /// `[right_bar] show`: the quick-access strip on the right edge.
     RightBarShow(bool),
     /// One icon's key under `[right_bar]`.
@@ -52,6 +62,15 @@ pub(crate) enum Preference {
     Feature(Feature, bool),
     /// One `[code]` switch.
     Code(CodeSwitch, bool),
+    /// `[colors] <key>`, or the same under `[colors.light]` or
+    /// `[colors.dark]`: a part's own colour, or none to follow the theme.
+    Color(colors::ColorKey, colors::Scope, Option<u32>),
+    /// The whole `[colors]` table, as an imported file sets it.
+    Colors(Box<Colors>),
+    /// `[theme_schedule]`; none removes the table.
+    ThemeSchedule(theme_schedule::ThemeSchedule),
+    /// `[code] terminal`: where IDE mode puts the terminal.
+    CodeTerminal(TerminalSide),
     KeepSelectionAfterCopy(bool),
     /// `hide_menu_bar`.
     HideMenuBar(bool),
@@ -104,6 +123,9 @@ pub(crate) enum Preference {
     GitHubPlaintext(bool),
     /// Removes `ignored_tools`, so the startup dialog offers every tool again.
     ClearIgnoredTools,
+    /// Removes the key at this dotted path, and the tables it empties, so
+    /// its default applies again.
+    Unset(Vec<String>),
     /// `None` removes the override so the layout preset's value applies.
     SidebarIndent(Option<f32>),
     SidebarRowPadding(Option<f32>),
@@ -207,6 +229,22 @@ impl Config {
                     (None, "show_device_icons", Some(value.into()))
                 }
                 Preference::SmoothScroll(value) => (None, "smooth_scroll", Some(value.into())),
+                Preference::DimUnfocusedPanes(value) => {
+                    (Some("panes"), "dim_unfocused", Some(value.into()))
+                }
+                Preference::FocusRing(value) => (Some("panes"), "focus_ring", Some(value.into())),
+                Preference::CornerRadius(value) => {
+                    if !corners::RANGE.contains(&value) {
+                        return Err(Error::InvalidCornerRadius);
+                    }
+                    (None, "corner_radius", Some(i64::from(value).into()))
+                }
+                Preference::CtrlScrollZoom(value) => {
+                    (Some("input"), "ctrl_scroll_zoom", Some(value.into()))
+                }
+                Preference::ZoomPerTab(value) => {
+                    (Some("input"), "zoom_per_tab", Some(value.into()))
+                }
                 Preference::RightBarShow(value) => (Some("right_bar"), "show", Some(value.into())),
                 Preference::RightBarItem(item, value) => {
                     (Some("right_bar"), item.key(), Some(value.into()))
@@ -286,6 +324,22 @@ impl Config {
                     "device_footer",
                     Some(toml_edit::Value::from(footer.as_str())),
                 ),
+                Preference::Colors(colors) => {
+                    document.insert("colors", toml_edit::Item::Table(colors.table()));
+                    return write_config(path, &document.to_string());
+                }
+                Preference::ThemeSchedule(schedule) => {
+                    schedule.validate()?;
+                    match schedule.table() {
+                        Some(table) => document.insert("theme_schedule", table.into()),
+                        None => document.remove("theme_schedule"),
+                    };
+                    return write_config(path, &document.to_string());
+                }
+                Preference::Unset(keys) => {
+                    changed::unset(&mut document, &keys)?;
+                    return write_config(path, &document.to_string());
+                }
                 Preference::PaneKey { key, value } => {
                     let table = document
                         .entry("pane_keys")
@@ -354,6 +408,13 @@ impl Config {
                     (Some("features"), feature.key(), Some(value.into()))
                 }
                 Preference::Code(switch, value) => (Some("code"), switch.key(), Some(value.into())),
+                Preference::CodeTerminal(side) => {
+                    (Some("code"), "terminal", Some(side.key().into()))
+                }
+                Preference::Color(key, scope, color) => {
+                    colors::write(&mut document, key, scope, color)?;
+                    return write_config(path, &document.to_string());
+                }
                 Preference::KeepSelectionAfterCopy(value) => {
                     (None, "keep_selection_after_copy", Some(value.into()))
                 }

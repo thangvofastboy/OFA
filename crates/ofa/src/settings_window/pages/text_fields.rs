@@ -1,10 +1,15 @@
 //! Text rows for keys a person types: the editor command, the palette's
-//! project roots, the usage providers shown or hidden, and the terminal's
-//! fallback fonts. Lists are typed comma separated. A field saves on Enter
+//! project roots, the usage providers shown or hidden, the terminal's
+//! fallback fonts, the custom colours' hex codes, and the theme schedule. Lists are typed comma separated. A field saves on Enter
 //! or blur; an empty one removes its key; Escape puts the saved text back.
 use super::super::{SettingsWindow, ui};
 use crate::{
-    config::{Config, linear, preferences::Preference},
+    config::{
+        Config,
+        colors::{self, ColorKey, Scope},
+        linear,
+        preferences::Preference,
+    },
     herdr_settings::{self, Edit},
     i18n::tr,
     search_input::SearchInput,
@@ -27,16 +32,24 @@ pub(in crate::settings_window) enum TextKey {
     LinearStatuses,
     /// A new `[pane_keys]` entry, typed `key = sends`; empty once saved.
     PaneKey,
+    /// `[colors] <key>`, typed `#rrggbb`; empty follows the theme.
+    Color(ColorKey, Scope),
+    /// `[theme_schedule]`, typed `07:00-19:00`; empty follows the system.
+    ThemeSchedule,
+    /// A name to save the theme in use as; empty once saved.
+    ThemeName,
 }
 
 /// Where a field's text is saved: this GUI's file, or Herdr's shared one.
 enum Save {
     Local(Preference),
     Shared(Edit),
+    /// A theme file of the user's own, written by name.
+    Theme(String),
 }
 
 impl TextKey {
-    const ALL: [Self; 10] = [
+    const PLAIN: &[Self] = &[
         Self::EditorCommand,
         Self::ProjectRoots,
         Self::ShowProviders,
@@ -47,10 +60,22 @@ impl TextKey {
         Self::LinearAssignees,
         Self::LinearStatuses,
         Self::PaneKey,
+        Self::ThemeSchedule,
+        Self::ThemeName,
     ];
 
+    /// Every field, in the order they are made.
+    fn all() -> impl Iterator<Item = Self> {
+        let colors = Scope::ALL.into_iter().flat_map(|scope| {
+            ColorKey::ALL
+                .iter()
+                .map(move |&key| Self::Color(key, scope))
+        });
+        Self::PLAIN.iter().copied().chain(colors)
+    }
+
     fn index(self) -> usize {
-        self as usize
+        Self::all().position(|key| key == self).unwrap_or_default()
     }
 
     fn saved(self, config: &Config, shared: Option<&herdr_settings::Settings>) -> String {
@@ -67,6 +92,12 @@ impl TextKey {
             Self::LinearStatuses => list(&config.linear.statuses),
             Self::TerminalFallback => list(config.terminal.fallbacks.as_deref().unwrap_or(&[])),
             Self::PaneKey => String::new(),
+            Self::Color(key, scope) => key
+                .chosen(&config.colors, scope)
+                .map(colors::format)
+                .unwrap_or_default(),
+            Self::ThemeSchedule => config.theme_schedule.range_text(),
+            Self::ThemeName => String::new(),
             Self::GitHubClientId => config.github.oauth_client_id.clone().unwrap_or_default(),
             Self::DefaultShell => {
                 shared.map_or_else(String::new, |shared| shared.default_shell.clone())
@@ -86,6 +117,10 @@ impl TextKey {
                 key,
                 value: Some(value),
             }));
+        }
+        if self == Self::ThemeName {
+            let fine = crate::config::my_theme::valid_name(text);
+            return fine.then(|| Save::Theme(text.trim().to_owned()));
         }
         if self == Self::DefaultShell {
             let fine = text.len() <= 4096 && !text.chars().any(char::is_control);
@@ -143,7 +178,13 @@ impl TextKey {
                 config.client_id_with_override(None).ok()?;
                 Some(Preference::GitHubClientId(Some(text.to_owned())))
             }
-            Self::DefaultShell | Self::PaneKey => None,
+            Self::Color(key, scope) if text.is_empty() => Some(Preference::Color(key, scope, None)),
+            Self::Color(key, scope) => {
+                colors::parse(text).map(|color| Preference::Color(key, scope, Some(color)))
+            }
+            Self::ThemeSchedule => crate::config::theme_schedule::ThemeSchedule::parse_range(text)
+                .map(Preference::ThemeSchedule),
+            Self::DefaultShell | Self::PaneKey | Self::ThemeName => None,
         }
     }
 
@@ -159,6 +200,9 @@ impl TextKey {
             Self::DefaultShell => "$SHELL",
             Self::GitHubClientId => "Iv23li…",
             Self::PaneKey => "alt-7 = text:|",
+            Self::Color(..) => "#3b82f6",
+            Self::ThemeSchedule => "07:00-19:00",
+            Self::ThemeName => "My theme",
         }
     }
 
@@ -174,6 +218,9 @@ impl TextKey {
             Self::DefaultShell => "settings-default-shell",
             Self::GitHubClientId => "settings-github-client-id",
             Self::PaneKey => "settings-pane-key",
+            Self::Color(key, _) => key.hex_selector(),
+            Self::ThemeSchedule => "settings-theme-schedule",
+            Self::ThemeName => "settings-theme-name",
         }
     }
 }
@@ -203,7 +250,7 @@ impl SettingsWindow {
             self.sync_text_fields(cx);
             return;
         }
-        let fields = TextKey::ALL
+        let fields = TextKey::all()
             .map(|key| {
                 let shown = key.saved(&self.config, self.shared.as_ref());
                 let input = cx.new(SearchInput::new);
@@ -222,7 +269,7 @@ impl SettingsWindow {
                     _blur: blur,
                 }
             })
-            .into();
+            .collect();
         self.text_fields.fields = Some(fields);
         cx.notify();
     }
@@ -241,8 +288,7 @@ impl SettingsWindow {
         let Some(fields) = &mut self.text_fields.fields else {
             return;
         };
-        for key in TextKey::ALL {
-            let field = &mut fields[key.index()];
+        for (key, field) in TextKey::all().zip(fields.iter_mut()) {
             let saved = key.saved(&self.config, self.shared.as_ref());
             if invalid == Some(key) || field.input.read(cx).text() != field.shown {
                 continue;
@@ -263,7 +309,7 @@ impl SettingsWindow {
     ) -> bool {
         // Every field finishes, even after one that does not.
         let mut finished = true;
-        for key in TextKey::ALL {
+        for key in TextKey::all() {
             finished &= self.finish_text_edit(key, save, cx);
         }
         finished
@@ -276,7 +322,9 @@ impl SettingsWindow {
         let Some(fields) = &mut self.text_fields.fields else {
             return true;
         };
-        let field = &mut fields[key.index()];
+        let Some(field) = fields.get_mut(key.index()) else {
+            return true;
+        };
         let input = field.input.read(cx);
         if input.is_composing() {
             return false;
@@ -310,6 +358,7 @@ impl SettingsWindow {
         match edit {
             Save::Local(edit) => self.save_preference(edit, cx),
             Save::Shared(edit) => self.save_shared(edit, cx),
+            Save::Theme(name) => self.save_my_theme(name, cx),
         }
         true
     }
@@ -343,26 +392,60 @@ impl SettingsWindow {
         cx: &mut Context<Self>,
     ) -> ui::Row {
         let wrong = self.text_fields.invalid == Some(key);
+        ui::row(&self.theme, row, title)
+            .description(if wrong { invalid } else { description })
+            .control(self.text_input(key, px(220.), cx))
+    }
+
+    /// The field `key` is typed into, underlined while its text is refused.
+    pub(in crate::settings_window) fn text_input(
+        &self,
+        key: TextKey,
+        width: Pixels,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        let wrong = self.text_fields.invalid == Some(key);
         let input = self
             .text_fields
             .fields
             .as_ref()
-            .map(|fields| fields[key.index()].input.clone());
+            .and_then(|fields| fields.get(key.index()))
+            .map(|field| field.input.clone());
         let selector = key.selector();
-        ui::row(&self.theme, row, title)
-            .description(if wrong { invalid } else { description })
-            .control(
-                div()
-                    .debug_selector(move || selector.into())
-                    .w(px(220.))
-                    .on_key_down(cx.listener(move |this, event, window, cx| {
-                        this.text_key(key, event, window, cx);
-                    }))
-                    .when(wrong, |field| {
-                        field.border_b_1().border_color(rgb(self.theme.primary()))
-                    })
-                    .children(input),
-            )
+        div()
+            .debug_selector(move || selector.into())
+            .w(width)
+            .on_key_down(cx.listener(move |this, event, window, cx| {
+                this.text_key(key, event, window, cx);
+            }))
+            .when(wrong, |field| {
+                field.border_b_1().border_color(rgb(self.theme.primary()))
+            })
+            .children(input)
+    }
+
+    /// Empties `key`'s field, as after the name it held was used.
+    pub(in crate::settings_window) fn clear_text_field(
+        &mut self,
+        key: TextKey,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(field) = self
+            .text_fields
+            .fields
+            .as_mut()
+            .and_then(|fields| fields.get_mut(key.index()))
+        {
+            field
+                .input
+                .update(cx, |input, cx| input.set_text_selected("", cx));
+            field.shown.clear();
+        }
+    }
+
+    /// Whether `key`'s field holds text it does not take.
+    pub(in crate::settings_window) fn text_refused(&self, key: TextKey) -> bool {
+        self.text_fields.invalid == Some(key)
     }
 
     pub(in crate::settings_window) fn editor_command_row(&self, cx: &mut Context<Self>) -> ui::Row {
@@ -419,7 +502,7 @@ impl SettingsWindow {
                     format!("{key} \u{2192} {value}"),
                 )
                 .control(
-                    ui::button(
+                    ui::danger_button(
                         &self.theme,
                         format!("tabs-pane-key-{index}-remove"),
                         tr("Remove"),

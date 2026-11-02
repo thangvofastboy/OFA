@@ -509,7 +509,7 @@ impl HerdrWindow {
                     .debug_selector(|| "pane-carry-submit".into())
                     .px(px(12.))
                     .py(px(4.))
-                    .rounded(px(crate::config::corners::CONTROL))
+                    .rounded(px(crate::config::corners::control()))
                     .border_1()
                     .border_color(rgb(if armed {
                         theme.foreground

@@ -122,7 +122,7 @@ impl HerdrWindow {
                             .on_mouse_down(MouseButton::Right, |_, _, cx| cx.stop_propagation())
                             .flex()
                             .items_center()
-                            .rounded(px(crate::config::corners::CONTROL))
+                            .rounded(px(crate::config::corners::control()))
                             .when(active, |button| button.bg(rgb(theme.active)))
                             .when(disabled, |button| button.text_color(rgb(theme.muted)))
                             .when(!disabled, |button| {
@@ -314,7 +314,7 @@ impl HerdrWindow {
                     .gap(px(8.))
                     .px(px(8.))
                     .min_h(px(font.line_height() + 10.))
-                    .rounded(px(crate::config::corners::CONTROL))
+                    .rounded(px(crate::config::corners::control()))
                     .when(menu.selected == Some(index), |row| {
                         row.bg(rgb(theme.active))
                     })
@@ -382,7 +382,7 @@ impl HerdrWindow {
             .line_height(px(font.line_height()))
             .border_1()
             .border_color(rgb(theme.active))
-            .rounded(px(crate::config::corners::PANEL))
+            .rounded(px(crate::config::corners::panel()))
             .shadow_lg()
             .occlude()
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())

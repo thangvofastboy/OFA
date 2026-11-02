@@ -51,6 +51,8 @@ impl Group {
 impl Section {
     /// The section list's order: each group's pages together, groups in
     /// [`Group::ALL`] order. Users see this order, so it is not sorted.
+    /// Extensions, Linear and Discord are parts of other pages; see
+    /// [`Self::page`].
     pub(super) const ALL: &[Self] = &[
         Self::Theme,
         Self::Sidebar,
@@ -61,13 +63,21 @@ impl Section {
         Self::Notifications,
         Self::Integrations,
         Self::Plugins,
-        Self::Extensions,
-        Self::Linear,
-        Self::Discord,
         Self::Remote,
         Self::UsageAccounts,
         Self::Configuration,
     ];
+
+    /// The page that shows this section: Linear and Discord are drawn on
+    /// Integrations, below the agents, and Extensions on Plugins, so the
+    /// section list has fewer pages to read through.
+    pub(super) const fn page(self) -> Self {
+        match self {
+            Self::Linear | Self::Discord => Self::Integrations,
+            Self::Extensions => Self::Plugins,
+            other => other,
+        }
+    }
 
     pub(super) fn label(self) -> &'static str {
         match self {

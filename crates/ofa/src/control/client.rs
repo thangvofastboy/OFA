@@ -420,6 +420,7 @@ pub(crate) fn run(invocation: Invocation) -> ExitCode {
         ControlCommand::Theme(command) => settings::theme(command, &context),
         ControlCommand::Font(command) => settings::font(command, &context),
         ControlCommand::Keybinds(command) => settings::keybinds(command, &context),
+        ControlCommand::Caffeine(command) => settings::caffeine(command, &context),
         ControlCommand::Sound(command) => settings::sound(command, &context),
         ControlCommand::Bell => settings::bell(&context),
         ControlCommand::Events {

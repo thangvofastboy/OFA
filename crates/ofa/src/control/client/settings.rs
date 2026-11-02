@@ -1,4 +1,4 @@
-//! `config`, `theme`, `font`, `keybinds`, `sound`, `bell`,
+//! `config`, `theme`, `font`, `keybinds`, `caffeine`, `sound`, `bell`,
 //! `update`, and `integrations`. What only reads or writes files is done
 //! here, whether or not OFA runs; the rest asks the app.
 mod config;
@@ -9,14 +9,15 @@ mod text;
 use super::{Context, Output, unexpected};
 use crate::{
     cli::control::{
-        IntegrationsCommand, KeybindsCommand, SoundCommand, ThemeCommand, UpdateCommand,
+        CaffeineCommand, IntegrationsCommand, KeybindsCommand, SoundCommand, ThemeCommand,
+        UpdateCommand,
     },
     config::Config,
     control::{
         ErrorCode,
         protocol::{
             Request, Response,
-            settings::{Reply, SettingsOp, Sound},
+            settings::{MAX_CAFFEINE_SECONDS, Reply, SettingsOp, Sound},
         },
     },
 };
@@ -105,6 +106,31 @@ pub(super) fn keybinds(command: KeybindsCommand, context: &Context) -> crate::Re
             }
             Err(refused(ErrorCode::Failed, text::unreachable(&unreachable)))
         }
+    }
+}
+
+pub(super) fn caffeine(command: CaffeineCommand, context: &Context) -> crate::Result<Output> {
+    let op = match command {
+        CaffeineCommand::Status => SettingsOp::Caffeine {
+            switch: None,
+            seconds: None,
+        },
+        CaffeineCommand::Set { seconds, .. }
+            if seconds.is_some_and(|seconds| seconds > MAX_CAFFEINE_SECONDS) =>
+        {
+            return Err(refused(ErrorCode::InvalidRequest, "--for is at most 24h"));
+        }
+        CaffeineCommand::Set { switch, seconds } => SettingsOp::Caffeine {
+            switch: Some(switch),
+            seconds,
+        },
+    };
+    match settings(context, op)? {
+        Reply::Caffeine { state, seconds } => Output::data(
+            text::caffeine(&state, seconds),
+            &json!({ "state": state, "seconds": seconds }),
+        ),
+        reply => Err(unexpected(Response::Settings { reply })),
     }
 }
 

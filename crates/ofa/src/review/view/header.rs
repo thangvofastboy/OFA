@@ -128,7 +128,7 @@ impl HerdrWindow {
             .flex()
             .items_center()
             .justify_center()
-            .rounded(px(crate::config::corners::CONTROL))
+            .rounded(px(crate::config::corners::control()))
             .cursor_pointer()
             .when(on, |button| button.bg(rgb(theme.active)))
             .hover(|button| button.bg(rgb(theme.active)))
@@ -194,7 +194,7 @@ impl HerdrWindow {
                 .id(name)
                 .debug_selector(move || name.into())
                 .px_2()
-                .rounded(px(crate::config::corners::CONTROL))
+                .rounded(px(crate::config::corners::control()))
                 .cursor_pointer()
                 .when(chosen, |segment| {
                     segment

@@ -44,9 +44,18 @@ impl SettingsWindow {
     ) -> Div {
         let mode_row = self.theme_mode_row(cx);
         let side_row = self.theme_side_row(cx);
+        let schedule_row = self.text_row(
+            super::text_fields::TextKey::ThemeSchedule,
+            "theme-schedule",
+            tr("Switch by time"),
+            tr("When System is chosen, show the light side between these times and the dark side otherwise, such as 07:00-19:00. Empty follows the system."),
+            tr("Type two different times, light first, such as 07:00-19:00."),
+            cx,
+        );
         let follow_row = self.theme_follow_row(cx);
         let contrast_row = self.theme_contrast_row(cx);
         let colorful_row = self.theme_colorful_row(cx);
+        let corner_row = self.theme_corner_row(cx);
         let cursor_rows = self.theme_cursor_rows(cx);
         let source_row = self.theme_source_row(cx);
         let search = self.render_theme_search(cx);
@@ -63,9 +72,11 @@ impl SettingsWindow {
             .child(ui::section(theme, trk("Mode"), None))
             .child(mode_row)
             .children(side_row)
+            .child(schedule_row)
             .child(follow_row)
             .child(contrast_row)
             .child(colorful_row)
+            .child(corner_row)
             .children(cursor_rows)
             .child(ui::section(theme, trk("Themes"), None))
             .child(source_row)
@@ -81,6 +92,7 @@ impl SettingsWindow {
                     .child(results),
             )
             .child(window_rows)
+            .child(self.render_custom_colors(cx))
     }
 
     /// Whether the theme in effect is light, read from the drafted choice
@@ -271,6 +283,27 @@ impl SettingsWindow {
                     },
                 )),
             )
+    }
+
+    /// `corner_radius` as four steps, from square to extra round.
+    fn theme_corner_row(&self, cx: &mut Context<Self>) -> ui::Row {
+        ui::row(&self.theme, "theme-corners", tr("Corners"))
+            .description(tr("How round buttons, fields, cards and panels are drawn."))
+            .control(ui::segmented(
+                &self.theme,
+                "theme-corners-control",
+                &[
+                    (0, tr("Square")),
+                    (50, tr("Soft")),
+                    (100, tr("Round")),
+                    (150, tr("Extra round")),
+                ],
+                Some(self.config.corner_radius),
+                true,
+                on_value(cx, |this, percent, _, cx| {
+                    this.save_preference(Preference::CornerRadius(percent), cx);
+                }),
+            ))
     }
 
     fn theme_source_row(&self, cx: &mut Context<Self>) -> ui::Row {

@@ -102,7 +102,7 @@ impl HerdrWindow {
             .items_center()
             .gap(px(6.))
             .relative()
-            .rounded(px(crate::config::corners::SMALL))
+            .rounded(px(crate::config::corners::small()))
             .cursor_pointer()
             .when(selected, |row| row.bg(rgb(theme.active)))
             .when(!selected, |row| row.hover(|row| row.bg(rgb(theme.hover()))))
@@ -194,7 +194,7 @@ impl HerdrWindow {
             .flex()
             .items_center()
             .justify_center()
-            .rounded(px(crate::config::corners::SMALL))
+            .rounded(px(crate::config::corners::small()))
             .cursor_pointer()
             .hover(|button| button.bg(rgb(self.theme.surface)))
             .tooltip(self.hint(crate::i18n::tr("Show changes")))
@@ -228,7 +228,7 @@ impl HerdrWindow {
                 .flex()
                 .items_center()
                 .justify_center()
-                .rounded(px(crate::config::corners::SMALL))
+                .rounded(px(crate::config::corners::small()))
                 .cursor_pointer()
                 .hover(|button| button.bg(rgb(theme.active)))
                 .child(
@@ -259,7 +259,7 @@ impl HerdrWindow {
                     .gap(px(4.))
                     .px(px(4.))
                     .py(px(2.))
-                    .rounded(px(crate::config::corners::SMALL))
+                    .rounded(px(crate::config::corners::small()))
                     .cursor_pointer()
                     .hover(|project| project.bg(rgb(theme.active)))
                     .tooltip(self.hint(crate::i18n::tr("Switch project")))
@@ -323,6 +323,15 @@ impl HerdrWindow {
                         false => crate::i18n::tr("Show Changed Files Only"),
                     }))
                     .on_click(cx.listener(|this, _, _, cx| this.toggle_changed_only(cx)))
+            })
+            .child({
+                let next = self.config.code.terminal.next();
+                button("icons/split.svg", "ide-terminal-side")
+                    .tooltip(self.hint(crate::i18n::trf(
+                        "Move the terminal: {}",
+                        &[&crate::i18n::tr(next.label())],
+                    )))
+                    .on_click(cx.listener(|this, _, _, cx| this.move_ide_terminal(cx)))
             })
             .child(
                 button("icons/refresh.svg", "ide-tree-refresh")

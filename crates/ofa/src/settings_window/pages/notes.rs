@@ -198,7 +198,7 @@ impl NotesPage {
                     div()
                         .w(px(260.))
                         .border_1()
-                        .rounded(px(crate::config::corners::CONTROL))
+                        .rounded(px(crate::config::corners::control()))
                         .border_color(rgb(theme.active))
                         .child(editing.input.clone()),
                 )

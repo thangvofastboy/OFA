@@ -45,12 +45,6 @@ fn herdr_hears_a_new_appearance_only_with_the_colors_loaded_for_it(cx: &mut Test
 fn the_appearance_is_reported_at_once_when_nothing_loads_for_it(cx: &mut TestAppContext) {
     let (view, cx) = cx.add_window_view(crate::sidebar::layout_tests::fixture_window);
     view.update(cx, |view, cx| {
-        // The picker owns the theme it previews.
-        view.menu.page = Some(crate::menu::Page::Themes);
-        view.theme_light = false;
-        view.apply_system_theme(cx);
-        assert!(view.theme_light);
-
         // Follow Herdr already shows the daemon's theme for the appearance.
         view.menu.page = None;
         view.config.theme = "Follow Herdr".into();

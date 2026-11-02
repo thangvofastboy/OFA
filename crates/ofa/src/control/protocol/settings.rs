@@ -2,6 +2,7 @@
 //! machine awake, sounds, updates, and integrations. Reading and changing
 //! the settings files, listing themes and sounds, the agent skill, logs, and
 //! diagnostics need no running app, so the command line does those itself.
+use super::app::Switch;
 use serde::{Deserialize, Serialize};
 
 /// Listing installed fonts or integrations, or asking for the latest
@@ -11,6 +12,8 @@ const LIST_WAIT_SECONDS: u64 = 15;
 /// Saving a theme or a font waits for the file lock other saves may hold.
 #[cfg(any(unix, test))]
 const SAVE_WAIT_SECONDS: u64 = 10;
+/// The longest `caffeine on --for`: a day.
+pub(crate) const MAX_CAFFEINE_SECONDS: u64 = 24 * 60 * 60;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
@@ -33,6 +36,13 @@ pub(crate) enum SettingsOp {
     /// The window's shortcuts, and whether each of Herdr's custom commands
     /// can be reached from this client.
     Keybinds,
+    /// Report, or change for `seconds` (none: until changed again).
+    Caffeine {
+        #[serde(default)]
+        switch: Option<Switch>,
+        #[serde(default)]
+        seconds: Option<u64>,
+    },
     Sound {
         sound: Sound,
     },
@@ -123,6 +133,13 @@ pub(crate) enum Reply {
     Keybinds {
         bindings: Vec<BindingInfo>,
         custom: Vec<CustomInfo>,
+    },
+    /// "off", "pending", or "on".
+    Caffeine {
+        state: String,
+        /// Seconds until a timed hold ends, when one was set.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        seconds: Option<u64>,
     },
     /// `state` is "disabled", "idle", "checking", "current", "available",
     /// "downloading", "ready", "installing", "homebrew", "upgrading",

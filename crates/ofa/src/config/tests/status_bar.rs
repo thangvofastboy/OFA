@@ -14,6 +14,7 @@ fn status_bar_items_default_to_the_full_bar() -> anyhow::Result<()> {
         assert_eq!(config.status_bar, StatusBar::default());
         assert!(config.status_bar.show);
         assert_eq!(config.status_bar.usage, Detail::Detailed);
+        assert!(config.status_bar.keep_awake);
         assert_eq!(config.status_bar.theme, Button::Label);
     }
     Ok(())
@@ -22,7 +23,7 @@ fn status_bar_items_default_to_the_full_bar() -> anyhow::Result<()> {
 #[test]
 fn status_bar_items_parse_and_report_unknown_keys() -> anyhow::Result<()> {
     let config = Config::parse(
-        "[status_bar]\nusage = 'compact'\nsystem_load = 'compact'\ntheme = 'icon'\nshortcuts = 'hidden'\nreport_issue = 'icon'\nclock = true\n",
+        "[status_bar]\nusage = 'compact'\nsystem_load = 'compact'\nkeep_awake = false\ntheme = 'icon'\nshortcuts = 'hidden'\nreport_issue = 'icon'\nclock = true\n",
     )?;
     assert_eq!(
         config.status_bar,
@@ -31,17 +32,20 @@ fn status_bar_items_parse_and_report_unknown_keys() -> anyhow::Result<()> {
             usage: Detail::Compact,
             usage_credits: true,
             system_load: Detail::Compact,
+            keep_awake: false,
             quick_launch: true,
+            processes: Button::Icon,
             theme: Button::Icon,
             shortcuts: Button::Hidden,
             report_issue: Button::Icon,
+            order: Default::default(),
         }
     );
     assert_eq!(config.unknown_keys, ["status_bar.clock"]);
     for invalid in [
         "[status_bar]\nusage = 'tiny'\n",
         "[status_bar]\ntheme = true\n",
-        "[status_bar]\nquick_launch = 'yes'\n",
+        "[status_bar]\nkeep_awake = 'yes'\n",
         "status_bar = 'compact'\n",
     ] {
         assert!(Config::parse(invalid).is_err(), "{invalid}");
@@ -60,6 +64,8 @@ fn status_bar_edits_round_trip_through_the_overrides_file() -> anyhow::Result<()
     let edits = [
         Edit::Usage(Detail::Compact),
         Edit::SystemLoad(Detail::Compact),
+        Edit::KeepAwake(false),
+        Edit::Processes(Button::Hidden),
         Edit::Theme(Button::Icon),
         Edit::Shortcuts(Button::Hidden),
         Edit::ReportIssue(Button::Icon),
@@ -79,18 +85,26 @@ fn status_bar_edits_round_trip_through_the_overrides_file() -> anyhow::Result<()
             usage: Detail::Compact,
             usage_credits: true,
             system_load: Detail::Compact,
+            keep_awake: false,
             quick_launch: true,
+            processes: Button::Hidden,
             theme: Button::Icon,
             shortcuts: Button::Hidden,
             report_issue: Button::Icon,
+            order: Default::default(),
         }
     );
-    for edit in [Edit::Usage(Detail::Detailed), Edit::Theme(Button::Label)] {
+    for edit in [
+        Edit::Usage(Detail::Detailed),
+        Edit::Theme(Button::Label),
+        Edit::KeepAwake(true),
+    ] {
         Config::save_preference_path(Preference::StatusBar(edit), &path)?;
     }
     let config = Config::parse(&fs::read_to_string(&path)?)?;
     assert_eq!(config.status_bar.usage, Detail::Detailed);
     assert_eq!(config.status_bar.theme, Button::Label);
+    assert!(config.status_bar.keep_awake);
     Ok(())
 }
 
@@ -127,14 +141,21 @@ fn usage_credits_default_on_and_edit_writes_key() {
 }
 
 #[test]
-fn quick_launch_icons_are_on_by_default_and_save_in_place() -> anyhow::Result<()> {
-    assert!(Config::parse("")?.status_bar.quick_launch);
-    let directory = tempfile::tempdir()?;
-    let path = directory.path().join("local.toml");
-    fs::write(&path, "[status_bar]\ntheme = 'icon' # keep\n")?;
-    Config::save_preference_path(Preference::StatusBar(Edit::QuickLaunch(false)), &path)?;
-    let text = fs::read_to_string(&path)?;
-    assert!(text.contains("# keep"));
-    assert!(!Config::parse(&text)?.status_bar.quick_launch);
+fn a_saved_quick_launch_key_still_loads_without_a_warning() -> anyhow::Result<()> {
+    let config = Config::parse("[status_bar]\nquick_launch = false\n")?;
+    assert!(config.unknown_keys.is_empty(), "{:?}", config.unknown_keys);
+    Ok(())
+}
+
+#[test]
+fn the_button_order_saves_back() -> anyhow::Result<()> {
+    use crate::config::status_bar::{Order, Slot};
+    let temp = TempDirectory::new()?;
+    let path = temp.0.join("local.toml");
+    let moved = Order::default().moved(Slot::ReportIssue, true);
+    Config::save_preference_path(Preference::StatusBar(Edit::Order(moved)), &path)?;
+    let config = Config::parse(&fs::read_to_string(&path)?)?;
+    assert_eq!(config.status_bar.order, moved);
+    assert!(Config::parse("[status_bar]\norder = [\"clock\"]\n").is_err());
     Ok(())
 }

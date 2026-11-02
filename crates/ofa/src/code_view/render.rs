@@ -162,6 +162,7 @@ impl HerdrWindow {
         view.editor.update(cx, |editor, cx| {
             editor.set_appearance(&self.config.terminal, &self.theme, cx);
             editor.set_saving(&self.config.code);
+            editor.set_wheel_zoom(self.config.input.ctrl_scroll_zoom);
             editor.set_inline_blame(self.config.code.inline_blame, cx);
         });
         let outline = view.outline

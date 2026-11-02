@@ -1,5 +1,71 @@
-use super::{keys::reach_name, saves::font_names, services::describe};
-use crate::{keymap::Reach, updater::State};
+use super::{
+    caffeine::{Timer, remaining, set_timed, state_name, supersede, timed},
+    keys::reach_name,
+    saves::font_names,
+    services::describe,
+};
+use crate::{
+    caffeine::{Cup, Mode},
+    keymap::Reach,
+    updater::State,
+};
+use std::time::{Duration, Instant};
+
+#[test]
+fn a_timed_hold_ends_only_the_hold_it_was_set_on() {
+    let now = Instant::now();
+    let timer = Timer {
+        changes: 3,
+        until: now + Duration::from_secs(60),
+    };
+    assert_eq!(
+        remaining(timer, 3, Cup::On(Mode::Indefinite), now),
+        Some(Duration::from_secs(60))
+    );
+    // Due: the hold ends.
+    assert_eq!(
+        remaining(
+            timer,
+            3,
+            Cup::On(Mode::Indefinite),
+            now + Duration::from_secs(61)
+        ),
+        Some(Duration::ZERO)
+    );
+    // Anyone changing caffeine since, even back on, cancels the timer.
+    assert_eq!(
+        remaining(
+            timer,
+            4,
+            Cup::On(Mode::Indefinite),
+            now + Duration::from_secs(61)
+        ),
+        None
+    );
+    assert_eq!(remaining(timer, 5, Cup::On(Mode::Indefinite), now), None);
+    // A hold already released, or changing, is left alone.
+    assert_eq!(
+        remaining(timer, 3, Cup::Off, now + Duration::from_secs(61)),
+        None
+    );
+    assert_eq!(remaining(timer, 3, Cup::Pending, now), None);
+    // A hold until agents finish is the window's, never a timer's to end.
+    assert_eq!(
+        remaining(timer, 3, Cup::On(Mode::UntilAgentsFinish), now),
+        None
+    );
+}
+
+#[test]
+fn caffeine_states_have_stable_names() {
+    assert_eq!(state_name(Cup::Off), "off");
+    assert_eq!(state_name(Cup::Pending), "pending");
+    assert_eq!(state_name(Cup::On(Mode::Indefinite)), "on");
+    assert_eq!(
+        state_name(Cup::On(Mode::UntilAgentsFinish)),
+        "until_agents_finish"
+    );
+}
 
 #[test]
 fn every_reach_has_a_stable_name() {
@@ -35,6 +101,22 @@ fn update_states_are_named_with_their_version_or_reason() {
         describe(&State::Error("offline".into())),
         ("error", Some("offline"), None)
     );
+}
+
+#[gpui::test]
+fn an_untimed_request_cancels_an_earlier_timer(cx: &mut gpui::TestAppContext) {
+    cx.update(|cx| {
+        let timer = Timer {
+            changes: 0,
+            until: Instant::now() + Duration::from_secs(60),
+        };
+        set_timed(timer, cx);
+        // Another timed request replaces the timer itself, later.
+        supersede(Some(30), cx);
+        assert!(timed(cx));
+        supersede(None, cx);
+        assert!(!timed(cx));
+    });
 }
 
 #[test]

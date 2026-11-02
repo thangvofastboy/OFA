@@ -31,7 +31,7 @@ pub(in crate::settings_window) fn tag(theme: &Theme, source: Source) -> Div {
         .text_size(rems(9. / 16.))
         .line_height(px(13.))
         .px(px(5.))
-        .rounded(px(corners::SMALL))
+        .rounded(px(corners::small()))
         .border_1()
         .border_color(rgb(theme.active))
         .text_color(rgb(color))
@@ -232,31 +232,53 @@ pub(in crate::settings_window) fn toggle(
 }
 
 /// A bordered text button; the caller adds `.on_click` when it is enabled.
+/// A button tinted in the accent: its text in the accent, on a faint wash
+/// of it that deepens on hover, so an action reads as one at a glance.
 pub(in crate::settings_window) fn button(
     theme: &Theme,
     id: impl Into<SharedString>,
     label: impl Into<SharedString>,
     enabled: bool,
 ) -> Stateful<Div> {
+    tinted(
+        theme,
+        crate::button_style::accent(theme),
+        id,
+        label,
+        enabled,
+    )
+}
+
+/// A button for what cannot be taken back, such as Remove or Uninstall, in
+/// the chrome's red.
+pub(in crate::settings_window) fn danger_button(
+    theme: &Theme,
+    id: impl Into<SharedString>,
+    label: impl Into<SharedString>,
+    enabled: bool,
+) -> Stateful<Div> {
+    tinted(theme, theme.danger(), id, label, enabled)
+}
+
+fn tinted(
+    theme: &Theme,
+    tone: u32,
+    id: impl Into<SharedString>,
+    label: impl Into<SharedString>,
+    enabled: bool,
+) -> Stateful<Div> {
     let id = id.into();
-    div()
+    let button = div()
         .id(ElementId::Name(id.clone()))
         .debug_selector(move || id.to_string())
         .flex_none()
         .whitespace_nowrap()
-        .px(px(10.))
-        .py(px(3.))
-        .rounded(px(corners::CONTROL))
-        .border_1()
-        .border_color(rgb(theme.active))
-        .bg(rgb(theme.surface))
-        .when(enabled, |button| {
-            button
-                .cursor_pointer()
-                .hover(|style| style.bg(rgb(theme.active)))
-        })
-        .when(!enabled, |button| button.opacity(0.5))
-        .child(label.into())
+        .px(px(12.))
+        .py(px(4.))
+        .rounded(px(corners::control()))
+        .font_weight(FontWeight::MEDIUM)
+        .child(label.into());
+    crate::button_style::tinted(button, theme, tone, enabled)
 }
 
 pub(in crate::settings_window) fn segmented<T: Copy + PartialEq + 'static>(
@@ -291,7 +313,7 @@ pub(in crate::settings_window) fn segmented_elements<T: Copy + PartialEq + 'stat
         .flex()
         .flex_none()
         .p(px(2.))
-        .rounded(px(corners::CONTROL))
+        .rounded(px(corners::control()))
         .border_1()
         .border_color(rgb(theme.active))
         .bg(rgb(theme.surface))
@@ -309,7 +331,7 @@ pub(in crate::settings_window) fn segmented_elements<T: Copy + PartialEq + 'stat
                         .debug_selector(move || format!("{id}-{index}"))
                         .px(px(10.))
                         .py(px(3.))
-                        .rounded(px(corners::SMALL))
+                        .rounded(px(corners::small()))
                         .whitespace_nowrap()
                         .text_color(rgb(if on {
                             theme.foreground

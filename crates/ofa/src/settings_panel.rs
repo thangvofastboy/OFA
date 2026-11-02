@@ -61,17 +61,12 @@ impl HerdrWindow {
 
     pub(crate) fn apply_shared_theme(&mut self, cx: &mut Context<Self>) {
         if self.config.theme == "Follow Herdr"
-            && self.menu.page != Some(crate::menu::Page::Themes)
-            && !self.theme_save_in_flight()
             && let Some(shared) = &self.settings.shared
         {
-            let light = matches!(
-                cx.window_appearance(),
-                WindowAppearance::Light | WindowAppearance::VibrantLight
-            );
+            let light = crate::app::light_appearance(cx);
             match shared.theme(light) {
                 Ok(theme) => {
-                    self.theme = theme.with_contrast(self.config.contrast);
+                    self.theme = theme.finished(self.config.contrast, &self.config.colors);
                     if let Some(mut appearance) =
                         cx.try_global::<crate::app::InitialAppearance>().cloned()
                         && appearance.config.theme == "Follow Herdr"
@@ -102,11 +97,8 @@ impl HerdrWindow {
     /// the theme or appearance changed while it loaded. Returns `false`
     /// without reading while the picker or Settings owns the theme.
     pub(crate) fn reload_theme(&mut self, cx: &mut Context<Self>) -> bool {
-        if self.menu.page == Some(crate::menu::Page::Themes)
-            || self.theme_save_in_flight()
-            // Settings applies its own draft to every window.
-            || crate::settings_window::theme_pending(cx)
-        {
+        // Settings applies its own draft to every window.
+        if crate::settings_window::theme_pending(cx) {
             return false;
         }
         let light = crate::app::light_appearance(cx);
@@ -135,8 +127,6 @@ impl HerdrWindow {
                 if config.theme != this.config.theme
                     || config.contrast != this.config.contrast
                     || light != crate::app::light_appearance(cx)
-                    || this.menu.page == Some(crate::menu::Page::Themes)
-                    || this.theme_save_in_flight()
                     || crate::settings_window::theme_pending(cx)
                 {
                     return;

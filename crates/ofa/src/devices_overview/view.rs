@@ -67,7 +67,7 @@ impl Look<'_> {
     pub fn panel(&self) -> Div {
         div()
             .flex_none()
-            .rounded(px(corners::PANEL))
+            .rounded(px(corners::panel()))
             .border_1()
             .border_color(rgb(self.theme.active))
             .bg(rgb(self.theme.surface))
@@ -115,10 +115,7 @@ impl HerdrWindow {
             indicators: Indicators::new(
                 self.settings.shared.as_ref(),
                 self.config.status_icons,
-                matches!(
-                    cx.window_appearance(),
-                    WindowAppearance::Light | WindowAppearance::VibrantLight
-                ),
+                crate::app::light_appearance(cx),
                 &self.theme,
             ),
         }
@@ -273,7 +270,7 @@ impl HerdrWindow {
                     .flex_none()
                     .px_3()
                     .py_1()
-                    .rounded(px(corners::CONTROL))
+                    .rounded(px(corners::control()))
                     .bg(rgb(theme.primary()))
                     .text_color(rgb(theme.text_on(theme.primary())))
                     .child(tr("Add Device"))

@@ -221,40 +221,6 @@ fn sizes_accepted_behind_a_load_survive_closing_the_window(cx: &mut TestAppConte
 }
 
 #[gpui::test]
-fn save_refresh_does_not_overwrite_main_theme_preview(cx: &mut TestAppContext) {
-    let source = cx.add_window(crate::sidebar::layout_tests::fixture_window);
-    let preview = Theme::builtin("Nord").unwrap();
-    cx.update(|cx| {
-        let weak = source
-            .update(cx, |view, _, cx| {
-                view.menu.page = Some(crate::menu::Page::Themes);
-                view.theme = preview.clone();
-                cx.weak_entity()
-            })
-            .unwrap();
-        open_fixture(weak, cx);
-        cx.global::<SettingsWindowHandle>()
-            .window
-            .unwrap()
-            .update(cx, |view, _, cx| {
-                view.save_with(|| Ok(()), fixture_load, false, cx);
-            })
-            .unwrap();
-    });
-    cx.run_until_parked();
-    cx.update(|cx| {
-        source
-            .update(cx, |view, _, _| {
-                assert_eq!(view.theme, preview);
-                assert_eq!(view.menu.page, Some(crate::menu::Page::Themes));
-                assert!(view.config_load.is_none());
-                assert!(view.settings.task.is_none());
-            })
-            .unwrap()
-    });
-}
-
-#[gpui::test]
 fn reload_publishes_baseline_and_rebinds_only_changed_keys(cx: &mut TestAppContext) {
     let source = cx.add_window(crate::sidebar::layout_tests::fixture_window);
     cx.update(|cx| {

@@ -1,4 +1,5 @@
 //! GUI-local update service. Workers own all transport, staging, and process waits.
+mod auto;
 mod channel;
 mod error;
 use crate::i18n::{tr, trf};
@@ -191,6 +192,13 @@ pub(super) struct Updater {
     /// The channel of the last queued check, which produced any current offer.
     checked: UpdateChannel,
     latest_version: Option<String>,
+    /// `[updates] auto`, and whether the check made at launch is still
+    /// carrying on to a restart; see `auto`.
+    auto: bool,
+    launch: bool,
+    /// The state automatic updating last pressed a button in, so it presses
+    /// each once.
+    auto_pressed: Option<State>,
 }
 
 impl Default for Updater {
@@ -209,6 +217,9 @@ impl Default for Updater {
             channel: UpdateChannel::default(),
             checked: UpdateChannel::default(),
             latest_version: None,
+            auto: false,
+            launch: false,
+            auto_pressed: None,
         }
     }
 }
@@ -253,6 +264,7 @@ impl Updater {
             Ok(_) => {
                 updater.commands = Some(sender);
                 updater.state = State::Idle;
+                updater.launch = true;
                 updater.check();
             }
             Err(error) => {
@@ -442,6 +454,8 @@ impl Updater {
         }
         self.restart = message.restart;
         self.relaunched |= message.relaunched;
+        drop(mailbox);
+        self.advance_auto();
         changed || scheduled
     }
 

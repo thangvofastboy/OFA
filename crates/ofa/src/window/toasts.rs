@@ -279,7 +279,7 @@ impl HerdrWindow {
                         .flex_none()
                         .overflow_hidden()
                         .max_h((viewport.height - px(132.)) / visible_limit as f32)
-                        .rounded(px(crate::config::corners::PANEL))
+                        .rounded(px(crate::config::corners::panel()))
                         .border_1()
                         .border_color(rgb(crate::config::mix(
                             self.theme.surface,
@@ -396,7 +396,7 @@ impl HerdrWindow {
                                 })
                                 .flex_none()
                                 .size(px(24.))
-                                .rounded(px(crate::config::corners::CONTROL))
+                                .rounded(px(crate::config::corners::control()))
                                 .flex()
                                 .items_center()
                                 .justify_center()

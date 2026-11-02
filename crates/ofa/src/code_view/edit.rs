@@ -120,6 +120,8 @@ pub(crate) struct CodeEditor {
     help: lsp_ui::Help,
     /// Points added to the font size by zooming this tab.
     zoom: f32,
+    /// Whether Ctrl and the wheel zoom, and the motion toward the next step.
+    wheel_zoom: (bool, crate::wheel_zoom::WheelZoom),
     /// The blocks folded, the rows drawn, and whether long lines wrap.
     folds: fold::Folds,
     layout: layout::Layout,
@@ -146,6 +148,10 @@ impl CodeEditor {
         let watch = cx.spawn(async move |this, cx| {
             loop {
                 cx.background_executor().timer(WATCH).await;
+                // Nobody sees the file change while the app is behind others.
+                if !crate::power::foreground() {
+                    continue;
+                }
                 let checked = this.update(cx, |this, cx| {
                     this.check_disk(cx);
                     this.refresh_blame(cx);
@@ -183,6 +189,7 @@ impl CodeEditor {
             messages: blame_hover::Messages::default(),
             help: lsp_ui::Help::default(),
             zoom: 0.,
+            wheel_zoom: (true, Default::default()),
             folds: fold::Folds::default(),
             layout: layout::Layout::default(),
             wrap: false,
@@ -243,6 +250,11 @@ impl CodeEditor {
             self.wrap_setting = Some(code.word_wrap);
             self.wrap = code.word_wrap;
         }
+    }
+
+    /// `[input] ctrl_scroll_zoom`.
+    pub(crate) fn set_wheel_zoom(&mut self, enabled: bool) {
+        self.wheel_zoom.0 = enabled;
     }
 
     pub(crate) fn set_breakpoints(

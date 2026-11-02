@@ -244,13 +244,13 @@ impl HerdrWindow {
                 .min_w_0()
                 .border_1()
                 .border_color(rgb(theme.active))
-                .rounded(px(crate::config::corners::CONTROL))
+                .rounded(px(crate::config::corners::control()))
         };
         let pill = |text: SharedString, color: u32| {
             div()
                 .flex_none()
                 .px(px(6.))
-                .rounded(px(crate::config::corners::CONTROL))
+                .rounded(px(crate::config::corners::control()))
                 .bg(rgba((color << 8) | 0x20))
                 .text_color(rgb(color))
                 .child(text)

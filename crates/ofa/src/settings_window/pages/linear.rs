@@ -64,7 +64,7 @@ impl SettingsWindow {
                         "Removes the key from the keyring. LINEAR_API_KEY is not changed.",
                     ))
                     .control(
-                        ui::button(theme, "linear-key-clear-button", tr("Remove"), can_clear).when(
+                        ui::danger_button(theme, "linear-key-clear-button", tr("Remove"), can_clear).when(
                             can_clear,
                             |button| {
                                 button.on_click(cx.listener(|this, _, _, cx| {

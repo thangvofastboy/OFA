@@ -102,17 +102,19 @@ fn compact_usage_and_icon_buttons_give_the_bar_back(cx: &mut TestAppContext) {
             width("status-theme"),
             width("status-keybinds"),
             width("report-issue"),
+            width("status-caffeine"),
         )
     };
-    let (detailed, theme, shortcuts, report) = measure(&|_| {});
+    let (detailed, theme, shortcuts, report, caffeine) = measure(&|_| {});
     let detailed = detailed.unwrap();
     let (compact, ..) = measure(&|bar| bar.usage = Detail::Compact);
     let compact = compact.unwrap();
     assert!(compact < detailed);
     // An icon and one share, whatever the service's window names.
     assert!(compact < px(60.), "compact usage is {compact:?}");
+    assert!(caffeine.is_some());
 
-    let (_, theme_icon, shortcuts_icon, report_icon) = measure(&|bar| {
+    let (_, theme_icon, shortcuts_icon, report_icon, _) = measure(&|bar| {
         bar.theme = Button::Icon;
         bar.shortcuts = Button::Icon;
         bar.report_issue = Button::Icon;
@@ -129,8 +131,12 @@ fn compact_usage_and_icon_buttons_give_the_bar_back(cx: &mut TestAppContext) {
         bar.theme = Button::Hidden;
         bar.shortcuts = Button::Hidden;
         bar.report_issue = Button::Hidden;
+        bar.keep_awake = false;
     });
     assert!(hidden.0.is_some());
-    assert_eq!((hidden.1, hidden.2, hidden.3), (None, None, None));
+    assert_eq!(
+        (hidden.1, hidden.2, hidden.3, hidden.4),
+        (None, None, None, None)
+    );
     assert!(cx.debug_bounds("status-version").is_some());
 }

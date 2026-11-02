@@ -186,6 +186,11 @@ impl Composer {
         let extend = modifiers.shift;
         let buffer = &mut self.buffer;
         match key {
+            // Selected, then deleted, so Undo brings the message back.
+            _ if actions::clears_input(key, modifiers) => {
+                buffer.select_all();
+                buffer.delete_backward(false);
+            }
             "enter" if plain && !extend => {
                 cx.emit(Submit);
             }

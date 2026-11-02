@@ -58,16 +58,27 @@ just install
 - **Chế độ tập trung (Zen Mode)**: Ẩn toàn bộ thanh tiêu đề và sidebar để bạn hoàn toàn tập trung vào nội dung terminal.
 
 ### 2.2. Hệ Thống Theme Xu Hướng & Retro
-Chuyển đổi tức thì trong **Cài đặt › Giao diện** hoặc dùng lệnh `ofa theme "Tên Theme"`:
-1. 🌊 **`Deep Ocean Glass`**: Tông màu đại dương xanh thẳm dạ quang huyền bí, tối ưu hóa cho phong cách kính lỏng.
-2. 🌊 **`Kanagawa Wave`**: Tông màu nghệ thuật sóng biển Nhật Bản cổ điển, dịu mắt và thanh lịch cho ngày làm việc dài.
-3. 🖤 **`Vesper`**: Nền đen OLED tuyền tối giản với điểm nhấn vàng cam ấm cúng.
-4. 🧊 **`Material Oceanic`**: Phong cách thiết kế Google Material Design chuẩn mực cho lập trình viên.
-5. 🌆 **`Retro Synthwave 84`**: Tông neon cyberpunk hồng tím (neon magenta & cyan) phong cách thập niên 80.
-6. 📺 **`Retro Amber CRT`**: Giả lập màn hình đèn phosphor màu hổ phách ấm áp của máy tính cổ điển.
-7. ⬛ **`Graphite`**: Theme cho code và terminal dùng cả ngày: các lớp xám trung tính (không ngả xanh navy), sidebar cùng màu nền, hai mức chữ xám dễ phân biệt, một màu nhấn xanh trời chỉ cho thứ đang chọn; xanh lá dành cho thứ đang chạy/đạt, đỏ cho thứ lỗi.
+Chuyển đổi tức thì trong **Cài đặt › Giao diện** hoặc dùng lệnh `ofa theme "Tên Theme"`. Nhãn **Theme: …** trên bottom bar và lệnh **Themes** trong Command Palette đều mở thẳng trang này; rê chuột qua một theme để xem trước trên cửa sổ chính. Các theme cũ Deep Ocean Glass, Material Oceanic, Retro Synthwave 84 và Retro Amber CRT đã được bỏ vì trùng lặp hoặc màu khó dùng lâu; config còn ghi tên chúng sẽ tự dùng Midnight Navy, One Dark, Tokyo Night và Gruvbox Dark:
+1. 🌊 **`Kanagawa Wave`**: Tông màu nghệ thuật sóng biển Nhật Bản cổ điển, dịu mắt và thanh lịch cho ngày làm việc dài.
+2. 🖤 **`Vesper`**: Nền đen OLED tuyền tối giản với điểm nhấn vàng cam ấm cúng.
+3. ⬛ **`Graphite`**: Theme cho code và terminal dùng cả ngày: các lớp xám trung tính (không ngả xanh navy), sidebar cùng màu nền, hai mức chữ xám dễ phân biệt, một màu nhấn xanh trời chỉ cho thứ đang chọn; xanh lá dành cho thứ đang chạy/đạt, đỏ cho thứ lỗi.
+4. 🌌 **`Midnight Navy`**: Cùng bố cục với Graphite nhưng chủ đạo xanh navy đậm: các lớp nền xanh thẫm tăng dần độ sáng, chữ xám xanh dịu, màu nhấn xanh da trời sáng cho thứ đang chọn.
+5. 🤍 **`Porcelain`**: Theme sáng cùng tinh thần: nền trắng ngà ấm, chữ gần đen với tông xám đậm thứ hai, màu nhấn xanh dương đậm.
 
+- **Nút có màu:** các nút hành động trong Settings, Orchestrator, Autopilot, Remote, cửa sổ Log và khung chat có chữ màu nhấn trên nền nhạt cùng màu (đậm hơn khi rê chuột), nên nhìn là biết bấm được. Nút không thể hoàn tác (Remove, Uninstall, Forget, Emergency stop) dùng màu đỏ. Đổi màu nhấn ở **Màu tùy chỉnh** thì mọi nút đổi theo.
+- **Tự cập nhật khi mở app:** mặc định, mỗi lần mở app nếu có bản OFA mới thì app tự tải, cài và khởi động lại vào bản mới; các lần kiểm tra định kỳ sau đó chỉ tải về sẵn, không tự khởi động lại giữa lúc đang làm (`[updates] auto`). **Settings › General › Updates** còn hai công tắc, mặc định bật: **Tự cập nhật Herdr khi mở app** (chạy `herdr update` khi Herdr có bản mới; các terminal vẫn chạy trong daemon, nhưng cần khởi động lại daemon để dùng bản mới) và **Tự cập nhật extension khi mở app** (plugin Herdr và Claude Code).
+- **Ít trang Settings hơn:** danh sách trang Settings gọn còn 12 mục: **Linear** và **Discord** nằm ngay trong trang **Integrations** (bên dưới danh sách agent), **Extensions** nằm trong trang **Plugins**. Ô tìm kiếm trong Settings vẫn đưa thẳng tới từng mục như trước.
+- **Bố cục sidebar:** **Settings › Sidebar › Layout preset** (và View › Layout) chỉ còn 5 lựa chọn: **Cổ điển**, Superset, Orca, Minimal, Devices. Khi chọn Cổ điển, hai dòng **Độ dày** (Gọn / Bình thường / Thoáng) và **Kiểu dòng** (Phẳng / Bo tròn) thay cho 6 biến thể cũ; các giá trị `layout` cũ như `compact-rounded` vẫn đọc được.
+- **Độ bo góc:** **Settings › Appearance › Bo góc** chọn Vuông, Mềm, Tròn (mặc định) hoặc Rất tròn cho mọi nút, ô nhập, thẻ và bảng. Trong file config: `corner_radius = 0` đến `200` (phần trăm so với mặc định).
+- **Hoàn tác cài đặt:** sau khi đổi một cài đặt trong Settings, chân cửa sổ có nút **Hoàn tác** để trả file config về như trước lần đổi đó. Nếu file đã bị sửa thêm (bằng tay hoặc lần lưu khác) thì app không hoàn tác và báo lý do, để không mất thay đổi mới.
+- **Cài đặt đã thay đổi:** **Settings › Configuration › Cài đặt đã thay đổi** liệt kê mọi key mà file `config-gpui.local.toml` đang đặt khác mặc định (ví dụ `colors.dark.accent = "#6cb6ff"`), mỗi dòng có nút **Reset** để đưa riêng key đó về mặc định.
+- **Đổi theme theo giờ:** chọn chế độ **Hệ thống** (một theme cho bản sáng, một cho bản tối) rồi gõ khoảng giờ vào **Settings › Appearance › Đổi theo giờ**, ví dụ `07:00-19:00`. Trong khoảng đó app dùng bản sáng, ngoài khoảng đó dùng bản tối, thay cho chế độ sáng/tối của hệ điều hành; khoảng qua nửa đêm như `22:00-06:00` cũng được. Theme đổi trong vòng 30 giây sau mốc giờ. Để trống thì theo hệ điều hành như cũ. Trong file config: `[theme_schedule] light = "07:00"`, `dark = "19:00"`.
+- **Màu tùy chỉnh:** **Settings › Appearance › Màu tùy chỉnh** cho chọn màu riêng cho từng thành phần, phủ lên bất kỳ theme nào: màu nhấn, nền, bảng, lớp nổi, sidebar, chữ, chữ phụ, lỗi, cảnh báo, con trỏ. Mỗi dòng hiện màu đang dùng (mã hex), các ô màu hợp với thành phần đó, một ô để gõ mã màu bất kỳ (`#3b82f6`, nhấn Enter để lưu, để trống để theo theme) và nút **Reset** để về màu của theme. Rê chuột qua một ô màu là mọi cửa sổ xem trước màu đó ngay, chưa lưu. Khi màu chọn làm chữ khó đọc (độ tương phản dưới mức WCAG: 4.5:1 cho chữ chính, 3:1 cho chữ phụ và màu đánh dấu), dòng đó báo **Khó đọc** kèm tỉ lệ tương phản và viền vàng quanh màu. Dòng **Áp dụng màu cho** chọn bộ màu đang sửa: **Mọi theme**, **Theme sáng** hoặc **Theme tối**. Màu riêng cho theme sáng/tối được ưu tiên hơn màu chung, nên chọn nền tối cho theme tối không làm theme sáng khó đọc. Trong file config: `[colors] accent = "#ec4899"`, `[colors.dark] background = "#0b1324"`, `[colors.light] ...`. Dòng **Lưu thành theme của tôi**: gõ tên rồi nhấn Enter để lưu theme đang dùng (kèm màu tùy chỉnh và độ tương phản) thành một theme mới trong `~/.config/herdr/gui-themes/`, hiện cùng danh sách Themes. Thư mục này chỉ OFA đọc, nên không ảnh hưởng Herdr hay Ghostty. Dòng **Chia sẻ bộ màu** có nút **Xuất…** để lưu bộ màu đang dùng ra một file `.toml` và **Nhập…** để nạp file người khác gửi (hoặc cả một `config-gpui.toml`): bảng `[colors]` trong file sẽ thay toàn bộ màu tùy chỉnh hiện tại.
 - **Icon và màu trên giao diện:** mỗi lệnh trong thanh menu và Command Palette có icon viền xám cùng một bộ, mục đang chọn sáng lên thay vì tô màu. Cây thư mục IDE dùng hàng bo góc: file đang mở nằm trên nền xám đậm hơn, hàng đang rê chuột nhạt hơn. Màu đỏ/vàng dùng chung một token cho lỗi và cảnh báo trên mọi theme.
+- **Tìm trong terminal** (`Cmd + F` / `Ctrl + Shift + F`): `Enter` / `Shift + Enter` nhảy tới kết quả cũ hơn / mới hơn. Thanh tìm nhớ truy vấn của từng pane; pane chưa tìm lần nào mở sẵn lần tìm gần nhất, và `Alt + ↑` / `Alt + ↓` duyệt 20 lần tìm gần đây.
+- **Ctrl + cuộn chuột đổi cỡ chữ:** giữ `Ctrl` và lăn chuột lên để phóng to, xuống để thu nhỏ chữ trong terminal (như View › Increase/Decrease Font Size) và trong tab code. Trên trackpad, chữ đổi từng nấc khi vuốt đủ một dòng. Tắt trong **Settings › General › Ctrl + cuộn chuột để phóng to** (`[input] ctrl_scroll_zoom`). Bật **Cỡ chữ riêng từng tab** (`[input] zoom_per_tab`) để mỗi tab terminal nhớ cỡ chữ đã phóng, chuyển tab thì cỡ chữ đổi theo.
+- **Xóa sạch ô nhập:** `Cmd + Shift + Backspace` (`Ctrl + Shift + Backspace` trên Linux/Windows) xóa toàn bộ nội dung ô đang gõ: khung chat của agent, ô tìm kiếm và ô trong các hộp thoại. Trong khung chat, `Cmd/Ctrl + Z` lấy lại nội dung vừa xóa. Ô terminal không đổi: dùng `Ctrl + U` như thường lệ.
+- **Giữ màn hình sáng:** bấm icon cốc cà phê trên bottom bar để giữ màn hình luôn sáng và máy không ngủ khi để yên; cốc đầy là đang bật, bấm lần nữa để tắt. Tắt hẳn icon ở **Settings › Status bar › Giữ màn hình luôn sáng**, hoặc dùng `ofa caffeine`. Khi bật kèm thời gian (`ofa caffeine --for 2h`), bên cạnh cốc hiện thời gian còn lại (như `1h 20m`), cập nhật mỗi 30 giây.
 - **Thanh bên phải mở panel trượt:** các nút Project, Notes, Orchestrator, Linear và Companies trên thanh bên phải không mở tab mới mà mở một panel trượt vào từ cạnh phải, cao hết cửa sổ, rộng theo nội dung (Notes 45%, Project 50%, Orchestrator/Linear 60%, Companies 70%, không bao giờ quá 70%). Phần còn lại của cửa sổ tối đi; bấm vào đó, nhấn `Esc` hoặc **Close** để đóng, **Full screen** để biến panel thành tab. Bấm nút khác trên thanh bên phải sẽ thay trang trong cùng panel. Review, Files (Go to File), Palette, Settings vẫn mở như cũ.
 
 ### 2.3. Bộ Chuyển Nhanh Chế Độ Xem (1-Click Quick View)
@@ -81,6 +92,7 @@ Nút chuyển nhanh dạng 3 biểu tượng nằm ngay cạnh thanh tìm kiếm
 ## 3. 💻 Quản Trị Terminal, Worktree & Không Gian Làm Việc
 
 ### 3.1. Chia Màn Hình Linh Hoạt (Split Panes) & Mẫu Layout
+- **Làm mờ pane không focus:** bật **Settings › Tabs › Làm mờ pane không focus** (`[panes] dim_unfocused = true`). Khi tab được chia nhiều pane, mọi pane trừ pane đang gõ sẽ mờ đi để dễ thấy mình đang ở đâu. Bật thêm **Viền pane đang focus** (`[panes] focus_ring = true`) để pane đang gõ có viền màu nhấn. Muốn phóng một pane ra cả cửa sổ thì dùng **View › Toggle Pane Zoom**; bấm lại để trả về bố cục cũ.
 - **Chia đôi linh hoạt**: Dùng phím tắt hoặc chuột kéo thả tab để chia đôi màn hình sang phải (`Ctrl+Shift+D`) hoặc xuống dưới (`Ctrl+Shift+E`).
 - **Mẫu bố cục sẵn có (Layout Presets)**:
   - *Full Terminal*: 1 màn hình dòng lệnh duy nhất.
@@ -105,6 +117,7 @@ Nút chuyển nhanh dạng 3 biểu tượng nằm ngay cạnh thanh tìm kiếm
 
 ### 3.5. Chế Độ IDE & Sửa Code Ngay Trong App
 - **View › Bật/tắt chế độ IDE** (`Cmd + Shift + E` trên macOS, `Ctrl + Shift + E` trên Linux/Windows) biến cửa sổ thành một trình soạn thảo: cây thư mục của checkout đang focus nằm ở chỗ sidebar, tab code ở trên, terminal và agent ở dưới. Bấm lần nữa (hoặc nút ✕ trên cây) để quay lại giao diện cũ; các tab vẫn giữ nguyên.
+- **Vị trí terminal:** terminal của chế độ IDE có thể nằm dưới, trên, bên trái hoặc bên phải phần code. Chọn ở **Settings › General › Terminal trong IDE**, đặt `[code] terminal = "bottom" | "top" | "left" | "right"`, hoặc bấm nút chia đôi trên đầu cây thư mục để chuyển sang vị trí tiếp theo. Kéo đường chia để đổi kích thước.
 - Cây thư mục lấy danh sách file từ Git (cả file mới chưa commit, tối đa 200.000 file), đánh dấu file đã sửa, và tự cập nhật vài giây một lần khi agent thêm file. Thư mục có icon màu xanh dương, mỗi loại file có màu riêng (Rust, TypeScript, Python, file cấu hình, Markdown…); tắt bằng `colorful_icons = false`.
 - Chuột phải vào một dòng trong cây để **Tạo file**, **Tạo thư mục**, **Đổi tên** hoặc **Xoá** (xoá luôn hỏi lại trước). Nút `+` và nút thư mục ở đầu cây tạo file/thư mục ở gốc project; tên có thể chứa `/` để tạo luôn thư mục con.
 - **Language server (LSP)**: nếu máy đã cài server cho ngôn ngữ (`rust-analyzer`, `gopls`, `typescript-language-server`, `pyright-langserver`/`pylsp`, `clangd`, `zls`, `lua-language-server`, PHP/Symfony: `intelephense` hoặc `phpactor`, Twig: `twiggy-language-server`, HTML/CSS/JSON: `vscode-langservers-extracted`, YAML: `yaml-language-server`), tab code tự dùng nó: lỗi được gạch chân khi gõ, `F12` đi tới định nghĩa, `Ctrl + Space` gợi ý code (cũng tự hiện sau `.` hoặc khi gõ được 2 chữ), `Shift + Alt + F` format file. Tắt trong **Settings › General › Code**.
@@ -121,7 +134,7 @@ Nút chuyển nhanh dạng 3 biểu tượng nằm ngay cạnh thanh tìm kiếm
   - **Nhiều con trỏ**: Alt+click thêm/bớt con trỏ; `Cmd/Ctrl + D` chọn từ dưới con trỏ rồi chọn thêm chỗ giống tiếp theo; `Cmd + Alt + ↑/↓` (macOS) hoặc `Ctrl + Alt + ↑/↓` thêm con trỏ ở dòng trên/dưới. Gõ, xoá, di chuyển, copy/cut/paste áp dụng cho mọi con trỏ; `Esc` về lại một con trỏ.
   - **Gập code**: bấm mũi tên ở lề cạnh số dòng, hoặc `Cmd + Alt + [` / `]` (macOS), `Ctrl + Shift + [` / `]` (Linux/Windows).
   - **Tự xuống dòng**: `Alt + Z` cho tab hiện tại, hoặc bật mặc định ở **Cài đặt › Chung › Code › Tự xuống dòng** (`[code] word_wrap`). Có đường gióng thụt lề cho từng cấp.
-  - **Phóng to/thu nhỏ chữ** trong tab code: `Cmd/Ctrl + =`, `Cmd/Ctrl + -`, `Cmd/Ctrl + 0` để về cỡ gốc.
+  - **Phóng to/thu nhỏ chữ** trong tab code: `Cmd/Ctrl + =`, `Cmd/Ctrl + -`, `Cmd/Ctrl + 0` để về cỡ gốc, hoặc giữ `Ctrl` và lăn chuột.
   - **Đầu tab code** hiện icon theo loại file, tên file (chấm vàng khi chưa lưu) và thư mục; số lỗi và trạng thái lưu là các nhãn nhỏ; các nút (Lưu, Preview, Blame, Outline, Mở trong editor) là icon, rê chuột để xem tên.
   - **Thanh trạng thái** dưới tab code: dòng/cột (bấm để mở **Đi tới dòng**), số ký tự đang chọn hoặc số con trỏ, mức phóng chữ, **Ngắt dòng** (bấm để bật/tắt), kiểu thụt lề, LF/CRLF, mã hoá, ngôn ngữ và chấm xanh khi có language server.
   - **Breadcrumb** dưới đầu tab code: tên file › lớp › hàm đang đặt con trỏ; bấm để nhảy tới.
@@ -146,7 +159,7 @@ Nút chuyển nhanh dạng 3 biểu tượng nằm ngay cạnh thanh tìm kiếm
 - Thích editor trong terminal? `Cmd/Ctrl + click` vào đường dẫn file mà terminal in ra để mở nó trong `$EDITOR` (Neovim, Helix, Vim…) ở một pane chia đôi, đúng dòng. Đặt `editor_command` để chọn editor khác.
 
 ### 3.6. Giao Diện App & Khung Chat
-- **Settings › General › Giao diện: App** (hoặc `interface = "app"` trong config) đổi cửa sổ sang giao diện dạng app: agent Claude Code hiện thành khung chat thay cho terminal, sidebar và thanh tab dùng font giao diện thay cho font mono, tab là các viên bo góc. Header cùng màu với status bar và được ngăn với phần thân bằng một đường kẻ mảnh; các nút trên status bar (Theme, Shortcuts, model, phiên Claude Code, phiên bản) sáng lên thành viên bo góc khi rê chuột. Chọn **Terminal** để quay lại giao diện cũ.
+- **Settings › General › Giao diện: App** (hoặc `interface = "app"` trong config) đổi cửa sổ sang giao diện dạng app: agent Claude Code hiện thành khung chat thay cho terminal, sidebar và thanh tab dùng font giao diện thay cho font mono, tab là các viên bo góc. Header cùng màu với status bar và được ngăn với phần thân bằng một đường kẻ mảnh; các nút trên status bar (Theme, Shortcuts, model, phiên Claude Code, phiên bản) sáng lên thành viên bo góc khi rê chuột. Chọn **Terminal** để quay lại giao diện cũ. Chuyển nhanh giữa hai giao diện bằng **View › Chuyển giao diện (Terminal / App)** hoặc `Cmd + Alt + I` (`Ctrl + Alt + I` trên Linux/Windows): cửa sổ đổi ngay, lựa chọn được lưu ở nền. Các công tắc trong Settings cũng đổi ngay khi bấm, không chờ ghi file xong.
 - Tin nhắn của bạn ở bên phải, câu trả lời của agent hiện dạng Markdown, mỗi lệnh agent chạy (Bash, Read, Edit…) là một dòng gọn có dấu ✓ khi xong hoặc ✗ khi lỗi.
 - Gõ vào ô dưới cùng rồi nhấn `Enter` để nhắn cho agent; `Shift + Enter` để xuống dòng. Ô nhập tự xuống dòng khi chữ dài và cao dần tới 8 dòng. Khi agent đang hỏi xác nhận (ví dụ xin quyền chạy lệnh), bấm **Trả lời trong terminal**; trả lời xong khung chat tự quay lại.
 - Nút **Terminal** ở đầu khung chat hiện terminal của agent đó; nút **Chat** ở góc terminal đưa khung chat trở lại.
@@ -213,13 +226,13 @@ Nút chuyển nhanh dạng 3 biểu tượng nằm ngay cạnh thanh tìm kiếm
 ## 5. 📱 Điều Khiển Từ Xa Di Động (Remote PWA) & Dịch Chuyển (Teleport)
 
 ### 5.1. Ghép Đôi Điện Thoại Qua PWA
-1. Chạy lệnh mở cổng ghép đôi trên máy tính:
+6. Chạy lệnh mở cổng ghép đôi trên máy tính:
    ```bash
    ofa remote open
    ```
-2. Ứng dụng sẽ hiển thị mã QR cùng dãy 6 chữ số xác thực.
-3. Dùng camera điện thoại quét mã QR (hỗ trợ cả mạng LAN nội bộ và mạng an toàn Tailscale).
-4. Nhập 6 chữ số và chọn **"Thêm vào Màn hình chính" (Add to Home Screen)** để sử dụng như app native độc lập.
+7. Ứng dụng sẽ hiển thị mã QR cùng dãy 6 chữ số xác thực.
+8. Dùng camera điện thoại quét mã QR (hỗ trợ cả mạng LAN nội bộ và mạng an toàn Tailscale).
+9. Nhập 6 chữ số và chọn **"Thêm vào Màn hình chính" (Add to Home Screen)** để sử dụng như app native độc lập.
 
 ### 5.2. Các Tính Năng Đột Phá Trên Mobile Remote
 - ⌨️ **Mobile Dev Quick Bar**: Dải phím nổi tiện lợi phía trên bàn phím ảo gồm các phím lập trình thiết yếu (`ESC`, `Ctrl+C`, `Tab`, `|`, `~`, `/`, `-`, `↑`, `↓`) cùng các macro 1 chạm (`git status`, `cargo test`, `pnpm dev`, `clear`). Có phản hồi xúc giác rung nhẹ (Haptics) mỗi khi chạm phím.
@@ -239,7 +252,7 @@ Nút chuyển nhanh dạng 3 biểu tượng nằm ngay cạnh thanh tìm kiếm
 - Theo dõi theo thời gian thực mức tiêu thụ CPU, RAM, GPU và tốc độ đọc/ghi I/O của toàn bộ các tiến trình terminal và agent.
 - Cảnh báo trực quan khi tiến trình chiếm dụng quá nhiều bộ nhớ hoặc vượt ngưỡng ngân sách chi tiêu của công ty.
 
-- **Tiến trình của app**: **View › Tiến trình của app** (hoặc Command Palette → "App Processes") liệt kê chính OFA và mọi tiến trình nó khởi chạy (language server, trình gỡ lỗi, công cụ đang chạy) dạng cây, với CPU và RAM cập nhật vài giây một lần khi hộp thoại mở. Nút **Kết thúc** ở mỗi dòng hỏi lại trước khi gửi SIGTERM cho đúng tiến trình đó; dòng của chính app không có nút. Tiến trình trong terminal thuộc Herdr: xem trong menu chuột phải của pane → **Tiến trình**.
+- **Tiến trình của app**: bấm icon nhịp tim ở đầu trái bottom bar, **View › Tiến trình của app** hoặc Command Palette → "App Processes". Một bảng trượt ra từ cạnh trái (cao hết cửa sổ, rộng tối đa 70%) liệt kê chính OFA và mọi tiến trình nó khởi chạy (language server, trình gỡ lỗi, công cụ đang chạy) dạng cây, kiểu System Monitor: cột Tên, PID, CPU, RAM cập nhật vài giây một lần; bấm tiêu đề cột để sắp xếp (bấm lần nữa để đảo chiều, lần thứ ba về thứ tự cây); bấm mũi tên cạnh tiến trình cha để thu gọn/mở rộng. Gõ phím bất kỳ để lọc theo tên, lệnh hoặc PID (tiến trình cha của kết quả vẫn hiện để giữ cây); `Backspace` xóa bớt, `Esc` xóa bộ lọc trước rồi mới đóng bảng. Mỗi dòng có biểu đồ cột nhỏ của CPU trong khoảng một phút gần nhất. Cách sắp xếp và các nhánh đã thu gọn được nhớ cho lần mở sau. Tổng CPU và RAM ở đầu bảng; tiến trình dùng nhiều CPU hiện màu vàng; tiến trình giữ trên 90% CPU suốt 30 giây có nhãn đỏ **bận 30s+** và đầu bảng đếm số tiến trình như vậy. Icon ✕ ở mỗi dòng hỏi lại trước khi gửi SIGTERM cho đúng tiến trình đó; với tiến trình cha, hộp xác nhận có thêm nút **Kết thúc kèm N tiến trình con** để dừng cả nhánh, từ lá lên gốc; dòng của chính app không có nút. Tiến trình trong terminal thuộc Herdr: xem trong menu chuột phải của pane → **Tiến trình**. Thứ tự các nút bên phải bottom bar (giữ màn hình sáng, Theme, Phím tắt, Báo lỗi) đổi được bằng mũi tên lên/xuống ở **Settings › Status bar › Thứ tự** (`[status_bar] order = ["theme", "keep_awake"]`; nút không liệt kê giữ chỗ mặc định). Icon nhịp tim có thể hiện kèm tên, chỉ icon hoặc ẩn đi ở **Settings › Status bar › Tiến trình của app** (`[status_bar] processes`).
 
 ### 6.2. Cửa Sổ Nhật Ký Chẩn Đoán (Diagnostics & Log Window)
 - Mở nhanh bằng phím tắt `Ctrl + Shift + L` (hoặc từ menu Hamburger).

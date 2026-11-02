@@ -236,14 +236,16 @@ impl HerdrWindow {
         }
         if let Some(report) = reading.and_then(|r| r.report.as_ref()) {
             view = view.child(rule()).child(service.render(report, &ui, cx));
-            if provider.id() == "claude"
-                && let Some(profiles) = self.render_swap_profiles(&ui, cx)
-            {
-                view = view.child(rule()).child(profiles);
-            }
         } else if access.is_none() && !service.meta().settings.is_empty() {
             // Nothing to show yet: say what would sign it in.
             view = view.child(rule()).child(setup(service, &ui));
+        }
+        // claude-swap's profiles are read from their own files, so they are
+        // listed, and can be switched to, even while the usage read fails.
+        if provider.id() == "claude"
+            && let Some(profiles) = self.render_swap_profiles(&ui, cx)
+        {
+            view = view.child(rule()).child(profiles);
         }
         let body = view
             .child(rule())
@@ -326,7 +328,7 @@ impl HerdrWindow {
                     .items_center()
                     .gap(px(2.))
                     .py(px(6.))
-                    .rounded(px(crate::config::corners::CONTROL))
+                    .rounded(px(crate::config::corners::control()))
                     .cursor_pointer()
                     .text_color(rgb(text))
                     .when_some(background, |tab, background| tab.bg(rgb(background)))
@@ -417,7 +419,7 @@ impl HerdrWindow {
             .flex()
             .items_center()
             .gap(px(8.))
-            .rounded(px(crate::config::corners::CONTROL))
+            .rounded(px(crate::config::corners::control()))
             .cursor_pointer()
             .hover(|s| s.bg(rgb(theme.active)))
             .child(

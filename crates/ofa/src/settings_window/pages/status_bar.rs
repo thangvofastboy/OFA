@@ -46,8 +46,17 @@ impl SettingsWindow {
         let items = self.config.status_bar;
         let usage = self.config.usage.show;
         let system_load = self.config.show_system_load;
+        let keep_awake = items.keep_awake;
         let credits = items.usage_credits;
         let buttons = [
+            ButtonRow {
+                id: "status-processes",
+                toggle: "status-processes-toggle",
+                style: "status-processes-style",
+                title: trk("App Processes"),
+                current: items.processes,
+                edit: Edit::Processes,
+            },
             ButtonRow {
                 id: "status-theme",
                 toggle: "status-theme-toggle",
@@ -131,16 +140,14 @@ impl SettingsWindow {
                     )),
             )
             .child(
-                ui::row(theme, "status-quick-launch", tr("Quick launch icons"))
-                    .description(tr(
-                        "Icons that open the E2E dashboard, GitHub, Linear, Companies and Notes.",
-                    ))
-                    .control(self.preference_toggle(
-                        "status-quick-launch-toggle",
-                        items.quick_launch,
-                        Preference::StatusBar(Edit::QuickLaunch(!items.quick_launch)),
+                ui::row(theme, "status-keep-awake", tr("Keep display awake")).control(
+                    self.preference_toggle(
+                        "status-keep-awake-toggle",
+                        keep_awake,
+                        Preference::StatusBar(Edit::KeepAwake(!keep_awake)),
                         cx,
-                    )),
+                    ),
+                ),
             )
             .child(
                 ui::row(theme, "status-usage-credits", tr("Show credits")).control(
@@ -221,6 +228,8 @@ impl SettingsWindow {
                     ))
             }))
             .children(buttons.map(|button| self.button_row(button, cx)))
+            .child(ui::section(theme, trk("Order"), Some(ui::Source::Local)))
+            .children(self.order_rows(cx))
             .child(
                 self.control_note(tr(
                     "Listening ports are under General. The version stays, since it says when \
@@ -250,6 +259,68 @@ impl SettingsWindow {
                 this.save_preference(Preference::StatusBar(edit(detail)), cx)
             }),
         )
+    }
+
+    /// The buttons at the bar's right end, left to right, each with arrows
+    /// that move it one place.
+    fn order_rows(&self, cx: &mut Context<Self>) -> Vec<ui::Row> {
+        let order = self.config.status_bar.order;
+        let last = order.0.len() - 1;
+        order
+            .0
+            .iter()
+            .enumerate()
+            .map(|(at, &slot)| {
+                let arrow = |earlier: bool| {
+                    let (icon, name) = if earlier {
+                        ("icons/chevron-up.svg", "up")
+                    } else {
+                        ("icons/chevron-down.svg", "down")
+                    };
+                    let live = if earlier { at > 0 } else { at < last };
+                    let id = format!("status-order-{}-{name}", slot.key());
+                    div()
+                        .id(SharedString::from(id.clone()))
+                        .debug_selector(move || id.clone())
+                        .size(px(24.))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .rounded(px(crate::config::corners::small()))
+                        .when(!live, |arrow| arrow.opacity(0.35))
+                        .when(live, |arrow| {
+                            arrow
+                                .cursor_pointer()
+                                .hover(|arrow| arrow.bg(rgb(self.theme.active)))
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    let moved = order.moved(slot, earlier);
+                                    this.save_preference(
+                                        Preference::StatusBar(Edit::Order(moved)),
+                                        cx,
+                                    );
+                                }))
+                        })
+                        .child(
+                            svg()
+                                .path(icon)
+                                .size(px(12.))
+                                .text_color(rgb(self.theme.muted)),
+                        )
+                };
+                ui::row(
+                    &self.theme,
+                    format!("status-order-{}", slot.key()),
+                    tr(slot.label()),
+                )
+                .control(
+                    div()
+                        .flex()
+                        .gap(px(4.))
+                        .child(arrow(true))
+                        .child(arrow(false)),
+                )
+            })
+            .collect()
     }
 
     /// A switch that hides the button, then whether it keeps its name.

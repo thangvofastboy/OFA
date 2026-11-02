@@ -46,7 +46,7 @@ impl HerdrWindow {
                 .id(id)
                 .debug_selector(move || id.into())
                 .p(px(8.))
-                .rounded(px(crate::config::corners::CONTROL))
+                .rounded(px(crate::config::corners::control()))
                 .when(primary, |button| button.bg(rgb(theme.active)))
                 .when(!primary, |button| button.hover(|s| s.bg(rgb(theme.active))))
                 .cursor_pointer()
@@ -64,7 +64,7 @@ impl HerdrWindow {
                 div().px(px(8.)).child(
                     div()
                         .debug_selector(|| "open-link-url".into())
-                        .rounded(px(crate::config::corners::CONTROL))
+                        .rounded(px(crate::config::corners::control()))
                         .bg(rgb(theme.active))
                         .px(px(10.))
                         .py(px(6.))

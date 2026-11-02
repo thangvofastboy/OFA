@@ -47,6 +47,7 @@ pub(super) fn defaults(command: Command) -> &'static [&'static str] {
         ToggleSidebar => &["ctrl-shift-b"],
         ToggleZenMode => &["ctrl-alt-z"],
         ToggleIdeMode => &["ctrl-shift-e"],
+        ToggleInterface => &["ctrl-alt-i"],
         IncreaseFontSize => &["ctrl-shift-=", "ctrl-shift-+"],
         DecreaseFontSize => &["ctrl-shift--"],
         ResetFontSize => &["ctrl-shift-0"],

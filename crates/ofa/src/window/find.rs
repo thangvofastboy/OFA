@@ -69,6 +69,7 @@ impl HerdrWindow {
         let query = self
             .find_memory
             .query(&boot_id, &pane.pane_id)
+            .or_else(|| self.find_memory.last())
             .unwrap_or_default()
             .to_owned();
         self.show_find(&pane, boot_id, &query, true, window, cx);
@@ -160,6 +161,8 @@ impl HerdrWindow {
             return;
         };
         bar.search.step(step);
+        let query = bar.input.read(cx).text().to_owned();
+        self.find_memory.record(&query);
         self.flush_find(cx);
         cx.notify();
     }
@@ -342,6 +345,21 @@ impl HerdrWindow {
         }
         let keystroke = &event.keystroke;
         let modifiers = keystroke.modifiers;
+        let recall = match keystroke.key.as_str() {
+            "up" if modifiers.alt && !modifiers.shift => Some(true),
+            "down" if modifiers.alt && !modifiers.shift => Some(false),
+            _ => None,
+        };
+        if let Some(older) = recall {
+            let input = bar.input.clone();
+            let current = input.read(cx).text().to_owned();
+            if let Some(query) = self.find_memory.recall(&current, older).map(str::to_owned) {
+                input.update(cx, |input, cx| input.set_text_selected(&query, cx));
+            }
+            cx.stop_propagation();
+            window.prevent_default();
+            return;
+        }
         let step = match keystroke.key.as_str() {
             "escape" if !modifiers.modified() => {
                 self.close_find(window, cx);
@@ -387,7 +405,7 @@ impl HerdrWindow {
                 .flex()
                 .items_center()
                 .justify_center()
-                .rounded(px(crate::config::corners::CONTROL))
+                .rounded(px(crate::config::corners::control()))
                 .when(step.is_none() || has_matches, |button| {
                     button
                         .cursor_pointer()
@@ -436,7 +454,7 @@ impl HerdrWindow {
                         .items_center()
                         .gap(px(4.))
                         .p(px(4.))
-                        .rounded(px(crate::config::corners::CONTROL))
+                        .rounded(px(crate::config::corners::control()))
                         .border_1()
                         .border_color(rgb(theme.active))
                         .bg(rgb(theme.surface))

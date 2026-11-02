@@ -172,7 +172,7 @@ fn slot(
         .items_center()
         .justify_center()
         .when_some(tile, |slot, color| {
-            slot.rounded(px(crate::config::corners::SMALL))
+            slot.rounded(px(crate::config::corners::small()))
                 .bg(rgba((color << 8) | 0x30))
                 .border_1()
                 .border_color(rgba((color << 8) | 0x70))

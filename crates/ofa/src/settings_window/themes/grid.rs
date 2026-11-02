@@ -122,10 +122,7 @@ impl SettingsWindow {
         let epoch = grid.epoch;
         let mut config = self.config.clone();
         let shared = self.shared.clone();
-        let light = matches!(
-            cx.window_appearance(),
-            WindowAppearance::Light | WindowAppearance::VibrantLight
-        );
+        let light = crate::app::light_appearance(cx);
         let work = cx.background_executor().spawn(async move {
             let shared = match shared {
                 None if choices.iter().any(|choice| choice.scope == Scope::Herdr) => {
@@ -141,7 +138,7 @@ impl SettingsWindow {
                         Scope::Herdr => shared.as_ref().and_then(|shared| {
                             shared
                                 .preview_theme(&choice.name, light)
-                                .map(|theme| theme.with_contrast(config.contrast))
+                                .map(|theme| theme.finished(config.contrast, &config.colors))
                                 .ok()
                         }),
                         Scope::App => config.theme(light).ok(),

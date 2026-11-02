@@ -82,7 +82,13 @@ impl<'a> ThemeName<'a> {
 
 fn theme_directories() -> Result<Vec<PathBuf>> {
     let root = config_root()?;
-    let mut directories = vec![root.join("herdr/themes"), root.join("ghostty/themes")];
+    // This app's own saved themes come first, so one named like a Ghostty
+    // theme is the one the user saved.
+    let mut directories = vec![
+        root.join("herdr/gui-themes"),
+        root.join("herdr/themes"),
+        root.join("ghostty/themes"),
+    ];
     if let Some(resources) = env::var_os("GHOSTTY_RESOURCES_DIR").filter(|value| !value.is_empty())
     {
         directories.push(PathBuf::from(resources).join("themes"));
@@ -152,7 +158,7 @@ impl Config {
     /// `light:…,dark:…` value, and Herdr's light palette for `Follow Herdr`.
     pub fn theme(&self, light: bool) -> Result<Theme> {
         self.theme_with_directories(light, theme_directories)
-            .map(|theme| theme.with_contrast(self.contrast))
+            .map(|theme| theme.finished(self.contrast, &self.colors))
     }
 
     /// Resolves every side, so a pair is refused before it is saved rather
@@ -279,6 +285,10 @@ pub struct Theme {
     /// The chrome's accent where the theme names one apart from its ANSI
     /// magenta, which [`Self::primary`] otherwise borrows.
     pub accent: Option<u32>,
+    /// `[colors] danger` and `warning`, in place of the chrome's own red and
+    /// amber.
+    pub danger: Option<u32>,
+    pub warning: Option<u32>,
     pub palette: [u32; 256],
     /// Applied by [`Theme::with_contrast`]; every theme loads as `Standard`.
     pub contrast: Contrast,
@@ -311,6 +321,8 @@ impl Default for Theme {
             muted: 0x8393ab,
             sidebar: None,
             accent: None,
+            danger: None,
+            warning: None,
             palette,
             contrast: Contrast::Standard,
         }
@@ -345,14 +357,27 @@ impl Theme {
         "GitHub Light",
         "One Dark",
         "Rose Pine",
-        "Deep Ocean Glass",
         "Kanagawa Wave",
         "Vesper",
-        "Material Oceanic",
-        "Retro Synthwave 84",
-        "Retro Amber CRT",
         "Graphite",
+        "Midnight Navy",
+        "Porcelain",
     ];
+
+    /// The built-in that stands in for one no longer offered: those repeated
+    /// another (Deep Ocean Glass is Midnight Navy's, Material Oceanic One
+    /// Dark's) or were too loud or too narrow in colour to work in all day
+    /// (Synthwave's neon, Amber CRT's single hue). A config that names one
+    /// keeps loading, with the nearest theme still offered.
+    pub(crate) const fn retired(name: &str) -> Option<&'static str> {
+        match name.as_bytes() {
+            b"Deep Ocean Glass" => Some("Midnight Navy"),
+            b"Material Oceanic" => Some("One Dark"),
+            b"Retro Synthwave 84" => Some("Tokyo Night"),
+            b"Retro Amber CRT" => Some("Gruvbox Dark"),
+            _ => None,
+        }
+    }
 
     /// The theme's primary accent, used for selection colors that must read as
     /// chosen rather than merely hovered.
@@ -368,12 +393,12 @@ impl Theme {
 
     /// Errors, refusals and over-budget marks, readable on this chrome.
     pub fn danger(&self) -> u32 {
-        self.ink(DANGER)
+        self.ink(self.danger.unwrap_or(DANGER))
     }
 
     /// Warnings such as a soft budget passed, readable on this chrome.
     pub fn warning(&self) -> u32 {
-        self.ink(WARNING)
+        self.ink(self.warning.unwrap_or(WARNING))
     }
 
     /// The sidebar's fill: Herdr's `sidebar_bg` when set, else the surface.
@@ -429,6 +454,15 @@ impl Theme {
 
     /// High contrast parts selected rows further from the surface and raises
     /// dim labels to text contrast. Standard leaves the theme as drawn.
+    /// The theme the app's chrome draws with: `contrast` applied, then the
+    /// user's `[colors]` laid over it, so a chosen colour is shown exactly
+    /// as picked rather than re-mixed by High contrast.
+    pub(crate) fn finished(self, contrast: Contrast, colors: &super::Colors) -> Self {
+        let mut theme = self.with_contrast(contrast);
+        colors.apply(&mut theme);
+        theme
+    }
+
     pub fn with_contrast(mut self, contrast: Contrast) -> Self {
         self.contrast = contrast;
         if contrast == Contrast::High {
@@ -446,6 +480,9 @@ impl Theme {
     }
 
     pub(crate) fn builtin(name: &str) -> Option<Self> {
+        if let Some(kept) = Self::retired(name) {
+            return Self::builtin(kept);
+        }
         // Small hand-authored palettes; no external theme assets are bundled.
         let (background, foreground, ansi) = match name {
             "Default" => return Some(Self::default()),
@@ -529,14 +566,6 @@ impl Theme {
                     0x6e6a86, 0xeb6f92, 0x9ccfd8, 0xf6c177, 0x31748f, 0xc4a7e7, 0xebbcba, 0xe0def4,
                 ],
             ),
-            "Deep Ocean Glass" => (
-                0x08131d,
-                0xd8f3f8,
-                [
-                    0x0c1b29, 0xf43f5e, 0x10b981, 0xf59e0b, 0x00d2ff, 0x00d2ff, 0x38bdf8, 0xcde6ed,
-                    0x2c4356, 0xfb7185, 0x34d399, 0xfbbf24, 0x60a5fa, 0xa78bfa, 0x67e8f9, 0xf0fdfa,
-                ],
-            ),
             "Kanagawa Wave" => (
                 0x1f1f28,
                 0xdcd7ba,
@@ -553,33 +582,9 @@ impl Theme {
                     0x505050, 0xff8080, 0x99ffe4, 0xffc799, 0xbdaee0, 0xf0a8d8, 0xff99b3, 0xffffff,
                 ],
             ),
-            "Material Oceanic" => (
-                0x263238,
-                0xeeffff,
-                [
-                    0x000000, 0xf07178, 0xc3e88d, 0xffcb6b, 0x82aaff, 0xc792ea, 0x89ddff, 0xeeffff,
-                    0x546e7a, 0xf07178, 0xc3e88d, 0xffcb6b, 0x82aaff, 0xc792ea, 0x89ddff, 0xffffff,
-                ],
-            ),
-            "Retro Synthwave 84" => (
-                0x241b2f,
-                0xfdfdfd,
-                [
-                    0x262335, 0xfe4450, 0x72f1b8, 0xfede5d, 0x03edf9, 0xff7edb, 0x03edf9, 0xfdfdfd,
-                    0x614d85, 0xfe4450, 0x72f1b8, 0xfede5d, 0x03edf9, 0xff7edb, 0x03edf9, 0xffffff,
-                ],
-            ),
-            "Retro Amber CRT" => (
-                0x121008,
-                // Pale amber: a saturated 0xffb000 sits at mid luminance and
-                // leaves no contrast against hover washes or purple accents.
-                0xffd98a,
-                [
-                    0x121008, 0xff6600, 0xcc8800, 0xffb000, 0xdd9900, 0xffaa00, 0xeebb00, 0xffc83b,
-                    0x4a3a10, 0xff7711, 0xdd9911, 0xffc011, 0xeeaa11, 0xffbb11, 0xffcc22, 0xffd966,
-                ],
-            ),
             "Graphite" => return Some(Self::graphite()),
+            "Midnight Navy" => return Some(Self::midnight_navy()),
+            "Porcelain" => return Some(Self::porcelain()),
             _ => return None,
         };
         let mut theme = Self {
@@ -618,9 +623,55 @@ impl Theme {
         theme
     }
 
+    /// Graphite's layout in deep navy: layers that step up from a near-black
+    /// blue, soft blue-grey text, and a brighter azure accent that reads as
+    /// the chosen thing against the blue around it.
+    fn midnight_navy() -> Self {
+        let mut theme = Self {
+            background: 0x0b1324,
+            foreground: 0xe6edf7,
+            cursor: 0x6cb6ff,
+            surface: 0x111c33,
+            active: 0x1c2b4a,
+            muted: 0xa9b8d0,
+            sidebar: Some(0x0b1324),
+            accent: Some(0x6cb6ff),
+            ..Self::default()
+        };
+        theme.palette[..16].copy_from_slice(&[
+            0x1c2b4a, 0xf87171, 0x4ade80, 0xfbbf24, 0x60a5fa, 0xc4b5fd, 0x22d3ee, 0xd5deeb,
+            0x4a5d80, 0xfca5a5, 0x86efac, 0xfcd34d, 0x93c5fd, 0xddd6fe, 0x67e8f9, 0xf8fafc,
+        ]);
+        theme
+    }
+
+    /// A light theme in Graphite's spirit: warm off-white layers, near-black
+    /// text with a dark grey second tone, and a deep blue accent.
+    fn porcelain() -> Self {
+        let mut theme = Self {
+            background: 0xfafaf9,
+            foreground: 0x1c1917,
+            cursor: 0x2563eb,
+            surface: 0xf3f2f0,
+            active: 0xe4e2de,
+            muted: 0x57534e,
+            sidebar: Some(0xf3f2f0),
+            accent: Some(0x2563eb),
+            ..Self::default()
+        };
+        theme.palette[..16].copy_from_slice(&[
+            0x1c1917, 0xb91c1c, 0x15803d, 0xa16207, 0x1d4ed8, 0x7e22ce, 0x0e7490, 0xe7e5e4,
+            0x78716c, 0xdc2626, 0x16a34a, 0xca8a04, 0x2563eb, 0x9333ea, 0x0891b2, 0xfafaf9,
+        ]);
+        theme
+    }
+
     pub(super) fn parse_ghostty(text: &str) -> Result<Self> {
         let mut theme = Self::default();
         let mut cursor_set = false;
+        // This app's own chrome keys, from a theme it saved; applied after
+        // the chrome is derived, since they replace it.
+        let mut chrome: Vec<(&str, u32)> = Vec::new();
         for (index, line) in text.lines().enumerate() {
             let line = line.trim();
             if line.is_empty() || line.starts_with('#') {
@@ -663,6 +714,8 @@ impl Theme {
                     }
                     theme.palette[index] = color(value.trim())?;
                 }
+                "ofa-surface" | "ofa-active" | "ofa-muted" | "ofa-sidebar" | "ofa-accent"
+                | "ofa-danger" | "ofa-warning" => chrome.push((key, color(value)?)),
                 _ => {} // Never interpret includes, commands, or unrelated Ghostty settings.
             }
         }
@@ -670,6 +723,17 @@ impl Theme {
             theme.cursor = theme.foreground;
         }
         theme.derive_chrome();
+        for (key, color) in chrome {
+            match key {
+                "ofa-surface" => theme.surface = color,
+                "ofa-active" => theme.active = color,
+                "ofa-muted" => theme.muted = color,
+                "ofa-sidebar" => theme.sidebar = Some(color),
+                "ofa-accent" => theme.accent = Some(color),
+                "ofa-danger" => theme.danger = Some(color),
+                _ => theme.warning = Some(color),
+            }
+        }
         Ok(theme)
     }
 }

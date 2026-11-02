@@ -1,4 +1,4 @@
-//! Settings › Extensions: Herdr's plugins, Claude Code's plugins, MCP servers,
+//! Settings › Plugins › Extensions: Herdr's plugins, Claude Code's plugins, MCP servers,
 //! skills, and agents. Turning a plugin on or off and removing an MCP server
 //! run at once; installing and uninstalling wait for a second click, since
 //! they change what runs. Every read and change runs on a worker through
@@ -367,12 +367,11 @@ impl ExtensionsPage {
             controls = controls.child(self.confirm_button(update_op, tr("Confirm update"), cx));
         }
         controls = controls.child(
-            ui::button(theme, format!("{row_id}-uninstall"), tr("Uninstall"), true).on_click(
-                cx.listener({
+            ui::danger_button(theme, format!("{row_id}-uninstall"), tr("Uninstall"), true)
+                .on_click(cx.listener({
                     let op = uninstall_op.clone();
                     move |this, _, _, cx| this.ask(op.clone(), cx)
-                }),
-            ),
+                })),
         );
         if confirm {
             controls =
@@ -398,7 +397,7 @@ impl ExtensionsPage {
         let row_id = format!("extensions-mcp-{}", server.name);
         let confirm = self.pending.as_ref() == Some(&remove);
         let mut controls = div().flex().gap(px(6.)).child(
-            ui::button(theme, format!("{row_id}-remove"), tr("Remove"), true).on_click(
+            ui::danger_button(theme, format!("{row_id}-remove"), tr("Remove"), true).on_click(
                 cx.listener({
                     let op = remove.clone();
                     move |this, _, _, cx| this.ask(op.clone(), cx)

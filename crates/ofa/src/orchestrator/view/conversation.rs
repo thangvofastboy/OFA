@@ -358,10 +358,10 @@ impl OrchestratorView {
             .border_r_1()
             .border_color(rgb(border))
             .when(card.top, |el| {
-                el.border_t_1().rounded_t(px(corners::CONTROL))
+                el.border_t_1().rounded_t(px(corners::control()))
             })
             .when(card.bottom, |el| {
-                el.border_b_1().rounded_b(px(corners::CONTROL))
+                el.border_b_1().rounded_b(px(corners::control()))
             })
     }
 
@@ -395,7 +395,7 @@ impl OrchestratorView {
             .gap_2()
             .px_3()
             .py_2()
-            .rounded(px(corners::CONTROL))
+            .rounded(px(corners::control()))
             .bg(rgb(look.theme.surface))
             .text_size(look.small())
             .children(
@@ -440,7 +440,7 @@ impl OrchestratorView {
                 .gap_2()
                 .px_3()
                 .py_1()
-                .rounded(px(corners::CONTROL))
+                .rounded(px(corners::control()))
                 .bg(rgb(theme.surface))
                 .text_size(look.small())
                 .cursor_pointer()
@@ -504,7 +504,7 @@ impl OrchestratorView {
                     .min_w_0()
                     .px_2()
                     .py(px(4.))
-                    .rounded(px(corners::CONTROL))
+                    .rounded(px(corners::control()))
                     .border_1()
                     .border_color(rgb(look.theme.active))
                     .child(self.comment.clone()),
@@ -542,7 +542,7 @@ impl OrchestratorView {
                     div()
                         .flex_none()
                         .px(px(5.))
-                        .rounded(px(corners::SMALL))
+                        .rounded(px(corners::small()))
                         .border_1()
                         .border_color(rgb(look.theme.active))
                         .text_size(look.tiny())

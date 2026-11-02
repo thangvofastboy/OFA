@@ -169,7 +169,7 @@ impl HerdrWindow {
                             .flex()
                             .items_center()
                             .justify_center()
-                            .rounded(px(crate::config::corners::SMALL))
+                            .rounded(px(crate::config::corners::small()))
                             .border_1()
                             .border_color(rgb(theme.active))
                             .text_color(rgb(if endpoint.enabled {

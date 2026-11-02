@@ -1,7 +1,9 @@
-//! `config reload|check`, `theme set`, `font`, `keybinds`,
+//! `config reload|check`, `theme set`, `font`, `keybinds`, `caffeine`,
 //! `sound play`, `bell`, `update`, and `integrations`. Files are written on
 //! the background executor; the config watcher then applies them as it
 //! applies any edit, so a request only waits for the write to finish.
+mod caffeine;
+pub(crate) use caffeine::time_left as caffeine_time_left;
 mod keys;
 mod saves;
 mod services;
@@ -45,6 +47,9 @@ pub(super) fn serve(
         SettingsOp::Fonts => saves::fonts(wait, incoming, watches, cx),
         SettingsOp::Font { name } => saves::font(name, wait, incoming, watches, cx),
         SettingsOp::Keybinds => incoming.respond(keys::keybinds(&caller, cx)),
+        SettingsOp::Caffeine { switch, seconds } => {
+            caffeine::serve(switch, seconds, incoming, watches, cx);
+        }
         SettingsOp::Sound { sound } => incoming.respond(play(&caller, sound, cx)),
         SettingsOp::Bell => incoming.respond(in_window(&caller, cx, |_, window, _| {
             // As a terminal bell rings when both reactions are on: attention

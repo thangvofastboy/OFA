@@ -31,8 +31,17 @@ fn status_bar_controls_save_typed_edits(cx: &mut TestAppContext) {
             "status-system-load-detail-1",
             Edit::SystemLoad(Detail::Compact),
         ),
-        ("status-quick-launch-toggle", Edit::QuickLaunch(false)),
+        ("status-keep-awake-toggle", Edit::KeepAwake(false)),
         ("status-usage-credits-toggle", Edit::UsageCredits(false)),
+        ("status-processes-toggle", Edit::Processes(Button::Hidden)),
+        ("status-processes-style-0", Edit::Processes(Button::Label)),
+        (
+            "status-order-theme-down",
+            Edit::Order(
+                crate::config::status_bar::Order::default()
+                    .moved(crate::config::status_bar::Slot::Theme, false),
+            ),
+        ),
         ("status-theme-toggle", Edit::Theme(Button::Hidden)),
         ("status-theme-style-1", Edit::Theme(Button::Icon)),
         ("status-shortcuts-style-1", Edit::Shortcuts(Button::Icon)),

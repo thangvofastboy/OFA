@@ -267,7 +267,7 @@ impl HerdrWindow {
                 .items_center()
                 .justify_center()
                 .cursor_pointer()
-                .rounded(px(crate::config::corners::CONTROL))
+                .rounded(px(crate::config::corners::control()))
                 .hover(|button| button.bg(rgb(theme.active)))
                 .child(
                     svg()

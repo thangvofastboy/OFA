@@ -36,3 +36,39 @@ fn show_search_is_on_the_sidebar_page_and_saves_the_opposite(cx: &mut TestAppCon
         );
     }
 }
+
+/// Classic's density and row shape are their own controls, shown only while
+/// Classic is the layout.
+#[gpui::test]
+fn classic_sets_its_density_and_rows_apart(cx: &mut TestAppContext) {
+    use crate::config::{Density, LayoutMode, Style};
+    let (view, cx) = cx.add_window_view(skill_fixture);
+    cx.simulate_resize(size(px(960.), px(2200.)));
+    view.update(cx, |view, cx| {
+        view.section = Section::Sidebar;
+        view.config.layout.mode = LayoutMode::new(Density::Normal, Style::Flat);
+        cx.notify();
+    });
+    let draw = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| crate::sidebar::layout_tests::full_draw(window, cx).clear(cx));
+    };
+    draw(cx);
+    // Compact, then Rounded, keep the other half of the choice.
+    let compact = cx.debug_bounds("sidebar-density-control-0").unwrap();
+    cx.simulate_click(compact.center(), Default::default());
+    draw(cx);
+    let rounded = cx.debug_bounds("sidebar-row-shape-control-1").unwrap();
+    cx.simulate_click(rounded.center(), Default::default());
+    view.read_with(cx, |view, _| {
+        assert_eq!(
+            view.config.layout.mode,
+            LayoutMode::new(Density::Compact, Style::Rounded)
+        );
+    });
+    view.update(cx, |view, cx| {
+        view.config.layout.mode = LayoutMode::Orca;
+        cx.notify();
+    });
+    draw(cx);
+    assert!(cx.debug_bounds("sidebar-density-control-0").is_none());
+}

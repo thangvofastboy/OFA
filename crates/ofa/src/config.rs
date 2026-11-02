@@ -9,7 +9,9 @@ use crate::{
 };
 pub(crate) mod backdrop;
 mod bitmap_fonts;
+pub(crate) mod changed;
 mod code;
+pub(crate) mod colors;
 mod devices;
 mod edit;
 mod features;
@@ -21,10 +23,13 @@ mod input;
 mod keybindings;
 mod layout;
 pub(crate) mod linear;
+pub(crate) mod my_theme;
 mod notifications;
 mod padding;
+pub(crate) mod panes;
 pub(crate) mod power;
 pub(crate) mod preferences;
+pub(crate) mod revert;
 pub(crate) mod right_bar;
 pub(crate) mod sandbox;
 pub(crate) mod sidebar;
@@ -34,6 +39,7 @@ mod status_icons;
 pub(crate) mod undo;
 pub(crate) use sidebar_style::parse_hex;
 mod theme;
+pub(crate) mod theme_schedule;
 mod updates;
 pub(crate) mod watch;
 mod zen;
@@ -41,6 +47,8 @@ mod zen;
 pub use backdrop::Backdrop;
 pub use code::Code;
 pub(crate) use code::Switch as CodeSwitch;
+pub(crate) use code::TerminalSide;
+pub use colors::Colors;
 use devices::MAX_DEVICES;
 pub(crate) use devices::{DeviceSettings, KeybindingSource};
 pub(crate) use edit::{Layer, parse_value};
@@ -117,6 +125,8 @@ pub struct Config {
     pub code: Code,
     /// Accent colors on the chrome's icons; off draws them in the text colors.
     pub colorful_icons: bool,
+    /// `[colors]`: the user's own colour for each part of the chrome.
+    pub colors: Colors,
     pub confirm_close_pane: bool,
     pub confirm_close_tab: bool,
     /// Whether a workspace close shows its dialog when the check finds no
@@ -124,6 +134,9 @@ pub struct Config {
     pub confirm_close_workspace: bool,
     /// How far the app's own marks and labels stand off its chrome.
     pub contrast: Contrast,
+    /// `corner_radius`: the chrome's corners in percent of their default
+    /// radius, 0 for square to 200 for twice as round.
+    pub corner_radius: u16,
     /// Per saved device, by catalog profile ID.
     pub(crate) devices: BTreeMap<String, DeviceSettings>,
     /// How the editor starts; the pane's `$VISUAL` or `$EDITOR` when unset.
@@ -175,6 +188,8 @@ pub struct Config {
     /// The `[pane_keys]` table `keybindings` was built from, for the same
     /// reason.
     pub(crate) pane_keys: PaneKeys,
+    /// `[panes]`: how panes beside the focused one are drawn.
+    pub panes: panes::Panes,
     pub power: Power,
     /// Whether a linked worktree whose pull request is merged is removed, and
     /// its workspace closed, without asking. The focused workspace still asks.
@@ -212,6 +227,8 @@ pub struct Config {
     /// Blank space around every terminal's cells.
     pub terminal_padding: Padding,
     pub theme: String,
+    /// `[theme_schedule]`: the times a `light:…,dark:…` theme switches sides.
+    pub theme_schedule: theme_schedule::ThemeSchedule,
     pub ui: FontConfig,
     /// `[undo]`: extra patterns that make a check command risky.
     pub undo: Undo,
@@ -242,6 +259,14 @@ pub enum Interface {
 }
 
 impl Interface {
+    /// The interface the quick switch goes to from this one.
+    pub(crate) fn other(self) -> Self {
+        match self {
+            Self::Terminal => Self::App,
+            Self::App => Self::Terminal,
+        }
+    }
+
     pub(crate) fn is_app(self) -> bool {
         self == Self::App
     }
@@ -395,10 +420,12 @@ impl Default for Config {
             clipboard_toast: ClipboardToast::default(),
             code: Code::default(),
             colorful_icons: true,
+            colors: Colors::default(),
             confirm_close_pane: true,
             confirm_close_tab: true,
             confirm_close_workspace: true,
             contrast: Contrast::default(),
+            corner_radius: corners::DEFAULT_PERCENT,
             devices: BTreeMap::new(),
             editor_command: None,
             features: Features::default(),
@@ -427,6 +454,7 @@ impl Default for Config {
             orchestrator: font(ui, 14.0),
             palette: crate::palette::PaletteConfig::default(),
             pane_keys: PaneKeys::new(),
+            panes: panes::Panes::default(),
             power: Power::default(),
             remove_merged_worktrees: false,
             right_bar: RightBar::default(),
@@ -450,6 +478,7 @@ impl Default for Config {
             terminal: font(monospace, 14.0),
             terminal_padding: Padding::default(),
             theme: "Default".into(),
+            theme_schedule: Default::default(),
             ui: font(ui, 12.0),
             undo: Undo::default(),
             unknown_keys: Vec::new(),
@@ -472,10 +501,12 @@ struct Settings {
     clipboard_toast: ClipboardToastSettings,
     code: Code,
     colorful_icons: Option<bool>,
+    colors: Colors,
     confirm_close_pane: Option<bool>,
     confirm_close_tab: Option<bool>,
     confirm_close_workspace: Option<bool>,
     contrast: Contrast,
+    corner_radius: Option<u16>,
     devices: BTreeMap<String, DeviceSettings>,
     editor_command: Option<crate::editor::EditorCommand>,
     features: Features,
@@ -497,6 +528,7 @@ struct Settings {
     orchestrator: FontSettings,
     palette: crate::palette::PaletteConfig,
     pane_keys: PaneKeys,
+    panes: panes::Panes,
     power: Power,
     remove_merged_worktrees: Option<bool>,
     right_bar: RightBar,
@@ -515,6 +547,7 @@ struct Settings {
     tabs: FontSettings,
     terminal: FontSettings,
     theme: Option<String>,
+    theme_schedule: theme_schedule::ThemeSchedule,
     ui: FontSettings,
     undo: Undo,
     updates: UpdatesConfig,
@@ -855,6 +888,7 @@ impl Config {
             Keymap::with_overrides(&settings.keybindings, &settings.pane_keys, &base.keys)?;
         config.keybinding_overrides = settings.keybindings;
         config.pane_keys = settings.pane_keys;
+        config.panes = settings.panes;
         if settings.devices.len() > MAX_DEVICES {
             return Err(Error::TooManyDevices(MAX_DEVICES));
         }
@@ -898,6 +932,9 @@ impl Config {
         crate::icons::set_colorful(config.colorful_icons);
         config.status_bar = settings.status_bar;
         config.code = settings.code;
+        config.colors = settings.colors;
+        settings.theme_schedule.validate()?;
+        config.theme_schedule = settings.theme_schedule;
         config.right_bar = settings.right_bar;
         crate::orchestrator::linear::filter::set(&settings.linear);
         config.linear = settings.linear;
@@ -918,6 +955,12 @@ impl Config {
         settings.backdrop.validate()?;
         config.backdrop = settings.backdrop;
         config.contrast = settings.contrast;
+        if let Some(radius) = settings.corner_radius {
+            if !corners::RANGE.contains(&radius) {
+                return Err(Error::InvalidCornerRadius);
+            }
+            config.corner_radius = radius;
+        }
         config.usage = settings.usage;
         config.option_as_alt = settings.option_as_alt;
         config.open_links_in = settings.open_links_in;

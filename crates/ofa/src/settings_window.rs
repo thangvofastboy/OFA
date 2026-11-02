@@ -61,15 +61,37 @@ struct SettingsWindowHandle {
 }
 impl Global for SettingsWindowHandle {}
 
+/// Re-applies the open Settings window's appearance, as a change of the
+/// system's does; `[theme_schedule]` calls it when it switches sides.
+pub(crate) fn appearance_changed(cx: &mut App) {
+    if let Some(handle) = cx.default_global::<SettingsWindowHandle>().window {
+        let _ = handle.update(cx, |view, _, cx| view.apply_window_appearance(cx));
+    }
+}
+
 pub(crate) fn open(source: WeakEntity<HerdrWindow>, cx: &mut App) {
+    cx.defer(move |cx| open_with(source, cx, initialize));
+}
+
+/// Opens Settings on its Theme page, where every theme is chosen.
+pub(crate) fn open_themes(source: WeakEntity<HerdrWindow>, cx: &mut App) {
     cx.defer(move |cx| {
-        open_with(source, cx, |view, window, cx| {
-            view.initialize_theme_browser(window, cx);
-            view.initialize_controls(cx);
-            view.reload(cx);
-            view.watch_config(cx);
-        })
+        open_with(source, cx, initialize);
+        if let Some(handle) = cx.default_global::<SettingsWindowHandle>().window {
+            let _ = handle.update(cx, |view, window, cx| {
+                view.select_section(Section::Theme, window, cx);
+            });
+        }
     });
+}
+
+fn initialize(view: &mut SettingsWindow, window: &mut Window, cx: &mut Context<SettingsWindow>) {
+    view.initialize_theme_browser(window, cx);
+    view.initialize_controls(cx);
+    // Theme, the first page, shows the custom colour fields.
+    view.open_text_fields(window, cx);
+    view.reload(cx);
+    view.watch_config(cx);
 }
 
 fn open_with(
@@ -171,6 +193,8 @@ struct SettingsWindow {
     hex_edit: Option<sidebar::HexEdit>,
     error: Option<String>,
     status: Option<String>,
+    /// What the GUI overrides file changes, listed under Configuration.
+    changed: Vec<crate::config::changed::Changed>,
     focus: FocusHandle,
     body_scroll: ScrollHandle,
     /// The section list scrolls when the window is too short for it.
@@ -214,7 +238,6 @@ struct SettingsWindow {
     layout_io: Option<layouts::LayoutIo>,
     remote_history: remote_history::RemoteHistory,
     theme_loading: bool,
-    theme_waiting: bool,
     theme_light: bool,
     theme_load_failed: bool,
     closing: Option<AnyWindowHandle>,
@@ -297,6 +320,7 @@ impl SettingsWindow {
             hex_edit: None,
             error: appearance.error,
             status: None,
+            changed: Vec::new(),
             focus: cx.focus_handle(),
             body_scroll: ScrollHandle::new(),
             navigation_scroll: ScrollHandle::new(),
@@ -329,7 +353,6 @@ impl SettingsWindow {
             layout_io: None,
             remote_history: Default::default(),
             theme_loading: false,
-            theme_waiting: false,
             theme_light: false,
             theme_load_failed: false,
             closing: None,
@@ -422,12 +445,9 @@ impl SettingsWindow {
             && self.theme_intent.is_none()
             && let Some(shared) = &self.shared
         {
-            let light = matches!(
-                cx.window_appearance(),
-                WindowAppearance::Light | WindowAppearance::VibrantLight
-            );
+            let light = crate::app::light_appearance(cx);
             match shared.theme(light) {
-                Ok(theme) => self.theme = theme.with_contrast(self.config.contrast),
+                Ok(theme) => self.theme = theme.finished(self.config.contrast, &self.config.colors),
                 Err(error) => self.error = Some(trf("Apply system appearance: {}", &[&error])),
             }
         }
@@ -449,16 +469,8 @@ impl SettingsWindow {
             previous.is_none_or(|previous| previous.config.keybindings != self.config.keybindings);
         let layout_changed =
             previous.is_some_and(|previous| previous.config.layout.mode != self.config.layout.mode);
-        // Future windows inherit an explicit Settings draft, but not a main
-        // picker's cancellable hover preview. Logs follow live appearance.
-        let previewing = cx.windows().into_iter().any(|window| {
-            window.downcast::<HerdrWindow>().is_some_and(|window| {
-                window.read(cx).map_or(true, |source| {
-                    source.menu.page == Some(crate::menu::Page::Themes)
-                        || source.theme_save_in_flight()
-                })
-            })
-        });
+        // Future windows inherit an explicit Settings draft. Logs follow live
+        // appearance.
         let mut appearance = crate::app::InitialAppearance {
             config: self.config.clone(),
             theme: self.theme.clone(),
@@ -466,9 +478,7 @@ impl SettingsWindow {
         };
         apply_theme_draft(&mut appearance.config, &mut appearance.theme, cx);
         cx.set_global(appearance);
-        if !previewing {
-            crate::log_window::set_appearance(&self.config, &self.theme, cx);
-        }
+        crate::log_window::set_appearance(&self.config, &self.theme, cx);
         if keys_changed {
             crate::actions::rebind_keys(cx);
         } else if layout_changed {
@@ -596,12 +606,39 @@ impl SettingsWindow {
             .or_else(|| self.new_window_target.clone())
     }
 
+    /// A page drawn as part of another one: its name and lead, over it.
+    fn merged_heading(&self, section: Section) -> Div {
+        let theme = &self.theme;
+        div()
+            .debug_selector(move || section.selector())
+            .mt(px(28.))
+            .pb(px(6.))
+            .flex()
+            .flex_col()
+            .gap(px(2.))
+            .border_b_1()
+            .border_color(rgb(theme.active))
+            .child(
+                div()
+                    .text_size(rems(15. / 16.))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(tr(section.label())),
+            )
+            .children(section.lead().map(|lead| {
+                div()
+                    .text_size(rems(12. / 16.))
+                    .text_color(rgb(theme.muted))
+                    .child(lead)
+            }))
+    }
+
     pub(super) fn select_section(
         &mut self,
         section: Section,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        let section = section.page();
         self.hover_theme(None, cx);
         self.drop_number_preview(cx);
         if !self.finish_number_edit(true, cx) {
@@ -627,12 +664,13 @@ impl SettingsWindow {
         }
         if matches!(
             section,
-            Section::General
+            Section::Theme
+                | Section::General
                 | Section::StatusBar
                 | Section::Fonts
                 | Section::Tabs
                 | Section::Configuration
-                | Section::Linear
+                | Section::Integrations
         ) {
             self.open_text_fields(window, cx);
         }
@@ -662,13 +700,22 @@ impl Render for SettingsWindow {
         let searching = self.search_results.clone();
         let content = match &searching {
             Some(_) => self.render_search_results(cx),
-            None => match self.section {
+            None => match self.section.page() {
                 Section::Theme => self.render_theme(window, cx),
-                Section::Integrations => self.render_integration_controls(cx),
-                Section::Plugins => self.render_plugin_controls(cx),
-                Section::Extensions => self.render_extensions(cx),
-                Section::Linear => self.render_linear(cx),
-                Section::Discord => self.render_discord(cx),
+                Section::Integrations => div()
+                    .flex()
+                    .flex_col()
+                    .child(self.render_integration_controls(cx))
+                    .child(self.merged_heading(Section::Linear))
+                    .child(self.render_linear(cx))
+                    .child(self.merged_heading(Section::Discord))
+                    .child(self.render_discord(cx)),
+                Section::Plugins => div()
+                    .flex()
+                    .flex_col()
+                    .child(self.render_plugin_controls(cx))
+                    .child(self.merged_heading(Section::Extensions))
+                    .child(self.render_extensions(cx)),
                 Section::Remote => self.render_remote(cx),
                 Section::UsageAccounts => self.render_usage_accounts(cx),
                 _ => self.render_controls(window, cx),

@@ -168,7 +168,7 @@ impl HerdrWindow {
                 .id(id)
                 .debug_selector(move || id.into())
                 .px_2()
-                .rounded(px(crate::config::corners::SMALL))
+                .rounded(px(crate::config::corners::small()))
                 .when(!enabled, |button| button.opacity(0.4))
                 .when(enabled, |button| {
                     button

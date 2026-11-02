@@ -62,7 +62,7 @@ pub(crate) fn apply_theme_draft(config: &mut Config, theme: &mut Theme, cx: &App
         .and_then(|draft| draft.appearance.as_ref())
     {
         config.theme = name.clone();
-        *theme = raw.clone().with_contrast(config.contrast);
+        *theme = raw.clone().finished(config.contrast, &config.colors);
     }
 }
 
@@ -82,7 +82,7 @@ pub(crate) fn apply_loaded_theme(config: &mut Config, theme: &mut Theme, revisio
         // This read began before the final draft was committed. Its other
         // fields remain usable, but its older theme must not replace the commit.
         config.theme = name.clone();
-        *theme = raw.clone().with_contrast(config.contrast);
+        *theme = raw.clone().finished(config.contrast, &config.colors);
     }
 }
 
@@ -139,6 +139,10 @@ pub(super) struct ThemeBrowser {
     preview_error: Option<String>,
     /// The card under the pointer; main windows show it until it leaves.
     hovered: Option<Choice>,
+    /// The custom colour swatch under the pointer, which windows preview.
+    pub(super) swatch: Option<(crate::config::colors::ColorKey, u32)>,
+    /// Which `[colors]` table Custom colors edits.
+    pub(super) color_scope: crate::config::colors::Scope,
     contrast: Contrast,
     grid: grid::Grid,
     /// Which side of a theme that follows the system the grid edits.
@@ -178,6 +182,8 @@ impl ThemeBrowser {
             preview_name: None,
             preview_error: None,
             hovered: None,
+            swatch: None,
+            color_scope: Default::default(),
             contrast: Contrast::Standard,
             grid: grid::Grid::default(),
             editing_light: false,
@@ -342,7 +348,10 @@ impl SettingsWindow {
                         None => herdr_settings::Settings::load()?,
                     };
                     let theme = shared.preview_theme(&config.theme, light)?;
-                    Ok((theme.with_contrast(config.contrast), Some(shared)))
+                    Ok((
+                        theme.finished(config.contrast, &config.colors),
+                        Some(shared),
+                    ))
                 }
                 (Scope::App, Some(shared)) if ThemeName::side(&config.theme, light) == FOLLOW => {
                     Ok((shared.theme(light)?, None))
@@ -367,10 +376,7 @@ impl SettingsWindow {
         self.theme_load_failed = false;
         self.error = None;
         self.theme_revision = self.theme_revision.wrapping_add(1);
-        self.theme_light = matches!(
-            cx.window_appearance(),
-            WindowAppearance::Light | WindowAppearance::VibrantLight
-        );
+        self.theme_light = crate::app::light_appearance(cx);
         let theme = match (choice.scope, self.shared.as_ref()) {
             (Scope::Herdr, Some(shared)) => {
                 shared.preview_theme(&choice.name, self.theme_light).ok()
@@ -466,44 +472,17 @@ impl SettingsWindow {
             .detach();
             return;
         }
-        // A main picker at its commit boundary must reconcile before we replace it.
-        if cx.windows().into_iter().any(|window| {
-            window
-                .downcast::<crate::HerdrWindow>()
-                .is_some_and(|window| {
-                    window
-                        .read(cx)
-                        .is_ok_and(|view| view.theme_save_in_flight())
-                })
-        }) {
-            if self.theme_waiting {
-                return;
-            }
-            self.theme_waiting = true;
-            let retained = cx.entity();
-            cx.spawn(async move |_, cx| {
-                cx.background_executor()
-                    .timer(std::time::Duration::from_millis(10))
-                    .await;
-                retained.update(cx, |this, cx| {
-                    this.theme_waiting = false;
-                    this.drive_theme_intent(cx);
-                });
-            })
-            .detach();
-            return;
-        }
         if let Some(theme) = intent.theme {
             if intent.choice.scope == Scope::App {
                 self.config.theme = intent.choice.name.clone();
                 cx.default_global::<ThemeDraft>().appearance =
                     Some((self.config.theme.clone(), theme.clone()));
-                self.theme = theme.with_contrast(self.config.contrast);
+                self.theme = theme.finished(self.config.contrast, &self.config.colors);
                 self.broadcast_theme(cx);
             } else if self.config.theme == FOLLOW {
                 cx.default_global::<ThemeDraft>().appearance =
                     Some((self.config.theme.clone(), theme.clone()));
-                self.theme = theme.with_contrast(self.config.contrast);
+                self.theme = theme.finished(self.config.contrast, &self.config.colors);
                 self.broadcast_theme(cx);
             }
         }
@@ -528,13 +507,7 @@ impl SettingsWindow {
     pub(super) fn broadcast_theme(&mut self, cx: &mut Context<Self>) {
         for handle in cx.windows() {
             if let Some(handle) = handle.downcast::<crate::HerdrWindow>() {
-                let _ = handle.update(cx, |view, window, cx| {
-                    if view.theme_save_in_flight() {
-                        return;
-                    }
-                    if view.menu.page == Some(crate::menu::Page::Themes) {
-                        view.dismiss_menu(window, cx);
-                    }
+                let _ = handle.update(cx, |view, _, cx| {
                     view.config.theme = self.config.theme.clone();
                     view.config.contrast = self.config.contrast;
                     view.theme = self.theme.clone();
@@ -573,7 +546,6 @@ impl SettingsWindow {
                     .any(|(_, _, settled)| !settled)
                 || self.themes.running.is_some()
                 || self.theme_loading
-                || self.theme_waiting
                 || self.saving,
         )
     }
@@ -627,7 +599,7 @@ impl SettingsWindow {
         self.request_theme_preview(cx);
     }
 
-    fn discover_settings_themes(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn discover_settings_themes(&mut self, cx: &mut Context<Self>) {
         if self.themes.discovering {
             return;
         }
@@ -697,7 +669,7 @@ impl SettingsWindow {
                 Scope::Herdr => shared
                     .map_or_else(herdr_settings::Settings::load, Ok)?
                     .preview_theme(&config.theme, light)
-                    .map(|theme| theme.with_contrast(contrast)),
+                    .map(|theme| theme.finished(contrast, &config.colors)),
                 Scope::App => config.theme(light),
             }
         })
@@ -747,9 +719,6 @@ impl SettingsWindow {
         for handle in cx.windows() {
             if let Some(handle) = handle.downcast::<crate::HerdrWindow>() {
                 let _ = handle.update(cx, |view, _, cx| {
-                    if view.theme_save_in_flight() {
-                        return;
-                    }
                     view.theme = theme.clone();
                     cx.notify();
                 });
