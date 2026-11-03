@@ -19,3 +19,17 @@ fn the_added_builtins_have_distinct_backgrounds() {
         .collect();
     assert_eq!(backgrounds.len(), Theme::BUILTIN_NAMES.len());
 }
+
+#[test]
+fn every_saas_look_is_offered_and_every_offered_saas_name_has_a_look() {
+    let looks: Vec<&str> = theme::saas_names().collect();
+    for name in &looks {
+        assert!(Theme::BUILTIN_NAMES.contains(name), "{name} is not offered");
+    }
+    for name in Theme::BUILTIN_NAMES
+        .iter()
+        .filter(|name| name.starts_with("SaaS "))
+    {
+        assert!(looks.contains(name), "{name} has no look");
+    }
+}
