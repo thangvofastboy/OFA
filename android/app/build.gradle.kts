@@ -23,8 +23,8 @@ android {
         applicationId = "io.github.thangvofastboy.ofa.remote"
         minSdk = 26
         targetSdk = 37
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.2.1"
     }
 
     // The release key lives outside the repo; its path and passwords come from
