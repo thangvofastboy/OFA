@@ -29,6 +29,7 @@ pub(crate) fn drawer_width(item: Item) -> Option<f32> {
         | Item::Files
         | Item::Palette
         | Item::Profiles
+        | Item::Remote
         | Item::Review
         | Item::Settings
         | Item::Zen => None,
@@ -96,6 +97,9 @@ impl HerdrWindow {
             }
             Item::Profiles => self.open_claude_profiles(window, cx),
             Item::E2e => cx.open_url("http://127.0.0.1:4477"),
+            Item::Remote => {
+                crate::remote::open_panel(self.theme.clone(), self.config.ui.clone(), cx)
+            }
             // The strip hides in zen mode, so this only ever enters it.
             Item::Zen => self.command(Command::ToggleZenMode, window, cx),
             Item::Settings => self.command(Command::Settings, window, cx),
