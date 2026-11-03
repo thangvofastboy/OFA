@@ -141,6 +141,7 @@ impl HerdrWindow {
             Action::Configured(..) => Some("icons/play.svg"),
             Action::Project(_) => Some("icons/folder.svg"),
             Action::NewProject(_) => Some("icons/plus.svg"),
+            Action::Saved(_) | Action::SaveText(_) => Some("icons/note.svg"),
             Action::Note { .. } => Some("icons/note.svg"),
         };
         // Grey, brightening on the chosen row, and in no box: the accent and

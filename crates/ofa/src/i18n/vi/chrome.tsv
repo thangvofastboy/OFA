@@ -390,3 +390,7 @@ Wrap	Ngắt dòng
 No Wrap	Không ngắt dòng
 Language server	Máy chủ ngôn ngữ
 No language server	Không có máy chủ ngôn ngữ
+Save "{}" as a text	Lưu "{}" thành văn bản
+Type it into the focused agent later	Gõ nó vào agent đang focus sau này
+Saved text	Văn bản đã lưu
+Type it into the focused agent	Gõ vào agent đang focus

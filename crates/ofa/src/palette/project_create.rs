@@ -260,8 +260,49 @@ impl Palette {
         {
             entries.push(entry);
         }
+        // Only under the Commands filter: anywhere else the row would outrank
+        // the rows the user is looking for.
+        if self.filter == super::Filter::Commands
+            && let Some(entry) = save_text_entry(&self.query)
+        {
+            entries.push(entry);
+        }
         self.pending = entries.into();
     }
+}
+
+/// The row that saves the query as a text, when the query can be one.
+fn save_text_entry(query: &str) -> Option<Entry> {
+    let text = query.trim();
+    if text.is_empty() || text.chars().count() > crate::saved_texts::MAX_CHARS {
+        return None;
+    }
+    Some(Entry::with_keywords(
+        trf("Save \"{}\" as a text", &[&text]),
+        tr("Type it into the focused agent later").into(),
+        tr("Saved text"),
+        Action::SaveText(text.to_owned()),
+        None,
+        query,
+    ))
+}
+
+/// A saved text as a row: its first line, typed into the focused agent.
+pub(super) fn saved_text_entry(text: &str) -> Entry {
+    let line: String = text
+        .lines()
+        .next()
+        .unwrap_or_default()
+        .chars()
+        .take(120)
+        .collect();
+    Entry::new(
+        line,
+        tr("Type it into the focused agent").into(),
+        tr("Saved text"),
+        Action::Saved(text.to_owned()),
+        None,
+    )
 }
 
 #[cfg(test)]
