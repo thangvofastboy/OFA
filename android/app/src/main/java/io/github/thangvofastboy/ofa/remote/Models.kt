@@ -1,0 +1,174 @@
+package io.github.thangvofastboy.ofa.remote
+
+import org.json.JSONArray
+import org.json.JSONObject
+
+data class Overview(
+    val company: String?,
+    val mode: String?,
+    val waiting: Int,
+    val summary: String?,
+    val digest: String?,
+    val device: String?,
+    val approve: Boolean,
+    val usage: Usage?,
+    val profiles: Profiles?,
+)
+
+/** Plan usage as the computer's status bar shows it. */
+data class Usage(val providers: List<Provider>, val error: String?, val updated: Long?)
+
+data class Provider(val name: String, val plan: String?, val error: String?, val windows: List<UsageWindow>)
+
+/** One quota window: percent used and when it resets, in Unix seconds. */
+data class UsageWindow(val title: String, val used: Float, val resetsAt: Long?)
+
+/** claude-swap's profiles and the one Claude Code starts from. */
+data class Profiles(val current: String?, val list: List<Profile>)
+
+data class Profile(val name: String, val disabled: Boolean, val fiveHour: Double?, val sevenDay: Double?, val note: String?)
+
+/** An agent's pane, which the phone can focus to see its terminal. */
+data class Agent(
+    val paneId: String,
+    val workspaceId: String,
+    val label: String,
+    val title: String?,
+    val status: String,
+    val focused: Boolean,
+)
+
+data class Tab(val id: String, val workspaceId: String, val number: Int, val label: String, val status: String, val focused: Boolean)
+
+data class Agents(val workspaces: List<Workspace>, val agents: List<Agent>, val tabs: List<Tab> = emptyList())
+
+data class Proposal(
+    val id: Long,
+    val label: String,
+    val reason: String?,
+    val issue: String?,
+    val meta: String,
+)
+
+data class Workspace(val id: String?, val label: String, val branch: String?, val status: String, val focused: Boolean)
+
+data class TermColors(val background: Int, val foreground: Int, val cursor: Int, val ansi: List<Int>)
+
+data class Screen(val revision: String, val cols: Int, val rows: Int, val ansi: String, val colors: TermColors)
+
+fun JSONObject.toOverview() = Overview(
+    company = text("company"),
+    mode = text("mode"),
+    waiting = optInt("waiting"),
+    summary = text("summary"),
+    digest = text("digest"),
+    device = text("device"),
+    approve = optBoolean("approve"),
+    usage = optJSONObject("usage")?.let { usage ->
+        Usage(
+            providers = usage.objects("providers").map { provider ->
+                Provider(
+                    name = provider.text("name") ?: "",
+                    plan = provider.text("plan"),
+                    error = provider.text("error"),
+                    windows = provider.objects("windows").map {
+                        UsageWindow(
+                            title = it.text("title") ?: "",
+                            used = it.optDouble("used", 0.0).toFloat().coerceIn(0f, 100f),
+                            resetsAt = it.long("resets_at"),
+                        )
+                    },
+                )
+            },
+            error = usage.text("error"),
+            updated = usage.long("updated"),
+        )
+    },
+    profiles = optJSONObject("profiles")?.let { profiles ->
+        Profiles(
+            current = profiles.text("current"),
+            list = profiles.objects("list").map {
+                Profile(
+                    name = it.text("name") ?: "",
+                    disabled = it.optBoolean("disabled"),
+                    fiveHour = it.double("five_hour"),
+                    sevenDay = it.double("seven_day"),
+                    note = it.text("note"),
+                )
+            },
+        )
+    },
+)
+
+fun JSONObject.toProposals(): List<Proposal> = objects("items").map {
+    Proposal(
+        id = it.getLong("id"),
+        label = it.text("label") ?: "",
+        reason = it.text("reason"),
+        issue = it.text("issue"),
+        meta = listOfNotNull(it.text("repo"), it.text("member"), it.text("persona")).joinToString(" · "),
+    )
+}
+
+fun JSONObject.toAgents() = Agents(
+    workspaces = objects("workspaces").map {
+        Workspace(it.text("id"), it.text("label") ?: "", it.text("branch"), it.text("status") ?: "unknown", it.optBoolean("focused"))
+    },
+    // An OFA that predates agent panes sends none; the list then shows workspaces only.
+    agents = objects("agents").map {
+        Agent(
+            paneId = it.text("pane_id") ?: "",
+            workspaceId = it.text("workspace_id") ?: "",
+            label = it.text("label") ?: "Agent",
+            title = it.text("title"),
+            status = it.text("status") ?: "unknown",
+            focused = it.optBoolean("focused"),
+        )
+    }.filter { it.paneId.isNotEmpty() },
+    tabs = objects("tabs").map {
+        Tab(
+            id = it.text("id") ?: "",
+            workspaceId = it.text("workspace_id") ?: "",
+            number = it.optInt("number"),
+            label = it.text("label") ?: "",
+            status = it.text("status") ?: "unknown",
+            focused = it.optBoolean("focused"),
+        )
+    }.filter { it.id.isNotEmpty() },
+)
+
+fun JSONObject.toScreen(): Screen {
+    val theme = getJSONObject("theme")
+    val palette: JSONArray = theme.getJSONArray("palette")
+    return Screen(
+        revision = getString("revision"),
+        cols = getInt("cols"),
+        rows = getInt("rows"),
+        ansi = getString("screen"),
+        colors = TermColors(
+            background = rgb(theme.optString("background"), 0x000000),
+            foreground = rgb(theme.optString("foreground"), 0xffffff),
+            cursor = rgb(theme.optString("cursor"), 0xffffff),
+            ansi = List(16) { rgb(palette.optString(it), 0x808080) },
+        ),
+    )
+}
+
+/** org.json reads a JSON null as the text "null"; this reads it, and "", as absent. */
+internal fun JSONObject.text(key: String): String? =
+    if (isNull(key)) null else optString(key).takeIf { it.isNotEmpty() }
+
+internal fun JSONObject.long(key: String): Long? = if (isNull(key)) null else optLong(key)
+
+internal fun JSONObject.double(key: String): Double? = if (isNull(key)) null else optDouble(key).takeUnless(Double::isNaN)
+
+internal fun JSONObject.objects(key: String): List<JSONObject> {
+    val array = optJSONArray(key) ?: return emptyList()
+    return List(array.length()) { array.optJSONObject(it) }.filterNotNull()
+}
+
+/** `#rrggbb` as an opaque ARGB color; OFA's own colors are checked again here. */
+fun rgb(hex: String, fallback: Int): Int {
+    val ok = hex.length == 7 && hex[0] == '#' && hex.drop(1).all { it.isDigit() || it.lowercaseChar() in 'a'..'f' }
+    return (0xff shl 24) or (if (ok) hex.drop(1).toInt(16) else fallback)
+}

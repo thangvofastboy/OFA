@@ -1,0 +1,63 @@
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.compose)
+}
+
+android {
+    namespace = "io.github.thangvofastboy.ofa.remote"
+    compileSdk = 37
+
+    defaultConfig {
+        applicationId = "io.github.thangvofastboy.ofa.remote"
+        minSdk = 26
+        targetSdk = 37
+        versionCode = 1
+        versionName = "0.1.0"
+    }
+
+    // The release key lives outside the repo; its path and passwords come from
+    // ~/.gradle/gradle.properties. Without them, a release build falls back to the debug key.
+    val releaseKey = providers.gradleProperty("ofaRemoteStoreFile").orNull?.let { file(it) }?.takeIf { it.exists() }
+    signingConfigs {
+        if (releaseKey != null) {
+            create("release") {
+                storeFile = releaseKey
+                storePassword = providers.gradleProperty("ofaRemoteStorePassword").get()
+                keyAlias = providers.gradleProperty("ofaRemoteKeyAlias").get()
+                keyPassword = providers.gradleProperty("ofaRemoteKeyPassword").get()
+                storeType = "pkcs12"
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            signingConfig = signingConfigs.getByName(if (releaseKey != null) "release" else "debug")
+        }
+    }
+    // Built-in Kotlin takes its jvmTarget from targetCompatibility.
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    buildFeatures { compose = true }
+}
+
+dependencies {
+    implementation(platform(libs.compose.bom))
+    implementation(libs.activity.compose)
+    implementation(libs.biometric)
+    implementation(libs.compose.icons)
+    implementation(libs.compose.material3)
+    implementation(libs.coroutines.android)
+    // Backdrop blur for the floating glass tab bar.
+    implementation(libs.haze.blur)
+    implementation(libs.lifecycle.compose)
+    implementation(libs.lifecycle.process)
+    // Scans the pairing QR through Play services, so the app needs no camera permission.
+    implementation(libs.scanner)
+    testImplementation(libs.junit)
+}
