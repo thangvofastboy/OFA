@@ -135,6 +135,11 @@ pub(crate) trait Backend: Send + Sync {
     fn paste_file(&self, path: PathBuf, pane: Option<String>) -> Result<Value, Failure>;
     /// Switches the Claude account Claude Code starts from to profile `name`.
     fn switch_profile(&self, name: &str) -> Result<Value, Failure>;
+    /// The focused checkout's uncommitted changes, as `review::changes`
+    /// lists them; a code change is as private as the terminal.
+    fn changes(&self) -> Result<Value, Failure> {
+        Err(Failure::Unavailable)
+    }
 }
 
 #[derive(Default)]
@@ -388,6 +393,12 @@ impl Api {
             (IMAGE_PATH, false) => return self.image(request, now),
             (FILE_PATH, false) => return self.file(request, now),
             ("/api/ports", true) => return self.ports(request, now),
+            ("/api/changes", true) => {
+                if let Err(response) = self.terminal_gate(request, now) {
+                    return response;
+                }
+                self.backend.changes()
+            }
             ("/api/share", false) => return self.share(request, now, true),
             ("/api/unshare", false) => return self.share(request, now, false),
             ("/api/terminal/scroll", false) => return self.scroll(request, now),
@@ -398,7 +409,10 @@ impl Api {
                 let saved = self.store.save();
                 return json_response(200, &json!({ "unpaired": true, "saved": saved.is_ok() }));
             }
-            ("/api/overview" | "/api/queue" | "/api/agents" | "/api/terminal", false) => {
+            (
+                "/api/overview" | "/api/queue" | "/api/agents" | "/api/terminal" | "/api/changes",
+                false,
+            ) => {
                 return error(405, "method", "Use GET");
             }
             (

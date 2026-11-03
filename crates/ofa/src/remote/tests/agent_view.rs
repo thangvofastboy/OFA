@@ -80,6 +80,11 @@ impl Backend for Calls {
         self.note("refresh_usage".to_owned())
     }
 
+    fn changes(&self) -> Result<Value, Failure> {
+        self.note("changes".to_owned())?;
+        Ok(json!({ "branch": "main", "files": [], "more": 0 }))
+    }
+
     fn ports(&self) -> Result<Value, Failure> {
         self.note("ports".to_owned())?;
         Ok(json!({ "ports": [{ "port": 3000, "process": "node", "workspace": "web" }] }))
@@ -535,4 +540,23 @@ fn a_file_needs_the_terminal_allowed() {
     let phone = phone(false);
     assert_eq!(file(&phone, "a.txt", b"x"), 403);
     assert!(phone.calls.taken().is_empty());
+}
+
+#[test]
+fn changes_need_the_terminal_allowed_and_a_get() {
+    let refused = phone(false);
+    let get = request(Method::Get, "/api/changes", Some(&refused.token), None, &[]);
+    assert_eq!(
+        refused.api.handle(&get, refused.now, 1_700_000_000).status,
+        403
+    );
+    assert!(refused.calls.taken().is_empty());
+
+    let phone = phone(true);
+    let get = request(Method::Get, "/api/changes", Some(&phone.token), None, &[]);
+    let answer = phone.api.handle(&get, phone.now, 1_700_000_000);
+    assert_eq!(answer.status, 200);
+    let body: Value = serde_json::from_slice(&answer.body).unwrap();
+    assert_eq!(body["branch"], "main");
+    assert_eq!(phone.post("/api/changes", &json!({})), 405);
 }

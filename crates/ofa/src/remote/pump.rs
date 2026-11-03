@@ -45,6 +45,7 @@ const SETTLE_WITHIN: Duration = Duration::from_secs(3);
 
 enum Op {
     Agents,
+    Checkout,
     Decide {
         ids: Vec<i64>,
         approve: bool,
@@ -74,6 +75,8 @@ enum Op {
 
 /// What the UI thread answers: JSON for most calls, the terminal for screens.
 enum Answer {
+    /// The focused workspace's checkout, when this client may run Git in it.
+    Checkout(Option<crate::pull_request::Input>),
     Json(Value),
     Screen(Option<Screen>),
 }
@@ -127,7 +130,7 @@ impl AppBackend {
     fn json(&self, op: Op) -> Result<Value, Failure> {
         match self.call(op)? {
             Answer::Json(value) => Ok(value),
-            Answer::Screen(_) => Err(Failure::Unavailable),
+            Answer::Screen(_) | Answer::Checkout(_) => Err(Failure::Unavailable),
         }
     }
 }
@@ -176,7 +179,7 @@ impl Backend for AppBackend {
         let known = known.map(str::to_owned);
         match self.call(Op::Screen { known, pane_only })? {
             Answer::Screen(screen) => Ok(screen),
-            Answer::Json(_) => Err(Failure::Unavailable),
+            Answer::Json(_) | Answer::Checkout(_) => Err(Failure::Unavailable),
         }
     }
 
@@ -206,6 +209,18 @@ impl Backend for AppBackend {
 
     fn ports(&self) -> Result<Value, Failure> {
         self.json(Op::Ports)
+    }
+
+    /// Asks the UI thread only for the checkout; Git runs here, off it.
+    fn changes(&self) -> Result<Value, Failure> {
+        let Answer::Checkout(Some(input)) = self.call(Op::Checkout)? else {
+            return Err(Failure::Refused(
+                tr("No local Git checkout is focused.").into(),
+            ));
+        };
+        let changes =
+            crate::review::changes(&input).map_err(|error| Failure::Refused(error.to_string()))?;
+        serde_json::to_value(changes).map_err(|_| Failure::Unavailable)
     }
 
     fn send_image(&self, image: Image) -> Result<Value, Failure> {
@@ -287,6 +302,7 @@ fn run(op: Op, cx: &mut App) -> Result<Answer, Failure> {
         Op::Run(command) => desk::run(cx, command).map(Answer::Json),
         Op::Picture(image) => desk::send_image(cx, image).map(Answer::Json),
         Op::Ports => Ok(Answer::Json(screen::ports(cx))),
+        Op::Checkout => Ok(Answer::Checkout(screen::checkout(cx))),
         Op::PasteFile { path, pane } => desk::paste_file(cx, path, pane).map(Answer::Json),
         Op::Scroll(lines) => screen::scroll(cx, lines).map(Answer::Json),
         Op::RefreshUsage => screen::refresh_usage(cx).map(Answer::Json),

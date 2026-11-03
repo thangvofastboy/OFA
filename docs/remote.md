@@ -184,6 +184,7 @@ lại ngay. `/api/overview`, `/api/queue`, `/api/terminal` vẫn hoạt động 
 | `POST /api/terminal/image` | dán ảnh (PNG, JPEG, WebP, tối đa 8 MiB; `X-OFA-Pane-Id` tuỳ chọn) vào pane như dán ảnh trên máy tính | như terminal |
 | `POST /api/terminal/file` | lưu tệp (tối đa 8 MiB, tên gửi trong `X-OFA-File-Name`) vào `phone-files/` của thư mục trạng thái, chỉ chủ máy đọc được, giữ 50 tệp mới nhất, rồi dán đường dẫn vào pane như kéo thả tệp | như terminal |
 | `GET /api/ports` | các cổng đang lắng nghe trên máy này và cổng nào đang mở cho điện thoại | như terminal |
+| `GET /api/changes` | các thay đổi chưa commit của workspace đang focus: từng tệp với số dòng +/− và diff (tối đa 300 tệp, 4000 dòng) | như terminal |
 | `POST /api/share` `{port}`, `POST /api/unshare` `{port}` | mở một trang web của máy này cho đúng điện thoại đã hỏi: relay TCP từ địa chỉ điều khiển từ xa tới `localhost:<port>`; địa chỉ khác bị từ chối; tự đóng sau 10 phút không dùng; tối đa 4 | như terminal |
 | `POST /api/usage/refresh` | đọc lại usage; `overview` có thêm `usage` và `claude` (model, effort, advisor, context như thanh trạng thái) | đã ghép |
 | `POST /api/profile` `{name}` | chuyển profile claude-swap; `overview` có thêm `profiles` | đã ghép |

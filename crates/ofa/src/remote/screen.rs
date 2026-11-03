@@ -155,6 +155,11 @@ pub(crate) fn claude(cx: &App) -> Value {
         .map_or(Value::Null, Value::from)
 }
 
+/// The focused workspace's checkout, when it is one this client may run Git in.
+pub(crate) fn checkout(cx: &App) -> Option<crate::pull_request::Input> {
+    with_frontmost(cx, HerdrWindow::git_input).flatten()
+}
+
 /// This machine's listening ports, for the phone to open as web pages: the
 /// number, the process, and the workspace whose pane opened it.
 pub(crate) fn ports(cx: &App) -> Value {
