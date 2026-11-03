@@ -1,5 +1,6 @@
 use super::*;
 
+mod agent_view;
 mod api;
 mod assets;
 mod config;
@@ -11,5 +12,6 @@ mod network;
 mod phone;
 mod qr;
 mod report;
+mod stream;
 mod terminal;
 mod theme;

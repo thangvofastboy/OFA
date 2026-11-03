@@ -7,6 +7,7 @@ use crate::remote::{
     http::{Handler, bind, serve},
     terminal::{Input, Screen},
 };
+use crate::{controls::Command, navigation::OwnedNavigationTarget};
 use serde_json::{Value, json};
 use std::{
     io::{Read, Write},
@@ -41,12 +42,31 @@ impl Backend for Fixed {
         Ok(json!({ "message": "stopped" }))
     }
 
-    fn screen(&self, _known: Option<&str>) -> Result<Option<Screen>, Failure> {
+    fn screen(&self, _known: Option<&str>, _pane_only: bool) -> Result<Option<Screen>, Failure> {
         Ok(None)
     }
 
-    fn type_in(&self, _input: Input) -> Result<Value, Failure> {
+    fn type_in(&self, _input: Input, _pane: Option<String>) -> Result<Value, Failure> {
         Ok(json!({ "queued": true }))
+    }
+    fn focus(&self, _: OwnedNavigationTarget) -> Result<Value, Failure> {
+        Ok(json!({}))
+    }
+
+    fn run(&self, _: Command) -> Result<Value, Failure> {
+        Ok(json!({}))
+    }
+
+    fn scroll(&self, _: i16) -> Result<Value, Failure> {
+        Ok(json!({}))
+    }
+
+    fn refresh_usage(&self) -> Result<Value, Failure> {
+        Ok(json!({}))
+    }
+
+    fn switch_profile(&self, _: &str) -> Result<Value, Failure> {
+        Ok(json!({}))
     }
 }
 
@@ -60,7 +80,8 @@ fn call(
 ) -> (u16, Value) {
     let body = body.map(Value::to_string);
     let mut text = format!(
-        "{method} {path} HTTP/1.1\r\nHost: 127.0.0.1:{}\r\n",
+        // One request per connection: without `close` the server keeps it open.
+        "{method} {path} HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nConnection: close\r\n",
         address.port()
     );
     if let Some(token) = token {
@@ -103,7 +124,7 @@ fn a_phone_pairs_reads_decides_stops_and_forgets_over_a_socket() {
     };
     let api = Arc::new(Api::new(settings, store.clone(), Arc::new(Fixed)));
     let handler: Handler =
-        Arc::new(move |request| api.handle(request, Instant::now(), 1_700_000_000));
+        Arc::new(move |request| api.reply(request, Instant::now(), 1_700_000_000));
     let stop = Arc::new(AtomicBool::new(false));
     let serving = stop.clone();
     let thread = std::thread::spawn(move || serve(&listener, &handler, &serving));

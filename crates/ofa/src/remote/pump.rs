@@ -8,12 +8,13 @@
 use super::{
     api::{Api, Backend, Failure},
     config::{self, Settings},
+    desk,
     devices::Store,
     http::{self, Handler},
     screen,
     terminal::{Input, Screen},
 };
-use crate::i18n::tr;
+use crate::{controls::Command, i18n::tr, navigation::OwnedNavigationTarget};
 use gpui::{App, BackgroundExecutor, Global};
 use serde_json::Value;
 use std::{
@@ -32,6 +33,11 @@ const QUEUE: usize = 16;
 /// Calls answered per tick.
 const PER_TICK: usize = 8;
 const TICK: Duration = Duration::from_millis(100);
+/// The tick while a phone is asking, and how long after its last call that lasts.
+const BUSY_TICK: Duration = Duration::from_millis(10);
+const BUSY_FOR: Duration = Duration::from_secs(2);
+/// How long claude-swap's profiles are reused before they are read again.
+const PROFILES_FOR: Duration = Duration::from_secs(10);
 const ANSWER_WITHIN: Duration = Duration::from_secs(5);
 /// How long a change waits for the old listener's thread to release its port.
 const SETTLE_STEP: Duration = Duration::from_millis(20);
@@ -39,12 +45,25 @@ const SETTLE_WITHIN: Duration = Duration::from_secs(3);
 
 enum Op {
     Agents,
-    Decide { ids: Vec<i64>, approve: bool },
+    Decide {
+        ids: Vec<i64>,
+        approve: bool,
+    },
+    Focus(OwnedNavigationTarget),
     Overview,
     Queue,
-    Screen { known: Option<String> },
+    RefreshUsage,
+    Run(Command),
+    Screen {
+        known: Option<String>,
+        pane_only: bool,
+    },
+    Scroll(i16),
     Stop,
-    TypeIn(Input),
+    TypeIn {
+        input: Input,
+        pane: Option<String>,
+    },
 }
 
 /// What the UI thread answers: JSON for most calls, the terminal for screens.
@@ -84,6 +103,9 @@ impl Global for Remote {}
 /// Asks the UI thread through the channel.
 struct AppBackend {
     jobs: SyncSender<Job>,
+    /// claude-swap's profiles as last read, and when: the live feed asks for
+    /// the overview every second, and these are files.
+    profiles: std::sync::Mutex<Option<(Instant, Value)>>,
 }
 
 impl AppBackend {
@@ -116,8 +138,24 @@ impl Backend for AppBackend {
         })
     }
 
+    /// The overview, with claude-swap's profiles read here on the HTTP
+    /// thread: they are files, which the UI thread must not wait on.
     fn overview(&self) -> Result<Value, Failure> {
-        self.json(Op::Overview)
+        let mut overview = self.json(Op::Overview)?;
+        let mut cached = self
+            .profiles
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let fresh = cached
+            .as_ref()
+            .filter(|(at, _)| at.elapsed() < PROFILES_FOR)
+            .map(|(_, value)| value.clone());
+        overview["profiles"] = fresh.unwrap_or_else(|| {
+            let value = profiles();
+            *cached = Some((Instant::now(), value.clone()));
+            value
+        });
+        Ok(overview)
     }
 
     fn queue(&self) -> Result<Value, Failure> {
@@ -128,17 +166,77 @@ impl Backend for AppBackend {
         self.json(Op::Stop)
     }
 
-    fn screen(&self, known: Option<&str>) -> Result<Option<Screen>, Failure> {
+    fn screen(&self, known: Option<&str>, pane_only: bool) -> Result<Option<Screen>, Failure> {
         let known = known.map(str::to_owned);
-        match self.call(Op::Screen { known })? {
+        match self.call(Op::Screen { known, pane_only })? {
             Answer::Screen(screen) => Ok(screen),
             Answer::Json(_) => Err(Failure::Unavailable),
         }
     }
 
-    fn type_in(&self, input: Input) -> Result<Value, Failure> {
-        self.json(Op::TypeIn(input))
+    fn type_in(&self, input: Input, pane: Option<String>) -> Result<Value, Failure> {
+        self.json(Op::TypeIn { input, pane })
     }
+
+    fn focus(&self, target: OwnedNavigationTarget) -> Result<Value, Failure> {
+        self.json(Op::Focus(target))
+    }
+
+    fn run(&self, command: Command) -> Result<Value, Failure> {
+        self.json(Op::Run(command))
+    }
+
+    fn scroll(&self, lines: i16) -> Result<Value, Failure> {
+        self.json(Op::Scroll(lines))
+    }
+
+    fn refresh_usage(&self) -> Result<Value, Failure> {
+        self.json(Op::RefreshUsage)
+    }
+
+    /// Runs claude-swap here, off the UI thread: it starts a process and waits.
+    fn switch_profile(&self, name: &str) -> Result<Value, Failure> {
+        let home = crate::config::home().map_err(|error| Failure::Refused(error.to_string()))?;
+        let swap_js = crate::claude_swap::find_swap_js(
+            &home,
+            std::env::var_os("CLAUDE_SWAP_JS")
+                .as_deref()
+                .map(std::path::Path::new),
+        );
+        crate::claude_swap::switch(&home, name, swap_js.as_deref())
+            .map_err(|error| Failure::Refused(error.to_string()))?;
+        // The next overview shows the switch, not the cached profile list.
+        *self
+            .profiles
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = None;
+        Ok(serde_json::json!({ "current": name }))
+    }
+}
+
+/// claude-swap's profiles and the one in use, or null without claude-swap.
+/// Names, quota and remarks only; a profile's credentials are never read.
+fn profiles() -> Value {
+    let Ok(home) = crate::config::home() else {
+        return Value::Null;
+    };
+    let profiles = crate::claude_swap::profiles(&home);
+    if profiles.is_empty() {
+        return Value::Null;
+    }
+    let list: Vec<Value> = profiles
+        .iter()
+        .map(|profile| {
+            serde_json::json!({
+                "name": profile.name,
+                "disabled": profile.disabled,
+                "five_hour": profile.five_hour,
+                "seven_day": profile.seven_day,
+                "note": profile.note,
+            })
+        })
+        .collect();
+    serde_json::json!({ "current": crate::claude_swap::current(&home), "list": list })
 }
 
 /// Answers one call on the UI thread.
@@ -146,7 +244,11 @@ fn run(op: Op, cx: &mut App) -> Result<Answer, Failure> {
     let refused = |text: String| Failure::Refused(text);
     match op {
         Op::Agents => Ok(Answer::Json(crate::autopilot::agents(cx))),
-        Op::Overview => Ok(Answer::Json(crate::autopilot::overview(cx))),
+        Op::Overview => {
+            let mut overview = crate::autopilot::overview(cx);
+            overview["usage"] = screen::usage(cx);
+            Ok(Answer::Json(overview))
+        }
         Op::Queue => Ok(Answer::Json(crate::autopilot::queue(cx))),
         Op::Decide { ids, approve } => crate::autopilot::decide_waiting(&ids, approve, cx)
             .map(Answer::Json)
@@ -154,8 +256,18 @@ fn run(op: Op, cx: &mut App) -> Result<Answer, Failure> {
         Op::Stop => crate::autopilot::stop(cx)
             .map(Answer::Json)
             .map_err(refused),
-        Op::Screen { known } => screen::screen(cx, known.as_deref()).map(Answer::Screen),
-        Op::TypeIn(input) => screen::type_in(cx, input).map(Answer::Json),
+        Op::Screen { known, pane_only } => {
+            screen::screen(cx, known.as_deref(), pane_only).map(Answer::Screen)
+        }
+        Op::TypeIn { input, pane: None } => screen::type_in(cx, input).map(Answer::Json),
+        Op::TypeIn {
+            input,
+            pane: Some(pane),
+        } => desk::type_into(cx, &pane, input).map(Answer::Json),
+        Op::Focus(target) => desk::navigate(cx, target).map(Answer::Json),
+        Op::Run(command) => desk::run(cx, command).map(Answer::Json),
+        Op::Scroll(lines) => screen::scroll(cx, lines).map(Answer::Json),
+        Op::RefreshUsage => screen::refresh_usage(cx).map(Answer::Json),
     }
 }
 
@@ -296,8 +408,15 @@ fn start(settings: Settings, store: Arc<Store>, cx: &mut App) -> super::Result<R
     let address = settings.address();
     let listener = http::bind(address)?;
     let (jobs, calls) = mpsc::sync_channel::<Job>(QUEUE);
-    let api = Arc::new(Api::new(settings, store, Arc::new(AppBackend { jobs })));
-    let handler: Handler = Arc::new(move |request| api.handle(request, Instant::now(), unix_now()));
+    let api = Arc::new(Api::new(
+        settings,
+        store,
+        Arc::new(AppBackend {
+            jobs,
+            profiles: std::sync::Mutex::new(None),
+        }),
+    ));
+    let handler: Handler = Arc::new(move |request| api.reply(request, Instant::now(), unix_now()));
     let stop = Arc::new(AtomicBool::new(false));
     let done = Arc::new(AtomicBool::new(false));
     let (serving, finished) = (stop.clone(), done.clone());
@@ -331,32 +450,39 @@ fn start(settings: Settings, store: Arc<Store>, cx: &mut App) -> super::Result<R
 fn pump(calls: Receiver<Job>, cx: &mut App) {
     let timer = cx.background_executor().clone();
     cx.spawn(async move |cx| {
+        let mut last_job: Option<Instant> = None;
         loop {
-            timer.timer(TICK).await;
+            // A phone in use asks several times a second (the live feed's
+            // terminal); answering within a frame then matters more than the
+            // wakeups, which stop once it has been quiet for a moment.
+            let busy = last_job.is_some_and(|at| at.elapsed() < BUSY_FOR);
+            timer.timer(if busy { BUSY_TICK } else { TICK }).await;
             // Once the listener has stopped, its sender is gone and so is our work.
-            if !cx.update(|cx| drain(&calls, cx)) {
-                break;
+            match cx.update(|cx| drain(&calls, cx)) {
+                None => break,
+                Some(0) => {}
+                Some(_) => last_job = Some(Instant::now()),
             }
         }
     })
     .detach();
 }
 
-/// Answers the calls queued for this tick. False once the listener that sent
-/// them has gone.
-fn drain(calls: &Receiver<Job>, cx: &mut App) -> bool {
-    for _ in 0..PER_TICK {
+/// Answers the calls queued for this tick, and says how many. None once the
+/// listener that sent them has gone.
+fn drain(calls: &Receiver<Job>, cx: &mut App) -> Option<usize> {
+    for answered in 0..PER_TICK {
         match calls.try_recv() {
             Ok(job) => {
                 let result = run(job.op, cx);
                 // The HTTP thread may have given up already.
                 let _ = job.reply.send(result);
             }
-            Err(TryRecvError::Empty) => return true,
-            Err(TryRecvError::Disconnected) => return false,
+            Err(TryRecvError::Empty) => return Some(answered),
+            Err(TryRecvError::Disconnected) => return None,
         }
     }
-    true
+    Some(PER_TICK)
 }
 
 /// The link a phone's camera opens to pair: the address with the code in the

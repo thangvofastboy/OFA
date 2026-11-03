@@ -17,6 +17,7 @@
 //! - `config`: the settings file and which addresses are allowed.
 //! - `devices`: pairing codes, device tokens, and their file.
 //! - `http`: a small bounded HTTP/1.1 server, with no new dependency.
+//! - `stream`: the live feed the phone keeps open, as server-sent events.
 //! - `api`: routes, authentication, and the [`Backend`] they call.
 //! - `assets`: the web app, embedded.
 //! - `pump`: the UI-thread side that answers the backend's calls.
@@ -25,6 +26,7 @@
 mod api;
 mod assets;
 mod config;
+mod desk;
 mod devices;
 mod http;
 mod network;
@@ -33,6 +35,7 @@ mod pump;
 mod qr;
 mod report;
 mod screen;
+mod stream;
 mod terminal;
 
 #[cfg(test)]

@@ -7,6 +7,7 @@ use crate::remote::{
     http::{Method, Request},
     terminal::{Colors, Input, Screen, event, parse_input, render},
 };
+use crate::{controls::Command, navigation::OwnedNavigationTarget};
 use herdr_client::protocol::{
     CellData, ClientKeyCode, ClientPaneInputEvent, CursorState, FrameData,
 };
@@ -183,7 +184,7 @@ impl Backend for Echo {
         Ok(json!({}))
     }
 
-    fn screen(&self, known: Option<&str>) -> Result<Option<Screen>, Failure> {
+    fn screen(&self, known: Option<&str>, _pane_only: bool) -> Result<Option<Screen>, Failure> {
         if known == Some("1:1") {
             return Ok(None);
         }
@@ -200,9 +201,28 @@ impl Backend for Echo {
         }))
     }
 
-    fn type_in(&self, input: Input) -> Result<Value, Failure> {
+    fn type_in(&self, input: Input, _pane: Option<String>) -> Result<Value, Failure> {
         self.typed.lock().unwrap().push(input);
         Ok(json!({ "queued": true }))
+    }
+    fn focus(&self, _: OwnedNavigationTarget) -> Result<Value, Failure> {
+        Ok(json!({}))
+    }
+
+    fn run(&self, _: Command) -> Result<Value, Failure> {
+        Ok(json!({}))
+    }
+
+    fn scroll(&self, _: i16) -> Result<Value, Failure> {
+        Ok(json!({}))
+    }
+
+    fn refresh_usage(&self) -> Result<Value, Failure> {
+        Ok(json!({}))
+    }
+
+    fn switch_profile(&self, _: &str) -> Result<Value, Failure> {
+        Ok(json!({}))
     }
 }
 

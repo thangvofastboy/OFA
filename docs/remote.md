@@ -135,7 +135,8 @@ bằng địa chỉ; ở mạng không phải tailnet, hãy đặt `terminal_sec
 - Trang web đặt nội dung bằng `textContent`, CSP chặn script/style nội tuyến và mọi
   origin khác.
 - Server giới hạn kích thước đầu, thân và thời gian đọc yêu cầu, tối đa 16 kết nối cùng
-  lúc, không keep-alive.
+  lúc. Một kết nối giữ mở tối đa 100 yêu cầu và đóng sau 10 giây rảnh; luồng trực tiếp
+  (bên dưới) tối đa 4 cái cùng lúc.
 - Agent chạy cùng tài khoản hệ điều hành đọc được `remote-devices.json` nhưng chỉ thấy
   hash. Một agent đã chiếm được token (ví dụ đọc `localStorage` của trình duyệt) sẽ
   hành động như điện thoại: vì vậy `allow_approve` mặc định tắt.
@@ -153,9 +154,49 @@ bạn cho phép thì thêm thông báo hệ thống. Trang vẫn phải đang m�
 đóng trang, vì OFA không có máy chủ đẩy. Lựa chọn nằm trong `localStorage` của
 điện thoại.
 
+## Luồng trực tiếp
+
+`GET /api/stream` là luồng sự kiện (server-sent events) để điện thoại thấy thay đổi
+ngay khi xảy ra, không phải hỏi lại mỗi vài giây. Gửi kèm `Authorization` như mọi
+lệnh gọi khác; thêm `X-OFA-Terminal: 1` để nhận cả terminal (và `X-OFA-Terminal-Secret`
+khi cần khóa). Các sự kiện:
+
+| Sự kiện | Nội dung |
+| --- | --- |
+| `overview`, `queue`, `agents` | JSON như `/api/overview`, `/api/queue`, `/api/agents`; chỉ gửi khi có thay đổi (kiểm tra mỗi giây) |
+| `screen` | như `/api/terminal`; kiểm tra mỗi 200 ms, chỉ gửi khi màn hình đổi |
+| `terminal-error` | một lần, khi terminal tắt hoặc sai khóa; `{error, message}` |
+| `unavailable` | một lần khi OFA không trả lời được phần đó, và gửi lại khi hồi phục |
+
+Luồng gửi dòng `: ping` mỗi 15 giây và tự kết thúc sau 10 phút; điện thoại kết nối
+lại ngay. `/api/overview`, `/api/queue`, `/api/terminal` vẫn hoạt động cho trình duyệt.
+
+## Agent, cuộn và profile
+
+| Lệnh gọi | Việc | Điều kiện |
+| --- | --- | --- |
+| `GET /api/agents` | thêm mảng `agents` (pane, workspace, tên, trạng thái) và `tabs` bên cạnh `workspaces` | đã ghép |
+| `POST /api/terminal/focus` `{pane_id}`, `{tab_id}` hoặc `{workspace_id}` | chuyển máy tính sang agent, tab hoặc workspace đó, như bấm ở sidebar | như terminal |
+| `POST /api/command` `{command}` | mở workspace, tab, chia pane (`workspace`, `tab`, `split_right`, `split_down`) hoặc đổi tab (`next_tab`, `previous_tab`); không có lệnh đóng | như terminal |
+| `POST /api/terminal/input` `{..., pane_id}` | gõ vào pane của một agent mà không đổi focus | như terminal |
+| `POST /api/terminal/scroll` `{lines}` | cuộn pane đang focus (dương là lên, tối đa 200) | như terminal |
+| `X-OFA-Pane: focused` | trên `/api/terminal` và luồng: chỉ gửi pane đang focus, không cả tab | như terminal |
+| `POST /api/usage/refresh` | đọc lại usage; `overview` có thêm `usage` | đã ghép |
+| `POST /api/profile` `{name}` | chuyển profile claude-swap; `overview` có thêm `profiles` | đã ghép |
+
+Chọn agent trên điện thoại đổi luôn pane đang focus trên máy tính, vì terminal trên
+điện thoại là bản sao của pane đó. Chuyển profile đổi tài khoản mọi Claude Code trên
+máy dùng từ lần chạy sau.
+
+## App Android
+
+`android/` là app native dùng cùng API này: ghép đôi bằng QR, tổng quan, hàng chờ,
+agent, terminal (gõ tiếng Việt được) và dừng khẩn cấp. Cách build xem
+`android/README.md`.
+
 ## Chưa có
 
-App native iOS/Android, relay qua Internet, TLS, và chọn agent riêng để xem terminal từ
+App native iOS, relay qua Internet, TLS, và chọn agent riêng để xem terminal từ
 điện thoại (hiện chỉ có tab đang focus). Điện thoại không thể quét mã của máy tính ngược
 lại: mã QR chỉ đi từ máy tính sang điện thoại.
 

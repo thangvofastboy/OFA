@@ -10,17 +10,39 @@
 use super::{
     Error, assets,
     config::{Settings, permitted, tailnet_or_loopback},
-    devices::Store,
-    http::{MAX_BODY, Method, Request, Response},
+    desk,
+    devices::{Device, Store},
+    http::{MAX_BODY, Method, Reply, Request, Response, Stream},
+    screen::MAX_PANE_ID,
+    stream::{self, Slot, Terminal, Timing},
     terminal::{self, Input, Screen},
+};
+use crate::{
+    controls::Command,
+    navigation::{NavigationTarget, OwnedNavigationTarget},
 };
 use serde_json::{Value, json};
 use std::{
     collections::VecDeque,
     net::IpAddr,
-    sync::{Arc, Mutex, PoisonError},
+    sync::{Arc, Mutex, PoisonError, atomic::AtomicUsize},
     time::{Duration, Instant},
 };
+
+/// The live feed: a stream of state and terminal changes.
+const STREAM_PATH: &str = "/api/stream";
+/// Set to `1` on the feed to ask for the terminal as well.
+const TERMINAL_HEADER: &str = "x-ofa-terminal";
+/// Set to `focused` to see only the focused pane rather than the whole tab.
+const PANE_HEADER: &str = "x-ofa-pane";
+/// The longest profile name the phone may send.
+const MAX_PROFILE_NAME: usize = 64;
+/// The most lines one scroll request moves.
+const MAX_SCROLL: i64 = 200;
+
+fn pane_only(request: &Request) -> bool {
+    request.header(PANE_HEADER) == Some("focused")
+}
 
 const LOCK_AFTER: usize = 10;
 const WINDOW: Duration = Duration::from_secs(60);
@@ -50,9 +72,20 @@ pub(crate) trait Backend: Send + Sync {
     /// The autopilot's emergency stop.
     fn stop(&self) -> Result<Value, Failure>;
     /// The focused terminal, or `None` when its revision is still `known`.
-    fn screen(&self, known: Option<&str>) -> Result<Option<Screen>, Failure>;
-    /// Types `input` into the focused pane.
-    fn type_in(&self, input: Input) -> Result<Value, Failure>;
+    /// With `pane_only`, only the focused pane rather than the whole tab.
+    fn screen(&self, known: Option<&str>, pane_only: bool) -> Result<Option<Screen>, Failure>;
+    /// Types `input` into the pane `pane`, or the focused one without it.
+    fn type_in(&self, input: Input, pane: Option<String>) -> Result<Value, Failure>;
+    /// Switches the computer to a workspace, tab or agent pane.
+    fn focus(&self, target: OwnedNavigationTarget) -> Result<Value, Failure>;
+    /// Runs one of the commands in `desk::ALLOWED`: open a workspace, tab or split.
+    fn run(&self, command: Command) -> Result<Value, Failure>;
+    /// Scrolls the focused pane, up into its history when `lines` is positive.
+    fn scroll(&self, lines: i16) -> Result<Value, Failure>;
+    /// Reads plan usage again.
+    fn refresh_usage(&self) -> Result<Value, Failure>;
+    /// Switches the Claude account Claude Code starts from to profile `name`.
+    fn switch_profile(&self, name: &str) -> Result<Value, Failure>;
 }
 
 #[derive(Default)]
@@ -66,6 +99,7 @@ pub(crate) struct Api {
     lockout: Mutex<Lockout>,
     settings: Settings,
     store: Arc<Store>,
+    streams: Arc<AtomicUsize>,
 }
 
 fn json_response(status: u16, body: &Value) -> Response {
@@ -83,6 +117,23 @@ fn json_response(status: u16, body: &Value) -> Response {
 
 fn error(status: u16, code: &str, message: &str) -> Response {
     json_response(status, &json!({ "error": code, "message": message }))
+}
+
+/// The refusal for a `Host` this server does not serve.
+fn host_refused() -> Response {
+    error(403, "host", "This address is not one OFA serves")
+}
+
+/// The terminal's JSON, as the phone reads it, with `unchanged` false.
+pub(super) fn screen_body(screen: &Screen) -> Value {
+    json!({
+        "unchanged": false,
+        "revision": screen.revision,
+        "cols": screen.cols,
+        "rows": screen.rows,
+        "screen": screen.ansi,
+        "theme": screen.colors.to_json(),
+    })
 }
 
 /// Whether the `Host` header names this server by an address or name it
@@ -126,7 +177,50 @@ impl Api {
             lockout: Mutex::new(Lockout::default()),
             settings,
             store,
+            streams: Arc::new(AtomicUsize::new(0)),
         }
+    }
+
+    fn host_permitted(&self, request: &Request) -> bool {
+        request
+            .header("host")
+            .is_some_and(|host| host_allowed(&self.settings, host))
+    }
+
+    /// The paired phone behind the request's token. A missing or unknown token
+    /// counts toward the lockout.
+    fn authenticate(&self, request: &Request, now: Instant) -> Result<Device, Response> {
+        if self.locked(now) {
+            return Err(error(
+                429,
+                "locked",
+                "Too many failed attempts; wait a minute",
+            ));
+        }
+        let token = request
+            .header("authorization")
+            .and_then(|value| value.strip_prefix("Bearer "))
+            .map(str::trim);
+        match token.and_then(|token| self.store.authenticate(token, now, request.peer)) {
+            Some(device) => Ok(device),
+            None => {
+                self.fail(now);
+                Err(error(401, "unauthorized", "Pair this phone again"))
+            }
+        }
+    }
+
+    /// The overview tab's data for the phone named `device`.
+    pub(super) fn overview_for(&self, device: &str) -> Result<Value, Failure> {
+        self.backend.overview().map(|mut overview| {
+            overview["approve"] = self.settings.allow_approve.into();
+            overview["device"] = device.into();
+            overview
+        })
+    }
+
+    pub(super) fn backend(&self) -> &dyn Backend {
+        self.backend.as_ref()
     }
 
     fn locked(&self, now: Instant) -> bool {
@@ -146,13 +240,51 @@ impl Api {
         }
     }
 
+    /// Answers `request` or, for the live feed, starts it. `now` and `unix` are
+    /// the clock, passed in.
+    pub(crate) fn reply(self: &Arc<Self>, request: &Request, now: Instant, unix: i64) -> Reply {
+        if request.method != Method::Get || request.path != STREAM_PATH {
+            return Reply::Response(self.handle(request, now, unix));
+        }
+        match self.open_stream(request, now) {
+            Ok(run) => Reply::Stream(run),
+            Err(response) => Reply::Response(response),
+        }
+    }
+
+    /// Checks the feed's request as any call's, then returns what writes it.
+    /// Its terminal part is judged here, once, against the request's secret.
+    fn open_stream(self: &Arc<Self>, request: &Request, now: Instant) -> Result<Stream, Response> {
+        if !self.host_permitted(request) {
+            return Err(host_refused());
+        }
+        let device = self.authenticate(request, now)?;
+        let Some(slot) = Slot::take(&self.streams) else {
+            return Err(error(503, "busy", "Too many live views are open"));
+        };
+        let terminal = if request.header(TERMINAL_HEADER) == Some("1") {
+            match self.terminal_gate(request, now) {
+                Ok(()) => Terminal::On {
+                    pane_only: pane_only(request),
+                },
+                Err(refused) => Terminal::Refused(refused),
+            }
+        } else {
+            Terminal::Off
+        };
+        let api = self.clone();
+        Ok(Box::new(
+            move |out: &mut dyn std::io::Write, present: &mut dyn FnMut() -> bool| {
+                let _slot = slot;
+                let _ = stream::run(&api, &device.name, terminal, Timing::LIVE, out, present);
+            },
+        ))
+    }
+
     /// Answers `request`; `now` and `unix` are the clock, passed in.
     pub(crate) fn handle(&self, request: &Request, now: Instant, unix: i64) -> Response {
-        let allowed = request
-            .header("host")
-            .is_some_and(|host| host_allowed(&self.settings, host));
-        if !allowed {
-            return error(403, "host", "This address is not one OFA serves");
+        if !self.host_permitted(request) {
+            return host_refused();
         }
         if let Some(asset) = assets::find(&request.path) {
             return match request.method {
@@ -177,41 +309,27 @@ impl Api {
                 Method::Get => error(405, "method", "Use POST"),
             };
         }
-        if self.locked(now) {
-            return error(429, "locked", "Too many failed attempts; wait a minute");
+        match self.authenticate(request, now) {
+            Ok(device) => self.authorized(request, &device, now),
+            Err(response) => response,
         }
-        let token = request
-            .header("authorization")
-            .and_then(|value| value.strip_prefix("Bearer "))
-            .map(str::trim);
-        let Some(device) =
-            token.and_then(|token| self.store.authenticate(token, now, request.peer))
-        else {
-            self.fail(now);
-            return error(401, "unauthorized", "Pair this phone again");
-        };
-        self.authorized(request, &device, now)
     }
 
-    fn authorized(
-        &self,
-        request: &Request,
-        device: &super::devices::Device,
-        now: Instant,
-    ) -> Response {
+    fn authorized(&self, request: &Request, device: &Device, now: Instant) -> Response {
         let get = request.method == Method::Get;
         let result = match (request.path.as_str(), get) {
-            ("/api/overview", true) => self.backend.overview().map(|mut overview| {
-                overview["approve"] = self.settings.allow_approve.into();
-                overview["device"] = device.name.clone().into();
-                overview
-            }),
+            ("/api/overview", true) => self.overview_for(&device.name),
             ("/api/queue", true) => self.backend.queue(),
             ("/api/agents", true) => self.backend.agents(),
             ("/api/stop", false) => self.backend.stop(),
             ("/api/decide", false) => return self.decide(request),
             ("/api/terminal", true) => return self.screen(request, now),
             ("/api/terminal/input", false) => return self.type_in(request, now),
+            ("/api/terminal/focus", false) => return self.focus(request, now),
+            ("/api/command", false) => return self.create(request, now),
+            ("/api/terminal/scroll", false) => return self.scroll(request, now),
+            ("/api/usage/refresh", false) => self.backend.refresh_usage(),
+            ("/api/profile", false) => return self.switch_profile(request),
             ("/api/unpair", false) => {
                 self.store.revoke(&device.id);
                 let saved = self.store.save();
@@ -220,7 +338,18 @@ impl Api {
             ("/api/overview" | "/api/queue" | "/api/agents" | "/api/terminal", false) => {
                 return error(405, "method", "Use GET");
             }
-            ("/api/stop" | "/api/decide" | "/api/unpair" | "/api/terminal/input", true) => {
+            (
+                "/api/stop"
+                | "/api/decide"
+                | "/api/unpair"
+                | "/api/terminal/input"
+                | "/api/terminal/focus"
+                | "/api/terminal/scroll"
+                | "/api/usage/refresh"
+                | "/api/profile"
+                | "/api/command",
+                true,
+            ) => {
                 return error(405, "method", "Use POST");
             }
             _ => return error(404, "not_found", "Not found"),
@@ -349,19 +478,12 @@ impl Api {
         if let Err(response) = self.terminal_gate(request, now) {
             return response;
         }
-        match self.backend.screen(request.header("x-ofa-screen")) {
+        match self
+            .backend
+            .screen(request.header("x-ofa-screen"), pane_only(request))
+        {
             Ok(None) => json_response(200, &json!({ "unchanged": true })),
-            Ok(Some(screen)) => json_response(
-                200,
-                &json!({
-                    "unchanged": false,
-                    "revision": screen.revision,
-                    "cols": screen.cols,
-                    "rows": screen.rows,
-                    "screen": screen.ansi,
-                    "theme": screen.colors.to_json(),
-                }),
-            ),
+            Ok(Some(screen)) => json_response(200, &screen_body(&screen)),
             Err(failure) => failure_response(failure),
         }
     }
@@ -377,11 +499,117 @@ impl Api {
             Ok(input) => input,
             Err(message) => return error(400, "bad_request", message),
         };
-        match self.backend.type_in(input) {
+        let pane = match body.get("pane_id") {
+            None => None,
+            Some(id) => match bounded_id(id) {
+                Some(id) => Some(id),
+                None => return error(400, "bad_request", "pane_id must be a short id"),
+            },
+        };
+        match self.backend.type_in(input, pane) {
             Ok(value) => json_response(200, &value),
             Err(failure) => failure_response(failure),
         }
     }
+
+    /// Moves the computer's focus to a workspace, tab or agent pane. It changes
+    /// what the desktop shows, as typing changes what runs, so the terminal
+    /// gate applies.
+    fn focus(&self, request: &Request, now: Instant) -> Response {
+        if let Err(response) = self.terminal_gate(request, now) {
+            return response;
+        }
+        let target = parse_body(request).and_then(|body| {
+            let id = |key: &str| body.get(key).and_then(bounded_id);
+            match (id("workspace_id"), id("tab_id"), id("pane_id")) {
+                (Some(id), None, None) => Some(NavigationTarget::Workspace(id)),
+                (None, Some(id), None) => Some(NavigationTarget::Tab(id)),
+                (None, None, Some(id)) => Some(NavigationTarget::Pane(id)),
+                _ => None,
+            }
+        });
+        let Some(target) = target else {
+            return error(
+                400,
+                "bad_request",
+                "Send one of {\"workspace_id\"}, {\"tab_id\"}, {\"pane_id\"}",
+            );
+        };
+        match self.backend.focus(target) {
+            Ok(value) => json_response(200, &value),
+            Err(failure) => failure_response(failure),
+        }
+    }
+
+    /// Opens a workspace, tab or split on the computer, as its shortcut would.
+    fn create(&self, request: &Request, now: Instant) -> Response {
+        if let Err(response) = self.terminal_gate(request, now) {
+            return response;
+        }
+        let command = parse_body(request).and_then(|body| {
+            body.get("command")
+                .and_then(Value::as_str)
+                .and_then(desk::command)
+        });
+        let Some(command) = command else {
+            return error(
+                400,
+                "bad_request",
+                "Send {\"command\"}: workspace, tab, split_right, split_down, next_tab or previous_tab",
+            );
+        };
+        match self.backend.run(command) {
+            Ok(value) => json_response(200, &value),
+            Err(failure) => failure_response(failure),
+        }
+    }
+
+    /// Switches the Claude profile. The name is checked again by claude-swap's
+    /// bridge before it reaches a command line; here it is only bounded.
+    fn switch_profile(&self, request: &Request) -> Response {
+        let name = parse_body(request).and_then(|body| {
+            body.get("name")
+                .and_then(Value::as_str)
+                .filter(|name| !name.is_empty() && name.len() <= MAX_PROFILE_NAME)
+                .map(str::to_owned)
+        });
+        let Some(name) = name else {
+            return error(400, "bad_request", "Send {\"name\"}");
+        };
+        match self.backend.switch_profile(&name) {
+            Ok(value) => json_response(200, &value),
+            Err(failure) => failure_response(failure),
+        }
+    }
+
+    fn scroll(&self, request: &Request, now: Instant) -> Response {
+        if let Err(response) = self.terminal_gate(request, now) {
+            return response;
+        }
+        let lines = parse_body(request)
+            .and_then(|body| body.get("lines").and_then(Value::as_i64))
+            .filter(|lines| *lines != 0 && lines.abs() <= MAX_SCROLL)
+            .and_then(|lines| i16::try_from(lines).ok());
+        let Some(lines) = lines else {
+            return error(
+                400,
+                "bad_request",
+                "Send {\"lines\"}: 1 to 200, negative to scroll down",
+            );
+        };
+        match self.backend.scroll(lines) {
+            Ok(value) => json_response(200, &value),
+            Err(failure) => failure_response(failure),
+        }
+    }
+}
+
+/// A workspace, tab or pane id from the phone: a short non-empty string.
+fn bounded_id(value: &Value) -> Option<String> {
+    value
+        .as_str()
+        .filter(|id| !id.is_empty() && id.len() <= MAX_PANE_ID)
+        .map(str::to_owned)
 }
 
 fn parse_body(request: &Request) -> Option<Value> {
