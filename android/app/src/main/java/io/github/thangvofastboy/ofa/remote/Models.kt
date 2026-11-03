@@ -13,6 +13,8 @@ data class Overview(
     val approve: Boolean,
     val usage: Usage?,
     val profiles: Profiles?,
+    /** Claude Code's model, effort and advisor, as the computer's status bar shows them. */
+    val claude: String? = null,
 )
 
 /** Plan usage as the computer's status bar shows it. */
@@ -84,6 +86,7 @@ fun JSONObject.toOverview() = Overview(
             updated = usage.long("updated"),
         )
     },
+    claude = text("claude"),
     profiles = optJSONObject("profiles")?.let { profiles ->
         Profiles(
             current = profiles.text("current"),
@@ -172,3 +175,13 @@ fun rgb(hex: String, fallback: Int): Int {
     val ok = hex.length == 7 && hex[0] == '#' && hex.drop(1).all { it.isDigit() || it.lowercaseChar() in 'a'..'f' }
     return (0xff shl 24) or (if (ok) hex.drop(1).toInt(16) else fallback)
 }
+
+/** A server on the computer, and the port the phone opens it on when shared. */
+data class LocalPort(val port: Int, val process: String, val workspace: String?)
+
+data class Ports(val ports: List<LocalPort>, val shared: Map<Int, Int>)
+
+fun JSONObject.toPorts() = Ports(
+    ports = objects("ports").map { LocalPort(it.optInt("port"), it.text("process") ?: "", it.text("workspace")) }.filter { it.port > 0 },
+    shared = objects("shared").associate { it.optInt("port") to it.optInt("public") },
+)

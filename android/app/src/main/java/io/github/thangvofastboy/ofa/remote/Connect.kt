@@ -1,0 +1,329 @@
+package io.github.thangvofastboy.ofa.remote
+
+import android.os.Build
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Computer
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.QrCodeScanner
+import androidx.compose.material.icons.rounded.VerifiedUser
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.google.mlkit.vision.barcode.common.Barcode
+import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
+import kotlinx.coroutines.launch
+
+// The server's MAX_NAME for a phone's name, in characters.
+private const val MAX_NAME = 40
+
+/** The canvas with two soft glows of the accent behind it, for the connect screens. */
+@Composable
+private fun Glow(content: @Composable BoxScope.() -> Unit) {
+    val accent = Palette.accent
+    val second = Palette.good
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(Palette.canvas)
+            .drawBehind {
+                drawCircle(
+                    Brush.radialGradient(listOf(accent.copy(alpha = 0.28f), Color.Transparent), Offset(size.width * 0.15f, size.height * 0.08f), size.width * 0.9f),
+                    radius = size.width * 0.9f,
+                    center = Offset(size.width * 0.15f, size.height * 0.08f),
+                )
+                drawCircle(
+                    Brush.radialGradient(listOf(second.copy(alpha = 0.12f), Color.Transparent), Offset(size.width * 0.95f, size.height * 0.85f), size.width * 0.8f),
+                    radius = size.width * 0.8f,
+                    center = Offset(size.width * 0.95f, size.height * 0.85f),
+                )
+            },
+        content = content,
+    )
+}
+
+/** OFA's icon in a ring of glass, with the screen's title under it. */
+@Composable
+private fun Hero(title: String, subtitle: String) {
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.size(96.dp).glass(CircleShape, Palette.raised, 16.dp), contentAlignment = Alignment.Center) {
+            Image(painterResource(R.mipmap.ic_launcher), null, Modifier.size(72.dp))
+        }
+        Spacer(Modifier.height(18.dp))
+        Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(6.dp))
+        Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = Palette.muted, textAlign = TextAlign.Center)
+    }
+}
+
+/** A wide glass button, the accent's when `primary`. */
+@Composable
+private fun WideButton(label: String, icon: ImageVector?, primary: Boolean, enabled: Boolean = true, busy: Boolean = false, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(18.dp)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .height(56.dp)
+            .glass(shape, if (primary) Palette.accent else Palette.raised, if (primary) 14.dp else 6.dp)
+            .clickable(enabled = enabled && !busy, onClick = onClick),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val ink = if (primary) Palette.theme.onAccent else Palette.text
+        if (busy) {
+            CircularProgressIndicator(Modifier.size(22.dp), color = ink, strokeWidth = 2.dp)
+        } else {
+            icon?.let {
+                Icon(it, null, Modifier.size(22.dp), tint = ink)
+                Spacer(Modifier.size(10.dp))
+            }
+            Text(label, color = ink, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+        }
+    }
+}
+
+@Composable
+private fun GlassCard(content: @Composable () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().glass(RoundedCornerShape(24.dp), Palette.card, 10.dp).padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) { content() }
+}
+
+@Composable
+private fun Step(number: Int, text: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            Modifier.size(28.dp).clip(CircleShape).background(Palette.accent.copy(alpha = 0.2f)),
+            contentAlignment = Alignment.Center,
+        ) { Text("$number", color = Palette.accent, fontWeight = FontWeight.Bold, fontSize = 13.sp) }
+        Spacer(Modifier.size(12.dp))
+        Text(text, style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
+/** The line that says "or type it", between the scan and the fields. */
+@Composable
+private fun OrLine(text: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        HorizontalDivider(Modifier.weight(1f), color = Palette.line)
+        Text(text, style = MaterialTheme.typography.labelMedium, color = Palette.muted, modifier = Modifier.padding(horizontal = 12.dp))
+        HorizontalDivider(Modifier.weight(1f), color = Palette.line)
+    }
+}
+
+@Composable
+private fun SecureNote() {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), verticalAlignment = Alignment.Top) {
+        Icon(Icons.Rounded.VerifiedUser, null, Modifier.size(18.dp), tint = Palette.good)
+        Spacer(Modifier.size(8.dp))
+        Text(stringResource(R.string.tailscale_note), style = MaterialTheme.typography.bodySmall, color = Palette.muted)
+    }
+}
+
+@Composable
+fun ServersScreen(servers: List<Server>, open: (Server) -> Unit, add: () -> Unit, remove: (Server) -> Unit) {
+    Glow {
+        Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 20.dp, vertical = 16.dp)) {
+            Spacer(Modifier.height(24.dp))
+            Hero(stringResource(R.string.servers_title), stringResource(R.string.servers_hint))
+            Spacer(Modifier.height(24.dp))
+            LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                items(servers, key = { it.origin }) { server -> ServerCard(server, { open(server) }) { remove(server) } }
+            }
+            Spacer(Modifier.height(12.dp))
+            WideButton(stringResource(R.string.add_server), Icons.Rounded.Add, primary = true, onClick = add)
+        }
+    }
+}
+
+@Composable
+private fun ServerCard(server: Server, open: () -> Unit, remove: () -> Unit) {
+    val host = remember(server) { parseTarget(server.origin)?.host.orEmpty() }
+    val tailnet = remember(host) { onTailnet(host) }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .glass(RoundedCornerShape(22.dp), Palette.card, 8.dp)
+            .clickable(onClick = open)
+            .padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(46.dp).glass(RoundedCornerShape(14.dp), Palette.accent.copy(alpha = 0.35f), 4.dp), contentAlignment = Alignment.Center) {
+            Icon(Icons.Rounded.Computer, null, tint = Palette.text)
+        }
+        Spacer(Modifier.size(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(server.name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (tailnet) {
+                    Text(
+                        "Tailscale",
+                        fontSize = 10.sp,
+                        color = Palette.good,
+                        modifier = Modifier.clip(CircleShape).background(Palette.good.copy(alpha = 0.14f)).padding(horizontal = 6.dp, vertical = 1.dp),
+                    )
+                    Spacer(Modifier.size(6.dp))
+                }
+                Text(server.origin.removePrefix("http://"), style = MaterialTheme.typography.bodySmall, color = Palette.muted, maxLines = 1)
+            }
+        }
+        IconButton(onClick = remove) { Icon(Icons.Rounded.DeleteOutline, stringResource(R.string.remove), tint = Palette.muted) }
+        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = Palette.muted)
+    }
+}
+
+@Composable
+fun PairScreen(origin: String?, cancel: (() -> Unit)?, paired: (Server) -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var address by remember { mutableStateOf(origin.orEmpty()) }
+    var pin by remember { mutableStateOf("") }
+    var name by remember { mutableStateOf(Build.MODEL.orEmpty()) }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val messages = Messages.current()
+
+    fun pair() {
+        val target = parseTarget(address)
+        if (target == null) {
+            error = messages.badAddress
+            return
+        }
+        if (pin.length != 6) {
+            error = messages.badCode
+            return
+        }
+        busy = true
+        error = null
+        scope.launch {
+            try {
+                val token = Api(target.origin, null).pair(pin, name.trim().take(MAX_NAME))
+                paired(Server(target.host, target.origin, token))
+            } catch (failure: Exception) {
+                error = messages.describe(failure)
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    fun scanned(raw: String?) {
+        val target = raw?.let(::parseTarget)
+        if (target == null) {
+            error = messages.badQr
+            return
+        }
+        address = target.origin
+        target.code?.let {
+            pin = it
+            pair()
+        }
+    }
+
+    Glow {
+        Column(
+            Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp),
+        ) {
+            Spacer(Modifier.height(12.dp))
+            Hero(stringResource(R.string.pair_title), stringResource(R.string.pair_hint))
+            GlassCard {
+                Step(1, stringResource(R.string.step_open))
+                Step(2, stringResource(R.string.step_code))
+                Step(3, stringResource(R.string.step_scan))
+            }
+            WideButton(stringResource(R.string.scan_qr), Icons.Rounded.QrCodeScanner, primary = true, enabled = !busy) {
+                val options = GmsBarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build()
+                GmsBarcodeScanning.getClient(context, options).startScan()
+                    .addOnSuccessListener { scanned(it.rawValue) }
+                    .addOnFailureListener { error = messages.describe(it) }
+            }
+            OrLine(stringResource(R.string.or_manual))
+            GlassCard {
+                OutlinedTextField(
+                    address, { address = it }, Modifier.fillMaxWidth(),
+                    label = { Text(stringResource(R.string.address)) },
+                    placeholder = { Text("100.101.102.103:7878") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
+                )
+                // The six digits spaced out, as the computer's window shows them.
+                OutlinedTextField(
+                    pin, { value -> pin = value.filter(Char::isDigit).take(6) }, Modifier.fillMaxWidth(),
+                    label = { Text(stringResource(R.string.code)) },
+                    singleLine = true,
+                    textStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 22.sp, letterSpacing = 8.sp, color = Palette.text),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                )
+                OutlinedTextField(
+                    name, { name = it.take(MAX_NAME) }, Modifier.fillMaxWidth(),
+                    label = { Text(stringResource(R.string.phone_name)) },
+                    singleLine = true,
+                )
+                error?.let { Text(it, color = Palette.bad, style = MaterialTheme.typography.bodySmall) }
+                WideButton(stringResource(R.string.pair), null, primary = false, busy = busy, onClick = ::pair)
+            }
+            cancel?.let {
+                TextButton(onClick = it, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.cancel), color = Palette.muted) }
+            }
+            SecureNote()
+            Spacer(Modifier.height(8.dp))
+        }
+    }
+}

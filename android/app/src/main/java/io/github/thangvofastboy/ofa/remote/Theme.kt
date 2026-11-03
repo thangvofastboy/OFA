@@ -1,5 +1,6 @@
 package io.github.thangvofastboy.ofa.remote
 
+import androidx.core.content.edit
 import android.content.Context
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -33,6 +34,11 @@ data class DarkTheme(
 )
 
 val THEMES = listOf(
+    // The default: deep navy glass with a navy-blue accent bright enough to read on it.
+    DarkTheme(
+        "navy", "Navy", Color(0xFF070D1C), Color(0xFF0D1830), Color(0xFF152443), Color(0xFF22355E),
+        Color(0xFFE6EDF7), Color(0xFF8FA3C4), Color(0xFF4F7BE8), Color(0xFF1B2D5A),
+    ),
     DarkTheme(
         "midnight", "Midnight", Color(0xFF0B0F17), Color(0xFF111827), Color(0xFF1A2232), Color(0xFF263042),
         Color(0xFFE5E7EB), Color(0xFF8B95A7), Color(0xFF6366F1), Color(0xFF272A5C),
@@ -92,7 +98,7 @@ object Palette {
 
     fun choose(context: Context, next: DarkTheme) {
         theme = next
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, next.key).apply()
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putString(KEY, next.key) }
     }
 }
 
@@ -122,10 +128,13 @@ fun OfaTheme(content: @Composable () -> Unit) {
             outlineVariant = theme.line,
             error = theme.bad,
         ),
+        // Rounded throughout: fields, cards, chips, menus and dialogs.
         shapes = Shapes(
-            small = RoundedCornerShape(10.dp),
-            medium = RoundedCornerShape(14.dp),
-            large = RoundedCornerShape(18.dp),
+            extraSmall = RoundedCornerShape(10.dp),
+            small = RoundedCornerShape(14.dp),
+            medium = RoundedCornerShape(20.dp),
+            large = RoundedCornerShape(26.dp),
+            extraLarge = RoundedCornerShape(32.dp),
         ),
         content = content,
     )

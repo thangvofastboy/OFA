@@ -48,6 +48,18 @@ enum class Desk(val wire: String) {
     PreviousTab("previous_tab"),
 }
 
+/**
+ * A file name an HTTP header can carry: Android refuses any header value
+ * outside printable ASCII, so `ảnh chụp.jpg` goes as `anh_chup.jpg`. The
+ * computer cleans the name again before it uses it.
+ */
+fun headerName(name: String): String {
+    val plain = Normalizer.normalize(name.replace('đ', 'd').replace('Đ', 'D'), Normalizer.Form.NFD)
+        .filterNot { Character.getType(it) == Character.NON_SPACING_MARK.toInt() }
+    val ascii = plain.map { if (it.isLetterOrDigit() && it.code < 128 || it in "._-") it else '_' }.joinToString("")
+    return ascii.take(MAX_FILE_NAME).ifEmpty { "file" }
+}
+
 private fun inputBody(input: Input): JSONObject = when (input) {
     is Input.Text -> JSONObject().put("text", input.text)
     is Input.Key -> JSONObject().put("key", input.name)
@@ -65,6 +77,11 @@ sealed interface Input {
 private const val MAX_RESPONSE = 4 * 1024 * 1024
 private const val CONNECT_MS = 5_000
 private const val READ_MS = 10_000
+// A picture of a few megabytes over a slow link.
+private const val UPLOAD_MS = 60_000
+/** The largest file the computer takes from the phone. */
+const val MAX_UPLOAD = 8 * 1024 * 1024
+private const val MAX_FILE_NAME = 120
 // The feed's heartbeat is every 15 s; a longer silence means the link is gone.
 private const val STREAM_READ_MS = 35_000
 private const val PERMIT_TTL_NS = 60_000_000_000L
@@ -140,6 +157,62 @@ class Api(private val origin: String, private val token: String?) {
     /** Scrolls the focused pane: up into its history when `lines` is positive. */
     suspend fun scroll(lines: Int, secret: String?) {
         post("/api/terminal/scroll", JSONObject().put("lines", lines), secretHeader(secret))
+    }
+
+    /** Pastes a picture into `paneId`, or the focused pane, as the computer's image paste does. */
+    suspend fun sendImage(bytes: ByteArray, mime: String, paneId: String?, secret: String?) =
+        upload("/api/terminal/image", bytes, mime, paneId, secret, emptyMap())
+
+    /**
+     * Puts a file on the computer and pastes its path into `paneId`, or the
+     * focused pane, as dropping a file on the computer's terminal does.
+     */
+    suspend fun sendFile(bytes: ByteArray, name: String, paneId: String?, secret: String?) =
+        upload("/api/terminal/file", bytes, "application/octet-stream", paneId, secret, mapOf("X-OFA-File-Name" to headerName(name)))
+
+    private suspend fun upload(
+        path: String,
+        bytes: ByteArray,
+        mime: String,
+        paneId: String?,
+        secret: String?,
+        extra: Map<String, String>,
+    ) = withContext(Dispatchers.IO) {
+        checkPermitted()
+        val connection = open(path, buildMap {
+            secret?.let { put("X-OFA-Terminal-Secret", it) }
+            paneId?.let { put("X-OFA-Pane-Id", it) }
+            putAll(extra)
+        })
+        try {
+            connection.setRequestProperty("Connection", "close")
+            connection.requestMethod = "POST"
+            connection.doOutput = true
+            connection.readTimeout = UPLOAD_MS
+            connection.setFixedLengthStreamingMode(bytes.size)
+            connection.setRequestProperty("Content-Type", mime)
+            connection.setRequestProperty("X-OFA-Remote", "1")
+            connection.outputStream.use { it.write(bytes) }
+            val status = connection.responseCode
+            if (status !in 200..299) throw failure(connection, status)
+            connection.inputStream.use(::readBounded)
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    /** This machine's listening ports, and which the phone has opened. */
+    suspend fun ports(secret: String?): Ports = get("/api/ports", secretHeader(secret)).toPorts()
+
+    /** Opens `port` of the computer to this phone; the page's address on the computer's host. */
+    suspend fun share(port: Int, secret: String?): String {
+        val public = post("/api/share", JSONObject().put("port", port), secretHeader(secret)).getInt("public")
+        val shown = if (':' in host) "[$host]" else host
+        return "http://$shown:$public/"
+    }
+
+    suspend fun unshare(port: Int, secret: String?) {
+        post("/api/unshare", JSONObject().put("port", port), secretHeader(secret))
     }
 
     suspend fun refreshUsage() {
@@ -231,12 +304,28 @@ class Api(private val origin: String, private val token: String?) {
         return connection
     }
 
+    /**
+     * OFA closes a kept-alive connection after ten idle seconds; Android's pool
+     * may still hand that socket out, and the call then fails before OFA ever
+     * reads it. A read is retried once on a fresh connection. A write never
+     * reuses one (`Connection: close`), so it is sent once and never twice.
+     */
     private suspend fun request(path: String, body: JSONObject?, headers: Map<String, String>): JSONObject =
         withContext(Dispatchers.IO) {
             checkPermitted()
+            try {
+                once(path, body, headers)
+            } catch (stale: IOException) {
+                if (body != null) throw stale
+                once(path, null, headers)
+            }
+        }
+
+    private fun once(path: String, body: JSONObject?, headers: Map<String, String>): JSONObject {
             val connection = open(path, headers)
             try {
                 if (body != null) {
+                    connection.setRequestProperty("Connection", "close")
                     connection.requestMethod = "POST"
                     connection.doOutput = true
                     connection.setRequestProperty("Content-Type", "application/json")
@@ -247,12 +336,12 @@ class Api(private val origin: String, private val token: String?) {
                 if (status !in 200..299) throw failure(connection, status)
                 // Read to the end and close: the connection then returns to the pool.
                 val text = connection.inputStream.use(::readBounded)
-                runCatching { JSONObject(text) }.getOrDefault(JSONObject())
+                return runCatching { JSONObject(text) }.getOrDefault(JSONObject())
             } catch (error: Throwable) {
                 connection.disconnect()
                 throw error
             }
-        }
+    }
 
     private fun failure(connection: HttpURLConnection, status: Int): ApiError {
         val json = connection.errorStream?.use(::readBounded)?.let { runCatching { JSONObject(it) }.getOrNull() }

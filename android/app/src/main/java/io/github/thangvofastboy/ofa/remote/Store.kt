@@ -1,5 +1,6 @@
 package io.github.thangvofastboy.ofa.remote
 
+import androidx.core.content.edit
 import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
@@ -38,13 +39,13 @@ class Store(context: Context) {
     }
 
     fun opened(server: Server) {
-        prefs.edit().putString(LAST, server.origin).apply()
+        prefs.edit { putString(LAST, server.origin) }
     }
 
     private fun save(servers: List<Server>): List<Server> {
         val array = JSONArray()
         servers.forEach { array.put(JSONObject().put("name", it.name).put("origin", it.origin).put("token", it.token)) }
-        prefs.edit().putString(KEY, array.toString()).apply()
+        prefs.edit { putString(KEY, array.toString()) }
         return servers
     }
 

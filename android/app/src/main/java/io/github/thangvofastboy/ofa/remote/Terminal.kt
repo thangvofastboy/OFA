@@ -1,5 +1,6 @@
 package io.github.thangvofastboy.ofa.remote
 
+import androidx.core.content.edit
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -25,7 +26,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
@@ -60,7 +60,45 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.rounded.CenterFocusStrong
+import androidx.compose.material.icons.rounded.FitScreen
+import androidx.compose.material.icons.rounded.Keyboard
+import androidx.compose.material.icons.rounded.PauseCircle
+import androidx.compose.material.icons.rounded.SelfImprovement
+import androidx.compose.material.icons.rounded.SwapHoriz
+import androidx.compose.material.icons.rounded.VerticalAlignBottom
+import androidx.compose.material.icons.rounded.VerticalAlignTop
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.input.ImeAction
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material.icons.rounded.AttachFile
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Bookmarks
+import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.Psychology
+import androidx.compose.material.icons.rounded.SupportAgent
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.core.graphics.scale
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -75,13 +113,18 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -93,7 +136,10 @@ private const val CELL_WIDTH = 0.6f
 private const val MIN_SP = 5f
 private const val MAX_SP = 28f
 private const val PLAIN_SP = 12f
-private const val SCROLL_STEP = 10
+private const val SWIPE_BATCH_MS = 60L
+private const val FOLLOW_SLACK_PX = 24
+// The server's limit per request, which also reaches the top of a long history.
+private const val MAX_HISTORY = 5_000
 
 /** How the terminal is shown, chosen in the header's Actions menu. */
 data class TermOptions(
@@ -105,11 +151,13 @@ data class TermOptions(
     val freeze: Boolean = false,
     /** Hide the header and tabs: only the terminal and the keyboard. */
     val zen: Boolean = false,
+    /** Hide the agent's own input box; the phone's input replaces it. */
+    val hideInput: Boolean = true,
 )
 
 val TermOptionsSaver = listSaver<TermOptions, Boolean>(
-    save = { listOf(it.fit, it.paneOnly, it.freeze, it.zen) },
-    restore = { TermOptions(it[0], it[1], it[2], it[3]) },
+    save = { listOf(it.fit, it.paneOnly, it.freeze, it.zen, it.hideInput) },
+    restore = { TermOptions(it[0], it[1], it[2], it[3], it.getOrElse(4) { true }) },
 )
 
 /** The header's Actions menu for the terminal tab. */
@@ -120,13 +168,15 @@ fun TerminalActions(
     dismiss: () -> Unit,
     change: (TermOptions) -> Unit,
     toBottom: () -> Unit,
+    toTop: () -> Unit,
     keys: () -> Unit,
     switcher: () -> Unit,
 ) {
     @Composable
-    fun item(label: Int, on: Boolean? = null, act: () -> Unit) {
+    fun item(label: Int, icon: ImageVector, on: Boolean? = null, act: () -> Unit) {
         DropdownMenuItem(
             text = { Text(stringResource(label)) },
+            leadingIcon = { Icon(icon, null, tint = Palette.muted) },
             trailingIcon = { if (on == true) Icon(Icons.Default.Check, null, tint = Palette.accent) },
             onClick = {
                 act()
@@ -135,20 +185,25 @@ fun TerminalActions(
         )
     }
     DropdownMenu(expanded = expanded, onDismissRequest = dismiss) {
-        item(R.string.all_keys, act = keys)
-        item(R.string.quick_switch, act = switcher)
+        item(R.string.all_keys, Icons.Rounded.Keyboard, act = keys)
+        item(R.string.quick_switch, Icons.Rounded.SwapHoriz, act = switcher)
         HorizontalDivider()
-        item(R.string.fit, view.fit) { change(view.copy(fit = !view.fit)) }
-        item(R.string.pane_only, view.paneOnly) { change(view.copy(paneOnly = !view.paneOnly)) }
-        item(R.string.freeze, view.freeze) { change(view.copy(freeze = !view.freeze)) }
-        item(R.string.zen, view.zen) { change(view.copy(zen = !view.zen)) }
+        item(R.string.fit, Icons.Rounded.FitScreen, view.fit) { change(view.copy(fit = !view.fit)) }
+        item(R.string.pane_only, Icons.Rounded.CenterFocusStrong, view.paneOnly) { change(view.copy(paneOnly = !view.paneOnly)) }
+        item(R.string.freeze, Icons.Rounded.PauseCircle, view.freeze) { change(view.copy(freeze = !view.freeze)) }
+        item(R.string.zen, Icons.Rounded.SelfImprovement, view.zen) { change(view.copy(zen = !view.zen)) }
+        item(R.string.hide_input, Icons.Rounded.VisibilityOff, view.hideInput) { change(view.copy(hideInput = !view.hideInput)) }
         HorizontalDivider()
-        item(R.string.scroll_bottom, act = toBottom)
+        item(R.string.scroll_top, Icons.Rounded.VerticalAlignTop, act = toTop)
+        item(R.string.scroll_bottom, Icons.Rounded.VerticalAlignBottom, act = toBottom)
     }
 }
 
 /** The prepared frame, built off the UI thread. */
-private data class Frame(val rows: List<AnnotatedString>, val cols: Int, val background: Color)
+private data class Frame(val rows: List<AnnotatedString>, val cols: Int, val background: Color) {
+    /** Each row's text, for finding the agent's input box and its numbered answers. */
+    val lines: List<String> = rows.map { it.text }
+}
 
 /**
  * The focused terminal. Its screens come from Home's live feed; this tab only
@@ -163,6 +218,9 @@ fun TerminalTab(
     refused: ApiError?,
     view: TermOptions,
     keys: List<Quick>,
+    agents: List<Agent>,
+    openAgent: (Agent) -> Unit,
+    claude: String?,
     leaveZen: () -> Unit,
     say: (String?) -> Unit,
     expired: () -> Unit,
@@ -174,6 +232,14 @@ fun TerminalTab(
     val onSay by rememberUpdatedState(say)
     var frame by remember { mutableStateOf<Frame?>(null) }
     var line by rememberSaveable { mutableStateOf("") }
+    var keysShown by rememberSaveable { mutableStateOf(false) }
+    var modelMenu by remember { mutableStateOf(false) }
+    var attachMenu by remember { mutableStateOf(false) }
+    var snippetsShown by remember { mutableStateOf(false) }
+    val app = LocalContext.current.applicationContext
+    val snippetStore = remember { SnippetStore(app) }
+    var snippets by remember { mutableStateOf(snippetStore.load()) }
+
     // Inputs reach the pane in the order typed: one request at a time.
     val inputs = remember { Mutex() }
 
@@ -203,6 +269,52 @@ fun TerminalTab(
 
     fun send(list: List<Input>) = call { list.forEach { api.type(it, secret.value) } }
 
+    val context = LocalContext.current
+    val sending = stringResource(R.string.image_sending)
+    // The system photo picker: no storage permission, only the picture chosen.
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        uri ?: return@rememberLauncherForActivityResult
+        onSay(sending)
+        call {
+            val jpeg = withContext(Dispatchers.Default) { shrink(context, uri) }
+            api.sendImage(jpeg, "image/jpeg", null, secret.value)
+        }
+    }
+
+    fun pickImage() = picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+
+    val tooLarge = stringResource(R.string.file_too_large)
+    // Any file, through the system's document picker; it reaches the agent as a path.
+    val files = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri ?: return@rememberLauncherForActivityResult
+        onSay(sending)
+        call {
+            val (name, bytes) = withContext(Dispatchers.IO) { readFile(context, uri) }
+            if (bytes == null) onSay(tooLarge) else api.sendFile(bytes, name, null, secret.value)
+        }
+    }
+
+    val hostView = LocalView.current
+    val haptics = LocalHapticFeedback.current
+    // Keep the screen on while the terminal shows, when the user asked for it.
+    DisposableEffect(Prefs.keepAwake) {
+        hostView.keepScreenOn = Prefs.keepAwake
+        onDispose { hostView.keepScreenOn = false }
+    }
+
+    // Swipes past the screen's edge scroll the pane's history on the computer.
+    // A swipe yields many small steps; they are summed and sent a few times a
+    // second rather than one request per step.
+    val swipes = remember { Channel<Int>(Channel.UNLIMITED) }
+    LaunchedEffect(swipes) {
+        while (true) {
+            var lines = swipes.receive()
+            delay(SWIPE_BATCH_MS)
+            while (true) lines += swipes.tryReceive().getOrNull() ?: break
+            if (lines != 0) call { api.scroll(lines.coerceIn(-MAX_HISTORY, MAX_HISTORY), secret.value) }
+        }
+    }
+
     // Above the floating tabs, or above the keyboard when it is open (which covers them).
     val clearance = if (WindowInsets.isImeVisible) 0.dp else LocalBarInset.current
     Column(Modifier.fillMaxSize().padding(bottom = clearance).navigationBarsPadding().imePadding()) {
@@ -210,23 +322,40 @@ fun TerminalTab(
             refused?.code == "terminal_secret" -> SecretForm { secret.value = it }
             refused != null -> Column(Modifier.padding(16.dp)) { Banner(refused.message ?: "") }
             else -> Box(Modifier.weight(1f)) {
-                TermCanvas(frame, view.fit, Modifier.fillMaxSize())
-                // History is the pane's own, on the computer: these ask it to scroll.
-                Column(
-                    Modifier.align(Alignment.CenterEnd).padding(end = 6.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    FilledTonalIconButton(onClick = { call { api.scroll(SCROLL_STEP, secret.value) } }, modifier = Modifier.size(36.dp)) {
-                        Icon(Icons.Default.KeyboardArrowUp, stringResource(R.string.scroll_up))
-                    }
-                    FilledTonalIconButton(onClick = { call { api.scroll(-SCROLL_STEP, secret.value) } }, modifier = Modifier.size(36.dp)) {
-                        Icon(Icons.Default.KeyboardArrowDown, stringResource(R.string.scroll_down))
+                Column(Modifier.fillMaxSize()) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) { AgentStrip(agents, openAgent) }
+                    // Claude's model, effort and advisor; its menu opens Claude's own pickers.
+                    Box(Modifier.padding(end = 8.dp)) {
+                        GlassChip(
+                            claude ?: stringResource(R.string.model),
+                            { modelMenu = true },
+                            leading = { Icon(Icons.Rounded.Tune, null, Modifier.size(16.dp), tint = Palette.accent) },
+                        )
+                        DropdownMenu(expanded = modelMenu, onDismissRequest = { modelMenu = false }) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.change_model)) },
+                                leadingIcon = { Icon(Icons.Rounded.Psychology, null, tint = Palette.muted) },
+                                onClick = {
+                                    modelMenu = false
+                                    send(typing("/model", enter = true))
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.change_advisor)) },
+                                leadingIcon = { Icon(Icons.Rounded.SupportAgent, null, tint = Palette.muted) },
+                                onClick = {
+                                    modelMenu = false
+                                    send(typing("/advisor", enter = true))
+                                },
+                            )
+                        }
                     }
                 }
+                TermCanvas(frame, view.fit, view.hideInput, Modifier.weight(1f).fillMaxWidth()) { swipes.trySend(it) }
+                }
                 if (view.zen) {
-                    FilledTonalIconButton(onClick = leaveZen, modifier = Modifier.align(Alignment.TopEnd).padding(6.dp)) {
-                        Icon(Icons.Default.Close, stringResource(R.string.zen_leave))
-                    }
+                    GlassIconButton(Icons.Default.Close, stringResource(R.string.zen_leave), leaveZen, Modifier.align(Alignment.TopEnd).padding(8.dp))
                 }
                 if (view.freeze) {
                     Text(
@@ -241,44 +370,159 @@ fun TerminalTab(
             }
         }
         if (refused == null) {
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier.padding(top = 4.dp),
-            ) {
-                items(keys, key = { it.id }) { quick ->
-                    AssistChip(
-                        onClick = { send(quick.inputs()) },
-                        label = { Text(quick.label, fontFamily = FontFamily.Monospace) },
-                        colors = AssistChipDefaults.assistChipColors(containerColor = Palette.raised),
-                    )
+            // An agent's numbered question: tap an answer instead of typing it.
+            val answers = remember(frame) { frame?.let { choices(it.lines) }.orEmpty() }
+            if (answers.isNotEmpty()) {
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.padding(top = 6.dp, bottom = 2.dp),
+                ) {
+                    items(answers, key = { it.number }) { choice ->
+                        GlassChip("${choice.number}. ${choice.label}", {
+                            if (Prefs.haptics) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            send(listOf(Input.Text("${choice.number}")))
+                        }, selected = choice.number == 1)
+                    }
                 }
             }
-            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            // Typing `/` lists Claude's commands; tapping one puts it in the input.
+            val commands = remember(line) { slashCommands(line) }
+            if (commands.isNotEmpty()) {
+                LazyColumn(
+                    Modifier.fillMaxWidth().heightIn(max = 220.dp).padding(horizontal = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    items(commands, key = { it.first }) { (command, about) ->
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .glass(MaterialTheme.shapes.small, Palette.raised, 2.dp)
+                                .clickable { line = "$command " }
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(command, fontFamily = FontFamily.Monospace, color = Palette.accent)
+                            Spacer(Modifier.size(10.dp))
+                            Text(about, style = MaterialTheme.typography.bodySmall, color = Palette.muted, maxLines = 1)
+                        }
+                    }
+                }
+            }
+            // The special keys, opened by holding Send; they stay until closed.
+            if (keysShown) {
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.padding(top = 6.dp, bottom = 2.dp),
+                ) {
+                    item(key = "close") {
+                        GlassIconButton(Icons.Default.Close, stringResource(R.string.close), { keysShown = false }, size = 36.dp)
+                    }
+                    items(keys, key = { it.id }) { quick ->
+                        GlassChip(quick.label, {
+                            if (Prefs.haptics) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            send(quick.inputs())
+                        }, monospace = true)
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.Bottom) {
                 fun submit() {
                     if (line.isEmpty()) return send(listOf(Input.Key("enter")))
                     send(typing(line, enter = true))
                     line = ""
                 }
+                Box {
+                    GlassIconButton(Icons.Rounded.AttachFile, stringResource(R.string.attach), { attachMenu = true }, Modifier.padding(bottom = 2.dp), size = 40.dp)
+                    DropdownMenu(expanded = attachMenu, onDismissRequest = { attachMenu = false }) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.send_image)) },
+                            leadingIcon = { Icon(Icons.Rounded.Image, null, tint = Palette.muted) },
+                            onClick = { attachMenu = false; pickImage() },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.send_file)) },
+                            leadingIcon = { Icon(Icons.Rounded.Description, null, tint = Palette.muted) },
+                            onClick = { attachMenu = false; files.launch(arrayOf("*/*")) },
+                        )
+                    }
+                }
+                Spacer(Modifier.size(6.dp))
+                GlassIconButton(Icons.Rounded.Bookmarks, stringResource(R.string.snippets), { snippetsShown = true }, Modifier.padding(bottom = 2.dp), size = 40.dp)
+                if (snippetsShown) {
+                    SnippetsSheet(
+                        snippets,
+                        current = line,
+                        fill = { line = it; snippetsShown = false },
+                        send = { send(typing(it, enter = true)); snippetsShown = false },
+                        change = { snippets = it; snippetStore.save(it) },
+                        dismiss = { snippetsShown = false },
+                    )
+                }
+                Spacer(Modifier.size(6.dp))
                 // Sent as a whole line once submitted, never per keystroke: a
                 // Vietnamese keyboard (Telex, VNI) rewrites the word it is
                 // composing, and only the finished text is what the user meant.
-                OutlinedTextField(
+                // A text area: it grows with the text up to five lines, then scrolls.
+                // What the agent's own (hidden) input box suggests, shown as the
+                // placeholder, with a small action to take it into the input.
+                val suggestion = remember(frame) { frame?.let { inputSuggestion(it.lines) } }
+                // A compact field: Material's own pads 16 dp above and below the text.
+                val field = remember { MutableInteractionSource() }
+                BasicTextField(
                     line, { line = it }, Modifier.weight(1f),
-                    placeholder = { Text(stringResource(R.string.type_command)) },
-                    singleLine = true,
-                    textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
+                    minLines = 1,
+                    maxLines = if (Prefs.enterSends) 1 else 5,
+                    singleLine = Prefs.enterSends,
+                    textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace, color = Palette.text),
+                    cursorBrush = SolidColor(Palette.accent),
+                    interactionSource = field,
                     keyboardOptions = KeyboardOptions(
                         capitalization = KeyboardCapitalization.None,
                         autoCorrectEnabled = false,
-                        imeAction = ImeAction.Send,
+                        // With "Enter sends" on, the keyboard's Enter sends instead of adding a line.
+                        imeAction = if (Prefs.enterSends) ImeAction.Send else ImeAction.Default,
                     ),
                     keyboardActions = KeyboardActions(onSend = { submit() }),
-                )
-                Spacer(Modifier.size(8.dp))
-                FilledIconButton(onClick = ::submit, Modifier.size(52.dp)) {
-                    Icon(Icons.AutoMirrored.Filled.Send, stringResource(R.string.send))
+                ) { inner ->
+                    OutlinedTextFieldDefaults.DecorationBox(
+                        value = line,
+                        innerTextField = inner,
+                        enabled = true,
+                        singleLine = Prefs.enterSends,
+                        visualTransformation = VisualTransformation.None,
+                        interactionSource = field,
+                        placeholder = { Text(suggestion ?: stringResource(R.string.type_command), maxLines = 2) },
+                        trailingIcon = if (suggestion != null && line.isEmpty()) {
+                            {
+                                IconButton(onClick = { line = suggestion }, Modifier.size(36.dp)) {
+                                    Icon(Icons.Rounded.AutoAwesome, stringResource(R.string.use_suggestion), tint = Palette.accent)
+                                }
+                            }
+                        } else {
+                            null
+                        },
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 9.dp),
+                        container = {
+                            OutlinedTextFieldDefaults.Container(enabled = true, isError = false, interactionSource = field, shape = MaterialTheme.shapes.medium)
+                        },
+                    )
                 }
+                Spacer(Modifier.size(8.dp))
+                // Tap sends; hold to bring up the special keys.
+                GlassIconButton(
+                    Icons.AutoMirrored.Filled.Send,
+                    stringResource(R.string.send),
+                    ::submit,
+                    Modifier.padding(bottom = 1.dp),
+                    size = 44.dp,
+                    accent = true,
+                    onLongClick = {
+                        if (Prefs.haptics) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        keysShown = true
+                    },
+                )
             }
         }
     }
@@ -289,16 +533,17 @@ private fun savedZoom(context: Context) =
     context.getSharedPreferences("look", Context.MODE_PRIVATE).getFloat("zoom", 1f)
 
 private fun saveZoom(context: Context, zoom: Float) =
-    context.getSharedPreferences("look", Context.MODE_PRIVATE).edit().putFloat("zoom", zoom).apply()
+    context.getSharedPreferences("look", Context.MODE_PRIVATE).edit { putFloat("zoom", zoom) }
 
 /**
  * The screen. Two fingers zoom the font; past the size that fits the width,
  * rows wrap rather than run off the screen, so every character stays in view.
  */
 @Composable
-private fun TermCanvas(frame: Frame?, fit: Boolean, modifier: Modifier) {
+private fun TermCanvas(frame: Frame?, fit: Boolean, hideInput: Boolean, modifier: Modifier, scrollHistory: (Int) -> Unit) {
     val context = LocalContext.current
-    var zoom by remember { mutableFloatStateOf(savedZoom(context)) }
+    val onHistory by rememberUpdatedState(scrollHistory)
+    var zoom by remember(Prefs.zoomResets) { mutableFloatStateOf(savedZoom(context)) }
     BoxWithConstraints(
         modifier
             .fillMaxWidth()
@@ -333,12 +578,49 @@ private fun TermCanvas(frame: Frame?, fit: Boolean, modifier: Modifier) {
         val style = remember(size) {
             TextStyle(fontFamily = FontFamily.Monospace, fontSize = size.sp, lineHeight = (size * 1.2f).sp)
         }
+        // The newest lines are at the bottom: follow them as the screen grows,
+        // unless the user has scrolled up to read, until they come back down.
+        val rows = rememberScrollState()
+        var following by remember { mutableStateOf(true) }
+        LaunchedEffect(rows) {
+            snapshotFlow { rows.isScrollInProgress }.collect { moving ->
+                if (!moving) following = rows.value >= rows.maxValue - FOLLOW_SLACK_PX
+            }
+        }
+        LaunchedEffect(rows) {
+            snapshotFlow { rows.maxValue }.collect { if (following) rows.scrollTo(it) }
+        }
+        // What the screen's own scroll did not use, past its top or bottom, goes
+        // to the computer as lines: down the screen is up into history.
+        val linePx = with(density) { (size * 1.2f).sp.toPx() }.coerceAtLeast(1f)
+        val history = remember(linePx) {
+            object : NestedScrollConnection {
+                var carried = 0f
+
+                override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                    if (source != NestedScrollSource.UserInput || available.y == 0f) return Offset.Zero
+                    carried += available.y
+                    val lines = (carried / linePx).toInt()
+                    if (lines != 0) {
+                        carried -= lines * linePx
+                        onHistory(lines)
+                    }
+                    return Offset(0f, available.y)
+                }
+            }
+        }
         // Long-press selects across rows and offers Copy; hold the screen
         // (Actions) first so a new frame does not drop the selection.
+        Box(Modifier.nestedScroll(history)) {
         SelectionContainer {
-            Column(Modifier.verticalScroll(rememberScrollState()).then(if (wrap || fit) Modifier else Modifier.horizontalScroll(rememberScrollState()))) {
-                frame.rows.forEach { row -> Text(row, style = style, softWrap = wrap, maxLines = if (wrap) Int.MAX_VALUE else 1) }
+            val shown = remember(frame, hideInput) {
+                val box = if (hideInput) inputBox(frame.lines) else null
+                if (box == null) frame.rows else frame.rows.filterIndexed { index, _ -> index !in box }
             }
+            Column(Modifier.verticalScroll(rows).then(if (wrap || fit) Modifier else Modifier.horizontalScroll(rememberScrollState()))) {
+                shown.forEach { row -> Text(row, style = style, softWrap = wrap, maxLines = if (wrap) Int.MAX_VALUE else 1) }
+            }
+        }
         }
     }
 }
@@ -402,4 +684,49 @@ private fun span(style: Style, colors: TermColors): SpanStyle {
         fontStyle = if (style.italic) FontStyle.Italic else null,
         textDecoration = if (lines.isEmpty()) null else TextDecoration.combine(lines),
     )
+}
+
+/** The longest side a sent picture keeps, as the computer's paste would shrink it anyway. */
+private const val IMAGE_SIDE = 2048
+
+/** The picture at `uri` as JPEG, no wider or taller than [IMAGE_SIDE]. */
+private fun shrink(context: Context, uri: android.net.Uri): ByteArray {
+    val resolver = context.contentResolver
+    val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    resolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, bounds) }
+    var sample = 1
+    while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= IMAGE_SIDE) sample *= 2
+    val options = android.graphics.BitmapFactory.Options().apply { inSampleSize = sample }
+    val decoded = resolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, options) }
+        ?: throw java.io.IOException("unreadable picture")
+    val scale = IMAGE_SIDE.toFloat() / maxOf(decoded.width, decoded.height)
+    val bitmap = if (scale < 1f) {
+        decoded.scale((decoded.width * scale).toInt(), (decoded.height * scale).toInt())
+    } else {
+        decoded
+    }
+    return java.io.ByteArrayOutputStream().use { out ->
+        bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, out)
+        out.toByteArray()
+    }
+}
+
+/** The file at `uri`: its display name, and its bytes, or null past [MAX_UPLOAD]. */
+private fun readFile(context: Context, uri: android.net.Uri): Pair<String, ByteArray?> {
+    val resolver = context.contentResolver
+    val name = resolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+        if (cursor.moveToFirst()) cursor.getString(0) else null
+    } ?: "file"
+    val bytes = resolver.openInputStream(uri)?.use { input ->
+        val out = java.io.ByteArrayOutputStream()
+        val buffer = ByteArray(64 * 1024)
+        while (true) {
+            val read = input.read(buffer)
+            if (read < 0) break
+            if (out.size() + read > MAX_UPLOAD) return name to null
+            out.write(buffer, 0, read)
+        }
+        out.toByteArray()
+    } ?: throw java.io.IOException("unreadable file")
+    return name to bytes
 }

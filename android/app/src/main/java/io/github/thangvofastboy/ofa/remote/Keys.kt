@@ -1,5 +1,6 @@
 package io.github.thangvofastboy.ofa.remote
 
+import androidx.core.content.edit
 import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -99,10 +100,10 @@ class KeyStore(context: Context) {
 
     fun save(keys: List<Quick>) {
         val custom = keys.filterIsInstance<Quick.Line>().filter { it.id.startsWith("cmd:") }.map { it.text }
-        prefs.edit()
-            .putString("order", JSONArray(keys.map { it.id }).toString())
-            .putString("custom", JSONArray(custom).toString())
-            .apply()
+        prefs.edit {
+            putString("order", JSONArray(keys.map { it.id }).toString())
+            putString("custom", JSONArray(custom).toString())
+        }
     }
 
     private fun readArray(key: String): List<String> {
@@ -136,11 +137,7 @@ fun KeysSheet(keys: List<Quick>, send: (Quick) -> Unit, change: (List<Quick>) ->
             if (!arranging) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     keys.forEach { quick ->
-                        AssistChip(
-                            onClick = { send(quick) },
-                            label = { Text(quick.label, fontFamily = FontFamily.Monospace) },
-                            colors = AssistChipDefaults.assistChipColors(containerColor = Palette.raised),
-                        )
+                        GlassChip(quick.label, { send(quick) }, monospace = true)
                     }
                 }
             } else {

@@ -43,6 +43,8 @@ import kotlin.math.abs
  * [POLL_MS]; it runs only while the user keeps the bubble on in Settings.
  */
 class BubbleService : Service() {
+    override fun attachBaseContext(newBase: Context) = super.attachBaseContext(Language.wrap(newBase))
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var bubble: View? = null
     private var dot: View? = null
@@ -50,6 +52,8 @@ class BubbleService : Service() {
     // What was last seen, so a notification fires on a change, not every poll.
     private var blockedSeen = emptySet<String>()
     private var waitingSeen = 0
+    // The system refused the bubble once; said once, not on every return to the background.
+    private var overlayRefused = false
 
     private val visibility = object : DefaultLifecycleObserver {
         override fun onStart(owner: LifecycleOwner) = hide()
@@ -68,10 +72,17 @@ class BubbleService : Service() {
             .setContentIntent(openApp())
             .setOngoing(true)
             .build()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            startForeground(STATUS_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
-        } else {
-            startForeground(STATUS_ID, notification)
+        val foreground = runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                startForeground(STATUS_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+            } else {
+                startForeground(STATUS_ID, notification)
+            }
+        }
+        // Refused (a ROM's battery rules): stop quietly rather than take the app down.
+        if (foreground.isFailure) {
+            stopSelf()
+            return
         }
         ProcessLifecycleOwner.get().lifecycle.addObserver(visibility)
         scope.launch { watch() }
@@ -121,7 +132,7 @@ class BubbleService : Service() {
         if (newlyBlocked.isNotEmpty()) {
             alert(getString(R.string.alert_blocked, newlyBlocked.joinToString { it.label }))
         }
-        if (queue.size > waitingSeen) alert(getString(R.string.alert_waiting, queue.size))
+        if (queue.size > waitingSeen) alert(resources.getQuantityString(R.plurals.alert_waiting, queue.size, queue.size))
         blockedSeen = blocked.mapTo(mutableSetOf()) { it.paneId }
         waitingSeen = queue.size
         val color = when {
@@ -175,7 +186,15 @@ class BubbleService : Service() {
             addView(status, FrameLayout.LayoutParams(dotSize, dotSize, Gravity.TOP or Gravity.END))
         }
         frame.setOnTouchListener(Drag(params) { startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) })
-        windows.addView(frame, params)
+        // HyperOS and MIUI keep a second overlay switch of their own ("pop-up
+        // windows while in the background"): canDrawOverlays() can say yes and
+        // addView still throw. Then there is no bubble, but alerts still come.
+        val added = runCatching { windows.addView(frame, params) }
+        if (added.isFailure) {
+            if (!overlayRefused) alert(getString(R.string.bubble_blocked))
+            overlayRefused = true
+            return
+        }
         bubble = frame
         dot = status
     }
@@ -207,7 +226,10 @@ class BubbleService : Service() {
                     windows.updateViewLayout(view, params)
                 }
                 MotionEvent.ACTION_UP -> {
-                    if (abs(event.rawX - touchX) < TAP_SLOP && abs(event.rawY - touchY) < TAP_SLOP) tap()
+                    if (abs(event.rawX - touchX) < TAP_SLOP && abs(event.rawY - touchY) < TAP_SLOP) {
+                        view.performClick()
+                        tap()
+                    }
                 }
             }
             return true
@@ -240,9 +262,9 @@ class BubbleService : Service() {
         private const val POLL_MS = 30_000L
         private const val TAP_SLOP = 12f
 
-        fun start(context: Context) {
-            context.startForegroundService(Intent(context, BubbleService::class.java))
-        }
+        /** False when the system would not start it, which some phones do under battery rules. */
+        fun start(context: Context): Boolean =
+            runCatching { context.startForegroundService(Intent(context, BubbleService::class.java)) }.isSuccess
 
         fun stop(context: Context) {
             context.stopService(Intent(context, BubbleService::class.java))

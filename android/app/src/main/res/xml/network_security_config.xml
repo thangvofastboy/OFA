@@ -2,6 +2,6 @@
 <!-- OFA serves plain HTTP; WireGuard encrypts it over Tailscale. Android cannot
      scope cleartext to an address range, so Address.kt refuses any host outside
      Tailscale, a private network, or this device before a request is made. -->
-<network-security-config>
-    <base-config cleartextTrafficPermitted="true" />
+<network-security-config xmlns:tools="http://schemas.android.com/tools">
+    <base-config cleartextTrafficPermitted="true" tools:ignore="InsecureBaseConfiguration" />
 </network-security-config>

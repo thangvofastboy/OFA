@@ -7,12 +7,24 @@ android {
     namespace = "io.github.thangvofastboy.ofa.remote"
     compileSdk = 37
 
+    // Lists the app in the phone's per-app language settings (Android 13+).
+    androidResources {
+        generateLocaleConfig = true
+    }
+
+    // The in-app language switch needs every language in the install.
+    bundle {
+        language {
+            enableSplit = false
+        }
+    }
+
     defaultConfig {
         applicationId = "io.github.thangvofastboy.ofa.remote"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
     }
 
     // The release key lives outside the repo; its path and passwords come from
@@ -31,10 +43,14 @@ android {
     }
 
     buildTypes {
+        // Beside the release build on one phone: a debug key cannot update a release-signed app.
+        debug {
+            applicationIdSuffix = ".debug"
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.getByName(if (releaseKey != null) "release" else "debug")
         }
     }
@@ -51,6 +67,8 @@ dependencies {
     implementation(libs.activity.compose)
     implementation(libs.biometric)
     implementation(libs.compose.icons)
+    // Release builds keep only the icons used (R8).
+    implementation(libs.compose.icons.extended)
     implementation(libs.compose.material3)
     implementation(libs.coroutines.android)
     // Backdrop blur for the floating glass tab bar.

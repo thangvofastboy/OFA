@@ -33,4 +33,18 @@ class ViewLogicTest {
         assertNull(usageHeadline(overview()))
         assertNull(usageHeadline(null))
     }
+
+    @Test
+    fun aFileNameIsMadePlainAsciiForItsHeader() {
+        assertEquals("anh_chup_man_hinh.jpg", headerName("ảnh chụp màn hình.jpg"))
+        assertEquals("Do_an.pdf", headerName("Đồ án.pdf"))
+        assertEquals("file", headerName(""))
+    }
+
+    @Test
+    fun slashCommandsMatchWhatHasBeenTyped() {
+        assertEquals(listOf("/compact", "/config", "/context", "/cost"), slashCommands("/co").map { it.first })
+        assertEquals(emptyList<String>(), slashCommands("hello").map { it.first })
+        assertEquals(emptyList<String>(), slashCommands("/model opus").map { it.first })
+    }
 }

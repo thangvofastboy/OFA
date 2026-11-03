@@ -21,7 +21,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import androidx.activity.compose.LocalActivity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -41,7 +41,8 @@ private const val GRACE_MS = 30_000L
  */
 @Composable
 fun Locked(content: @Composable () -> Unit) {
-    val activity = LocalContext.current as FragmentActivity
+    // The prompt needs a FragmentActivity, which MainActivity is.
+    val activity = LocalActivity.current as FragmentActivity
     var locked by remember { mutableStateOf(Prefs.lock(activity)) }
     var away by remember { mutableLongStateOf(0L) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle

@@ -1,6 +1,16 @@
 package io.github.thangvofastboy.ofa.remote
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.material.icons.rounded.SmartToy
+import androidx.compose.material.icons.rounded.Workspaces
+import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.ModalDrawerSheet
+import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.rememberDrawerState
+import androidx.compose.material.icons.rounded.LinkOff
+import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.foundation.layout.statusBarsPadding
 import dev.chrisbanes.haze.rememberHazeState
 import dev.chrisbanes.haze.hazeSource
@@ -90,12 +100,13 @@ enum class SignOut { Expired, Forgotten }
 
 private const val RECONNECT_MS = 1_000L
 private const val RETRY_MS = 3_000L
+private const val QUIET_RETRY_MS = 400L
 private const val POLL_MS = 4_000L
 private const val TERMINAL_POLL_MS = 700L
 private const val TERMINAL_TAB = 3
 private const val NEW_TAB_SETTLE_MS = 1_500L
 // The most a scroll moves, which the server caps too: "to the bottom" for any history.
-private const val MAX_SCROLL = 200
+private const val MAX_SCROLL = 5_000
 private val TERMINAL_CODES = setOf("terminal_disabled", "terminal_network", "terminal_secret", "refused")
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -118,6 +129,7 @@ fun HomeScreen(server: Server, back: () -> Unit, signedOut: (SignOut) -> Unit) {
     var menu by remember { mutableStateOf(false) }
     var actionsOpen by remember { mutableStateOf(false) }
     var keysOpen by remember { mutableStateOf(false) }
+    val drawer = rememberDrawerState(DrawerValue.Closed)
     val haze = rememberHazeState()
     val context = LocalContext.current
     val keyStore = remember { KeyStore(context) }
@@ -125,6 +137,7 @@ fun HomeScreen(server: Server, back: () -> Unit, signedOut: (SignOut) -> Unit) {
     var switcherOpen by remember { mutableStateOf(false) }
     var themeOpen by remember { mutableStateOf(false) }
     var settingsOpen by remember { mutableStateOf(false) }
+    var browserOpen by rememberSaveable { mutableStateOf(false) }
     var refreshing by remember { mutableStateOf(false) }
     // How the terminal is shown; the header's Action menu sets them.
     var view by rememberSaveable(stateSaver = TermOptionsSaver) { mutableStateOf(TermOptions()) }
@@ -165,10 +178,14 @@ fun HomeScreen(server: Server, back: () -> Unit, signedOut: (SignOut) -> Unit) {
     LaunchedEffect(api, wantTerminal, view.paneOnly, secret.value, legacy) {
         if (legacy) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            // One dropped connection (the phone waking, Tailscale re-routing) is
+            // retried quietly; only a second failure in a row is shown.
+            var failures = 0
             while (true) {
                 var wait = RECONNECT_MS
                 try {
                     api.live(wantTerminal, view.paneOnly, secret.value).conflate().collect { event ->
+                        failures = 0
                         if (event !is Live.Unavailable) offline = null
                         when (event) {
                             is Live.Summary -> overview = event.overview
@@ -198,8 +215,9 @@ fun HomeScreen(server: Server, back: () -> Unit, signedOut: (SignOut) -> Unit) {
                     offline = messages.describe(failure)
                     wait = RETRY_MS
                 } catch (failure: Exception) {
-                    offline = messages.describe(failure)
-                    wait = RETRY_MS
+                    failures += 1
+                    if (failures > 1) offline = messages.describe(failure)
+                    wait = if (failures > 1) RETRY_MS else QUIET_RETRY_MS
                 }
                 // A feed that ends on purpose (OFA ends them after a few minutes) reconnects at once.
                 delay(wait)
@@ -287,6 +305,12 @@ fun HomeScreen(server: Server, back: () -> Unit, signedOut: (SignOut) -> Unit) {
     )
 
     val actions = OverviewActions(
+        approve = { confirm = Confirm.Approve(it) },
+        reject = {
+            // Gone from the list at once; the feed confirms it on the next change.
+            queue = queue.filterNot { p -> p.id == it.id }
+            scope.launch { guarded { api.decide(it.id, false) } }
+        },
         refreshUsage = {
             refreshing = true
             scope.launch {
@@ -301,6 +325,16 @@ fun HomeScreen(server: Server, back: () -> Unit, signedOut: (SignOut) -> Unit) {
         stop = { confirm = Confirm.Stop },
     )
 
+    // The hidden side panel, as the computer's left sidebar; the header's menu opens it.
+    ModalNavigationDrawer(
+        drawerState = drawer,
+        gesturesEnabled = drawer.isOpen,
+        drawerContent = {
+            ModalDrawerSheet(drawerContainerColor = Palette.canvas, drawerShape = RoundedCornerShape(topEnd = 28.dp, bottomEnd = 28.dp)) {
+                Sidebar(agents, desk, computers = back, browser = { browserOpen = true }) { scope.launch { drawer.close() } }
+            }
+        },
+    ) {
     Scaffold(
         containerColor = Palette.canvas,
         snackbarHost = { SnackbarHost(snackbar) },
@@ -311,17 +345,18 @@ fun HomeScreen(server: Server, back: () -> Unit, signedOut: (SignOut) -> Unit) {
                     subtitle = if (tailscale) "Tailscale · ${server.origin.removePrefix("http://")}" else server.origin,
                     online = offline == null,
                     usage = usageHeadline(overview),
-                    back = back,
+                    menu = { scope.launch { drawer.open() } },
                 ) {
                     if (tab == TERMINAL_TAB) {
                         Box {
-                            TextButton(onClick = { actionsOpen = true }) { Text(stringResource(R.string.actions)) }
+                            GlassChip(stringResource(R.string.actions), { actionsOpen = true }, Modifier.padding(end = 4.dp))
                             TerminalActions(
                                 expanded = actionsOpen,
                                 view = view,
                                 dismiss = { actionsOpen = false },
                                 change = { view = it },
                                 toBottom = { scope.launch { guarded { api.scroll(-MAX_SCROLL, secret.value) } } },
+                                toTop = { scope.launch { guarded { api.scroll(MAX_SCROLL, secret.value) } } },
                                 keys = { keysOpen = true },
                                 switcher = { switcherOpen = true },
                             )
@@ -331,15 +366,23 @@ fun HomeScreen(server: Server, back: () -> Unit, signedOut: (SignOut) -> Unit) {
                         IconButton(onClick = { menu = true }, modifier = Modifier.size(40.dp)) { Icon(Icons.Default.MoreVert, null) }
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                             DropdownMenuItem(
+                                text = { Text(stringResource(R.string.browser)) },
+                                leadingIcon = { Icon(Icons.Rounded.Public, null, tint = Palette.muted) },
+                                onClick = { menu = false; browserOpen = true },
+                            )
+                            DropdownMenuItem(
                                 text = { Text(stringResource(R.string.theme)) },
+                                leadingIcon = { Icon(Icons.Rounded.Palette, null, tint = Palette.muted) },
                                 onClick = { menu = false; themeOpen = true },
                             )
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.settings)) },
+                                leadingIcon = { Icon(Icons.Rounded.Settings, null, tint = Palette.muted) },
                                 onClick = { menu = false; settingsOpen = true },
                             )
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.forget)) },
+                                leadingIcon = { Icon(Icons.Rounded.LinkOff, null, tint = Palette.muted) },
                                 onClick = { menu = false; confirm = Confirm.Forget },
                             )
                         }
@@ -354,13 +397,12 @@ fun HomeScreen(server: Server, back: () -> Unit, signedOut: (SignOut) -> Unit) {
         Box(Modifier.padding(padding).consumeWindowInsets(padding).then(if (zen) Modifier.statusBarsPadding() else Modifier).fillMaxSize()) {
           CompositionLocalProvider(LocalBarInset provides if (zen) 0.dp else GlassBarInset) {
             Box(Modifier.fillMaxSize().hazeSource(haze)) {
-            when (tab) {
-                0 -> OverviewTab(overview, agents, queue.size, offline, refreshing, actions)
-                1 -> QueueTab(queue, overview?.approve == true, approve = { confirm = Confirm.Approve(it) }) {
-                    // Gone from the list at once; the feed confirms it on the next change.
-                    queue = queue.filterNot { p -> p.id == it.id }
-                    scope.launch { guarded { api.decide(it.id, false) } }
-                }
+            // The browser covers the tabs while open; the tab bar still leaves it.
+            if (browserOpen) {
+                BrowserScreen(api, secret.value, ::say) { browserOpen = false }
+            } else when (tab) {
+                0 -> OverviewTab(overview, agents, queue, offline, refreshing, actions)
+                1 -> WorkspacesTab(agents, desk)
                 2 -> AgentsTab(agents, desk)
                 else -> TerminalTab(
                     api = api,
@@ -369,6 +411,9 @@ fun HomeScreen(server: Server, back: () -> Unit, signedOut: (SignOut) -> Unit) {
                     refused = terminalRefused,
                     view = view,
                     keys = keys,
+                    agents = agents.agents,
+                    openAgent = desk.openAgent,
+                    claude = overview?.claude,
                     leaveZen = { view = view.copy(zen = false) },
                     say = ::say,
                 ) { onSignedOut(SignOut.Expired) }
@@ -379,16 +424,21 @@ fun HomeScreen(server: Server, back: () -> Unit, signedOut: (SignOut) -> Unit) {
                 GlassTabs(
                     items = listOf(
                         Icons.Default.Home to R.string.tab_overview,
-                        Icons.AutoMirrored.Filled.List to R.string.tab_queue,
-                        Icons.Default.Person to R.string.tab_agents,
+                        Icons.Rounded.Workspaces to R.string.tab_workspaces,
+                        Icons.Rounded.SmartToy to R.string.tab_agents,
                         Icons.Default.Edit to R.string.tab_terminal,
                     ),
                     selected = tab,
                     haze = haze,
                     modifier = Modifier.align(Alignment.BottomCenter),
-                ) { tab = it }
+                ) {
+                    browserOpen = false
+                    tab = it
+                }
             }
         }
+    }
+
     }
 
     if (keysOpen) {
@@ -488,35 +538,30 @@ fun Banner(text: String, icon: ImageVector = Icons.Default.Warning) {
     }
 }
 
+/** One proposal waiting for approval, with Approve (when allowed) and Reject. */
 @Composable
-private fun QueueTab(items: List<Proposal>, canApprove: Boolean, approve: (Proposal) -> Unit, reject: (Proposal) -> Unit) {
-    LazyColumn(contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + bottomClearance()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (items.isEmpty()) item { Empty(stringResource(R.string.queue_empty)) }
-        if (items.isNotEmpty() && !canApprove) item { Banner(stringResource(R.string.approve_off), Icons.Default.Lock) }
-        items(items, key = { it.id }) { proposal ->
-            Panel {
-                Text(proposal.label, fontWeight = FontWeight.SemiBold)
-                proposal.issue?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-                proposal.reason?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Palette.muted) }
-                if (proposal.meta.isNotEmpty()) Text(proposal.meta, style = MaterialTheme.typography.labelSmall, color = Palette.muted)
-                Spacer(Modifier.height(12.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Button(
-                        onClick = { approve(proposal) },
-                        enabled = canApprove,
-                        colors = ButtonDefaults.buttonColors(containerColor = Palette.good),
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Icon(Icons.Default.Check, null)
-                        Spacer(Modifier.size(6.dp))
-                        Text(stringResource(R.string.approve))
-                    }
-                    OutlinedButton(onClick = { reject(proposal) }, modifier = Modifier.weight(1f)) {
-                        Icon(Icons.Default.Close, null, tint = Palette.bad)
-                        Spacer(Modifier.size(6.dp))
-                        Text(stringResource(R.string.reject), color = Palette.bad)
-                    }
-                }
+fun ProposalCard(proposal: Proposal, canApprove: Boolean, approve: (Proposal) -> Unit, reject: (Proposal) -> Unit) {
+    Panel {
+        Text(proposal.label, fontWeight = FontWeight.SemiBold)
+        proposal.issue?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+        proposal.reason?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Palette.muted) }
+        if (proposal.meta.isNotEmpty()) Text(proposal.meta, style = MaterialTheme.typography.labelSmall, color = Palette.muted)
+        Spacer(Modifier.height(12.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Button(
+                onClick = { approve(proposal) },
+                enabled = canApprove,
+                colors = ButtonDefaults.buttonColors(containerColor = Palette.good),
+                modifier = Modifier.weight(1f),
+            ) {
+                Icon(Icons.Default.Check, null)
+                Spacer(Modifier.size(6.dp))
+                Text(stringResource(R.string.approve))
+            }
+            OutlinedButton(onClick = { reject(proposal) }, modifier = Modifier.weight(1f)) {
+                Icon(Icons.Default.Close, null, tint = Palette.bad)
+                Spacer(Modifier.size(6.dp))
+                Text(stringResource(R.string.reject), color = Palette.bad)
             }
         }
     }

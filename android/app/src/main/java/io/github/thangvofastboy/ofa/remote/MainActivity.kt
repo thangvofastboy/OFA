@@ -1,5 +1,6 @@
 package io.github.thangvofastboy.ofa.remote
 
+import android.content.Context
 import android.os.Build
 import android.os.Bundle
 import androidx.fragment.app.FragmentActivity
@@ -60,12 +61,15 @@ import java.io.IOException
 import java.net.InetAddress
 
 class MainActivity : FragmentActivity() {
+    override fun attachBaseContext(newBase: Context) = super.attachBaseContext(Language.wrap(newBase))
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Transparent bars: the screens paint the theme's canvas behind them.
         val bars = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
         enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
         Palette.load(applicationContext)
+        Prefs.load(applicationContext)
         val store = Store(applicationContext)
         // The bubble the user turned on comes back with the app after a reboot or a kill.
         if (Prefs.bubble(this) && android.provider.Settings.canDrawOverlays(this)) BubbleService.start(this)
@@ -123,142 +127,12 @@ private fun App(store: Store) {
 }
 
 @Composable
-private fun ServersScreen(servers: List<Server>, open: (Server) -> Unit, add: () -> Unit, remove: (Server) -> Unit) {
-    Column(Modifier.fillMaxSize().safeDrawingPadding().padding(20.dp)) {
-        Header(stringResource(R.string.servers_title), stringResource(R.string.servers_hint))
-        Spacer(Modifier.size(16.dp))
-        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            items(servers, key = { it.origin }) { server ->
-                Card(
-                    Modifier.fillMaxWidth().clickable { open(server) },
-                    colors = CardDefaults.cardColors(containerColor = Palette.card),
-                    border = Hairline,
-                ) {
-                    Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(server.name, fontWeight = FontWeight.SemiBold)
-                            Text(server.origin, color = Palette.muted, style = MaterialTheme.typography.bodySmall)
-                        }
-                        IconButton(onClick = { remove(server) }) {
-                            Icon(Icons.Default.Delete, stringResource(R.string.remove), tint = Palette.muted)
-                        }
-                    }
-                }
-            }
-        }
-        Button(onClick = add, Modifier.fillMaxWidth()) {
-            Icon(Icons.Default.Add, null)
-            Spacer(Modifier.size(8.dp))
-            Text(stringResource(R.string.add_server))
-        }
-    }
-}
-
-@Composable
 fun Header(title: String, subtitle: String?) {
     Column {
         Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         subtitle?.let { Text(it, color = Palette.muted, style = MaterialTheme.typography.bodyMedium) }
     }
 }
-
-@Composable
-private fun PairScreen(origin: String?, cancel: (() -> Unit)?, paired: (Server) -> Unit) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var address by remember { mutableStateOf(origin.orEmpty()) }
-    var pin by remember { mutableStateOf("") }
-    var name by remember { mutableStateOf(Build.MODEL.orEmpty()) }
-    var busy by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
-    val messages = Messages.current()
-
-    fun pair() {
-        val target = parseTarget(address)
-        if (target == null) {
-            error = messages.badAddress
-            return
-        }
-        if (pin.length != 6) {
-            error = messages.badCode
-            return
-        }
-        busy = true
-        error = null
-        scope.launch {
-            try {
-                val token = Api(target.origin, null).pair(pin, name.trim().take(MAX_NAME))
-                paired(Server(target.host, target.origin, token))
-            } catch (failure: Exception) {
-                error = messages.describe(failure)
-            } finally {
-                busy = false
-            }
-        }
-    }
-
-    fun scanned(raw: String?) {
-        val target = raw?.let(::parseTarget)
-        if (target == null) {
-            error = messages.badQr
-            return
-        }
-        address = target.origin
-        target.code?.let {
-            pin = it
-            pair()
-        }
-    }
-
-    Column(
-        Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        Header(stringResource(R.string.pair_title), stringResource(R.string.pair_hint))
-        Button(
-            onClick = {
-                val options = GmsBarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build()
-                GmsBarcodeScanning.getClient(context, options).startScan()
-                    .addOnSuccessListener { scanned(it.rawValue) }
-                    .addOnFailureListener { error = messages.describe(it) }
-            },
-            Modifier.fillMaxWidth(),
-            enabled = !busy,
-        ) {
-            Icon(Icons.Default.Search, null)
-            Spacer(Modifier.size(8.dp))
-            Text(stringResource(R.string.scan_qr))
-        }
-        Text(stringResource(R.string.or_type), color = Palette.muted, style = MaterialTheme.typography.bodySmall)
-        OutlinedTextField(
-            address, { address = it }, Modifier.fillMaxWidth(),
-            label = { Text(stringResource(R.string.address)) },
-            placeholder = { Text("100.101.102.103:7878") },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
-        )
-        OutlinedTextField(
-            pin, { value -> pin = value.filter(Char::isDigit).take(6) }, Modifier.fillMaxWidth(),
-            label = { Text(stringResource(R.string.code)) },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-        )
-        OutlinedTextField(
-            name, { name = it.take(MAX_NAME) }, Modifier.fillMaxWidth(),
-            label = { Text(stringResource(R.string.phone_name)) },
-            singleLine = true,
-        )
-        error?.let { Text(it, color = Palette.bad) }
-        Button(onClick = ::pair, Modifier.fillMaxWidth(), enabled = !busy) {
-            if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text(stringResource(R.string.pair))
-        }
-        cancel?.let { OutlinedButton(onClick = it, Modifier.fillMaxWidth()) { Text(stringResource(R.string.cancel)) } }
-        Text(stringResource(R.string.tailscale_note), color = Palette.muted, style = MaterialTheme.typography.bodySmall)
-    }
-}
-
-// The server's MAX_NAME for a phone's name, in characters.
-private const val MAX_NAME = 40
 
 /** User-facing text for failures, resolved once per composition. */
 class Messages(

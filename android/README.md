@@ -27,6 +27,13 @@ và các giới hạn bảo mật xem `docs/remote.md`.
 - Sáu theme tối (Midnight, OFA, AMOLED, Nord, Dracula, Forest), khoá bằng vân tay,
   bong bóng nổi icon OFA báo agent bị chặn và đề xuất chờ duyệt (hỏi máy tính 20 giây
   một lần khi bật).
+- Gửi ảnh và tệp cho agent (📎 cạnh ô nhập), mở trang web đang chạy trên máy tính
+  (⋮ → Trang web), chọn đáp án khi agent hỏi, gợi ý ✨ từ ô nhập của agent, đổi
+  model/effort/advisor, xem context của phiên Claude.
+- Văn bản đã lưu (🔖 cạnh ô nhập): lưu các câu hay gõ, chạm để chèn vào ô nhập,
+  hoặc nút gửi để gửi ngay.
+- Ngôn ngữ (Cài đặt → Ngôn ngữ): Theo máy, Tiếng Việt hoặc English, đổi ngay không
+  cần mở lại app.
 - Dừng khẩn cấp, và Quên điện thoại này.
 
 App chỉ gửi yêu cầu tới địa chỉ Tailscale (`100.64/10`, `fd7a:115c:a1e0::/48`), mạng

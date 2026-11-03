@@ -34,7 +34,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -64,7 +64,7 @@ fun CompactHeader(
     subtitle: String,
     online: Boolean,
     usage: String?,
-    back: () -> Unit,
+    menu: () -> Unit,
     actions: @Composable RowScope.() -> Unit,
 ) {
     Row(
@@ -75,8 +75,8 @@ fun CompactHeader(
             .height(48.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButton(onClick = back, modifier = Modifier.size(44.dp)) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.servers_title), Modifier.size(20.dp))
+        IconButton(onClick = menu, modifier = Modifier.size(44.dp)) {
+            Icon(Icons.Rounded.Menu, stringResource(R.string.sidebar), Modifier.size(22.dp))
         }
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -129,8 +129,8 @@ private fun shortTitle(title: String) = when (title) {
 /** How much a screen's end must stay clear of the floating tab bar; zero in Zen. */
 val LocalBarInset = compositionLocalOf { 0.dp }
 
-private val BAR_HEIGHT = 60.dp
-private val BAR_MARGIN = 12.dp
+private val BAR_HEIGHT = 52.dp
+private val BAR_MARGIN = 14.dp
 
 /** The tab bar's height and margin, which screens pad their ends by. */
 val GlassBarInset = BAR_HEIGHT + BAR_MARGIN * 2
@@ -153,15 +153,16 @@ fun GlassTabs(
     modifier: Modifier = Modifier,
     select: (Int) -> Unit,
 ) {
-    val shape = RoundedCornerShape(30.dp)
-    val tint = Palette.card.copy(alpha = 0.55f)
+    val shape = RoundedCornerShape(50)
+    // Icons only, in a short pill that stands off the bottom edge: a deep
+    // shadow under frosted glass, a bright rim on top, the chosen tab a lit bead.
     Row(
         modifier
             .navigationBarsPadding()
-            .padding(horizontal = 20.dp, vertical = BAR_MARGIN)
+            .padding(start = 48.dp, end = 48.dp, top = BAR_MARGIN, bottom = BAR_MARGIN)
             .fillMaxWidth()
             .height(BAR_HEIGHT)
-            .shadow(18.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
+            .shadow(24.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
             .clip(shape)
             .hazeBlur(
                 HazeInput.Sources(haze),
@@ -169,41 +170,29 @@ fun GlassTabs(
                     blurRadius(24.dp)
                     noiseFactor(0.08f)
                     backgroundColor(Palette.canvas)
-                    colorEffects(listOf(HazeColorEffect.tint(tint)))
+                    colorEffects(listOf(HazeColorEffect.tint(Palette.card.copy(alpha = 0.6f))))
                 },
             )
             .border(
                 1.dp,
-                Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.28f), Color.White.copy(alpha = 0.04f))),
+                Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.32f), Color.White.copy(alpha = 0.04f))),
                 shape,
             )
-            .padding(6.dp),
+            .padding(5.dp),
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         items.forEachIndexed { index, (icon, label) ->
             val on = index == selected
-            val pill = RoundedCornerShape(24.dp)
-            Column(
+            Box(
                 Modifier
                     .weight(1f)
                     .fillMaxHeight()
-                    .clip(pill)
-                    .then(
-                        if (on) {
-                            Modifier
-                                .background(Brush.verticalGradient(listOf(Palette.accent.copy(alpha = 0.32f), Palette.accent.copy(alpha = 0.16f))))
-                                .border(1.dp, Color.White.copy(alpha = 0.18f), pill)
-                        } else {
-                            Modifier
-                        },
-                    )
+                    .then(if (on) Modifier.glass(RoundedCornerShape(50), Palette.accent.copy(alpha = 0.55f), 6.dp) else Modifier.clip(RoundedCornerShape(50)))
                     .clickable { select(index) },
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
+                contentAlignment = Alignment.Center,
             ) {
-                Icon(icon, null, Modifier.size(20.dp), tint = if (on) Palette.text else Palette.muted)
-                Text(stringResource(label), fontSize = 10.sp, color = if (on) Palette.text else Palette.muted, maxLines = 1)
+                Icon(icon, stringResource(label), Modifier.size(22.dp), tint = if (on) Palette.text else Palette.muted)
             }
         }
     }

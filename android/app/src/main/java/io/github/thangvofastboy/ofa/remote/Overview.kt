@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -51,13 +52,15 @@ class OverviewActions(
     val refreshUsage: () -> Unit,
     val switchProfile: (String) -> Unit,
     val stop: () -> Unit,
+    val approve: (Proposal) -> Unit,
+    val reject: (Proposal) -> Unit,
 )
 
 @Composable
 fun OverviewTab(
     overview: Overview?,
     agents: Agents,
-    waiting: Int,
+    queue: List<Proposal>,
     offline: String?,
     refreshing: Boolean,
     actions: OverviewActions,
@@ -74,15 +77,23 @@ fun OverviewTab(
         }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                val count = overview?.waiting ?: waiting
+                val count = overview?.waiting ?: queue.size
                 Stat(stringResource(R.string.waiting), "$count", if (count > 0) Palette.warn else Palette.text, Modifier.weight(1f))
                 Stat(stringResource(R.string.working), "$working", if (working > 0) Palette.good else Palette.text, Modifier.weight(1f))
                 Stat(stringResource(R.string.blocked), "$blocked", if (blocked > 0) Palette.bad else Palette.text, Modifier.weight(1f))
             }
         }
         if (agents.workspaces.isNotEmpty()) item { AgentBar(working, blocked, agents.workspaces.size - working - blocked) }
+        // Proposals waiting for approval, here rather than in a tab of their own.
+        if (queue.isNotEmpty()) {
+            item { Text(stringResource(R.string.tab_queue).uppercase(), style = MaterialTheme.typography.labelSmall, color = Palette.muted) }
+            if (overview?.approve != true) item { Banner(stringResource(R.string.approve_off)) }
+            items(queue, key = { it.id }) { ProposalCard(it, overview?.approve == true, actions.approve, actions.reject) }
+        }
         item { UsageCard(overview?.usage, refreshing, actions.refreshUsage) }
         overview?.profiles?.takeIf { it.list.isNotEmpty() }?.let { item { ProfilesCard(it, actions.switchProfile) } }
+        // Claude Code's model, effort and the context its last reply held.
+        overview?.claude?.let { item { Panel { Labelled(stringResource(R.string.claude_session), it) } } }
         overview?.summary?.let { item { Panel { Labelled(stringResource(R.string.plan), it) } } }
         overview?.digest?.let { item { Panel { Labelled(stringResource(R.string.digest), it) } } }
         overview?.device?.let { item { Panel { Labelled(stringResource(R.string.this_phone), it) } } }
