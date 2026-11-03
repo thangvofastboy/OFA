@@ -141,4 +141,21 @@
     <string name="snippet_add">Add a text</string>
     <string name="language">Language</string>
     <string name="language_system">Phone</string>
+    <string name="changes">Changes</string>
+    <string name="changes_none">Nothing changed since the last commit.</string>
+    <string name="changes_not_shown">Binary, too large, or past what the computer sends at once.</string>
+    <plurals name="changes_summary">
+        <item quantity="one">%1$s · %2$d file · +%3$d −%4$d</item>
+        <item quantity="other">%1$s · %2$d files · +%3$d −%4$d</item>
+    </plurals>
+    <plurals name="changes_more">
+        <item quantity="one">%d more file not listed</item>
+        <item quantity="other">%d more files not listed</item>
+    </plurals>
+    <string name="group_waiting">Needs you</string>
+    <string name="group_working">Working</string>
+    <string name="group_done">Done</string>
+    <string name="group_idle">Idle</string>
+    <string name="find">Find</string>
+    <string name="find_hint">Find on screen</string>
 </resources>

@@ -140,4 +140,19 @@
     <string name="snippet_add">Thêm văn bản</string>
     <string name="language">Ngôn ngữ</string>
     <string name="language_system">Theo máy</string>
+    <string name="changes">Thay đổi</string>
+    <string name="changes_none">Không có thay đổi nào kể từ commit gần nhất.</string>
+    <string name="changes_not_shown">Tệp nhị phân, quá lớn, hoặc vượt quá phần máy tính gửi một lần.</string>
+    <plurals name="changes_summary">
+        <item quantity="other">%1$s · %2$d tệp · +%3$d −%4$d</item>
+    </plurals>
+    <plurals name="changes_more">
+        <item quantity="other">Còn %d tệp không liệt kê</item>
+    </plurals>
+    <string name="group_waiting">Cần bạn</string>
+    <string name="group_working">Đang chạy</string>
+    <string name="group_done">Xong</string>
+    <string name="group_idle">Rảnh</string>
+    <string name="find">Tìm</string>
+    <string name="find_hint">Tìm trên màn hình</string>
 </resources>

@@ -66,6 +66,7 @@ import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.PauseCircle
 import androidx.compose.material.icons.rounded.SelfImprovement
 import androidx.compose.material.icons.rounded.SwapHoriz
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.VerticalAlignBottom
 import androidx.compose.material.icons.rounded.VerticalAlignTop
 import androidx.compose.foundation.text.KeyboardActions
@@ -153,11 +154,13 @@ data class TermOptions(
     val zen: Boolean = false,
     /** Hide the agent's own input box; the phone's input replaces it. */
     val hideInput: Boolean = true,
+    /** Show the find bar over the terminal. */
+    val find: Boolean = false,
 )
 
 val TermOptionsSaver = listSaver<TermOptions, Boolean>(
-    save = { listOf(it.fit, it.paneOnly, it.freeze, it.zen, it.hideInput) },
-    restore = { TermOptions(it[0], it[1], it[2], it[3], it.getOrElse(4) { true }) },
+    save = { listOf(it.fit, it.paneOnly, it.freeze, it.zen, it.hideInput, it.find) },
+    restore = { TermOptions(it[0], it[1], it[2], it[3], it.getOrElse(4) { true }, it.getOrElse(5) { false }) },
 )
 
 /** The header's Actions menu for the terminal tab. */
@@ -187,6 +190,7 @@ fun TerminalActions(
     DropdownMenu(expanded = expanded, onDismissRequest = dismiss) {
         item(R.string.all_keys, Icons.Rounded.Keyboard, act = keys)
         item(R.string.quick_switch, Icons.Rounded.SwapHoriz, act = switcher)
+        item(R.string.find, Icons.Rounded.Search, view.find) { change(view.copy(find = !view.find)) }
         HorizontalDivider()
         item(R.string.fit, Icons.Rounded.FitScreen, view.fit) { change(view.copy(fit = !view.fit)) }
         item(R.string.pane_only, Icons.Rounded.CenterFocusStrong, view.paneOnly) { change(view.copy(paneOnly = !view.paneOnly)) }
@@ -196,6 +200,27 @@ fun TerminalActions(
         HorizontalDivider()
         item(R.string.scroll_top, Icons.Rounded.VerticalAlignTop, act = toTop)
         item(R.string.scroll_bottom, Icons.Rounded.VerticalAlignBottom, act = toBottom)
+    }
+}
+
+/** Where `query` appears in `text`, ignoring case; nothing for an empty query. */
+fun findAll(text: String, query: String): List<IntRange> {
+    if (query.isEmpty()) return emptyList()
+    val found = mutableListOf<IntRange>()
+    var from = text.indexOf(query, ignoreCase = true)
+    while (from >= 0) {
+        found += from until from + query.length
+        from = text.indexOf(query, from + query.length, ignoreCase = true)
+    }
+    return found
+}
+
+private fun highlight(row: AnnotatedString, query: String): AnnotatedString {
+    val found = findAll(row.text, query)
+    if (found.isEmpty()) return row
+    return buildAnnotatedString {
+        append(row)
+        found.forEach { addStyle(SpanStyle(background = Color(0xFFFACC15), color = Color.Black), it.first, it.last + 1) }
     }
 }
 
@@ -222,6 +247,7 @@ fun TerminalTab(
     openAgent: (Agent) -> Unit,
     claude: String?,
     leaveZen: () -> Unit,
+    closeFind: () -> Unit,
     say: (String?) -> Unit,
     expired: () -> Unit,
 ) {
@@ -352,7 +378,23 @@ fun TerminalTab(
                         }
                     }
                 }
-                TermCanvas(frame, view.fit, view.hideInput, Modifier.weight(1f).fillMaxWidth()) { swipes.trySend(it) }
+                var query by rememberSaveable { mutableStateOf("") }
+                if (view.find) {
+                    val count = remember(frame, query) { frame?.lines?.sumOf { findAll(it, query).size } ?: 0 }
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        OutlinedTextField(
+                            query, { query = it.take(200) }, Modifier.weight(1f),
+                            placeholder = { Text(stringResource(R.string.find_hint)) },
+                            leadingIcon = { Icon(Icons.Rounded.Search, null, tint = Palette.muted) },
+                            suffix = { if (query.isNotEmpty()) Text("$count", color = if (count > 0) Palette.accent else Palette.bad) },
+                            singleLine = true,
+                            textStyle = MaterialTheme.typography.bodySmall,
+                        )
+                        Spacer(Modifier.size(6.dp))
+                        GlassIconButton(Icons.Default.Close, stringResource(R.string.close), { query = ""; closeFind() }, size = 36.dp)
+                    }
+                }
+                TermCanvas(frame, view.fit, view.hideInput, if (view.find) query else "", Modifier.weight(1f).fillMaxWidth()) { swipes.trySend(it) }
                 }
                 if (view.zen) {
                     GlassIconButton(Icons.Default.Close, stringResource(R.string.zen_leave), leaveZen, Modifier.align(Alignment.TopEnd).padding(8.dp))
@@ -540,7 +582,7 @@ private fun saveZoom(context: Context, zoom: Float) =
  * rows wrap rather than run off the screen, so every character stays in view.
  */
 @Composable
-private fun TermCanvas(frame: Frame?, fit: Boolean, hideInput: Boolean, modifier: Modifier, scrollHistory: (Int) -> Unit) {
+private fun TermCanvas(frame: Frame?, fit: Boolean, hideInput: Boolean, query: String, modifier: Modifier, scrollHistory: (Int) -> Unit) {
     val context = LocalContext.current
     val onHistory by rememberUpdatedState(scrollHistory)
     var zoom by remember(Prefs.zoomResets) { mutableFloatStateOf(savedZoom(context)) }
@@ -613,9 +655,18 @@ private fun TermCanvas(frame: Frame?, fit: Boolean, hideInput: Boolean, modifier
         // (Actions) first so a new frame does not drop the selection.
         Box(Modifier.nestedScroll(history)) {
         SelectionContainer {
-            val shown = remember(frame, hideInput) {
+            val shown = remember(frame, hideInput, query) {
                 val box = if (hideInput) inputBox(frame.lines) else null
-                if (box == null) frame.rows else frame.rows.filterIndexed { index, _ -> index !in box }
+                val kept = if (box == null) frame.rows else frame.rows.filterIndexed { index, _ -> index !in box }
+                if (query.isEmpty()) kept else kept.map { highlight(it, query) }
+            }
+            // A new search shows its first match, roughly where its row sits.
+            LaunchedEffect(query) {
+                val first = shown.indexOfFirst { findAll(it.text, query).isNotEmpty() }
+                if (query.isNotEmpty() && first >= 0) {
+                    following = false
+                    rows.scrollTo(rows.maxValue * first / shown.size.coerceAtLeast(1))
+                }
             }
             Column(Modifier.verticalScroll(rows).then(if (wrap || fit) Modifier else Modifier.horizontalScroll(rememberScrollState()))) {
                 shown.forEach { row -> Text(row, style = style, softWrap = wrap, maxLines = if (wrap) Int.MAX_VALUE else 1) }

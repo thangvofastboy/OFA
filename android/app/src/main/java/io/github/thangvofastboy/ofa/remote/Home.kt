@@ -9,6 +9,7 @@ import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.material.icons.rounded.LinkOff
 import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.Difference
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -138,6 +139,7 @@ fun HomeScreen(server: Server, back: () -> Unit, signedOut: (SignOut) -> Unit) {
     var themeOpen by remember { mutableStateOf(false) }
     var settingsOpen by remember { mutableStateOf(false) }
     var browserOpen by rememberSaveable { mutableStateOf(false) }
+    var changesOpen by rememberSaveable { mutableStateOf(false) }
     var refreshing by remember { mutableStateOf(false) }
     // How the terminal is shown; the header's Action menu sets them.
     var view by rememberSaveable(stateSaver = TermOptionsSaver) { mutableStateOf(TermOptions()) }
@@ -368,7 +370,12 @@ fun HomeScreen(server: Server, back: () -> Unit, signedOut: (SignOut) -> Unit) {
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.browser)) },
                                 leadingIcon = { Icon(Icons.Rounded.Public, null, tint = Palette.muted) },
-                                onClick = { menu = false; browserOpen = true },
+                                onClick = { menu = false; changesOpen = false; browserOpen = true },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.changes)) },
+                                leadingIcon = { Icon(Icons.Rounded.Difference, null, tint = Palette.muted) },
+                                onClick = { menu = false; browserOpen = false; changesOpen = true },
                             )
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.theme)) },
@@ -400,6 +407,8 @@ fun HomeScreen(server: Server, back: () -> Unit, signedOut: (SignOut) -> Unit) {
             // The browser covers the tabs while open; the tab bar still leaves it.
             if (browserOpen) {
                 BrowserScreen(api, secret.value, ::say) { browserOpen = false }
+            } else if (changesOpen) {
+                ChangesScreen(api, secret.value, ::say) { changesOpen = false }
             } else when (tab) {
                 0 -> OverviewTab(overview, agents, queue, offline, refreshing, actions)
                 1 -> WorkspacesTab(agents, desk)
@@ -415,6 +424,7 @@ fun HomeScreen(server: Server, back: () -> Unit, signedOut: (SignOut) -> Unit) {
                     openAgent = desk.openAgent,
                     claude = overview?.claude,
                     leaveZen = { view = view.copy(zen = false) },
+                    closeFind = { view = view.copy(find = false) },
                     say = ::say,
                 ) { onSignedOut(SignOut.Expired) }
             }
@@ -433,6 +443,7 @@ fun HomeScreen(server: Server, back: () -> Unit, signedOut: (SignOut) -> Unit) {
                     modifier = Modifier.align(Alignment.BottomCenter),
                 ) {
                     browserOpen = false
+                    changesOpen = false
                     tab = it
                 }
             }

@@ -185,3 +185,38 @@ fun JSONObject.toPorts() = Ports(
     ports = objects("ports").map { LocalPort(it.optInt("port"), it.text("process") ?: "", it.text("workspace")) }.filter { it.port > 0 },
     shared = objects("shared").associate { it.optInt("port") to it.optInt("public") },
 )
+
+/** One line of a diff: `@` hunk header, `+`, `-`, ` ` context, or `\` Git's remark. */
+data class DiffRow(val kind: Char, val text: String)
+
+/** A changed file; `lines` is null when binary, too large, or past what the computer sends. */
+data class ChangedFile(
+    val path: String,
+    val oldPath: String?,
+    val status: String,
+    val added: Int?,
+    val removed: Int?,
+    val lines: List<DiffRow>?,
+)
+
+/** The focused workspace's uncommitted changes; `more` files were left out. */
+data class Changes(val branch: String, val files: List<ChangedFile>, val more: Int)
+
+private fun JSONObject.count(key: String): Int? = if (isNull(key) || !has(key)) null else optInt(key)
+
+fun JSONObject.toChanges() = Changes(
+    branch = text("branch") ?: "",
+    files = objects("files").map { file ->
+        ChangedFile(
+            path = file.text("path") ?: "",
+            oldPath = file.text("old_path"),
+            status = file.text("status") ?: "M",
+            added = file.count("added"),
+            removed = file.count("removed"),
+            lines = if (file.isNull("lines")) null else file.objects("lines").map {
+                DiffRow(it.optString("kind").firstOrNull() ?: ' ', it.optString("text"))
+            },
+        )
+    },
+    more = optInt("more"),
+)

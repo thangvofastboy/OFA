@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -299,12 +300,27 @@ fun AgentsTab(agents: Agents, actions: DeskActions) {
             }
         }
         if (agents.agents.isEmpty()) item { Empty(stringResource(R.string.agents_none)) }
-        items(agents.agents, key = { it.paneId }) { agent ->
-            Column {
-                workspaceName[agent.workspaceId]?.let {
-                    Text(it, style = MaterialTheme.typography.labelSmall, color = Palette.muted, modifier = Modifier.padding(start = 6.dp, bottom = 2.dp))
+        // Those waiting on the user first, then the busy ones, then the rest.
+        agentGroups(agents.agents).forEach { (group, members) ->
+            item(key = "g:${group.name}") {
+                Row(Modifier.padding(start = 6.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(8.dp).background(statusColor(group.status), CircleShape))
+                    Spacer(Modifier.size(8.dp))
+                    Text(
+                        "${stringResource(group.title)} · ${members.size}",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Palette.muted,
+                    )
                 }
-                AgentRow(agent, open = { actions.openAgent(agent) }, prompt = { prompting = agent })
+            }
+            items(members, key = { it.paneId }) { agent ->
+                Column {
+                    workspaceName[agent.workspaceId]?.let {
+                        Text(it, style = MaterialTheme.typography.labelSmall, color = Palette.muted, modifier = Modifier.padding(start = 6.dp, bottom = 2.dp))
+                    }
+                    AgentRow(agent, open = { actions.openAgent(agent) }, prompt = { prompting = agent })
+                }
             }
         }
     }
@@ -415,4 +431,18 @@ fun AgentStrip(agents: List<Agent>, open: (Agent) -> Unit) {
             GlassChip(agent.label, { open(agent) }, selected = agent.focused, leading = { Dot(statusColor(agent.status)) })
         }
     }
+}
+
+/** How the Agents tab groups agents, in the order it shows them. */
+enum class AgentGroup(val status: String, val title: Int) {
+    Waiting("blocked", R.string.group_waiting),
+    Working("working", R.string.group_working),
+    Done("done", R.string.group_done),
+    Idle("idle", R.string.group_idle),
+}
+
+/** `agents` by group, waiting first, empty groups left out; an unknown status counts as idle. */
+fun agentGroups(agents: List<Agent>): List<Pair<AgentGroup, List<Agent>>> {
+    val by = agents.groupBy { agent -> AgentGroup.entries.firstOrNull { it.status == agent.status } ?: AgentGroup.Idle }
+    return AgentGroup.entries.mapNotNull { group -> by[group]?.let { group to it } }
 }
