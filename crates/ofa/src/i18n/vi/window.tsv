@@ -191,6 +191,8 @@ Resize	Đổi kích thước
 h j k l or arrows resize, Esc ends	h j k l hoặc phím mũi tên để đổi kích thước, Esc để kết thúc
 Update available	Có bản cập nhật
 Change model	Đổi mô hình
+Change advisor	Đổi advisor
+advisor	advisor
 Keeping the display awake until agents finish	Đang giữ màn hình sáng cho đến khi các agent xong việc
 Keeping the display awake · Right-click: until agents finish	Đang giữ màn hình sáng · Nhấp chuột phải: đến khi các agent xong việc
 Keep the display awake · Right-click: until agents finish	Giữ màn hình sáng · Nhấp chuột phải: đến khi các agent xong việc
