@@ -11,7 +11,7 @@
 use super::{
     RowBadge,
     agents::status_priority,
-    row::{PrBadge, first_text},
+    row::{Counts, PrBadge, first_text},
 };
 use crate::config::Theme;
 use herdr_client::protocol::{AgentStatus, ClientShellWorkspace};
@@ -119,6 +119,8 @@ pub(super) fn workspace_badge(
         git.dirty(key, branch).unwrap_or(false),
         marks.find(endpoint, key, branch).is_some(),
         note.is_some(),
+        git.counts(key, branch)
+            .and_then(|status| Counts::of(status.additions, status.deletions)),
     )
 }
 

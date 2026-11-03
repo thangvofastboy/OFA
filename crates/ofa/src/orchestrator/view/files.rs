@@ -156,6 +156,7 @@ impl OrchestratorView {
         for (index, entry) in matching.iter().take(SHOWN).enumerate() {
             let full = checkout.join(&entry.path);
             let open_path = full.clone();
+            let review_path = entry.path.clone();
             // A deleted file has no text to open; its change is the diff.
             let deleted = entry.change == Some(Change::Deleted);
             let mut row = div()
@@ -170,7 +171,9 @@ impl OrchestratorView {
                 .hover(|style| style.bg(rgb(theme.active)))
                 .on_click(cx.listener(move |_, _, _, cx| {
                     cx.emit(if deleted {
-                        Event::OpenReview
+                        Event::OpenReviewAt {
+                            path: review_path.clone(),
+                        }
                     } else {
                         Event::OpenFile {
                             path: open_path.clone(),
@@ -193,7 +196,27 @@ impl OrchestratorView {
                     }))
                     .child(entry.path.clone()),
             );
+            if let Some((added, removed)) = entry.lines.filter(|(a, r)| *a > 0 || *r > 0) {
+                row = row.child(
+                    div()
+                        .flex()
+                        .flex_none()
+                        .gap_1()
+                        .text_size(look.small())
+                        .child(
+                            div()
+                                .text_color(rgb(theme.ink(theme.palette[2])))
+                                .child(format!("+{added}")),
+                        )
+                        .child(
+                            div()
+                                .text_color(rgb(theme.ink(theme.palette[1])))
+                                .child(format!("-{removed}")),
+                        ),
+                );
+            }
             if entry.change.is_some() {
+                let diff_path = entry.path.clone();
                 row = row.child(
                     div()
                         .id(("orchestrator-file-diff", index))
@@ -203,9 +226,11 @@ impl OrchestratorView {
                         .border_color(rgb(theme.active))
                         .cursor_pointer()
                         .child(tr("Diff"))
-                        .on_click(cx.listener(|_, _, _, cx| {
+                        .on_click(cx.listener(move |_, _, _, cx| {
                             cx.stop_propagation();
-                            cx.emit(Event::OpenReview);
+                            cx.emit(Event::OpenReviewAt {
+                                path: diff_path.clone(),
+                            });
                         })),
                 );
             }

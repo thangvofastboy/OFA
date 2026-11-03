@@ -248,13 +248,20 @@ fn listed_checkouts_are_probed_round_robin_and_forgotten_when_they_go() {
     peer.git.poll(now);
     let (requested, job) = peer.request();
     assert_eq!(requested, input("other"), "the rest are probed in turn");
-    assert!(matches!(job, Job::Dirty));
+    assert!(matches!(job, Job::Probe));
     assert_eq!(
         peer.git.dirty("/repo/.git", "other"),
         None,
         "unknown, not clean"
     );
-    peer.complete(requested, Completion::Dirty(Ok(true)), now);
+    peer.complete(
+        requested,
+        Completion::Probe(Ok(Status {
+            untracked: 1,
+            ..Status::default()
+        })),
+        now,
+    );
     assert_eq!(peer.git.dirty("/repo/.git", "other"), Some(true));
     // A failed probe is remembered as unknown and backs off further.
     peer.git
@@ -263,7 +270,7 @@ fn listed_checkouts_are_probed_round_robin_and_forgotten_when_they_go() {
     let (requested, _) = peer.request();
     peer.complete(
         requested,
-        Completion::Dirty(Err(Error::GitNoCheckout)),
+        Completion::Probe(Err(Error::GitNoCheckout)),
         now + PROBE_REFRESH,
     );
     assert_eq!(peer.git.dirty("/repo/.git", "other"), None);
@@ -280,7 +287,7 @@ fn listed_checkouts_are_probed_round_robin_and_forgotten_when_they_go() {
     );
     peer.git.track_listed(listed, true, due);
     peer.git.poll(due);
-    assert!(matches!(peer.request().1, Job::Dirty));
+    assert!(matches!(peer.request().1, Job::Probe));
     // A workspace that leaves the listing takes its answer with it.
     peer.git
         .track_listed([input("feature")], true, due + SCAN_INTERVAL);
@@ -345,4 +352,16 @@ fn created_pull_requests_must_match_their_repository() {
             Err(Error::PrIdentity)
         ));
     }
+}
+
+#[test]
+fn a_probe_keeps_the_counted_lines_for_the_sidebar() {
+    let mut git = Git::default();
+    let now = Instant::now();
+    git.seed_counts(input("feature"), status(12, 3, 1), now);
+    assert_eq!(git.counts("/repo/.git", "feature"), Some(status(12, 3, 1)));
+    assert_eq!(git.dirty("/repo/.git", "feature"), Some(true));
+    git.seed_counts(input("clean"), Status::default(), now);
+    assert_eq!(git.dirty("/repo/.git", "clean"), Some(false));
+    assert_eq!(git.counts("/repo/.git", "unknown"), None);
 }

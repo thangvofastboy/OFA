@@ -38,8 +38,11 @@ pub(crate) enum Event {
     OpenFile {
         path: std::path::PathBuf,
     },
-    /// Open the checkout's review of its changes.
-    OpenReview,
+    /// Open the checkout's review of its changes at one changed file,
+    /// relative to the checkout.
+    OpenReviewAt {
+        path: String,
+    },
 }
 
 impl EventEmitter<Event> for super::OrchestratorView {}

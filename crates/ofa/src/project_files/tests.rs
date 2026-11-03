@@ -98,3 +98,22 @@ fn a_cut_never_exceeds_its_limit_even_when_only_changes_remain() {
     assert_eq!(cut(paths.clone(), |_| false, 2), ["a", "b"]);
     assert_eq!(cut(paths, |_| false, 10).len(), 4);
 }
+
+#[test]
+fn numstat_counts_each_file_and_follows_a_rename() {
+    let text = [
+        "3\t1\tsrc/a.rs",
+        "-\t-\tlogo.png",
+        "2\t0\t",
+        "old.rs",
+        "new.rs",
+        "",
+    ]
+    .join("\0");
+    let counted = parse_numstat(&text);
+    assert_eq!(counted.get("src/a.rs"), Some(&(3, 1)));
+    assert_eq!(counted.get("new.rs"), Some(&(2, 0)));
+    assert!(!counted.contains_key("logo.png"));
+    assert!(!counted.contains_key("old.rs"));
+    assert!(parse_numstat("").is_empty());
+}

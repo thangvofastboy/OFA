@@ -582,7 +582,7 @@ impl HerdrWindow {
                 window,
                 cx,
             ),
-            Event::OpenReview => self.open_review(window, cx),
+            Event::OpenReviewAt { path } => self.open_review_at(&path, window, cx),
             Event::OpenRun {
                 endpoint, pane_id, ..
             } => {
