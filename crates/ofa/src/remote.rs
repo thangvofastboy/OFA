@@ -28,6 +28,7 @@ mod assets;
 mod config;
 mod desk;
 mod devices;
+mod files;
 mod http;
 mod network;
 mod panel;
@@ -35,6 +36,7 @@ mod pump;
 mod qr;
 mod report;
 mod screen;
+mod share;
 mod stream;
 mod terminal;
 
@@ -87,6 +89,8 @@ pub enum Error {
     },
     #[error("Remote control may listen on at most {limit} devices")]
     DeviceLimit { limit: usize },
+    #[error(transparent)]
+    File(#[from] files::FileError),
     #[error("Remote control needs a state directory")]
     NoStateDirectory,
     #[error("The pairing code is wrong or expired")]
@@ -97,6 +101,8 @@ pub enum Error {
     PublicBind { addr: std::net::IpAddr },
     #[error("Cannot get random bytes for a pairing")]
     Random(#[source] getrandom::Error),
+    #[error(transparent)]
+    Share(#[from] share::ShareError),
     #[error("Cannot save {}", path.display())]
     StateWrite {
         path: PathBuf,

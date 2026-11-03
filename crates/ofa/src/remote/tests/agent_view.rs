@@ -1,7 +1,7 @@
 //! Opening an agent's terminal from the phone: focusing its pane, scrolling
 //! it, seeing only that pane, and refreshing plan usage.
 use crate::remote::{
-    api::{Api, Backend, Failure},
+    api::{Api, Backend, Failure, Image},
     config::Settings,
     devices::Store,
     http::{Method, Request},
@@ -80,8 +80,35 @@ impl Backend for Calls {
         self.note("refresh_usage".to_owned())
     }
 
+    fn ports(&self) -> Result<Value, Failure> {
+        self.note("ports".to_owned())?;
+        Ok(json!({ "ports": [{ "port": 3000, "process": "node", "workspace": "web" }] }))
+    }
+
+    fn paste_file(&self, path: std::path::PathBuf, pane: Option<String>) -> Result<Value, Failure> {
+        let name = path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("")
+            .to_owned();
+        let _ = std::fs::remove_file(&path);
+        self.note(format!(
+            "file {} {pane:?}",
+            name.split_once('-').map_or("", |(_, rest)| rest)
+        ))
+    }
+
     fn switch_profile(&self, name: &str) -> Result<Value, Failure> {
         self.note(format!("switch_profile {name}"))
+    }
+
+    fn send_image(&self, image: Image) -> Result<Value, Failure> {
+        self.note(format!(
+            "image {:?} {} {:?}",
+            image.kind,
+            image.bytes.len(),
+            image.pane
+        ))
     }
 }
 
@@ -125,6 +152,51 @@ fn phone(allow_terminal: bool) -> Phone {
         token: paired["token"].as_str().unwrap().to_owned(),
         _dir: dir,
     }
+}
+
+fn picture(phone: &Phone, kind: &str, bytes: &[u8], pane: Option<&str>) -> u16 {
+    let mut request = request(
+        Method::Post,
+        "/api/terminal/image",
+        Some(&phone.token),
+        None,
+        &[],
+    );
+    request
+        .headers
+        .push(("content-type".to_owned(), kind.to_owned()));
+    request
+        .headers
+        .push(("x-ofa-remote".to_owned(), "1".to_owned()));
+    if let Some(pane) = pane {
+        request
+            .headers
+            .push(("x-ofa-pane-id".to_owned(), pane.to_owned()));
+    }
+    request.body = bytes.to_vec();
+    phone.api.handle(&request, phone.now, 1_700_000_000).status
+}
+
+fn file(phone: &Phone, name: &str, bytes: &[u8]) -> u16 {
+    let mut request = request(
+        Method::Post,
+        "/api/terminal/file",
+        Some(&phone.token),
+        None,
+        &[],
+    );
+    request.headers.push((
+        "content-type".to_owned(),
+        "application/octet-stream".to_owned(),
+    ));
+    request
+        .headers
+        .push(("x-ofa-remote".to_owned(), "1".to_owned()));
+    request
+        .headers
+        .push(("x-ofa-file-name".to_owned(), name.to_owned()));
+    request.body = bytes.to_vec();
+    phone.api.handle(&request, phone.now, 1_700_000_000).status
 }
 
 fn request(
@@ -192,8 +264,8 @@ fn bad_focus_and_scroll_requests_never_reach_the_app() {
     }
     for body in [
         json!({ "lines": 0 }),
-        json!({ "lines": 201 }),
-        json!({ "lines": -201 }),
+        json!({ "lines": 5001 }),
+        json!({ "lines": -5001 }),
         json!({ "lines": "up" }),
     ] {
         assert_eq!(phone.post("/api/terminal/scroll", &body), 400, "{body}");
@@ -390,4 +462,77 @@ fn only_commands_that_open_or_move_can_be_run_from_a_phone() {
         locked.post("/api/command", &json!({ "command": "tab" })),
         403
     );
+}
+
+const JPEG: &[u8] = &[0xff, 0xd8, 0xff, 0xe0, 0, 16];
+
+#[test]
+fn a_picture_reaches_the_app_only_when_its_bytes_are_the_type_it_says() {
+    let phone = phone(true);
+    assert_eq!(picture(&phone, "image/jpeg", JPEG, Some("p-1")), 200);
+    assert_eq!(picture(&phone, "image/png", JPEG, None), 400);
+    assert_eq!(picture(&phone, "image/gif", JPEG, None), 400);
+    assert_eq!(picture(&phone, "image/jpeg", b"", None), 400);
+    assert_eq!(picture(&phone, "image/jpeg", JPEG, Some("")), 400);
+    assert_eq!(phone.calls.taken(), ["image Jpeg 6 Some(\"p-1\")"]);
+}
+
+#[test]
+fn a_picture_needs_the_terminal_allowed() {
+    let phone = phone(false);
+    assert_eq!(picture(&phone, "image/jpeg", JPEG, None), 403);
+    assert!(phone.calls.taken().is_empty());
+}
+
+#[test]
+fn ports_and_sharing_need_the_terminal_allowed() {
+    let phone = phone(false);
+    let get = request(Method::Get, "/api/ports", Some(&phone.token), None, &[]);
+    assert_eq!(phone.api.handle(&get, phone.now, 1_700_000_000).status, 403);
+    assert_eq!(phone.post("/api/share", &json!({ "port": 3000 })), 403);
+    assert!(phone.calls.taken().is_empty());
+}
+
+#[test]
+fn the_ports_list_says_which_pages_are_shared() {
+    let phone = phone(true);
+    let get = request(Method::Get, "/api/ports", Some(&phone.token), None, &[]);
+    let answer = phone.api.handle(&get, phone.now, 1_700_000_000);
+    assert_eq!(answer.status, 200);
+    let body: Value = serde_json::from_slice(&answer.body).unwrap();
+    assert_eq!(body["ports"][0]["port"], 3000);
+    assert_eq!(body["shared"], json!([]));
+}
+
+#[test]
+fn sharing_checks_the_port_and_needs_to_know_the_phone() {
+    let phone = phone(true);
+    for body in [
+        json!({}),
+        json!({ "port": 0 }),
+        json!({ "port": 70_000 }),
+        json!({ "port": "x" }),
+    ] {
+        assert_eq!(phone.post("/api/share", &body), 400, "{body}");
+    }
+    // The test's requests carry no peer address, so no relay can be bound to it.
+    assert_eq!(phone.post("/api/share", &json!({ "port": 3000 })), 403);
+    // Closing needs to know the phone too: only the one that opened a page closes it.
+    assert_eq!(phone.post("/api/unshare", &json!({ "port": 3000 })), 403);
+}
+
+#[test]
+fn a_sent_file_is_kept_under_a_clean_name_and_pasted() {
+    let phone = phone(true);
+    assert_eq!(file(&phone, "../my report.pdf", b"%PDF"), 200);
+    assert_eq!(phone.calls.taken(), ["file _my_report.pdf None"]);
+    assert_eq!(file(&phone, "empty.txt", b""), 400);
+    assert!(phone.calls.taken().is_empty());
+}
+
+#[test]
+fn a_file_needs_the_terminal_allowed() {
+    let phone = phone(false);
+    assert_eq!(file(&phone, "a.txt", b"x"), 403);
+    assert!(phone.calls.taken().is_empty());
 }

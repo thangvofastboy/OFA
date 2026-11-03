@@ -6,7 +6,7 @@
 //! [`apply`] changes the running configuration from the window without a
 //! restart: it saves the settings, stops the listener, and starts it again.
 use super::{
-    api::{Api, Backend, Failure},
+    api::{Api, Backend, Failure, Image},
     config::{self, Settings},
     desk,
     devices::Store,
@@ -52,6 +52,12 @@ enum Op {
     Focus(OwnedNavigationTarget),
     Overview,
     Queue,
+    PasteFile {
+        path: PathBuf,
+        pane: Option<String>,
+    },
+    Picture(Image),
+    Ports,
     RefreshUsage,
     Run(Command),
     Screen {
@@ -194,6 +200,18 @@ impl Backend for AppBackend {
         self.json(Op::RefreshUsage)
     }
 
+    fn paste_file(&self, path: PathBuf, pane: Option<String>) -> Result<Value, Failure> {
+        self.json(Op::PasteFile { path, pane })
+    }
+
+    fn ports(&self) -> Result<Value, Failure> {
+        self.json(Op::Ports)
+    }
+
+    fn send_image(&self, image: Image) -> Result<Value, Failure> {
+        self.json(Op::Picture(image))
+    }
+
     /// Runs claude-swap here, off the UI thread: it starts a process and waits.
     fn switch_profile(&self, name: &str) -> Result<Value, Failure> {
         let home = crate::config::home().map_err(|error| Failure::Refused(error.to_string()))?;
@@ -247,6 +265,7 @@ fn run(op: Op, cx: &mut App) -> Result<Answer, Failure> {
         Op::Overview => {
             let mut overview = crate::autopilot::overview(cx);
             overview["usage"] = screen::usage(cx);
+            overview["claude"] = screen::claude(cx);
             Ok(Answer::Json(overview))
         }
         Op::Queue => Ok(Answer::Json(crate::autopilot::queue(cx))),
@@ -266,6 +285,9 @@ fn run(op: Op, cx: &mut App) -> Result<Answer, Failure> {
         } => desk::type_into(cx, &pane, input).map(Answer::Json),
         Op::Focus(target) => desk::navigate(cx, target).map(Answer::Json),
         Op::Run(command) => desk::run(cx, command).map(Answer::Json),
+        Op::Picture(image) => desk::send_image(cx, image).map(Answer::Json),
+        Op::Ports => Ok(Answer::Json(screen::ports(cx))),
+        Op::PasteFile { path, pane } => desk::paste_file(cx, path, pane).map(Answer::Json),
         Op::Scroll(lines) => screen::scroll(cx, lines).map(Answer::Json),
         Op::RefreshUsage => screen::refresh_usage(cx).map(Answer::Json),
     }

@@ -17,6 +17,15 @@ use std::{
 
 const MAX_HEAD: usize = 8 * 1024;
 pub(super) const MAX_BODY: usize = 8 * 1024;
+/// The one route that takes a larger body: a picture from the phone.
+pub(crate) const IMAGE_PATH: &str = "/api/terminal/image";
+/// The route that takes a file from the phone, as large as a picture.
+pub(crate) const FILE_PATH: &str = "/api/terminal/file";
+/// A phone's picture, already shrunk to at most 2048 px; generous for a PNG.
+/// A file from the phone has the same limit.
+pub(crate) const MAX_IMAGE_BODY: usize = 8 * 1024 * 1024;
+/// More time to send a picture than a small request gets.
+const IMAGE_TIME: Duration = Duration::from_secs(30);
 const MAX_HEADERS: usize = 48;
 const MAX_PATH: usize = 256;
 /// How many requests are served at once; a phone needs one or two.
@@ -84,6 +93,31 @@ pub(crate) enum ReadError {
     TooLarge,
     /// A method or encoding this server does not do.
     Unsupported,
+    /// Too many large bodies are being read already.
+    Busy,
+}
+
+/// Large bodies read at once, across connections.
+static LARGE_BODIES: AtomicUsize = AtomicUsize::new(0);
+const MAX_LARGE_BODIES: usize = 2;
+
+/// One large body being read; dropping it frees its place.
+struct LargeBody;
+
+impl LargeBody {
+    fn take() -> Option<Self> {
+        if LARGE_BODIES.fetch_add(1, Ordering::AcqRel) >= MAX_LARGE_BODIES {
+            LARGE_BODIES.fetch_sub(1, Ordering::AcqRel);
+            return None;
+        }
+        Some(Self)
+    }
+}
+
+impl Drop for LargeBody {
+    fn drop(&mut self) {
+        LARGE_BODIES.fetch_sub(1, Ordering::AcqRel);
+    }
 }
 
 impl ReadError {
@@ -94,6 +128,7 @@ impl ReadError {
             Self::TimedOut => Some(408),
             Self::TooLarge => Some(413),
             Self::Unsupported => Some(501),
+            Self::Busy => Some(503),
         }
     }
 }
@@ -174,9 +209,29 @@ pub(crate) fn read_request(
         headers.push((name, value));
     }
     let length = length.unwrap_or(0);
-    if length > MAX_BODY {
+    let image = method == Method::Post && (path == IMAGE_PATH || path == FILE_PATH);
+    if length > if image { MAX_IMAGE_BODY } else { MAX_BODY } {
         return Err(ReadError::TooLarge);
     }
+    // A large body is read before the token is checked, so only one that names
+    // a token is read at all, and only a couple at a time: a stranger cannot
+    // tie up the connections by trickling megabytes in.
+    let _large = if length > MAX_BODY {
+        let named = headers
+            .iter()
+            .any(|(name, value)| name == "authorization" && value.starts_with("Bearer "));
+        if !named {
+            return Err(ReadError::TooLarge);
+        }
+        Some(LargeBody::take().ok_or(ReadError::Busy)?)
+    } else {
+        None
+    };
+    let deadline = if image {
+        deadline.max(Instant::now() + IMAGE_TIME)
+    } else {
+        deadline
+    };
     let mut body = buffer[head_end + 4..].to_vec();
     if body.len() > length {
         // Pipelined bytes are not served: one request per connection.

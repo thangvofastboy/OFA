@@ -246,6 +246,24 @@ impl HerdrWindow {
         );
     }
 
+    /// Pastes a picture from the phone into `target`, through the same path
+    /// as a clipboard image: prepared off the UI thread, then the daemon's
+    /// temporary-file bridge. Refused when this connection takes no images.
+    pub(crate) fn paste_phone_image(
+        &mut self,
+        target: InputTarget,
+        format: gpui::ImageFormat,
+        bytes: Vec<u8>,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        if !self.accepts_clipboard_images() {
+            return false;
+        }
+        let source = Source::Clipboard(gpui::Image::from_bytes(format, bytes));
+        self.start_remote_image(target, source, None, cx);
+        true
+    }
+
     pub(crate) fn paste_native_clipboard(
         &mut self,
         image_only: bool,

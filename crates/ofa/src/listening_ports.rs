@@ -282,6 +282,27 @@ impl ListeningPorts {
         })
     }
 
+    /// This machine's listening ports, each with the id of the workspace whose
+    /// pane opened it, lowest port first. Empty before the first scan.
+    pub(crate) fn local(&self) -> Vec<(&str, &Port)> {
+        let Some(monitor) = self.monitors.get(&Host::Local) else {
+            return Vec::new();
+        };
+        let mut ports: Vec<(&str, &Port)> = monitor
+            .reading
+            .ports
+            .iter()
+            .flat_map(|(owner, ports)| {
+                ports
+                    .iter()
+                    .map(move |port| (owner.workspace.as_str(), port))
+            })
+            .collect();
+        ports.sort_by_key(|(_, port)| port.number);
+        ports.dedup_by_key(|(_, port)| port.number);
+        ports
+    }
+
     /// Whether a port listed on `key`'s host still tunnels to exactly `key`.
     /// A server that moved to another address on the same number no longer
     /// does, so its old tunnel goes rather than lingering without a close

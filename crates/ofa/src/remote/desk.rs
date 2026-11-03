@@ -4,7 +4,7 @@
 //! window's own path, as the sidebar, a shortcut or the keyboard would, and
 //! accepts only ids the window's current connection knows. UI thread only.
 use super::{
-    api::Failure,
+    api::{Failure, Image, ImageKind},
     terminal::{self, Input},
 };
 use crate::{
@@ -17,6 +17,7 @@ use crate::{
 use gpui::App;
 use herdr_client::protocol::ClientShellSnapshot;
 use serde_json::{Value, json};
+use std::path::PathBuf;
 
 /// The commands a phone may run: ones that open or move, never ones that close.
 pub(crate) const ALLOWED: &[(&str, Command)] = &[
@@ -90,6 +91,41 @@ pub(crate) fn type_into(cx: &mut App, pane_id: &str, input: Input) -> Result<Val
     })
 }
 
+/// Pastes the phone's picture into its pane, or the focused one, as the
+/// computer's own image paste does.
+pub(crate) fn send_image(cx: &mut App, image: Image) -> Result<Value, Failure> {
+    with_window(cx, |view, _, cx| {
+        let target = pane_target(view, image.pane)?;
+        let format = match image.kind {
+            ImageKind::Jpeg => gpui::ImageFormat::Jpeg,
+            ImageKind::Png => gpui::ImageFormat::Png,
+            ImageKind::Webp => gpui::ImageFormat::Webp,
+        };
+        if !view.paste_phone_image(target, format, image.bytes, cx) {
+            return Err(Failure::Refused(
+                tr("This connection does not take pictures.").to_owned(),
+            ));
+        }
+        Ok(json!({ "queued": true }))
+    })
+}
+
+/// Pastes the file at `path` into its pane, or the focused one, as dropping
+/// it on the terminal does: its quoted path here, or a copy on a remote host.
+pub(crate) fn paste_file(
+    cx: &mut App,
+    path: PathBuf,
+    pane: Option<String>,
+) -> Result<Value, Failure> {
+    with_window(cx, |view, _, cx| {
+        let target = pane_target(view, pane)?;
+        if !view.paste_files(target, &[path], cx) {
+            return Err(not_connected());
+        }
+        Ok(json!({ "queued": true }))
+    })
+}
+
 /// Whether the snapshot holds the workspace, tab or pane `target` names.
 pub(crate) fn knows(snapshot: &ClientShellSnapshot, target: &OwnedNavigationTarget) -> bool {
     match target {
@@ -98,6 +134,27 @@ pub(crate) fn knows(snapshot: &ClientShellSnapshot, target: &OwnedNavigationTarg
         }
         NavigationTarget::Tab(id) => snapshot.tabs.iter().any(|t| &t.tab_id == id),
         NavigationTarget::Pane(id) => snapshot.panes.iter().any(|p| &p.pane_id == id),
+    }
+}
+
+/// The pane a picture or file goes to: `pane` when this connection knows it,
+/// or the focused one.
+fn pane_target(
+    view: &crate::window::HerdrWindow,
+    pane: Option<String>,
+) -> Result<InputTarget, Failure> {
+    let Some(pane) = pane else {
+        return view.focused_input_target().ok_or_else(not_connected);
+    };
+    let known = view
+        .live
+        .snapshot
+        .as_deref()
+        .is_some_and(|snapshot| snapshot.panes.iter().any(|p| p.pane_id == pane));
+    if known {
+        Ok(InputTarget::Pane(pane))
+    } else {
+        Err(not_here())
     }
 }
 

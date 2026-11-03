@@ -1,7 +1,7 @@
 //! The real server, the real API, and a phone's whole conversation over a
 //! socket: pair, read, decide, stop, forget.
 use crate::remote::{
-    api::{Api, Backend, Failure},
+    api::{Api, Backend, Failure, Image},
     config::Settings,
     devices::Store,
     http::{Handler, bind, serve},
@@ -65,7 +65,19 @@ impl Backend for Fixed {
         Ok(json!({}))
     }
 
+    fn ports(&self) -> Result<Value, Failure> {
+        Ok(json!({ "ports": [] }))
+    }
+
+    fn paste_file(&self, _: std::path::PathBuf, _: Option<String>) -> Result<Value, Failure> {
+        Ok(json!({}))
+    }
+
     fn switch_profile(&self, _: &str) -> Result<Value, Failure> {
+        Ok(json!({}))
+    }
+
+    fn send_image(&self, _: Image) -> Result<Value, Failure> {
         Ok(json!({}))
     }
 }

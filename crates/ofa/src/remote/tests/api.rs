@@ -1,5 +1,5 @@
 use crate::remote::{
-    api::{Api, Backend, Failure, host_allowed},
+    api::{Api, Backend, Failure, Image, host_allowed},
     config::Settings,
     devices::Store,
     http::{Method, Request},
@@ -92,10 +92,25 @@ impl Backend for Stub {
         self.answer("refresh_usage", json!({ "queued": true }))
     }
 
+    fn ports(&self) -> Result<Value, Failure> {
+        Ok(json!({ "ports": [] }))
+    }
+
+    fn paste_file(&self, _: std::path::PathBuf, _: Option<String>) -> Result<Value, Failure> {
+        Ok(json!({}))
+    }
+
     fn switch_profile(&self, name: &str) -> Result<Value, Failure> {
         self.answer(
             &format!("switch_profile {name}"),
             json!({ "current": name }),
+        )
+    }
+
+    fn send_image(&self, image: Image) -> Result<Value, Failure> {
+        self.answer(
+            &format!("image {:?} {}", image.kind, image.bytes.len()),
+            json!({ "queued": true }),
         )
     }
 }

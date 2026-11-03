@@ -361,6 +361,7 @@ A paired phone with the secret key can see the focused terminal and type into it
 No pane has focus.	Không có pane nào đang focus.
 OFA is not connected to a terminal.	OFA chưa kết nối tới terminal.
 That agent is not on this window's connection.	Agent này không thuộc kết nối của cửa sổ hiện tại.
+This connection does not take pictures.	Kết nối này không nhận ảnh.
 OFA has no terminal to show yet.	OFA chưa có terminal để hiển thị.
 Open that address on your phone, over the same network or Tailscale, and enter the code below. There is no encryption on a plain network.	Mở địa chỉ đó trên điện thoại, cùng mạng hoặc qua Tailscale, rồi nhập mã bên dưới. Mạng thường không được mã hóa.
 This phone may approve proposals (allow_approve is on).	Điện thoại được phép duyệt đề xuất (allow_approve đang bật).

@@ -12,8 +12,10 @@ use super::{
     config::{Settings, permitted, tailnet_or_loopback},
     desk,
     devices::{Device, Store},
-    http::{MAX_BODY, Method, Reply, Request, Response, Stream},
+    files,
+    http::{FILE_PATH, IMAGE_PATH, MAX_BODY, Method, Reply, Request, Response, Stream},
     screen::MAX_PANE_ID,
+    share,
     stream::{self, Slot, Terminal, Timing},
     terminal::{self, Input, Screen},
 };
@@ -25,6 +27,7 @@ use serde_json::{Value, json};
 use std::{
     collections::VecDeque,
     net::IpAddr,
+    path::PathBuf,
     sync::{Arc, Mutex, PoisonError, atomic::AtomicUsize},
     time::{Duration, Instant},
 };
@@ -37,8 +40,9 @@ const TERMINAL_HEADER: &str = "x-ofa-terminal";
 const PANE_HEADER: &str = "x-ofa-pane";
 /// The longest profile name the phone may send.
 const MAX_PROFILE_NAME: usize = 64;
-/// The most lines one scroll request moves.
-const MAX_SCROLL: i64 = 200;
+/// The most lines one scroll request moves: enough to reach the top of a long
+/// history in one go, within the u16 a wheel event carries.
+const MAX_SCROLL: i64 = 5_000;
 
 fn pane_only(request: &Request) -> bool {
     request.header(PANE_HEADER) == Some("focused")
@@ -50,6 +54,43 @@ const MAX_IDS: usize = 50;
 const MAX_CODE: usize = 12;
 const MAX_NAME: usize = 80;
 const MAX_MESSAGE: usize = 200;
+
+/// A picture's format, from its content type, checked against its bytes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum ImageKind {
+    Jpeg,
+    Png,
+    Webp,
+}
+
+impl ImageKind {
+    fn from_mime(mime: &str) -> Option<Self> {
+        match mime.split(';').next().map(str::trim) {
+            Some("image/jpeg") => Some(Self::Jpeg),
+            Some("image/png") => Some(Self::Png),
+            Some("image/webp") => Some(Self::Webp),
+            _ => None,
+        }
+    }
+
+    /// Whether `bytes` start as this format's files do.
+    pub(crate) fn matches(self, bytes: &[u8]) -> bool {
+        match self {
+            Self::Jpeg => bytes.starts_with(&[0xff, 0xd8, 0xff]),
+            Self::Png => bytes.starts_with(b"\x89PNG\r\n\x1a\n"),
+            Self::Webp => bytes.len() >= 12 && &bytes[..4] == b"RIFF" && &bytes[8..12] == b"WEBP",
+        }
+    }
+}
+
+/// A picture the phone sends to a pane.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Image {
+    pub(crate) kind: ImageKind,
+    pub(crate) bytes: Vec<u8>,
+    /// The pane to paste into; the focused one without it.
+    pub(crate) pane: Option<String>,
+}
 
 /// Why the app could not answer.
 #[derive(Debug, PartialEq, Eq)]
@@ -84,6 +125,14 @@ pub(crate) trait Backend: Send + Sync {
     fn scroll(&self, lines: i16) -> Result<Value, Failure>;
     /// Reads plan usage again.
     fn refresh_usage(&self) -> Result<Value, Failure>;
+    /// This machine's listening ports, to open as web pages on the phone.
+    fn ports(&self) -> Result<Value, Failure>;
+    /// Pastes a picture into the pane `pane`, or the focused one, as the
+    /// computer's own image paste does.
+    fn send_image(&self, image: Image) -> Result<Value, Failure>;
+    /// Pastes the file at `path`, which the phone sent, into the pane `pane`
+    /// or the focused one, as dropping it on the terminal does.
+    fn paste_file(&self, path: PathBuf, pane: Option<String>) -> Result<Value, Failure>;
     /// Switches the Claude account Claude Code starts from to profile `name`.
     fn switch_profile(&self, name: &str) -> Result<Value, Failure>;
 }
@@ -100,6 +149,7 @@ pub(crate) struct Api {
     settings: Settings,
     store: Arc<Store>,
     streams: Arc<AtomicUsize>,
+    shares: share::Shares,
 }
 
 fn json_response(status: u16, body: &Value) -> Response {
@@ -178,6 +228,7 @@ impl Api {
             settings,
             store,
             streams: Arc::new(AtomicUsize::new(0)),
+            shares: share::Shares::default(),
         }
     }
 
@@ -296,10 +347,17 @@ impl Api {
             return error(404, "not_found", "Not found");
         }
         if request.method == Method::Post {
-            let json = request
-                .header("content-type")
-                .is_some_and(|value| value.to_ascii_lowercase().starts_with("application/json"));
-            if !json || request.header("x-ofa-remote") != Some("1") {
+            // A picture is sent as its bytes; every other write as JSON. Both
+            // need the custom header a cross-site form cannot send.
+            let kind = request.header("content-type").map(str::to_ascii_lowercase);
+            let allowed = if request.path == IMAGE_PATH {
+                kind.as_deref().and_then(ImageKind::from_mime).is_some()
+            } else if request.path == FILE_PATH {
+                kind.is_some_and(|kind| kind.starts_with("application/octet-stream"))
+            } else {
+                kind.is_some_and(|kind| kind.starts_with("application/json"))
+            };
+            if !allowed || request.header("x-ofa-remote") != Some("1") {
                 return error(400, "bad_request", "Send JSON with the X-OFA-Remote header");
             }
         }
@@ -327,6 +385,11 @@ impl Api {
             ("/api/terminal/input", false) => return self.type_in(request, now),
             ("/api/terminal/focus", false) => return self.focus(request, now),
             ("/api/command", false) => return self.create(request, now),
+            (IMAGE_PATH, false) => return self.image(request, now),
+            (FILE_PATH, false) => return self.file(request, now),
+            ("/api/ports", true) => return self.ports(request, now),
+            ("/api/share", false) => return self.share(request, now, true),
+            ("/api/unshare", false) => return self.share(request, now, false),
             ("/api/terminal/scroll", false) => return self.scroll(request, now),
             ("/api/usage/refresh", false) => self.backend.refresh_usage(),
             ("/api/profile", false) => return self.switch_profile(request),
@@ -347,7 +410,11 @@ impl Api {
                 | "/api/terminal/scroll"
                 | "/api/usage/refresh"
                 | "/api/profile"
-                | "/api/command",
+                | "/api/command"
+                | "/api/share"
+                | "/api/unshare"
+                | IMAGE_PATH
+                | FILE_PATH,
                 true,
             ) => {
                 return error(405, "method", "Use POST");
@@ -564,6 +631,127 @@ impl Api {
         }
     }
 
+    /// Keeps a file from the phone on this machine, then pastes its path into
+    /// a pane. The file is written here, off the UI thread, in a directory
+    /// only this user reads; the newest [`files::KEEP`] stay.
+    fn file(&self, request: &Request, now: Instant) -> Response {
+        if let Err(response) = self.terminal_gate(request, now) {
+            return response;
+        }
+        if request.body.is_empty() {
+            return error(400, "bad_request", "Send the file's bytes");
+        }
+        let pane = match pane_header(request) {
+            Ok(pane) => pane,
+            Err(response) => return response,
+        };
+        let name = request.header("x-ofa-file-name").unwrap_or("file");
+        let path = match files::keep(name, &request.body) {
+            Ok(path) => path,
+            Err(failure) => return error(507, "file", &failure.to_string()),
+        };
+        match self.backend.paste_file(path.clone(), pane) {
+            Ok(value) => json_response(200, &value),
+            Err(failure) => {
+                // Not pasted, so not needed: it would only crowd out kept files.
+                let _ = std::fs::remove_file(&path);
+                failure_response(failure)
+            }
+        }
+    }
+
+    /// The listening ports, and which of them the phone has opened. A page of
+    /// this machine is as private as its terminal, so the same gate applies.
+    fn ports(&self, request: &Request, now: Instant) -> Response {
+        if let Err(response) = self.terminal_gate(request, now) {
+            return response;
+        }
+        match self.backend.ports() {
+            Ok(mut value) => {
+                let shared: Vec<Value> = self
+                    .shares
+                    .list()
+                    .into_iter()
+                    .map(|(port, public)| json!({ "port": port, "public": public }))
+                    .collect();
+                value["shared"] = shared.into();
+                json_response(200, &value)
+            }
+            Err(failure) => failure_response(failure),
+        }
+    }
+
+    /// Opens (`open`) or closes a relay from the remote-control address to a
+    /// port of this machine, for the phone that asks and no one else.
+    fn share(&self, request: &Request, now: Instant, open: bool) -> Response {
+        if let Err(response) = self.terminal_gate(request, now) {
+            return response;
+        }
+        let port = parse_body(request)
+            .and_then(|body| body.get("port").and_then(Value::as_u64))
+            .and_then(|port| u16::try_from(port).ok())
+            .filter(|port| *port != 0);
+        let Some(port) = port else {
+            return error(400, "bad_request", "Send {\"port\"}: 1 to 65535");
+        };
+        let Some(phone) = request.peer else {
+            return error(403, "share", "Cannot tell which phone asked");
+        };
+        if !open {
+            return match self.shares.close(port, phone) {
+                Ok(closed) => json_response(200, &json!({ "closed": closed })),
+                Err(failure) => error(403, "share", &failure.to_string()),
+            };
+        }
+        // Only a server this machine's workspaces run, as /api/ports lists:
+        // never a database or a service that listens on the loopback alone.
+        let listed = self.backend.ports().is_ok_and(|ports| {
+            ports["ports"].as_array().is_some_and(|list| {
+                list.iter()
+                    .any(|entry| entry["port"].as_u64() == Some(u64::from(port)))
+            })
+        });
+        if !listed {
+            return error(403, "share", "Only a server a workspace runs can be opened");
+        }
+        match self.shares.open(self.settings.bind, port, phone) {
+            Ok(public) => json_response(200, &json!({ "port": port, "public": public })),
+            Err(failure) => error(409, "share", &failure.to_string()),
+        }
+    }
+
+    /// Pastes the phone's picture into a pane. Its bytes must be the format the
+    /// content type names; the pane, when given, a short id.
+    fn image(&self, request: &Request, now: Instant) -> Response {
+        if let Err(response) = self.terminal_gate(request, now) {
+            return response;
+        }
+        let Some(kind) = request
+            .header("content-type")
+            .map(str::to_ascii_lowercase)
+            .as_deref()
+            .and_then(ImageKind::from_mime)
+        else {
+            return error(400, "bad_request", "Send a PNG, JPEG or WebP picture");
+        };
+        if request.body.is_empty() || !kind.matches(&request.body) {
+            return error(400, "bad_request", "The picture is not the type it says");
+        }
+        let pane = match pane_header(request) {
+            Ok(pane) => pane,
+            Err(response) => return response,
+        };
+        let image = Image {
+            kind,
+            bytes: request.body.clone(),
+            pane,
+        };
+        match self.backend.send_image(image) {
+            Ok(value) => json_response(200, &value),
+            Err(failure) => failure_response(failure),
+        }
+    }
+
     /// Switches the Claude profile. The name is checked again by claude-swap's
     /// bridge before it reaches a command line; here it is only bounded.
     fn switch_profile(&self, request: &Request) -> Response {
@@ -594,13 +782,27 @@ impl Api {
             return error(
                 400,
                 "bad_request",
-                "Send {\"lines\"}: 1 to 200, negative to scroll down",
+                "Send {\"lines\"}: 1 to 5000, negative to scroll down",
             );
         };
         match self.backend.scroll(lines) {
             Ok(value) => json_response(200, &value),
             Err(failure) => failure_response(failure),
         }
+    }
+}
+
+/// The pane a picture or file goes to, from `X-OFA-Pane-Id`; none for the
+/// focused one.
+fn pane_header(request: &Request) -> Result<Option<String>, Response> {
+    match request.header("x-ofa-pane-id") {
+        None => Ok(None),
+        Some(id) if !id.is_empty() && id.len() <= MAX_PANE_ID => Ok(Some(id.to_owned())),
+        Some(_) => Err(error(
+            400,
+            "bad_request",
+            "X-OFA-Pane-Id must be a short id",
+        )),
     }
 }
 

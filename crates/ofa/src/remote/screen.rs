@@ -148,6 +148,44 @@ fn send_to_focused(
     .unwrap_or(Err(Failure::Unavailable))
 }
 
+/// Claude Code's label as the status bar shows it, or null without a session.
+pub(crate) fn claude(cx: &App) -> Value {
+    with_frontmost(cx, |view| view.claude.full_label())
+        .flatten()
+        .map_or(Value::Null, Value::from)
+}
+
+/// This machine's listening ports, for the phone to open as web pages: the
+/// number, the process, and the workspace whose pane opened it.
+pub(crate) fn ports(cx: &App) -> Value {
+    with_frontmost(cx, |view| {
+        let snapshot = view.live.snapshot.as_deref();
+        let label = |id: &str| {
+            snapshot
+                .and_then(|snapshot| snapshot.workspaces.iter().find(|w| w.workspace_id == id))
+                .map(|w| w.label.clone())
+        };
+        let ports: Vec<Value> = view
+            .listening_ports
+            .local()
+            .into_iter()
+            .take(MAX_PORTS)
+            .map(|(workspace, port)| {
+                json!({
+                    "port": port.number,
+                    "process": port.process,
+                    "workspace": label(workspace),
+                })
+            })
+            .collect();
+        json!({ "ports": ports })
+    })
+    .unwrap_or_else(|| json!({ "ports": [] }))
+}
+
+/// The most ports listed to the phone.
+const MAX_PORTS: usize = 64;
+
 /// The plan usage the window's status bar shows, for the phone's overview.
 /// Reset times are Unix seconds, so the value only changes when usage does.
 pub(crate) fn usage(cx: &App) -> Value {

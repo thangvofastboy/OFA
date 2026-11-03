@@ -235,3 +235,47 @@ fn a_kept_alive_connection_serves_requests_in_turn_until_one_asks_to_close() {
     stop.store(true, Ordering::Release);
     thread.join().unwrap();
 }
+
+#[test]
+fn only_the_picture_route_takes_a_large_body() {
+    let big = vec![b'x'; MAX_BODY + 1];
+    let head = |path: &str| {
+        format!(
+            "POST {path} HTTP/1.1\r\nHost: x\r\nAuthorization: Bearer t\r\nContent-Length: {}\r\n\r\n",
+            big.len()
+        )
+        .into_bytes()
+    };
+    let deadline = Instant::now() + Duration::from_secs(5);
+    let mut small = head("/api/decide");
+    small.extend_from_slice(&big);
+    assert_eq!(
+        read_request(&mut small.as_slice(), deadline),
+        Err(ReadError::TooLarge)
+    );
+    let mut picture = head("/api/terminal/image");
+    picture.extend_from_slice(&big);
+    assert_eq!(
+        read_request(&mut picture.as_slice(), deadline)
+            .unwrap()
+            .body
+            .len(),
+        big.len()
+    );
+}
+
+#[test]
+fn a_large_body_without_a_token_is_not_read() {
+    let big = vec![b'x'; MAX_BODY + 1];
+    let mut request = format!(
+        "POST /api/terminal/file HTTP/1.1\r\nHost: x\r\nContent-Length: {}\r\n\r\n",
+        big.len()
+    )
+    .into_bytes();
+    request.extend_from_slice(&big);
+    let deadline = Instant::now() + Duration::from_secs(5);
+    assert_eq!(
+        read_request(&mut request.as_slice(), deadline),
+        Err(ReadError::TooLarge)
+    );
+}

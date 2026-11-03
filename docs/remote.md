@@ -179,9 +179,13 @@ lại ngay. `/api/overview`, `/api/queue`, `/api/terminal` vẫn hoạt động 
 | `POST /api/terminal/focus` `{pane_id}`, `{tab_id}` hoặc `{workspace_id}` | chuyển máy tính sang agent, tab hoặc workspace đó, như bấm ở sidebar | như terminal |
 | `POST /api/command` `{command}` | mở workspace, tab, chia pane (`workspace`, `tab`, `split_right`, `split_down`) hoặc đổi tab (`next_tab`, `previous_tab`); không có lệnh đóng | như terminal |
 | `POST /api/terminal/input` `{..., pane_id}` | gõ vào pane của một agent mà không đổi focus | như terminal |
-| `POST /api/terminal/scroll` `{lines}` | cuộn pane đang focus (dương là lên, tối đa 200) | như terminal |
+| `POST /api/terminal/scroll` `{lines}` | cuộn pane đang focus (dương là lên, tối đa 5000) | như terminal |
 | `X-OFA-Pane: focused` | trên `/api/terminal` và luồng: chỉ gửi pane đang focus, không cả tab | như terminal |
-| `POST /api/usage/refresh` | đọc lại usage; `overview` có thêm `usage` | đã ghép |
+| `POST /api/terminal/image` | dán ảnh (PNG, JPEG, WebP, tối đa 8 MiB; `X-OFA-Pane-Id` tuỳ chọn) vào pane như dán ảnh trên máy tính | như terminal |
+| `POST /api/terminal/file` | lưu tệp (tối đa 8 MiB, tên gửi trong `X-OFA-File-Name`) vào `phone-files/` của thư mục trạng thái, chỉ chủ máy đọc được, giữ 50 tệp mới nhất, rồi dán đường dẫn vào pane như kéo thả tệp | như terminal |
+| `GET /api/ports` | các cổng đang lắng nghe trên máy này và cổng nào đang mở cho điện thoại | như terminal |
+| `POST /api/share` `{port}`, `POST /api/unshare` `{port}` | mở một trang web của máy này cho đúng điện thoại đã hỏi: relay TCP từ địa chỉ điều khiển từ xa tới `localhost:<port>`; địa chỉ khác bị từ chối; tự đóng sau 10 phút không dùng; tối đa 4 | như terminal |
+| `POST /api/usage/refresh` | đọc lại usage; `overview` có thêm `usage` và `claude` (model, effort, advisor, context như thanh trạng thái) | đã ghép |
 | `POST /api/profile` `{name}` | chuyển profile claude-swap; `overview` có thêm `profiles` | đã ghép |
 
 Chọn agent trên điện thoại đổi luôn pane đang focus trên máy tính, vì terminal trên
