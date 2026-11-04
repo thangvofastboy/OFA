@@ -360,6 +360,8 @@ The phone terminal is refused on a local network address. Set terminal_secret in
 A paired phone with the secret key can see the focused terminal and type into it.	Điện thoại đã ghép đôi có khóa bí mật có thể xem terminal đang focus và gõ vào đó.
 No pane has focus.	Không có pane nào đang focus.
 OFA is not connected to a terminal.	OFA chưa kết nối tới terminal.
+That agent is not on this window's connection.	Agent này không thuộc kết nối của cửa sổ hiện tại.
+This connection does not take pictures.	Kết nối này không nhận ảnh.
 OFA has no terminal to show yet.	OFA chưa có terminal để hiển thị.
 Open that address on your phone, over the same network or Tailscale, and enter the code below. There is no encryption on a plain network.	Mở địa chỉ đó trên điện thoại, cùng mạng hoặc qua Tailscale, rồi nhập mã bên dưới. Mạng thường không được mã hóa.
 This phone may approve proposals (allow_approve is on).	Điện thoại được phép duyệt đề xuất (allow_approve đang bật).
@@ -478,3 +480,4 @@ An AI wrote this from untrusted output. Check it before you run anything.	AI vi�
 This text is sent to the model provider behind the company's helper, through Claude Code. Escapes are removed and secrets masked first. Nothing is sent until you press Send.	Nội dung này được gửi tới nhà cung cấp model của trợ lý công ty, qua Claude Code. Escape được bỏ và bí mật được che trước. Không gì được gửi cho đến khi bạn bấm Gửi.
 Copy text	Sao chép nội dung
 Post run result…	Đăng kết quả run…
+No local Git checkout is focused.	Không có checkout Git cục bộ nào đang focus.

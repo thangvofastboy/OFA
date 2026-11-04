@@ -11,6 +11,7 @@ fn listing(files: &[(&str, Option<Change>)]) -> Listing {
                 path: (*path).to_owned(),
                 lower: path.to_lowercase(),
                 change: *change,
+                lines: None,
             })
             .collect(),
         truncated: false,

@@ -10,7 +10,10 @@ fn the_phones_views_of_the_autopilot_are_empty_before_anything_is_queued(
         let overview = crate::autopilot::overview(cx);
         assert_eq!(overview["waiting"], 0);
         assert_eq!(overview["mode"], "off");
-        assert_eq!(crate::autopilot::agents(cx), json!({ "workspaces": [] }));
+        assert_eq!(
+            crate::autopilot::agents(cx),
+            json!({ "workspaces": [], "tabs": [], "agents": [] })
+        );
         let refused = crate::autopilot::decide_waiting(&[1, 2], false, cx).unwrap_err();
         assert!(refused.contains("None of those proposals"), "{refused}");
         assert!(crate::autopilot::decide_waiting(&[1], true, cx).is_err());

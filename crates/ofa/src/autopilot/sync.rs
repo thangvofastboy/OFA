@@ -15,7 +15,7 @@ use crate::{
 use gpui::App;
 use herdr_client::{
     ConnectTarget,
-    protocol::{AgentStatus, ClientShellWorkspace},
+    protocol::{AgentStatus, ClientShellAgent, ClientShellTab, ClientShellWorkspace},
 };
 use std::{collections::HashMap, path::Path};
 
@@ -150,6 +150,10 @@ pub(crate) struct WindowFacts {
     pub(crate) workspaces: Vec<ClientShellWorkspace>,
     /// What each agent pane on this machine's daemons is doing.
     pub(crate) agents: HashMap<String, AgentStatus>,
+    /// The agent panes themselves, in the daemons' order, for the phone.
+    pub(crate) agent_panes: Vec<ClientShellAgent>,
+    /// The tabs of every workspace, for the phone to switch between.
+    pub(crate) tabs: Vec<ClientShellTab>,
 }
 
 impl std::fmt::Debug for WindowFacts {
@@ -158,6 +162,8 @@ impl std::fmt::Debug for WindowFacts {
             .field("signed_in", &self.tokens.is_some())
             .field("workspaces", &self.workspaces.len())
             .field("agents", &self.agents.len())
+            .field("agent_panes", &self.agent_panes.len())
+            .field("tabs", &self.tabs.len())
             .finish()
     }
 }
@@ -208,6 +214,8 @@ pub(crate) fn window_facts(cx: &App) -> WindowFacts {
                 .iter()
                 .map(|agent| (agent.pane_id.clone(), agent.agent_status)),
         );
+        facts.agent_panes.extend(snapshot.agents.iter().cloned());
+        facts.tabs.extend(snapshot.tabs.iter().cloned());
     }
     facts
 }

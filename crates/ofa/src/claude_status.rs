@@ -44,6 +44,16 @@ impl Status {
         (!parts.is_empty()).then(|| parts.join(" · "))
     }
 
+    /// The whole label as the status bar shows it, for the phone: the model,
+    /// effort and advisor, then the context of the last reply.
+    pub(crate) fn full_label(&self) -> Option<String> {
+        let mut parts = self.head_parts();
+        if let Some(label) = self.context_label() {
+            parts.push(label);
+        }
+        (!parts.is_empty()).then(|| parts.join(" · "))
+    }
+
     pub(crate) fn context_label(&self) -> Option<String> {
         self.context
             .map(|context| format!("ctx {}", tokens(context)))

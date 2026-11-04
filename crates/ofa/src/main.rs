@@ -119,6 +119,7 @@ mod reorder;
 mod repo_items;
 mod review;
 mod routines;
+mod saved_texts;
 mod scrollback;
 mod search_input;
 mod search_scope;

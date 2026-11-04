@@ -1,0 +1,586 @@
+package io.github.thangvofastboy.ofa.remote
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.material.icons.rounded.SmartToy
+import androidx.compose.material.icons.rounded.Workspaces
+import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.ModalDrawerSheet
+import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.rememberDrawerState
+import androidx.compose.material.icons.rounded.LinkOff
+import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.Difference
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.foundation.layout.statusBarsPadding
+import dev.chrisbanes.haze.rememberHazeState
+import dev.chrisbanes.haze.hazeSource
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+enum class SignOut { Expired, Forgotten }
+
+private const val RECONNECT_MS = 1_000L
+private const val RETRY_MS = 3_000L
+private const val QUIET_RETRY_MS = 400L
+private const val POLL_MS = 4_000L
+private const val TERMINAL_POLL_MS = 700L
+private const val TERMINAL_TAB = 3
+private const val NEW_TAB_SETTLE_MS = 1_500L
+// The most a scroll moves, which the server caps too: "to the bottom" for any history.
+private const val MAX_SCROLL = 5_000
+private val TERMINAL_CODES = setOf("terminal_disabled", "terminal_network", "terminal_secret", "refused")
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun HomeScreen(server: Server, back: () -> Unit, signedOut: (SignOut) -> Unit) {
+    val api = remember(server) { Api(server.origin, server.token) }
+    val scope = rememberCoroutineScope()
+    val snackbar = remember { SnackbarHostState() }
+    val messages = Messages.current()
+    var overview by remember { mutableStateOf<Overview?>(null) }
+    var queue by remember { mutableStateOf<List<Proposal>>(emptyList()) }
+    var agents by remember { mutableStateOf(Agents(emptyList(), emptyList())) }
+    var offline by remember { mutableStateOf<String?>(null) }
+    var screen by remember { mutableStateOf<Screen?>(null) }
+    var terminalRefused by remember { mutableStateOf<ApiError?>(null) }
+    // Set when OFA has no live feed (an older build): the one-shot calls poll instead.
+    var legacy by remember { mutableStateOf(false) }
+    var tab by rememberSaveable { mutableIntStateOf(0) }
+    var confirm by remember { mutableStateOf<Confirm?>(null) }
+    var menu by remember { mutableStateOf(false) }
+    var actionsOpen by remember { mutableStateOf(false) }
+    var keysOpen by remember { mutableStateOf(false) }
+    val drawer = rememberDrawerState(DrawerValue.Closed)
+    val haze = rememberHazeState()
+    val context = LocalContext.current
+    val keyStore = remember { KeyStore(context) }
+    var keys by remember { mutableStateOf(keyStore.load()) }
+    var switcherOpen by remember { mutableStateOf(false) }
+    var themeOpen by remember { mutableStateOf(false) }
+    var settingsOpen by remember { mutableStateOf(false) }
+    var browserOpen by rememberSaveable { mutableStateOf(false) }
+    var changesOpen by rememberSaveable { mutableStateOf(false) }
+    var refreshing by remember { mutableStateOf(false) }
+    // How the terminal is shown; the header's Action menu sets them.
+    var view by rememberSaveable(stateSaver = TermOptionsSaver) { mutableStateOf(TermOptions()) }
+    // The terminal secret lives for this screen only, never on disk.
+    val secret = remember { mutableStateOf<String?>(null) }
+    val tailscale = remember(server) { onTailnet(server.host()) }
+    // The feed outlives recompositions; it must call the latest callback.
+    val onSignedOut by rememberUpdatedState(signedOut)
+    val notAnswering = stringResource(R.string.not_answering)
+    val needsUpdate = stringResource(R.string.needs_update)
+    val refreshed = stringResource(R.string.usage_refreshing)
+    val sentTo = stringResource(R.string.sent_to)
+
+    fun say(text: String?) {
+        text?.let { scope.launch { snackbar.showSnackbar(it) } }
+    }
+
+    /** Runs `call`; a 401 means OFA dropped this phone, so it pairs again. */
+    suspend fun guarded(call: suspend () -> Unit) {
+        try {
+            call()
+        } catch (failure: CancellationException) {
+            throw failure
+        } catch (failure: Exception) {
+            when {
+                failure is ApiError && failure.status == 401 -> onSignedOut(SignOut.Expired)
+                // A route this OFA does not have yet: it needs the newer build.
+                failure is ApiError && failure.status == 404 -> say(needsUpdate)
+                else -> say(messages.describe(failure))
+            }
+        }
+    }
+
+    // One live feed while this screen is shown: it sends state as it changes, and
+    // the terminal only while its tab is open. Its key restarts it on a change.
+    val wantTerminal = tab == TERMINAL_TAB
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(api, wantTerminal, view.paneOnly, secret.value, legacy) {
+        if (legacy) return@LaunchedEffect
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            // One dropped connection (the phone waking, Tailscale re-routing) is
+            // retried quietly; only a second failure in a row is shown.
+            var failures = 0
+            while (true) {
+                var wait = RECONNECT_MS
+                try {
+                    api.live(wantTerminal, view.paneOnly, secret.value).conflate().collect { event ->
+                        failures = 0
+                        if (event !is Live.Unavailable) offline = null
+                        when (event) {
+                            is Live.Summary -> overview = event.overview
+                            is Live.Queue -> queue = event.items
+                            is Live.AgentList -> agents = event.agents
+                            is Live.Terminal -> {
+                                screen = event.screen
+                                terminalRefused = null
+                            }
+                            is Live.TerminalRefused -> {
+                                terminalRefused = event.error
+                                // A wrong key is forgotten so the form asks again.
+                                if (event.error.code == "terminal_secret") secret.value = null
+                            }
+                            Live.Unavailable -> offline = notAnswering
+                        }
+                    }
+                } catch (failure: CancellationException) {
+                    throw failure
+                } catch (failure: ApiError) {
+                    if (failure.status == 401) return@repeatOnLifecycle onSignedOut(SignOut.Expired)
+                    // OFA answers 404 for a route it does not have: an older build, so poll instead.
+                    if (failure.status == 404) {
+                        legacy = true
+                        return@repeatOnLifecycle
+                    }
+                    offline = messages.describe(failure)
+                    wait = RETRY_MS
+                } catch (failure: Exception) {
+                    failures += 1
+                    if (failures > 1) offline = messages.describe(failure)
+                    wait = if (failures > 1) RETRY_MS else QUIET_RETRY_MS
+                }
+                // A feed that ends on purpose (OFA ends them after a few minutes) reconnects at once.
+                delay(wait)
+            }
+        }
+    }
+
+    LaunchedEffect(api, legacy, wantTerminal, view.paneOnly, secret.value) {
+        if (!legacy) return@LaunchedEffect
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            var known: String? = null
+            while (true) {
+                try {
+                    coroutineScope {
+                        val nextOverview = async { api.overview() }
+                        val nextQueue = async { api.queue() }
+                        val nextAgents = async { api.agents() }
+                        overview = nextOverview.await()
+                        queue = nextQueue.await()
+                        agents = nextAgents.await()
+                    }
+                    if (wantTerminal) {
+                        api.screen(known, view.paneOnly, secret.value)?.let {
+                            known = it.revision
+                            screen = it
+                        }
+                        terminalRefused = null
+                    }
+                    offline = null
+                } catch (failure: CancellationException) {
+                    throw failure
+                } catch (failure: ApiError) {
+                    if (failure.status == 401) return@repeatOnLifecycle onSignedOut(SignOut.Expired)
+                    if (failure.code in TERMINAL_CODES) {
+                        terminalRefused = failure
+                        if (failure.code == "terminal_secret") secret.value = null
+                    } else {
+                        offline = messages.describe(failure)
+                    }
+                } catch (failure: Exception) {
+                    offline = messages.describe(failure)
+                }
+                delay(if (wantTerminal) TERMINAL_POLL_MS else POLL_MS)
+            }
+        }
+    }
+
+    val zen = view.zen && tab == TERMINAL_TAB
+    // Back leaves Zen first, rather than the computer.
+    BackHandler(enabled = zen) { view = view.copy(zen = false) }
+
+    val desk = DeskActions(
+        openAgent = { agent ->
+            scope.launch {
+                guarded {
+                    api.focus(agent.paneId, secret.value)
+                    tab = TERMINAL_TAB
+                }
+            }
+        },
+        focusWorkspace = { workspace ->
+            workspace.id?.let { id -> scope.launch { guarded { api.focusWorkspace(id, secret.value) } } }
+        },
+        focusTab = { target -> scope.launch { guarded { api.focusTab(target.id, secret.value) } } },
+        run = { command -> scope.launch { guarded { api.command(command, secret.value) } } },
+        newAgent = {
+            scope.launch {
+                guarded {
+                    api.command(Desk.Tab, secret.value)
+                    // ponytail: waits for the new tab's shell instead of watching for it; poll the snapshot if 1.5 s is short.
+                    delay(NEW_TAB_SETTLE_MS)
+                    typing("claude", enter = true).forEach { api.type(it, secret.value) }
+                    tab = TERMINAL_TAB
+                }
+            }
+        },
+        prompt = { agent, text ->
+            scope.launch {
+                guarded {
+                    typing(text, enter = true).forEach { api.typeInto(agent.paneId, it, secret.value) }
+                    say(sentTo.format(agent.label))
+                }
+            }
+        },
+    )
+
+    val actions = OverviewActions(
+        approve = { confirm = Confirm.Approve(it) },
+        reject = {
+            // Gone from the list at once; the feed confirms it on the next change.
+            queue = queue.filterNot { p -> p.id == it.id }
+            scope.launch { guarded { api.decide(it.id, false) } }
+        },
+        refreshUsage = {
+            refreshing = true
+            scope.launch {
+                guarded {
+                    api.refreshUsage()
+                    say(refreshed)
+                }
+                refreshing = false
+            }
+        },
+        switchProfile = { confirm = Confirm.Switch(it) },
+        stop = { confirm = Confirm.Stop },
+    )
+
+    // The hidden side panel, as the computer's left sidebar; the header's menu opens it.
+    ModalNavigationDrawer(
+        drawerState = drawer,
+        gesturesEnabled = drawer.isOpen,
+        drawerContent = {
+            ModalDrawerSheet(drawerContainerColor = Palette.canvas, drawerShape = RoundedCornerShape(topEnd = 28.dp, bottomEnd = 28.dp)) {
+                Sidebar(agents, desk, computers = back, browser = { browserOpen = true }) { scope.launch { drawer.close() } }
+            }
+        },
+    ) {
+    Scaffold(
+        containerColor = Palette.canvas,
+        snackbarHost = { SnackbarHost(snackbar) },
+        topBar = {
+            if (!zen) {
+                CompactHeader(
+                    title = overview?.company ?: server.name,
+                    subtitle = if (tailscale) "Tailscale · ${server.origin.removePrefix("http://")}" else server.origin,
+                    online = offline == null,
+                    usage = usageHeadline(overview),
+                    menu = { scope.launch { drawer.open() } },
+                ) {
+                    if (tab == TERMINAL_TAB) {
+                        Box {
+                            GlassChip(stringResource(R.string.actions), { actionsOpen = true }, Modifier.padding(end = 4.dp))
+                            TerminalActions(
+                                expanded = actionsOpen,
+                                view = view,
+                                dismiss = { actionsOpen = false },
+                                change = { view = it },
+                                toBottom = { scope.launch { guarded { api.scroll(-MAX_SCROLL, secret.value) } } },
+                                toTop = { scope.launch { guarded { api.scroll(MAX_SCROLL, secret.value) } } },
+                                keys = { keysOpen = true },
+                                switcher = { switcherOpen = true },
+                            )
+                        }
+                    }
+                    Box {
+                        IconButton(onClick = { menu = true }, modifier = Modifier.size(40.dp)) { Icon(Icons.Default.MoreVert, null) }
+                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.browser)) },
+                                leadingIcon = { Icon(Icons.Rounded.Public, null, tint = Palette.muted) },
+                                onClick = { menu = false; changesOpen = false; browserOpen = true },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.changes)) },
+                                leadingIcon = { Icon(Icons.Rounded.Difference, null, tint = Palette.muted) },
+                                onClick = { menu = false; browserOpen = false; changesOpen = true },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.theme)) },
+                                leadingIcon = { Icon(Icons.Rounded.Palette, null, tint = Palette.muted) },
+                                onClick = { menu = false; themeOpen = true },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.settings)) },
+                                leadingIcon = { Icon(Icons.Rounded.Settings, null, tint = Palette.muted) },
+                                onClick = { menu = false; settingsOpen = true },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.forget)) },
+                                leadingIcon = { Icon(Icons.Rounded.LinkOff, null, tint = Palette.muted) },
+                                onClick = { menu = false; confirm = Confirm.Forget },
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        // The tab bar floats over the content (below), so the content runs to the
+        // screen's end and each screen keeps its own end clear of it.
+        contentWindowInsets = WindowInsets(0),
+    ) { padding ->
+        Box(Modifier.padding(padding).consumeWindowInsets(padding).then(if (zen) Modifier.statusBarsPadding() else Modifier).fillMaxSize()) {
+          CompositionLocalProvider(LocalBarInset provides if (zen) 0.dp else GlassBarInset) {
+            Box(Modifier.fillMaxSize().hazeSource(haze)) {
+            // The browser covers the tabs while open; the tab bar still leaves it.
+            if (browserOpen) {
+                BrowserScreen(api, secret.value, ::say) { browserOpen = false }
+            } else if (changesOpen) {
+                ChangesScreen(api, secret.value, ::say) { changesOpen = false }
+            } else when (tab) {
+                0 -> OverviewTab(overview, agents, queue, offline, refreshing, actions)
+                1 -> WorkspacesTab(agents, desk)
+                2 -> AgentsTab(agents, desk)
+                else -> TerminalTab(
+                    api = api,
+                    secret = secret,
+                    screen = screen,
+                    refused = terminalRefused,
+                    view = view,
+                    keys = keys,
+                    agents = agents.agents,
+                    openAgent = desk.openAgent,
+                    claude = overview?.claude,
+                    leaveZen = { view = view.copy(zen = false) },
+                    closeFind = { view = view.copy(find = false) },
+                    say = ::say,
+                ) { onSignedOut(SignOut.Expired) }
+            }
+            }
+          }
+            if (!zen) {
+                GlassTabs(
+                    items = listOf(
+                        Icons.Default.Home to R.string.tab_overview,
+                        Icons.Rounded.Workspaces to R.string.tab_workspaces,
+                        Icons.Rounded.SmartToy to R.string.tab_agents,
+                        Icons.Default.Edit to R.string.tab_terminal,
+                    ),
+                    selected = tab,
+                    haze = haze,
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                ) {
+                    browserOpen = false
+                    changesOpen = false
+                    tab = it
+                }
+            }
+        }
+    }
+
+    }
+
+    if (keysOpen) {
+        KeysSheet(
+            keys = keys,
+            send = { quick -> scope.launch { guarded { quick.inputs().forEach { api.type(it, secret.value) } } } },
+            change = {
+                keys = it
+                keyStore.save(it)
+            },
+            dismiss = { keysOpen = false },
+        )
+    }
+    if (switcherOpen) QuickSwitcher(agents, desk) { switcherOpen = false }
+    if (themeOpen) ThemeDialog { themeOpen = false }
+    if (settingsOpen) SettingsDialog { settingsOpen = false }
+
+    confirm?.let { asked ->
+        val (title, body, action) = when (asked) {
+            Confirm.Stop -> Triple(R.string.stop_title, R.string.stop_body, R.string.stop)
+            Confirm.Forget -> Triple(R.string.forget, R.string.forget_body, R.string.forget)
+            is Confirm.Approve -> Triple(R.string.approve_title, null, R.string.approve)
+            is Confirm.Switch -> Triple(R.string.switch_title, R.string.switch_body, R.string.switch_profile)
+        }
+        AlertDialog(
+            onDismissRequest = { confirm = null },
+            containerColor = Palette.raised,
+            title = { Text(stringResource(title)) },
+            text = {
+                Text(
+                    when (asked) {
+                        is Confirm.Approve -> asked.proposal.label
+                        is Confirm.Switch -> asked.profile + "\n\n" + stringResource(R.string.switch_body)
+                        else -> stringResource(body ?: title)
+                    },
+                )
+            },
+            dismissButton = { TextButton(onClick = { confirm = null }) { Text(stringResource(R.string.cancel)) } },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        confirm = null
+                        scope.launch {
+                            guarded {
+                                when (asked) {
+                                    Confirm.Stop -> say(api.stop())
+                                    Confirm.Forget -> {
+                                        // Forget here even when OFA cannot be reached; the computer can revoke later.
+                                        runCatching { api.unpair() }
+                                        onSignedOut(SignOut.Forgotten)
+                                        return@guarded
+                                    }
+                                    is Confirm.Approve -> {
+                                        api.decide(asked.proposal.id, true)
+                                        queue = queue.filterNot { it.id == asked.proposal.id }
+                                    }
+                                    is Confirm.Switch -> {
+                                        api.switchProfile(asked.profile)
+                                        // Shown as current at once; the feed confirms it within a second.
+                                        overview = overview?.let { it.copy(profiles = it.profiles?.copy(current = asked.profile)) }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = when (asked) {
+                            is Confirm.Approve -> Palette.good
+                            is Confirm.Switch -> Palette.accent
+                            else -> Palette.bad
+                        },
+                    ),
+                ) { Text(stringResource(action)) }
+            },
+        )
+    }
+}
+
+private sealed interface Confirm {
+    data object Stop : Confirm
+    data object Forget : Confirm
+    data class Approve(val proposal: Proposal) : Confirm
+    data class Switch(val profile: String) : Confirm
+}
+
+private fun Server.host(): String = parseTarget(origin)?.host.orEmpty()
+
+@Composable
+fun Banner(text: String, icon: ImageVector = Icons.Default.Warning) {
+    Row(
+        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).background(Palette.bad.copy(alpha = 0.12f)).padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, null, tint = Palette.bad)
+        Spacer(Modifier.size(10.dp))
+        Text(text, style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+/** One proposal waiting for approval, with Approve (when allowed) and Reject. */
+@Composable
+fun ProposalCard(proposal: Proposal, canApprove: Boolean, approve: (Proposal) -> Unit, reject: (Proposal) -> Unit) {
+    Panel {
+        Text(proposal.label, fontWeight = FontWeight.SemiBold)
+        proposal.issue?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+        proposal.reason?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Palette.muted) }
+        if (proposal.meta.isNotEmpty()) Text(proposal.meta, style = MaterialTheme.typography.labelSmall, color = Palette.muted)
+        Spacer(Modifier.height(12.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Button(
+                onClick = { approve(proposal) },
+                enabled = canApprove,
+                colors = ButtonDefaults.buttonColors(containerColor = Palette.good),
+                modifier = Modifier.weight(1f),
+            ) {
+                Icon(Icons.Default.Check, null)
+                Spacer(Modifier.size(6.dp))
+                Text(stringResource(R.string.approve))
+            }
+            OutlinedButton(onClick = { reject(proposal) }, modifier = Modifier.weight(1f)) {
+                Icon(Icons.Default.Close, null, tint = Palette.bad)
+                Spacer(Modifier.size(6.dp))
+                Text(stringResource(R.string.reject), color = Palette.bad)
+            }
+        }
+    }
+}
+
+@Composable
+fun Empty(text: String) {
+    Box(Modifier.fillMaxWidth().padding(vertical = 48.dp), contentAlignment = Alignment.Center) {
+        Text(text, color = Palette.muted)
+    }
+}

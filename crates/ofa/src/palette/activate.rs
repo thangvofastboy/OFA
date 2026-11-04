@@ -77,6 +77,19 @@ impl HerdrWindow {
             self.create_project(project, window, cx);
             return;
         }
+        if let Action::SaveText(text) = &action {
+            if !crate::saved_texts::SavedTexts::add(cx, text) {
+                tracing::warn!("Could not save the text");
+            }
+            self.dismiss_menu(window, cx);
+            return;
+        }
+        if let Action::Saved(text) = &action {
+            remember(cx);
+            self.dismiss_menu(window, cx);
+            self.type_into_focused_agent(text, cx);
+            return;
+        }
         if let Action::Go {
             endpoint,
             boot,
@@ -125,6 +138,8 @@ impl HerdrWindow {
                 | Action::Go { .. }
                 | Action::Project(_)
                 | Action::NewProject(_)
+                | Action::Saved(_)
+                | Action::SaveText(_)
                 | Action::Note { .. } => unreachable!(),
             }
         })();

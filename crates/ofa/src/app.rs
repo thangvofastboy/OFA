@@ -380,6 +380,12 @@ pub(crate) fn run() -> std::process::ExitCode {
     } else {
         crate::browser::Layouts::default()
     };
+    // Nor with the saved texts, which the user would lose.
+    let saved_texts = if mode == LaunchMode::Normal {
+        crate::saved_texts::SavedTexts::load()
+    } else {
+        crate::saved_texts::SavedTexts::default()
+    };
     // Nor with the user's worktree notes, which they would overwrite.
     let worktree_notes = if mode == LaunchMode::Normal {
         crate::worktree_notes::Notes::load()
@@ -420,6 +426,7 @@ pub(crate) fn run() -> std::process::ExitCode {
             browser_tabs.install(cx);
             group_layouts.install(cx);
             worktree_notes.install(cx);
+            saved_texts.install(cx);
             palette_frecency.install(cx);
             search_exclusions.install(cx);
             dispatch_history.install(cx);

@@ -1,0 +1,448 @@
+package io.github.thangvofastboy.ofa.remote
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.rounded.ChevronLeft
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.CreateNewFolder
+import androidx.compose.material.icons.rounded.HorizontalSplit
+import androidx.compose.material.icons.rounded.SmartToy
+import androidx.compose.material.icons.rounded.Tab
+import androidx.compose.material.icons.rounded.VerticalSplit
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material.icons.rounded.Computer
+import androidx.compose.material.icons.rounded.Public
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+
+/** What the agents screen asks Home to do on the computer. */
+class DeskActions(
+    val openAgent: (Agent) -> Unit,
+    val focusWorkspace: (Workspace) -> Unit,
+    val focusTab: (Tab) -> Unit,
+    val run: (Desk) -> Unit,
+    /** A new tab, then `claude` typed into it. */
+    val newAgent: () -> Unit,
+    val prompt: (Agent, String) -> Unit,
+)
+
+/**
+ * The workspaces, to manage: each with its tabs and agents, and the actions
+ * that open a workspace, a tab or a split. Tapping one switches the computer
+ * to it; an agent opens its terminal; the arrow sends it a prompt in place.
+ */
+@Composable
+fun WorkspacesTab(agents: Agents, actions: DeskActions) {
+    var prompting by remember { mutableStateOf<Agent?>(null) }
+    val byWorkspace = remember(agents) { agents.agents.groupBy { it.workspaceId } }
+    val tabsBy = remember(agents) { agents.tabs.groupBy { it.workspaceId } }
+    LazyColumn(contentPadding = PaddingValues(start = 12.dp, top = 12.dp, end = 12.dp, bottom = 12.dp + bottomClearance()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        item { CreateRow(actions) }
+        if (agents.workspaces.isEmpty()) item { Empty(stringResource(R.string.agents_empty)) }
+        items(agents.workspaces, key = { it.id ?: it.label }) { workspace ->
+            WorkspaceCard(
+                workspace,
+                tabsBy[workspace.id].orEmpty(),
+                byWorkspace[workspace.id].orEmpty(),
+                actions,
+            ) { prompting = it }
+        }
+    }
+    prompting?.let { agent -> PromptDialog(agent, dismiss = { prompting = null }) { actions.prompt(agent, it) } }
+}
+
+@Composable
+private fun CreateRow(actions: DeskActions) {
+    Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        @Composable
+        fun create(label: Int, icon: ImageVector, act: () -> Unit) = GlassChip(
+            stringResource(label),
+            act,
+            leading = { Icon(icon, null, Modifier.size(16.dp), tint = Palette.accent) },
+        )
+        create(R.string.new_agent, Icons.Rounded.SmartToy, actions.newAgent)
+        create(R.string.new_tab, Icons.Rounded.Tab) { actions.run(Desk.Tab) }
+        create(R.string.new_workspace, Icons.Rounded.CreateNewFolder) { actions.run(Desk.Workspace) }
+        create(R.string.split_right, Icons.Rounded.VerticalSplit) { actions.run(Desk.SplitRight) }
+        create(R.string.split_down, Icons.Rounded.HorizontalSplit) { actions.run(Desk.SplitDown) }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun WorkspaceCard(
+    workspace: Workspace,
+    tabs: List<Tab>,
+    agents: List<Agent>,
+    actions: DeskActions,
+    prompt: (Agent) -> Unit,
+) {
+    Panel {
+        Row(
+            Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable { actions.focusWorkspace(workspace) },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    workspace.label,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (workspace.focused) Palette.accent else Palette.text,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                workspace.branch?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Palette.muted, maxLines = 1) }
+            }
+            Badge(workspace.status)
+        }
+        if (tabs.size > 1) {
+            Spacer(Modifier.size(8.dp))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                tabs.forEach { tab ->
+                    FilterChip(
+                        selected = tab.focused,
+                        onClick = { actions.focusTab(tab) },
+                        label = { Text(tab.label.ifEmpty { "${tab.number}" }, maxLines = 1) },
+                        leadingIcon = { Dot(statusColor(tab.status)) },
+                    )
+                }
+            }
+        }
+        agents.forEach { agent ->
+            Spacer(Modifier.size(8.dp))
+            AgentRow(agent, open = { actions.openAgent(agent) }, prompt = { prompt(agent) })
+        }
+    }
+}
+
+@Composable
+private fun AgentRow(agent: Agent, open: () -> Unit, prompt: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.small)
+            .background(if (agent.focused) MaterialTheme.colorScheme.primaryContainer else Palette.raised)
+            .clickable(onClick = open)
+            .padding(start = 12.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Dot(statusColor(agent.status))
+        Spacer(Modifier.size(10.dp))
+        Column(Modifier.weight(1f)) {
+            Text(agent.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            agent.title?.takeIf { it != agent.label }?.let {
+                Text(it, style = MaterialTheme.typography.labelSmall, color = Palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        IconButton(onClick = prompt) { Icon(Icons.AutoMirrored.Filled.Send, stringResource(R.string.send_prompt), tint = Palette.muted) }
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, stringResource(R.string.open_terminal), tint = Palette.muted)
+        Spacer(Modifier.size(8.dp))
+    }
+}
+
+/** A prompt for one agent, typed into its pane where it is; focus stays put. */
+@Composable
+private fun PromptDialog(agent: Agent, dismiss: () -> Unit, send: (String) -> Unit) {
+    var text by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = dismiss,
+        containerColor = Palette.raised,
+        title = { Text(agent.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        text = {
+            OutlinedTextField(
+                text, { text = it }, Modifier.fillMaxWidth(),
+                placeholder = { Text(stringResource(R.string.prompt_hint)) },
+                minLines = 3,
+            )
+        },
+        dismissButton = { TextButton(onClick = dismiss) { Text(stringResource(R.string.cancel)) } },
+        confirmButton = {
+            Button(onClick = { send(text); dismiss() }, enabled = text.isNotBlank()) { Text(stringResource(R.string.send)) }
+        },
+    )
+}
+
+/** Every workspace, tab and agent in one sheet, to jump to with a tap. */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+fun QuickSwitcher(agents: Agents, actions: DeskActions, dismiss: () -> Unit) {
+    val byWorkspace = remember(agents) { agents.agents.groupBy { it.workspaceId } }
+    val tabsBy = remember(agents) { agents.tabs.groupBy { it.workspaceId } }
+    ModalBottomSheet(onDismissRequest = dismiss, containerColor = Palette.card) {
+        LazyColumn(Modifier.navigationBarsPadding(), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
+            item {
+                Text(stringResource(R.string.quick_switch), style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.size(8.dp))
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    GlassChip(
+                        stringResource(R.string.previous_tab),
+                        { actions.run(Desk.PreviousTab); dismiss() },
+                        leading = { Icon(Icons.Rounded.ChevronLeft, null, Modifier.size(16.dp), tint = Palette.accent) },
+                    )
+                    GlassChip(
+                        stringResource(R.string.next_tab),
+                        { actions.run(Desk.NextTab); dismiss() },
+                        leading = { Icon(Icons.Rounded.ChevronRight, null, Modifier.size(16.dp), tint = Palette.accent) },
+                    )
+                }
+            }
+            items(agents.workspaces, key = { it.id ?: it.label }) { workspace ->
+                Column(Modifier.padding(vertical = 8.dp)) {
+                    Text(
+                        workspace.label,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (workspace.focused) Palette.accent else Palette.text,
+                        modifier = Modifier.fillMaxWidth().clickable { actions.focusWorkspace(workspace); dismiss() }.padding(vertical = 4.dp),
+                    )
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        tabsBy[workspace.id].orEmpty().forEach { tab ->
+                            FilterChip(
+                                selected = tab.focused,
+                                onClick = { actions.focusTab(tab); dismiss() },
+                                label = { Text(tab.label.ifEmpty { "${tab.number}" }, maxLines = 1) },
+                            )
+                        }
+                        byWorkspace[workspace.id].orEmpty().forEach { agent ->
+                            GlassChip(
+                                agent.label,
+                                { actions.openAgent(agent); dismiss() },
+                                selected = agent.focused,
+                                leading = { Dot(statusColor(agent.status)) },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+fun statusColor(status: String) = when (status) {
+    "working" -> Palette.good
+    "blocked" -> Palette.bad
+    "done" -> Palette.accent
+    else -> Palette.muted
+}
+
+@Composable
+private fun Badge(status: String) {
+    val color = statusColor(status)
+    Row(
+        Modifier.clip(CircleShape).background(color.copy(alpha = 0.14f)).padding(horizontal = 10.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Dot(color)
+        Spacer(Modifier.size(6.dp))
+        Text(status, style = MaterialTheme.typography.labelMedium, color = color)
+    }
+}
+
+/** Every agent in one list, whatever its workspace: open one, or send it a prompt. */
+@Composable
+fun AgentsTab(agents: Agents, actions: DeskActions) {
+    var prompting by remember { mutableStateOf<Agent?>(null) }
+    val workspaceName = remember(agents) { agents.workspaces.associate { it.id to it.label } }
+    LazyColumn(
+        contentPadding = PaddingValues(start = 12.dp, top = 12.dp, end = 12.dp, bottom = 12.dp + bottomClearance()),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        item {
+            Row(Modifier.padding(vertical = 6.dp)) {
+                GlassChip(
+                    stringResource(R.string.new_agent),
+                    actions.newAgent,
+                    leading = { Icon(Icons.Rounded.SmartToy, null, Modifier.size(16.dp), tint = Palette.accent) },
+                )
+            }
+        }
+        if (agents.agents.isEmpty()) item { Empty(stringResource(R.string.agents_none)) }
+        // Those waiting on the user first, then the busy ones, then the rest.
+        agentGroups(agents.agents).forEach { (group, members) ->
+            item(key = "g:${group.name}") {
+                Row(Modifier.padding(start = 6.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(8.dp).background(statusColor(group.status), CircleShape))
+                    Spacer(Modifier.size(8.dp))
+                    Text(
+                        "${stringResource(group.title)} · ${members.size}",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Palette.muted,
+                    )
+                }
+            }
+            items(members, key = { it.paneId }) { agent ->
+                Column {
+                    workspaceName[agent.workspaceId]?.let {
+                        Text(it, style = MaterialTheme.typography.labelSmall, color = Palette.muted, modifier = Modifier.padding(start = 6.dp, bottom = 2.dp))
+                    }
+                    AgentRow(agent, open = { actions.openAgent(agent) }, prompt = { prompting = agent })
+                }
+            }
+        }
+    }
+    prompting?.let { agent -> PromptDialog(agent, dismiss = { prompting = null }) { actions.prompt(agent, it) } }
+}
+
+/**
+ * The hidden side panel, as the computer's left sidebar: each workspace with
+ * its tabs and agents, a tap away. It also leads back to the list of computers.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun Sidebar(agents: Agents, actions: DeskActions, computers: () -> Unit, browser: () -> Unit, close: () -> Unit) {
+    val byWorkspace = remember(agents) { agents.agents.groupBy { it.workspaceId } }
+    val tabsBy = remember(agents) { agents.tabs.groupBy { it.workspaceId } }
+    LazyColumn(
+        Modifier.statusBarsPadding().navigationBarsPadding(),
+        contentPadding = PaddingValues(12.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        item {
+            Row(
+                Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable { close(); computers() }.padding(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Rounded.Computer, null, tint = Palette.accent)
+                Spacer(Modifier.size(12.dp))
+                Text(stringResource(R.string.servers_title), fontWeight = FontWeight.SemiBold)
+            }
+            Row(
+                Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable { close(); browser() }.padding(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Rounded.Public, null, tint = Palette.accent)
+                Spacer(Modifier.size(12.dp))
+                Text(stringResource(R.string.browser), fontWeight = FontWeight.SemiBold)
+            }
+            Spacer(Modifier.size(6.dp))
+            Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                GlassChip(stringResource(R.string.new_workspace), { actions.run(Desk.Workspace); close() }, leading = { Icon(Icons.Rounded.CreateNewFolder, null, Modifier.size(16.dp), tint = Palette.accent) })
+                GlassChip(stringResource(R.string.new_tab), { actions.run(Desk.Tab); close() }, leading = { Icon(Icons.Rounded.Tab, null, Modifier.size(16.dp), tint = Palette.accent) })
+            }
+        }
+        items(agents.workspaces, key = { it.id ?: it.label }) { workspace ->
+            Column(Modifier.padding(top = 8.dp)) {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(MaterialTheme.shapes.small)
+                        .background(if (workspace.focused) MaterialTheme.colorScheme.primaryContainer else Palette.card)
+                        .clickable { actions.focusWorkspace(workspace); close() }
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Dot(statusColor(workspace.status))
+                    Spacer(Modifier.size(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(workspace.label, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        workspace.branch?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = Palette.muted, maxLines = 1) }
+                    }
+                }
+                tabsBy[workspace.id].orEmpty().forEach { tab ->
+                    SideRow(Icons.Rounded.Tab, tab.label.ifEmpty { "${tab.number}" }, tab.focused, statusColor(tab.status)) {
+                        actions.focusTab(tab)
+                        close()
+                    }
+                }
+                byWorkspace[workspace.id].orEmpty().forEach { agent ->
+                    SideRow(Icons.Rounded.SmartToy, agent.label, agent.focused, statusColor(agent.status)) {
+                        actions.openAgent(agent)
+                        close()
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SideRow(icon: ImageVector, label: String, focused: Boolean, status: androidx.compose.ui.graphics.Color, open: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(start = 18.dp, top = 2.dp)
+            .clip(MaterialTheme.shapes.small)
+            .background(if (focused) Palette.raised else androidx.compose.ui.graphics.Color.Transparent)
+            .clickable(onClick = open)
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, null, Modifier.size(16.dp), tint = Palette.muted)
+        Spacer(Modifier.size(10.dp))
+        Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f), color = if (focused) Palette.text else Palette.muted)
+        Dot(status)
+    }
+}
+
+/** The agents along the top of the terminal: tap one to show its terminal. */
+@Composable
+fun AgentStrip(agents: List<Agent>, open: (Agent) -> Unit) {
+    if (agents.isEmpty()) return
+    androidx.compose.foundation.lazy.LazyRow(
+        contentPadding = PaddingValues(horizontal = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.padding(vertical = 6.dp),
+    ) {
+        items(agents, key = { it.paneId }) { agent ->
+            GlassChip(agent.label, { open(agent) }, selected = agent.focused, leading = { Dot(statusColor(agent.status)) })
+        }
+    }
+}
+
+/** How the Agents tab groups agents, in the order it shows them. */
+enum class AgentGroup(val status: String, val title: Int) {
+    Waiting("blocked", R.string.group_waiting),
+    Working("working", R.string.group_working),
+    Done("done", R.string.group_done),
+    Idle("idle", R.string.group_idle),
+}
+
+/** `agents` by group, waiting first, empty groups left out; an unknown status counts as idle. */
+fun agentGroups(agents: List<Agent>): List<Pair<AgentGroup, List<Agent>>> {
+    val by = agents.groupBy { agent -> AgentGroup.entries.firstOrNull { it.status == agent.status } ?: AgentGroup.Idle }
+    return AgentGroup.entries.mapNotNull { group -> by[group]?.let { group to it } }
+}

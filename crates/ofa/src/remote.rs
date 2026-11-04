@@ -17,6 +17,7 @@
 //! - `config`: the settings file and which addresses are allowed.
 //! - `devices`: pairing codes, device tokens, and their file.
 //! - `http`: a small bounded HTTP/1.1 server, with no new dependency.
+//! - `stream`: the live feed the phone keeps open, as server-sent events.
 //! - `api`: routes, authentication, and the [`Backend`] they call.
 //! - `assets`: the web app, embedded.
 //! - `pump`: the UI-thread side that answers the backend's calls.
@@ -25,7 +26,9 @@
 mod api;
 mod assets;
 mod config;
+mod desk;
 mod devices;
+mod files;
 mod http;
 mod network;
 mod panel;
@@ -33,6 +36,8 @@ mod pump;
 mod qr;
 mod report;
 mod screen;
+mod share;
+mod stream;
 mod terminal;
 
 #[cfg(test)]
@@ -84,6 +89,8 @@ pub enum Error {
     },
     #[error("Remote control may listen on at most {limit} devices")]
     DeviceLimit { limit: usize },
+    #[error(transparent)]
+    File(#[from] files::FileError),
     #[error("Remote control needs a state directory")]
     NoStateDirectory,
     #[error("The pairing code is wrong or expired")]
@@ -94,6 +101,8 @@ pub enum Error {
     PublicBind { addr: std::net::IpAddr },
     #[error("Cannot get random bytes for a pairing")]
     Random(#[source] getrandom::Error),
+    #[error(transparent)]
+    Share(#[from] share::ShareError),
     #[error("Cannot save {}", path.display())]
     StateWrite {
         path: PathBuf,

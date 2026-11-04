@@ -1,10 +1,11 @@
 use crate::remote::{
-    api::{Api, Backend, Failure, host_allowed},
+    api::{Api, Backend, Failure, Image, host_allowed},
     config::Settings,
     devices::Store,
     http::{Method, Request},
     terminal::{Input, Screen},
 };
+use crate::{controls::Command, navigation::OwnedNavigationTarget};
 use serde_json::{Value, json};
 use std::{
     sync::{Arc, Mutex},
@@ -57,7 +58,7 @@ impl Backend for Stub {
         self.answer("stop", json!({ "message": "stopped" }))
     }
 
-    fn screen(&self, known: Option<&str>) -> Result<Option<Screen>, Failure> {
+    fn screen(&self, known: Option<&str>, _pane_only: bool) -> Result<Option<Screen>, Failure> {
         self.calls.lock().unwrap().push(format!("screen {known:?}"));
         match self.failure.lock().unwrap().take() {
             Some(failure) => Err(failure),
@@ -72,8 +73,45 @@ impl Backend for Stub {
         }
     }
 
-    fn type_in(&self, input: Input) -> Result<Value, Failure> {
+    fn type_in(&self, input: Input, _pane: Option<String>) -> Result<Value, Failure> {
         self.answer(&format!("type {input:?}"), json!({ "queued": true }))
+    }
+    fn focus(&self, target: OwnedNavigationTarget) -> Result<Value, Failure> {
+        self.answer(&format!("focus {target:?}"), json!({ "queued": true }))
+    }
+
+    fn run(&self, command: Command) -> Result<Value, Failure> {
+        self.answer(&format!("run {command:?}"), json!({ "queued": true }))
+    }
+
+    fn scroll(&self, lines: i16) -> Result<Value, Failure> {
+        self.answer(&format!("scroll {lines}"), json!({ "queued": true }))
+    }
+
+    fn refresh_usage(&self) -> Result<Value, Failure> {
+        self.answer("refresh_usage", json!({ "queued": true }))
+    }
+
+    fn ports(&self) -> Result<Value, Failure> {
+        Ok(json!({ "ports": [] }))
+    }
+
+    fn paste_file(&self, _: std::path::PathBuf, _: Option<String>) -> Result<Value, Failure> {
+        Ok(json!({}))
+    }
+
+    fn switch_profile(&self, name: &str) -> Result<Value, Failure> {
+        self.answer(
+            &format!("switch_profile {name}"),
+            json!({ "current": name }),
+        )
+    }
+
+    fn send_image(&self, image: Image) -> Result<Value, Failure> {
+        self.answer(
+            &format!("image {:?} {}", image.kind, image.bytes.len()),
+            json!({ "queued": true }),
+        )
     }
 }
 

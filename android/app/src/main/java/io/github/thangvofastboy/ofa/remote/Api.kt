@@ -1,0 +1,402 @@
+package io.github.thangvofastboy.ofa.remote
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.BufferedReader
+import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.io.InputStream
+import java.io.InputStreamReader
+import java.net.HttpURLConnection
+import java.net.InetAddress
+import java.net.URI
+import java.text.Normalizer
+
+/** OFA's answer when it is not 2xx: the HTTP status and its `{error, message}`. */
+class ApiError(val status: Int, val code: String?, message: String) : Exception(message)
+
+/** The address resolves outside the ranges OFA serves, so no request is sent. */
+class NotPermitted(val host: String) : Exception("$host is not on Tailscale, a private network, or this device")
+
+/** One message of the live feed. */
+sealed interface Live {
+    data class Summary(val overview: Overview) : Live
+    data class Queue(val items: List<Proposal>) : Live
+    data class AgentList(val agents: Agents) : Live
+    data class Terminal(val screen: Screen) : Live
+    /** The terminal is off, or its secret is wrong; `error` says which. */
+    data class TerminalRefused(val error: ApiError) : Live
+    /** OFA did not answer for something it sends; the last values still hold. */
+    data object Unavailable : Live
+}
+
+/** The commands OFA lets a phone run on the computer's window. */
+enum class Desk(val wire: String) {
+    Workspace("workspace"),
+    Tab("tab"),
+    SplitRight("split_right"),
+    SplitDown("split_down"),
+    NextTab("next_tab"),
+    PreviousTab("previous_tab"),
+}
+
+/**
+ * A file name an HTTP header can carry: Android refuses any header value
+ * outside printable ASCII, so `ảnh chụp.jpg` goes as `anh_chup.jpg`. The
+ * computer cleans the name again before it uses it.
+ */
+fun headerName(name: String): String {
+    val plain = Normalizer.normalize(name.replace('đ', 'd').replace('Đ', 'D'), Normalizer.Form.NFD)
+        .filterNot { Character.getType(it) == Character.NON_SPACING_MARK.toInt() }
+    val ascii = plain.map { if (it.isLetterOrDigit() && it.code < 128 || it in "._-") it else '_' }.joinToString("")
+    return ascii.take(MAX_FILE_NAME).ifEmpty { "file" }
+}
+
+private fun inputBody(input: Input): JSONObject = when (input) {
+    is Input.Text -> JSONObject().put("text", input.text)
+    is Input.Key -> JSONObject().put("key", input.name)
+    is Input.Ctrl -> JSONObject().put("key", "char").put("char", input.letter.toString()).put("ctrl", true)
+}
+
+/** Typed into the focused pane: `{"text"}`, `{"key"}`, or `{"key":"char","char","ctrl":true}`. */
+sealed interface Input {
+    data class Text(val text: String) : Input
+    data class Key(val name: String) : Input
+    data class Ctrl(val letter: Char) : Input
+}
+
+// Larger than a full 512 KiB screen once its escapes are JSON-encoded.
+private const val MAX_RESPONSE = 4 * 1024 * 1024
+private const val CONNECT_MS = 5_000
+private const val READ_MS = 10_000
+// A picture of a few megabytes over a slow link.
+private const val UPLOAD_MS = 60_000
+/** The largest file the computer takes from the phone. */
+const val MAX_UPLOAD = 8 * 1024 * 1024
+private const val MAX_FILE_NAME = 120
+// The feed's heartbeat is every 15 s; a longer silence means the link is gone.
+private const val STREAM_READ_MS = 35_000
+private const val PERMIT_TTL_NS = 60_000_000_000L
+
+/**
+ * One paired OFA, spoken to over its remote-control HTTP API
+ * (`crates/ofa/src/remote/api.rs`). Connections are kept alive between calls:
+ * a finished call leaves its connection to the pool, and only a failed one is
+ * closed. The live feed (`/api/stream`) is one long reply in server-sent events.
+ */
+class Api(private val origin: String, private val token: String?) {
+    private val host = URI(origin).host.removePrefix("[").removeSuffix("]")
+
+    // Android caches a lookup for about two seconds and the feed asks often, so
+    // a passed check is reused instead of resolving on every request.
+    @Volatile
+    private var permittedUntil = 0L
+
+    suspend fun pair(code: String, name: String): String =
+        post("/api/pair", JSONObject().put("code", code).put("name", name)).getString("token")
+
+    /** The one-shot calls, for an OFA that predates the live feed. */
+    suspend fun overview(): Overview = get("/api/overview").toOverview()
+
+    suspend fun queue(): List<Proposal> = get("/api/queue").toProposals()
+
+    suspend fun agents(): Agents = get("/api/agents").toAgents()
+
+    /** The focused terminal, or `null` while it is still at `known`. */
+    suspend fun screen(known: String?, paneOnly: Boolean, secret: String?): Screen? {
+        val headers = buildMap {
+            known?.let { put("X-OFA-Screen", it) }
+            if (paneOnly) put("X-OFA-Pane", "focused")
+            secret?.let { put("X-OFA-Terminal-Secret", it) }
+        }
+        val body = get("/api/terminal", headers)
+        return if (body.optBoolean("unchanged")) null else body.toScreen()
+    }
+
+    suspend fun decide(id: Long, approve: Boolean) {
+        post("/api/decide", JSONObject().put("ids", JSONArray().put(id)).put("approve", approve))
+    }
+
+    suspend fun stop(): String? = post("/api/stop", JSONObject()).text("message")
+
+    suspend fun unpair() {
+        post("/api/unpair", JSONObject())
+    }
+
+    /** Shows `paneId`'s agent in the terminal; the computer's focus moves with it. */
+    suspend fun focus(paneId: String, secret: String?) {
+        post("/api/terminal/focus", JSONObject().put("pane_id", paneId), secretHeader(secret))
+    }
+
+    suspend fun focusWorkspace(id: String, secret: String?) {
+        post("/api/terminal/focus", JSONObject().put("workspace_id", id), secretHeader(secret))
+    }
+
+    suspend fun focusTab(id: String, secret: String?) {
+        post("/api/terminal/focus", JSONObject().put("tab_id", id), secretHeader(secret))
+    }
+
+    /** Opens a workspace, tab or split on the computer: one of `Desk`'s commands. */
+    suspend fun command(desk: Desk, secret: String?) {
+        post("/api/command", JSONObject().put("command", desk.wire), secretHeader(secret))
+    }
+
+    /** Types into `paneId` without moving the computer's focus. */
+    suspend fun typeInto(paneId: String, input: Input, secret: String?) {
+        post("/api/terminal/input", inputBody(input).put("pane_id", paneId), secretHeader(secret))
+    }
+
+    /** Scrolls the focused pane: up into its history when `lines` is positive. */
+    suspend fun scroll(lines: Int, secret: String?) {
+        post("/api/terminal/scroll", JSONObject().put("lines", lines), secretHeader(secret))
+    }
+
+    /** Pastes a picture into `paneId`, or the focused pane, as the computer's image paste does. */
+    suspend fun sendImage(bytes: ByteArray, mime: String, paneId: String?, secret: String?) =
+        upload("/api/terminal/image", bytes, mime, paneId, secret, emptyMap())
+
+    /**
+     * Puts a file on the computer and pastes its path into `paneId`, or the
+     * focused pane, as dropping a file on the computer's terminal does.
+     */
+    suspend fun sendFile(bytes: ByteArray, name: String, paneId: String?, secret: String?) =
+        upload("/api/terminal/file", bytes, "application/octet-stream", paneId, secret, mapOf("X-OFA-File-Name" to headerName(name)))
+
+    private suspend fun upload(
+        path: String,
+        bytes: ByteArray,
+        mime: String,
+        paneId: String?,
+        secret: String?,
+        extra: Map<String, String>,
+    ) = withContext(Dispatchers.IO) {
+        checkPermitted()
+        val connection = open(path, buildMap {
+            secret?.let { put("X-OFA-Terminal-Secret", it) }
+            paneId?.let { put("X-OFA-Pane-Id", it) }
+            putAll(extra)
+        })
+        try {
+            connection.setRequestProperty("Connection", "close")
+            connection.requestMethod = "POST"
+            connection.doOutput = true
+            connection.readTimeout = UPLOAD_MS
+            connection.setFixedLengthStreamingMode(bytes.size)
+            connection.setRequestProperty("Content-Type", mime)
+            connection.setRequestProperty("X-OFA-Remote", "1")
+            connection.outputStream.use { it.write(bytes) }
+            val status = connection.responseCode
+            if (status !in 200..299) throw failure(connection, status)
+            connection.inputStream.use(::readBounded)
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    /** This machine's listening ports, and which the phone has opened. */
+    suspend fun ports(secret: String?): Ports = get("/api/ports", secretHeader(secret)).toPorts()
+
+    /** The focused workspace's uncommitted changes, with their diff. */
+    suspend fun changes(secret: String?): Changes = get("/api/changes", secretHeader(secret)).toChanges()
+
+    /** Opens `port` of the computer to this phone; the page's address on the computer's host. */
+    suspend fun share(port: Int, secret: String?): String {
+        val public = post("/api/share", JSONObject().put("port", port), secretHeader(secret)).getInt("public")
+        val shown = if (':' in host) "[$host]" else host
+        return "http://$shown:$public/"
+    }
+
+    suspend fun unshare(port: Int, secret: String?) {
+        post("/api/unshare", JSONObject().put("port", port), secretHeader(secret))
+    }
+
+    suspend fun refreshUsage() {
+        post("/api/usage/refresh", JSONObject())
+    }
+
+    suspend fun switchProfile(name: String) {
+        post("/api/profile", JSONObject().put("name", name))
+    }
+
+    private fun secretHeader(secret: String?) = secret?.let { mapOf("X-OFA-Terminal-Secret" to it) } ?: emptyMap()
+
+    suspend fun type(input: Input, secret: String?) {
+        post("/api/terminal/input", inputBody(input), secretHeader(secret))
+    }
+
+    /**
+     * The live feed: state as it changes, and the terminal when [terminal] is on.
+     * OFA ends the feed after a few minutes, so the flow then completes and the
+     * caller reconnects. A refused token throws [ApiError] with status 401.
+     */
+    fun live(terminal: Boolean, paneOnly: Boolean, secret: String?): Flow<Live> = flow {
+        checkPermitted()
+        val headers = buildMap {
+            if (terminal) put("X-OFA-Terminal", "1")
+            if (paneOnly) put("X-OFA-Pane", "focused")
+            secret?.let { put("X-OFA-Terminal-Secret", it) }
+        }
+        val connection = open("/api/stream", headers)
+        // Leaving the collector closes the socket at once, not after the next heartbeat.
+        currentCoroutineContext()[Job]?.invokeOnCompletion { connection.disconnect() }
+        try {
+            val status = connection.responseCode
+            if (status !in 200..299) throw failure(connection, status)
+            connection.readTimeout = STREAM_READ_MS
+            BufferedReader(InputStreamReader(connection.inputStream, Charsets.UTF_8)).use { reader ->
+                var name = ""
+                val data = StringBuilder()
+                while (true) {
+                    val line = reader.readLine() ?: break
+                    when {
+                        line.isEmpty() -> {
+                            if (name.isNotEmpty()) decode(name, data.toString())?.let { emit(it) }
+                            name = ""
+                            data.setLength(0)
+                        }
+                        line.startsWith(":") -> Unit
+                        line.startsWith("event:") -> name = line.removePrefix("event:").trim()
+                        line.startsWith("data:") -> {
+                            if (data.isNotEmpty()) data.append('\n')
+                            data.append(line.removePrefix("data:").trimStart())
+                        }
+                    }
+                }
+            }
+        } catch (failure: IOException) {
+            // Closed on purpose when the collector left; anything else is real.
+            if (currentCoroutineContext().isActive) throw failure
+        } finally {
+            connection.disconnect()
+        }
+    }.flowOn(Dispatchers.IO)
+
+    private suspend fun get(path: String, headers: Map<String, String> = emptyMap()) = request(path, null, headers)
+
+    private suspend fun post(path: String, body: JSONObject, headers: Map<String, String> = emptyMap()) =
+        request(path, body, headers)
+
+    /**
+     * Every call routes here, so a saved server whose name now resolves elsewhere
+     * is refused too, not only the address typed at pairing. Every address the
+     * name resolves to must pass, since the connection may pick any of them.
+     */
+    private fun checkPermitted() {
+        val now = System.nanoTime()
+        if (now < permittedUntil) return
+        if (!InetAddress.getAllByName(host).all(::permitted)) throw NotPermitted(host)
+        permittedUntil = now + PERMIT_TTL_NS
+    }
+
+    private fun open(path: String, headers: Map<String, String>): HttpURLConnection {
+        val connection = URI(origin + path).toURL().openConnection() as HttpURLConnection
+        connection.connectTimeout = CONNECT_MS
+        connection.readTimeout = READ_MS
+        connection.useCaches = false
+        connection.instanceFollowRedirects = false
+        token?.let { connection.setRequestProperty("Authorization", "Bearer $it") }
+        headers.forEach { (name, value) -> connection.setRequestProperty(name, value) }
+        return connection
+    }
+
+    /**
+     * OFA closes a kept-alive connection after ten idle seconds; Android's pool
+     * may still hand that socket out, and the call then fails before OFA ever
+     * reads it. A read is retried once on a fresh connection. A write never
+     * reuses one (`Connection: close`), so it is sent once and never twice.
+     */
+    private suspend fun request(path: String, body: JSONObject?, headers: Map<String, String>): JSONObject =
+        withContext(Dispatchers.IO) {
+            checkPermitted()
+            try {
+                once(path, body, headers)
+            } catch (stale: IOException) {
+                if (body != null) throw stale
+                once(path, null, headers)
+            }
+        }
+
+    private fun once(path: String, body: JSONObject?, headers: Map<String, String>): JSONObject {
+            val connection = open(path, headers)
+            try {
+                if (body != null) {
+                    connection.setRequestProperty("Connection", "close")
+                    connection.requestMethod = "POST"
+                    connection.doOutput = true
+                    connection.setRequestProperty("Content-Type", "application/json")
+                    connection.setRequestProperty("X-OFA-Remote", "1")
+                    connection.outputStream.use { it.write(body.toString().toByteArray()) }
+                }
+                val status = connection.responseCode
+                if (status !in 200..299) throw failure(connection, status)
+                // Read to the end and close: the connection then returns to the pool.
+                val text = connection.inputStream.use(::readBounded)
+                return runCatching { JSONObject(text) }.getOrDefault(JSONObject())
+            } catch (error: Throwable) {
+                connection.disconnect()
+                throw error
+            }
+    }
+
+    private fun failure(connection: HttpURLConnection, status: Int): ApiError {
+        val json = connection.errorStream?.use(::readBounded)?.let { runCatching { JSONObject(it) }.getOrNull() }
+            ?: JSONObject()
+        return ApiError(status, json.text("error"), json.text("message") ?: "HTTP $status")
+    }
+}
+
+private fun decode(name: String, data: String): Live? = runCatching {
+    when (name) {
+        "overview" -> Live.Summary(JSONObject(data).toOverview())
+        "queue" -> Live.Queue(JSONObject(data).toProposals())
+        "agents" -> Live.AgentList(JSONObject(data).toAgents())
+        "screen" -> Live.Terminal(JSONObject(data).toScreen())
+        "terminal-error" -> JSONObject(data).let {
+            Live.TerminalRefused(ApiError(403, it.text("error"), it.text("message") ?: "terminal"))
+        }
+        "unavailable" -> Live.Unavailable
+        else -> null
+    }
+}.getOrNull()
+
+private fun readBounded(stream: InputStream): String {
+    val out = ByteArrayOutputStream()
+    val buffer = ByteArray(16 * 1024)
+    while (true) {
+        val n = stream.read(buffer)
+        if (n < 0) break
+        if (out.size() + n > MAX_RESPONSE) throw ApiError(0, "too_large", "OFA sent too much")
+        out.write(buffer, 0, n)
+    }
+    return out.toString(Charsets.UTF_8.name())
+}
+
+private const val MAX_TEXT = 256
+
+/**
+ * What a typed line becomes: NFC text in pieces of at most 256 code points (the
+ * server's limit), an Enter between pasted lines, and one at the end when
+ * `enter`. Vietnamese keyboards may hand over decomposed marks (`e` + U+0302 +
+ * U+0301); NFC sends `ế` as the one character a shell and an editor expect.
+ * Control characters are dropped, which the server would refuse anyway.
+ */
+fun typing(text: String, enter: Boolean): List<Input> {
+    val out = mutableListOf<Input>()
+    Normalizer.normalize(text, Normalizer.Form.NFC).split('\n').forEachIndexed { index, line ->
+        if (index > 0) out += Input.Key("enter")
+        val points = line.filterNot(Char::isISOControl).codePoints().toArray()
+        for (start in points.indices step MAX_TEXT) {
+            out += Input.Text(String(points, start, minOf(MAX_TEXT, points.size - start)))
+        }
+    }
+    if (enter) out += Input.Key("enter")
+    return out
+}

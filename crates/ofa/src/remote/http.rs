@@ -1,7 +1,8 @@
-//! A small HTTP/1.1 server for the phone's web app: one request per
-//! connection, every size and time bounded, no keep-alive, no chunked bodies,
-//! no new dependency. Parsing is separate from the sockets so it can be
-//! tested on byte slices.
+//! A small HTTP/1.1 server for the phone: requests are answered one after
+//! another on a connection that stays open for a few of them, every size and
+//! time bounded, no pipelining, no chunked bodies, no new dependency. A reply
+//! may instead be a stream that keeps its connection while it writes (the live
+//! feed). Parsing is separate from the sockets so it can be tested on bytes.
 use super::{Error, Result};
 use std::{
     io::{Read, Write},
@@ -16,12 +17,25 @@ use std::{
 
 const MAX_HEAD: usize = 8 * 1024;
 pub(super) const MAX_BODY: usize = 8 * 1024;
+/// The one route that takes a larger body: a picture from the phone.
+pub(crate) const IMAGE_PATH: &str = "/api/terminal/image";
+/// The route that takes a file from the phone, as large as a picture.
+pub(crate) const FILE_PATH: &str = "/api/terminal/file";
+/// A phone's picture, already shrunk to at most 2048 px; generous for a PNG.
+/// A file from the phone has the same limit.
+pub(crate) const MAX_IMAGE_BODY: usize = 8 * 1024 * 1024;
+/// More time to send a picture than a small request gets.
+const IMAGE_TIME: Duration = Duration::from_secs(30);
 const MAX_HEADERS: usize = 48;
 const MAX_PATH: usize = 256;
 /// How many requests are served at once; a phone needs one or two.
 const MAX_CONNECTIONS: usize = 16;
 /// The longest a client may take to send its whole request.
 const REQUEST_TIME: Duration = Duration::from_secs(10);
+/// How long a kept-alive connection may sit idle before this server closes it.
+const IDLE_TIME: Duration = Duration::from_secs(10);
+/// Requests served on one connection before it is closed.
+const MAX_REQUESTS: usize = 100;
 const READ_STEP: Duration = Duration::from_secs(2);
 const WRITE_TIME: Duration = Duration::from_secs(5);
 const POLL: Duration = Duration::from_millis(50);
@@ -51,6 +65,15 @@ impl Request {
             .find(|(key, _)| key == name)
             .map(|(_, value)| value.as_str())
     }
+
+    /// Whether the client asked for this to be the connection's last request.
+    fn wants_close(&self) -> bool {
+        self.header("connection").is_some_and(|value| {
+            value
+                .split(',')
+                .any(|token| token.trim().eq_ignore_ascii_case("close"))
+        })
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -70,6 +93,31 @@ pub(crate) enum ReadError {
     TooLarge,
     /// A method or encoding this server does not do.
     Unsupported,
+    /// Too many large bodies are being read already.
+    Busy,
+}
+
+/// Large bodies read at once, across connections.
+static LARGE_BODIES: AtomicUsize = AtomicUsize::new(0);
+const MAX_LARGE_BODIES: usize = 2;
+
+/// One large body being read; dropping it frees its place.
+struct LargeBody;
+
+impl LargeBody {
+    fn take() -> Option<Self> {
+        if LARGE_BODIES.fetch_add(1, Ordering::AcqRel) >= MAX_LARGE_BODIES {
+            LARGE_BODIES.fetch_sub(1, Ordering::AcqRel);
+            return None;
+        }
+        Some(Self)
+    }
+}
+
+impl Drop for LargeBody {
+    fn drop(&mut self) {
+        LARGE_BODIES.fetch_sub(1, Ordering::AcqRel);
+    }
 }
 
 impl ReadError {
@@ -80,6 +128,7 @@ impl ReadError {
             Self::TimedOut => Some(408),
             Self::TooLarge => Some(413),
             Self::Unsupported => Some(501),
+            Self::Busy => Some(503),
         }
     }
 }
@@ -160,9 +209,29 @@ pub(crate) fn read_request(
         headers.push((name, value));
     }
     let length = length.unwrap_or(0);
-    if length > MAX_BODY {
+    let image = method == Method::Post && (path == IMAGE_PATH || path == FILE_PATH);
+    if length > if image { MAX_IMAGE_BODY } else { MAX_BODY } {
         return Err(ReadError::TooLarge);
     }
+    // A large body is read before the token is checked, so only one that names
+    // a token is read at all, and only a couple at a time: a stranger cannot
+    // tie up the connections by trickling megabytes in.
+    let _large = if length > MAX_BODY {
+        let named = headers
+            .iter()
+            .any(|(name, value)| name == "authorization" && value.starts_with("Bearer "));
+        if !named {
+            return Err(ReadError::TooLarge);
+        }
+        Some(LargeBody::take().ok_or(ReadError::Busy)?)
+    } else {
+        None
+    };
+    let deadline = if image {
+        deadline.max(Instant::now() + IMAGE_TIME)
+    } else {
+        deadline
+    };
     let mut body = buffer[head_end + 4..].to_vec();
     if body.len() > length {
         // Pipelined bytes are not served: one request per connection.
@@ -242,12 +311,28 @@ fn reason(status: u16) -> &'static str {
 }
 
 pub(crate) fn write_response(writer: &mut impl Write, response: &Response) -> std::io::Result<()> {
+    write_response_with(writer, response, false)
+}
+
+/// Writes `response`, saying whether the connection stays open after it.
+pub(crate) fn write_response_with(
+    writer: &mut impl Write,
+    response: &Response,
+    keep_alive: bool,
+) -> std::io::Result<()> {
     let mut head = format!(
-        "HTTP/1.1 {} {}\r\nContent-Length: {}\r\nConnection: close\r\n",
+        "HTTP/1.1 {} {}\r\nContent-Length: {}\r\nConnection: {}\r\n",
         response.status,
         reason(response.status),
-        response.body.len()
+        response.body.len(),
+        if keep_alive { "keep-alive" } else { "close" },
     );
+    if keep_alive {
+        head.push_str(&format!(
+            "Keep-Alive: timeout={}, max={MAX_REQUESTS}\r\n",
+            IDLE_TIME.as_secs()
+        ));
+    }
     for (name, value) in &response.headers {
         // Values are this server's own; refuse a break that would split one.
         if value.contains(['\r', '\n']) {
@@ -256,9 +341,29 @@ pub(crate) fn write_response(writer: &mut impl Write, response: &Response) -> st
         head.push_str(&format!("{name}: {value}\r\n"));
     }
     head.push_str("\r\n");
-    writer.write_all(head.as_bytes())?;
-    writer.write_all(&response.body)?;
+    // One write: head and body in separate writes on a kept-alive connection
+    // meet Nagle's algorithm and the peer's delayed ACK, a pause of ~40 ms.
+    let mut message = head.into_bytes();
+    message.extend_from_slice(&response.body);
+    writer.write_all(&message)?;
     writer.flush()
+}
+
+/// Whether the client still holds the connection. A peer that hung up reads
+/// as end of stream; one that is merely quiet has nothing to read. The socket
+/// is switched to non-blocking only for this peek, on the thread that owns it.
+fn client_present(stream: &TcpStream) -> bool {
+    if stream.set_nonblocking(true).is_err() {
+        return true;
+    }
+    let mut byte = [0u8; 1];
+    let present = match stream.peek(&mut byte) {
+        Ok(0) => false,
+        Ok(_) => true,
+        Err(error) => error.kind() == std::io::ErrorKind::WouldBlock,
+    };
+    let _ = stream.set_nonblocking(false);
+    present
 }
 
 fn plain(status: u16) -> Response {
@@ -272,8 +377,19 @@ fn plain(status: u16) -> Response {
     }
 }
 
+/// A reply that writes as it goes. It owns the connection until it returns,
+/// and the connection is closed after it. The second argument says whether
+/// the client is still there, without waiting for a write to fail.
+pub(crate) type Stream = Box<dyn FnOnce(&mut dyn Write, &mut dyn FnMut() -> bool) + Send>;
+
+/// What answers a request: one response, or a stream.
+pub(crate) enum Reply {
+    Response(Response),
+    Stream(Stream),
+}
+
 /// What answers a request.
-pub(crate) type Handler = Arc<dyn Fn(&Request) -> Response + Send + Sync>;
+pub(crate) type Handler = Arc<dyn Fn(&Request) -> Reply + Send + Sync>;
 
 pub(crate) fn bind(addr: SocketAddr) -> Result<TcpListener> {
     let listener = TcpListener::bind(addr).map_err(|source| Error::Bind { addr, source })?;
@@ -319,17 +435,41 @@ pub(crate) fn serve(listener: &TcpListener, handler: &Handler, stop: &AtomicBool
 fn connection(mut stream: TcpStream, handler: &Handler) {
     // A listener that was non-blocking hands out streams that may be too.
     let _ = stream.set_nonblocking(false);
-    let _ = stream.set_read_timeout(Some(READ_STEP));
     let _ = stream.set_write_timeout(Some(WRITE_TIME));
-    let deadline = Instant::now() + REQUEST_TIME;
+    // Replies and feed events are small and wanted at once, not batched.
+    let _ = stream.set_nodelay(true);
     let peer = stream.peer_addr().ok().map(|address| address.ip());
-    let response = match read_request(&mut stream, deadline) {
-        Ok(request) => handler(&Request { peer, ..request }),
-        Err(error) => match error.status() {
-            Some(status) => plain(status),
-            None => return,
-        },
-    };
-    let _ = write_response(&mut stream, &response);
+    let mut served = 0;
+    loop {
+        let _ = stream.set_read_timeout(Some(READ_STEP));
+        let wait = if served == 0 { REQUEST_TIME } else { IDLE_TIME };
+        let request = match read_request(&mut stream, Instant::now() + wait) {
+            Ok(request) => Request { peer, ..request },
+            // A kept-alive connection the client left idle is closed quietly.
+            Err(ReadError::TimedOut) if served > 0 => break,
+            Err(error) => {
+                if let Some(status) = error.status() {
+                    let _ = write_response(&mut stream, &plain(status));
+                }
+                break;
+            }
+        };
+        served += 1;
+        let keep_alive = served < MAX_REQUESTS && !request.wants_close();
+        match handler(&request) {
+            Reply::Response(response) => {
+                if write_response_with(&mut stream, &response, keep_alive).is_err() || !keep_alive {
+                    break;
+                }
+            }
+            Reply::Stream(run) => {
+                let Ok(probe) = stream.try_clone() else {
+                    break;
+                };
+                run(&mut stream, &mut || client_present(&probe));
+                break;
+            }
+        }
+    }
     let _ = stream.shutdown(std::net::Shutdown::Both);
 }

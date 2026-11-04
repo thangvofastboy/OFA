@@ -1,0 +1,237 @@
+package io.github.thangvofastboy.ofa.remote
+
+import androidx.core.net.toUri
+import androidx.core.content.edit
+import android.Manifest
+import android.app.Activity
+import android.app.LocaleManager
+import android.content.res.Configuration
+import android.os.LocaleList
+import java.util.Locale
+import androidx.activity.compose.LocalActivity
+import androidx.compose.material.icons.rounded.Translate
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import android.provider.Settings
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.BubbleChart
+import androidx.compose.material.icons.rounded.Fingerprint
+import androidx.compose.material.icons.automirrored.rounded.KeyboardReturn
+import androidx.compose.material.icons.rounded.LightMode
+import androidx.compose.material.icons.rounded.Vibration
+import androidx.compose.material.icons.rounded.ZoomOutMap
+import androidx.compose.material3.Icon
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+
+/** The phone's own settings, kept on it. */
+object Prefs {
+    // Held as state too, so a change in Settings applies at once.
+    var keepAwake by mutableStateOf(false)
+        private set
+    var haptics by mutableStateOf(true)
+        private set
+    var enterSends by mutableStateOf(false)
+        private set
+
+    private fun of(context: Context) = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+
+    fun load(context: Context) {
+        val prefs = of(context)
+        keepAwake = prefs.getBoolean("keep_awake", false)
+        haptics = prefs.getBoolean("haptics", true)
+        enterSends = prefs.getBoolean("enter_sends", false)
+    }
+
+    fun setKeepAwake(context: Context, on: Boolean) {
+        keepAwake = on
+        of(context).edit { putBoolean("keep_awake", on) }
+    }
+
+    fun setHaptics(context: Context, on: Boolean) {
+        haptics = on
+        of(context).edit { putBoolean("haptics", on) }
+    }
+
+    fun setEnterSends(context: Context, on: Boolean) {
+        enterSends = on
+        of(context).edit { putBoolean("enter_sends", on) }
+    }
+
+    /** Back to the fitted size the terminal starts at. */
+    fun resetZoom(context: Context) {
+        context.getSharedPreferences("look", Context.MODE_PRIVATE).edit { putFloat("zoom", 1f) }
+        zoomResets += 1
+    }
+
+    /** Counts resets, so an open terminal picks the size up at once. */
+    var zoomResets by mutableIntStateOf(0)
+        private set
+
+    fun lock(context: Context) = of(context).getBoolean("lock", false)
+
+    fun setLock(context: Context, on: Boolean) = of(context).edit { putBoolean("lock", on) }
+
+    fun bubble(context: Context) = of(context).getBoolean("bubble", false)
+
+    fun setBubble(context: Context, on: Boolean) = of(context).edit { putBoolean("bubble", on) }
+}
+
+@Composable
+fun SettingsDialog(dismiss: () -> Unit) {
+    val context = LocalContext.current
+    val activity = LocalActivity.current
+    val language = remember { Language.get(context) }
+    var lock by remember { mutableStateOf(Prefs.lock(context)) }
+    var bubble by remember { mutableStateOf(Prefs.bubble(context)) }
+    // Alerts need the notification permission on Android 13 and later; the
+    // bubble still works without it, only silently.
+    val notify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+
+    fun setBubble(on: Boolean) {
+        if (on && !Settings.canDrawOverlays(context)) {
+            // Some ROMs have no per-app screen; the list of apps is the fallback.
+            val perApp = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, "package:${context.packageName}".toUri())
+            val opened = runCatching { context.startActivity(perApp.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess ||
+                runCatching {
+                    context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                }.isSuccess
+            if (!opened) Toast.makeText(context, R.string.bubble_failed, Toast.LENGTH_LONG).show()
+            return
+        }
+        if (on && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            notify.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        if (on && !BubbleService.start(context)) {
+            Toast.makeText(context, R.string.bubble_failed, Toast.LENGTH_LONG).show()
+            return
+        }
+        if (!on) BubbleService.stop(context)
+        bubble = on
+        Prefs.setBubble(context, on)
+    }
+
+    AlertDialog(
+        onDismissRequest = dismiss,
+        containerColor = Palette.raised,
+        title = { Text(stringResource(R.string.settings)) },
+        text = {
+            Column {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.Translate, null, Modifier.padding(end = 14.dp).size(24.dp), tint = Palette.accent)
+                    Text(stringResource(R.string.language))
+                }
+                Spacer(Modifier.size(8.dp))
+                val names = listOf(stringResource(R.string.language_system), "Tiếng Việt", "English")
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    Language.tags.forEachIndexed { index, tag ->
+                        SegmentedButton(
+                            selected = language == tag,
+                            onClick = { if (language != tag && activity != null) Language.set(activity, tag) },
+                            shape = SegmentedButtonDefaults.itemShape(index, Language.tags.size),
+                        ) { Text(names[index], maxLines = 1) }
+                    }
+                }
+                Spacer(Modifier.size(16.dp))
+                Toggle(R.string.lock, R.string.lock_hint, Icons.Rounded.Fingerprint, lock) {
+                    lock = it
+                    Prefs.setLock(context, it)
+                }
+                Spacer(Modifier.size(12.dp))
+                Toggle(R.string.bubble, R.string.bubble_hint, Icons.Rounded.BubbleChart, bubble, ::setBubble)
+                Spacer(Modifier.size(12.dp))
+                Toggle(R.string.keep_awake, R.string.keep_awake_hint, Icons.Rounded.LightMode, Prefs.keepAwake) { Prefs.setKeepAwake(context, it) }
+                Spacer(Modifier.size(12.dp))
+                Toggle(R.string.haptics, R.string.haptics_hint, Icons.Rounded.Vibration, Prefs.haptics) { Prefs.setHaptics(context, it) }
+                Spacer(Modifier.size(12.dp))
+                Toggle(R.string.enter_sends, R.string.enter_sends_hint, Icons.AutoMirrored.Rounded.KeyboardReturn, Prefs.enterSends) { Prefs.setEnterSends(context, it) }
+                Spacer(Modifier.size(8.dp))
+                TextButton(onClick = { Prefs.resetZoom(context) }) {
+                    Icon(Icons.Rounded.ZoomOutMap, null, Modifier.size(18.dp))
+                    Spacer(Modifier.size(8.dp))
+                    Text(stringResource(R.string.reset_zoom))
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = dismiss) { Text(stringResource(R.string.done)) } },
+    )
+}
+
+@Composable
+private fun Toggle(title: Int, hint: Int, icon: ImageVector, on: Boolean, change: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, null, Modifier.padding(end = 14.dp).size(24.dp), tint = Palette.accent)
+        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(stringResource(title))
+            Text(stringResource(hint), style = MaterialTheme.typography.bodySmall, color = Palette.muted)
+        }
+        Switch(checked = on, onCheckedChange = change)
+    }
+}
+
+/**
+ * The app's language, apart from the phone's: "" follows the phone. Android 13
+ * and later keep it themselves (and list it in the system's app languages);
+ * earlier versions read it here as each screen and the bubble start.
+ */
+object Language {
+    val tags = listOf("", "vi", "en")
+
+    private fun of(context: Context) = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+
+    fun get(context: Context): String =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            context.getSystemService(LocaleManager::class.java).applicationLocales.get(0)?.language.orEmpty()
+        } else {
+            of(context).getString("language", "").orEmpty()
+        }
+
+    /** Applies `tag` at once: Android 13+ recreates the screens; earlier, this does. */
+    fun set(activity: Activity, tag: String) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            activity.getSystemService(LocaleManager::class.java).applicationLocales =
+                if (tag.isEmpty()) LocaleList.getEmptyLocaleList() else LocaleList.forLanguageTags(tag)
+            return
+        }
+        of(activity).edit { putString("language", tag) }
+        activity.recreate()
+    }
+
+    /** `base` in the chosen language, for Android 12 and earlier. */
+    fun wrap(base: Context): Context {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) return base
+        val tag = of(base).getString("language", "").orEmpty()
+        if (tag.isEmpty()) return base
+        val config = Configuration(base.resources.configuration)
+        config.setLocale(Locale.forLanguageTag(tag))
+        return base.createConfigurationContext(config)
+    }
+}

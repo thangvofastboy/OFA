@@ -2,9 +2,10 @@
 //!
 //! One worker thread owns every child process, so the UI thread only queues a
 //! request and reads the result on a later tick. The focused checkout gets a
-//! counted status; every other listed workspace gets a cheaper dirty probe,
-//! round-robin and rate limited, so the sidebar can mark uncommitted work
-//! without a process per row per frame. Commit, push and pull request creation
+//! counted status; every other listed workspace gets a probe, round-robin and
+//! rate limited, so the sidebar can mark uncommitted work and count its lines
+//! without a process per row per frame. A clean checkout costs the probe one
+//! `git status`; only a dirty one is counted. Commit, push and pull request creation
 //! are explicit user actions and are never retried or replayed automatically.
 use crate::i18n::{tr, trf};
 use crate::{
@@ -95,15 +96,15 @@ pub(super) struct Outcome {
 
 enum Job {
     Status,
-    /// Is there anything to commit? Cheaper than counting lines, and all a
-    /// sidebar row needs to show its dot.
-    Dirty,
+    /// A listed checkout's changes for its sidebar row: `git status` first,
+    /// and lines counted only when it shows something to commit.
+    Probe,
     Run(Action, Option<Tokens>),
 }
 
 enum Completion {
     Status(crate::Result<Status>),
-    Dirty(crate::Result<bool>),
+    Probe(crate::Result<Status>),
     Action(crate::Result<Outcome>),
 }
 
@@ -111,7 +112,7 @@ enum Completion {
 /// than "clean", so a broken repository shows no dot instead of a wrong one.
 struct Probe {
     input: Input,
-    dirty: Option<bool>,
+    status: Option<Status>,
     due: Instant,
     used: Instant,
 }
@@ -161,7 +162,17 @@ impl Git {
     /// and therefore no scheduled Git work.
     #[cfg(test)]
     pub fn seed_probe(&mut self, input: Input, dirty: bool, now: Instant) {
-        self.record_probe(input, Some(dirty), now);
+        let status = Status {
+            untracked: u64::from(dirty),
+            ..Status::default()
+        };
+        self.record_probe(input, Some(status), now);
+    }
+
+    /// Chrome fixture: a counted probe answer for a listed checkout.
+    #[cfg(test)]
+    pub fn seed_counts(&mut self, input: Input, status: Status, now: Instant) {
+        self.record_probe(input, Some(status), now);
     }
 
     pub fn tracked(&self) -> Option<&Input> {
@@ -214,18 +225,24 @@ impl Git {
     /// row shows nothing rather than claiming a clean tree. Pure cache read:
     /// rendering never schedules Git work.
     pub fn dirty(&self, repo_key: &str, branch: &str) -> Option<bool> {
+        self.counts(repo_key, branch).map(|status| status.dirty())
+    }
+
+    /// The checkout's uncommitted changes as last counted, or `None` while
+    /// unknown. Pure cache read, like [`Self::dirty`].
+    pub fn counts(&self, repo_key: &str, branch: &str) -> Option<Status> {
         if self.input.as_ref().is_some_and(|input| {
             input.repo_key.as_deref() == Some(repo_key) && input.branch == branch
         }) && let Some(status) = self.status
         {
-            return Some(status.dirty());
+            return Some(status);
         }
         self.probes
             .iter()
             .find(|probe| {
                 probe.input.repo_key.as_deref() == Some(repo_key) && probe.input.branch == branch
             })
-            .and_then(|probe| probe.dirty)
+            .and_then(|probe| probe.status)
     }
 
     /// Follow the listed checkouts: drop probes for workspaces that are gone
@@ -264,15 +281,15 @@ impl Git {
         }
     }
 
-    fn record_probe(&mut self, input: Input, dirty: Option<bool>, now: Instant) {
+    fn record_probe(&mut self, input: Input, status: Option<Status>, now: Instant) {
         let due = now
-            + if dirty.is_some() {
+            + if status.is_some() {
                 PROBE_REFRESH
             } else {
                 PROBE_BACKOFF
             };
         if let Some(probe) = self.probes.iter_mut().find(|probe| probe.input == input) {
-            probe.dirty = dirty;
+            probe.status = status;
             probe.due = due;
             probe.used = now;
             return;
@@ -288,7 +305,7 @@ impl Git {
         }
         self.probes.push(Probe {
             input,
-            dirty,
+            status,
             due,
             used: now,
         });
@@ -338,7 +355,7 @@ impl Git {
                             }
                             self.due = Some(now + ERROR_BACKOFF);
                         }
-                        Completion::Dirty(result) => {
+                        Completion::Probe(result) => {
                             self.record_probe(input, result.ok(), now);
                         }
                         Completion::Action(result) => {
@@ -370,7 +387,7 @@ impl Git {
             && self.waiting.is_none()
             && let Some(input) = self.queue.pop_front()
         {
-            self.waiting = Some((input, Job::Dirty));
+            self.waiting = Some((input, Job::Probe));
         }
         if !self.busy
             && let Some((input, job)) = self.waiting.take()
@@ -431,7 +448,7 @@ fn execute(input: &Input, job: Job, cancelled: &impl Fn() -> bool) -> Completion
         Job::Status => {
             Completion::Status(status(input, Instant::now() + STATUS_TIMEOUT, cancelled))
         }
-        Job::Dirty => Completion::Dirty(dirty(input, Instant::now() + STATUS_TIMEOUT, cancelled)),
+        Job::Probe => Completion::Probe(probe(input, Instant::now() + STATUS_TIMEOUT, cancelled)),
         // Writes are never cancelled: killing `git commit` or `git push`
         // halfway through can leave an index lock or a half-written ref behind,
         // so only their own deadline ends them.
@@ -449,17 +466,21 @@ fn status(
 }
 
 /// Porcelain output is machine readable and collapses untracked directories,
-/// so an unignored build directory stays one entry rather than thousands.
-fn dirty(input: &Input, deadline: Instant, cancelled: &impl Fn() -> bool) -> crate::Result<bool> {
+/// so an unignored build directory stays one entry rather than thousands. A
+/// clean tree ends there; only a dirty one pays for counting its lines.
+fn probe(input: &Input, deadline: Instant, cancelled: &impl Fn() -> bool) -> crate::Result<Status> {
     let checkout = local_checkout(input, deadline, cancelled)?;
-    let status = git(
+    let porcelain = git(
         &checkout,
         &["status", "--porcelain", "--untracked-files=normal", "-z"],
         "read working tree state",
         deadline,
         cancelled,
     )?;
-    Ok(!status.is_empty())
+    if porcelain.is_empty() {
+        return Ok(Status::default());
+    }
+    checkout_status(&checkout, deadline, cancelled)
 }
 
 fn checkout_status(

@@ -7,16 +7,20 @@ use crate::i18n::trf;
 use gpui::Context;
 
 impl HerdrWindow {
-    /// Plan usage follows the selected host: a remote host reports its own
-    /// agents' sign-ins, never this machine's.
-    pub(super) fn update_usage(&mut self, cx: &mut Context<Self>) -> bool {
-        let host = self
-            .config
+    /// The host plan usage is read for: the selected one, while usage is shown.
+    fn usage_host(&self) -> Option<crate::usage::Host> {
+        self.config
             .usage
             .show
             .then(|| self.endpoints.get(self.selected_endpoint))
             .flatten()
-            .map(|endpoint| crate::usage::Host::of(&endpoint.connection.target));
+            .map(|endpoint| crate::usage::Host::of(&endpoint.connection.target))
+    }
+
+    /// Plan usage follows the selected host: a remote host reports its own
+    /// agents' sign-ins, never this machine's.
+    pub(super) fn update_usage(&mut self, cx: &mut Context<Self>) -> bool {
+        let host = self.usage_host();
         let granted = crate::usage::KeychainGrants::granted(cx);
         let changed = self.usage.poll(
             host,
@@ -32,6 +36,26 @@ impl HerdrWindow {
             crate::usage::KeychainGrants::revoke(provider, cx);
         }
         changed
+    }
+
+    /// Reads plan usage again now, as the phone's refresh asks: unlike the
+    /// tick, it reads even while this window is in the background, since the
+    /// person asking is away from it. A read made moments ago is not repeated.
+    pub(crate) fn refresh_usage_now(&mut self, cx: &mut Context<Self>) {
+        let now = std::time::Instant::now();
+        self.usage.refresh(now);
+        let host = self.usage_host();
+        let granted = crate::usage::KeychainGrants::granted(cx);
+        if self.usage.poll(
+            host,
+            &self.config.usage,
+            &granted,
+            self.config_load_revision,
+            true,
+            now,
+        ) {
+            cx.notify();
+        }
     }
 
     /// CPU and memory are sampled for every enabled host, while they are

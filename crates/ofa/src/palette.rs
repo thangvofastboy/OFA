@@ -99,7 +99,10 @@ impl Filter {
         self == Self::All
             || self
                 == match action {
-                    Action::Native(_) | Action::Configured(..) => Self::Commands,
+                    Action::Native(_)
+                    | Action::Configured(..)
+                    | Action::Saved(_)
+                    | Action::SaveText(_) => Self::Commands,
                     Action::Go { .. } => Self::Navigation,
                     Action::Project(_) | Action::NewProject(_) => Self::Projects,
                     Action::Note { .. } => Self::Notes,
@@ -110,6 +113,10 @@ impl Filter {
 #[derive(Clone)]
 enum Action {
     Native(Command),
+    /// A text the user saved, typed into the focused agent without Enter.
+    Saved(String),
+    /// Saves the query as a text the user can type into an agent again.
+    SaveText(String),
     /// A Go To destination, qualified by the host and daemon boot it was listed from.
     Go {
         endpoint: String,
@@ -195,6 +202,8 @@ enum Identity {
     Project(std::path::PathBuf),
     NewProject(std::path::PathBuf),
     Note(String, String),
+    Saved(String),
+    SaveText(String),
 }
 
 impl Action {
@@ -205,6 +214,8 @@ impl Action {
                 endpoint, target, ..
             } => Identity::Go(endpoint.clone(), target.clone()),
             Self::Configured(id, _) => Identity::Configured(id.clone()),
+            Self::Saved(text) => Identity::Saved(text.clone()),
+            Self::SaveText(text) => Identity::SaveText(text.clone()),
             Self::Project(project) => Identity::Project(project.path.clone()),
             Self::NewProject(project) => Identity::NewProject(project.path.clone()),
             Self::Note {
@@ -358,6 +369,8 @@ pub(super) struct Palette {
     preview_painter: std::rc::Rc<std::cell::RefCell<crate::terminal_painter::TerminalPainter>>,
     /// Frecency points taken when the palette opened.
     boosts: frecency::Boosts,
+    /// The saved texts, as they were when the palette opened.
+    saved: Vec<String>,
     /// The row a resumed palette selects again once a ranking lists it,
     /// until the user picks another row, filter, or query.
     restore: Option<Identity>,
@@ -614,6 +627,7 @@ impl HerdrWindow {
             notes_revision: None,
             restore: None,
             preview_painter: Default::default(),
+            saved: crate::saved_texts::SavedTexts::texts(cx),
             boosts: Frecency::of(cx)
                 .map_or_else(Default::default, |history| history.boosts(frecency::now())),
             _subscription: subscription,
@@ -657,6 +671,12 @@ impl HerdrWindow {
         if let Some(notes) = notes {
             note_entries(notes, &sources, &self.endpoints, &mut entries);
         }
+        entries.extend(
+            palette
+                .saved
+                .iter()
+                .map(|text| project_create::saved_text_entry(text)),
+        );
         for source in &sources {
             let Some(snapshot) = source.snapshot.as_ref().filter(|_| source.enabled) else {
                 continue;

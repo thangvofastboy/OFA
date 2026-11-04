@@ -1,5 +1,13 @@
 //! Terminal and chrome colors: built-in palettes, Ghostty theme files, and
 //! where they are found.
+mod saas;
+
+/// The SaaS themes' names, for the test that keeps them offered.
+#[cfg(test)]
+pub(crate) fn saas_names() -> impl Iterator<Item = &'static str> {
+    saas::LOOKS.iter().map(|(name, _)| *name)
+}
+
 use super::{Config, config_root, home};
 use crate::{Error, Result, contrast::Contrast, error::ThemeParseError};
 use std::{
@@ -362,6 +370,12 @@ impl Theme {
         "Graphite",
         "Midnight Navy",
         "Porcelain",
+        "SaaS Midnight",
+        "SaaS OFA",
+        "SaaS AMOLED",
+        "SaaS Nord",
+        "SaaS Dracula",
+        "SaaS Forest",
     ];
 
     /// The built-in that stands in for one no longer offered: those repeated
@@ -585,7 +599,7 @@ impl Theme {
             "Graphite" => return Some(Self::graphite()),
             "Midnight Navy" => return Some(Self::midnight_navy()),
             "Porcelain" => return Some(Self::porcelain()),
-            _ => return None,
+            _ => return saas::builtin(name),
         };
         let mut theme = Self {
             background,

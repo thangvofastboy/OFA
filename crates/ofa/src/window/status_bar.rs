@@ -205,11 +205,35 @@ impl HerdrWindow {
     /// Types a slash command into the focused Claude agent and focuses its
     /// pane. The text goes after an unsent prompt, if there is one.
     fn run_agent_command(&mut self, command: &'static str, cx: &mut Context<Self>) {
-        let Some(pane) = self
-            .focused_agent()
-            .filter(|agent| has_model_picker(agent))
-            .map(|agent| agent.pane_id.clone())
-        else {
+        self.send_to_claude_agent(command_input(command), cx);
+    }
+
+    /// Types a saved text into the focused agent, without Enter, so the user
+    /// can change it and send it.
+    pub(crate) fn type_into_focused_agent(&mut self, text: &str, cx: &mut Context<Self>) {
+        let events = [herdr_client::protocol::ClientPaneInputEvent::TextCommit(
+            text.into(),
+        )];
+        self.send_to_agent(events, cx);
+    }
+
+    fn send_to_claude_agent(
+        &mut self,
+        events: [herdr_client::protocol::ClientPaneInputEvent; 2],
+        cx: &mut Context<Self>,
+    ) {
+        if !self.focused_agent().is_some_and(has_model_picker) {
+            return;
+        }
+        self.send_to_agent(events, cx);
+    }
+
+    fn send_to_agent<const N: usize>(
+        &mut self,
+        events: [herdr_client::protocol::ClientPaneInputEvent; N],
+        cx: &mut Context<Self>,
+    ) {
+        let Some(pane) = self.focused_agent().map(|agent| agent.pane_id.clone()) else {
             return;
         };
         let Some(boot) = self.live.snapshot.as_ref().map(|s| s.boot_id.clone()) else {
@@ -221,9 +245,9 @@ impl HerdrWindow {
             .handle
             .as_ref()
             .ok_or(crate::Error::NotConnected)
-            .and_then(|handle| Ok(handle.send_input(&boot, &pane, command_input(command))?));
+            .and_then(|handle| Ok(handle.send_input(&boot, &pane, events)?));
         if let Err(error) = typed {
-            tracing::warn!(%error, command, "Could not run the agent command");
+            tracing::warn!(%error, "Could not type into the agent");
             return;
         }
         self.navigate_endpoint(&endpoint, crate::NavigationTarget::Pane(&pane), cx);
@@ -460,6 +484,14 @@ impl HerdrWindow {
                         |this, cx| this.run_agent_command("/context", cx),
                     )
                 }))
+                .when(clickable, |bar| {
+                    bar.child(part(
+                        "status-claude-advisor",
+                        tr("advisor").to_owned(),
+                        "Change advisor",
+                        |this, cx| this.run_agent_command("/advisor", cx),
+                    ))
+                })
                 .when(clickable && self.claude.context_label().is_some(), |bar| {
                     bar.child(part(
                         "status-claude-compact",

@@ -44,7 +44,7 @@ impl HerdrWindow {
     /// paths on a local pane, the image bridge for one image on a remote pane,
     /// and a file copy for anything else there. Files copied in Finder and
     /// pasted with Cmd-V take this path too. False when nothing was sent.
-    pub(super) fn paste_files(
+    pub(crate) fn paste_files(
         &mut self,
         target: InputTarget,
         paths: &[PathBuf],

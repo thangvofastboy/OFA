@@ -19,11 +19,51 @@ pub(in crate::sidebar) struct RowBadge {
     /// note's own line under the row, which leads with the same icon, rather
     /// than squeeze their pull request number out of a narrow card.
     pub(in crate::sidebar) noted: bool,
+    /// Uncommitted lines added and removed, shown under the marks when there
+    /// is no pull request to show its own counts there.
+    pub(in crate::sidebar) work: Option<Counts>,
+}
+
+/// Lines added and removed, as the counts line paints them.
+pub(in crate::sidebar) struct Counts {
+    pub(in crate::sidebar) additions: String,
+    pub(in crate::sidebar) deletions: String,
+}
+
+impl Counts {
+    /// Nothing for a tree with no changed lines, such as one with only
+    /// untracked files: its mark already says it is dirty.
+    pub(in crate::sidebar) fn of(additions: u64, deletions: u64) -> Option<Self> {
+        (additions > 0 || deletions > 0).then(|| Self {
+            additions: format!("+{}", compact(additions)),
+            deletions: format!("-{}", compact(deletions)),
+        })
+    }
+
+    fn glyphs(&self) -> usize {
+        self.additions.chars().count() + self.deletions.chars().count() + 1
+    }
 }
 
 impl RowBadge {
     pub(in crate::sidebar) fn lines(&self, layout: &SidebarMetrics) -> usize {
-        1 + usize::from(self.pr.is_some() && layout.pr_counts())
+        1 + usize::from(self.counts().is_some() && layout.pr_counts())
+    }
+
+    /// The counts the second line shows: the pull request's, else the
+    /// working tree's.
+    fn counts(&self) -> Option<Counts> {
+        match (&self.pr, &self.work) {
+            (Some(pr), _) => Some(Counts {
+                additions: pr.additions.clone(),
+                deletions: pr.deletions.clone(),
+            }),
+            (None, Some(work)) => Some(Counts {
+                additions: work.additions.clone(),
+                deletions: work.deletions.clone(),
+            }),
+            (None, None) => None,
+        }
     }
 
     /// Nothing to draw is nothing to reserve, so a row with none keeps its
@@ -33,12 +73,14 @@ impl RowBadge {
         dirty: bool,
         teleported: bool,
         noted: bool,
+        work: Option<Counts>,
     ) -> Option<Self> {
         (pr.is_some() || dirty || teleported || noted).then_some(Self {
             pr,
             dirty,
             teleported,
             noted,
+            work: work.filter(|_| dirty),
         })
     }
 
@@ -50,7 +92,13 @@ impl RowBadge {
             .into_iter()
             .filter(|mark| *mark)
             .count();
-        pr + mark * marks as f32
+        let counts = match (&self.pr, &self.work) {
+            (None, Some(work)) if layout.pr_counts() => {
+                (glyph_width(font) * work.glyphs() as f32).ceil()
+            }
+            _ => 0.,
+        };
+        (pr + mark * marks as f32).max(counts)
     }
 
     /// The badge column at a row's trailing edge, `width` wide: the marks and
@@ -63,11 +111,13 @@ impl RowBadge {
         theme: &Theme,
         layout: &SidebarMetrics,
     ) -> Div {
+        let counts = self.counts().filter(|_| layout.pr_counts());
         let Self {
             pr,
             dirty,
             teleported,
             noted,
+            work: _,
         } = self;
         div()
             .debug_selector(|| format!("pr-{key}"))
@@ -124,7 +174,7 @@ impl RowBadge {
                         )
                     }),
             )
-            .when_some(pr.filter(|_| layout.pr_counts()), |column, badge| {
+            .when_some(counts, |column, badge| {
                 column.child(
                     div()
                         .flex()
@@ -248,3 +298,6 @@ pub(crate) fn compact(lines: u64) -> String {
         _ => format!("{}k", lines / 1000),
     }
 }
+
+#[cfg(test)]
+mod tests;

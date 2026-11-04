@@ -1,6 +1,6 @@
 use crate::remote::http::{
-    Handler, MAX_BODY, Method, ReadError, Request, Response, bind, read_request, serve,
-    write_response,
+    Handler, MAX_BODY, Method, ReadError, Reply, Request, Response, bind, read_request, serve,
+    write_response, write_response_with,
 };
 use std::{
     io::{Cursor, Read, Write},
@@ -139,10 +139,12 @@ fn a_response_has_its_length_and_never_a_split_header() {
 fn the_server_answers_over_a_real_socket_and_stops() {
     let listener = bind("127.0.0.1:0".parse().unwrap()).unwrap();
     let address = listener.local_addr().unwrap();
-    let handler: Handler = Arc::new(|request| Response {
-        body: request.path.clone().into_bytes(),
-        headers: Vec::new(),
-        status: 200,
+    let handler: Handler = Arc::new(|request| {
+        Reply::Response(Response {
+            body: request.path.clone().into_bytes(),
+            headers: Vec::new(),
+            status: 200,
+        })
     });
     let stop = Arc::new(AtomicBool::new(false));
     let serving = stop.clone();
@@ -152,7 +154,7 @@ fn the_server_answers_over_a_real_socket_and_stops() {
         .set_read_timeout(Some(Duration::from_secs(5)))
         .unwrap();
     stream
-        .write_all(b"GET /hello HTTP/1.1\r\nHost: x\r\n\r\n")
+        .write_all(b"GET /hello HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n")
         .unwrap();
     let mut answer = String::new();
     stream.read_to_string(&mut answer).unwrap();
@@ -169,4 +171,111 @@ fn the_server_answers_over_a_real_socket_and_stops() {
     assert!(answer.starts_with("HTTP/1.1 400"));
     stop.store(true, Ordering::Release);
     thread.join().unwrap();
+}
+
+#[test]
+fn a_kept_alive_response_says_so_and_a_closed_one_does_not() {
+    let response = Response {
+        body: b"ok".to_vec(),
+        headers: Vec::new(),
+        status: 200,
+    };
+    let mut kept = Vec::new();
+    write_response_with(&mut kept, &response, true).unwrap();
+    let text = String::from_utf8(kept).unwrap();
+    assert!(text.contains("\r\nConnection: keep-alive\r\nKeep-Alive: timeout=10, max=100\r\n"));
+    assert!(text.ends_with("\r\n\r\nok"));
+    let mut closed = Vec::new();
+    write_response_with(&mut closed, &response, false).unwrap();
+    let text = String::from_utf8(closed).unwrap();
+    assert!(text.contains("\r\nConnection: close\r\n"));
+    assert!(!text.contains("Keep-Alive"));
+}
+
+#[test]
+fn a_kept_alive_connection_serves_requests_in_turn_until_one_asks_to_close() {
+    let listener = bind("127.0.0.1:0".parse().unwrap()).unwrap();
+    let address = listener.local_addr().unwrap();
+    let handler: Handler = Arc::new(|request| {
+        Reply::Response(Response {
+            body: request.path.clone().into_bytes(),
+            headers: Vec::new(),
+            status: 200,
+        })
+    });
+    let stop = Arc::new(AtomicBool::new(false));
+    let serving = stop.clone();
+    let thread = std::thread::spawn(move || serve(&listener, &handler, &serving));
+    let mut stream = TcpStream::connect(address).unwrap();
+    stream
+        .set_read_timeout(Some(Duration::from_secs(5)))
+        .unwrap();
+    stream
+        .write_all(b"GET /one HTTP/1.1\r\nHost: x\r\n\r\n")
+        .unwrap();
+    // The first answer arrives while the connection stays open: read up to
+    // its declared length, since the socket will not reach its end.
+    let mut first = Vec::new();
+    let mut chunk = [0; 1024];
+    while !String::from_utf8_lossy(&first).ends_with("/one") {
+        let read = stream.read(&mut chunk).unwrap();
+        assert!(read > 0, "closed early");
+        first.extend_from_slice(&chunk[..read]);
+    }
+    let first = String::from_utf8_lossy(&first).into_owned();
+    assert!(first.contains("Connection: keep-alive"), "{first}");
+    assert!(first.ends_with("/one"), "{first}");
+    stream
+        .write_all(b"GET /two HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n")
+        .unwrap();
+    let mut second = String::new();
+    stream.read_to_string(&mut second).unwrap();
+    assert!(second.contains("Connection: close"), "{second}");
+    assert!(second.ends_with("/two"), "{second}");
+    stop.store(true, Ordering::Release);
+    thread.join().unwrap();
+}
+
+#[test]
+fn only_the_picture_route_takes_a_large_body() {
+    let big = vec![b'x'; MAX_BODY + 1];
+    let head = |path: &str| {
+        format!(
+            "POST {path} HTTP/1.1\r\nHost: x\r\nAuthorization: Bearer t\r\nContent-Length: {}\r\n\r\n",
+            big.len()
+        )
+        .into_bytes()
+    };
+    let deadline = Instant::now() + Duration::from_secs(5);
+    let mut small = head("/api/decide");
+    small.extend_from_slice(&big);
+    assert_eq!(
+        read_request(&mut small.as_slice(), deadline),
+        Err(ReadError::TooLarge)
+    );
+    let mut picture = head("/api/terminal/image");
+    picture.extend_from_slice(&big);
+    assert_eq!(
+        read_request(&mut picture.as_slice(), deadline)
+            .unwrap()
+            .body
+            .len(),
+        big.len()
+    );
+}
+
+#[test]
+fn a_large_body_without_a_token_is_not_read() {
+    let big = vec![b'x'; MAX_BODY + 1];
+    let mut request = format!(
+        "POST /api/terminal/file HTTP/1.1\r\nHost: x\r\nContent-Length: {}\r\n\r\n",
+        big.len()
+    )
+    .into_bytes();
+    request.extend_from_slice(&big);
+    let deadline = Instant::now() + Duration::from_secs(5);
+    assert_eq!(
+        read_request(&mut request.as_slice(), deadline),
+        Err(ReadError::TooLarge)
+    );
 }

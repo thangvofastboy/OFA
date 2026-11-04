@@ -66,28 +66,75 @@ pub(crate) fn queue(cx: &App) -> Value {
     json!({ "items": items })
 }
 
-/// The workspaces of this machine's daemons with what their agents are doing.
+/// The workspaces of this machine's daemons with what their agents are doing,
+/// and each agent pane, so the phone can list them and open one's terminal.
 pub(crate) fn agents(cx: &App) -> Value {
-    let workspaces: Vec<Value> = window_facts(cx)
+    let facts = window_facts(cx);
+    let agents: Vec<Value> = facts
+        .agent_panes
+        .iter()
+        .take(MAX_ITEMS)
+        .map(|agent| {
+            let label = [
+                &agent.name,
+                &agent.display_agent,
+                &agent.agent,
+                &agent.terminal_title_stripped,
+            ]
+            .into_iter()
+            .flatten()
+            .find(|text| !text.trim().is_empty())
+            .map_or_else(|| tr("Agent").to_owned(), |text| short(text));
+            json!({
+                "pane_id": short(&agent.pane_id),
+                "workspace_id": short(&agent.workspace_id),
+                "label": label,
+                "title": agent.terminal_title_stripped.as_deref().map(short),
+                "status": status_key(agent.agent_status),
+                "focused": agent.focused,
+            })
+        })
+        .collect();
+    let workspaces: Vec<Value> = facts
         .workspaces
         .iter()
         .take(MAX_ITEMS)
         .map(|workspace| {
-            let status = match workspace.agent_status {
-                AgentStatus::Idle => "idle",
-                AgentStatus::Working => "working",
-                AgentStatus::Blocked => "blocked",
-                AgentStatus::Done => "done",
-                AgentStatus::Unknown => "unknown",
-            };
             json!({
+                "id": short(&workspace.workspace_id),
                 "label": short(&workspace.label),
                 "branch": workspace.branch.as_deref().map(short),
-                "status": status,
+                "status": status_key(workspace.agent_status),
+                "focused": workspace.focused,
             })
         })
         .collect();
-    json!({ "workspaces": workspaces })
+    let tabs: Vec<Value> = facts
+        .tabs
+        .iter()
+        .take(MAX_ITEMS)
+        .map(|tab| {
+            json!({
+                "id": short(&tab.tab_id),
+                "workspace_id": short(&tab.workspace_id),
+                "number": tab.number,
+                "label": short(&tab.label),
+                "status": status_key(tab.agent_status),
+                "focused": tab.focused,
+            })
+        })
+        .collect();
+    json!({ "workspaces": workspaces, "tabs": tabs, "agents": agents })
+}
+
+fn status_key(status: AgentStatus) -> &'static str {
+    match status {
+        AgentStatus::Idle => "idle",
+        AgentStatus::Working => "working",
+        AgentStatus::Blocked => "blocked",
+        AgentStatus::Done => "done",
+        AgentStatus::Unknown => "unknown",
+    }
 }
 
 /// Approves or rejects those of `ids` the active company still has waiting,

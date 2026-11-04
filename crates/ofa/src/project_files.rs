@@ -74,6 +74,9 @@ pub(crate) struct Entry {
     /// on every frame.
     pub(crate) lower: String,
     pub(crate) change: Option<Change>,
+    /// Lines added and removed since the last commit, when Git counted them:
+    /// none for an untracked or binary file.
+    pub(crate) lines: Option<(u32, u32)>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -104,6 +107,33 @@ pub(crate) fn parse_status(text: &str) -> Vec<(String, Change)> {
         }
         if let Some(change) = Change::from_codes(index, worktree) {
             found.push((path.to_owned(), change));
+        }
+    }
+    found
+}
+
+/// `path -> (added, removed)` from `git diff --numstat -z`. A binary file
+/// reports `-` and is left out; a rename names its new path.
+pub(crate) fn parse_numstat(text: &str) -> std::collections::HashMap<String, (u32, u32)> {
+    let mut found = std::collections::HashMap::new();
+    let mut fields = text.split('\0');
+    while let Some(entry) = fields.next() {
+        let mut parts = entry.splitn(3, '\t');
+        let (Some(added), Some(removed), Some(path)) = (parts.next(), parts.next(), parts.next())
+        else {
+            continue;
+        };
+        // A rename leaves the path empty and follows with its old and new paths.
+        let path = if path.is_empty() {
+            fields.next();
+            fields.next().unwrap_or_default()
+        } else {
+            path
+        };
+        if let (Ok(added), Ok(removed)) = (added.parse(), removed.parse())
+            && !path.is_empty()
+        {
+            found.insert(path.to_owned(), (added, removed));
         }
     }
     found
@@ -181,6 +211,21 @@ pub(crate) fn read(checkout: &str) -> crate::Result<Listing> {
     )?;
     let changes: std::collections::HashMap<String, Change> =
         parse_status(&status).into_iter().collect();
+    // Counted only when something changed, and not at all before the first
+    // commit, when there is no HEAD to compare with.
+    let lines = if changes.is_empty() {
+        std::collections::HashMap::new()
+    } else {
+        git::git(
+            checkout,
+            &["diff", "--numstat", "-z", "HEAD"],
+            "count changed lines",
+            deadline,
+            &never,
+        )
+        .map(|text| parse_numstat(&text))
+        .unwrap_or_default()
+    };
     let mut paths: Vec<&str> = tracked
         .split('\0')
         .filter(|path| !path.is_empty())
@@ -201,6 +246,7 @@ pub(crate) fn read(checkout: &str) -> crate::Result<Listing> {
             path: path.to_owned(),
             lower: path.to_lowercase(),
             change: changes.get(path).copied(),
+            lines: lines.get(path).copied(),
         })
         .collect();
     Ok(Listing {
