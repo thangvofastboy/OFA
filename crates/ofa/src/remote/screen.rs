@@ -4,6 +4,7 @@
 //! reads the plan usage the window shows. All run on the UI thread.
 use super::{
     api::Failure,
+    pane_attach::Attachable,
     terminal::{self, Colors, Input, Screen},
 };
 use crate::{connection::ConnectionBridge, i18n::tr, terminal::InputTarget, window::HerdrWindow};
@@ -241,6 +242,29 @@ pub(crate) fn refresh_usage(cx: &mut App) -> Result<Value, Failure> {
         .update(cx, |view, _, cx| view.refresh_usage_now(cx))
         .map_err(|_| Failure::Unavailable)?;
     Ok(json!({ "queued": true }))
+}
+
+/// The focused pane and the local daemon socket it is reached through, for a
+/// phone that attaches to it. `None` for a window on another machine (SSH,
+/// WSL), which the phone sees through [`screen`] instead.
+pub(crate) fn attachable(cx: &App) -> Option<Attachable> {
+    with_frontmost(cx, |view| {
+        let frame = view.live.surface.as_deref()?;
+        let pane = frame.panes.iter().find(|pane| pane.focused)?;
+        let socket = view
+            .endpoints
+            .get(view.selected_endpoint)?
+            .connection
+            .target
+            .socket_path()
+            .ok()?;
+        Some(Attachable {
+            colors: colors(&view.theme),
+            pane_id: pane.pane_id.clone(),
+            socket,
+        })
+    })
+    .flatten()
 }
 
 /// The window's theme as the phone paints it.

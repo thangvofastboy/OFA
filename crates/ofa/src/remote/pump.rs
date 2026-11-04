@@ -11,6 +11,7 @@ use super::{
     desk,
     devices::Store,
     http::{self, Handler},
+    pane_attach::Attachable,
     screen,
     terminal::{Input, Screen},
 };
@@ -45,6 +46,7 @@ const SETTLE_WITHIN: Duration = Duration::from_secs(3);
 
 enum Op {
     Agents,
+    Attachable,
     Checkout,
     Decide {
         ids: Vec<i64>,
@@ -75,6 +77,7 @@ enum Op {
 
 /// What the UI thread answers: JSON for most calls, the terminal for screens.
 enum Answer {
+    Attachable(Option<Attachable>),
     /// The focused workspace's checkout, when this client may run Git in it.
     Checkout(Option<crate::pull_request::Input>),
     Json(Value),
@@ -130,7 +133,9 @@ impl AppBackend {
     fn json(&self, op: Op) -> Result<Value, Failure> {
         match self.call(op)? {
             Answer::Json(value) => Ok(value),
-            Answer::Screen(_) | Answer::Checkout(_) => Err(Failure::Unavailable),
+            Answer::Attachable(_) | Answer::Screen(_) | Answer::Checkout(_) => {
+                Err(Failure::Unavailable)
+            }
         }
     }
 }
@@ -179,7 +184,9 @@ impl Backend for AppBackend {
         let known = known.map(str::to_owned);
         match self.call(Op::Screen { known, pane_only })? {
             Answer::Screen(screen) => Ok(screen),
-            Answer::Json(_) | Answer::Checkout(_) => Err(Failure::Unavailable),
+            Answer::Attachable(_) | Answer::Json(_) | Answer::Checkout(_) => {
+                Err(Failure::Unavailable)
+            }
         }
     }
 
@@ -209,6 +216,13 @@ impl Backend for AppBackend {
 
     fn ports(&self) -> Result<Value, Failure> {
         self.json(Op::Ports)
+    }
+
+    fn attachable(&self) -> Option<Attachable> {
+        match self.call(Op::Attachable) {
+            Ok(Answer::Attachable(attachable)) => attachable,
+            _ => None,
+        }
     }
 
     /// Asks the UI thread only for the checkout; Git runs here, off it.
@@ -303,6 +317,7 @@ fn run(op: Op, cx: &mut App) -> Result<Answer, Failure> {
         Op::Picture(image) => desk::send_image(cx, image).map(Answer::Json),
         Op::Ports => Ok(Answer::Json(screen::ports(cx))),
         Op::Checkout => Ok(Answer::Checkout(screen::checkout(cx))),
+        Op::Attachable => Ok(Answer::Attachable(screen::attachable(cx))),
         Op::PasteFile { path, pane } => desk::paste_file(cx, path, pane).map(Answer::Json),
         Op::Scroll(lines) => screen::scroll(cx, lines).map(Answer::Json),
         Op::RefreshUsage => screen::refresh_usage(cx).map(Answer::Json),

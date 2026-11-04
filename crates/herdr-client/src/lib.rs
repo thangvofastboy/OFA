@@ -3,6 +3,7 @@
 //! Drain `Client::events` on a GUI background task, never block the UI thread.
 #![doc = include_str!("../README.md")]
 
+mod attach;
 mod catalog;
 mod clipboard;
 mod compat;
@@ -41,6 +42,7 @@ mod tests;
 pub use crossbeam_channel::Receiver;
 pub use herdr_protocol as protocol;
 
+pub use attach::{Attach, Chunk};
 pub use catalog::{
     SavedHost, load_saved_host_selection, load_saved_hosts, store_saved_host_selection,
     valid_profile_id,

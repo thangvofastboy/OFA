@@ -16,6 +16,7 @@ use super::{
     http::{FILE_PATH, IMAGE_PATH, MAX_BODY, Method, Reply, Request, Response, Stream},
     screen::MAX_PANE_ID,
     share,
+    pane_attach::{Attachable, Attaches, Size},
     stream::{self, Slot, Terminal, Timing},
     terminal::{self, Input, Screen},
 };
@@ -140,6 +141,10 @@ pub(crate) trait Backend: Send + Sync {
     fn changes(&self) -> Result<Value, Failure> {
         Err(Failure::Unavailable)
     }
+    /// The focused pane a phone may attach to; `None` keeps it on [`Backend::screen`].
+    fn attachable(&self) -> Option<Attachable> {
+        None
+    }
 }
 
 #[derive(Default)]
@@ -149,6 +154,7 @@ struct Lockout {
 }
 
 pub(crate) struct Api {
+    attaches: Attaches,
     backend: Arc<dyn Backend>,
     lockout: Mutex<Lockout>,
     settings: Settings,
@@ -228,6 +234,7 @@ pub(super) fn host_allowed(settings: &Settings, host: &str) -> bool {
 impl Api {
     pub(crate) fn new(settings: Settings, store: Arc<Store>, backend: Arc<dyn Backend>) -> Self {
         Self {
+            attaches: Attaches::default(),
             backend,
             lockout: Mutex::new(Lockout::default()),
             settings,
@@ -558,6 +565,19 @@ impl Api {
     fn screen(&self, request: &Request, now: Instant) -> Response {
         if let Err(response) = self.terminal_gate(request, now) {
             return response;
+        }
+        // A phone that names its grid gets the pane at that size, when the
+        // window reaches its daemon on this machine.
+        if let Some(size) = request.header("x-ofa-size").and_then(Size::parse)
+            && let Some(attachable) = self.backend.attachable()
+        {
+            return match self
+                .attaches
+                .serve(attachable, size, request.header("x-ofa-cursor"))
+            {
+                Ok(value) => json_response(200, &value),
+                Err(failure) => failure_response(failure),
+            };
         }
         match self
             .backend

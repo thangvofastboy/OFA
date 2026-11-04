@@ -10,6 +10,7 @@ mod e2e;
 mod files;
 mod http;
 mod network;
+mod pane_attach;
 mod phone;
 mod qr;
 mod report;

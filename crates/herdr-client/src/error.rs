@@ -318,6 +318,8 @@ pub enum Error {
     ResponseMissingResult,
     #[error("endpoint answered with a result of another method")]
     ResponseType,
+    #[error(transparent)]
+    Attach(#[from] crate::attach::Error),
 }
 
 impl Error {

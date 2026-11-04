@@ -31,6 +31,7 @@ mod devices;
 mod files;
 mod http;
 mod network;
+mod pane_attach;
 mod panel;
 mod pump;
 mod qr;
