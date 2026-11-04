@@ -14,9 +14,9 @@ use super::{
     devices::{Device, Store},
     files,
     http::{FILE_PATH, IMAGE_PATH, MAX_BODY, Method, Reply, Request, Response, Stream},
+    pane_attach::{Attachable, Attaches, Size},
     screen::MAX_PANE_ID,
     share,
-    pane_attach::{Attachable, Attaches, Size},
     stream::{self, Slot, Terminal, Timing},
     terminal::{self, Input, Screen},
 };
