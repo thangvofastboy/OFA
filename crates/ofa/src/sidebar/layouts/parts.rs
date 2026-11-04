@@ -230,8 +230,7 @@ pub(super) fn mark(row: Div, state: RowState, colors: (Rgba, Rgba), theme: &Them
             } else {
                 theme.sidebar_background()
             }))
-            .border_color(wash(theme.foreground, if selected { 0x40 } else { 0x20 }))
-            .shadow_lg(),
+            .border_color(wash(theme.foreground, if selected { 0x40 } else { 0x20 })),
         RowLift::Passed => row.when(selected, |row| row.bg(fill)),
         RowLift::Resting => row
             .when(selected, |row| row.bg(fill))

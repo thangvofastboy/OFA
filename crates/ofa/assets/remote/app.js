@@ -10,7 +10,7 @@
     en: {
       settings: "Settings", appearance: "Appearance", palette: "Theme", language: "Language", done: "Done",
       modeAuto: "Auto", modeLight: "Light", modeDark: "Dark",
-      pal_ocean: "Deep Ocean", pal_kanagawa: "Kanagawa", pal_vesper: "Vesper", pal_oceanic: "Material", pal_synthwave: "Synthwave", pal_retro_amber: "Retro Amber",
+      pal_navy: "Navy", pal_ocean: "Deep Ocean", pal_kanagawa: "Kanagawa", pal_vesper: "Vesper", pal_oceanic: "Material", pal_synthwave: "Synthwave", pal_retro_amber: "Retro Amber",
       pal_teal: "Teal", pal_indigo: "Indigo", pal_sunset: "Sunset", pal_forest: "Forest", pal_rose: "Rose",
       pairTitle: "Pair this phone", pairHelp: "On your computer, run “ofa remote open” and enter the six digits OFA shows.",
       code: "Code", name: "Name this phone", pair: "Pair", overview: "Overview", queue: "Queue", agents: "Agents",
@@ -41,7 +41,7 @@
     vi: {
       settings: "Cài đặt", appearance: "Giao diện", palette: "Chủ đề", language: "Ngôn ngữ", done: "Xong",
       modeAuto: "Tự động", modeLight: "Sáng", modeDark: "Tối",
-      pal_ocean: "Kính đại dương", pal_kanagawa: "Kanagawa", pal_vesper: "Vesper", pal_oceanic: "Material", pal_synthwave: "Synthwave", pal_retro_amber: "Hổ phách CRT",
+      pal_navy: "Xanh đêm", pal_ocean: "Kính đại dương", pal_kanagawa: "Kanagawa", pal_vesper: "Vesper", pal_oceanic: "Material", pal_synthwave: "Synthwave", pal_retro_amber: "Hổ phách CRT",
       pal_teal: "Lục lam", pal_indigo: "Chàm", pal_sunset: "Hoàng hôn", pal_forest: "Rừng", pal_rose: "Hồng",
       pairTitle: "Ghép đôi điện thoại này", pairHelp: "Trên máy tính, chạy “ofa remote open” rồi nhập sáu số OFA hiển thị.",
       code: "Mã", name: "Đặt tên cho điện thoại", pair: "Ghép đôi", overview: "Tổng quan", queue: "Hàng chờ", agents: "Agent",
@@ -72,11 +72,12 @@
   };
   const PREFS = "ofa.remote.prefs";
   const PALETTES = {
-    ocean: "#00d2ff",
+    navy: "#4f7be8",
+    ocean: "#38bdf8",
     kanagawa: "#7e9cd8",
     vesper: "#ffc799",
     oceanic: "#80cbc4",
-    synthwave: "#f92aad",
+    synthwave: "#f472b6",
     retro_amber: "#ffb000",
     teal: "#0e7490",
     indigo: "#4338ca",
@@ -103,6 +104,7 @@
     auto: "M12 3a9 9 0 1 0 0 18zM12 3v18", logout: "M9 3H4v18h5M16 17l5-5-5-5M21 12H9",
     terminal: "M4 17l6-6-6-6M12 19h8", keys: "M3 6h18v12H3zM6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10",
     compact: "M4 6h16M4 12h16M4 18h16", lock: "M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4", building: "M4 21V5l8-3v19M12 9h8v12M7 8h2M7 12h2M7 16h2", bolt: "M13 2 4 14h7l-1 8 9-12h-7z", send: "M22 2 11 13M22 2l-7 20-4-9-9-4z",
+    plus: "M12 5v14M5 12h14",
     mic: "M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3zM19 10v2a7 7 0 0 1-14 0v-2M12 19v3M8 22h8",
   };
   function icon(name) {
@@ -125,10 +127,10 @@
       const saved = JSON.parse(localStorage.getItem(PREFS) || "{}");
       return {
         mode: ["auto", "light", "dark"].includes(saved.mode) ? saved.mode : "dark",
-        palette: saved.palette in PALETTES ? saved.palette : "teal",
+        palette: saved.palette in PALETTES ? saved.palette : "navy",
         lang: ["auto", "en", "vi"].includes(saved.lang) ? saved.lang : "auto",
       };
-    } catch (_) { return { mode: "dark", palette: "teal", lang: "auto" }; }
+    } catch (_) { return { mode: "dark", palette: "navy", lang: "auto" }; }
   }
   function keepPrefs(next) { try { localStorage.setItem(PREFS, JSON.stringify(next)); } catch (_) { /* private mode */ } }
   const $ = (id) => document.getElementById(id);
@@ -269,7 +271,7 @@
     root.setAttribute("data-palette", current.palette);
     const dark = current.mode === "dark" || (current.mode === "auto" && matchMedia("(prefers-color-scheme: dark)").matches);
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute("content", dark ? "#121a27" : "#f6f5f1");
+    if (meta) meta.setAttribute("content", dark ? "#070d1c" : "#f7f8fa");
     for (const node of document.querySelectorAll("[data-t]")) node.textContent = t(node.dataset.t);
     for (const node of document.querySelectorAll("[data-t-tip]")) node.title = t(node.dataset.tTip);
     for (const node of document.querySelectorAll("[data-t-ph]")) node.setAttribute("placeholder", t(node.dataset.tPh));
@@ -427,13 +429,23 @@
     haptic(100);
   });
   let screenRevision = "";
+  // Streaming: the pane is attached at the phone's own grid, as an SSH app
+  // shows a shell. The cursor is the server's place in that stream.
+  let streaming = false;
+  let cursor = "";
+  const STREAM_FONT = 13;
   let screenTimer = null;
   let inputs = Promise.resolve();
 
   // Bytes from the keyboard become one event each; control bytes that are not
   // a known key are dropped, so nothing typed becomes an escape on the computer.
+  // An attached pane's output can turn on mouse, focus, or paste reports, and
+  // asks the terminal to answer queries; any escape sequence xterm.js sends
+  // back that is not a known key is dropped, never typed as text.
   function fromTerminal(data) {
+    data = data.replace(/\x1b\[20[01]~/g, "");
     if (RAW_KEYS[data]) return { key: RAW_KEYS[data] };
+    if (data.includes("\x1b")) return null;
     const code = data.length === 1 ? data.charCodeAt(0) : 0;
     if (code >= 1 && code <= 26) return { key: "char", char: String.fromCharCode(code + 96), ctrl: true };
     const text = data.replace(/[\u0000-\u001f\u007f]/g, "");
@@ -543,11 +555,50 @@
     term.options.theme = theme;
     $("term-wrap").style.background = colors.background;
   }
+  // The grid that fits the terminal area at the streaming font.
+  function phoneGrid() {
+    const wrap = $("term-wrap");
+    const style = getComputedStyle(wrap);
+    const width = wrap.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    const height = wrap.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+    // xterm.js has no public cell size; its renderer's is exact once drawn at this font.
+    const cell = streaming && term._core && term._core._renderService && term._core._renderService.dimensions.css.cell;
+    const cellWidth = (cell && cell.width) || STREAM_FONT * charAdvance();
+    const cellHeight = (cell && cell.height) || STREAM_FONT * 1.2;
+    const clamp = (value, low, high) => Math.max(low, Math.min(high, Math.floor(value)));
+    return clamp(width / cellWidth, 20, 300) + "x" + clamp(height / cellHeight, 5, 200);
+  }
+  function setStreaming(on) {
+    if (streaming === on) return;
+    streaming = on;
+    $("term-compact").hidden = on;
+    if (on) {
+      term.options.fontSize = STREAM_FONT;
+      term.options.lineHeight = 1;
+    } else {
+      cursor = "";
+      fitTerminal();
+    }
+  }
+  // One poll at a time: two with the same cursor would make the server
+  // start the stream over.
+  let polling = false;
   async function pollScreen() {
-    if (document.hidden) return;
+    if (document.hidden || polling) return;
+    polling = true;
     try {
-      const data = await call("/api/terminal", undefined, { "X-OFA-Screen": screenRevision });
+      const data = await call("/api/terminal", undefined, { "X-OFA-Screen": screenRevision, "X-OFA-Size": phoneGrid(), "X-OFA-Cursor": cursor });
       $("term-off").hidden = true;
+      if (data.mode === "stream") {
+        setStreaming(true);
+        if (term.cols !== data.cols || term.rows !== data.rows) term.resize(data.cols, data.rows);
+        if (data.reset) term.reset();
+        cursor = data.cursor;
+        applyTheme(data.theme);
+        if (data.data) term.write(data.data);
+        return;
+      }
+      setStreaming(false);
       if (data.unchanged) return;
       if (term.cols !== data.cols || term.rows !== data.rows) {
         term.resize(data.cols, data.rows);
@@ -556,28 +607,43 @@
       screenRevision = data.revision;
       applyTheme(data.theme);
       term.write(data.screen);
-    } catch (error) { showTermError(error); }
+    } catch (error) { showTermError(error); } finally { polling = false; }
   }
   function startTerminal() {
     if (!term.element) term.open($("term"));
     stopTerminal();
     pollScreen();
-    screenTimer = setInterval(pollScreen, 700);
+    screenTimer = setInterval(pollScreen, 300);
   }
   function stopTerminal() { clearInterval(screenTimer); screenTimer = null; }
-  // Compact fits the whole screen width to the phone and drops the help line,
-  // so more of the terminal shows at once. The grid stays the computer's size.
+  // Compact (the default) fits the whole screen width to the phone and drops
+  // the help line, so every row shows without scrolling sideways. The grid
+  // stays the computer's size; only the font shrinks.
   const COMPACT = "ofa.remote.terminalCompact";
-  let compact = false;
-  try { compact = localStorage.getItem(COMPACT) === "1"; } catch (_) { /* private mode */ }
+  let compact = true;
+  try { compact = localStorage.getItem(COMPACT) !== "0"; } catch (_) { /* private mode */ }
+  // The font's real advance per pixel of size, measured once, so the fit
+  // does not overflow on fonts wider than the usual 0.6.
+  let advance = 0;
+  function charAdvance() {
+    if (advance) return advance;
+    const ctx = document.createElement("canvas").getContext("2d");
+    if (!ctx) return 0.6;
+    ctx.font = "100px " + term.options.fontFamily;
+    advance = ctx.measureText("M".repeat(10)).width / 1000 || 0.6;
+    return advance;
+  }
   function fitTerminal() {
+    if (streaming) return;
     if (!compact) {
       term.options.fontSize = 12;
       term.options.lineHeight = 1.2;
       return;
     }
-    const width = $("term-wrap").clientWidth - 12;
-    if (width > 0 && term.cols > 0) term.options.fontSize = Math.max(6, Math.min(14, Math.floor(width / (term.cols * 0.6))));
+    const wrap = $("term-wrap");
+    const style = getComputedStyle(wrap);
+    const width = wrap.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    if (width > 0 && term.cols > 0) term.options.fontSize = Math.max(5, Math.min(14, Math.floor((width / (term.cols * charAdvance())) * 10) / 10));
     term.options.lineHeight = 1;
   }
   function drawCompact() {
@@ -587,7 +653,7 @@
   }
   $("term-compact").addEventListener("click", () => {
     compact = !compact;
-    try { compact ? localStorage.setItem(COMPACT, "1") : localStorage.removeItem(COMPACT); } catch (_) { /* private mode */ }
+    try { compact ? localStorage.removeItem(COMPACT) : localStorage.setItem(COMPACT, "0"); } catch (_) { /* private mode */ }
     drawCompact();
   });
   window.addEventListener("resize", fitTerminal);

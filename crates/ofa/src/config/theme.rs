@@ -320,17 +320,19 @@ impl Default for Theme {
             };
         }
         Self {
-            background: 0x141c29,
-            foreground: 0xe8eef5,
-            cursor: 0xe8eef5,
+            // The Navy of the phone apps (`android/.../Theme.kt`, the web app's
+            // `assets/remote/app.css`): keep the three in step.
+            background: 0x070d1c,
+            foreground: 0xe6edf7,
+            cursor: 0xe6edf7,
             bold: None,
-            surface: 0x1a2332,
-            active: 0x26344a,
-            muted: 0x8393ab,
+            surface: 0x0d1830,
+            active: 0x152443,
+            muted: 0x8fa3c4,
             sidebar: None,
-            accent: None,
-            danger: None,
-            warning: None,
+            accent: Some(0x4f7be8),
+            danger: Some(0xef4444),
+            warning: Some(0xf59e0b),
             palette,
             contrast: Contrast::Standard,
         }
@@ -601,10 +603,14 @@ impl Theme {
             "Porcelain" => return Some(Self::porcelain()),
             _ => return saas::builtin(name),
         };
+        // Default's accent and status hues are its own, not a template.
         let mut theme = Self {
             background,
             foreground,
             cursor: foreground,
+            accent: None,
+            danger: None,
+            warning: None,
             ..Self::default()
         };
         theme.palette[..16].copy_from_slice(&ansi);
@@ -628,6 +634,8 @@ impl Theme {
             muted: 0xb4b4b8,
             sidebar: Some(0x111113),
             accent: Some(0x38bdf8),
+            danger: None,
+            warning: None,
             ..Self::default()
         };
         theme.palette[..16].copy_from_slice(&[
@@ -650,6 +658,8 @@ impl Theme {
             muted: 0xa9b8d0,
             sidebar: Some(0x0b1324),
             accent: Some(0x6cb6ff),
+            danger: None,
+            warning: None,
             ..Self::default()
         };
         theme.palette[..16].copy_from_slice(&[
@@ -671,6 +681,8 @@ impl Theme {
             muted: 0x57534e,
             sidebar: Some(0xf3f2f0),
             accent: Some(0x2563eb),
+            danger: None,
+            warning: None,
             ..Self::default()
         };
         theme.palette[..16].copy_from_slice(&[

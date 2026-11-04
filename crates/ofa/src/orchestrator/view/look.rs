@@ -155,7 +155,7 @@ impl Look {
             .font_weight(FontWeight::MEDIUM)
             .whitespace_nowrap()
             .child(label.into());
-        // The rest wear the accent's tint, so they still read as actions.
+        // The rest are neutral buttons (see `button_style`).
         if !primary {
             return crate::button_style::tinted(
                 button,

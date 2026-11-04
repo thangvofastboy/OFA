@@ -232,8 +232,7 @@ pub(in crate::settings_window) fn toggle(
 }
 
 /// A bordered text button; the caller adds `.on_click` when it is enabled.
-/// A button tinted in the accent: its text in the accent, on a faint wash
-/// of it that deepens on hover, so an action reads as one at a glance.
+/// A neutral action button (see `button_style`).
 pub(in crate::settings_window) fn button(
     theme: &Theme,
     id: impl Into<SharedString>,

@@ -243,6 +243,10 @@ impl Palette {
         theme.muted = self.rgb(7, theme.muted);
         theme.foreground = self.rgb(9, theme.foreground);
         theme.cursor = theme.foreground;
+        // Default's accent and status hues are its own; Herdr's come from its palette.
+        theme.accent = None;
+        theme.danger = None;
+        theme.warning = None;
         // Theme::primary uses slot 5. Keep xterm's 16..255 cube/gray ramp intact.
         for (slot, token) in [6, 14, 12, 13, 15, 0, 16, 9, 7, 14, 12, 13, 15, 11, 16, 9]
             .into_iter()

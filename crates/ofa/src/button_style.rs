@@ -1,8 +1,10 @@
-//! The look every action button shares: its text in a tone, usually the
-//! theme's accent, on a faint wash of that tone that deepens on hover, with
-//! an edge of it. An action then reads as one at a glance, across Settings,
-//! the orchestrator and the app's panels alike.
-use crate::config::Theme;
+//! The look every action button shares, across Settings, the orchestrator
+//! and the app's panels: neutral, the theme's text on its surface with a
+//! quiet edge, a step lighter on hover. Colour stays for meaning: a button in
+//! the theme's danger tone keeps a faint red wash, so what cannot be undone
+//! still reads apart. The one primary action of a view fills with the accent
+//! in its own code.
+use crate::config::{Theme, mix};
 use gpui::{prelude::*, *};
 
 /// `button` dressed in `tone`; greyed and inert-looking while `enabled` is
@@ -21,13 +23,23 @@ pub(crate) fn tinted(
             .bg(rgb(theme.surface))
             .text_color(rgb(theme.subtext()));
     }
+    if tone == theme.danger() {
+        return button
+            .border_1()
+            .border_color(rgb(tone).opacity(0.35))
+            .bg(rgb(tone).opacity(0.10))
+            .text_color(rgb(tone))
+            .cursor_pointer()
+            .hover(move |style| style.bg(rgb(tone).opacity(0.20)));
+    }
+    let hover = theme.hover();
     button
         .border_1()
-        .border_color(rgb(tone).opacity(0.35))
-        .bg(rgb(tone).opacity(0.10))
-        .text_color(rgb(tone))
+        .border_color(rgb(mix(theme.surface, theme.foreground, 18)))
+        .bg(rgb(theme.surface))
+        .text_color(rgb(theme.foreground))
         .cursor_pointer()
-        .hover(move |style| style.bg(rgb(tone).opacity(0.20)))
+        .hover(move |style| style.bg(rgb(hover)))
 }
 
 /// The accent's tone for buttons, readable on the chrome.

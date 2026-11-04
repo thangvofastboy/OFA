@@ -169,7 +169,7 @@ fn default_palette_and_builtins() -> anyhow::Result<()> {
     assert_eq!(default.palette[231], 0xffffff);
     assert_eq!(default.palette[232], 0x080808);
     assert_eq!(default.palette[255], 0xeeeeee);
-    assert_eq!(default.surface, 0x1a2332);
+    assert_eq!(default.surface, 0x0d1830);
     for name in ["Nord", "Dracula", "Catppuccin Mocha", "Catppuccin Latte"] {
         let theme = Config {
             theme: name.into(),

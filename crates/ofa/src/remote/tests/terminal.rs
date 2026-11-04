@@ -44,6 +44,27 @@ fn frame(cells: Vec<CellData>, width: u16, height: u16) -> FrameData {
 }
 
 #[test]
+fn a_box_border_stays_in_its_column_after_symbols_the_phone_may_size_differently() {
+    let cells = ["│", "✓", "a", "📋", "", "│"]
+        .iter()
+        .map(|symbol| {
+            let mut next = cell(symbol, 0, 0, 0);
+            next.skip = symbol.is_empty();
+            next
+        })
+        .collect();
+    let screen = render(&frame(cells, 6, 1), "1:1".to_owned(), Colors::default());
+
+    assert!(
+        screen.ansi.starts_with("\x1b[?25l\x1b[?7l"),
+        "autowrap stays off"
+    );
+    // Each cell after a non-ASCII one is pinned to the daemon's column; ASCII
+    // after ASCII is not, so plain text stays compact.
+    assert!(screen.ansi.contains("│\x1b[2G✓\x1b[3Ga📋\x1b[6G│"));
+}
+
+#[test]
 fn rows_are_placed_and_colors_use_the_daemon_encoding() {
     let mut wide = cell("漢", 0x0200_ff00, 0, 1);
     wide.symbol = "漢".to_owned();
@@ -66,7 +87,7 @@ fn rows_are_placed_and_colors_use_the_daemon_encoding() {
     assert!(
         screen
             .ansi
-            .starts_with("\x1b[?25l\x1b[1;1H\x1b[0;1;38;2;0;255;0m漢")
+            .starts_with("\x1b[?25l\x1b[?7l\x1b[1;1H\x1b[0;1;38;2;0;255;0m漢\x1b[3G")
     );
     // The escape byte in the pane is drawn as a space, so the phone runs nothing.
     assert!(screen.ansi.contains("\x1b[0m \x1b[0m\x1b[K"));
@@ -191,7 +212,7 @@ impl Backend for Echo {
         Ok(Some(Screen {
             ansi: "\x1b[1;1Hok".to_owned(),
             colors: Colors {
-                background: 0x141c29,
+                background: 0x070d1c,
                 palette: [0xf87171; 16],
                 ..Default::default()
             },
@@ -476,7 +497,7 @@ fn a_screen_carries_the_theme_colors_as_hex() {
     let token = fixture.pair();
     let (status, body) = fixture.send(&request(Method::Get, "/api/terminal", Some(&token), None));
     assert_eq!(status, 200);
-    assert_eq!(body["theme"]["background"], "#141c29");
+    assert_eq!(body["theme"]["background"], "#070d1c");
     let palette = body["theme"]["palette"].as_array().unwrap();
     assert_eq!(palette.len(), 16);
     assert!(palette.iter().all(|c| c == "#f87171"));

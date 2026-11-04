@@ -432,7 +432,6 @@ impl SidebarLook {
                 card.border_1()
                     .border_color(wash(if focused { 0x40 } else { 0x20 }))
             })
-            .shadow_lg()
     }
 }
 

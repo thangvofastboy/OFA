@@ -61,7 +61,9 @@ pub(crate) enum Input {
 /// become spaces so no escape it carries runs on the phone.
 pub(crate) fn render(frame: &FrameData, revision: String, colors: Colors) -> Screen {
     let width = usize::from(frame.width).max(1);
-    let mut ansi = String::from("\x1b[?25l");
+    // Autowrap off: a row the phone draws wider than the daemon did is clipped
+    // at the edge instead of spilling onto the row below.
+    let mut ansi = String::from("\x1b[?25l\x1b[?7l");
     for (y, row) in frame
         .cells
         .chunks(width)
@@ -73,7 +75,15 @@ pub(crate) fn render(frame: &FrameData, revision: String, colors: Colors) -> Scr
         }
         let _ = write!(ansi, "\x1b[{};1H", y + 1);
         let mut style = Style::default();
-        for cell in row.iter().filter(|cell| !cell.skip) {
+        let mut realign = false;
+        for (x, cell) in row.iter().enumerate().filter(|(_, cell)| !cell.skip) {
+            // The phone's font may give a non-ASCII symbol (emoji, box drawing,
+            // ambiguous width) another width than the daemon did, so the next
+            // cell goes back to the daemon's column.
+            if realign {
+                let _ = write!(ansi, "\x1b[{}G", x + 1);
+            }
+            realign = !cell.symbol.is_ascii();
             let next = Style::of(cell);
             if next != style {
                 sgr(&next, &mut ansi);
