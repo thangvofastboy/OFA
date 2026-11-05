@@ -380,6 +380,8 @@ impl SettingsWindow {
                         .on_click(cx.listener(move |this, _, _, cx| this.save_skill(choice, cx))),
                 ),
             )
+            .child(ui::section(theme, trk("Quality gates"), None))
+            .children(self.gate_rows(cx))
             .child(ui::section(theme, trk("Updates"), None))
             .child(
                 ui::row(theme, "general-update-beta", tr("Install beta releases"))

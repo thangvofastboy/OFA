@@ -402,7 +402,9 @@ It is typed into that agent's terminal and submitted. Send it only if you trust 
 Allow this agent to message that one for an hour	Cho agent này nhắn tin cho agent kia trong một giờ
 Updates available	Có bản cập nhật
 Herdr {} is available; you have {}.	Herdr {} đã có; bạn đang dùng {}.
-{} Claude Code plugins are installed and can be updated.	{} plugin Claude Code đã cài và có thể cập nhật.
+{} Claude Code plugins are installed.	{} plugin Claude Code đã cài.
+Herdr and plugins	Herdr và plugin
+Updating...	Đang cập nhật...
 Later	Để sau
 Update Herdr	Cập nhật Herdr
 Update plugins	Cập nhật plugin

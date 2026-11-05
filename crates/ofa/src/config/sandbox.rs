@@ -12,10 +12,12 @@ pub struct SandboxConfig {
 }
 
 impl SandboxConfig {
-    /// The sandbox the table asks for, or none when it names no image.
+    /// The sandbox the table asks for, or none when it names no image. An
+    /// image starting with `-` would reach `docker run` as an option, such as
+    /// `--privileged`, so it is no image.
     pub(crate) fn sandbox(&self) -> Option<Sandbox> {
         let image = self.image.as_deref()?.trim();
-        (!image.is_empty()).then(|| Sandbox {
+        (!image.is_empty() && !image.starts_with('-')).then(|| Sandbox {
             image: image.to_owned(),
             memory_mb: self.memory_mb,
             cpus: self.cpus,
