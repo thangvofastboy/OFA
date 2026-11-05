@@ -265,6 +265,7 @@ fn zen_font_size_applies_until_zen_mode_ends(cx: &mut TestAppContext) {
     );
 }
 
+mod exit_button;
 mod focus;
 mod menu_bar;
 mod opening;
