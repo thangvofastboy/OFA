@@ -18,7 +18,7 @@ data class Overview(
 )
 
 /** Plan usage as the computer's status bar shows it. */
-data class Usage(val providers: List<Provider>, val error: String?, val updated: Long?)
+data class Usage(val providers: List<Provider>, val error: String?)
 
 data class Provider(val name: String, val plan: String?, val error: String?, val windows: List<UsageWindow>)
 
@@ -83,7 +83,6 @@ fun JSONObject.toOverview() = Overview(
                 )
             },
             error = usage.text("error"),
-            updated = usage.long("updated"),
         )
     },
     claude = text("claude"),
@@ -103,6 +102,7 @@ fun JSONObject.toOverview() = Overview(
     },
 )
 
+// The queue keys rows by id, and a repeated key crashes it.
 fun JSONObject.toProposals(): List<Proposal> = objects("items").map {
     Proposal(
         id = it.getLong("id"),
@@ -111,7 +111,7 @@ fun JSONObject.toProposals(): List<Proposal> = objects("items").map {
         issue = it.text("issue"),
         meta = listOfNotNull(it.text("repo"), it.text("member"), it.text("persona")).joinToString(" · "),
     )
-}
+}.distinctBy { it.id }
 
 fun JSONObject.toAgents() = Agents(
     workspaces = objects("workspaces").map {
@@ -140,13 +140,17 @@ fun JSONObject.toAgents() = Agents(
     }.filter { it.id.isNotEmpty() },
 )
 
+/** More columns or rows than any terminal has; the computer's own limit is lower. */
+private const val MAX_GRID = 1000
+
 fun JSONObject.toScreen(): Screen {
     val theme = getJSONObject("theme")
     val palette: JSONArray = theme.getJSONArray("palette")
     return Screen(
         revision = getString("revision"),
-        cols = getInt("cols"),
-        rows = getInt("rows"),
+        // Bounded: the screen is drawn and padded per column and row.
+        cols = getInt("cols").coerceIn(1, MAX_GRID),
+        rows = getInt("rows").coerceIn(1, MAX_GRID),
         ansi = getString("screen"),
         colors = TermColors(
             background = rgb(theme.optString("background"), 0x000000),

@@ -183,7 +183,8 @@ private fun FileRow(file: ChangedFile, expanded: Boolean, toggle: () -> Unit) {
         )
         Spacer(Modifier.width(8.dp))
         Text(
-            file.path,
+            // A rename shows where the file came from.
+            file.oldPath?.takeIf { it != file.path }?.let { "$it → ${file.path}" } ?: file.path,
             fontFamily = FontFamily.Monospace,
             style = MaterialTheme.typography.bodySmall,
             maxLines = 1,

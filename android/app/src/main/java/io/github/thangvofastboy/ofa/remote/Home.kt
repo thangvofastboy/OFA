@@ -31,11 +31,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
@@ -452,6 +450,7 @@ fun HomeScreen(server: Server, back: () -> Unit, signedOut: (SignOut) -> Unit) {
                     leaveZen = { view = view.copy(zen = false) },
                     closeFind = { view = view.copy(find = false) },
                     say = ::say,
+                    work = scope,
                 ) { onSignedOut(SignOut.Expired) }
             }
             }

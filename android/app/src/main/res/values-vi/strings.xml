@@ -164,4 +164,5 @@
     <plurals name="diff_more">
         <item quantity="other">Xem thêm (còn %1$d dòng)</item>
     </plurals>
+    <string name="no_app">Điện thoại không có ứng dụng làm được việc này</string>
 </resources>

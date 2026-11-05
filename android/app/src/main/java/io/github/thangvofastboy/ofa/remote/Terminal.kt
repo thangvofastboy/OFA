@@ -1,5 +1,6 @@
 package io.github.thangvofastboy.ofa.remote
 
+import kotlinx.coroutines.CoroutineScope
 import androidx.core.content.edit
 import android.content.Context
 import androidx.compose.foundation.background
@@ -49,7 +50,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -250,9 +250,10 @@ fun TerminalTab(
     leaveZen: () -> Unit,
     closeFind: () -> Unit,
     say: (String?) -> Unit,
+    /** The home screen's scope: sends and uploads outlive a switch to another tab. */
+    work: CoroutineScope,
     expired: () -> Unit,
 ) {
-    val scope = rememberCoroutineScope()
     val messages = Messages.current()
     val needsUpdate = stringResource(R.string.needs_update)
     val onExpired by rememberUpdatedState(expired)
@@ -277,7 +278,7 @@ fun TerminalTab(
     }
 
     fun call(failed: () -> Unit = {}, act: suspend () -> Unit) {
-        scope.launch {
+        work.launch {
             inputs.withLock {
                 try {
                     act()
@@ -330,6 +331,7 @@ fun TerminalTab(
         }
     }
 
+    val noApp = stringResource(R.string.no_app)
     val voicePrompt = stringResource(R.string.voice_prompt)
     val voiceUnavailable = stringResource(R.string.voice_unavailable)
     fun startVoiceInput() {
@@ -526,7 +528,11 @@ fun TerminalTab(
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.take_photo)) },
                             leadingIcon = { Icon(Icons.Rounded.PhotoCamera, null, tint = Palette.muted) },
-                            onClick = { attachMenu = false; cameraLauncher.launch(null) },
+                            onClick = {
+                                attachMenu = false
+                                // A tablet or work profile may have no camera app.
+                                try { cameraLauncher.launch(null) } catch (_: ActivityNotFoundException) { onSay(noApp) }
+                            },
                         )
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.send_image)) },
@@ -536,7 +542,10 @@ fun TerminalTab(
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.send_file)) },
                             leadingIcon = { Icon(Icons.Rounded.Description, null, tint = Palette.muted) },
-                            onClick = { attachMenu = false; files.launch(arrayOf("*/*")) },
+                            onClick = {
+                                attachMenu = false
+                                try { files.launch(arrayOf("*/*")) } catch (_: ActivityNotFoundException) { onSay(noApp) }
+                            },
                         )
                     }
                 }
@@ -649,6 +658,7 @@ private fun TermCanvas(frame: Frame?, fit: Boolean, hideInput: Boolean, query: S
                 // Seen before scrolling and selection, so a pinch is not also a drag.
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    val before = zoom
                     do {
                         val event = awaitPointerEvent(PointerEventPass.Initial)
                         if (event.changes.count { it.pressed } >= 2) {
@@ -659,7 +669,8 @@ private fun TermCanvas(frame: Frame?, fit: Boolean, hideInput: Boolean, query: S
                             }
                         }
                     } while (event.changes.any { it.pressed })
-                    saveZoom(context, zoom)
+                    // Taps, scrolls and selections end here too; only a pinch is saved.
+                    if (zoom != before) saveZoom(context, zoom)
                 }
             }
             .padding(6.dp),

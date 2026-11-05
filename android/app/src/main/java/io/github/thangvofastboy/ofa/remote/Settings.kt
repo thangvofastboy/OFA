@@ -200,6 +200,7 @@ fun SettingsDialog(dismiss: () -> Unit) {
                     }
                     lock = it
                     Prefs.setLock(context, it)
+                    activity?.let { screen -> keepOutOfRecents(screen, it) }
                 }
                 Spacer(Modifier.size(12.dp))
                 Toggle(R.string.bubble, R.string.bubble_hint, Icons.Rounded.BubbleChart, bubble, ::setBubble)

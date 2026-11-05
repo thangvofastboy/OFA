@@ -168,4 +168,5 @@
         <item quantity="one">Show more (%1$d line left)</item>
         <item quantity="other">Show more (%1$d lines left)</item>
     </plurals>
+    <string name="no_app">No app on this phone can do that</string>
 </resources>

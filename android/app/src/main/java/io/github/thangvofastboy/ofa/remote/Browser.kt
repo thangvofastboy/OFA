@@ -1,5 +1,8 @@
 package io.github.thangvofastboy.ofa.remote
 
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.Lifecycle
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CoroutineScope
@@ -186,6 +189,19 @@ private fun PageView(url: String, close: () -> Unit) {
         if (view != null && view.canGoBack()) view.goBack() else close()
     }
     DisposableEffect(Unit) { onDispose { web?.destroy() } }
+    // A dev server page keeps its timers and sockets running; paused with the app.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_PAUSE -> web?.onPause()
+                Lifecycle.Event.ON_RESUME -> web?.onResume()
+                else -> Unit
+            }
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             GlassIconButton(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.back), { web?.goBack() }, size = 36.dp)

@@ -1,5 +1,14 @@
 package io.github.thangvofastboy.ofa.remote
 
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
+import androidx.activity.compose.BackHandler
+import android.view.WindowManager
+import android.os.Build
+import android.app.Activity
 import android.os.SystemClock
 import android.content.Context
 import androidx.biometric.BiometricManager
@@ -56,6 +65,7 @@ fun Locked(content: @Composable () -> Unit) {
     var locked by remember { mutableStateOf(Prefs.lock(activity) && canUnlock(activity)) }
     var away by remember { mutableLongStateOf(0L) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(Unit) { keepOutOfRecents(activity, Prefs.lock(activity)) }
     DisposableEffect(lifecycle) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
@@ -68,13 +78,25 @@ fun Locked(content: @Composable () -> Unit) {
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
     }
-    if (!locked) return content()
+    // The screens stay composed under the cover, so unlocking returns to the
+    // same computer, tab and half-typed line rather than starting over.
+    Box(Modifier.fillMaxSize()) {
+        content()
+        if (locked) Cover(activity) { locked = false }
+    }
+}
+
+/** What the lock shows: opaque, and taking every touch and Back. */
+@Composable
+private fun Cover(activity: FragmentActivity, unlocked: () -> Unit) {
+    val focus = LocalFocusManager.current
+    // The keyboard would otherwise type into the field under the cover.
+    LaunchedEffect(Unit) { focus.clearFocus(force = true) }
+    BackHandler { activity.moveTaskToBack(true) }
 
     fun prompt() {
         val callback = object : BiometricPrompt.AuthenticationCallback() {
-            override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
-                locked = false
-            }
+            override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) = unlocked()
         }
         val info = BiometricPrompt.PromptInfo.Builder()
             .setTitle(activity.getString(R.string.lock_title))
@@ -84,11 +106,32 @@ fun Locked(content: @Composable () -> Unit) {
     }
     LaunchedEffect(Unit) { prompt() }
     Column(
-        Modifier.fillMaxSize(),
+        Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) awaitPointerEvent().changes.forEach { it.consume() }
+                }
+            },
         verticalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Image(painterResource(R.mipmap.ic_launcher), null, Modifier.size(96.dp))
         Button(onClick = ::prompt) { Text(stringResource(R.string.unlock)) }
+    }
+}
+
+/**
+ * Keeps the app's screens out of the recent-apps view while the lock is on,
+ * where a thumbnail would show a terminal the lock is there to hide.
+ */
+fun keepOutOfRecents(activity: Activity, on: Boolean) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        activity.setRecentsScreenshotEnabled(!on)
+    } else if (on) {
+        activity.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+    } else {
+        activity.window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
     }
 }

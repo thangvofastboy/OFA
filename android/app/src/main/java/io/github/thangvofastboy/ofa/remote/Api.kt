@@ -77,6 +77,21 @@ sealed interface Input {
 
 // Larger than a full 512 KiB screen once its escapes are JSON-encoded.
 private const val MAX_RESPONSE = 4 * 1024 * 1024
+
+/**
+ * A line of at most `max` characters, without its line break, or null at the
+ * end; `readLine` would hold a line of any length.
+ */
+private fun BufferedReader.boundedLine(max: Int): String? {
+    val line = StringBuilder()
+    while (true) {
+        val char = read()
+        if (char == -1) return if (line.isEmpty()) null else line.toString()
+        if (char == '\n'.code) return line.removeSuffix("\r").toString()
+        if (line.length >= max) throw IOException("live line too long")
+        line.append(char.toChar())
+    }
+}
 private const val CONNECT_MS = 5_000
 private const val READ_MS = 10_000
 // A picture of a few megabytes over a slow link.
@@ -102,7 +117,12 @@ class Api(private val origin: String, private val token: String?) {
     // address it passed is the one connected to, so the name cannot resolve
     // somewhere else between the check and the connection.
     @Volatile
-    private var checked: Pair<InetAddress, Long>? = null
+    private var checked: Checked? = null
+
+    /** The addresses a lookup passed, until when, and the one in use. */
+    private class Checked(val addresses: List<InetAddress>, val until: Long) {
+        @Volatile var next = 0
+    }
 
     suspend fun pair(code: String, name: String): String =
         post("/api/pair", JSONObject().put("code", code).put("name", name)).getString("token")
@@ -199,6 +219,9 @@ class Api(private val origin: String, private val token: String?) {
             val status = connection.responseCode
             if (status !in 200..299) throw failure(connection, status)
             connection.inputStream.use(::readBounded)
+        } catch (failure: IOException) {
+            unreachable()
+            throw failure
         } finally {
             connection.disconnect()
         }
@@ -269,7 +292,10 @@ class Api(private val origin: String, private val token: String?) {
             }
         } catch (failure: IOException) {
             // Closed on purpose when the collector left; anything else is real.
-            if (currentCoroutineContext().isActive) throw failure
+            if (currentCoroutineContext().isActive) {
+                unreachable()
+                throw failure
+            }
         } finally {
             connection.disconnect()
         }
@@ -284,7 +310,7 @@ class Api(private val origin: String, private val token: String?) {
                 var name = ""
                 val data = StringBuilder()
                 while (true) {
-                    val line = reader.readLine() ?: break
+                    val line = reader.boundedLine(MAX_RESPONSE) ?: break
                     when {
                         line.isEmpty() -> {
                             if (name.isNotEmpty()) decode(name, data.toString())?.let { emit(it) }
@@ -296,6 +322,9 @@ class Api(private val origin: String, private val token: String?) {
                         line.startsWith("data:") -> {
                             if (data.isNotEmpty()) data.append('\n')
                             data.append(line.removePrefix("data:").trimStart())
+                            // One event is held whole until its blank line; past the
+                            // cap a one-shot reply has, the feed is not the computer's.
+                            if (data.length > MAX_RESPONSE) throw IOException("live event too large")
                         }
                     }
                 }
@@ -315,18 +344,34 @@ class Api(private val origin: String, private val token: String?) {
      */
     private fun checkPermitted(): InetAddress {
         val now = System.nanoTime()
-        checked?.let { (address, until) -> if (now < until) return address }
-        val addresses = InetAddress.getAllByName(host)
+        checked?.let { if (now < it.until) return it.addresses[it.next] }
+        val addresses = InetAddress.getAllByName(host).toList()
         if (addresses.isEmpty() || !addresses.all(::permitted)) throw NotPermitted(host)
-        checked = addresses.first() to now + PERMIT_TTL_NS
+        checked = Checked(addresses, now + PERMIT_TTL_NS)
         return addresses.first()
+    }
+
+    /**
+     * The address in use did not answer: the next one the lookup passed is
+     * tried, and past the last the name is looked up again, so a computer
+     * that moved to a new address is found without waiting out the cache.
+     */
+    private fun unreachable() {
+        val current = checked ?: return
+        if (current.next + 1 < current.addresses.size) current.next++ else checked = null
     }
 
     private fun open(path: String, headers: Map<String, String>): HttpURLConnection {
         val address = checkPermitted()
         val named = URI(origin + path)
         // Sent to the checked address, under the name OFA's host check expects.
-        val target = URI(named.scheme, null, address.hostAddress?.substringBefore('%'), named.port, named.path, named.query, null)
+        // A link-local address needs its zone, which a URL cannot carry well,
+        // so it is reached by name.
+        val target = if (address.isLinkLocalAddress) {
+            named
+        } else {
+            URI(named.scheme, null, address.hostAddress, named.port, named.path, named.query, null)
+        }
         val connection = target.toURL().openConnection() as HttpURLConnection
         if (target.authority != named.authority) connection.setRequestProperty("Host", named.authority)
         connection.connectTimeout = CONNECT_MS
@@ -349,8 +394,14 @@ class Api(private val origin: String, private val token: String?) {
             try {
                 once(path, body, headers)
             } catch (stale: IOException) {
+                unreachable()
                 if (body != null) throw stale
-                once(path, null, headers)
+                try {
+                    once(path, null, headers)
+                } catch (again: IOException) {
+                    unreachable()
+                    throw again
+                }
             }
         }
 
