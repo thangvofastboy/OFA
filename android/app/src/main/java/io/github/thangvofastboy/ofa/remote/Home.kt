@@ -81,7 +81,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -91,6 +91,7 @@ private const val RECONNECT_MS = 1_000L
 private const val RETRY_MS = 3_000L
 private const val QUIET_RETRY_MS = 400L
 private const val POLL_MS = 4_000L
+private const val LIVE_BUFFER = 32
 private const val TERMINAL_POLL_MS = 700L
 private const val TERMINAL_TAB = 3
 private const val NEW_TAB_SETTLE_MS = 1_500L
@@ -174,7 +175,11 @@ fun HomeScreen(server: Server, back: () -> Unit, signedOut: (SignOut) -> Unit) {
             while (true) {
                 var wait = RECONNECT_MS
                 try {
-                    api.live(wantTerminal, view.paneOnly, secret.value).conflate().collect { event ->
+                    // Buffered, never conflated: the computer sends the agents and the
+                    // queue only when they change, so a dropped one would stay stale.
+                    // A full buffer pauses the socket's reader instead. An old
+                    // terminal frame costs nothing: rendering keys on the newest.
+                    api.live(wantTerminal, view.paneOnly, secret.value).buffer(LIVE_BUFFER).collect { event ->
                         failures = 0
                         if (event !is Live.Unavailable) offline = null
                         when (event) {

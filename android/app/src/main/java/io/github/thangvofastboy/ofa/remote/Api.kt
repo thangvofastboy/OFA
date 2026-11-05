@@ -98,9 +98,11 @@ class Api(private val origin: String, private val token: String?) {
     private val host = URI(origin).host.removePrefix("[").removeSuffix("]")
 
     // Android caches a lookup for about two seconds and the feed asks often, so
-    // a passed check is reused instead of resolving on every request.
+    // a passed check is reused instead of resolving on every request. The
+    // address it passed is the one connected to, so the name cannot resolve
+    // somewhere else between the check and the connection.
     @Volatile
-    private var permittedUntil = 0L
+    private var checked: Pair<InetAddress, Long>? = null
 
     suspend fun pair(code: String, name: String): String =
         post("/api/pair", JSONObject().put("code", code).put("name", name)).getString("token")
@@ -180,7 +182,6 @@ class Api(private val origin: String, private val token: String?) {
         secret: String?,
         extra: Map<String, String>,
     ) = withContext(Dispatchers.IO) {
-        checkPermitted()
         val connection = open(path, buildMap {
             secret?.let { put("X-OFA-Terminal-Secret", it) }
             paneId?.let { put("X-OFA-Pane-Id", it) }
@@ -240,7 +241,6 @@ class Api(private val origin: String, private val token: String?) {
      * caller reconnects. A refused token throws [ApiError] with status 401.
      */
     fun live(terminal: Boolean, paneOnly: Boolean, secret: String?): Flow<Live> = flow {
-        checkPermitted()
         val headers = buildMap {
             if (terminal) put("X-OFA-Terminal", "1")
             if (paneOnly) put("X-OFA-Pane", "focused")
@@ -311,17 +311,24 @@ class Api(private val origin: String, private val token: String?) {
     /**
      * Every call routes here, so a saved server whose name now resolves elsewhere
      * is refused too, not only the address typed at pairing. Every address the
-     * name resolves to must pass, since the connection may pick any of them.
+     * name resolves to must pass; the first is the one connected to.
      */
-    private fun checkPermitted() {
+    private fun checkPermitted(): InetAddress {
         val now = System.nanoTime()
-        if (now < permittedUntil) return
-        if (!InetAddress.getAllByName(host).all(::permitted)) throw NotPermitted(host)
-        permittedUntil = now + PERMIT_TTL_NS
+        checked?.let { (address, until) -> if (now < until) return address }
+        val addresses = InetAddress.getAllByName(host)
+        if (addresses.isEmpty() || !addresses.all(::permitted)) throw NotPermitted(host)
+        checked = addresses.first() to now + PERMIT_TTL_NS
+        return addresses.first()
     }
 
     private fun open(path: String, headers: Map<String, String>): HttpURLConnection {
-        val connection = URI(origin + path).toURL().openConnection() as HttpURLConnection
+        val address = checkPermitted()
+        val named = URI(origin + path)
+        // Sent to the checked address, under the name OFA's host check expects.
+        val target = URI(named.scheme, null, address.hostAddress?.substringBefore('%'), named.port, named.path, named.query, null)
+        val connection = target.toURL().openConnection() as HttpURLConnection
+        if (target.authority != named.authority) connection.setRequestProperty("Host", named.authority)
         connection.connectTimeout = CONNECT_MS
         connection.readTimeout = READ_MS
         connection.useCaches = false
@@ -339,7 +346,6 @@ class Api(private val origin: String, private val token: String?) {
      */
     private suspend fun request(path: String, body: JSONObject?, headers: Map<String, String>): JSONObject =
         withContext(Dispatchers.IO) {
-            checkPermitted()
             try {
                 once(path, body, headers)
             } catch (stale: IOException) {
@@ -363,7 +369,12 @@ class Api(private val origin: String, private val token: String?) {
                 if (status !in 200..299) throw failure(connection, status)
                 // Read to the end and close: the connection then returns to the pool.
                 val text = connection.inputStream.use(::readBounded)
-                return runCatching { JSONObject(text) }.getOrDefault(JSONObject())
+                // An empty reply is an empty object; anything else must parse, or
+                // a caller would fail later on a missing field with no hint why.
+                if (text.isBlank()) return JSONObject()
+                return runCatching { JSONObject(text) }.getOrElse {
+                    throw ApiError(status, "bad_response", "The computer sent a reply this app cannot read")
+                }
             } catch (error: Throwable) {
                 connection.disconnect()
                 throw error

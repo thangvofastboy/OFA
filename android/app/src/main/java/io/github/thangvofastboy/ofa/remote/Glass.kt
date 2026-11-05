@@ -1,5 +1,6 @@
 package io.github.thangvofastboy.ofa.remote
 
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -66,7 +67,7 @@ fun GlassChip(
             .clip(shape)
             .background(background)
             .border(border, shape)
-            .clickable(onClick = onClick)
+            .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -100,6 +101,8 @@ fun GlassIconButton(
     val iconTint = if (accent) Palette.theme.onAccent else Palette.text
     Box(
         modifier
+            // The touch target is at least 48 dp whatever the drawn size.
+            .minimumInteractiveComponentSize()
             .size(size)
             // Shadow before clip, or the clip cuts the shadow away.
             .shadow(if (accent) 8.dp else 2.dp, CircleShape, ambientColor = Color.Black.copy(alpha = 0.3f), spotColor = Color.Black.copy(alpha = 0.2f))

@@ -1,5 +1,10 @@
 package io.github.thangvofastboy.ofa.remote
 
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
@@ -53,6 +58,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
+/** Below this width the header drops its usage pill. */
+private const val WIDE_HEADER_DP = 400
+
 /**
  * A one-line header, 52 dp following Material 3 Expressive guidelines:
  * clear typography, distinct status pill, tonal usage badge, and screen actions.
@@ -105,15 +113,20 @@ fun CompactHeader(
                 )
             }
         }
-        usage?.let {
+        // A narrow phone keeps its width for the title and the actions; the
+        // usage is on the Overview tab too.
+        val width = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
+        usage?.takeIf { width >= WIDE_HEADER_DP.dp }?.let {
             Text(
                 it,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Medium,
                 color = Palette.accent,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
                     .padding(horizontal = 4.dp)
+                    .widthIn(max = 140.dp)
                     .clip(RoundedCornerShape(50))
                     .background(Palette.surfaceContainerHigh)
                     .border(Hairline, RoundedCornerShape(50))
@@ -210,7 +223,8 @@ fun GlassTabs(
                     .fillMaxHeight()
                     .clip(itemShape)
                     .background(if (on) Palette.accentSoft else Color.Transparent)
-                    .clickable { select(index) },
+                    // Read as a tab, with whether it is the one shown.
+                    .selectable(selected = on, role = Role.Tab) { select(index) },
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -238,7 +252,7 @@ fun ThemeDialog(dismiss: () -> Unit) {
                         Modifier
                             .fillMaxWidth()
                             .clip(MaterialTheme.shapes.small)
-                            .clickable { Palette.choose(context, theme) }
+                            .selectable(selected = theme == Palette.theme, role = Role.RadioButton) { Palette.choose(context, theme) }
                             .padding(10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {

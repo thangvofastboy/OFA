@@ -1,5 +1,6 @@
 package io.github.thangvofastboy.ofa.remote
 
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -397,7 +398,7 @@ private fun QuickActionPill(
             .clip(shape)
             .background(Palette.surfaceContainerHigh)
             .border(Hairline, shape)
-            .clickable(onClick = onClick)
+            .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

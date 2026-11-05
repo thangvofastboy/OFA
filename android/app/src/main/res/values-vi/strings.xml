@@ -161,4 +161,7 @@
     <string name="quick_tile_label">Bong bóng OFA</string>
     <string name="more_options">Thêm tùy chọn</string>
     <string name="lock_unavailable">Hãy đặt khóa màn hình hoặc vân tay cho điện thoại trước</string>
+    <plurals name="diff_more">
+        <item quantity="other">Xem thêm (còn %1$d dòng)</item>
+    </plurals>
 </resources>

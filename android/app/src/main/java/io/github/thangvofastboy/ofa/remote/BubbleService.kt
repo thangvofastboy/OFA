@@ -73,14 +73,17 @@ class BubbleService : Service() {
             .setContentIntent(openApp())
             .setOngoing(true)
             .build()
+        // A ROM may refuse the special-use type; the plain call is tried then,
+        // since a service started this way that never reaches the foreground
+        // is killed with the app. The usual refusal, starting from the
+        // background, is caught where `start` is called instead.
         val foreground = runCatching {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 startForeground(STATUS_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
             } else {
                 startForeground(STATUS_ID, notification)
             }
-        }
-        // Refused (a ROM's battery rules): stop quietly rather than take the app down.
+        }.recoverCatching { startForeground(STATUS_ID, notification) }
         if (foreground.isFailure) {
             stopSelf()
             return

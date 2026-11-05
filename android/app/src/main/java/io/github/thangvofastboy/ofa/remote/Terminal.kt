@@ -276,7 +276,7 @@ fun TerminalTab(
         screen?.let { frame = withContext(Dispatchers.Default) { render(it) } }
     }
 
-    fun call(act: suspend () -> Unit) {
+    fun call(failed: () -> Unit = {}, act: suspend () -> Unit) {
         scope.launch {
             inputs.withLock {
                 try {
@@ -284,6 +284,7 @@ fun TerminalTab(
                 } catch (failure: CancellationException) {
                     throw failure
                 } catch (failure: Exception) {
+                    failed()
                     when {
                         failure is ApiError && failure.status == 401 -> onExpired()
                         failure is ApiError && failure.status == 404 -> onSay(needsUpdate)
@@ -294,7 +295,7 @@ fun TerminalTab(
         }
     }
 
-    fun send(list: List<Input>) = call { list.forEach { api.type(it, secret.value) } }
+    fun send(list: List<Input>, failed: () -> Unit = {}) = call(failed) { list.forEach { api.type(it, secret.value) } }
 
     val context = LocalContext.current
     val sending = stringResource(R.string.image_sending)
@@ -513,8 +514,11 @@ fun TerminalTab(
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.Bottom) {
                 fun submit() {
                     if (line.isEmpty()) return send(listOf(Input.Key("enter")))
-                    send(typing(line, enter = true))
+                    // Cleared at once; put back if it never reached the pane and
+                    // nothing new was typed meanwhile.
+                    val typed = line
                     line = ""
+                    send(typing(typed, enter = true)) { if (line.isEmpty()) line = typed }
                 }
                 Box {
                     GlassIconButton(Icons.Rounded.AttachFile, stringResource(R.string.attach), { attachMenu = true }, Modifier.padding(bottom = 2.dp), size = 40.dp)

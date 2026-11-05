@@ -1,5 +1,7 @@
 package io.github.thangvofastboy.ofa.remote
 
+import androidx.core.content.ContextCompat
+import android.content.pm.PackageManager
 import androidx.core.net.toUri
 import androidx.core.content.edit
 import android.Manifest
@@ -118,23 +120,34 @@ fun SettingsDialog(dismiss: () -> Unit) {
     var bubble by remember { mutableStateOf(Prefs.bubble(context)) }
     val lifecycleOwner = LocalLifecycleOwner.current
 
-    // Automatically synchronize and start bubble if user granted overlay permission in system Settings
+    // Alerts need the notification permission on Android 13 and later; the
+    // bubble still works without it, only silently.
+    val notify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    fun askNotifications() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            notify.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
+    // Back from the system's overlay screen with it granted: start the bubble,
+    // and ask for notifications then, as the direct path does.
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                if (Prefs.bubble(context) && Settings.canDrawOverlays(context)) {
+            if (event == Lifecycle.Event.ON_RESUME && Prefs.bubble(context) && Settings.canDrawOverlays(context)) {
+                // Starting a running bubble again does nothing, so this also
+                // brings back one the system stopped.
+                val was = bubble
+                if (BubbleService.start(context)) {
                     bubble = true
-                    BubbleService.start(context)
+                    if (!was) askNotifications()
                 }
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
-
-    // Alerts need the notification permission on Android 13 and later; the
-    // bubble still works without it, only silently.
-    val notify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
     fun setBubble(on: Boolean) {
         if (on && !Settings.canDrawOverlays(context)) {
@@ -148,9 +161,7 @@ fun SettingsDialog(dismiss: () -> Unit) {
             if (!opened) Toast.makeText(context, R.string.bubble_failed, Toast.LENGTH_LONG).show()
             return
         }
-        if (on && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            notify.launch(Manifest.permission.POST_NOTIFICATIONS)
-        }
+        if (on) askNotifications()
         if (on && !BubbleService.start(context)) {
             Toast.makeText(context, R.string.bubble_failed, Toast.LENGTH_LONG).show()
             return

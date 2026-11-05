@@ -1,5 +1,7 @@
 package io.github.thangvofastboy.ofa.remote
 
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -194,40 +196,56 @@ private fun FileRow(file: ChangedFile, expanded: Boolean, toggle: () -> Unit) {
     }
 }
 
+/** Lines drawn at once per file; a long diff shows more on request. */
+private const val DIFF_PAGE = 400
+
 /** A file's diff, scrolled sideways as one block so long lines keep their shape. */
 @Composable
 private fun DiffBlock(lines: List<DiffRow>) {
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .background(Palette.surfaceContainerLow, MaterialTheme.shapes.small)
-            .border(BorderStroke(1.dp, Palette.outlineVariant.copy(alpha = 0.4f)), MaterialTheme.shapes.small)
-            .horizontalScroll(rememberScrollState())
-            .padding(vertical = 4.dp),
-    ) {
-        Column {
-            lines.forEach { row ->
-                val (color, tint) = when (row.kind) {
-                    '+' -> Palette.good to Palette.good.copy(alpha = 0.14f)
-                    '-' -> Palette.bad to Palette.bad.copy(alpha = 0.14f)
-                    '@' -> Palette.accent to Palette.accent.copy(alpha = 0.12f)
-                    else -> Palette.text to Color.Transparent
+    // Every line of a block is composed at once, so a very long diff is drawn
+    // a page at a time rather than all of it on the phone's main thread.
+    var shown by rememberSaveable(lines.size) { mutableIntStateOf(DIFF_PAGE) }
+    Column(Modifier.fillMaxWidth()) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .background(Palette.surfaceContainerLow, MaterialTheme.shapes.small)
+                .border(BorderStroke(1.dp, Palette.outlineVariant.copy(alpha = 0.4f)), MaterialTheme.shapes.small)
+                .horizontalScroll(rememberScrollState())
+                .padding(vertical = 4.dp),
+        ) {
+            // As wide as the longest line, so every tint spans the block.
+            Column(Modifier.width(IntrinsicSize.Max)) {
+                lines.take(shown).forEach { row ->
+                    val (color, tint) = when (row.kind) {
+                        '+' -> Palette.good to Palette.good.copy(alpha = 0.14f)
+                        '-' -> Palette.bad to Palette.bad.copy(alpha = 0.14f)
+                        '@' -> Palette.accent to Palette.accent.copy(alpha = 0.12f)
+                        else -> Palette.text to Color.Transparent
+                    }
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .background(tint)
+                            .padding(horizontal = 8.dp, vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            (if (row.kind == '@' || row.kind == '\\') "" else "${row.kind} ") + row.text,
+                            color = if (row.kind == ' ') Palette.muted else color,
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 11.sp,
+                            lineHeight = 15.sp,
+                            softWrap = false,
+                        )
+                    }
                 }
-                Row(
-                    Modifier
-                        .background(tint)
-                        .padding(horizontal = 8.dp, vertical = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        (if (row.kind == '@' || row.kind == '\\') "" else "${row.kind} ") + row.text,
-                        color = if (row.kind == ' ') Palette.muted else color,
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 11.sp,
-                        lineHeight = 15.sp,
-                        softWrap = false,
-                    )
-                }
+            }
+        }
+        val rest = lines.size - shown
+        if (rest > 0) {
+            TextButton(onClick = { shown += DIFF_PAGE }) {
+                Text(pluralStringResource(R.plurals.diff_more, rest, rest))
             }
         }
     }
