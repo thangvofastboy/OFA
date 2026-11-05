@@ -121,17 +121,25 @@ pub(crate) fn update_herdr() -> Result<()> {
     run("herdr", &["update"]).map(drop)
 }
 
-/// Updates every installed Herdr plugin.
+/// Updates every installed Herdr plugin. Without a terminal, Herdr refuses
+/// unless `--yes` stands in for the prompt the user already answered by
+/// clicking or by leaving `[updates] extensions` on.
 pub(crate) fn update_herdr_plugins() -> Result<()> {
-    run("herdr", &["plugin", "update"]).map(drop)
+    run("herdr", &["plugin", "update", "--yes"]).map(drop)
 }
 
 /// Updates each plugin in turn, stopping at the first failure.
 pub(crate) fn update_plugins(ids: &[String]) -> Result<()> {
-    for id in ids {
+    for id in ids.iter().filter(|id| updatable(id)) {
         run("claude", &["plugin", "update", id])?;
     }
     Ok(())
+}
+
+/// Plugins synced from a claude.ai account have no marketplace, so
+/// `claude plugin update` always refuses them.
+pub(crate) fn updatable(id: &str) -> bool {
+    !id.ends_with("@synced")
 }
 
 fn herdr_version() -> Result<String> {
