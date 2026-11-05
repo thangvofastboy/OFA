@@ -225,7 +225,8 @@ class Api(private val origin: String, private val token: String?) {
         secret: String?,
         extra: Map<String, String>,
     ) = withContext(Dispatchers.IO) {
-        val connection = open(path, buildMap {
+        val address = checkPermitted()
+        val connection = open(path, address, buildMap {
             secret?.let { put("X-OFA-Terminal-Secret", it) }
             paneId?.let { put("X-OFA-Pane-Id", it) }
             putAll(extra)
@@ -243,7 +244,7 @@ class Api(private val origin: String, private val token: String?) {
             if (status !in 200..299) throw failure(connection, status)
             connection.inputStream.use(::readBounded)
         } catch (failure: IOException) {
-            unreachable()
+            unreachable(address)
             throw failure
         } finally {
             connection.disconnect()
@@ -292,7 +293,8 @@ class Api(private val origin: String, private val token: String?) {
             if (paneOnly) put("X-OFA-Pane", "focused")
             secret?.let { put("X-OFA-Terminal-Secret", it) }
         }
-        val connection = open("/api/stream", headers)
+        val address = checkPermitted()
+        val connection = open("/api/stream", address, headers)
         // Set before the request starts, which is when the socket takes it.
         connection.readTimeout = STREAM_READ_MS
         try {
@@ -316,7 +318,7 @@ class Api(private val origin: String, private val token: String?) {
         } catch (failure: IOException) {
             // Closed on purpose when the collector left; anything else is real.
             if (currentCoroutineContext().isActive) {
-                unreachable()
+                unreachable(address)
                 throw failure
             }
         } finally {
@@ -384,15 +386,18 @@ class Api(private val origin: String, private val token: String?) {
      * The address in use did not answer: the next one the lookup passed is
      * tried, and past the last the name is looked up again, so a computer
      * that moved to a new address is found without waiting out the cache.
+     * Only a failure on the address in use moves on: calls that failed on it
+     * together move one step, not one each, so no address is skipped.
      */
     @Synchronized
-    private fun unreachable() {
+    private fun unreachable(failed: InetAddress) {
         val current = checked ?: return
+        if (current.addresses[current.next] != failed) return
         if (current.next + 1 < current.addresses.size) current.next++ else checked = null
     }
 
-    private fun open(path: String, headers: Map<String, String>): HttpURLConnection {
-        val address = checkPermitted()
+    /** A connection to `address`, which [checkPermitted] gave, for `path` on this computer. */
+    private fun open(path: String, address: InetAddress, headers: Map<String, String>): HttpURLConnection {
         val named = URI(origin + path)
         // Sent to the checked address, under the name OFA's host check expects.
         // An IPv6 link-local address needs its zone, which a URL cannot carry
@@ -423,27 +428,21 @@ class Api(private val origin: String, private val token: String?) {
      */
     private suspend fun request(path: String, body: JSONObject?, headers: Map<String, String>): JSONObject =
         withContext(Dispatchers.IO) {
+            // A write never reuses a socket, so its failure is the address's.
+            // A read's first failure is usually a pooled socket OFA closed
+            // while idle, which says nothing about the address; its retry's is.
             try {
-                once(path, body, headers)
+                once(path, body, headers, blames = body != null)
             } catch (stale: IOException) {
-                // A write never reuses a socket, so its failure is the address's.
-                // A read's first failure is usually a pooled socket OFA closed
-                // while idle, which says nothing about the address.
-                if (body != null) {
-                    unreachable()
-                    throw stale
-                }
-                try {
-                    once(path, null, headers)
-                } catch (again: IOException) {
-                    unreachable()
-                    throw again
-                }
+                if (body != null) throw stale
+                once(path, null, headers, blames = true)
             }
         }
 
-    private fun once(path: String, body: JSONObject?, headers: Map<String, String>): JSONObject {
-            val connection = open(path, headers)
+    /** One request; an I/O failure marks the address unreachable when `blames`. */
+    private fun once(path: String, body: JSONObject?, headers: Map<String, String>, blames: Boolean): JSONObject {
+            val address = checkPermitted()
+            val connection = open(path, address, headers)
             try {
                 if (body != null) {
                     connection.setRequestProperty("Connection", "close")
@@ -465,6 +464,7 @@ class Api(private val origin: String, private val token: String?) {
                 }
             } catch (error: Throwable) {
                 connection.disconnect()
+                if (blames && error is IOException) unreachable(address)
                 throw error
             }
     }

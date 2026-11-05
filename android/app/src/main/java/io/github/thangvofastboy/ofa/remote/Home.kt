@@ -1,6 +1,7 @@
 package io.github.thangvofastboy.ofa.remote
 
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import androidx.activity.compose.BackHandler
 import androidx.compose.material.icons.rounded.SmartToy
 import androidx.compose.material.icons.rounded.Workspaces
@@ -293,7 +294,7 @@ fun HomeScreen(server: Server, back: () -> Unit, signedOut: (SignOut) -> Unit) {
                     api.command(Desk.Tab, secret.value)
                     // ponytail: waits for the new tab's shell instead of watching for it; poll the snapshot if 1.5 s is short.
                     delay(NEW_TAB_SETTLE_MS)
-                    typing("claude", enter = true).forEach { api.type(it, secret.value) }
+                    inputs.withLock { typing("claude", enter = true).forEach { api.type(it, secret.value) } }
                     showTerminal()
                 }
             }
@@ -301,7 +302,7 @@ fun HomeScreen(server: Server, back: () -> Unit, signedOut: (SignOut) -> Unit) {
         prompt = { agent, text ->
             scope.launch {
                 guarded {
-                    typing(text, enter = true).forEach { api.typeInto(agent.paneId, it, secret.value) }
+                    inputs.withLock { typing(text, enter = true).forEach { api.typeInto(agent.paneId, it, secret.value) } }
                     say(sentTo.format(agent.label))
                 }
             }
@@ -485,7 +486,9 @@ fun HomeScreen(server: Server, back: () -> Unit, signedOut: (SignOut) -> Unit) {
     if (keysOpen) {
         KeysSheet(
             keys = keys,
-            send = { quick -> scope.launch { guarded { quick.inputs().forEach { api.type(it, secret.value) } } } },
+            // Under the terminal's lock: two quick taps (Up, then Enter) would
+            // otherwise race on separate connections and may land swapped.
+            send = { quick -> scope.launch { guarded { inputs.withLock { quick.inputs().forEach { api.type(it, secret.value) } } } } },
             change = {
                 keys = it
                 keyStore.save(it)
