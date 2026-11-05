@@ -78,14 +78,20 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import android.app.Activity
+import android.content.Intent
+import android.graphics.Bitmap
+import android.speech.RecognizerIntent
 import androidx.compose.material.icons.rounded.AttachFile
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bookmarks
 import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.Psychology
 import androidx.compose.material.icons.rounded.SupportAgent
 import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material3.IconButton
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.runtime.snapshotFlow
@@ -309,6 +315,37 @@ fun TerminalTab(
 
     fun pickImage() = picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
 
+    // Camera capture: quick snapshot to send to the agent without saving to gallery.
+    val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { bitmap ->
+        bitmap ?: return@rememberLauncherForActivityResult
+        onSay(sending)
+        call {
+            val jpeg = withContext(Dispatchers.Default) { compressBitmap(bitmap) }
+            api.sendImage(jpeg, "image/jpeg", null, secret.value)
+        }
+    }
+
+    val voiceLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val text = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+            if (!text.isNullOrBlank()) {
+                line = if (line.isBlank()) text else "$line $text"
+            }
+        }
+    }
+
+    fun startVoiceInput() {
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_PROMPT, context.getString(R.string.voice_prompt))
+        }
+        try {
+            voiceLauncher.launch(intent)
+        } catch (_: Exception) {
+            onSay(context.getString(R.string.voice_unavailable))
+        }
+    }
+
     val tooLarge = stringResource(R.string.file_too_large)
     // Any file, through the system's document picker; it reaches the agent as a path.
     val files = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -409,6 +446,13 @@ fun TerminalTab(
                             .padding(horizontal = 8.dp, vertical = 2.dp),
                     )
                 }
+                GlassIconButton(
+                    Icons.Rounded.VerticalAlignBottom,
+                    stringResource(R.string.scroll_bottom),
+                    { call { api.scroll(-MAX_HISTORY, secret.value) } },
+                    Modifier.align(Alignment.BottomEnd).padding(8.dp),
+                    size = 36.dp,
+                )
             }
         }
         if (refused == null) {
@@ -479,6 +523,11 @@ fun TerminalTab(
                     GlassIconButton(Icons.Rounded.AttachFile, stringResource(R.string.attach), { attachMenu = true }, Modifier.padding(bottom = 2.dp), size = 40.dp)
                     DropdownMenu(expanded = attachMenu, onDismissRequest = { attachMenu = false }) {
                         DropdownMenuItem(
+                            text = { Text(stringResource(R.string.take_photo)) },
+                            leadingIcon = { Icon(Icons.Rounded.PhotoCamera, null, tint = Palette.muted) },
+                            onClick = { attachMenu = false; cameraLauncher.launch(null) },
+                        )
+                        DropdownMenuItem(
                             text = { Text(stringResource(R.string.send_image)) },
                             leadingIcon = { Icon(Icons.Rounded.Image, null, tint = Palette.muted) },
                             onClick = { attachMenu = false; pickImage() },
@@ -536,14 +585,17 @@ fun TerminalTab(
                         visualTransformation = VisualTransformation.None,
                         interactionSource = field,
                         placeholder = { Text(suggestion ?: stringResource(R.string.type_command), maxLines = 2) },
-                        trailingIcon = if (suggestion != null && line.isEmpty()) {
-                            {
-                                IconButton(onClick = { line = suggestion }, Modifier.size(36.dp)) {
-                                    Icon(Icons.Rounded.AutoAwesome, stringResource(R.string.use_suggestion), tint = Palette.accent)
+                        trailingIcon = {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                if (suggestion != null && line.isEmpty()) {
+                                    IconButton(onClick = { line = suggestion }, Modifier.size(36.dp)) {
+                                        Icon(Icons.Rounded.AutoAwesome, stringResource(R.string.use_suggestion), tint = Palette.accent)
+                                    }
+                                }
+                                IconButton(onClick = ::startVoiceInput, Modifier.size(36.dp)) {
+                                    Icon(Icons.Rounded.Mic, stringResource(R.string.voice_input), tint = Palette.muted)
                                 }
                             }
-                        } else {
-                            null
                         },
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 9.dp),
                         container = {
@@ -739,6 +791,20 @@ private fun span(style: Style, colors: TermColors): SpanStyle {
 
 /** The longest side a sent picture keeps, as the computer's paste would shrink it anyway. */
 private const val IMAGE_SIDE = 2048
+
+/** Shrink an in-memory bitmap down to [IMAGE_SIDE] and compress to JPEG bytes. */
+private fun compressBitmap(bitmap: Bitmap): ByteArray {
+    val scale = IMAGE_SIDE.toFloat() / maxOf(bitmap.width, bitmap.height)
+    val scaled = if (scale < 1f) {
+        bitmap.scale((bitmap.width * scale).toInt(), (bitmap.height * scale).toInt())
+    } else {
+        bitmap
+    }
+    return java.io.ByteArrayOutputStream().use { out ->
+        scaled.compress(Bitmap.CompressFormat.JPEG, 85, out)
+        out.toByteArray()
+    }
+}
 
 /** The picture at `uri` as JPEG, no wider or taller than [IMAGE_SIDE]. */
 private fun shrink(context: Context, uri: android.net.Uri): ByteArray {

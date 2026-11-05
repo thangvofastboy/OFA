@@ -56,7 +56,9 @@ class BubbleService : Service() {
     private var overlayRefused = false
 
     private val visibility = object : DefaultLifecycleObserver {
-        override fun onStart(owner: LifecycleOwner) = hide()
+        override fun onStart(owner: LifecycleOwner) {
+            // Keep bubble available or update state
+        }
         override fun onStop(owner: LifecycleOwner) = show()
     }
 
@@ -85,6 +87,9 @@ class BubbleService : Service() {
             return
         }
         ProcessLifecycleOwner.get().lifecycle.addObserver(visibility)
+        if (Settings.canDrawOverlays(this)) {
+            show()
+        }
         scope.launch { watch() }
     }
 
@@ -229,6 +234,12 @@ class BubbleService : Service() {
                     if (abs(event.rawX - touchX) < TAP_SLOP && abs(event.rawY - touchY) < TAP_SLOP) {
                         view.performClick()
                         tap()
+                    } else {
+                        // Snap smoothly to nearest screen edge
+                        val screenWidth = resources.displayMetrics.widthPixels
+                        val size = (56 * resources.displayMetrics.density).toInt()
+                        params.x = if (params.x + size / 2 < screenWidth / 2) 16 else (screenWidth - size - 16)
+                        runCatching { windows.updateViewLayout(view, params) }
                     }
                 }
             }

@@ -155,4 +155,9 @@
     <string name="group_idle">Rảnh</string>
     <string name="find">Tìm</string>
     <string name="find_hint">Tìm trên màn hình</string>
+    <string name="take_photo">Chụp ảnh</string>
+    <string name="voice_input">Nhập giọng nói</string>
+    <string name="voice_prompt">Nói lệnh của bạn…</string>
+    <string name="voice_unavailable">Nhập giọng nói không khả dụng trên thiết bị này</string>
+    <string name="quick_tile_label">Bong bóng OFA</string>
 </resources>

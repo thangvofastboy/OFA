@@ -1,5 +1,6 @@
 package io.github.thangvofastboy.ofa.remote
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -25,6 +26,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -35,14 +37,19 @@ import androidx.compose.ui.unit.sp
  * it reads as a block standing off the canvas. Every button, chip and bar in
  * the app wears it, so they share one material.
  */
-fun Modifier.glass(shape: Shape, tint: Color = Palette.raised, elevation: Dp = 8.dp): Modifier =
+fun Modifier.glass(shape: Shape, tint: Color = Palette.raised, elevation: Dp = 6.dp): Modifier =
     this
-        .shadow(elevation, shape, ambientColor = Color.Black, spotColor = Color.Black)
+        .shadow(
+            elevation = elevation.coerceAtMost(8.dp),
+            shape = shape,
+            ambientColor = Color.Black.copy(alpha = 0.40f),
+            spotColor = Color.Black.copy(alpha = 0.25f),
+        )
         .clip(shape)
-        .background(Brush.verticalGradient(listOf(lerp(tint, Color.White, 0.10f), tint, lerp(tint, Color.Black, 0.12f))))
-        .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.30f), Color.White.copy(alpha = 0.04f))), shape)
+        .background(tint)
+        .border(1.dp, Palette.outlineVariant, shape)
 
-/** A pill of glass with a label: quick keys, create actions, switch targets. */
+/** An expressive pill chip: quick keys, filter tags, actions, switch targets. */
 @Composable
 fun GlassChip(
     label: String,
@@ -53,9 +60,13 @@ fun GlassChip(
     leading: (@Composable () -> Unit)? = null,
 ) {
     val shape = RoundedCornerShape(50)
+    val background = if (selected) Palette.accentSoft else Palette.surfaceContainerHigh
+    val border = if (selected) BorderStroke(1.dp, Palette.accent.copy(alpha = 0.65f)) else Hairline
     Row(
         modifier
-            .glass(shape, if (selected) lerp(Palette.raised, Palette.accent, 0.45f) else Palette.raised, 4.dp)
+            .clip(shape)
+            .background(background)
+            .border(border, shape)
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -64,11 +75,18 @@ fun GlassChip(
             it()
             Spacer(Modifier.width(6.dp))
         }
-        Text(label, fontSize = 13.sp, fontFamily = if (monospace) FontFamily.Monospace else null, color = Palette.text, maxLines = 1)
+        Text(
+            label,
+            fontSize = 13.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            fontFamily = if (monospace) FontFamily.Monospace else null,
+            color = if (selected) Palette.accent else Palette.text,
+            maxLines = 1,
+        )
     }
 }
 
-/** A round glass button with an icon; `accent` fills it with the theme's accent. */
+/** An expressive tonal round button with an icon; `accent` fills it with the theme's accent. */
 @Composable
 fun GlassIconButton(
     icon: ImageVector,
@@ -79,13 +97,18 @@ fun GlassIconButton(
     accent: Boolean = false,
     onLongClick: (() -> Unit)? = null,
 ) {
+    val bg = if (accent) Palette.accent else Palette.surfaceContainerHigh
+    val iconTint = if (accent) Palette.theme.onAccent else Palette.text
     Box(
         modifier
             .size(size)
-            .glass(CircleShape, if (accent) Palette.accent else Palette.raised, if (accent) 10.dp else 6.dp)
+            .clip(CircleShape)
+            .shadow(if (accent) 8.dp else 2.dp, CircleShape, ambientColor = Color.Black.copy(alpha = 0.3f), spotColor = Color.Black.copy(alpha = 0.2f))
+            .background(bg)
+            .border(1.dp, if (accent) Color.Transparent else Palette.outlineVariant, CircleShape)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, description, Modifier.size(size * 0.5f), tint = if (accent) Palette.theme.onAccent else Palette.text)
+        Icon(icon, description, Modifier.size(size * 0.52f), tint = iconTint)
     }
 }

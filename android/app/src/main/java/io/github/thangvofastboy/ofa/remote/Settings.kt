@@ -32,7 +32,11 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -112,12 +116,29 @@ fun SettingsDialog(dismiss: () -> Unit) {
     val language = remember { Language.get(context) }
     var lock by remember { mutableStateOf(Prefs.lock(context)) }
     var bubble by remember { mutableStateOf(Prefs.bubble(context)) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    // Automatically synchronize and start bubble if user granted overlay permission in system Settings
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                if (Prefs.bubble(context) && Settings.canDrawOverlays(context)) {
+                    bubble = true
+                    BubbleService.start(context)
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
     // Alerts need the notification permission on Android 13 and later; the
     // bubble still works without it, only silently.
     val notify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
     fun setBubble(on: Boolean) {
         if (on && !Settings.canDrawOverlays(context)) {
+            Prefs.setBubble(context, true)
             // Some ROMs have no per-app screen; the list of apps is the fallback.
             val perApp = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, "package:${context.packageName}".toUri())
             val opened = runCatching { context.startActivity(perApp.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess ||

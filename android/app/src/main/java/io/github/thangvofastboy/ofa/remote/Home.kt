@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import dev.chrisbanes.haze.rememberHazeState
 import dev.chrisbanes.haze.hazeSource
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -325,6 +327,11 @@ fun HomeScreen(server: Server, back: () -> Unit, signedOut: (SignOut) -> Unit) {
         },
         switchProfile = { confirm = Confirm.Switch(it) },
         stop = { confirm = Confirm.Stop },
+        openBrowser = { changesOpen = false; browserOpen = true },
+        openChanges = { browserOpen = false; changesOpen = true },
+        openSwitcher = { switcherOpen = true },
+        newAgent = desk.newAgent,
+        openTerminal = { tab = TERMINAL_TAB },
     )
 
     // The hidden side panel, as the computer's left sidebar; the header's menu opens it.
@@ -363,6 +370,18 @@ fun HomeScreen(server: Server, back: () -> Unit, signedOut: (SignOut) -> Unit) {
                                 switcher = { switcherOpen = true },
                             )
                         }
+                    }
+                    IconButton(
+                        onClick = { changesOpen = false; browserOpen = true },
+                        modifier = Modifier.size(38.dp),
+                    ) {
+                        Icon(Icons.Rounded.Public, stringResource(R.string.browser), Modifier.size(20.dp), tint = Palette.muted)
+                    }
+                    IconButton(
+                        onClick = { browserOpen = false; changesOpen = true },
+                        modifier = Modifier.size(38.dp),
+                    ) {
+                        Icon(Icons.Rounded.Difference, stringResource(R.string.changes), Modifier.size(20.dp), tint = Palette.muted)
                     }
                     Box {
                         IconButton(onClick = { menu = true }, modifier = Modifier.size(40.dp)) { Icon(Icons.Default.MoreVert, null) }
@@ -540,12 +559,17 @@ private fun Server.host(): String = parseTarget(origin)?.host.orEmpty()
 @Composable
 fun Banner(text: String, icon: ImageVector = Icons.Default.Warning) {
     Row(
-        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).background(Palette.bad.copy(alpha = 0.12f)).padding(12.dp),
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(Palette.bad.copy(alpha = 0.12f))
+            .border(1.dp, Palette.bad.copy(alpha = 0.25f), RoundedCornerShape(16.dp))
+            .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, null, tint = Palette.bad)
+        Icon(icon, null, Modifier.size(20.dp), tint = Palette.bad)
         Spacer(Modifier.size(10.dp))
-        Text(text, style = MaterialTheme.typography.bodySmall)
+        Text(text, style = MaterialTheme.typography.bodySmall, color = Palette.text)
     }
 }
 
@@ -553,34 +577,85 @@ fun Banner(text: String, icon: ImageVector = Icons.Default.Warning) {
 @Composable
 fun ProposalCard(proposal: Proposal, canApprove: Boolean, approve: (Proposal) -> Unit, reject: (Proposal) -> Unit) {
     Panel {
-        Text(proposal.label, fontWeight = FontWeight.SemiBold)
-        proposal.issue?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-        proposal.reason?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Palette.muted) }
-        if (proposal.meta.isNotEmpty()) Text(proposal.meta, style = MaterialTheme.typography.labelSmall, color = Palette.muted)
-        Spacer(Modifier.height(12.dp))
+        Text(proposal.label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+        proposal.issue?.let {
+            Spacer(Modifier.height(4.dp))
+            Text(it, style = MaterialTheme.typography.bodyMedium)
+        }
+        proposal.reason?.let {
+            Spacer(Modifier.height(2.dp))
+            Text(it, style = MaterialTheme.typography.bodySmall, color = Palette.muted)
+        }
+        if (proposal.meta.isNotEmpty()) {
+            Spacer(Modifier.height(4.dp))
+            Text(proposal.meta, style = MaterialTheme.typography.labelSmall, color = Palette.muted)
+        }
+        Spacer(Modifier.height(14.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Button(
                 onClick = { approve(proposal) },
                 enabled = canApprove,
-                colors = ButtonDefaults.buttonColors(containerColor = Palette.good),
-                modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Palette.good, contentColor = Color.White),
+                modifier = Modifier.weight(1f).height(46.dp),
             ) {
-                Icon(Icons.Default.Check, null)
+                Icon(Icons.Default.Check, null, Modifier.size(18.dp))
                 Spacer(Modifier.size(6.dp))
-                Text(stringResource(R.string.approve))
+                Text(stringResource(R.string.approve), fontWeight = FontWeight.SemiBold)
             }
-            OutlinedButton(onClick = { reject(proposal) }, modifier = Modifier.weight(1f)) {
-                Icon(Icons.Default.Close, null, tint = Palette.bad)
+            OutlinedButton(
+                onClick = { reject(proposal) },
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(1.dp, Palette.bad.copy(alpha = 0.65f)),
+                modifier = Modifier.weight(1f).height(46.dp),
+            ) {
+                Icon(Icons.Default.Close, null, Modifier.size(18.dp), tint = Palette.bad)
                 Spacer(Modifier.size(6.dp))
-                Text(stringResource(R.string.reject), color = Palette.bad)
+                Text(stringResource(R.string.reject), color = Palette.bad, fontWeight = FontWeight.SemiBold)
             }
         }
     }
 }
 
 @Composable
-fun Empty(text: String) {
-    Box(Modifier.fillMaxWidth().padding(vertical = 48.dp), contentAlignment = Alignment.Center) {
-        Text(text, color = Palette.muted)
+fun Empty(
+    text: String,
+    icon: ImageVector = Icons.Rounded.SmartToy,
+    actionText: String? = null,
+    onAction: (() -> Unit)? = null,
+) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(vertical = 40.dp, horizontal = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Box(
+            Modifier
+                .size(64.dp)
+                .clip(CircleShape)
+                .background(Palette.surfaceContainerHigh),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(icon, null, Modifier.size(32.dp), tint = Palette.muted)
+        }
+        Spacer(Modifier.height(14.dp))
+        Text(
+            text,
+            style = MaterialTheme.typography.bodyMedium,
+            color = Palette.muted,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        )
+        if (actionText != null && onAction != null) {
+            Spacer(Modifier.height(14.dp))
+            Button(
+                onClick = onAction,
+                shape = RoundedCornerShape(50),
+                colors = ButtonDefaults.buttonColors(containerColor = Palette.accent, contentColor = Palette.theme.onAccent),
+            ) {
+                Text(actionText, fontWeight = FontWeight.SemiBold)
+            }
+        }
     }
 }

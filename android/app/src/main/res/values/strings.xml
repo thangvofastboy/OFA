@@ -158,4 +158,9 @@
     <string name="group_idle">Idle</string>
     <string name="find">Find</string>
     <string name="find_hint">Find on screen</string>
+    <string name="take_photo">Take a photo</string>
+    <string name="voice_input">Voice input</string>
+    <string name="voice_prompt">Speak your command…</string>
+    <string name="voice_unavailable">Voice input is not available on this phone</string>
+    <string name="quick_tile_label">OFA Bubble</string>
 </resources>

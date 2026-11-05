@@ -3,6 +3,7 @@ package io.github.thangvofastboy.ofa.remote
 import android.os.Build
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -49,6 +50,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -101,7 +103,15 @@ private fun Glow(content: @Composable BoxScope.() -> Unit) {
 @Composable
 private fun Hero(title: String, subtitle: String) {
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.size(96.dp).glass(CircleShape, Palette.raised, 16.dp), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier
+                .size(96.dp)
+                .clip(RoundedCornerShape(28.dp))
+                .background(Palette.surfaceContainerHigh)
+                .border(Hairline, RoundedCornerShape(28.dp))
+                .shadow(8.dp, RoundedCornerShape(28.dp), ambientColor = Color.Black.copy(alpha = 0.3f), spotColor = Color.Black.copy(alpha = 0.2f)),
+            contentAlignment = Alignment.Center,
+        ) {
             Image(painterResource(R.mipmap.ic_launcher), null, Modifier.size(72.dp))
         }
         Spacer(Modifier.height(18.dp))
@@ -111,20 +121,23 @@ private fun Hero(title: String, subtitle: String) {
     }
 }
 
-/** A wide glass button, the accent's when `primary`. */
+/** A wide expressive button, the accent's when `primary`. */
 @Composable
 private fun WideButton(label: String, icon: ImageVector?, primary: Boolean, enabled: Boolean = true, busy: Boolean = false, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(18.dp)
+    val shape = RoundedCornerShape(20.dp)
+    val bg = if (primary) Palette.accent else Palette.surfaceContainerHigh
+    val ink = if (primary) Palette.theme.onAccent else Palette.text
     Row(
         Modifier
             .fillMaxWidth()
             .height(56.dp)
-            .glass(shape, if (primary) Palette.accent else Palette.raised, if (primary) 14.dp else 6.dp)
+            .clip(shape)
+            .background(bg)
+            .then(if (!primary) Modifier.border(Hairline, shape) else Modifier)
             .clickable(enabled = enabled && !busy, onClick = onClick),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val ink = if (primary) Palette.theme.onAccent else Palette.text
         if (busy) {
             CircularProgressIndicator(Modifier.size(22.dp), color = ink, strokeWidth = 2.dp)
         } else {
@@ -140,8 +153,13 @@ private fun WideButton(label: String, icon: ImageVector?, primary: Boolean, enab
 @Composable
 private fun GlassCard(content: @Composable () -> Unit) {
     Column(
-        Modifier.fillMaxWidth().glass(RoundedCornerShape(24.dp), Palette.card, 10.dp).padding(18.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(24.dp))
+            .background(Palette.surfaceContainer)
+            .border(Hairline, RoundedCornerShape(24.dp))
+            .padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) { content() }
 }
 
@@ -199,24 +217,34 @@ private fun ServerCard(server: Server, open: () -> Unit, remove: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
-            .glass(RoundedCornerShape(22.dp), Palette.card, 8.dp)
+            .clip(RoundedCornerShape(22.dp))
+            .background(Palette.surfaceContainer)
+            .border(Hairline, RoundedCornerShape(22.dp))
             .clickable(onClick = open)
             .padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(46.dp).glass(RoundedCornerShape(14.dp), Palette.accent.copy(alpha = 0.35f), 4.dp), contentAlignment = Alignment.Center) {
-            Icon(Icons.Rounded.Computer, null, tint = Palette.text)
+        Box(
+            Modifier
+                .size(46.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(Palette.accentSoft),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Icons.Rounded.Computer, null, tint = Palette.accent)
         }
         Spacer(Modifier.size(14.dp))
         Column(Modifier.weight(1f)) {
-            Text(server.name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(server.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.height(2.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (tailnet) {
                     Text(
                         "Tailscale",
                         fontSize = 10.sp,
+                        fontWeight = FontWeight.Medium,
                         color = Palette.good,
-                        modifier = Modifier.clip(CircleShape).background(Palette.good.copy(alpha = 0.14f)).padding(horizontal = 6.dp, vertical = 1.dp),
+                        modifier = Modifier.clip(CircleShape).background(Palette.good.copy(alpha = 0.16f)).padding(horizontal = 6.dp, vertical = 2.dp),
                     )
                     Spacer(Modifier.size(6.dp))
                 }

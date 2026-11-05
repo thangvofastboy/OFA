@@ -12,6 +12,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.dp
 
 /** One dark look: a canvas, its cards, text, one accent, and role colors. */
@@ -31,7 +32,13 @@ data class DarkTheme(
     val warn: Color = Color(0xFFF59E0B),
     /** Text on the accent: dark where the accent is light, so it stays readable. */
     val onAccent: Color = Color.White,
-)
+) {
+    val surfaceContainerLow: Color get() = lerp(canvas, card, 0.45f)
+    val surfaceContainer: Color get() = card
+    val surfaceContainerHigh: Color get() = raised
+    val surfaceContainerHighest: Color get() = lerp(raised, text, 0.08f)
+    val outlineVariant: Color get() = line.copy(alpha = 0.5f)
+}
 
 val THEMES = listOf(
     // The default: deep navy glass with a navy-blue accent bright enough to read on it.
@@ -84,9 +91,15 @@ object Palette {
     val text get() = theme.text
     val muted get() = theme.muted
     val accent get() = theme.accent
+    val accentSoft get() = theme.accentSoft
     val good get() = theme.good
     val bad get() = theme.bad
     val warn get() = theme.warn
+    val surfaceContainerLow get() = theme.surfaceContainerLow
+    val surfaceContainer get() = theme.surfaceContainer
+    val surfaceContainerHigh get() = theme.surfaceContainerHigh
+    val surfaceContainerHighest get() = theme.surfaceContainerHighest
+    val outlineVariant get() = theme.outlineVariant
 
     private const val PREFS = "look"
     private const val KEY = "theme"
@@ -102,7 +115,7 @@ object Palette {
     }
 }
 
-val Hairline get() = BorderStroke(1.dp, Palette.line)
+val Hairline get() = BorderStroke(1.dp, Palette.outlineVariant)
 
 @Composable
 fun OfaTheme(content: @Composable () -> Unit) {
@@ -113,27 +126,35 @@ fun OfaTheme(content: @Composable () -> Unit) {
             onPrimary = theme.onAccent,
             primaryContainer = theme.accentSoft,
             onPrimaryContainer = theme.text,
+            secondary = theme.accent,
+            onSecondary = theme.onAccent,
             secondaryContainer = theme.accentSoft,
             onSecondaryContainer = theme.text,
+            tertiary = theme.good,
+            onTertiary = Color.White,
             background = theme.canvas,
             onBackground = theme.text,
             surface = theme.canvas,
             onSurface = theme.text,
-            surfaceVariant = theme.raised,
+            surfaceVariant = theme.card,
             onSurfaceVariant = theme.muted,
+            surfaceContainerLowest = theme.canvas,
+            surfaceContainerLow = theme.surfaceContainerLow,
             surfaceContainer = theme.card,
             surfaceContainerHigh = theme.raised,
-            surfaceContainerHighest = theme.raised,
+            surfaceContainerHighest = theme.surfaceContainerHighest,
             outline = theme.line,
-            outlineVariant = theme.line,
+            outlineVariant = theme.outlineVariant,
             error = theme.bad,
+            errorContainer = lerp(theme.canvas, theme.bad, 0.22f),
+            onError = Color.White,
         ),
-        // Rounded throughout: fields, cards, chips, menus and dialogs.
+        // Material 3 Expressive shapes: softer, highly tactile geometry throughout.
         shapes = Shapes(
-            extraSmall = RoundedCornerShape(10.dp),
-            small = RoundedCornerShape(14.dp),
-            medium = RoundedCornerShape(20.dp),
-            large = RoundedCornerShape(26.dp),
+            extraSmall = RoundedCornerShape(8.dp),
+            small = RoundedCornerShape(12.dp),
+            medium = RoundedCornerShape(18.dp),
+            large = RoundedCornerShape(24.dp),
             extraLarge = RoundedCornerShape(32.dp),
         ),
         content = content,
