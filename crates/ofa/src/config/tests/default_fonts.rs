@@ -8,9 +8,9 @@ fn installed(families: &[&str]) -> BTreeSet<String> {
 
 #[test]
 fn installed_defaults_are_kept() {
-    let fonts = installed(&["DejaVu Sans Mono", "DejaVu Sans", "Noto Sans Mono"]);
-    assert_eq!(LINUX_FONTS.substitute("DejaVu Sans Mono", &fonts), None);
-    assert_eq!(LINUX_FONTS.substitute("DejaVu Sans", &fonts), None);
+    let fonts = installed(&[LINUX_FONTS.monospace, LINUX_FONTS.sans, "Noto Sans Mono"]);
+    assert_eq!(LINUX_FONTS.substitute(LINUX_FONTS.monospace, &fonts), None);
+    assert_eq!(LINUX_FONTS.substitute(LINUX_FONTS.sans, &fonts), None);
     let fonts = installed(&["Cascadia Mono", "Consolas"]);
     assert_eq!(WINDOWS_FONTS.substitute("Cascadia Mono", &fonts), None);
 }
@@ -20,12 +20,12 @@ fn missing_linux_defaults_take_the_first_known_alternative() {
     let fonts = installed(&["Ubuntu Mono", "Liberation Mono", "Cantarell", "Noto Sans"]);
     assert_eq!(
         LINUX_FONTS
-            .substitute("DejaVu Sans Mono", &fonts)
+            .substitute(LINUX_FONTS.monospace, &fonts)
             .as_deref(),
         Some("Liberation Mono")
     );
     assert_eq!(
-        LINUX_FONTS.substitute("DejaVu Sans", &fonts).as_deref(),
+        LINUX_FONTS.substitute(LINUX_FONTS.sans, &fonts).as_deref(),
         Some("Noto Sans")
     );
 }
@@ -43,12 +43,12 @@ fn omarchy_gets_its_jetbrains_mono_nerd_font() {
     ]);
     assert_eq!(
         LINUX_FONTS
-            .substitute("DejaVu Sans Mono", &fonts)
+            .substitute(LINUX_FONTS.monospace, &fonts)
             .as_deref(),
         Some("JetBrainsMono Nerd Font")
     );
     assert_eq!(
-        LINUX_FONTS.substitute("DejaVu Sans", &fonts).as_deref(),
+        LINUX_FONTS.substitute(LINUX_FONTS.sans, &fonts).as_deref(),
         Some("Noto Sans")
     );
 }
@@ -64,13 +64,13 @@ fn missing_linux_monospace_falls_back_to_an_installed_text_mono_family() {
     ]);
     assert_eq!(
         LINUX_FONTS
-            .substitute("DejaVu Sans Mono", &fonts)
+            .substitute(LINUX_FONTS.monospace, &fonts)
             .as_deref(),
         Some("Iosevka Nerd Font Mono")
     );
     // With no sans family, the UI reads in monospace text, not a missing face.
     assert_eq!(
-        LINUX_FONTS.substitute("DejaVu Sans", &fonts).as_deref(),
+        LINUX_FONTS.substitute(LINUX_FONTS.sans, &fonts).as_deref(),
         Some("Iosevka Nerd Font Mono")
     );
 }
@@ -90,7 +90,7 @@ fn chosen_aliased_and_unmatched_families_are_left_alone() {
     let fonts = installed(&["Noto Sans Mono", "Consolas"]);
     assert_eq!(LINUX_FONTS.substitute("Iosevka", &fonts), None);
     assert_eq!(
-        LINUX_FONTS.substitute("DejaVu Sans Mono", &installed(&["Zapfino"])),
+        LINUX_FONTS.substitute(LINUX_FONTS.monospace, &installed(&["Zapfino"])),
         None
     );
     // GPUI resolves `.SystemUIFont` itself; it is never listed as installed.
