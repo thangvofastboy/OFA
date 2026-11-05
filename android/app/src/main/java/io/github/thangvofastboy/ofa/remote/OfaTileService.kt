@@ -1,18 +1,17 @@
 package io.github.thangvofastboy.ofa.remote
 
+import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.content.Intent
-import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
-import androidx.annotation.RequiresApi
+import androidx.core.net.toUri
 
 /**
  * Quick settings tile: toggle the floating bubble from Android's control center.
  */
-@RequiresApi(Build.VERSION_CODES.N)
 class OfaTileService : TileService() {
 
     override fun onStartListening() {
@@ -27,7 +26,7 @@ class OfaTileService : TileService() {
         if (!hasOverlay) {
             val intent = Intent(
                 Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                Uri.parse("package:$packageName"),
+                "package:$packageName".toUri(),
             ).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
@@ -40,8 +39,7 @@ class OfaTileService : TileService() {
                 )
                 startActivityAndCollapse(pending)
             } else {
-                @Suppress("DEPRECATION")
-                startActivityAndCollapse(intent)
+                startBelowFourteen(intent)
             }
             return
         }
@@ -51,13 +49,22 @@ class OfaTileService : TileService() {
             Prefs.setBubble(context, false)
             BubbleService.stop(context)
             Tile.STATE_INACTIVE
-        } else {
+        } else if (BubbleService.start(context)) {
             Prefs.setBubble(context, true)
-            BubbleService.start(context)
             Tile.STATE_ACTIVE
+        } else {
+            // Refused by the system: the tile and the setting stay off.
+            Tile.STATE_INACTIVE
         }
         qsTile?.state = newState
         qsTile?.updateTile()
+    }
+
+    /** Android 14 refuses this overload, so it is only reached below it. */
+    @SuppressLint("StartActivityAndCollapseDeprecated")
+    @Suppress("DEPRECATION")
+    private fun startBelowFourteen(intent: Intent) {
+        startActivityAndCollapse(intent)
     }
 
     private fun updateTileState() {

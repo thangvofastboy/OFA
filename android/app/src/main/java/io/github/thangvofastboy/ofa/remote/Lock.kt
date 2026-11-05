@@ -1,6 +1,8 @@
 package io.github.thangvofastboy.ofa.remote
 
 import android.os.SystemClock
+import android.content.Context
+import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_WEAK
 import androidx.biometric.BiometricManager.Authenticators.DEVICE_CREDENTIAL
 import androidx.biometric.BiometricPrompt
@@ -31,6 +33,13 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 
+/**
+ * Whether this phone can answer the lock's prompt: a fingerprint, a face, or
+ * a screen lock. Without one, a lock would keep the user out for good.
+ */
+fun canUnlock(context: Context): Boolean =
+    BiometricManager.from(context).canAuthenticate(BIOMETRIC_WEAK or DEVICE_CREDENTIAL) == BiometricManager.BIOMETRIC_SUCCESS
+
 /** How long the app may sit in the background before it asks again. */
 private const val GRACE_MS = 30_000L
 
@@ -43,7 +52,8 @@ private const val GRACE_MS = 30_000L
 fun Locked(content: @Composable () -> Unit) {
     // The prompt needs a FragmentActivity, which MainActivity is.
     val activity = LocalActivity.current as FragmentActivity
-    var locked by remember { mutableStateOf(Prefs.lock(activity)) }
+    // A phone that lost its screen lock since the setting went on is not locked out.
+    var locked by remember { mutableStateOf(Prefs.lock(activity) && canUnlock(activity)) }
     var away by remember { mutableLongStateOf(0L) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle) {
@@ -51,7 +61,7 @@ fun Locked(content: @Composable () -> Unit) {
             when (event) {
                 Lifecycle.Event.ON_STOP -> away = SystemClock.elapsedRealtime()
                 Lifecycle.Event.ON_START ->
-                    if (Prefs.lock(activity) && away > 0 && SystemClock.elapsedRealtime() - away > GRACE_MS) locked = true
+                    if (Prefs.lock(activity) && away > 0 && SystemClock.elapsedRealtime() - away > GRACE_MS && canUnlock(activity)) locked = true
                 else -> Unit
             }
         }

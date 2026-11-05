@@ -23,7 +23,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -32,43 +31,32 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -82,12 +70,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -273,12 +259,19 @@ fun HomeScreen(server: Server, back: () -> Unit, signedOut: (SignOut) -> Unit) {
     // Back leaves Zen first, rather than the computer.
     BackHandler(enabled = zen) { view = view.copy(zen = false) }
 
+    // The terminal in front, with no Browser or Changes left over it.
+    fun showTerminal() {
+        browserOpen = false
+        changesOpen = false
+        tab = TERMINAL_TAB
+    }
+
     val desk = DeskActions(
         openAgent = { agent ->
             scope.launch {
                 guarded {
                     api.focus(agent.paneId, secret.value)
-                    tab = TERMINAL_TAB
+                    showTerminal()
                 }
             }
         },
@@ -294,7 +287,7 @@ fun HomeScreen(server: Server, back: () -> Unit, signedOut: (SignOut) -> Unit) {
                     // ponytail: waits for the new tab's shell instead of watching for it; poll the snapshot if 1.5 s is short.
                     delay(NEW_TAB_SETTLE_MS)
                     typing("claude", enter = true).forEach { api.type(it, secret.value) }
-                    tab = TERMINAL_TAB
+                    showTerminal()
                 }
             }
         },
@@ -311,9 +304,15 @@ fun HomeScreen(server: Server, back: () -> Unit, signedOut: (SignOut) -> Unit) {
     val actions = OverviewActions(
         approve = { confirm = Confirm.Approve(it) },
         reject = {
-            // Gone from the list at once; the feed confirms it on the next change.
-            queue = queue.filterNot { p -> p.id == it.id }
-            scope.launch { guarded { api.decide(it.id, false) } }
+            // Gone from the list once the computer has it, as Approve does: the
+            // feed sends the queue only when it changes, so a failed reject
+            // removed at once would stay hidden while still pending.
+            scope.launch {
+                guarded {
+                    api.decide(it.id, false)
+                    queue = queue.filterNot { p -> p.id == it.id }
+                }
+            }
         },
         refreshUsage = {
             refreshing = true
@@ -340,7 +339,10 @@ fun HomeScreen(server: Server, back: () -> Unit, signedOut: (SignOut) -> Unit) {
         gesturesEnabled = drawer.isOpen,
         drawerContent = {
             ModalDrawerSheet(drawerContainerColor = Palette.canvas, drawerShape = RoundedCornerShape(topEnd = 28.dp, bottomEnd = 28.dp)) {
-                Sidebar(agents, desk, computers = back, browser = { browserOpen = true }) { scope.launch { drawer.close() } }
+                Sidebar(agents, desk, computers = back, browser = {
+                    browserOpen = true
+                    changesOpen = false
+                }) { scope.launch { drawer.close() } }
             }
         },
     ) {
@@ -384,7 +386,7 @@ fun HomeScreen(server: Server, back: () -> Unit, signedOut: (SignOut) -> Unit) {
                         Icon(Icons.Rounded.Difference, stringResource(R.string.changes), Modifier.size(20.dp), tint = Palette.muted)
                     }
                     Box {
-                        IconButton(onClick = { menu = true }, modifier = Modifier.size(40.dp)) { Icon(Icons.Default.MoreVert, null) }
+                        IconButton(onClick = { menu = true }, modifier = Modifier.size(40.dp)) { Icon(Icons.Default.MoreVert, stringResource(R.string.more_options)) }
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.browser)) },
@@ -596,7 +598,7 @@ fun ProposalCard(proposal: Proposal, canApprove: Boolean, approve: (Proposal) ->
                 onClick = { approve(proposal) },
                 enabled = canApprove,
                 shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Palette.good, contentColor = Color.White),
+                colors = ButtonDefaults.buttonColors(containerColor = Palette.good, contentColor = Palette.theme.on(Palette.good)),
                 modifier = Modifier.weight(1f).height(46.dp),
             ) {
                 Icon(Icons.Default.Check, null, Modifier.size(18.dp))
@@ -618,12 +620,7 @@ fun ProposalCard(proposal: Proposal, canApprove: Boolean, approve: (Proposal) ->
 }
 
 @Composable
-fun Empty(
-    text: String,
-    icon: ImageVector = Icons.Rounded.SmartToy,
-    actionText: String? = null,
-    onAction: (() -> Unit)? = null,
-) {
+fun Empty(text: String) {
     Column(
         Modifier
             .fillMaxWidth()
@@ -638,7 +635,7 @@ fun Empty(
                 .background(Palette.surfaceContainerHigh),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(icon, null, Modifier.size(32.dp), tint = Palette.muted)
+            Icon(Icons.Rounded.SmartToy, null, Modifier.size(32.dp), tint = Palette.muted)
         }
         Spacer(Modifier.height(14.dp))
         Text(
@@ -647,15 +644,5 @@ fun Empty(
             color = Palette.muted,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
         )
-        if (actionText != null && onAction != null) {
-            Spacer(Modifier.height(14.dp))
-            Button(
-                onClick = onAction,
-                shape = RoundedCornerShape(50),
-                colors = ButtonDefaults.buttonColors(containerColor = Palette.accent, contentColor = Palette.theme.onAccent),
-            ) {
-                Text(actionText, fontWeight = FontWeight.SemiBold)
-            }
-        }
     }
 }

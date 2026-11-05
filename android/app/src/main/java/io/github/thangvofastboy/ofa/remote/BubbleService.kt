@@ -56,9 +56,8 @@ class BubbleService : Service() {
     private var overlayRefused = false
 
     private val visibility = object : DefaultLifecycleObserver {
-        override fun onStart(owner: LifecycleOwner) {
-            // Keep bubble available or update state
-        }
+        // The app's own screens show everything; the bubble is for the rest.
+        override fun onStart(owner: LifecycleOwner) = hide()
         override fun onStop(owner: LifecycleOwner) = show()
     }
 
@@ -87,7 +86,7 @@ class BubbleService : Service() {
             return
         }
         ProcessLifecycleOwner.get().lifecycle.addObserver(visibility)
-        if (Settings.canDrawOverlays(this)) {
+        if (Settings.canDrawOverlays(this) && !appVisible()) {
             show()
         }
         scope.launch { watch() }
@@ -105,12 +104,16 @@ class BubbleService : Service() {
         val store = Store(this)
         var api: Api? = null
         var apiFor: Server? = null
+        // The computer refused this token: asking again only adds to the failures
+        // that lock its API for every phone. A new pairing is a new server.
+        var refused: Server? = null
+        var failures = 0
         while (scope.isActive) {
             // Battery: nobody sees a dot with the screen off, and while the app is
             // open its live feed already shows everything, so ask only otherwise.
             val wanted = power.isInteractive && !appVisible()
             val server = if (wanted) store.last() else null
-            if (server != null) {
+            if (server != null && server != refused) {
                 try {
                     // Kept across polls: it remembers the address check, so no lookup each time.
                     val client = api.takeIf { apiFor == server } ?: Api(server.origin, server.token).also {
@@ -118,13 +121,18 @@ class BubbleService : Service() {
                         apiFor = server
                     }
                     report(client.agents(), client.queue())
+                    failures = 0
                 } catch (failure: CancellationException) {
                     throw failure
+                } catch (failure: ApiError) {
+                    if (failure.status == 401) refused = server else failures++
                 } catch (_: Exception) {
                     // Unreachable for now (Tailscale off, computer asleep): try again later.
+                    failures++
                 }
             }
-            delay(POLL_MS)
+            // Each failure in a row doubles the wait, up to ten minutes.
+            delay((POLL_MS shl failures.coerceAtMost(5)).coerceAtMost(MAX_POLL_MS))
         }
     }
 
@@ -271,6 +279,7 @@ class BubbleService : Service() {
         private const val ALERT_ID = 2
         // ponytail: fixed poll; a server push (the live feed in a service) would cut it to zero.
         private const val POLL_MS = 30_000L
+        private const val MAX_POLL_MS = 10 * 60_000L
         private const val TAP_SLOP = 12f
 
         /** False when the system would not start it, which some phones do under battery rules. */

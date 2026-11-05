@@ -1,5 +1,6 @@
 package io.github.thangvofastboy.ofa.remote
 
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -20,10 +21,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -102,11 +101,12 @@ fun GlassIconButton(
     Box(
         modifier
             .size(size)
-            .clip(CircleShape)
+            // Shadow before clip, or the clip cuts the shadow away.
             .shadow(if (accent) 8.dp else 2.dp, CircleShape, ambientColor = Color.Black.copy(alpha = 0.3f), spotColor = Color.Black.copy(alpha = 0.2f))
+            .clip(CircleShape)
             .background(bg)
             .border(1.dp, if (accent) Color.Transparent else Palette.outlineVariant, CircleShape)
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick, role = Role.Button),
         contentAlignment = Alignment.Center,
     ) {
         Icon(icon, description, Modifier.size(size * 0.52f), tint = iconTint)

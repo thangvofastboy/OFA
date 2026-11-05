@@ -33,16 +33,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -79,6 +73,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.graphics.Bitmap
 import android.speech.RecognizerIntent
@@ -334,15 +329,17 @@ fun TerminalTab(
         }
     }
 
+    val voicePrompt = stringResource(R.string.voice_prompt)
+    val voiceUnavailable = stringResource(R.string.voice_unavailable)
     fun startVoiceInput() {
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_PROMPT, context.getString(R.string.voice_prompt))
+            putExtra(RecognizerIntent.EXTRA_PROMPT, voicePrompt)
         }
         try {
             voiceLauncher.launch(intent)
-        } catch (_: Exception) {
-            onSay(context.getString(R.string.voice_unavailable))
+        } catch (_: ActivityNotFoundException) {
+            onSay(voiceUnavailable)
         }
     }
 
@@ -642,7 +639,9 @@ private fun TermCanvas(frame: Frame?, fit: Boolean, hideInput: Boolean, query: S
         modifier
             .fillMaxWidth()
             .background(frame?.background ?: Color.Black)
-            .pointerInput(Unit) {
+            // Restarted with the zoom state a Settings reset makes, so a pinch
+            // after the reset moves the new state rather than the old one.
+            .pointerInput(Prefs.zoomResets) {
                 // Seen before scrolling and selection, so a pinch is not also a drag.
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
@@ -758,7 +757,8 @@ private fun render(screen: Screen): Frame {
             }
             val cursor = grid.cursor?.takeIf { it.first == index } ?: return@buildAnnotatedString
             // ponytail: one char per column, so a wide glyph earlier in the row shifts the cursor right.
-            val column = cursor.second.coerceAtLeast(0)
+            // Bounded by the grid: the position comes from the computer's escape codes.
+            val column = cursor.second.coerceIn(0, maxOf(screen.cols - 1, 0))
             while (length <= column) append(' ')
             addStyle(SpanStyle(color = Color(colors.background), background = Color(colors.cursor)), column, column + 1)
         }
@@ -817,15 +817,38 @@ private fun shrink(context: Context, uri: android.net.Uri): ByteArray {
     val decoded = resolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, options) }
         ?: throw java.io.IOException("unreadable picture")
     val scale = IMAGE_SIDE.toFloat() / maxOf(decoded.width, decoded.height)
-    val bitmap = if (scale < 1f) {
+    val scaled = if (scale < 1f) {
         decoded.scale((decoded.width * scale).toInt(), (decoded.height * scale).toInt())
     } else {
         decoded
     }
+    val bitmap = upright(scaled, resolver.openInputStream(uri)?.use(::exifRotation) ?: 0f)
     return java.io.ByteArrayOutputStream().use { out ->
         bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, out)
         out.toByteArray()
     }
+}
+
+/**
+ * How far a camera photo is turned, from its EXIF tag: a portrait photo is
+ * often stored sideways with a tag saying so, and the JPEG made from the
+ * bitmap carries no tag, so the turn is applied to the pixels instead.
+ */
+private fun exifRotation(stream: java.io.InputStream): Float =
+    when (
+        runCatching { androidx.exifinterface.media.ExifInterface(stream) }.getOrNull()
+            ?.getAttributeInt(androidx.exifinterface.media.ExifInterface.TAG_ORIENTATION, androidx.exifinterface.media.ExifInterface.ORIENTATION_NORMAL)
+    ) {
+        androidx.exifinterface.media.ExifInterface.ORIENTATION_ROTATE_90 -> 90f
+        androidx.exifinterface.media.ExifInterface.ORIENTATION_ROTATE_180 -> 180f
+        androidx.exifinterface.media.ExifInterface.ORIENTATION_ROTATE_270 -> 270f
+        else -> 0f
+    }
+
+private fun upright(bitmap: android.graphics.Bitmap, degrees: Float): android.graphics.Bitmap {
+    if (degrees == 0f) return bitmap
+    val turn = android.graphics.Matrix().apply { postRotate(degrees) }
+    return android.graphics.Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, turn, true)
 }
 
 /** The file at `uri`: its display name, and its bytes, or null past [MAX_UPLOAD]. */

@@ -17,7 +17,6 @@
     <string name="fit">Vừa màn hình</string>
     <string name="forget">Quên điện thoại này</string>
     <string name="forget_body">OFA sẽ không nhận điện thoại này nữa. Ghép đôi lại để quay lại.</string>
-    <string name="mode">Chế độ</string>
     <string name="not_permitted">Địa chỉ này không thuộc Tailscale, mạng riêng hay chính điện thoại, nên token sẽ đi qua Internet không mã hóa.</string>
     <string name="pair">Ghép đôi</string>
     <string name="pair_hint">Trong OFA, mở Điều khiển từ xa và tạo mã ghép đôi.</string>
@@ -160,4 +159,6 @@
     <string name="voice_prompt">Nói lệnh của bạn…</string>
     <string name="voice_unavailable">Nhập giọng nói không khả dụng trên thiết bị này</string>
     <string name="quick_tile_label">Bong bóng OFA</string>
+    <string name="more_options">Thêm tùy chọn</string>
+    <string name="lock_unavailable">Hãy đặt khóa màn hình hoặc vân tay cho điện thoại trước</string>
 </resources>

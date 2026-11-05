@@ -116,7 +116,7 @@ fun JSONObject.toProposals(): List<Proposal> = objects("items").map {
 fun JSONObject.toAgents() = Agents(
     workspaces = objects("workspaces").map {
         Workspace(it.text("id"), it.text("label") ?: "", it.text("branch"), it.text("status") ?: "unknown", it.optBoolean("focused"))
-    },
+    }.distinctBy { it.id ?: it.label }, // the lists key rows by this, and a repeated key crashes them
     // An OFA that predates agent panes sends none; the list then shows workspaces only.
     agents = objects("agents").map {
         Agent(
@@ -127,7 +127,7 @@ fun JSONObject.toAgents() = Agents(
             status = it.text("status") ?: "unknown",
             focused = it.optBoolean("focused"),
         )
-    }.filter { it.paneId.isNotEmpty() },
+    }.filter { it.paneId.isNotEmpty() }.distinctBy { it.paneId },
     tabs = objects("tabs").map {
         Tab(
             id = it.text("id") ?: "",
@@ -182,7 +182,10 @@ data class LocalPort(val port: Int, val process: String, val workspace: String?)
 data class Ports(val ports: List<LocalPort>, val shared: Map<Int, Int>)
 
 fun JSONObject.toPorts() = Ports(
-    ports = objects("ports").map { LocalPort(it.optInt("port"), it.text("process") ?: "", it.text("workspace")) }.filter { it.port > 0 },
+    // A server on IPv4 and IPv6 is listed twice; the list keys rows by port.
+    ports = objects("ports").map { LocalPort(it.optInt("port"), it.text("process") ?: "", it.text("workspace")) }
+        .filter { it.port > 0 }
+        .distinctBy { it.port },
     shared = objects("shared").associate { it.optInt("port") to it.optInt("public") },
 )
 

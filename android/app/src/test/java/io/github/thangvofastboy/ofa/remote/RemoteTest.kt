@@ -52,4 +52,21 @@ class RemoteTest {
         val long = typing("ế".repeat(300), enter = false)
         assertEquals(listOf(256, 44), long.map { (it as Input.Text).text.codePointCount(0, it.text.length) })
     }
+
+    @Test
+    fun aTabReachesThePaneAsItsOwnKey() {
+        assertEquals(
+            listOf(Input.Text("a"), Input.Key("tab"), Input.Text("b"), Input.Key("enter")),
+            typing("a\tb", enter = true),
+        )
+        assertEquals(listOf(Input.Key("tab"), Input.Text("x")), typing("\tx", enter = false))
+    }
+
+    @Test
+    fun aClippedNameNeverEndsInsideAnEmoji() {
+        val name = "a".repeat(39) + "\uD83D\uDE00"
+        assertEquals("a".repeat(39), name.clip(40))
+        assertEquals("short", "short".clip(40))
+        assertEquals(name, name.clip(41))
+    }
 }

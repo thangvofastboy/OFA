@@ -281,7 +281,7 @@ fun PairScreen(origin: String?, cancel: (() -> Unit)?, paired: (Server) -> Unit)
         error = null
         scope.launch {
             try {
-                val token = Api(target.origin, null).pair(pin, name.trim().take(MAX_NAME))
+                val token = Api(target.origin, null).pair(pin, name.trim().clip(MAX_NAME))
                 paired(Server(target.host, target.origin, token))
             } catch (failure: Exception) {
                 error = messages.describe(failure)
@@ -340,7 +340,7 @@ fun PairScreen(origin: String?, cancel: (() -> Unit)?, paired: (Server) -> Unit)
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                 )
                 OutlinedTextField(
-                    name, { name = it.take(MAX_NAME) }, Modifier.fillMaxWidth(),
+                    name, { name = it.clip(MAX_NAME) }, Modifier.fillMaxWidth(),
                     label = { Text(stringResource(R.string.phone_name)) },
                     singleLine = true,
                 )
@@ -354,4 +354,11 @@ fun PairScreen(origin: String?, cancel: (() -> Unit)?, paired: (Server) -> Unit)
             Spacer(Modifier.height(8.dp))
         }
     }
+}
+
+/** At most `count` UTF-16 units, never ending inside a surrogate pair, which the computer would refuse. */
+internal fun String.clip(count: Int): String {
+    if (length <= count) return this
+    val end = if (Character.isHighSurrogate(this[count - 1])) count - 1 else count
+    return substring(0, end)
 }

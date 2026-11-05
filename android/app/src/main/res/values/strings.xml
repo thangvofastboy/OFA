@@ -17,7 +17,6 @@
     <string name="fit">Fit to screen</string>
     <string name="forget">Forget this phone</string>
     <string name="forget_body">OFA stops accepting this phone. Pair again to come back.</string>
-    <string name="mode">Mode</string>
     <string name="not_permitted">That address is not on Tailscale, a private network, or this phone, so the token would cross the Internet unencrypted.</string>
     <string name="pair">Pair</string>
     <string name="pair_hint">In OFA, open Remote control and create a pairing code.</string>
@@ -163,4 +162,6 @@
     <string name="voice_prompt">Speak your command…</string>
     <string name="voice_unavailable">Voice input is not available on this phone</string>
     <string name="quick_tile_label">OFA Bubble</string>
+    <string name="more_options">More options</string>
+    <string name="lock_unavailable">Set a screen lock or a fingerprint on this phone first</string>
 </resources>

@@ -71,6 +71,7 @@ dependencies {
     implementation(libs.compose.icons.extended)
     implementation(libs.compose.material3)
     implementation(libs.coroutines.android)
+    implementation(libs.exifinterface)
     // Backdrop blur for the floating glass tab bar.
     implementation(libs.haze.blur)
     implementation(libs.lifecycle.compose)

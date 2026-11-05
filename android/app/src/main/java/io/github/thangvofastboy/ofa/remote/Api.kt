@@ -1,7 +1,9 @@
 package io.github.thangvofastboy.ofa.remote
 
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -245,12 +247,39 @@ class Api(private val origin: String, private val token: String?) {
             secret?.let { put("X-OFA-Terminal-Secret", it) }
         }
         val connection = open("/api/stream", headers)
-        // Leaving the collector closes the socket at once, not after the next heartbeat.
-        currentCoroutineContext()[Job]?.invokeOnCompletion { connection.disconnect() }
+        // Set before the request starts, which is when the socket takes it.
+        connection.readTimeout = STREAM_READ_MS
         try {
-            val status = connection.responseCode
-            if (status !in 200..299) throw failure(connection, status)
-            connection.readTimeout = STREAM_READ_MS
+            coroutineScope {
+                // Leaving the collector closes the socket at once, not after the
+                // next heartbeat: the read below blocks and never sees the
+                // cancellation, so a child that does closes the socket under it.
+                val closer = launch {
+                    try {
+                        awaitCancellation()
+                    } finally {
+                        connection.disconnect()
+                    }
+                }
+                try {
+                    read(connection) { emit(it) }
+                } finally {
+                    closer.cancel()
+                }
+            }
+        } catch (failure: IOException) {
+            // Closed on purpose when the collector left; anything else is real.
+            if (currentCoroutineContext().isActive) throw failure
+        } finally {
+            connection.disconnect()
+        }
+    }.flowOn(Dispatchers.IO)
+
+    /** Reads the event stream on `connection`, handing each part to `emit`. */
+    private suspend fun read(connection: HttpURLConnection, emit: suspend (Live) -> Unit) {
+        val status = connection.responseCode
+        if (status !in 200..299) throw failure(connection, status)
+        run {
             BufferedReader(InputStreamReader(connection.inputStream, Charsets.UTF_8)).use { reader ->
                 var name = ""
                 val data = StringBuilder()
@@ -271,13 +300,8 @@ class Api(private val origin: String, private val token: String?) {
                     }
                 }
             }
-        } catch (failure: IOException) {
-            // Closed on purpose when the collector left; anything else is real.
-            if (currentCoroutineContext().isActive) throw failure
-        } finally {
-            connection.disconnect()
         }
-    }.flowOn(Dispatchers.IO)
+    }
 
     private suspend fun get(path: String, headers: Map<String, String> = emptyMap()) = request(path, null, headers)
 
@@ -392,9 +416,13 @@ fun typing(text: String, enter: Boolean): List<Input> {
     val out = mutableListOf<Input>()
     Normalizer.normalize(text, Normalizer.Form.NFC).split('\n').forEachIndexed { index, line ->
         if (index > 0) out += Input.Key("enter")
-        val points = line.filterNot(Char::isISOControl).codePoints().toArray()
-        for (start in points.indices step MAX_TEXT) {
-            out += Input.Text(String(points, start, minOf(MAX_TEXT, points.size - start)))
+        // A tab is a key of its own, so pasted indentation reaches the pane.
+        line.split('\t').forEachIndexed { piece, part ->
+            if (piece > 0) out += Input.Key("tab")
+            val points = part.filterNot(Char::isISOControl).codePoints().toArray()
+            for (start in points.indices step MAX_TEXT) {
+                out += Input.Text(String(points, start, minOf(MAX_TEXT, points.size - start)))
+            }
         }
     }
     if (enter) out += Input.Key("enter")

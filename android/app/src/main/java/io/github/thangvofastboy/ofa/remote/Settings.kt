@@ -183,6 +183,10 @@ fun SettingsDialog(dismiss: () -> Unit) {
                 }
                 Spacer(Modifier.size(16.dp))
                 Toggle(R.string.lock, R.string.lock_hint, Icons.Rounded.Fingerprint, lock) {
+                    if (it && !canUnlock(context)) {
+                        android.widget.Toast.makeText(context, R.string.lock_unavailable, android.widget.Toast.LENGTH_LONG).show()
+                        return@Toggle
+                    }
                     lock = it
                     Prefs.setLock(context, it)
                 }

@@ -224,7 +224,7 @@ fun OverviewTab(
             item {
                 Button(
                     onClick = actions.stop,
-                    colors = ButtonDefaults.buttonColors(containerColor = Palette.bad, contentColor = Color.White),
+                    colors = ButtonDefaults.buttonColors(containerColor = Palette.bad, contentColor = Palette.theme.on(Palette.bad)),
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth().height(44.dp).padding(top = 2.dp),
                 ) {
@@ -413,22 +413,6 @@ private fun CompactStat(label: String, value: String, tone: Color, modifier: Mod
         Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = tone)
         Spacer(Modifier.height(1.dp))
         Text(label, style = MaterialTheme.typography.labelSmall, fontSize = 10.sp, color = Palette.muted, maxLines = 1)
-    }
-}
-
-@Composable
-private fun Stat(label: String, value: String, tone: Color, modifier: Modifier) {
-    Card(
-        modifier = modifier,
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Palette.surfaceContainerLow),
-        border = Hairline,
-    ) {
-        Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
-            Text(label.uppercase(), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Medium, color = Palette.muted, maxLines = 1)
-            Spacer(Modifier.height(4.dp))
-            Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = tone, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
     }
 }
 
