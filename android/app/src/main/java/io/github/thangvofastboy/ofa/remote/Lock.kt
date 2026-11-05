@@ -1,11 +1,12 @@
 package io.github.thangvofastboy.ofa.remote
 
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.background
-import androidx.activity.compose.BackHandler
 import android.view.WindowManager
 import android.os.Build
 import android.app.Activity
@@ -80,19 +81,25 @@ fun Locked(content: @Composable () -> Unit) {
     }
     // The screens stay composed under the cover, so unlocking returns to the
     // same computer, tab and half-typed line rather than starting over.
-    Box(Modifier.fillMaxSize()) {
+    // While locked, the screens leave the accessibility tree, so a screen
+    // reader cannot read or press what the cover hides.
+    Box(Modifier.fillMaxSize().then(if (locked) Modifier.clearAndSetSemantics {} else Modifier)) {
         content()
-        if (locked) Cover(activity) { locked = false }
     }
+    if (locked) Cover(activity) { locked = false }
 }
 
-/** What the lock shows: opaque, and taking every touch and Back. */
+/**
+ * What the lock shows. It is a window of its own, opened after any dialog,
+ * menu or sheet the screens had open, so it sits above all of them and takes
+ * every touch, key and Back; a cover drawn in the activity's window would
+ * leave those usable on top of it.
+ */
 @Composable
 private fun Cover(activity: FragmentActivity, unlocked: () -> Unit) {
     val focus = LocalFocusManager.current
-    // The keyboard would otherwise type into the field under the cover.
+    // A field under the cover keeps no focus to come back to typing into.
     LaunchedEffect(Unit) { focus.clearFocus(force = true) }
-    BackHandler { activity.moveTaskToBack(true) }
 
     fun prompt() {
         val callback = object : BiometricPrompt.AuthenticationCallback() {
@@ -105,20 +112,24 @@ private fun Cover(activity: FragmentActivity, unlocked: () -> Unit) {
         BiometricPrompt(activity, ContextCompat.getMainExecutor(activity), callback).authenticate(info)
     }
     LaunchedEffect(Unit) { prompt() }
-    Column(
-        Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .pointerInput(Unit) {
-                awaitPointerEventScope {
-                    while (true) awaitPointerEvent().changes.forEach { it.consume() }
-                }
-            },
-        verticalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterVertically),
-        horizontalAlignment = Alignment.CenterHorizontally,
+    Dialog(
+        onDismissRequest = { activity.moveTaskToBack(true) },
+        properties = DialogProperties(
+            dismissOnClickOutside = false,
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
+        ),
     ) {
-        Image(painterResource(R.mipmap.ic_launcher), null, Modifier.size(96.dp))
-        Button(onClick = ::prompt) { Text(stringResource(R.string.unlock)) }
+        Column(
+            Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background),
+            verticalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterVertically),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Image(painterResource(R.mipmap.ic_launcher), null, Modifier.size(96.dp))
+            Button(onClick = ::prompt) { Text(stringResource(R.string.unlock)) }
+        }
     }
 }
 

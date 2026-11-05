@@ -194,8 +194,16 @@ private fun PageView(url: String, close: () -> Unit) {
     DisposableEffect(lifecycle) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
-                Lifecycle.Event.ON_PAUSE -> web?.onPause()
-                Lifecycle.Event.ON_RESUME -> web?.onResume()
+                // onPause stops animations; only pauseTimers stops the page's
+                // script. Both are process-wide, and this is the only WebView.
+                Lifecycle.Event.ON_PAUSE -> web?.run {
+                    onPause()
+                    pauseTimers()
+                }
+                Lifecycle.Event.ON_RESUME -> web?.run {
+                    resumeTimers()
+                    onResume()
+                }
                 else -> Unit
             }
         }

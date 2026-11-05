@@ -140,8 +140,8 @@ fun JSONObject.toAgents() = Agents(
     }.filter { it.id.isNotEmpty() },
 )
 
-/** More columns or rows than any terminal has; the computer's own limit is lower. */
-private const val MAX_GRID = 1000
+/** More columns than any terminal has; the computer's own limit is lower. */
+private const val MAX_COLS = 1000
 
 fun JSONObject.toScreen(): Screen {
     val theme = getJSONObject("theme")
@@ -149,8 +149,8 @@ fun JSONObject.toScreen(): Screen {
     return Screen(
         revision = getString("revision"),
         // Bounded: the screen is drawn and padded per column and row.
-        cols = getInt("cols").coerceIn(1, MAX_GRID),
-        rows = getInt("rows").coerceIn(1, MAX_GRID),
+        cols = getInt("cols").coerceIn(1, MAX_COLS),
+        rows = getInt("rows").coerceIn(1, MAX_ROWS),
         ansi = getString("screen"),
         colors = TermColors(
             background = rgb(theme.optString("background"), 0x000000),

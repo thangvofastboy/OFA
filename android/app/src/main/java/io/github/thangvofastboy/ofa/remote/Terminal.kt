@@ -252,6 +252,8 @@ fun TerminalTab(
     say: (String?) -> Unit,
     /** The home screen's scope: sends and uploads outlive a switch to another tab. */
     work: CoroutineScope,
+    /** Held by each send, so inputs reach the pane in the order typed, across tab switches too. */
+    inputs: Mutex,
     expired: () -> Unit,
 ) {
     val messages = Messages.current()
@@ -268,8 +270,6 @@ fun TerminalTab(
     val snippetStore = remember { SnippetStore(app) }
     var snippets by remember { mutableStateOf(snippetStore.load()) }
 
-    // Inputs reach the pane in the order typed: one request at a time.
-    val inputs = remember { Mutex() }
 
     // Held still, the screen keeps what is selected; it catches up when released.
     LaunchedEffect(screen, view.freeze) {

@@ -12,12 +12,12 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.BufferedReader
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InputStream
 import java.io.InputStreamReader
 import java.net.HttpURLConnection
+import java.net.Inet6Address
 import java.net.InetAddress
 import java.net.URI
 import java.text.Normalizer
@@ -78,18 +78,41 @@ sealed interface Input {
 // Larger than a full 512 KiB screen once its escapes are JSON-encoded.
 private const val MAX_RESPONSE = 4 * 1024 * 1024
 
+/** An IPv6 link-local address, which needs a zone a URL cannot carry well. */
+private fun needsName(address: InetAddress) = address is Inet6Address && address.isLinkLocalAddress
+
 /**
- * A line of at most `max` characters, without its line break, or null at the
- * end; `readLine` would hold a line of any length.
+ * Lines of at most `max` characters, without their line break. It reads in
+ * chunks, as `readLine` does, but unlike it never holds a line of any length.
  */
-private fun BufferedReader.boundedLine(max: Int): String? {
-    val line = StringBuilder()
-    while (true) {
-        val char = read()
-        if (char == -1) return if (line.isEmpty()) null else line.toString()
-        if (char == '\n'.code) return line.removeSuffix("\r").toString()
-        if (line.length >= max) throw IOException("live line too long")
-        line.append(char.toChar())
+internal class LineReader(private val source: java.io.Reader, private val max: Int) {
+    private val buffer = CharArray(8192)
+    private var start = 0
+    private var end = 0
+
+    /** The next line, or null at the end. */
+    fun line(): String? {
+        val line = StringBuilder()
+        while (true) {
+            if (start == end) {
+                val read = source.read(buffer)
+                start = 0
+                if (read == -1) {
+                    end = 0
+                    return if (line.isEmpty()) null else line.toString()
+                }
+                end = read
+            }
+            var stop = start
+            while (stop < end && buffer[stop] != '\n') stop++
+            line.appendRange(buffer, start, stop)
+            if (line.length > max) throw IOException("live line too long")
+            if (stop < end) {
+                start = stop + 1
+                return line.removeSuffix("\r").toString()
+            }
+            start = end
+        }
     }
 }
 private const val CONNECT_MS = 5_000
@@ -306,11 +329,12 @@ class Api(private val origin: String, private val token: String?) {
         val status = connection.responseCode
         if (status !in 200..299) throw failure(connection, status)
         run {
-            BufferedReader(InputStreamReader(connection.inputStream, Charsets.UTF_8)).use { reader ->
+            InputStreamReader(connection.inputStream, Charsets.UTF_8).use { reader ->
+                val lines = LineReader(reader, MAX_RESPONSE)
                 var name = ""
                 val data = StringBuilder()
                 while (true) {
-                    val line = reader.boundedLine(MAX_RESPONSE) ?: break
+                    val line = lines.line() ?: break
                     when {
                         line.isEmpty() -> {
                             if (name.isNotEmpty()) decode(name, data.toString())?.let { emit(it) }
@@ -342,10 +366,15 @@ class Api(private val origin: String, private val token: String?) {
      * is refused too, not only the address typed at pairing. Every address the
      * name resolves to must pass; the first is the one connected to.
      */
+    // Synchronized with `unreachable`: calls fail together when the link
+    // drops, and the index must never pass the last address.
+    @Synchronized
     private fun checkPermitted(): InetAddress {
         val now = System.nanoTime()
         checked?.let { if (now < it.until) return it.addresses[it.next] }
-        val addresses = InetAddress.getAllByName(host).toList()
+        // An IPv6 link-local address can only be reached by name (see `open`),
+        // so every other address is tried before it.
+        val addresses = InetAddress.getAllByName(host).sortedBy(::needsName)
         if (addresses.isEmpty() || !addresses.all(::permitted)) throw NotPermitted(host)
         checked = Checked(addresses, now + PERMIT_TTL_NS)
         return addresses.first()
@@ -356,6 +385,7 @@ class Api(private val origin: String, private val token: String?) {
      * tried, and past the last the name is looked up again, so a computer
      * that moved to a new address is found without waiting out the cache.
      */
+    @Synchronized
     private fun unreachable() {
         val current = checked ?: return
         if (current.next + 1 < current.addresses.size) current.next++ else checked = null
@@ -365,9 +395,11 @@ class Api(private val origin: String, private val token: String?) {
         val address = checkPermitted()
         val named = URI(origin + path)
         // Sent to the checked address, under the name OFA's host check expects.
-        // A link-local address needs its zone, which a URL cannot carry well,
-        // so it is reached by name.
-        val target = if (address.isLinkLocalAddress) {
+        // An IPv6 link-local address needs its zone, which a URL cannot carry
+        // well, so it is reached by name: reached only once every other
+        // address failed, and then the name is resolved again by the
+        // connection, which is the one gap the pinning leaves.
+        val target = if (needsName(address)) {
             named
         } else {
             URI(named.scheme, null, address.hostAddress, named.port, named.path, named.query, null)
@@ -394,8 +426,13 @@ class Api(private val origin: String, private val token: String?) {
             try {
                 once(path, body, headers)
             } catch (stale: IOException) {
-                unreachable()
-                if (body != null) throw stale
+                // A write never reuses a socket, so its failure is the address's.
+                // A read's first failure is usually a pooled socket OFA closed
+                // while idle, which says nothing about the address.
+                if (body != null) {
+                    unreachable()
+                    throw stale
+                }
                 try {
                     once(path, null, headers)
                 } catch (again: IOException) {

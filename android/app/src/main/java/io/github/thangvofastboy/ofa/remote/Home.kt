@@ -1,5 +1,6 @@
 package io.github.thangvofastboy.ofa.remote
 
+import kotlinx.coroutines.sync.Mutex
 import androidx.activity.compose.BackHandler
 import androidx.compose.material.icons.rounded.SmartToy
 import androidx.compose.material.icons.rounded.Workspaces
@@ -117,6 +118,9 @@ fun HomeScreen(server: Server, back: () -> Unit, signedOut: (SignOut) -> Unit) {
     var menu by remember { mutableStateOf(false) }
     var actionsOpen by remember { mutableStateOf(false) }
     var keysOpen by remember { mutableStateOf(false) }
+    // The terminal's inputs, one request at a time; here, not in its tab, so a
+    // send still going when the tab is left keeps its place in line.
+    val inputs = remember { Mutex() }
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val haze = rememberHazeState()
     val context = LocalContext.current
@@ -451,6 +455,7 @@ fun HomeScreen(server: Server, back: () -> Unit, signedOut: (SignOut) -> Unit) {
                     closeFind = { view = view.copy(find = false) },
                     say = ::say,
                     work = scope,
+                    inputs = inputs,
                 ) { onSignedOut(SignOut.Expired) }
             }
             }
