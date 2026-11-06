@@ -1,5 +1,6 @@
 package io.github.thangvofastboy.ofa.remote
 
+import androidx.compose.material.icons.rounded.Add
 import kotlinx.coroutines.CoroutineScope
 import androidx.core.content.edit
 import android.content.Context
@@ -77,7 +78,6 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.graphics.Bitmap
 import android.speech.RecognizerIntent
-import androidx.compose.material.icons.rounded.AttachFile
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bookmarks
 import androidx.compose.material.icons.rounded.Description
@@ -513,7 +513,7 @@ fun TerminalTab(
                     }
                 }
             }
-            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.Bottom) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 6.dp), verticalAlignment = Alignment.Bottom) {
                 fun submit() {
                     if (line.isEmpty()) return send(listOf(Input.Key("enter")))
                     // Cleared at once; put back if it never reached the pane and
@@ -522,9 +522,16 @@ fun TerminalTab(
                     line = ""
                     send(typing(typed, enter = true)) { if (line.isEmpty()) line = typed }
                 }
+                // One button for everything that is not typing, so the field
+                // gets the row's width: attachments and the saved texts.
                 Box {
-                    GlassIconButton(Icons.Rounded.AttachFile, stringResource(R.string.attach), { attachMenu = true }, Modifier.padding(bottom = 2.dp), size = 40.dp)
+                    GlassIconButton(Icons.Rounded.Add, stringResource(R.string.attach), { attachMenu = true }, Modifier.padding(bottom = 2.dp), size = 40.dp)
                     DropdownMenu(expanded = attachMenu, onDismissRequest = { attachMenu = false }) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.snippets)) },
+                            leadingIcon = { Icon(Icons.Rounded.Bookmarks, null, tint = Palette.muted) },
+                            onClick = { attachMenu = false; snippetsShown = true },
+                        )
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.take_photo)) },
                             leadingIcon = { Icon(Icons.Rounded.PhotoCamera, null, tint = Palette.muted) },
@@ -549,8 +556,6 @@ fun TerminalTab(
                         )
                     }
                 }
-                Spacer(Modifier.size(6.dp))
-                GlassIconButton(Icons.Rounded.Bookmarks, stringResource(R.string.snippets), { snippetsShown = true }, Modifier.padding(bottom = 2.dp), size = 40.dp)
                 if (snippetsShown) {
                     SnippetsSheet(
                         snippets,
@@ -561,7 +566,7 @@ fun TerminalTab(
                         dismiss = { snippetsShown = false },
                     )
                 }
-                Spacer(Modifier.size(6.dp))
+                Spacer(Modifier.size(4.dp))
                 // Sent as a whole line once submitted, never per keystroke: a
                 // Vietnamese keyboard (Telex, VNI) rewrites the word it is
                 // composing, and only the finished text is what the user meant.
@@ -613,7 +618,7 @@ fun TerminalTab(
                         },
                     )
                 }
-                Spacer(Modifier.size(8.dp))
+                Spacer(Modifier.size(4.dp))
                 // Tap sends; hold to bring up the special keys.
                 GlassIconButton(
                     Icons.AutoMirrored.Filled.Send,
