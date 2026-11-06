@@ -843,3 +843,12 @@ Update Herdr when the app opens	Tự cập nhật Herdr khi mở app
 Runs herdr update at launch when Herdr reports a newer release. Terminals keep running in the daemon.	Chạy herdr update khi mở app nếu Herdr có bản mới. Các terminal vẫn chạy trong daemon.
 Update extensions when the app opens	Tự cập nhật extension khi mở app
 Updates the installed Herdr and Claude Code plugins at launch.	Cập nhật các plugin Herdr và Claude Code đã cài khi mở app.
+Pane layout	Bố cục pane
+Splits the focused pane of the main window into 2 or 3 columns, rows, a grid, or main + 2.	Chia pane đang chọn của cửa sổ chính thành 2 hoặc 3 cột, hàng, lưới, hoặc chính + 2.
+Splits the focused pane of the main window into this arrangement.	Chia pane đang chọn của cửa sổ chính theo bố cục này.
+Open one main window to split its pane.	Mở một cửa sổ chính để chia pane của nó.
+2 columns	2 cột
+2 rows	2 hàng
+3 columns	3 cột
+2×2 grid	Lưới 2×2
+Main + 2	Chính + 2

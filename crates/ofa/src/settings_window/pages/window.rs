@@ -4,6 +4,7 @@ use super::{SettingsWindow, on_value, ui};
 use crate::{
     config::{Axis, Side, preferences::Preference, window_presets::WindowPreset},
     i18n::{tr, trk},
+    pane_layout::Template,
     settings_window::inputs::NumberField,
 };
 use gpui::{prelude::*, *};
@@ -48,6 +49,7 @@ impl SettingsWindow {
                     .debug_selector(|| "settings-window-section".into()),
             )
             .child(self.window_preset_row(cx))
+            .child(self.pane_layout_row(cx))
             .child(self.render_backdrop_controls(cx))
             .child(
                 ui::section(theme, trk("Terminal padding"), Some(ui::Source::Local))
@@ -92,6 +94,41 @@ impl SettingsWindow {
                     });
                 },
             ))
+    }
+
+    /// Splits the main window's focused pane into an arrangement. Only with
+    /// one main window open: Settings has no focused pane of its own.
+    fn pane_layout_row(&self, cx: &mut Context<Self>) -> ui::Row {
+        let windows: Vec<_> = cx
+            .windows()
+            .into_iter()
+            .filter_map(|handle| handle.downcast::<crate::HerdrWindow>())
+            .collect();
+        let only = windows.len() == 1;
+        let mut row = ui::row(&self.theme, "theme-pane-layout", tr("Pane layout")).description(tr(
+            "Splits the focused pane of the main window into this arrangement.",
+        ));
+        if !only {
+            row = row.disabled(tr("Open one main window to split its pane."));
+        }
+        for &template in Template::ALL {
+            let windows = windows.clone();
+            row = row.control(
+                ui::button(
+                    &self.theme,
+                    format!("theme-pane-layout-{template:?}"),
+                    tr(template.label()),
+                    only,
+                )
+                .on_click(cx.listener(move |_, _, _, cx| {
+                    for handle in &windows {
+                        let _ =
+                            handle.update(cx, |view, _, cx| view.start_pane_layout(template, cx));
+                    }
+                })),
+            );
+        }
+        row
     }
 
     fn padding_row(&self, axis: Axis, side: Side, cx: &mut Context<Self>) -> ui::Row {

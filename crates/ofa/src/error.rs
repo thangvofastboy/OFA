@@ -608,6 +608,8 @@ pub enum Error {
     )]
     PaneKeyWithoutModifier(String),
     #[error(transparent)]
+    PaneLayout(#[from] crate::pane_layout::Error),
+    #[error(transparent)]
     PaneMove(#[from] crate::pane_move::Error),
     #[error("{}: {source}", path.display())]
     Path {
