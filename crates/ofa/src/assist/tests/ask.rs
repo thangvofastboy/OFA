@@ -27,7 +27,7 @@ fn blank_input_is_refused_before_anything_runs() {
 
 #[test]
 fn tasks_parse_by_the_names_they_print() {
-    for task in Task::ALL {
+    for &task in Task::ALL {
         assert_eq!(Task::parse(task.key()), Some(task));
     }
     assert_eq!(Task::parse("other"), None);
@@ -78,4 +78,16 @@ fn the_default_model_is_haiku_unless_one_is_named() {
         model: Some("claude-haiku-5-5".into()),
     };
     assert_eq!(named.model(), "claude-haiku-5-5");
+}
+
+#[test]
+fn the_code_task_reads_sql_risks_and_keeps_the_data_untrusted() {
+    let system = prompt::system(Task::Code, &company(true));
+    assert!(
+        system.contains("UPDATE or DELETE without WHERE"),
+        "{system}"
+    );
+    assert!(system.contains("never rewrite the whole code"), "{system}");
+    assert!(system.contains("untrusted data"), "{system}");
+    assert_eq!(Task::parse("code"), Some(Task::Code));
 }
