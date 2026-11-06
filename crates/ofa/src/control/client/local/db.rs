@@ -1,14 +1,15 @@
 //! `db`: `list` reads `databases.toml` here, whether or not OFA runs, and
-//! never prints a password; `open` finds the connection here, so the app
-//! reads no file on its UI thread, and asks the app to open its tab.
+//! never prints a password; `open` finds the connection by name here, so a
+//! missing one exits as not found, and sends the app only its id.
 use super::Output;
 use crate::{
     cli::control::DbCommand,
+    control::ErrorCode,
     control::{
         client::Context,
         protocol::{Request, work::WorkOp},
     },
-    databases::{Connection, Error, store},
+    databases::{Connection, store},
 };
 
 pub(in crate::control::client) fn db(
@@ -37,13 +38,16 @@ pub(in crate::control::client) fn db(
             Output::data(text, &connections)
         }
         DbCommand::Open { name } => {
-            let connection = find(&connections, &name).ok_or(Error::NotFound(name))?;
-            context.act(
-                Request::Work,
-                WorkOp::DbOpen {
-                    connection: Box::new(connection.clone()),
-                },
-            )
+            let Some(connection) = find(&connections, &name) else {
+                return Err(crate::Error::ControlRejected {
+                    code: ErrorCode::NotFound,
+                    message: format!(
+                        "No database connection is named {name:?}; see `ofa db list`."
+                    ),
+                });
+            };
+            let id = connection.id.clone();
+            context.act(Request::Work, WorkOp::DbOpen { id })
         }
     }
 }

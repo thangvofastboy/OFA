@@ -54,13 +54,23 @@ pub(super) fn serve(call: Call<WorkOp>, incoming: socket::Incoming, _: &mut Watc
             crate::remote::open_panel(view.theme.clone(), view.config.ui.clone(), cx);
             Response::done("Opened the remote-control window in OFA")
         }),
-        WorkOp::DbOpen { connection } => in_window(&caller, cx, |view, _, cx| {
-            if let Err(error) = connection.validate() {
-                return Response::error(ErrorCode::InvalidRequest, error.to_string());
+        WorkOp::DbOpen { id } => in_window(&caller, cx, |view, _, cx| {
+            if !crate::databases::valid_id(&id) {
+                return Response::error(ErrorCode::InvalidRequest, "not a connection id");
             }
-            let name = connection.name.trim().to_owned();
-            view.start_database(*connection, None, cx);
-            Response::done(format!("Opening {name} in a new tab of OFA"))
+            if view.db_tab.is_some() {
+                return Response::error(ErrorCode::Busy, "another database tab is still opening");
+            }
+            let focused = view
+                .live
+                .snapshot
+                .as_ref()
+                .and_then(|s| s.focused_workspace_id.as_ref());
+            if focused.is_none() {
+                return Response::error(ErrorCode::WorkspaceNotFound, "open a workspace first");
+            }
+            view.start_saved_database(id, cx);
+            Response::done("Opening the connection in a new tab of OFA")
         }),
         WorkOp::Message { to, text } => in_free_window(&caller, cx, |view, window, cx| {
             message::ask(view, &caller, &to, &text, window, cx)

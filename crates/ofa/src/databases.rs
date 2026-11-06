@@ -26,7 +26,7 @@ use std::path::{Path, PathBuf};
 /// The longest name, user, database or host a connection keeps.
 const MAX_FIELD: usize = 128;
 /// The longest id: it names a folder and a keyring map key.
-const MAX_ID: usize = 48;
+pub(crate) const MAX_ID: usize = 48;
 
 /// The kinds of database a connection can be.
 #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq, Serialize)]
@@ -96,16 +96,18 @@ pub enum Error {
     Busy,
     #[error("a connection named {0:?} already exists")]
     Duplicate(String),
+    #[error("{} already holds as many query files as it can", .0.display())]
+    FolderFull(PathBuf),
     #[error("{field} is not a value a connection can keep")]
     Invalid { field: &'static str },
     #[error("the system keyring is unavailable, so the password was not saved")]
     KeyringUnavailable(#[source] Box<crate::Error>),
     #[error("the config folder could not be found")]
     NoConfigFolder,
-    #[error("open a workspace first")]
-    NoWorkspace,
     #[error("no connection is named {0:?}")]
     NotFound(String),
+    #[error("open a workspace first")]
+    NoWorkspace,
     #[error("{} is not a valid connection list", path.display())]
     Parse {
         path: PathBuf,
@@ -138,6 +140,14 @@ pub enum Error {
 }
 
 pub type Result<T> = std::result::Result<T, Error>;
+
+/// Held while the list or the password map is read, changed and written, so
+/// two saves from any window of this app never interleave.
+pub(crate) fn edit_lock() -> std::sync::MutexGuard<'static, ()> {
+    static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    LOCK.lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
 
 /// The folder `config-gpui.toml` is in, which holds the list and the files.
 fn config_folder() -> Result<PathBuf> {

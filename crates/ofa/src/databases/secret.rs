@@ -9,8 +9,9 @@ use crate::github::{Entry, Store, read_entry, save_entry};
 use secrecy::{ExposeSecret, SecretString};
 use std::collections::BTreeMap;
 
-/// The most a password map may hold, so a damaged entry is never read whole.
-const MAX_MAP: usize = 64 * 1024;
+/// The most a password map may hold, so a damaged entry is never read whole;
+/// room for every connection with a long password.
+const MAX_MAP: usize = 512 * 1024;
 /// The longest password kept.
 const MAX_PASSWORD: usize = 1024;
 
@@ -46,7 +47,11 @@ pub(crate) fn load() -> Result<BTreeMap<String, String>> {
     let Some(saved) = read_entry(Store::Keyring, &ENTRY).map_err(unavailable)? else {
         return Ok(BTreeMap::new());
     };
-    serde_json::from_str(saved.expose_secret()).map_err(Error::Passwords)
+    let text = saved.expose_secret();
+    if text.len() > MAX_MAP {
+        return Err(Error::Invalid { field: "password" });
+    }
+    serde_json::from_str(text).map_err(Error::Passwords)
 }
 
 /// The password saved for connection `id`, if any.
@@ -57,7 +62,13 @@ pub(crate) fn get(id: &str) -> Result<Option<String>> {
 /// Saves `password` for connection `id`, or removes it with `None` or an
 /// empty one. The rest of the map is kept as it was.
 pub(crate) fn set(id: &str, password: Option<&str>) -> Result<()> {
-    let mut map = load()?;
+    // A map that cannot be read holds nothing usable; starting over lets a
+    // password be saved again rather than every save failing.
+    let mut map = match load() {
+        Ok(map) => map,
+        Err(Error::Passwords(_) | Error::Invalid { .. }) => BTreeMap::new(),
+        Err(error) => return Err(error),
+    };
     match password.filter(|password| !password.is_empty()) {
         Some(password) => {
             if password.len() > MAX_PASSWORD || password.chars().any(char::is_control) {

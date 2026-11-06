@@ -831,6 +831,11 @@ impl OrchestratorView {
         if self.dialog.is_some() || self.linear_create.is_some() || self.linear_search.is_some() {
             return;
         }
+        // So do the fields of a page tab: typing `j` or `/` in a form is text.
+        let page = matches!(self.tab, Tab::Companies | Tab::Notes | Tab::Databases);
+        if page && !self.focus.is_focused(window) {
+            return;
+        }
         if self.comment.read(cx).focus.is_focused(window) {
             match event.keystroke.key.as_str() {
                 "enter" => self.post_comment(cx),

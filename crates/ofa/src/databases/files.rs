@@ -9,6 +9,9 @@ use std::path::{Path, PathBuf};
 
 /// The most files a connection's list shows.
 const MAX_FILES: usize = 200;
+/// The most entries a folder is read for; a folder fuller than this is not
+/// one a person keeps by hand.
+const MAX_SCANNED: usize = 10_000;
 /// What a new file starts with, so the editor opens on something to change.
 const STARTER: &str = "-- Write a query, save, and run it from the Databases panel.\n";
 
@@ -37,13 +40,15 @@ pub(crate) fn list(root: &Path, id: &str) -> Result<Vec<PathBuf>> {
             });
         }
     };
+    // Sorted before the cut, so the list is the first files by name.
     let mut files: Vec<PathBuf> = entries
         .flatten()
         .map(|entry| entry.path())
         .filter(|path| path.extension().is_some_and(|ext| ext == "sql") && path.is_file())
-        .take(MAX_FILES)
+        .take(MAX_SCANNED)
         .collect();
     files.sort();
+    files.truncate(MAX_FILES);
     Ok(files)
 }
 
@@ -79,5 +84,5 @@ pub(crate) fn create(root: &Path, id: &str) -> Result<PathBuf> {
             Err(source) => return Err(write(&path, source)),
         }
     }
-    Err(Error::Invalid { field: "files" })
+    Err(Error::FolderFull(folder))
 }

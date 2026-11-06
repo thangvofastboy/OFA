@@ -54,3 +54,37 @@ fn a_name_is_not_taken_twice_and_ids_stay_unique() {
     assert_eq!(new_id(&list, "App"), "app-2");
     assert_eq!(new_id(&list, "Other"), "other");
 }
+
+#[test]
+fn a_second_long_name_still_gets_a_valid_id() {
+    let long = "x".repeat(200);
+    let first = Connection {
+        id: new_id(&[], &long),
+        name: long.clone(),
+        ..postgres()
+    };
+    let second = new_id(std::slice::from_ref(&first), &long);
+    assert_ne!(second, first.id);
+    assert!(valid_id(&second), "{second}");
+}
+
+#[test]
+fn a_change_keeps_entries_the_app_cannot_use_yet() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("databases.toml");
+    std::fs::write(
+        &path,
+        "[[connection]]\nid = \"later\"\nname = \"Later\"\nkind = \"sqlite\"\npath = \"~/app.db\"\n",
+    )
+    .unwrap();
+    assert!(load(&path).unwrap().is_empty());
+    let raw = crate::databases::store::load_raw(&path).unwrap();
+    let next = upsert(&raw, postgres()).unwrap();
+    save(&path, &next).unwrap();
+    let ids: Vec<_> = crate::databases::store::load_raw(&path)
+        .unwrap()
+        .into_iter()
+        .map(|c| c.id)
+        .collect();
+    assert_eq!(ids, ["later", "app"]);
+}

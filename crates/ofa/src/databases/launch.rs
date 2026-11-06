@@ -15,12 +15,13 @@ pub(crate) const fn line(kind: Kind, run: bool) -> &'static str {
         (Kind::Postgres, false) => "sh -c 'psql'",
         (Kind::Postgres, true) => "sh -c 'psql -f \"$OFA_DB_FILE\"'",
         // MariaDB installs `mariadb` and may leave `mysql` out; MYSQL_PWD is
-        // read by both.
+        // read by both. TCP, so `localhost` honours the port instead of the
+        // local socket, and the database as an option, never a bare word.
         (Kind::Mysql, false) => {
-            "sh -c 'c=mysql; command -v mysql >/dev/null || c=mariadb; \"$c\" --host=\"$OFA_DB_HOST\" --port=\"$OFA_DB_PORT\" ${OFA_DB_USER:+--user=\"$OFA_DB_USER\"} ${OFA_DB_NAME:+\"$OFA_DB_NAME\"}'"
+            "sh -c 'c=mysql; command -v mysql >/dev/null || c=mariadb; \"$c\" --protocol=TCP --host=\"$OFA_DB_HOST\" --port=\"$OFA_DB_PORT\" ${OFA_DB_USER:+--user=\"$OFA_DB_USER\"} ${OFA_DB_NAME:+--database=\"$OFA_DB_NAME\"}'"
         }
         (Kind::Mysql, true) => {
-            "sh -c 'c=mysql; command -v mysql >/dev/null || c=mariadb; \"$c\" --table --host=\"$OFA_DB_HOST\" --port=\"$OFA_DB_PORT\" ${OFA_DB_USER:+--user=\"$OFA_DB_USER\"} ${OFA_DB_NAME:+\"$OFA_DB_NAME\"} < \"$OFA_DB_FILE\"'"
+            "sh -c 'c=mysql; command -v mysql >/dev/null || c=mariadb; \"$c\" --table --protocol=TCP --host=\"$OFA_DB_HOST\" --port=\"$OFA_DB_PORT\" ${OFA_DB_USER:+--user=\"$OFA_DB_USER\"} ${OFA_DB_NAME:+--database=\"$OFA_DB_NAME\"} < \"$OFA_DB_FILE\"'"
         }
         (Kind::Sqlite, false) => "sh -c 'sqlite3 \"$OFA_DB_PATH\"'",
         (Kind::Sqlite, true) => {

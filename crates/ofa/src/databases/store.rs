@@ -28,9 +28,10 @@ pub(crate) fn path() -> Result<PathBuf> {
     super::config_folder().map(|folder| folder.join(FILE))
 }
 
-/// The connections in `path`; a missing file is an empty list. An entry that
-/// is not valid, or repeats an id, is left out rather than failing the rest.
-pub(crate) fn load(path: &Path) -> Result<Vec<Connection>> {
+/// Every entry in `path` as written, valid or not; a missing file is an
+/// empty list. A change is made to this list and written back, so an entry
+/// the app cannot use yet, such as one fixed by hand later, is kept.
+pub(crate) fn load_raw(path: &Path) -> Result<Vec<Connection>> {
     let file = match std::fs::File::open(path) {
         Ok(file) => file,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
@@ -57,8 +58,14 @@ pub(crate) fn load(path: &Path) -> Result<Vec<Connection>> {
         path: path.to_owned(),
         source: Box::new(source),
     })?;
+    Ok(list.connections)
+}
+
+/// The connections in `path` the app can use: an entry that is not valid,
+/// or repeats an id, is left out rather than failing the rest.
+pub(crate) fn load(path: &Path) -> Result<Vec<Connection>> {
     let mut kept: Vec<Connection> = Vec::new();
-    for connection in list.connections {
+    for connection in load_raw(path)? {
         if connection.validate().is_ok() && !kept.iter().any(|other| other.id == connection.id) {
             kept.push(connection);
         }
@@ -120,8 +127,11 @@ pub(crate) fn new_id(connections: &[Connection], name: &str) -> String {
     if !taken(&base) {
         return base;
     }
+    // Room for a `-N` suffix within the longest id.
+    let stem: String = base.chars().take(super::MAX_ID - 6).collect();
+    let stem = stem.trim_end_matches('-');
     (2..)
-        .map(|n| format!("{base}-{n}"))
+        .map(|n| format!("{stem}-{n}"))
         .find(|id| !taken(id))
         .unwrap_or(base)
 }

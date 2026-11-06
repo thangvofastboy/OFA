@@ -142,9 +142,11 @@ impl DatabasesPage {
         self.run(cx, |_| Ok(()));
     }
 
-    /// Runs `job` on the list off the UI thread, then shows the list it
-    /// leaves, or why it failed. A keyring that cannot be read only hides
-    /// which connections have a password.
+    /// Runs `job` on the file's whole list off the UI thread, then shows the
+    /// list as it is after, and why the job failed if it did. Jobs hold one
+    /// lock for the process, so two saves from any windows never interleave
+    /// their read and write. A keyring that cannot be read only hides which
+    /// connections have a password.
     fn run(
         &mut self,
         cx: &mut Context<Self>,
@@ -152,24 +154,31 @@ impl DatabasesPage {
     ) {
         self.in_flight += 1;
         let task = cx.background_executor().spawn(async move {
-            let path = store::path()?;
-            job(&store::load(&path)?)?;
-            let connections = store::load(&path)?;
-            let passwords: BTreeSet<String> =
-                secret::load().unwrap_or_default().into_keys().collect();
-            Ok::<_, databases::Error>((connections, passwords))
+            let _turn = databases::edit_lock();
+            let done = store::path().and_then(|path| job(&store::load_raw(&path)?));
+            let shown = store::path()
+                .and_then(|path| store::load(&path))
+                .map(|connections| {
+                    let passwords: BTreeSet<String> =
+                        secret::load().unwrap_or_default().into_keys().collect();
+                    (connections, passwords)
+                });
+            (done, shown)
         });
         cx.spawn(async move |this, cx| {
-            let result = task.await;
+            let (done, shown) = task.await;
             let _ = this.update(cx, |this, cx| {
                 this.in_flight = this.in_flight.saturating_sub(1);
-                match result {
+                this.error = None;
+                match shown {
                     Ok((connections, passwords)) => {
                         this.connections = connections;
                         this.passwords = passwords;
-                        this.error = None;
                     }
                     Err(error) => this.error = Some(error.to_string()),
+                }
+                if let Err(error) = done {
+                    this.error = Some(error.to_string());
                 }
                 cx.notify();
             });
@@ -177,7 +186,9 @@ impl DatabasesPage {
         .detach();
     }
 
-    /// Opens the form for a new connection of `kind`, or for changing `editing`.
+    /// Opens the form for a new connection of `kind`, or for changing
+    /// `editing`. Switching a new form's kind keeps what was typed in the
+    /// fields both kinds have.
     fn begin(
         &mut self,
         kind: Kind,
@@ -186,12 +197,29 @@ impl DatabasesPage {
         cx: &mut Context<Self>,
     ) {
         let (font, theme) = (self.font.clone(), self.theme.clone());
+        let typed: Vec<(Field, String)> = self
+            .form
+            .as_ref()
+            .filter(|_| editing.is_none())
+            .map(|form| {
+                form.inputs
+                    .iter()
+                    .map(|(field, input)| (*field, input.read(cx).text().to_owned()))
+                    .collect()
+            })
+            .unwrap_or_default();
         let inputs: Vec<(Field, Entity<SearchInput>)> = Field::of(kind)
             .iter()
             .map(|&field| {
-                let text = editing
-                    .map(|connection| value(connection, field))
-                    .unwrap_or_default();
+                // The port is the kind's own, so a switch does not carry it.
+                let text = match editing {
+                    Some(connection) => value(connection, field),
+                    None => typed
+                        .iter()
+                        .find(|(each, _)| *each == field && field != Field::Port)
+                        .map(|(_, text)| text.clone())
+                        .unwrap_or_default(),
+                };
                 let input = cx.new(SearchInput::new);
                 input.update(cx, |input, cx| {
                     input.set_appearance(font.clone(), theme.clone(), cx);
@@ -228,13 +256,14 @@ impl DatabasesPage {
         {
             return;
         }
-        let text = |field| {
+        let raw = |field| {
             form.inputs
                 .iter()
                 .find(|(each, _)| *each == field)
-                .map(|(_, input)| input.read(cx).text().trim().to_owned())
+                .map(|(_, input)| input.read(cx).text().to_owned())
                 .unwrap_or_default()
         };
+        let text = |field| raw(field).trim().to_owned();
         let name = text(Field::Name);
         let port = text(Field::Port);
         let port = if port.is_empty() {
@@ -260,10 +289,29 @@ impl DatabasesPage {
             database: text(Field::Database),
             path: (!path.is_empty()).then(|| PathBuf::from(path)),
         };
-        let password = Some(text(Field::Password)).filter(|password| !password.is_empty());
-        if let Err(error) = connection.validate() {
+        // A password keeps its spaces: they may be part of it.
+        let password = Some(raw(Field::Password)).filter(|password| !password.is_empty());
+        let taken = self.connections.iter().any(|other| {
+            other.id != connection.id
+                && other
+                    .name
+                    .trim()
+                    .eq_ignore_ascii_case(connection.name.trim())
+        });
+        // Checked before the form closes, so what was typed is kept to fix.
+        let checked = if taken {
+            Err(databases::Error::Duplicate(
+                connection.name.trim().to_owned(),
+            ))
+        } else {
+            connection.validate()
+        };
+        if let Err(error) = checked {
             self.error = Some(error.to_string());
             cx.notify();
+            return;
+        }
+        if self.in_flight > 0 {
             return;
         }
         self.form = None;
@@ -395,8 +443,13 @@ impl DatabasesPage {
                     ),
                 )
                 .child(
-                    ui::button(theme, "databases-form-save", tr("Save"), true)
-                        .on_click(cx.listener(|this, _, _, cx| this.commit(cx))),
+                    ui::button(
+                        theme,
+                        "databases-form-save",
+                        tr("Save"),
+                        self.in_flight == 0,
+                    )
+                    .on_click(cx.listener(|this, _, _, cx| this.commit(cx))),
                 ),
         )
     }
@@ -464,11 +517,14 @@ impl DatabasesPage {
                 } else {
                     tr("Delete")
                 },
-                true,
+                self.in_flight == 0,
             )
             .on_click(cx.listener({
                 let id = id.clone();
                 move |this, _, _, cx| {
+                    if this.in_flight > 0 {
+                        return;
+                    }
                     if this.confirm_delete.as_deref() != Some(id.as_str()) {
                         this.confirm_delete = Some(id.clone());
                         return cx.notify();

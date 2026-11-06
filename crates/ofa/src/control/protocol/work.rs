@@ -52,13 +52,10 @@ pub(crate) enum WorkOp {
     /// Open the remote-control window, where a phone is paired and removed.
     /// The pairing code appears only there, never in the answer.
     RemoteOpen,
-    /// Open a saved database connection's client in a new tab of the
-    /// caller's window. The client found the connection in its own file, so
-    /// the app reads none; the app checks it again and reads its password
-    /// from the keyring.
-    DbOpen {
-        connection: Box<crate::databases::Connection>,
-    },
+    /// Open the saved database connection `id` in a new tab of the caller's
+    /// window. Only the id travels: the app reads the connection from its
+    /// own file, so a caller cannot point a saved password at another host.
+    DbOpen { id: String },
     /// Ask the user in the app whether to type `text` into the agent in pane
     /// `to`, as a message from the caller's pane. Nothing is typed before
     /// they confirm.

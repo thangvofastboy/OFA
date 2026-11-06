@@ -47,6 +47,33 @@ impl HerdrWindow {
         .detach();
     }
 
+    /// Opens saved connection `id`, read with its password from this app's
+    /// own file and keyring on a worker, never from the caller that asked.
+    pub(crate) fn start_saved_database(&mut self, id: String, cx: &mut Context<Self>) {
+        let read = cx.background_executor().spawn(async move {
+            let connection = super::store::load(&super::store::path()?)?
+                .into_iter()
+                .find(|connection| connection.id == id)
+                .ok_or(Error::NotFound(id))?;
+            let password = super::secret::get(&connection.id).ok().flatten();
+            Ok::<_, Error>((connection, password))
+        });
+        cx.spawn(async move |this, cx| {
+            let read = read.await;
+            let _ = this.update(cx, |this, cx| {
+                let opened = read
+                    .map_err(crate::Error::from)
+                    .and_then(|(connection, password)| {
+                        this.open_database(&connection, password.as_deref(), None)
+                    });
+                if let Err(error) = opened {
+                    this.database_failed(error, cx);
+                }
+            });
+        })
+        .detach();
+    }
+
     /// Opens `connection`'s client in a new tab of the focused workspace,
     /// with `file` fed into it when given. `password` was read from the
     /// keyring off the UI thread. A SQLite file and a SQL file are on this
