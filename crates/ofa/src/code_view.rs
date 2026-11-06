@@ -37,6 +37,8 @@ use std::{cell::Cell, path::Path, rc::Rc};
 
 /// Definitions listed at most.
 const MAX_OUTLINE: usize = 5_000;
+/// How long the outline waits after an edit before scanning again.
+const OUTLINE_DELAY: std::time::Duration = std::time::Duration::from_millis(200);
 
 /// The local file a code tab shows, and the line it opened at. Saved with
 /// the tabs, so it is checked again whenever it is read.
@@ -109,8 +111,11 @@ pub(crate) struct CodeView {
     pub(crate) focus: FocusHandle,
     pub(crate) editor: Entity<CodeEditor>,
     entries: Vec<Entry>,
-    /// The text the outline was scanned from, to scan only when it changed.
-    outlined: Option<String>,
+    /// The editor revision the outline was scanned from, to scan only when
+    /// it changed.
+    outlined: Option<u64>,
+    /// The scan under way; a newer edit replaces it, dropping the old one.
+    outlining: Option<Task<()>>,
     outline: bool,
     /// Closing was refused once for unsaved changes; the next close
     /// discards them.
@@ -262,6 +267,7 @@ impl HerdrWindow {
                 editor,
                 entries: Vec::new(),
                 outlined: None,
+                outlining: None,
                 outline: true,
                 warned_close: false,
                 width: Rc::default(),
@@ -293,29 +299,36 @@ impl HerdrWindow {
             return;
         };
         let editor = view.editor.read(cx);
-        if editor.state != edit::State::Ready || view.outlined.as_deref() == Some(editor.text()) {
+        let revision = editor.revision();
+        if editor.state != edit::State::Ready || view.outlined == Some(revision) {
             return;
         }
         let text = editor.text().to_owned();
         let path = editor.path().to_owned();
-        let scan = cx.background_executor().spawn({
-            let text = text.clone();
-            async move { outline(&path, &text) }
-        });
-        cx.spawn(async move |this, cx| {
-            let entries = scan.await;
+        // A first scan runs at once; while typing, a burst scans once after.
+        let delay = match view.outlined {
+            Some(_) => OUTLINE_DELAY,
+            None => std::time::Duration::ZERO,
+        };
+        view.outlining = Some(cx.spawn(async move |this, cx| {
+            if !delay.is_zero() {
+                cx.background_executor().timer(delay).await;
+            }
+            let entries = cx
+                .background_executor()
+                .spawn(async move { outline(&path, &text) })
+                .await;
             let _ = this.update(cx, |this, cx| {
                 let Some(view) = this.code_views.get_mut(&id) else {
                     return;
                 };
-                if view.editor.read(cx).text() == text {
+                if view.editor.read(cx).revision() == revision {
                     view.entries = entries;
-                    view.outlined = Some(text);
+                    view.outlined = Some(revision);
                     cx.notify();
                 }
             });
-        })
-        .detach();
+        }));
     }
 
     /// Runs every window tick: code tabs a group of the focused workspace

@@ -74,7 +74,6 @@ dependencies {
     implementation(libs.activity.compose)
     implementation(libs.biometric)
     implementation(libs.fragment)
-    implementation(libs.compose.icons)
     // Release builds keep only the icons used (R8).
     implementation(libs.compose.icons.extended)
     implementation(libs.compose.material3)

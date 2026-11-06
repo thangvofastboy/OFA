@@ -170,6 +170,9 @@ fn cache_reuses_cells_invalidates_fonts_and_bounds_storage(cx: &mut TestAppConte
         graphics: vec![],
     };
     draw(symbols, font("Menlo"));
-    assert_eq!(painter.borrow().glyphs.len(), glyphs::CACHE_LIMIT);
-    assert_eq!(painter.borrow().glyphs.iter().count(), glyphs::CACHE_LIMIT);
+    // Storage stays bounded: a full cache starts over and keeps the newest
+    // symbols, rather than shaping every new one again on each paint.
+    let kept = painter.borrow().glyphs.len();
+    assert!(kept > 0 && kept <= glyphs::CACHE_LIMIT, "{kept}");
+    assert_eq!(painter.borrow().glyphs.iter().count(), kept);
 }

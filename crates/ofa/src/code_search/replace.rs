@@ -330,6 +330,15 @@ impl HerdrWindow {
         let Some(code) = &self.menu.code_search else {
             return;
         };
+        // One replace at a time: two on the same file would both read its
+        // old text, and the second undo would then refuse.
+        if code
+            .replacing
+            .as_ref()
+            .is_some_and(|replacing| replacing.busy)
+        {
+            return;
+        }
         let (Some(target), Some(replacement)) = (code.lines.target(row), code.replacement(cx))
         else {
             return;
@@ -356,6 +365,7 @@ impl HerdrWindow {
                 cx,
             );
         }
+        self.set_replacing(|replacing| replacing.busy = true, cx);
         let checked = root.clone();
         let work = cx.background_executor().spawn(async move {
             let saved = checkpoint(&checked, "Before replacing a line");
@@ -365,6 +375,7 @@ impl HerdrWindow {
         cx.spawn(async move |this, cx| {
             let (checkpointed, done) = work.await;
             let _ = this.update(cx, |this, cx| {
+                this.set_replacing(|replacing| replacing.busy = false, cx);
                 if done.is_ok() && !checkpointed {
                     this.show_flash(Flash::success(tr("Replaced (no checkpoint was taken)")), cx);
                 }

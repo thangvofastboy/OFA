@@ -200,7 +200,7 @@ impl CodeEditor {
             language: None,
             _watch: watch,
         };
-        editor.read(cx);
+        editor.read(true, cx);
         editor
     }
 
@@ -382,10 +382,13 @@ impl CodeEditor {
         cx.notify();
     }
 
-    /// Reads the file off the UI thread.
-    fn read(&mut self, cx: &mut Context<Self>) {
+    /// Reads the file off the UI thread. A `forced` read, which the user
+    /// asked for, replaces the text; one the disk watch started keeps any
+    /// typing made while it ran, and reports the change instead.
+    fn read(&mut self, forced: bool, cx: &mut Context<Self>) {
         self.load += 1;
         let load = self.load;
+        let revision = (!forced).then_some(self.buffer.revision);
         let path = self.path.clone();
         let read = cx.background_executor().spawn(async move {
             let stamp = Stamp::of(&path);
@@ -393,7 +396,7 @@ impl CodeEditor {
         });
         cx.spawn(async move |this, cx| {
             let read = read.await;
-            let _ = this.update(cx, |this, cx| this.was_read(load, read, cx));
+            let _ = this.update(cx, |this, cx| this.was_read(load, revision, read, cx));
         })
         .detach();
     }
@@ -401,6 +404,7 @@ impl CodeEditor {
     fn was_read(
         &mut self,
         load: u64,
+        revision: Option<u64>,
         read: Option<(String, Option<Stamp>)>,
         cx: &mut Context<Self>,
     ) {
@@ -411,11 +415,22 @@ impl CodeEditor {
             if self.state == State::Loading {
                 self.state =
                     State::Failed(crate::Error::CodeView(super::Error::Unreadable).to_string());
+            } else {
+                // The file is gone or no longer text: say so, so Save does
+                // not quietly write the old text over what is there now.
+                self.conflict = true;
             }
             cx.emit(Changed);
             cx.notify();
             return;
         };
+        // Typed into while the disk watch's read ran: keep the typing.
+        if revision.is_some_and(|revision| revision != self.buffer.revision) {
+            self.conflict = true;
+            cx.emit(Changed);
+            cx.notify();
+            return;
+        }
         if self.state == State::Ready {
             self.buffer.reload(&text);
         } else {
@@ -437,7 +452,7 @@ impl CodeEditor {
 
     /// Takes the file as it is on disk now, dropping unsaved changes.
     pub(crate) fn reload(&mut self, cx: &mut Context<Self>) {
-        self.read(cx);
+        self.read(true, cx);
     }
 
     /// Reads the file again, then puts the caret on 1-based `line`: the
@@ -446,7 +461,7 @@ impl CodeEditor {
         if line.is_some() {
             self.pending_line = line;
         }
-        self.read(cx);
+        self.read(true, cx);
     }
 
     /// Notices another program changing the file: taken at once when
@@ -463,17 +478,18 @@ impl CodeEditor {
         cx.spawn(async move |this, cx| {
             let now = stat.await;
             let _ = this.update(cx, |this, cx| {
-                if now.is_none() || now == known || this.stamp != known || this.saving {
+                if now == known || this.stamp != known || this.saving {
                     return;
                 }
-                if this.buffer.is_dirty() {
+                // Deleted, or changed under unsaved typing: report it.
+                if now.is_none() || this.buffer.is_dirty() {
                     if !this.conflict {
                         this.conflict = true;
                         cx.emit(Changed);
                         cx.notify();
                     }
                 } else {
-                    this.read(cx);
+                    this.read(false, cx);
                 }
             });
         })
@@ -489,6 +505,8 @@ impl CodeEditor {
         }
         self.saving = true;
         self.save_error = None;
+        // A read still on its way holds the text from before this save.
+        self.load += 1;
         let text = self.buffer.text().to_owned();
         let contents = self.buffer.contents();
         let path = self.path.clone();

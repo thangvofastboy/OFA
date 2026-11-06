@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -85,7 +86,7 @@ fun WorkspacesTab(agents: Agents, actions: DeskActions) {
     LazyColumn(contentPadding = PaddingValues(start = 12.dp, top = 12.dp, end = 12.dp, bottom = 12.dp + bottomClearance()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item { CreateRow(actions) }
         if (agents.workspaces.isEmpty()) item { Empty(stringResource(R.string.agents_empty)) }
-        items(agents.workspaces, key = { it.id ?: it.label }) { workspace ->
+        itemsIndexed(agents.workspaces, key = { index, it -> it.id ?: "label:${it.label}:$index" }) { _, workspace ->
             WorkspaceCard(
                 workspace,
                 tabsBy[workspace.id].orEmpty(),
@@ -241,7 +242,7 @@ fun QuickSwitcher(agents: Agents, actions: DeskActions, dismiss: () -> Unit) {
                     )
                 }
             }
-            items(agents.workspaces, key = { it.id ?: it.label }) { workspace ->
+            itemsIndexed(agents.workspaces, key = { index, it -> it.id ?: "label:${it.label}:$index" }) { _, workspace ->
                 Column(Modifier.padding(vertical = 8.dp)) {
                     Text(
                         workspace.label,
@@ -379,7 +380,7 @@ fun Sidebar(agents: Agents, actions: DeskActions, computers: () -> Unit, browser
                 GlassChip(stringResource(R.string.new_tab), { actions.run(Desk.Tab); close() }, leading = { Icon(Icons.Rounded.Tab, null, Modifier.size(16.dp), tint = Palette.accent) })
             }
         }
-        items(agents.workspaces, key = { it.id ?: it.label }) { workspace ->
+        itemsIndexed(agents.workspaces, key = { index, it -> it.id ?: "label:${it.label}:$index" }) { _, workspace ->
             Column(Modifier.padding(top = 8.dp)) {
                 Row(
                     Modifier
