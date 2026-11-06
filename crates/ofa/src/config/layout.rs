@@ -30,6 +30,8 @@ pub enum Style {
     Flat,
     /// Inset rows with rounded, bordered highlights.
     Rounded,
+    /// Inset rows whose highlights are fully rounded pills.
+    Pill,
 }
 
 /// A named sidebar layout. Each one draws its rows differently: Herdr's own
@@ -64,6 +66,9 @@ impl LayoutMode {
         "normal-rounded",
         "compact-rounded",
         "comfortable-rounded",
+        "normal-pill",
+        "compact-pill",
+        "comfortable-pill",
         "superset",
         "orca",
         "minimal",
@@ -71,13 +76,16 @@ impl LayoutMode {
     ];
 
     /// Every named layout, in the order menus list them.
-    pub const ALL: [Self; 10] = [
+    pub const ALL: [Self; 13] = [
         Self::new(Density::Normal, Style::Flat),
         Self::new(Density::Compact, Style::Flat),
         Self::new(Density::Comfortable, Style::Flat),
         Self::new(Density::Normal, Style::Rounded),
         Self::new(Density::Compact, Style::Rounded),
         Self::new(Density::Comfortable, Style::Rounded),
+        Self::new(Density::Normal, Style::Pill),
+        Self::new(Density::Compact, Style::Pill),
+        Self::new(Density::Comfortable, Style::Pill),
         Self::Superset,
         Self::Orca,
         Self::Minimal,
@@ -98,7 +106,7 @@ impl LayoutMode {
             Self::default()
         };
         let mut choices = vec![classic];
-        choices.extend(Self::ALL.iter().copied().filter(|mode| !mode.is_classic()));
+        choices.extend(Self::ALL.into_iter().filter(|mode| !mode.is_classic()));
         choices
     }
 
@@ -168,6 +176,9 @@ impl LayoutMode {
                 (Density::Normal, Style::Rounded) => "normal-rounded",
                 (Density::Compact, Style::Rounded) => "compact-rounded",
                 (Density::Comfortable, Style::Rounded) => "comfortable-rounded",
+                (Density::Normal, Style::Pill) => "normal-pill",
+                (Density::Compact, Style::Pill) => "compact-pill",
+                (Density::Comfortable, Style::Pill) => "comfortable-pill",
             },
             Self::Superset => "superset",
             Self::Orca => "orca",
@@ -186,6 +197,9 @@ impl LayoutMode {
                 (Density::Normal, Style::Rounded) => trk("Normal Rounded"),
                 (Density::Compact, Style::Rounded) => trk("Compact Rounded"),
                 (Density::Comfortable, Style::Rounded) => trk("Comfortable Rounded"),
+                (Density::Normal, Style::Pill) => trk("Normal Pill"),
+                (Density::Compact, Style::Pill) => trk("Compact Pill"),
+                (Density::Comfortable, Style::Pill) => trk("Comfortable Pill"),
             },
             Self::Superset => "Superset",
             Self::Orca => "Orca",

@@ -658,6 +658,9 @@ mod tests {
                     (Density::Compact, Style::Rounded) => 16. + 2. + 2.,
                     (Density::Normal, Style::Rounded) => 32. + 4. + 4.,
                     (Density::Comfortable, Style::Rounded) => 40. + 6. + 6.,
+                    (Density::Compact, Style::Pill) => 16. + 2. + 2.,
+                    (Density::Normal, Style::Pill) => 32. + 4. + 4.,
+                    (Density::Comfortable, Style::Pill) => 40. + 6. + 6.,
                 })
             );
         }

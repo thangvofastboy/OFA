@@ -64,6 +64,7 @@ impl SidebarMetrics {
         match mode.style() {
             Style::Flat => density,
             Style::Rounded => density.rounded(),
+            Style::Pill => density.rounded().pill(),
         }
     }
 
@@ -168,6 +169,15 @@ impl SidebarMetrics {
             highlight: Highlight::Outline,
             tree_lines: false,
             header_case: HeaderCase::Title,
+            ..self
+        }
+    }
+
+    /// Rounded rows whose highlight is a full pill: the radius exceeds any
+    /// row's height, so the drawing clamps it to a half-circle at each end.
+    fn pill(self) -> Self {
+        Self {
+            radius: PILL_RADIUS,
             ..self
         }
     }
@@ -443,6 +453,8 @@ fn outline_washes(theme: &Theme) -> (Rgba, Rgba, Rgba) {
 }
 
 /// How far a lifted card pulls in from rows that run edge to edge.
+/// Larger than any row, so a highlight is drawn as a pill.
+const PILL_RADIUS: f32 = 999.;
 const LIFT_INSET: f32 = 6.;
 /// The least rounding a lifted card gets, even from square rows.
 const LIFT_RADIUS: f32 = 4.;

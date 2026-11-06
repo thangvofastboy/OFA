@@ -204,7 +204,9 @@ pub fn start_sidebar(handle: WindowHandle<HerdrWindow>, cx: &mut App) {
                             (Style::Flat, _) => 0.,
                             (Style::Rounded, Density::Comfortable) => 16.,
                             (Style::Rounded, Density::Normal) => 12.,
-                            (Style::Rounded, Density::Compact) => 8.,
+                            (Style::Rounded | Style::Pill, Density::Compact) => 8.,
+                            (Style::Pill, Density::Normal) => 12.,
+                            (Style::Pill, Density::Comfortable) => 16.,
                         };
                         let icon_reserve = if title_icon {
                             sidebar::ICON_RESERVE
