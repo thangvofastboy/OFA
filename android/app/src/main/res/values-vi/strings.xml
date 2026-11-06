@@ -129,9 +129,6 @@
     <string name="send_file">Gửi tệp</string>
     <string name="file_too_large">Tệp lớn hơn 8 MB</string>
     <string name="claude_session">Phiên Claude Code</string>
-    <string name="step_open">Trên máy tính, mở OFA → Điều khiển từ xa</string>
-    <string name="step_code">Tạo mã ghép đôi</string>
-    <string name="step_scan">Quét mã QR tại đây</string>
     <string name="or_manual">hoặc nhập tay</string>
     <string name="snippets">Văn bản đã lưu</string>
     <string name="snippets_empty">Chưa lưu gì. Lưu các câu hay gõ để chèn vào ô nhập chỉ với một chạm.</string>

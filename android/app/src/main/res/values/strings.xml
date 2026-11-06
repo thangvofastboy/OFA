@@ -130,9 +130,6 @@
     <string name="send_file">Send a file</string>
     <string name="file_too_large">That file is larger than 8 MB</string>
     <string name="claude_session">Claude Code session</string>
-    <string name="step_open">On the computer, open OFA → Remote control</string>
-    <string name="step_code">Create a pairing code</string>
-    <string name="step_scan">Scan its QR code here</string>
     <string name="or_manual">or type it in</string>
     <string name="snippets">Saved texts</string>
     <string name="snippets_empty">Nothing saved yet. Keep a text you type often to put it in the input with one tap.</string>
