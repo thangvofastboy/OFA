@@ -168,7 +168,7 @@
     <string name="no_app">No app on this phone can do that</string>
     <string name="chat_bubble">Floating chat</string>
     <string name="chat_bubble_hint">The terminal of your last computer, over any app. Drag the bubble to the bottom to close it.</string>
-    <string name="chat_bubble_open">Open floating chat</string>
+    <string name="chat_bubble_signed_out">This phone was signed out. Pair it again in OFA Remote.</string>
     <string name="chat_bubble_unpaired">Pair a computer in OFA Remote first.</string>
     <string name="chat_bubble_notifications">A floating chat is a notification bubble: allow OFA Remote\'s notifications to use it.</string>
     <string name="open">Open</string>

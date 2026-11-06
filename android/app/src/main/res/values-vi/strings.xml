@@ -164,7 +164,7 @@
     <string name="no_app">Điện thoại không có ứng dụng làm được việc này</string>
     <string name="chat_bubble">Chat nổi</string>
     <string name="chat_bubble_hint">Terminal của máy tính mở gần nhất, nổi trên mọi app. Kéo bong bóng xuống dưới để đóng.</string>
-    <string name="chat_bubble_open">Mở chat nổi</string>
+    <string name="chat_bubble_signed_out">Điện thoại này đã bị đăng xuất. Hãy ghép đôi lại trong OFA Remote.</string>
     <string name="chat_bubble_unpaired">Hãy ghép đôi một máy tính trong OFA Remote trước.</string>
     <string name="chat_bubble_notifications">Chat nổi là bong bóng thông báo: hãy cho phép OFA Remote gửi thông báo để dùng.</string>
     <string name="open">Mở</string>

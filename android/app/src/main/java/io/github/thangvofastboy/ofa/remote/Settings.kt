@@ -121,7 +121,7 @@ object Prefs {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsDialog(dismiss: () -> Unit) {
+fun SettingsDialog(openChat: () -> Unit, dismiss: () -> Unit) {
     val context = LocalContext.current
     val activity = LocalActivity.current
     val language = remember { Language.get(context) }
@@ -180,7 +180,6 @@ fun SettingsDialog(dismiss: () -> Unit) {
         Prefs.setBubble(context, on)
     }
 
-    val openChat = rememberChatBubble()
     ModalBottomSheet(onDismissRequest = dismiss, containerColor = Palette.surfaceContainer) {
         Column(
             Modifier
@@ -214,7 +213,7 @@ fun SettingsDialog(dismiss: () -> Unit) {
                             Text(stringResource(R.string.chat_bubble))
                             Text(stringResource(R.string.chat_bubble_hint), style = MaterialTheme.typography.bodySmall, color = Palette.muted)
                         }
-                        FilledTonalButton(onClick = { dismiss(); openChat() }) { Text(stringResource(R.string.open)) }
+                        FilledTonalButton(onClick = { openChat(); dismiss() }) { Text(stringResource(R.string.open)) }
                     }
                     Spacer(Modifier.size(14.dp))
                 }

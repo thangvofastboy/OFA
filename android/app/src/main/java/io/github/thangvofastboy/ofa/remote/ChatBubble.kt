@@ -17,6 +17,8 @@ import android.os.Bundle
 import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.annotation.ChecksSdkIntAtLeast
+import androidx.annotation.RequiresApi
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
@@ -41,6 +43,7 @@ object ChatBubble {
     private const val NOTIFICATION = 3
 
     /** Bubbles need Android 11. */
+    @get:ChecksSdkIntAtLeast(api = Build.VERSION_CODES.R)
     val supported get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
 
     /**
@@ -91,6 +94,7 @@ object ChatBubble {
         return false
     }
 
+    @RequiresApi(Build.VERSION_CODES.R)
     private fun allowed(manager: NotificationManager): Boolean =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             manager.bubblePreference != NotificationManager.BUBBLE_PREFERENCE_NONE
@@ -124,6 +128,19 @@ fun rememberChatBubble(): () -> Unit {
 
 /** What the chat bubble opens: the last computer's terminal, nothing else. */
 class ChatActivity : FragmentActivity() {
+    /**
+     * The computer no longer knows this phone. The app itself forgets it and
+     * pairs again, so the bubble hands over to it rather than closing on
+     * every tap with nothing said.
+     */
+    private fun signedOut(reason: SignOut) {
+        if (reason == SignOut.Expired) {
+            Toast.makeText(this, R.string.chat_bubble_signed_out, Toast.LENGTH_LONG).show()
+            startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+        finish()
+    }
+
     override fun attachBaseContext(newBase: Context) = super.attachBaseContext(Language.wrap(newBase))
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -140,7 +157,7 @@ class ChatActivity : FragmentActivity() {
                         if (server == null) {
                             Empty(androidx.compose.ui.res.stringResource(R.string.chat_bubble_unpaired))
                         } else {
-                            HomeScreen(server, back = { finish() }, signedOut = { finish() }, startTab = TERMINAL_TAB)
+                            HomeScreen(server, back = { finish() }, signedOut = ::signedOut, startTab = TERMINAL_TAB)
                         }
                     }
                 }

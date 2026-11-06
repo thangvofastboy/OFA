@@ -505,7 +505,9 @@ fun HomeScreen(server: Server, back: () -> Unit, signedOut: (SignOut) -> Unit, s
     }
     if (switcherOpen) QuickSwitcher(agents, desk) { switcherOpen = false }
     if (themeOpen) ThemeDialog { themeOpen = false }
-    if (settingsOpen) SettingsDialog { settingsOpen = false }
+    // The chat opener lives here, not in the sheet: closing the sheet would
+    // drop a permission answer still on its way.
+    if (settingsOpen) SettingsDialog(openChat) { settingsOpen = false }
 
     confirm?.let { asked ->
         val (title, body, action) = when (asked) {
