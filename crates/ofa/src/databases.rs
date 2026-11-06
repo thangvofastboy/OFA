@@ -10,6 +10,7 @@
 //! names out, so a hand-edited file cannot carry them into that environment.
 
 pub(crate) mod files;
+pub(crate) mod history;
 pub(crate) mod launch;
 pub(crate) mod query;
 pub(crate) mod secret;

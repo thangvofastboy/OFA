@@ -3,6 +3,7 @@
 use super::*;
 
 mod files;
+mod history;
 mod launch;
 mod query;
 mod store;

@@ -2,7 +2,7 @@
 //! renaming, copying and deleting them on a worker.
 use super::{DatabasesEvent, DatabasesPage, results::Ask, ui};
 use crate::{
-    databases::{self, Connection, files},
+    databases::{self, Connection, files, history},
     i18n::tr,
 };
 use gpui::{prelude::*, *};
@@ -37,6 +37,7 @@ impl DatabasesPage {
         self.renaming = None;
         self.confirm_file = None;
         self.shown = None;
+        self.history.clear();
     }
 
     /// Lists `id`'s files after `change`; a new file opens in a code tab.
@@ -68,14 +69,15 @@ impl DatabasesPage {
                     }
                     None => None,
                 };
-                Ok::<_, databases::Error>((files::list(&root, &id)?, made))
+                let history = history::load(&root, &id)?;
+                Ok::<_, databases::Error>((files::list(&root, &id)?, made, history))
             }
         });
         cx.spawn(async move |this, cx| {
             let result = task.await;
             let _ = this.update(cx, |this, cx| {
                 // A file the user asked for opens even if the panel moved on.
-                if let Ok((_, Some(path))) = &result {
+                if let Ok((_, Some(path), _)) = &result {
                     cx.emit(DatabasesEvent::Edit(path.clone()));
                 }
                 // Only the latest request shows its list or its error.
@@ -83,7 +85,8 @@ impl DatabasesPage {
                     return;
                 }
                 match result {
-                    Ok((list, _)) => {
+                    Ok((list, _, history)) => {
+                        this.history = history;
                         if this.expanded.as_ref().is_none_or(|(open, _)| *open != id) {
                             this.close_files();
                             this.query =
@@ -141,6 +144,7 @@ impl DatabasesPage {
             .border_l_2()
             .border_color(rgb(theme.active))
             .child(self.query_bar(index, connection, cx))
+            .children(self.history_view(index, cx))
             .children(self.answer_view(index, connection, cx));
         let idle = !self.asking();
         for (number, path) in list.iter().enumerate() {

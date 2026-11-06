@@ -98,6 +98,8 @@ pub(crate) struct DatabasesPage {
     listed: u64,
     /// The connections with a password in the keyring.
     passwords: BTreeSet<String>,
+    /// The open connection's queries, oldest first.
+    history: Vec<String>,
     /// The query field of the connection whose files are shown.
     query: Option<Entity<SearchInput>>,
     /// The SQL file being renamed, and its new name's field.
@@ -126,6 +128,7 @@ impl DatabasesPage {
             expanded: None,
             font,
             form: None,
+            history: Vec::new(),
             in_flight: 0,
             listed: 0,
             passwords: BTreeSet::new(),

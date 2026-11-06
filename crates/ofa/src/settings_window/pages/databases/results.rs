@@ -5,7 +5,7 @@
 use super::{DatabasesPage, ui};
 use crate::{
     databases::{
-        Connection, Kind, files,
+        Connection, Kind, files, history,
         query::{self, Answer, Request},
         secret,
     },
@@ -72,6 +72,10 @@ impl DatabasesPage {
             targets: Vec::new(),
             outcome: None,
         });
+        let typed = match &ask {
+            Ask::Sql(sql) => Some(sql.clone()),
+            _ => None,
+        };
         let connection = connection.clone();
         let task = cx.background_executor().spawn(async move {
             let request = match ask {
@@ -84,11 +88,17 @@ impl DatabasesPage {
             // a database that needs it says so.
             let password = secret::get(&connection.id).ok().flatten();
             let answer = query::run(&connection, password.as_deref(), &request)?;
-            Ok::<_, crate::databases::Error>(if schema {
+            // A query the user typed is kept; a file run is already in its folder.
+            let history = match typed {
+                Some(sql) => Some(history::push(&files::root()?, &connection.id, &sql)?),
+                None => None,
+            };
+            let (answer, targets) = if schema {
                 query::tables(answer)
             } else {
                 (answer, Vec::new())
-            })
+            };
+            Ok::<_, crate::databases::Error>((answer, targets, history))
         });
         cx.spawn(async move |this, cx| {
             let result = task.await;
@@ -98,9 +108,17 @@ impl DatabasesPage {
                 }
                 if let Some(shown) = &mut this.shown {
                     match result {
-                        Ok((answer, targets)) => {
+                        Ok((answer, targets, history)) => {
                             shown.targets = targets;
                             shown.outcome = Some(Ok(answer));
+                            // Only the open connection's history is shown.
+                            if let Some(list) = history.filter(|_| {
+                                this.expanded
+                                    .as_ref()
+                                    .is_some_and(|(open, _)| *open == shown.id)
+                            }) {
+                                this.history = list;
+                            }
                         }
                         Err(error) => shown.outcome = Some(Err(error.to_string())),
                     }
@@ -190,6 +208,50 @@ impl DatabasesPage {
                     })),
                 )
             })
+    }
+
+    /// The open connection's queries, newest first; a click puts one back in
+    /// the query field to run or change.
+    pub(super) fn history_view(
+        &self,
+        index: usize,
+        cx: &mut Context<Self>,
+    ) -> Option<Stateful<Div>> {
+        if self.history.is_empty() {
+            return None;
+        }
+        let theme = &self.theme;
+        let mut list = div()
+            .id(("databases-history-list", index))
+            .debug_selector(move || format!("databases-history-{index}"))
+            .flex()
+            .flex_col()
+            .max_h(px(160.))
+            .overflow_scroll()
+            .text_size(rems(11. / 16.))
+            .text_color(rgb(theme.subtext()));
+        for (number, sql) in self.history.iter().rev().enumerate() {
+            let text = sql.clone();
+            list = list.child(
+                div()
+                    .id(("databases-history", number))
+                    .px(px(6.))
+                    .py(px(2.))
+                    .overflow_hidden()
+                    .whitespace_nowrap()
+                    .text_ellipsis()
+                    .cursor_pointer()
+                    .hover(|row| row.bg(rgb(theme.active)))
+                    .child(sql.lines().next().unwrap_or_default().to_owned())
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        if let Some(input) = &this.query {
+                            input.update(cx, |input, cx| input.set_text_selected(&text, cx));
+                        }
+                        cx.notify();
+                    })),
+            );
+        }
+        Some(list)
     }
 
     /// The last answer from `connection`, if the last request was its.
