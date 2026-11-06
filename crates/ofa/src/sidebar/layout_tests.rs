@@ -476,6 +476,7 @@ pub(crate) fn fixture_window(window: &mut Window, cx: &mut Context<HerdrWindow>)
         teleport_marks: crate::teleport::Marks::detached(),
         teleport_follow: None,
         pane_carry: None,
+        pane_layout_running: false,
         dispatch_job: None,
         dispatch_setups: Default::default(),
         explain: Default::default(),

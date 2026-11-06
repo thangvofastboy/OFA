@@ -117,6 +117,23 @@ fn a_file_changed_elsewhere_is_taken_unless_unsaved(cx: &mut TestAppContext) {
     });
 }
 
+/// A file deleted under an open, clean tab is reported, so Save does not
+/// quietly bring it back.
+#[gpui::test]
+fn a_file_deleted_elsewhere_is_reported(cx: &mut TestAppContext) {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("gone.rs");
+    std::fs::write(&path, "a\n").unwrap();
+    let (_view, editor, cx) = open(&path, cx);
+    std::fs::remove_file(&path).unwrap();
+    cx.executor().advance_clock(Duration::from_secs(3));
+    cx.run_until_parked();
+    editor.read_with(cx, |editor, _| {
+        assert!(editor.conflict);
+        assert_eq!(editor.text(), "a\n");
+    });
+}
+
 #[gpui::test]
 fn closing_a_tab_with_unsaved_changes_asks_once(cx: &mut TestAppContext) {
     let dir = tempfile::tempdir().unwrap();

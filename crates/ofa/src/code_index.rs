@@ -230,7 +230,7 @@ fn relative(name: &str) -> bool {
 /// folder, not a symlink: Git lists `src/main.rs` even after `src` became a
 /// link to somewhere else. `real` remembers the folders already checked, so
 /// each is looked at once per build. Blocking.
-fn real_folders(root: &Path, name: &str, real: &mut HashSet<PathBuf>) -> bool {
+pub(crate) fn real_folders(root: &Path, name: &str, real: &mut HashSet<PathBuf>) -> bool {
     let Some(parent) = Path::new(name).parent() else {
         return true;
     };

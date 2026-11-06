@@ -153,8 +153,9 @@ pub(super) struct DefaultFonts {
 /// distribution that installs it, like Omarchy, chose it as its terminal face
 /// over the Noto fonts it also ships; the Nerd Font build also covers icons.
 pub(super) const LINUX_FONTS: DefaultFonts = DefaultFonts {
-    monospace: "DejaVu Sans Mono",
-    sans: "DejaVu Sans",
+    // Both ship inside the app (`bundled_fonts`), so they are always there.
+    monospace: "JetBrains Mono",
+    sans: "Inter",
     monospace_alternatives: &[
         "JetBrainsMono Nerd Font",
         "JetBrains Mono",

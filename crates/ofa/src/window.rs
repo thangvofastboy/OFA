@@ -254,6 +254,8 @@ pub(crate) struct HerdrWindow {
     pub(crate) painter: std::rc::Rc<std::cell::RefCell<terminal_painter::TerminalPainter>>,
     /// A pane moving to another device; a move outlives its menu.
     pub(crate) pane_carry: Option<crate::pane_menu::carry::Carry>,
+    /// A pane layout is being split; another waits for it to finish.
+    pub(crate) pane_layout_running: bool,
     pub(crate) pending_images: Vec<images::PendingImage>,
     pub(crate) pending_input: pending_input::PendingInput,
     pub(crate) pending_navigation: Option<OwnedNavigationTarget>,

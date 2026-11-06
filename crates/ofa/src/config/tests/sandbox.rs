@@ -23,3 +23,10 @@ fn no_sandbox_until_an_image_is_named() -> anyhow::Result<()> {
 fn an_unknown_key_in_the_sandbox_table_is_refused() {
     assert!(Config::parse("[sandbox]\nnetwork = \"host\"\n").is_err());
 }
+
+#[test]
+fn an_image_that_reads_as_a_docker_option_is_no_image() -> anyhow::Result<()> {
+    let parsed = Config::parse("[sandbox]\nimage = \"--privileged\"\n")?;
+    assert!(parsed.sandbox.sandbox().is_none());
+    Ok(())
+}

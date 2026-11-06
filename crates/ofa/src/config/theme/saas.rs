@@ -98,6 +98,21 @@ pub(crate) const LOOKS: &[(&str, Look)] = &[
             warning: 0xf59e0b,
         },
     ),
+    // The Matrices-window GRUB theme: a black canvas, slate panels, and one
+    // vivid blue for the selected row.
+    (
+        "Matrices",
+        Look {
+            canvas: 0x02050c,
+            card: 0x282e3c,
+            raised: 0x343b4d,
+            text: 0xefefef,
+            muted: 0x9aa1b3,
+            accent: 0x2845f8,
+            danger: 0xef4444,
+            warning: 0xf59e0b,
+        },
+    ),
 ];
 
 fn look(name: &str) -> Option<&'static Look> {

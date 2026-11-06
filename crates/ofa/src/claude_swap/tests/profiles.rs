@@ -138,3 +138,34 @@ fn swap_js_is_found_by_environment_or_next_to_its_plugin_manifest() {
     fs::write(&chosen, "").unwrap();
     assert_eq!(find_swap_js(home.path(), Some(&chosen)), Some(chosen));
 }
+
+#[test]
+fn the_installed_swap_js_wins_over_older_cached_versions() {
+    let home = tempfile::tempdir().unwrap();
+    let plugins = home.path().join(".claude/plugins");
+    for version in ["0.6.1", "0.8.2"] {
+        let dir = plugins.join("cache/claude-swap/profile-swap").join(version);
+        fs::create_dir_all(dir.join(".claude-plugin")).unwrap();
+        fs::write(dir.join(".claude-plugin/plugin.json"), "{}").unwrap();
+        fs::write(dir.join("swap.js"), "").unwrap();
+    }
+    let newest = plugins.join("cache/claude-swap/profile-swap/0.8.2");
+    // Without the installed list the walk meets the oldest first.
+    assert_eq!(
+        find_swap_js(home.path(), None),
+        Some(plugins.join("cache/claude-swap/profile-swap/0.6.1/swap.js"))
+    );
+    // Another plugin's swap.js, with no plugin manifest beside it, is not it.
+    let other = plugins.join("cache/x/other/1.0");
+    fs::create_dir_all(&other).unwrap();
+    fs::write(other.join("swap.js"), "").unwrap();
+    let list = serde_json::json!({"version": 2, "plugins": {
+        "other@x": [{"installPath": other.to_str().unwrap()}],
+        "profile-swap@claude-swap": [{"installPath": newest.to_str().unwrap()}],
+    }});
+    fs::write(plugins.join("installed_plugins.json"), list.to_string()).unwrap();
+    assert_eq!(
+        find_swap_js(home.path(), None),
+        Some(newest.join("swap.js"))
+    );
+}

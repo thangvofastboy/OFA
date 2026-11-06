@@ -64,6 +64,7 @@ impl SidebarMetrics {
         match mode.style() {
             Style::Flat => density,
             Style::Rounded => density.rounded(),
+            Style::Pill => density.rounded().pill(),
         }
     }
 
@@ -168,6 +169,15 @@ impl SidebarMetrics {
             highlight: Highlight::Outline,
             tree_lines: false,
             header_case: HeaderCase::Title,
+            ..self
+        }
+    }
+
+    /// Rounded rows whose highlight is a full pill: the radius exceeds any
+    /// row's height, so the drawing clamps it to a half-circle at each end.
+    fn pill(self) -> Self {
+        Self {
+            radius: PILL_RADIUS,
             ..self
         }
     }
@@ -340,10 +350,16 @@ impl SidebarLook {
             .rounded(px(self.density.radius));
         match self.density.highlight {
             Highlight::Fill => {
+                // The focused row takes the accent's wash, as a selected tab
+                // and a Settings section do; hover keeps the neutral step.
                 let active = Hsla::from(rgb(theme.active)).opacity(self.mark);
+                let chosen = Hsla::from(rgb(theme.primary_wash())).opacity(self.mark);
                 layer
-                    .when(focused || highlighted, |layer| layer.bg(active))
-                    .group_hover(ROW_GROUP, move |s| s.bg(active))
+                    .when(focused, |layer| layer.bg(chosen))
+                    .when(!focused && highlighted, |layer| layer.bg(active))
+                    .when(!focused, |layer| {
+                        layer.group_hover(ROW_GROUP, move |s| s.bg(active))
+                    })
             }
             Highlight::Outline => {
                 let (hover, selected, border) = outline_washes(theme);
@@ -442,6 +458,8 @@ fn outline_washes(theme: &Theme) -> (Rgba, Rgba, Rgba) {
     (wash(0x0d), wash(0x14), wash(0x40))
 }
 
+/// Larger than any row, so a highlight is drawn as a pill.
+const PILL_RADIUS: f32 = 999.;
 /// How far a lifted card pulls in from rows that run edge to edge.
 const LIFT_INSET: f32 = 6.;
 /// The least rounding a lifted card gets, even from square rows.

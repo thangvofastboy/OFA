@@ -419,6 +419,7 @@ pub(crate) fn run() -> std::process::ExitCode {
     gpui_platform::application()
         .with_assets(icons::Icons)
         .run(move |cx| {
+            crate::bundled_fonts::install(cx);
             let window_count = window_state.as_ref().map_or(1, |state| state.count());
             if let Some(state) = window_state {
                 state.install(cx);
@@ -658,6 +659,9 @@ mod tests {
                     (Density::Compact, Style::Rounded) => 16. + 2. + 2.,
                     (Density::Normal, Style::Rounded) => 32. + 4. + 4.,
                     (Density::Comfortable, Style::Rounded) => 40. + 6. + 6.,
+                    (Density::Compact, Style::Pill) => 16. + 2. + 2.,
+                    (Density::Normal, Style::Pill) => 32. + 4. + 4.,
+                    (Density::Comfortable, Style::Pill) => 40. + 6. + 6.,
                 })
             );
         }

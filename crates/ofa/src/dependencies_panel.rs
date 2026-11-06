@@ -39,9 +39,13 @@ impl HerdrWindow {
             .unwrap_or_default()
     }
 
+    /// Runs `action` off the UI thread. A failure opens the dialog, or with
+    /// another menu up shows a note, so an update started at launch without
+    /// the dialog still says why it failed.
     fn start_dependency_action(
         &mut self,
         action: impl FnOnce() -> dependencies::Result<String> + Send + 'static,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         if self.dependencies.busy {
@@ -49,17 +53,27 @@ impl HerdrWindow {
         }
         self.dependencies.busy = true;
         self.dependencies.message = None;
-        let task = cx.spawn(async move |this, cx| {
+        let task = cx.spawn_in(window, async move |this, cx| {
             let outcome = cx
                 .background_executor()
                 .spawn(async move { action() })
                 .await;
-            let _ = this.update(cx, |this, cx| {
+            let _ = this.update_in(cx, |this, window, cx| {
                 this.dependencies.busy = false;
-                this.dependencies.message = Some(match outcome {
+                let failed = outcome.is_err();
+                let message = match outcome {
                     Ok(message) => message,
                     Err(error) => error.to_string(),
-                });
+                };
+                this.dependencies.message = Some(message.clone());
+                // Another menu is the user's: a note says what failed
+                // rather than replacing it with the dialog.
+                match this.menu.page {
+                    _ if !failed => {}
+                    None => this.open_dependencies(window, cx),
+                    Some(Page::Dependencies) => {}
+                    Some(_) => this.show_flash(crate::window::Flash::warning(message), cx),
+                }
                 cx.notify();
             });
         });
@@ -68,47 +82,65 @@ impl HerdrWindow {
     }
 
     /// At launch, updates what `[updates] herdr` and `extensions` ask for:
-    /// a newer Herdr, then the installed Claude Code and Herdr plugins.
-    /// Whether it started.
-    pub(crate) fn auto_update_dependencies(&mut self, cx: &mut Context<Self>) -> bool {
+    /// a newer Herdr, then the installed Herdr and Claude Code plugins. Each
+    /// step runs even when one before it failed, and a tool this machine
+    /// lacks is skipped rather than reported at every launch.
+    pub(crate) fn auto_update_dependencies(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let updates = self.config.updates;
         let Some(report) = &self.dependencies.report else {
-            return false;
+            return;
         };
+        let herdr_installed = !report.missing.iter().any(|tool| tool.id == "herdr");
         let herdr = updates.herdr && report.herdr.is_some();
+        let herdr_plugins = updates.extensions && herdr_installed;
         let plugins = if updates.extensions {
             report.plugins.clone()
         } else {
             Vec::new()
         };
-        let extensions = updates.extensions;
-        if !herdr && !extensions {
-            return false;
+        if !herdr && !herdr_plugins && plugins.is_empty() {
+            return;
         }
         self.start_dependency_action(
             move || {
                 let mut done = Vec::new();
+                let mut failed = None;
+                let mut step =
+                    |result: dependencies::Result<()>, message: &'static str| match result {
+                        Ok(()) => done.push(tr(message)),
+                        Err(error) => {
+                            failed.get_or_insert(error);
+                        }
+                    };
                 if herdr {
-                    dependencies::update_herdr()?;
-                    done.push(tr(
+                    step(
+                        dependencies::update_herdr(),
                         "Herdr is updated. Restart the Herdr daemon to run the new version.",
-                    ));
+                    );
                 }
-                if extensions {
-                    dependencies::update_herdr_plugins()?;
-                    dependencies::update_plugins(&plugins)?;
-                    done.push(tr(
+                if herdr_plugins || !plugins.is_empty() {
+                    let herdr_step = if herdr_plugins {
+                        dependencies::update_herdr_plugins()
+                    } else {
+                        Ok(())
+                    };
+                    let claude_step = dependencies::update_plugins(&plugins);
+                    step(
+                        herdr_step.and(claude_step),
                         "The extensions are updated. Restart Claude Code to use them.",
-                    ));
+                    );
                 }
-                Ok(done.join(" "))
+                match failed {
+                    Some(error) => Err(error),
+                    None => Ok(done.join(" ")),
+                }
             },
+            window,
             cx,
         );
-        true
     }
 
-    pub(super) fn start_herdr_update(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn start_herdr_update(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.start_dependency_action(
             || {
                 dependencies::update_herdr()?;
@@ -117,11 +149,14 @@ impl HerdrWindow {
                         .to_owned(),
                 )
             },
+            window,
             cx,
         );
     }
 
-    pub(super) fn start_plugin_update(&mut self, cx: &mut Context<Self>) {
+    /// Updates the Herdr plugins and the Claude Code plugins, as
+    /// `[updates] extensions` does at launch.
+    pub(super) fn start_plugin_update(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(ids) = self
             .dependencies
             .report
@@ -130,17 +165,19 @@ impl HerdrWindow {
         else {
             return;
         };
-        let count = ids.len();
+        let count = ids.iter().filter(|id| dependencies::updatable(id)).count();
         // The plugins are a snapshot of the list the check read, so the
         // action updates exactly what the dialog showed.
         self.start_dependency_action(
             move || {
+                dependencies::update_herdr_plugins()?;
                 dependencies::update_plugins(&ids)?;
                 Ok(trf(
                     "{} plugins are updated. Restart Claude Code to use them.",
                     &[&count],
                 ))
             },
+            window,
             cx,
         );
     }
@@ -291,7 +328,13 @@ impl HerdrWindow {
         let report = self.dependencies.report.clone().unwrap_or_default();
         let missing = self.visible_missing();
         let busy = self.dependencies.busy || self.dependencies.pending.is_some();
-        let updates = report.herdr.is_some() || !report.plugins.is_empty();
+        let title = if report.herdr.is_some() {
+            tr("Updates available")
+        } else if !missing.is_empty() {
+            tr("Tools to install")
+        } else {
+            tr("Herdr and plugins")
+        };
         let button = |id: SharedString| {
             div()
                 .debug_selector({
@@ -381,11 +424,7 @@ impl HerdrWindow {
                 div()
                     .text_size(px(self.config.ui.size * 1.35))
                     .font_weight(FontWeight::SEMIBOLD)
-                    .child(if updates {
-                        tr("Updates available")
-                    } else {
-                        tr("Tools to install")
-                    }),
+                    .child(title),
             )
             .when_some(report.herdr.clone(), |panel, herdr| {
                 panel.child(div().child(trf(
@@ -395,7 +434,7 @@ impl HerdrWindow {
             })
             .when(!report.plugins.is_empty(), |panel| {
                 panel.child(div().text_color(rgb(theme.subtext())).child(trf(
-                    "{} Claude Code plugins are installed and can be updated.",
+                    "{} Claude Code plugins are installed.",
                     &[&report.plugins.len()],
                 )))
             })
@@ -407,6 +446,9 @@ impl HerdrWindow {
                             .child(tr("Not installed on this machine:")),
                     )
                     .children(tools)
+            })
+            .when(self.dependencies.busy, |panel| {
+                panel.child(div().text_color(rgb(theme.muted)).child(tr("Updating...")))
             })
             .when_some(self.dependencies.message.clone(), |panel, message| {
                 panel.child(div().bg(rgb(theme.active)).p(px(8.)).child(message))
@@ -427,18 +469,18 @@ impl HerdrWindow {
                         row.child(
                             button("dependencies-herdr".into())
                                 .child(tr("Update Herdr"))
-                                .on_click(
-                                    cx.listener(|this, _, _, cx| this.start_herdr_update(cx)),
-                                ),
+                                .on_click(cx.listener(|this, _, window, cx| {
+                                    this.start_herdr_update(window, cx)
+                                })),
                         )
                     })
                     .when(!report.plugins.is_empty() && !busy, |row| {
                         row.child(
                             button("dependencies-plugins".into())
                                 .child(tr("Update plugins"))
-                                .on_click(
-                                    cx.listener(|this, _, _, cx| this.start_plugin_update(cx)),
-                                ),
+                                .on_click(cx.listener(|this, _, window, cx| {
+                                    this.start_plugin_update(window, cx)
+                                })),
                         )
                     }),
             )

@@ -1,7 +1,17 @@
 package io.github.thangvofastboy.ofa.remote
 
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.rounded.Difference
+import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.SmartToy
+import androidx.compose.material.icons.rounded.SwapHoriz
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -27,10 +38,12 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -45,6 +58,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 
 /** What the overview's actions ask of Home, which owns the API and the dialogs. */
@@ -54,8 +68,14 @@ class OverviewActions(
     val stop: () -> Unit,
     val approve: (Proposal) -> Unit,
     val reject: (Proposal) -> Unit,
+    val openBrowser: () -> Unit = {},
+    val openChanges: () -> Unit = {},
+    val openSwitcher: () -> Unit = {},
+    val newAgent: () -> Unit = {},
+    val openTerminal: () -> Unit = {},
 )
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun OverviewTab(
     overview: Overview?,
@@ -67,46 +87,152 @@ fun OverviewTab(
 ) {
     val working = agents.workspaces.count { it.status == "working" }
     val blocked = agents.workspaces.count { it.status == "blocked" }
-    LazyColumn(contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + bottomClearance()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        offline?.let { item { Banner(it) } }
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Stat(stringResource(R.string.company), overview?.company ?: "—", Palette.text, Modifier.weight(1f))
-                Stat(stringResource(R.string.mode), overview?.mode ?: "—", Palette.accent, Modifier.weight(1f))
+    val count = overview?.waiting ?: queue.size
+
+    PullToRefreshBox(
+        isRefreshing = refreshing,
+        onRefresh = actions.refreshUsage,
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        LazyColumn(
+            contentPadding = PaddingValues(start = 12.dp, top = 8.dp, end = 12.dp, bottom = 8.dp + bottomClearance()),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            offline?.let { item { Banner(it) } }
+
+            // Glanceable Dashboard Card: Company, Mode & Live Metrics in a single compact card
+            item {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = Palette.surfaceContainer),
+                    border = Hairline,
+                ) {
+                    Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                overview?.company ?: stringResource(R.string.company),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false),
+                            )
+                            overview?.mode?.let { mode ->
+                                Box(
+                                    Modifier
+                                        .clip(RoundedCornerShape(50))
+                                        .background(Palette.accentSoft)
+                                        .padding(horizontal = 10.dp, vertical = 3.dp),
+                                ) {
+                                    Text(
+                                        mode,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = Palette.accent,
+                                    )
+                                }
+                            }
+                        }
+
+                        Spacer(Modifier.height(10.dp))
+
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceEvenly,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            CompactStat(stringResource(R.string.waiting), "$count", if (count > 0) Palette.warn else Palette.text, Modifier.weight(1f))
+                            Box(Modifier.width(1.dp).height(24.dp).background(Palette.outlineVariant))
+                            CompactStat(stringResource(R.string.working), "$working", if (working > 0) Palette.good else Palette.text, Modifier.weight(1f))
+                            Box(Modifier.width(1.dp).height(24.dp).background(Palette.outlineVariant))
+                            CompactStat(stringResource(R.string.blocked), "$blocked", if (blocked > 0) Palette.bad else Palette.text, Modifier.weight(1f))
+                        }
+
+                        if (agents.workspaces.isNotEmpty()) {
+                            Spacer(Modifier.height(10.dp))
+                            AgentBar(working, blocked, agents.workspaces.size - working - blocked)
+                        }
+                    }
+                }
             }
-        }
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                val count = overview?.waiting ?: queue.size
-                Stat(stringResource(R.string.waiting), "$count", if (count > 0) Palette.warn else Palette.text, Modifier.weight(1f))
-                Stat(stringResource(R.string.working), "$working", if (working > 0) Palette.good else Palette.text, Modifier.weight(1f))
-                Stat(stringResource(R.string.blocked), "$blocked", if (blocked > 0) Palette.bad else Palette.text, Modifier.weight(1f))
+
+            // Quick Actions Hub: Instant one-tap access to primary developer actions
+            item {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    QuickActionPill(stringResource(R.string.new_agent), Icons.Rounded.SmartToy, actions.newAgent)
+                    QuickActionPill(stringResource(R.string.tab_terminal), Icons.Default.Edit, actions.openTerminal)
+                    QuickActionPill(stringResource(R.string.browser), Icons.Rounded.Public, actions.openBrowser)
+                    QuickActionPill(stringResource(R.string.changes), Icons.Rounded.Difference, actions.openChanges)
+                    QuickActionPill(stringResource(R.string.quick_switch), Icons.Rounded.SwapHoriz, actions.openSwitcher)
+                    QuickActionPill(stringResource(R.string.refresh), Icons.Default.Refresh, actions.refreshUsage)
+                }
             }
-        }
-        if (agents.workspaces.isNotEmpty()) item { AgentBar(working, blocked, agents.workspaces.size - working - blocked) }
-        // Proposals waiting for approval, here rather than in a tab of their own.
-        if (queue.isNotEmpty()) {
-            item { Text(stringResource(R.string.tab_queue).uppercase(), style = MaterialTheme.typography.labelSmall, color = Palette.muted) }
-            if (overview?.approve != true) item { Banner(stringResource(R.string.approve_off)) }
-            items(queue, key = { it.id }) { ProposalCard(it, overview?.approve == true, actions.approve, actions.reject) }
-        }
-        item { UsageCard(overview?.usage, refreshing, actions.refreshUsage) }
-        overview?.profiles?.takeIf { it.list.isNotEmpty() }?.let { item { ProfilesCard(it, actions.switchProfile) } }
-        // Claude Code's model, effort and the context its last reply held.
-        overview?.claude?.let { item { Panel { Labelled(stringResource(R.string.claude_session), it) } } }
-        overview?.summary?.let { item { Panel { Labelled(stringResource(R.string.plan), it) } } }
-        overview?.digest?.let { item { Panel { Labelled(stringResource(R.string.digest), it) } } }
-        overview?.device?.let { item { Panel { Labelled(stringResource(R.string.this_phone), it) } } }
-        // At the end, away from where a thumb rests, and always behind a confirmation.
-        item {
-            Button(
-                onClick = actions.stop,
-                colors = ButtonDefaults.buttonColors(containerColor = Palette.bad),
-                modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
-            ) {
-                Icon(Icons.Default.Warning, null)
-                Spacer(Modifier.size(8.dp))
-                Text(stringResource(R.string.stop_button))
+
+            // Proposals waiting for approval
+            if (queue.isNotEmpty()) {
+                item {
+                    Text(
+                        stringResource(R.string.tab_queue).uppercase(),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = Palette.muted,
+                        modifier = Modifier.padding(start = 2.dp, top = 2.dp),
+                    )
+                }
+                if (overview?.approve != true) item { Banner(stringResource(R.string.approve_off)) }
+                items(queue, key = { it.id }) { ProposalCard(it, overview?.approve == true, actions.approve, actions.reject) }
+            }
+
+            // Usage summary card
+            item { UsageCard(overview?.usage, refreshing, actions.refreshUsage) }
+
+            // Profiles
+            overview?.profiles?.takeIf { it.list.isNotEmpty() }?.let { item { ProfilesCard(it, actions.switchProfile) } }
+
+            // Combined Session Details Card: plan, session, digest, phone
+            val hasDetails = overview?.claude != null || overview?.summary != null || overview?.digest != null || overview?.device != null
+            if (hasDetails) {
+                item {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(containerColor = Palette.surfaceContainer),
+                        border = Hairline,
+                    ) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            overview.claude?.let { Labelled(stringResource(R.string.claude_session), it) }
+                            overview.summary?.let { Labelled(stringResource(R.string.plan), it) }
+                            overview.digest?.let { Labelled(stringResource(R.string.digest), it) }
+                            overview.device?.let { Labelled(stringResource(R.string.this_phone), it) }
+                        }
+                    }
+                }
+            }
+
+            // Compact Emergency Stop button
+            item {
+                Button(
+                    onClick = actions.stop,
+                    colors = ButtonDefaults.buttonColors(containerColor = Palette.bad, contentColor = Palette.theme.on(Palette.bad)),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth().height(44.dp).padding(top = 2.dp),
+                ) {
+                    Icon(Icons.Default.Warning, null, Modifier.size(16.dp))
+                    Spacer(Modifier.size(8.dp))
+                    Text(stringResource(R.string.stop_button), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                }
             }
         }
     }
@@ -115,9 +241,16 @@ fun OverviewTab(
 /** Working, blocked and idle agents as one stacked bar, so the state reads at a glance. */
 @Composable
 private fun AgentBar(working: Int, blocked: Int, idle: Int) {
-    Row(Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(5.dp)).background(Palette.raised)) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .height(8.dp)
+            .clip(RoundedCornerShape(4.dp))
+            .background(Palette.surfaceContainerHighest),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
         listOf(working to Palette.good, blocked to Palette.bad, idle to Palette.line).filter { it.first > 0 }.forEach { (n, color) ->
-            Box(Modifier.weight(n.toFloat()).fillMaxSize().background(color))
+            Box(Modifier.weight(n.toFloat()).fillMaxSize().clip(RoundedCornerShape(4.dp)).background(color))
         }
     }
 }
@@ -180,8 +313,8 @@ private fun Meter(fraction: Float) {
         fraction >= 0.7f -> Palette.warn
         else -> Palette.good
     }
-    Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(Palette.raised)) {
-        Box(Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).fillMaxHeight().background(color))
+    Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(50)).background(Palette.surfaceContainerHighest)) {
+        Box(Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).fillMaxHeight().clip(RoundedCornerShape(50)).background(color))
     }
 }
 
@@ -245,18 +378,42 @@ fun Dot(color: Color) {
 @Composable
 fun Panel(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Card(
-        modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = Palette.card),
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = Palette.surfaceContainer),
         border = Hairline,
-    ) { Column(Modifier.padding(16.dp)) { content() } }
+    ) { Column(Modifier.padding(14.dp)) { content() } }
 }
 
 @Composable
-private fun Stat(label: String, value: String, tone: Color, modifier: Modifier) {
-    Panel(modifier) {
-        Text(label.uppercase(), style = MaterialTheme.typography.labelSmall, color = Palette.muted)
-        Spacer(Modifier.height(6.dp))
-        Text(value, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = tone, maxLines = 1, overflow = TextOverflow.Ellipsis)
+private fun QuickActionPill(
+    label: String,
+    icon: ImageVector,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(50)
+    Row(
+        modifier
+            .clip(shape)
+            .background(Palette.surfaceContainerHigh)
+            .border(Hairline, shape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, null, Modifier.size(15.dp), tint = Palette.accent)
+        Spacer(Modifier.width(6.dp))
+        Text(label, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Palette.text, maxLines = 1)
+    }
+}
+
+@Composable
+private fun CompactStat(label: String, value: String, tone: Color, modifier: Modifier = Modifier) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = tone)
+        Spacer(Modifier.height(1.dp))
+        Text(label, style = MaterialTheme.typography.labelSmall, fontSize = 10.sp, color = Palette.muted, maxLines = 1)
     }
 }
 

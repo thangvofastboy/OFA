@@ -61,15 +61,41 @@ const MAX_ENTRIES: usize = 4000;
 /// How deep under the plugins directory a search goes.
 const MAX_DEPTH: usize = 8;
 
-/// claude-swap's `swap.js`: the file `CLAUDE_SWAP_JS` names, else one found
-/// under Claude Code's plugins directory next to a `.claude-plugin` manifest.
-/// Blocks on a bounded directory walk.
+/// claude-swap's `swap.js`: the file `CLAUDE_SWAP_JS` names, else the one in
+/// the version Claude Code has installed, else one found under its plugins
+/// directory next to a `.claude-plugin` manifest. Blocks on a bounded
+/// directory walk.
 pub(crate) fn find_swap_js(home: &Path, from_env: Option<&Path>) -> Option<PathBuf> {
     if let Some(path) = from_env {
         return path.is_file().then(|| path.to_owned());
     }
+    let plugins = home.join(".claude").join("plugins");
+    // The cache keeps every version ever installed, and a walk meets the
+    // oldest first; the installed list names the one Claude Code runs.
+    if let Some(path) = installed(&plugins) {
+        return Some(path);
+    }
     let mut seen = 0;
-    search(&home.join(".claude").join("plugins"), 0, &mut seen)
+    search(&plugins, 0, &mut seen)
+}
+
+/// The installed plugin whose directory holds `swap.js` beside a plugin
+/// manifest, as the walk requires, from Claude Code's `installed_plugins.json`.
+fn installed(plugins: &Path) -> Option<PathBuf> {
+    let text = std::fs::read_to_string(plugins.join("installed_plugins.json")).ok()?;
+    let value: serde_json::Value = serde_json::from_str(&text).ok()?;
+    let entries = value.get("plugins")?.as_object()?;
+    entries
+        .values()
+        .filter_map(serde_json::Value::as_array)
+        .flatten()
+        .filter_map(|entry| entry.get("installPath")?.as_str())
+        .map(Path::new)
+        .find(|dir| {
+            dir.join("swap.js").is_file()
+                && dir.join(".claude-plugin").join("plugin.json").is_file()
+        })
+        .map(|dir| dir.join("swap.js"))
 }
 
 fn search(dir: &Path, depth: usize, seen: &mut usize) -> Option<PathBuf> {

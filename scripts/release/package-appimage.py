@@ -2,10 +2,13 @@
 """Repackage the manual Linux archive as OFA-VERSION-TARGET.AppImage.
 
 Like the .deb, .rpm, and Arch packages, the AppImage ships exactly the files of
-Herdr-VERSION-TARGET.tar.gz. It does not bundle shared libraries: it needs the
-same system libraries as the other packages (glibc 2.39 or newer, ALSA,
-FreeType, Fontconfig, xcb, xkbcommon, the Vulkan loader), so it runs where the
-.deb would, without installing anything. appimagetool and its runtime are
+Herdr-VERSION-TARGET.tar.gz, plus the few shared libraries minimal desktops
+often lack (BUNDLED: xkbcommon, xcb-xkb, wayland-client, the Vulkan loader),
+copied from the build machine and used only where the system has none. The
+rest it takes from the system
+like the other packages (glibc 2.39 or newer, ALSA, FreeType, Fontconfig, xcb):
+those are on every desktop, and a bundled copy of them breaks against the
+system's own configuration and plugins. appimagetool and its runtime are
 pinned by install-appimagetool.sh.
 """
 import argparse
@@ -28,10 +31,68 @@ TREE = {
         "LICENSE", "NOTICE", "LICENSE-octicons", "LICENSE-APACHE", "NOTICE.md",
         "SOUND-NOTICE.md", "THIRD-PARTY-NOTICES.txt")),
 }
+# keep-sorted start
+BUNDLED = (
+    "libvulkan.so.1",
+    "libwayland-client.so.0",
+    "libxcb-xkb.so.1",
+    "libxkbcommon-x11.so.0",
+    "libxkbcommon.so.0",
+)
+# keep-sorted end
+# ldconfig's tag for each AppImage architecture's libraries.
+LDCONFIG_ARCH = {"x86_64": "x86-64", "aarch64": "AArch64"}
+# Each bundled library sits in its own directory under usr/lib/fallback, and
+# AppRun puts a directory on the path only when the system's cache has no
+# library of that name for this architecture. A system copy, which matches its
+# own drivers and data, always wins, and where nothing is missing the
+# environment, and so every program OFA starts, is left as it was.
 APP_RUN = """#!/bin/sh
 HERE=$(dirname "$(readlink -f "$0")")
+LDCONFIG=$(command -v ldconfig || echo /sbin/ldconfig)
+CACHE=$("$LDCONFIG" -p 2>/dev/null)
+EXTRA=
+for dir in "$HERE"/usr/lib/fallback/*/; do
+    dir=${dir%/}
+    name=${dir##*/}
+    printf '%s\\n' "$CACHE" | grep -q "[[:space:]]$name (.*{tag}" || EXTRA="${EXTRA:+$EXTRA:}$dir"
+done
+if [ -n "$EXTRA" ]; then
+    export LD_LIBRARY_PATH="${LD_LIBRARY_PATH:+$LD_LIBRARY_PATH:}$EXTRA"
+fi
 exec "$HERE/usr/bin/ofa" "$@"
 """
+
+
+def app_run(arch):
+    """AppRun for `arch`, matching only that architecture's cache entries."""
+    return APP_RUN.replace("{tag}", LDCONFIG_ARCH[arch])
+
+
+def ldconfig():
+    """ldconfig, which is often in /sbin, off a non-root user's PATH."""
+    return shutil.which("ldconfig") or "/sbin/ldconfig"
+
+
+def system_library(name, arch):
+    """The build machine's copy of library `name` for `arch`, from ldconfig."""
+    listing = subprocess.run([ldconfig(), "-p"], check=True, capture_output=True, text=True).stdout
+    tag = LDCONFIG_ARCH[arch]
+    for line in listing.splitlines():
+        entry, _, path = line.strip().partition(" => ")
+        if entry.startswith(f"{name} ") and tag in entry:
+            return Path(path)
+    raise ValueError(f"The build machine has no {arch} {name} to bundle")
+
+
+def bundle_libraries(destination, arch, find=system_library):
+    """Copy each of BUNDLED into its own usr/lib/fallback directory,
+    following symlinks to the file."""
+    for name in BUNDLED:
+        folder = destination / "usr" / "lib" / "fallback" / name
+        folder.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(find(name, arch).resolve(), folder / name)
+        (folder / name).chmod(0o644)
 
 
 def extract(archive, destination):
@@ -63,9 +124,10 @@ def extract(archive, destination):
             target.chmod(0o755 if relative == "bin/ofa" else 0o644)
 
 
-def app_dir(archive, destination):
+def app_dir(archive, destination, arch, find=system_library):
     """Lay out the AppDir appimagetool turns into an image."""
     extract(archive, destination)
+    bundle_libraries(destination, arch, find)
     shutil.copyfile(destination / "usr" / ICON, destination / "ofa.svg")
     os.symlink("ofa.svg", destination / ".DirIcon")
     desktop = (destination / "usr" / DESKTOP).read_text()
@@ -74,11 +136,11 @@ def app_dir(archive, destination):
     # appimagetool wants the entry at the AppDir root, named like the app.
     (destination / "ofa.desktop").write_text(desktop)
     run = destination / "AppRun"
-    run.write_text(APP_RUN)
+    run.write_text(app_run(arch))
     run.chmod(0o755)
 
 
-def package(version, target, archive, output_dir, tool_dir):
+def package(version, target, archive, output_dir, tool_dir, find=system_library):
     if not re.fullmatch(r"[1-9][0-9]{7}\.[1-9][0-9]*", version):
         raise ValueError("Version must be YYYYMMDD.COUNTER (no v prefix, counter from 1, no leading zeros)")
     if target not in ARCHES:
@@ -100,7 +162,7 @@ def package(version, target, archive, output_dir, tool_dir):
     with tempfile.TemporaryDirectory(prefix=".herdr-appimage.", dir=output.parent) as scratch:
         root = Path(scratch) / "AppDir"
         root.mkdir()
-        app_dir(archive, root)
+        app_dir(archive, root, arch, find)
         partial = Path(scratch) / "out.AppImage"
         # appimagetool sets mksquashfs's timestamps itself and mksquashfs
         # refuses SOURCE_DATE_EPOCH on top of that.

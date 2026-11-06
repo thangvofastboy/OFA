@@ -28,7 +28,7 @@ class ViewLogicTest {
     fun theHeaderPrefersTheCurrentProfilesQuotaThenTheStatusBarsUsage() {
         val profiles = Profiles("work", listOf(Profile("work", false, 34.4, 12.0, null), Profile("home", false, 90.0, 50.0, null)))
         assertEquals("work · 5h 34% · 7d 12%", usageHeadline(overview(profiles = profiles)))
-        val usage = Usage(listOf(Provider("Claude", "Max", null, listOf(UsageWindow("Session", 20f, null), UsageWindow("Weekly", 5f, null)))), null, null)
+        val usage = Usage(listOf(Provider("Claude", "Max", null, listOf(UsageWindow("Session", 20f, null), UsageWindow("Weekly", 5f, null)))), null)
         assertEquals("5h 20% · 7d 5%", usageHeadline(overview(usage = usage)))
         assertNull(usageHeadline(overview()))
         assertNull(usageHeadline(null))

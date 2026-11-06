@@ -1,5 +1,13 @@
 package io.github.thangvofastboy.ofa.remote
 
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.Lifecycle
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import android.webkit.WebResourceRequest
 import androidx.core.net.toUri
 import android.annotation.SuppressLint
 import android.content.Intent
@@ -59,6 +67,9 @@ import kotlinx.coroutines.launch
  * (or type a port), OFA opens it to this phone alone over Tailscale, and it
  * shows here. Closing it closes the computer's side too.
  */
+/** Outlives the screen, for the relay close a departing screen sends. */
+private val relays = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
 @Composable
 fun BrowserScreen(api: Api, secret: String?, say: (String?) -> Unit, close: () -> Unit) {
     val scope = rememberCoroutineScope()
@@ -66,8 +77,12 @@ fun BrowserScreen(api: Api, secret: String?, say: (String?) -> Unit, close: () -
     var ports by remember { mutableStateOf<Ports?>(null) }
     var page by remember { mutableStateOf<Pair<Int, String>?>(null) }
     var typed by remember { mutableStateOf("") }
+    var opening by remember { mutableStateOf(false) }
 
     fun open(port: Int) {
+        // A second tap while the first share is on its way would share twice.
+        if (opening) return
+        opening = true
         scope.launch {
             try {
                 page = port to api.share(port, secret)
@@ -75,16 +90,25 @@ fun BrowserScreen(api: Api, secret: String?, say: (String?) -> Unit, close: () -
                 throw failure
             } catch (failure: Exception) {
                 say(messages.describe(failure))
+            } finally {
+                opening = false
             }
         }
     }
 
+    // The computer stops relaying when the page closes; it would also on its
+    // own, later. Sent from a scope that outlives this screen, so leaving it
+    // any way (Back, the drawer, a sign-out) still closes the relay.
+    fun unshare(port: Int) = relays.launch { runCatching { api.unshare(port, secret) } }
+
     fun leave() {
         val shared = page?.first
         page = null
-        // The computer stops relaying when the page closes; it would also on its own, later.
-        shared?.let { scope.launch { runCatching { api.unshare(it, secret) } } }
+        shared?.let(::unshare)
     }
+
+    val showing by rememberUpdatedState(page)
+    DisposableEffect(Unit) { onDispose { showing?.first?.let(::unshare) } }
 
     LaunchedEffect(api) {
         try {
@@ -165,6 +189,27 @@ private fun PageView(url: String, close: () -> Unit) {
         if (view != null && view.canGoBack()) view.goBack() else close()
     }
     DisposableEffect(Unit) { onDispose { web?.destroy() } }
+    // A dev server page keeps its timers and sockets running; paused with the app.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                // onPause stops animations; only pauseTimers stops the page's
+                // script. Both are process-wide, and this is the only WebView.
+                Lifecycle.Event.ON_PAUSE -> web?.run {
+                    onPause()
+                    pauseTimers()
+                }
+                Lifecycle.Event.ON_RESUME -> web?.run {
+                    resumeTimers()
+                    onResume()
+                }
+                else -> Unit
+            }
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             GlassIconButton(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.back), { web?.goBack() }, size = 36.dp)
@@ -182,9 +227,19 @@ private fun PageView(url: String, close: () -> Unit) {
                 WebView(context).apply {
                     settings.javaScriptEnabled = true
                     settings.domStorageEnabled = true
+                    val origin = url.toUri().let { it.scheme to it.authority }
                     webViewClient = object : WebViewClient() {
                         override fun onPageFinished(view: WebView, finished: String) {
                             address = finished
+                        }
+
+                        // Only the shared page loads here, with its script and
+                        // storage on; a link elsewhere opens in the phone's browser.
+                        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                            val target = request.url
+                            if (target.scheme to target.authority == origin) return false
+                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, target)) }
+                            return true
                         }
                     }
                     webChromeClient = object : WebChromeClient() {
