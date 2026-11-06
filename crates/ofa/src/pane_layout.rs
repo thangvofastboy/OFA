@@ -7,7 +7,7 @@
 //! ever refers to a pane an earlier one made. Focus stays on the pane the
 //! layout started from.
 
-use crate::i18n::trk;
+use crate::i18n::{tr, trk};
 use crate::pane_move;
 use crate::teleport::Host;
 use serde::Deserialize;
@@ -148,34 +148,42 @@ impl Request {
 }
 
 impl crate::HerdrWindow {
-    /// Builds `template` from this window's focused pane, on a worker. A
-    /// failure is logged: the panes show what Herdr made, and the layout
-    /// stops at the first split that failed.
+    /// Builds `template` from this window's focused pane, on a worker, one
+    /// layout at a time. What fails is said in the window's flash: a host the
+    /// CLI cannot reach, no focused pane, or a split that stopped midway.
     pub(crate) fn start_pane_layout(&mut self, template: Template, cx: &mut gpui::Context<Self>) {
+        use crate::window::Flash;
+        if self.pane_layout_running {
+            return;
+        }
         let Some(root) = self
             .live
             .snapshot
             .as_ref()
             .and_then(|snapshot| snapshot.focused_pane_id.clone())
         else {
-            return;
+            return self.show_flash(Flash::warning(tr("Focus a pane to split first.")), cx);
         };
         let host =
             match pane_move::host_for(&self.endpoints[self.selected_endpoint].connection.target) {
                 Ok(host) => host,
-                Err(error) => {
-                    tracing::warn!(%error, "Could not split the pane here");
-                    return;
-                }
+                Err(error) => return self.show_flash(Flash::warning(error.to_string()), cx),
             };
+        self.pane_layout_running = true;
         let request = Request::new(root, template);
-        cx.background_executor()
-            .spawn(async move {
-                if let Err(error) = request.run(&host, &AtomicBool::new(false)) {
-                    tracing::warn!(%error, "Could not build the pane layout");
+        let task = cx
+            .background_executor()
+            .spawn(async move { request.run(&host, &AtomicBool::new(false)) });
+        cx.spawn(async move |this, cx| {
+            let result = task.await;
+            let _ = this.update(cx, |this, cx| {
+                this.pane_layout_running = false;
+                if let Err(error) = result {
+                    this.show_flash(Flash::warning(error.to_string()), cx);
                 }
-            })
-            .detach();
+            });
+        })
+        .detach();
     }
 }
 

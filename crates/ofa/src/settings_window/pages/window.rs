@@ -82,15 +82,7 @@ impl SettingsWindow {
                 true,
                 move |preset: WindowPreset, _, cx| {
                     let _ = view.update(cx, |this, cx| {
-                        let edits = preset.preferences();
-                        this.save_native(
-                            move || {
-                                edits
-                                    .into_iter()
-                                    .try_for_each(crate::config::Config::save_preference)
-                            },
-                            cx,
-                        );
+                        this.save_native(move || preset.save(), cx);
                     });
                 },
             ))
@@ -112,7 +104,6 @@ impl SettingsWindow {
             row = row.disabled(tr("Open one main window to split its pane."));
         }
         for &template in Template::ALL {
-            let windows = windows.clone();
             row = row.control(
                 ui::button(
                     &self.theme,
@@ -121,7 +112,14 @@ impl SettingsWindow {
                     only,
                 )
                 .on_click(cx.listener(move |_, _, _, cx| {
-                    for handle in &windows {
+                    // The windows as they are now: one may have opened or
+                    // closed since this row was drawn.
+                    let windows: Vec<_> = cx
+                        .windows()
+                        .into_iter()
+                        .filter_map(|handle| handle.downcast::<crate::HerdrWindow>())
+                        .collect();
+                    if let [handle] = windows.as_slice() {
                         let _ =
                             handle.update(cx, |view, _, cx| view.start_pane_layout(template, cx));
                     }

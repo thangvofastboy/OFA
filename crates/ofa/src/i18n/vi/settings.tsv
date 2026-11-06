@@ -853,3 +853,4 @@ Extra text that marks a check command as risky, comma separated. A risky check g
 Use at most 64 patterns.	Nhập tối đa 64 mẫu.
 Only for an address the window's network choice does not offer.	Chỉ dùng cho địa chỉ mà phần chọn mạng trong cửa sổ ghép đôi không có.
 Turn remote control on, pick the network, scan the code, and choose what a phone may do.	Bật điều khiển từ xa, chọn mạng, quét mã và chọn quyền cho điện thoại.
+Focus a pane to split first.	Hãy chọn một pane để chia trước.

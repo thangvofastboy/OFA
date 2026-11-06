@@ -263,6 +263,7 @@ impl HerdrWindow {
             orchestrators: Default::default(),
             painter: Default::default(),
             pane_carry: None,
+            pane_layout_running: false,
             pending_images: Vec::new(),
             pending_input: Default::default(),
             pending_navigation: None,
