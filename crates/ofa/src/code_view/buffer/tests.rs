@@ -32,6 +32,16 @@ fn crlf_files_are_edited_with_lf_and_written_back_with_crlf() {
     assert_eq!(Buffer::new("a\nb").contents(), "a\nb");
 }
 
+/// A file mixing CRLF and LF lines is saved exactly as read, not with every
+/// line rewritten to CRLF.
+#[test]
+fn mixed_line_endings_are_kept_as_read() {
+    let mixed = "a\r\nb\nc\r\n";
+    let buffer = Buffer::new(mixed);
+    assert_eq!(buffer.ending, Ending::Lf);
+    assert_eq!(buffer.contents(), mixed);
+}
+
 #[test]
 fn typing_replaces_the_selection_and_undoes_as_one_word() {
     let mut buffer = at("let x;", 4);
