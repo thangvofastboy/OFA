@@ -86,7 +86,15 @@ fun Locked(content: @Composable () -> Unit) {
     Box(Modifier.fillMaxSize().then(if (locked) Modifier.clearAndSetSemantics {} else Modifier)) {
         content()
     }
-    if (locked) Cover(activity) { locked = false }
+    if (locked) {
+        Cover(activity) {
+            locked = false
+            // The PIN screen is an activity of its own on older phones, so the
+            // app counted as away while it showed; forgetting that keeps the
+            // return from it asking a second time.
+            away = 0L
+        }
+    }
 }
 
 /**
