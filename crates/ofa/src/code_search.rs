@@ -267,7 +267,6 @@ impl HerdrWindow {
         } else {
             code.status = Status::Indexing;
         }
-        let token = code.search.clone();
         if stale && self.code_indexes.indexing.insert(root.clone()) {
             let built = cx.background_executor().spawn({
                 let root = root.clone();
@@ -277,7 +276,7 @@ impl HerdrWindow {
                 let index = built.await;
                 let _ = this.update(cx, |this, cx| {
                     this.code_indexes.indexing.remove(&root);
-                    this.checkout_indexed(&token, index, cx)
+                    this.checkout_indexed(&root, index, cx)
                 });
             })
             .detach();
@@ -285,28 +284,28 @@ impl HerdrWindow {
         self.rank_code_search(cx);
     }
 
+    /// Takes the index built for `root`: cached for the next search, and
+    /// shown by the open picker when it searches that checkout, even if an
+    /// earlier picker started the build.
     fn checkout_indexed(
         &mut self,
-        token: &Entity<SearchInput>,
+        root: &Path,
         index: crate::Result<Arc<Index>>,
         cx: &mut Context<Self>,
     ) {
-        // Kept for the next search even when this one has closed.
+        let wanted = self
+            .menu
+            .code_search
+            .as_ref()
+            .is_some_and(|code| code.root.as_deref() == Some(root));
         let index = match index {
             Ok(index) => {
                 self.code_indexes.insert(index.clone(), Instant::now());
                 index
             }
-            Err(error) if self.code_search_current(token) => {
-                return self.fail_code_search(error, cx);
-            }
+            Err(error) if wanted => return self.fail_code_search(error, cx),
             Err(_) => return,
         };
-        let wanted = self
-            .menu
-            .code_search
-            .as_ref()
-            .is_some_and(|code| code.root.as_deref() == Some(index.root()));
         if !wanted {
             return;
         }
