@@ -40,3 +40,18 @@ fn db_open_needs_a_name_and_there_is_no_run_verb() {
         Err(CliError::UnknownCommand { .. })
     ));
 }
+
+#[test]
+fn db_test_takes_a_name() {
+    assert_eq!(
+        parse(&["db", "test", "App"]).unwrap().command,
+        ControlCommand::Db(DbCommand::Test { name: "App".into() })
+    );
+    assert!(matches!(
+        parse(&["db", "test"]),
+        Err(CliError::MissingArgument {
+            command: "db test",
+            ..
+        })
+    ));
+}

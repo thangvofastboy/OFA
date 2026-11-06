@@ -87,3 +87,41 @@ fn the_form_fits_its_kind_and_never_shows_a_password(cx: &mut TestAppContext) {
         assert_eq!(text(Field::Password), "");
     });
 }
+
+/// An open connection offers a query field, a check and its tables, and each
+/// file its actions; Redis has no tables to list.
+#[gpui::test]
+fn an_open_connection_offers_queries_and_file_actions(cx: &mut TestAppContext) {
+    let redis = Connection {
+        id: "cache".into(),
+        name: "Cache".into(),
+        kind: Kind::Redis,
+        ..connection()
+    };
+    let (page, cx) = page(cx, vec![connection(), redis]);
+    let open = |id: &str, page: &Entity<DatabasesPage>, cx: &mut VisualTestContext| {
+        let id = id.to_owned();
+        cx.update(|window, cx| {
+            page.update(cx, |page, cx| {
+                page.query = Some(page.input("", "", cx));
+                page.expanded = Some((id, vec!["/tmp/app/query.sql".into()]));
+            });
+            window.draw(cx).clear(cx);
+        });
+    };
+    open("app", &page, cx);
+    for selector in [
+        "databases-query-0",
+        "databases-ping-0",
+        "databases-schema-0",
+        "databases-file-run-0-0",
+        "databases-file-rename-0-0",
+        "databases-file-copy-0-0",
+        "databases-file-delete-0-0",
+    ] {
+        assert!(cx.debug_bounds(selector).is_some(), "{selector}");
+    }
+    open("cache", &page, cx);
+    assert!(cx.debug_bounds("databases-ping-1").is_some());
+    assert!(cx.debug_bounds("databases-schema-1").is_none());
+}

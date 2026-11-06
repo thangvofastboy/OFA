@@ -130,6 +130,7 @@ Every command accepts:
 | `remote open` | Open the app's remote-control window, where a phone is paired with a code only that window shows, and removed |
 | `db [list]` | The saved database connections in `databases.toml` beside the config: name, kind, and where each points (no app needed; never prints a password) |
 | `db open NAME` | Open the connection's own client (`psql`, `mysql`, `sqlite3`, `redis-cli`) in a new tab of your window, with its saved password from the system keyring. Connections and their SQL files are managed in the Databases panel |
+| `db test NAME` | Whether the database answers, asked by its client on this machine with the saved password; prints how long it took, or the client's error |
 | `autopilot [status]` | The chosen company's autopilot mode (`off`, `supervised`, or `auto`), how many proposals wait for approval, and its last plan (no app needed) |
 | `autopilot queue` | The proposals waiting for approval, each with its reason, member, persona, repository, and issue (no app needed; exits 4 with none) |
 | `autopilot stop` | Emergency stop: the running app turns every company's autopilot off at once and clears the waiting proposals |

@@ -4,6 +4,7 @@ use super::*;
 
 mod files;
 mod launch;
+mod query;
 mod store;
 mod validate;
 

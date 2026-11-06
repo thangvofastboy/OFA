@@ -11,6 +11,7 @@
 
 pub(crate) mod files;
 pub(crate) mod launch;
+pub(crate) mod query;
 pub(crate) mod secret;
 pub(crate) mod store;
 mod tab;
@@ -94,8 +95,18 @@ pub enum Error {
     // keep-sorted start
     #[error("another database tab is still opening")]
     Busy,
+    /// The client's own words, which name it.
+    #[error("{detail}")]
+    ClientFailed {
+        client: &'static str,
+        detail: String,
+    },
+    #[error("{0} is not installed on this machine")]
+    ClientMissing(&'static str),
     #[error("a connection named {0:?} already exists")]
     Duplicate(String),
+    #[error("{} already exists", .0.display())]
+    FileExists(PathBuf),
     #[error("{} already holds as many query files as it can", .0.display())]
     FolderFull(PathBuf),
     #[error("{field} is not a value a connection can keep")]
@@ -104,6 +115,8 @@ pub enum Error {
     KeyringUnavailable(#[source] Box<crate::Error>),
     #[error("the config folder could not be found")]
     NoConfigFolder,
+    #[error("Redis keeps keys, not tables")]
+    NoSchema,
     #[error("no connection is named {0:?}")]
     NotFound(String),
     #[error("open a workspace first")]
@@ -116,6 +129,8 @@ pub enum Error {
     },
     #[error("the saved passwords in the keyring could not be read")]
     Passwords(#[source] serde_json::Error),
+    #[error("the query is too large to run here")]
+    QueryTooLarge,
     #[error("could not read {}", path.display())]
     Read {
         path: PathBuf,
@@ -128,6 +143,10 @@ pub enum Error {
     Request(#[source] std::sync::Arc<crate::Error>),
     #[error("could not save the connection list")]
     Serialize(#[source] toml::ser::Error),
+    #[error("could not start the database client")]
+    Spawn(#[source] std::io::Error),
+    #[error("the database did not answer in time")]
+    TimedOut,
     #[error("{} is too large to be a connection list", path.display())]
     TooLarge { path: PathBuf },
     #[error("could not write {}", path.display())]

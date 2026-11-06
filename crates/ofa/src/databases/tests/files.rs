@@ -12,3 +12,40 @@ fn new_files_take_the_next_free_name_and_list_by_name() {
     // By name: `query-2.sql` sorts before `query.sql`.
     assert_eq!(list(root.path(), "app").unwrap(), [second, first]);
 }
+
+#[test]
+fn rename_keeps_the_folder_and_refuses_odd_names_and_existing_files() {
+    use crate::databases::{Error, files::rename};
+    let root = tempfile::tempdir().unwrap();
+    let first = create(root.path(), "app").unwrap();
+    let second = create(root.path(), "app").unwrap();
+    let renamed = rename(&first, " report ").unwrap();
+    assert!(renamed.ends_with("app/report.sql"));
+    assert!(!first.exists());
+    for bad in ["", ".sql", "../up", "a/b", ".hidden", "tab\there"] {
+        assert!(
+            matches!(rename(&renamed, bad), Err(Error::Invalid { .. })),
+            "{bad:?}"
+        );
+    }
+    assert!(matches!(
+        rename(&second, "report.sql"),
+        Err(Error::FileExists(_))
+    ));
+    assert!(second.exists());
+}
+
+#[test]
+fn duplicates_take_a_free_name_and_delete_removes() {
+    use crate::databases::files::{duplicate, read, remove};
+    let root = tempfile::tempdir().unwrap();
+    let file = create(root.path(), "app").unwrap();
+    std::fs::write(&file, "SELECT 1;").unwrap();
+    let copy = duplicate(&file).unwrap();
+    let again = duplicate(&file).unwrap();
+    assert!(copy.ends_with("app/query-copy.sql"));
+    assert!(again.ends_with("app/query-copy-2.sql"));
+    assert_eq!(read(&copy).unwrap(), "SELECT 1;");
+    remove(&copy).unwrap();
+    assert!(!copy.exists());
+}

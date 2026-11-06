@@ -7,7 +7,7 @@
 use super::super::ui;
 use crate::{
     config::{FontConfig, Theme},
-    databases::{self, Connection, Kind, files, secret, store},
+    databases::{self, Connection, Kind, secret, store},
     i18n::{tr, trf, trk},
     search_input::SearchInput,
 };
@@ -80,6 +80,10 @@ struct Form {
 }
 
 pub(crate) struct DatabasesPage {
+    /// Counts requests, so an answer to an older one is dropped.
+    asked: u64,
+    /// A SQL file delete waiting for its second click.
+    confirm_file: Option<PathBuf>,
     connections: Vec<Connection>,
     /// A delete waiting for its second click.
     confirm_delete: Option<String>,
@@ -91,41 +95,53 @@ pub(crate) struct DatabasesPage {
     in_flight: usize,
     /// The connections with a password in the keyring.
     passwords: BTreeSet<String>,
+    /// The query field of the connection whose files are shown.
+    query: Option<Entity<SearchInput>>,
+    /// The SQL file being renamed, and its new name's field.
+    renaming: Option<(PathBuf, Entity<SearchInput>)>,
+    /// The last request made from the page, and its answer.
+    shown: Option<results::Shown>,
     theme: Theme,
 }
 
 impl DatabasesPage {
     pub(crate) fn new(theme: Theme, font: FontConfig, cx: &mut Context<Self>) -> Self {
-        let mut page = Self {
-            connections: Vec::new(),
-            confirm_delete: None,
-            error: None,
-            expanded: None,
-            font,
-            form: None,
-            in_flight: 0,
-            passwords: BTreeSet::new(),
-            theme,
-        };
+        let mut page = Self::detached(theme, font, Vec::new());
         page.reload(cx);
         page
     }
 
-    /// A page that reads nothing, for tests: the real one reads the user's
-    /// list and keyring.
-    #[cfg(test)]
+    /// A page showing `connections` that has read nothing yet: [`Self::new`]
+    /// then reads the user's list and keyring, and tests do not.
     pub(crate) fn detached(theme: Theme, font: FontConfig, connections: Vec<Connection>) -> Self {
         Self {
-            connections,
+            asked: 0,
             confirm_delete: None,
+            confirm_file: None,
+            connections,
             error: None,
             expanded: None,
             font,
             form: None,
             in_flight: 0,
             passwords: BTreeSet::new(),
+            query: None,
+            renaming: None,
+            shown: None,
             theme,
         }
+    }
+
+    /// A text field in the page's look, holding `text` selected.
+    fn input(&self, text: &str, placeholder: &str, cx: &mut Context<Self>) -> Entity<SearchInput> {
+        let (font, theme) = (self.font.clone(), self.theme.clone());
+        let input = cx.new(SearchInput::new);
+        input.update(cx, |input, cx| {
+            input.set_appearance(font, theme, cx);
+            input.set_text_selected(text, cx);
+            input.set_placeholder(placeholder, cx);
+        });
+        input
     }
 
     pub(crate) fn set_look(&mut self, theme: &Theme, font: &FontConfig) {
@@ -325,11 +341,30 @@ impl DatabasesPage {
         });
     }
 
-    fn key(&mut self, event: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
+    fn key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let key = event.keystroke.key.as_str();
+        let focused = |input: &Entity<SearchInput>| input.read(cx).focus.is_focused(window);
+        if self
+            .renaming
+            .as_ref()
+            .is_some_and(|(_, input)| focused(input))
+        {
+            match key {
+                "enter" => self.commit_rename(cx),
+                "escape" => self.renaming = None,
+                _ => return,
+            }
+            cx.notify();
+            return cx.stop_propagation();
+        }
+        if key == "enter" && self.query.as_ref().is_some_and(focused) {
+            self.run_typed(cx);
+            return cx.stop_propagation();
+        }
         if self.form.is_none() {
             return;
         }
-        match event.keystroke.key.as_str() {
+        match key {
             "enter" => {
                 self.commit(cx);
                 cx.stop_propagation();
@@ -341,48 +376,6 @@ impl DatabasesPage {
             }
             _ => {}
         }
-    }
-
-    /// Shows or hides `id`'s SQL files, read on a worker.
-    fn toggle_files(&mut self, id: &str, cx: &mut Context<Self>) {
-        if self.expanded.as_ref().is_some_and(|(open, _)| open == id) {
-            self.expanded = None;
-            cx.notify();
-            return;
-        }
-        self.read_files(id.to_owned(), None, cx);
-    }
-
-    /// Lists `id`'s files, after making a new one when `create`; a new file
-    /// opens in a code tab.
-    fn read_files(&mut self, id: String, create: Option<()>, cx: &mut Context<Self>) {
-        let task = cx.background_executor().spawn({
-            let id = id.clone();
-            async move {
-                let root = files::root()?;
-                let made = match create {
-                    Some(()) => Some(files::create(&root, &id)?),
-                    None => None,
-                };
-                Ok::<_, databases::Error>((files::list(&root, &id)?, made))
-            }
-        });
-        cx.spawn(async move |this, cx| {
-            let result = task.await;
-            let _ = this.update(cx, |this, cx| {
-                match result {
-                    Ok((list, made)) => {
-                        this.expanded = Some((id, list));
-                        if let Some(path) = made {
-                            cx.emit(DatabasesEvent::Edit(path));
-                        }
-                    }
-                    Err(error) => this.error = Some(error.to_string()),
-                }
-                cx.notify();
-            });
-        })
-        .detach();
     }
 
     fn form_view(&self, form: &Form, cx: &mut Context<Self>) -> Div {
@@ -492,7 +485,7 @@ impl DatabasesPage {
                 if expanded.is_some() {
                     tr("Hide SQL")
                 } else {
-                    tr("SQL files")
+                    tr("SQL")
                 },
                 true,
             )
@@ -546,73 +539,6 @@ impl DatabasesPage {
             block = block.child(self.files_view(index, connection, list, cx));
         }
         block
-    }
-
-    fn files_view(
-        &self,
-        index: usize,
-        connection: &Connection,
-        list: &[PathBuf],
-        cx: &mut Context<Self>,
-    ) -> Div {
-        let theme = &self.theme;
-        let mut view = div()
-            .debug_selector(move || format!("databases-files-list-{index}"))
-            .flex()
-            .flex_col()
-            .ml(px(16.))
-            .pl(px(10.))
-            .border_l_2()
-            .border_color(rgb(theme.active));
-        for (number, path) in list.iter().enumerate() {
-            let name = path
-                .file_name()
-                .map(|name| name.to_string_lossy().into_owned())
-                .unwrap_or_default();
-            let (edit, run, connection) = (path.clone(), path.clone(), connection.clone());
-            view = view.child(
-                ui::row(theme, format!("databases-file-{index}-{number}"), name)
-                    .control(
-                        ui::button(
-                            theme,
-                            format!("databases-file-edit-{index}-{number}"),
-                            tr("Edit"),
-                            true,
-                        )
-                        .on_click(cx.listener(move |_, _, _, cx| {
-                            cx.emit(DatabasesEvent::Edit(edit.clone()));
-                        })),
-                    )
-                    .control(
-                        ui::button(
-                            theme,
-                            format!("databases-file-run-{index}-{number}"),
-                            tr("Run"),
-                            true,
-                        )
-                        .on_click(cx.listener(move |_, _, _, cx| {
-                            cx.emit(DatabasesEvent::Open {
-                                connection: Box::new(connection.clone()),
-                                file: Some(run.clone()),
-                            });
-                        })),
-                    ),
-            );
-        }
-        let id = connection.id.clone();
-        view.child(
-            div().flex().py(px(6.)).child(
-                ui::button(
-                    theme,
-                    format!("databases-file-new-{index}"),
-                    tr("New SQL file"),
-                    true,
-                )
-                .on_click(
-                    cx.listener(move |this, _, _, cx| this.read_files(id.clone(), Some(()), cx)),
-                ),
-            ),
-        )
     }
 }
 
@@ -712,5 +638,7 @@ impl Render for DatabasesPage {
     }
 }
 
+mod files;
+mod results;
 #[cfg(test)]
 mod tests;

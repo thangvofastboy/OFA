@@ -86,3 +86,107 @@ pub(crate) fn create(root: &Path, id: &str) -> Result<PathBuf> {
     }
     Err(Error::FolderFull(folder))
 }
+
+/// The longest file name a rename takes.
+const MAX_NAME: usize = 100;
+
+/// `typed` as a file name in a connection's folder: one plain segment, not
+/// hidden, ending in `.sql` (added when missing).
+pub(crate) fn file_name(typed: &str) -> Result<String> {
+    let typed = typed.trim();
+    let name = if typed.ends_with(".sql") {
+        typed.to_owned()
+    } else {
+        format!("{typed}.sql")
+    };
+    let stem = name.trim_end_matches(".sql");
+    if stem.is_empty()
+        || name.len() > MAX_NAME
+        || name.starts_with('.')
+        || name.contains(['/', '\\'])
+        || !super::plain(&name)
+    {
+        return Err(Error::Invalid { field: "file name" });
+    }
+    Ok(name)
+}
+
+/// Renames `path` to `typed` in the same folder; never over another file.
+pub(crate) fn rename(path: &Path, typed: &str) -> Result<PathBuf> {
+    let target = path.with_file_name(file_name(typed)?);
+    if target == path {
+        return Ok(target);
+    }
+    // shortcut: checked then renamed, so a file made in between is replaced;
+    // fine for a folder only this app and its user write.
+    if target.exists() {
+        return Err(Error::FileExists(target));
+    }
+    std::fs::rename(path, &target).map_err(|source| Error::Write {
+        path: target.clone(),
+        source,
+    })?;
+    Ok(target)
+}
+
+/// Copies `path` to `<name>-copy.sql`, `<name>-copy-2.sql`, and so on, and
+/// returns the copy's path.
+pub(crate) fn duplicate(path: &Path) -> Result<PathBuf> {
+    let text = read(path)?;
+    let stem = path
+        .file_stem()
+        .map(|stem| stem.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    for n in 1..=MAX_FILES {
+        let name = if n == 1 {
+            format!("{stem}-copy.sql")
+        } else {
+            format!("{stem}-copy-{n}.sql")
+        };
+        let target = path.with_file_name(name);
+        let write = |source| Error::Write {
+            path: target.clone(),
+            source,
+        };
+        match std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&target)
+        {
+            Ok(mut file) => {
+                use std::io::Write;
+                file.write_all(text.as_bytes()).map_err(write)?;
+                return Ok(target);
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(source) => return Err(write(source)),
+        }
+    }
+    Err(Error::FolderFull(path.parent().unwrap_or(path).to_owned()))
+}
+
+/// Deletes `path`.
+pub(crate) fn remove(path: &Path) -> Result<()> {
+    std::fs::remove_file(path).map_err(|source| Error::Write {
+        path: path.to_owned(),
+        source,
+    })
+}
+
+/// `path`'s text, refused past [`super::query::MAX_SQL`].
+pub(crate) fn read(path: &Path) -> Result<String> {
+    use std::io::Read;
+    let failed = |source| Error::Read {
+        path: path.to_owned(),
+        source,
+    };
+    let file = std::fs::File::open(path).map_err(failed)?;
+    let mut text = String::new();
+    file.take(super::query::MAX_SQL as u64 + 1)
+        .read_to_string(&mut text)
+        .map_err(failed)?;
+    if text.len() > super::query::MAX_SQL {
+        return Err(Error::QueryTooLarge);
+    }
+    Ok(text)
+}
