@@ -384,6 +384,7 @@ impl HerdrWindow {
                 | Command::ToggleStatusBar
                 | Command::ToggleZenMode
                 | Command::ToggleIdeMode
+                | Command::ToggleExplorer
                 | Command::ToggleInterface
                 | Command::DevicesOverview
                 | Command::AppProcesses

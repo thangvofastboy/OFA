@@ -39,6 +39,7 @@ impl Command {
             | Self::NextTab
             | Self::NextWorkspace => "icons/arrow-right.svg",
             Self::GoToFile => "icons/file.svg",
+            Self::ToggleExplorer => "icons/folder-open.svg",
             Self::GoToSymbol | Self::ToggleIdeMode => "icons/code.svg",
             Self::ToggleInterface => "icons/window-restore.svg",
             Self::Keybinds => "icons/keyboard.svg",

@@ -9,6 +9,9 @@
 //! The tree is Git's listing of the checkout, read off the UI thread when
 //! the mode starts and again every few seconds, since agents add and
 //! change files while you look.
+//!
+//! The explorer shows the same tree, with its right-click menu, in the
+//! sidebar's place without the editor layout: the terminal keeps its groups.
 
 mod explorer;
 mod file_kind;
@@ -55,6 +58,8 @@ enum Listing {
 #[derive(Default)]
 pub(crate) struct Ide {
     on: bool,
+    /// The tree is shown without the editor layout.
+    explorer: bool,
     /// The checkout the tree lists.
     root: Option<PathBuf>,
     listing: Listing,
@@ -104,6 +109,59 @@ impl HerdrWindow {
         self.ide.on && !self.zen_layout()
     }
 
+    /// Whether the file tree stands in the sidebar's place: IDE mode, or
+    /// the explorer alone.
+    pub(crate) fn tree_shown(&self) -> bool {
+        (self.ide.on || self.ide.explorer) && !self.zen_layout()
+    }
+
+    /// Shows or hides the explorer: the tree in the sidebar's place, the
+    /// terminal's groups left as they are.
+    pub(crate) fn toggle_explorer(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.ide.explorer = !self.ide.explorer;
+        if self.ide.explorer {
+            if self.zen_active() {
+                self.toggle_zen(window, cx);
+            }
+            self.start_tree(cx);
+        } else {
+            self.stop_tree_when_hidden();
+            window.focus(&self.focus, cx);
+        }
+        cx.notify();
+    }
+
+    /// Finds the focused checkout and keeps its tree read, unless already.
+    fn start_tree(&mut self, cx: &mut Context<Self>) {
+        self.locate_ide_checkout(cx);
+        if self.ide.refresh.is_some() {
+            return;
+        }
+        self.ide.refresh = Some(cx.spawn(async move |this, cx| {
+            loop {
+                cx.background_executor().timer(REFRESH).await;
+                if !crate::power::foreground() {
+                    continue;
+                }
+                if this.update(cx, |this, cx| this.read_ide_tree(cx)).is_err() {
+                    return;
+                }
+            }
+        }));
+    }
+
+    /// Stops reading the tree and closes what floats over it, once neither
+    /// IDE mode nor the explorer shows it.
+    fn stop_tree_when_hidden(&mut self) {
+        if self.ide.on || self.ide.explorer {
+            return;
+        }
+        self.ide.refresh = None;
+        self.ide.picking = false;
+        self.ide.menu = None;
+        self.ide.naming = None;
+    }
+
     /// Where the terminal sits against the code, while the window is drawn
     /// as an editor.
     pub(crate) fn ide_side(&self) -> Option<crate::config::TerminalSide> {
@@ -129,10 +187,7 @@ impl HerdrWindow {
     pub(crate) fn toggle_ide(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.ide.on {
             self.ide.on = false;
-            self.ide.refresh = None;
-            self.ide.picking = false;
-            self.ide.menu = None;
-            self.ide.naming = None;
+            self.stop_tree_when_hidden();
             window.focus(&self.focus, cx);
             cx.notify();
             return;
@@ -142,18 +197,7 @@ impl HerdrWindow {
         }
         self.ide.on = true;
         self.arrange_ide_groups(window, cx);
-        self.locate_ide_checkout(cx);
-        self.ide.refresh = Some(cx.spawn(async move |this, cx| {
-            loop {
-                cx.background_executor().timer(REFRESH).await;
-                if !crate::power::foreground() {
-                    continue;
-                }
-                if this.update(cx, |this, cx| this.read_ide_tree(cx)).is_err() {
-                    return;
-                }
-            }
-        }));
+        self.start_tree(cx);
         cx.notify();
     }
 
@@ -228,7 +272,7 @@ impl HerdrWindow {
     /// Reads the checkout's files again off the UI thread, keeping the
     /// folders that were open.
     fn read_ide_tree(&mut self, cx: &mut Context<Self>) {
-        if !self.ide.on || self.ide.reading {
+        if !(self.ide.on || self.ide.explorer) || self.ide.reading {
             return;
         }
         let Some(root) = self.ide.root.clone() else {

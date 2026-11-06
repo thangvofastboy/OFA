@@ -1,0 +1,78 @@
+//! The explorer: IDE mode's tree and right-click menu in the sidebar's
+//! place, with the terminal's groups left as they are.
+use super::*;
+
+fn explorer(view: &Entity<HerdrWindow>, cx: &mut VisualTestContext) {
+    cx.update(|window, cx| {
+        view.update(cx, |view, cx| {
+            view.command(Command::ToggleExplorer, window, cx)
+        })
+    });
+    cx.run_until_parked();
+    draw(cx);
+}
+
+#[gpui::test]
+fn the_explorer_lists_the_checkout_without_the_editor_layout(cx: &mut TestAppContext) {
+    let dir = checkout();
+    let (view, cx) = window(cx, &dir.path().join("src"));
+    draw(cx);
+    explorer(&view, cx);
+    view.read_with(cx, |view, _| {
+        assert!(view.tree_shown());
+        assert!(!view.ide_on());
+        assert!(!view.is_split(), "the terminal keeps its one group");
+        assert!(view.ide_editor_group().is_none());
+    });
+    assert!(cx.debug_bounds("ide-tree").is_some());
+    assert!(
+        cx.debug_bounds("ide-terminal-side").is_none(),
+        "an IDE-only button"
+    );
+    assert_eq!(listed(&view, cx), ["src", "README.md"]);
+
+    explorer(&view, cx);
+    view.read_with(cx, |view, _| {
+        assert!(!view.tree_shown());
+        assert!(view.ide.refresh.is_none(), "nothing reads a hidden tree");
+    });
+    assert!(cx.debug_bounds("ide-tree").is_none());
+}
+
+#[gpui::test]
+fn leaving_ide_mode_keeps_an_open_explorer(cx: &mut TestAppContext) {
+    let dir = checkout();
+    let (view, cx) = window(cx, dir.path());
+    explorer(&view, cx);
+    toggle(&view, cx);
+    toggle(&view, cx);
+    view.read_with(cx, |view, _| {
+        assert!(!view.ide_on());
+        assert!(view.tree_shown());
+        assert!(
+            view.ide.refresh.is_some(),
+            "the explorer still follows changes"
+        );
+    });
+    assert!(cx.debug_bounds("ide-tree").is_some());
+}
+
+#[gpui::test]
+fn the_explorer_menu_copies_a_path(cx: &mut TestAppContext) {
+    let dir = checkout();
+    let (view, cx) = window(cx, dir.path());
+    explorer(&view, cx);
+    let at = gpui::point(gpui::px(20.), gpui::px(80.));
+    cx.update(|_, cx| {
+        view.update(cx, |view, cx| {
+            view.open_tree_menu("README.md".into(), false, at, cx);
+        })
+    });
+    draw(cx);
+    let item = cx.debug_bounds("ide-menu-copy-relative-path").unwrap();
+    cx.simulate_click(item.center(), gpui::Modifiers::default());
+    cx.run_until_parked();
+    let copied = cx.update(|_, cx| cx.read_from_clipboard().and_then(|item| item.text()));
+    assert_eq!(copied.as_deref(), Some("README.md"));
+    view.read_with(cx, |view, _| assert!(view.ide.menu.is_none()));
+}

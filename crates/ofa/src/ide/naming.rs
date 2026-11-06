@@ -24,8 +24,11 @@ pub(super) struct Menu {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Action {
     Blame,
+    CopyPath,
+    CopyRelativePath,
     FindInFolder,
     History,
+    Reveal,
     ToggleExcluded,
 }
 
@@ -304,6 +307,23 @@ impl HerdrWindow {
                             cx,
                         ),
                         Action::Blame => this.blame_from_tree(&path, window, cx),
+                        Action::CopyPath => {
+                            if let Some(full) = this.ide.root.as_ref().map(|root| root.join(&path))
+                            {
+                                cx.write_to_clipboard(ClipboardItem::new_string(
+                                    full.to_string_lossy().into_owned(),
+                                ));
+                            }
+                        }
+                        Action::CopyRelativePath => {
+                            cx.write_to_clipboard(ClipboardItem::new_string(path.clone()));
+                        }
+                        Action::Reveal => {
+                            if let Some(full) = this.ide.root.as_ref().map(|root| root.join(&path))
+                            {
+                                cx.reveal_path(&full);
+                            }
+                        }
                         Action::History => this.open_review_history(&path, window, cx),
                         Action::ToggleExcluded => this.toggle_excluded(&path, cx),
                     }
@@ -354,6 +374,22 @@ impl HerdrWindow {
                     .when(!folder, |menu| {
                         menu.child(action("ide-menu-blame", tr("Blame"), Action::Blame))
                     })
+                    .child(rule())
+                    .child(action(
+                        "ide-menu-copy-path",
+                        tr("Copy Path"),
+                        Action::CopyPath,
+                    ))
+                    .child(action(
+                        "ide-menu-copy-relative-path",
+                        tr("Copy Relative Path"),
+                        Action::CopyRelativePath,
+                    ))
+                    .child(action(
+                        "ide-menu-reveal",
+                        tr("Reveal in File Manager"),
+                        Action::Reveal,
+                    ))
                     .child(rule())
                     .child(item(
                         "ide-menu-new-file",

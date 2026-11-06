@@ -304,6 +304,12 @@ pub(crate) fn menus(layout: Layout) -> Vec<Menu> {
                     },
                 ),
                 MenuItem::action(
+                    trk("Toggle Explorer"),
+                    RunCommand {
+                        command: Command::ToggleExplorer,
+                    },
+                ),
+                MenuItem::action(
                     trk("Switch Interface (Terminal / App)"),
                     RunCommand {
                         command: Command::ToggleInterface,
