@@ -100,6 +100,12 @@ Terminal padding above the terminal.	Khoảng đệm phía trên terminal.
 Bottom	Dưới
 Terminal padding below the terminal.	Khoảng đệm phía dưới terminal.
 Layout preset	Bố cục mẫu
+Window layout	Bố cục cửa sổ
+Focus, Standard or Workbench: which strips show around the terminal.	Tập trung, Chuẩn hoặc Bàn làm việc: những thanh nào hiện quanh terminal.
+Focus hides the right bar, status bar, sidebar search and system load; Workbench shows them all.	Tập trung ẩn thanh phải, thanh trạng thái, ô tìm kiếm sidebar và tải hệ thống; Bàn làm việc hiện tất cả.
+Standard	Chuẩn
+Focus	Tập trung
+Workbench	Bàn làm việc
 Row shape and density; spacing below starts from the preset.	Hình dạng và mật độ dòng; khoảng cách bên dưới bắt đầu từ bố cục mẫu.
 Selection marks	Đánh dấu vùng chọn
 What selecting a workspace highlights beyond its own row.	Chọn một không gian sẽ làm nổi bật thêm những gì ngoài dòng của nó.
@@ -824,6 +830,15 @@ Update Herdr when the app opens	Tự cập nhật Herdr khi mở app
 Runs herdr update at launch when Herdr reports a newer release. Terminals keep running in the daemon.	Chạy herdr update khi mở app nếu Herdr có bản mới. Các terminal vẫn chạy trong daemon.
 Update extensions when the app opens	Tự cập nhật extension khi mở app
 Updates the installed Herdr and Claude Code plugins at launch.	Cập nhật các plugin Herdr và Claude Code đã cài khi mở app.
+Pane layout	Bố cục pane
+Splits the focused pane of the main window into 2 or 3 columns, rows, a grid, or main + 2.	Chia pane đang chọn của cửa sổ chính thành 2 hoặc 3 cột, hàng, lưới, hoặc chính + 2.
+Splits the focused pane of the main window into this arrangement.	Chia pane đang chọn của cửa sổ chính theo bố cục này.
+Open one main window to split its pane.	Mở một cửa sổ chính để chia pane của nó.
+2 columns	2 cột
+2 rows	2 hàng
+3 columns	3 cột
+2×2 grid	Lưới 2×2
+Main + 2	Chính + 2
 Check container image	Image container cho lệnh check
 Runs each gate's check command in this container image. Empty runs it on this machine.	Chạy lệnh check của mỗi cổng trong image container này. Để trống thì chạy trực tiếp trên máy.
 Use one image name without spaces, such as node:22.	Nhập một tên image không có dấu cách, ví dụ node:22.
@@ -838,3 +853,4 @@ Extra text that marks a check command as risky, comma separated. A risky check g
 Use at most 64 patterns.	Nhập tối đa 64 mẫu.
 Only for an address the window's network choice does not offer.	Chỉ dùng cho địa chỉ mà phần chọn mạng trong cửa sổ ghép đôi không có.
 Turn remote control on, pick the network, scan the code, and choose what a phone may do.	Bật điều khiển từ xa, chọn mạng, quét mã và chọn quyền cho điện thoại.
+Focus a pane to split first.	Hãy chọn một pane để chia trước.

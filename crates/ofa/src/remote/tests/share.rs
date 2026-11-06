@@ -30,8 +30,10 @@ fn exchange(port: u16, text: &[u8]) -> Vec<u8> {
     stream
         .set_read_timeout(Some(Duration::from_secs(5)))
         .unwrap();
-    stream.write_all(text).unwrap();
-    stream.shutdown(Shutdown::Write).unwrap();
+    // A relay that turns the connection away may close it before the write
+    // or the shutdown: either then fails, and the answer, empty, says so.
+    let _ = stream.write_all(text);
+    let _ = stream.shutdown(Shutdown::Write);
     let mut answer = Vec::new();
     let _ = stream.read_to_end(&mut answer);
     answer

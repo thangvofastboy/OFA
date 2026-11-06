@@ -98,6 +98,7 @@ mod notifications;
 mod orchestrator;
 mod osc52;
 mod palette;
+mod pane_layout;
 mod pane_menu;
 mod pane_move;
 mod panel_resize;

@@ -472,6 +472,10 @@ This text is sent to the model provider behind the company's helper, through Cla
 Copy text	Sao chép nội dung
 Post run result…	Đăng kết quả run…
 No local Git checkout is focused.	Không có checkout Git cục bộ nào đang focus.
+Normal Pill	Thường viên thuốc
+Compact Pill	Gọn viên thuốc
+Comfortable Pill	Thoáng viên thuốc
+Pill	Viên thuốc
 1. NETWORK	1. MẠNG KẾT NỐI
 The phone and this machine must share a network: the same Wi-Fi, or both signed in to Tailscale. Tailscale also works away from home.	Điện thoại và máy này phải chung một mạng: cùng Wi-Fi, hoặc cùng đăng nhập Tailscale. Tailscale dùng được cả khi ở xa nhà.
 Port {}	Cổng {}

@@ -151,6 +151,20 @@ pub(super) const CATALOG: &[Entry] = &[
     ),
     entry(
         Section::Theme,
+        "theme-window-layout",
+        trk("Window layout"),
+        trk("Focus, Standard or Workbench: which strips show around the terminal."),
+    ),
+    entry(
+        Section::Theme,
+        "theme-pane-layout",
+        trk("Pane layout"),
+        trk(
+            "Splits the focused pane of the main window into 2 or 3 columns, rows, a grid, or main + 2.",
+        ),
+    ),
+    entry(
+        Section::Theme,
         "theme-backdrop",
         trk("Backdrop"),
         trk("What shows behind the main window: solid, translucent or a picture."),

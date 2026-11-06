@@ -358,7 +358,11 @@ impl SettingsWindow {
                 .control(ui::segmented(
                     theme,
                     "sidebar-row-shape-control",
-                    &[(Style::Flat, tr("Flat")), (Style::Rounded, tr("Rounded"))],
+                    &[
+                        (Style::Flat, tr("Flat")),
+                        (Style::Rounded, tr("Rounded")),
+                        (Style::Pill, tr("Pill")),
+                    ],
                     Some(style),
                     ready,
                     on_value(cx, move |this, style, _, cx| {

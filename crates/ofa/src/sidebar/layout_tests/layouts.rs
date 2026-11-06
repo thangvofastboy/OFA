@@ -252,9 +252,9 @@ fn sidebar_densities_keep_details_and_badges_within_their_rows(cx: &mut gpui::Te
                 // spacing between rows.
                 let (inset, trim) = match (mode.style(), mode.density()) {
                     (Style::Flat, _) => (0., 0.),
-                    (Style::Rounded, Density::Compact) => (4., 1.),
-                    (Style::Rounded, Density::Normal) => (6., 2.),
-                    (Style::Rounded, Density::Comfortable) => (8., 3.),
+                    (Style::Rounded | Style::Pill, Density::Compact) => (4., 1.),
+                    (Style::Rounded | Style::Pill, Density::Normal) => (6., 2.),
+                    (Style::Rounded | Style::Pill, Density::Comfortable) => (8., 3.),
                 };
                 let padding = inset + density_padding;
                 let vertical_padding = if comfortable { 4. } else { 0. } + trim;
@@ -422,11 +422,13 @@ fn choosing_a_layout_redraws_the_sidebar_and_saves_it(cx: &mut gpui::TestAppCont
 /// share the same row heights, name placement, and highlight.
 #[gpui::test]
 fn every_layout_looks_different(cx: &mut gpui::TestAppContext) {
-    use crate::config::LayoutMode;
+    use crate::config::{LayoutMode, Style};
     let mut seen: Vec<(LayoutMode, Vec<Pixels>)> = Vec::new();
     for mode in LayoutMode::ALL
         .into_iter()
-        .filter(|mode| mode.lists_workspaces())
+        // A pill differs from its rounded layout only in highlight radius,
+        // which this geometry does not measure: its metrics test covers it.
+        .filter(|mode| mode.lists_workspaces() && mode.style() != Style::Pill)
     {
         // A fresh window per layout: debug bounds outlive their elements.
         let (_, cx) = cx.add_window_view(|window, cx| {
@@ -510,4 +512,30 @@ fn upstream_counts_follow_the_branch_or_trail_one_line_rows(cx: &mut gpui::TestA
     assert_eq!(upstream.top(), name.top());
     assert!(upstream.left() >= name.right());
     assert!(cx.debug_bounds("detail-herdr").is_none());
+}
+
+/// A pill is a rounded row whose highlight is fully rounded; the other
+/// metrics stay the rounded ones, and its name reads back to the same layout.
+#[test]
+fn pill_rows_are_rounded_rows_with_a_full_radius() {
+    use crate::config::{Density, LayoutMode, Style};
+    use crate::sidebar::layout::SidebarMetrics;
+    for density in [Density::Compact, Density::Normal, Density::Comfortable] {
+        let rounded = SidebarMetrics::for_mode(LayoutMode::new(density, Style::Rounded));
+        let pill = SidebarMetrics::for_mode(LayoutMode::new(density, Style::Pill));
+        assert!(pill.radius > rounded.radius, "{density:?}");
+        assert_eq!(
+            (pill.inset, pill.spacing, pill.style_padding, pill.highlight),
+            (
+                rounded.inset,
+                rounded.spacing,
+                rounded.style_padding,
+                rounded.highlight
+            ),
+            "{density:?}"
+        );
+    }
+    let mode = LayoutMode::try_from("compact-pill").unwrap();
+    assert_eq!(mode, LayoutMode::new(Density::Compact, Style::Pill));
+    assert_eq!(mode.name(), "compact-pill");
 }
