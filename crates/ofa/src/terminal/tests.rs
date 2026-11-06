@@ -384,6 +384,10 @@ fn geometry_is_bounded_and_uses_terminal_viewport() {
     );
     let huge = viewport(1e9, 1e9, 10., CELL_HEIGHT);
     assert!(u32::from(huge.cols) * u32::from(huge.rows) <= 1_000_000);
+    // A narrow, tall grid keeps its rows rather than wrapping the cap.
+    let narrow = viewport(150., 1e9, 10., 1.);
+    assert_eq!(narrow.cols, 15);
+    assert_eq!(narrow.rows, 4096);
 }
 
 #[test]

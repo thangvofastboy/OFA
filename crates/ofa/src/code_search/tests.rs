@@ -334,8 +334,7 @@ fn shown_hits_keep_the_index_they_were_ranked_against(cx: &mut TestAppContext) {
     ));
     cx.update(|_, cx| {
         view.update(cx, |view, cx| {
-            let token = view.menu.code_search.as_ref().unwrap().search.clone();
-            view.checkout_indexed(&token, Ok(refreshed), cx);
+            view.checkout_indexed(&root, Ok(refreshed), cx);
         })
     });
     assert!(opens(&view, cx).ends_with("src/lib.rs"));
@@ -346,6 +345,34 @@ fn shown_hits_keep_the_index_they_were_ranked_against(cx: &mut TestAppContext) {
         code.target(&code.hits[code.selected]).unwrap().path
     });
     assert!(selected.ends_with("src/lib.rs"));
+}
+
+/// A build an earlier picker started that fails is reported by the picker
+/// now open on the same checkout, rather than leaving it indexing.
+#[gpui::test]
+fn a_failed_build_is_shown_by_the_picker_open_on_its_checkout(cx: &mut TestAppContext) {
+    let dir = checkout();
+    let (view, cx) = window(cx, Some(dir.path()));
+    cx.update(|window, cx| {
+        view.update(cx, |view, cx| {
+            view.open_code_search(Mode::Files, window, cx)
+        })
+    });
+    cx.run_until_parked();
+    let root = search(&view, cx, |code| code.root.clone().unwrap());
+    cx.update(|_, cx| {
+        view.update(cx, |view, cx| {
+            if let Some(code) = &mut view.menu.code_search {
+                code.latest = None;
+                code.status = Status::Indexing;
+            }
+            view.checkout_indexed(&root, Err(crate::Error::CodeIndexRoot), cx);
+        })
+    });
+    assert!(search(&view, cx, |code| matches!(
+        code.status,
+        Status::Failed(_)
+    )));
 }
 
 mod everywhere;

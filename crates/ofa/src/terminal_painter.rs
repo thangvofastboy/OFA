@@ -897,7 +897,13 @@ impl TerminalPainter {
                         counts.shapes += 1;
                     }
                     let line = self.shape(font, style, &cell.symbol, window);
-                    if cached && self.glyphs.has_room() {
+                    if cached {
+                        // A full cache starts over, so output with many
+                        // distinct symbols (CJK, emoji) is shaped once per
+                        // fill, not again on every paint.
+                        if !self.glyphs.has_room() {
+                            self.glyphs.clear();
+                        }
                         self.glyphs.insert(style, &cell.symbol, line)
                     } else {
                         newly_shaped = line;

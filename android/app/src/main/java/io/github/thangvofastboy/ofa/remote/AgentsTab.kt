@@ -1,6 +1,8 @@
 package io.github.thangvofastboy.ofa.remote
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -12,20 +14,20 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -84,7 +86,7 @@ fun WorkspacesTab(agents: Agents, actions: DeskActions) {
     LazyColumn(contentPadding = PaddingValues(start = 12.dp, top = 12.dp, end = 12.dp, bottom = 12.dp + bottomClearance()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item { CreateRow(actions) }
         if (agents.workspaces.isEmpty()) item { Empty(stringResource(R.string.agents_empty)) }
-        items(agents.workspaces, key = { it.id ?: it.label }) { workspace ->
+        itemsIndexed(agents.workspaces, key = { index, it -> it.id ?: "label:${it.label}:$index" }) { _, workspace ->
             WorkspaceCard(
                 workspace,
                 tabsBy[workspace.id].orEmpty(),
@@ -161,20 +163,30 @@ private fun WorkspaceCard(
 
 @Composable
 private fun AgentRow(agent: Agent, open: () -> Unit, prompt: () -> Unit) {
+    val isFocused = agent.focused
+    val shape = RoundedCornerShape(14.dp)
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(MaterialTheme.shapes.small)
-            .background(if (agent.focused) MaterialTheme.colorScheme.primaryContainer else Palette.raised)
+            .clip(shape)
+            .background(if (isFocused) Palette.accentSoft else Palette.surfaceContainerLow)
+            .border(if (isFocused) BorderStroke(1.dp, Palette.accent.copy(alpha = 0.6f)) else Hairline, shape)
             .clickable(onClick = open)
-            .padding(start = 12.dp, top = 6.dp, bottom = 6.dp),
+            .padding(start = 12.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Dot(statusColor(agent.status))
         Spacer(Modifier.size(10.dp))
         Column(Modifier.weight(1f)) {
-            Text(agent.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                agent.label,
+                fontWeight = if (isFocused) FontWeight.SemiBold else FontWeight.Medium,
+                color = if (isFocused) Palette.accent else Palette.text,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
             agent.title?.takeIf { it != agent.label }?.let {
+                Spacer(Modifier.height(2.dp))
                 Text(it, style = MaterialTheme.typography.labelSmall, color = Palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
@@ -230,7 +242,7 @@ fun QuickSwitcher(agents: Agents, actions: DeskActions, dismiss: () -> Unit) {
                     )
                 }
             }
-            items(agents.workspaces, key = { it.id ?: it.label }) { workspace ->
+            itemsIndexed(agents.workspaces, key = { index, it -> it.id ?: "label:${it.label}:$index" }) { _, workspace ->
                 Column(Modifier.padding(vertical = 8.dp)) {
                     Text(
                         workspace.label,
@@ -272,12 +284,16 @@ fun statusColor(status: String) = when (status) {
 private fun Badge(status: String) {
     val color = statusColor(status)
     Row(
-        Modifier.clip(CircleShape).background(color.copy(alpha = 0.14f)).padding(horizontal = 10.dp, vertical = 4.dp),
+        Modifier
+            .clip(RoundedCornerShape(50))
+            .background(color.copy(alpha = 0.15f))
+            .border(1.dp, color.copy(alpha = 0.35f), RoundedCornerShape(50))
+            .padding(horizontal = 10.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Dot(color)
         Spacer(Modifier.size(6.dp))
-        Text(status, style = MaterialTheme.typography.labelMedium, color = color)
+        Text(status, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = color)
     }
 }
 
@@ -364,7 +380,7 @@ fun Sidebar(agents: Agents, actions: DeskActions, computers: () -> Unit, browser
                 GlassChip(stringResource(R.string.new_tab), { actions.run(Desk.Tab); close() }, leading = { Icon(Icons.Rounded.Tab, null, Modifier.size(16.dp), tint = Palette.accent) })
             }
         }
-        items(agents.workspaces, key = { it.id ?: it.label }) { workspace ->
+        itemsIndexed(agents.workspaces, key = { index, it -> it.id ?: "label:${it.label}:$index" }) { _, workspace ->
             Column(Modifier.padding(top = 8.dp)) {
                 Row(
                     Modifier

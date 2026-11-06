@@ -434,6 +434,34 @@ pub(super) const CATALOG: &[Entry] = &[
     ),
     entry(
         Section::General,
+        "general-sandbox-image",
+        trk("Check container image"),
+        trk(
+            "Runs each gate's check command in this container image. Empty runs it on this machine.",
+        ),
+    ),
+    entry(
+        Section::General,
+        "general-sandbox-memory",
+        trk("Container memory (MB)"),
+        trk("The most memory the check container may use. Empty sets no limit."),
+    ),
+    entry(
+        Section::General,
+        "general-sandbox-cpus",
+        trk("Container CPUs"),
+        trk("How many CPUs the check container may use, such as 1.5. Empty sets no limit."),
+    ),
+    entry(
+        Section::General,
+        "general-undo-patterns",
+        trk("Risky command patterns"),
+        trk(
+            "Extra text that marks a check command as risky, comma separated. A risky check gets a checkpoint first.",
+        ),
+    ),
+    entry(
+        Section::General,
         "general-right-bar",
         trk("Quick access bar"),
         trk(
@@ -744,21 +772,9 @@ pub(super) const CATALOG: &[Entry] = &[
     ),
     entry(
         Section::Remote,
-        "remote-enabled",
-        trk("Enabled"),
-        trk("Serve the phone web app when OFA starts."),
-    ),
-    entry(
-        Section::Remote,
-        "remote-network",
-        trk("Show address on"),
-        trk("Pick where the phone will reach OFA: this machine, the local network, or Tailscale."),
-    ),
-    entry(
-        Section::Remote,
         "remote-bind",
         trk("Address"),
-        trk("Where the phone reaches OFA, such as a Tailscale or local network address."),
+        trk("Only for an address the window's network choice does not offer."),
     ),
     entry(
         Section::Remote,
@@ -768,17 +784,11 @@ pub(super) const CATALOG: &[Entry] = &[
     ),
     entry(
         Section::Remote,
-        "remote-approve",
-        trk("Allow approving"),
-        trk(
-            "A paired phone may approve what the autopilot proposes. Rejecting and the emergency stop are always allowed.",
-        ),
-    ),
-    entry(
-        Section::Remote,
         "remote-pair",
         trk("Pair a phone"),
-        trk("Opens the window that shows the pairing code."),
+        trk(
+            "Turn remote control on, pick the network, scan the code, and choose what a phone may do.",
+        ),
     ),
     entry(
         Section::UsageAccounts,

@@ -378,6 +378,7 @@ impl Theme {
         "SaaS Nord",
         "SaaS Dracula",
         "SaaS Forest",
+        "Matrices",
     ];
 
     /// The built-in that stands in for one no longer offered: those repeated
@@ -437,7 +438,7 @@ impl Theme {
     /// as the current tab. Large areas of the full accent shout; this keeps the
     /// hue while staying quiet enough to sit behind text all day.
     pub fn primary_wash(&self) -> u32 {
-        mix(self.surface, self.primary(), 22)
+        mix(self.surface, self.primary(), 32)
     }
 
     /// Whichever of the theme's two text colors contrasts more with `fill`.

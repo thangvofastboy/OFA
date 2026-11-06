@@ -45,6 +45,10 @@ pub(crate) struct Indexes {
     /// built, and the checkouts whose one is being built.
     texts: Vec<(PathBuf, Arc<crate::text_search::TextIndex>, Instant)>,
     building: std::collections::HashSet<PathBuf>,
+    /// The checkouts whose symbol index is being built. A build runs to its
+    /// end even when the picker closes, so a large checkout opened and
+    /// closed again still gets its index cached.
+    indexing: std::collections::HashSet<PathBuf>,
     /// What undoes the latest replacements, newest last. Kept here, with
     /// the window, so it outlives the picker.
     undos: Vec<replace::Step>,
@@ -82,6 +86,9 @@ pub(crate) struct CodeSearch {
     /// only together with that ranking's hits.
     latest: Option<Arc<Index>>,
     status: Status,
+    /// The checkout this search found, so an index built for it, even by an
+    /// earlier picker's build, is taken.
+    root: Option<PathBuf>,
     hits: Vec<Hit>,
     selected: usize,
     scroll: UniformListScrollHandle,
@@ -193,6 +200,7 @@ impl HerdrWindow {
             index: None,
             latest: None,
             status: Status::Locating,
+            root: None,
             hits: Vec::new(),
             selected: 0,
             scroll: UniformListScrollHandle::new(),
@@ -252,45 +260,53 @@ impl HerdrWindow {
         let stale = cached
             .as_ref()
             .is_none_or(|(_, built)| built.elapsed() >= FRESH);
+        code.root = Some(root.clone());
         if let Some((index, _)) = cached {
             code.latest = Some(index);
             code.status = Status::Ready;
         } else {
             code.status = Status::Indexing;
         }
-        if stale {
-            let cancelled = code.cancelled.clone();
-            let token = code.search.clone();
-            let built = cx
-                .background_executor()
-                .spawn(async move { Index::build(&root, &cancelled).map(Arc::new) });
+        if stale && self.code_indexes.indexing.insert(root.clone()) {
+            let built = cx.background_executor().spawn({
+                let root = root.clone();
+                async move { Index::build(&root, &AtomicBool::new(false)).map(Arc::new) }
+            });
             cx.spawn(async move |this, cx| {
                 let index = built.await;
-                let _ = this.update(cx, |this, cx| this.checkout_indexed(&token, index, cx));
+                let _ = this.update(cx, |this, cx| {
+                    this.code_indexes.indexing.remove(&root);
+                    this.checkout_indexed(&root, index, cx)
+                });
             })
             .detach();
         }
         self.rank_code_search(cx);
     }
 
+    /// Takes the index built for `root`: cached for the next search, and
+    /// shown by the open picker when it searches that checkout, even if an
+    /// earlier picker started the build.
     fn checkout_indexed(
         &mut self,
-        token: &Entity<SearchInput>,
+        root: &Path,
         index: crate::Result<Arc<Index>>,
         cx: &mut Context<Self>,
     ) {
-        // Kept for the next search even when this one has closed.
+        let wanted = self
+            .menu
+            .code_search
+            .as_ref()
+            .is_some_and(|code| code.root.as_deref() == Some(root));
         let index = match index {
             Ok(index) => {
                 self.code_indexes.insert(index.clone(), Instant::now());
                 index
             }
-            Err(error) if self.code_search_current(token) => {
-                return self.fail_code_search(error, cx);
-            }
+            Err(error) if wanted => return self.fail_code_search(error, cx),
             Err(_) => return,
         };
-        if !self.code_search_current(token) {
+        if !wanted {
             return;
         }
         if let Some(code) = &mut self.menu.code_search {

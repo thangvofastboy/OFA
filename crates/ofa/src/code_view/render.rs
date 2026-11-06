@@ -216,7 +216,7 @@ impl HerdrWindow {
             .id(SharedString::from(slot.selector("code-tab")))
             .size_full()
             .min_w_0()
-            .bg(rgb(self.theme.background))
+            .bg(self.fill().base(self.theme.background))
             .child(self.render_code(id, cx))
             .into_any_element()
     }

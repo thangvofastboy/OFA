@@ -21,7 +21,7 @@ fn concrete_default_fonts_and_shared_native_decoration() {
     assert_eq!(
         appearance.config.terminal.family,
         if cfg!(target_os = "linux") {
-            "DejaVu Sans Mono"
+            "JetBrains Mono"
         } else if cfg!(windows) {
             "Cascadia Mono"
         } else {

@@ -172,6 +172,9 @@ pub(crate) fn replace_all(
     std::thread::scope(|scope| {
         for _ in 0..threads {
             scope.spawn(|| {
+                // Folders already checked to be real, not links that could
+                // point outside the checkout.
+                let mut real = HashSet::new();
                 loop {
                     if cancelled.load(Ordering::Relaxed)
                         || written.load(Ordering::Relaxed) >= MAX_FILES
@@ -182,6 +185,9 @@ pub(crate) fn replace_all(
                     let Some(&path) = files.get(file) else {
                         return;
                     };
+                    if !crate::code_index::real_folders(root, path, &mut real) {
+                        continue;
+                    }
                     let full = root.join(path);
                     let Some((_, bytes)) = read(&full) else {
                         continue;

@@ -1,5 +1,7 @@
 package io.github.thangvofastboy.ofa.remote
 
+import androidx.core.content.ContextCompat
+import android.content.pm.PackageManager
 import androidx.core.net.toUri
 import androidx.core.content.edit
 import android.Manifest
@@ -26,13 +28,25 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.rounded.ChatBubble
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.ui.draw.clip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -105,19 +119,48 @@ object Prefs {
     fun setBubble(context: Context, on: Boolean) = of(context).edit { putBoolean("bubble", on) }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsDialog(dismiss: () -> Unit) {
+fun SettingsDialog(openChat: () -> Unit, dismiss: () -> Unit) {
     val context = LocalContext.current
     val activity = LocalActivity.current
     val language = remember { Language.get(context) }
     var lock by remember { mutableStateOf(Prefs.lock(context)) }
     var bubble by remember { mutableStateOf(Prefs.bubble(context)) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+
     // Alerts need the notification permission on Android 13 and later; the
     // bubble still works without it, only silently.
     val notify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    fun askNotifications() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            notify.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
+    // Back from the system's overlay screen with it granted: start the bubble,
+    // and ask for notifications then, as the direct path does.
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME && Prefs.bubble(context) && Settings.canDrawOverlays(context)) {
+                // Starting a running bubble again does nothing, so this also
+                // brings back one the system stopped.
+                val was = bubble
+                if (BubbleService.start(context)) {
+                    bubble = true
+                    if (!was) askNotifications()
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     fun setBubble(on: Boolean) {
         if (on && !Settings.canDrawOverlays(context)) {
+            Prefs.setBubble(context, true)
             // Some ROMs have no per-app screen; the list of apps is the fallback.
             val perApp = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, "package:${context.packageName}".toUri())
             val opened = runCatching { context.startActivity(perApp.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess ||
@@ -127,9 +170,7 @@ fun SettingsDialog(dismiss: () -> Unit) {
             if (!opened) Toast.makeText(context, R.string.bubble_failed, Toast.LENGTH_LONG).show()
             return
         }
-        if (on && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            notify.launch(Manifest.permission.POST_NOTIFICATIONS)
-        }
+        if (on) askNotifications()
         if (on && !BubbleService.start(context)) {
             Toast.makeText(context, R.string.bubble_failed, Toast.LENGTH_LONG).show()
             return
@@ -139,17 +180,20 @@ fun SettingsDialog(dismiss: () -> Unit) {
         Prefs.setBubble(context, on)
     }
 
-    AlertDialog(
-        onDismissRequest = dismiss,
-        containerColor = Palette.raised,
-        title = { Text(stringResource(R.string.settings)) },
-        text = {
-            Column {
+    ModalBottomSheet(onDismissRequest = dismiss, containerColor = Palette.surfaceContainer) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(start = 20.dp, end = 20.dp, bottom = 24.dp),
+        ) {
+            Text(stringResource(R.string.settings), style = MaterialTheme.typography.titleLarge)
+            Group(R.string.settings_general) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Rounded.Translate, null, Modifier.padding(end = 14.dp).size(24.dp), tint = Palette.accent)
                     Text(stringResource(R.string.language))
                 }
-                Spacer(Modifier.size(8.dp))
+                Spacer(Modifier.size(10.dp))
                 val names = listOf(stringResource(R.string.language_system), "Tiếng Việt", "English")
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                     Language.tags.forEachIndexed { index, tag ->
@@ -160,29 +204,66 @@ fun SettingsDialog(dismiss: () -> Unit) {
                         ) { Text(names[index], maxLines = 1) }
                     }
                 }
-                Spacer(Modifier.size(16.dp))
+            }
+            Group(R.string.settings_floating) {
+                if (ChatBubble.supported) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.ChatBubble, null, Modifier.padding(end = 14.dp).size(24.dp), tint = Palette.accent)
+                        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                            Text(stringResource(R.string.chat_bubble))
+                            Text(stringResource(R.string.chat_bubble_hint), style = MaterialTheme.typography.bodySmall, color = Palette.muted)
+                        }
+                        FilledTonalButton(onClick = { openChat(); dismiss() }) { Text(stringResource(R.string.open)) }
+                    }
+                    Spacer(Modifier.size(14.dp))
+                }
+                Toggle(R.string.bubble, R.string.bubble_hint, Icons.Rounded.BubbleChart, bubble, ::setBubble)
+            }
+            Group(R.string.settings_security) {
                 Toggle(R.string.lock, R.string.lock_hint, Icons.Rounded.Fingerprint, lock) {
+                    if (it && !canUnlock(context)) {
+                        Toast.makeText(context, R.string.lock_unavailable, Toast.LENGTH_LONG).show()
+                        return@Toggle
+                    }
                     lock = it
                     Prefs.setLock(context, it)
+                    activity?.let { screen -> keepOutOfRecents(screen, it) }
                 }
-                Spacer(Modifier.size(12.dp))
-                Toggle(R.string.bubble, R.string.bubble_hint, Icons.Rounded.BubbleChart, bubble, ::setBubble)
-                Spacer(Modifier.size(12.dp))
-                Toggle(R.string.keep_awake, R.string.keep_awake_hint, Icons.Rounded.LightMode, Prefs.keepAwake) { Prefs.setKeepAwake(context, it) }
-                Spacer(Modifier.size(12.dp))
-                Toggle(R.string.haptics, R.string.haptics_hint, Icons.Rounded.Vibration, Prefs.haptics) { Prefs.setHaptics(context, it) }
-                Spacer(Modifier.size(12.dp))
+            }
+            Group(R.string.settings_terminal) {
                 Toggle(R.string.enter_sends, R.string.enter_sends_hint, Icons.AutoMirrored.Rounded.KeyboardReturn, Prefs.enterSends) { Prefs.setEnterSends(context, it) }
-                Spacer(Modifier.size(8.dp))
+                Spacer(Modifier.size(14.dp))
+                Toggle(R.string.haptics, R.string.haptics_hint, Icons.Rounded.Vibration, Prefs.haptics) { Prefs.setHaptics(context, it) }
+                Spacer(Modifier.size(14.dp))
+                Toggle(R.string.keep_awake, R.string.keep_awake_hint, Icons.Rounded.LightMode, Prefs.keepAwake) { Prefs.setKeepAwake(context, it) }
+                Spacer(Modifier.size(6.dp))
                 TextButton(onClick = { Prefs.resetZoom(context) }) {
                     Icon(Icons.Rounded.ZoomOutMap, null, Modifier.size(18.dp))
                     Spacer(Modifier.size(8.dp))
                     Text(stringResource(R.string.reset_zoom))
                 }
             }
-        },
-        confirmButton = { TextButton(onClick = dismiss) { Text(stringResource(R.string.done)) } },
+        }
+    }
+}
+
+/** A titled card of related settings. */
+@Composable
+private fun Group(title: Int, content: @Composable () -> Unit) {
+    Spacer(Modifier.size(18.dp))
+    Text(
+        stringResource(title).uppercase(),
+        style = MaterialTheme.typography.labelMedium,
+        color = Palette.muted,
+        modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
     )
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(Palette.raised)
+            .padding(16.dp),
+    ) { content() }
 }
 
 @Composable

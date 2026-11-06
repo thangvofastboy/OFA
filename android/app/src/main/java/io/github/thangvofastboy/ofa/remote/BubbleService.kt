@@ -56,6 +56,7 @@ class BubbleService : Service() {
     private var overlayRefused = false
 
     private val visibility = object : DefaultLifecycleObserver {
+        // The app's own screens show everything; the bubble is for the rest.
         override fun onStart(owner: LifecycleOwner) = hide()
         override fun onStop(owner: LifecycleOwner) = show()
     }
@@ -72,19 +73,26 @@ class BubbleService : Service() {
             .setContentIntent(openApp())
             .setOngoing(true)
             .build()
+        // A ROM may refuse the special-use type, so the plain call is tried
+        // too. If both fail there is no clean way out: Android ends an app
+        // whose foreground-started service never reaches the foreground. The
+        // usual refusal, starting from the background, is caught earlier,
+        // where `start` is called.
         val foreground = runCatching {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 startForeground(STATUS_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
             } else {
                 startForeground(STATUS_ID, notification)
             }
-        }
-        // Refused (a ROM's battery rules): stop quietly rather than take the app down.
+        }.recoverCatching { startForeground(STATUS_ID, notification) }
         if (foreground.isFailure) {
             stopSelf()
             return
         }
         ProcessLifecycleOwner.get().lifecycle.addObserver(visibility)
+        if (Settings.canDrawOverlays(this) && !appVisible()) {
+            show()
+        }
         scope.launch { watch() }
     }
 
@@ -100,12 +108,16 @@ class BubbleService : Service() {
         val store = Store(this)
         var api: Api? = null
         var apiFor: Server? = null
+        // The computer refused this token: asking again only adds to the failures
+        // that lock its API for every phone. A new pairing is a new server.
+        var refused: Server? = null
+        var failures = 0
         while (scope.isActive) {
             // Battery: nobody sees a dot with the screen off, and while the app is
             // open its live feed already shows everything, so ask only otherwise.
             val wanted = power.isInteractive && !appVisible()
             val server = if (wanted) store.last() else null
-            if (server != null) {
+            if (server != null && server != refused) {
                 try {
                     // Kept across polls: it remembers the address check, so no lookup each time.
                     val client = api.takeIf { apiFor == server } ?: Api(server.origin, server.token).also {
@@ -113,13 +125,18 @@ class BubbleService : Service() {
                         apiFor = server
                     }
                     report(client.agents(), client.queue())
+                    failures = 0
                 } catch (failure: CancellationException) {
                     throw failure
+                } catch (failure: ApiError) {
+                    if (failure.status == 401) refused = server else failures++
                 } catch (_: Exception) {
                     // Unreachable for now (Tailscale off, computer asleep): try again later.
+                    failures++
                 }
             }
-            delay(POLL_MS)
+            // Each failure in a row doubles the wait, up to ten minutes.
+            delay((POLL_MS shl failures.coerceAtMost(5)).coerceAtMost(MAX_POLL_MS))
         }
     }
 
@@ -130,9 +147,9 @@ class BubbleService : Service() {
         val blocked = agents.agents.filter { it.status == "blocked" }
         val newlyBlocked = blocked.filter { it.paneId !in blockedSeen }
         if (newlyBlocked.isNotEmpty()) {
-            alert(getString(R.string.alert_blocked, newlyBlocked.joinToString { it.label }))
+            alert(getString(R.string.alert_blocked, newlyBlocked.joinToString { it.label }), BLOCKED_ID)
         }
-        if (queue.size > waitingSeen) alert(resources.getQuantityString(R.plurals.alert_waiting, queue.size, queue.size))
+        if (queue.size > waitingSeen) alert(resources.getQuantityString(R.plurals.alert_waiting, queue.size, queue.size), WAITING_ID)
         blockedSeen = blocked.mapTo(mutableSetOf()) { it.paneId }
         waitingSeen = queue.size
         val color = when {
@@ -143,7 +160,8 @@ class BubbleService : Service() {
         (dot?.background as? GradientDrawable)?.setColor(color.toArgb())
     }
 
-    private fun alert(text: String) {
+    // Blocked and waiting have their own ids, so one does not replace the other.
+    private fun alert(text: String, id: Int = ALERT_ID) {
         val notification = Notification.Builder(this, CHANNEL_ALERTS)
             .setSmallIcon(R.drawable.ic_notify)
             .setContentTitle("OFA")
@@ -151,7 +169,7 @@ class BubbleService : Service() {
             .setContentIntent(openApp())
             .setAutoCancel(true)
             .build()
-        getSystemService(NotificationManager::class.java).notify(ALERT_ID, notification)
+        getSystemService(NotificationManager::class.java).notify(id, notification)
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -229,6 +247,12 @@ class BubbleService : Service() {
                     if (abs(event.rawX - touchX) < TAP_SLOP && abs(event.rawY - touchY) < TAP_SLOP) {
                         view.performClick()
                         tap()
+                    } else {
+                        // Snap smoothly to nearest screen edge
+                        val screenWidth = resources.displayMetrics.widthPixels
+                        val size = (56 * resources.displayMetrics.density).toInt()
+                        params.x = if (params.x + size / 2 < screenWidth / 2) 16 else (screenWidth - size - 16)
+                        runCatching { windows.updateViewLayout(view, params) }
                     }
                 }
             }
@@ -258,8 +282,11 @@ class BubbleService : Service() {
         private const val CHANNEL_ALERTS = "alerts"
         private const val STATUS_ID = 1
         private const val ALERT_ID = 2
+        private const val BLOCKED_ID = 4
+        private const val WAITING_ID = 5
         // ponytail: fixed poll; a server push (the live feed in a service) would cut it to zero.
         private const val POLL_MS = 30_000L
+        private const val MAX_POLL_MS = 10 * 60_000L
         private const val TAP_SLOP = 12f
 
         /** False when the system would not start it, which some phones do under battery rules. */

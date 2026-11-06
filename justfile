@@ -155,6 +155,19 @@ bundle profile="release" features="":
     # assembled bundle so its identity is io.github.thangvofastboy.ofa.dev.
     codesign --force --sign - "$app"
 
+# Build the phone app's release APK into dist/. Raises the version in
+# android/version.properties first (patch and versionCode, by one), so every
+# APK installs over the last; pass `bump=false` to rebuild the same version.
+apk bump="true":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [ "{{bump}}" = "true" ]; then python3 scripts/release/bump-android-version.py; fi
+    name=$(sed -n 's/^versionName=//p' android/version.properties)
+    (cd android && ./gradlew assembleRelease -q)
+    mkdir -p dist
+    cp android/app/build/outputs/apk/release/app-release.apk "dist/OFA-Remote-$name-android.apk"
+    echo "dist/OFA-Remote-$name-android.apk"
+
 # Build an AppImage from the release executable (Linux; needs desktop-file-utils).
 appimage version target="x86_64-unknown-linux-gnu": build-release
     #!/usr/bin/env bash

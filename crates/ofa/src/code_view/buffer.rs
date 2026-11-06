@@ -112,7 +112,10 @@ pub(crate) struct Buffer {
 impl Buffer {
     /// The buffer for a file's text as read.
     pub(crate) fn new(raw: &str) -> Self {
-        let ending = if raw.contains("\r\n") {
+        // CRLF only when every break is one: a file mixing both keeps its
+        // text as read, so Save does not rewrite its LF lines as CRLF.
+        let breaks = raw.matches('\n').count();
+        let ending = if breaks > 0 && raw.matches("\r\n").count() == breaks {
             Ending::CrLf
         } else {
             Ending::Lf

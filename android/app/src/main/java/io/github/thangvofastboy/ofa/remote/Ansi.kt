@@ -17,7 +17,8 @@ data class Run(val text: String, val style: Style)
 
 data class Grid(val rows: List<List<Run>>, val cursor: Pair<Int, Int>?)
 
-private const val MAX_ROWS = 500
+/** The most rows a screen keeps; the screen parser bounds the frame to it too. */
+internal const val MAX_ROWS = 500
 
 /**
  * Reads exactly what `remote::terminal::render` writes: `ESC[row;1H` before each

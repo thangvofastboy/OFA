@@ -17,8 +17,7 @@
     <string name="fit">Fit to screen</string>
     <string name="forget">Forget this phone</string>
     <string name="forget_body">OFA stops accepting this phone. Pair again to come back.</string>
-    <string name="mode">Mode</string>
-    <string name="not_permitted">That address is not on Tailscale, a private network, or this phone, so the token would cross the Internet unencrypted.</string>
+    <string name="not_permitted">Not Tailscale or a private address. The token would travel unencrypted.</string>
     <string name="pair">Pair</string>
     <string name="pair_hint">In OFA, open Remote control and create a pairing code.</string>
     <string name="pair_title">Connect to OFA</string>
@@ -28,7 +27,7 @@
     <string name="remove">Remove</string>
     <string name="scan_qr">Scan QR code</string>
     <string name="secret">Secret key</string>
-    <string name="secret_help">This computer asks for the terminal secret key (terminal_secret in ofa-remote.toml).</string>
+    <string name="secret_help">This computer asks for the terminal secret (terminal_secret in ofa-remote.toml).</string>
     <string name="send">Send</string>
     <string name="servers_hint">Computers this phone is paired with</string>
     <string name="servers_title">Computers</string>
@@ -39,7 +38,7 @@
     <string name="tab_overview">Overview</string>
     <string name="tab_queue">Queue</string>
     <string name="tab_terminal">Terminal</string>
-    <string name="tailscale_note">Turn on Tailscale on this phone and bind OFA to its Tailscale address (100.x.y.z). WireGuard encrypts the connection.</string>
+    <string name="tailscale_note">Turn on Tailscale here, and bind OFA to its 100.x.y.z address.</string>
     <string name="terminal_waiting">Waiting for the terminal…</string>
     <string name="this_phone">This phone</string>
     <string name="type_command">Type a command</string>
@@ -57,7 +56,7 @@
     <string name="profiles">Profiles (claude-swap)</string>
     <string name="refresh">Refresh</string>
     <string name="scroll_bottom">Scroll to the bottom</string>
-    <string name="switch_body">Every Claude Code on the computer starts from this account from now on.</string>
+    <string name="switch_body">Every Claude Code on the computer now uses this account.</string>
     <string name="switch_profile">Switch</string>
     <string name="switch_title">Switch Claude profile?</string>
     <string name="usage">Plan usage</string>
@@ -71,8 +70,8 @@
     <string name="alerts">Agent alerts</string>
     <string name="all_keys">All keys</string>
     <string name="arrange">Arrange</string>
-    <string name="bubble">Floating bubble</string>
-    <string name="bubble_hint">OFA\'s icon floats over other apps; it turns red when an agent is blocked and notifies you.</string>
+    <string name="bubble">Status bubble</string>
+    <string name="bubble_hint">Floats over other apps. Turns red when an agent is blocked.</string>
     <string name="bubble_running">OFA is watching your agents</string>
     <string name="done">Done</string>
     <string name="keys_title">Special keys</string>
@@ -94,15 +93,15 @@
     <string name="split_down">Split down</string>
     <string name="split_right">Split right</string>
     <string name="theme">Theme</string>
-    <string name="bubble_blocked">The system would not show the bubble. On Xiaomi phones, also allow “Display pop-up windows while running in the background” for OFA Remote.</string>
-    <string name="bubble_failed">The phone would not start the bubble. Allow OFA Remote to run in the background, then try again.</string>
+    <string name="bubble_blocked">The phone blocks the bubble. On Xiaomi, also allow pop-ups in the background for OFA Remote.</string>
+    <string name="bubble_failed">The bubble could not start. Allow OFA Remote to run in the background.</string>
     <string name="scroll_top">Scroll to the top of history</string>
     <string name="keep_awake">Keep the screen on</string>
     <string name="keep_awake_hint">While the terminal is open.</string>
     <string name="haptics">Vibrate on keys</string>
     <string name="haptics_hint">A light tap when a quick key is sent.</string>
     <string name="enter_sends">Enter sends</string>
-    <string name="enter_sends_hint">The keyboard\'s Enter sends the command instead of starting a new line.</string>
+    <string name="enter_sends_hint">Enter sends the command instead of a new line.</string>
     <string name="reset_zoom">Reset terminal zoom</string>
     <string name="close">Close</string>
     <string name="send_image">Send a picture</string>
@@ -113,7 +112,7 @@
     <string name="agents_none">No agents running</string>
     <string name="use_suggestion">Use the suggestion</string>
     <string name="browser">Web pages</string>
-    <string name="browser_hint">Open a server running on the computer. Only this phone can reach it, over Tailscale, until you close it.</string>
+    <string name="browser_hint">Open a server on the computer. Only this phone can reach it, over Tailscale.</string>
     <string name="port_hint">Port, e.g. 3000</string>
     <string name="open_page">Open</string>
     <string name="ports_none">No servers are listening on the computer</string>
@@ -131,12 +130,9 @@
     <string name="send_file">Send a file</string>
     <string name="file_too_large">That file is larger than 8 MB</string>
     <string name="claude_session">Claude Code session</string>
-    <string name="step_open">On the computer, open OFA → Remote control</string>
-    <string name="step_code">Create a pairing code</string>
-    <string name="step_scan">Scan its QR code here</string>
     <string name="or_manual">or type it in</string>
     <string name="snippets">Saved texts</string>
-    <string name="snippets_empty">Nothing saved yet. Keep a text you type often to put it in the input with one tap.</string>
+    <string name="snippets_empty">Nothing saved. Save often-typed text to insert it with one tap.</string>
     <string name="snippet_keep_input">Save input</string>
     <string name="snippet_add">Add a text</string>
     <string name="language">Language</string>
@@ -158,4 +154,26 @@
     <string name="group_idle">Idle</string>
     <string name="find">Find</string>
     <string name="find_hint">Find on screen</string>
+    <string name="take_photo">Take a photo</string>
+    <string name="voice_input">Voice input</string>
+    <string name="voice_prompt">Speak your command…</string>
+    <string name="voice_unavailable">Voice input is not available on this phone</string>
+    <string name="quick_tile_label">OFA Bubble</string>
+    <string name="more_options">More options</string>
+    <string name="lock_unavailable">Set a screen lock or a fingerprint on this phone first</string>
+    <plurals name="diff_more">
+        <item quantity="one">Show more (%1$d line left)</item>
+        <item quantity="other">Show more (%1$d lines left)</item>
+    </plurals>
+    <string name="no_app">No app on this phone can do that</string>
+    <string name="chat_bubble">Floating chat</string>
+    <string name="chat_bubble_hint">The terminal of your last computer, over any app. Drag the bubble to the bottom to close it.</string>
+    <string name="chat_bubble_signed_out">This phone was signed out. Pair it again in OFA Remote.</string>
+    <string name="chat_bubble_unpaired">Pair a computer in OFA Remote first.</string>
+    <string name="chat_bubble_notifications">A floating chat is a notification bubble: allow OFA Remote\'s notifications to use it.</string>
+    <string name="open">Open</string>
+    <string name="settings_general">General</string>
+    <string name="settings_floating">Over other apps</string>
+    <string name="settings_security">Security</string>
+    <string name="settings_terminal">Terminal</string>
 </resources>

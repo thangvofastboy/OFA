@@ -1,5 +1,7 @@
 package io.github.thangvofastboy.ofa.remote
 
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import androidx.activity.compose.BackHandler
 import androidx.compose.material.icons.rounded.SmartToy
 import androidx.compose.material.icons.rounded.Workspaces
@@ -9,6 +11,7 @@ import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.material.icons.rounded.LinkOff
 import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.ChatBubble
 import androidx.compose.material.icons.rounded.Difference
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Settings
@@ -16,12 +19,13 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import dev.chrisbanes.haze.rememberHazeState
 import dev.chrisbanes.haze.hazeSource
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -30,43 +34,30 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -80,12 +71,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -93,7 +82,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -103,8 +92,9 @@ private const val RECONNECT_MS = 1_000L
 private const val RETRY_MS = 3_000L
 private const val QUIET_RETRY_MS = 400L
 private const val POLL_MS = 4_000L
+private const val LIVE_BUFFER = 32
 private const val TERMINAL_POLL_MS = 700L
-private const val TERMINAL_TAB = 3
+const val TERMINAL_TAB = 3
 private const val NEW_TAB_SETTLE_MS = 1_500L
 // The most a scroll moves, which the server caps too: "to the bottom" for any history.
 private const val MAX_SCROLL = 5_000
@@ -112,7 +102,7 @@ private val TERMINAL_CODES = setOf("terminal_disabled", "terminal_network", "ter
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomeScreen(server: Server, back: () -> Unit, signedOut: (SignOut) -> Unit) {
+fun HomeScreen(server: Server, back: () -> Unit, signedOut: (SignOut) -> Unit, startTab: Int = 0) {
     val api = remember(server) { Api(server.origin, server.token) }
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
@@ -125,11 +115,14 @@ fun HomeScreen(server: Server, back: () -> Unit, signedOut: (SignOut) -> Unit) {
     var terminalRefused by remember { mutableStateOf<ApiError?>(null) }
     // Set when OFA has no live feed (an older build): the one-shot calls poll instead.
     var legacy by remember { mutableStateOf(false) }
-    var tab by rememberSaveable { mutableIntStateOf(0) }
+    var tab by rememberSaveable { mutableIntStateOf(startTab) }
     var confirm by remember { mutableStateOf<Confirm?>(null) }
     var menu by remember { mutableStateOf(false) }
     var actionsOpen by remember { mutableStateOf(false) }
     var keysOpen by remember { mutableStateOf(false) }
+    // The terminal's inputs, one request at a time; here, not in its tab, so a
+    // send still going when the tab is left keeps its place in line.
+    val inputs = remember { Mutex() }
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val haze = rememberHazeState()
     val context = LocalContext.current
@@ -138,6 +131,7 @@ fun HomeScreen(server: Server, back: () -> Unit, signedOut: (SignOut) -> Unit) {
     var switcherOpen by remember { mutableStateOf(false) }
     var themeOpen by remember { mutableStateOf(false) }
     var settingsOpen by remember { mutableStateOf(false) }
+    val openChat = rememberChatBubble()
     var browserOpen by rememberSaveable { mutableStateOf(false) }
     var changesOpen by rememberSaveable { mutableStateOf(false) }
     var refreshing by remember { mutableStateOf(false) }
@@ -186,7 +180,11 @@ fun HomeScreen(server: Server, back: () -> Unit, signedOut: (SignOut) -> Unit) {
             while (true) {
                 var wait = RECONNECT_MS
                 try {
-                    api.live(wantTerminal, view.paneOnly, secret.value).conflate().collect { event ->
+                    // Buffered, never conflated: the computer sends the agents and the
+                    // queue only when they change, so a dropped one would stay stale.
+                    // A full buffer pauses the socket's reader instead. An old
+                    // terminal frame costs nothing: rendering keys on the newest.
+                    api.live(wantTerminal, view.paneOnly, secret.value).buffer(LIVE_BUFFER).collect { event ->
                         failures = 0
                         if (event !is Live.Unavailable) offline = null
                         when (event) {
@@ -271,12 +269,19 @@ fun HomeScreen(server: Server, back: () -> Unit, signedOut: (SignOut) -> Unit) {
     // Back leaves Zen first, rather than the computer.
     BackHandler(enabled = zen) { view = view.copy(zen = false) }
 
+    // The terminal in front, with no Browser or Changes left over it.
+    fun showTerminal() {
+        browserOpen = false
+        changesOpen = false
+        tab = TERMINAL_TAB
+    }
+
     val desk = DeskActions(
         openAgent = { agent ->
             scope.launch {
                 guarded {
                     api.focus(agent.paneId, secret.value)
-                    tab = TERMINAL_TAB
+                    showTerminal()
                 }
             }
         },
@@ -291,15 +296,15 @@ fun HomeScreen(server: Server, back: () -> Unit, signedOut: (SignOut) -> Unit) {
                     api.command(Desk.Tab, secret.value)
                     // ponytail: waits for the new tab's shell instead of watching for it; poll the snapshot if 1.5 s is short.
                     delay(NEW_TAB_SETTLE_MS)
-                    typing("claude", enter = true).forEach { api.type(it, secret.value) }
-                    tab = TERMINAL_TAB
+                    inputs.withLock { typing("claude", enter = true).forEach { api.type(it, secret.value) } }
+                    showTerminal()
                 }
             }
         },
         prompt = { agent, text ->
             scope.launch {
                 guarded {
-                    typing(text, enter = true).forEach { api.typeInto(agent.paneId, it, secret.value) }
+                    inputs.withLock { typing(text, enter = true).forEach { api.typeInto(agent.paneId, it, secret.value) } }
                     say(sentTo.format(agent.label))
                 }
             }
@@ -309,9 +314,15 @@ fun HomeScreen(server: Server, back: () -> Unit, signedOut: (SignOut) -> Unit) {
     val actions = OverviewActions(
         approve = { confirm = Confirm.Approve(it) },
         reject = {
-            // Gone from the list at once; the feed confirms it on the next change.
-            queue = queue.filterNot { p -> p.id == it.id }
-            scope.launch { guarded { api.decide(it.id, false) } }
+            // Gone from the list once the computer has it, as Approve does: the
+            // feed sends the queue only when it changes, so a failed reject
+            // removed at once would stay hidden while still pending.
+            scope.launch {
+                guarded {
+                    api.decide(it.id, false)
+                    queue = queue.filterNot { p -> p.id == it.id }
+                }
+            }
         },
         refreshUsage = {
             refreshing = true
@@ -325,6 +336,11 @@ fun HomeScreen(server: Server, back: () -> Unit, signedOut: (SignOut) -> Unit) {
         },
         switchProfile = { confirm = Confirm.Switch(it) },
         stop = { confirm = Confirm.Stop },
+        openBrowser = { changesOpen = false; browserOpen = true },
+        openChanges = { browserOpen = false; changesOpen = true },
+        openSwitcher = { switcherOpen = true },
+        newAgent = desk.newAgent,
+        openTerminal = { tab = TERMINAL_TAB },
     )
 
     // The hidden side panel, as the computer's left sidebar; the header's menu opens it.
@@ -333,7 +349,10 @@ fun HomeScreen(server: Server, back: () -> Unit, signedOut: (SignOut) -> Unit) {
         gesturesEnabled = drawer.isOpen,
         drawerContent = {
             ModalDrawerSheet(drawerContainerColor = Palette.canvas, drawerShape = RoundedCornerShape(topEnd = 28.dp, bottomEnd = 28.dp)) {
-                Sidebar(agents, desk, computers = back, browser = { browserOpen = true }) { scope.launch { drawer.close() } }
+                Sidebar(agents, desk, computers = back, browser = {
+                    browserOpen = true
+                    changesOpen = false
+                }) { scope.launch { drawer.close() } }
             }
         },
     ) {
@@ -364,8 +383,20 @@ fun HomeScreen(server: Server, back: () -> Unit, signedOut: (SignOut) -> Unit) {
                             )
                         }
                     }
+                    IconButton(
+                        onClick = { changesOpen = false; browserOpen = true },
+                        modifier = Modifier.size(38.dp),
+                    ) {
+                        Icon(Icons.Rounded.Public, stringResource(R.string.browser), Modifier.size(20.dp), tint = Palette.muted)
+                    }
+                    IconButton(
+                        onClick = { browserOpen = false; changesOpen = true },
+                        modifier = Modifier.size(38.dp),
+                    ) {
+                        Icon(Icons.Rounded.Difference, stringResource(R.string.changes), Modifier.size(20.dp), tint = Palette.muted)
+                    }
                     Box {
-                        IconButton(onClick = { menu = true }, modifier = Modifier.size(40.dp)) { Icon(Icons.Default.MoreVert, null) }
+                        IconButton(onClick = { menu = true }, modifier = Modifier.size(40.dp)) { Icon(Icons.Default.MoreVert, stringResource(R.string.more_options)) }
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.browser)) },
@@ -381,6 +412,11 @@ fun HomeScreen(server: Server, back: () -> Unit, signedOut: (SignOut) -> Unit) {
                                 text = { Text(stringResource(R.string.theme)) },
                                 leadingIcon = { Icon(Icons.Rounded.Palette, null, tint = Palette.muted) },
                                 onClick = { menu = false; themeOpen = true },
+                            )
+                            if (ChatBubble.supported) DropdownMenuItem(
+                                text = { Text(stringResource(R.string.chat_bubble)) },
+                                leadingIcon = { Icon(Icons.Rounded.ChatBubble, null, tint = Palette.muted) },
+                                onClick = { menu = false; openChat() },
                             )
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.settings)) },
@@ -426,6 +462,8 @@ fun HomeScreen(server: Server, back: () -> Unit, signedOut: (SignOut) -> Unit) {
                     leaveZen = { view = view.copy(zen = false) },
                     closeFind = { view = view.copy(find = false) },
                     say = ::say,
+                    work = scope,
+                    inputs = inputs,
                 ) { onSignedOut(SignOut.Expired) }
             }
             }
@@ -455,7 +493,9 @@ fun HomeScreen(server: Server, back: () -> Unit, signedOut: (SignOut) -> Unit) {
     if (keysOpen) {
         KeysSheet(
             keys = keys,
-            send = { quick -> scope.launch { guarded { quick.inputs().forEach { api.type(it, secret.value) } } } },
+            // Under the terminal's lock: two quick taps (Up, then Enter) would
+            // otherwise race on separate connections and may land swapped.
+            send = { quick -> scope.launch { guarded { inputs.withLock { quick.inputs().forEach { api.type(it, secret.value) } } } } },
             change = {
                 keys = it
                 keyStore.save(it)
@@ -465,7 +505,9 @@ fun HomeScreen(server: Server, back: () -> Unit, signedOut: (SignOut) -> Unit) {
     }
     if (switcherOpen) QuickSwitcher(agents, desk) { switcherOpen = false }
     if (themeOpen) ThemeDialog { themeOpen = false }
-    if (settingsOpen) SettingsDialog { settingsOpen = false }
+    // The chat opener lives here, not in the sheet: closing the sheet would
+    // drop a permission answer still on its way.
+    if (settingsOpen) SettingsDialog(openChat) { settingsOpen = false }
 
     confirm?.let { asked ->
         val (title, body, action) = when (asked) {
@@ -540,12 +582,17 @@ private fun Server.host(): String = parseTarget(origin)?.host.orEmpty()
 @Composable
 fun Banner(text: String, icon: ImageVector = Icons.Default.Warning) {
     Row(
-        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).background(Palette.bad.copy(alpha = 0.12f)).padding(12.dp),
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(Palette.bad.copy(alpha = 0.12f))
+            .border(1.dp, Palette.bad.copy(alpha = 0.25f), RoundedCornerShape(16.dp))
+            .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, null, tint = Palette.bad)
+        Icon(icon, null, Modifier.size(20.dp), tint = Palette.bad)
         Spacer(Modifier.size(10.dp))
-        Text(text, style = MaterialTheme.typography.bodySmall)
+        Text(text, style = MaterialTheme.typography.bodySmall, color = Palette.text)
     }
 }
 
@@ -553,26 +600,41 @@ fun Banner(text: String, icon: ImageVector = Icons.Default.Warning) {
 @Composable
 fun ProposalCard(proposal: Proposal, canApprove: Boolean, approve: (Proposal) -> Unit, reject: (Proposal) -> Unit) {
     Panel {
-        Text(proposal.label, fontWeight = FontWeight.SemiBold)
-        proposal.issue?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-        proposal.reason?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Palette.muted) }
-        if (proposal.meta.isNotEmpty()) Text(proposal.meta, style = MaterialTheme.typography.labelSmall, color = Palette.muted)
-        Spacer(Modifier.height(12.dp))
+        Text(proposal.label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+        proposal.issue?.let {
+            Spacer(Modifier.height(4.dp))
+            Text(it, style = MaterialTheme.typography.bodyMedium)
+        }
+        proposal.reason?.let {
+            Spacer(Modifier.height(2.dp))
+            Text(it, style = MaterialTheme.typography.bodySmall, color = Palette.muted)
+        }
+        if (proposal.meta.isNotEmpty()) {
+            Spacer(Modifier.height(4.dp))
+            Text(proposal.meta, style = MaterialTheme.typography.labelSmall, color = Palette.muted)
+        }
+        Spacer(Modifier.height(14.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Button(
                 onClick = { approve(proposal) },
                 enabled = canApprove,
-                colors = ButtonDefaults.buttonColors(containerColor = Palette.good),
-                modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Palette.good, contentColor = Palette.theme.on(Palette.good)),
+                modifier = Modifier.weight(1f).height(46.dp),
             ) {
-                Icon(Icons.Default.Check, null)
+                Icon(Icons.Default.Check, null, Modifier.size(18.dp))
                 Spacer(Modifier.size(6.dp))
-                Text(stringResource(R.string.approve))
+                Text(stringResource(R.string.approve), fontWeight = FontWeight.SemiBold)
             }
-            OutlinedButton(onClick = { reject(proposal) }, modifier = Modifier.weight(1f)) {
-                Icon(Icons.Default.Close, null, tint = Palette.bad)
+            OutlinedButton(
+                onClick = { reject(proposal) },
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(1.dp, Palette.bad.copy(alpha = 0.65f)),
+                modifier = Modifier.weight(1f).height(46.dp),
+            ) {
+                Icon(Icons.Default.Close, null, Modifier.size(18.dp), tint = Palette.bad)
                 Spacer(Modifier.size(6.dp))
-                Text(stringResource(R.string.reject), color = Palette.bad)
+                Text(stringResource(R.string.reject), color = Palette.bad, fontWeight = FontWeight.SemiBold)
             }
         }
     }
@@ -580,7 +642,28 @@ fun ProposalCard(proposal: Proposal, canApprove: Boolean, approve: (Proposal) ->
 
 @Composable
 fun Empty(text: String) {
-    Box(Modifier.fillMaxWidth().padding(vertical = 48.dp), contentAlignment = Alignment.Center) {
-        Text(text, color = Palette.muted)
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(vertical = 40.dp, horizontal = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Box(
+            Modifier
+                .size(64.dp)
+                .clip(CircleShape)
+                .background(Palette.surfaceContainerHigh),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Icons.Rounded.SmartToy, null, Modifier.size(32.dp), tint = Palette.muted)
+        }
+        Spacer(Modifier.height(14.dp))
+        Text(
+            text,
+            style = MaterialTheme.typography.bodyMedium,
+            color = Palette.muted,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        )
     }
 }

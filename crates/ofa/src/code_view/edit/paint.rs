@@ -390,7 +390,8 @@ impl Render for CodeEditor {
         let base = div()
             .debug_selector(|| "code-editor".into())
             .size_full()
-            .bg(rgb(theme.background))
+            // No ground of its own: the code tab lays the window's, so a
+            // backdrop picture shows behind the code as it does the terminal.
             .text_color(rgb(theme.foreground))
             .text_font(&self.font)
             .text_size(px(self.font.size));

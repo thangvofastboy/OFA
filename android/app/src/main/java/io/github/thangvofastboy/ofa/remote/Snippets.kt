@@ -49,7 +49,8 @@ class SnippetStore(context: Context) {
 
     fun load(): List<String> {
         val array = runCatching { JSONArray(prefs.getString("list", "[]")) }.getOrElse { JSONArray() }
-        return List(array.length()) { array.optString(it) }.filter { it.isNotBlank() }
+        // Distinct: the list keys rows by the text, and a repeat would crash it.
+        return List(array.length()) { array.optString(it) }.filter { it.isNotBlank() }.distinct()
     }
 
     fun save(snippets: List<String>) {

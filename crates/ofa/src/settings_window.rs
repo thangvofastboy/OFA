@@ -30,7 +30,7 @@ pub(crate) use themes::{
 
 use crate::{
     HerdrWindow,
-    config::{Config, Theme, corners, mix},
+    config::{Config, Theme, corners},
     fonts::StyledFont,
     herdr_settings,
     i18n::{tr, trf},
@@ -762,7 +762,7 @@ impl Render for SettingsWindow {
             .text_font(&self.config.ui)
             .text_size(px(12.))
             .line_height(px(18.))
-            .bg(rgb(theme.background))
+            .bg(rgb(theme.surface))
             .text_color(rgb(theme.foreground))
             .children(header)
             .child(
@@ -777,18 +777,8 @@ impl Render for SettingsWindow {
                             .min_h_0()
                             .overflow_y_scroll()
                             .track_scroll(&self.body_scroll)
-                            .p(px(28.))
-                            .child(
-                                div()
-                                    .text_size(px(18.))
-                                    .line_height(px(26.))
-                                    .font_weight(FontWeight::SEMIBOLD)
-                                    .child(if searching.is_some() {
-                                        tr("Results")
-                                    } else {
-                                        tr(self.section.label())
-                                    }),
-                            )
+                            .p(px(32.))
+                            .child(self.title_chip(searching.is_some()))
                             .child(div().mb(px(16.)).when_some(
                                 self.section.lead().filter(|_| searching.is_none()),
                                 |header, lead| {
@@ -802,7 +792,12 @@ impl Render for SettingsWindow {
                             ))
                             .child(content),
                         cx,
-                    ),
+                    )
+                    // The page sits on a darker panel whose large left corners
+                    // round into the section list, as the boot menu's art does.
+                    .bg(rgb(theme.background))
+                    .rounded_l(px(corners::panel() * 3.))
+                    .overflow_hidden(),
                 ),
             )
             .child(self.footer(cx))

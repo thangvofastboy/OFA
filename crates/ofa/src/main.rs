@@ -17,6 +17,7 @@ mod avatars;
 mod backdrop;
 mod bell;
 mod browser;
+mod bundled_fonts;
 mod button_style;
 mod caffeine;
 mod caret;
