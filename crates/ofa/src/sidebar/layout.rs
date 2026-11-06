@@ -458,9 +458,9 @@ fn outline_washes(theme: &Theme) -> (Rgba, Rgba, Rgba) {
     (wash(0x0d), wash(0x14), wash(0x40))
 }
 
-/// How far a lifted card pulls in from rows that run edge to edge.
 /// Larger than any row, so a highlight is drawn as a pill.
 const PILL_RADIUS: f32 = 999.;
+/// How far a lifted card pulls in from rows that run edge to edge.
 const LIFT_INSET: f32 = 6.;
 /// The least rounding a lifted card gets, even from square rows.
 const LIFT_RADIUS: f32 = 4.;
