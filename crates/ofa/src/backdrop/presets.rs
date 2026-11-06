@@ -18,16 +18,16 @@ pub(crate) struct Preset {
 /// In the order Settings shows them.
 pub(crate) const PRESETS: &[Preset] = &[
     Preset {
-        file: "yin-yang-glow.jpg",
-        label: "Yin and yang, glowing",
-        image: include_bytes!("../../../../assets/backdrops/yin-yang-glow.jpg"),
-        thumbnail: include_bytes!("../../../../assets/backdrops/yin-yang-glow-thumb.jpg"),
-    },
-    Preset {
         file: "yin-yang-rings.jpg",
         label: "Yin and yang, rings of light",
         image: include_bytes!("../../../../assets/backdrops/yin-yang-rings.jpg"),
         thumbnail: include_bytes!("../../../../assets/backdrops/yin-yang-rings-thumb.jpg"),
+    },
+    Preset {
+        file: "yin-yang-glow.jpg",
+        label: "Yin and yang, glowing",
+        image: include_bytes!("../../../../assets/backdrops/yin-yang-glow.jpg"),
+        thumbnail: include_bytes!("../../../../assets/backdrops/yin-yang-glow-thumb.jpg"),
     },
 ];
 
