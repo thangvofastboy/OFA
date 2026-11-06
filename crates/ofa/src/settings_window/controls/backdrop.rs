@@ -150,11 +150,25 @@ impl SettingsWindow {
                         })),
                     )
             }
-            Mode::Picture => div()
-                .flex()
-                .flex_col()
-                .child(self.backdrop_picture_row(cx))
-                .child(self.backdrop_ruler(cx)),
+            Mode::Picture => {
+                let tint = backdrop.tint_icons;
+                div()
+                    .flex()
+                    .flex_col()
+                    .child(self.backdrop_picture_row(cx))
+                    .child(self.backdrop_ruler(cx))
+                    .child(
+                        self.control_switch(
+                            "settings-backdrop-tint-icons",
+                            tr("Icons in the picture's color"),
+                            tint,
+                            true,
+                        )
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.save_backdrop(vec![Edit::TintIcons(!tint)], cx);
+                        })),
+                    )
+            }
         };
         let description = match current {
             Mode::Solid => tr("The window paints as it always has."),

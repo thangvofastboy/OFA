@@ -55,7 +55,7 @@ impl HerdrWindow {
         if let Some(path) = state.picture.want(path) {
             let decode = cx.background_executor().spawn({
                 let path = path.clone();
-                async move { backdrop::decode(&path) }
+                async move { backdrop::decode_toned(&path) }
             });
             state.load = Some(cx.spawn(async move |this, cx| {
                 let result = decode.await;
@@ -69,6 +69,10 @@ impl HerdrWindow {
         for texture in state.picture.take_released() {
             let _ = window.drop_image(texture);
         }
+        // Through `ink`, as the theme's accents are, so a pale picture still
+        // gives icons that read on a light theme.
+        let tone = config.tint_icons.then(|| state.picture.tone()).flatten();
+        crate::icons::set_picture(tone.map(|tone| self.theme.ink(tone)));
         let appearance = backdrop::appearance(config, state.picture.covers());
         #[cfg(target_os = "macos")]
         {

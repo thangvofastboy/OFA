@@ -53,6 +53,9 @@ impl HerdrWindow {
     }
 
     fn hue_colour(&self, hue: Option<Hue>) -> u32 {
+        if let Some(tone) = crate::icons::picture() {
+            return tone;
+        }
         match hue.filter(|_| self.config.colorful_icons) {
             Some(hue) => self.theme.ink(self.theme.palette[hue as usize]),
             None => self.theme.muted,

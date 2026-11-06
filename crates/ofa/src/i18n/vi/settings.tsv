@@ -198,6 +198,7 @@ Solid	Đặc
 Translucent	Trong mờ
 Picture	Ảnh
 Blur behind	Làm mờ phía sau
+Icons in the picture's color	Icon theo màu hình nền
 The window paints as it always has.	Cửa sổ được vẽ như bình thường.
 Colors a program chooses, popups, and dialogs stay opaque.	Màu do chương trình chọn, cửa sổ bật lên và hộp thoại vẫn đục.
 The window stays opaque over the picture; lower opacity shows more of it.	Cửa sổ vẫn đục trên ảnh; giảm độ mờ để thấy ảnh rõ hơn.
