@@ -276,6 +276,56 @@ impl HerdrWindow {
         }
     }
 
+    /// A quiet button in the top right corner that leaves zen mode: with the
+    /// header, menu bar, and status bar gone, it is the one control left
+    /// besides the shortcut and the command palette.
+    pub(super) fn zen_exit_button(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        if !self.zen_layout() {
+            return None;
+        }
+        let theme = &self.theme;
+        let key = self.keymap().primary(Command::ToggleZenMode);
+        let label = match key {
+            "" => tr("Leave zen").to_owned(),
+            key => trf("Leave zen ({})", &[&key]),
+        };
+        Some(
+            div()
+                .id("zen-exit")
+                .debug_selector(|| "zen-exit".into())
+                .absolute()
+                .top(px(8.))
+                .right(px(12.))
+                .flex()
+                .items_center()
+                .gap(px(6.))
+                .px(px(10.))
+                .py(px(4.))
+                .rounded_full()
+                .bg(rgb(theme.surface))
+                .border_1()
+                .border_color(rgb(theme.active))
+                .text_size(px(11.))
+                .text_color(rgb(theme.subtext()))
+                .opacity(0.45)
+                .cursor_pointer()
+                .hover(|button| button.opacity(1.).bg(rgb(theme.active)))
+                .child(
+                    svg()
+                        .path("icons/x.svg")
+                        .size(px(11.))
+                        .flex_none()
+                        .text_color(rgb(theme.subtext())),
+                )
+                .child(label)
+                .on_click(cx.listener(|this, _, window, cx| {
+                    cx.stop_propagation();
+                    this.toggle_zen(window, cx);
+                }))
+                .into_any_element(),
+        )
+    }
+
     /// The groups the window draws, left to right: all of them, or in zen
     /// mode only the one in use. The others keep their tabs and layout, and
     /// come back when zen mode ends.

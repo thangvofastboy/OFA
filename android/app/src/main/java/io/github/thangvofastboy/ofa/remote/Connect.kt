@@ -1,8 +1,14 @@
 package io.github.thangvofastboy.ofa.remote
 
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.semantics.Role
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.ExpandLess
 import android.os.Build
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -49,6 +55,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -97,34 +104,47 @@ private fun Glow(content: @Composable BoxScope.() -> Unit) {
     )
 }
 
-/** OFA's icon in a ring of glass, with the screen's title under it. */
+/** OFA's icon beside the screen's title and a line under it: compact, so the screen's own controls stay in view. */
 @Composable
 private fun Hero(title: String, subtitle: String) {
-    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.size(96.dp).glass(CircleShape, Palette.raised, 16.dp), contentAlignment = Alignment.Center) {
-            Image(painterResource(R.mipmap.ic_launcher), null, Modifier.size(72.dp))
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            Modifier
+                .size(52.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(Palette.surfaceContainerHigh)
+                .border(Hairline, RoundedCornerShape(16.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
+            // The PNG layer: ic_launcher is an adaptive icon, which painterResource cannot draw.
+            Image(painterResource(R.mipmap.ic_launcher_foreground), null, Modifier.size(40.dp))
         }
-        Spacer(Modifier.height(18.dp))
-        Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-        Spacer(Modifier.height(6.dp))
-        Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = Palette.muted, textAlign = TextAlign.Center)
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(2.dp))
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Palette.muted)
+        }
     }
 }
 
-/** A wide glass button, the accent's when `primary`. */
+/** A wide expressive button, the accent's when `primary`. */
 @Composable
 private fun WideButton(label: String, icon: ImageVector?, primary: Boolean, enabled: Boolean = true, busy: Boolean = false, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(18.dp)
+    val shape = RoundedCornerShape(20.dp)
+    val bg = if (primary) Palette.accent else Palette.surfaceContainerHigh
+    val ink = if (primary) Palette.theme.onAccent else Palette.text
     Row(
         Modifier
             .fillMaxWidth()
             .height(56.dp)
-            .glass(shape, if (primary) Palette.accent else Palette.raised, if (primary) 14.dp else 6.dp)
+            .clip(shape)
+            .background(bg)
+            .then(if (!primary) Modifier.border(Hairline, shape) else Modifier)
             .clickable(enabled = enabled && !busy, onClick = onClick),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val ink = if (primary) Palette.theme.onAccent else Palette.text
         if (busy) {
             CircularProgressIndicator(Modifier.size(22.dp), color = ink, strokeWidth = 2.dp)
         } else {
@@ -140,29 +160,32 @@ private fun WideButton(label: String, icon: ImageVector?, primary: Boolean, enab
 @Composable
 private fun GlassCard(content: @Composable () -> Unit) {
     Column(
-        Modifier.fillMaxWidth().glass(RoundedCornerShape(24.dp), Palette.card, 10.dp).padding(18.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(24.dp))
+            .background(Palette.surfaceContainer)
+            .border(Hairline, RoundedCornerShape(24.dp))
+            .padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) { content() }
 }
 
+/** The line that says "or type it": a tap shows or hides the fields. */
 @Composable
-private fun Step(number: Int, text: String) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            Modifier.size(28.dp).clip(CircleShape).background(Palette.accent.copy(alpha = 0.2f)),
-            contentAlignment = Alignment.Center,
-        ) { Text("$number", color = Palette.accent, fontWeight = FontWeight.Bold, fontSize = 13.sp) }
-        Spacer(Modifier.size(12.dp))
-        Text(text, style = MaterialTheme.typography.bodyMedium)
-    }
-}
-
-/** The line that says "or type it", between the scan and the fields. */
-@Composable
-private fun OrLine(text: String) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
+private fun OrLine(text: String, open: Boolean, toggle: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClick = toggle).padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         HorizontalDivider(Modifier.weight(1f), color = Palette.line)
-        Text(text, style = MaterialTheme.typography.labelMedium, color = Palette.muted, modifier = Modifier.padding(horizontal = 12.dp))
+        Text(text, style = MaterialTheme.typography.labelMedium, color = Palette.muted, modifier = Modifier.padding(start = 12.dp, end = 4.dp))
+        Icon(
+            if (open) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+            null,
+            Modifier.size(18.dp),
+            tint = Palette.muted,
+        )
+        Spacer(Modifier.width(8.dp))
         HorizontalDivider(Modifier.weight(1f), color = Palette.line)
     }
 }
@@ -199,24 +222,34 @@ private fun ServerCard(server: Server, open: () -> Unit, remove: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
-            .glass(RoundedCornerShape(22.dp), Palette.card, 8.dp)
+            .clip(RoundedCornerShape(22.dp))
+            .background(Palette.surfaceContainer)
+            .border(Hairline, RoundedCornerShape(22.dp))
             .clickable(onClick = open)
             .padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(46.dp).glass(RoundedCornerShape(14.dp), Palette.accent.copy(alpha = 0.35f), 4.dp), contentAlignment = Alignment.Center) {
-            Icon(Icons.Rounded.Computer, null, tint = Palette.text)
+        Box(
+            Modifier
+                .size(46.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(Palette.accentSoft),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Icons.Rounded.Computer, null, tint = Palette.accent)
         }
         Spacer(Modifier.size(14.dp))
         Column(Modifier.weight(1f)) {
-            Text(server.name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(server.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.height(2.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (tailnet) {
                     Text(
                         "Tailscale",
                         fontSize = 10.sp,
+                        fontWeight = FontWeight.Medium,
                         color = Palette.good,
-                        modifier = Modifier.clip(CircleShape).background(Palette.good.copy(alpha = 0.14f)).padding(horizontal = 6.dp, vertical = 1.dp),
+                        modifier = Modifier.clip(CircleShape).background(Palette.good.copy(alpha = 0.16f)).padding(horizontal = 6.dp, vertical = 2.dp),
                     )
                     Spacer(Modifier.size(6.dp))
                 }
@@ -237,6 +270,9 @@ fun PairScreen(origin: String?, cancel: (() -> Unit)?, paired: (Server) -> Unit)
     var name by remember { mutableStateOf(Build.MODEL.orEmpty()) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    // Typing is the fallback to scanning, so it opens on its own only when
+    // there is an address to finish, as when pairing again.
+    var manual by rememberSaveable { mutableStateOf(!origin.isNullOrEmpty()) }
     val messages = Messages.current()
 
     fun pair() {
@@ -253,7 +289,7 @@ fun PairScreen(origin: String?, cancel: (() -> Unit)?, paired: (Server) -> Unit)
         error = null
         scope.launch {
             try {
-                val token = Api(target.origin, null).pair(pin, name.trim().take(MAX_NAME))
+                val token = Api(target.origin, null).pair(pin, name.trim().clip(MAX_NAME))
                 paired(Server(target.host, target.origin, token))
             } catch (failure: Exception) {
                 error = messages.describe(failure)
@@ -279,45 +315,46 @@ fun PairScreen(origin: String?, cancel: (() -> Unit)?, paired: (Server) -> Unit)
     Glow {
         Column(
             Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(4.dp))
             Hero(stringResource(R.string.pair_title), stringResource(R.string.pair_hint))
-            GlassCard {
-                Step(1, stringResource(R.string.step_open))
-                Step(2, stringResource(R.string.step_code))
-                Step(3, stringResource(R.string.step_scan))
-            }
+            Spacer(Modifier.height(4.dp))
             WideButton(stringResource(R.string.scan_qr), Icons.Rounded.QrCodeScanner, primary = true, enabled = !busy) {
                 val options = GmsBarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build()
                 GmsBarcodeScanning.getClient(context, options).startScan()
                     .addOnSuccessListener { scanned(it.rawValue) }
                     .addOnFailureListener { error = messages.describe(it) }
             }
-            OrLine(stringResource(R.string.or_manual))
-            GlassCard {
-                OutlinedTextField(
-                    address, { address = it }, Modifier.fillMaxWidth(),
-                    label = { Text(stringResource(R.string.address)) },
-                    placeholder = { Text("100.101.102.103:7878") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
-                )
-                // The six digits spaced out, as the computer's window shows them.
-                OutlinedTextField(
-                    pin, { value -> pin = value.filter(Char::isDigit).take(6) }, Modifier.fillMaxWidth(),
-                    label = { Text(stringResource(R.string.code)) },
-                    singleLine = true,
-                    textStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 22.sp, letterSpacing = 8.sp, color = Palette.text),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                )
-                OutlinedTextField(
-                    name, { name = it.take(MAX_NAME) }, Modifier.fillMaxWidth(),
-                    label = { Text(stringResource(R.string.phone_name)) },
-                    singleLine = true,
-                )
-                error?.let { Text(it, color = Palette.bad, style = MaterialTheme.typography.bodySmall) }
-                WideButton(stringResource(R.string.pair), null, primary = false, busy = busy, onClick = ::pair)
+            // Shown whether or not the fields are: a failed scan says why here.
+            error?.let { Text(it, color = Palette.bad, style = MaterialTheme.typography.bodySmall) }
+            OrLine(stringResource(R.string.or_manual), manual) { manual = !manual }
+            if (manual) {
+                GlassCard {
+                    OutlinedTextField(
+                        address, { address = it }, Modifier.fillMaxWidth(),
+                        label = { Text(stringResource(R.string.address)) },
+                        placeholder = { Text("100.101.102.103:7878") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        // The six digits spaced out, as the computer's window shows them.
+                        OutlinedTextField(
+                            pin, { value -> pin = value.filter(Char::isDigit).take(6) }, Modifier.weight(1f),
+                            label = { Text(stringResource(R.string.code)) },
+                            singleLine = true,
+                            textStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 20.sp, letterSpacing = 6.sp, color = Palette.text),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                        )
+                        OutlinedTextField(
+                            name, { name = it.clip(MAX_NAME) }, Modifier.weight(1f),
+                            label = { Text(stringResource(R.string.phone_name)) },
+                            singleLine = true,
+                        )
+                    }
+                    WideButton(stringResource(R.string.pair), null, primary = false, busy = busy, onClick = ::pair)
+                }
             }
             cancel?.let {
                 TextButton(onClick = it, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.cancel), color = Palette.muted) }
@@ -326,4 +363,11 @@ fun PairScreen(origin: String?, cancel: (() -> Unit)?, paired: (Server) -> Unit)
             Spacer(Modifier.height(8.dp))
         }
     }
+}
+
+/** At most `count` UTF-16 units, never ending inside a surrogate pair, which the computer would refuse. */
+internal fun String.clip(count: Int): String {
+    if (length <= count) return this
+    val end = if (Character.isHighSurrogate(this[count - 1])) count - 1 else count
+    return substring(0, end)
 }

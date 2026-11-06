@@ -4,7 +4,7 @@
     <string name="address">Địa chỉ OFA</string>
     <string name="agents_empty">Chưa có workspace nào</string>
     <string name="approve">Duyệt</string>
-    <string name="approve_off">Duyệt từ điện thoại đang tắt. Đặt allow_approve = true trong ofa-remote.toml.</string>
+    <string name="approve_off">Đang tắt duyệt từ điện thoại. Đặt allow_approve = true trong ofa-remote.toml.</string>
     <string name="approve_title">Duyệt đề xuất này?</string>
     <string name="bad_address">Nhập địa chỉ dạng 100.101.102.103:7878</string>
     <string name="bad_code">Mã ghép đôi gồm sáu chữ số</string>
@@ -17,8 +17,7 @@
     <string name="fit">Vừa màn hình</string>
     <string name="forget">Quên điện thoại này</string>
     <string name="forget_body">OFA sẽ không nhận điện thoại này nữa. Ghép đôi lại để quay lại.</string>
-    <string name="mode">Chế độ</string>
-    <string name="not_permitted">Địa chỉ này không thuộc Tailscale, mạng riêng hay chính điện thoại, nên token sẽ đi qua Internet không mã hóa.</string>
+    <string name="not_permitted">Không phải địa chỉ Tailscale hay mạng riêng. Token sẽ đi không mã hóa.</string>
     <string name="pair">Ghép đôi</string>
     <string name="pair_hint">Trong OFA, mở Điều khiển từ xa và tạo mã ghép đôi.</string>
     <string name="pair_title">Kết nối tới OFA</string>
@@ -28,7 +27,7 @@
     <string name="remove">Gỡ</string>
     <string name="scan_qr">Quét mã QR</string>
     <string name="secret">Khóa bí mật</string>
-    <string name="secret_help">Máy tính yêu cầu khóa bí mật của terminal (terminal_secret trong ofa-remote.toml).</string>
+    <string name="secret_help">Máy tính yêu cầu khóa bí mật terminal (terminal_secret trong ofa-remote.toml).</string>
     <string name="send">Gửi</string>
     <string name="servers_hint">Các máy tính đã ghép đôi với điện thoại này</string>
     <string name="servers_title">Máy tính</string>
@@ -39,7 +38,7 @@
     <string name="tab_overview">Tổng quan</string>
     <string name="tab_queue">Hàng chờ</string>
     <string name="tab_terminal">Terminal</string>
-    <string name="tailscale_note">Bật Tailscale trên điện thoại và cho OFA bind vào địa chỉ Tailscale của máy (100.x.y.z). WireGuard mã hóa kết nối.</string>
+    <string name="tailscale_note">Bật Tailscale trên điện thoại, rồi gắn OFA vào địa chỉ 100.x.y.z.</string>
     <string name="terminal_waiting">Đang chờ terminal…</string>
     <string name="this_phone">Điện thoại này</string>
     <string name="type_command">Gõ lệnh (gõ tiếng Việt được)</string>
@@ -57,7 +56,7 @@
     <string name="profiles">Profile (claude-swap)</string>
     <string name="refresh">Làm mới</string>
     <string name="scroll_bottom">Cuộn về cuối</string>
-    <string name="switch_body">Từ giờ mọi Claude Code trên máy tính sẽ chạy bằng tài khoản này.</string>
+    <string name="switch_body">Mọi Claude Code trên máy tính giờ dùng tài khoản này.</string>
     <string name="switch_profile">Chuyển</string>
     <string name="switch_title">Chuyển profile Claude?</string>
     <string name="usage">Usage</string>
@@ -71,8 +70,8 @@
     <string name="alerts">Cảnh báo agent</string>
     <string name="all_keys">Tất cả phím</string>
     <string name="arrange">Sắp xếp</string>
-    <string name="bubble">Bong bóng nổi</string>
-    <string name="bubble_hint">Icon OFA nổi trên các app khác; chuyển đỏ khi có agent bị chặn và gửi thông báo.</string>
+    <string name="bubble">Bong bóng trạng thái</string>
+    <string name="bubble_hint">Nổi trên các app khác. Chuyển đỏ khi có agent bị chặn.</string>
     <string name="bubble_running">OFA đang theo dõi các agent</string>
     <string name="done">Xong</string>
     <string name="keys_title">Phím đặc biệt</string>
@@ -94,15 +93,15 @@
     <string name="split_down">Chia dưới</string>
     <string name="split_right">Chia phải</string>
     <string name="theme">Giao diện</string>
-    <string name="bubble_blocked">Máy không cho hiện bong bóng. Trên điện thoại Xiaomi, bật thêm quyền “Hiển thị cửa sổ pop-up khi đang chạy trong nền” cho OFA Remote.</string>
-    <string name="bubble_failed">Máy không cho chạy bong bóng. Cho phép OFA Remote chạy nền rồi thử lại.</string>
+    <string name="bubble_blocked">Máy chặn bong bóng. Trên Xiaomi, hãy cho OFA Remote hiện pop-up khi chạy nền.</string>
+    <string name="bubble_failed">Không chạy được bong bóng. Hãy cho OFA Remote chạy nền.</string>
     <string name="scroll_top">Lên đầu lịch sử</string>
     <string name="keep_awake">Giữ màn hình sáng</string>
     <string name="keep_awake_hint">Khi đang mở terminal.</string>
     <string name="haptics">Rung khi bấm phím</string>
     <string name="haptics_hint">Rung nhẹ khi gửi phím nhanh.</string>
     <string name="enter_sends">Enter để gửi</string>
-    <string name="enter_sends_hint">Phím Enter trên bàn phím gửi lệnh thay vì xuống dòng.</string>
+    <string name="enter_sends_hint">Enter gửi lệnh thay vì xuống dòng.</string>
     <string name="reset_zoom">Đặt lại cỡ chữ terminal</string>
     <string name="close">Đóng</string>
     <string name="send_image">Gửi ảnh</string>
@@ -113,7 +112,7 @@
     <string name="agents_none">Chưa có agent nào chạy</string>
     <string name="use_suggestion">Dùng gợi ý</string>
     <string name="browser">Trang web</string>
-    <string name="browser_hint">Mở một server đang chạy trên máy tính. Chỉ điện thoại này truy cập được, qua Tailscale, cho tới khi bạn đóng.</string>
+    <string name="browser_hint">Mở server trên máy tính. Chỉ điện thoại này truy cập được, qua Tailscale.</string>
     <string name="port_hint">Cổng, ví dụ 3000</string>
     <string name="open_page">Mở</string>
     <string name="ports_none">Máy tính chưa có server nào đang chạy</string>
@@ -130,12 +129,9 @@
     <string name="send_file">Gửi tệp</string>
     <string name="file_too_large">Tệp lớn hơn 8 MB</string>
     <string name="claude_session">Phiên Claude Code</string>
-    <string name="step_open">Trên máy tính, mở OFA → Điều khiển từ xa</string>
-    <string name="step_code">Tạo mã ghép đôi</string>
-    <string name="step_scan">Quét mã QR tại đây</string>
     <string name="or_manual">hoặc nhập tay</string>
     <string name="snippets">Văn bản đã lưu</string>
-    <string name="snippets_empty">Chưa lưu gì. Lưu các câu hay gõ để chèn vào ô nhập chỉ với một chạm.</string>
+    <string name="snippets_empty">Chưa có gì. Lưu đoạn hay gõ để chèn chỉ với một chạm.</string>
     <string name="snippet_keep_input">Lưu ô nhập</string>
     <string name="snippet_add">Thêm văn bản</string>
     <string name="language">Ngôn ngữ</string>
@@ -155,4 +151,25 @@
     <string name="group_idle">Rảnh</string>
     <string name="find">Tìm</string>
     <string name="find_hint">Tìm trên màn hình</string>
+    <string name="take_photo">Chụp ảnh</string>
+    <string name="voice_input">Nhập giọng nói</string>
+    <string name="voice_prompt">Nói lệnh của bạn…</string>
+    <string name="voice_unavailable">Nhập giọng nói không khả dụng trên thiết bị này</string>
+    <string name="quick_tile_label">Bong bóng OFA</string>
+    <string name="more_options">Thêm tùy chọn</string>
+    <string name="lock_unavailable">Hãy đặt khóa màn hình hoặc vân tay cho điện thoại trước</string>
+    <plurals name="diff_more">
+        <item quantity="other">Xem thêm (còn %1$d dòng)</item>
+    </plurals>
+    <string name="no_app">Điện thoại không có ứng dụng làm được việc này</string>
+    <string name="chat_bubble">Chat nổi</string>
+    <string name="chat_bubble_hint">Terminal của máy tính mở gần nhất, nổi trên mọi app. Kéo bong bóng xuống dưới để đóng.</string>
+    <string name="chat_bubble_signed_out">Điện thoại này đã bị đăng xuất. Hãy ghép đôi lại trong OFA Remote.</string>
+    <string name="chat_bubble_unpaired">Hãy ghép đôi một máy tính trong OFA Remote trước.</string>
+    <string name="chat_bubble_notifications">Chat nổi là bong bóng thông báo: hãy cho phép OFA Remote gửi thông báo để dùng.</string>
+    <string name="open">Mở</string>
+    <string name="settings_general">Chung</string>
+    <string name="settings_floating">Nổi trên app khác</string>
+    <string name="settings_security">Bảo mật</string>
+    <string name="settings_terminal">Terminal</string>
 </resources>

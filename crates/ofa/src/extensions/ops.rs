@@ -1,7 +1,9 @@
 //! The changes the page can make. Each is one command of the tool that owns
-//! the thing; names are checked before they reach a command line, and
-//! installs do not pass the tool's `--yes`, so a marketplace command the tool
-//! wants confirmed fails rather than running unseen.
+//! the thing; names are checked before they reach a command line. Herdr
+//! refuses to install or update without a terminal unless given `--yes`, so
+//! those pass it: the page has already asked for a second click. Claude's
+//! installs do not, so a marketplace command it wants confirmed fails rather
+//! than running unseen.
 
 use super::{Error, cli};
 
@@ -41,8 +43,8 @@ pub(crate) enum Op {
     ClaudeUpdate {
         id: String,
     },
-    /// Updates every installed plugin, one after another, stopping at the
-    /// first that fails.
+    /// Updates every installed plugin but those synced from claude.ai, one
+    /// after another, stopping at the first that fails.
     ClaudeUpdateAll,
     McpRemove {
         name: String,
@@ -55,20 +57,28 @@ pub(crate) fn apply(op: &Op) -> Result<(), Error> {
         Op::HerdrEnable { id, enabled } => {
             cli::run("herdr", &["plugin", toggle(*enabled), safe_id(id)?]).map(drop)
         }
-        Op::HerdrInstall { spec } => {
-            cli::run("herdr", &["plugin", "install", validate_install(spec)?]).map(drop)
-        }
+        Op::HerdrInstall { spec } => cli::run(
+            "herdr",
+            &["plugin", "install", "--yes", validate_install(spec)?],
+        )
+        .map(drop),
         Op::HerdrUninstall { id } => {
             cli::run("herdr", &["plugin", "uninstall", safe_id(id)?]).map(drop)
         }
-        Op::HerdrUpdate { id } => cli::run("herdr", &["plugin", "update", safe_id(id)?]).map(drop),
-        Op::HerdrUpdateAll => cli::run("herdr", &["plugin", "update"]).map(drop),
+        Op::HerdrUpdate { id } => {
+            cli::run("herdr", &["plugin", "update", "--yes", safe_id(id)?]).map(drop)
+        }
+        Op::HerdrUpdateAll => cli::run("herdr", &["plugin", "update", "--yes"]).map(drop),
         Op::ClaudeUpdate { id } => {
             cli::run("claude", &["plugin", "update", safe_id(id)?]).map(drop)
         }
         Op::ClaudeUpdateAll => {
             let installed = cli::run("claude", &["plugin", "list", "--json"])?;
-            for plugin in super::parse_claude_plugins(&installed) {
+            let plugins = super::parse_claude_plugins(&installed);
+            for plugin in plugins
+                .iter()
+                .filter(|plugin| crate::dependencies::updatable(&plugin.id))
+            {
                 cli::run("claude", &["plugin", "update", safe_id(&plugin.id)?])?;
             }
             Ok(())

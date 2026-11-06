@@ -316,4 +316,55 @@ impl InputHandler for TerminalInputHandler {
     fn apple_press_and_hold_enabled(&mut self) -> bool {
         self.press_and_hold
     }
+    // The rest is the view's, as the wrapped handler answers it, so a method
+    // GPUI adds later is the only one left to its trait default.
+    fn paste(&mut self, item: ClipboardItem, window: &mut Window, cx: &mut App) {
+        self.inner.paste(item, window, cx);
+    }
+    fn selection_bounds_for_range(
+        &mut self,
+        range_utf16: Range<usize>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Vec<Bounds<Pixels>> {
+        self.inner
+            .selection_bounds_for_range(range_utf16, window, cx)
+    }
+    fn set_selected_text_range(
+        &mut self,
+        range_utf16: Range<usize>,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        self.inner.set_selected_text_range(range_utf16, window, cx);
+    }
+    fn element_bounds(&mut self, window: &mut Window, cx: &mut App) -> Option<Bounds<Pixels>> {
+        self.inner.element_bounds(window, cx)
+    }
+    fn text_length_utf16(&mut self, window: &mut Window, cx: &mut App) -> Option<usize> {
+        self.inner.text_length_utf16(window, cx)
+    }
+    fn accepts_text_input(&mut self, window: &mut Window, cx: &mut App) -> bool {
+        self.inner.accepts_text_input(window, cx)
+    }
+    fn text_input_editable_range(
+        &mut self,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Option<Range<usize>> {
+        self.inner.text_input_editable_range(window, cx)
+    }
+    fn text_input_configuration(
+        &mut self,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> TextInputConfiguration {
+        self.inner.text_input_configuration(window, cx)
+    }
+    /// A terminal takes printable keys raw, before any IME, so a binding or
+    /// a program's own keys are not composed: GPUI's documented choice for
+    /// terminals, kept on purpose rather than the wrapped view's answer.
+    fn prefers_ime_for_printable_keys(&mut self, _: &mut Window, _: &mut App) -> bool {
+        false
+    }
 }

@@ -1,11 +1,10 @@
-//! Remote control: the fields of `ofa-remote.toml` a user changes, and the
-//! window that pairs a phone. The server reads the file only when OFA starts,
-//! so the page says a restart applies a change. Writes go through
-//! `save_native` on a worker; the reload that follows reads the file back.
+//! Remote control: the window that pairs a phone, which holds the everyday
+//! settings (on or off, the network, what a phone may do), and the two fields
+//! only an unusual setup changes: a custom address and the port. A change here
+//! applies at once, as the window's do.
 use super::super::{SettingsWindow, ui};
-use super::on_value;
 use crate::{
-    i18n::{tr, trf, trk},
+    i18n::{tr, trk},
     remote::{self, Settings},
     search_input::SearchInput,
 };
@@ -22,8 +21,6 @@ pub(in crate::settings_window) struct RemotePage {
     fields: Option<Fields>,
     /// The field holding text that is not a value it takes, kept to be fixed.
     invalid: Option<Field>,
-    /// The addresses this machine has, read when the page opens.
-    addresses: remote::Addresses,
 }
 
 impl Default for RemotePage {
@@ -32,16 +29,9 @@ impl Default for RemotePage {
             saved: Ok(Settings::default()),
             fields: None,
             invalid: None,
-            addresses: remote::Addresses::default(),
         }
     }
 }
-
-const NETWORKS: [(remote::Reach, &str); 3] = [
-    (remote::Reach::ThisMachine, trk("This machine")),
-    (remote::Reach::LocalNetwork, trk("Local network")),
-    (remote::Reach::Tailscale, trk("Tailscale")),
-];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Field {
@@ -103,7 +93,6 @@ impl SettingsWindow {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.remote.addresses = remote::Addresses::detect();
         if self.remote.fields.is_some() {
             self.sync_remote_fields(cx);
             return;
@@ -203,7 +192,12 @@ impl SettingsWindow {
             cx.notify();
             return true;
         }
-        let Some(next) = field.apply(saved, &text) else {
+        // The pairing window may have changed other keys since the file was
+        // read here; the running settings hold them.
+        let base = cx
+            .try_global::<remote::Remote>()
+            .map_or_else(|| saved.clone(), |running| running.settings.clone());
+        let Some(next) = field.apply(&base, &text) else {
             self.remote.invalid = Some(field);
             cx.notify();
             return false;
@@ -221,14 +215,11 @@ impl SettingsWindow {
         true
     }
 
+    /// Saves and restarts the listener with `next`, as the pairing window
+    /// does, then reads the file back.
     fn save_remote(&mut self, next: Settings, cx: &mut Context<Self>) {
-        self.save_native(
-            move || {
-                let path = remote::settings_path().ok_or(remote::Error::NoStateDirectory)?;
-                Ok(next.save(&path)?)
-            },
-            cx,
-        );
+        remote::apply(next, cx);
+        self.reload(cx);
     }
 
     fn remote_key(
@@ -265,99 +256,13 @@ impl SettingsWindow {
             .children(input)
     }
 
-    /// Whether the phone reaches OFA over this machine, the local network, or
-    /// Tailscale; a choice sets the address below to the one this machine has
-    /// there, and is dimmed when it has none.
-    fn network_control(&self, cx: &mut Context<Self>) -> Div {
-        let saved = self.remote.saved.as_ref().ok().cloned();
-        let addresses = self.remote.addresses.clone();
-        let options = NETWORKS
-            .iter()
-            .map(|(reach, label)| (*reach, tr(label).into_any_element()))
-            .collect();
-        let selected = saved
-            .as_ref()
-            .and_then(|saved| remote::reach_of(saved.bind));
-        let live = {
-            let addresses = addresses.clone();
-            move |reach| addresses.address(reach).is_some()
-        };
-        ui::segmented_elements(
-            &self.theme,
-            "remote-network-choice",
-            options,
-            selected,
-            saved.is_some(),
-            live,
-            on_value(cx, move |this, reach: remote::Reach, _, cx| {
-                let (Some(ip), Some(saved)) = (addresses.address(reach), saved.clone()) else {
-                    return;
-                };
-                let mut next = saved;
-                next.bind = ip;
-                this.remote.invalid = None;
-                this.save_remote(next, cx);
-            }),
-        )
-    }
-
-    /// Says which address a choice found, or that none was found.
-    fn network_note(&self) -> String {
-        let found = &self.remote.addresses;
-        match (found.local, found.tailscale) {
-            (None, None) => {
-                tr("No local network or Tailscale address was found on this machine.").to_owned()
-            }
-            (local, tailscale) => {
-                let show = |ip: Option<IpAddr>| {
-                    ip.map_or_else(|| tr("none found").to_owned(), |ip| ip.to_string())
-                };
-                trf(
-                    "Local network: {}. Tailscale: {}. Pick where the phone will reach OFA.",
-                    &[&show(local), &show(tailscale)],
-                )
-            }
-        }
-    }
-
-    fn remote_toggle(
-        &self,
-        id: &'static str,
-        checked: bool,
-        set: fn(&mut Settings, bool),
-        cx: &mut Context<Self>,
-    ) -> Stateful<Div> {
-        let saved = self.remote.saved.as_ref().ok().cloned();
-        let ready = saved.is_some();
-        ui::toggle(&self.theme, id, checked, ready).when_some(saved, |toggle, saved| {
-            toggle.on_click(cx.listener(move |this, _, _, cx| {
-                let mut next = saved.clone();
-                set(&mut next, !checked);
-                this.save_remote(next, cx);
-            }))
-        })
-    }
-
     pub(in crate::settings_window) fn render_remote(&self, cx: &mut Context<Self>) -> Div {
         let theme = &self.theme;
-        let current = self.remote.saved.as_ref().ok().cloned().unwrap_or_default();
-        let enabled = self.remote_toggle(
-            "remote-enabled-toggle",
-            current.enabled,
-            |settings, on| settings.enabled = on,
-            cx,
-        );
-        let approve = self.remote_toggle(
-            "remote-approve-toggle",
-            current.allow_approve,
-            |settings, on| settings.allow_approve = on,
-            cx,
-        );
         let bind_note = match self.remote.invalid {
             Some(Field::Bind) => tr(
                 "Use this machine, a private network, or a Tailscale address; public addresses are refused.",
             ),
-            _ => tr("Where the phone reaches OFA, such as a Tailscale or local network address."),
+            _ => tr("Only for an address the window's network choice does not offer."),
         };
         let port_note = match self.remote.invalid {
             Some(Field::Port) => tr("Enter a port from 1 to 65535."),
@@ -366,7 +271,6 @@ impl SettingsWindow {
         div()
             .flex()
             .flex_col()
-            .child(self.control_note(tr("Restart OFA to apply.")))
             .children(
                 self.remote
                     .saved
@@ -376,15 +280,18 @@ impl SettingsWindow {
             )
             .child(ui::section(theme, trk("Remote control"), None))
             .child(
-                ui::row(theme, "remote-enabled", tr("Enabled"))
-                    .description(tr("Serve the phone web app when OFA starts."))
-                    .control(enabled),
+                ui::row(theme, "remote-pair", tr("Pair a phone"))
+                    .description(tr(
+                        "Turn remote control on, pick the network, scan the code, and choose what a phone may do.",
+                    ))
+                    .control(
+                        ui::button(theme, "remote-pair-button", tr("Open pairing window"), true)
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                remote::open_panel(this.theme.clone(), this.config.ui.clone(), cx);
+                            })),
+                    ),
             )
-            .child(
-                ui::row(theme, "remote-network", tr("Show address on"))
-                    .description(self.network_note())
-                    .control(self.network_control(cx)),
-            )
+            .child(ui::section(theme, trk("Advanced"), None))
             .child(
                 ui::row(theme, "remote-bind", tr("Address"))
                     .description(bind_note)
@@ -394,23 +301,6 @@ impl SettingsWindow {
                 ui::row(theme, "remote-port", tr("Port"))
                     .description(port_note)
                     .control(self.remote_field(Field::Port, "settings-remote-port", cx)),
-            )
-            .child(
-                ui::row(theme, "remote-approve", tr("Allow approving"))
-                    .description(tr(
-                        "A paired phone may approve what the autopilot proposes. Rejecting and the emergency stop are always allowed.",
-                    ))
-                    .control(approve),
-            )
-            .child(
-                ui::row(theme, "remote-pair", tr("Pair a phone"))
-                    .description(tr("Opens the window that shows the pairing code."))
-                    .control(
-                        ui::button(theme, "remote-pair-button", tr("Open pairing window"), true)
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                remote::open_panel(this.theme.clone(), this.config.ui.clone(), cx);
-                            })),
-                    ),
             )
     }
 }

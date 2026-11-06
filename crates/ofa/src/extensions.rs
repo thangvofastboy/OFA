@@ -97,8 +97,13 @@ pub enum Error {
     Missing(&'static str),
     #[error("{program} did not answer in time")]
     Timeout { program: &'static str },
-    #[error("{program} failed (exit {code})")]
-    Failed { program: &'static str, code: i32 },
+    #[error("{program} failed (exit {code}): {detail}")]
+    Failed {
+        program: &'static str,
+        code: i32,
+        /// The last line the tool printed on stderr, bounded.
+        detail: String,
+    },
     #[error("could not run {program}: {source}")]
     Spawn {
         program: &'static str,

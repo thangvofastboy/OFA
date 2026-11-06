@@ -63,6 +63,9 @@ pub(crate) struct Ide {
     /// The checkout the tree lists.
     root: Option<PathBuf>,
     listing: Listing,
+    /// Git's listing the tree was last built from, so an unchanged one is
+    /// not built again on every refresh.
+    last_read: Option<project_files::Listing>,
     reading: bool,
     /// The file last opened from the tree, relative to `root`.
     selected: Option<String>,
@@ -292,9 +295,16 @@ impl HerdrWindow {
                 if this.ide.root.as_ref() != Some(&root) {
                     return;
                 }
+                let changed_only = this.ide.changed_only;
+                // Nothing moved since the last read: keep the tree as it is.
+                if let Ok(read) = &listing
+                    && this.ide.last_read.as_ref() == Some(read)
+                    && matches!(&this.ide.listing, Listing::Ready(tree) if tree.changed_only == changed_only)
+                {
+                    return;
+                }
                 // Files may have been committed since.
                 this.ide.last_commits.clear();
-                let changed_only = this.ide.changed_only;
                 // Flipped folders mean the opposite once the filter changes.
                 let flipped = match &this.ide.listing {
                     Listing::Ready(tree) if tree.changed_only == changed_only => {
@@ -305,7 +315,9 @@ impl HerdrWindow {
                 this.ide.listing = match listing {
                     Ok(listing) => {
                         this.ide.staged = listing.staged.clone();
-                        Listing::Ready(explorer::Tree::new(&listing, flipped, changed_only))
+                        let tree = explorer::Tree::new(&listing, flipped, changed_only);
+                        this.ide.last_read = Some(listing);
+                        Listing::Ready(tree)
                     }
                     Err(error) => Listing::Failed(error.to_string()),
                 };

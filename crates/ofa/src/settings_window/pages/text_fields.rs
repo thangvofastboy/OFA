@@ -1,6 +1,7 @@
 //! Text rows for keys a person types: the editor command, the palette's
 //! project roots, the usage providers shown or hidden, the terminal's
-//! fallback fonts, the custom colours' hex codes, and the theme schedule. Lists are typed comma separated. A field saves on Enter
+//! fallback fonts, the custom colours' hex codes, the theme schedule, and the
+//! gate sandbox and risky-command patterns. Lists are typed comma separated. A field saves on Enter
 //! or blur; an empty one removes its key; Escape puts the saved text back.
 use super::super::{SettingsWindow, ui};
 use crate::{
@@ -38,6 +39,14 @@ pub(in crate::settings_window) enum TextKey {
     ThemeSchedule,
     /// A name to save the theme in use as; empty once saved.
     ThemeName,
+    /// `[sandbox] image`: the container a gate's check runs in.
+    SandboxImage,
+    /// `[sandbox] memory_mb`.
+    SandboxMemory,
+    /// `[sandbox] cpus`.
+    SandboxCpus,
+    /// `[undo] patterns`: text that marks a check as risky, comma separated.
+    UndoPatterns,
 }
 
 /// Where a field's text is saved: this GUI's file, or Herdr's shared one.
@@ -46,6 +55,9 @@ enum Save {
     Shared(Edit),
     /// A theme file of the user's own, written by name.
     Theme(String),
+    /// One key of this GUI's file, or its removal. Loading the edited file
+    /// checks the value, so a wrong one is refused.
+    Key(&'static str, Option<toml_edit::Value>),
 }
 
 impl TextKey {
@@ -62,6 +74,10 @@ impl TextKey {
         Self::PaneKey,
         Self::ThemeSchedule,
         Self::ThemeName,
+        Self::SandboxImage,
+        Self::SandboxMemory,
+        Self::SandboxCpus,
+        Self::UndoPatterns,
     ];
 
     /// Every field, in the order they are made.
@@ -102,6 +118,16 @@ impl TextKey {
             Self::DefaultShell => {
                 shared.map_or_else(String::new, |shared| shared.default_shell.clone())
             }
+            Self::SandboxImage => config.sandbox.image.clone().unwrap_or_default(),
+            Self::SandboxMemory => config
+                .sandbox
+                .memory_mb
+                .map_or_else(String::new, |mb| mb.to_string()),
+            Self::SandboxCpus => config
+                .sandbox
+                .cpus
+                .map_or_else(String::new, |cpus| cpus.to_string()),
+            Self::UndoPatterns => list(&config.undo.patterns),
         }
     }
 
@@ -122,11 +148,54 @@ impl TextKey {
             let fine = crate::config::my_theme::valid_name(text);
             return fine.then(|| Save::Theme(text.trim().to_owned()));
         }
+        if let Some(save) = self.key_edit(text) {
+            return save;
+        }
         if self == Self::DefaultShell {
             let fine = text.len() <= 4096 && !text.chars().any(char::is_control);
             return fine.then(|| Save::Shared(Edit::DefaultShell(text.to_owned())));
         }
         self.local_edit(text).map(Save::Local)
+    }
+
+    /// The `[sandbox]` and `[undo]` fields, saved as plain keys; `None` for
+    /// every other field. An empty field removes its key.
+    fn key_edit(self, text: &str) -> Option<Option<Save>> {
+        let key = match self {
+            Self::SandboxImage => "sandbox.image",
+            Self::SandboxMemory => "sandbox.memory_mb",
+            Self::SandboxCpus => "sandbox.cpus",
+            Self::UndoPatterns => "undo.patterns",
+            _ => return None,
+        };
+        if text.is_empty() {
+            return Some(Some(Save::Key(key, None)));
+        }
+        let value = match self {
+            Self::SandboxImage => (text.len() <= 256
+                && !text.starts_with('-')
+                && !text.chars().any(char::is_whitespace))
+            .then(|| toml_edit::Value::from(text)),
+            Self::SandboxMemory => text
+                .parse::<i64>()
+                .ok()
+                .filter(|mb| *mb > 0)
+                .map(toml_edit::Value::from),
+            Self::SandboxCpus => text
+                .parse::<f64>()
+                .ok()
+                .filter(|cpus| cpus.is_finite() && *cpus > 0.)
+                .map(toml_edit::Value::from),
+            _ => {
+                let items: toml_edit::Array = text
+                    .split(',')
+                    .map(str::trim)
+                    .filter(|item| !item.is_empty())
+                    .collect();
+                (items.len() <= 64).then(|| toml_edit::Value::Array(items))
+            }
+        };
+        Some(value.map(|value| Save::Key(key, Some(value))))
     }
 
     fn local_edit(self, text: &str) -> Option<Preference> {
@@ -184,7 +253,13 @@ impl TextKey {
             }
             Self::ThemeSchedule => crate::config::theme_schedule::ThemeSchedule::parse_range(text)
                 .map(Preference::ThemeSchedule),
-            Self::DefaultShell | Self::PaneKey | Self::ThemeName => None,
+            Self::DefaultShell
+            | Self::PaneKey
+            | Self::ThemeName
+            | Self::SandboxImage
+            | Self::SandboxMemory
+            | Self::SandboxCpus
+            | Self::UndoPatterns => None,
         }
     }
 
@@ -203,6 +278,10 @@ impl TextKey {
             Self::Color(..) => "#3b82f6",
             Self::ThemeSchedule => "07:00-19:00",
             Self::ThemeName => "My theme",
+            Self::SandboxImage => "node:22",
+            Self::SandboxMemory => "4096",
+            Self::SandboxCpus => "2",
+            Self::UndoPatterns => "migrate, db:reset",
         }
     }
 
@@ -221,6 +300,10 @@ impl TextKey {
             Self::Color(key, _) => key.hex_selector(),
             Self::ThemeSchedule => "settings-theme-schedule",
             Self::ThemeName => "settings-theme-name",
+            Self::SandboxImage => "settings-sandbox-image",
+            Self::SandboxMemory => "settings-sandbox-memory",
+            Self::SandboxCpus => "settings-sandbox-cpus",
+            Self::UndoPatterns => "settings-undo-patterns",
         }
     }
 }
@@ -359,6 +442,13 @@ impl SettingsWindow {
             Save::Local(edit) => self.save_preference(edit, cx),
             Save::Shared(edit) => self.save_shared(edit, cx),
             Save::Theme(name) => self.save_my_theme(name, cx),
+            Save::Key(key, value) => self.save_native(
+                move || match value {
+                    Some(value) => Config::set_key(key, value),
+                    None => Config::unset_key(key).map(drop),
+                },
+                cx,
+            ),
         }
         true
     }
@@ -462,6 +552,45 @@ impl SettingsWindow {
         } else {
             row.disabled(tr("The editor command needs a POSIX shell."))
         }
+    }
+
+    /// The gate sandbox and the risky-command patterns, from `[sandbox]` and
+    /// `[undo]`.
+    pub(in crate::settings_window) fn gate_rows(&self, cx: &mut Context<Self>) -> Vec<ui::Row> {
+        vec![
+            self.text_row(
+                TextKey::SandboxImage,
+                "general-sandbox-image",
+                tr("Check container image"),
+                tr("Runs each gate's check command in this container image. Empty runs it on this machine."),
+                tr("Use one image name without spaces, such as node:22."),
+                cx,
+            ),
+            self.text_row(
+                TextKey::SandboxMemory,
+                "general-sandbox-memory",
+                tr("Container memory (MB)"),
+                tr("The most memory the check container may use. Empty sets no limit."),
+                tr("Use a whole number above zero."),
+                cx,
+            ),
+            self.text_row(
+                TextKey::SandboxCpus,
+                "general-sandbox-cpus",
+                tr("Container CPUs"),
+                tr("How many CPUs the check container may use, such as 1.5. Empty sets no limit."),
+                tr("Use a number above zero."),
+                cx,
+            ),
+            self.text_row(
+                TextKey::UndoPatterns,
+                "general-undo-patterns",
+                tr("Risky command patterns"),
+                tr("Extra text that marks a check command as risky, comma separated. A risky check gets a checkpoint first."),
+                tr("Use at most 64 patterns."),
+                cx,
+            ),
+        ]
     }
 
     pub(in crate::settings_window) fn default_shell_row(&self, cx: &mut Context<Self>) -> ui::Row {

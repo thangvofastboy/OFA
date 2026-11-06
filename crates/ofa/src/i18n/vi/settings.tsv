@@ -51,16 +51,13 @@ How much of a character cell the terminal's block cursor covers. Bars and underl
 How often the services' usage is read again. The services limit how often they answer, so shorter is not always better.	Tần suất đọc lại mức dùng của các dịch vụ. Dịch vụ giới hạn số lần trả lời nên ngắn hơn chưa chắc tốt hơn.
 Link an agent's tab to a Discord channel, both ways.	Liên kết tab của agent với một kênh Discord, hai chiều.
 Local network	Mạng nội bộ
-Local network: {}. Tailscale: {}. Pick where the phone will reach OFA.	Mạng nội bộ: {}. Tailscale: {}. Chọn nơi điện thoại truy cập OFA.
 New note	Ghi chú mới
-No local network or Tailscale address was found on this machine.	Không tìm thấy địa chỉ mạng nội bộ hay Tailscale trên máy này.
 No notes here yet. Add one above, or put Markdown files in the notebook folder.	Chưa có ghi chú nào ở đây. Hãy thêm ở trên, hoặc đặt các file Markdown vào thư mục notebook.
 On this system the token cannot be saved.	Trên hệ thống này không thể lưu token.
 Only these Discord users can type into an agent. With nobody listed the bot obeys no one. Copy a user ID with Developer Mode on, then add it.	Chỉ những người dùng Discord này mới gõ được vào agent. Nếu danh sách trống, bot không nghe ai. Sao chép ID người dùng khi bật Developer Mode, rồi thêm vào đây.
 Paste token	Dán token
 Pick a theme for light and dark, or follow the system.	Chọn chủ đề cho chế độ sáng và tối, hoặc theo hệ thống.
 Editing	Đang sửa
-Pick where the phone will reach OFA: this machine, the local network, or Tailscale.	Chọn nơi điện thoại truy cập OFA: máy này, mạng nội bộ hoặc Tailscale.
 Pin	Ghim
 Project files	File của project
 Prompt	Prompt
@@ -73,7 +70,6 @@ Removes the token from the keyring.	Xóa token khỏi keyring.
 Reopen	Mở lại
 Restart OFA to apply. The bot needs the Message Content intent, turned on in the Discord developer portal.	Khởi động lại OFA để áp dụng. Bot cần quyền Message Content intent, bật trong cổng nhà phát triển Discord.
 Search notes	Tìm ghi chú
-Show address on	Hiện địa chỉ trên
 Showing notes with: {}	Đang hiện ghi chú chứa: {}
 Showing the first {} of {} matching files. Narrow them with the filter.	Đang hiện {} trên {} file khớp. Thu hẹp bằng bộ lọc.
 Showing {} of {} notes. Narrow them with the filter or search.	Đang hiện {} trên {} ghi chú. Thu hẹp bằng bộ lọc hoặc tìm kiếm.
@@ -104,6 +100,12 @@ Terminal padding above the terminal.	Khoảng đệm phía trên terminal.
 Bottom	Dưới
 Terminal padding below the terminal.	Khoảng đệm phía dưới terminal.
 Layout preset	Bố cục mẫu
+Window layout	Bố cục cửa sổ
+Focus, Standard or Workbench: which strips show around the terminal.	Tập trung, Chuẩn hoặc Bàn làm việc: những thanh nào hiện quanh terminal.
+Focus hides the right bar, status bar, sidebar search and system load; Workbench shows them all.	Tập trung ẩn thanh phải, thanh trạng thái, ô tìm kiếm sidebar và tải hệ thống; Bàn làm việc hiện tất cả.
+Standard	Chuẩn
+Focus	Tập trung
+Workbench	Bàn làm việc
 Row shape and density; spacing below starts from the preset.	Hình dạng và mật độ dòng; khoảng cách bên dưới bắt đầu từ bố cục mẫu.
 Selection marks	Đánh dấu vùng chọn
 What selecting a workspace highlights beyond its own row.	Chọn một không gian sẽ làm nổi bật thêm những gì ngoài dòng của nó.
@@ -353,12 +355,8 @@ Local	Cục bộ
 Search settings	Tìm cài đặt
 Finishing preferences before closing...	Đang hoàn tất tùy chọn trước khi đóng...
 Results	Kết quả
-Color Scheme	Bảng màu
 {} of {} themes	{} trên {} chủ đề
 Follow Herdr	Theo Herdr
-Saving theme... Please wait.	Đang lưu chủ đề... Vui lòng chờ.
-Loading theme... Esc to cancel.	Đang tải chủ đề... Esc để hủy.
-Hover or Up / Down to preview. Enter or click a theme to save.	Di chuột hoặc dùng Lên / Xuống để xem trước. Enter hoặc nhấp vào chủ đề để lưu.
 Reload theme: {}	Tải lại chủ đề: {}
 Save GUI config: {}	Lưu cấu hình GUI: {}
 # Companies: organization chart, roles, budgets, permission matrix.
@@ -530,13 +528,10 @@ Allow approving	Cho phép duyệt
 Pair a phone	Ghép đôi điện thoại
 Open pairing window	Mở cửa sổ ghép đôi
 Restart OFA to apply.	Khởi động lại OFA để áp dụng.
-Serve the phone web app when OFA starts.	Phục vụ web app cho điện thoại khi OFA khởi động.
-Where the phone reaches OFA, such as a Tailscale or local network address.	Nơi điện thoại kết nối tới OFA, vd địa chỉ Tailscale hoặc mạng nội bộ.
 The port the web app is served on.	Cổng phục vụ web app.
 Use this machine, a private network, or a Tailscale address; public addresses are refused.	Dùng máy này, mạng riêng hoặc địa chỉ Tailscale; địa chỉ công khai bị từ chối.
 Enter a port from 1 to 65535.	Nhập cổng từ 1 đến 65535.
 A paired phone may approve what the autopilot proposes. Rejecting and the emergency stop are always allowed.	Điện thoại đã ghép được duyệt đề xuất của autopilot. Từ chối và dừng khẩn cấp luôn được phép.
-Opens the window that shows the pairing code.	Mở cửa sổ hiện mã ghép đôi.
 Watch OFA and answer the autopilot from your phone, through a small web app.	Theo dõi OFA và trả lời autopilot từ điện thoại qua một web app nhỏ.
 # Settings for keys that were file-only
 Terminal line height	Chiều cao dòng terminal
@@ -640,8 +635,6 @@ Confirm uninstall	Xác nhận gỡ
 Needs sign-in	Cần đăng nhập
 Confirm remove	Xác nhận xóa
 Search extensions…	Tìm tiện ích mở rộng…
-Quick launch icons	Icon mở nhanh
-Icons that open the E2E dashboard, GitHub, Linear, Companies and Notes.	Icon mở E2E dashboard, GitHub, Linear, Công ty và Ghi chú.
 E2E dashboard	E2E dashboard
 GitHub issues	Issue GitHub
 Linear issues	Issue Linear
@@ -838,5 +831,29 @@ Update Herdr when the app opens	Tự cập nhật Herdr khi mở app
 Runs herdr update at launch when Herdr reports a newer release. Terminals keep running in the daemon.	Chạy herdr update khi mở app nếu Herdr có bản mới. Các terminal vẫn chạy trong daemon.
 Update extensions when the app opens	Tự cập nhật extension khi mở app
 Updates the installed Herdr and Claude Code plugins at launch.	Cập nhật các plugin Herdr và Claude Code đã cài khi mở app.
+Pane layout	Bố cục pane
+Splits the focused pane of the main window into 2 or 3 columns, rows, a grid, or main + 2.	Chia pane đang chọn của cửa sổ chính thành 2 hoặc 3 cột, hàng, lưới, hoặc chính + 2.
+Splits the focused pane of the main window into this arrangement.	Chia pane đang chọn của cửa sổ chính theo bố cục này.
+Open one main window to split its pane.	Mở một cửa sổ chính để chia pane của nó.
+2 columns	2 cột
+2 rows	2 hàng
+3 columns	3 cột
+2×2 grid	Lưới 2×2
+Main + 2	Chính + 2
+Check container image	Image container cho lệnh check
+Runs each gate's check command in this container image. Empty runs it on this machine.	Chạy lệnh check của mỗi cổng trong image container này. Để trống thì chạy trực tiếp trên máy.
+Use one image name without spaces, such as node:22.	Nhập một tên image không có dấu cách, ví dụ node:22.
+Container memory (MB)	Bộ nhớ container (MB)
+The most memory the check container may use. Empty sets no limit.	Bộ nhớ tối đa container check được dùng. Để trống thì không giới hạn.
+Use a whole number above zero.	Nhập số nguyên lớn hơn 0.
+Container CPUs	Số CPU của container
+How many CPUs the check container may use, such as 1.5. Empty sets no limit.	Số CPU container check được dùng, ví dụ 1.5. Để trống thì không giới hạn.
+Use a number above zero.	Nhập số lớn hơn 0.
+Risky command patterns	Mẫu lệnh nguy hiểm
+Extra text that marks a check command as risky, comma separated. A risky check gets a checkpoint first.	Chuỗi bổ sung đánh dấu lệnh check là nguy hiểm, cách nhau bằng dấu phẩy. Lệnh nguy hiểm sẽ được tạo checkpoint trước khi chạy.
+Use at most 64 patterns.	Nhập tối đa 64 mẫu.
+Only for an address the window's network choice does not offer.	Chỉ dùng cho địa chỉ mà phần chọn mạng trong cửa sổ ghép đôi không có.
+Turn remote control on, pick the network, scan the code, and choose what a phone may do.	Bật điều khiển từ xa, chọn mạng, quét mã và chọn quyền cho điện thoại.
+Focus a pane to split first.	Hãy chọn một pane để chia trước.
 Yin and yang, glowing	Âm dương phát sáng
 Yin and yang, rings of light	Âm dương vòng sáng

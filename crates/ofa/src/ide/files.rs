@@ -12,6 +12,8 @@ pub enum Error {
     InvalidName,
     #[error("{} already exists", .0.display())]
     Exists(PathBuf),
+    #[error("{} is a link, which may lead outside the project", .0.display())]
+    Linked(PathBuf),
     #[error("Could not {action} {}", path.display())]
     Io {
         action: &'static str,
@@ -62,19 +64,20 @@ fn inside(root: &Path, relative: &str) -> Result<PathBuf> {
     if relative.is_empty() || !plain {
         return Err(Error::InvalidName);
     }
-    Ok(root.join(path))
-}
-
-/// Refuses `target` when a symlinked folder above it leads out of `root`:
-/// the name stays inside, but what it names would not.
-fn contained(root: &Path, target: &Path) -> Result<()> {
-    let (Some(parent), Ok(root)) = (target.parent(), root.canonicalize()) else {
-        return Err(Error::InvalidName);
-    };
-    match parent.canonicalize() {
-        Ok(parent) if parent.starts_with(&root) => Ok(()),
-        _ => Err(Error::InvalidName),
+    // The name is plain, but a folder on the way may be a link: going
+    // through it would make, rename or delete outside the checkout.
+    let mut folder = root.to_owned();
+    let mut parts = path.components().peekable();
+    while let Some(part) = parts.next() {
+        if parts.peek().is_none() {
+            break;
+        }
+        folder.push(part);
+        if std::fs::symlink_metadata(&folder).is_ok_and(|meta| meta.file_type().is_symlink()) {
+            return Err(Error::Linked(folder));
+        }
     }
+    Ok(root.join(path))
 }
 
 fn io(action: &'static str, path: &Path) -> impl FnOnce(std::io::Error) -> Error + use<> {
@@ -117,8 +120,10 @@ pub(crate) fn apply(root: &Path, change: &Change) -> Result<Option<String>> {
         }
         Change::Rename { from, to } => {
             let source = inside(root, from)?;
-            contained(root, &source)?;
             let target = inside(root, to)?;
+            // A row the tree still shows may be gone: check before making
+            // the target's folders, so nothing empty is left behind.
+            std::fs::symlink_metadata(&source).map_err(io("rename", &source))?;
             if target.exists() {
                 return Err(Error::Exists(target));
             }
@@ -128,7 +133,6 @@ pub(crate) fn apply(root: &Path, change: &Change) -> Result<Option<String>> {
         }
         Change::Trash { path } => {
             let target = inside(root, path)?;
-            contained(root, &target)?;
             trash::delete(&target).map_err(|source| Error::Trash {
                 path: target,
                 source,
@@ -137,7 +141,6 @@ pub(crate) fn apply(root: &Path, change: &Change) -> Result<Option<String>> {
         }
         Change::Delete { path } => {
             let target = inside(root, path)?;
-            contained(root, &target)?;
             let metadata = std::fs::symlink_metadata(&target).map_err(io("delete", &target))?;
             // A link is removed, never what it points at.
             if metadata.is_dir() {

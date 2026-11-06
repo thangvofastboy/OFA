@@ -41,6 +41,8 @@ pub(in crate::settings_window) struct ExtensionsPage {
     /// The install field, for the current plugin tab.
     /// The search field narrowing every list.
     filter: Option<Entity<SearchInput>>,
+    /// Counts reloads, so only the latest one's lists are shown.
+    generation: u64,
     install: Option<Entity<SearchInput>>,
     in_flight: usize,
     loading: bool,
@@ -55,6 +57,7 @@ impl ExtensionsPage {
             pending: None,
             error: None,
             filter: None,
+            generation: 0,
             install: None,
             in_flight: 0,
             loading: false,
@@ -76,12 +79,17 @@ impl ExtensionsPage {
             return;
         }
         self.loading = true;
+        self.generation += 1;
+        let generation = self.generation;
         let task = cx
             .background_executor()
             .spawn(async move { extensions::load() });
         cx.spawn(async move |this, cx| {
             let snapshot = task.await;
             let _ = this.update(cx, |this, cx| {
+                if this.generation != generation {
+                    return;
+                }
                 this.loading = false;
                 this.snapshot = Some(Arc::new(snapshot));
                 cx.notify();
@@ -95,6 +103,7 @@ impl ExtensionsPage {
     pub(in crate::settings_window) fn act(&mut self, op: Op, cx: &mut Context<Self>) {
         self.pending = None;
         self.in_flight += 1;
+        let op_done = op.clone();
         let task = cx
             .background_executor()
             .spawn(async move { extensions::apply(&op) });
@@ -102,13 +111,40 @@ impl ExtensionsPage {
             let result = task.await;
             let _ = this.update(cx, |this, cx| {
                 this.in_flight = this.in_flight.saturating_sub(1);
+                if result.is_ok() {
+                    this.show_applied(&op_done);
+                }
                 this.error = result.err().map(|error| error.to_string());
+                // A reload started before the change would show the old lists.
                 this.loading = false;
                 this.reload(cx);
+                cx.notify();
             });
         })
         .detach();
         cx.notify();
+    }
+
+    /// Shows a switch that took effect at once, rather than after the reload,
+    /// which waits on every tool's list and can take many seconds.
+    fn show_applied(&mut self, op: &Op) {
+        let (id, enabled, herdr) = match op {
+            Op::HerdrEnable { id, enabled } => (id, *enabled, true),
+            Op::ClaudeEnable { id, enabled } => (id, *enabled, false),
+            _ => return,
+        };
+        let Some(snapshot) = self.snapshot.as_mut() else {
+            return;
+        };
+        let snapshot = Arc::make_mut(snapshot);
+        let plugins = if herdr {
+            &mut snapshot.herdr_plugins
+        } else {
+            &mut snapshot.claude_plugins
+        };
+        if let Some(plugin) = plugins.iter_mut().find(|plugin| &plugin.id == id) {
+            plugin.enabled = enabled;
+        }
     }
 
     /// The search field, made once; it narrows every list of the page.
@@ -178,6 +214,15 @@ impl Render for ExtensionsPage {
                     )),
             );
         page = page.child(self.toolbar(cx));
+        if self.in_flight > 0 || (self.loading && self.snapshot.is_some()) {
+            page = page.child(
+                div()
+                    .debug_selector(|| "extensions-busy".into())
+                    .py(px(4.))
+                    .text_color(rgb(theme.muted))
+                    .child(tr("Working...")),
+            );
+        }
         if let Some(error) = self.error.clone() {
             page = page.child(
                 div()
@@ -355,7 +400,16 @@ impl ExtensionsPage {
         };
         let confirm = self.pending.as_ref() == Some(&uninstall_op);
         let confirm_update = self.pending.as_ref() == Some(&update_op);
-        let mut controls = div().flex().gap(px(6.)).child(toggle).child(
+        let mut controls = div().flex().gap(px(6.)).child(toggle);
+        // A plugin synced from claude.ai is updated and removed there; Claude
+        // Code refuses both here, so only its switch is offered.
+        if !crate::dependencies::updatable(&id) {
+            return ui::row(theme, row_id, title)
+                .description(detail)
+                .control(controls)
+                .into_any_element();
+        }
+        controls = controls.child(
             ui::button(theme, format!("{row_id}-update"), tr("Update"), true).on_click(
                 cx.listener({
                     let op = update_op.clone();

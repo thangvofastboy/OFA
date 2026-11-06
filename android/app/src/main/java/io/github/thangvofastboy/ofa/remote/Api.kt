@@ -1,7 +1,9 @@
 package io.github.thangvofastboy.ofa.remote
 
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -10,12 +12,12 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.BufferedReader
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InputStream
 import java.io.InputStreamReader
 import java.net.HttpURLConnection
+import java.net.Inet6Address
 import java.net.InetAddress
 import java.net.URI
 import java.text.Normalizer
@@ -75,6 +77,44 @@ sealed interface Input {
 
 // Larger than a full 512 KiB screen once its escapes are JSON-encoded.
 private const val MAX_RESPONSE = 4 * 1024 * 1024
+
+/** An IPv6 link-local address, which needs a zone a URL cannot carry well. */
+private fun needsName(address: InetAddress) = address is Inet6Address && address.isLinkLocalAddress
+
+/**
+ * Lines of at most `max` characters, without their line break. It reads in
+ * chunks, as `readLine` does, but unlike it never holds a line of any length.
+ */
+internal class LineReader(private val source: java.io.Reader, private val max: Int) {
+    private val buffer = CharArray(8192)
+    private var start = 0
+    private var end = 0
+
+    /** The next line, or null at the end. */
+    fun line(): String? {
+        val line = StringBuilder()
+        while (true) {
+            if (start == end) {
+                val read = source.read(buffer)
+                start = 0
+                if (read == -1) {
+                    end = 0
+                    return if (line.isEmpty()) null else line.toString()
+                }
+                end = read
+            }
+            var stop = start
+            while (stop < end && buffer[stop] != '\n') stop++
+            line.appendRange(buffer, start, stop)
+            if (line.length > max) throw IOException("live line too long")
+            if (stop < end) {
+                start = stop + 1
+                return line.removeSuffix("\r").toString()
+            }
+            start = end
+        }
+    }
+}
 private const val CONNECT_MS = 5_000
 private const val READ_MS = 10_000
 // A picture of a few megabytes over a slow link.
@@ -96,9 +136,16 @@ class Api(private val origin: String, private val token: String?) {
     private val host = URI(origin).host.removePrefix("[").removeSuffix("]")
 
     // Android caches a lookup for about two seconds and the feed asks often, so
-    // a passed check is reused instead of resolving on every request.
+    // a passed check is reused instead of resolving on every request. The
+    // address it passed is the one connected to, so the name cannot resolve
+    // somewhere else between the check and the connection.
     @Volatile
-    private var permittedUntil = 0L
+    private var checked: Checked? = null
+
+    /** The addresses a lookup passed, until when, and the one in use. */
+    private class Checked(val addresses: List<InetAddress>, val until: Long) {
+        @Volatile var next = 0
+    }
 
     suspend fun pair(code: String, name: String): String =
         post("/api/pair", JSONObject().put("code", code).put("name", name)).getString("token")
@@ -178,8 +225,8 @@ class Api(private val origin: String, private val token: String?) {
         secret: String?,
         extra: Map<String, String>,
     ) = withContext(Dispatchers.IO) {
-        checkPermitted()
-        val connection = open(path, buildMap {
+        val address = checkPermitted()
+        val connection = open(path, address, buildMap {
             secret?.let { put("X-OFA-Terminal-Secret", it) }
             paneId?.let { put("X-OFA-Pane-Id", it) }
             putAll(extra)
@@ -196,6 +243,9 @@ class Api(private val origin: String, private val token: String?) {
             val status = connection.responseCode
             if (status !in 200..299) throw failure(connection, status)
             connection.inputStream.use(::readBounded)
+        } catch (failure: IOException) {
+            unreachable(address)
+            throw failure
         } finally {
             connection.disconnect()
         }
@@ -241,24 +291,55 @@ class Api(private val origin: String, private val token: String?) {
      * caller reconnects. A refused token throws [ApiError] with status 401.
      */
     fun live(terminal: Boolean, paneOnly: Boolean, secret: String?): Flow<Live> = flow {
-        checkPermitted()
         val headers = buildMap {
             if (terminal) put("X-OFA-Terminal", "1")
             if (paneOnly) put("X-OFA-Pane", "focused")
             secret?.let { put("X-OFA-Terminal-Secret", it) }
         }
-        val connection = open("/api/stream", headers)
-        // Leaving the collector closes the socket at once, not after the next heartbeat.
-        currentCoroutineContext()[Job]?.invokeOnCompletion { connection.disconnect() }
+        val address = checkPermitted()
+        val connection = open("/api/stream", address, headers)
+        // Set before the request starts, which is when the socket takes it.
+        connection.readTimeout = STREAM_READ_MS
         try {
-            val status = connection.responseCode
-            if (status !in 200..299) throw failure(connection, status)
-            connection.readTimeout = STREAM_READ_MS
-            BufferedReader(InputStreamReader(connection.inputStream, Charsets.UTF_8)).use { reader ->
+            coroutineScope {
+                // Leaving the collector closes the socket at once, not after the
+                // next heartbeat: the read below blocks and never sees the
+                // cancellation, so a child that does closes the socket under it.
+                val closer = launch {
+                    try {
+                        awaitCancellation()
+                    } finally {
+                        connection.disconnect()
+                    }
+                }
+                try {
+                    read(connection) { emit(it) }
+                } finally {
+                    closer.cancel()
+                }
+            }
+        } catch (failure: IOException) {
+            // Closed on purpose when the collector left; anything else is real.
+            if (currentCoroutineContext().isActive) {
+                unreachable(address)
+                throw failure
+            }
+        } finally {
+            connection.disconnect()
+        }
+    }.flowOn(Dispatchers.IO)
+
+    /** Reads the event stream on `connection`, handing each part to `emit`. */
+    private suspend fun read(connection: HttpURLConnection, emit: suspend (Live) -> Unit) {
+        val status = connection.responseCode
+        if (status !in 200..299) throw failure(connection, status)
+        run {
+            InputStreamReader(connection.inputStream, Charsets.UTF_8).use { reader ->
+                val lines = LineReader(reader, MAX_RESPONSE)
                 var name = ""
                 val data = StringBuilder()
                 while (true) {
-                    val line = reader.readLine() ?: break
+                    val line = lines.line() ?: break
                     when {
                         line.isEmpty() -> {
                             if (name.isNotEmpty()) decode(name, data.toString())?.let { emit(it) }
@@ -270,17 +351,15 @@ class Api(private val origin: String, private val token: String?) {
                         line.startsWith("data:") -> {
                             if (data.isNotEmpty()) data.append('\n')
                             data.append(line.removePrefix("data:").trimStart())
+                            // One event is held whole until its blank line; past the
+                            // cap a one-shot reply has, the feed is not the computer's.
+                            if (data.length > MAX_RESPONSE) throw IOException("live event too large")
                         }
                     }
                 }
             }
-        } catch (failure: IOException) {
-            // Closed on purpose when the collector left; anything else is real.
-            if (currentCoroutineContext().isActive) throw failure
-        } finally {
-            connection.disconnect()
         }
-    }.flowOn(Dispatchers.IO)
+    }
 
     private suspend fun get(path: String, headers: Map<String, String> = emptyMap()) = request(path, null, headers)
 
@@ -290,17 +369,51 @@ class Api(private val origin: String, private val token: String?) {
     /**
      * Every call routes here, so a saved server whose name now resolves elsewhere
      * is refused too, not only the address typed at pairing. Every address the
-     * name resolves to must pass, since the connection may pick any of them.
+     * name resolves to must pass; the first is the one connected to.
      */
-    private fun checkPermitted() {
+    // Synchronized with `unreachable`: calls fail together when the link
+    // drops, and the index must never pass the last address.
+    @Synchronized
+    private fun checkPermitted(): InetAddress {
         val now = System.nanoTime()
-        if (now < permittedUntil) return
-        if (!InetAddress.getAllByName(host).all(::permitted)) throw NotPermitted(host)
-        permittedUntil = now + PERMIT_TTL_NS
+        checked?.let { if (now < it.until) return it.addresses[it.next] }
+        // An IPv6 link-local address can only be reached by name (see `open`),
+        // so every other address is tried before it.
+        val addresses = InetAddress.getAllByName(host).sortedBy(::needsName)
+        if (addresses.isEmpty() || !addresses.all(::permitted)) throw NotPermitted(host)
+        checked = Checked(addresses, now + PERMIT_TTL_NS)
+        return addresses.first()
     }
 
-    private fun open(path: String, headers: Map<String, String>): HttpURLConnection {
-        val connection = URI(origin + path).toURL().openConnection() as HttpURLConnection
+    /**
+     * The address in use did not answer: the next one the lookup passed is
+     * tried, and past the last the name is looked up again, so a computer
+     * that moved to a new address is found without waiting out the cache.
+     * Only a failure on the address in use moves on: calls that failed on it
+     * together move one step, not one each, so no address is skipped.
+     */
+    @Synchronized
+    private fun unreachable(failed: InetAddress) {
+        val current = checked ?: return
+        if (current.addresses[current.next] != failed) return
+        if (current.next + 1 < current.addresses.size) current.next++ else checked = null
+    }
+
+    /** A connection to `address`, which [checkPermitted] gave, for `path` on this computer. */
+    private fun open(path: String, address: InetAddress, headers: Map<String, String>): HttpURLConnection {
+        val named = URI(origin + path)
+        // Sent to the checked address, under the name OFA's host check expects.
+        // An IPv6 link-local address needs its zone, which a URL cannot carry
+        // well, so it is reached by name: reached only once every other
+        // address failed, and then the name is resolved again by the
+        // connection, which is the one gap the pinning leaves.
+        val target = if (needsName(address)) {
+            named
+        } else {
+            URI(named.scheme, null, address.hostAddress, named.port, named.path, named.query, null)
+        }
+        val connection = target.toURL().openConnection() as HttpURLConnection
+        if (target.authority != named.authority) connection.setRequestProperty("Host", named.authority)
         connection.connectTimeout = CONNECT_MS
         connection.readTimeout = READ_MS
         connection.useCaches = false
@@ -318,17 +431,21 @@ class Api(private val origin: String, private val token: String?) {
      */
     private suspend fun request(path: String, body: JSONObject?, headers: Map<String, String>): JSONObject =
         withContext(Dispatchers.IO) {
-            checkPermitted()
+            // A write never reuses a socket, so its failure is the address's.
+            // A read's first failure is usually a pooled socket OFA closed
+            // while idle, which says nothing about the address; its retry's is.
             try {
-                once(path, body, headers)
+                once(path, body, headers, blames = body != null)
             } catch (stale: IOException) {
                 if (body != null) throw stale
-                once(path, null, headers)
+                once(path, null, headers, blames = true)
             }
         }
 
-    private fun once(path: String, body: JSONObject?, headers: Map<String, String>): JSONObject {
-            val connection = open(path, headers)
+    /** One request; an I/O failure marks the address unreachable when `blames`. */
+    private fun once(path: String, body: JSONObject?, headers: Map<String, String>, blames: Boolean): JSONObject {
+            val address = checkPermitted()
+            val connection = open(path, address, headers)
             try {
                 if (body != null) {
                     connection.setRequestProperty("Connection", "close")
@@ -342,9 +459,15 @@ class Api(private val origin: String, private val token: String?) {
                 if (status !in 200..299) throw failure(connection, status)
                 // Read to the end and close: the connection then returns to the pool.
                 val text = connection.inputStream.use(::readBounded)
-                return runCatching { JSONObject(text) }.getOrDefault(JSONObject())
+                // An empty reply is an empty object; anything else must parse, or
+                // a caller would fail later on a missing field with no hint why.
+                if (text.isBlank()) return JSONObject()
+                return runCatching { JSONObject(text) }.getOrElse {
+                    throw ApiError(status, "bad_response", "The computer sent a reply this app cannot read")
+                }
             } catch (error: Throwable) {
                 connection.disconnect()
+                if (blames && error is IOException) unreachable(address)
                 throw error
             }
     }
@@ -395,9 +518,13 @@ fun typing(text: String, enter: Boolean): List<Input> {
     val out = mutableListOf<Input>()
     Normalizer.normalize(text, Normalizer.Form.NFC).split('\n').forEachIndexed { index, line ->
         if (index > 0) out += Input.Key("enter")
-        val points = line.filterNot(Char::isISOControl).codePoints().toArray()
-        for (start in points.indices step MAX_TEXT) {
-            out += Input.Text(String(points, start, minOf(MAX_TEXT, points.size - start)))
+        // A tab is a key of its own, so pasted indentation reaches the pane.
+        line.split('\t').forEachIndexed { piece, part ->
+            if (piece > 0) out += Input.Key("tab")
+            val points = part.filterNot(Char::isISOControl).codePoints().toArray()
+            for (start in points.indices step MAX_TEXT) {
+                out += Input.Text(String(points, start, minOf(MAX_TEXT, points.size - start)))
+            }
         }
     }
     if (enter) out += Input.Key("enter")

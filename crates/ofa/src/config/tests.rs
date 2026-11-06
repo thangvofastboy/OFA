@@ -55,6 +55,7 @@ mod undo;
 mod update_channel;
 mod usage_inline;
 mod vietnamese_fonts;
+mod window_presets;
 mod zen;
 
 struct TempDirectory(PathBuf);

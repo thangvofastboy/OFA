@@ -351,10 +351,7 @@ Listening on {}	Đang lắng nghe tại {}
 Off. Settings file: {}	Đang tắt. Tệp cài đặt: {}
 Off. The settings file could not be located.	Đang tắt. Không xác định được tệp cài đặt.
 The settings file could not be located.	Không xác định được tệp cài đặt.
-Turn off remote control	Tắt điều khiển từ xa
 Turn on remote control	Bật điều khiển từ xa
-Turn off the phone terminal	Tắt terminal trên điện thoại
-Allow the phone terminal	Cho phép terminal trên điện thoại
 A paired phone can see the focused terminal and type into it.	Điện thoại đã ghép đôi có thể xem terminal đang focus và gõ vào đó.
 The phone terminal is refused on a local network address. Set terminal_secret in ofa-remote.toml, or use Tailscale or this machine.	Terminal trên điện thoại bị từ chối ở địa chỉ mạng nội bộ. Hãy đặt terminal_secret trong ofa-remote.toml, hoặc dùng Tailscale hay chính máy này.
 A paired phone with the secret key can see the focused terminal and type into it.	Điện thoại đã ghép đôi có khóa bí mật có thể xem terminal đang focus và gõ vào đó.
@@ -363,17 +360,11 @@ OFA is not connected to a terminal.	OFA chưa kết nối tới terminal.
 That agent is not on this window's connection.	Agent này không thuộc kết nối của cửa sổ hiện tại.
 This connection does not take pictures.	Kết nối này không nhận ảnh.
 OFA has no terminal to show yet.	OFA chưa có terminal để hiển thị.
-Open that address on your phone, over the same network or Tailscale, and enter the code below. There is no encryption on a plain network.	Mở địa chỉ đó trên điện thoại, cùng mạng hoặc qua Tailscale, rồi nhập mã bên dưới. Mạng thường không được mã hóa.
-This phone may approve proposals (allow_approve is on).	Điện thoại được phép duyệt đề xuất (allow_approve đang bật).
-Phones can watch and reject but not approve (allow_approve is off).	Điện thoại chỉ xem và từ chối được, không duyệt được (allow_approve đang tắt).
-PAIRING	GHÉP ĐÔI
 Valid for {} more seconds, and five tries.	Còn hiệu lực {} giây nữa, và năm lần thử.
 No pairing is open.	Chưa mở ghép đôi nào.
 New pairing code	Tạo mã ghép đôi mới
 PAIRED PHONES	ĐIỆN THOẠI ĐÃ GHÉP
 No phone is paired.	Chưa ghép điện thoại nào.
-OFA listens on this machine only, so a phone cannot reach it. Set bind to this machine's network or Tailscale address in the settings file.	OFA chỉ lắng nghe trên chính máy này nên điện thoại không truy cập được. Hãy đặt bind là địa chỉ mạng hoặc Tailscale của máy trong tệp cài đặt.
-Scan with the phone's camera, or enter the code:	Quét bằng camera điện thoại, hoặc nhập mã:
 Revoke	Thu hồi
 Revoke all phones	Thu hồi mọi điện thoại
 Not connected since OFA started	Chưa kết nối từ khi OFA khởi động
@@ -481,3 +472,24 @@ This text is sent to the model provider behind the company's helper, through Cla
 Copy text	Sao chép nội dung
 Post run result…	Đăng kết quả run…
 No local Git checkout is focused.	Không có checkout Git cục bộ nào đang focus.
+Normal Pill	Thường viên thuốc
+Compact Pill	Gọn viên thuốc
+Comfortable Pill	Thoáng viên thuốc
+Pill	Viên thuốc
+1. NETWORK	1. MẠNG KẾT NỐI
+The phone and this machine must share a network: the same Wi-Fi, or both signed in to Tailscale. Tailscale also works away from home.	Điện thoại và máy này phải chung một mạng: cùng Wi-Fi, hoặc cùng đăng nhập Tailscale. Tailscale dùng được cả khi ở xa nhà.
+Port {}	Cổng {}
+Copy link	Sao chép liên kết
+2. PAIR A PHONE	2. GHÉP ĐÔI ĐIỆN THOẠI
+Install the OFA Remote app (APK) on the phone, or open its browser.	Cài app OFA Remote (APK) trên điện thoại, hoặc mở trình duyệt của điện thoại.
+In the app, tap Scan QR code and point the camera at the code below. In a browser, open the link above.	Trong app, chạm Quét mã QR rồi đưa camera vào mã bên dưới. Nếu dùng trình duyệt, mở liên kết ở trên.
+If asked, type the six digits. The phone stays paired until you revoke it.	Nếu được hỏi, nhập sáu chữ số. Điện thoại giữ ghép đôi cho tới khi bạn thu hồi.
+Turn on remote control above to show a pairing code.	Bật điều khiển từ xa ở trên để hiện mã ghép đôi.
+3. PERMISSIONS	3. QUYỀN
+Off: the phone cannot see or type into terminals.	Tắt: điện thoại không xem và không gõ được vào terminal.
+Phone terminal	Terminal trên điện thoại
+IF THE PHONE CANNOT CONNECT	NẾU ĐIỆN THOẠI KHÔNG KẾT NỐI ĐƯỢC
+OFA listens on this machine only, so a phone cannot reach it. Pick Local network or Tailscale above.	OFA chỉ lắng nghe trên máy này nên điện thoại không kết nối được. Hãy chọn Mạng nội bộ hoặc Tailscale ở trên.
+Check that both are on the same Wi-Fi, or that Tailscale is on in both.	Kiểm tra hai thiết bị cùng Wi-Fi, hoặc Tailscale đang bật trên cả hai.
+A firewall may block the port. On Ubuntu: sudo ufw allow {}/tcp	Tường lửa có thể chặn cổng. Trên Ubuntu: sudo ufw allow {}/tcp
+The connection is plain HTTP: on a shared Wi-Fi, prefer Tailscale.	Kết nối dùng HTTP không mã hóa: trên Wi-Fi dùng chung, nên dùng Tailscale.

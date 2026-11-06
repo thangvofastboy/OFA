@@ -59,8 +59,16 @@ class AppImageTests(unittest.TestCase):
         os.environ["STUB_LOG"] = str(self.log)
         self.addCleanup(os.environ.pop, "STUB_LOG", None)
 
+    def find(self, name, arch):
+        """A stand-in for the build machine's libraries: one file per name."""
+        self.assertEqual(arch, "x86_64")
+        path = self.dir / "system" / name
+        path.parent.mkdir(exist_ok=True)
+        path.write_bytes(name.encode())
+        return path
+
     def package(self):
-        return appimage.package(VERSION, TARGET, self.archive, self.out, self.tools)
+        return appimage.package(VERSION, TARGET, self.archive, self.out, self.tools, self.find)
 
     def test_the_appdir_holds_the_archive_files_and_a_launcher(self):
         import json
@@ -78,6 +86,10 @@ class AppImageTests(unittest.TestCase):
         for name in ("AppRun", "ofa.desktop", "ofa.svg", "usr/bin/ofa", f"usr/{appimage.ICON}"):
             self.assertIn(name, seen["files"])
         self.assertIn('exec "$HERE/usr/bin/ofa"', seen["run"])
+        for name in appimage.BUNDLED:
+            self.assertIn(f"usr/lib/fallback/{name}/{name}", seen["files"])
+        self.assertIn("x86-64", seen["run"])
+        self.assertNotIn("{tag}", seen["run"])
         self.assertIn("Exec=ofa\n", seen["desktop"])
         self.assertIn("Icon=ofa\n", seen["desktop"])
 
@@ -87,7 +99,7 @@ class AppImageTests(unittest.TestCase):
         cwd = os.getcwd()
         os.chdir(self.dir)
         self.addCleanup(os.chdir, cwd)
-        appimage.package(VERSION, TARGET, self.archive, self.out, Path("tools"))
+        appimage.package(VERSION, TARGET, self.archive, self.out, Path("tools"), self.find)
         args = json.loads(self.log.read_text())["args"]
         runtime = Path(args[args.index("--runtime-file") + 1])
         self.assertTrue(runtime.is_absolute(), "appimagetool cannot load a relative runtime path")

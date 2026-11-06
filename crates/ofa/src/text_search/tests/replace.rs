@@ -147,3 +147,28 @@ fn undo_puts_files_back_unless_they_changed_since() {
         "a later edit is never lost"
     );
 }
+
+/// A file reached through a linked folder is left alone: the link may point
+/// outside the checkout.
+#[cfg(unix)]
+#[test]
+fn replace_all_does_not_go_through_a_linked_folder() {
+    let dir = tempfile::tempdir().unwrap();
+    let outside = tempfile::tempdir().unwrap();
+    std::fs::write(outside.path().join("x.rs"), "old\n").unwrap();
+    std::os::unix::fs::symlink(outside.path(), dir.path().join("link")).unwrap();
+    let done = replace_all(
+        dir.path(),
+        &["link/x.rs"],
+        &regex("old", false),
+        &plain("new"),
+        &HashSet::new(),
+        &AtomicBool::new(false),
+    )
+    .unwrap();
+    assert_eq!(done.files, 0);
+    assert_eq!(
+        std::fs::read_to_string(outside.path().join("x.rs")).unwrap(),
+        "old\n"
+    );
+}

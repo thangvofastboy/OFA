@@ -1,5 +1,7 @@
 package io.github.thangvofastboy.ofa.remote
 
+import androidx.compose.material.icons.rounded.Add
+import kotlinx.coroutines.CoroutineScope
 import androidx.core.content.edit
 import android.content.Context
 import androidx.compose.foundation.background
@@ -33,16 +35,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -55,7 +51,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -78,14 +73,20 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.material.icons.rounded.AttachFile
+import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.graphics.Bitmap
+import android.speech.RecognizerIntent
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bookmarks
 import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.Psychology
 import androidx.compose.material.icons.rounded.SupportAgent
 import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material3.IconButton
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.runtime.snapshotFlow
@@ -249,9 +250,12 @@ fun TerminalTab(
     leaveZen: () -> Unit,
     closeFind: () -> Unit,
     say: (String?) -> Unit,
+    /** The home screen's scope: sends and uploads outlive a switch to another tab. */
+    work: CoroutineScope,
+    /** Held by each send, so inputs reach the pane in the order typed, across tab switches too. */
+    inputs: Mutex,
     expired: () -> Unit,
 ) {
-    val scope = rememberCoroutineScope()
     val messages = Messages.current()
     val needsUpdate = stringResource(R.string.needs_update)
     val onExpired by rememberUpdatedState(expired)
@@ -266,8 +270,6 @@ fun TerminalTab(
     val snippetStore = remember { SnippetStore(app) }
     var snippets by remember { mutableStateOf(snippetStore.load()) }
 
-    // Inputs reach the pane in the order typed: one request at a time.
-    val inputs = remember { Mutex() }
 
     // Held still, the screen keeps what is selected; it catches up when released.
     LaunchedEffect(screen, view.freeze) {
@@ -275,14 +277,15 @@ fun TerminalTab(
         screen?.let { frame = withContext(Dispatchers.Default) { render(it) } }
     }
 
-    fun call(act: suspend () -> Unit) {
-        scope.launch {
+    fun call(failed: () -> Unit = {}, act: suspend () -> Unit) {
+        work.launch {
             inputs.withLock {
                 try {
                     act()
                 } catch (failure: CancellationException) {
                     throw failure
                 } catch (failure: Exception) {
+                    failed()
                     when {
                         failure is ApiError && failure.status == 401 -> onExpired()
                         failure is ApiError && failure.status == 404 -> onSay(needsUpdate)
@@ -293,7 +296,7 @@ fun TerminalTab(
         }
     }
 
-    fun send(list: List<Input>) = call { list.forEach { api.type(it, secret.value) } }
+    fun send(list: List<Input>, failed: () -> Unit = {}) = call(failed) { list.forEach { api.type(it, secret.value) } }
 
     val context = LocalContext.current
     val sending = stringResource(R.string.image_sending)
@@ -308,6 +311,40 @@ fun TerminalTab(
     }
 
     fun pickImage() = picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+
+    // Camera capture: quick snapshot to send to the agent without saving to gallery.
+    val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { bitmap ->
+        bitmap ?: return@rememberLauncherForActivityResult
+        onSay(sending)
+        call {
+            val jpeg = withContext(Dispatchers.Default) { compressBitmap(bitmap) }
+            api.sendImage(jpeg, "image/jpeg", null, secret.value)
+        }
+    }
+
+    val voiceLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val text = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+            if (!text.isNullOrBlank()) {
+                line = if (line.isBlank()) text else "$line $text"
+            }
+        }
+    }
+
+    val noApp = stringResource(R.string.no_app)
+    val voicePrompt = stringResource(R.string.voice_prompt)
+    val voiceUnavailable = stringResource(R.string.voice_unavailable)
+    fun startVoiceInput() {
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_PROMPT, voicePrompt)
+        }
+        try {
+            voiceLauncher.launch(intent)
+        } catch (_: ActivityNotFoundException) {
+            onSay(voiceUnavailable)
+        }
+    }
 
     val tooLarge = stringResource(R.string.file_too_large)
     // Any file, through the system's document picker; it reaches the agent as a path.
@@ -409,6 +446,13 @@ fun TerminalTab(
                             .padding(horizontal = 8.dp, vertical = 2.dp),
                     )
                 }
+                GlassIconButton(
+                    Icons.Rounded.VerticalAlignBottom,
+                    stringResource(R.string.scroll_bottom),
+                    { call { api.scroll(-MAX_HISTORY, secret.value) } },
+                    Modifier.align(Alignment.BottomEnd).padding(8.dp),
+                    size = 36.dp,
+                )
             }
         }
         if (refused == null) {
@@ -469,15 +513,34 @@ fun TerminalTab(
                     }
                 }
             }
-            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.Bottom) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 6.dp), verticalAlignment = Alignment.Bottom) {
                 fun submit() {
                     if (line.isEmpty()) return send(listOf(Input.Key("enter")))
-                    send(typing(line, enter = true))
+                    // Cleared at once; put back if it never reached the pane and
+                    // nothing new was typed meanwhile.
+                    val typed = line
                     line = ""
+                    send(typing(typed, enter = true)) { if (line.isEmpty()) line = typed }
                 }
+                // One button for everything that is not typing, so the field
+                // gets the row's width: attachments and the saved texts.
                 Box {
-                    GlassIconButton(Icons.Rounded.AttachFile, stringResource(R.string.attach), { attachMenu = true }, Modifier.padding(bottom = 2.dp), size = 40.dp)
+                    GlassIconButton(Icons.Rounded.Add, stringResource(R.string.attach), { attachMenu = true }, Modifier.padding(bottom = 2.dp), size = 40.dp)
                     DropdownMenu(expanded = attachMenu, onDismissRequest = { attachMenu = false }) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.snippets)) },
+                            leadingIcon = { Icon(Icons.Rounded.Bookmarks, null, tint = Palette.muted) },
+                            onClick = { attachMenu = false; snippetsShown = true },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.take_photo)) },
+                            leadingIcon = { Icon(Icons.Rounded.PhotoCamera, null, tint = Palette.muted) },
+                            onClick = {
+                                attachMenu = false
+                                // A tablet or work profile may have no camera app.
+                                try { cameraLauncher.launch(null) } catch (_: ActivityNotFoundException) { onSay(noApp) }
+                            },
+                        )
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.send_image)) },
                             leadingIcon = { Icon(Icons.Rounded.Image, null, tint = Palette.muted) },
@@ -486,12 +549,13 @@ fun TerminalTab(
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.send_file)) },
                             leadingIcon = { Icon(Icons.Rounded.Description, null, tint = Palette.muted) },
-                            onClick = { attachMenu = false; files.launch(arrayOf("*/*")) },
+                            onClick = {
+                                attachMenu = false
+                                try { files.launch(arrayOf("*/*")) } catch (_: ActivityNotFoundException) { onSay(noApp) }
+                            },
                         )
                     }
                 }
-                Spacer(Modifier.size(6.dp))
-                GlassIconButton(Icons.Rounded.Bookmarks, stringResource(R.string.snippets), { snippetsShown = true }, Modifier.padding(bottom = 2.dp), size = 40.dp)
                 if (snippetsShown) {
                     SnippetsSheet(
                         snippets,
@@ -502,7 +566,7 @@ fun TerminalTab(
                         dismiss = { snippetsShown = false },
                     )
                 }
-                Spacer(Modifier.size(6.dp))
+                Spacer(Modifier.size(4.dp))
                 // Sent as a whole line once submitted, never per keystroke: a
                 // Vietnamese keyboard (Telex, VNI) rewrites the word it is
                 // composing, and only the finished text is what the user meant.
@@ -536,14 +600,17 @@ fun TerminalTab(
                         visualTransformation = VisualTransformation.None,
                         interactionSource = field,
                         placeholder = { Text(suggestion ?: stringResource(R.string.type_command), maxLines = 2) },
-                        trailingIcon = if (suggestion != null && line.isEmpty()) {
-                            {
-                                IconButton(onClick = { line = suggestion }, Modifier.size(36.dp)) {
-                                    Icon(Icons.Rounded.AutoAwesome, stringResource(R.string.use_suggestion), tint = Palette.accent)
+                        trailingIcon = {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                if (suggestion != null && line.isEmpty()) {
+                                    IconButton(onClick = { line = suggestion }, Modifier.size(36.dp)) {
+                                        Icon(Icons.Rounded.AutoAwesome, stringResource(R.string.use_suggestion), tint = Palette.accent)
+                                    }
+                                }
+                                IconButton(onClick = ::startVoiceInput, Modifier.size(36.dp)) {
+                                    Icon(Icons.Rounded.Mic, stringResource(R.string.voice_input), tint = Palette.muted)
                                 }
                             }
-                        } else {
-                            null
                         },
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 9.dp),
                         container = {
@@ -551,7 +618,7 @@ fun TerminalTab(
                         },
                     )
                 }
-                Spacer(Modifier.size(8.dp))
+                Spacer(Modifier.size(4.dp))
                 // Tap sends; hold to bring up the special keys.
                 GlassIconButton(
                     Icons.AutoMirrored.Filled.Send,
@@ -590,11 +657,13 @@ private fun TermCanvas(frame: Frame?, fit: Boolean, hideInput: Boolean, query: S
         modifier
             .fillMaxWidth()
             .background(frame?.background ?: Color.Black)
-            .pointerInput(Unit) {
+            // Restarted with the zoom state a Settings reset makes, so a pinch
+            // after the reset moves the new state rather than the old one.
+            .pointerInput(Prefs.zoomResets) {
                 // Seen before scrolling and selection, so a pinch is not also a drag.
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                    val startZoom = zoom
+                    val before = zoom
                     do {
                         val event = awaitPointerEvent(PointerEventPass.Initial)
                         if (event.changes.count { it.pressed } >= 2) {
@@ -605,8 +674,8 @@ private fun TermCanvas(frame: Frame?, fit: Boolean, hideInput: Boolean, query: S
                             }
                         }
                     } while (event.changes.any { it.pressed })
-                    // A tap changes nothing: only a pinch is worth writing.
-                    if (zoom != startZoom) saveZoom(context, zoom)
+                    // Taps, scrolls and selections end here too; only a pinch is saved.
+                    if (zoom != before) saveZoom(context, zoom)
                 }
             }
             .padding(6.dp),
@@ -708,7 +777,8 @@ private fun render(screen: Screen): Frame {
             }
             val cursor = grid.cursor?.takeIf { it.first == index } ?: return@buildAnnotatedString
             // ponytail: one char per column, so a wide glyph earlier in the row shifts the cursor right.
-            val column = cursor.second.coerceAtLeast(0)
+            // Bounded by the grid: the position comes from the computer's escape codes.
+            val column = cursor.second.coerceIn(0, maxOf(screen.cols - 1, 0))
             while (length <= column) append(' ')
             addStyle(SpanStyle(color = Color(colors.background), background = Color(colors.cursor)), column, column + 1)
         }
@@ -742,6 +812,20 @@ private fun span(style: Style, colors: TermColors): SpanStyle {
 /** The longest side a sent picture keeps, as the computer's paste would shrink it anyway. */
 private const val IMAGE_SIDE = 2048
 
+/** Shrink an in-memory bitmap down to [IMAGE_SIDE] and compress to JPEG bytes. */
+private fun compressBitmap(bitmap: Bitmap): ByteArray {
+    val scale = IMAGE_SIDE.toFloat() / maxOf(bitmap.width, bitmap.height)
+    val scaled = if (scale < 1f) {
+        bitmap.scale((bitmap.width * scale).toInt(), (bitmap.height * scale).toInt())
+    } else {
+        bitmap
+    }
+    return java.io.ByteArrayOutputStream().use { out ->
+        scaled.compress(Bitmap.CompressFormat.JPEG, 85, out)
+        out.toByteArray()
+    }
+}
+
 /** The picture at `uri` as JPEG, no wider or taller than [IMAGE_SIDE]. */
 private fun shrink(context: Context, uri: android.net.Uri): ByteArray {
     val resolver = context.contentResolver
@@ -753,15 +837,38 @@ private fun shrink(context: Context, uri: android.net.Uri): ByteArray {
     val decoded = resolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, options) }
         ?: throw java.io.IOException("unreadable picture")
     val scale = IMAGE_SIDE.toFloat() / maxOf(decoded.width, decoded.height)
-    val bitmap = if (scale < 1f) {
+    val scaled = if (scale < 1f) {
         decoded.scale((decoded.width * scale).toInt(), (decoded.height * scale).toInt())
     } else {
         decoded
     }
+    val bitmap = upright(scaled, resolver.openInputStream(uri)?.use(::exifRotation) ?: 0f)
     return java.io.ByteArrayOutputStream().use { out ->
         bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, out)
         out.toByteArray()
     }
+}
+
+/**
+ * How far a camera photo is turned, from its EXIF tag: a portrait photo is
+ * often stored sideways with a tag saying so, and the JPEG made from the
+ * bitmap carries no tag, so the turn is applied to the pixels instead.
+ */
+private fun exifRotation(stream: java.io.InputStream): Float =
+    when (
+        runCatching { androidx.exifinterface.media.ExifInterface(stream) }.getOrNull()
+            ?.getAttributeInt(androidx.exifinterface.media.ExifInterface.TAG_ORIENTATION, androidx.exifinterface.media.ExifInterface.ORIENTATION_NORMAL)
+    ) {
+        androidx.exifinterface.media.ExifInterface.ORIENTATION_ROTATE_90 -> 90f
+        androidx.exifinterface.media.ExifInterface.ORIENTATION_ROTATE_180 -> 180f
+        androidx.exifinterface.media.ExifInterface.ORIENTATION_ROTATE_270 -> 270f
+        else -> 0f
+    }
+
+private fun upright(bitmap: android.graphics.Bitmap, degrees: Float): android.graphics.Bitmap {
+    if (degrees == 0f) return bitmap
+    val turn = android.graphics.Matrix().apply { postRotate(degrees) }
+    return android.graphics.Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, turn, true)
 }
 
 /** The file at `uri`: its display name, and its bytes, or null past [MAX_UPLOAD]. */

@@ -101,15 +101,21 @@ fn trashing_stays_inside_the_project_and_reports_what_failed() {
     }
 }
 
+/// A name through a linked folder is refused, so nothing is made, renamed,
+/// trashed or deleted outside the checkout; a missing rename source leaves
+/// no folders.
 #[cfg(unix)]
 #[test]
-fn a_linked_folder_never_leads_a_removal_out_of_the_project() {
+fn linked_folders_are_not_gone_through() {
+    let root = tempfile::tempdir().unwrap();
     let outside = tempfile::tempdir().unwrap();
-    std::fs::write(outside.path().join("keep.txt"), "x").unwrap();
-    let dir = tempfile::tempdir().unwrap();
-    let root = dir.path();
-    std::os::unix::fs::symlink(outside.path(), root.join("link")).unwrap();
+    std::fs::write(outside.path().join("keep.txt"), "keep").unwrap();
+    std::os::unix::fs::symlink(outside.path(), root.path().join("link")).unwrap();
     for change in [
+        Change::Create {
+            path: "link/new.txt".into(),
+            folder: false,
+        },
         Change::Trash {
             path: "link/keep.txt".into(),
         },
@@ -122,14 +128,21 @@ fn a_linked_folder_never_leads_a_removal_out_of_the_project() {
         },
     ] {
         assert!(
-            matches!(apply(root, &change), Err(Error::InvalidName)),
+            matches!(apply(root.path(), &change), Err(Error::Linked(_))),
             "{change:?}"
         );
     }
     assert!(outside.path().join("keep.txt").exists());
-    // The link itself, inside the project, can still go.
+    assert!(!outside.path().join("new.txt").exists());
+    let missing = Change::Rename {
+        from: "gone.txt".into(),
+        to: "made/here.txt".into(),
+    };
+    assert!(apply(root.path(), &missing).is_err());
+    assert!(!root.path().join("made").exists());
+    // Deleting the link itself removes the link, not its target.
     apply(
-        root,
+        root.path(),
         &Change::Delete {
             path: "link".into(),
         },

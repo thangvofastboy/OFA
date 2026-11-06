@@ -101,10 +101,11 @@ impl HerdrWindow {
             let _ = this.update_in(cx, |this, window, cx| {
                 let update = report.herdr.is_some();
                 this.dependencies.report = Some(report);
-                // What `[updates]` asks to update on its own starts now; the
-                // dialog then shows how it went.
-                let updating = this.auto_update_dependencies(cx);
-                if update || updating || !this.visible_missing().is_empty() {
+                // What `[updates]` asks to update on its own starts now. Only
+                // a newer Herdr or a missing tool opens the dialog; a plugin
+                // update runs quietly and opens it only if it fails.
+                this.auto_update_dependencies(window, cx);
+                if update || !this.visible_missing().is_empty() {
                     this.open_dependencies(window, cx);
                 }
             });
@@ -262,6 +263,7 @@ impl HerdrWindow {
             orchestrators: Default::default(),
             painter: Default::default(),
             pane_carry: None,
+            pane_layout_running: false,
             pending_images: Vec::new(),
             pending_input: Default::default(),
             pending_navigation: None,
