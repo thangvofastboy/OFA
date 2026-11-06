@@ -80,6 +80,8 @@ struct Form {
 }
 
 pub(crate) struct DatabasesPage {
+    /// The helper's card for the typed query.
+    ai: assist::Ai,
     /// Counts requests, so an answer to an older one is dropped.
     asked: u64,
     /// A SQL file delete waiting for its second click.
@@ -120,6 +122,7 @@ impl DatabasesPage {
     /// then reads the user's list and keyring, and tests do not.
     pub(crate) fn detached(theme: Theme, font: FontConfig, connections: Vec<Connection>) -> Self {
         Self {
+            ai: assist::Ai::default(),
             asked: 0,
             confirm_delete: None,
             confirm_file: None,
@@ -651,6 +654,7 @@ impl Render for DatabasesPage {
     }
 }
 
+mod assist;
 mod files;
 mod results;
 #[cfg(test)]

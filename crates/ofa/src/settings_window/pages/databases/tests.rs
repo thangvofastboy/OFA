@@ -146,3 +146,5 @@ fn closing_the_files_forgets_what_was_begun(cx: &mut TestAppContext) {
         });
     });
 }
+
+mod assist;

@@ -144,6 +144,7 @@ impl DatabasesPage {
             .border_l_2()
             .border_color(rgb(theme.active))
             .child(self.query_bar(index, connection, cx))
+            .children(self.ai_view(index, cx))
             .children(self.history_view(index, cx))
             .children(self.answer_view(index, connection, cx));
         let idle = !self.asking();

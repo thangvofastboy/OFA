@@ -130,17 +130,30 @@ impl DatabasesPage {
         cx.notify();
     }
 
+    /// The connection whose files and query field are open.
+    pub(super) fn open_connection(&self) -> Option<Connection> {
+        self.expanded
+            .as_ref()
+            .and_then(|(id, _)| self.connections.iter().find(|each| each.id == *id))
+            .cloned()
+    }
+
+    /// The error connection `id`'s last request ended with, if it did.
+    pub(super) fn last_error(&self, id: &str) -> Option<&str> {
+        let shown = self.shown.as_ref().filter(|shown| shown.id == id)?;
+        match &shown.outcome {
+            Some(Err(error)) => Some(error),
+            _ => None,
+        }
+    }
+
     /// Runs what the query field holds against the open connection.
     pub(super) fn run_typed(&mut self, cx: &mut Context<Self>) {
         let Some(input) = &self.query else {
             return;
         };
         let sql = input.read(cx).text().trim().to_owned();
-        let connection = self
-            .expanded
-            .as_ref()
-            .and_then(|(id, _)| self.connections.iter().find(|each| each.id == *id))
-            .cloned();
+        let connection = self.open_connection();
         if let (false, false, Some(connection)) = (sql.is_empty(), self.asking(), connection) {
             self.ask(&connection, Ask::Sql(sql), cx);
         }
@@ -179,6 +192,15 @@ impl DatabasesPage {
                     idle,
                 )
                 .on_click(cx.listener(|this, _, _, cx| this.run_typed(cx))),
+            )
+            .child(
+                ui::button(
+                    theme,
+                    format!("databases-query-explain-{index}"),
+                    tr("Explain the query with AI"),
+                    !matches!(self.ai.card, Some(super::assist::Card::Busy(_))),
+                )
+                .on_click(cx.listener(|this, _, _, cx| this.explain_query(cx))),
             )
             .child(
                 ui::button(

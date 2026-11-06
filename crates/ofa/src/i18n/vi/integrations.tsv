@@ -500,6 +500,7 @@ SQL	SQL
 SELECT … or a Redis command	SELECT … hoặc lệnh Redis
 Test connection	Kiểm tra kết nối
 Tables	Bảng
+Explain the query with AI	Giải thích query bằng AI
 Running…	Đang chạy…
 connected in {} ms	đã kết nối trong {} ms
 done in {} ms, nothing returned	xong trong {} ms, không có dữ liệu trả về
