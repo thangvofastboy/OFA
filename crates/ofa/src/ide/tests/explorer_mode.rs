@@ -98,3 +98,42 @@ fn the_menu_offers_the_trash_before_a_permanent_delete(cx: &mut TestAppContext) 
     assert!(cx.debug_bounds("ide-delete-confirm").is_some());
     assert!(dir.path().join("README.md").exists());
 }
+
+#[gpui::test]
+fn the_tree_and_a_code_tab_ask_the_helper_about_a_file(cx: &mut TestAppContext) {
+    use crate::window::explain::Card;
+    let dir = checkout();
+    let (view, cx) = window(cx, dir.path());
+    explorer(&view, cx);
+    let at = gpui::point(gpui::px(20.), gpui::px(80.));
+    cx.update(|_, cx| {
+        view.update(cx, |view, cx| {
+            view.open_tree_menu("README.md".into(), false, at, cx);
+        })
+    });
+    draw(cx);
+    let item = cx.debug_bounds("ide-menu-explain").unwrap();
+    cx.simulate_click(item.center(), gpui::Modifiers::default());
+    cx.run_until_parked();
+    view.read_with(cx, |view, _| {
+        assert_eq!(view.explain.card, Some(Card::Ask("# hi\n".into())));
+    });
+
+    // A code tab sends its whole file when nothing is selected.
+    cx.update(|window, cx| {
+        view.update(cx, |view, cx| {
+            view.explain.card = None;
+            view.open_from_tree("src/lib.rs", window, cx);
+        })
+    });
+    cx.run_until_parked();
+    draw(cx);
+    let button = cx.debug_bounds("code-explain").unwrap();
+    cx.simulate_click(button.center(), gpui::Modifiers::default());
+    view.read_with(cx, |view, _| {
+        assert_eq!(
+            view.explain.card,
+            Some(Card::Ask("pub fn alpha() {}\n".into()))
+        );
+    });
+}

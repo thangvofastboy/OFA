@@ -323,6 +323,11 @@ impl CodeEditor {
         self.buffer.text()
     }
 
+    /// The selected text, empty with no selection.
+    pub(crate) fn selected(&self) -> &str {
+        self.buffer.selected()
+    }
+
     pub(crate) fn is_dirty(&self) -> bool {
         self.buffer.is_dirty()
     }

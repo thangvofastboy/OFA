@@ -106,3 +106,5 @@ fn the_card_is_drawn_with_its_buttons(cx: &mut TestAppContext) {
         assert!(cx.debug_bounds(id).is_some(), "{id}");
     }
 }
+
+mod code;

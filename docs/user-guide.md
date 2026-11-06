@@ -270,6 +270,7 @@ Nút chuyển nhanh dạng 3 biểu tượng nằm ngay cạnh thanh tìm kiếm
 ### 6.5. Công Cụ Nâng Cao
 - **Sandbox cho lệnh kiểm tra gate**: Đặt `[sandbox] image = "rust:1"` trong config.toml để lệnh kiểm tra của gate chạy trong container Docker dùng một lần, với checkout gắn vào `/workspace`. Tùy chọn `memory_mb` và `cpus` giới hạn tài nguyên. Container cô lập môi trường và công cụ của máy, nhưng checkout vẫn đọc-ghi.
 - **Nén output cho Explain**: Lệnh "Explain Terminal Output" bỏ thanh tiến trình và spinner, giữ dòng lỗi và dòng ngay sau đó, rồi mới gửi cho trợ lý. Mức tiết kiệm phụ thuộc vào output.
+- **AI cho code, Explorer và SQL**: nút **Giải thích bằng AI** trên đầu mỗi tab code gửi phần đang chọn (hoặc cả file nếu không chọn gì) cho trợ lý; trong Explorer, chuột phải vào file › **Giải thích bằng AI**. Trợ lý nói code làm gì, lỗi/rủi ro có thể có và một cải tiến cụ thể; với file `.sql` nó nói thêm query trả về/thay đổi gì và cảnh báo UPDATE/DELETE thiếu WHERE, quét toàn bảng, thiếu index. Cùng điều kiện như Explain: công ty phải bật `[assistant] enabled = true`, lần đầu trong cửa sổ phải bấm **Gửi**, bí mật được che trước khi gửi, câu trả lời chỉ hiển thị hoặc sao chép, không bao giờ tự chạy.
 
 ### 6.6. Giao Diện Tương Tác
 - **Chế độ năng lượng**: Settings › General › Power profile gồm Tiết kiệm điện, Cân bằng, Hiệu năng. Tiết kiệm điện tắt cuộn mượt và đo nền thưa hơn bốn lần. Không giới hạn cứng CPU hay RAM.
@@ -300,7 +301,7 @@ Nút chuyển nhanh dạng 3 biểu tượng nằm ngay cạnh thanh tìm kiếm
 | :--- | :--- |
 | `ofa remote open` | Khởi động dịch vụ điều khiển từ xa và hiển thị mã QR ghép đôi điện thoại |
 | `ofa remote close` | Đóng dịch vụ điều khiển từ xa |
-| `ofa assist "câu hỏi"` | Hỏi nhanh trợ lý AI về thông tin lỗi terminal hoặc giải thích mã nguồn |
+| `ofa assist code < query.sql` | Hỏi trợ lý AI về văn bản từ stdin; tác vụ: `code`, `explain`, `condense`, `classify`, `decide`, `summarize` |
 | `ofa theme "Tên Theme"` | Thay đổi nhanh theme giao diện (ví dụ: `ofa theme "Kanagawa Wave"`) |
 | `ofa skills` | Xem danh sách 313 kỹ năng gói sẵn và trạng thái bật/tắt |
 | `ofa skills enable --category <nhóm>` | Bật toàn bộ kỹ năng thuộc nhóm (marketing, seo, dev,...) |

@@ -1,6 +1,7 @@
 //! `assist`: ask the company's helper model, Haiku by default, to prepare
 //! data for the caller: filter raw text (`condense`), `classify` priority and
-//! risk, `decide` among candidates, or `summarize` a result. The text comes
+//! risk, `decide` among candidates, `explain` terminal output or `code`, or
+//! `summarize` a result. The text comes
 //! on standard input. It runs here, without the app, and only when the
 //! company's `[assistant]` table turns it on.
 use super::{Args, CliError, unknown};

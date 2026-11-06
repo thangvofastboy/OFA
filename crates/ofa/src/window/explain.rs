@@ -1,6 +1,7 @@
 //! Explaining terminal output: the selected text, or the screen when nothing
 //! is selected, goes to the active company's helper (`crate::assist`), and its
-//! answer shows in a card over the terminal.
+//! answer shows in a card over the terminal. Code goes the same way, from a
+//! code tab's selection or file, or a file in the tree: [`Subject::Code`].
 //!
 //! The text leaves this machine only when the company file turned the helper
 //! on (`[assistant] enabled = true`), and only after the user agrees in the
@@ -10,7 +11,11 @@
 
 use super::{Flash, HerdrWindow};
 use crate::assist::context_compressor::{CompressionPolicy, ContextCompressor};
-use crate::{assist, config::corners, i18n::tr};
+use crate::{
+    assist,
+    config::corners,
+    i18n::{tr, trf},
+};
 use gpui::{prelude::*, *};
 use herdr_client::protocol::FrameData;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -34,12 +39,49 @@ pub(crate) enum Card {
     Failed(String),
 }
 
+/// What the helper is asked about: it picks the task and the card's title.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) enum Subject {
+    /// The terminal's selected text, or its screen.
+    #[default]
+    Terminal,
+    /// Code, or an SQL query, from the file named `.0`.
+    Code(String),
+}
+
+impl Subject {
+    fn task(&self) -> assist::Task {
+        match self {
+            Self::Terminal => assist::Task::Explain,
+            Self::Code(_) => assist::Task::Code,
+        }
+    }
+
+    fn title(&self) -> String {
+        match self {
+            Self::Terminal => tr("Explain terminal output").to_owned(),
+            Self::Code(name) => trf("Explain {} with AI", &[name]),
+        }
+    }
+
+    /// `text` as the helper reads it. Terminal output is cut to its errors
+    /// and what follows them; code is kept whole, under its file's name.
+    fn input(&self, text: &str) -> String {
+        match self {
+            Self::Terminal => ContextCompressor::compress(text, CompressionPolicy::Balanced).text,
+            Self::Code(name) => format!("File: {name}\n{text}"),
+        }
+    }
+}
+
 /// The card, and the company whose helper the user agreed to send text to
 /// in this window. Agreement is per company: switching company asks again.
 #[derive(Debug, Default)]
 pub(crate) struct Explain {
     pub(crate) card: Option<Card>,
     consented: Option<String>,
+    /// What the open card is about.
+    subject: Subject,
 }
 
 /// Characters of the text shown in the card before it is sent.
@@ -96,6 +138,17 @@ impl HerdrWindow {
             );
             return;
         };
+        self.ask_assistant(Subject::Terminal, text, cx);
+    }
+
+    /// Asks the helper about `text`: at once when the user has agreed for
+    /// the active company in this window, else after the card's Send.
+    pub(crate) fn ask_assistant(&mut self, subject: Subject, text: String, cx: &mut Context<Self>) {
+        if text.trim().is_empty() {
+            self.show_flash(Flash::warning(assist::Error::NoInput.to_string()), cx);
+            return;
+        }
+        self.explain.subject = subject;
         let company = crate::company::active(cx).slug.clone();
         if self.explain.consented.as_deref() == Some(company.as_str()) {
             self.start_explain(text, cx);
@@ -119,12 +172,10 @@ impl HerdrWindow {
         let question = QUESTIONS.fetch_add(1, Ordering::Relaxed);
         let company = crate::company::active(cx);
         self.explain.card = Some(Card::Busy(question));
-        // Cut the noise before the helper reads it; what is left keeps the
-        // errors, stack frames and the lines right after them.
-        let task = cx.background_executor().spawn(async move {
-            let text = ContextCompressor::compress(&text, CompressionPolicy::Balanced).text;
-            assist::ask(&company, assist::Task::Explain, &text)
-        });
+        let subject = self.explain.subject.clone();
+        let task = cx
+            .background_executor()
+            .spawn(async move { assist::ask(&company, subject.task(), &subject.input(&text)) });
         cx.spawn(async move |this, cx| {
             let result = task.await;
             let _ = this.update(cx, |this, cx| {
@@ -237,7 +288,7 @@ impl HerdrWindow {
                 .child(
                     div()
                         .font_weight(FontWeight::SEMIBOLD)
-                        .child(tr("Explain terminal output")),
+                        .child(self.explain.subject.title()),
                 )
                 .child(
                     div()

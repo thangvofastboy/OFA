@@ -27,6 +27,7 @@ enum Action {
     Blame,
     CopyPath,
     CopyRelativePath,
+    Explain,
     FindInFolder,
     History,
     Reveal,
@@ -90,6 +91,41 @@ impl HerdrWindow {
         };
         self.show_flash(Flash::success(text), cx);
         cx.notify();
+    }
+
+    /// Reads the file at `path` off the UI thread, no more than the helper
+    /// takes, and asks the helper about it.
+    fn explain_tree_file(&mut self, path: &str, cx: &mut Context<Self>) {
+        let Some(full) = self.ide.root.as_ref().map(|root| root.join(path)) else {
+            return;
+        };
+        let name = base(path).to_owned();
+        let read = cx.background_executor().spawn(async move {
+            use std::io::Read;
+            // Opening a FIFO with no writer would hold this thread for good.
+            if !std::fs::metadata(&full)?.is_file() {
+                return Err(std::io::Error::other("not a regular file"));
+            }
+            let mut bytes = Vec::new();
+            std::fs::File::open(&full)?
+                .take(crate::assist::MAX_INPUT as u64)
+                .read_to_end(&mut bytes)?;
+            Ok::<_, std::io::Error>(String::from_utf8_lossy(&bytes).into_owned())
+        });
+        cx.spawn(async move |this, cx| {
+            let text = read.await;
+            let _ = this.update(cx, |this, cx| match text {
+                Ok(text) => {
+                    let subject = crate::window::explain::Subject::Code(name);
+                    this.ask_assistant(subject, text, cx);
+                }
+                Err(error) => {
+                    let text = trf("Could not read {}: {}", &[&name, &error]);
+                    this.show_flash(Flash::warning(text), cx);
+                }
+            });
+        })
+        .detach();
     }
 
     pub(super) fn open_tree_menu(
@@ -351,6 +387,7 @@ impl HerdrWindow {
                             }
                         }
                         Action::History => this.open_review_history(&path, window, cx),
+                        Action::Explain => this.explain_tree_file(&path, cx),
                         Action::ToggleExcluded => this.toggle_excluded(&path, cx),
                         Action::Trash => {
                             if let Some(root) = this.ide.root.clone() {
@@ -405,6 +442,11 @@ impl HerdrWindow {
                     ))
                     .when(!folder, |menu| {
                         menu.child(action("ide-menu-blame", tr("Blame"), Action::Blame))
+                            .child(action(
+                                "ide-menu-explain",
+                                tr("Explain with AI"),
+                                Action::Explain,
+                            ))
                     })
                     .child(rule())
                     .child(action(
