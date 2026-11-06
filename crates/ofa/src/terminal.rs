@@ -468,7 +468,8 @@ pub fn viewport(width: f32, height: f32, cell_width: f32, cell_height: f32) -> C
     let rows = (height / cell_height.max(1.)).floor().clamp(1., 4096.) as u16;
     ClientSurfaceSize {
         cols,
-        rows: rows.min((1_000_000 / u32::from(cols)) as u16),
+        // Narrow grids would wrap the cap past u16.
+        rows: rows.min((1_000_000 / u32::from(cols)).min(u32::from(u16::MAX)) as u16),
     }
 }
 
