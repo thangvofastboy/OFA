@@ -205,7 +205,10 @@ class Api(private val origin: String, private val token: String?) {
     suspend fun ports(secret: String?): Ports = get("/api/ports", secretHeader(secret)).toPorts()
 
     /** The focused workspace's uncommitted changes, with their diff. */
-    suspend fun changes(secret: String?): Changes = get("/api/changes", secretHeader(secret)).toChanges()
+    // The diff is parsed here, off the main thread, as the feed is read.
+    suspend fun changes(secret: String?): Changes = withContext(Dispatchers.IO) {
+        get("/api/changes", secretHeader(secret)).toChanges()
+    }
 
     /** Opens `port` of the computer to this phone; the page's address on the computer's host. */
     suspend fun share(port: Int, secret: String?): String {

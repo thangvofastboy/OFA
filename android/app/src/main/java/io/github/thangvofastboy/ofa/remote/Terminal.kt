@@ -594,6 +594,7 @@ private fun TermCanvas(frame: Frame?, fit: Boolean, hideInput: Boolean, query: S
                 // Seen before scrolling and selection, so a pinch is not also a drag.
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    val startZoom = zoom
                     do {
                         val event = awaitPointerEvent(PointerEventPass.Initial)
                         if (event.changes.count { it.pressed } >= 2) {
@@ -604,7 +605,8 @@ private fun TermCanvas(frame: Frame?, fit: Boolean, hideInput: Boolean, query: S
                             }
                         }
                     } while (event.changes.any { it.pressed })
-                    saveZoom(context, zoom)
+                    // A tap changes nothing: only a pinch is worth writing.
+                    if (zoom != startZoom) saveZoom(context, zoom)
                 }
             }
             .padding(6.dp),
