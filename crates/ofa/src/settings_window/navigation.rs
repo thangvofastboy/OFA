@@ -6,7 +6,6 @@ use crate::i18n::{tr, trf, trk};
 impl SettingsWindow {
     pub(super) fn navigation(&self, cx: &mut Context<Self>) -> Stateful<Div> {
         use crate::panel_resize::{PanelDrag, Side, handle};
-        let theme = &self.theme;
         div()
             .id("settings-navigation")
             .relative()
@@ -37,11 +36,8 @@ impl SettingsWindow {
             .flex_none()
             .flex()
             .flex_col()
-            .p(px(12.))
+            .p(px(16.))
             .gap(px(2.))
-            .bg(rgb(mix(theme.surface, theme.background, 25)))
-            .border_r_1()
-            .border_color(rgb(theme.active))
             .child(
                 div()
                     .debug_selector(|| "settings-nav-search".into())
@@ -58,7 +54,7 @@ impl SettingsWindow {
                         .min_h_0()
                         .flex()
                         .flex_col()
-                        .gap(px(2.))
+                        .gap(px(4.))
                         .overflow_y_scroll()
                         .track_scroll(&self.navigation_scroll)
                         // Flat, so `Section::nav_item` can scroll to a page.
@@ -103,6 +99,13 @@ impl SettingsWindow {
     ) -> Stateful<Div> {
         let theme = &self.theme;
         let selected = self.section == section;
+        // The chosen section is filled with the accent, as a boot menu marks
+        // its entry, so it reads at a glance from across the list.
+        let ink = if selected {
+            theme.text_on(theme.primary())
+        } else {
+            theme.subtext()
+        };
         div()
             .id(("settings-section", index))
             .relative()
@@ -114,31 +117,66 @@ impl SettingsWindow {
             .debug_selector(move || section.selector())
             .flex()
             .items_center()
-            .gap(px(10.))
-            .px(px(10.))
-            .py(px(6.))
-            .rounded(px(corners::control()))
+            .gap(px(12.))
+            .px(px(12.))
+            .py(px(8.))
+            .rounded(px(corners::control() * 1.5))
             .cursor_pointer()
-            .when(selected, |el| el.bg(rgb(theme.primary_wash())))
-            .hover(|el| el.bg(rgb(theme.active)))
+            .when(selected, |el| {
+                el.bg(rgb(theme.primary()))
+                    .text_color(rgb(ink))
+                    .font_weight(FontWeight::MEDIUM)
+            })
+            .when(!selected, |el| el.hover(|el| el.bg(rgb(theme.active))))
             .child(
                 svg()
                     .path(section.icon())
                     .size(px(17.))
                     .flex_none()
-                    .text_color(rgb(crate::icons::tint_for(
-                        section.icon(),
-                        if selected {
-                            theme.primary()
-                        } else {
-                            theme.subtext()
-                        },
-                    ))),
+                    .text_color(rgb(if selected {
+                        ink
+                    } else {
+                        crate::icons::tint_for(section.icon(), ink)
+                    })),
             )
             .child(tr(section.label()))
             .on_click(
                 cx.listener(move |this, _, window, cx| this.select_section(section, window, cx)),
             )
+    }
+
+    /// The page's name as a light pill at the top of the panel, with the
+    /// section's icon; search results show only their name.
+    pub(super) fn title_chip(&self, searching: bool) -> Div {
+        let theme = &self.theme;
+        let (label, icon) = if searching {
+            (tr("Results"), None)
+        } else {
+            (tr(self.section.label()), Some(self.section.icon()))
+        };
+        let chip = div()
+            .debug_selector(|| "settings-title-chip".into())
+            .flex()
+            .items_center()
+            .gap(px(6.))
+            .px(px(12.))
+            .py(px(4.))
+            .rounded_full()
+            .bg(rgb(theme.foreground))
+            .text_color(rgb(theme.background))
+            .text_size(px(13.))
+            .font_weight(FontWeight::MEDIUM)
+            .when_some(icon, |chip, icon| {
+                chip.child(
+                    svg()
+                        .path(icon)
+                        .size(px(14.))
+                        .flex_none()
+                        .text_color(rgb(theme.background)),
+                )
+            })
+            .child(label);
+        div().flex().child(chip)
     }
 
     fn pending_drafts(&self) -> Vec<&'static str> {
@@ -181,8 +219,6 @@ impl SettingsWindow {
             .flex()
             .items_center()
             .gap(px(12.))
-            .border_t_1()
-            .border_color(rgb(self.theme.active))
             .text_size(rems(11. / 16.))
             .when(!pending.is_empty() && self.error.is_none(), |footer| {
                 footer.child(

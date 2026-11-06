@@ -23,7 +23,7 @@ use std::{
     path::PathBuf,
     sync::{
         Arc,
-        atomic::{AtomicBool, Ordering},
+        atomic::{AtomicBool, AtomicU64, Ordering},
         mpsc::{self, Receiver, SyncSender, TryRecvError},
     },
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
@@ -387,9 +387,16 @@ pub(crate) fn install(cx: &mut App) {
     .detach();
 }
 
+/// Serializes writes of the settings file, so two quick changes cannot land
+/// in the wrong order.
+static SAVING: std::sync::Mutex<()> = std::sync::Mutex::new(());
+/// The newest change asked for; an older write that waited skips itself.
+static LATEST: AtomicU64 = AtomicU64::new(0);
+
 /// Makes `next` the running configuration. It saves `next` to the settings
-/// file, stops the listener if one runs, and starts again once that thread has
-/// let go of the port. A failed save changes nothing that runs.
+/// file on a worker, then stops the listener if one runs, and starts again
+/// once that thread has let go of the port. A failed save changes nothing
+/// that runs, and a newer change supersedes one still saving.
 pub(crate) fn apply(next: Settings, cx: &mut App) {
     if !cx.has_global::<Remote>() {
         return;
@@ -399,15 +406,56 @@ pub(crate) fn apply(next: Settings, cx: &mut App) {
         remote.error = Some(tr("The settings file could not be located.").to_owned());
         return;
     };
-    if let Err(error) = next.save(&path) {
-        tracing::warn!(%error, "Remote control settings were not saved");
-        remote.error = Some(error.to_string());
-        return;
-    }
-    remote.error = None;
-    remote.settings = next.clone();
     remote.generation += 1;
     let generation = remote.generation;
+    // Shown at once, so a second change made before this one is saved
+    // builds on it; put back if the save fails.
+    let previous = std::mem::replace(&mut remote.settings, next.clone());
+    LATEST.store(generation, Ordering::Release);
+    let to_save = next.clone();
+    let saved = cx.background_executor().spawn(async move {
+        let _turn = SAVING
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if LATEST.load(Ordering::Acquire) != generation {
+            return Ok(false);
+        }
+        to_save.save(&path).map(|()| true)
+    });
+    cx.spawn(async move |cx| {
+        let outcome = saved.await;
+        cx.update(|cx| restart(next, previous, generation, outcome, cx));
+    })
+    .detach();
+}
+
+/// Once `next` is saved, restarts the listener with it, unless a newer
+/// change came meanwhile.
+fn restart(
+    next: Settings,
+    previous: Settings,
+    generation: u64,
+    saved: super::Result<bool>,
+    cx: &mut App,
+) {
+    if !cx.has_global::<Remote>() {
+        return;
+    }
+    let remote = cx.global_mut::<Remote>();
+    if remote.generation != generation {
+        return;
+    }
+    match saved {
+        Ok(true) => {}
+        Ok(false) => return,
+        Err(error) => {
+            tracing::warn!(%error, "Remote control settings were not saved");
+            remote.error = Some(error.to_string());
+            remote.settings = previous;
+            return;
+        }
+    }
+    remote.error = None;
     let previous = remote.running.take().map(|running| {
         running.stop.store(true, Ordering::Release);
         running.done

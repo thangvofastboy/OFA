@@ -340,10 +340,16 @@ impl SidebarLook {
             .rounded(px(self.density.radius));
         match self.density.highlight {
             Highlight::Fill => {
+                // The focused row takes the accent's wash, as a selected tab
+                // and a Settings section do; hover keeps the neutral step.
                 let active = Hsla::from(rgb(theme.active)).opacity(self.mark);
+                let chosen = Hsla::from(rgb(theme.primary_wash())).opacity(self.mark);
                 layer
-                    .when(focused || highlighted, |layer| layer.bg(active))
-                    .group_hover(ROW_GROUP, move |s| s.bg(active))
+                    .when(focused, |layer| layer.bg(chosen))
+                    .when(!focused && highlighted, |layer| layer.bg(active))
+                    .when(!focused, |layer| {
+                        layer.group_hover(ROW_GROUP, move |s| s.bg(active))
+                    })
             }
             Highlight::Outline => {
                 let (hover, selected, border) = outline_washes(theme);

@@ -17,7 +17,6 @@
     <string name="fit">Fit to screen</string>
     <string name="forget">Forget this phone</string>
     <string name="forget_body">OFA stops accepting this phone. Pair again to come back.</string>
-    <string name="mode">Mode</string>
     <string name="not_permitted">That address is not on Tailscale, a private network, or this phone, so the token would cross the Internet unencrypted.</string>
     <string name="pair">Pair</string>
     <string name="pair_hint">In OFA, open Remote control and create a pairing code.</string>
@@ -71,7 +70,7 @@
     <string name="alerts">Agent alerts</string>
     <string name="all_keys">All keys</string>
     <string name="arrange">Arrange</string>
-    <string name="bubble">Floating bubble</string>
+    <string name="bubble">Status bubble</string>
     <string name="bubble_hint">OFA\'s icon floats over other apps; it turns red when an agent is blocked and notifies you.</string>
     <string name="bubble_running">OFA is watching your agents</string>
     <string name="done">Done</string>
@@ -131,9 +130,6 @@
     <string name="send_file">Send a file</string>
     <string name="file_too_large">That file is larger than 8 MB</string>
     <string name="claude_session">Claude Code session</string>
-    <string name="step_open">On the computer, open OFA → Remote control</string>
-    <string name="step_code">Create a pairing code</string>
-    <string name="step_scan">Scan its QR code here</string>
     <string name="or_manual">or type it in</string>
     <string name="snippets">Saved texts</string>
     <string name="snippets_empty">Nothing saved yet. Keep a text you type often to put it in the input with one tap.</string>
@@ -158,4 +154,26 @@
     <string name="group_idle">Idle</string>
     <string name="find">Find</string>
     <string name="find_hint">Find on screen</string>
+    <string name="take_photo">Take a photo</string>
+    <string name="voice_input">Voice input</string>
+    <string name="voice_prompt">Speak your command…</string>
+    <string name="voice_unavailable">Voice input is not available on this phone</string>
+    <string name="quick_tile_label">OFA Bubble</string>
+    <string name="more_options">More options</string>
+    <string name="lock_unavailable">Set a screen lock or a fingerprint on this phone first</string>
+    <plurals name="diff_more">
+        <item quantity="one">Show more (%1$d line left)</item>
+        <item quantity="other">Show more (%1$d lines left)</item>
+    </plurals>
+    <string name="no_app">No app on this phone can do that</string>
+    <string name="chat_bubble">Floating chat</string>
+    <string name="chat_bubble_hint">The terminal of your last computer, over any app. Drag the bubble to the bottom to close it.</string>
+    <string name="chat_bubble_signed_out">This phone was signed out. Pair it again in OFA Remote.</string>
+    <string name="chat_bubble_unpaired">Pair a computer in OFA Remote first.</string>
+    <string name="chat_bubble_notifications">A floating chat is a notification bubble: allow OFA Remote\'s notifications to use it.</string>
+    <string name="open">Open</string>
+    <string name="settings_general">General</string>
+    <string name="settings_floating">Over other apps</string>
+    <string name="settings_security">Security</string>
+    <string name="settings_terminal">Terminal</string>
 </resources>

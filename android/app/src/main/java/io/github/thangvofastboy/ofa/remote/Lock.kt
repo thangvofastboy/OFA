@@ -1,6 +1,18 @@
 package io.github.thangvofastboy.ofa.remote
 
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
+import android.view.WindowManager
+import android.os.Build
+import android.app.Activity
 import android.os.SystemClock
+import android.content.Context
+import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_WEAK
 import androidx.biometric.BiometricManager.Authenticators.DEVICE_CREDENTIAL
 import androidx.biometric.BiometricPrompt
@@ -31,6 +43,13 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 
+/**
+ * Whether this phone can answer the lock's prompt: a fingerprint, a face, or
+ * a screen lock. Without one, a lock would keep the user out for good.
+ */
+fun canUnlock(context: Context): Boolean =
+    BiometricManager.from(context).canAuthenticate(BIOMETRIC_WEAK or DEVICE_CREDENTIAL) == BiometricManager.BIOMETRIC_SUCCESS
+
 /** How long the app may sit in the background before it asks again. */
 private const val GRACE_MS = 30_000L
 
@@ -43,28 +62,61 @@ private const val GRACE_MS = 30_000L
 fun Locked(content: @Composable () -> Unit) {
     // The prompt needs a FragmentActivity, which MainActivity is.
     val activity = LocalActivity.current as FragmentActivity
-    var locked by remember { mutableStateOf(Prefs.lock(activity)) }
+    // A phone that lost its screen lock since the setting went on is not locked out.
+    var locked by remember { mutableStateOf(Prefs.lock(activity) && canUnlock(activity)) }
     var away by remember { mutableLongStateOf(0L) }
+    // When the last unlock happened: time away counts from it or from the
+    // last leaving, whichever is later.
+    var unlockedAt by remember { mutableLongStateOf(0L) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(Unit) { keepOutOfRecents(activity, Prefs.lock(activity)) }
     DisposableEffect(lifecycle) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_STOP -> away = SystemClock.elapsedRealtime()
                 Lifecycle.Event.ON_START ->
-                    if (Prefs.lock(activity) && away > 0 && SystemClock.elapsedRealtime() - away > GRACE_MS) locked = true
+                    if (Prefs.lock(activity) && away > 0 && SystemClock.elapsedRealtime() - maxOf(away, unlockedAt) > GRACE_MS && canUnlock(activity)) locked = true
                 else -> Unit
             }
         }
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
     }
-    if (!locked) return content()
+    // The screens stay composed under the cover, so unlocking returns to the
+    // same computer, tab and half-typed line rather than starting over.
+    // While locked, the screens leave the accessibility tree, so a screen
+    // reader cannot read or press what the cover hides.
+    Box(Modifier.fillMaxSize().then(if (locked) Modifier.clearAndSetSemantics {} else Modifier)) {
+        content()
+    }
+    if (locked) {
+        Cover(activity) {
+            locked = false
+            // The PIN screen is an activity of its own on older phones, so the
+            // app counted as away while it showed; counting from the unlock
+            // keeps the return from it asking a second time, while a return
+            // long after the unlock still locks, even one that left before
+            // the app was shown again and so recorded no leaving.
+            unlockedAt = SystemClock.elapsedRealtime()
+        }
+    }
+}
+
+/**
+ * What the lock shows. It is a window of its own, opened after any dialog,
+ * menu or sheet the screens had open, so it sits above all of them and takes
+ * every touch, key and Back; a cover drawn in the activity's window would
+ * leave those usable on top of it.
+ */
+@Composable
+private fun Cover(activity: FragmentActivity, unlocked: () -> Unit) {
+    val focus = LocalFocusManager.current
+    // A field under the cover keeps no focus to come back to typing into.
+    LaunchedEffect(Unit) { focus.clearFocus(force = true) }
 
     fun prompt() {
         val callback = object : BiometricPrompt.AuthenticationCallback() {
-            override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
-                locked = false
-            }
+            override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) = unlocked()
         }
         val info = BiometricPrompt.PromptInfo.Builder()
             .setTitle(activity.getString(R.string.lock_title))
@@ -73,12 +125,38 @@ fun Locked(content: @Composable () -> Unit) {
         BiometricPrompt(activity, ContextCompat.getMainExecutor(activity), callback).authenticate(info)
     }
     LaunchedEffect(Unit) { prompt() }
-    Column(
-        Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterVertically),
-        horizontalAlignment = Alignment.CenterHorizontally,
+    Dialog(
+        onDismissRequest = { activity.moveTaskToBack(true) },
+        properties = DialogProperties(
+            dismissOnClickOutside = false,
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
+        ),
     ) {
-        Image(painterResource(R.mipmap.ic_launcher), null, Modifier.size(96.dp))
-        Button(onClick = ::prompt) { Text(stringResource(R.string.unlock)) }
+        Column(
+            Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background),
+            verticalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterVertically),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            // The PNG layer: ic_launcher is an adaptive icon, which painterResource cannot draw.
+            Image(painterResource(R.mipmap.ic_launcher_foreground), null, Modifier.size(96.dp))
+            Button(onClick = ::prompt) { Text(stringResource(R.string.unlock)) }
+        }
+    }
+}
+
+/**
+ * Keeps the app's screens out of the recent-apps view while the lock is on,
+ * where a thumbnail would show a terminal the lock is there to hide.
+ */
+fun keepOutOfRecents(activity: Activity, on: Boolean) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        activity.setRecentsScreenshotEnabled(!on)
+    } else if (on) {
+        activity.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+    } else {
+        activity.window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
     }
 }

@@ -1,6 +1,13 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+}
+
+// One file holds the version, so a deploy script can raise it (see version.properties).
+val appVersion = Properties().apply {
+    rootProject.file("version.properties").inputStream().use { load(it) }
 }
 
 android {
@@ -23,8 +30,8 @@ android {
         applicationId = "io.github.thangvofastboy.ofa.remote"
         minSdk = 26
         targetSdk = 37
-        versionCode = 3
-        versionName = "0.2.1"
+        versionCode = appVersion.getProperty("versionCode").toInt()
+        versionName = appVersion.getProperty("versionName")
     }
 
     // The release key lives outside the repo; its path and passwords come from
@@ -66,11 +73,13 @@ dependencies {
     implementation(platform(libs.compose.bom))
     implementation(libs.activity.compose)
     implementation(libs.biometric)
+    implementation(libs.fragment)
     implementation(libs.compose.icons)
     // Release builds keep only the icons used (R8).
     implementation(libs.compose.icons.extended)
     implementation(libs.compose.material3)
     implementation(libs.coroutines.android)
+    implementation(libs.exifinterface)
     // Backdrop blur for the floating glass tab bar.
     implementation(libs.haze.blur)
     implementation(libs.lifecycle.compose)

@@ -258,10 +258,10 @@ fn defaults_and_partial_settings() -> anyhow::Result<()> {
     // Sidebar, tabs, terminal, ui: only the status bar and modals are sans.
     #[cfg(target_os = "linux")]
     let families = [
-        "DejaVu Sans Mono",
-        "DejaVu Sans Mono",
-        "DejaVu Sans Mono",
-        "DejaVu Sans",
+        "JetBrains Mono",
+        "JetBrains Mono",
+        "JetBrains Mono",
+        "Inter",
     ];
     #[cfg(windows)]
     let families = [

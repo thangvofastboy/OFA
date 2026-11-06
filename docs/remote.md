@@ -6,13 +6,18 @@ cấp. Không có máy chủ trung gian, không có tài khoản, không có app
 
 ## Bật
 
-Remote control **tắt mặc định**. Cách dễ nhất: **Cài đặt → Kết nối → Điều khiển từ
-xa**, bật **Bật**, nhập **Địa chỉ** và **Cổng**, rồi bấm **Bật điều khiển từ xa**
-trong cửa sổ **Điều khiển từ xa**: không cần khởi động lại. Trang Cài đặt và sửa tệp
-bằng tay vẫn cần khởi động lại (máy chủ chỉ đọc tệp lúc khởi động). Trang này cũng có công tắc **Cho phép duyệt** và nút
-**Mở cửa sổ ghép đôi**. Địa chỉ công khai bị từ chối ngay khi nhập.
+Remote control **tắt mặc định**. Mọi thứ cần để kết nối nằm trong cửa sổ **Điều khiển
+từ xa** (`ofa remote open`, hoặc **Cài đặt → Kết nối → Điều khiển từ xa → Mở cửa sổ ghép
+đôi**): công tắc bật/tắt, chọn mạng (**Mạng nội bộ**, **Tailscale**, **Máy này**, kèm
+địa chỉ máy có trên mỗi mạng), liên kết để sao chép, mã QR, các bước ghép đôi, quyền
+(**Cho phép duyệt**, **Terminal trên điện thoại**), mục khắc phục sự cố và danh sách
+điện thoại đã ghép. Mọi thay đổi áp dụng ngay, không cần khởi động lại.
 
-Trang Cài đặt ghi bốn khóa `enabled`, `bind`, `port`, `allow_approve` vào tệp
+Trang Cài đặt chỉ còn nút mở cửa sổ và hai ô **Nâng cao**: **Địa chỉ** (cho địa chỉ mà
+phần chọn mạng không có) và **Cổng**; hai ô này cũng áp dụng ngay. Địa chỉ công khai bị
+từ chối ngay khi nhập.
+
+Cửa sổ và trang Cài đặt ghi các khóa `enabled`, `bind`, `port`, `allow_approve`, `allow_terminal` vào tệp
 `ofa-remote.toml` đặt cạnh `config-gpui.toml` (thường là
 `~/.config/herdr/ofa-remote.toml`) và giữ nguyên phần còn lại (`allowed_hosts`, chú
 thích). `allowed_hosts` chỉ sửa trong tệp. Tệp lỗi cú pháp thì trang hiện lỗi và khóa
@@ -35,9 +40,11 @@ Internet. Mặc định `127.0.0.1` chỉ truy cập được từ chính máy t
 
 ## Ghép đôi
 
-1. Chạy `ofa remote open` (hoặc mở cửa sổ từ app) và bấm **Tạo mã ghép đôi mới**.
-2. **Quét mã QR** trong cửa sổ bằng camera điện thoại (cùng mạng hoặc cùng tailnet).
-   Trang mở ra và tự ghép đôi. Hoặc mở `http://<bind>:<port>` rồi nhập tay mã sáu số.
+1. Chạy `ofa remote open` (hoặc mở cửa sổ từ app), bật điều khiển từ xa và chọn mạng.
+2. Trong app OFA Remote, chạm **Quét mã QR** và đưa camera vào mã trong cửa sổ (cùng
+   mạng hoặc cùng tailnet); hoặc quét bằng camera điện thoại để mở trang web. Trang
+   mở ra và tự ghép đôi. Hoặc mở `http://<bind>:<port>` rồi nhập tay mã sáu số.
+3. Mã hết hạn thì bấm **Tạo mã ghép đôi mới**.
 
 Mã QR chứa đường dẫn `http://<bind>:<port>/#code=<sáu số>`. Mã nằm sau dấu `#`, trình
 duyệt không gửi phần đó lên máy chủ, và trang xóa nó khỏi thanh địa chỉ ngay khi ghép,

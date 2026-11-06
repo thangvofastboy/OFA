@@ -17,7 +17,6 @@
     <string name="fit">Vừa màn hình</string>
     <string name="forget">Quên điện thoại này</string>
     <string name="forget_body">OFA sẽ không nhận điện thoại này nữa. Ghép đôi lại để quay lại.</string>
-    <string name="mode">Chế độ</string>
     <string name="not_permitted">Địa chỉ này không thuộc Tailscale, mạng riêng hay chính điện thoại, nên token sẽ đi qua Internet không mã hóa.</string>
     <string name="pair">Ghép đôi</string>
     <string name="pair_hint">Trong OFA, mở Điều khiển từ xa và tạo mã ghép đôi.</string>
@@ -71,7 +70,7 @@
     <string name="alerts">Cảnh báo agent</string>
     <string name="all_keys">Tất cả phím</string>
     <string name="arrange">Sắp xếp</string>
-    <string name="bubble">Bong bóng nổi</string>
+    <string name="bubble">Bong bóng trạng thái</string>
     <string name="bubble_hint">Icon OFA nổi trên các app khác; chuyển đỏ khi có agent bị chặn và gửi thông báo.</string>
     <string name="bubble_running">OFA đang theo dõi các agent</string>
     <string name="done">Xong</string>
@@ -130,9 +129,6 @@
     <string name="send_file">Gửi tệp</string>
     <string name="file_too_large">Tệp lớn hơn 8 MB</string>
     <string name="claude_session">Phiên Claude Code</string>
-    <string name="step_open">Trên máy tính, mở OFA → Điều khiển từ xa</string>
-    <string name="step_code">Tạo mã ghép đôi</string>
-    <string name="step_scan">Quét mã QR tại đây</string>
     <string name="or_manual">hoặc nhập tay</string>
     <string name="snippets">Văn bản đã lưu</string>
     <string name="snippets_empty">Chưa lưu gì. Lưu các câu hay gõ để chèn vào ô nhập chỉ với một chạm.</string>
@@ -155,4 +151,25 @@
     <string name="group_idle">Rảnh</string>
     <string name="find">Tìm</string>
     <string name="find_hint">Tìm trên màn hình</string>
+    <string name="take_photo">Chụp ảnh</string>
+    <string name="voice_input">Nhập giọng nói</string>
+    <string name="voice_prompt">Nói lệnh của bạn…</string>
+    <string name="voice_unavailable">Nhập giọng nói không khả dụng trên thiết bị này</string>
+    <string name="quick_tile_label">Bong bóng OFA</string>
+    <string name="more_options">Thêm tùy chọn</string>
+    <string name="lock_unavailable">Hãy đặt khóa màn hình hoặc vân tay cho điện thoại trước</string>
+    <plurals name="diff_more">
+        <item quantity="other">Xem thêm (còn %1$d dòng)</item>
+    </plurals>
+    <string name="no_app">Điện thoại không có ứng dụng làm được việc này</string>
+    <string name="chat_bubble">Chat nổi</string>
+    <string name="chat_bubble_hint">Terminal của máy tính mở gần nhất, nổi trên mọi app. Kéo bong bóng xuống dưới để đóng.</string>
+    <string name="chat_bubble_signed_out">Điện thoại này đã bị đăng xuất. Hãy ghép đôi lại trong OFA Remote.</string>
+    <string name="chat_bubble_unpaired">Hãy ghép đôi một máy tính trong OFA Remote trước.</string>
+    <string name="chat_bubble_notifications">Chat nổi là bong bóng thông báo: hãy cho phép OFA Remote gửi thông báo để dùng.</string>
+    <string name="open">Mở</string>
+    <string name="settings_general">Chung</string>
+    <string name="settings_floating">Nổi trên app khác</string>
+    <string name="settings_security">Bảo mật</string>
+    <string name="settings_terminal">Terminal</string>
 </resources>

@@ -93,3 +93,14 @@ fn install_specs_and_ids_are_checked_before_any_command() {
     assert!(apply(&Op::ClaudeUpdate { id: "-y".into() }).is_err());
     assert!(apply(&Op::HerdrUpdate { id: "a b".into() }).is_err());
 }
+
+#[test]
+fn a_failure_keeps_the_tools_last_error_line() {
+    let text = "warning: slow\nplugin update requires --yes when stdin is not interactive\n\n";
+    assert_eq!(
+        cli::last_line(text),
+        "plugin update requires --yes when stdin is not interactive"
+    );
+    assert_eq!(cli::last_line(""), "exited without a message");
+    assert_eq!(cli::last_line(&"x".repeat(500)).len(), 200);
+}

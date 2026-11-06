@@ -393,8 +393,13 @@ not published, attested, or offered to the updater). The `Installers` workflow
 
 - **AppImage**, `Herdr-VERSION-TARGET.AppImage` for x86_64 and aarch64:
   `package-appimage.py` repackages `Herdr-VERSION-TARGET.tar.gz`, as the `.deb`
-  does. It bundles no libraries, so it needs the `.deb`'s system libraries (glibc
-  2.39 or newer, ALSA, FreeType, Fontconfig, xcb, xkbcommon, the Vulkan loader).
+  does, and adds the libraries minimal desktops often lack (xkbcommon,
+  xcb-xkb, wayland-client, the Vulkan loader), copied from the build machine,
+  each into its own `usr/lib/fallback` directory. `AppRun` puts one on
+  `LD_LIBRARY_PATH` only when the system's `ldconfig` cache lacks that library
+  for the image's architecture, so a system copy always wins. The rest still comes
+  from the system (glibc 2.39 or newer, ALSA, FreeType, Fontconfig, xcb). A
+  Vulkan driver is never bundled.
   `install-appimagetool.sh` installs the pinned appimagetool and runtime after
   checking their digests, and `desktop-file-utils` is required. Locally:
   `just appimage 20261018.1`.

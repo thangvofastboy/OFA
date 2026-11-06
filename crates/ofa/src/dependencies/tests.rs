@@ -55,3 +55,9 @@ fn plugin_ids_are_read_from_the_cli_listing() {
         ]
     );
 }
+
+#[test]
+fn account_synced_plugins_are_not_updated() {
+    assert!(updatable("ponytail@ponytail"));
+    assert!(!updatable("backend-toolkit@synced"));
+}
