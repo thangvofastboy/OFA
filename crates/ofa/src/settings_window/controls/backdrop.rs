@@ -246,6 +246,11 @@ impl SettingsWindow {
                     .into_owned()
             })
             .unwrap_or_default();
+        // A built-in picture reads by its name, not its file.
+        let name = match self.config.backdrop.image.as_deref().and_then(presets::of) {
+            Some(preset) => tr(preset.label).to_owned(),
+            None => name,
+        };
         let link = |id: &'static str, label: &'static str, color: u32| {
             div()
                 .id(id)
