@@ -112,7 +112,8 @@ private fun Hero(title: String, subtitle: String) {
                 .shadow(8.dp, RoundedCornerShape(28.dp), ambientColor = Color.Black.copy(alpha = 0.3f), spotColor = Color.Black.copy(alpha = 0.2f)),
             contentAlignment = Alignment.Center,
         ) {
-            Image(painterResource(R.mipmap.ic_launcher), null, Modifier.size(72.dp))
+            // The PNG layer: ic_launcher is an adaptive icon, which painterResource cannot draw.
+            Image(painterResource(R.mipmap.ic_launcher_foreground), null, Modifier.size(72.dp))
         }
         Spacer(Modifier.height(18.dp))
         Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)

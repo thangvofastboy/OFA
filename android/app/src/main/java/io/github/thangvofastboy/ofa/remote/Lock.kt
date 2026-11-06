@@ -140,7 +140,8 @@ private fun Cover(activity: FragmentActivity, unlocked: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterVertically),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Image(painterResource(R.mipmap.ic_launcher), null, Modifier.size(96.dp))
+            // The PNG layer: ic_launcher is an adaptive icon, which painterResource cannot draw.
+            Image(painterResource(R.mipmap.ic_launcher_foreground), null, Modifier.size(96.dp))
             Button(onClick = ::prompt) { Text(stringResource(R.string.unlock)) }
         }
     }
