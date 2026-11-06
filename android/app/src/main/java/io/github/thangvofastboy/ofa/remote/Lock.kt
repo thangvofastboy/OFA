@@ -117,6 +117,13 @@ private fun Cover(activity: FragmentActivity, unlocked: () -> Unit) {
     fun prompt() {
         val callback = object : BiometricPrompt.AuthenticationCallback() {
             override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) = unlocked()
+
+            // The phone lost every way to answer (its screen lock or
+            // fingerprints were removed while locked): the prompt would fail
+            // on every try, so the lock lets the user in rather than out for good.
+            override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                if (!canUnlock(activity)) unlocked()
+            }
         }
         val info = BiometricPrompt.PromptInfo.Builder()
             .setTitle(activity.getString(R.string.lock_title))
