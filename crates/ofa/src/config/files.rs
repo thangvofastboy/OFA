@@ -68,6 +68,9 @@ impl Config {
                     .map_err(|error| Error::from(error).at_path(&local))?;
                 file.persist_noclobber(&local)
                     .map_err(|error| Error::from(error.error).at_path(&local))?;
+                if legacy.is_none() {
+                    super::backdrop::seed_picture(&local, &parent.join("backdrops"));
+                }
             }
             Err(error) => return Err(Error::from(error).at_path(&local)),
         }

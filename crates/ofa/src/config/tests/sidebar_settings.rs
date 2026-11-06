@@ -298,10 +298,7 @@ fn only_new_installs_start_with_the_rounded_comfortable_layout() -> anyhow::Resu
         rounded
     );
     assert_eq!(Config::load_path(&path, daemon)?.layout.mode, rounded);
-    assert_eq!(
-        fs::read_to_string(path.with_extension("local.toml"))?,
-        LOCAL_CONFIG
-    );
+    assert!(fs::read_to_string(path.with_extension("local.toml"))?.starts_with(LOCAL_CONFIG));
     // A later launch reads the seeded file, not the first-launch fallback.
     assert_eq!(
         Config::load_startup_path(&path, daemon)?.layout.mode,

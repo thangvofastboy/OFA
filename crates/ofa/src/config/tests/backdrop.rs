@@ -1,5 +1,6 @@
 use super::*;
 use crate::config::backdrop::Edit;
+use std::fs;
 
 /// A path absolute on every platform, which a Unix root path is not on
 /// Windows.
@@ -113,5 +114,27 @@ fn backdrop_edits_round_trip_and_keep_the_rest_of_the_file() -> anyhow::Result<(
         );
     }
     assert_eq!(fs::read_to_string(&path)?, before);
+    Ok(())
+}
+
+/// A new install's overrides name the first built-in picture and show it, and
+/// a picture written there is the built-in file, not a copy the user changed.
+#[test]
+fn a_new_install_starts_with_the_first_built_in_picture() -> anyhow::Result<()> {
+    let root = tempfile::tempdir()?;
+    let local = root.path().join("config-gpui.local.toml");
+    fs::write(&local, "")?;
+    let folder = root.path().join("backdrops");
+    crate::config::backdrop::seed_picture(&local, &folder);
+    let config = Config::parse(&fs::read_to_string(&local)?)?;
+    assert!(config.backdrop.translucent());
+    let image = config
+        .backdrop
+        .image
+        .clone()
+        .ok_or(anyhow::anyhow!("no picture"))?;
+    assert_eq!(image.parent(), Some(folder.as_path()));
+    let rings: &[u8] = include_bytes!("../../../../../assets/backdrops/yin-yang-rings.jpg");
+    assert_eq!(fs::read(&image)?, rings);
     Ok(())
 }

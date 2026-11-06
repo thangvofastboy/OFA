@@ -86,6 +86,21 @@ pub(crate) enum Edit {
     Image(Option<PathBuf>),
 }
 
+/// What a new install starts with: the first built-in picture, written beside
+/// the config and shown at the picture opacity. Written once, when the
+/// overrides file is first created, so removing the picture later sticks.
+/// Best effort: if the picture cannot be written, the plain background stays.
+pub(super) fn seed_picture(local: &Path, folder: &Path) {
+    let Some(preset) = crate::backdrop::presets::PRESETS.first() else {
+        return;
+    };
+    let Ok(image) = crate::backdrop::presets::install(preset, folder) else {
+        return;
+    };
+    let _ = Config::save_backdrop_path(&Edit::Opacity(IMAGE_OPACITY), local);
+    let _ = Config::save_backdrop_path(&Edit::Image(Some(image)), local);
+}
+
 impl Edit {
     fn entry(&self) -> Result<(&'static str, Option<toml_edit::Value>), Error> {
         let mut candidate = Backdrop::default();

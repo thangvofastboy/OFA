@@ -90,7 +90,8 @@ fn local_overrides_merge_tables_replace_arrays_and_refresh_defaults() -> anyhow:
         fs::read_to_string(&path)?.lines().next(),
         Some(MANAGED_HEADER)
     );
-    assert_eq!(fs::read_to_string(&local)?, LOCAL_CONFIG);
+    // A new install adds its default picture after the layout line.
+    assert!(fs::read_to_string(&local)?.starts_with(LOCAL_CONFIG));
     let overrides = "# personal settings\nlayout = 'compact'\n[terminal]\nsize = 19\nfallback = []\n[notifications]\nenabled = true\n";
     fs::write(&local, overrides)?;
     fs::write(&path, format!("{MANAGED_HEADER}\ntheme = 'old-default'\n"))?;
@@ -151,10 +152,7 @@ fn managed_headers_accept_lf_and_crlf_without_migrating_defaults() -> anyhow::Re
             for _ in 0..2 {
                 assert_eq!(Config::load_path(&path, &daemon)?.theme, expected_theme);
                 assert_eq!(fs::read_to_string(&path)?, DEFAULT_CONFIG);
-                assert_eq!(
-                    fs::read_to_string(&local)?,
-                    overrides.unwrap_or(LOCAL_CONFIG)
-                );
+                assert!(fs::read_to_string(&local)?.starts_with(overrides.unwrap_or(LOCAL_CONFIG)));
             }
         }
     }
