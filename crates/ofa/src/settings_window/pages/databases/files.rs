@@ -20,11 +20,23 @@ impl DatabasesPage {
     /// Shows or hides `id`'s SQL files, read on a worker.
     pub(super) fn toggle_files(&mut self, id: &str, cx: &mut Context<Self>) {
         if self.expanded.as_ref().is_some_and(|(open, _)| open == id) {
-            self.expanded = None;
+            self.close_files();
             cx.notify();
             return;
         }
         self.read_files(id.to_owned(), None, cx);
+    }
+
+    /// Hides the open connection's files and forgets what was begun there:
+    /// a delete waiting for its second click, a rename, the last answer.
+    /// A listing still on its way is dropped when it lands.
+    pub(super) fn close_files(&mut self) {
+        self.listed = self.listed.wrapping_add(1);
+        self.expanded = None;
+        self.query = None;
+        self.renaming = None;
+        self.confirm_file = None;
+        self.shown = None;
     }
 
     /// Lists `id`'s files after `change`; a new file opens in a code tab.
@@ -34,6 +46,8 @@ impl DatabasesPage {
         change: Option<Change>,
         cx: &mut Context<Self>,
     ) {
+        self.listed = self.listed.wrapping_add(1);
+        let listed = self.listed;
         let task = cx.background_executor().spawn({
             let id = id.clone();
             async move {
@@ -62,15 +76,21 @@ impl DatabasesPage {
             let _ = this.update(cx, |this, cx| {
                 match result {
                     Ok((list, made)) => {
+                        // A file the user asked for opens even if the panel
+                        // moved on; the list shows only for the latest request.
+                        if let Some(path) = made {
+                            cx.emit(DatabasesEvent::Edit(path));
+                        }
+                        if this.listed != listed {
+                            return;
+                        }
                         if this.expanded.as_ref().is_none_or(|(open, _)| *open != id) {
+                            this.close_files();
                             this.query =
                                 Some(this.input("", tr("SELECT … or a Redis command"), cx));
                         }
                         this.error = None;
                         this.expanded = Some((id, list));
-                        if let Some(path) = made {
-                            cx.emit(DatabasesEvent::Edit(path));
-                        }
                     }
                     Err(error) => this.error = Some(error.to_string()),
                 }

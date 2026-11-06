@@ -93,6 +93,9 @@ pub(crate) struct DatabasesPage {
     font: FontConfig,
     form: Option<Form>,
     in_flight: usize,
+    /// Counts file listings, so one that lands after a newer one, or after
+    /// the panel closed, is dropped.
+    listed: u64,
     /// The connections with a password in the keyring.
     passwords: BTreeSet<String>,
     /// The query field of the connection whose files are shown.
@@ -124,6 +127,7 @@ impl DatabasesPage {
             font,
             form: None,
             in_flight: 0,
+            listed: 0,
             passwords: BTreeSet::new(),
             query: None,
             renaming: None,
@@ -189,6 +193,12 @@ impl DatabasesPage {
                 match shown {
                     Ok((connections, passwords)) => {
                         this.connections = connections;
+                        // The open connection was deleted: close what it showed.
+                        if this.expanded.as_ref().is_some_and(|(id, _)| {
+                            !this.connections.iter().any(|each| each.id == *id)
+                        }) {
+                            this.close_files();
+                        }
                         this.passwords = passwords;
                     }
                     Err(error) => this.error = Some(error.to_string()),

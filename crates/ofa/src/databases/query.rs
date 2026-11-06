@@ -228,7 +228,8 @@ fn capture(
 ) -> Result<Output> {
     let kind = connection.kind;
     let mut started = None;
-    for program in programs(kind) {
+    let mut client = programs(kind).first().copied().unwrap_or_default();
+    for &program in programs(kind) {
         let spawned = Command::new(program)
             .args(args(connection))
             .envs(launch::env(connection, password, None))
@@ -240,14 +241,14 @@ fn capture(
         match spawned {
             Ok(child) => {
                 started = Some(child);
+                client = program;
                 break;
             }
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
             Err(source) => return Err(Error::Spawn(source)),
         }
     }
-    let first = programs(kind).first().copied().unwrap_or_default();
-    let mut child = started.ok_or(Error::ClientMissing(first))?;
+    let mut child = started.ok_or(Error::ClientMissing(client))?;
     let (Some(mut stdin), Some(stdout), Some(stderr)) =
         (child.stdin.take(), child.stdout.take(), child.stderr.take())
     else {
@@ -280,14 +281,18 @@ fn capture(
     drop(sender);
     let start = Instant::now();
     let status = loop {
-        match child.try_wait().map_err(Error::Spawn)? {
-            Some(status) => break status,
-            None if start.elapsed() >= timeout => {
+        match child.try_wait() {
+            Ok(Some(status)) => break status,
+            Ok(None) if start.elapsed() < timeout => thread::sleep(POLL),
+            // Timed out, or the wait failed: neither leaves the client running.
+            failed => {
                 let _ = child.kill();
                 let _ = child.wait();
-                return Err(Error::TimedOut);
+                return Err(match failed {
+                    Err(source) => Error::Spawn(source),
+                    Ok(_) => Error::TimedOut,
+                });
             }
-            None => thread::sleep(POLL),
         }
     };
     let _ = writer.join();
@@ -305,7 +310,7 @@ fn capture(
         let said = if err.trim().is_empty() { out } else { err };
         let detail = clean(said.trim(), MAX_DETAIL);
         return Err(Error::ClientFailed {
-            client: first,
+            client,
             detail: if detail.is_empty() {
                 status.to_string()
             } else {
@@ -319,7 +324,7 @@ fn capture(
     // redis-cli also exits 0 when it never reached the server.
     if kind == Kind::Redis && out.iter().all(u8::is_ascii_whitespace) && !complaint.is_empty() {
         return Err(Error::ClientFailed {
-            client: first,
+            client,
             detail: complaint,
         });
     }

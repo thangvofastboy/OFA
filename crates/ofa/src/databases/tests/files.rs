@@ -49,3 +49,13 @@ fn duplicates_take_a_free_name_and_delete_removes() {
     remove(&copy).unwrap();
     assert!(!copy.exists());
 }
+
+#[test]
+fn a_change_of_case_only_renames() {
+    use crate::databases::files::rename;
+    let root = tempfile::tempdir().unwrap();
+    let file = create(root.path(), "app").unwrap();
+    let renamed = rename(&file, "Query").unwrap();
+    assert!(renamed.ends_with("app/Query.sql"));
+    assert!(renamed.exists());
+}

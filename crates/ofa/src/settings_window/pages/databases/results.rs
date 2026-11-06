@@ -51,7 +51,13 @@ impl DatabasesPage {
         let title = match &ask {
             Ask::Ping => tr("Test connection").to_owned(),
             Ask::Schema => tr("Tables").to_owned(),
-            Ask::Sql(sql) => sql.lines().next().unwrap_or_default().to_owned(),
+            Ask::Sql(sql) => sql
+                .lines()
+                .next()
+                .unwrap_or_default()
+                .chars()
+                .take(120)
+                .collect(),
             Ask::File(path) => path
                 .file_name()
                 .map(|name| name.to_string_lossy().into_owned())
@@ -271,6 +277,9 @@ impl DatabasesPage {
                         row.cursor_pointer()
                             .hover(|row| row.bg(rgb(theme.active)))
                             .on_click(cx.listener(move |this, _, _, cx| {
+                                if this.asking() {
+                                    return;
+                                }
                                 let Some(sql) = query::preview(kind, &schema, &table) else {
                                     return;
                                 };

@@ -125,3 +125,24 @@ fn an_open_connection_offers_queries_and_file_actions(cx: &mut TestAppContext) {
     assert!(cx.debug_bounds("databases-ping-1").is_some());
     assert!(cx.debug_bounds("databases-schema-1").is_none());
 }
+
+/// Closing a connection's files forgets a delete waiting for its second
+/// click and a rename, so neither carries over to the next time they open.
+#[gpui::test]
+fn closing_the_files_forgets_what_was_begun(cx: &mut TestAppContext) {
+    let (page, cx) = page(cx, vec![connection()]);
+    cx.update(|_, cx| {
+        page.update(cx, |page, cx| {
+            let input = page.input("", "", cx);
+            page.expanded = Some(("app".into(), vec!["/tmp/app/query.sql".into()]));
+            page.confirm_file = Some("/tmp/app/query.sql".into());
+            page.renaming = Some(("/tmp/app/query.sql".into(), input));
+            let listed = page.listed;
+            page.toggle_files("app", cx);
+            assert!(page.expanded.is_none());
+            assert!(page.confirm_file.is_none());
+            assert!(page.renaming.is_none());
+            assert_ne!(page.listed, listed);
+        });
+    });
+}

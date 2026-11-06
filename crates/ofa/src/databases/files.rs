@@ -117,9 +117,11 @@ pub(crate) fn rename(path: &Path, typed: &str) -> Result<PathBuf> {
     if target == path {
         return Ok(target);
     }
+    // A change of case only is the same file on macOS and Windows.
+    let same = target.as_os_str().eq_ignore_ascii_case(path.as_os_str());
     // shortcut: checked then renamed, so a file made in between is replaced;
     // fine for a folder only this app and its user write.
-    if target.exists() {
+    if !same && target.exists() {
         return Err(Error::FileExists(target));
     }
     std::fs::rename(path, &target).map_err(|source| Error::Write {
