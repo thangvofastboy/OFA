@@ -147,9 +147,9 @@ class BubbleService : Service() {
         val blocked = agents.agents.filter { it.status == "blocked" }
         val newlyBlocked = blocked.filter { it.paneId !in blockedSeen }
         if (newlyBlocked.isNotEmpty()) {
-            alert(getString(R.string.alert_blocked, newlyBlocked.joinToString { it.label }))
+            alert(getString(R.string.alert_blocked, newlyBlocked.joinToString { it.label }), BLOCKED_ID)
         }
-        if (queue.size > waitingSeen) alert(resources.getQuantityString(R.plurals.alert_waiting, queue.size, queue.size))
+        if (queue.size > waitingSeen) alert(resources.getQuantityString(R.plurals.alert_waiting, queue.size, queue.size), WAITING_ID)
         blockedSeen = blocked.mapTo(mutableSetOf()) { it.paneId }
         waitingSeen = queue.size
         val color = when {
@@ -160,7 +160,8 @@ class BubbleService : Service() {
         (dot?.background as? GradientDrawable)?.setColor(color.toArgb())
     }
 
-    private fun alert(text: String) {
+    // Blocked and waiting have their own ids, so one does not replace the other.
+    private fun alert(text: String, id: Int = ALERT_ID) {
         val notification = Notification.Builder(this, CHANNEL_ALERTS)
             .setSmallIcon(R.drawable.ic_notify)
             .setContentTitle("OFA")
@@ -168,7 +169,7 @@ class BubbleService : Service() {
             .setContentIntent(openApp())
             .setAutoCancel(true)
             .build()
-        getSystemService(NotificationManager::class.java).notify(ALERT_ID, notification)
+        getSystemService(NotificationManager::class.java).notify(id, notification)
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -281,6 +282,8 @@ class BubbleService : Service() {
         private const val CHANNEL_ALERTS = "alerts"
         private const val STATUS_ID = 1
         private const val ALERT_ID = 2
+        private const val BLOCKED_ID = 4
+        private const val WAITING_ID = 5
         // ponytail: fixed poll; a server push (the live feed in a service) would cut it to zero.
         private const val POLL_MS = 30_000L
         private const val MAX_POLL_MS = 10 * 60_000L
