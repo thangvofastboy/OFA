@@ -65,6 +65,9 @@ fun Locked(content: @Composable () -> Unit) {
     // A phone that lost its screen lock since the setting went on is not locked out.
     var locked by remember { mutableStateOf(Prefs.lock(activity) && canUnlock(activity)) }
     var away by remember { mutableLongStateOf(0L) }
+    // When the last unlock happened: time away counts from it or from the
+    // last leaving, whichever is later.
+    var unlockedAt by remember { mutableLongStateOf(0L) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(Unit) { keepOutOfRecents(activity, Prefs.lock(activity)) }
     DisposableEffect(lifecycle) {
@@ -72,7 +75,7 @@ fun Locked(content: @Composable () -> Unit) {
             when (event) {
                 Lifecycle.Event.ON_STOP -> away = SystemClock.elapsedRealtime()
                 Lifecycle.Event.ON_START ->
-                    if (Prefs.lock(activity) && away > 0 && SystemClock.elapsedRealtime() - away > GRACE_MS && canUnlock(activity)) locked = true
+                    if (Prefs.lock(activity) && away > 0 && SystemClock.elapsedRealtime() - maxOf(away, unlockedAt) > GRACE_MS && canUnlock(activity)) locked = true
                 else -> Unit
             }
         }
@@ -90,9 +93,11 @@ fun Locked(content: @Composable () -> Unit) {
         Cover(activity) {
             locked = false
             // The PIN screen is an activity of its own on older phones, so the
-            // app counted as away while it showed; forgetting that keeps the
-            // return from it asking a second time.
-            away = 0L
+            // app counted as away while it showed; counting from the unlock
+            // keeps the return from it asking a second time, while a return
+            // long after the unlock still locks, even one that left before
+            // the app was shown again and so recorded no leaving.
+            unlockedAt = SystemClock.elapsedRealtime()
         }
     }
 }
