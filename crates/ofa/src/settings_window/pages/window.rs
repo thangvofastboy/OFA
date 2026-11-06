@@ -2,7 +2,7 @@
 //! and the space between each terminal and the edges of its tab group.
 use super::{SettingsWindow, on_value, ui};
 use crate::{
-    config::{Axis, Side, preferences::Preference},
+    config::{Axis, Side, preferences::Preference, window_presets::WindowPreset},
     i18n::{tr, trk},
     settings_window::inputs::NumberField,
 };
@@ -47,12 +47,51 @@ impl SettingsWindow {
                 ui::section(theme, trk("Window"), Some(ui::Source::Local))
                     .debug_selector(|| "settings-window-section".into()),
             )
+            .child(self.window_preset_row(cx))
             .child(self.render_backdrop_controls(cx))
             .child(
                 ui::section(theme, trk("Terminal padding"), Some(ui::Source::Local))
                     .debug_selector(|| "settings-terminal-padding".into()),
             )
             .children(PADDING_SIDES.map(|(axis, side)| self.padding_row(axis, side, cx)))
+    }
+
+    /// One click for the strips around the terminal; the preset the config
+    /// is arranged as shows selected.
+    fn window_preset_row(&self, cx: &mut Context<Self>) -> ui::Row {
+        let options: Vec<(WindowPreset, &'static str)> = WindowPreset::ALL
+            .iter()
+            .map(|&preset| (preset, tr(preset.label())))
+            .collect();
+        let current = WindowPreset::ALL
+            .iter()
+            .copied()
+            .find(|preset| preset.matches(&self.config));
+        let view = cx.entity().downgrade();
+        ui::row(&self.theme, "theme-window-layout", tr("Window layout"))
+            .description(tr(
+                "Focus hides the right bar, status bar, sidebar search and system load; Workbench shows them all.",
+            ))
+            .control(ui::segmented(
+                &self.theme,
+                "theme-window-layouts",
+                &options,
+                current,
+                true,
+                move |preset: WindowPreset, _, cx| {
+                    let _ = view.update(cx, |this, cx| {
+                        let edits = preset.preferences();
+                        this.save_native(
+                            move || {
+                                edits
+                                    .into_iter()
+                                    .try_for_each(crate::config::Config::save_preference)
+                            },
+                            cx,
+                        );
+                    });
+                },
+            ))
     }
 
     fn padding_row(&self, axis: Axis, side: Side, cx: &mut Context<Self>) -> ui::Row {

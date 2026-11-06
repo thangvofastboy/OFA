@@ -104,6 +104,12 @@ Terminal padding above the terminal.	Khoảng đệm phía trên terminal.
 Bottom	Dưới
 Terminal padding below the terminal.	Khoảng đệm phía dưới terminal.
 Layout preset	Bố cục mẫu
+Window layout	Bố cục cửa sổ
+Focus, Standard or Workbench: which strips show around the terminal.	Tập trung, Chuẩn hoặc Bàn làm việc: những thanh nào hiện quanh terminal.
+Focus hides the right bar, status bar, sidebar search and system load; Workbench shows them all.	Tập trung ẩn thanh phải, thanh trạng thái, ô tìm kiếm sidebar và tải hệ thống; Bàn làm việc hiện tất cả.
+Standard	Chuẩn
+Focus	Tập trung
+Workbench	Bàn làm việc
 Row shape and density; spacing below starts from the preset.	Hình dạng và mật độ dòng; khoảng cách bên dưới bắt đầu từ bố cục mẫu.
 Selection marks	Đánh dấu vùng chọn
 What selecting a workspace highlights beyond its own row.	Chọn một không gian sẽ làm nổi bật thêm những gì ngoài dòng của nó.

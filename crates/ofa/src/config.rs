@@ -37,6 +37,7 @@ mod sidebar_style;
 pub(crate) mod status_bar;
 mod status_icons;
 pub(crate) mod undo;
+pub(crate) mod window_presets;
 pub(crate) use sidebar_style::parse_hex;
 mod theme;
 pub(crate) mod theme_schedule;

@@ -121,9 +121,10 @@ pub(crate) fn update_herdr() -> Result<()> {
     run("herdr", &["update"]).map(drop)
 }
 
-/// Updates every installed Herdr plugin.
+/// Updates every installed Herdr plugin. `--yes` answers its confirmation,
+/// which the dialog cannot show: the child's stdin is not a terminal.
 pub(crate) fn update_herdr_plugins() -> Result<()> {
-    run("herdr", &["plugin", "update"]).map(drop)
+    run("herdr", &["plugin", "update", "--yes"]).map(drop)
 }
 
 /// Updates each plugin in turn, stopping at the first failure.
