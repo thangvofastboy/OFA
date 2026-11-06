@@ -47,6 +47,16 @@ impl WindowPreset {
         ]
     }
 
+    /// Writes the preset's edits under one hold of the config lock, so
+    /// another save does not land between them; the first that fails stops
+    /// the rest.
+    pub(crate) fn save(self) -> crate::Result<()> {
+        let (_lock, local) = Config::prepare_files(&Config::path()?)?;
+        self.preferences()
+            .into_iter()
+            .try_for_each(|edit| Config::save_preference_path(edit, &local))
+    }
+
     /// Whether `config` is arranged as this preset.
     pub(crate) fn matches(self, config: &Config) -> bool {
         self.switches()
