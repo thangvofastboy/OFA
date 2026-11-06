@@ -48,6 +48,12 @@ pub enum Error {
     NotAFile { path: PathBuf },
     #[error("The backdrop image {path} exceeds the {MAX_FILE_BYTES}-byte limit")]
     TooLarge { path: PathBuf },
+    #[error("Could not write the backdrop picture {path}: {source}")]
+    Write {
+        path: PathBuf,
+        #[source]
+        source: std::io::Error,
+    },
     #[error("Could not decode the backdrop image {path}: {source}")]
     Decode {
         path: PathBuf,
@@ -266,6 +272,8 @@ impl Picture {
         std::mem::take(&mut self.released)
     }
 }
+
+pub(crate) mod presets;
 
 #[cfg(test)]
 mod tests;

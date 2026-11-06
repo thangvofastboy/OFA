@@ -837,3 +837,5 @@ Update Herdr when the app opens	Tự cập nhật Herdr khi mở app
 Runs herdr update at launch when Herdr reports a newer release. Terminals keep running in the daemon.	Chạy herdr update khi mở app nếu Herdr có bản mới. Các terminal vẫn chạy trong daemon.
 Update extensions when the app opens	Tự cập nhật extension khi mở app
 Updates the installed Herdr and Claude Code plugins at launch.	Cập nhật các plugin Herdr và Claude Code đã cài khi mở app.
+Yin and yang, glowing	Âm dương phát sáng
+Yin and yang, rings of light	Âm dương vòng sáng

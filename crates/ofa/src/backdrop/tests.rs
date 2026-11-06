@@ -1,6 +1,8 @@
 #![allow(clippy::unwrap_used)]
 use super::*;
 
+mod presets;
+
 fn backdrop(opacity: f32) -> config::Backdrop {
     config::Backdrop {
         opacity,
