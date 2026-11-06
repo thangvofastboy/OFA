@@ -50,6 +50,19 @@ fn duplicates_take_a_free_name_and_delete_removes() {
     assert!(!copy.exists());
 }
 
+/// On Linux a name differing only in case is another file, never replaced.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_case_variant_that_exists_is_not_replaced() {
+    use crate::databases::{Error, files::rename};
+    let root = tempfile::tempdir().unwrap();
+    let file = create(root.path(), "app").unwrap();
+    let other = root.path().join("app/Query.sql");
+    std::fs::write(&other, "keep").unwrap();
+    assert!(matches!(rename(&file, "Query"), Err(Error::FileExists(_))));
+    assert_eq!(std::fs::read_to_string(&other).unwrap(), "keep");
+}
+
 #[test]
 fn a_change_of_case_only_renames() {
     use crate::databases::files::rename;

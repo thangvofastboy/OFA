@@ -74,16 +74,16 @@ impl DatabasesPage {
         cx.spawn(async move |this, cx| {
             let result = task.await;
             let _ = this.update(cx, |this, cx| {
+                // A file the user asked for opens even if the panel moved on.
+                if let Ok((_, Some(path))) = &result {
+                    cx.emit(DatabasesEvent::Edit(path.clone()));
+                }
+                // Only the latest request shows its list or its error.
+                if this.listed != listed {
+                    return;
+                }
                 match result {
-                    Ok((list, made)) => {
-                        // A file the user asked for opens even if the panel
-                        // moved on; the list shows only for the latest request.
-                        if let Some(path) = made {
-                            cx.emit(DatabasesEvent::Edit(path));
-                        }
-                        if this.listed != listed {
-                            return;
-                        }
+                    Ok((list, _)) => {
                         if this.expanded.as_ref().is_none_or(|(open, _)| *open != id) {
                             this.close_files();
                             this.query =

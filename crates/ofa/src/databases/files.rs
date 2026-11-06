@@ -117,8 +117,10 @@ pub(crate) fn rename(path: &Path, typed: &str) -> Result<PathBuf> {
     if target == path {
         return Ok(target);
     }
-    // A change of case only is the same file on macOS and Windows.
-    let same = target.as_os_str().eq_ignore_ascii_case(path.as_os_str());
+    // A change of case only is the same file on macOS and Windows; on Linux
+    // it may be another file, which the check below must keep.
+    let same = cfg!(any(target_os = "macos", windows))
+        && target.as_os_str().eq_ignore_ascii_case(path.as_os_str());
     // shortcut: checked then renamed, so a file made in between is replaced;
     // fine for a folder only this app and its user write.
     if !same && target.exists() {
