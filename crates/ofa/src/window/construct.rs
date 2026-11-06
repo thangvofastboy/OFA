@@ -202,6 +202,7 @@ impl HerdrWindow {
             configured_terminal_size,
             copy_mode: None,
             daemon_text: Default::default(),
+            db_tab: None,
             deliveries: Default::default(),
             dependencies: Default::default(),
             detached_orchestrators: Default::default(),

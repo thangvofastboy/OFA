@@ -577,6 +577,7 @@ impl HerdrWindow {
                 self.dispatch_elsewhere(id, *request, &endpoint, cx)
             }
             Event::OpenWindow => self.detach_orchestrator(id, cx),
+            Event::OpenDatabase { connection, file } => self.start_database(*connection, file, cx),
             Event::OpenFile { path } => self.open_code_view(
                 &crate::editor::EditorTarget { path, line: None },
                 window,

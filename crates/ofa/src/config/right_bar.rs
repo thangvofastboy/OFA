@@ -86,6 +86,7 @@ items! {
     review: Review, "icons/diff-unified.svg", trk("Review changes");
     palette: Palette, "icons/search.svg", trk("Command palette");
     notes: Notes, "icons/file.svg", trk("Notes");
+    databases: Databases, "icons/database.svg", trk("Databases");
     orchestrator: Orchestrator, "icons/sessions.svg", trk("Orchestrator");
     linear: Linear, "icons/linear.svg", trk("Linear issues");
     companies: Companies, "icons/user.svg", trk("Companies");

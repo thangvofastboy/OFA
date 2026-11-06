@@ -1,0 +1,56 @@
+use super::*;
+use crate::databases::store::{load, new_id, save, upsert};
+
+#[test]
+fn a_saved_list_reads_back_and_holds_no_password() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("databases.toml");
+    assert!(load(&path).unwrap().is_empty());
+    let sqlite = Connection {
+        id: "local".into(),
+        name: "Local".into(),
+        kind: Kind::Sqlite,
+        host: String::new(),
+        path: Some("/home/me/app.db".into()),
+        ..postgres()
+    };
+    let list = vec![postgres(), sqlite];
+    save(&path, &list).unwrap();
+    assert_eq!(load(&path).unwrap(), list);
+    let text = std::fs::read_to_string(&path).unwrap();
+    assert!(text.contains("[[connection]]"));
+    assert!(!text.to_lowercase().contains("password"));
+}
+
+#[test]
+fn invalid_or_repeated_entries_are_left_out() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("databases.toml");
+    std::fs::write(
+        &path,
+        "[[connection]]\nid = \"a\"\nname = \"A\"\nkind = \"postgres\"\nhost = \"db\"\n\
+         [[connection]]\nid = \"a\"\nname = \"Again\"\nkind = \"postgres\"\nhost = \"db\"\n\
+         [[connection]]\nid = \"b\"\nname = \"B\"\nkind = \"postgres\"\nhost = \"-x\"\n",
+    )
+    .unwrap();
+    let ids: Vec<_> = load(&path).unwrap().into_iter().map(|c| c.id).collect();
+    assert_eq!(ids, ["a"]);
+}
+
+#[test]
+fn a_name_is_not_taken_twice_and_ids_stay_unique() {
+    let list = vec![postgres()];
+    let again = Connection {
+        id: "other".into(),
+        name: "app".into(),
+        ..postgres()
+    };
+    assert!(matches!(upsert(&list, again), Err(Error::Duplicate(_))));
+    let renamed = Connection {
+        name: "Renamed".into(),
+        ..postgres()
+    };
+    assert_eq!(upsert(&list, renamed).unwrap()[0].name, "Renamed");
+    assert_eq!(new_id(&list, "App"), "app-2");
+    assert_eq!(new_id(&list, "Other"), "other");
+}

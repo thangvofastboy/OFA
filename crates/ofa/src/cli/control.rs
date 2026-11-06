@@ -7,6 +7,7 @@ mod assist;
 mod autopilot;
 mod browser;
 mod company;
+mod db;
 mod discord;
 mod docs;
 mod gate;
@@ -32,6 +33,7 @@ pub use assist::AssistCommand;
 pub use autopilot::AutopilotCommand;
 pub use browser::{BrowserCommand, Placement};
 pub use company::{CompanyCommand, OrgCommand};
+pub use db::DbCommand;
 pub use discord::DiscordCommand;
 pub use docs::DocsCommand;
 pub use gate::GateCommand;
@@ -141,6 +143,8 @@ pub enum ControlCommand {
     Autopilot(AutopilotCommand),
     /// Remote control from a phone: status answered here, or the window.
     Remote(RemoteCommand),
+    /// Saved database connections: listed here, or one opened in the app.
+    Db(DbCommand),
     /// Link an agent tab to a Discord channel: setup here, link in the app.
     Discord(DiscordCommand),
     /// Notes, prompts and tasks kept in the notebook folder.
@@ -286,6 +290,10 @@ pub const FAMILIES: &[(&str, &str)] = &[
     (
         "remote",
         "Remote control from a phone: status, and the window that pairs one",
+    ),
+    (
+        "db",
+        "Saved database connections: list them, or open one's client in a tab",
     ),
     (
         "notebook",
@@ -513,6 +521,7 @@ fn command(family: &'static str, args: &mut Args) -> Result<ControlCommand, CliE
         "assist" => ControlCommand::Assist(assist::assist(args)?),
         "autopilot" => ControlCommand::Autopilot(autopilot::autopilot(args)?),
         "remote" => ControlCommand::Remote(remote::remote(args)?),
+        "db" => ControlCommand::Db(db::db(args)?),
         "notebook" => ControlCommand::Notebook(notebook::notebook(args)?),
         "discord" => ControlCommand::Discord(discord::discord(args)?),
         "pr" => ControlCommand::Pr(hosts::pr(args)?),

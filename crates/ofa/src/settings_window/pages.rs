@@ -3,6 +3,7 @@
 pub(crate) mod companies;
 mod configuration;
 mod custom_colors;
+mod databases;
 mod discord;
 pub(in crate::settings_window) mod extensions;
 mod fonts;
@@ -24,6 +25,7 @@ mod window;
 use super::{SettingsWindow, inputs::DropdownField, ui};
 use crate::i18n::{tr, trk};
 pub(crate) use companies::CompaniesPage;
+pub(crate) use databases::{DatabasesEvent, DatabasesPage};
 pub(super) use extensions::ExtensionsPage;
 pub(super) use fonts::size_control;
 use gpui::{prelude::*, *};

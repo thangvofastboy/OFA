@@ -34,6 +34,14 @@ fn work_requests_have_a_stable_wire_form() {
         },
         WorkOp::Script { kind: Script::Run },
         WorkOp::Teleport { host: "box".into() },
+        WorkOp::DbOpen {
+            connection: Box::new(crate::databases::Connection {
+                id: "app".into(),
+                name: "App".into(),
+                host: "localhost".into(),
+                ..Default::default()
+            }),
+        },
     ] {
         let request = Request::Work(Call {
             caller: Caller::default(),
