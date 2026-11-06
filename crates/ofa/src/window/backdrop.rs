@@ -70,7 +70,8 @@ impl HerdrWindow {
             let _ = window.drop_image(texture);
         }
         // Through `ink`, as the theme's accents are, so a pale picture still
-        // gives icons that read on a light theme.
+        // gives icons that read on a light theme. One tone for the app, as
+        // the accents are: every window shows the same configured picture.
         let tone = config.tint_icons.then(|| state.picture.tone()).flatten();
         crate::icons::set_picture(tone.map(|tone| self.theme.ink(tone)));
         let appearance = backdrop::appearance(config, state.picture.covers());

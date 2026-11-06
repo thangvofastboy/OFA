@@ -65,6 +65,18 @@ fn inside(root: &Path, relative: &str) -> Result<PathBuf> {
     Ok(root.join(path))
 }
 
+/// Refuses `target` when a symlinked folder above it leads out of `root`:
+/// the name stays inside, but what it names would not.
+fn contained(root: &Path, target: &Path) -> Result<()> {
+    let (Some(parent), Ok(root)) = (target.parent(), root.canonicalize()) else {
+        return Err(Error::InvalidName);
+    };
+    match parent.canonicalize() {
+        Ok(parent) if parent.starts_with(&root) => Ok(()),
+        _ => Err(Error::InvalidName),
+    }
+}
+
 fn io(action: &'static str, path: &Path) -> impl FnOnce(std::io::Error) -> Error + use<> {
     let path = path.to_owned();
     move |source| Error::Io {
@@ -105,6 +117,7 @@ pub(crate) fn apply(root: &Path, change: &Change) -> Result<Option<String>> {
         }
         Change::Rename { from, to } => {
             let source = inside(root, from)?;
+            contained(root, &source)?;
             let target = inside(root, to)?;
             if target.exists() {
                 return Err(Error::Exists(target));
@@ -115,6 +128,7 @@ pub(crate) fn apply(root: &Path, change: &Change) -> Result<Option<String>> {
         }
         Change::Trash { path } => {
             let target = inside(root, path)?;
+            contained(root, &target)?;
             trash::delete(&target).map_err(|source| Error::Trash {
                 path: target,
                 source,
@@ -123,6 +137,7 @@ pub(crate) fn apply(root: &Path, change: &Change) -> Result<Option<String>> {
         }
         Change::Delete { path } => {
             let target = inside(root, path)?;
+            contained(root, &target)?;
             let metadata = std::fs::symlink_metadata(&target).map_err(io("delete", &target))?;
             // A link is removed, never what it points at.
             if metadata.is_dir() {

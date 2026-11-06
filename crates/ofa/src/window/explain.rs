@@ -138,19 +138,26 @@ impl HerdrWindow {
             );
             return;
         };
-        self.ask_assistant(Subject::Terminal, text, cx);
+        self.ask_assistant(Subject::Terminal, text, false, cx);
     }
 
     /// Asks the helper about `text`: at once when the user has agreed for
     /// the active company in this window, else after the card's Send.
-    pub(crate) fn ask_assistant(&mut self, subject: Subject, text: String, cx: &mut Context<Self>) {
+    /// `ask_first` shows the card anyway, for text the user has not seen.
+    pub(crate) fn ask_assistant(
+        &mut self,
+        subject: Subject,
+        text: String,
+        ask_first: bool,
+        cx: &mut Context<Self>,
+    ) {
         if text.trim().is_empty() {
             self.show_flash(Flash::warning(assist::Error::NoInput.to_string()), cx);
             return;
         }
         self.explain.subject = subject;
         let company = crate::company::active(cx).slug.clone();
-        if self.explain.consented.as_deref() == Some(company.as_str()) {
+        if !ask_first && self.explain.consented.as_deref() == Some(company.as_str()) {
             self.start_explain(text, cx);
         } else {
             self.explain.card = Some(Card::Ask(text));

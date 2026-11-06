@@ -93,8 +93,29 @@ impl HerdrWindow {
         cx.notify();
     }
 
+    /// Closes the code tabs showing `path` or a file under it. A tab with
+    /// unsaved changes asks first, as closing it by hand does.
+    fn close_code_tabs_under(
+        &mut self,
+        path: &std::path::Path,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let tabs: Vec<_> = self
+            .code_views
+            .iter()
+            .filter(|(_, view)| view.editor.read(cx).path().starts_with(path))
+            .map(|(&id, _)| id)
+            .collect();
+        for id in tabs {
+            self.close_browser_tab(id, window, cx);
+        }
+    }
+
     /// Reads the file at `path` off the UI thread, no more than the helper
-    /// takes, and asks the helper about it.
+    /// takes, and asks the helper about it. A link is refused, so nothing
+    /// outside the checkout is read, and the card always asks before
+    /// sending: the user has not seen what the file holds.
     fn explain_tree_file(&mut self, path: &str, cx: &mut Context<Self>) {
         let Some(full) = self.ide.root.as_ref().map(|root| root.join(path)) else {
             return;
@@ -103,7 +124,7 @@ impl HerdrWindow {
         let read = cx.background_executor().spawn(async move {
             use std::io::Read;
             // Opening a FIFO with no writer would hold this thread for good.
-            if !std::fs::metadata(&full)?.is_file() {
+            if !std::fs::symlink_metadata(&full)?.is_file() {
                 return Err(std::io::Error::other("not a regular file"));
             }
             let mut bytes = Vec::new();
@@ -117,7 +138,7 @@ impl HerdrWindow {
             let _ = this.update(cx, |this, cx| match text {
                 Ok(text) => {
                     let subject = crate::window::explain::Subject::Code(name);
-                    this.ask_assistant(subject, text, cx);
+                    this.ask_assistant(subject, text, true, cx);
                 }
                 Err(error) => {
                     let text = trf("Could not read {}: {}", &[&name, &error]);
@@ -217,6 +238,11 @@ impl HerdrWindow {
         cx: &mut Context<Self>,
     ) {
         let opens = matches!(change, Change::Create { folder: false, .. });
+        // A tab left open on a removed file would make it again on save.
+        let removed = match &change {
+            Change::Trash { path } | Change::Delete { path } => Some(root.join(path)),
+            _ => None,
+        };
         let trashed = match &change {
             Change::Trash { path } => Some(base(path).to_owned()),
             _ => None,
@@ -237,6 +263,9 @@ impl HerdrWindow {
                         }
                     }
                     Ok(None) => {
+                        if let Some(removed) = removed {
+                            this.close_code_tabs_under(&removed, window, cx);
+                        }
                         if let Some(name) = trashed {
                             let text = trf("Moved {} to the trash", &[&name]);
                             this.show_flash(Flash::success(text), cx);

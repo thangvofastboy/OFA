@@ -137,3 +137,31 @@ fn the_tree_and_a_code_tab_ask_the_helper_about_a_file(cx: &mut TestAppContext) 
         );
     });
 }
+
+#[gpui::test]
+fn deleting_a_file_closes_its_code_tab(cx: &mut TestAppContext) {
+    use super::super::naming::Ask;
+    let dir = checkout();
+    let (view, cx) = window(cx, dir.path());
+    explorer(&view, cx);
+    cx.update(|window, cx| {
+        view.update(cx, |view, cx| view.open_from_tree("README.md", window, cx))
+    });
+    cx.run_until_parked();
+    view.read_with(cx, |view, _| assert_eq!(view.code_views.len(), 1));
+    cx.update(|window, cx| {
+        view.update(cx, |view, cx| {
+            let ask = Ask::Delete {
+                path: "README.md".into(),
+                folder: false,
+            };
+            view.begin_naming(ask, window, cx);
+            view.commit_naming(window, cx);
+        })
+    });
+    cx.run_until_parked();
+    assert!(!dir.path().join("README.md").exists());
+    // Views of closed tabs go on the window's next tick.
+    cx.update(|_, cx| view.update(cx, |view, cx| view.poll_code_views(cx)));
+    view.read_with(cx, |view, _| assert!(view.code_views.is_empty()));
+}

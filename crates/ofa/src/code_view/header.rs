@@ -253,7 +253,7 @@ impl HerdrWindow {
         }
         .to_owned();
         let subject = crate::window::explain::Subject::Code(editor.name().to_owned());
-        self.ask_assistant(subject, text, cx);
+        self.ask_assistant(subject, text, false, cx);
     }
 
     /// The status bar under the text.

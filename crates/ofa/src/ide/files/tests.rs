@@ -100,3 +100,40 @@ fn trashing_stays_inside_the_project_and_reports_what_failed() {
         other => panic!("{other:?}"),
     }
 }
+
+#[cfg(unix)]
+#[test]
+fn a_linked_folder_never_leads_a_removal_out_of_the_project() {
+    let outside = tempfile::tempdir().unwrap();
+    std::fs::write(outside.path().join("keep.txt"), "x").unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    std::os::unix::fs::symlink(outside.path(), root.join("link")).unwrap();
+    for change in [
+        Change::Trash {
+            path: "link/keep.txt".into(),
+        },
+        Change::Delete {
+            path: "link/keep.txt".into(),
+        },
+        Change::Rename {
+            from: "link/keep.txt".into(),
+            to: "kept.txt".into(),
+        },
+    ] {
+        assert!(
+            matches!(apply(root, &change), Err(Error::InvalidName)),
+            "{change:?}"
+        );
+    }
+    assert!(outside.path().join("keep.txt").exists());
+    // The link itself, inside the project, can still go.
+    apply(
+        root,
+        &Change::Delete {
+            path: "link".into(),
+        },
+    )
+    .unwrap();
+    assert!(outside.path().join("keep.txt").exists());
+}
