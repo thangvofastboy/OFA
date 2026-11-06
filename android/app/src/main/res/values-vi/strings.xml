@@ -70,7 +70,7 @@
     <string name="alerts">Cảnh báo agent</string>
     <string name="all_keys">Tất cả phím</string>
     <string name="arrange">Sắp xếp</string>
-    <string name="bubble">Bong bóng nổi</string>
+    <string name="bubble">Bong bóng trạng thái</string>
     <string name="bubble_hint">Icon OFA nổi trên các app khác; chuyển đỏ khi có agent bị chặn và gửi thông báo.</string>
     <string name="bubble_running">OFA đang theo dõi các agent</string>
     <string name="done">Xong</string>
@@ -162,4 +162,14 @@
         <item quantity="other">Xem thêm (còn %1$d dòng)</item>
     </plurals>
     <string name="no_app">Điện thoại không có ứng dụng làm được việc này</string>
+    <string name="chat_bubble">Chat nổi</string>
+    <string name="chat_bubble_hint">Terminal của máy tính mở gần nhất, nổi trên mọi app. Kéo bong bóng xuống dưới để đóng.</string>
+    <string name="chat_bubble_open">Mở chat nổi</string>
+    <string name="chat_bubble_unpaired">Hãy ghép đôi một máy tính trong OFA Remote trước.</string>
+    <string name="chat_bubble_notifications">Chat nổi là bong bóng thông báo: hãy cho phép OFA Remote gửi thông báo để dùng.</string>
+    <string name="open">Mở</string>
+    <string name="settings_general">Chung</string>
+    <string name="settings_floating">Nổi trên app khác</string>
+    <string name="settings_security">Bảo mật</string>
+    <string name="settings_terminal">Terminal</string>
 </resources>

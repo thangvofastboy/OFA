@@ -70,7 +70,7 @@
     <string name="alerts">Agent alerts</string>
     <string name="all_keys">All keys</string>
     <string name="arrange">Arrange</string>
-    <string name="bubble">Floating bubble</string>
+    <string name="bubble">Status bubble</string>
     <string name="bubble_hint">OFA\'s icon floats over other apps; it turns red when an agent is blocked and notifies you.</string>
     <string name="bubble_running">OFA is watching your agents</string>
     <string name="done">Done</string>
@@ -166,4 +166,14 @@
         <item quantity="other">Show more (%1$d lines left)</item>
     </plurals>
     <string name="no_app">No app on this phone can do that</string>
+    <string name="chat_bubble">Floating chat</string>
+    <string name="chat_bubble_hint">The terminal of your last computer, over any app. Drag the bubble to the bottom to close it.</string>
+    <string name="chat_bubble_open">Open floating chat</string>
+    <string name="chat_bubble_unpaired">Pair a computer in OFA Remote first.</string>
+    <string name="chat_bubble_notifications">A floating chat is a notification bubble: allow OFA Remote\'s notifications to use it.</string>
+    <string name="open">Open</string>
+    <string name="settings_general">General</string>
+    <string name="settings_floating">Over other apps</string>
+    <string name="settings_security">Security</string>
+    <string name="settings_terminal">Terminal</string>
 </resources>

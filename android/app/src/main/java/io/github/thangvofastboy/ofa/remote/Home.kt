@@ -11,6 +11,7 @@ import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.material.icons.rounded.LinkOff
 import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.ChatBubble
 import androidx.compose.material.icons.rounded.Difference
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Settings
@@ -93,7 +94,7 @@ private const val QUIET_RETRY_MS = 400L
 private const val POLL_MS = 4_000L
 private const val LIVE_BUFFER = 32
 private const val TERMINAL_POLL_MS = 700L
-private const val TERMINAL_TAB = 3
+const val TERMINAL_TAB = 3
 private const val NEW_TAB_SETTLE_MS = 1_500L
 // The most a scroll moves, which the server caps too: "to the bottom" for any history.
 private const val MAX_SCROLL = 5_000
@@ -101,7 +102,7 @@ private val TERMINAL_CODES = setOf("terminal_disabled", "terminal_network", "ter
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomeScreen(server: Server, back: () -> Unit, signedOut: (SignOut) -> Unit) {
+fun HomeScreen(server: Server, back: () -> Unit, signedOut: (SignOut) -> Unit, startTab: Int = 0) {
     val api = remember(server) { Api(server.origin, server.token) }
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
@@ -114,7 +115,7 @@ fun HomeScreen(server: Server, back: () -> Unit, signedOut: (SignOut) -> Unit) {
     var terminalRefused by remember { mutableStateOf<ApiError?>(null) }
     // Set when OFA has no live feed (an older build): the one-shot calls poll instead.
     var legacy by remember { mutableStateOf(false) }
-    var tab by rememberSaveable { mutableIntStateOf(0) }
+    var tab by rememberSaveable { mutableIntStateOf(startTab) }
     var confirm by remember { mutableStateOf<Confirm?>(null) }
     var menu by remember { mutableStateOf(false) }
     var actionsOpen by remember { mutableStateOf(false) }
@@ -130,6 +131,7 @@ fun HomeScreen(server: Server, back: () -> Unit, signedOut: (SignOut) -> Unit) {
     var switcherOpen by remember { mutableStateOf(false) }
     var themeOpen by remember { mutableStateOf(false) }
     var settingsOpen by remember { mutableStateOf(false) }
+    val openChat = rememberChatBubble()
     var browserOpen by rememberSaveable { mutableStateOf(false) }
     var changesOpen by rememberSaveable { mutableStateOf(false) }
     var refreshing by remember { mutableStateOf(false) }
@@ -410,6 +412,11 @@ fun HomeScreen(server: Server, back: () -> Unit, signedOut: (SignOut) -> Unit) {
                                 text = { Text(stringResource(R.string.theme)) },
                                 leadingIcon = { Icon(Icons.Rounded.Palette, null, tint = Palette.muted) },
                                 onClick = { menu = false; themeOpen = true },
+                            )
+                            if (ChatBubble.supported) DropdownMenuItem(
+                                text = { Text(stringResource(R.string.chat_bubble)) },
+                                leadingIcon = { Icon(Icons.Rounded.ChatBubble, null, tint = Palette.muted) },
+                                onClick = { menu = false; openChat() },
                             )
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.settings)) },

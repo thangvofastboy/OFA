@@ -33,6 +33,16 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- The floating chat's window: a bubble embeds it, resizable, one per bubble. -->
+        <activity
+            android:name=".ChatActivity"
+            android:allowEmbedded="true"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode"
+            android:documentLaunchMode="always"
+            android:exported="false"
+            android:label="@string/chat_bubble"
+            android:resizeableActivity="true"
+            android:windowSoftInputMode="adjustResize" />
         <service
             android:name=".BubbleService"
             android:exported="false"

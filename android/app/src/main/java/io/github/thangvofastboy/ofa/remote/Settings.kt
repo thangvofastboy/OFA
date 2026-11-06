@@ -28,7 +28,15 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.rounded.ChatBubble
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.ui.draw.clip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -111,6 +119,7 @@ object Prefs {
     fun setBubble(context: Context, on: Boolean) = of(context).edit { putBoolean("bubble", on) }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsDialog(dismiss: () -> Unit) {
     val context = LocalContext.current
@@ -171,17 +180,21 @@ fun SettingsDialog(dismiss: () -> Unit) {
         Prefs.setBubble(context, on)
     }
 
-    AlertDialog(
-        onDismissRequest = dismiss,
-        containerColor = Palette.raised,
-        title = { Text(stringResource(R.string.settings)) },
-        text = {
-            Column {
+    val openChat = rememberChatBubble()
+    ModalBottomSheet(onDismissRequest = dismiss, containerColor = Palette.surfaceContainer) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(start = 20.dp, end = 20.dp, bottom = 24.dp),
+        ) {
+            Text(stringResource(R.string.settings), style = MaterialTheme.typography.titleLarge)
+            Group(R.string.settings_general) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Rounded.Translate, null, Modifier.padding(end = 14.dp).size(24.dp), tint = Palette.accent)
                     Text(stringResource(R.string.language))
                 }
-                Spacer(Modifier.size(8.dp))
+                Spacer(Modifier.size(10.dp))
                 val names = listOf(stringResource(R.string.language_system), "Tiếng Việt", "English")
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                     Language.tags.forEachIndexed { index, tag ->
@@ -192,34 +205,66 @@ fun SettingsDialog(dismiss: () -> Unit) {
                         ) { Text(names[index], maxLines = 1) }
                     }
                 }
-                Spacer(Modifier.size(16.dp))
+            }
+            Group(R.string.settings_floating) {
+                if (ChatBubble.supported) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.ChatBubble, null, Modifier.padding(end = 14.dp).size(24.dp), tint = Palette.accent)
+                        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                            Text(stringResource(R.string.chat_bubble))
+                            Text(stringResource(R.string.chat_bubble_hint), style = MaterialTheme.typography.bodySmall, color = Palette.muted)
+                        }
+                        FilledTonalButton(onClick = { dismiss(); openChat() }) { Text(stringResource(R.string.open)) }
+                    }
+                    Spacer(Modifier.size(14.dp))
+                }
+                Toggle(R.string.bubble, R.string.bubble_hint, Icons.Rounded.BubbleChart, bubble, ::setBubble)
+            }
+            Group(R.string.settings_security) {
                 Toggle(R.string.lock, R.string.lock_hint, Icons.Rounded.Fingerprint, lock) {
                     if (it && !canUnlock(context)) {
-                        android.widget.Toast.makeText(context, R.string.lock_unavailable, android.widget.Toast.LENGTH_LONG).show()
+                        Toast.makeText(context, R.string.lock_unavailable, Toast.LENGTH_LONG).show()
                         return@Toggle
                     }
                     lock = it
                     Prefs.setLock(context, it)
                     activity?.let { screen -> keepOutOfRecents(screen, it) }
                 }
-                Spacer(Modifier.size(12.dp))
-                Toggle(R.string.bubble, R.string.bubble_hint, Icons.Rounded.BubbleChart, bubble, ::setBubble)
-                Spacer(Modifier.size(12.dp))
-                Toggle(R.string.keep_awake, R.string.keep_awake_hint, Icons.Rounded.LightMode, Prefs.keepAwake) { Prefs.setKeepAwake(context, it) }
-                Spacer(Modifier.size(12.dp))
-                Toggle(R.string.haptics, R.string.haptics_hint, Icons.Rounded.Vibration, Prefs.haptics) { Prefs.setHaptics(context, it) }
-                Spacer(Modifier.size(12.dp))
+            }
+            Group(R.string.settings_terminal) {
                 Toggle(R.string.enter_sends, R.string.enter_sends_hint, Icons.AutoMirrored.Rounded.KeyboardReturn, Prefs.enterSends) { Prefs.setEnterSends(context, it) }
-                Spacer(Modifier.size(8.dp))
+                Spacer(Modifier.size(14.dp))
+                Toggle(R.string.haptics, R.string.haptics_hint, Icons.Rounded.Vibration, Prefs.haptics) { Prefs.setHaptics(context, it) }
+                Spacer(Modifier.size(14.dp))
+                Toggle(R.string.keep_awake, R.string.keep_awake_hint, Icons.Rounded.LightMode, Prefs.keepAwake) { Prefs.setKeepAwake(context, it) }
+                Spacer(Modifier.size(6.dp))
                 TextButton(onClick = { Prefs.resetZoom(context) }) {
                     Icon(Icons.Rounded.ZoomOutMap, null, Modifier.size(18.dp))
                     Spacer(Modifier.size(8.dp))
                     Text(stringResource(R.string.reset_zoom))
                 }
             }
-        },
-        confirmButton = { TextButton(onClick = dismiss) { Text(stringResource(R.string.done)) } },
+        }
+    }
+}
+
+/** A titled card of related settings. */
+@Composable
+private fun Group(title: Int, content: @Composable () -> Unit) {
+    Spacer(Modifier.size(18.dp))
+    Text(
+        stringResource(title).uppercase(),
+        style = MaterialTheme.typography.labelMedium,
+        color = Palette.muted,
+        modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
     )
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(Palette.raised)
+            .padding(16.dp),
+    ) { content() }
 }
 
 @Composable
