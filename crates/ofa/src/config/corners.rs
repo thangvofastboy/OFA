@@ -15,7 +15,7 @@ pub(crate) const DEFAULT_PERCENT: u16 = 100;
 
 static PERCENT: AtomicU16 = AtomicU16::new(DEFAULT_PERCENT);
 
-fn scaled(radius: f32) -> f32 {
+pub(crate) fn scaled(radius: f32) -> f32 {
     at(radius, PERCENT.load(Ordering::Relaxed))
 }
 

@@ -118,7 +118,7 @@ impl HerdrWindow {
                         .max_w(relative(0.85))
                         .px(px(12.))
                         .py(px(8.))
-                        .rounded(px(12.))
+                        .rounded(px(crate::config::corners::scaled(12.)))
                         .when(mine, |bubble| {
                             bubble.bg(crate::menu::accent(theme).opacity(0.22))
                         })
@@ -156,7 +156,7 @@ impl HerdrWindow {
                     .flex()
                     .items_center()
                     .gap(px(8.))
-                    .rounded(px(8.))
+                    .rounded(px(crate::config::corners::small()))
                     .bg(rgb(theme.active).opacity(0.5))
                     .text_color(rgb(theme.muted))
                     .child(
@@ -256,7 +256,7 @@ impl HerdrWindow {
                     .flex()
                     .px(px(12.))
                     .py(px(8.))
-                    .rounded(px(14.))
+                    .rounded(px(crate::config::corners::scaled(14.)))
                     .border_1()
                     .border_color(rgb(theme.active))
                     .bg(rgb(theme.background))

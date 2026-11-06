@@ -395,7 +395,7 @@ impl HerdrWindow {
                                 div()
                                     .size(px(12.))
                                     .flex_none()
-                                    .rounded(px(3.))
+                                    .rounded(px(crate::config::corners::scaled(3.)))
                                     .when(choosable, |mark| {
                                         mark.border_1().border_color(if chosen {
                                             crate::menu::danger(theme)

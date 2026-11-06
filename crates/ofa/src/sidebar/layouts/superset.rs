@@ -69,7 +69,9 @@ fn shell(key: &str, state: RowState, indent: f32, line: Line<'_>, cx: &RowContex
         theme,
     )
     // Flat rows round off while carried, so the card reads as picked up.
-    .when(state.lift == RowLift::Lifted, |row| row.rounded(px(4.)))
+    .when(state.lift == RowLift::Lifted, |row| {
+        row.rounded(px(crate::config::corners::scaled(4.)))
+    })
     .when(state.selected, |row| {
         row.child(
             div()
