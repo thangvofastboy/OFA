@@ -79,3 +79,45 @@ fn renaming_keeps_what_exists_and_deleting_removes_folders_whole() {
         })
     ));
 }
+
+/// A name through a linked folder is refused, so nothing is made, renamed or
+/// deleted outside the checkout; a missing rename source leaves no folders.
+#[cfg(unix)]
+#[test]
+fn linked_folders_are_not_gone_through() {
+    let root = tempfile::tempdir().unwrap();
+    let outside = tempfile::tempdir().unwrap();
+    std::fs::write(outside.path().join("keep.txt"), "keep").unwrap();
+    std::os::unix::fs::symlink(outside.path(), root.path().join("link")).unwrap();
+    for change in [
+        Change::Create {
+            path: "link/new.txt".into(),
+            folder: false,
+        },
+        Change::Delete {
+            path: "link/keep.txt".into(),
+        },
+    ] {
+        assert!(
+            matches!(apply(root.path(), &change), Err(Error::Linked(_))),
+            "{change:?}"
+        );
+    }
+    assert!(outside.path().join("keep.txt").exists());
+    assert!(!outside.path().join("new.txt").exists());
+    let missing = Change::Rename {
+        from: "gone.txt".into(),
+        to: "made/here.txt".into(),
+    };
+    assert!(apply(root.path(), &missing).is_err());
+    assert!(!root.path().join("made").exists());
+    // Deleting the link itself removes the link, not its target.
+    apply(
+        root.path(),
+        &Change::Delete {
+            path: "link".into(),
+        },
+    )
+    .unwrap();
+    assert!(outside.path().join("keep.txt").exists());
+}
