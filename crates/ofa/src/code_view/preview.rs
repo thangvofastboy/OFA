@@ -10,6 +10,8 @@ use std::{path::Path, rc::Rc};
 
 /// Markdown read for the preview at most.
 const MAX_MARKDOWN: usize = 512 << 10;
+/// How long the preview waits after an edit before parsing again.
+const PARSE_DELAY: std::time::Duration = std::time::Duration::from_millis(150);
 
 /// Whether `path` names a picture the preview draws.
 pub(crate) fn is_image(path: &Path) -> bool {
@@ -36,7 +38,10 @@ pub(crate) fn is_markdown(path: &Path) -> bool {
 #[derive(Default)]
 pub(crate) struct Markdown {
     pub(crate) on: bool,
-    lines: Option<(String, Rc<[Line]>)>,
+    /// The editor revision the lines were parsed from, and the lines.
+    lines: Option<(u64, Rc<[Line]>)>,
+    /// The parse under way; a newer edit replaces it, dropping the old one.
+    parsing: Option<Task<()>>,
 }
 
 impl CodeView {
@@ -62,8 +67,9 @@ impl HerdrWindow {
             return;
         };
         let editor = view.editor.read(cx);
-        let parsed = view.markdown.lines.as_ref().map(|(text, _)| text.as_str());
-        if !view.markdown.on || parsed == Some(editor.text()) {
+        let revision = editor.revision();
+        let parsed = view.markdown.lines.as_ref().map(|(revision, _)| *revision);
+        if !view.markdown.on || parsed == Some(revision) {
             return;
         }
         let mut text = editor.text().to_owned();
@@ -71,21 +77,35 @@ impl HerdrWindow {
         while !text.is_char_boundary(end) {
             end -= 1;
         }
-        let whole = text.clone();
         text.truncate(end);
-        let parse = cx
-            .background_executor()
-            .spawn(async move { crate::release_notes::parse(&text) });
-        cx.spawn(async move |this, cx| {
-            let lines = parse.await;
+        // Turned on, the preview shows at once; while typing, a burst of
+        // edits parses once, after the burst.
+        let delay = match view.markdown.lines {
+            Some(_) => PARSE_DELAY,
+            None => std::time::Duration::ZERO,
+        };
+        let task = cx.spawn(async move |this, cx| {
+            if !delay.is_zero() {
+                cx.background_executor().timer(delay).await;
+            }
+            let lines = cx
+                .background_executor()
+                .spawn(async move { crate::release_notes::parse(&text) })
+                .await;
             let _ = this.update(cx, |this, cx| {
-                if let Some(view) = this.code_views.get_mut(&id) {
-                    view.markdown.lines = Some((whole, lines.into()));
+                let Some(view) = this.code_views.get_mut(&id) else {
+                    return;
+                };
+                // A parse of older text never replaces a newer one.
+                if view.editor.read(cx).revision() == revision {
+                    view.markdown.lines = Some((revision, lines.into()));
                     cx.notify();
                 }
             });
-        })
-        .detach();
+        });
+        if let Some(view) = self.code_views.get_mut(&id) {
+            view.markdown.parsing = Some(task);
+        }
     }
 
     /// The picture an image tab shows, fitted to the tab.
