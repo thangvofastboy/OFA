@@ -79,3 +79,24 @@ fn renaming_keeps_what_exists_and_deleting_removes_folders_whole() {
         })
     ));
 }
+
+// Only the refusals: a real trash would leave test files in the user's own.
+#[test]
+fn trashing_stays_inside_the_project_and_reports_what_failed() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    for path in ["../outside", "/etc/hosts", ""] {
+        let change = Change::Trash { path: path.into() };
+        assert!(
+            matches!(apply(root, &change), Err(Error::InvalidName)),
+            "{path}"
+        );
+    }
+    let missing = Change::Trash {
+        path: "missing.rs".into(),
+    };
+    match apply(root, &missing) {
+        Err(Error::Trash { path, .. }) => assert_eq!(path, root.join("missing.rs")),
+        other => panic!("{other:?}"),
+    }
+}

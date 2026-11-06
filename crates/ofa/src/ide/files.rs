@@ -1,4 +1,5 @@
-//! Making, renaming and deleting files and folders from the IDE's tree.
+//! Making, renaming, trashing and deleting files and folders from the IDE's
+//! tree.
 //! Names are relative to the listed checkout and must stay inside it; a
 //! name may hold `/` to make the folders it names. Nothing here replaces a
 //! file that already exists. Blocking: the tree runs these on the
@@ -18,6 +19,12 @@ pub enum Error {
         #[source]
         source: std::io::Error,
     },
+    #[error("Could not move {} to the trash", path.display())]
+    Trash {
+        path: PathBuf,
+        #[source]
+        source: trash::Error,
+    },
 }
 
 type Result<T> = std::result::Result<T, Error>;
@@ -34,6 +41,11 @@ pub(crate) enum Change {
         from: String,
         to: String,
     },
+    /// Moves `path` to the platform's trash, where it can be restored.
+    Trash {
+        path: String,
+    },
+    /// Removes `path` for good.
     Delete {
         path: String,
     },
@@ -100,6 +112,14 @@ pub(crate) fn apply(root: &Path, change: &Change) -> Result<Option<String>> {
             parents(&target)?;
             std::fs::rename(&source, &target).map_err(io("rename", &source))?;
             Ok(Some(to.trim().trim_end_matches('/').to_owned()))
+        }
+        Change::Trash { path } => {
+            let target = inside(root, path)?;
+            trash::delete(&target).map_err(|source| Error::Trash {
+                path: target,
+                source,
+            })?;
+            Ok(None)
         }
         Change::Delete { path } => {
             let target = inside(root, path)?;

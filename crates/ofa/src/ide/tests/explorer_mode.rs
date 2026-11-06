@@ -76,3 +76,25 @@ fn the_explorer_menu_copies_a_path(cx: &mut TestAppContext) {
     assert_eq!(copied.as_deref(), Some("README.md"));
     view.read_with(cx, |view, _| assert!(view.ide.menu.is_none()));
 }
+
+#[gpui::test]
+fn the_menu_offers_the_trash_before_a_permanent_delete(cx: &mut TestAppContext) {
+    let dir = checkout();
+    let (view, cx) = window(cx, dir.path());
+    explorer(&view, cx);
+    let at = gpui::point(gpui::px(20.), gpui::px(80.));
+    cx.update(|_, cx| {
+        view.update(cx, |view, cx| {
+            view.open_tree_menu("README.md".into(), false, at, cx);
+        })
+    });
+    draw(cx);
+    let trash = cx.debug_bounds("ide-menu-trash").unwrap();
+    let delete = cx.debug_bounds("ide-menu-delete").unwrap();
+    assert!(trash.top() < delete.top());
+    // Deleting for good still asks first.
+    cx.simulate_click(delete.center(), gpui::Modifiers::default());
+    draw(cx);
+    assert!(cx.debug_bounds("ide-delete-confirm").is_some());
+    assert!(dir.path().join("README.md").exists());
+}
