@@ -34,6 +34,7 @@ fn work_requests_have_a_stable_wire_form() {
         },
         WorkOp::Script { kind: Script::Run },
         WorkOp::Teleport { host: "box".into() },
+        WorkOp::DbOpen { id: "app".into() },
     ] {
         let request = Request::Work(Call {
             caller: Caller::default(),

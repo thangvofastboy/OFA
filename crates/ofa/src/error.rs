@@ -160,6 +160,8 @@ pub enum Error {
     DaemonTimeout(PathBuf),
     #[error(transparent)]
     Dap(#[from] crate::dap::Error),
+    #[error(transparent)]
+    Databases(#[from] crate::databases::Error),
     #[error("Checkout lookup failed. Dismiss and reopen the menu.")]
     DeletionLookup,
     #[error(transparent)]

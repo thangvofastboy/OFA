@@ -34,6 +34,12 @@ pub(crate) enum Event {
         request: Box<super::super::DispatchRequest>,
         endpoint: String,
     },
+    /// Open a saved database connection's client in a new terminal tab,
+    /// with `file` fed into it when given.
+    OpenDatabase {
+        connection: Box<crate::databases::Connection>,
+        file: Option<std::path::PathBuf>,
+    },
     /// Open a file of the checkout in a code tab.
     OpenFile {
         path: std::path::PathBuf,

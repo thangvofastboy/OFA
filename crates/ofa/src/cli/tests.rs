@@ -6,6 +6,7 @@ mod autopilot_commands;
 mod company_commands;
 mod control_commands;
 mod cost;
+mod db_commands;
 mod digest_commands;
 mod discord_commands;
 mod docs_commands;

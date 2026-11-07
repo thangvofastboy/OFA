@@ -472,6 +472,40 @@ This text is sent to the model provider behind the company's helper, through Cla
 Copy text	Sao chép nội dung
 Post run result…	Đăng kết quả run…
 No local Git checkout is focused.	Không có checkout Git cục bộ nào đang focus.
+Databases	Cơ sở dữ liệu
+The database tab did not open: {}	Không mở được tab cơ sở dữ liệu: {}
+connections	kết nối
+User	Người dùng
+Database number	Số database
+Database	Database
+Database file	File database
+Password	Mật khẩu
+{} is not a port	{} không phải là cổng
+Kind	Loại
+password saved	đã lưu mật khẩu
+Hide SQL	Ẩn SQL
+SQL files	File SQL
+Run	Chạy
+New SQL file	File SQL mới
+SQL	SQL
+SELECT … or a Redis command	SELECT … hoặc lệnh Redis
+Test connection	Kiểm tra kết nối
+Tables	Bảng
+Explain the query with AI	Giải thích query bằng AI
+Running…	Đang chạy…
+connected in {} ms	đã kết nối trong {} ms
+done in {} ms, nothing returned	xong trong {} ms, không có dữ liệu trả về
+{} rows in {} ms	{} dòng trong {} ms
+showing the first {}	hiển thị {} dòng đầu
+In terminal	Trong terminal
+Rename	Đổi tên
+Duplicate	Nhân bản
+App (dev)	App (dev)
+Leave empty to keep the saved one	Để trống để giữ mật khẩu đã lưu
+Optional; saved in the system keyring	Không bắt buộc; lưu trong keyring của hệ thống
+New connection	Kết nối mới
+Opens the database's own client (psql, mysql, sqlite3, redis-cli) in a terminal tab. Passwords stay in the system keyring.	Mở client của database (psql, mysql, sqlite3, redis-cli) trong một tab terminal. Mật khẩu nằm trong keyring của hệ thống.
+No connections yet. Add one above.	Chưa có kết nối nào. Thêm một kết nối ở trên.
 Normal Pill	Thường viên thuốc
 Compact Pill	Gọn viên thuốc
 Comfortable Pill	Thoáng viên thuốc

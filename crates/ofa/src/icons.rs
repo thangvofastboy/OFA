@@ -355,6 +355,7 @@ embedded_icons! {
     "coffee.svg",
     "computer.svg",
     "copy.svg",
+    "database.svg",
     "device-mobile.svg",
     "devices.svg",
     "diff-split.svg",

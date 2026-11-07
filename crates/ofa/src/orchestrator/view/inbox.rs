@@ -23,7 +23,7 @@ impl OrchestratorView {
         let preview = (self.preview_open
             && !matches!(
                 self.tab,
-                Tab::Skills | Tab::Companies | Tab::Notes | Tab::Files
+                Tab::Skills | Tab::Companies | Tab::Notes | Tab::Files | Tab::Databases
             ))
         .then(|| self.render_preview_pane(window, cx));
         div()
@@ -195,7 +195,7 @@ impl OrchestratorView {
                 Tab::Skills => Some(self.skills.enabled_count()),
                 Tab::Companies => Some(crate::company::all(cx).len()),
                 Tab::Files => Some(self.files.as_ref().map_or(0, |listing| listing.files.len())),
-                Tab::Notes => None,
+                Tab::Notes | Tab::Databases => None,
             }
         };
         div()
@@ -206,7 +206,7 @@ impl OrchestratorView {
             .px_4()
             .border_b_1()
             .border_color(rgb(theme.active))
-            .children(Tab::ALL.into_iter().map(|tab| {
+            .children(Tab::ALL.iter().copied().map(|tab| {
                 let count = count_of(tab);
                 let on = tab == self.tab;
                 div()
@@ -327,7 +327,7 @@ impl OrchestratorView {
                     },
                 ));
             }
-            Tab::Skills | Tab::Companies | Tab::Notes | Tab::Files => {}
+            Tab::Skills | Tab::Companies | Tab::Notes | Tab::Files | Tab::Databases => {}
             Tab::Board => {}
         }
         row.when(self.tab != Tab::Runs, |row| {

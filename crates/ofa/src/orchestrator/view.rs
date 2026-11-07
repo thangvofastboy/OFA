@@ -9,6 +9,7 @@
 mod board;
 mod companies;
 mod conversation;
+mod databases;
 mod detail;
 mod dispatch;
 mod event;
@@ -152,6 +153,11 @@ pub(crate) struct OrchestratorView {
     companies: Option<Entity<crate::settings_window::pages::CompaniesPage>>,
     /// The Notes tab's page, made when the tab is first shown.
     notes: Option<Entity<crate::settings_window::pages::NotesPage>>,
+    /// The Databases tab's page and the subscription that passes its asks on.
+    databases: Option<(
+        Entity<crate::settings_window::pages::DatabasesPage>,
+        Subscription,
+    )>,
     /// The Files tab: the checkout's files and what changed, read on a worker.
     files: Option<crate::project_files::Listing>,
     files_error: Option<String>,
@@ -293,6 +299,7 @@ impl OrchestratorView {
             board: Vec::new(),
             companies: None,
             notes: None,
+            databases: None,
             files: None,
             files_error: None,
             files_loading: false,
@@ -635,7 +642,7 @@ impl OrchestratorView {
                 .flatten()
                 .map(|card| items[card.item].key.canonical())
                 .collect(),
-            Tab::Skills | Tab::Companies | Tab::Notes | Tab::Files => Vec::new(),
+            Tab::Skills | Tab::Companies | Tab::Notes | Tab::Files | Tab::Databases => Vec::new(),
         }
     }
 
@@ -660,17 +667,13 @@ impl OrchestratorView {
             // The labels the active company's autopilot treats as ready.
             self.ready_labels = crate::company::active(cx).autopilot.ready_labels.clone();
         }
-        if tab == Tab::Skills {
-            self.load_skills(cx);
-        }
-        if tab == Tab::Companies {
-            self.ensure_companies(cx);
-        }
-        if tab == Tab::Notes {
-            self.ensure_notes(cx);
-        }
-        if tab == Tab::Files {
-            self.reload_files(cx);
+        match tab {
+            Tab::Skills => self.load_skills(cx),
+            Tab::Companies => self.ensure_companies(cx),
+            Tab::Notes => self.ensure_notes(cx),
+            Tab::Databases => self.ensure_databases(cx),
+            Tab::Files => self.reload_files(cx),
+            Tab::Issues | Tab::PullRequests | Tab::Runs | Tab::Board => {}
         }
         self.tab = tab;
         self.selected = None;
@@ -717,7 +720,12 @@ impl OrchestratorView {
                 |line| matches!(line, RunLine::Run(row) if self.snapshot.runs[row.run].id == key),
             ),
             // The board scrolls by column, not by line.
-            Tab::Board | Tab::Skills | Tab::Companies | Tab::Notes | Tab::Files => None,
+            Tab::Board
+            | Tab::Skills
+            | Tab::Companies
+            | Tab::Notes
+            | Tab::Files
+            | Tab::Databases => None,
         }
         .unwrap_or(0)
     }
@@ -821,6 +829,11 @@ impl OrchestratorView {
         }
         // A dialog's fields take their own keys; none reaches the list.
         if self.dialog.is_some() || self.linear_create.is_some() || self.linear_search.is_some() {
+            return;
+        }
+        // So do the fields of a page tab: typing `j` or `/` in a form is text.
+        let page = matches!(self.tab, Tab::Companies | Tab::Notes | Tab::Databases);
+        if page && !self.focus.is_focused(window) {
             return;
         }
         if self.comment.read(cx).focus.is_focused(window) {

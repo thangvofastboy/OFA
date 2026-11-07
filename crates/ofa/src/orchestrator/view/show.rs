@@ -20,6 +20,11 @@ impl OrchestratorView {
         self.select_tab(Tab::Notes, cx);
     }
 
+    /// Shows the saved database connections.
+    pub(crate) fn show_databases(&mut self, cx: &mut Context<Self>) {
+        self.select_tab(Tab::Databases, cx);
+    }
+
     /// Shows the issues of one source, which the status bar's GitHub and
     /// Linear icons open.
     pub(crate) fn show_source(
