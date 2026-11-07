@@ -370,7 +370,8 @@ text is the fallback if the JSON proves too heavy live.
 
 ### Status, Grafana (2026-11-08)
 
-- P3.T0 done: Grafana 11.2 in docker. `GET /api/alertmanager/grafana/api/v2/alerts?active=true&silenced=false&inhibited=false` returns an array with `labels.alertname`, `annotations.summary`, `startsAt`, `status.state` (`active`) and `generatorURL`. `GET /api/search?type=dash-db&limit=50&query=…` returns `uid`, `title`, `url`, `type`; `folderTitle` is absent for dashboards in General. The live opt-in test `grafana::tests::http::a_real_grafana_answers_the_alert_list_and_the_search` passes against it. The Grafana version floor is not measured below 11.2.
+- P3.T0 done: Grafana 11.2 in docker. `GET /api/alertmanager/grafana/api/v2/alerts?active=true&silenced=false&inhibited=false` returns an array with `labels.alertname`, `annotations.summary`, `startsAt`, `status.state` (`active`) and `generatorURL`. `GET /api/search?type=dash-db&limit=50&query=…` returns `uid`, `title`, `url`, `type`; `folderTitle` is absent for dashboards in General. The live opt-in test `grafana::tests::http::a_real_grafana_answers_the_alert_list_and_the_search` passes against it. Version floor: both endpoints also return 200 on Grafana 9.5.0 (checked the same day), so the floor is 9.5 for these calls.
+- Resolved (version floor): both endpoints return 200 on Grafana 9.5.0 and 11.2.0.
 - Resolved: the Settings page edits `[grafana] url` through the same text row as the other address fields; an unsafe URL is refused on save.
 - Resolved: an invalid `GRAFANA_TOKEN` shows in Settings as "set but not a valid token" while the saved token is used.
 - `max_redirects(0)` is tested with a local server answering 302 to another host: the call fails with `Status(302)`.
