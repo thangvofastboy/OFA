@@ -80,8 +80,30 @@ fn renaming_keeps_what_exists_and_deleting_removes_folders_whole() {
     ));
 }
 
-/// A name through a linked folder is refused, so nothing is made, renamed or
-/// deleted outside the checkout; a missing rename source leaves no folders.
+// Only the refusals: a real trash would leave test files in the user's own.
+#[test]
+fn trashing_stays_inside_the_project_and_reports_what_failed() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    for path in ["../outside", "/etc/hosts", ""] {
+        let change = Change::Trash { path: path.into() };
+        assert!(
+            matches!(apply(root, &change), Err(Error::InvalidName)),
+            "{path}"
+        );
+    }
+    let missing = Change::Trash {
+        path: "missing.rs".into(),
+    };
+    match apply(root, &missing) {
+        Err(Error::Trash { path, .. }) => assert_eq!(path, root.join("missing.rs")),
+        other => panic!("{other:?}"),
+    }
+}
+
+/// A name through a linked folder is refused, so nothing is made, renamed,
+/// trashed or deleted outside the checkout; a missing rename source leaves
+/// no folders.
 #[cfg(unix)]
 #[test]
 fn linked_folders_are_not_gone_through() {
@@ -94,8 +116,15 @@ fn linked_folders_are_not_gone_through() {
             path: "link/new.txt".into(),
             folder: false,
         },
+        Change::Trash {
+            path: "link/keep.txt".into(),
+        },
         Change::Delete {
             path: "link/keep.txt".into(),
+        },
+        Change::Rename {
+            from: "link/keep.txt".into(),
+            to: "kept.txt".into(),
         },
     ] {
         assert!(

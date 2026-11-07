@@ -132,6 +132,11 @@ Toggle Status Bar	Bật/tắt thanh trạng thái
 Toggle Zen Mode	Bật/tắt chế độ Zen
 Toggle IDE Mode	Bật/tắt chế độ IDE
 Leave IDE Mode	Thoát chế độ IDE
+Toggle Explorer	Bật/tắt Explorer
+Close Explorer	Đóng Explorer
+Copy Path	Sao chép đường dẫn
+Copy Relative Path	Sao chép đường dẫn tương đối
+Reveal in File Manager	Mở trong trình quản lý file
 Show changes	Xem thay đổi
 Show Git History	Xem lịch sử Git
 Show All Files	Hiện tất cả file
@@ -144,8 +149,14 @@ New Folder	Thư mục mới
 New file name	Tên file mới
 New folder name	Tên thư mục mới
 New name	Tên mới
-Delete the folder {} and everything in it?	Xoá thư mục {} và mọi thứ bên trong?
-Delete {}?	Xoá {}?
+Delete the folder {} and everything in it for good?	Xóa vĩnh viễn thư mục {} và mọi thứ bên trong?
+Delete {} for good?	Xóa vĩnh viễn {}?
+Move to Trash	Chuyển vào thùng rác
+Delete Permanently	Xóa vĩnh viễn
+Moved {} to the trash	Đã chuyển {} vào thùng rác
+Explain with AI	Giải thích bằng AI
+Explain {} with AI	Giải thích {} bằng AI
+Could not read {}: {}	Không đọc được {}: {}
 1 error	1 lỗi
 {} errors	{} lỗi
 1 warning	1 cảnh báo

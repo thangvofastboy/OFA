@@ -170,7 +170,7 @@ impl SettingsWindow {
             .h(px(26.))
             .flex_none()
             .w_full()
-            .rounded(px(3.))
+            .rounded(px(crate::config::corners::scaled(3.)))
             .overflow_hidden();
         match palette {
             Some((_, Some(theme))) => thumbnail

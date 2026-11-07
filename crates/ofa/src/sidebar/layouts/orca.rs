@@ -139,7 +139,7 @@ impl RowLayout for Orca {
             div()
                 .flex()
                 .justify_center()
-                .rounded(px(4.))
+                .rounded(px(crate::config::corners::scaled(4.)))
                 .border_1()
                 .border_color(wash(theme.foreground, 0x33))
                 .bg(wash(theme.foreground, 0x0f))
@@ -215,7 +215,9 @@ impl RowLayout for Orca {
             });
         let details = Line::new(width, GAP)
             .when_some(cx.host, |line, host| {
-                let chip = div().rounded(px(4.)).bg(rgb(theme.active));
+                let chip = div()
+                    .rounded(px(crate::config::corners::scaled(4.)))
+                    .bg(rgb(theme.active));
                 line.padded(chip, host, glyph, 1. / 3., 5.)
             })
             .map(|line| match branch {

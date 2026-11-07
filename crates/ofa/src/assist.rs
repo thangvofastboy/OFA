@@ -43,6 +43,9 @@ pub(crate) const TIMEOUT: Duration = Duration::from_secs(60);
 pub enum Task {
     /// Rate how important and how risky the item is.
     Classify,
+    /// Say what code, or an SQL query, does, its likely bugs and risks, and
+    /// one improvement.
+    Code,
     /// Cut raw text down to the lines and facts that matter.
     Condense,
     /// Pick the best of the listed candidates.
@@ -55,8 +58,9 @@ pub enum Task {
 }
 
 impl Task {
-    pub const ALL: [Self; 5] = [
+    pub const ALL: &[Self] = &[
         Self::Classify,
+        Self::Code,
         Self::Condense,
         Self::Decide,
         Self::Explain,
@@ -67,6 +71,7 @@ impl Task {
     pub fn key(self) -> &'static str {
         match self {
             Self::Classify => "classify",
+            Self::Code => "code",
             Self::Condense => "condense",
             Self::Decide => "decide",
             Self::Explain => "explain",
@@ -75,7 +80,7 @@ impl Task {
     }
 
     pub fn parse(text: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|task| task.key() == text)
+        Self::ALL.iter().copied().find(|task| task.key() == text)
     }
 }
 

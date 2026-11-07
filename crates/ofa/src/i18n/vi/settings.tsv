@@ -200,6 +200,7 @@ Solid	Đặc
 Translucent	Trong mờ
 Picture	Ảnh
 Blur behind	Làm mờ phía sau
+Icons in the picture's color	Icon theo màu hình nền
 The window paints as it always has.	Cửa sổ được vẽ như bình thường.
 Colors a program chooses, popups, and dialogs stay opaque.	Màu do chương trình chọn, cửa sổ bật lên và hộp thoại vẫn đục.
 The window stays opaque over the picture; lower opacity shows more of it.	Cửa sổ vẫn đục trên ảnh; giảm độ mờ để thấy ảnh rõ hơn.
@@ -854,3 +855,5 @@ Use at most 64 patterns.	Nhập tối đa 64 mẫu.
 Only for an address the window's network choice does not offer.	Chỉ dùng cho địa chỉ mà phần chọn mạng trong cửa sổ ghép đôi không có.
 Turn remote control on, pick the network, scan the code, and choose what a phone may do.	Bật điều khiển từ xa, chọn mạng, quét mã và chọn quyền cho điện thoại.
 Focus a pane to split first.	Hãy chọn một pane để chia trước.
+Yin and yang, glowing	Âm dương phát sáng
+Yin and yang, rings of light	Âm dương vòng sáng

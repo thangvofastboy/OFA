@@ -296,7 +296,7 @@ impl CompaniesPage {
                         .border_l_1()
                         .border_b_1()
                         .border_color(rgb(theme.active))
-                        .rounded_bl(px(6.))
+                        .rounded_bl(px(corners::scaled(6.)))
                         .mb(px(18.)),
                 )
             })

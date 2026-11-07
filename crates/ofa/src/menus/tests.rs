@@ -321,6 +321,7 @@ fn view_menu_carries_the_font_size_full_screen_and_zen_commands() {
         ("Toggle Full Screen", Command::ToggleFullScreen),
         ("Toggle Zen Mode", Command::ToggleZenMode),
         ("Toggle IDE Mode", Command::ToggleIdeMode),
+        ("Toggle Explorer", Command::ToggleExplorer),
         (
             "Switch Interface (Terminal / App)",
             Command::ToggleInterface,

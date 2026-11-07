@@ -1,5 +1,6 @@
 use super::*;
 use crate::config::backdrop::Edit;
+use std::fs;
 
 /// A path absolute on every platform, which a Unix root path is not on
 /// Windows.
@@ -25,7 +26,7 @@ fn the_backdrop_defaults_to_an_opaque_window() -> anyhow::Result<()> {
 fn backdrop_keys_parse_and_bad_values_are_refused() -> anyhow::Result<()> {
     // A literal string, so a Windows path's backslashes stay as they are.
     let config = Config::parse(&format!(
-        "[backdrop]\nopacity = 0.8\nblur = true\nimage = '{}'\nfit = 'tile'\n",
+        "[backdrop]\nopacity = 0.8\nblur = true\nimage = '{}'\ntint_icons = true\nfit = 'tile'\n",
         picture().display()
     ))?;
     assert_eq!(
@@ -34,6 +35,7 @@ fn backdrop_keys_parse_and_bad_values_are_refused() -> anyhow::Result<()> {
             opacity: 0.8,
             blur: true,
             image: Some(picture()),
+            tint_icons: true,
         }
     );
     assert!(config.backdrop.translucent());
@@ -78,6 +80,7 @@ fn backdrop_edits_round_trip_and_keep_the_rest_of_the_file() -> anyhow::Result<(
     )?;
     Config::save_backdrop_path(&Edit::Opacity(0.700_000_1), &path)?;
     Config::save_backdrop_path(&Edit::Blur(true), &path)?;
+    Config::save_backdrop_path(&Edit::TintIcons(true), &path)?;
     Config::save_backdrop_path(&Edit::Image(Some(picture())), &path)?;
     let text = fs::read_to_string(&path)?;
     assert!(
@@ -92,6 +95,7 @@ fn backdrop_edits_round_trip_and_keep_the_rest_of_the_file() -> anyhow::Result<(
             opacity: 0.7,
             blur: true,
             image: Some(picture()),
+            tint_icons: true,
         }
     );
     Config::save_backdrop_path(&Edit::Image(None), &path)?;
@@ -113,5 +117,27 @@ fn backdrop_edits_round_trip_and_keep_the_rest_of_the_file() -> anyhow::Result<(
         );
     }
     assert_eq!(fs::read_to_string(&path)?, before);
+    Ok(())
+}
+
+/// A new install's overrides name the first built-in picture and show it, and
+/// a picture written there is the built-in file, not a copy the user changed.
+#[test]
+fn a_new_install_starts_with_the_first_built_in_picture() -> anyhow::Result<()> {
+    let root = tempfile::tempdir()?;
+    let local = root.path().join("config-gpui.local.toml");
+    fs::write(&local, "")?;
+    let folder = root.path().join("backdrops");
+    crate::config::backdrop::seed_picture(&local, &folder);
+    let config = Config::parse(&fs::read_to_string(&local)?)?;
+    assert!(config.backdrop.translucent());
+    let image = config
+        .backdrop
+        .image
+        .clone()
+        .ok_or(anyhow::anyhow!("no picture"))?;
+    assert_eq!(image.parent(), Some(folder.as_path()));
+    let rings: &[u8] = include_bytes!("../../../../../assets/backdrops/yin-yang-rings.jpg");
+    assert_eq!(fs::read(&image)?, rings);
     Ok(())
 }

@@ -26,6 +26,9 @@ pub struct Backdrop {
     /// A picture behind the window, absolute or under `~/`. It covers the
     /// desktop, so the window itself stays opaque.
     pub image: Option<PathBuf>,
+    /// Paint every icon in the picture's color instead of the theme's
+    /// accents. Brand marks keep their own.
+    pub tint_icons: bool,
 }
 
 impl Default for Backdrop {
@@ -34,6 +37,7 @@ impl Default for Backdrop {
             opacity: 1.,
             blur: false,
             image: None,
+            tint_icons: false,
         }
     }
 }
@@ -84,6 +88,22 @@ pub(crate) enum Edit {
     Blur(bool),
     /// `None` removes the picture.
     Image(Option<PathBuf>),
+    TintIcons(bool),
+}
+
+/// What a new install starts with: the first built-in picture, written beside
+/// the config and shown at the picture opacity. Written once, when the
+/// overrides file is first created, so removing the picture later sticks.
+/// Best effort: if the picture cannot be written, the plain background stays.
+pub(super) fn seed_picture(local: &Path, folder: &Path) {
+    let Some(preset) = crate::backdrop::presets::PRESETS.first() else {
+        return;
+    };
+    let Ok(image) = crate::backdrop::presets::install(preset, folder) else {
+        return;
+    };
+    let _ = Config::save_backdrop_path(&Edit::Opacity(IMAGE_OPACITY), local);
+    let _ = Config::save_backdrop_path(&Edit::Image(Some(image)), local);
 }
 
 impl Edit {
@@ -98,6 +118,7 @@ impl Edit {
                 ("opacity", Some(rounded.into()))
             }
             Self::Blur(blur) => ("blur", Some((*blur).into())),
+            Self::TintIcons(on) => ("tint_icons", Some((*on).into())),
             Self::Image(image) => {
                 candidate.image = image.clone();
                 let value = image

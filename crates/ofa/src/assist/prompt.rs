@@ -14,6 +14,16 @@ pub(super) fn system(task: Task, company: &Company) -> String {
              `priority: low|medium|high|urgent` and `risk: low|medium|high`, \
              then one short line of reasons."
         }
+        Task::Code => {
+            "Explain the code between the markers in at most twelve lines: \
+             what it does, the likely bugs or risks, and one concrete \
+             improvement. Its first line names the file, so judge the \
+             language from it. For SQL, also say what the query returns or \
+             changes, and warn about an UPDATE or DELETE without WHERE, a full \
+             table scan, or a missing index. Answer in the language of the \
+             code's comments, else English. Show a corrected line only when \
+             one line is the fix; never rewrite the whole code."
+        }
         Task::Condense => {
             "Cut the raw text between the markers down to the lines and facts \
              another engineer needs: errors, failing tests with their messages, \

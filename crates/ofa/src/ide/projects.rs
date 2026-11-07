@@ -26,7 +26,7 @@ impl HerdrWindow {
     /// whether another workspace was picked or the shell changed directory,
     /// the tree looks for that folder's checkout.
     pub(crate) fn poll_ide(&mut self, cx: &mut Context<Self>) {
-        if !self.ide_on() || self.ide_focused_cwd() == self.ide.located {
+        if !self.tree_shown() || self.ide_focused_cwd() == self.ide.located {
             return;
         }
         self.locate_ide_checkout(cx);

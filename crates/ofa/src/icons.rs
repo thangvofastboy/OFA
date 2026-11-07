@@ -24,7 +24,31 @@ pub(crate) fn set_accents(theme: &crate::config::Theme) {
     }
 }
 
+/// The backdrop picture's tone, plus one so 0 means none, while
+/// `[backdrop] tint_icons` is on. It stands in for every accent.
+static PICTURE: AtomicU32 = AtomicU32::new(0);
+
+/// Makes every icon's accent `tone`, or gives them back the theme's.
+pub(crate) fn set_picture(tone: Option<u32>) {
+    PICTURE.store(
+        tone.map_or(0, |tone| (tone & 0xff_ffff) + 1),
+        Ordering::Relaxed,
+    );
+}
+
+pub(crate) fn picture() -> Option<u32> {
+    PICTURE.load(Ordering::Relaxed).checked_sub(1)
+}
+
+/// Whether icons take an accent: `colorful`, or a picture they follow.
+fn tinted(colorful: bool) -> bool {
+    colorful || picture().is_some()
+}
+
 fn accent(slot: usize) -> u32 {
+    if let Some(tone) = picture() {
+        return tone;
+    }
     ACCENTS
         .get(slot.wrapping_sub(1))
         .map_or(0, |accent| accent.load(Ordering::Relaxed))
@@ -35,7 +59,7 @@ fn accent(slot: usize) -> u32 {
 /// wherever it appears; blending keeps the state colors (selected, muted)
 /// distinguishable, which a full replacement would erase.
 pub(crate) fn tint_for(path: &str, plain: u32) -> u32 {
-    let colorful = COLORFUL.load(Ordering::Relaxed);
+    let colorful = tinted(COLORFUL.load(Ordering::Relaxed));
     match brand(path) {
         Some(brand) if colorful => brand,
         _ => tint(colorful, slot_of(path), plain),
@@ -60,7 +84,7 @@ fn brand(path: &str) -> Option<u32> {
 
 /// `tint_for` for colors that are already GPUI `Rgba`.
 pub(crate) fn tint_rgba(path: &str, plain: gpui::Rgba) -> gpui::Rgba {
-    if !COLORFUL.load(Ordering::Relaxed) {
+    if !tinted(COLORFUL.load(Ordering::Relaxed)) {
         return plain;
     }
     if let Some(brand) = brand(path) {
@@ -82,7 +106,7 @@ pub(crate) fn tint_rgba(path: &str, plain: gpui::Rgba) -> gpui::Rgba {
 
 /// `plain` with the accent in `slot` blended in, when `colorful`.
 pub(crate) fn tint(colorful: bool, slot: usize, plain: u32) -> u32 {
-    if colorful {
+    if tinted(colorful) {
         crate::config::mix(plain, accent(slot), ACCENT_SHARE)
     } else {
         plain

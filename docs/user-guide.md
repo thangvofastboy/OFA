@@ -118,6 +118,7 @@ Nút chuyển nhanh dạng 3 biểu tượng nằm ngay cạnh thanh tìm kiếm
 
 ### 3.5. Chế Độ IDE & Sửa Code Ngay Trong App
 - **View › Bật/tắt chế độ IDE** (`Cmd + Shift + E` trên macOS, `Ctrl + Shift + E` trên Linux/Windows) biến cửa sổ thành một trình soạn thảo: cây thư mục của checkout đang focus nằm ở chỗ sidebar, tab code ở trên, terminal và agent ở dưới. Bấm lần nữa (hoặc nút ✕ trên cây) để quay lại giao diện cũ; các tab vẫn giữ nguyên.
+- **Explorer (không cần chế độ IDE):** **View › Bật/tắt Explorer** (hoặc tìm "Toggle Explorer" trong Command Palette, gán phím qua `toggle_explorer`) hiện cùng cây thư mục ở chỗ sidebar mà giữ nguyên các nhóm terminal. Chuột phải vào file/thư mục: tạo file/thư mục, đổi tên, **Chuyển vào thùng rác** (không hỏi lại; khôi phục từ thùng rác của hệ điều hành), **Xóa vĩnh viễn** (hỏi xác nhận), tìm trong thư mục, lịch sử Git, blame, **Sao chép đường dẫn**, **Sao chép đường dẫn tương đối**, **Mở trong trình quản lý file**. Cây đọc danh sách file từ Git, nên thư mục không phải checkout Git sẽ báo lý do.
 - **Vị trí terminal:** terminal của chế độ IDE có thể nằm dưới, trên, bên trái hoặc bên phải phần code. Chọn ở **Settings › General › Terminal trong IDE**, đặt `[code] terminal = "bottom" | "top" | "left" | "right"`, hoặc bấm nút chia đôi trên đầu cây thư mục để chuyển sang vị trí tiếp theo. Kéo đường chia để đổi kích thước.
 - Cây thư mục lấy danh sách file từ Git (cả file mới chưa commit, tối đa 200.000 file), đánh dấu file đã sửa, và tự cập nhật vài giây một lần khi agent thêm file. Thư mục có icon màu xanh dương, mỗi loại file có màu riêng (Rust, TypeScript, Python, file cấu hình, Markdown…); tắt bằng `colorful_icons = false`.
 - Chuột phải vào một dòng trong cây để **Tạo file**, **Tạo thư mục**, **Đổi tên** hoặc **Xoá** (xoá luôn hỏi lại trước). Nút `+` và nút thư mục ở đầu cây tạo file/thư mục ở gốc project; tên có thể chứa `/` để tạo luôn thư mục con.
@@ -269,6 +270,7 @@ Nút chuyển nhanh dạng 3 biểu tượng nằm ngay cạnh thanh tìm kiếm
 ### 6.5. Công Cụ Nâng Cao
 - **Sandbox cho lệnh kiểm tra gate**: Đặt `[sandbox] image = "rust:1"` trong config.toml để lệnh kiểm tra của gate chạy trong container Docker dùng một lần, với checkout gắn vào `/workspace`. Tùy chọn `memory_mb` và `cpus` giới hạn tài nguyên. Container cô lập môi trường và công cụ của máy, nhưng checkout vẫn đọc-ghi.
 - **Nén output cho Explain**: Lệnh "Explain Terminal Output" bỏ thanh tiến trình và spinner, giữ dòng lỗi và dòng ngay sau đó, rồi mới gửi cho trợ lý. Mức tiết kiệm phụ thuộc vào output.
+- **AI cho code, Explorer và SQL**: nút **Giải thích bằng AI** trên đầu mỗi tab code gửi phần đang chọn (hoặc cả file nếu không chọn gì) cho trợ lý; trong Explorer, chuột phải vào file › **Giải thích bằng AI**. Trợ lý nói code làm gì, lỗi/rủi ro có thể có và một cải tiến cụ thể; với file `.sql` nó nói thêm query trả về/thay đổi gì và cảnh báo UPDATE/DELETE thiếu WHERE, quét toàn bảng, thiếu index. Cùng điều kiện như Explain: công ty phải bật `[assistant] enabled = true`, lần đầu trong cửa sổ phải bấm **Gửi**, bí mật được che trước khi gửi, câu trả lời chỉ hiển thị hoặc sao chép, không bao giờ tự chạy.
 
 ### 6.6. Giao Diện Tương Tác
 - **Chế độ năng lượng**: Settings › General › Power profile gồm Tiết kiệm điện, Cân bằng, Hiệu năng. Tiết kiệm điện tắt cuộn mượt và đo nền thưa hơn bốn lần. Không giới hạn cứng CPU hay RAM.
@@ -299,7 +301,7 @@ Nút chuyển nhanh dạng 3 biểu tượng nằm ngay cạnh thanh tìm kiếm
 | :--- | :--- |
 | `ofa remote open` | Khởi động dịch vụ điều khiển từ xa và hiển thị mã QR ghép đôi điện thoại |
 | `ofa remote close` | Đóng dịch vụ điều khiển từ xa |
-| `ofa assist "câu hỏi"` | Hỏi nhanh trợ lý AI về thông tin lỗi terminal hoặc giải thích mã nguồn |
+| `ofa assist code < query.sql` | Hỏi trợ lý AI về văn bản từ stdin; tác vụ: `code`, `explain`, `condense`, `classify`, `decide`, `summarize` |
 | `ofa theme "Tên Theme"` | Thay đổi nhanh theme giao diện (ví dụ: `ofa theme "Kanagawa Wave"`) |
 | `ofa skills` | Xem danh sách 313 kỹ năng gói sẵn và trạng thái bật/tắt |
 | `ofa skills enable --category <nhóm>` | Bật toàn bộ kỹ năng thuộc nhóm (marketing, seo, dev,...) |

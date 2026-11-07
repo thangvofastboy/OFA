@@ -1,6 +1,7 @@
 //! The tree's file commands: a row's right-click menu and the header's
 //! buttons start one, a field under the header takes the new name, and
-//! Delete asks first in the same place. The change itself runs on the
+//! Delete Permanently asks first in the same place. Move to Trash does not
+//! ask: the trash gives it back. The change itself runs on the
 //! background executor; the tree is read again when it lands.
 use super::files::{self, Change};
 use crate::{
@@ -24,9 +25,14 @@ pub(super) struct Menu {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Action {
     Blame,
+    CopyPath,
+    CopyRelativePath,
+    Explain,
     FindInFolder,
     History,
+    Reveal,
     ToggleExcluded,
+    Trash,
 }
 
 /// What the field under the header is asking for.
@@ -85,6 +91,62 @@ impl HerdrWindow {
         };
         self.show_flash(Flash::success(text), cx);
         cx.notify();
+    }
+
+    /// Closes the code tabs showing `path` or a file under it. A tab with
+    /// unsaved changes asks first, as closing it by hand does.
+    fn close_code_tabs_under(
+        &mut self,
+        path: &std::path::Path,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let tabs: Vec<_> = self
+            .code_views
+            .iter()
+            .filter(|(_, view)| view.editor.read(cx).path().starts_with(path))
+            .map(|(&id, _)| id)
+            .collect();
+        for id in tabs {
+            self.close_browser_tab(id, window, cx);
+        }
+    }
+
+    /// Reads the file at `path` off the UI thread, no more than the helper
+    /// takes, and asks the helper about it. A link is refused, so nothing
+    /// outside the checkout is read, and the card always asks before
+    /// sending: the user has not seen what the file holds.
+    fn explain_tree_file(&mut self, path: &str, cx: &mut Context<Self>) {
+        let Some(full) = self.ide.root.as_ref().map(|root| root.join(path)) else {
+            return;
+        };
+        let name = base(path).to_owned();
+        let read = cx.background_executor().spawn(async move {
+            use std::io::Read;
+            // Opening a FIFO with no writer would hold this thread for good.
+            if !std::fs::symlink_metadata(&full)?.is_file() {
+                return Err(std::io::Error::other("not a regular file"));
+            }
+            let mut bytes = Vec::new();
+            std::fs::File::open(&full)?
+                .take(crate::assist::MAX_INPUT as u64)
+                .read_to_end(&mut bytes)?;
+            Ok::<_, std::io::Error>(String::from_utf8_lossy(&bytes).into_owned())
+        });
+        cx.spawn(async move |this, cx| {
+            let text = read.await;
+            let _ = this.update(cx, |this, cx| match text {
+                Ok(text) => {
+                    let subject = crate::window::explain::Subject::Code(name);
+                    this.ask_assistant(subject, text, true, cx);
+                }
+                Err(error) => {
+                    let text = trf("Could not read {}: {}", &[&name, &error]);
+                    this.show_flash(Flash::warning(text), cx);
+                }
+            });
+        })
+        .detach();
     }
 
     pub(super) fn open_tree_menu(
@@ -162,8 +224,29 @@ impl HerdrWindow {
             },
             Ask::Delete { path, .. } => Change::Delete { path: path.clone() },
         };
-        let opens = matches!(change, Change::Create { folder: false, .. });
         self.cancel_naming(window, cx);
+        self.apply_tree_change(root, change, window, cx);
+    }
+
+    /// Does `change` in the checkout at `root` off the UI thread, then shows
+    /// what it made and reads the tree again.
+    fn apply_tree_change(
+        &mut self,
+        root: std::path::PathBuf,
+        change: Change,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let opens = matches!(change, Change::Create { folder: false, .. });
+        // A tab left open on a removed file would make it again on save.
+        let removed = match &change {
+            Change::Trash { path } | Change::Delete { path } => Some(root.join(path)),
+            _ => None,
+        };
+        let trashed = match &change {
+            Change::Trash { path } => Some(base(path).to_owned()),
+            _ => None,
+        };
         let task = cx
             .background_executor()
             .spawn(async move { files::apply(&root, &change) });
@@ -179,7 +262,15 @@ impl HerdrWindow {
                             this.open_from_tree(&path, window, cx);
                         }
                     }
-                    Ok(None) => {}
+                    Ok(None) => {
+                        if let Some(removed) = removed {
+                            this.close_code_tabs_under(&removed, window, cx);
+                        }
+                        if let Some(name) = trashed {
+                            let text = trf("Moved {} to the trash", &[&name]);
+                            this.show_flash(Flash::success(text), cx);
+                        }
+                    }
                     Err(error) => {
                         let error = crate::Error::from(error);
                         this.show_flash(Flash::warning(error.to_string()), cx);
@@ -230,8 +321,11 @@ impl HerdrWindow {
         Some(match (&naming.ask, &naming.input) {
             (Ask::Delete { path, folder }, _) => bar
                 .child(div().flex_1().min_w_0().truncate().child(match folder {
-                    true => trf("Delete the folder {} and everything in it?", &[&base(path)]),
-                    false => trf("Delete {}?", &[&base(path)]),
+                    true => trf(
+                        "Delete the folder {} and everything in it for good?",
+                        &[&base(path)],
+                    ),
+                    false => trf("Delete {} for good?", &[&base(path)]),
                 }))
                 .child(
                     button(
@@ -304,8 +398,32 @@ impl HerdrWindow {
                             cx,
                         ),
                         Action::Blame => this.blame_from_tree(&path, window, cx),
+                        Action::CopyPath => {
+                            if let Some(full) = this.ide.root.as_ref().map(|root| root.join(&path))
+                            {
+                                cx.write_to_clipboard(ClipboardItem::new_string(
+                                    full.to_string_lossy().into_owned(),
+                                ));
+                            }
+                        }
+                        Action::CopyRelativePath => {
+                            cx.write_to_clipboard(ClipboardItem::new_string(path.clone()));
+                        }
+                        Action::Reveal => {
+                            if let Some(full) = this.ide.root.as_ref().map(|root| root.join(&path))
+                            {
+                                cx.reveal_path(&full);
+                            }
+                        }
                         Action::History => this.open_review_history(&path, window, cx),
+                        Action::Explain => this.explain_tree_file(&path, cx),
                         Action::ToggleExcluded => this.toggle_excluded(&path, cx),
+                        Action::Trash => {
+                            if let Some(root) = this.ide.root.clone() {
+                                let change = Change::Trash { path: path.clone() };
+                                this.apply_tree_change(root, change, window, cx);
+                            }
+                        }
                     }
                 }))
         };
@@ -353,7 +471,28 @@ impl HerdrWindow {
                     ))
                     .when(!folder, |menu| {
                         menu.child(action("ide-menu-blame", tr("Blame"), Action::Blame))
+                            .child(action(
+                                "ide-menu-explain",
+                                tr("Explain with AI"),
+                                Action::Explain,
+                            ))
                     })
+                    .child(rule())
+                    .child(action(
+                        "ide-menu-copy-path",
+                        tr("Copy Path"),
+                        Action::CopyPath,
+                    ))
+                    .child(action(
+                        "ide-menu-copy-relative-path",
+                        tr("Copy Relative Path"),
+                        Action::CopyRelativePath,
+                    ))
+                    .child(action(
+                        "ide-menu-reveal",
+                        tr("Reveal in File Manager"),
+                        Action::Reveal,
+                    ))
                     .child(rule())
                     .child(item(
                         "ide-menu-new-file",
@@ -367,7 +506,10 @@ impl HerdrWindow {
                     .child(item(
                         "ide-menu-new-folder",
                         tr("New Folder"),
-                        Ask::Create { dir, folder: true },
+                        Ask::Create {
+                            dir: dir.clone(),
+                            folder: true,
+                        },
                         false,
                     ))
                     .child(item(
@@ -376,9 +518,10 @@ impl HerdrWindow {
                         Ask::Rename { path: path.clone() },
                         false,
                     ))
+                    .child(action("ide-menu-trash", tr("Move to Trash"), Action::Trash))
                     .child(item(
                         "ide-menu-delete",
-                        tr("Delete"),
+                        tr("Delete Permanently"),
                         Ask::Delete { path, folder },
                         true,
                     )),

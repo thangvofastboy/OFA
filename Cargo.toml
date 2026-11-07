@@ -106,6 +106,8 @@ test-case            = "3"
 thiserror            = "2"
 toml                 = "1.1"
 toml_edit            = "0.25"
+# The platform trash: freedesktop on Linux, Finder on macOS, Recycle Bin on Windows.
+trash                = "5.3.0"
 tracing              = "0.1"
 tracing-subscriber   = { default-features = false, features = ["registry", "std"], version = "0.3" }
 # The Discord gateway socket; TLS is done by rustls above, not by this crate.

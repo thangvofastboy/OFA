@@ -53,6 +53,9 @@ impl HerdrWindow {
     }
 
     fn hue_colour(&self, hue: Option<Hue>) -> u32 {
+        if let Some(tone) = crate::icons::picture() {
+            return tone;
+        }
         match hue.filter(|_| self.config.colorful_icons) {
             Some(hue) => self.theme.ink(self.theme.palette[hue as usize]),
             None => self.theme.muted,
@@ -324,27 +327,34 @@ impl HerdrWindow {
                     }))
                     .on_click(cx.listener(|this, _, _, cx| this.toggle_changed_only(cx)))
             })
-            .child({
-                let next = self.config.code.terminal.next();
-                button("icons/split.svg", "ide-terminal-side")
-                    .tooltip(self.hint(crate::i18n::trf(
-                        "Move the terminal: {}",
-                        &[&crate::i18n::tr(next.label())],
-                    )))
-                    .on_click(cx.listener(|this, _, _, cx| this.move_ide_terminal(cx)))
+            .when(self.ide_on(), |header| {
+                header.child({
+                    let next = self.config.code.terminal.next();
+                    button("icons/split.svg", "ide-terminal-side")
+                        .tooltip(self.hint(crate::i18n::trf(
+                            "Move the terminal: {}",
+                            &[&crate::i18n::tr(next.label())],
+                        )))
+                        .on_click(cx.listener(|this, _, _, cx| this.move_ide_terminal(cx)))
+                })
             })
             .child(
                 button("icons/refresh.svg", "ide-tree-refresh")
                     .tooltip(self.hint(crate::i18n::tr("Refresh")))
                     .on_click(cx.listener(|this, _, _, cx| this.locate_ide_checkout(cx))),
             )
-            .child(
+            .child({
+                // Closes what shows the tree: IDE mode first, as it covers more.
+                let (command, hint) = match self.ide_on() {
+                    true => (Command::ToggleIdeMode, crate::i18n::tr("Leave IDE Mode")),
+                    false => (Command::ToggleExplorer, crate::i18n::tr("Close Explorer")),
+                };
                 button("icons/close.svg", "ide-leave")
-                    .tooltip(self.hint(crate::i18n::tr("Leave IDE Mode")))
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        this.command(Command::ToggleIdeMode, window, cx);
-                    })),
-            )
+                    .tooltip(self.hint(hint))
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.command(command, window, cx);
+                    }))
+            })
     }
 
     /// The panel standing in the sidebar's place while the mode is on.

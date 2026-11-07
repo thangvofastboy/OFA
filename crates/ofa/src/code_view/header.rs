@@ -184,6 +184,17 @@ impl HerdrWindow {
             .when(ready, |header| {
                 header.child(
                     self.code_tool(
+                        "code-explain",
+                        "icons/agent-claude.svg",
+                        tr("Explain with AI"),
+                        false,
+                    )
+                    .on_click(cx.listener(move |this, _, _, cx| this.explain_code(id, cx))),
+                )
+            })
+            .when(ready, |header| {
+                header.child(
+                    self.code_tool(
                         "code-blame-toggle",
                         "icons/user.svg",
                         if blame_on {
@@ -227,6 +238,22 @@ impl HerdrWindow {
                 )
                 .on_click(cx.listener(move |this, _, _, cx| this.open_code_view_in_editor(id, cx))),
             )
+    }
+
+    /// Asks the helper about the tab's selection, else its whole file. A
+    /// selection keeps what is sent to the part being asked about.
+    pub(crate) fn explain_code(&mut self, id: TabId, cx: &mut Context<Self>) {
+        let Some(view) = self.code_views.get(&id) else {
+            return;
+        };
+        let editor = view.editor.read(cx);
+        let text = match editor.selected() {
+            "" => editor.text(),
+            selected => selected,
+        }
+        .to_owned();
+        let subject = crate::window::explain::Subject::Code(editor.name().to_owned());
+        self.ask_assistant(subject, text, false, cx);
     }
 
     /// The status bar under the text.

@@ -11,7 +11,7 @@ fn parse(args: &[&str]) -> Result<control::Invocation, CliError> {
 
 #[test]
 fn every_task_parses_with_an_optional_company() {
-    for task in Task::ALL {
+    for &task in Task::ALL {
         assert_eq!(
             parse(&["assist", task.key()]).unwrap().command,
             ControlCommand::Assist(AssistCommand {

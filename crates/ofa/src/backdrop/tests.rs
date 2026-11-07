@@ -1,6 +1,9 @@
 #![allow(clippy::unwrap_used)]
 use super::*;
 
+mod presets;
+mod tone;
+
 fn backdrop(opacity: f32) -> config::Backdrop {
     config::Backdrop {
         opacity,
@@ -80,16 +83,16 @@ fn a_picture_shows_only_the_latest_path_and_releases_what_it_replaced() {
     // Asking again for the same path starts nothing.
     assert_eq!(picture.want(Some(a.clone())), None);
     assert!(picture.covers() && picture.texture().is_none());
-    picture.finish(a.clone(), Ok(pixel()));
+    picture.finish(a.clone(), Ok((pixel(), 0)));
     let first = picture.texture().unwrap();
     // The config moved on before a decode finished: the late one is dropped.
     assert_eq!(picture.want(Some(b.clone())), Some(b.clone()));
     let released = picture.take_released();
     assert_eq!(released.len(), 1);
     assert!(Arc::ptr_eq(&released[0], &first));
-    picture.finish(a, Ok(pixel()));
+    picture.finish(a, Ok((pixel(), 0)));
     assert!(picture.texture().is_none() && picture.covers());
-    picture.finish(b.clone(), Ok(pixel()));
+    picture.finish(b.clone(), Ok((pixel(), 0)));
     assert!(picture.texture().is_some());
     // Removing the picture releases its texture and uncovers the desktop.
     assert_eq!(picture.want(None), None);

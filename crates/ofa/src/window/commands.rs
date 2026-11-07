@@ -423,6 +423,9 @@ impl HerdrWindow {
                 self.toggle_zen(window, cx);
                 return;
             }
+            Command::ToggleExplorer => {
+                self.toggle_explorer(window, cx);
+            }
             Command::ToggleIdeMode => {
                 self.toggle_ide(window, cx);
                 return;

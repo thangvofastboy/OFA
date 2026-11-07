@@ -14,7 +14,7 @@ mod construct;
 mod copy_mode;
 mod device_themes;
 mod double_shift;
-mod explain;
+pub(crate) mod explain;
 mod file_drop;
 mod file_links;
 mod find;

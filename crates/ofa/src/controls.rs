@@ -53,6 +53,8 @@ pub enum Command {
     ToggleZenMode,
     /// The window's IDE layout: a file tree, code tabs above, terminal below.
     ToggleIdeMode,
+    /// The file tree in the sidebar's place, the terminal's groups as they are.
+    ToggleExplorer,
     /// Switches the interface between Terminal and App, and saves it.
     ToggleInterface,
     DevicesOverview,
@@ -558,6 +560,11 @@ pub const COMMANDS: &[CommandInfo] = &[
         label: trk("Toggle IDE Mode"),
     },
     CommandInfo {
+        command: Command::ToggleExplorer,
+        name: "toggle_explorer",
+        label: trk("Toggle Explorer"),
+    },
+    CommandInfo {
         command: Command::ToggleInterface,
         name: "toggle_interface",
         label: trk("Switch Interface (Terminal / App)"),
@@ -849,6 +856,7 @@ pub fn request(command: Command, snapshot: &ClientShellSnapshot) -> Option<(Meth
         | Command::ToggleStatusBar
         | Command::ToggleZenMode
         | Command::ToggleIdeMode
+        | Command::ToggleExplorer
         | Command::ToggleInterface
         | Command::DevicesOverview
         | Command::AppProcesses

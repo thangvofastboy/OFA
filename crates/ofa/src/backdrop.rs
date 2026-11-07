@@ -48,6 +48,12 @@ pub enum Error {
     NotAFile { path: PathBuf },
     #[error("The backdrop image {path} exceeds the {MAX_FILE_BYTES}-byte limit")]
     TooLarge { path: PathBuf },
+    #[error("Could not write the backdrop picture {path}: {source}")]
+    Write {
+        path: PathBuf,
+        #[source]
+        source: std::io::Error,
+    },
     #[error("Could not decode the backdrop image {path}: {source}")]
     Decode {
         path: PathBuf,
@@ -59,6 +65,11 @@ pub enum Error {
 /// Decodes the picture at `path` into the BGRA texture GPUI uploads, scaled
 /// to fit `MAX_TEXTURE_SIDE`. Blocking: run it on a background thread.
 pub(crate) fn decode(path: &Path) -> Result<RenderImage, Error> {
+    decode_toned(path).map(|(texture, _)| texture)
+}
+
+/// [`decode`], with the picture's [`tone`] for icons that follow it.
+pub(crate) fn decode_toned(path: &Path) -> Result<(RenderImage, u32), Error> {
     let read = |source| Error::Read {
         path: path.to_path_buf(),
         source,
@@ -107,7 +118,40 @@ pub(crate) fn decode(path: &Path) -> Result<RenderImage, Error> {
     limits.max_alloc = Some(MAX_DECODE_BYTES);
     reader.limits(limits);
     let picture = fit(reader.decode().map_err(decoding)?);
-    Ok(texture(picture.into_rgba8()))
+    let tone = tone(&picture);
+    Ok((texture(picture.into_rgba8()), tone))
+}
+
+/// The picture's most telling color as `0xRRGGBB`: the mean of its vivid
+/// pixels, weighted by how vivid they are, since a plain mean of a busy
+/// picture is grey. A picture with no vivid pixel gives its plain mean.
+pub(crate) fn tone(picture: &DynamicImage) -> u32 {
+    let small = match picture.width().max(picture.height()) > 32 {
+        true => picture.thumbnail(32, 32).into_rgb8(),
+        false => picture.to_rgb8(),
+    };
+    let (mut vivid, mut plain) = ([0f64; 4], [0f64; 4]);
+    for pixel in small.pixels() {
+        let [r, g, b] = pixel.0.map(f64::from);
+        let (high, low) = (r.max(g).max(b), r.min(g).min(b));
+        plain = [plain[0] + r, plain[1] + g, plain[2] + b, plain[3] + 1.];
+        // Near-black pixels have no hue worth taking, however "saturated".
+        let weight = if high < 48. { 0. } else { (high - low) / high };
+        if weight > 0.25 {
+            vivid = [
+                vivid[0] + r * weight,
+                vivid[1] + g * weight,
+                vivid[2] + b * weight,
+                vivid[3] + weight,
+            ];
+        }
+    }
+    let [r, g, b, total] = if vivid[3] > 0. { vivid } else { plain };
+    if total == 0. {
+        return 0;
+    }
+    let channel = |sum: f64| (sum / total).round().clamp(0., 255.) as u32;
+    channel(r) << 16 | channel(g) << 8 | channel(b)
 }
 
 /// Scales `picture` down to fit `MAX_TEXTURE_SIDE`, keeping its aspect. The
@@ -210,7 +254,8 @@ pub(crate) fn appearance(backdrop: &config::Backdrop, picture: bool) -> WindowBa
 /// A window's picture: the one it paints and the one it is decoding.
 #[derive(Default)]
 pub(crate) struct Picture {
-    shown: Option<(PathBuf, Arc<RenderImage>)>,
+    /// The picture painted, with its [`tone`].
+    shown: Option<(PathBuf, Arc<RenderImage>, u32)>,
     /// The path last asked for, decoded or not; a failure is not retried
     /// until the path changes.
     wanted: Option<PathBuf>,
@@ -227,8 +272,8 @@ impl Picture {
             return None;
         }
         self.wanted = path.clone();
-        if self.shown.as_ref().map(|(shown, _)| shown) != path.as_ref()
-            && let Some((_, texture)) = self.shown.take()
+        if self.shown.as_ref().map(|(shown, ..)| shown) != path.as_ref()
+            && let Some((_, texture, _)) = self.shown.take()
         {
             self.released.push(texture);
         }
@@ -237,14 +282,14 @@ impl Picture {
     }
 
     /// Applies a finished decode unless the config moved on meanwhile.
-    pub(crate) fn finish(&mut self, path: PathBuf, result: Result<RenderImage, Error>) {
+    pub(crate) fn finish(&mut self, path: PathBuf, result: Result<(RenderImage, u32), Error>) {
         if self.wanted.as_ref() != Some(&path) {
             return;
         }
         self.pending = false;
         match result {
-            Ok(texture) => {
-                if let Some((_, old)) = self.shown.replace((path, Arc::new(texture))) {
+            Ok((texture, tone)) => {
+                if let Some((_, old, _)) = self.shown.replace((path, Arc::new(texture), tone)) {
                     self.released.push(old);
                 }
             }
@@ -253,7 +298,12 @@ impl Picture {
     }
 
     pub(crate) fn texture(&self) -> Option<Arc<RenderImage>> {
-        self.shown.as_ref().map(|(_, texture)| texture.clone())
+        self.shown.as_ref().map(|(_, texture, _)| texture.clone())
+    }
+
+    /// The shown picture's [`tone`].
+    pub(crate) fn tone(&self) -> Option<u32> {
+        self.shown.as_ref().map(|(.., tone)| *tone)
     }
 
     /// Whether a picture is shown or still decoding; either way the window
@@ -266,6 +316,8 @@ impl Picture {
         std::mem::take(&mut self.released)
     }
 }
+
+pub(crate) mod presets;
 
 #[cfg(test)]
 mod tests;

@@ -2,6 +2,7 @@
 //! each with only its own controls below. Settings and dialogs stay opaque
 //! whatever is chosen.
 use super::*;
+use crate::backdrop::presets;
 use crate::config::{
     Backdrop, Theme,
     backdrop::{Edit, IMAGE_OPACITY},
@@ -149,11 +150,25 @@ impl SettingsWindow {
                         })),
                     )
             }
-            Mode::Picture => div()
-                .flex()
-                .flex_col()
-                .child(self.backdrop_picture_row(cx))
-                .child(self.backdrop_ruler(cx)),
+            Mode::Picture => {
+                let tint = backdrop.tint_icons;
+                div()
+                    .flex()
+                    .flex_col()
+                    .child(self.backdrop_picture_row(cx))
+                    .child(self.backdrop_ruler(cx))
+                    .child(
+                        self.control_switch(
+                            "settings-backdrop-tint-icons",
+                            tr("Icons in the picture's color"),
+                            tint,
+                            true,
+                        )
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.save_backdrop(vec![Edit::TintIcons(!tint)], cx);
+                        })),
+                    )
+            }
         };
         let description = match current {
             Mode::Solid => tr("The window paints as it always has."),
@@ -168,6 +183,8 @@ impl SettingsWindow {
             .flex_col()
             .child(ui::row(&self.theme, "theme-backdrop", tr("Backdrop")).description(description))
             .child(tiles.py(px(10.)))
+            // Offered in every mode: a click switches to that picture.
+            .child(self.backdrop_presets_row(cx))
             .child(details)
     }
 
@@ -243,6 +260,11 @@ impl SettingsWindow {
                     .into_owned()
             })
             .unwrap_or_default();
+        // A built-in picture reads by its name, not its file.
+        let name = match self.config.backdrop.image.as_deref().and_then(presets::of) {
+            Some(preset) => tr(preset.label).to_owned(),
+            None => name,
+        };
         let link = |id: &'static str, label: &'static str, color: u32| {
             div()
                 .id(id)
@@ -283,6 +305,92 @@ impl SettingsWindow {
                         })),
                     ),
             )
+    }
+
+    /// The pictures that ship with the app, as small tiles; the one in use
+    /// is outlined. A click writes it beside the config and uses it.
+    fn backdrop_presets_row(&self, cx: &mut Context<Self>) -> Div {
+        let theme = &self.theme;
+        let current = self
+            .config
+            .backdrop
+            .image
+            .as_deref()
+            .and_then(presets::of)
+            .map(|preset| preset.file);
+        div()
+            .debug_selector(|| "settings-backdrop-presets".into())
+            .flex()
+            .flex_wrap()
+            .gap(px(10.))
+            .pb(px(8.))
+            .children(presets::PRESETS.iter().enumerate().map(|(index, preset)| {
+                let chosen = current == Some(preset.file);
+                div()
+                    .id(("settings-backdrop-preset", index))
+                    .debug_selector(move || format!("settings-backdrop-preset-{index}"))
+                    .flex()
+                    .flex_col()
+                    .gap(px(4.))
+                    .cursor_pointer()
+                    .child(
+                        div()
+                            .w(px(160.))
+                            .h(px(90.))
+                            .rounded(px(corners::control()))
+                            .overflow_hidden()
+                            .border_2()
+                            .border_color(rgb(if chosen {
+                                theme.primary()
+                            } else {
+                                theme.active
+                            }))
+                            .child(
+                                img(thumbnail(index))
+                                    .size_full()
+                                    .object_fit(ObjectFit::Cover),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .w(px(160.))
+                            .truncate()
+                            .text_size(rems(11. / 16.))
+                            .text_color(rgb(if chosen {
+                                theme.foreground
+                            } else {
+                                theme.subtext()
+                            }))
+                            .child(tr(preset.label)),
+                    )
+                    .on_click(
+                        cx.listener(move |this, _, _, cx| this.use_backdrop_preset(index, cx)),
+                    )
+            }))
+    }
+
+    /// Writes preset `index` beside the config and makes it the picture.
+    fn use_backdrop_preset(&mut self, index: usize, cx: &mut Context<Self>) {
+        let Some(folder) = presets::folder() else {
+            return;
+        };
+        // An opaque background would hide the picture just chosen.
+        let opaque = !self.config.backdrop.translucent();
+        self.save_native(
+            move || {
+                let preset = presets::PRESETS
+                    .get(index)
+                    .ok_or(crate::backdrop::Error::EmptyImage)?;
+                let path = presets::install(preset, &folder)?;
+                crate::backdrop::decode(&path)?;
+                Config::save_backdrop(Edit::Image(Some(path)))?;
+                if opaque {
+                    Config::save_backdrop(Edit::Opacity(IMAGE_OPACITY))?;
+                }
+                Ok(())
+            },
+            cx,
+        );
     }
 
     fn save_backdrop(&mut self, edits: Vec<Edit>, cx: &mut Context<Self>) {
@@ -334,4 +442,22 @@ impl SettingsWindow {
         })
         .detach();
     }
+}
+
+/// The presets' small pictures, decoded once and kept, so drawing the row
+/// never hashes or decodes them again.
+fn thumbnail(index: usize) -> std::sync::Arc<Image> {
+    static THUMBNAILS: std::sync::LazyLock<Vec<std::sync::Arc<Image>>> =
+        std::sync::LazyLock::new(|| {
+            presets::PRESETS
+                .iter()
+                .map(|preset| {
+                    std::sync::Arc::new(Image::from_bytes(
+                        ImageFormat::Jpeg,
+                        preset.thumbnail.to_vec(),
+                    ))
+                })
+                .collect()
+        });
+    THUMBNAILS[index.min(THUMBNAILS.len() - 1)].clone()
 }
