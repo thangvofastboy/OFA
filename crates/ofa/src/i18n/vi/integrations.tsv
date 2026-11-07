@@ -513,7 +513,7 @@ applications	ứng dụng
 Reading Argo CD…	Đang đọc Argo CD…
 Details	Chi tiết
 Sync	Sync
-The Argo CD tab did not open: {}	Không mở được tab Argo CD: {}
+The application's tab did not open: {}	Không mở được tab của ứng dụng: {}
 Running…	Đang chạy…
 connected in {} ms	đã kết nối trong {} ms
 done in {} ms, nothing returned	xong trong {} ms, không có dữ liệu trả về

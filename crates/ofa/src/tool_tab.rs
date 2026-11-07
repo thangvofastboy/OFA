@@ -27,7 +27,7 @@ impl Kind {
         match self {
             Self::Database => crate::i18n::trf("The database tab did not open: {}", &[error]),
             Self::Kubernetes => crate::i18n::trf("The pod's tab did not open: {}", &[error]),
-            Self::ArgoCd => crate::i18n::trf("The Argo CD tab did not open: {}", &[error]),
+            Self::ArgoCd => crate::i18n::trf("The application's tab did not open: {}", &[error]),
         }
     }
 }

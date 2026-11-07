@@ -42,6 +42,11 @@ impl OrchestratorView {
     /// Takes whether the view is on screen, which the integration tabs'
     /// refreshes wait for.
     pub(crate) fn set_visible(&mut self, visible: bool) {
+        // Gone from sight, a pending sync is forgotten: the user would come
+        // back to an armed button against a state they no longer see.
+        if self.visible && !visible {
+            self.argocd.confirm_sync = None;
+        }
         self.visible = visible;
     }
 

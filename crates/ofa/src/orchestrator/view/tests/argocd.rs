@@ -170,3 +170,14 @@ fn a_tab_off_screen_is_not_read_again(cx: &mut TestAppContext) {
     cx.run_until_parked();
     view.read_with(cx, |view, _| assert_eq!(view.argocd.asked, asked));
 }
+
+#[gpui::test]
+fn closing_the_drawer_disarms_a_pending_sync(cx: &mut TestAppContext) {
+    let (view, cx) = view(cx);
+    view.update(cx, |view, _| {
+        view.set_visible(true);
+        view.argocd.confirm_sync = Some("api".into());
+        view.set_visible(false);
+        assert!(view.argocd.confirm_sync.is_none());
+    });
+}

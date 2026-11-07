@@ -1,4 +1,4 @@
-Status: plan reviewed 2026-11-07 (advisor, 2 rounds)
+Status: P0–P2 implemented 2026-11-07 (P0 #31, P1 #32, P2 stacked on #32); P3 Grafana next. Plan reviewed by the advisor in 2 rounds.
 Path: full
 
 # Kubernetes, Argo CD and Grafana in the orchestrator drawer
@@ -365,3 +365,5 @@ text is the fallback if the JSON proves too heavy live.
 - Output size, not yet measured: this machine has no Argo CD server configured (`argocd context` reports none), so `argocd app list -o json | wc -c` could not be run. The default stays JSON with a 16 MB cap, refused with "narrow it by project" when reached. Measure it on a machine with a login and record the number here before a release.
 - The sync-state enum is `SyncState`, not `Sync`: clippy's `enum_variant_names` flagged `OutOfSync` under an enum named `Sync`.
 - The Argo CD tab opens its tabs with `Action::{Details, Diff, Sync}`; `Sync` asks twice in the tab.
+- P2.T3 (i18n and docs) done along with P2.T2.
+- Project filter: later. The too-large error no longer names a filter the tab lacks.

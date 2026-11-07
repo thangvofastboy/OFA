@@ -34,7 +34,7 @@ pub enum Error {
     Process(#[from] crate::process::Error),
     #[error("Argo CD opens on this machine; switch to it first")]
     Remote,
-    #[error("the application list is too large to read; narrow it by project")]
+    #[error("the application list is too large to read here")]
     TooMany,
     // keep-sorted end
 }
