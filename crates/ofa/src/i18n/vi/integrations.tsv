@@ -503,6 +503,17 @@ the first {} pods	{} pod đầu tiên
 Reading the cluster…	Đang đọc cluster…
 No kubeconfig context	Không có context trong kubeconfig
 The pod's tab did not open: {}	Không mở được tab của pod: {}
+Argo CD	Argo CD
+Argo CD opens on this machine; switch to it first	Argo CD chỉ mở trên máy này; hãy chuyển về máy này trước
+Confirm sync	Xác nhận sync
+Confirm sync to {}	Xác nhận sync tới {}
+Not logged in? Run `argocd login <server>` in a terminal, then refresh.	Chưa đăng nhập? Chạy `argocd login <server>` trong terminal rồi làm mới.
+applications	ứng dụng
+{} applications	{} ứng dụng
+Reading Argo CD…	Đang đọc Argo CD…
+Details	Chi tiết
+Sync	Sync
+The Argo CD tab did not open: {}	Không mở được tab Argo CD: {}
 Running…	Đang chạy…
 connected in {} ms	đã kết nối trong {} ms
 done in {} ms, nothing returned	xong trong {} ms, không có dữ liệu trả về

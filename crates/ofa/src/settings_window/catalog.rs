@@ -476,6 +476,7 @@ pub(super) const CATALOG: &[Entry] = &[
     right_bar(RightBarItem::Notes),
     right_bar(RightBarItem::Databases),
     right_bar(RightBarItem::Kubernetes),
+    right_bar(RightBarItem::ArgoCd),
     right_bar(RightBarItem::Orchestrator),
     right_bar(RightBarItem::Linear),
     right_bar(RightBarItem::Companies),

@@ -358,3 +358,10 @@ text is the fallback if the JSON proves too heavy live.
 | P3.T3 | `settings_window/pages/grafana.rs` (new), page registration, `persistence.rs` | A Settings page mirroring `pages/linear.rs`: the URL field, a token field saved to the keyring, and a status line. | headless settings test; `just ci` is green | pattern | yes (secrets) | opus/high | opus/high + advisor |
 | P3.T4 | `orchestrator/view/grafana.rs` (new) + rows/show/event/inbox/view, `window/right_bar.rs`, `config/right_bar.rs` (line) | The tab: alerts with a 60 s refresh, the dashboard search, and clicks that open `Event::OpenUrl`. | headless tests; `just ci` is green | UI | no | opus/medium | opus/high |
 | P3.T5 | i18n, docs | Translations and docs. | i18n reports 0 problems | docs | no | sonnet/medium | opus/medium |
+
+### Status, Argo CD (2026-11-07)
+
+- P2.T0 done (`8fe6f52d`): the list's selection moved to `view/selection.rs`; `view.rs` is at 894 lines.
+- Output size, not yet measured: this machine has no Argo CD server configured (`argocd context` reports none), so `argocd app list -o json | wc -c` could not be run. The default stays JSON with a 16 MB cap, refused with "narrow it by project" when reached. Measure it on a machine with a login and record the number here before a release.
+- The sync-state enum is `SyncState`, not `Sync`: clippy's `enum_variant_names` flagged `OutOfSync` under an enum named `Sync`.
+- The Argo CD tab opens its tabs with `Action::{Details, Diff, Sync}`; `Sync` asks twice in the tab.

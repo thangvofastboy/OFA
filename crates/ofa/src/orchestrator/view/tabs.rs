@@ -17,9 +17,12 @@ impl OrchestratorView {
             Tab::Databases => self.ensure_databases(cx),
             Tab::Files => self.reload_files(cx),
             Tab::Kubernetes => self.ensure_kubernetes(cx),
+            Tab::ArgoCd => self.ensure_argocd(cx),
             Tab::Issues | Tab::PullRequests | Tab::Runs | Tab::Board => {}
         }
         self.tab = tab;
+        // A pending sync is for the tab it was armed on.
+        self.argocd.confirm_sync = None;
         self.selected = None;
         self.sort_open = false;
         self.refresh_rows();

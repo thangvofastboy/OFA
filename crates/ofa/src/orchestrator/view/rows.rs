@@ -23,6 +23,7 @@ pub(crate) enum Tab {
     Files,
     Databases,
     Kubernetes,
+    ArgoCd,
 }
 
 impl Tab {
@@ -37,6 +38,7 @@ impl Tab {
         Self::Files,
         Self::Databases,
         Self::Kubernetes,
+        Self::ArgoCd,
     ];
 
     pub(crate) fn label(self) -> &'static str {
@@ -51,6 +53,7 @@ impl Tab {
             Self::Files => trk("Files"),
             Self::Databases => trk("Databases"),
             Self::Kubernetes => trk("Kubernetes"),
+            Self::ArgoCd => trk("Argo CD"),
         }
     }
 
@@ -59,6 +62,7 @@ impl Tab {
     pub(crate) fn shown(self, right_bar: &crate::config::RightBar) -> bool {
         match self {
             Self::Kubernetes => right_bar.kubernetes,
+            Self::ArgoCd => right_bar.argocd,
             _ => true,
         }
     }

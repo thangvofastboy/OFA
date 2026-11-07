@@ -6,6 +6,7 @@
 //! It never blocks: the [`Service`] worker does the I/O, and the host pushes
 //! the theme, live agent statuses, and the GitHub account from its tick.
 
+mod argocd;
 mod board;
 mod companies;
 mod conversation;
@@ -165,6 +166,8 @@ pub(crate) struct OrchestratorView {
     files: Option<crate::project_files::Listing>,
     /// The Kubernetes tab's contexts, namespaces and pods.
     kubernetes: kubernetes::Kube,
+    /// The Argo CD tab's applications and pending sync.
+    argocd: argocd::Argo,
     /// The window's `[right_bar]`, which says which integration tabs show.
     right_bar: crate::config::RightBar,
     /// Whether the view is on screen; a closed drawer keeps its view.
@@ -311,6 +314,7 @@ impl OrchestratorView {
             databases: None,
             files: None,
             kubernetes: Default::default(),
+            argocd: Default::default(),
             right_bar: Default::default(),
             visible: false,
             files_error: None,

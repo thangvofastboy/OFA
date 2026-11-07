@@ -588,6 +588,7 @@ impl HerdrWindow {
             Event::OpenWindow => self.detach_orchestrator(id, cx),
             Event::OpenDatabase { connection, file } => self.start_database(*connection, file, cx),
             Event::OpenKube(launch) => self.open_kube(&launch, cx),
+            Event::OpenArgo(launch) => self.open_argo(&launch, cx),
             Event::OpenFile { path } => self.open_code_view(
                 &crate::editor::EditorTarget { path, line: None },
                 window,

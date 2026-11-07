@@ -95,6 +95,7 @@ items! {
     notes: Notes, "icons/file.svg", trk("Notes"), true;
     databases: Databases, "icons/database.svg", trk("Databases"), true;
     kubernetes: Kubernetes, "icons/fan-out.svg", trk("Kubernetes"), false;
+    argocd: ArgoCd, "icons/git-branch.svg", trk("Argo CD"), false;
     orchestrator: Orchestrator, "icons/sessions.svg", trk("Orchestrator"), true;
     linear: Linear, "icons/linear.svg", trk("Linear issues"), true;
     companies: Companies, "icons/user.svg", trk("Companies"), true;
