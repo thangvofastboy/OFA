@@ -112,6 +112,10 @@ impl SettingsWindow {
                 tr("Not set"),
                 tr("Create a service-account token in Grafana, copy it, then paste it here."),
             ),
+            crate::grafana::TokenStatus::EnvironmentInvalid => (
+                tr("GRAFANA_TOKEN is set but is not a valid token"),
+                tr("It is ignored. Fix the variable, or unset it to use the saved token."),
+            ),
             crate::grafana::TokenStatus::Unavailable(_) => (
                 tr("The system keyring is unavailable"),
                 tr("Set GRAFANA_TOKEN instead."),
@@ -123,22 +127,18 @@ impl SettingsWindow {
                 | crate::grafana::TokenStatus::FromEnvironment
         );
         let can_clear = matches!(self.grafana_token, crate::grafana::TokenStatus::Saved);
-        let url = if self.config.grafana.url.is_empty() {
-            tr("Not set. Add [grafana] url = \"https://…\" to the config file.")
-        } else {
-            self.config.grafana.url.as_str()
-        };
         div()
             .flex()
             .flex_col()
             .child(ui::section(theme, tr("Grafana"), None))
-            .child(
-                ui::row(theme, "linear-grafana-url", tr("Server"))
-                    .description(tr(
-                        "Set in the config file under [grafana] url; https, or http for localhost.",
-                    ))
-                    .control(div().text_color(rgb(theme.muted)).child(url.to_owned())),
-            )
+            .child(self.text_row(
+                TextKey::GrafanaUrl,
+                "linear-grafana-url",
+                tr("Server"),
+                tr("Address of your Grafana, such as https://grafana.example.com. Empty turns the tab off. Plain http only for localhost."),
+                tr("Use an https:// address without a user name, password or query."),
+                cx,
+            ))
             .child(
                 ui::row(theme, "linear-grafana-token-status", state)
                     .description(detail)

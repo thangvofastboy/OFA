@@ -371,7 +371,7 @@ text is the fallback if the JSON proves too heavy live.
 ### Status, Grafana (2026-11-08)
 
 - P3.T0 done: Grafana 11.2 in docker. `GET /api/alertmanager/grafana/api/v2/alerts?active=true&silenced=false&inhibited=false` returns an array with `labels.alertname`, `annotations.summary`, `startsAt`, `status.state` (`active`) and `generatorURL`. `GET /api/search?type=dash-db&limit=50&query=…` returns `uid`, `title`, `url`, `type`; `folderTitle` is absent for dashboards in General. The live opt-in test `grafana::tests::http::a_real_grafana_answers_the_alert_list_and_the_search` passes against it. The Grafana version floor is not measured below 11.2.
-- Deviation: the Settings page shows the server URL read-only (set in the config file as `[grafana] url`). Editing it in Settings would need a new text field; not done.
-- Deviation: an invalid `GRAFANA_TOKEN` is ignored without a message; the saved token is used instead.
+- Resolved: the Settings page edits `[grafana] url` through the same text row as the other address fields; an unsafe URL is refused on save.
+- Resolved: an invalid `GRAFANA_TOKEN` shows in Settings as "set but not a valid token" while the saved token is used.
 - `max_redirects(0)` is tested with a local server answering 302 to another host: the call fails with `Status(302)`.
 

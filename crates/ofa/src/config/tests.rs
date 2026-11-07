@@ -23,6 +23,7 @@ mod font_weight;
 mod fonts;
 mod github;
 mod github_accounts;
+mod grafana_url;
 mod hide_menu_bar;
 mod icon_font;
 mod input_cursor;

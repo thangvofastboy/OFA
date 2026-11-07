@@ -566,3 +566,7 @@ Search dashboards	Tìm dashboard
 Reading Grafana…	Đang đọc Grafana…
 {} firing alerts	{} cảnh báo đang kích hoạt
 alerts	cảnh báo
+GRAFANA_TOKEN is set but is not a valid token	GRAFANA_TOKEN đã đặt nhưng không phải token hợp lệ
+It is ignored. Fix the variable, or unset it to use the saved token.	Bị bỏ qua. Sửa biến, hoặc bỏ đặt để dùng token đã lưu.
+Address of your Grafana, such as https://grafana.example.com. Empty turns the tab off. Plain http only for localhost.	Địa chỉ Grafana, ví dụ https://grafana.example.com. Để trống sẽ tắt tab. Chỉ dùng http thuần cho localhost.
+Use an https:// address without a user name, password or query.	Dùng địa chỉ https:// không có tên người dùng, mật khẩu hay query.

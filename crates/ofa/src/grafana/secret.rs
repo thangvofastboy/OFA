@@ -35,6 +35,8 @@ pub(crate) enum TokenStatus {
     Saved,
     #[default]
     Missing,
+    /// `GRAFANA_TOKEN` is set but is not a token; it is ignored.
+    EnvironmentInvalid,
     Unavailable(String),
 }
 
@@ -51,8 +53,11 @@ pub(crate) fn token() -> Result<SecretString> {
 }
 
 pub(crate) fn status() -> TokenStatus {
-    if std::env::var("GRAFANA_TOKEN").is_ok_and(|value| valid(&value)) {
-        return TokenStatus::FromEnvironment;
+    if let Ok(value) = std::env::var("GRAFANA_TOKEN") {
+        return match valid(&value) {
+            true => TokenStatus::FromEnvironment,
+            false => TokenStatus::EnvironmentInvalid,
+        };
     }
     match read_entry(Store::Keyring, &ENTRY) {
         Ok(Some(_)) => TokenStatus::Saved,
