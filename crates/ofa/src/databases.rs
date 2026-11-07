@@ -110,6 +110,10 @@ pub enum Error {
     FileExists(PathBuf),
     #[error("{} already holds as many query files as it can", .0.display())]
     FolderFull(PathBuf),
+    #[error(
+        "the client finished, but a program it started still holds its output; stop that program and run again"
+    )]
+    Held,
     #[error("{field} is not a value a connection can keep")]
     Invalid { field: &'static str },
     #[error("the system keyring is unavailable, so the password was not saved")]

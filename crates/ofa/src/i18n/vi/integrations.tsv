@@ -497,6 +497,7 @@ connected in {} ms	đã kết nối trong {} ms
 done in {} ms, nothing returned	xong trong {} ms, không có dữ liệu trả về
 {} rows in {} ms	{} dòng trong {} ms
 showing the first {}	hiển thị {} dòng đầu
+showing the first {} columns	hiển thị {} cột đầu
 In terminal	Trong terminal
 Rename	Đổi tên
 Duplicate	Nhân bản

@@ -29,6 +29,10 @@ pub(crate) const MAX_SQL: usize = 1 << 20;
 const POLL: Duration = Duration::from_millis(25);
 const PING_TIMEOUT: Duration = Duration::from_secs(10);
 const TIMEOUT: Duration = Duration::from_secs(60);
+/// How long the output may take to arrive once the client has exited. It is
+/// already in the pipes then; one still open after this is held by a
+/// program the query left running.
+const DRAIN_GRACE: Duration = Duration::from_secs(2);
 
 /// What to ask a database.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -295,15 +299,23 @@ fn capture(
             }
         }
     };
-    let _ = writer.join();
-    let (mut out, mut err) = (Vec::new(), Vec::new());
-    for (index, bytes) in receiver.iter().take(2) {
-        if index == 0 {
-            out = bytes;
-        } else {
-            err = bytes;
+    // Not joined: the client is gone, and a program it left running could
+    // still hold stdin full. The write's result was never used.
+    drop(writer);
+    // Such a program, as psql's `\!` or sqlite3's `.shell` can start, may
+    // also hold stdout and stderr open after the client exits.
+    let deadline = Instant::now() + DRAIN_GRACE;
+    let (mut out, mut err) = (None, None);
+    while out.is_none() || err.is_none() {
+        let left = deadline.saturating_duration_since(Instant::now());
+        match receiver.recv_timeout(left) {
+            Ok((0, bytes)) => out = Some(bytes),
+            Ok((_, bytes)) => err = Some(bytes),
+            Err(mpsc::RecvTimeoutError::Timeout) => return Err(Error::Held),
+            Err(mpsc::RecvTimeoutError::Disconnected) => break,
         }
     }
+    let (mut out, err) = (out.unwrap_or_default(), err.unwrap_or_default());
     if !status.success() {
         let err = String::from_utf8_lossy(&err);
         let out = String::from_utf8_lossy(&out);
