@@ -474,6 +474,7 @@ impl HerdrWindow {
                 view.poll(cx);
                 view.set_look(look.clone(), cx);
                 view.set_right_bar(self.config.right_bar, cx);
+                view.set_grafana_url(&self.config.grafana.url, cx);
                 view.set_live(live.clone(), branches.clone(), cx);
                 view.set_github(token, login, cx);
             });

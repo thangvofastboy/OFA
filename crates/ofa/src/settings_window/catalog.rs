@@ -477,6 +477,7 @@ pub(super) const CATALOG: &[Entry] = &[
     right_bar(RightBarItem::Databases),
     right_bar(RightBarItem::Kubernetes),
     right_bar(RightBarItem::ArgoCd),
+    right_bar(RightBarItem::Grafana),
     right_bar(RightBarItem::Orchestrator),
     right_bar(RightBarItem::Linear),
     right_bar(RightBarItem::Companies),
@@ -746,6 +747,24 @@ pub(super) const CATALOG: &[Entry] = &[
         "linear-key-clear",
         trk("Remove saved key"),
         trk("Removes the key from the keyring. LINEAR_API_KEY is not changed."),
+    ),
+    entry(
+        Section::Linear,
+        "linear-grafana-url",
+        trk("Server"),
+        trk("Set in the config file under [grafana] url; https, or http for localhost."),
+    ),
+    entry(
+        Section::Linear,
+        "linear-grafana-token-status",
+        trk("Saved in the system keyring"),
+        trk("Create a service-account token in Grafana, copy it, then paste it here."),
+    ),
+    entry(
+        Section::Linear,
+        "linear-grafana-token-clear",
+        trk("Remove saved token"),
+        trk("Removes the token from the keyring. GRAFANA_TOKEN is not changed."),
     ),
     entry(
         Section::Discord,

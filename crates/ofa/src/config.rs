@@ -19,6 +19,7 @@ mod files;
 mod font_weight;
 mod fonts;
 mod github;
+pub(crate) mod grafana;
 mod input;
 mod keybindings;
 mod layout;
@@ -63,6 +64,7 @@ pub use fonts::symbol_fallbacks;
 pub use fonts::{FONT_SIZE_RANGE, FONT_SIZE_STEP, FontConfig};
 pub use github::{GitHubAccount, GitHubConfig};
 pub(crate) use github::{MAX_ACCOUNTS, valid_account_id, valid_owner};
+pub use grafana::Grafana;
 pub use input::Input;
 pub use layout::{Density, Layout, LayoutMode, Style};
 pub use linear::Linear;
@@ -146,6 +148,8 @@ pub struct Config {
     /// Focus the split terminal pane under the pointer without clicking.
     pub focus_follows_mouse: bool,
     pub github: GitHubConfig,
+    /// `[grafana]`: the server the Grafana tab reads.
+    pub grafana: Grafana,
     /// Hides the application menu bar (File, Edit, View...) on Linux. The
     /// commands stay reachable from the palette and their shortcuts.
     pub hide_menu_bar: bool,
@@ -432,6 +436,7 @@ impl Default for Config {
             features: Features::default(),
             focus_follows_mouse: true,
             github: GitHubConfig::default(),
+            grafana: Grafana::default(),
             hide_menu_bar: false,
             icon_font_missing: false,
             ignored_tools: Vec::new(),
@@ -513,6 +518,7 @@ struct Settings {
     features: Features,
     focus_follows_mouse: Option<bool>,
     github: GitHubConfig,
+    grafana: Grafana,
     hide_menu_bar: Option<bool>,
     ignored_tools: Option<Vec<String>>,
     input: Input,
@@ -939,6 +945,8 @@ impl Config {
         config.right_bar = settings.right_bar;
         crate::orchestrator::linear::filter::set(&settings.linear);
         config.linear = settings.linear;
+        settings.grafana.validate()?;
+        config.grafana = settings.grafana;
         config.power = settings.power;
         crate::gates::risk::set_patterns(&settings.undo.patterns);
         config.undo = settings.undo;

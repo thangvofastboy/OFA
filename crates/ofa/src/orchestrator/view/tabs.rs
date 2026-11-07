@@ -18,6 +18,7 @@ impl OrchestratorView {
             Tab::Files => self.reload_files(cx),
             Tab::Kubernetes => self.ensure_kubernetes(cx),
             Tab::ArgoCd => self.ensure_argocd(cx),
+            Tab::Grafana => self.ensure_grafana(cx),
             Tab::Issues | Tab::PullRequests | Tab::Runs | Tab::Board => {}
         }
         self.tab = tab;
@@ -48,6 +49,25 @@ impl OrchestratorView {
             self.argocd.confirm_sync = None;
         }
         self.visible = visible;
+    }
+
+    /// Takes the server the Grafana tab reads, from `[grafana] url`. A new
+    /// server drops what the old one answered.
+    pub(crate) fn set_grafana_url(&mut self, url: &str, cx: &mut Context<Self>) {
+        if self.grafana.url != url {
+            self.grafana.url = url.to_owned();
+            self.grafana.alerts.clear();
+            self.grafana.dashboards.clear();
+            self.grafana.error = None;
+            // An answer still on its way is from the old server: drop it, and
+            // read the new one if the tab has read before.
+            self.grafana.asked = self.grafana.asked.wrapping_add(1);
+            self.grafana.loading = false;
+            if self.grafana.started {
+                self.read_grafana_alerts(cx);
+            }
+            cx.notify();
+        }
     }
 
     /// Takes the window's `[right_bar]`, which says which integration tabs

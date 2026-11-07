@@ -66,6 +66,7 @@ mod fonts;
 mod gates;
 mod git;
 pub(crate) mod github;
+mod grafana;
 mod group_menu;
 mod group_terminals;
 mod guard;

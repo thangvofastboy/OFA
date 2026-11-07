@@ -550,3 +550,19 @@ OFA listens on this machine only, so a phone cannot reach it. Pick Local network
 Check that both are on the same Wi-Fi, or that Tailscale is on in both.	Kiểm tra hai thiết bị cùng Wi-Fi, hoặc Tailscale đang bật trên cả hai.
 A firewall may block the port. On Ubuntu: sudo ufw allow {}/tcp	Tường lửa có thể chặn cổng. Trên Ubuntu: sudo ufw allow {}/tcp
 The connection is plain HTTP: on a shared Wi-Fi, prefer Tailscale.	Kết nối dùng HTTP không mã hóa: trên Wi-Fi dùng chung, nên dùng Tailscale.
+Grafana	Grafana
+Set by GRAFANA_TOKEN	Đặt bởi GRAFANA_TOKEN
+The environment variable wins over a saved token.	Biến môi trường được ưu tiên hơn token đã lưu.
+Used for the Grafana tab.	Dùng cho tab Grafana.
+Create a service-account token in Grafana, copy it, then paste it here.	Tạo service-account token trong Grafana, sao chép rồi dán vào đây.
+Set GRAFANA_TOKEN instead.	Hãy đặt GRAFANA_TOKEN thay thế.
+Removes the token from the keyring. GRAFANA_TOKEN is not changed.	Xóa token khỏi keyring. GRAFANA_TOKEN không thay đổi.
+Remove saved token	Xóa token đã lưu
+Paste token	Dán token
+Server	Máy chủ
+Set in the config file under [grafana] url; https, or http for localhost.	Đặt trong file cấu hình ở [grafana] url; https, hoặc http cho localhost.
+Not set. Add [grafana] url = "https://…" to the config file.	Chưa đặt. Thêm [grafana] url = "https://…" vào file cấu hình.
+Search dashboards	Tìm dashboard
+Reading Grafana…	Đang đọc Grafana…
+{} firing alerts	{} cảnh báo đang kích hoạt
+alerts	cảnh báo

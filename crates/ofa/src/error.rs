@@ -353,6 +353,10 @@ pub enum Error {
     #[error("Git worker stopped. Retry the operation.")]
     GitWorker,
     #[error(transparent)]
+    Grafana(#[from] crate::config::grafana::Error),
+    #[error(transparent)]
+    GrafanaApi(#[from] crate::grafana::Error),
+    #[error(transparent)]
     Guard(#[from] crate::guard::Error),
     #[error(transparent)]
     Ide(#[from] crate::ide::Error),

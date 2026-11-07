@@ -12,6 +12,7 @@ mod clicks;
 mod conversation;
 mod conversation_list;
 mod dialog;
+mod grafana;
 mod host_badges;
 mod kubernetes;
 mod linear;
