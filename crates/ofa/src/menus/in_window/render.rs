@@ -333,11 +333,12 @@ impl HerdrWindow {
                                 slot.text_color(rgb(theme.primary())).child("✓")
                             })
                             .when_some(icon.filter(|_| !checked), |slot, icon| {
+                                // A disabled item stays grey, not tinted.
                                 slot.child(svg().path(icon).size(px(14.)).text_color(rgb(
                                     if disabled {
                                         theme.dimmed(theme.muted)
                                     } else {
-                                        theme.muted
+                                        crate::icons::tint_for(icon, theme.muted)
                                     },
                                 )))
                             }),

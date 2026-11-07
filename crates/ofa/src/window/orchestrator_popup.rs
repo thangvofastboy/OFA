@@ -39,7 +39,7 @@ impl HerdrWindow {
                     svg()
                         .path(icon)
                         .size(px(14.))
-                        .text_color(rgb(theme.subtext())),
+                        .text_color(rgb(crate::icons::tint_for(icon, theme.subtext()))),
                 )
                 .child(label)
         };

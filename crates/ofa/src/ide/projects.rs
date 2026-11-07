@@ -119,7 +119,10 @@ impl HerdrWindow {
                                 .path("icons/folder.svg")
                                 .size(px(14.))
                                 .flex_none()
-                                .text_color(rgb(theme.ink(theme.palette[4]))),
+                                .text_color(rgb(crate::icons::tint_for(
+                                    "icons/folder.svg",
+                                    theme.muted,
+                                ))),
                         )
                         .child(div().flex_1().min_w_0().truncate().child(project.label))
                         .children(project.branch.map(|branch| {

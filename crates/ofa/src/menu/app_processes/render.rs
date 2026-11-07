@@ -114,7 +114,7 @@ impl HerdrWindow {
                     .path("icons/search.svg")
                     .size(px(12.))
                     .flex_none()
-                    .text_color(muted),
+                    .text_color(crate::icons::tint_rgba("icons/search.svg", muted)),
             )
             .child(if processes.filter.is_empty() {
                 div()
