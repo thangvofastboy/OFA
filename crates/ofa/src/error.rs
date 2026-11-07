@@ -669,6 +669,8 @@ pub enum Error {
     PrMetadata,
     #[error("No local worktree matches the daemon branch.")]
     PrMissingWorktree,
+    #[error(transparent)]
+    Process(#[from] crate::process::Error),
     #[error("Herdr's answer about the pane's process was not understood.")]
     ProcessesAnswer(#[source] serde_json::Error),
     #[error("Still ending the last processes. Try again in a moment.")]
@@ -834,6 +836,8 @@ pub enum Error {
     Toml(#[from] toml::de::Error),
     #[error("{0}")]
     TomlEdit(#[from] toml_edit::TomlError),
+    #[error(transparent)]
+    ToolTab(#[from] crate::tool_tab::Error),
     #[error("[devices] must list at most {0} devices")]
     TooManyDevices(usize),
     #[error("{0}.fallback must list at most 8 families")]

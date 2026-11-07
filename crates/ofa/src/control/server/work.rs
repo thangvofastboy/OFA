@@ -58,8 +58,8 @@ pub(super) fn serve(call: Call<WorkOp>, incoming: socket::Incoming, _: &mut Watc
             if !crate::databases::valid_id(&id) {
                 return Response::error(ErrorCode::InvalidRequest, "not a connection id");
             }
-            if view.db_tab.is_some() {
-                return Response::error(ErrorCode::Busy, "another database tab is still opening");
+            if view.tool_tab.is_some() {
+                return Response::error(ErrorCode::Busy, "another tab is still opening");
             }
             let focused = view
                 .live

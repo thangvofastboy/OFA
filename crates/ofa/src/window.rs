@@ -156,8 +156,6 @@ pub(crate) struct HerdrWindow {
     pub(crate) copy_mode: Option<copy_mode::CopyModeState>,
     /// Prepared daemon announcement and release notes text.
     pub(crate) daemon_text: crate::release_notes::DaemonText,
-    /// The database tab being opened; see `databases::tab`.
-    pub(crate) db_tab: Option<crate::databases::Job>,
     /// Notes waiting for their agents to be ready for them.
     pub(crate) deliveries: crate::agent_notes::Deliveries,
     /// The startup dependency check's dialog; see `dependencies`.
@@ -366,6 +364,8 @@ pub(crate) struct HerdrWindow {
     /// Last title pushed to the OS, so the window is renamed only when it changes.
     pub(crate) title: String,
     pub(crate) toasts_hidden: bool,
+    /// A tool's terminal tab being opened.
+    pub(crate) tool_tab: Option<crate::tool_tab::Job>,
     /// SSH tunnels to remote ports that listen on their host's loopback only.
     pub(crate) tunnels: crate::listening_ports::Tunnels,
     pub(crate) update_preview: Option<updater::State>,
@@ -592,7 +592,7 @@ impl HerdrWindow {
         self.poll_device_setup(window, cx);
         self.poll_tool_install(window, cx);
         self.poll_worktree_script(window, cx);
-        self.poll_database_tab(cx);
+        self.poll_tool_tab(cx);
         self.poll_editor_open(cx);
         self.poll_worktree_source(cx);
         self.poll_hover_menu(std::time::Instant::now(), window, cx);
