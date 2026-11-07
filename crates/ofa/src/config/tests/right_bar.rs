@@ -15,8 +15,16 @@ fn an_unknown_key_in_the_bar_table_is_refused() {
 #[test]
 fn every_icon_shows_until_its_own_key_hides_it() -> anyhow::Result<()> {
     let shown = Config::parse("[right_bar]\nshow = true\n")?.right_bar;
-    assert!(RightBarItem::ALL.iter().all(|&item| shown.shows(item)));
-    let hidden = Config::parse("[right_bar]\nshow = true\nzen = false\n")?.right_bar;
+    // Pinned: the integration icons start off, so no one without the tool
+    // sees them; every other icon starts on.
+    let off_by_default = [RightBarItem::Kubernetes];
+    for &item in RightBarItem::ALL {
+        let on = !off_by_default.contains(&item);
+        assert_eq!(item.default_shown(), on, "{}", item.key());
+        assert_eq!(shown.shows(item), on, "{}", item.key());
+    }
+    let hidden =
+        Config::parse("[right_bar]\nshow = true\nzen = false\nkubernetes = true\n")?.right_bar;
     for &item in RightBarItem::ALL {
         assert_eq!(
             hidden.shows(item),
