@@ -22,7 +22,7 @@ const ICON: f32 = 16.;
 pub(crate) fn drawer_width(item: Item) -> Option<f32> {
     match item {
         Item::Notes => Some(0.45),
-        Item::Databases => Some(0.5),
+        Item::Databases | Item::Kubernetes => Some(0.5),
         Item::Project => Some(0.5),
         Item::Linear | Item::Orchestrator => Some(0.6),
         Item::Companies => Some(MAX_POPUP_WIDTH),
@@ -91,6 +91,9 @@ impl HerdrWindow {
             Item::Notes => self.open_drawer(item, window, cx, |view, cx| view.show_notes(cx)),
             Item::Databases => {
                 self.open_drawer(item, window, cx, |view, cx| view.show_databases(cx))
+            }
+            Item::Kubernetes => {
+                self.open_drawer(item, window, cx, |view, cx| view.show_kubernetes(cx))
             }
             Item::Orchestrator => self.open_drawer(item, window, cx, |_, _| {}),
             Item::Linear => self.open_drawer(item, window, cx, |view, cx| {

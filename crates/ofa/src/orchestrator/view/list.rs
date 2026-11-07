@@ -53,6 +53,7 @@ impl OrchestratorView {
             Tab::Notes => return self.render_notes(cx),
             Tab::Files => return self.render_files(cx),
             Tab::Databases => return self.render_databases(cx),
+            Tab::Kubernetes => return self.render_kubernetes(cx),
         };
         let list = if count == 0 {
             self.render_empty(cx).into_any_element()
@@ -110,6 +111,7 @@ impl OrchestratorView {
             Tab::Notes => tr("notes"),
             Tab::Files => tr("files"),
             Tab::Databases => tr("connections"),
+            Tab::Kubernetes => tr("pods"),
         };
         let loading = self.snapshot.error.is_none()
             && (self.snapshot.repo.is_none()
@@ -158,7 +160,8 @@ impl OrchestratorView {
             | Tab::Companies
             | Tab::Notes
             | Tab::Files
-            | Tab::Databases => div().into_any_element(),
+            | Tab::Databases
+            | Tab::Kubernetes => div().into_any_element(),
         }
     }
 

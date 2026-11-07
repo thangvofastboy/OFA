@@ -33,16 +33,18 @@ Not in scope:
 - Header: a context picker and a namespace picker.
   - Contexts come from `kubectl config get-contexts -o name`, and the
     picker starts on `kubectl config current-context`.
-  - Namespaces come from `kubectl get namespaces -o json` against the
-    chosen context.
-  - The choice applies to OFA's own calls through `--context` and `-n`.
+  - Namespaces come from
+    `kubectl --context=… get namespaces -o jsonpath={.items[*].metadata.name}`.
+  - The choice applies to OFA's own calls through `--context=…` and
+    `--namespace=…`, each joined to its value in a single argument.
     OFA never runs `kubectl config use-context`, so other terminals keep
     their context.
 - Body: the namespace's pods, one row each, showing name, phase or
   reason, ready count, restarts and age.
   - They are read with `kubectl get pods -o jsonpath=…`, one line per pod,
     tab-separated: name, phase, startTime, deletionTimestamp, then a list
-    of container `ready` flags, `restartCount`s and waiting reasons.
+    of container `ready` flags, `restartCount`s and waiting reasons, and
+    the init containers' waiting reasons (shown as `Init:<reason>`, red).
   - Rust sums the restarts and counts the ready containers.
   - A big namespace that hits the output cap loses rows instead of
     failing to parse. With `-o json`, truncation would be a parse error.
@@ -55,7 +57,7 @@ Not in scope:
 - Row actions open a new Herdr terminal tab. The tab runs one fixed
   `sh -c` line, and every value comes from the environment, exactly as
   `databases/launch.rs` does:
-  - Logs: `kubectl logs -f --tail=200 --context "$OFA_K8S_CONTEXT" -n "$OFA_K8S_NAMESPACE" "$OFA_K8S_POD"`
+  - Logs: `kubectl logs -f --tail=200 --context="$OFA_K8S_CONTEXT" --namespace="$OFA_K8S_NAMESPACE" "$OFA_K8S_POD"`
   - Shell: `kubectl exec -it … -- sh -c 'command -v bash >/dev/null && exec bash || exec sh'`
   - Describe: `kubectl describe pod …`
 - Failure states:
@@ -306,14 +308,14 @@ T1 and T2 share `main.rs` and `error.rs`, so they run in order: T1, then T2.
 
 | id | files | work | done when | difficulty | critical | maker | reviewer |
 |---|---|---|---|---|---|---|---|
-| P1.T1 | `config/right_bar.rs` and its tests | Add a per-item default literal to `items!`. Existing items get `true`; add `kubernetes: Kubernetes, "icons/fan-out.svg", trk("Kubernetes"), false;` after `databases`. Fix any test asserting that every icon is on by default. | `cargo test -p ofa right_bar` is green | pattern | no | sonnet/medium | opus/medium |
+| P1.T1 (Base: 49464d73) | `config/right_bar.rs`, `config/tests/right_bar.rs`, `config/tests/right_bar_icons.rs`, `settings_window/controls/tests/right_bar_items.rs`, `window/orchestrator_popup/tests.rs` (only if an assertion needs it) | Add a per-item default literal to `items!` (`field: Variant, icon, trk(label), default;`), and make `Default for RightBar` use it. Every existing item passes `true`, so nothing changes yet. The `kubernetes` item itself lands in P1.T3b, together with its `right_bar_click` and `drawer_width` arms; adding it here would break those exhaustive matches. Add a test that an item declared `false` is off in `RightBar::default()`, using a test-only check of the macro output, or assert the documented defaults. | `cargo test -p ofa -- right_bar` is green; `just check-sorted` passes | pattern | no | sonnet/medium | opus/medium |
 | P1.T2 | new `crates/ofa/src/kube.rs`, `kube/{cli.rs,parse.rs,launch.rs}`, `kube/tests/*.rs`; `error.rs` | Domain code, no GPUI: `contexts()`, `current_context()`, `namespaces(ctx)`, `pods(ctx, ns)` through `process::run_bounded` with `--context` and `-n`, plus `Launch { action: Logs/Shell/Describe, context, namespace, pod }` mapped to a const `sh -c` line and env (`OFA_K8S_CONTEXT`, `OFA_K8S_NAMESPACE`, `OFA_K8S_POD`). Pods use the jsonpath template below. Cap at 500 rows. | `cargo test -p ofa kube::` is green; launch tests prove no value is in the line | logic | yes (process) | opus/high | opus/high + advisor |
 | P1.T3 | `orchestrator/view/rows.rs`, `show.rs`, `event.rs`, `inbox.rs`, `view.rs`, new `view/kubernetes.rs` + tests; `window/right_bar.rs`; `orchestrator/tab.rs` (event handling) | Add the tab and the `show_kubernetes` drawer. Pickers, the pod list with colours, refresh, a 10 s auto-refresh while shown and in the foreground, and a missing-kubectl message. Row actions emit `Event::OpenKube`, which the window turns into `open_command_tab` and refuses on a remote host. The strip and cycling skip the tab while `right_bar.kubernetes` is off. Add `drawer_width` and the click arm. | headless tests: missing-tool message; rows from an injected list; the strip hides the tab when off; `just ci` is green | logic, UI | no | opus/medium | opus/high |
 | P1.T4 | `i18n/vi/integrations.tsv`, `docs/user-guide.md` | Translations and a docs section. | `python3 scripts/check-i18n.py` reports 0 problems | docs | no | sonnet/medium | opus/medium |
 
 Pods jsonpath (the parser and the fixtures must agree on it):
 ```
-{range .items[*]}{.metadata.name}{"\t"}{.status.phase}{"\t"}{.status.startTime}{"\t"}{.metadata.deletionTimestamp}{"\t"}{range .status.containerStatuses[*]}{.ready},{end}{"\t"}{range .status.containerStatuses[*]}{.restartCount},{end}{"\t"}{range .status.containerStatuses[*]}{.state.waiting.reason},{end}{"\n"}{end}
+{range .items[*]}{.metadata.name}{"\t"}{.status.phase}{"\t"}{.status.startTime}{"\t"}{.metadata.deletionTimestamp}{"\t"}{range .status.containerStatuses[*]}{.ready},{end}{"\t"}{range .status.containerStatuses[*]}{.restartCount},{end}{"\t"}{range .status.containerStatuses[*]}{.state.waiting.reason},{end}{"\t"}{range .status.initContainerStatuses[*]}{.state.waiting.reason},{end}{"\n"}{end}
 ```
 
 Order: T1 and T2 in parallel, then T3, then T4.
@@ -323,6 +325,7 @@ Before P1 starts (advisor round 3):
   both `inbox.rs:209` and `view.rs:898`. The view learns the `right_bar`
   setting through a setter the window calls on every config load, the
   same path as `set_look`.
+- `orchestrator/view.rs` is at 999 lines. P1.T3 first moves `select_tab` and its per-tab arms (view.rs:640–730) into a new `view/tabs.rs`, with no behaviour change, and only then adds the tab. The tab's match arms live in `list.rs:54/111/160`, `inbox.rs:26/197/330`, `view.rs:645/674/728/835` and `show.rs`.
 - P1.T3 splits in two, run in order. T3 is the view entity
   (`view/kubernetes.rs`, rows, show, event, inbox, view.rs). T3b is the
   window side (`window/right_bar.rs` arms, `orchestrator/tab.rs`

@@ -25,6 +25,11 @@ impl OrchestratorView {
         self.select_tab(Tab::Databases, cx);
     }
 
+    /// Shows the Kubernetes tab, which the right strip's icon opens.
+    pub(crate) fn show_kubernetes(&mut self, cx: &mut Context<Self>) {
+        self.select_tab(Tab::Kubernetes, cx);
+    }
+
     /// Shows the issues of one source, which the status bar's GitHub and
     /// Linear icons open.
     pub(crate) fn show_source(
