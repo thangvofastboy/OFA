@@ -102,8 +102,11 @@ pub(super) fn seed_picture(local: &Path, folder: &Path) {
     let Ok(image) = crate::backdrop::presets::install(preset, folder) else {
         return;
     };
-    let _ = Config::save_backdrop_path(&Edit::Opacity(IMAGE_OPACITY), local);
-    let _ = Config::save_backdrop_path(&Edit::Image(Some(image)), local);
+    // The picture first: an opacity saved without it would leave a window
+    // translucent over nothing, and seeding never runs again.
+    if Config::save_backdrop_path(&Edit::Image(Some(image)), local).is_ok() {
+        let _ = Config::save_backdrop_path(&Edit::Opacity(IMAGE_OPACITY), local);
+    }
 }
 
 impl Edit {
