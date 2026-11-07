@@ -250,8 +250,9 @@ impl HerdrWindow {
         let text = match editor.selected() {
             "" => editor.text(),
             selected => selected,
-        }
-        .to_owned();
+        };
+        // No more is sent than the helper takes; a huge file is not copied.
+        let text = text[..text.floor_char_boundary(crate::assist::MAX_INPUT)].to_owned();
         let subject = crate::window::explain::Subject::Code(editor.name().to_owned());
         self.ask_assistant(subject, text, false, cx);
     }

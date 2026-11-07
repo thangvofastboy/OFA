@@ -16,7 +16,12 @@ use std::path::PathBuf;
 
 /// The most rows drawn; the answer keeps more, and the status says so.
 const DRAWN_ROWS: usize = 200;
+/// The most columns drawn, so a wide answer is not a wall of cells to lay
+/// out on every frame; the status says when some are left out.
+const DRAWN_COLUMNS: usize = 40;
 const CELL_WIDTH: f32 = 160.;
+/// The characters of a query's first line its history row shows.
+const HISTORY_LINE: usize = 200;
 
 /// What the page asks a connection.
 pub(super) enum Ask {
@@ -90,7 +95,12 @@ impl DatabasesPage {
             let answer = query::run(&connection, password.as_deref(), &request)?;
             // A query the user typed is kept; a file run is already in its folder.
             let history = match typed {
-                Some(sql) => Some(history::push(&files::root()?, &connection.id, &sql)?),
+                // The query ran: a history that cannot be written is logged,
+                // not shown as a failure that would get it run twice.
+                Some(sql) => files::root()
+                    .and_then(|root| history::push(&root, &connection.id, &sql))
+                    .inspect_err(|error| tracing::warn!(%error, "Could not keep the query"))
+                    .ok(),
                 None => None,
             };
             let (answer, targets) = if schema {
@@ -252,8 +262,18 @@ impl DatabasesPage {
             .overflow_scroll()
             .text_size(rems(11. / 16.))
             .text_color(rgb(theme.subtext()));
+        // A row holds its place in the history, not a copy of the query: the
+        // list is drawn on every hover, and the text is looked up on a click.
+        let count = self.history.len();
         for (number, sql) in self.history.iter().rev().enumerate() {
-            let text = sql.clone();
+            let at = count - 1 - number;
+            let line: String = sql
+                .lines()
+                .next()
+                .unwrap_or_default()
+                .chars()
+                .take(HISTORY_LINE)
+                .collect();
             list = list.child(
                 div()
                     .id(("databases-history", number))
@@ -264,9 +284,10 @@ impl DatabasesPage {
                     .text_ellipsis()
                     .cursor_pointer()
                     .hover(|row| row.bg(rgb(theme.active)))
-                    .child(sql.lines().next().unwrap_or_default().to_owned())
+                    .child(line)
                     .on_click(cx.listener(move |this, _, _, cx| {
-                        if let Some(input) = &this.query {
+                        if let (Some(input), Some(text)) = (&this.query, this.history.get(at)) {
+                            let text = text.clone();
                             input.update(cx, |input, cx| input.set_text_selected(&text, cx));
                         }
                         cx.notify();
@@ -318,23 +339,34 @@ impl DatabasesPage {
                 )
             ));
         }
+        if answer.columns.len() > DRAWN_COLUMNS {
+            status.push_str(&format!(
+                " \u{b7} {}",
+                trf(
+                    "showing the first {} columns",
+                    &[&DRAWN_COLUMNS.to_string()]
+                )
+            ));
+        }
         let mut block = div().flex().flex_col().child(line(status, theme.subtext()));
         if shown.ping || answer.columns.is_empty() {
             return Some(block);
         }
         let cells = |row: &[String], header: bool| {
-            div().flex().children(row.iter().map(|text| {
-                div()
-                    .flex_none()
-                    .w(px(CELL_WIDTH))
-                    .px(px(6.))
-                    .py(px(2.))
-                    .overflow_hidden()
-                    .whitespace_nowrap()
-                    .text_ellipsis()
-                    .when(header, |cell| cell.font_weight(FontWeight::SEMIBOLD))
-                    .child(text.clone())
-            }))
+            div()
+                .flex()
+                .children(row.iter().take(DRAWN_COLUMNS).map(|text| {
+                    div()
+                        .flex_none()
+                        .w(px(CELL_WIDTH))
+                        .px(px(6.))
+                        .py(px(2.))
+                        .overflow_hidden()
+                        .whitespace_nowrap()
+                        .text_ellipsis()
+                        .when(header, |cell| cell.font_weight(FontWeight::SEMIBOLD))
+                        .child(text.clone())
+                }))
         };
         let mut grid = div()
             .id(("databases-grid", index))

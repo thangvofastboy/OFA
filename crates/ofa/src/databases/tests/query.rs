@@ -180,3 +180,31 @@ fn an_unreachable_redis_does_not_pass_its_check() {
         })
     ));
 }
+
+/// A program the query leaves running in the background keeps the client's
+/// output open; the run gives up after a short grace instead of waiting for
+/// it. Needs the real `sqlite3` and a Unix shell.
+#[cfg(unix)]
+#[test]
+fn a_program_left_holding_the_output_does_not_hang_the_run() {
+    if std::process::Command::new("sqlite3")
+        .arg("-version")
+        .output()
+        .is_err()
+    {
+        return;
+    }
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("app.db");
+    std::fs::File::create(&path).unwrap();
+    let sqlite = Connection {
+        kind: Kind::Sqlite,
+        path: Some(path),
+        ..postgres()
+    };
+    let started = std::time::Instant::now();
+    let sql = ".shell sleep 4 &\nSELECT 1;";
+    let held = run(&sqlite, None, &Request::Sql(sql.into()));
+    assert!(matches!(held, Err(Error::Held)), "{held:?}");
+    assert!(started.elapsed() < std::time::Duration::from_secs(4));
+}

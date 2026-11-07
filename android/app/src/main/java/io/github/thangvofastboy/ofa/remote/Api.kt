@@ -254,8 +254,7 @@ class Api(private val origin: String, private val token: String?) {
     /** This machine's listening ports, and which the phone has opened. */
     suspend fun ports(secret: String?): Ports = get("/api/ports", secretHeader(secret)).toPorts()
 
-    /** The focused workspace's uncommitted changes, with their diff. */
-    // The diff is parsed here, off the main thread, as the feed is read.
+    /** The focused workspace's uncommitted changes, with their diff, parsed off the main thread. */
     suspend fun changes(secret: String?): Changes = withContext(Dispatchers.IO) {
         get("/api/changes", secretHeader(secret)).toChanges()
     }

@@ -2,12 +2,35 @@
 //! string per line, oldest first. A query that runs again moves to the end
 //! rather than repeating. Every function here touches the disk: call them
 //! from a worker.
+//!
+//! A query that would put a password in the file, or one too long to read
+//! back as a line, is run but not kept. The file is written whole through a
+//! private temporary file, so a crash never leaves half of it.
 
 use super::{Error, Result, files};
-use std::path::{Path, PathBuf};
+use std::{
+    io::Write,
+    path::{Path, PathBuf},
+};
 
 /// The most queries kept per connection.
 pub(crate) const MAX_ENTRIES: usize = 100;
+/// The longest query kept; a longer one belongs in a SQL file.
+pub(crate) const MAX_ENTRY_BYTES: usize = 8 * 1024;
+
+/// Whether `sql` may be written down: short enough, and with no password in
+/// it (`ALTER USER … PASSWORD`, `IDENTIFIED BY`, Redis `AUTH` or
+/// `requirepass`).
+pub(crate) fn keeps(sql: &str) -> bool {
+    let lower = sql.to_ascii_lowercase();
+    sql.len() <= MAX_ENTRY_BYTES
+        && !["password", "identified by", "requirepass"]
+            .iter()
+            .any(|word| lower.contains(word))
+        && !lower
+            .lines()
+            .any(|line| line.trim_start().starts_with("auth "))
+}
 
 fn path(root: &Path, id: &str) -> PathBuf {
     files::folder(root, id).join("history.jsonl")
@@ -31,6 +54,9 @@ pub(crate) fn load(root: &Path, id: &str) -> Result<Vec<String>> {
 /// Records `sql` as connection `id`'s newest query and returns the history.
 pub(crate) fn push(root: &Path, id: &str, sql: &str) -> Result<Vec<String>> {
     let mut entries = load(root, id)?;
+    if !keeps(sql) {
+        return Ok(entries);
+    }
     entries.retain(|entry| entry != sql);
     entries.push(sql.to_owned());
     let excess = entries.len().saturating_sub(MAX_ENTRIES);
@@ -41,11 +67,15 @@ pub(crate) fn push(root: &Path, id: &str, sql: &str) -> Result<Vec<String>> {
         .map(|line| line + "\n")
         .collect();
     let folder = files::folder(root, id);
-    std::fs::create_dir_all(&folder).map_err(|source| Error::Write {
-        path: folder,
-        source,
-    })?;
     let path = path(root, id);
-    std::fs::write(&path, text).map_err(|source| Error::Write { path, source })?;
+    let write = |source| Error::Write {
+        path: path.clone(),
+        source,
+    };
+    std::fs::create_dir_all(&folder).map_err(write)?;
+    // Made owner-only, then moved over the old file in one step.
+    let mut file = tempfile::NamedTempFile::new_in(&folder).map_err(write)?;
+    file.write_all(text.as_bytes()).map_err(write)?;
+    file.persist(&path).map_err(|error| write(error.error))?;
     Ok(entries)
 }

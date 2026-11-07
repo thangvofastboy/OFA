@@ -72,8 +72,13 @@ impl HerdrWindow {
         // Through `ink`, as the theme's accents are, so a pale picture still
         // gives icons that read on a light theme. One tone for the app, as
         // the accents are: every window shows the same configured picture.
-        let tone = config.tint_icons.then(|| state.picture.tone()).flatten();
-        crate::icons::set_picture(tone.map(|tone| self.theme.ink(tone)));
+        let tone = state.picture.tone();
+        // A window still decoding leaves the tone another window found, so
+        // opening one does not flash every icon back to the accents.
+        if !(config.tint_icons && tone.is_none() && state.picture.covers()) {
+            let tone = tone.filter(|_| config.tint_icons);
+            crate::icons::set_picture(tone.map(|tone| self.theme.ink(tone)));
+        }
         let appearance = backdrop::appearance(config, state.picture.covers());
         #[cfg(target_os = "macos")]
         {
