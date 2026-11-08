@@ -18,12 +18,14 @@ mod tests;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Kind {
     Database,
+    Kubernetes,
 }
 
 impl Kind {
     fn failed(self, error: &crate::Error) -> String {
         match self {
             Self::Database => crate::i18n::trf("The database tab did not open: {}", &[error]),
+            Self::Kubernetes => crate::i18n::trf("The pod's tab did not open: {}", &[error]),
         }
     }
 }

@@ -77,6 +77,7 @@ mod ide;
 mod input;
 mod integrations;
 mod keymap;
+mod kube;
 mod ledger;
 mod lenient;
 mod lessons;

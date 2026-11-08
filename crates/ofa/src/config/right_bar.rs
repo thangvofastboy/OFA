@@ -5,7 +5,7 @@
 use serde::Deserialize;
 
 macro_rules! items {
-    ($($field:ident: $variant:ident, $icon:literal, trk($label:literal);)+) => {
+    ($($field:ident: $variant:ident, $icon:literal, trk($label:literal), $default:literal;)+) => {
         #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
         #[serde(default, deny_unknown_fields)]
         pub struct RightBar {
@@ -13,13 +13,13 @@ macro_rules! items {
             $(pub $field: bool,)+
         }
 
-        /// The strip itself is off; once on, every icon shows until its own
-        /// key turns it off.
+        /// The strip itself is off; once on, each icon follows its declared
+        /// default until its own key sets it.
         impl Default for RightBar {
             fn default() -> Self {
                 Self {
                     show: false,
-                    $($field: true,)+
+                    $($field: Item::$variant.default_shown(),)+
                 }
             }
         }
@@ -56,6 +56,13 @@ macro_rules! items {
                 }
             }
 
+            /// Whether the icon shows when its key is not set.
+            pub const fn default_shown(self) -> bool {
+                match self {
+                    $(Self::$variant => $default,)+
+                }
+            }
+
             pub const fn icon(self) -> &'static str {
                 match self {
                     $(Self::$variant => $icon,)+
@@ -81,20 +88,21 @@ macro_rules! items {
 
 // The strip draws the icons in this order, so it is not sorted.
 items! {
-    project: Project, "icons/diff-split.svg", trk("Project files");
-    files: Files, "icons/code.svg", trk("Go to file");
-    review: Review, "icons/diff-unified.svg", trk("Review changes");
-    palette: Palette, "icons/search.svg", trk("Command palette");
-    notes: Notes, "icons/file.svg", trk("Notes");
-    databases: Databases, "icons/database.svg", trk("Databases");
-    orchestrator: Orchestrator, "icons/sessions.svg", trk("Orchestrator");
-    linear: Linear, "icons/linear.svg", trk("Linear issues");
-    companies: Companies, "icons/user.svg", trk("Companies");
-    profiles: Profiles, "icons/devices.svg", trk("Claude profiles");
-    e2e: E2e, "icons/pass.svg", trk("E2E dashboard");
-    remote: Remote, "icons/device-mobile.svg", trk("Remote control");
-    zen: Zen, "icons/window-maximize.svg", trk("Toggle Zen Mode");
-    settings: Settings, "icons/settings.svg", trk("Settings");
+    project: Project, "icons/diff-split.svg", trk("Project files"), true;
+    files: Files, "icons/code.svg", trk("Go to file"), true;
+    review: Review, "icons/diff-unified.svg", trk("Review changes"), true;
+    palette: Palette, "icons/search.svg", trk("Command palette"), true;
+    notes: Notes, "icons/file.svg", trk("Notes"), true;
+    databases: Databases, "icons/database.svg", trk("Databases"), true;
+    kubernetes: Kubernetes, "icons/fan-out.svg", trk("Kubernetes"), false;
+    orchestrator: Orchestrator, "icons/sessions.svg", trk("Orchestrator"), true;
+    linear: Linear, "icons/linear.svg", trk("Linear issues"), true;
+    companies: Companies, "icons/user.svg", trk("Companies"), true;
+    profiles: Profiles, "icons/devices.svg", trk("Claude profiles"), true;
+    e2e: E2e, "icons/pass.svg", trk("E2E dashboard"), true;
+    remote: Remote, "icons/device-mobile.svg", trk("Remote control"), true;
+    zen: Zen, "icons/window-maximize.svg", trk("Toggle Zen Mode"), true;
+    settings: Settings, "icons/settings.svg", trk("Settings"), true;
 }
 
 impl Item {

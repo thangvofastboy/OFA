@@ -485,6 +485,8 @@ pub enum Error {
         keystroke: String,
     },
     #[error(transparent)]
+    Kube(#[from] crate::kube::Error),
+    #[error(transparent)]
     Ledger(#[from] crate::ledger::Error),
     #[error(transparent)]
     Lessons(#[from] crate::lessons::Error),

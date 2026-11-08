@@ -12,6 +12,7 @@ mod conversation;
 mod conversation_list;
 mod dialog;
 mod host_badges;
+mod kubernetes;
 mod linear;
 mod linear_edit;
 mod markdown;

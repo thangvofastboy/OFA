@@ -35,8 +35,8 @@ fn every_right_bar_icon_has_a_switch_that_saves_the_opposite(cx: &mut TestAppCon
         cx.run_until_parked();
         assert_eq!(
             edits.lock().unwrap().pop(),
-            // Every icon shows by default, so each switch saves it hidden.
-            Some(Preference::RightBarItem(item, false)),
+            // Each switch saves the opposite of the icon's default.
+            Some(Preference::RightBarItem(item, !item.default_shown())),
             "{}",
             item.key()
         );

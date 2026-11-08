@@ -1,0 +1,57 @@
+//! Choosing a tab, and which tabs the strip lists: the integration tabs only
+//! while their right-bar icon is on, so no one without kubectl sees one.
+
+use super::{OrchestratorView, rows::Tab};
+use gpui::Context;
+
+impl OrchestratorView {
+    pub(super) fn select_tab(&mut self, tab: Tab, cx: &mut Context<Self>) {
+        if tab == Tab::Board {
+            // The labels the active company's autopilot treats as ready.
+            self.ready_labels = crate::company::active(cx).autopilot.ready_labels.clone();
+        }
+        match tab {
+            Tab::Skills => self.load_skills(cx),
+            Tab::Companies => self.ensure_companies(cx),
+            Tab::Notes => self.ensure_notes(cx),
+            Tab::Databases => self.ensure_databases(cx),
+            Tab::Files => self.reload_files(cx),
+            Tab::Kubernetes => self.ensure_kubernetes(cx),
+            Tab::Issues | Tab::PullRequests | Tab::Runs | Tab::Board => {}
+        }
+        self.tab = tab;
+        self.selected = None;
+        self.sort_open = false;
+        self.refresh_rows();
+        cx.notify();
+    }
+
+    /// The tabs the strip shows and Tab cycles through, in order. The tab
+    /// shown now stays listed, as `show_*` may open a hidden one.
+    pub(super) fn shown_tabs(&self) -> Vec<Tab> {
+        Tab::ALL
+            .iter()
+            .copied()
+            .filter(|&tab| tab == self.tab || tab.shown(&self.right_bar))
+            .collect()
+    }
+
+    /// Takes whether the view is on screen, which the integration tabs'
+    /// refreshes wait for.
+    pub(crate) fn set_visible(&mut self, visible: bool) {
+        self.visible = visible;
+    }
+
+    /// Takes the window's `[right_bar]`, which says which integration tabs
+    /// the strip lists.
+    pub(crate) fn set_right_bar(
+        &mut self,
+        right_bar: crate::config::RightBar,
+        cx: &mut Context<Self>,
+    ) {
+        if right_bar != self.right_bar {
+            self.right_bar = right_bar;
+            cx.notify();
+        }
+    }
+}

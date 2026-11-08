@@ -460,11 +460,20 @@ impl HerdrWindow {
         }
         let (live, branches) = self.live_agents();
         let look = self.look();
-        for (_, view) in views {
+        // On screen: the drawer's view, a view a group shows, or one in its
+        // own window.
+        let popup = self.orchestrator_popup.map(|popup| popup.tab);
+        let shown = self.shown_pages();
+        for (id, view) in views {
+            let visible = popup == Some(id)
+                || shown.contains(&id)
+                || self.detached_orchestrators.contains_key(&id);
             let (token, login) = self.github_account(view.read(cx).target());
             view.update(cx, |view, cx| {
+                view.set_visible(visible);
                 view.poll(cx);
                 view.set_look(look.clone(), cx);
+                view.set_right_bar(self.config.right_bar, cx);
                 view.set_live(live.clone(), branches.clone(), cx);
                 view.set_github(token, login, cx);
             });
@@ -578,6 +587,7 @@ impl HerdrWindow {
             }
             Event::OpenWindow => self.detach_orchestrator(id, cx),
             Event::OpenDatabase { connection, file } => self.start_database(*connection, file, cx),
+            Event::OpenKube(launch) => self.open_kube(&launch, cx),
             Event::OpenFile { path } => self.open_code_view(
                 &crate::editor::EditorTarget { path, line: None },
                 window,

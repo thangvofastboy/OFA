@@ -40,6 +40,8 @@ pub(crate) enum Event {
         connection: Box<crate::databases::Connection>,
         file: Option<std::path::PathBuf>,
     },
+    /// Open a pod's logs, shell or description in a new terminal tab.
+    OpenKube(Box<crate::kube::Launch>),
     /// Open a file of the checkout in a code tab.
     OpenFile {
         path: std::path::PathBuf,

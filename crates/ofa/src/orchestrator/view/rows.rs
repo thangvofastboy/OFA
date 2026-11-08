@@ -22,6 +22,7 @@ pub(crate) enum Tab {
     Notes,
     Files,
     Databases,
+    Kubernetes,
 }
 
 impl Tab {
@@ -35,6 +36,7 @@ impl Tab {
         Self::Notes,
         Self::Files,
         Self::Databases,
+        Self::Kubernetes,
     ];
 
     pub(crate) fn label(self) -> &'static str {
@@ -48,6 +50,16 @@ impl Tab {
             Self::Notes => trk("Notes"),
             Self::Files => trk("Files"),
             Self::Databases => trk("Databases"),
+            Self::Kubernetes => trk("Kubernetes"),
+        }
+    }
+
+    /// Whether the strip lists this tab: an integration tab only while its
+    /// right-bar icon is on.
+    pub(crate) fn shown(self, right_bar: &crate::config::RightBar) -> bool {
+        match self {
+            Self::Kubernetes => right_bar.kubernetes,
+            _ => true,
         }
     }
 }

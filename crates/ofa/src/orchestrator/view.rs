@@ -17,6 +17,7 @@ mod files;
 mod gate;
 mod hosts;
 mod inbox;
+mod kubernetes;
 mod linear_actions;
 mod list;
 mod look;
@@ -31,6 +32,7 @@ mod rows;
 mod run_report;
 mod show;
 mod skills;
+mod tabs;
 mod timeline;
 mod unread;
 
@@ -160,6 +162,12 @@ pub(crate) struct OrchestratorView {
     )>,
     /// The Files tab: the checkout's files and what changed, read on a worker.
     files: Option<crate::project_files::Listing>,
+    /// The Kubernetes tab's contexts, namespaces and pods.
+    kubernetes: kubernetes::Kube,
+    /// The window's `[right_bar]`, which says which integration tabs show.
+    right_bar: crate::config::RightBar,
+    /// Whether the view is on screen; a closed drawer keeps its view.
+    visible: bool,
     files_error: Option<String>,
     files_loading: bool,
     files_changed_only: bool,
@@ -301,6 +309,9 @@ impl OrchestratorView {
             notes: None,
             databases: None,
             files: None,
+            kubernetes: Default::default(),
+            right_bar: Default::default(),
+            visible: false,
             files_error: None,
             files_loading: false,
             files_changed_only: false,
@@ -642,7 +653,12 @@ impl OrchestratorView {
                 .flatten()
                 .map(|card| items[card.item].key.canonical())
                 .collect(),
-            Tab::Skills | Tab::Companies | Tab::Notes | Tab::Files | Tab::Databases => Vec::new(),
+            Tab::Skills
+            | Tab::Companies
+            | Tab::Notes
+            | Tab::Files
+            | Tab::Databases
+            | Tab::Kubernetes => Vec::new(),
         }
     }
 
@@ -660,26 +676,6 @@ impl OrchestratorView {
             .iter()
             .chain(&self.stand_ins)
             .find(|item| item.key.canonical() == key)
-    }
-
-    pub(super) fn select_tab(&mut self, tab: Tab, cx: &mut Context<Self>) {
-        if tab == Tab::Board {
-            // The labels the active company's autopilot treats as ready.
-            self.ready_labels = crate::company::active(cx).autopilot.ready_labels.clone();
-        }
-        match tab {
-            Tab::Skills => self.load_skills(cx),
-            Tab::Companies => self.ensure_companies(cx),
-            Tab::Notes => self.ensure_notes(cx),
-            Tab::Databases => self.ensure_databases(cx),
-            Tab::Files => self.reload_files(cx),
-            Tab::Issues | Tab::PullRequests | Tab::Runs | Tab::Board => {}
-        }
-        self.tab = tab;
-        self.selected = None;
-        self.sort_open = false;
-        self.refresh_rows();
-        cx.notify();
     }
 
     fn move_selection(&mut self, by: isize, cx: &mut Context<Self>) {
@@ -725,7 +721,8 @@ impl OrchestratorView {
             | Tab::Companies
             | Tab::Notes
             | Tab::Files
-            | Tab::Databases => None,
+            | Tab::Databases
+            | Tab::Kubernetes => None,
         }
         .unwrap_or(0)
     }
@@ -895,16 +892,16 @@ impl OrchestratorView {
                 true
             }
             ("tab", None) => {
-                let at = Tab::ALL
-                    .iter()
-                    .position(|tab| *tab == self.tab)
-                    .unwrap_or(0);
+                let tabs = self.shown_tabs();
+                let at = tabs.iter().position(|tab| *tab == self.tab).unwrap_or(0);
                 let next = if modifiers.shift {
-                    at + Tab::ALL.len() - 1
+                    at + tabs.len() - 1
                 } else {
                     at + 1
-                } % Tab::ALL.len();
-                self.select_tab(Tab::ALL[next], cx);
+                } % tabs.len().max(1);
+                if let Some(&tab) = tabs.get(next) {
+                    self.select_tab(tab, cx);
+                }
                 true
             }
             ("r", _) => {
