@@ -1,0 +1,142 @@
+//! Running a program to its end on a worker, bounded in every way a caller
+//! cannot see coming: no shell, input through a writer thread so a program
+//! that stops reading cannot block the wait, output read up to a cap and the
+//! rest drained, a kill at the time limit, and a short grace for the output
+//! once the program exits. That grace matters because a program it started
+//! in the background (`sh -c 'cmd &'`, psql's `\!`, sqlite3's `.shell`) can
+//! hold the pipes open long after. Blocking: call it from a worker.
+
+use std::{
+    ffi::OsStr,
+    io::{Read, Write},
+    process::{Command, ExitStatus, Stdio},
+    sync::mpsc,
+    thread,
+    time::{Duration, Instant},
+};
+
+/// How often a running program is checked on.
+const POLL: Duration = Duration::from_millis(25);
+/// How long the output may take to arrive once the program has exited. It is
+/// already in the pipes then; one still open after this is held by a program
+/// it left running.
+const DRAIN_GRACE: Duration = Duration::from_secs(2);
+
+/// What a program printed, and how it ended.
+#[derive(Debug)]
+pub(crate) struct Output {
+    pub(crate) stdout: Vec<u8>,
+    pub(crate) stderr: Vec<u8>,
+    pub(crate) status: ExitStatus,
+    /// Stdout went past the cap and was cut there.
+    pub(crate) truncated: bool,
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    // keep-sorted start
+    #[error("the program finished, but one it started still holds its output")]
+    Held,
+    /// The `io::Error` is kept whole, so a caller can try another program
+    /// on `NotFound`.
+    #[error("could not start the program")]
+    Spawn(#[source] std::io::Error),
+    #[error("the program did not finish in time")]
+    TimedOut,
+    // keep-sorted end
+}
+
+/// Runs `program` with `args` and `env` added to this process's own, feeds it
+/// `input`, and waits up to `timeout`. Stdout and stderr are each kept up to
+/// `max_output` bytes.
+pub(crate) fn run_bounded(
+    program: impl AsRef<OsStr>,
+    args: impl IntoIterator<Item = impl AsRef<OsStr>>,
+    env: impl IntoIterator<Item = (impl AsRef<OsStr>, impl AsRef<OsStr>)>,
+    input: &str,
+    timeout: Duration,
+    max_output: usize,
+) -> Result<Output, Error> {
+    let mut child = Command::new(program)
+        .args(args)
+        .envs(env)
+        .current_dir(std::env::temp_dir())
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(Error::Spawn)?;
+    let (Some(mut stdin), Some(stdout), Some(stderr)) =
+        (child.stdin.take(), child.stdout.take(), child.stderr.take())
+    else {
+        let _ = child.kill();
+        let _ = child.wait();
+        return Err(Error::Spawn(std::io::Error::other("missing pipe")));
+    };
+    // A writer thread, so a program that stops reading cannot block the wait.
+    let input = input.to_owned();
+    let writer = thread::spawn(move || stdin.write_all(input.as_bytes()));
+    let (sender, receiver) = mpsc::channel();
+    for (index, pipe) in [Box::new(stdout) as Box<dyn Read + Send>, Box::new(stderr)]
+        .into_iter()
+        .enumerate()
+    {
+        let sender = sender.clone();
+        thread::spawn(move || {
+            let mut bytes = Vec::new();
+            let mut pipe = pipe;
+            let _ = pipe
+                .by_ref()
+                .take(max_output as u64 + 1)
+                .read_to_end(&mut bytes);
+            let _ = sender.send((index, bytes));
+            // Drained past the bound, so a chatty program is not stopped by a
+            // closed pipe; the time limit still ends it.
+            let _ = std::io::copy(&mut pipe, &mut std::io::sink());
+        });
+    }
+    drop(sender);
+    let start = Instant::now();
+    let status = loop {
+        match child.try_wait() {
+            Ok(Some(status)) => break status,
+            Ok(None) if start.elapsed() < timeout => thread::sleep(POLL),
+            // Timed out, or the wait failed: neither leaves the program running.
+            failed => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return Err(match failed {
+                    Err(source) => Error::Spawn(source),
+                    Ok(_) => Error::TimedOut,
+                });
+            }
+        }
+    };
+    // Not joined: the program is gone, and one it left running could still
+    // hold stdin full. The write's result was never used.
+    drop(writer);
+    let deadline = Instant::now() + DRAIN_GRACE;
+    let (mut out, mut err) = (None, None);
+    while out.is_none() || err.is_none() {
+        let left = deadline.saturating_duration_since(Instant::now());
+        match receiver.recv_timeout(left) {
+            Ok((0, bytes)) => out = Some(bytes),
+            Ok((_, bytes)) => err = Some(bytes),
+            Err(mpsc::RecvTimeoutError::Timeout) => return Err(Error::Held),
+            Err(mpsc::RecvTimeoutError::Disconnected) => break,
+        }
+    }
+    let (mut stdout, mut stderr) = (out.unwrap_or_default(), err.unwrap_or_default());
+    let truncated = stdout.len() > max_output;
+    stdout.truncate(max_output);
+    stderr.truncate(max_output);
+    Ok(Output {
+        stdout,
+        stderr,
+        status,
+        truncated,
+    })
+}
+
+#[cfg(test)]
+mod tests;

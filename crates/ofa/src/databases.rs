@@ -17,8 +17,6 @@ pub(crate) mod secret;
 pub(crate) mod store;
 mod tab;
 
-pub(crate) use tab::Job;
-
 #[cfg(test)]
 mod tests;
 
@@ -94,8 +92,6 @@ pub(crate) struct Connection {
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     // keep-sorted start
-    #[error("another database tab is still opening")]
-    Busy,
     /// The client's own words, which name it.
     #[error("{detail}")]
     ClientFailed {
@@ -124,8 +120,6 @@ pub enum Error {
     NoSchema,
     #[error("no connection is named {0:?}")]
     NotFound(String),
-    #[error("open a workspace first")]
-    NoWorkspace,
     #[error("{} is not a valid connection list", path.display())]
     Parse {
         path: PathBuf,
@@ -144,8 +138,6 @@ pub enum Error {
     },
     #[error("a SQLite file or a SQL file is on this machine; switch to it to open this")]
     Remote,
-    #[error("the daemon refused the database tab")]
-    Request(#[source] std::sync::Arc<crate::Error>),
     #[error("could not save the connection list")]
     Serialize(#[source] toml::ser::Error),
     #[error("could not start the database client")]

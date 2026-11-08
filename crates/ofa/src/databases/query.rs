@@ -9,13 +9,8 @@
 //! tabs run the clients there.
 
 use super::{Connection, Error, Kind, Result, launch};
-use std::{
-    io::{Read, Write},
-    process::{Command, Stdio},
-    sync::mpsc,
-    thread,
-    time::{Duration, Instant},
-};
+use crate::process;
+use std::time::{Duration, Instant};
 
 /// The most bytes of output read; the rest is drained and dropped.
 const MAX_OUTPUT: usize = 4 << 20;
@@ -26,13 +21,8 @@ const MAX_CELL: usize = 500;
 const MAX_DETAIL: usize = 400;
 /// The longest SQL sent; a query file larger than this is not one to run here.
 pub(crate) const MAX_SQL: usize = 1 << 20;
-const POLL: Duration = Duration::from_millis(25);
 const PING_TIMEOUT: Duration = Duration::from_secs(10);
 const TIMEOUT: Duration = Duration::from_secs(60);
-/// How long the output may take to arrive once the client has exited. It is
-/// already in the pipes then; one still open after this is held by a
-/// program the query left running.
-const DRAIN_GRACE: Duration = Duration::from_secs(2);
 
 /// What to ask a database.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -231,91 +221,31 @@ fn capture(
     timeout: Duration,
 ) -> Result<Output> {
     let kind = connection.kind;
-    let mut started = None;
     let mut client = programs(kind).first().copied().unwrap_or_default();
+    let mut ran = None;
     for &program in programs(kind) {
-        let spawned = Command::new(program)
-            .args(args(connection))
-            .envs(launch::env(connection, password, None))
-            .current_dir(std::env::temp_dir())
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn();
-        match spawned {
-            Ok(child) => {
-                started = Some(child);
+        let env = launch::env(connection, password, None);
+        match process::run_bounded(program, args(connection), env, input, timeout, MAX_OUTPUT) {
+            Ok(output) => {
+                ran = Some(output);
                 client = program;
                 break;
             }
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
-            Err(source) => return Err(Error::Spawn(source)),
-        }
-    }
-    let mut child = started.ok_or(Error::ClientMissing(client))?;
-    let (Some(mut stdin), Some(stdout), Some(stderr)) =
-        (child.stdin.take(), child.stdout.take(), child.stderr.take())
-    else {
-        let _ = child.kill();
-        let _ = child.wait();
-        return Err(Error::Spawn(std::io::Error::other("missing pipe")));
-    };
-    // A writer thread, so a client that stops reading cannot block the wait.
-    let input = input.to_owned();
-    let writer = thread::spawn(move || stdin.write_all(input.as_bytes()));
-    let (sender, receiver) = mpsc::channel();
-    for (index, pipe) in [Box::new(stdout) as Box<dyn Read + Send>, Box::new(stderr)]
-        .into_iter()
-        .enumerate()
-    {
-        let sender = sender.clone();
-        thread::spawn(move || {
-            let mut bytes = Vec::new();
-            let mut pipe = pipe;
-            let _ = pipe
-                .by_ref()
-                .take(MAX_OUTPUT as u64 + 1)
-                .read_to_end(&mut bytes);
-            let _ = sender.send((index, bytes));
-            // Drained past the bound, so a chatty client is not stopped by a
-            // closed pipe; the deadline still ends it.
-            let _ = std::io::copy(&mut pipe, &mut std::io::sink());
-        });
-    }
-    drop(sender);
-    let start = Instant::now();
-    let status = loop {
-        match child.try_wait() {
-            Ok(Some(status)) => break status,
-            Ok(None) if start.elapsed() < timeout => thread::sleep(POLL),
-            // Timed out, or the wait failed: neither leaves the client running.
-            failed => {
-                let _ = child.kill();
-                let _ = child.wait();
-                return Err(match failed {
-                    Err(source) => Error::Spawn(source),
-                    Ok(_) => Error::TimedOut,
-                });
+            // MariaDB may install `mariadb` and leave `mysql` out.
+            Err(process::Error::Spawn(error)) if error.kind() == std::io::ErrorKind::NotFound => {
+                continue;
             }
-        }
-    };
-    // Not joined: the client is gone, and a program it left running could
-    // still hold stdin full. The write's result was never used.
-    drop(writer);
-    // Such a program, as psql's `\!` or sqlite3's `.shell` can start, may
-    // also hold stdout and stderr open after the client exits.
-    let deadline = Instant::now() + DRAIN_GRACE;
-    let (mut out, mut err) = (None, None);
-    while out.is_none() || err.is_none() {
-        let left = deadline.saturating_duration_since(Instant::now());
-        match receiver.recv_timeout(left) {
-            Ok((0, bytes)) => out = Some(bytes),
-            Ok((_, bytes)) => err = Some(bytes),
-            Err(mpsc::RecvTimeoutError::Timeout) => return Err(Error::Held),
-            Err(mpsc::RecvTimeoutError::Disconnected) => break,
+            Err(process::Error::Spawn(source)) => return Err(Error::Spawn(source)),
+            Err(process::Error::TimedOut) => return Err(Error::TimedOut),
+            Err(process::Error::Held) => return Err(Error::Held),
         }
     }
-    let (mut out, err) = (out.unwrap_or_default(), err.unwrap_or_default());
+    let process::Output {
+        stdout: out,
+        stderr: err,
+        status,
+        truncated: cut,
+    } = ran.ok_or(Error::ClientMissing(client))?;
     if !status.success() {
         let err = String::from_utf8_lossy(&err);
         let out = String::from_utf8_lossy(&out);
@@ -330,8 +260,6 @@ fn capture(
             },
         });
     }
-    let cut = out.len() > MAX_OUTPUT;
-    out.truncate(MAX_OUTPUT);
     let complaint = clean(String::from_utf8_lossy(&err).trim(), MAX_DETAIL);
     // redis-cli also exits 0 when it never reached the server.
     if kind == Kind::Redis && out.iter().all(u8::is_ascii_whitespace) && !complaint.is_empty() {
