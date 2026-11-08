@@ -20,6 +20,10 @@ pub enum Error {
     // keep-sorted start
     #[error("Grafana's answer was not understood")]
     Answer(#[source] serde_json::Error),
+    #[error("the Grafana token has characters a request cannot carry")]
+    InvalidToken,
+    #[error("the Grafana URL cannot be used for a request")]
+    InvalidUrl,
     #[error("the Grafana token could not be read from the keyring")]
     Keyring(#[source] Box<crate::Error>),
     #[error("no Grafana token: set GRAFANA_TOKEN or save one in Settings > Integrations")]

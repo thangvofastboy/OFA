@@ -24,9 +24,9 @@ fn agent() -> ureq::Agent {
 /// Grafana served under a subpath). The origin never changes.
 pub(super) fn endpoint(base: &Url, path: &str, query: &[(&str, &str)]) -> Result<Url> {
     let joined = format!("{}{}", base.as_str().trim_end_matches('/'), path);
-    let mut url = Url::parse(&joined).map_err(|_| Error::NoUrl)?;
+    let mut url = Url::parse(&joined).map_err(|_| Error::InvalidUrl)?;
     if url.origin() != base.origin() {
-        return Err(Error::NoUrl);
+        return Err(Error::InvalidUrl);
     }
     if !query.is_empty() {
         url.query_pairs_mut().extend_pairs(query.iter().copied());
@@ -37,7 +37,7 @@ pub(super) fn endpoint(base: &Url, path: &str, query: &[(&str, &str)]) -> Result
 /// GETs `url` with the token, returning the body when the status is 2xx.
 pub(super) fn get(url: &Url, token: &SecretString) -> Result<Vec<u8>> {
     let mut auth = ureq::http::HeaderValue::from_str(&format!("Bearer {}", token.expose_secret()))
-        .map_err(|_| Error::NoToken)?;
+        .map_err(|_| Error::InvalidToken)?;
     auth.set_sensitive(true);
     let mut response = agent()
         .get(url.as_str())

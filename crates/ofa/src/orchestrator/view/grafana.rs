@@ -24,9 +24,14 @@ pub(super) struct Gf {
     pub(super) alerts: Vec<Alert>,
     pub(super) dashboards: Vec<Dashboard>,
     pub(super) error: Option<String>,
+    /// Whether an alert read is under way.
     pub(super) loading: bool,
-    /// Counts reads, so an answer to an older one is dropped.
+    /// Counts alert reads, so an answer to an older one is dropped.
     pub(super) asked: u64,
+    /// Whether a dashboard search is under way.
+    pub(super) searching: bool,
+    /// Counts searches apart from alert reads, so neither drops the other.
+    pub(super) searched: u64,
     /// Whether the alerts have been read once; the tab reads them on first show.
     pub(super) started: bool,
     pub(super) query: Option<Entity<SearchInput>>,
@@ -56,8 +61,10 @@ impl OrchestratorView {
                 loop {
                     cx.background_executor().timer(REFRESH).await;
                     let read = this.update(cx, |this, cx| {
-                        let shown =
-                            this.tab == Tab::Grafana && this.visible && crate::power::foreground();
+                        let shown = this.tab == Tab::Grafana
+                            && this.tab.shown(&this.right_bar)
+                            && this.visible
+                            && crate::power::foreground();
                         if shown && !this.grafana.loading {
                             this.read_grafana_alerts(cx);
                         }
@@ -70,12 +77,20 @@ impl OrchestratorView {
         }
     }
 
-    /// Starts a read and returns its number.
+    /// Starts an alert read and returns its number.
     pub(super) fn grafana_ask(&mut self, cx: &mut Context<Self>) -> u64 {
         self.grafana.asked = self.grafana.asked.wrapping_add(1);
         self.grafana.loading = true;
         cx.notify();
         self.grafana.asked
+    }
+
+    /// Starts a search and returns its number.
+    fn grafana_search_ask(&mut self, cx: &mut Context<Self>) -> u64 {
+        self.grafana.searched = self.grafana.searched.wrapping_add(1);
+        self.grafana.searching = true;
+        cx.notify();
+        self.grafana.searched
     }
 
     /// The configured server as a parsed address, or why there is none.
@@ -87,16 +102,17 @@ impl OrchestratorView {
     }
 
     pub(super) fn read_grafana_alerts(&mut self, cx: &mut Context<Self>) {
+        let asked = self.grafana_ask(cx);
         let base = match self.grafana_base() {
             Ok(base) => base,
             Err(error) => {
+                // Asked first, so a read still on its way cannot cover this.
+                self.grafana.loading = false;
                 self.grafana.error = Some(error);
                 self.grafana.alerts.clear();
-                cx.notify();
                 return;
             }
         };
-        let asked = self.grafana_ask(cx);
         let task = cx.background_executor().spawn(async move {
             let token = grafana::token()?;
             grafana::alerts(&base, &token)
@@ -114,18 +130,20 @@ impl OrchestratorView {
             return;
         };
         let query = field.read(cx).text().trim().to_owned();
+        let asked = self.grafana_search_ask(cx);
         if query.is_empty() {
+            self.grafana.searching = false;
+            self.grafana.dashboards.clear();
             return;
         }
         let base = match self.grafana_base() {
             Ok(base) => base,
             Err(error) => {
+                self.grafana.searching = false;
                 self.grafana.error = Some(error);
-                cx.notify();
                 return;
             }
         };
-        let asked = self.grafana_ask(cx);
         let task = cx.background_executor().spawn(async move {
             let token = grafana::token()?;
             grafana::search(&base, &token, &query)
@@ -133,10 +151,10 @@ impl OrchestratorView {
         cx.spawn(async move |this, cx| {
             let result = task.await;
             let _ = this.update(cx, |this, cx| {
-                if this.grafana.asked != asked {
+                if this.grafana.searched != asked {
                     return;
                 }
-                this.grafana.loading = false;
+                this.grafana.searching = false;
                 match result {
                     Ok(found) => {
                         this.grafana.error = None;
@@ -151,7 +169,7 @@ impl OrchestratorView {
     }
 
     /// Ends read `asked` with `alerts`, if it is still the latest. A search's
-    /// answer is kept apart, so an alert read never blanks the results.
+    /// answer is fenced apart, so an alert read never blanks the results.
     pub(super) fn grafana_answer(
         &mut self,
         asked: u64,
@@ -193,8 +211,6 @@ impl OrchestratorView {
             .child(
                 look.icon_button("grafana-refresh", "icons/refresh.svg")
                     .on_click(cx.listener(|this, _, _, cx| {
-                        // A read under way is left to finish: a refresh now would
-                        // drop a search's results.
                         if !this.grafana.loading {
                             this.read_grafana_alerts(cx);
                         }
@@ -213,7 +229,7 @@ impl OrchestratorView {
                 look.button("grafana-search", crate::i18n::tr("Search"), false)
                     .on_click(cx.listener(|this, _, _, cx| this.search_grafana(cx))),
             );
-        let status = match (&grafana.error, grafana.loading) {
+        let status = match (&grafana.error, grafana.loading || grafana.searching) {
             (Some(error), _) => div()
                 .debug_selector(|| "grafana-error".into())
                 .text_color(rgb(look.hue(RED)))

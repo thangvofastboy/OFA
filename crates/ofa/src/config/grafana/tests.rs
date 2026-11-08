@@ -28,6 +28,12 @@ fn plain_http_to_another_host_is_refused() {
         url("http://grafana.example.com").validate(),
         Err(Error::Insecure)
     ));
+    // The send path parses without validating, so it refuses too.
+    assert!(matches!(
+        parse("http://grafana.example.com"),
+        Err(Error::Insecure)
+    ));
+    assert!(parse("http://[::1]:3000").is_ok());
 }
 
 #[test]

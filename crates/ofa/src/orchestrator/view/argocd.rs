@@ -46,8 +46,10 @@ impl OrchestratorView {
                     cx.background_executor().timer(REFRESH).await;
                     let read = this.update(cx, |this, cx| {
                         // Selected is not enough: a closed drawer keeps its view.
-                        let shown =
-                            this.tab == Tab::ArgoCd && this.visible && crate::power::foreground();
+                        let shown = this.tab == Tab::ArgoCd
+                            && this.tab.shown(&this.right_bar)
+                            && this.visible
+                            && crate::power::foreground();
                         if shown && !this.argocd.loading {
                             this.read_argocd(cx);
                         }

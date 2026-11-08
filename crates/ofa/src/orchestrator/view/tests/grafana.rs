@@ -93,3 +93,40 @@ fn a_new_server_drops_the_old_answers(cx: &mut TestAppContext) {
         assert_eq!(view.grafana.url, "https://grafana.example.com");
     });
 }
+
+/// Turning the icon off leaves its tab, so the tab stops reading.
+#[gpui::test]
+fn turning_the_icon_off_leaves_its_tab(cx: &mut TestAppContext) {
+    let (view, cx) = view(cx);
+    view.update(cx, |view, cx| {
+        let on = crate::config::RightBar {
+            grafana: true,
+            ..Default::default()
+        };
+        view.set_right_bar(on, cx);
+        view.tab = Tab::Grafana;
+        view.set_right_bar(crate::config::RightBar::default(), cx);
+        assert_eq!(view.tab, Tab::Issues);
+    });
+}
+
+/// A search and an alert read are fenced apart: neither drops the other.
+#[gpui::test]
+fn a_search_never_drops_an_alert_read(cx: &mut TestAppContext) {
+    let (view, cx) = view(cx);
+    view.update(cx, |view, cx| {
+        // Started, so making the field reads nothing of its own.
+        view.grafana.started = true;
+        view.ensure_grafana(cx);
+        let asked = view.grafana_ask(cx);
+        // An empty search ends at once and clears the old results.
+        view.grafana.dashboards = vec![crate::grafana::Dashboard {
+            title: "old".into(),
+            url: "/d/old".into(),
+        }];
+        view.search_grafana(cx);
+        assert!(view.grafana.dashboards.is_empty());
+        assert!(!view.grafana.searching);
+        assert!(view.grafana_answer(asked, Ok(Vec::new()), cx));
+    });
+}

@@ -32,18 +32,13 @@ impl Grafana {
         if self.url.is_empty() {
             return Ok(());
         }
-        let url = parse(&self.url)?;
-        match (url.scheme(), url.host_str()) {
-            ("https", Some(_)) => Ok(()),
-            ("http", Some("localhost" | "127.0.0.1" | "[::1]")) => Ok(()),
-            ("http", Some(_)) => Err(Error::Insecure),
-            _ => Err(Error::Invalid),
-        }
+        parse(&self.url).map(drop)
     }
 }
 
-/// `text` as an address with no credentials, no query and no fragment, at most
-/// [`MAX_URL`] bytes.
+/// `text` as an https address, or http for localhost, with no credentials,
+/// no query and no fragment, at most [`MAX_URL`] bytes. The scheme is checked
+/// here, not only at load, as the token goes wherever this points.
 pub(crate) fn parse(text: &str) -> Result<url::Url, Error> {
     if text.len() > MAX_URL {
         return Err(Error::Invalid);
@@ -55,7 +50,11 @@ pub(crate) fn parse(text: &str) -> Result<url::Url, Error> {
     if url.query().is_some() || url.fragment().is_some() {
         return Err(Error::Invalid);
     }
-    Ok(url)
+    match (url.scheme(), url.host_str()) {
+        ("https", Some(_)) | ("http", Some("localhost" | "127.0.0.1" | "[::1]")) => Ok(url),
+        ("http", Some(_)) => Err(Error::Insecure),
+        _ => Err(Error::Invalid),
+    }
 }
 
 #[cfg(test)]

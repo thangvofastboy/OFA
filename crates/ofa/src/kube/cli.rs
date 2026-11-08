@@ -8,24 +8,11 @@ use std::time::Duration;
 
 const TIMEOUT: Duration = Duration::from_secs(15);
 const MAX_OUTPUT: usize = 4 << 20;
-const MAX_DETAIL: usize = 400;
 const NO_ENV: [(&str, &str); 0] = [];
 
 /// Whether kubectl's complaint says there is no current context.
 pub(super) fn no_current_context(stderr: &str) -> bool {
     stderr.contains("current-context is not set")
-}
-
-/// kubectl's complaint, on one line and at most [`MAX_DETAIL`] characters.
-pub(super) fn clean(stderr: &str) -> String {
-    stderr
-        .split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ")
-        .chars()
-        .filter(|c| !c.is_control())
-        .take(MAX_DETAIL)
-        .collect()
 }
 
 /// Runs kubectl with `args`, and gives its output or, when it fails, its
@@ -43,9 +30,7 @@ fn kubectl(args: impl IntoIterator<Item = impl AsRef<std::ffi::OsStr>>) -> Resul
 /// What kubectl printed, or its complaint as the error.
 fn text(output: process::Output) -> Result<String> {
     if !output.status.success() {
-        return Err(Error::Kubectl(clean(&String::from_utf8_lossy(
-            &output.stderr,
-        ))));
+        return Err(Error::Kubectl(process::complaint(&output.stderr)));
     }
     Ok(String::from_utf8_lossy(&output.stdout).into_owned())
 }

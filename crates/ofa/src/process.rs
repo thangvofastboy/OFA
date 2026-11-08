@@ -122,6 +122,8 @@ pub(crate) fn run_bounded(
         match receiver.recv_timeout(left) {
             Ok((0, bytes)) => out = Some(bytes),
             Ok((_, bytes)) => err = Some(bytes),
+            // shortcut: the reader threads stay blocked until whatever holds
+            // the pipes exits; killing a grandchild needs a process group.
             Err(mpsc::RecvTimeoutError::Timeout) => return Err(Error::Held),
             Err(mpsc::RecvTimeoutError::Disconnected) => break,
         }
@@ -136,6 +138,21 @@ pub(crate) fn run_bounded(
         status,
         truncated,
     })
+}
+
+/// The most characters of a program's complaint kept for display.
+const MAX_COMPLAINT: usize = 400;
+
+/// A program's stderr as one line of display text, without controls, at
+/// most [`MAX_COMPLAINT`] characters.
+pub(crate) fn complaint(stderr: &[u8]) -> String {
+    String::from_utf8_lossy(stderr)
+        .split_whitespace()
+        .flat_map(|word| std::iter::once(' ').chain(word.chars()))
+        .skip(1)
+        .filter(|c| !c.is_control())
+        .take(MAX_COMPLAINT)
+        .collect()
 }
 
 #[cfg(test)]

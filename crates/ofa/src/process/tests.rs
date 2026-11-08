@@ -60,3 +60,13 @@ fn a_missing_program_keeps_not_found_for_a_fallback() {
         other => panic!("{other:?}"),
     }
 }
+
+#[test]
+fn a_complaint_is_one_bounded_line() {
+    let said = format!("FATAL\n  not   logged in\t\u{7}{}", "x".repeat(1_000));
+    let cleaned = complaint(said.as_bytes());
+    assert!(cleaned.starts_with("FATAL not logged in x"), "{cleaned}");
+    assert!(!cleaned.chars().any(char::is_control));
+    assert_eq!(cleaned.chars().count(), MAX_COMPLAINT);
+    assert_eq!(complaint(b"  \n "), "");
+}
