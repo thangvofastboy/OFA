@@ -304,7 +304,7 @@ impl SettingsWindow {
                             svg()
                                 .path(icon)
                                 .size(px(12.))
-                                .text_color(rgb(self.theme.muted)),
+                                .text_color(rgb(crate::icons::tint_for(icon, self.theme.muted))),
                         )
                 };
                 ui::row(

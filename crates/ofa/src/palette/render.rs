@@ -144,8 +144,8 @@ impl HerdrWindow {
             Action::Saved(_) | Action::SaveText(_) => Some("icons/note.svg"),
             Action::Note { .. } => Some("icons/note.svg"),
         };
-        // Grey, brightening on the chosen row, and in no box: the accent and
-        // tinted squares stay off the chrome.
+        // Grey, brightening on the chosen row, and in no box: tinted squares
+        // stay off the chrome. Colorful icons blend their accent into it.
         let colour = if selected {
             self.theme.foreground
         } else {
@@ -157,7 +157,12 @@ impl HerdrWindow {
             .flex()
             .items_center()
             .justify_center()
-            .children(icon.map(|icon| svg().path(icon).size(px(16.)).text_color(rgb(colour))))
+            .children(icon.map(|icon| {
+                svg()
+                    .path(icon)
+                    .size(px(16.))
+                    .text_color(rgb(crate::icons::tint_for(icon, colour)))
+            }))
     }
 
     fn palette_row(
