@@ -30,6 +30,11 @@ impl OrchestratorView {
         self.select_tab(Tab::Kubernetes, cx);
     }
 
+    /// Shows the Argo CD tab, which the right strip's icon opens.
+    pub(crate) fn show_argocd(&mut self, cx: &mut Context<Self>) {
+        self.select_tab(Tab::ArgoCd, cx);
+    }
+
     /// Shows the issues of one source, which the status bar's GitHub and
     /// Linear icons open.
     pub(crate) fn show_source(

@@ -19,6 +19,7 @@ mod tests;
 pub(crate) enum Kind {
     Database,
     Kubernetes,
+    ArgoCd,
 }
 
 impl Kind {
@@ -26,6 +27,7 @@ impl Kind {
         match self {
             Self::Database => crate::i18n::trf("The database tab did not open: {}", &[error]),
             Self::Kubernetes => crate::i18n::trf("The pod's tab did not open: {}", &[error]),
+            Self::ArgoCd => crate::i18n::trf("The application's tab did not open: {}", &[error]),
         }
     }
 }

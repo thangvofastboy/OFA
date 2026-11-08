@@ -42,6 +42,8 @@ pub(crate) enum Event {
     },
     /// Open a pod's logs, shell or description in a new terminal tab.
     OpenKube(Box<crate::kube::Launch>),
+    /// Open an Argo CD application's details, diff or sync in a terminal tab.
+    OpenArgo(Box<crate::argocd::Launch>),
     /// Open a file of the checkout in a code tab.
     OpenFile {
         path: std::path::PathBuf,
