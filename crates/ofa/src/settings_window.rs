@@ -166,6 +166,7 @@ struct SettingsWindow {
     discord: crate::discord::Report,
     /// Whether a Linear key is set, read off the UI thread with the settings.
     linear_key: crate::linear_key::Status,
+    grafana_token: crate::grafana::TokenStatus,
     /// The Remote control page: `ofa-remote.toml` and its fields.
     remote: pages::remote::RemotePage,
     /// Which usage provider values are saved or set, never the values.
@@ -302,6 +303,7 @@ impl SettingsWindow {
             shared,
             discord: Default::default(),
             linear_key: crate::linear_key::Status::default(),
+            grafana_token: crate::grafana::TokenStatus::default(),
             remote: Default::default(),
             text_fields: Default::default(),
             usage_keys: Default::default(),

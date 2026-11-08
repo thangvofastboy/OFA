@@ -27,6 +27,8 @@ pub(in crate::settings_window) enum TextKey {
     /// Herdr's shared `terminal.default_shell`.
     DefaultShell,
     GitHubClientId,
+    /// `[grafana] url`: the server the Grafana tab reads.
+    GrafanaUrl,
     /// `[linear] assignees`: emails, comma separated.
     LinearAssignees,
     /// `[linear] statuses`: workflow state names, comma separated.
@@ -69,6 +71,7 @@ impl TextKey {
         Self::TerminalFallback,
         Self::DefaultShell,
         Self::GitHubClientId,
+        Self::GrafanaUrl,
         Self::LinearAssignees,
         Self::LinearStatuses,
         Self::PaneKey,
@@ -115,6 +118,7 @@ impl TextKey {
             Self::ThemeSchedule => config.theme_schedule.range_text(),
             Self::ThemeName => String::new(),
             Self::GitHubClientId => config.github.oauth_client_id.clone().unwrap_or_default(),
+            Self::GrafanaUrl => config.grafana.url.clone(),
             Self::DefaultShell => {
                 shared.map_or_else(String::new, |shared| shared.default_shell.clone())
             }
@@ -238,6 +242,13 @@ impl TextKey {
             Self::LinearStatuses => (items.len() <= linear::MAX_ENTRIES
                 && items.iter().all(|item| linear::valid_status(item)))
             .then_some(Preference::LinearStatuses(items)),
+            Self::GrafanaUrl if text.is_empty() => Some(Preference::GrafanaUrl(None)),
+            Self::GrafanaUrl => crate::config::grafana::Grafana {
+                url: text.to_owned(),
+            }
+            .validate()
+            .ok()
+            .map(|()| Preference::GrafanaUrl(Some(text.to_owned()))),
             Self::GitHubClientId if text.is_empty() => Some(Preference::GitHubClientId(None)),
             Self::GitHubClientId => {
                 let config = crate::config::GitHubConfig {
@@ -274,6 +285,7 @@ impl TextKey {
             Self::TerminalFallback => "Symbols Nerd Font Mono",
             Self::DefaultShell => "$SHELL",
             Self::GitHubClientId => "Iv23li…",
+            Self::GrafanaUrl => "https://grafana.example.com",
             Self::PaneKey => "alt-7 = text:|",
             Self::Color(..) => "#3b82f6",
             Self::ThemeSchedule => "07:00-19:00",
@@ -296,6 +308,7 @@ impl TextKey {
             Self::TerminalFallback => "settings-terminal-fallback",
             Self::DefaultShell => "settings-default-shell",
             Self::GitHubClientId => "settings-github-client-id",
+            Self::GrafanaUrl => "settings-grafana-url",
             Self::PaneKey => "settings-pane-key",
             Self::Color(key, _) => key.hex_selector(),
             Self::ThemeSchedule => "settings-theme-schedule",

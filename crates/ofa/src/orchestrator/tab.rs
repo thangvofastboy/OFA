@@ -470,10 +470,11 @@ impl HerdrWindow {
                 || self.detached_orchestrators.contains_key(&id);
             let (token, login) = self.github_account(view.read(cx).target());
             view.update(cx, |view, cx| {
-                view.set_visible(visible);
+                view.set_visible(visible, cx);
                 view.poll(cx);
                 view.set_look(look.clone(), cx);
                 view.set_right_bar(self.config.right_bar, cx);
+                view.set_grafana_url(&self.config.grafana.url, cx);
                 view.set_live(live.clone(), branches.clone(), cx);
                 view.set_github(token, login, cx);
             });

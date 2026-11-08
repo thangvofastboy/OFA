@@ -1,4 +1,4 @@
-Status: P0–P2 implemented 2026-11-07 (P0 #31, P1 #32, P2 stacked on #32); P3 Grafana next. Plan reviewed by the advisor in 2 rounds.
+Status: P0–P3 implemented 2026-11-08 (P0 #31, P1 #32, P2 #33, P3 stacked on #33). Plan reviewed by the advisor in 2 rounds.
 Path: full
 
 # Kubernetes, Argo CD and Grafana in the orchestrator drawer
@@ -367,3 +367,12 @@ text is the fallback if the JSON proves too heavy live.
 - The Argo CD tab opens its tabs with `Action::{Details, Diff, Sync}`; `Sync` asks twice in the tab.
 - P2.T3 (i18n and docs) done along with P2.T2.
 - Project filter: later. The too-large error no longer names a filter the tab lacks.
+
+### Status, Grafana (2026-11-08)
+
+- P3.T0 done: Grafana 11.2 in docker. `GET /api/alertmanager/grafana/api/v2/alerts?active=true&silenced=false&inhibited=false` returns an array with `labels.alertname`, `annotations.summary`, `startsAt`, `status.state` (`active`) and `generatorURL`. `GET /api/search?type=dash-db&limit=50&query=…` returns `uid`, `title`, `url`, `type`; `folderTitle` is absent for dashboards in General. The live opt-in test `grafana::tests::http::a_real_grafana_answers_the_alert_list_and_the_search` passes against it. Version floor: both endpoints also return 200 on Grafana 9.5.0 (checked the same day), so the floor is 9.5 for these calls.
+- Resolved (version floor): both endpoints return 200 on Grafana 9.5.0 and 11.2.0.
+- Resolved: the Settings page edits `[grafana] url` through the same text row as the other address fields; an unsafe URL is refused on save.
+- Resolved: an invalid `GRAFANA_TOKEN` shows in Settings as "set but not a valid token" while the saved token is used.
+- `max_redirects(0)` is tested with a local server answering 302 to another host: the call fails with `Status(302)`.
+

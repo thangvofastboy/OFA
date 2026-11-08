@@ -117,6 +117,7 @@ pub(super) fn fixture() -> Loaded {
     Loaded {
         discord: Default::default(),
         linear_key: Default::default(),
+        grafana_token: Default::default(),
         remote: Ok(Default::default()),
         usage_keys: Default::default(),
         changed: Vec::new(),
@@ -145,6 +146,7 @@ pub(super) fn skill_load() -> crate::Result<Loaded> {
     Ok(Loaded {
         discord: Default::default(),
         linear_key: Default::default(),
+        grafana_token: Default::default(),
         remote: Ok(Default::default()),
         usage_keys: Default::default(),
         changed: Vec::new(),

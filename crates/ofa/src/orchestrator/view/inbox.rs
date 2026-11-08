@@ -30,6 +30,7 @@ impl OrchestratorView {
                     | Tab::Databases
                     | Tab::Kubernetes
                     | Tab::ArgoCd
+                    | Tab::Grafana
             ))
         .then(|| self.render_preview_pane(window, cx));
         div()
@@ -203,6 +204,7 @@ impl OrchestratorView {
                 Tab::Files => Some(self.files.as_ref().map_or(0, |listing| listing.files.len())),
                 Tab::Kubernetes => Some(self.kubernetes_count()),
                 Tab::ArgoCd => Some(self.argocd.apps.len()),
+                Tab::Grafana => Some(self.grafana.alerts.len()),
                 Tab::Notes | Tab::Databases => None,
             }
         };
@@ -341,7 +343,8 @@ impl OrchestratorView {
             | Tab::Files
             | Tab::Databases
             | Tab::Kubernetes
-            | Tab::ArgoCd => {}
+            | Tab::ArgoCd
+            | Tab::Grafana => {}
             Tab::Board => {}
         }
         row.when(self.tab != Tab::Runs, |row| {

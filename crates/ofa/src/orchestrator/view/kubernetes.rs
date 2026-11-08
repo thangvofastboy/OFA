@@ -62,6 +62,7 @@ impl OrchestratorView {
                     let read = this.update(cx, |this, cx| {
                         // Selected is not enough: a closed drawer keeps its view.
                         let shown = this.tab == Tab::Kubernetes
+                            && this.tab.shown(&this.right_bar)
                             && this.visible
                             && crate::power::foreground();
                         if shown {

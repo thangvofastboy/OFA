@@ -129,6 +129,7 @@ fn plus_clicks_coalesce_while_busy_and_write_once_afterwards(cx: &mut TestAppCon
         Ok(super::super::super::Loaded {
             discord: Default::default(),
             linear_key: Default::default(),
+            grafana_token: Default::default(),
             remote: Ok(Default::default()),
             usage_keys: Default::default(),
             changed: Vec::new(),
@@ -194,6 +195,7 @@ fn picker_search_keyboard_refresh_and_dismissal_are_local(cx: &mut TestAppContex
             Ok(super::super::super::Loaded {
                 discord: Default::default(),
                 linear_key: Default::default(),
+                grafana_token: Default::default(),
                 remote: Ok(Default::default()),
                 usage_keys: Default::default(),
                 changed: Vec::new(),
@@ -333,6 +335,7 @@ fn family_commits_capture_target_and_only_change_families(cx: &mut TestAppContex
                 Ok(super::super::super::Loaded {
                     discord: Default::default(),
                     linear_key: Default::default(),
+                    grafana_token: Default::default(),
                     remote: Ok(Default::default()),
                     usage_keys: Default::default(),
                     changed: Vec::new(),

@@ -161,7 +161,7 @@ fn a_tab_off_screen_is_not_read_again(cx: &mut TestAppContext) {
     let asked = view.update(cx, |view, cx| {
         view.tab = Tab::ArgoCd;
         view.argocd.started = true;
-        view.set_visible(false);
+        view.set_visible(false, cx);
         view.ensure_argocd(cx);
         view.argocd.asked
     });
@@ -174,10 +174,10 @@ fn a_tab_off_screen_is_not_read_again(cx: &mut TestAppContext) {
 #[gpui::test]
 fn closing_the_drawer_disarms_a_pending_sync(cx: &mut TestAppContext) {
     let (view, cx) = view(cx);
-    view.update(cx, |view, _| {
-        view.set_visible(true);
+    view.update(cx, |view, cx| {
+        view.set_visible(true, cx);
         view.argocd.confirm_sync = Some("api".into());
-        view.set_visible(false);
+        view.set_visible(false, cx);
         assert!(view.argocd.confirm_sync.is_none());
     });
 }

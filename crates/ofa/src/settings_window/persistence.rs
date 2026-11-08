@@ -15,6 +15,7 @@ pub(super) struct Loaded {
     pub(super) error: Option<String>,
     pub(super) discord: crate::discord::Report,
     pub(super) linear_key: crate::linear_key::Status,
+    pub(super) grafana_token: crate::grafana::TokenStatus,
     pub(super) remote: std::result::Result<crate::remote::Settings, crate::remote::Error>,
     pub(super) usage_keys: crate::usage::saved::Status,
     /// What the GUI overrides file changes from the defaults.
@@ -234,6 +235,7 @@ impl SettingsWindow {
                 error,
                 discord: crate::discord::report(),
                 linear_key: crate::linear_key::status(),
+                grafana_token: crate::grafana::status(),
                 usage_keys: crate::usage::saved::status(),
                 // A file not made yet changes nothing.
                 changed: Config::local_path()
@@ -281,6 +283,7 @@ impl SettingsWindow {
                 self.shared = loaded.shared;
                 self.discord = loaded.discord;
                 self.linear_key = loaded.linear_key;
+                self.grafana_token = loaded.grafana_token;
                 self.remote.saved = loaded.remote;
                 self.usage_keys = loaded.usage_keys;
                 self.sync_remote_fields(cx);

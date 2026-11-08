@@ -16,6 +16,7 @@ mod dispatch;
 mod event;
 mod files;
 mod gate;
+mod grafana;
 mod hosts;
 mod inbox;
 mod kubernetes;
@@ -168,6 +169,8 @@ pub(crate) struct OrchestratorView {
     kubernetes: kubernetes::Kube,
     /// The Argo CD tab's applications and pending sync.
     argocd: argocd::Argo,
+    /// The Grafana tab's alerts, search and server.
+    grafana: grafana::Gf,
     /// The window's `[right_bar]`, which says which integration tabs show.
     right_bar: crate::config::RightBar,
     /// Whether the view is on screen; a closed drawer keeps its view.
@@ -315,6 +318,7 @@ impl OrchestratorView {
             files: None,
             kubernetes: Default::default(),
             argocd: Default::default(),
+            grafana: Default::default(),
             right_bar: Default::default(),
             visible: false,
             files_error: None,

@@ -175,7 +175,7 @@ fn a_tab_off_screen_is_not_read_again(cx: &mut TestAppContext) {
         view.kubernetes.context = Some("dev".into());
         view.kubernetes.namespace = Some("default".into());
         view.kubernetes.namespaces = vec!["default".into()];
-        view.set_visible(false);
+        view.set_visible(false, cx);
         view.ensure_kubernetes(cx);
         view.kubernetes.asked
     });

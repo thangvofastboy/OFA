@@ -18,6 +18,7 @@ impl OrchestratorView {
             Tab::Files => self.reload_files(cx),
             Tab::Kubernetes => self.ensure_kubernetes(cx),
             Tab::ArgoCd => self.ensure_argocd(cx),
+            Tab::Grafana => self.ensure_grafana(cx),
             Tab::Issues | Tab::PullRequests | Tab::Runs | Tab::Board => {}
         }
         self.tab = tab;
@@ -30,7 +31,8 @@ impl OrchestratorView {
     }
 
     /// The tabs the strip shows and Tab cycles through, in order. The tab
-    /// shown now stays listed, as `show_*` may open a hidden one.
+    /// shown now stays listed, as `show_*` may open a hidden one; a hidden
+    /// integration tab is not refreshed.
     pub(super) fn shown_tabs(&self) -> Vec<Tab> {
         Tab::ALL
             .iter()
@@ -41,17 +43,52 @@ impl OrchestratorView {
 
     /// Takes whether the view is on screen, which the integration tabs'
     /// refreshes wait for.
-    pub(crate) fn set_visible(&mut self, visible: bool) {
+    pub(crate) fn set_visible(&mut self, visible: bool, cx: &mut Context<Self>) {
         // Gone from sight, a pending sync is forgotten: the user would come
         // back to an armed button against a state they no longer see.
         if self.visible && !visible {
             self.argocd.confirm_sync = None;
         }
+        let reopened = !self.visible && visible;
         self.visible = visible;
+        // Back on screen, a tab read before is read again rather than shown
+        // up to one refresh period stale.
+        if reopened && self.tab.shown(&self.right_bar) {
+            match self.tab {
+                Tab::Kubernetes if self.kubernetes.started => self.refresh_kubernetes(cx),
+                Tab::ArgoCd if self.argocd.started && !self.argocd.loading => self.read_argocd(cx),
+                Tab::Grafana if self.grafana.started && !self.grafana.loading => {
+                    self.read_grafana_alerts(cx)
+                }
+                _ => {}
+            }
+        }
+    }
+
+    /// Takes the server the Grafana tab reads, from `[grafana] url`. A new
+    /// server drops what the old one answered.
+    pub(crate) fn set_grafana_url(&mut self, url: &str, cx: &mut Context<Self>) {
+        if self.grafana.url != url {
+            self.grafana.url = url.to_owned();
+            self.grafana.alerts.clear();
+            self.grafana.dashboards.clear();
+            self.grafana.error = None;
+            // An answer still on its way is from the old server: drop it, and
+            // read the new one if the tab has read before.
+            self.grafana.asked = self.grafana.asked.wrapping_add(1);
+            self.grafana.loading = false;
+            self.grafana.searched = self.grafana.searched.wrapping_add(1);
+            self.grafana.searching = false;
+            if self.grafana.started {
+                self.read_grafana_alerts(cx);
+            }
+            cx.notify();
+        }
     }
 
     /// Takes the window's `[right_bar]`, which says which integration tabs
-    /// the strip lists.
+    /// the strip lists. Turning off the icon of the tab shown leaves it, so
+    /// its refresh stops and an armed sync is dropped.
     pub(crate) fn set_right_bar(
         &mut self,
         right_bar: crate::config::RightBar,
@@ -59,6 +96,9 @@ impl OrchestratorView {
     ) {
         if right_bar != self.right_bar {
             self.right_bar = right_bar;
+            if !self.tab.shown(&right_bar) {
+                self.select_tab(Tab::Issues, cx);
+            }
             cx.notify();
         }
     }

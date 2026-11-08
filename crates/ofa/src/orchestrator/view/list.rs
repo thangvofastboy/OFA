@@ -55,6 +55,7 @@ impl OrchestratorView {
             Tab::Databases => return self.render_databases(cx),
             Tab::Kubernetes => return self.render_kubernetes(cx),
             Tab::ArgoCd => return self.render_argocd(cx),
+            Tab::Grafana => return self.render_grafana(cx),
         };
         let list = if count == 0 {
             self.render_empty(cx).into_any_element()
@@ -114,6 +115,7 @@ impl OrchestratorView {
             Tab::Databases => tr("connections"),
             Tab::Kubernetes => tr("pods"),
             Tab::ArgoCd => tr("applications"),
+            Tab::Grafana => tr("alerts"),
         };
         let loading = self.snapshot.error.is_none()
             && (self.snapshot.repo.is_none()
@@ -164,7 +166,8 @@ impl OrchestratorView {
             | Tab::Files
             | Tab::Databases
             | Tab::Kubernetes
-            | Tab::ArgoCd => div().into_any_element(),
+            | Tab::ArgoCd
+            | Tab::Grafana => div().into_any_element(),
         }
     }
 
