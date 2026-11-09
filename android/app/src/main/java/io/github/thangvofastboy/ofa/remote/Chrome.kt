@@ -243,6 +243,7 @@ fun ThemeDialog(dismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = dismiss,
         containerColor = Palette.raised,
+        shape = Popup.shape,
         title = { Text(stringResource(R.string.theme)) },
         text = {
             Column {

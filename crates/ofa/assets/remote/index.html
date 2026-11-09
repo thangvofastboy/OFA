@@ -72,7 +72,7 @@
   <section id="tab-terminal" hidden>
     <div id="term-head">
       <p class="muted" data-t="termHelp">The focused terminal on your computer.</p>
-      <button id="term-compact" data-t-tip="tipCompact" class="chip btn-slate" aria-pressed="false"><i data-i="compact"></i><span data-t="compact">Compact</span></button>
+      <button id="term-compact" data-t-tip="tipCompact" data-t-label="compact" class="chip btn-slate icon" aria-pressed="false"><i data-i="compact"></i></button>
     </div>
     <p id="term-off" class="error" role="alert" hidden></p>
     <form id="term-secret-form" autocomplete="off" hidden>
@@ -108,9 +108,9 @@
   <h2 data-t="settings">Settings</h2>
   <h3 data-t="appearance">Appearance</h3>
   <div class="seg" id="mode-seg" role="group">
-    <button data-mode="auto" class="btn-slate"><i data-i="auto"></i><span data-t="modeAuto">Auto</span></button>
-    <button data-mode="light" class="btn-amber"><i data-i="sun"></i><span data-t="modeLight">Light</span></button>
-    <button data-mode="dark" class="btn-indigo"><i data-i="moon"></i><span data-t="modeDark">Dark</span></button>
+    <button data-mode="auto" class="btn-slate" data-t-label="modeAuto" data-t-tip="modeAuto"><i data-i="auto"></i></button>
+    <button data-mode="light" class="btn-amber" data-t-label="modeLight" data-t-tip="modeLight"><i data-i="sun"></i></button>
+    <button data-mode="dark" class="btn-indigo" data-t-label="modeDark" data-t-tip="modeDark"><i data-i="moon"></i></button>
   </div>
   <h3 data-t="palette">Theme</h3>
   <div class="swatches" id="palettes" role="group"></div>

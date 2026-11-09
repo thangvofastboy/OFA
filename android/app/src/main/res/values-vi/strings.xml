@@ -125,6 +125,9 @@
     <string name="model">Model</string>
     <string name="change_model">Đổi model và effort</string>
     <string name="change_advisor">Đổi advisor</string>
+    <string name="effort">Effort</string>
+    <string name="advisor">Advisor</string>
+    <string name="context_size">Ngữ cảnh</string>
     <string name="attach">Đính kèm</string>
     <string name="send_file">Gửi tệp</string>
     <string name="file_too_large">Tệp lớn hơn 8 MB</string>

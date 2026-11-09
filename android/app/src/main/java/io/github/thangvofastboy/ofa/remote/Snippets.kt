@@ -80,7 +80,7 @@ fun SnippetsSheet(
     dismiss: () -> Unit,
 ) {
     var adding by remember { mutableStateOf("") }
-    ModalBottomSheet(onDismissRequest = dismiss, containerColor = Palette.card) {
+    ModalBottomSheet(onDismissRequest = dismiss, containerColor = Popup.sheetColor, shape = Popup.sheetShape) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).navigationBarsPadding()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.snippets), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))

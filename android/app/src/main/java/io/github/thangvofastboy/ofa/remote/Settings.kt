@@ -180,7 +180,7 @@ fun SettingsDialog(openChat: () -> Unit, dismiss: () -> Unit) {
         Prefs.setBubble(context, on)
     }
 
-    ModalBottomSheet(onDismissRequest = dismiss, containerColor = Palette.surfaceContainer) {
+    ModalBottomSheet(onDismissRequest = dismiss, containerColor = Popup.sheetColor, shape = Popup.sheetShape) {
         Column(
             Modifier
                 .fillMaxWidth()

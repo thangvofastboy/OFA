@@ -84,9 +84,6 @@ import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.PhotoCamera
-import androidx.compose.material.icons.rounded.Psychology
-import androidx.compose.material.icons.rounded.SupportAgent
-import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.IconButton
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.runtime.snapshotFlow
@@ -188,7 +185,7 @@ fun TerminalActions(
             },
         )
     }
-    DropdownMenu(expanded = expanded, onDismissRequest = dismiss) {
+    SaasMenu(expanded = expanded, onDismissRequest = dismiss) {
         item(R.string.all_keys, Icons.Rounded.Keyboard, act = keys)
         item(R.string.quick_switch, Icons.Rounded.SwapHoriz, act = switcher)
         item(R.string.find, Icons.Rounded.Search, view.find) { change(view.copy(find = !view.find)) }
@@ -245,6 +242,7 @@ fun TerminalTab(
     view: TermOptions,
     keys: List<Quick>,
     agents: List<Agent>,
+    tabs: List<Tab>,
     openAgent: (Agent) -> Unit,
     claude: String?,
     leaveZen: () -> Unit,
@@ -387,33 +385,9 @@ fun TerminalTab(
             else -> Box(Modifier.weight(1f)) {
                 Column(Modifier.fillMaxSize()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.weight(1f)) { AgentStrip(agents, openAgent) }
-                    // Claude's model, effort and advisor; its menu opens Claude's own pickers.
-                    Box(Modifier.padding(end = 8.dp)) {
-                        GlassChip(
-                            claude ?: stringResource(R.string.model),
-                            { modelMenu = true },
-                            leading = { Icon(Icons.Rounded.Tune, null, Modifier.size(16.dp), tint = Palette.accent) },
-                        )
-                        DropdownMenu(expanded = modelMenu, onDismissRequest = { modelMenu = false }) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.change_model)) },
-                                leadingIcon = { Icon(Icons.Rounded.Psychology, null, tint = Palette.muted) },
-                                onClick = {
-                                    modelMenu = false
-                                    send(typing("/model", enter = true))
-                                },
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.change_advisor)) },
-                                leadingIcon = { Icon(Icons.Rounded.SupportAgent, null, tint = Palette.muted) },
-                                onClick = {
-                                    modelMenu = false
-                                    send(typing("/advisor", enter = true))
-                                },
-                            )
-                        }
-                    }
+                    Box(Modifier.weight(1f)) { AgentStrip(agents, tabs, openAgent) }
+                    // Claude's model, effort and advisor behind one icon; its menu shows them and opens Claude's own pickers.
+                    ClaudeMenu(claude, modelMenu, { modelMenu = it }) { command -> send(typing(command, enter = true)) }
                 }
                 var query by rememberSaveable { mutableStateOf("") }
                 if (view.find) {
@@ -526,7 +500,7 @@ fun TerminalTab(
                 // gets the row's width: attachments and the saved texts.
                 Box {
                     GlassIconButton(Icons.Rounded.Add, stringResource(R.string.attach), { attachMenu = true }, Modifier.padding(bottom = 2.dp), size = 40.dp)
-                    DropdownMenu(expanded = attachMenu, onDismissRequest = { attachMenu = false }) {
+                    SaasMenu(expanded = attachMenu, onDismissRequest = { attachMenu = false }) {
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.snippets)) },
                             leadingIcon = { Icon(Icons.Rounded.Bookmarks, null, tint = Palette.muted) },

@@ -88,6 +88,8 @@ pub(crate) fn agents(cx: &App) -> Value {
             json!({
                 "pane_id": short(&agent.pane_id),
                 "workspace_id": short(&agent.workspace_id),
+                // The phone names the agent's chip after its tab.
+                "tab_id": short(&agent.tab_id),
                 "label": label,
                 "title": agent.terminal_title_stripped.as_deref().map(short),
                 "status": status_key(agent.agent_status),

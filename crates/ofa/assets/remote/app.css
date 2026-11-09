@@ -225,4 +225,14 @@ dd.digest { white-space: pre-line; }
 .pin-btn:active { background: var(--accent); color: var(--on-accent); transform: scale(0.94); }
 .pin-btn i { width: 22px; height: 22px; }
 
+/* Panels and popups share one SaaS look: surface fill, hairline rim, one radius, a soft float. */
+#settings, .lock-card, #term-keylist { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--float); }
+#settings { padding: 4px 20px 20px; margin-top: 12px; }
+#settings h3 { text-transform: uppercase; letter-spacing: 0.06em; font-size: 11px; }
+#close-settings { width: 100%; margin-top: 20px; }
+/* Icon-only choices: the label lives in aria-label and the tooltip. */
+#mode-seg button i[data-i] { width: 20px; height: 20px; }
+#mode-seg button[data-mode="light"] { --c: var(--amber); }
+#mode-seg button[data-mode="dark"] { --c: var(--blue); }
+
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }

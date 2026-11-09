@@ -11,6 +11,7 @@ import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.material.icons.rounded.LinkOff
 import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.ChatBubble
 import androidx.compose.material.icons.rounded.Difference
 import androidx.compose.material.icons.rounded.Palette
@@ -370,7 +371,10 @@ fun HomeScreen(server: Server, back: () -> Unit, signedOut: (SignOut) -> Unit, s
                 ) {
                     if (tab == TERMINAL_TAB) {
                         Box {
-                            GlassChip(stringResource(R.string.actions), { actionsOpen = true }, Modifier.padding(end = 4.dp))
+                            // An icon, not a labelled chip: the label pushed the connection line off a narrow header.
+                            IconButton(onClick = { actionsOpen = true }, modifier = Modifier.size(38.dp)) {
+                                Icon(Icons.Rounded.Bolt, stringResource(R.string.actions), Modifier.size(20.dp), tint = Palette.muted)
+                            }
                             TerminalActions(
                                 expanded = actionsOpen,
                                 view = view,
@@ -383,21 +387,10 @@ fun HomeScreen(server: Server, back: () -> Unit, signedOut: (SignOut) -> Unit, s
                             )
                         }
                     }
-                    IconButton(
-                        onClick = { changesOpen = false; browserOpen = true },
-                        modifier = Modifier.size(38.dp),
-                    ) {
-                        Icon(Icons.Rounded.Public, stringResource(R.string.browser), Modifier.size(20.dp), tint = Palette.muted)
-                    }
-                    IconButton(
-                        onClick = { browserOpen = false; changesOpen = true },
-                        modifier = Modifier.size(38.dp),
-                    ) {
-                        Icon(Icons.Rounded.Difference, stringResource(R.string.changes), Modifier.size(20.dp), tint = Palette.muted)
-                    }
+                    // Browser and Changes live in the ⋮ menu; the header keeps its room for the connection line.
                     Box {
                         IconButton(onClick = { menu = true }, modifier = Modifier.size(40.dp)) { Icon(Icons.Default.MoreVert, stringResource(R.string.more_options)) }
-                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        SaasMenu(expanded = menu, onDismissRequest = { menu = false }) {
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.browser)) },
                                 leadingIcon = { Icon(Icons.Rounded.Public, null, tint = Palette.muted) },
@@ -457,6 +450,7 @@ fun HomeScreen(server: Server, back: () -> Unit, signedOut: (SignOut) -> Unit, s
                     view = view,
                     keys = keys,
                     agents = agents.agents,
+                    tabs = agents.tabs,
                     openAgent = desk.openAgent,
                     claude = overview?.claude,
                     leaveZen = { view = view.copy(zen = false) },
@@ -519,6 +513,7 @@ fun HomeScreen(server: Server, back: () -> Unit, signedOut: (SignOut) -> Unit, s
         AlertDialog(
             onDismissRequest = { confirm = null },
             containerColor = Palette.raised,
+            shape = Popup.shape,
             title = { Text(stringResource(title)) },
             text = {
                 Text(

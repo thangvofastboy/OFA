@@ -125,7 +125,7 @@ fun Quick.inputs(): List<Input> = when (this) {
 fun KeysSheet(keys: List<Quick>, send: (Quick) -> Unit, change: (List<Quick>) -> Unit, dismiss: () -> Unit) {
     var arranging by remember { mutableStateOf(false) }
     var adding by remember { mutableStateOf("") }
-    ModalBottomSheet(onDismissRequest = dismiss, containerColor = Palette.card) {
+    ModalBottomSheet(onDismissRequest = dismiss, containerColor = Popup.sheetColor, shape = Popup.sheetShape) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).navigationBarsPadding().verticalScroll(rememberScrollState())) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.keys_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))

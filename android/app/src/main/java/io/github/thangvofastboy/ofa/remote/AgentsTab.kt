@@ -203,6 +203,7 @@ private fun PromptDialog(agent: Agent, dismiss: () -> Unit, send: (String) -> Un
     AlertDialog(
         onDismissRequest = dismiss,
         containerColor = Palette.raised,
+        shape = Popup.shape,
         title = { Text(agent.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         text = {
             OutlinedTextField(
@@ -224,7 +225,7 @@ private fun PromptDialog(agent: Agent, dismiss: () -> Unit, send: (String) -> Un
 fun QuickSwitcher(agents: Agents, actions: DeskActions, dismiss: () -> Unit) {
     val byWorkspace = remember(agents) { agents.agents.groupBy { it.workspaceId } }
     val tabsBy = remember(agents) { agents.tabs.groupBy { it.workspaceId } }
-    ModalBottomSheet(onDismissRequest = dismiss, containerColor = Palette.card) {
+    ModalBottomSheet(onDismissRequest = dismiss, containerColor = Popup.sheetColor, shape = Popup.sheetShape) {
         LazyColumn(Modifier.navigationBarsPadding(), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
             item {
                 Text(stringResource(R.string.quick_switch), style = MaterialTheme.typography.titleMedium)
@@ -436,7 +437,7 @@ private fun SideRow(icon: ImageVector, label: String, focused: Boolean, status: 
 
 /** The agents along the top of the terminal: tap one to show its terminal. */
 @Composable
-fun AgentStrip(agents: List<Agent>, open: (Agent) -> Unit) {
+fun AgentStrip(agents: List<Agent>, tabs: List<Tab>, open: (Agent) -> Unit) {
     if (agents.isEmpty()) return
     androidx.compose.foundation.lazy.LazyRow(
         contentPadding = PaddingValues(horizontal = 8.dp),
@@ -444,8 +445,17 @@ fun AgentStrip(agents: List<Agent>, open: (Agent) -> Unit) {
         modifier = Modifier.padding(vertical = 6.dp),
     ) {
         items(agents, key = { it.paneId }) { agent ->
-            GlassChip(agent.label, { open(agent) }, selected = agent.focused, leading = { Dot(statusColor(agent.status)) })
+            GlassChip(chipLabel(agent, tabs), { open(agent) }, selected = agent.focused, leading = { Dot(statusColor(agent.status)) })
         }
+    }
+}
+
+/** An agent's chip: its tab's name with the agent after it, or the agent alone when the tab has none. */
+fun chipLabel(agent: Agent, tabs: List<Tab>): String {
+    val tab = tabs.firstOrNull { it.id == agent.tabId && it.id.isNotEmpty() }?.label?.trim().orEmpty()
+    return when {
+        tab.isEmpty() || tab.equals(agent.label, ignoreCase = true) -> agent.label
+        else -> "$tab · ${agent.label}"
     }
 }
 

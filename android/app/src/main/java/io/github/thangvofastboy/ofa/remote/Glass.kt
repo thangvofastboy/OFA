@@ -13,9 +13,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -64,6 +68,8 @@ fun GlassChip(
     val border = if (selected) BorderStroke(1.dp, Palette.accent.copy(alpha = 0.65f)) else Hairline
     Row(
         modifier
+            // Bounded here: in a lazy row the chip gets no width limit, so a long label would never ellipsize.
+            .widthIn(max = 240.dp)
             .clip(shape)
             .background(background)
             .border(border, shape)
@@ -82,6 +88,7 @@ fun GlassChip(
             fontFamily = if (monospace) FontFamily.Monospace else null,
             color = if (selected) Palette.accent else Palette.text,
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -115,3 +122,24 @@ fun GlassIconButton(
         Icon(icon, description, Modifier.size(size * 0.52f), tint = iconTint)
     }
 }
+
+/** The SaaS popup look shared by menus, dialogs and sheets: one radius, raised fill, hairline rim. */
+object Popup {
+    val shape = RoundedCornerShape(16.dp)
+    val sheetShape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+    val color get() = Palette.raised
+    val sheetColor get() = Palette.card
+}
+
+/** A dropdown menu in the [Popup] look. */
+@Composable
+fun SaasMenu(expanded: Boolean, onDismissRequest: () -> Unit, content: @Composable ColumnScope.() -> Unit) =
+    DropdownMenu(
+        expanded = expanded,
+        onDismissRequest = onDismissRequest,
+        shape = Popup.shape,
+        containerColor = Popup.color,
+        border = Hairline,
+        shadowElevation = 8.dp,
+        content = content,
+    )

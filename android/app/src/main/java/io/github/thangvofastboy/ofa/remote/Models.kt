@@ -38,6 +38,8 @@ data class Agent(
     val title: String?,
     val status: String,
     val focused: Boolean,
+    /** Its Herdr tab; empty from an OFA that predates it. */
+    val tabId: String = "",
 )
 
 data class Tab(val id: String, val workspaceId: String, val number: Int, val label: String, val status: String, val focused: Boolean)
@@ -126,6 +128,7 @@ fun JSONObject.toAgents() = Agents(
             title = it.text("title"),
             status = it.text("status") ?: "unknown",
             focused = it.optBoolean("focused"),
+            tabId = it.text("tab_id") ?: "",
         )
     }.filter { it.paneId.isNotEmpty() }.distinctBy { it.paneId },
     tabs = objects("tabs").map {
