@@ -43,18 +43,13 @@ impl LoadDetails {
 impl Render for LoadDetails {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         let theme = &self.theme;
-        let mut card = div()
-            .flex()
-            .flex_col()
-            .gap(px(5.))
-            .px(px(10.))
-            .py(px(8.))
-            .rounded(px(crate::config::corners::control()))
-            .shadow_md()
-            .text_size(px(12.))
-            .text_color(rgb(theme.foreground))
-            .bg(rgb(theme.surface))
-            .child(div().text_color(rgb(theme.muted)).child(self.host.clone()));
+        let mut card = crate::popup_style::popup(
+            div().flex().flex_col().gap(px(5.)).px(px(10.)).py(px(8.)),
+            theme,
+        )
+        .text_size(px(12.))
+        .text_color(rgb(theme.foreground))
+        .child(div().text_color(rgb(theme.muted)).child(self.host.clone()));
         if let Some(sample) = self.sample {
             card = card.child(match sample.cpu {
                 Some(cpu) => share_row("CPU", cpu, CPU_WARN, cpu_figures(&sample), theme),

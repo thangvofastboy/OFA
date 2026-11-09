@@ -110,11 +110,7 @@ impl CompaniesPage {
             .max_h(px(260.))
             .overflow_y_scroll()
             .p(px(4.))
-            .rounded(px(corners::control()))
-            .border_1()
-            .border_color(rgb(theme.active))
-            .bg(rgb(theme.surface))
-            .shadow_md()
+            .map(|list| crate::popup_style::popup(list, theme))
             .occlude()
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .on_mouse_down_out(cx.listener(|this, _, _, cx| {

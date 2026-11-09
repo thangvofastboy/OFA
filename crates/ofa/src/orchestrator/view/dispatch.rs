@@ -854,16 +854,14 @@ impl OrchestratorView {
 
 pub(super) fn card(look: &super::Look) -> Div {
     let theme = &look.theme;
-    div()
+    // The dialog keeps the darker background over the popup surface: its
+    // item lines and segmented choices are drawn on `surface` inside it.
+    crate::popup_style::popup(div(), theme)
+        .bg(rgb(theme.background))
         .flex()
         .flex_col()
         .gap_3()
         .p_4()
-        .rounded(px(corners::panel()))
-        .bg(rgb(theme.background))
-        .border_1()
-        .border_color(rgb(theme.active))
-        .shadow_lg()
 }
 
 fn danger(look: &super::Look, label: &'static str) -> Stateful<Div> {

@@ -219,7 +219,7 @@ impl OrchestratorView {
         let theme = &look.theme;
         Some(
             deferred(
-                div()
+                crate::popup_style::popup(div(), theme)
                     .absolute()
                     .top(px(96.))
                     .right(px(16.))
@@ -227,11 +227,6 @@ impl OrchestratorView {
                     .p_1()
                     .flex()
                     .flex_col()
-                    .rounded(px(corners::control()))
-                    .bg(rgb(theme.surface))
-                    .border_1()
-                    .border_color(rgb(theme.active))
-                    .shadow_lg()
                     .children(pr.merge_methods.iter().copied().map(|method| {
                         let hover = theme.active;
                         div()

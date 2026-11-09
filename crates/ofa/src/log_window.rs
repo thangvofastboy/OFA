@@ -548,7 +548,7 @@ impl Render for LogWindow {
                                             anchored().child(
                                                 div().id("level-menu").debug_selector(|| "level-menu".into())
                                                     .absolute().top_full().left_0().w(px(180.))
-                                                    .p_1().bg(rgb(theme.surface)).border_1().border_color(rgb(theme.active))
+                                                    .p_1().map(|menu| crate::popup_style::popup(menu, theme))
                                                     .occlude().track_focus(&self.menu_focus)
                                                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                                                     .on_click(|_, _, cx| cx.stop_propagation())

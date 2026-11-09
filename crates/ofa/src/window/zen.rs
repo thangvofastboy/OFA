@@ -290,7 +290,7 @@ impl HerdrWindow {
             key => trf("Leave zen ({})", &[&key]),
         };
         Some(
-            div()
+            crate::popup_style::popup(div(), theme)
                 .id("zen-exit")
                 .debug_selector(|| "zen-exit".into())
                 .absolute()
@@ -302,9 +302,6 @@ impl HerdrWindow {
                 .px(px(10.))
                 .py(px(4.))
                 .rounded_full()
-                .bg(rgb(theme.surface))
-                .border_1()
-                .border_color(rgb(theme.active))
                 .text_size(px(11.))
                 .text_color(rgb(theme.subtext()))
                 .opacity(0.45)

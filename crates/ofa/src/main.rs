@@ -109,6 +109,7 @@ mod panel_resize;
 mod personas;
 mod plugin_values;
 mod policy;
+mod popup_style;
 mod port_forward;
 mod power;
 mod pr_actions;

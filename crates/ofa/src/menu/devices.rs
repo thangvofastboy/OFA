@@ -49,6 +49,7 @@ fn room_above(anchor_y: Pixels) -> Pixels {
 
 struct SettingsHint {
     text: SharedString,
+    edge: u32,
     foreground: u32,
     surface: u32,
 }
@@ -58,8 +59,11 @@ impl Render for SettingsHint {
         div()
             .px(px(8.))
             .py(px(4.))
+            // A tooltip keeps the popup's edge and lift but a tight radius.
             .rounded(px(crate::config::corners::control()))
-            .shadow_md()
+            .border_1()
+            .border_color(rgb(self.edge))
+            .shadow(crate::popup_style::shadow())
             .text_size(px(12.))
             .text_color(rgb(self.foreground))
             .bg(rgb(self.surface))
@@ -137,6 +141,7 @@ impl HerdrWindow {
             .into();
         let foreground = self.theme.foreground;
         let surface = self.theme.surface;
+        let edge = crate::popup_style::hairline(&self.theme);
         let label = self
             .device_filter
             .as_ref()
@@ -239,6 +244,7 @@ impl HerdrWindow {
                     .tooltip(move |_, cx| {
                         cx.new(|_| SettingsHint {
                             text: tr("Sessions").into(),
+                            edge,
                             foreground,
                             surface,
                         })
@@ -283,6 +289,7 @@ impl HerdrWindow {
                     .tooltip(move |_, cx| {
                         cx.new(|_| SettingsHint {
                             text: hint.clone(),
+                            edge,
                             foreground,
                             surface,
                         })

@@ -45,23 +45,18 @@ pub(super) fn tooltip(
 impl Render for UsageHover {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         let theme = &self.theme;
-        div()
-            .flex()
-            .flex_col()
-            .gap(px(6.))
-            .px(px(10.))
-            .py(px(8.))
-            .rounded(px(crate::config::corners::control()))
-            .shadow_md()
-            .text_size(px(12.))
-            .text_color(rgb(theme.foreground))
-            .bg(rgb(theme.surface))
-            .child(div().text_color(rgb(theme.muted)).child(self.title.clone()))
-            .children(
-                self.windows
-                    .iter()
-                    .map(|window| row(window, self.now, theme)),
-            )
+        crate::popup_style::popup(
+            div().flex().flex_col().gap(px(6.)).px(px(10.)).py(px(8.)),
+            theme,
+        )
+        .text_size(px(12.))
+        .text_color(rgb(theme.foreground))
+        .child(div().text_color(rgb(theme.muted)).child(self.title.clone()))
+        .children(
+            self.windows
+                .iter()
+                .map(|window| row(window, self.now, theme)),
+        )
     }
 }
 

@@ -3,6 +3,9 @@ use super::*;
 use crate::i18n::{tr, trf};
 use crate::{config::FontConfig, fonts::StyledFont};
 
+/// The font picker's close mark; its name moves to the tooltip.
+const CLOSE_ICON: &str = "icons/close.svg";
+
 #[cfg(all(feature = "integration-test", target_os = "macos"))]
 #[derive(Default)]
 struct NativeBounds(std::collections::HashMap<String, Bounds<Pixels>>);
@@ -222,7 +225,7 @@ impl SettingsWindow {
     pub(in crate::settings_window) fn font_button(
         &self,
         id: String,
-        label: impl Into<SharedString>,
+        label: impl IntoElement,
     ) -> Stateful<Div> {
         let selector = id.clone();
         #[cfg(all(feature = "integration-test", target_os = "macos"))]
@@ -239,7 +242,7 @@ impl SettingsWindow {
             .rounded(px(corners::control()))
             .cursor_pointer()
             .hover(|style| style.bg(rgb(self.theme.active)))
-            .child(label.into())
+            .child(label)
             .map(|button| {
                 #[cfg(all(feature = "integration-test", target_os = "macos"))]
                 let button = button.child(probe);
@@ -369,11 +372,7 @@ impl SettingsWindow {
                         .flex_col()
                         .min_w_0()
                         .gap(px(12.))
-                        .rounded(px(corners::panel()))
-                        .border_1()
-                        .border_color(rgb(self.theme.active))
-                        .bg(rgb(self.theme.surface))
-                        .shadow_lg()
+                        .map(|panel| crate::popup_style::popup(panel, &self.theme))
                         .child(
                             div()
                                 .flex()
@@ -383,8 +382,25 @@ impl SettingsWindow {
                                 .child(
                                     self.font_button(
                                         "settings-font-picker-close".into(),
-                                        tr("Close"),
+                                        svg().path(CLOSE_ICON).size(px(12.)).text_color(rgb(
+                                            crate::icons::tint_for(
+                                                CLOSE_ICON,
+                                                self.theme.foreground,
+                                            ),
+                                        )),
                                     )
+                                    .tooltip({
+                                        let (foreground, surface) =
+                                            (self.theme.foreground, self.theme.surface);
+                                        move |_, cx| {
+                                            cx.new(|_| crate::usage::Hint {
+                                                text: tr("Close").into(),
+                                                foreground,
+                                                surface,
+                                            })
+                                            .into()
+                                        }
+                                    })
                                     .on_click(cx.listener(
                                         |this, _, window, cx| {
                                             this.dismiss_control_font_picker(window, cx)

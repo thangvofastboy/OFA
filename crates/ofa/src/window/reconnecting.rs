@@ -27,7 +27,10 @@ impl HerdrWindow {
         let endpoint = &self.endpoints[self.selected_endpoint];
         let reason = endpoint.outage();
         let theme = &self.theme;
-        let card = div()
+        // The yellow edge stays over the popup's hairline: it says the
+        // connection is down before the text is read.
+        let card = crate::popup_style::popup(div(), theme)
+            .border_color(rgb(theme.ink(theme.palette[3])))
             .id("reconnecting")
             .debug_selector(|| "reconnecting".into())
             .min_w_0()
@@ -37,12 +40,7 @@ impl HerdrWindow {
             .flex_col()
             .gap(px(8.))
             .p(px(12.))
-            .rounded(px(crate::config::corners::panel()))
-            .border_1()
-            .border_color(rgb(theme.ink(theme.palette[3])))
-            .bg(rgb(theme.surface))
             .text_color(rgb(theme.foreground))
-            .shadow_lg()
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .on_mouse_down(MouseButton::Right, |_, _, cx| cx.stop_propagation())
             .child(

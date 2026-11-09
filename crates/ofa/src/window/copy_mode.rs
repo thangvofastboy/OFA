@@ -492,7 +492,7 @@ impl HerdrWindow {
             };
             return Some(
                 corner.top(px(bottom - 44.)).child(
-                    div()
+                    crate::popup_style::popup(div(), theme)
                         .id("copy-search")
                         .debug_selector(|| "copy-search".into())
                         .occlude()
@@ -503,13 +503,8 @@ impl HerdrWindow {
                         .items_center()
                         .gap(px(4.))
                         .p(px(4.))
-                        .rounded(px(crate::config::corners::control()))
-                        .border_1()
-                        .border_color(rgb(theme.active))
-                        .bg(rgb(theme.surface))
                         .text_color(rgb(theme.foreground))
                         .text_size(px(self.config.ui.size))
-                        .shadow_md()
                         .on_key_down(cx.listener(Self::copy_search_key_down))
                         .child(div().flex_none().px(px(4.)).child(marker))
                         .child(div().flex_1().min_w_0().child(prompt.input.clone())),

@@ -195,26 +195,24 @@ impl CodeEditor {
                 .position(resting.position + point(px(8.), px(18.)))
                 .snap_to_window()
                 .child(
-                    div()
-                        .debug_selector(|| "code-hover".into())
-                        .w(px(CARD_WIDTH))
-                        .max_h(px(360.))
-                        .overflow_hidden()
-                        .p(px(10.))
-                        .flex()
-                        .flex_col()
-                        .rounded(px(crate::config::corners::control()))
-                        .border_1()
-                        .border_color(rgb(theme.active))
-                        .bg(rgb(theme.surface))
-                        .text_color(rgb(theme.foreground))
-                        .shadow_lg()
-                        .children(text.lines().take(60).map(|line| {
-                            div()
-                                .min_h(px(6.))
-                                .whitespace_normal()
-                                .child(line.to_owned())
-                        })),
+                    crate::popup_style::popup(
+                        div()
+                            .debug_selector(|| "code-hover".into())
+                            .w(px(CARD_WIDTH))
+                            .max_h(px(360.))
+                            .overflow_hidden()
+                            .p(px(10.))
+                            .flex()
+                            .flex_col(),
+                        theme,
+                    )
+                    .text_color(rgb(theme.foreground))
+                    .children(text.lines().take(60).map(|line| {
+                        div()
+                            .min_h(px(6.))
+                            .whitespace_normal()
+                            .child(line.to_owned())
+                    })),
                 ),
         ))
     }
@@ -236,38 +234,36 @@ impl CodeEditor {
         let above = at - point(px(0.), self.painted.line_height * 1.6);
         Some(deferred(
             anchored().position(above).snap_to_window().child(
-                div()
-                    .debug_selector(|| "code-signature".into())
-                    .max_w(px(640.))
-                    .px(px(8.))
-                    .py(px(3.))
-                    .flex()
-                    .flex_col()
-                    .rounded(px(crate::config::corners::control()))
-                    .border_1()
-                    .border_color(rgb(theme.active))
-                    .bg(rgb(theme.surface))
-                    .text_color(rgb(theme.muted))
-                    .shadow_lg()
-                    .child(
-                        div()
-                            .flex()
-                            .flex_wrap()
-                            .child(before.to_owned())
-                            .child(
-                                div()
-                                    .text_color(rgb(theme.foreground))
-                                    .font_weight(FontWeight::BOLD)
-                                    .child(active.to_owned()),
-                            )
-                            .child(after.to_owned()),
-                    )
-                    .children(
-                        signature
-                            .documentation
-                            .clone()
-                            .map(|docs| div().whitespace_normal().child(docs)),
-                    ),
+                crate::popup_style::popup(
+                    div()
+                        .debug_selector(|| "code-signature".into())
+                        .max_w(px(640.))
+                        .px(px(8.))
+                        .py(px(3.))
+                        .flex()
+                        .flex_col(),
+                    theme,
+                )
+                .text_color(rgb(theme.muted))
+                .child(
+                    div()
+                        .flex()
+                        .flex_wrap()
+                        .child(before.to_owned())
+                        .child(
+                            div()
+                                .text_color(rgb(theme.foreground))
+                                .font_weight(FontWeight::BOLD)
+                                .child(active.to_owned()),
+                        )
+                        .child(after.to_owned()),
+                )
+                .children(
+                    signature
+                        .documentation
+                        .clone()
+                        .map(|docs| div().whitespace_normal().child(docs)),
+                ),
             ),
         ))
     }
@@ -309,20 +305,18 @@ impl CodeEditor {
         let below = at + point(px(0.), self.painted.line_height);
         Some(deferred(
             anchored().position(below).snap_to_window().child(
-                div()
-                    .debug_selector(|| "code-actions".into())
-                    .min_w(px(220.))
-                    .max_w(px(560.))
-                    .p(px(3.))
-                    .flex()
-                    .flex_col()
-                    .rounded(px(crate::config::corners::control()))
-                    .border_1()
-                    .border_color(rgb(theme.active))
-                    .bg(rgb(theme.surface))
-                    .text_color(rgb(theme.foreground))
-                    .shadow_lg()
-                    .children(rows),
+                crate::popup_style::popup(
+                    div()
+                        .debug_selector(|| "code-actions".into())
+                        .min_w(px(220.))
+                        .max_w(px(560.))
+                        .p(px(3.))
+                        .flex()
+                        .flex_col(),
+                    theme,
+                )
+                .text_color(rgb(theme.foreground))
+                .children(rows),
             ),
         ))
     }

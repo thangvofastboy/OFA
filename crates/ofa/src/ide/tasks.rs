@@ -185,42 +185,38 @@ impl HerdrWindow {
         let tasks = self.ide.tasks.as_ref()?;
         let theme = &self.theme;
         Some(
-            div()
-                .debug_selector(|| "ide-tasks".into())
-                .id("ide-tasks")
-                .absolute()
-                .top(px(top))
-                .left(px(6.))
-                .right(px(6.))
-                .max_h(px(360.))
-                .overflow_y_scroll()
-                .p(px(4.))
-                .flex()
-                .flex_col()
-                .rounded(px(crate::config::corners::control()))
-                .border_1()
-                .border_color(rgb(theme.active))
-                .bg(rgb(theme.surface))
-                .shadow_lg()
-                .on_mouse_down_out(cx.listener(|this, _, _, cx| {
-                    this.ide.tasks = None;
-                    cx.notify();
-                }))
-                .children(tasks.iter().enumerate().map(|(index, task)| {
-                    let chosen = task.clone();
-                    div()
-                        .id(("ide-task", index))
-                        .debug_selector(move || format!("ide-task-{index}"))
-                        .px(px(8.))
-                        .py(px(3.))
-                        .rounded(px(crate::config::corners::small()))
-                        .cursor_pointer()
-                        .hover(|row| row.bg(rgb(theme.active)))
-                        .child(task.label.clone())
-                        .on_click(
-                            cx.listener(move |this, _, _, cx| this.run_task(chosen.clone(), cx)),
-                        )
-                })),
+            crate::popup_style::popup(
+                div()
+                    .debug_selector(|| "ide-tasks".into())
+                    .id("ide-tasks")
+                    .absolute()
+                    .top(px(top))
+                    .left(px(6.))
+                    .right(px(6.))
+                    .max_h(px(360.))
+                    .overflow_y_scroll()
+                    .p(px(4.))
+                    .flex()
+                    .flex_col(),
+                theme,
+            )
+            .on_mouse_down_out(cx.listener(|this, _, _, cx| {
+                this.ide.tasks = None;
+                cx.notify();
+            }))
+            .children(tasks.iter().enumerate().map(|(index, task)| {
+                let chosen = task.clone();
+                div()
+                    .id(("ide-task", index))
+                    .debug_selector(move || format!("ide-task-{index}"))
+                    .px(px(8.))
+                    .py(px(3.))
+                    .rounded(px(crate::config::corners::small()))
+                    .cursor_pointer()
+                    .hover(|row| row.bg(rgb(theme.active)))
+                    .child(task.label.clone())
+                    .on_click(cx.listener(move |this, _, _, cx| this.run_task(chosen.clone(), cx)))
+            })),
         )
     }
 }

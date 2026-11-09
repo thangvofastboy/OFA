@@ -16,7 +16,6 @@ impl HerdrWindow {
         let announcement = self.live.product_announcement()?;
         let lines = self.daemon_text.announcement.lines(&announcement.body);
         let theme = &self.theme;
-        let accent = theme.ink(theme.palette[4]);
         let (version, id) = (announcement.version.clone(), announcement.id.clone());
         let caption = if announcement.preview {
             trf(
@@ -26,7 +25,7 @@ impl HerdrWindow {
         } else {
             format!("Herdr {}", safe_text(&announcement.version, 64))
         };
-        let card = div()
+        let card = crate::popup_style::popup(div(), theme)
             .id("announcement")
             .debug_selector(|| "announcement".into())
             .min_w_0()
@@ -36,12 +35,7 @@ impl HerdrWindow {
             .flex()
             .gap(px(8.))
             .p(px(10.))
-            .rounded(px(crate::config::corners::panel()))
-            .border_1()
-            .border_color(rgb(accent))
-            .bg(rgb(theme.surface))
             .text_color(rgb(theme.foreground))
-            .shadow_lg()
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .on_mouse_down(MouseButton::Right, |_, _, cx| cx.stop_propagation())
             .on_scroll(|_, _, cx| cx.stop_propagation())

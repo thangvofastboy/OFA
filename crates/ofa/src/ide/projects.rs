@@ -73,71 +73,69 @@ impl HerdrWindow {
         let projects = self.projects();
         let empty = projects.is_empty();
         Some(
-            div()
-                .debug_selector(|| "ide-projects".into())
-                .absolute()
-                .top(px(top))
-                .left(px(6.))
-                .right(px(6.))
-                .max_h(px(320.))
-                .overflow_hidden()
-                .py(px(4.))
-                .flex()
-                .flex_col()
-                .rounded(px(crate::config::corners::control()))
-                .border_1()
-                .border_color(rgb(theme.active))
-                .bg(rgb(theme.surface))
-                .shadow_lg()
-                .when(empty, |list| {
-                    list.child(
-                        div()
-                            .px(px(10.))
-                            .py(px(6.))
-                            .text_color(rgb(theme.muted))
-                            .child(crate::i18n::tr("No workspaces")),
-                    )
-                })
-                .children(projects.into_iter().map(|project| {
-                    let selector = format!("ide-project-{}", project.id);
-                    let id = project.id;
+            crate::popup_style::popup(
+                div()
+                    .debug_selector(|| "ide-projects".into())
+                    .absolute()
+                    .top(px(top))
+                    .left(px(6.))
+                    .right(px(6.))
+                    .max_h(px(320.))
+                    .overflow_hidden()
+                    .py(px(4.))
+                    .flex()
+                    .flex_col(),
+                theme,
+            )
+            .when(empty, |list| {
+                list.child(
                     div()
-                        .id(SharedString::from(selector.clone()))
-                        .debug_selector(move || selector.clone())
-                        .mx(px(4.))
-                        .px(px(8.))
-                        .py(px(5.))
-                        .flex()
-                        .items_center()
-                        .gap(px(8.))
-                        .rounded(px(crate::config::corners::small()))
-                        .cursor_pointer()
-                        .when(project.focused, |row| row.bg(rgb(theme.active)))
-                        .hover(|row| row.bg(rgb(theme.active)))
-                        .child(
-                            svg()
-                                .path("icons/folder.svg")
-                                .size(px(14.))
-                                .flex_none()
-                                .text_color(rgb(crate::icons::tint_for(
-                                    "icons/folder.svg",
-                                    theme.muted,
-                                ))),
-                        )
-                        .child(div().flex_1().min_w_0().truncate().child(project.label))
-                        .children(project.branch.map(|branch| {
-                            div()
-                                .flex_none()
-                                .max_w(px(110.))
-                                .truncate()
-                                .text_color(rgb(theme.muted))
-                                .child(branch)
-                        }))
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            cx.stop_propagation();
-                            this.pick_project(&id, cx);
-                        }))
-                })),
+                        .px(px(10.))
+                        .py(px(6.))
+                        .text_color(rgb(theme.muted))
+                        .child(crate::i18n::tr("No workspaces")),
+                )
+            })
+            .children(projects.into_iter().map(|project| {
+                let selector = format!("ide-project-{}", project.id);
+                let id = project.id;
+                div()
+                    .id(SharedString::from(selector.clone()))
+                    .debug_selector(move || selector.clone())
+                    .mx(px(4.))
+                    .px(px(8.))
+                    .py(px(5.))
+                    .flex()
+                    .items_center()
+                    .gap(px(8.))
+                    .rounded(px(crate::config::corners::small()))
+                    .cursor_pointer()
+                    .when(project.focused, |row| row.bg(rgb(theme.active)))
+                    .hover(|row| row.bg(rgb(theme.active)))
+                    .child(
+                        svg()
+                            .path("icons/folder.svg")
+                            .size(px(14.))
+                            .flex_none()
+                            .text_color(rgb(crate::icons::tint_for(
+                                "icons/folder.svg",
+                                theme.muted,
+                            ))),
+                    )
+                    .child(div().flex_1().min_w_0().truncate().child(project.label))
+                    .children(project.branch.map(|branch| {
+                        div()
+                            .flex_none()
+                            .max_w(px(110.))
+                            .truncate()
+                            .text_color(rgb(theme.muted))
+                            .child(branch)
+                    }))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        cx.stop_propagation();
+                        this.pick_project(&id, cx);
+                    }))
+            })),
         )
     }
 }

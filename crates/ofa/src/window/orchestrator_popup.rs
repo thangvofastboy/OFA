@@ -24,12 +24,13 @@ impl HerdrWindow {
                 .debug_selector(move || id.into())
                 .flex()
                 .items_center()
-                .gap(px(6.))
-                .px(px(8.))
-                .h(px(26.))
+                .justify_center()
+                .size(px(26.))
                 .rounded(px(corners::control()))
                 .text_color(rgb(theme.subtext()))
                 .cursor_pointer()
+                // The icon says what it does; the name shows on hover.
+                .tooltip(self.hint(label))
                 .hover(|style| {
                     style
                         .bg(rgb(theme.hover()))
@@ -41,7 +42,6 @@ impl HerdrWindow {
                         .size(px(14.))
                         .text_color(rgb(crate::icons::tint_for(icon, theme.subtext()))),
                 )
-                .child(label)
         };
         let width = popup.width();
         let escape_view = view.clone();
@@ -56,10 +56,11 @@ impl HerdrWindow {
             .flex()
             .flex_col()
             .bg(rgb(theme.surface))
+            // Flush to the window's right edge, so only its open side has the
+            // popups' hairline, square corners, and their shadow.
             .border_l_1()
-            .border_color(rgb(theme.active))
-            // It floats over the window, so it is the one thing with a shadow.
-            .shadow_lg()
+            .border_color(rgb(crate::popup_style::hairline(theme)))
+            .shadow(crate::popup_style::shadow())
             .occlude()
             .on_key_down(cx.listener(move |this, event: &KeyDownEvent, window, cx| {
                 // Escape is the drawer's only when the view's list has the

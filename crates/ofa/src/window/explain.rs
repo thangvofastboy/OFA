@@ -222,7 +222,24 @@ impl HerdrWindow {
                 .hover(|style| style.bg(rgb(theme.active)))
                 .child(label)
         };
-        let close = button("terminal-explain-close", tr("Close"))
+        // Close is the card's x, named by its tooltip like the window's other icon buttons.
+        let close = div()
+            .id("terminal-explain-close")
+            .debug_selector(|| "terminal-explain-close".into())
+            .flex()
+            .items_center()
+            .justify_center()
+            .size(px(24.))
+            .rounded(px(corners::control()))
+            .cursor_pointer()
+            .hover(|style| style.bg(rgb(theme.active)))
+            .tooltip(self.hint(tr("Close")))
+            .child(
+                svg()
+                    .path("icons/x.svg")
+                    .size(px(12.))
+                    .text_color(rgb(crate::icons::tint_for("icons/x.svg", theme.subtext()))),
+            )
             .on_click(cx.listener(|this, _, _, cx| this.close_explain(cx)));
         let mut buttons = div().flex().justify_end().gap_2();
         let body = match card {
@@ -273,7 +290,7 @@ impl HerdrWindow {
                 .child(message.clone()),
         };
         Some(
-            div()
+            crate::popup_style::popup(div(), theme)
                 .id("terminal-explain")
                 .debug_selector(|| "terminal-explain".into())
                 .absolute()
@@ -286,11 +303,6 @@ impl HerdrWindow {
                 .flex_col()
                 .gap_2()
                 .p_3()
-                .rounded(px(corners::control()))
-                .border_1()
-                .border_color(rgb(theme.active))
-                .bg(rgb(theme.surface))
-                .shadow_lg()
                 .text_color(rgb(theme.foreground))
                 .child(
                     div()

@@ -144,6 +144,7 @@ impl CodeEditor {
         let base = self.changes.base.as_ref()?;
         let theme = &self.theme;
         let removed = rgba((theme.palette[1] << 8) | 0x30);
+        let (foreground, surface) = (theme.foreground, theme.surface);
         let old = changes::old_text(base, &hunk.old);
         let shown: Vec<&str> = match hunk.old.is_empty() {
             true => Vec::new(),
@@ -164,60 +165,78 @@ impl CodeEditor {
                 .position(position + point(px(10.), px(4.)))
                 .snap_to_window()
                 .child(
-                    div()
-                        .debug_selector(|| "code-hunk".into())
-                        .min_w(px(260.))
-                        .max_w(px(640.))
-                        .p(px(6.))
-                        .flex()
-                        .flex_col()
-                        .gap(px(4.))
-                        .rounded(px(crate::config::corners::control()))
-                        .border_1()
-                        .border_color(rgb(theme.active))
-                        .bg(rgb(theme.surface))
-                        .text_color(rgb(theme.foreground))
-                        .text_font(&self.font)
-                        .shadow_lg()
-                        .on_mouse_down_out(cx.listener(|this, _, _, cx| {
-                            this.changes.open = None;
-                            cx.notify();
-                        }))
-                        .child(
-                            div()
-                                .flex()
-                                .flex_col()
-                                .when(shown.is_empty(), |lines| {
-                                    lines.child(
-                                        div()
-                                            .text_color(rgb(theme.muted))
-                                            .child(crate::i18n::tr("Added since the last commit")),
-                                    )
-                                })
-                                .children(shown.into_iter().map(|line| {
-                                    div().bg(removed).px_1().child(format!("- {line}"))
-                                })),
-                        )
-                        .child(
-                            div()
-                                .flex()
-                                .gap(px(6.))
-                                .child(
-                                    button("code-hunk-revert", crate::i18n::tr("Revert")).on_click(
-                                        cx.listener(move |this, _, _, cx| {
-                                            this.revert_hunk(index, cx)
-                                        }),
-                                    ),
+                    crate::popup_style::popup(
+                        div()
+                            .debug_selector(|| "code-hunk".into())
+                            .min_w(px(260.))
+                            .max_w(px(640.))
+                            .p(px(6.))
+                            .flex()
+                            .flex_col()
+                            .gap(px(4.)),
+                        theme,
+                    )
+                    .text_color(rgb(theme.foreground))
+                    .text_font(&self.font)
+                    .on_mouse_down_out(cx.listener(|this, _, _, cx| {
+                        this.changes.open = None;
+                        cx.notify();
+                    }))
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .when(shown.is_empty(), |lines| {
+                                lines.child(
+                                    div()
+                                        .text_color(rgb(theme.muted))
+                                        .child(crate::i18n::tr("Added since the last commit")),
                                 )
-                                .child(
-                                    button("code-hunk-close", crate::i18n::tr("Close")).on_click(
-                                        cx.listener(|this, _, _, cx| {
-                                            this.changes.open = None;
-                                            cx.notify();
-                                        }),
-                                    ),
+                            })
+                            .children(
+                                shown.into_iter().map(|line| {
+                                    div().bg(removed).px_1().child(format!("- {line}"))
+                                }),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .gap(px(6.))
+                            .child(
+                                button("code-hunk-revert", crate::i18n::tr("Revert")).on_click(
+                                    cx.listener(move |this, _, _, cx| this.revert_hunk(index, cx)),
                                 ),
-                        ),
+                            )
+                            .child(
+                                div()
+                                    .id("code-hunk-close")
+                                    .debug_selector(|| "code-hunk-close".into())
+                                    .ml_auto()
+                                    .size(px(18.))
+                                    .flex()
+                                    .items_center()
+                                    .justify_center()
+                                    .rounded(px(crate::config::corners::small()))
+                                    .cursor_pointer()
+                                    .hover(|button| button.bg(rgb(theme.active)))
+                                    .child(svg().path("icons/close.svg").size(px(12.)).text_color(
+                                        rgb(crate::icons::tint_for("icons/close.svg", theme.muted)),
+                                    ))
+                                    .tooltip(move |_, cx| {
+                                        cx.new(|_| crate::usage::Hint {
+                                            text: crate::i18n::tr("Close").into(),
+                                            foreground,
+                                            surface,
+                                        })
+                                        .into()
+                                    })
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        this.changes.open = None;
+                                        cx.notify();
+                                    })),
+                            ),
+                    ),
                 ),
         ))
     }

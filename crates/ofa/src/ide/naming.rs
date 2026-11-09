@@ -430,101 +430,99 @@ impl HerdrWindow {
         let rule = || div().my(px(4.)).h(px(1.)).bg(rgb(theme.active));
         Some(deferred(
             anchored().position(menu.position).child(
-                div()
-                    .debug_selector(|| "ide-tree-menu".into())
-                    .min_w(px(160.))
-                    .p(px(4.))
-                    .flex()
-                    .flex_col()
-                    .rounded(px(crate::config::corners::control()))
-                    .border_1()
-                    .border_color(rgb(theme.active))
-                    .bg(rgb(theme.surface))
-                    .text_color(rgb(theme.foreground))
-                    .text_font(&self.config.ui)
-                    .text_size(px(self.config.ui.size))
-                    .shadow_lg()
-                    .on_mouse_down_out(cx.listener(|this, _, _, cx| {
-                        this.ide.menu = None;
-                        cx.notify();
-                    }))
-                    .child(action(
-                        "ide-menu-find",
-                        match folder {
-                            true => tr("Find in Folder\u{2026}"),
-                            false => tr("Find in This Folder\u{2026}"),
-                        },
-                        Action::FindInFolder,
-                    ))
-                    .child(action(
-                        "ide-menu-exclude",
-                        match excluded {
-                            true => tr("Include in Search"),
-                            false => tr("Exclude from Search"),
-                        },
-                        Action::ToggleExcluded,
-                    ))
-                    .child(action(
-                        "ide-menu-history",
-                        tr("Show Git History"),
-                        Action::History,
-                    ))
-                    .when(!folder, |menu| {
-                        menu.child(action("ide-menu-blame", tr("Blame"), Action::Blame))
-                            .child(action(
-                                "ide-menu-explain",
-                                tr("Explain with AI"),
-                                Action::Explain,
-                            ))
-                    })
-                    .child(rule())
-                    .child(action(
-                        "ide-menu-copy-path",
-                        tr("Copy Path"),
-                        Action::CopyPath,
-                    ))
-                    .child(action(
-                        "ide-menu-copy-relative-path",
-                        tr("Copy Relative Path"),
-                        Action::CopyRelativePath,
-                    ))
-                    .child(action(
-                        "ide-menu-reveal",
-                        tr("Reveal in File Manager"),
-                        Action::Reveal,
-                    ))
-                    .child(rule())
-                    .child(item(
-                        "ide-menu-new-file",
-                        tr("New File"),
-                        Ask::Create {
-                            dir: dir.clone(),
-                            folder: false,
-                        },
-                        false,
-                    ))
-                    .child(item(
-                        "ide-menu-new-folder",
-                        tr("New Folder"),
-                        Ask::Create {
-                            dir: dir.clone(),
-                            folder: true,
-                        },
-                        false,
-                    ))
-                    .child(item(
-                        "ide-menu-rename",
-                        tr("Rename"),
-                        Ask::Rename { path: path.clone() },
-                        false,
-                    ))
-                    .child(action("ide-menu-trash", tr("Move to Trash"), Action::Trash))
-                    .child(item(
-                        "ide-menu-delete",
-                        tr("Delete Permanently"),
-                        Ask::Delete { path, folder },
-                        true,
-                    )),
+                crate::popup_style::popup(
+                    div()
+                        .debug_selector(|| "ide-tree-menu".into())
+                        .min_w(px(160.))
+                        .p(px(4.))
+                        .flex()
+                        .flex_col(),
+                    theme,
+                )
+                .text_color(rgb(theme.foreground))
+                .text_font(&self.config.ui)
+                .text_size(px(self.config.ui.size))
+                .on_mouse_down_out(cx.listener(|this, _, _, cx| {
+                    this.ide.menu = None;
+                    cx.notify();
+                }))
+                .child(action(
+                    "ide-menu-find",
+                    match folder {
+                        true => tr("Find in Folder\u{2026}"),
+                        false => tr("Find in This Folder\u{2026}"),
+                    },
+                    Action::FindInFolder,
+                ))
+                .child(action(
+                    "ide-menu-exclude",
+                    match excluded {
+                        true => tr("Include in Search"),
+                        false => tr("Exclude from Search"),
+                    },
+                    Action::ToggleExcluded,
+                ))
+                .child(action(
+                    "ide-menu-history",
+                    tr("Show Git History"),
+                    Action::History,
+                ))
+                .when(!folder, |menu| {
+                    menu.child(action("ide-menu-blame", tr("Blame"), Action::Blame))
+                        .child(action(
+                            "ide-menu-explain",
+                            tr("Explain with AI"),
+                            Action::Explain,
+                        ))
+                })
+                .child(rule())
+                .child(action(
+                    "ide-menu-copy-path",
+                    tr("Copy Path"),
+                    Action::CopyPath,
+                ))
+                .child(action(
+                    "ide-menu-copy-relative-path",
+                    tr("Copy Relative Path"),
+                    Action::CopyRelativePath,
+                ))
+                .child(action(
+                    "ide-menu-reveal",
+                    tr("Reveal in File Manager"),
+                    Action::Reveal,
+                ))
+                .child(rule())
+                .child(item(
+                    "ide-menu-new-file",
+                    tr("New File"),
+                    Ask::Create {
+                        dir: dir.clone(),
+                        folder: false,
+                    },
+                    false,
+                ))
+                .child(item(
+                    "ide-menu-new-folder",
+                    tr("New Folder"),
+                    Ask::Create {
+                        dir: dir.clone(),
+                        folder: true,
+                    },
+                    false,
+                ))
+                .child(item(
+                    "ide-menu-rename",
+                    tr("Rename"),
+                    Ask::Rename { path: path.clone() },
+                    false,
+                ))
+                .child(action("ide-menu-trash", tr("Move to Trash"), Action::Trash))
+                .child(item(
+                    "ide-menu-delete",
+                    tr("Delete Permanently"),
+                    Ask::Delete { path, folder },
+                    true,
+                )),
             ),
         ))
     }

@@ -388,40 +388,38 @@ impl HerdrWindow {
             }
         }
         Some(
-            div()
-                .debug_selector(|| "review-git-picker".into())
-                .absolute()
-                .top(px(40.))
-                .left(px(12.))
-                .w(px(WIDTH))
-                .max_w(relative(0.9))
-                .p_2()
-                .flex()
-                .flex_col()
-                .gap_1()
-                .rounded(px(crate::config::corners::control()))
-                .border_1()
-                .border_color(rgb(theme.active))
-                .bg(rgb(theme.surface))
-                .text_color(rgb(theme.foreground))
-                .text_font(&self.config.ui)
-                .text_size(px(self.config.ui.size))
-                .shadow_lg()
-                .on_key_down(cx.listener(move |this, event: &KeyDownEvent, window, cx| {
-                    this.git_picker_key(id, event, window, cx);
-                }))
-                .on_mouse_down_out(cx.listener(move |this, _, window, cx| {
-                    this.close_git_picker(id, window, cx);
-                }))
-                .child(
-                    div()
-                        .px_1()
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .truncate()
-                        .child(title),
-                )
-                .child(picker.filter.clone())
-                .child(list),
+            crate::popup_style::popup(
+                div()
+                    .debug_selector(|| "review-git-picker".into())
+                    .absolute()
+                    .top(px(40.))
+                    .left(px(12.))
+                    .w(px(WIDTH))
+                    .max_w(relative(0.9))
+                    .p_2()
+                    .flex()
+                    .flex_col()
+                    .gap_1(),
+                theme,
+            )
+            .text_color(rgb(theme.foreground))
+            .text_font(&self.config.ui)
+            .text_size(px(self.config.ui.size))
+            .on_key_down(cx.listener(move |this, event: &KeyDownEvent, window, cx| {
+                this.git_picker_key(id, event, window, cx);
+            }))
+            .on_mouse_down_out(cx.listener(move |this, _, window, cx| {
+                this.close_git_picker(id, window, cx);
+            }))
+            .child(
+                div()
+                    .px_1()
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .truncate()
+                    .child(title),
+            )
+            .child(picker.filter.clone())
+            .child(list),
         )
     }
 }

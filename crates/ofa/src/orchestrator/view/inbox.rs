@@ -430,7 +430,7 @@ impl OrchestratorView {
         let look = &self.look;
         let theme = &look.theme;
         deferred(
-            div()
+            crate::popup_style::popup(div(), theme)
                 .absolute()
                 .top(px(120.))
                 .right(px(16.))
@@ -438,11 +438,6 @@ impl OrchestratorView {
                 .p_1()
                 .flex()
                 .flex_col()
-                .rounded(px(corners::control()))
-                .bg(rgb(theme.surface))
-                .border_1()
-                .border_color(rgb(theme.active))
-                .shadow_lg()
                 .children(Sort::ALL.into_iter().map(|sort| {
                     let on = sort == self.sort;
                     let hover = theme.active;

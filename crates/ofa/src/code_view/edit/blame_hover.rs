@@ -136,21 +136,19 @@ impl CodeEditor {
         let hover = self.blame_hover.as_ref().filter(|hover| hover.shown)?;
         let commit = self.shown_blame()?.line(hover.row)?;
         let theme = &self.theme;
-        let card = div()
-            .debug_selector(|| "code-blame-hover".into())
-            .w(px(CARD_WIDTH))
-            .max_h(px(320.))
-            .overflow_hidden()
-            .p(px(10.))
-            .flex()
-            .flex_col()
-            .gap(px(6.))
-            .rounded(px(crate::config::corners::control()))
-            .border_1()
-            .border_color(rgb(theme.active))
-            .bg(rgb(theme.surface))
-            .text_color(rgb(theme.foreground))
-            .shadow_lg();
+        let card = crate::popup_style::popup(
+            div()
+                .debug_selector(|| "code-blame-hover".into())
+                .w(px(CARD_WIDTH))
+                .max_h(px(320.))
+                .overflow_hidden()
+                .p(px(10.))
+                .flex()
+                .flex_col()
+                .gap(px(6.)),
+            theme,
+        )
+        .text_color(rgb(theme.foreground));
         let card = match commit.uncommitted() {
             true => card.child(crate::i18n::tr("Not committed yet")),
             false => card.children(self.commit_details(commit)),

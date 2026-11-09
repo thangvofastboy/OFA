@@ -95,7 +95,7 @@ impl HerdrWindow {
         let theme = &self.theme;
         let content = match composer {
             Some(composer) => self.terminal_note_card(composer, cx),
-            None => div()
+            None => crate::popup_style::popup(div(), theme)
                 .id("terminal-annotate")
                 .debug_selector(|| "terminal-annotate".into())
                 .occlude()
@@ -106,8 +106,6 @@ impl HerdrWindow {
                 .gap_2()
                 .px_3()
                 .rounded_full()
-                .shadow_md()
-                .bg(rgb(theme.surface))
                 .cursor_pointer()
                 .hover(|style| style.bg(rgb(theme.active)))
                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
@@ -177,15 +175,12 @@ impl HerdrWindow {
                 })
                 .child(label)
         };
-        div()
+        crate::popup_style::popup(div(), theme)
             .id("terminal-note")
             .debug_selector(|| "terminal-note".into())
             .occlude()
             .size_full()
             .overflow_y_scroll()
-            .rounded(px(corners::control()))
-            .bg(rgb(theme.surface))
-            .shadow_xl()
             .on_key_down(cx.listener(Self::terminal_note_key_down))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .on_mouse_down(MouseButton::Right, |_, _, cx| cx.stop_propagation())

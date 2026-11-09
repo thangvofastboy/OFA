@@ -195,10 +195,7 @@ impl HerdrWindow {
                 )
                 .overflow_y_scroll()
                 .p(px(6.))
-                .rounded(px(crate::config::corners::panel()))
-                .border_1()
-                .border_color(rgb(theme.active))
-                .bg(rgb(theme.surface))
+                .map(|picker| crate::popup_style::popup(picker, theme))
                 .text_color(rgb(theme.foreground))
                 .text_font(font)
                 .text_size(px(font.size))
@@ -327,8 +324,6 @@ impl HerdrWindow {
                                 .min((viewport.height - px(24.)).max(px(0.))))
                             .overflow_hidden()
                     })
-                    // Lift the popup off the terminal behind it, as the pickers do.
-                    .shadow_lg()
             })
             .when(footer_anchored, |panel| {
                 self.anchor_footer_panel(panel, viewport, page)
@@ -355,7 +350,6 @@ impl HerdrWindow {
                     .flex()
                     .flex_col()
                     .overflow_hidden()
-                    .shadow_lg()
             })
             .when(
                 matches!(
@@ -374,9 +368,7 @@ impl HerdrWindow {
                                     env!("OFA_BUILD_WORKTREE") == "1",
                                 )
                                 + 6.;
-                            panel
-                                .max_h((viewport.height - px(top + 12.)).max(px(0.)))
-                                .shadow_lg()
+                            panel.max_h((viewport.height - px(top + 12.)).max(px(0.)))
                         })
                         // Its lists scroll inside; the panel never outgrows the window.
                         .when(page == Page::PrReview, |panel| panel.overflow_hidden())
@@ -491,7 +483,6 @@ impl HerdrWindow {
                         .h(px(560. * (font.size / 12.))
                             .min((viewport.height - px(32.)).max(px(0.))))
                         .overflow_hidden()
-                        .shadow_lg()
                 },
             )
             .when(add_device, |panel| {
@@ -504,7 +495,6 @@ impl HerdrWindow {
                     .flex()
                     .flex_col()
                     .overflow_hidden()
-                    .shadow_lg()
             })
             .when(
                 matches!(
@@ -532,15 +522,12 @@ impl HerdrWindow {
                         | Page::SidebarGroup
                         | Page::ForwardPort
                 ),
-                |panel| panel.flex().flex_col().overflow_hidden().shadow_lg(),
+                |panel| panel.flex().flex_col().overflow_hidden(),
             )
             .when(page == Page::About, |panel| {
                 panel.w((viewport.width - px(24.)).max(px(0.)).min(px(340.)))
             })
-            .rounded(px(crate::config::corners::panel()))
-            .border_1()
-            .border_color(rgb(theme.active))
-            .bg(rgb(theme.surface))
+            .map(|panel| crate::popup_style::popup(panel, theme))
             // The process monitor is a drawer down the window's left side.
             .when(page == Page::AppProcesses, |panel| {
                 panel
@@ -559,7 +546,6 @@ impl HerdrWindow {
                     .flex()
                     .flex_col()
                     .overflow_hidden()
-                    .shadow_lg()
             })
             .text_color(rgb(theme.foreground))
             .text_font(font)

@@ -391,20 +391,18 @@ impl CodeEditor {
         let below = at + point(px(0.), self.painted.line_height);
         Some(deferred(
             anchored().position(below).child(
-                div()
-                    .debug_selector(|| "code-completions".into())
-                    .min_w(px(220.))
-                    .max_w(px(520.))
-                    .p(px(3.))
-                    .flex()
-                    .flex_col()
-                    .rounded(px(crate::config::corners::control()))
-                    .border_1()
-                    .border_color(rgb(theme.active))
-                    .bg(rgb(theme.surface))
-                    .text_color(rgb(theme.foreground))
-                    .shadow_lg()
-                    .children(rows),
+                crate::popup_style::popup(
+                    div()
+                        .debug_selector(|| "code-completions".into())
+                        .min_w(px(220.))
+                        .max_w(px(520.))
+                        .p(px(3.))
+                        .flex()
+                        .flex_col(),
+                    theme,
+                )
+                .text_color(rgb(theme.foreground))
+                .children(rows),
             ),
         ))
     }
