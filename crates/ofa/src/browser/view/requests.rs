@@ -188,6 +188,15 @@ impl HerdrWindow {
         true
     }
 
+    /// Whether one of this window's endpoints is the daemon at `daemon` and
+    /// holds tabs of `scope`: the session a control caller runs in.
+    pub(crate) fn serves(&self, daemon: &std::path::Path, scope: &Scope) -> bool {
+        self.endpoints.iter().any(|endpoint| {
+            &super::scope(endpoint) == scope
+                && endpoint.connection.target.socket_path().ok().as_deref() == Some(daemon)
+        })
+    }
+
     /// The endpoint of this window whose live snapshot lists `workspace` of
     /// `scope`, whether or not the window shows it now.
     pub(crate) fn endpoint_showing(&self, scope: &Scope, workspace: &str) -> Option<usize> {

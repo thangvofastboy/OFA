@@ -286,10 +286,33 @@ pub(super) fn command(call: Call<CommandOp>, cx: &mut App) -> Response {
             cx,
         ),
         command => in_free_window(&call.caller, cx, |view, window, cx| {
+            // Only an agent (a caller inside Herdr) is held back: the user's own
+            // scripts outside Herdr act as the user does.
+            let agent = call.caller.daemon_socket.is_some();
+            if agent && acts_on_focus(command, view.live.snapshot.as_deref()) {
+                return Response::error(
+                    ErrorCode::InvalidRequest,
+                    format!(
+                        "{name} acts on the focused pane, tab or workspace, which may not be the \
+                         caller's; use the herdr CLI for your own"
+                    ),
+                );
+            }
             view.command(command, window, cx);
             Response::done(format!("Ran {}", info.label))
         }),
     }
+}
+
+/// Whether `command` goes straight to the daemon against whatever the window
+/// has focused: the user's pane in another workspace or session, closed or
+/// cleared with no dialog. Such commands repeat Herdr's own CLI, so `ofa run`
+/// keeps to the app's own UI.
+pub(super) fn acts_on_focus(
+    command: Command,
+    snapshot: Option<&herdr_client::protocol::ClientShellSnapshot>,
+) -> bool {
+    snapshot.is_some_and(|snapshot| crate::controls::request(command, snapshot).is_some())
 }
 
 #[cfg(test)]

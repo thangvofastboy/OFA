@@ -120,3 +120,14 @@ fn a_link_follows_its_own_daemon_session_only() {
     announce(&links, &shell, &mut seen);
     assert!(announce(&links, &changed, &mut seen).is_empty());
 }
+
+#[test]
+fn a_caller_names_only_the_agent_in_its_own_workspace() {
+    let snapshot = snapshot(2);
+    let own = crate::discord::pump::caller_agent(&snapshot, "w0", "p0");
+    assert_eq!(own.map(|agent| agent.pane_id.as_str()), Some("p0"));
+    assert!(
+        crate::discord::pump::caller_agent(&snapshot, "w1", "p0").is_none(),
+        "a pane of another workspace was taken for the caller's"
+    );
+}

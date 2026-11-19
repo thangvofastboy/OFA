@@ -14,6 +14,7 @@ use crate::{
     },
 };
 use gpui::{App, WindowHandle};
+use std::path::Path;
 
 pub(super) fn serve(
     call: Call<TabOp>,
@@ -30,7 +31,7 @@ pub(super) fn serve(
         return;
     }
     match call.op {
-        TabOp::List { pages } => incoming.respond(list(pages, cx)),
+        TabOp::List { pages } => incoming.respond(list(&caller, pages, cx)),
         TabOp::Focus { id } => incoming.respond(focus(&caller, id, cx)),
         TabOp::Close { id } => incoming.respond(close(&caller, id, cx)),
         TabOp::Navigate { id, url } => incoming.respond(page::navigate(&caller, id, &url, cx)),
@@ -88,12 +89,13 @@ fn info(tab: &Tab) -> TabInfo {
     }
 }
 
-fn list(pages: bool, cx: &App) -> Response {
+fn list(caller: &Caller, pages: bool, cx: &App) -> Response {
     let tabs = cx
         .try_global::<Store>()
         .map(|store| {
             store
                 .tabs()
+                .filter(|tab| permitted(caller, tab, cx))
                 .map(info)
                 .filter(|tab| !pages || tab.kind.is_page())
                 .collect()
@@ -104,11 +106,28 @@ fn list(pages: bool, cx: &App) -> Response {
     }
 }
 
-fn find(id: u64, cx: &App) -> Result<Tab, Response> {
+/// Tab `id`, if `caller` may see it. A tab of another session answers as
+/// missing, so its existence is not told either.
+fn find(id: u64, caller: &Caller, cx: &App) -> Result<Tab, Response> {
     cx.try_global::<Store>()
         .and_then(|store| store.get(TabId::from(id)))
+        .filter(|tab| permitted(caller, tab, cx))
         .cloned()
         .ok_or_else(|| not_found(format!("OFA has no tab {id}; `tab list` lists them")))
+}
+
+/// Whether `caller` may see or act on `tab`. Tab IDs are global across every
+/// window and session, so a caller inside Herdr (one naming its daemon) gets
+/// only the tabs of its own session; a caller outside Herdr is the user.
+fn permitted(caller: &Caller, tab: &Tab, cx: &App) -> bool {
+    let Some(daemon) = caller.daemon_socket.as_deref() else {
+        return true;
+    };
+    main_windows(cx).into_iter().any(|handle| {
+        handle
+            .read_with(cx, |view, _| view.serves(Path::new(daemon), &tab.scope))
+            .unwrap_or(false)
+    })
 }
 
 fn closed() -> Response {
@@ -167,7 +186,7 @@ fn reveal(caller: &Caller, tab: &Tab, cx: &mut App) -> Result<(), Response> {
 }
 
 fn focus(caller: &Caller, id: u64, cx: &mut App) -> Response {
-    let tab = match find(id, cx) {
+    let tab = match find(id, caller, cx) {
         Ok(tab) => tab,
         Err(response) => return response,
     };
@@ -184,7 +203,7 @@ fn focus(caller: &Caller, id: u64, cx: &mut App) -> Response {
 /// to another tab; with no such window, in the store, which every window
 /// follows.
 fn close(caller: &Caller, id: u64, cx: &mut App) -> Response {
-    let tab = match find(id, cx) {
+    let tab = match find(id, caller, cx) {
         Ok(tab) => tab,
         Err(response) => return response,
     };

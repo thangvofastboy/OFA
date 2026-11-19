@@ -32,20 +32,32 @@ fn only_page_tabs_take_page_commands(cx: &mut gpui::TestAppContext) {
         })
         .unwrap();
         assert!(matches!(
-            page_tab(devices.into(), cx),
+            page_tab(devices.into(), &Caller::default(), cx),
             Err(Response::Error {
                 code: ErrorCode::InvalidRequest,
                 ..
             })
         ));
         assert!(matches!(
-            page_tab(99, cx),
+            page_tab(99, &Caller::default(), cx),
             Err(Response::Error {
                 code: ErrorCode::NotFound,
                 ..
             })
         ));
-        assert!(page_tab(page.into(), cx).is_ok());
+        assert!(page_tab(page.into(), &Caller::default(), cx).is_ok());
+        // An agent in another session sees no such tab: tab IDs are global.
+        let elsewhere = Caller {
+            daemon_socket: Some("/tmp/herdr-other.sock".into()),
+            ..Caller::default()
+        };
+        assert!(matches!(
+            page_tab(page.into(), &elsewhere, cx),
+            Err(Response::Error {
+                code: ErrorCode::NotFound,
+                ..
+            })
+        ));
         let navigated = navigate(&Caller::default(), page.into(), "https://b.test/next", cx);
         if crate::browser::EMBEDDED {
             assert!(matches!(navigated, Response::Done { .. }));

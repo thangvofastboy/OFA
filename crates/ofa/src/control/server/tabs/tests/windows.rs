@@ -35,7 +35,7 @@ fn tabs_are_listed_focused_and_closed(cx: &mut gpui::TestAppContext) {
     cx.cx.update(|cx| {
         let Response::Tab {
             reply: Reply::Tabs { tabs },
-        } = list(false, cx)
+        } = list(&Caller::default(), false, cx)
         else {
             panic!("not a tab list");
         };
@@ -45,7 +45,7 @@ fn tabs_are_listed_focused_and_closed(cx: &mut gpui::TestAppContext) {
         );
         let Response::Tab {
             reply: Reply::Tabs { tabs },
-        } = list(true, cx)
+        } = list(&Caller::default(), true, cx)
         else {
             panic!("not a tab list");
         };

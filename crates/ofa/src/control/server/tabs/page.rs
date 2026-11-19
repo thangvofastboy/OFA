@@ -30,8 +30,8 @@ fn no_pages() -> Response {
 }
 
 /// The tab `id`, if it is a page: a web address or a local file.
-fn page_tab(id: u64, cx: &App) -> Result<Tab, Response> {
-    let tab = find(id, cx)?;
+fn page_tab(id: u64, caller: &Caller, cx: &App) -> Result<Tab, Response> {
+    let tab = find(id, caller, cx)?;
     if !kind(&tab).is_page() {
         return Err(Response::error(
             ErrorCode::InvalidRequest,
@@ -70,7 +70,7 @@ pub(super) fn navigate(caller: &Caller, id: u64, url: &str, cx: &mut App) -> Res
         Ok(url) => Location::Web { url },
         Err(error) => return Response::error(ErrorCode::InvalidUrl, error.to_string()),
     };
-    let tab = match page_tab(id, cx) {
+    let tab = match page_tab(id, caller, cx) {
         Ok(tab) => tab,
         Err(response) => return response,
     };

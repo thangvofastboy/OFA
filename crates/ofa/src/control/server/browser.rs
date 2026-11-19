@@ -66,9 +66,10 @@ pub(super) fn open_browser(request: &BrowserOpen, cx: &mut App) -> Response {
         workspace: caller.workspace_id.as_deref(),
         pane: caller.pane_id.as_deref(),
     };
-    // First the window connected to the caller's own daemon; then, when the
-    // socket paths are spelled differently, any window showing its workspace.
-    for strict in [true, false] {
+    // The window connected to the caller's own daemon; only a caller that
+    // names no daemon may fall back to any window showing its workspace ID,
+    // which another session can share (`Target::strictness`).
+    for &strict in target.strictness() {
         for handle in &windows {
             let opening = Opening {
                 location: &location,

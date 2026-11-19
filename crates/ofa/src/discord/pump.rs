@@ -293,11 +293,27 @@ fn deliver(cx: &App, link: &Link, text: &str) -> Result<String, String> {
     Ok(message.to.clone())
 }
 
-/// Links the agent in `pane` to `channel`, replacing any earlier link of
-/// either. Answers with what it linked, or why it could not.
+/// The caller's agent: its pane in its own workspace. Pane IDs repeat across
+/// daemons, so a pane ID alone could name another session's agent.
+pub(super) fn caller_agent<'a>(
+    snapshot: &'a ClientShellSnapshot,
+    workspace: &str,
+    pane: &str,
+) -> Option<&'a ClientShellAgent> {
+    snapshot
+        .agents
+        .iter()
+        .find(|agent| agent.pane_id == pane && agent.workspace_id == workspace)
+}
+
+/// Links the agent in `pane` of `workspace` to `channel`, replacing any
+/// earlier link of either. The caller resolved `workspace` on the window's
+/// selected host, whose state `view.live` is. Answers with what it linked,
+/// or why it could not.
 #[cfg(unix)]
 pub(crate) fn link(
     view: &HerdrWindow,
+    workspace: &str,
     pane: &str,
     channel: &str,
     cx: &mut App,
@@ -318,10 +334,7 @@ pub(crate) fn link(
         .snapshot
         .as_deref()
         .ok_or_else(|| "OFA has no state from the daemon yet.".to_owned())?;
-    let agent = snapshot
-        .agents
-        .iter()
-        .find(|agent| agent.pane_id == pane)
+    let agent = caller_agent(snapshot, workspace, pane)
         .ok_or_else(|| "Run this inside an agent's pane.".to_owned())?;
     let discord = cx.global_mut::<Discord>();
     let boot = snapshot.boot_id.as_str();
@@ -341,11 +354,16 @@ pub(crate) fn link(
 
 /// Removes the link of the tab the agent in `pane` runs in.
 #[cfg(unix)]
-pub(crate) fn unlink(view: &HerdrWindow, pane: &str, cx: &mut App) -> Result<String, String> {
+pub(crate) fn unlink(
+    view: &HerdrWindow,
+    workspace: &str,
+    pane: &str,
+    cx: &mut App,
+) -> Result<String, String> {
     let snapshot = view.live.snapshot.as_deref();
     let (boot, tab) = snapshot
         .and_then(|snapshot| {
-            let agent = snapshot.agents.iter().find(|agent| agent.pane_id == pane)?;
+            let agent = caller_agent(snapshot, workspace, pane)?;
             Some((snapshot.boot_id.clone(), agent.tab_id.clone()))
         })
         .ok_or_else(|| "Run this inside an agent's pane.".to_owned())?;

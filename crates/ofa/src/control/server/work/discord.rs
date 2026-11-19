@@ -19,9 +19,15 @@ pub(super) fn run(
             "Run this inside an agent's pane (HERDR_PANE_ID is not set)",
         );
     };
+    // Strict when the caller names its daemon, and only on the selected host,
+    // whose state `link` reads: never a same-named pane in another session.
+    let workspace = match super::selected_workspace(view, caller) {
+        Ok(workspace) => workspace,
+        Err(response) => return response,
+    };
     let result = match channel {
-        Some(channel) => crate::discord::link(view, pane, channel, cx),
-        None => crate::discord::unlink(view, pane, cx),
+        Some(channel) => crate::discord::link(view, &workspace, pane, channel, cx),
+        None => crate::discord::unlink(view, &workspace, pane, cx),
     };
     match result {
         Ok(message) => Response::done(message),

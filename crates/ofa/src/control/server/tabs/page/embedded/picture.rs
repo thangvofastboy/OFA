@@ -68,7 +68,7 @@ pub(in crate::control::server::tabs) fn screenshot(
             "The screenshot needs an absolute file path without control characters",
         ));
     };
-    let tab = match page_tab(id, cx) {
+    let tab = match page_tab(id, &caller, cx) {
         Ok(tab) => tab,
         Err(response) => return incoming.respond(response),
     };

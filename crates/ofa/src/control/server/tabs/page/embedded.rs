@@ -44,7 +44,7 @@ pub(in crate::control::server::tabs) fn history(
     forward: bool,
     cx: &mut App,
 ) -> Response {
-    let tab = match page_tab(id, cx) {
+    let tab = match page_tab(id, caller, cx) {
         Ok(tab) => tab,
         Err(response) => return response,
     };
@@ -73,7 +73,7 @@ pub(in crate::control::server::tabs) fn text(
     watches: &mut Watches,
     cx: &mut App,
 ) {
-    let tab = match page_tab(id, cx) {
+    let tab = match page_tab(id, &caller, cx) {
         Ok(tab) => tab,
         Err(response) => return incoming.respond(response),
     };

@@ -117,3 +117,13 @@ fn a_new_window_joins_the_callers_own_session(cx: &mut gpui::TestAppContext) {
         assert_eq!(code(&refused), Some(ErrorCode::NotFound));
     });
 }
+
+#[test]
+fn run_refuses_commands_that_act_on_the_windows_focus() {
+    let mut snapshot = crate::sidebar::layout_tests::snapshot(1);
+    snapshot.focused_workspace_id = Some("w0".into());
+    snapshot.focused_tab_id = Some("t0".into());
+    assert!(acts_on_focus(Command::CloseTab, Some(&snapshot)));
+    assert!(!acts_on_focus(Command::ToggleSidebar, Some(&snapshot)));
+    assert!(!acts_on_focus(Command::CloseTab, None), "nothing to act on");
+}
