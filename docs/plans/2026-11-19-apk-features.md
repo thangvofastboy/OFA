@@ -1,0 +1,279 @@
+Status: roadmap 2026-11-19 (advisor round 1 applied). Only F0 + F1 get a step-3 task table now; each later
+feature is planned in detail when its turn comes, against the code as it is then.
+Path: full
+
+# APK: 12 tính năng mới cho app điện thoại (roadmap)
+
+Mỗi tính năng là một PR riêng, merge được độc lập. Thứ tự theo phụ thuộc và giá trị: nền tảng dùng chung
+trước, rồi các tính năng dùng hằng ngày, cuối cùng là các tính năng cần phần cứng/module mới.
+
+Code Android: `android/app/src/main/java/io/github/thangvofastboy/ofa/remote/` (gọi tắt `A/`).
+Server: `crates/ofa/src/remote/` (gọi tắt `R/`). API hiện có ghi trong `docs/remote.md`.
+
+## Điều kiện tiên quyết (không thuộc plan này, phải xong trước P1)
+
+Đợt audit 2026-11-19 tìm thấy 2 lỗi bảo mật mức cao ở `R/`: tắt remote không cắt kết nối đang mở
+(`pump.rs:491`, `http.rs:443`, `stream.rs:114`) và thu hồi điện thoại không ngắt feed (`api.rs:348`);
+cùng lockout toàn cục cho phép máy lạ khoá mọi điện thoại (`api.rs:276`) và job hết giờ vẫn chạy
+(`pump.rs:131`). Các tính năng dưới đây thêm route và feed nền, nên chúng chỉ bắt đầu sau khi bốn lỗi đó
+được sửa và có test. Theo dõi trong plan sửa lỗi audit.
+
+## Nguyên tắc chung
+
+- Mọi route mới cần device token như route cũ (`api.rs:412`); route chạm terminal đi qua `terminal_gate`;
+  route duyệt đi qua `allow_approve`.
+- Hành động phá huỷ hoặc ra ngoài (kill tiến trình, dọn rác, merge PR) không bao giờ chạy thẳng từ điện
+  thoại: server mở hộp thoại của app desktop, người ở máy xác nhận (AGENTS.md: Command Line). Điện thoại
+  chỉ nhận "đã gửi yêu cầu, chờ xác nhận trên máy".
+- Phản hồi có giới hạn kích thước (danh sách cắt ở N mục, chuỗi cắt độ dài), như các route hiện có.
+- Không thêm Room/DataStore khi SharedPreferences đủ; không thêm dependency nếu không có nhu cầu cụ thể.
+- Thay đổi server nào cũng thêm vào `docs/remote.md`; app desktop cũ trả 404 thì APK hiện
+  `needs_update` ("This needs a newer OFA on the computer") như đang làm.
+- Mỗi tính năng có test: Kotlin unit test cho logic thuần (parse, gộp, hàng đợi), Rust test cho route mới
+  trong `R/tests/<feature>.rs` (file mới, theo AGENTS.md).
+
+---
+
+## F0. Nền tảng: theo dõi nhiều máy trong nền (dùng cho F1, F2, F3)
+
+Hiện `BubbleService.watch()` (`A/BubbleService.kt:106-141`) chỉ poll `Store.last()` mỗi 30 s.
+
+- Tách logic poll thành `A/Watcher.kt`: với mỗi `Server` trong `Store.load()`, giữ một `Api`, poll
+  `agents()` + `queue()`; kết quả gộp thành `Fleet(servers: List<ServerState>)` với
+  `ServerState(server, agents, queue, error, at)`.
+- Giữ nguyên các cổng đã có: chỉ chạy khi màn hình bật và app không ở trước; backoff tới 10 phút khi lỗi;
+  mỗi máy backoff riêng.
+- Parse JSON (`toAgents`, `toProposals`) chuyển vào khối IO (audit Android: đang chạy trên Main,
+  `Api.kt:165-169`).
+- Dừng vòng lặp khi nhận `ACTION_SCREEN_OFF` thay vì thức mỗi 30 s để kiểm tra `isInteractive`.
+- Kết quả lưu vào một `StateFlow<Fleet>` trong process và ghi kèm ra SharedPreferences "fleet" (bản
+  chụp cuối + thời điểm), vì widget phải hiện được sau khi process chết hoặc khi bubble service tắt; widget
+  hiện tuổi dữ liệu ("5 phút trước").
+- 401 (token bị thu hồi) dừng hẳn việc poll máy đó và đánh dấu cần ghép lại; không backoff rồi thử lại,
+  vì token sai lặp lại làm server khoá mọi điện thoại.
+
+Test: gộp trạng thái nhiều máy, backoff độc lập (logic thuần, không mạng).
+
+## F1. Duyệt và trả lời ngay trên thông báo
+
+Đã kiểm code: `Api.decide` / `/api/decide` duyệt *proposal của company/autopilot*
+(`R/api.rs:117` "waiting proposals of the active company"), không phải agent đang chờ quyền theo pane.
+Vì vậy hai loại thông báo:
+
+- Proposal mới trong queue → thông báo có **Duyệt** / **Từ chối** (gọi `decide`).
+- Agent bị "blocked" (chờ người, theo pane) → thông báo có **Trả lời** (RemoteInput) và **Mở**; không có
+  nút duyệt.
+
+- `A/BubbleService.kt` `alert()` (164-173): thêm `Notification.Action` với `PendingIntent` tới một
+  `BroadcastReceiver` mới (`A/NotificationActions.kt`, không exported).
+- Duyệt/từ chối gọi `Api.decide(id, approve)` (`A/Api.kt:182`, đã có, chưa ai dùng trong service).
+  Chỉ hiện nút khi overview báo `approve` được bật; không thì chỉ mở app.
+- Trả lời: `RemoteInput` → trước khi gõ, gọi lại `/api/agents` và chỉ gửi nếu pane đó vẫn là agent đang
+  blocked (cùng `paneId`, cùng trạng thái); không thì báo "Agent đã đổi trạng thái" và mở app. Rồi
+  `Api.typeInto(paneId, Input.Text, secret)` + Enter. Lọc ký tự điều khiển trước khi gửi (server từ chối
+  chúng, `R/terminal.rs:226`). Cần terminal secret: nếu máy yêu cầu secret (chỉ sống trong RAM) thì
+  không hiện nút Trả lời, chỉ Mở.
+- Android < 12 không có `setAuthenticationRequired`: khi khoá app bật thì ẩn mọi nút hành động.
+- Mỗi proposal một thông báo (id ổn định từ proposal id), gộp theo máy bằng `setGroup`.
+- `setVisibility(VISIBILITY_PRIVATE)` + `setPublicVersion` ("Agent cần bạn"); khi khoá app bật, nút
+  Duyệt yêu cầu mở khoá (`setAuthenticationRequired(true)` trên Android 12+).
+- Sau khi bấm: cập nhật thông báo thành "Đã duyệt" rồi tự huỷ; lỗi → thông báo lỗi ngắn.
+
+Server: không đổi. Rủi ro: duyệt hai lần khi mạng chập chờn — chờ lỗi `pump.rs:131` được sửa (tiên quyết).
+Test: ánh xạ proposal → action/intent extras; quyết định ẩn nút khi thiếu `approve` hoặc cần secret.
+
+## F2. Widget màn hình chính
+
+Hành vi: widget 2×2 / 4×2: mỗi máy một dòng "Office ● 3 đang chạy · 1 chờ · 2 xong", dòng "chờ" màu cam.
+Chạm dòng → mở thẳng máy đó, tab Agents, cuộn tới agent đang chờ.
+
+- Dependency mới: `androidx.glance:glance-appwidget` (Compose cho widget; app đã dùng Compose).
+  Version vào `gradle/libs.versions.toml`.
+- `A/widget/FleetWidget.kt` (GlanceAppWidget) + receiver trong manifest (exported theo yêu cầu của
+  AppWidget, chỉ nhận `APPWIDGET_UPDATE`).
+- Dữ liệu từ `Fleet` (F0). Cập nhật khi Watcher có kết quả mới; không tự poll riêng (`updatePeriodMillis=0`).
+- Deep link: intent tới `MainActivity` với extra `origin` + `tab=agents`; `MainActivity` đọc extra
+  trong `onCreate`/`onNewIntent` chọn `Route.Home(server)`.
+- Không hiện tên agent khi khoá app bật (widget nằm ngoài khoá) — chỉ số đếm.
+
+Test: định dạng dòng widget từ `Fleet`; xử lý deep link chọn đúng server.
+
+## F3. Gộp agent của mọi máy
+
+Hành vi: màn danh sách máy (`ServersScreen`) có thêm thẻ trên cùng "Tất cả agent": danh sách gộp nhóm
+theo trạng thái (Chờ / Đang chạy / Xong) với nhãn máy (alias). Chạm agent → mở máy đó, focus pane.
+
+- `A/Connect.kt` `ServersScreen`: thêm mục; màn mới `A/Fleet.kt`.
+- Khi app ở trước, dùng SSE `/api/stream` của từng máy? Quá nặng với nhiều máy. Mặc định: poll
+  `/api/agents` mỗi 5 s cho mọi máy khi màn này đang mở (dừng khi rời màn), dùng chung code của F0.
+- Focus agent: `Api.focus(target)` có sẵn (route `/api/terminal/focus`).
+
+Test: gộp và sắp xếp agent nhiều máy; máy lỗi hiện dòng "không kết nối được" mà không làm mất máy khác.
+
+## F4. Chia sẻ từ app khác vào agent
+
+Hành vi: ở Chrome chọn Share → OFA → chọn máy (nếu nhiều) và agent → text/link gửi vào ô prompt của
+agent đó (không tự Enter, mặc định); ảnh gửi như "Send image" hiện có.
+
+- Manifest: `ShareActivity` mới (`A/Share.kt`), exported, intent filter `ACTION_SEND` với `text/plain`
+  và `image/*`. Không nhận `SEND_MULTIPLE` ở bản đầu.
+- Text: `Api.typeInto(paneId, Input.Text(text.clip(MAX_TEXT)), secret)`; ảnh: dùng lại `shrink` +
+  `api.sendImage` (`A/Terminal.kt:887-924`).
+- Cần terminal secret nếu máy đòi: hiện `SecretForm` có sẵn.
+- Khoá app: ShareActivity đi qua `Locked { }` như MainActivity.
+- Intent từ app khác là dữ liệu không tin cậy: giới hạn độ dài text (server nhận ≤ 256 ký tự mỗi lần,
+  `MAX_TEXT`; text dài gửi thành nhiều lần), bỏ ký tự điều khiển kể cả xuống dòng (server từ chối chúng,
+  nên một trang web chia sẻ vào không thể tự nhấn Enter), chỉ đọc URI qua ContentResolver, giới hạn kích
+  thước như `MAX_UPLOAD`.
+
+Test: chọn đích (một máy/nhiều máy), cắt text, từ chối MIME không hỗ trợ.
+
+## F5. Pull request và CI
+
+Hành vi: tab Overview có thẻ "PR #123 · feat/x · ✓ 12 / ✗ 1 / ⏳ 2"; chạm → danh sách check, check lỗi
+mở link log trong trình duyệt ngoài. Chỉ xem, không merge từ điện thoại (bản đầu).
+
+- Server: `Op::PullRequest` mới trong `R/pump.rs`, đọc `pull_request::store::Store` (UI-thread global,
+  `crates/ofa/src/pull_request/store.rs:48`) cho checkout đang focus (`Op::Checkout` đã có, `pump.rs:50`).
+  Serializer cho `PullRequest` + `Check` có giới hạn (tối đa 50 check, chuỗi cắt). `status_check_rollup`
+  đang private: thêm accessor `pub(crate)` đọc-only, không mở field.
+- Route `GET /api/pr` (token). Thêm vào SSE stream? Không, bản đầu poll khi thẻ đang hiện (30 s).
+- APK: model `PullRequestView` trong `A/Models.kt`, thẻ trong `A/Overview.kt`.
+
+Test Rust: serialize có giới hạn, không có PR → `null`. Kotlin: parse.
+
+## F6. Tình trạng máy tính
+
+Hành vi: tab Overview có thẻ "CPU 34% · RAM 12/32 GB · Ổ đĩa 81%" (cảnh báo màu theo `CPU_WARN`,
+`MEMORY_WARN`, `DISK_WARN`). Chỉ đọc. Nút "Dọn rác…" chỉ **gửi yêu cầu**: máy tính mở drawer dọn rác
+(plan `2026-11-19-cleanup.md`) để người ở máy xác nhận. Không có kill tiến trình (bỏ khỏi plan:
+`processes.rs` là theo pane, và đó là quyền mới cho điện thoại).
+
+- Server: `GET /api/health` từ `system_load::latest()` của host local.
+- `POST /api/cleanup/ask`: sau cờ mới `allow_cleanup_request` (mặc định tắt) trong ofa-remote.toml; chỉ mở
+  drawer dọn rác trên desktop, một yêu cầu đang chờ tại một thời điểm, trả `{"asked": true}`.
+- APK: thẻ trong Overview.
+
+Phụ thuộc: nút dọn rác chờ tính năng dọn rác desktop. Test Rust: health có giới hạn; `ask` bị từ chối khi
+cờ tắt, chỉ mở drawer, không xoá gì.
+
+## F7. Hàng đợi prompt khi mất kết nối
+
+Hành vi: gửi prompt khi offline → ô hiện "Đã xếp hàng (1)"; khi feed kết nối lại, prompt được gửi theo thứ
+tự, mỗi cái báo "Đã gửi".
+
+- `A/Outbox.kt`: SharedPreferences "outbox" per origin, tối đa 20 mục, mỗi mục ≤ 4 KiB, có `createdAt`;
+  mục cũ hơn 24 h bị bỏ và báo cho user.
+- Chỉ xếp hàng text prompt (không phím đặc biệt, không ảnh, không duyệt). Ghi pane đích lúc soạn; nếu pane
+  không còn khi gửi → giữ lại và báo, không gửi vào pane khác.
+- Chỉ xếp hàng khi request chưa rời điện thoại (lỗi kết nối/DNS trước khi gửi). Timeout khi đọc phản hồi
+  thì KHÔNG xếp hàng: text có thể đã được gõ.
+- Không tự gửi khi kết nối lại (pane id lặp lại sau khi daemon khởi động lại, nên vài giờ sau có thể gõ vào
+  pane khác). Khi `offline` về null, hiện nút "Gửi hàng đợi (2)"; người dùng bấm thì mới gửi, kiểm tra pane
+  đích vẫn là agent đó.
+- Không tự thử lại khi server trả 4xx.
+
+Test: giới hạn, hết hạn, thứ tự, pane biến mất.
+
+## F8. Đọc to câu trả lời — SPIKE, chưa vào lộ trình
+
+Hành vi: bật "Đọc to" trong Settings → khi agent đang focus chuyển từ "working" sang "done/idle", điện
+thoại đọc đoạn trả lời cuối.
+
+- Server chưa có văn bản trả lời sạch (chỉ có `Screen.ansi`). Thêm trường `last_reply` (≤ 2 KiB) vào
+  agent khi nguồn có sẵn: đọc từ transcript Claude của session (`claude_status`/Claude line đã đọc session
+  ở desktop — xác định chính xác ở bước 3). Không có nguồn → không có trường, APK ẩn tính năng.
+- APK: `TextToSpeech` của Android, ngôn ngữ theo app; nút dừng trên thông báo phát.
+
+Chưa có nguồn dữ liệu: đây là spike tìm nguồn trước khi plan. Mọi văn bản lấy từ transcript/terminal
+phải nằm sau `terminal_gate`.
+
+## F9. Bố cục ngang / tablet
+
+Hành vi: chiều rộng ≥ 840 dp → hai cột: danh sách agent trái, terminal phải; < 840 dp giữ như hiện tại.
+
+- Dependency: `androidx.compose.material3.adaptive` (WindowSizeClass) hoặc tự đo `LocalConfiguration`
+  (không thêm dependency, mặc định).
+- `A/Home.kt`: khi rộng, render `AgentsTab` + `TerminalTab` cạnh nhau thay vì theo tab index.
+- `configChanges` đã có orientation/screenSize, nên không bị tạo lại Activity.
+
+Test: chọn bố cục theo chiều rộng (thuần).
+
+## F10. Copy hoặc chụp màn terminal
+
+Hành vi: menu Actions của terminal thêm **Copy toàn bộ** (text không ANSI) và **Chia sẻ ảnh** (PNG của
+màn đang hiện).
+
+- Text: từ `Frame.lines` (`A/Terminal.kt:229`).
+- Ảnh: vẽ `Frame` lên `Bitmap` bằng `GraphicsLayer.toImageBitmap()` của Compose, ghi vào cache dir, chia
+  sẻ qua `FileProvider` (provider mới trong manifest, không exported, chỉ thư mục cache con).
+- Màn đang ẩn ô input (hideInput) thì copy đúng những gì đang hiện.
+
+Test: text từ frame bỏ hàng ẩn; tên file và dọn file cũ trong cache.
+
+## F11. Wake-on-LAN
+
+Hành vi: máy không kết nối được → thẻ máy có nút "Đánh thức" → gửi magic packet → chờ tối đa 60 s, kết
+nối lại.
+
+- Server: khi ghép đôi, trả thêm `device.wake: {mac, broadcast}` của interface đang bind (đọc từ
+  `/sys/class/net/<if>/address` trên Linux, `getifaddrs` trên macOS; Windows: không có, bỏ qua). Lưu vào
+  `Server.wake` trên điện thoại (thêm field như `alias`, tương thích ngược).
+- Máy đã ghép trước đây: thêm `GET /api/wake-info` để lấy khi còn online.
+- APK: gửi UDP broadcast 102 byte tới cổng 9 trên mạng hiện tại (`A/Wake.kt`). Chỉ hoạt động trong cùng
+  LAN; qua Tailscale thì không (nói rõ trên UI).
+
+Rủi ro: MAC là dữ liệu thiết bị → chỉ trả cho điện thoại đã ghép. Test: dựng magic packet; parse MAC.
+
+## F12. Đồng hồ Wear OS
+
+Hành vi: đồng hồ rung khi agent chờ, hiện nút Duyệt/Từ chối.
+
+- Bản đầu không cần module Wear: thông báo của F1 tự đồng bộ sang Wear OS kèm action
+  (`WearableExtender` để nút hiện đúng). Đây là toàn bộ F12 bản đầu.
+- Module `:wear` riêng (tile, app độc lập) để sau, chỉ khi user muốn.
+
+Test: action có `WearableExtender`.
+
+---
+
+## Thứ tự PR đề xuất
+
+1. F0 nền tảng theo dõi nhiều máy
+2. F1 thông báo có nút (+ F12 bản đầu, cùng PR)
+3. F4 share target
+4. F2 widget
+5. F3 gộp agent
+6. F10 copy/chụp terminal
+7. F7 hàng đợi offline
+8. F9 bố cục tablet
+9. F5 PR/CI (cần server)
+10. F6 tình trạng máy (cần server; nút dọn rác chờ tính năng dọn rác desktop)
+11. F11 Wake-on-LAN (cần server)
+12. F8 đọc to: spike tìm nguồn văn bản trước, chưa lên lịch
+
+## Rủi ro chung
+
+- Pin: F0/F2/F3 thêm poll nền cho nhiều máy. Giữ cổng màn hình bật/app không ở trước, backoff, và chỉ một
+  Watcher cho mọi tính năng.
+- Bảo mật: thông báo và widget nằm ngoài khoá app → không lộ tên agent khi khoá bật; action duyệt yêu cầu mở
+  khoá. Share target nhận dữ liệu không tin cậy → giới hạn kích thước.
+- Tương thích: APK mới với desktop cũ → route mới 404 → ẩn thẻ hoặc hiện `needs_update`.
+- File size limit 1000 dòng: `Terminal.kt` (~970 dòng) và `Home.kt` (~664) gần giới hạn → tính năng mới
+  vào file mới, không nhồi vào hai file này.
+
+## Kiểm thử chung
+
+- `cd android && ./gradlew testDebugUnitTest assembleDebug` cho mỗi PR.
+- Rust: `cargo test -p ofa --locked remote::` cho PR có server; trước handoff `just ci`.
+- Thử tay trên điện thoại thật cho F1, F2, F4, F9, F11 (thông báo, widget, share, xoay máy, UDP).
+
+## Câu hỏi mở
+
+1. F1: nút Trả lời có tự nhấn Enter sau khi gõ không? Mặc định: có (giống gửi prompt).
+2. F4: text chia sẻ có tự gửi (Enter) không? Mặc định: không, chỉ điền vào ô prompt.
+3. F8: nguồn văn bản trả lời. Mặc định: transcript session Claude nếu desktop đã đọc được; nếu không, 20
+   dòng cuối terminal.
+4. F12: có cần app Wear riêng không? Mặc định: không, dùng thông báo đồng bộ.
+5. F11: khi server bind Tailscale thì không có MAC của LAN; Wake-on-LAN chỉ cho máy bind LAN. Mặc định:
+   ẩn nút với máy đó.
