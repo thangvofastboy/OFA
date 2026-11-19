@@ -9,7 +9,6 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.os.Build
-import android.widget.Toast
 import androidx.annotation.StringRes
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
@@ -189,9 +188,10 @@ class NotificationActions : BroadcastReceiver() {
         if (id < FIRST_NOTICE_ID) return
         val app = context.applicationContext
         // Android 12+ asks for the unlock before the press arrives; older ones do not, so a
-        // locked phone never approves or types, app lock or not. The notice keeps its buttons.
+        // locked phone never approves or types, app lock or not. Replacing the notice also ends
+        // an inline reply's spinner; tapping it opens the app.
         if (app.getSystemService(KeyguardManager::class.java)?.isDeviceLocked == true) {
-            Toast.makeText(app, R.string.notice_unlock, Toast.LENGTH_SHORT).show()
+            post(app, id, R.string.notice_unlock, timeout = false, opens = true)
             return
         }
         if (!inFlight.add(id)) return

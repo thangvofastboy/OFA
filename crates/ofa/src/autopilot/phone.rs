@@ -66,6 +66,33 @@ pub(crate) fn queue(cx: &App) -> Value {
     json!({ "items": items })
 }
 
+/// One agent as the phone lists it.
+pub(super) fn agent_json(agent: &herdr_client::protocol::ClientShellAgent) -> Value {
+    let label = [
+        &agent.name,
+        &agent.display_agent,
+        &agent.agent,
+        &agent.terminal_title_stripped,
+    ]
+    .into_iter()
+    .flatten()
+    .find(|text| !text.trim().is_empty())
+    .map_or_else(|| tr("Agent").to_owned(), |text| short(text));
+    json!({
+        "pane_id": short(&agent.pane_id),
+        "workspace_id": short(&agent.workspace_id),
+        // The phone names the agent's chip after its tab.
+        "tab_id": short(&agent.tab_id),
+        "label": label,
+        "title": agent.terminal_title_stripped.as_deref().map(short),
+        "status": status_key(agent.agent_status),
+        "focused": agent.focused,
+        // Rises with each state change, so the phone can tell the
+        // question it answers from a later one in the same pane.
+        "state_seq": agent.state_change_seq,
+    })
+}
+
 /// The workspaces of this machine's daemons with what their agents are doing,
 /// and each agent pane, so the phone can list them and open one's terminal.
 pub(crate) fn agents(cx: &App) -> Value {
@@ -74,31 +101,7 @@ pub(crate) fn agents(cx: &App) -> Value {
         .agent_panes
         .iter()
         .take(MAX_ITEMS)
-        .map(|agent| {
-            let label = [
-                &agent.name,
-                &agent.display_agent,
-                &agent.agent,
-                &agent.terminal_title_stripped,
-            ]
-            .into_iter()
-            .flatten()
-            .find(|text| !text.trim().is_empty())
-            .map_or_else(|| tr("Agent").to_owned(), |text| short(text));
-            json!({
-                "pane_id": short(&agent.pane_id),
-                "workspace_id": short(&agent.workspace_id),
-                // The phone names the agent's chip after its tab.
-                "tab_id": short(&agent.tab_id),
-                "label": label,
-                "title": agent.terminal_title_stripped.as_deref().map(short),
-                "status": status_key(agent.agent_status),
-                "focused": agent.focused,
-                // Rises with each state change, so the phone can tell the
-                // question it answers from a later one in the same pane.
-                "state_seq": agent.state_change_seq,
-            })
-        })
+        .map(agent_json)
         .collect();
     let workspaces: Vec<Value> = facts
         .workspaces

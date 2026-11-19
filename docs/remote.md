@@ -216,7 +216,8 @@ agent, terminal (gõ tiếng Việt được) và dừng khẩn cấp. Cách bui
 Khi bật bong bóng, app Android theo dõi mọi máy đã ghép đôi (màn hình bật, app ở nền) và báo
 bằng thông báo có nút: proposal mới có **Từ chối** (và **Duyệt** khi máy bật `allow_approve`),
 agent bị chặn có **Trả lời** (cần desktop có trường `state_seq`, `allow_terminal`, và địa chỉ không
-đòi terminal secret) cùng **Mở**. Mọi nút đều cần điện thoại đã mở khoá.
+đòi terminal secret) cùng **Mở**. Mọi nút đều cần điện thoại đã mở khoá. Trước khi gõ, điện thoại kiểm tra agent vẫn chờ
+đúng câu hỏi đó; nếu hai câu hỏi nối tiếp nhau rất nhanh, nên mở app để trả lời.
 
 ## Chưa có
 

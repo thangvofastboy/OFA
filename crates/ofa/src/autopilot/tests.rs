@@ -12,6 +12,7 @@ mod auto;
 mod budget;
 mod dedupe;
 mod handoff;
+mod phone_agents;
 mod plan_cases;
 mod spend_cap;
 mod stop;

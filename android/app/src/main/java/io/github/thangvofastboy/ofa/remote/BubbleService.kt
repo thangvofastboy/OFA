@@ -230,7 +230,6 @@ class BubbleService : Service() {
         Poll.Unreachable
     }
 
-    // A failed overview keeps the last known setting; it never fails the poll it rode on.
     // A failed overview keeps the last known setting; only a 401 changes the poll it rode on.
     private suspend fun approval(api: Api): Result<Boolean> = try {
         Result.success(api.overview().approve)
