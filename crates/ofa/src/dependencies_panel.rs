@@ -5,37 +5,22 @@
 //! by default) ask each launch to update on its own.
 use crate::i18n::{tr, trf};
 use crate::{
-    HerdrWindow, NavigationTarget,
+    HerdrWindow, NavigationTarget, background_run,
     config::Config,
     dependencies::{self, Missing, Need, Pending, Steps},
     menu::Page,
 };
 use gpui::{prelude::*, *};
 use herdr_client::Method;
-use std::{
-    sync::{
-        Arc, Mutex, PoisonError,
-        atomic::{AtomicBool, Ordering},
-    },
-    time::Duration,
+use std::sync::{
+    Mutex, PoisonError,
+    atomic::{AtomicBool, Ordering},
 };
-
-/// How often the dialog looks at a running action's step.
-const STEP_CHECK: Duration = Duration::from_millis(150);
 
 /// Whether a window has started this run's launch-time update already.
 static AUTO_UPDATE_STARTED: AtomicBool = AtomicBool::new(false);
 /// Whether a round of updates is running in any window.
-static RUNNING: AtomicBool = AtomicBool::new(false);
-
-/// Held by the thread running a round; dropping it frees [`RUNNING`].
-struct Running;
-
-impl Drop for Running {
-    fn drop(&mut self) {
-        RUNNING.store(false, Ordering::Release);
-    }
-}
+static RUNNING: background_run::Slot = background_run::Slot::new();
 
 impl HerdrWindow {
     /// Opens the dialog over the window, from the startup check or a menu.
@@ -80,75 +65,54 @@ impl HerdrWindow {
         }
         // One round of updates at a time across every window: two would run
         // the same updaters side by side.
-        if RUNNING.swap(true, Ordering::AcqRel) {
-            self.dependencies.message =
-                Some(tr("An update is already running in another window.").to_owned());
-            return cx.notify();
-        }
-        let steps = Arc::new(Mutex::new(Steps::default()));
-        let finished: Arc<Mutex<Option<dependencies::Result<String>>>> = Arc::default();
-        let (reporting, finishing) = (steps.clone(), finished.clone());
-        let spawned = std::thread::Builder::new()
-            .name("ofa-dependencies".into())
-            .spawn(move || {
-                // Released however the thread ends, a panic included.
-                let _running = Running;
-                let outcome = action(&reporting);
-                *finishing.lock().unwrap_or_else(PoisonError::into_inner) = Some(outcome);
-            });
-        let worker = match spawned {
-            Ok(worker) => worker,
-            Err(error) => {
-                RUNNING.store(false, Ordering::Release);
+        let run = match background_run::start(
+            &RUNNING,
+            "ofa-dependencies",
+            Steps::default(),
+            move |job| action(job.progress()),
+        ) {
+            Ok(run) => run,
+            Err(background_run::Error::Spawn(error)) => {
                 self.dependencies.message = Some(error.to_string());
+                return cx.notify();
+            }
+            Err(background_run::Error::AlreadyRunning) => {
+                self.dependencies.message =
+                    Some(tr("An update is already running in another window.").to_owned());
+                return cx.notify();
+            }
+            // Only a started run ends without an outcome.
+            Err(background_run::Error::Stopped) => {
+                self.dependencies.message = Some(dependencies::Error::Stopped.to_string());
                 return cx.notify();
             }
         };
         self.dependencies.busy = true;
         self.dependencies.message = None;
-        self.dependencies.steps = steps.clone();
-        let timer = cx.background_executor().clone();
-        let task = cx.spawn_in(window, async move |this, cx| {
-            let mut shown = Steps::default();
-            let outcome = loop {
-                timer.timer(STEP_CHECK).await;
-                if let Some(outcome) = finished
-                    .lock()
-                    .unwrap_or_else(PoisonError::into_inner)
-                    .take()
-                {
-                    break outcome;
-                }
-                // Ended without an outcome: the action panicked.
-                if worker.is_finished() {
-                    break Err(dependencies::Error::Stopped);
-                }
-                let now = steps.lock().unwrap_or_else(PoisonError::into_inner).clone();
-                if now != shown {
-                    shown = now;
-                    if this.update(cx, |_, cx| cx.notify()).is_err() {
-                        return;
-                    }
-                }
-            };
-            let _ = this.update_in(cx, |this, window, cx| {
-                this.dependencies.busy = false;
-                let failed = outcome.is_err();
-                let message = match outcome {
-                    Ok(message) => message,
-                    Err(error) => error.to_string(),
-                };
-                this.dependencies.message = Some(message.clone());
-                // Another menu is the user's: a note says what failed
-                // rather than replacing it with the dialog.
-                match this.menu.page {
-                    _ if !failed => {}
-                    None => this.open_dependencies(window, cx),
-                    Some(Page::Dependencies) => {}
-                    Some(_) => this.show_flash(crate::window::Flash::warning(message), cx),
-                }
-                cx.notify();
+        self.dependencies.steps = run.progress();
+        let task = background_run::watch(run, window, cx, |this, outcome, window, cx| {
+            this.dependencies.busy = false;
+            // The thread ended without an outcome: the action panicked.
+            let outcome = outcome.unwrap_or_else(|error| match error {
+                background_run::Error::Stopped
+                | background_run::Error::AlreadyRunning
+                | background_run::Error::Spawn(_) => Err(dependencies::Error::Stopped),
             });
+            let failed = outcome.is_err();
+            let message = match outcome {
+                Ok(message) => message,
+                Err(error) => error.to_string(),
+            };
+            this.dependencies.message = Some(message.clone());
+            // Another menu is the user's: a note says what failed
+            // rather than replacing it with the dialog.
+            match this.menu.page {
+                _ if !failed => {}
+                None => this.open_dependencies(window, cx),
+                Some(Page::Dependencies) => {}
+                Some(_) => this.show_flash(crate::window::Flash::warning(message), cx),
+            }
+            cx.notify();
         });
         self.dependencies.task = Some(task);
         cx.notify();

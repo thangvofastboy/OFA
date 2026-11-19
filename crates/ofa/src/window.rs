@@ -7,6 +7,7 @@ mod annotate;
 mod announcement;
 pub(crate) mod app_chrome;
 mod backdrop;
+mod cleanup_drawer;
 mod clipboard;
 mod commands;
 mod config_diagnostic;
@@ -138,6 +139,8 @@ pub(crate) struct HerdrWindow {
     pub(crate) checkpoints: crate::checkpoint::Checkpoints,
     /// The Claude Code session the status bar shows; see `claude_status`.
     pub(crate) claude: crate::claude_status::Status,
+    /// The cleanup scan beside the content, read-only for now.
+    pub(crate) cleanup_drawer: Option<cleanup_drawer::CleanupDrawer>,
     /// Checkouts indexed for Go to Symbol and Go to File.
     pub(crate) code_indexes: crate::code_search::Indexes,
     /// Code tabs' views, by tab.

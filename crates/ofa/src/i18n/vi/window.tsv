@@ -334,3 +334,43 @@ Theme: {}	Theme: {}
 The extensions are updated. Restart Claude Code to use them.	Đã cập nhật extension. Khởi động lại Claude Code để dùng bản mới.
 Leave zen	Thoát Zen
 Leave zen ({})	Thoát Zen ({})
+Clean up	Dọn dẹp
+Build caches	Cache build
+Preview only. Nothing is deleted.	Chỉ xem trước. Không xoá gì cả.
+Nothing to clean up.	Không có gì để dọn.
+Open in a pane	Đang mở
+Scanning...	Đang quét...
+Scanning… worktrees ({}/{})	Đang quét… worktree ({}/{})
+Scanning… build caches ({}/{})	Đang quét… cache build ({}/{})
+Scanning… Docker ({}/{})	Đang quét… Docker ({}/{})
+A scan is still running or stopping. Close this and try again.	Một lượt quét đang chạy hoặc đang dừng. Hãy đóng bảng này rồi thử lại.
+Clean up scans this machine. Switch to its local session.	Dọn dẹp chỉ quét máy này. Hãy chuyển sang phiên cục bộ của nó.
+The scan stopped unexpectedly.	Lượt quét dừng đột ngột.
+Could not be checked	Không kiểm tra được
+Has uncommitted or untracked files	Có file chưa commit hoặc chưa được theo dõi
+Has ignored files that only this checkout has	Có file bị ignore mà chỉ checkout này có
+Has commits after the merge	Có commit sau khi merge
+An agent is working in it	Có agent đang chạy trong đó
+Runs an archive script when removed	Có script lưu trữ chạy khi xoá
+Merged and clean	Đã merge, sạch
+Pull request not looked up yet	Chưa có dữ liệu pull request
+No workspace; locked, listed only	Không có workspace; bị khoá, chỉ liệt kê
+No workspace; its folder is gone, listed only	Không có workspace; thư mục đã mất, chỉ liệt kê
+No workspace; listed only	Không có workspace, chỉ liệt kê
+{} stale Git entries for folders that are gone	{} mục Git cũ cho thư mục đã mất
+Could not read worktrees of {}: {}	Không đọc được worktree của {}: {}
+Not scanned in full: {}	Chưa quét hết: {}
+Could not scan {}: {}	Không quét được {}: {}
+Image {}	Image {}
+Untagged; nothing uses it	Không có tag; không có gì dùng nó
+Stopped {} ago; kept, it may hold data	Đã dừng {} trước; giữ lại, có thể chứa dữ liệu
+Stopped; kept, it may hold data	Đã dừng; giữ lại, có thể chứa dữ liệu
+Volume {}	Volume {}
+Unused; kept, it may hold database data	Không dùng; giữ lại, có thể chứa dữ liệu database
+Build cache	Cache build
+Rebuilt when needed	Dựng lại khi cần
+Docker runs on another machine ({}); it is not cleaned from here.	Docker ở máy khác ({}); không dọn từ đây.
+Docker is not installed.	Docker chưa được cài.
+Docker is not running.	Docker không chạy.
+Docker on this machine: {}	Docker trên máy này: {}
+Docker	Docker

@@ -478,6 +478,13 @@ impl Cache {
             .map(|entry| (entry.value.clone(), entry.message.clone()))
     }
 
+    /// Whether one checkout's lookup was ever made, whatever it found.
+    pub fn looked_up(&self, input: &Input) -> bool {
+        self.store
+            .try_borrow()
+            .is_ok_and(|store| store.entry(&self.view, input).is_some())
+    }
+
     /// Pure cache read by lookup key, for the merged worktree cleanup.
     pub fn get(&self, input: &Input) -> Option<Ref<'_, PullRequest>> {
         let store = self.store.try_borrow().ok()?;

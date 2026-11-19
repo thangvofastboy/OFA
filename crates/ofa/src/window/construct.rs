@@ -193,6 +193,7 @@ impl HerdrWindow {
             chats: Default::default(),
             checkpoints: Default::default(),
             claude: Default::default(),
+            cleanup_drawer: None,
             code_indexes: Default::default(),
             code_views: Default::default(),
             collapsed_repos: Default::default(),

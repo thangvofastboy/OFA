@@ -102,6 +102,7 @@ items! {
     companies: Companies, "icons/user.svg", trk("Companies"), true;
     profiles: Profiles, "icons/devices.svg", trk("Claude profiles"), true;
     e2e: E2e, "icons/pass.svg", trk("E2E dashboard"), true;
+    cleanup: Cleanup, "icons/trash.svg", trk("Clean up"), true;
     remote: Remote, "icons/device-mobile.svg", trk("Remote control"), true;
     zen: Zen, "icons/window-maximize.svg", trk("Toggle Zen Mode"), true;
     settings: Settings, "icons/settings.svg", trk("Settings"), true;

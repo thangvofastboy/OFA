@@ -197,7 +197,7 @@ pub(crate) struct Cleanup {
 
 /// Read the checkout's head, status, and archive script. Blocking: call only
 /// on the background executor.
-fn probe(input: &Input, cancelled: &AtomicBool) -> crate::Result<Report> {
+pub(crate) fn probe(input: &Input, cancelled: &AtomicBool) -> crate::Result<Report> {
     let deadline = Instant::now() + PROBE_DEADLINE;
     let stop = || cancelled.load(Ordering::Relaxed);
     let checkout = local_checkout(input, deadline, &stop)?;
@@ -236,19 +236,6 @@ fn probe(input: &Input, cancelled: &AtomicBool) -> crate::Result<Report> {
     })
 }
 
-/// Directories a build or a package manager makes again, by name. Ignored
-/// entries under them are not worth keeping a checkout for.
-const REBUILDABLE: [&str; 8] = [
-    ".gradle",
-    ".next",
-    ".turbo",
-    "__pycache__",
-    "build",
-    "dist",
-    "node_modules",
-    "target",
-];
-
 /// Whether `git status --porcelain --ignored` lists an ignored entry outside
 /// every rebuildable directory.
 pub(crate) fn keeps_ignored_files(status: &str) -> bool {
@@ -259,7 +246,7 @@ pub(crate) fn keeps_ignored_files(status: &str) -> bool {
             !path
                 .trim_end_matches('/')
                 .split('/')
-                .any(|part| REBUILDABLE.contains(&part))
+                .any(crate::cleanup::rebuildable)
         })
 }
 
