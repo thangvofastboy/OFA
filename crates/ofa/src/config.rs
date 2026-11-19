@@ -198,6 +198,9 @@ pub struct Config {
     pub power: Power,
     /// Whether a linked worktree whose pull request is merged is removed, and
     /// its workspace closed, without asking. The focused workspace still asks.
+    /// A checkout with uncommitted files, or with ignored files a build cannot
+    /// make again (an `.env`, a local database; `target/`, `node_modules/`
+    /// and similar caches do not count), is kept.
     pub remove_merged_worktrees: bool,
     /// Which status bar items show, and how compactly.
     pub right_bar: RightBar,

@@ -57,6 +57,9 @@ pub(crate) struct Report {
     pub(crate) head: String,
     /// Modified, staged, or untracked files, submodules included.
     pub(crate) dirty: bool,
+    /// Ignored files a build cannot make again, such as an `.env` or a
+    /// local database, which removing the checkout would lose for good.
+    pub(crate) ignored: bool,
     /// The repository runs an archive script before a checkout is removed.
     pub(crate) archive: bool,
 }
@@ -66,6 +69,8 @@ pub(crate) struct Report {
 pub(crate) enum Skip {
     /// Uncommitted or untracked files are in the checkout.
     Dirty,
+    /// Ignored files only this checkout has are in it; see `Report::ignored`.
+    IgnoredFiles,
     /// The checkout is not at the merged head: commits came after it, or the
     /// branch was reused, so the merge does not cover what is checked out.
     HeadMoved,
@@ -94,6 +99,9 @@ pub(crate) fn decide(
 ) -> Result<Action, Skip> {
     if report.dirty {
         return Err(Skip::Dirty);
+    }
+    if report.ignored {
+        return Err(Skip::IgnoredFiles);
     }
     if candidate.head.is_empty() || !report.head.eq_ignore_ascii_case(&candidate.head) {
         return Err(Skip::HeadMoved);
@@ -200,27 +208,59 @@ fn probe(input: &Input, cancelled: &AtomicBool) -> crate::Result<Report> {
         deadline,
         &stop,
     )?;
-    let dirty = !crate::git::git(
+    // One status lists both: changes and untracked files make it dirty,
+    // and `!!` entries are the ignored files it would lose with it.
+    let status = crate::git::git(
         &checkout,
         &[
             "status",
             "--porcelain=v1",
             "--untracked-files=normal",
+            "--ignored=matching",
             "--ignore-submodules=none",
         ],
-        "check uncommitted files",
+        "check uncommitted and ignored files",
         deadline,
         &stop,
-    )?
-    .is_empty();
+    )?;
+    let dirty = status.lines().any(|line| !line.starts_with("!! "));
+    let ignored = keeps_ignored_files(&status);
     let archive =
         crate::worktree_scripts::read_config(&ConnectTarget::Local, &checkout, cancelled)?
             .is_some_and(|config| config.scripts.get(ScriptKind::Archive).is_some());
     Ok(Report {
         head,
         dirty,
+        ignored,
         archive,
     })
+}
+
+/// Directories a build or a package manager makes again, by name. Ignored
+/// entries under them are not worth keeping a checkout for.
+const REBUILDABLE: [&str; 8] = [
+    ".gradle",
+    ".next",
+    ".turbo",
+    "__pycache__",
+    "build",
+    "dist",
+    "node_modules",
+    "target",
+];
+
+/// Whether `git status --porcelain --ignored` lists an ignored entry outside
+/// every rebuildable directory.
+pub(crate) fn keeps_ignored_files(status: &str) -> bool {
+    status
+        .lines()
+        .filter_map(|line| line.strip_prefix("!! "))
+        .any(|path| {
+            !path
+                .trim_end_matches('/')
+                .split('/')
+                .any(|part| REBUILDABLE.contains(&part))
+        })
 }
 
 impl HerdrWindow {
