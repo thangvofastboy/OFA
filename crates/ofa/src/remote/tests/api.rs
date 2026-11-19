@@ -12,11 +12,11 @@ use std::{
     time::{Duration, Instant},
 };
 
-const HOST: &str = "127.0.0.1:7878";
+pub(super) const HOST: &str = "127.0.0.1:7878";
 
 /// Records what the phone asked and answers from fixed data.
 #[derive(Default)]
-struct Stub {
+pub(super) struct Stub {
     calls: Mutex<Vec<String>>,
     failure: Mutex<Option<Failure>>,
 }
@@ -154,7 +154,7 @@ fn fixture(approve: bool) -> Fixture {
     }
 }
 
-fn request(
+pub(super) fn request(
     method: Method,
     path: &str,
     host: &str,

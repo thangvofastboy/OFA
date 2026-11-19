@@ -6,7 +6,8 @@
 //! another origin reaching OFA through DNS rebinding. State-changing requests
 //! must be JSON and carry `X-OFA-Remote: 1`, which a cross-site form cannot
 //! send. All but pairing need `Authorization: Bearer <device token>`. Ten
-//! failed pairings or tokens within a minute close the door for a minute.
+//! failed pairings or tokens within a minute close the door for a minute to
+//! the address that made them, so one host cannot lock every phone out.
 use super::{
     Error, assets,
     config::{Settings, permitted, tailnet_or_loopback},
@@ -14,6 +15,7 @@ use super::{
     devices::{Device, Store},
     files,
     http::{FILE_PATH, IMAGE_PATH, MAX_BODY, Method, Reply, Request, Response, Stream},
+    lockout::Lockout,
     pane_attach::{Attachable, Attaches, Size},
     screen::MAX_PANE_ID,
     share,
@@ -26,11 +28,10 @@ use crate::{
 };
 use serde_json::{Value, json};
 use std::{
-    collections::VecDeque,
     net::IpAddr,
     path::PathBuf,
     sync::{Arc, Mutex, PoisonError, atomic::AtomicUsize},
-    time::{Duration, Instant},
+    time::Instant,
 };
 
 /// The live feed: a stream of state and terminal changes.
@@ -56,8 +57,6 @@ fn pane_only(request: &Request) -> bool {
     request.header(PANE_HEADER) == Some("focused")
 }
 
-const LOCK_AFTER: usize = 10;
-const WINDOW: Duration = Duration::from_secs(60);
 const MAX_IDS: usize = 50;
 const MAX_CODE: usize = 12;
 const MAX_NAME: usize = 80;
@@ -164,12 +163,6 @@ pub(crate) trait Backend: Send + Sync {
     }
 }
 
-#[derive(Default)]
-struct Lockout {
-    failures: VecDeque<Instant>,
-    until: Option<Instant>,
-}
-
 pub(crate) struct Api {
     attaches: Attaches,
     backend: Arc<dyn Backend>,
@@ -273,7 +266,7 @@ impl Api {
     /// The paired phone behind the request's token. A missing or unknown token
     /// counts toward the lockout.
     fn authenticate(&self, request: &Request, now: Instant) -> Result<Device, Response> {
-        if self.locked(now) {
+        if self.locked(now, request.peer) {
             return Err(error(
                 429,
                 "locked",
@@ -287,7 +280,7 @@ impl Api {
         match token.and_then(|token| self.store.authenticate(token, now, request.peer)) {
             Some(device) => Ok(device),
             None => {
-                self.fail(now);
+                self.fail(now, request.peer);
                 Err(error(401, "unauthorized", "Pair this phone again"))
             }
         }
@@ -310,21 +303,18 @@ impl Api {
         *self.scrolled.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    fn locked(&self, now: Instant) -> bool {
-        let lockout = self.lockout.lock().unwrap_or_else(PoisonError::into_inner);
-        lockout.until.is_some_and(|until| now < until)
+    fn locked(&self, now: Instant, peer: Option<IpAddr>) -> bool {
+        self.lockout
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .locked(now, peer)
     }
 
-    fn fail(&self, now: Instant) {
-        let mut lockout = self.lockout.lock().unwrap_or_else(PoisonError::into_inner);
-        lockout
-            .failures
-            .retain(|at| now.duration_since(*at) < WINDOW);
-        lockout.failures.push_back(now);
-        if lockout.failures.len() >= LOCK_AFTER {
-            lockout.failures.clear();
-            lockout.until = Some(now + WINDOW);
-        }
+    fn fail(&self, now: Instant, peer: Option<IpAddr>) {
+        self.lockout
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .fail(now, peer);
     }
 
     /// Answers `request` or, for the live feed, starts it. `now` and `unix` are
@@ -363,7 +353,17 @@ impl Api {
         Ok(Box::new(
             move |out: &mut dyn std::io::Write, present: &mut dyn FnMut() -> bool| {
                 let _slot = slot;
-                let _ = stream::run(&api, &device.name, terminal, Timing::LIVE, out, present);
+                // A phone forgotten while its feed is open loses it at the next
+                // turn, as its token stops working for every other call.
+                let mut present = || api.store.is_paired(&device.id) && present();
+                let _ = stream::run(
+                    &api,
+                    &device.name,
+                    terminal,
+                    Timing::LIVE,
+                    out,
+                    &mut present,
+                );
             },
         ))
     }
@@ -475,7 +475,7 @@ impl Api {
     }
 
     fn pair(&self, request: &Request, now: Instant, unix: i64) -> Response {
-        if self.locked(now) {
+        if self.locked(now, request.peer) {
             return error(429, "locked", "Too many failed attempts; wait a minute");
         }
         let Some(body) = parse_body(request) else {
@@ -508,7 +508,7 @@ impl Api {
                 "Too many phones are paired; remove one in OFA",
             ),
             Err(_) => {
-                self.fail(now);
+                self.fail(now, request.peer);
                 error(401, "bad_code", "That code is wrong or has expired")
             }
         }
@@ -576,7 +576,7 @@ impl Api {
             let given = request.header("x-ofa-terminal-secret");
             if !given.is_some_and(|given| secret.matches(given)) {
                 if given.is_some() {
-                    self.fail(now);
+                    self.fail(now, request.peer);
                 }
                 return Err(error(
                     403,

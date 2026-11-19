@@ -245,6 +245,11 @@ impl Store {
         Some(device)
     }
 
+    /// Whether device `id` is still paired; a live feed asks on every turn.
+    pub(crate) fn is_paired(&self, id: &str) -> bool {
+        self.lock().devices.iter().any(|device| device.id == id)
+    }
+
     pub(crate) fn devices(&self) -> Vec<Device> {
         self.lock().devices.clone()
     }

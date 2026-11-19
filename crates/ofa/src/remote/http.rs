@@ -400,7 +400,10 @@ pub(crate) fn bind(addr: SocketAddr) -> Result<TcpListener> {
 }
 
 /// Serves `listener` until `stop` is set. Blocks: run it on its own thread.
-pub(crate) fn serve(listener: &TcpListener, handler: &Handler, stop: &AtomicBool) {
+/// Connections already open end with it: a kept-alive one answers nothing
+/// more and a live feed stops, so turning remote control off takes effect at
+/// once rather than when each phone lets go.
+pub(crate) fn serve(listener: &TcpListener, handler: &Handler, stop: &Arc<AtomicBool>) {
     let active = Arc::new(AtomicUsize::new(0));
     while !stop.load(Ordering::Acquire) {
         match listener.accept() {
@@ -412,13 +415,13 @@ pub(crate) fn serve(listener: &TcpListener, handler: &Handler, stop: &AtomicBool
                     let _ = write_response(&mut stream, &plain(503));
                     continue;
                 }
-                let (handler, active) = (handler.clone(), active.clone());
+                let (handler, active, stop) = (handler.clone(), active.clone(), stop.clone());
                 let spawned = thread::Builder::new()
                     .name("ofa-remote-connection".into())
                     .spawn({
                         let active = active.clone();
                         move || {
-                            connection(stream, &handler);
+                            connection(stream, &handler, &stop);
                             active.fetch_sub(1, Ordering::AcqRel);
                         }
                     });
@@ -432,7 +435,7 @@ pub(crate) fn serve(listener: &TcpListener, handler: &Handler, stop: &AtomicBool
     }
 }
 
-fn connection(mut stream: TcpStream, handler: &Handler) {
+fn connection(mut stream: TcpStream, handler: &Handler, stop: &AtomicBool) {
     // A listener that was non-blocking hands out streams that may be too.
     let _ = stream.set_nonblocking(false);
     let _ = stream.set_write_timeout(Some(WRITE_TIME));
@@ -454,6 +457,10 @@ fn connection(mut stream: TcpStream, handler: &Handler) {
                 break;
             }
         };
+        // The read may have waited out the stop: answer nothing after it.
+        if stop.load(Ordering::Acquire) {
+            break;
+        }
         served += 1;
         let keep_alive = served < MAX_REQUESTS && !request.wants_close();
         match handler(&request) {
@@ -466,7 +473,9 @@ fn connection(mut stream: TcpStream, handler: &Handler) {
                 let Ok(probe) = stream.try_clone() else {
                     break;
                 };
-                run(&mut stream, &mut || client_present(&probe));
+                run(&mut stream, &mut || {
+                    !stop.load(Ordering::Acquire) && client_present(&probe)
+                });
                 break;
             }
         }

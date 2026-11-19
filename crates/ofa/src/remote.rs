@@ -30,6 +30,7 @@ mod desk;
 mod devices;
 mod files;
 mod http;
+mod lockout;
 mod network;
 mod pane_attach;
 mod panel;

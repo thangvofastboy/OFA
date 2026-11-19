@@ -28,7 +28,43 @@ fn the_api_socket_sits_beside_the_client_socket() {
 #[test]
 fn string_commands_from_the_daemon_never_reach_the_phone() {
     let raw = b"a\x1b]0;title\x07b\x1b]52;c;aGk=\x1b\\c\x1b]8;;http://x\x1b\\d\x1bPq#0\x1b\\e\x1b_Ga=T\x1b\\f\x1b[31mg\x1b]cut";
-    assert_eq!(untrusted(raw), "abcdef\x1b[31mg");
+    let (text, used) = untrusted(raw);
+    assert_eq!(text, "abcdef\x1b[31mg");
+    assert_eq!(
+        used,
+        raw.len() - b"\x1b]cut".len(),
+        "the cut string is read again"
+    );
+}
+
+#[test]
+fn a_string_split_across_reads_is_held_back_and_removed_whole() {
+    let raw = b"ab\x1b";
+    let (text, used) = untrusted(raw);
+    assert_eq!(
+        (text.as_str(), used),
+        ("ab", 2),
+        "a lone ESC waits for its next byte"
+    );
+    let next = b"\x1b]52;c;aGk=\x07z";
+    assert_eq!(untrusted(next), ("z".to_owned(), next.len()));
+}
+
+#[test]
+fn eight_bit_string_introducers_are_removed_too() {
+    // U+009D (OSC) and U+0090 (DCS), as UTF-8, ended by U+009C (ST) or BEL.
+    let raw = "a\u{9d}52;c;aGk=\u{9c}b\u{90}q\x07c".as_bytes();
+    assert_eq!(untrusted(raw), ("abc".to_owned(), raw.len()));
+    let cut = "x\u{9d}52;c".as_bytes();
+    assert_eq!(untrusted(cut), ("x".to_owned(), 1));
+}
+
+#[test]
+fn an_endless_string_is_dropped_rather_than_held_forever() {
+    let mut raw = b"a\x1b]".to_vec();
+    raw.extend(std::iter::repeat_n(b'x', 70 * 1024));
+    let (text, used) = untrusted(&raw);
+    assert_eq!((text.as_str(), used), ("a", raw.len()));
 }
 
 #[cfg(unix)]
@@ -230,4 +266,20 @@ mod daemon {
             Err(crate::remote::api::Failure::Refused(_))
         ));
     }
+}
+
+#[test]
+fn an_esc_kept_before_a_removed_string_cannot_join_what_follows() {
+    let doubled = b"\x1b\x1b]x\x07]52;c;aGk=\x07";
+    assert!(!untrusted(doubled).0.contains('\x1b'));
+    // Raw C2 C2 9D x BEL 9D …: removing `C2 9D x BEL` must not leave `C2 9D`.
+    let eight_bit = b"\xc2\xc2\x9dx\x07\x9d52;c;aGk=\x07";
+    assert!(!untrusted(eight_bit).0.contains('\u{9d}'));
+    // Across reads: the first ESC is dropped, the held string read again.
+    let first = b"a\x1b\x1b]junk";
+    let (text, used) = untrusted(first);
+    assert_eq!(text, "a");
+    let mut rest = first[used..].to_vec();
+    rest.extend_from_slice(b"\x07]8;;http://x\x07");
+    assert!(!untrusted(&rest).0.contains('\x1b'));
 }

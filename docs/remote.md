@@ -11,7 +11,10 @@ từ xa** (`ofa remote open`, hoặc **Cài đặt → Kết nối → Điều k
 đôi**): công tắc bật/tắt, chọn mạng (**Mạng nội bộ**, **Tailscale**, **Máy này**, kèm
 địa chỉ máy có trên mỗi mạng), liên kết để sao chép, mã QR, các bước ghép đôi, quyền
 (**Cho phép duyệt**, **Terminal trên điện thoại**), mục khắc phục sự cố và danh sách
-điện thoại đã ghép. Mọi thay đổi áp dụng ngay, không cần khởi động lại.
+điện thoại đã ghép. Mọi thay đổi áp dụng ngay, không cần khởi động lại: tắt điều khiển
+từ xa hoặc đổi quyền thì luồng trực tiếp đang mở dừng ngay và kết nối đang mở không trả
+lời thêm yêu cầu nào (kết nối rảnh tự đóng sau tối đa 10 giây); điện thoại kết nối lại
+theo thiết lập mới.
 
 Trang Cài đặt chỉ còn nút mở cửa sổ và hai ô **Nâng cao**: **Địa chỉ** (cho địa chỉ mà
 phần chọn mạng không có) và **Cổng**; hai ô này cũng áp dụng ngay. Địa chỉ công khai bị
@@ -72,8 +75,9 @@ giữ token.
 Cửa sổ **Điều khiển từ xa** liệt kê mọi điện thoại đã ghép: tên, ngày ghép, và
 **Đang kết nối** (có yêu cầu trong 15 giây gần đây, kèm địa chỉ nguồn), hoặc "Thấy
 lần cuối ... trước", hoặc "Chưa kết nối từ khi OFA khởi động". Bấm **Thu hồi** để gỡ
-một điện thoại, hoặc **Thu hồi mọi điện thoại**: token mất hiệu lực ngay, lần yêu cầu
-kế tiếp của điện thoại đó bị từ chối và nó trở về màn hình ghép đôi. Trạng thái "đã
+một điện thoại, hoặc **Thu hồi mọi điện thoại**: token mất hiệu lực ngay, luồng trực tiếp
+đang mở của điện thoại đó kết thúc ở nhịp kế tiếp, lần yêu cầu kế tiếp bị từ chối và nó
+trở về màn hình ghép đôi. Trạng thái "đã
 thấy" chỉ nằm trong bộ nhớ, không lưu xuống đĩa. `ofa remote status` liệt kê tên các
 điện thoại (không có token); thu hồi chỉ làm trong cửa sổ.
 
@@ -121,7 +125,9 @@ terminal_secret = "chuoi-ngau-nhien-dai-16-den-128-ky-tu"
 
 Khóa gồm 16–128 ký tự ASCII nhìn thấy được, chỉ đặt trong tệp (Cài đặt không ghi nó).
 Trang web hỏi khóa ở tab Terminal và chỉ giữ trong tab đó (`sessionStorage`). Khóa sai
-bị từ chối và tính vào giới hạn khóa API. Nếu đã đặt khóa, nó được yêu cầu ở mọi địa chỉ.
+bị từ chối và tính vào giới hạn khóa API. Giới hạn này tính theo từng địa chỉ: 10 lần sai
+trong một phút chỉ khóa địa chỉ đã gửi chúng trong một phút, điện thoại khác vẫn dùng
+bình thường. Nếu đã đặt khóa, nó được yêu cầu ở mọi địa chỉ.
 Lưu ý: vẫn là HTTP thuần, khóa chỉ chặn thiết bị khác trên Wi-Fi, không chống được người
 nghe lén được lưu lượng mạng. Qua Tailscale thì an toàn hơn.
 

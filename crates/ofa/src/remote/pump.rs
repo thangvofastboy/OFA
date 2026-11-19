@@ -40,11 +40,14 @@ const BUSY_FOR: Duration = Duration::from_secs(2);
 /// How long claude-swap's profiles are reused before they are read again.
 const PROFILES_FOR: Duration = Duration::from_secs(10);
 const ANSWER_WITHIN: Duration = Duration::from_secs(5);
+/// How much longer the HTTP thread waits than a job's deadline, so a job the
+/// UI thread started in time still has its answer heard.
+const ANSWER_GRACE: Duration = Duration::from_millis(500);
 /// How long a change waits for the old listener's thread to release its port.
 const SETTLE_STEP: Duration = Duration::from_millis(20);
 const SETTLE_WITHIN: Duration = Duration::from_secs(3);
 
-enum Op {
+pub(super) enum Op {
     Agents,
     Attachable,
     Checkout,
@@ -83,7 +86,7 @@ enum Op {
 }
 
 /// What the UI thread answers: JSON for most calls, the terminal for screens.
-enum Answer {
+pub(super) enum Answer {
     Attachable(Option<Attachable>),
     /// The focused workspace's checkout, when this client may run Git in it.
     Checkout(Option<crate::pull_request::Input>),
@@ -91,9 +94,12 @@ enum Answer {
     Screen(Option<Screen>),
 }
 
-struct Job {
-    op: Op,
-    reply: SyncSender<Result<Answer, Failure>>,
+pub(super) struct Job {
+    pub(super) op: Op,
+    pub(super) reply: SyncSender<Result<Answer, Failure>>,
+    /// After it the phone has been told the app did not answer, so the job is
+    /// dropped unrun: a retried request must not type or approve twice.
+    pub(super) deadline: Instant,
 }
 
 /// A listener that is serving: its address, the flag that stops it, and the
@@ -130,10 +136,15 @@ struct AppBackend {
 impl AppBackend {
     fn call(&self, op: Op) -> Result<Answer, Failure> {
         let (reply, wait) = mpsc::sync_channel(1);
+        let deadline = Instant::now() + ANSWER_WITHIN;
         self.jobs
-            .try_send(Job { op, reply })
+            .try_send(Job {
+                op,
+                reply,
+                deadline,
+            })
             .map_err(|_| Failure::Busy)?;
-        wait.recv_timeout(ANSWER_WITHIN)
+        wait.recv_timeout(ANSWER_WITHIN + ANSWER_GRACE)
             .map_err(|_| Failure::Unavailable)?
     }
 
@@ -605,7 +616,7 @@ fn pump(calls: Receiver<Job>, cx: &mut App) {
 /// listener that sent them has gone.
 fn drain(calls: &Receiver<Job>, cx: &mut App) -> Option<usize> {
     for answered in 0..PER_TICK {
-        match calls.try_recv() {
+        match next_job(calls, Instant::now()) {
             Ok(job) => {
                 let result = run(job.op, cx);
                 // The HTTP thread may have given up already.
@@ -616,6 +627,17 @@ fn drain(calls: &Receiver<Job>, cx: &mut App) -> Option<usize> {
         }
     }
     Some(PER_TICK)
+}
+
+/// The next job still worth running; ones past their deadline are dropped
+/// unrun, since the phone was already told the app did not answer.
+pub(super) fn next_job(calls: &Receiver<Job>, now: Instant) -> Result<Job, TryRecvError> {
+    loop {
+        let job = calls.try_recv()?;
+        if now < job.deadline {
+            return Ok(job);
+        }
+    }
 }
 
 /// The link a phone's camera opens to pair: the address with the code in the
