@@ -162,11 +162,12 @@ class Api(private val origin: String, private val token: String?) {
         post("/api/pair", JSONObject().put("code", code).put("name", name)).getString("token")
 
     /** The one-shot calls, for an OFA that predates the live feed. */
-    suspend fun overview(): Overview = get("/api/overview").toOverview()
+    // Parsed off the main thread: the bubble and the old polling ask often.
+    suspend fun overview(): Overview = get("/api/overview").let { withContext(Dispatchers.Default) { it.toOverview() } }
 
-    suspend fun queue(): List<Proposal> = get("/api/queue").toProposals()
+    suspend fun queue(): List<Proposal> = get("/api/queue").let { withContext(Dispatchers.Default) { it.toProposals() } }
 
-    suspend fun agents(): Agents = get("/api/agents").toAgents()
+    suspend fun agents(): Agents = get("/api/agents").let { withContext(Dispatchers.Default) { it.toAgents() } }
 
     /** The focused terminal, or `null` while it is still at `known`. */
     suspend fun screen(known: String?, paneOnly: Boolean, secret: String?): Screen? {
@@ -176,7 +177,7 @@ class Api(private val origin: String, private val token: String?) {
             secret?.let { put("X-OFA-Terminal-Secret", it) }
         }
         val body = get("/api/terminal", headers)
-        return if (body.optBoolean("unchanged")) null else body.toScreen()
+        return if (body.optBoolean("unchanged")) null else withContext(Dispatchers.Default) { body.toScreen() }
     }
 
     suspend fun decide(id: Long, approve: Boolean) {

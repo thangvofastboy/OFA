@@ -48,6 +48,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -658,6 +659,10 @@ private fun TermCanvas(
 ) {
     val context = LocalContext.current
     val onHistory by rememberUpdatedState(scrollHistory)
+    // One lambda for the screen's life: a new one each frame would make every
+    // row recompose and lay out again, changed or not.
+    val onTap by rememberUpdatedState(tap)
+    val rowTap = remember { { row: Int, offset: Int, text: String -> onTap(row, offset, text) } }
     var zoom by remember(Prefs.zoomResets) { mutableFloatStateOf(savedZoom(context)) }
     BoxWithConstraints(
         modifier
@@ -755,7 +760,9 @@ private fun TermCanvas(
             // screen clips that rather than catching diagonal swipes.
             val pans = !fit || size > fitted + 0.01f
             Column(Modifier.verticalScroll(rows).then(if (pans) Modifier.horizontalScroll(rememberScrollState()) else Modifier)) {
-                shown.forEach { (index, row) -> TermRow(row, index, style, tap) }
+                // Keyed by row, so an unchanged row is skipped rather than
+                // compared against whatever row now sits in its slot.
+                shown.forEach { (index, row) -> key(index) { TermRow(row, index, style, rowTap) } }
             }
         }
         }
