@@ -7,11 +7,35 @@ use crate::i18n::{tr, trf};
 use crate::{
     HerdrWindow, NavigationTarget,
     config::Config,
-    dependencies::{self, Missing, Need, Pending},
+    dependencies::{self, Missing, Need, Pending, Steps},
     menu::Page,
 };
 use gpui::{prelude::*, *};
 use herdr_client::Method;
+use std::{
+    sync::{
+        Arc, Mutex, PoisonError,
+        atomic::{AtomicBool, Ordering},
+    },
+    time::Duration,
+};
+
+/// How often the dialog looks at a running action's step.
+const STEP_CHECK: Duration = Duration::from_millis(150);
+
+/// Whether a window has started this run's launch-time update already.
+static AUTO_UPDATE_STARTED: AtomicBool = AtomicBool::new(false);
+/// Whether a round of updates is running in any window.
+static RUNNING: AtomicBool = AtomicBool::new(false);
+
+/// Held by the thread running a round; dropping it frees [`RUNNING`].
+struct Running;
+
+impl Drop for Running {
+    fn drop(&mut self) {
+        RUNNING.store(false, Ordering::Release);
+    }
+}
 
 impl HerdrWindow {
     /// Opens the dialog over the window, from the startup check or a menu.
@@ -39,25 +63,74 @@ impl HerdrWindow {
             .unwrap_or_default()
     }
 
-    /// Runs `action` off the UI thread. A failure opens the dialog, or with
-    /// another menu up shows a note, so an update started at launch without
-    /// the dialog still says why it failed.
+    /// Runs `action` on a thread of its own, since updates take minutes and
+    /// the shared background pool is small. While it runs, the dialog shows
+    /// the step it reports, checked a few times a second; nothing is polled
+    /// otherwise. A failure opens the dialog, or with another menu up shows a
+    /// note, so an update started at launch without the dialog still says why
+    /// it failed.
     fn start_dependency_action(
         &mut self,
-        action: impl FnOnce() -> dependencies::Result<String> + Send + 'static,
+        action: impl FnOnce(&Mutex<Steps>) -> dependencies::Result<String> + Send + 'static,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         if self.dependencies.busy {
             return;
         }
+        // One round of updates at a time across every window: two would run
+        // the same updaters side by side.
+        if RUNNING.swap(true, Ordering::AcqRel) {
+            self.dependencies.message =
+                Some(tr("An update is already running in another window.").to_owned());
+            return cx.notify();
+        }
+        let steps = Arc::new(Mutex::new(Steps::default()));
+        let finished: Arc<Mutex<Option<dependencies::Result<String>>>> = Arc::default();
+        let (reporting, finishing) = (steps.clone(), finished.clone());
+        let spawned = std::thread::Builder::new()
+            .name("ofa-dependencies".into())
+            .spawn(move || {
+                // Released however the thread ends, a panic included.
+                let _running = Running;
+                let outcome = action(&reporting);
+                *finishing.lock().unwrap_or_else(PoisonError::into_inner) = Some(outcome);
+            });
+        let worker = match spawned {
+            Ok(worker) => worker,
+            Err(error) => {
+                RUNNING.store(false, Ordering::Release);
+                self.dependencies.message = Some(error.to_string());
+                return cx.notify();
+            }
+        };
         self.dependencies.busy = true;
         self.dependencies.message = None;
+        self.dependencies.steps = steps.clone();
+        let timer = cx.background_executor().clone();
         let task = cx.spawn_in(window, async move |this, cx| {
-            let outcome = cx
-                .background_executor()
-                .spawn(async move { action() })
-                .await;
+            let mut shown = Steps::default();
+            let outcome = loop {
+                timer.timer(STEP_CHECK).await;
+                if let Some(outcome) = finished
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .take()
+                {
+                    break outcome;
+                }
+                // Ended without an outcome: the action panicked.
+                if worker.is_finished() {
+                    break Err(dependencies::Error::Stopped);
+                }
+                let now = steps.lock().unwrap_or_else(PoisonError::into_inner).clone();
+                if now != shown {
+                    shown = now;
+                    if this.update(cx, |_, cx| cx.notify()).is_err() {
+                        return;
+                    }
+                }
+            };
             let _ = this.update_in(cx, |this, window, cx| {
                 this.dependencies.busy = false;
                 let failed = outcome.is_err();
@@ -101,8 +174,13 @@ impl HerdrWindow {
         if !herdr && !herdr_plugins && plugins.is_empty() {
             return;
         }
+        // Every window checks at launch; only the first updates, so several
+        // windows never run the same updaters side by side.
+        if AUTO_UPDATE_STARTED.swap(true, Ordering::AcqRel) {
+            return;
+        }
         self.start_dependency_action(
-            move || {
+            move |steps| {
                 let mut done = Vec::new();
                 let mut failed = None;
                 let mut step =
@@ -114,19 +192,19 @@ impl HerdrWindow {
                     };
                 if herdr {
                     step(
-                        dependencies::update_herdr(),
+                        dependencies::update_herdr(steps),
                         "Herdr is updated. Restart the Herdr daemon to run the new version.",
                     );
                 }
                 if herdr_plugins || !plugins.is_empty() {
                     let herdr_step = if herdr_plugins {
-                        dependencies::update_herdr_plugins()
+                        dependencies::update_herdr_plugins(steps)
                     } else {
                         Ok(())
                     };
-                    let claude_step = dependencies::update_plugins(&plugins);
+                    let claude_step = dependencies::update_plugins(&plugins, steps);
                     step(
-                        herdr_step.and(claude_step),
+                        dependencies::both(herdr_step, claude_step),
                         "The extensions are updated. Restart Claude Code to use them.",
                     );
                 }
@@ -142,8 +220,8 @@ impl HerdrWindow {
 
     pub(super) fn start_herdr_update(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.start_dependency_action(
-            || {
-                dependencies::update_herdr()?;
+            |steps| {
+                dependencies::update_herdr(steps)?;
                 Ok(
                     tr("Herdr is updated. Restart the Herdr daemon to run the new version.")
                         .to_owned(),
@@ -157,21 +235,23 @@ impl HerdrWindow {
     /// Updates the Herdr plugins and the Claude Code plugins, as
     /// `[updates] extensions` does at launch.
     pub(super) fn start_plugin_update(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(ids) = self
-            .dependencies
-            .report
-            .as_ref()
-            .map(|report| report.plugins.clone())
-        else {
+        let Some(report) = self.dependencies.report.as_ref() else {
             return;
         };
+        let ids = report.plugins.clone();
+        let herdr_installed = !report.missing.iter().any(|tool| tool.id == "herdr");
         let count = ids.iter().filter(|id| dependencies::updatable(id)).count();
         // The plugins are a snapshot of the list the check read, so the
         // action updates exactly what the dialog showed.
         self.start_dependency_action(
-            move || {
-                dependencies::update_herdr_plugins()?;
-                dependencies::update_plugins(&ids)?;
+            move |steps| {
+                // Each step runs whatever the other did.
+                let herdr = if herdr_installed {
+                    dependencies::update_herdr_plugins(steps)
+                } else {
+                    Ok(())
+                };
+                dependencies::both(herdr, dependencies::update_plugins(&ids, steps))?;
                 Ok(trf(
                     "{} plugins are updated. Restart Claude Code to use them.",
                     &[&count],
@@ -221,6 +301,7 @@ impl HerdrWindow {
                     request,
                     boot,
                     command,
+                    since: std::time::Instant::now(),
                 });
                 self.dependencies.message = Some(tr("Opening a terminal...").to_owned());
             }
@@ -237,6 +318,20 @@ impl HerdrWindow {
             return;
         };
         let local = &self.endpoints[0];
+        let boot = local
+            .live
+            .snapshot
+            .as_ref()
+            .filter(|_| local.live.status.is_connected())
+            .map(|snapshot| snapshot.boot_id.as_str());
+        if pending.abandoned(boot, std::time::Instant::now()) {
+            self.dependencies.pending = None;
+            self.dependencies.message = Some(
+                tr("Herdr did not open a terminal for the install. Try again, or run the command yourself.")
+                    .to_owned(),
+            );
+            return cx.notify();
+        }
         let Some((id, Some(result))) = &local.live.dialog_response else {
             return;
         };
@@ -448,7 +543,26 @@ impl HerdrWindow {
                     .children(tools)
             })
             .when(self.dependencies.busy, |panel| {
-                panel.child(div().text_color(rgb(theme.muted)).child(tr("Updating...")))
+                let steps = self
+                    .dependencies
+                    .steps
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .clone();
+                let (label, progress) = busy_line(&steps);
+                panel.child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap(px(6.))
+                        .child(div().text_color(rgb(theme.muted)).child(label))
+                        .child(crate::progress::bar(
+                            "dependencies-progress",
+                            progress,
+                            crate::menu::accent(theme).into(),
+                            rgb(theme.active).into(),
+                        )),
+                )
             })
             .when_some(self.dependencies.message.clone(), |panel, message| {
                 panel.child(div().bg(rgb(theme.active)).p(px(8.)).child(message))
@@ -485,6 +599,29 @@ impl HerdrWindow {
                     }),
             )
     }
+}
+
+/// The dialog's line and bar for a running action: a counted step shows how
+/// far along it is, any other step slides while it runs.
+pub(crate) fn busy_line(steps: &Steps) -> (String, crate::progress::Progress) {
+    use crate::progress::Progress;
+    if steps.total > 0 {
+        let label = trf(
+            "Updating {} of {}: {}",
+            &[
+                &(steps.done + 1).min(steps.total),
+                &steps.total,
+                &steps.current,
+            ],
+        );
+        let fraction = steps.done as f32 / steps.total as f32;
+        return (label, Progress::Working(fraction));
+    }
+    let label = match steps.current.as_str() {
+        "" => tr("Updating...").to_owned(),
+        current => trf("Updating {}...", &[&current]),
+    };
+    (label, Progress::Busy)
 }
 
 #[cfg(test)]

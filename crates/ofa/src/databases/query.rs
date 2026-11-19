@@ -237,7 +237,7 @@ fn capture(
             }
             Err(process::Error::Spawn(source)) => return Err(Error::Spawn(source)),
             Err(process::Error::TimedOut) => return Err(Error::TimedOut),
-            Err(process::Error::Held) => return Err(Error::Held),
+            Err(process::Error::Held { .. }) => return Err(Error::Held),
         }
     }
     let process::Output {

@@ -2,6 +2,9 @@
 use super::*;
 use std::time::Instant;
 
+#[cfg(unix)]
+mod group;
+
 const NONE: [(&str, &str); 0] = [];
 const LONG: Duration = Duration::from_secs(10);
 
@@ -40,7 +43,10 @@ fn a_program_past_its_time_is_stopped() {
 fn output_held_by_a_background_program_does_not_hang_the_run() {
     let started = Instant::now();
     let result = run_bounded("sh", ["-c", "sleep 4 & echo hi"], NONE, "", LONG, 1024);
-    assert!(matches!(result, Err(Error::Held)), "{result:?}");
+    assert!(
+        matches!(result, Err(Error::Held { status }) if status.success()),
+        "{result:?}"
+    );
     assert!(started.elapsed() < Duration::from_secs(4));
 }
 

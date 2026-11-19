@@ -35,8 +35,10 @@ pub(crate) struct Output {
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     // keep-sorted start
+    /// How it ended is kept: an updater that restarts a daemon leaves it
+    /// holding the output, yet succeeded.
     #[error("the program finished, but one it started still holds its output")]
-    Held,
+    Held { status: ExitStatus },
     /// The `io::Error` is kept whole, so a caller can try another program
     /// on `NotFound`.
     #[error("could not start the program")]
@@ -57,15 +59,18 @@ pub(crate) fn run_bounded(
     timeout: Duration,
     max_output: usize,
 ) -> Result<Output, Error> {
-    let mut child = Command::new(program)
+    let mut command = Command::new(program);
+    command
         .args(args)
         .envs(env)
         .current_dir(std::env::temp_dir())
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .map_err(Error::Spawn)?;
+        .stderr(Stdio::piped());
+    // Its own process group, so a timeout ends what it started as well.
+    #[cfg(unix)]
+    std::os::unix::process::CommandExt::process_group(&mut command, 0);
+    let mut child = command.spawn().map_err(Error::Spawn)?;
     let (Some(mut stdin), Some(stdout), Some(stderr)) =
         (child.stdin.take(), child.stdout.take(), child.stderr.take())
     else {
@@ -101,8 +106,10 @@ pub(crate) fn run_bounded(
         match child.try_wait() {
             Ok(Some(status)) => break status,
             Ok(None) if start.elapsed() < timeout => thread::sleep(POLL),
-            // Timed out, or the wait failed: neither leaves the program running.
+            // Timed out, or the wait failed: neither leaves the program, or
+            // anything it started, running.
             failed => {
+                kill_group(&child);
                 let _ = child.kill();
                 let _ = child.wait();
                 return Err(match failed {
@@ -124,7 +131,7 @@ pub(crate) fn run_bounded(
             Ok((_, bytes)) => err = Some(bytes),
             // shortcut: the reader threads stay blocked until whatever holds
             // the pipes exits; killing a grandchild needs a process group.
-            Err(mpsc::RecvTimeoutError::Timeout) => return Err(Error::Held),
+            Err(mpsc::RecvTimeoutError::Timeout) => return Err(Error::Held { status }),
             Err(mpsc::RecvTimeoutError::Disconnected) => break,
         }
     }
@@ -138,6 +145,21 @@ pub(crate) fn run_bounded(
         status,
         truncated,
     })
+}
+
+/// Ends the process group `child` leads. A program that finished but left
+/// one holding its output (`Held`) is not ended this way: that may be a
+/// daemon an updater restarted on purpose.
+fn kill_group(child: &std::process::Child) {
+    #[cfg(unix)]
+    if let Some(pid) = i32::try_from(child.id())
+        .ok()
+        .and_then(rustix::process::Pid::from_raw)
+    {
+        let _ = rustix::process::kill_process_group(pid, rustix::process::Signal::KILL);
+    }
+    #[cfg(windows)]
+    let _ = child;
 }
 
 /// The most characters of a program's complaint kept for display.

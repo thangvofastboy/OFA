@@ -405,6 +405,11 @@ Herdr {} is available; you have {}.	Herdr {} đã có; bạn đang dùng {}.
 {} Claude Code plugins are installed.	{} plugin Claude Code đã cài.
 Herdr and plugins	Herdr và plugin
 Updating...	Đang cập nhật...
+Updating {} of {}: {}	Đang cập nhật {} / {}: {}
+Updating {}...	Đang cập nhật {}...
+Herdr plugins	Plugin của Herdr
+An update is already running in another window.	Một cửa sổ khác đang cập nhật.
+Herdr did not open a terminal for the install. Try again, or run the command yourself.	Herdr không mở terminal để cài. Thử lại, hoặc tự chạy lệnh.
 Later	Để sau
 Update Herdr	Cập nhật Herdr
 Update plugins	Cập nhật plugin

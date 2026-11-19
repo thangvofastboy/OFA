@@ -15,6 +15,19 @@ pub(crate) fn apply(command: &mut Command) {
     let _ = command;
 }
 
+/// The variables [`apply`] gives a command, for a runner that sets its own
+/// environment, such as `process::run_bounded`. Blocking the first time on
+/// Unix, like [`apply`]: run it off the UI thread.
+pub(crate) fn vars() -> Vec<(OsString, OsString)> {
+    #[cfg(unix)]
+    return match unix::resolve() {
+        Some(environment) => environment.clone(),
+        None => vec![("PATH".into(), crate::local_path::local_path())],
+    };
+    #[cfg(windows)]
+    Vec::new()
+}
+
 /// The `PATH` that [`apply`] gives a command, for finding a program on it.
 /// Blocking the first time on Unix, like [`apply`]: run it off the UI thread.
 pub(crate) fn path() -> Option<OsString> {

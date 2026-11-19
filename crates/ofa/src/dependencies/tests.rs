@@ -3,6 +3,7 @@
 use super::*;
 
 mod tools;
+mod updates;
 
 #[test]
 fn a_higher_release_is_newer_and_an_equal_one_is_not() {
@@ -25,6 +26,7 @@ fn detail_shows_the_last_stderr_line_bounded() {
     let output = Output {
         status: std::process::ExitStatus::default(),
         stdout: Vec::new(),
+        truncated: false,
         stderr: format!("starting\n{}\n\n", "x".repeat(400)).into_bytes(),
     };
     let text = detail(&output);
@@ -37,6 +39,7 @@ fn an_empty_stderr_says_so() {
     let output = Output {
         status: std::process::ExitStatus::default(),
         stdout: Vec::new(),
+        truncated: false,
         stderr: Vec::new(),
     };
     assert_eq!(detail(&output), "exited without a message");
