@@ -53,6 +53,7 @@ pub fn connect(
             command.arg("server");
             crate::login_env::apply(&mut command);
             pin_config_home(&mut command, herdr_client::local_var("XDG_CONFIG_HOME"));
+            drop_launcher_env(&mut command);
             command
         },
         matches!(
@@ -77,6 +78,18 @@ fn pin_config_home(command: &mut Command, root: Option<std::ffi::OsString>) {
         Some(root) => command.env("XDG_CONFIG_HOME", root),
         None => command.env_remove("XDG_CONFIG_HOME"),
     };
+}
+
+/// What an AppImage launch sets for this app alone. The daemon outlives the
+/// app and passes its environment to every pane, where zsh names each program
+/// it runs after `ARGV0`: every process would show as this AppImage, and
+/// `APPDIR` would point at a mount gone once the app quits.
+const LAUNCHER_ENV: [&str; 4] = ["APPDIR", "APPIMAGE", "ARGV0", "OWD"];
+
+fn drop_launcher_env(command: &mut Command) {
+    for key in LAUNCHER_ENV {
+        command.env_remove(key);
+    }
 }
 
 /// Windows resolves a bare command name to `herdr.exe`; an explicit probe has to
