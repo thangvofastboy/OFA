@@ -25,6 +25,10 @@
     <string name="plan">Kế hoạch gần nhất</string>
     <string name="reject">Từ chối</string>
     <string name="remove">Gỡ</string>
+    <string name="rename">Đổi tên</string>
+    <string name="alias_title">Đặt tên cho máy này</string>
+    <string name="alias_hint">Để trống để dùng địa chỉ</string>
+    <string name="save">Lưu</string>
     <string name="scan_qr">Quét mã QR</string>
     <string name="secret">Khóa bí mật</string>
     <string name="secret_help">Máy tính yêu cầu khóa bí mật terminal (terminal_secret trong ofa-remote.toml).</string>
@@ -51,13 +55,13 @@
     <string name="freeze">Giữ màn hình để chọn chữ</string>
     <string name="frozen">Đang giữ — chọn và copy</string>
     <string name="needs_update">Cần bản OFA mới hơn trên máy tính</string>
+    <string name="click_no_mouse">Chương trình này không dùng chuột</string>
+    <string name="click_changed">Màn hình vừa đổi, chạm lại</string>
+    <string name="click_popup">Đóng popup trên máy tính trước</string>
     <string name="open_terminal">Mở terminal</string>
     <string name="pane_only">Chỉ agent đang chọn</string>
     <string name="profiles">Profile (claude-swap)</string>
     <string name="refresh">Làm mới</string>
-    <string name="click_no_mouse">Chương trình này không dùng chuột</string>
-    <string name="click_changed">Màn hình vừa đổi, chạm lại</string>
-    <string name="click_popup">Đóng popup trên máy tính trước</string>
     <string name="scroll_bottom">Cuộn về cuối</string>
     <string name="switch_body">Mọi Claude Code trên máy tính giờ dùng tài khoản này.</string>
     <string name="switch_profile">Chuyển</string>

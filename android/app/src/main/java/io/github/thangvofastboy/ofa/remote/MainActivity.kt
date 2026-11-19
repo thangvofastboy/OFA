@@ -47,7 +47,8 @@ class MainActivity : FragmentActivity() {
 
 private sealed interface Route {
     data object Servers : Route
-    data class Pair(val origin: String?) : Route
+    /** `alias` carries the user's name for a computer across pairing it again. */
+    data class Pair(val origin: String?, val alias: String? = null) : Route
     data class Home(val server: Server) : Route
 }
 
@@ -71,10 +72,13 @@ private fun App(store: Store) {
             open = { route = Route.Home(it) },
             add = { route = Route.Pair(null) },
             remove = { servers = store.remove(it.origin) },
+            rename = { server, alias -> servers = store.rename(server.origin, alias) },
         )
         is Route.Pair -> PairScreen(current.origin, cancel = if (servers.isEmpty()) null else ({ route = Route.Servers })) {
-            servers = store.put(it)
-            route = Route.Home(it)
+            // Only the computer being paired again keeps its name; a scanned code may be another one.
+            val server = if (it.origin == current.origin) it.copy(alias = current.alias) else it
+            servers = store.put(server)
+            route = Route.Home(servers.firstOrNull { s -> s.origin == server.origin } ?: server)
         }
         is Route.Home -> HomeScreen(
             server = current.server,
@@ -82,7 +86,7 @@ private fun App(store: Store) {
             // OFA no longer knows the token: revoked on the computer, or forgotten here.
             signedOut = { reason ->
                 servers = store.remove(current.server.origin)
-                route = if (reason == SignOut.Expired) Route.Pair(current.server.origin) else Route.Servers
+                route = if (reason == SignOut.Expired) Route.Pair(current.server.origin, current.server.alias) else Route.Servers
             },
         )
     }

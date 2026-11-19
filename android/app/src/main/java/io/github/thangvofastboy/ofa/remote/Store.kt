@@ -5,8 +5,35 @@ import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** A paired OFA. The token is the device's only credential; OFA keeps just its SHA-256. */
-data class Server(val name: String, val origin: String, val token: String)
+/** At most `count` UTF-16 units, never splitting a surrogate pair. */
+internal fun String.clip(count: Int): String {
+    if (length <= count) return this
+    val end = if (Character.isHighSurrogate(this[count - 1])) count - 1 else count
+    return substring(0, end)
+}
+
+/** The longest name the user may give a computer, in characters. */
+internal const val MAX_ALIAS = 40
+
+/**
+ * A paired OFA. The token is the device's only credential; OFA keeps just its SHA-256.
+ * `name` is the host it was paired at; `alias` is what the user calls it, kept on this phone only.
+ */
+data class Server(val name: String, val origin: String, val token: String, val alias: String? = null) {
+    val label: String get() = alias ?: name
+}
+
+/** `server` in place of any earlier pairing with its origin, keeping that one's alias when it brings none. */
+internal fun List<Server>.putting(server: Server): List<Server> {
+    val alias = server.alias ?: firstOrNull { it.origin == server.origin }?.alias
+    return filter { it.origin != server.origin } + server.copy(alias = alias)
+}
+
+/** The computer at `origin` called `alias`; a blank alias gives it back its own name. */
+internal fun List<Server>.renamed(origin: String, alias: String): List<Server> {
+    val kept = alias.trim().clip(MAX_ALIAS).trim().ifEmpty { null }
+    return map { if (it.origin == origin) it.copy(alias = kept) else it }
+}
 
 /**
  * Paired servers in app-private preferences, kept out of backups by the
@@ -22,12 +49,14 @@ class Store(context: Context) {
             val origin = it.optString("origin")
             val token = it.optString("token")
             if (parseTarget(origin) == null || token.isEmpty()) null
-            else Server(it.optString("name").ifEmpty { origin }, origin, token)
+            else Server(it.optString("name").ifEmpty { origin }, origin, token, it.optString("alias").trim().ifEmpty { null })
         }
     }
 
     /** Saves `server`, replacing any earlier pairing with the same origin. */
-    fun put(server: Server): List<Server> = save(load().filter { it.origin != server.origin } + server)
+    fun put(server: Server): List<Server> = save(load().putting(server))
+
+    fun rename(origin: String, alias: String): List<Server> = save(load().renamed(origin, alias))
 
     fun remove(origin: String): List<Server> = save(load().filter { it.origin != origin })
 
@@ -44,7 +73,11 @@ class Store(context: Context) {
 
     private fun save(servers: List<Server>): List<Server> {
         val array = JSONArray()
-        servers.forEach { array.put(JSONObject().put("name", it.name).put("origin", it.origin).put("token", it.token)) }
+        servers.forEach {
+            val entry = JSONObject().put("name", it.name).put("origin", it.origin).put("token", it.token)
+            it.alias?.let { alias -> entry.put("alias", alias) }
+            array.put(entry)
+        }
         prefs.edit { putString(KEY, array.toString()) }
         return servers
     }

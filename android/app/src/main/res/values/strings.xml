@@ -25,6 +25,10 @@
     <string name="plan">Latest plan</string>
     <string name="reject">Reject</string>
     <string name="remove">Remove</string>
+    <string name="rename">Rename</string>
+    <string name="alias_title">Name this computer</string>
+    <string name="alias_hint">Leave empty to use its address</string>
+    <string name="save">Save</string>
     <string name="scan_qr">Scan QR code</string>
     <string name="secret">Secret key</string>
     <string name="secret_help">This computer asks for the terminal secret (terminal_secret in ofa-remote.toml).</string>
@@ -51,13 +55,13 @@
     <string name="freeze">Hold screen to select text</string>
     <string name="frozen">Held — select and copy</string>
     <string name="needs_update">This needs a newer OFA on the computer</string>
+    <string name="click_no_mouse">This program does not use the mouse</string>
+    <string name="click_changed">The screen changed, tap again</string>
+    <string name="click_popup">Close the popup on the computer first</string>
     <string name="open_terminal">Open terminal</string>
     <string name="pane_only">Only the selected agent</string>
     <string name="profiles">Profiles (claude-swap)</string>
     <string name="refresh">Refresh</string>
-    <string name="click_no_mouse">This program does not use the mouse</string>
-    <string name="click_changed">The screen changed, tap again</string>
-    <string name="click_popup">Close the popup on the computer first</string>
     <string name="scroll_bottom">Scroll to the bottom</string>
     <string name="switch_body">Every Claude Code on the computer now uses this account.</string>
     <string name="switch_profile">Switch</string>

@@ -363,7 +363,7 @@ fun HomeScreen(server: Server, back: () -> Unit, signedOut: (SignOut) -> Unit, s
         topBar = {
             if (!zen) {
                 CompactHeader(
-                    title = overview?.company ?: server.name,
+                    title = server.alias ?: overview?.company ?: server.name,
                     subtitle = if (tailscale) "Tailscale · ${server.origin.removePrefix("http://")}" else server.origin,
                     online = offline == null,
                     usage = usageHeadline(overview),
