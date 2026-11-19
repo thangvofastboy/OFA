@@ -277,3 +277,30 @@ Test: action có `WearableExtender`.
 4. F12: có cần app Wear riêng không? Mặc định: không, dùng thông báo đồng bộ.
 5. F11: khi server bind Tailscale thì không có MAC của LAN; Wake-on-LAN chỉ cho máy bind LAN. Mặc định:
    ẩn nút với máy đó.
+
+## Phases (bước 3, chỉ F0 + F1)
+
+Mỗi phase build được, `./gradlew testDebugUnitTest assembleDebug` xanh, merge riêng được. Server không đổi.
+
+### P1 — F0 Watcher nhiều máy (nền tảng)
+
+| Task | File | Việc | Xong khi | Độ khó / nghiêm trọng | Làm | Review |
+|---|---|---|---|---|---|---|
+| P1.T1 | `A/Watcher.kt` (mới), `A/test/.../WatcherTest.kt` (mới) | Logic thuần: `Fleet`, `ServerState`, backoff mỗi máy (tối đa 10 phút), 401 → `refused` dừng hẳn máy đó; hàm `next(fleet, results, now)` không mạng | `WatcherTest` xanh: gộp nhiều máy, backoff độc lập, 401 dừng không thử lại | logic mới / nghiêm trọng (token, lockout server) | opus high | opus high + advisor |
+| P1.T2 | `A/BubbleService.kt` (vòng `watch` 106-141), `A/Api.kt` (parse ngoài Main đã xong ở 656038aa) | Thay `watch()` một máy bằng vòng Watcher cho mọi `Store.load()`; giữ cổng màn hình bật + app không ở trước; dừng khi `ACTION_SCREEN_OFF` (receiver) thay vì thức 30 s để kiểm `isInteractive` | build xanh; thử tay: 2 máy, tắt một máy → máy kia vẫn báo; màn hình tắt → không có request | pattern có sẵn / nghiêm trọng (dịch vụ nền) | opus medium | opus high |
+| P1.T3 | `A/Watcher.kt`, prefs "fleet" | Ghi bản chụp `Fleet` cuối + thời điểm vào SharedPreferences (cho widget F2) | test: ghi/đọc lại bản chụp, bỏ máy đã gỡ | pattern / thường | sonnet medium | opus medium |
+
+P1.T1 trước; P1.T2 và P1.T3 cùng sửa `Watcher.kt` nên chạy tuần tự sau T1.
+
+### P2 — F1 Thông báo có nút (+ F12 bản đầu)
+
+| Task | File | Việc | Xong khi | Độ khó / nghiêm trọng | Làm | Review |
+|---|---|---|---|---|---|---|
+| P2.T1 | `A/Alerts.kt` (mới, tách khỏi `BubbleService.alert`), test | Logic thuần: từ `Fleet` cũ/mới ra danh sách thông báo: proposal mới → `Approve/Reject` (chỉ khi `approve` bật), agent blocked → `Reply/Open` (Reply chỉ khi máy không đòi terminal secret); id ổn định; ẩn mọi nút khi khoá app bật trên Android < 12 | test xanh cho từng nhánh | logic mới / nghiêm trọng (duyệt từ xa) | opus high | opus high + advisor |
+| P2.T2 | `A/NotificationActions.kt` (mới, receiver không exported), `AndroidManifest.xml` | `decide(id, approve)`; Reply: gọi lại `/api/agents`, chỉ gõ nếu pane vẫn là agent đó và đang blocked, lọc ký tự điều khiển, chia ≤ 256 ký tự; cập nhật thông báo "Đã duyệt"/lỗi; `setAuthenticationRequired(true)` (Android 12+) khi khoá app bật; `WearableExtender` cho F12 | build xanh; test cho kiểm tra pane trước khi gõ và lọc text | logic mới / nghiêm trọng | opus high | opus high + advisor |
+| P2.T3 | `A/BubbleService.kt`, strings (en, vi) | Nối Alerts + NotificationActions vào vòng Watcher; `setGroup` theo máy; `VISIBILITY_PRIVATE` như 90ae9108 | thử tay trên máy thật: duyệt proposal, trả lời agent, khoá app bật | pattern / thường | sonnet medium | opus medium |
+
+P2.T1 và P2.T2 khác file, chạy song song được; P2.T3 sau cùng.
+
+Gate mỗi phase: `cd android && ./gradlew testDebugUnitTest assembleDebug`; không đổi Rust nên không cần `just ci`.
+QA tay bắt buộc trên điện thoại thật (adb hiện không có máy kết nối): thông báo, nút, màn hình khoá, Wear (nếu có).
