@@ -47,6 +47,10 @@ pub(super) struct Watch {
 pub(super) struct Watches(Vec<Watch>);
 
 impl Watches {
+    fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
     /// Parks `incoming` for up to `wait`. Checks once at once, so an answer
     /// already there is never delayed a tick.
     pub(super) fn add(
@@ -299,6 +303,17 @@ fn keep_undelivered(request: super::protocol::FeedbackRequest, text: String, cx:
         });
 }
 
+/// How long the server sleeps before looking again: briskly while a caller
+/// waits or has just asked, so the CLI answers within a frame or two, and
+/// slowly otherwise, since most sessions never use the CLI at all.
+pub(super) fn tick(waiting: bool, last_request: Option<Instant>, now: Instant) -> Duration {
+    const BRISK: Duration = Duration::from_millis(50);
+    const IDLE: Duration = Duration::from_millis(250);
+    const BRISK_FOR: Duration = Duration::from_secs(5);
+    let recent = last_request.is_some_and(|at| now.saturating_duration_since(at) < BRISK_FOR);
+    if waiting || recent { BRISK } else { IDLE }
+}
+
 /// Starts answering requests. A second app instance leaves the first one's
 /// socket alone and simply does not listen.
 pub(crate) fn install(cx: &mut App) {
@@ -323,12 +338,17 @@ pub(crate) fn install(cx: &mut App) {
     let timer = cx.background_executor().clone();
     cx.spawn(async move |cx| {
         let mut state = State::default();
+        let mut last_request: Option<Instant> = None;
         loop {
-            timer.timer(Duration::from_millis(50)).await;
+            let waiting = !state.waiters.is_empty() || !state.watches.is_empty();
+            timer
+                .timer(tick(waiting, last_request, Instant::now()))
+                .await;
             cx.update(|cx| {
                 events::record(cx);
                 serve_waiters(&mut state.waiters, cx);
                 for event in server.drain() {
+                    last_request = Some(Instant::now());
                     match event {
                         socket::Event::Request(incoming) if incoming.is_live() => {
                             serve(incoming, &mut state, cx);

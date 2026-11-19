@@ -34,9 +34,12 @@ const QUEUE: usize = 16;
 /// Calls answered per tick.
 const PER_TICK: usize = 8;
 const TICK: Duration = Duration::from_millis(100);
-/// The tick while a phone is asking, and how long after its last call that lasts.
+/// The tick while a phone is asking, and how long after its last call that
+/// lasts: long enough to answer a burst (typing, a scroll) within a frame,
+/// short enough that the live feed's call each second does not keep the UI
+/// thread waking a hundred times a second.
 const BUSY_TICK: Duration = Duration::from_millis(10);
-const BUSY_FOR: Duration = Duration::from_secs(2);
+const BUSY_FOR: Duration = Duration::from_millis(300);
 /// How long claude-swap's profiles are reused before they are read again.
 const PROFILES_FOR: Duration = Duration::from_secs(10);
 const ANSWER_WITHIN: Duration = Duration::from_secs(5);
