@@ -138,6 +138,7 @@ fun HomeScreen(server: Server, back: () -> Unit, signedOut: (SignOut) -> Unit, s
     var refreshing by remember { mutableStateOf(false) }
     // How the terminal is shown; the header's Action menu sets them.
     var view by rememberSaveable(stateSaver = TermOptionsSaver) { mutableStateOf(TermOptions()) }
+    val shown = view.shown()
     // The terminal secret lives for this screen only, never on disk.
     val secret = remember { mutableStateOf<String?>(null) }
     val tailscale = remember(server) { onTailnet(server.host()) }
@@ -172,7 +173,7 @@ fun HomeScreen(server: Server, back: () -> Unit, signedOut: (SignOut) -> Unit, s
     // the terminal only while its tab is open. Its key restarts it on a change.
     val wantTerminal = tab == TERMINAL_TAB
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(api, wantTerminal, view.paneOnly, secret.value, legacy) {
+    LaunchedEffect(api, wantTerminal, shown.paneOnly, secret.value, legacy) {
         if (legacy) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             // One dropped connection (the phone waking, Tailscale re-routing) is
@@ -185,7 +186,7 @@ fun HomeScreen(server: Server, back: () -> Unit, signedOut: (SignOut) -> Unit, s
                     // queue only when they change, so a dropped one would stay stale.
                     // A full buffer pauses the socket's reader instead. An old
                     // terminal frame costs nothing: rendering keys on the newest.
-                    api.live(wantTerminal, view.paneOnly, secret.value).buffer(LIVE_BUFFER).collect { event ->
+                    api.live(wantTerminal, shown.paneOnly, secret.value).buffer(LIVE_BUFFER).collect { event ->
                         failures = 0
                         if (event !is Live.Unavailable) offline = null
                         when (event) {
@@ -226,7 +227,7 @@ fun HomeScreen(server: Server, back: () -> Unit, signedOut: (SignOut) -> Unit, s
         }
     }
 
-    LaunchedEffect(api, legacy, wantTerminal, view.paneOnly, secret.value) {
+    LaunchedEffect(api, legacy, wantTerminal, shown.paneOnly, secret.value) {
         if (!legacy) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             var known: String? = null
@@ -241,7 +242,7 @@ fun HomeScreen(server: Server, back: () -> Unit, signedOut: (SignOut) -> Unit, s
                         agents = nextAgents.await()
                     }
                     if (wantTerminal) {
-                        api.screen(known, view.paneOnly, secret.value)?.let {
+                        api.screen(known, shown.paneOnly, secret.value)?.let {
                             known = it.revision
                             screen = it
                         }
@@ -266,9 +267,9 @@ fun HomeScreen(server: Server, back: () -> Unit, signedOut: (SignOut) -> Unit, s
         }
     }
 
-    val zen = view.zen && tab == TERMINAL_TAB
+    val zen = shown.zen && tab == TERMINAL_TAB
     // Back leaves Zen first, rather than the computer.
-    BackHandler(enabled = zen) { view = view.copy(zen = false) }
+    BackHandler(enabled = zen) { view = view.copy(zen = false, focus = false) }
 
     // The terminal in front, with no Browser or Changes left over it.
     fun showTerminal() {
@@ -377,9 +378,9 @@ fun HomeScreen(server: Server, back: () -> Unit, signedOut: (SignOut) -> Unit, s
                             }
                             TerminalActions(
                                 expanded = actionsOpen,
-                                view = view,
+                                view = shown,
                                 dismiss = { actionsOpen = false },
-                                change = { view = it },
+                                change = { view = applyEdit(view, shown, it) },
                                 toBottom = { scope.launch { guarded { api.scroll(-MAX_SCROLL, secret.value) } } },
                                 toTop = { scope.launch { guarded { api.scroll(MAX_SCROLL, secret.value) } } },
                                 keys = { keysOpen = true },
@@ -447,13 +448,13 @@ fun HomeScreen(server: Server, back: () -> Unit, signedOut: (SignOut) -> Unit, s
                     secret = secret,
                     screen = screen,
                     refused = terminalRefused,
-                    view = view,
+                    view = shown,
                     keys = keys,
                     agents = agents.agents,
                     tabs = agents.tabs,
                     openAgent = desk.openAgent,
                     claude = overview?.claude,
-                    leaveZen = { view = view.copy(zen = false) },
+                    leaveZen = { view = view.copy(zen = false, focus = false) },
                     closeFind = { view = view.copy(find = false) },
                     say = ::say,
                     work = scope,

@@ -115,6 +115,8 @@
     <string name="send_image">Gửi ảnh</string>
     <string name="image_sending">Đang gửi ảnh…</string>
     <string name="wrap_lines">Xuống dòng cho vừa màn hình</string>
+    <string name="nav_keys">Hàng phím điều hướng</string>
+    <string name="focus">Tập trung</string>
     <string name="hide_input">Ẩn ô nhập của agent</string>
     <string name="tab_workspaces">Không gian</string>
     <string name="sidebar">Không gian và agent</string>

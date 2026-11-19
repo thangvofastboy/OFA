@@ -59,7 +59,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.material.icons.rounded.CenterFocusStrong
 import androidx.compose.material.icons.rounded.FitScreen
+import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.Keyboard
+import androidx.compose.material.icons.rounded.Navigation
 import androidx.compose.material.icons.rounded.PauseCircle
 import androidx.compose.material.icons.rounded.SelfImprovement
 import androidx.compose.material.icons.rounded.SwapHoriz
@@ -159,12 +161,16 @@ data class TermOptions(
     val find: Boolean = false,
     /** Long rows wrap to the screen's width instead of panning sideways; a TUI's boxes then break. */
     val wrap: Boolean = false,
+    /** A row of arrow, Enter, Esc and Tab keys above the input. */
+    val navKeys: Boolean = false,
+    /** Overlays pane-only + Zen for now; the user's own choices are kept and come back. */
+    val focus: Boolean = false,
 )
 
 val TermOptionsSaver = listSaver<TermOptions, Boolean>(
-    save = { listOf(it.fit, it.paneOnly, it.freeze, it.zen, it.hideInput, it.find, it.wrap) },
+    save = { listOf(it.fit, it.paneOnly, it.freeze, it.zen, it.hideInput, it.find, it.wrap, it.navKeys, it.focus) },
     restore = {
-        TermOptions(it[0], it[1], it[2], it[3], it.getOrElse(4) { true }, it.getOrElse(5) { false }, it.getOrElse(6) { false })
+        TermOptions(it[0], it[1], it[2], it[3], it.getOrElse(4) { true }, it.getOrElse(5) { false }, it.getOrElse(6) { false }, it.getOrElse(7) { false }, it.getOrElse(8) { false })
     },
 )
 
@@ -203,6 +209,8 @@ fun TerminalActions(
         item(R.string.zen, Icons.Rounded.SelfImprovement, view.zen) { change(view.copy(zen = !view.zen)) }
         item(R.string.hide_input, Icons.Rounded.VisibilityOff, view.hideInput) { change(view.copy(hideInput = !view.hideInput)) }
         item(R.string.wrap_lines, Icons.AutoMirrored.Rounded.WrapText, view.wrap) { change(view.copy(wrap = !view.wrap)) }
+        item(R.string.nav_keys, Icons.Rounded.Navigation, view.navKeys) { change(view.copy(navKeys = !view.navKeys)) }
+        item(R.string.focus, Icons.Rounded.Fullscreen, view.focus) { change(view.copy(focus = !view.focus)) }
         HorizontalDivider()
         item(R.string.scroll_top, Icons.Rounded.VerticalAlignTop, act = toTop)
         item(R.string.scroll_bottom, Icons.Rounded.VerticalAlignBottom, act = toBottom)
@@ -515,6 +523,12 @@ fun TerminalTab(
                             send(quick.inputs())
                         }, monospace = true)
                     }
+                }
+            }
+            if (view.navKeys) {
+                NavKeysRow { inputs ->
+                    if (Prefs.haptics) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    send(inputs)
                 }
             }
             Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 6.dp), verticalAlignment = Alignment.Bottom) {
