@@ -95,23 +95,31 @@ printf '%s\n' "$token" > "$dir/github-token.tmp"
 chmod 600 "$dir/github-token.tmp"
 mv -f -- "$dir/github-token.tmp" "$dir/github-token"
 g() {{ git config --local "$@"; }}
-g --unset-all credential.https://github.com.helper 2>/dev/null || :
+# Only the entries this script adds are replaced: a helper or rewrite the
+# user set in this repository stays, behind ours.
+u() {{ g --fixed-value --unset-all "$1" "$2" 2>/dev/null || :; }}
+u credential.https://github.com.helper ''
+u credential.https://github.com.helper {helper}
 # An empty entry first clears helpers from other configuration files.
 g --add credential.https://github.com.helper ''
 g --add credential.https://github.com.helper {helper}
-g --unset-all url.https://github.com/.insteadOf 2>/dev/null || :
+u url.https://github.com/.insteadOf git@github.com:
+u url.https://github.com/.insteadOf ssh://git@github.com/
 g --add url.https://github.com/.insteadOf git@github.com:
 g --add url.https://github.com/.insteadOf ssh://git@github.com/
-if git ls-files --error-unmatch .envrc >/dev/null 2>&1; then
+# A tracked or linked .envrc is the user's: never written through.
+if git ls-files --error-unmatch .envrc >/dev/null 2>&1 || [ -L .envrc ]; then
     echo tracked-envrc
     exit 0
 fi
+created=; [ -e .envrc ] || created=1
 grep -qF '# herdr teleport' .envrc 2>/dev/null || printf '%s\n' {envrc} >> .envrc
 chmod 600 .envrc
 if ! git check-ignore -q .envrc; then
     printf '%s\n' .envrc >> "$(git rev-parse --path-format=absolute --git-path info/exclude)"
 fi
-if command -v direnv >/dev/null 2>&1; then direnv allow . >/dev/null 2>&1 || :; fi
+# Trusting a file is the user's call when it held more than this line.
+if [ -n "$created" ] && command -v direnv >/dev/null 2>&1; then direnv allow . >/dev/null 2>&1 || :; fi
 "#,
         checkout = shell_quote(checkout),
         helper = shell_quote(&helper),
@@ -250,6 +258,76 @@ mod git_tests {
         assert!(!envrc.contains(token), "the token stays out of .envrc");
         git(&repo, &["check-ignore", "-q", ".envrc"], None);
         assert!(git(&repo, &["status", "--porcelain"], None).is_empty());
+    }
+
+    #[test]
+    fn the_users_own_helper_and_rewrites_stay() {
+        let temp = tempfile::tempdir().unwrap();
+        let repo = temp.path().join("app");
+        fs::create_dir(&repo).unwrap();
+        git(&repo, &["init", "-q", "-b", "main"], None);
+        let key = "credential.https://github.com.helper";
+        git(&repo, &["config", "--local", "--add", key, "store"], None);
+        git(
+            &repo,
+            &[
+                "config",
+                "--local",
+                "--add",
+                "url.ssh://me@x/.insteadOf",
+                "x:",
+            ],
+            None,
+        );
+        let host = host(temp.path());
+        let token = "gho_16C7e42F292c6912E7710c838347Ae178B4a";
+        for _ in 0..2 {
+            install(
+                &host,
+                repo.to_str().unwrap(),
+                token,
+                &AtomicBool::new(false),
+            )
+            .unwrap();
+        }
+        let helpers = git(&repo, &["config", "--local", "--get-all", key], None);
+        assert!(helpers.lines().any(|line| line == "store"), "{helpers}");
+        assert_eq!(
+            helpers.lines().filter(|line| line.is_empty()).count(),
+            1,
+            "{helpers}"
+        );
+        let rewrite = git(
+            &repo,
+            &[
+                "config",
+                "--local",
+                "--get-all",
+                "url.ssh://me@x/.insteadOf",
+            ],
+            None,
+        );
+        assert_eq!(rewrite.trim(), "x:");
+    }
+
+    #[test]
+    fn a_linked_envrc_is_never_written_through() {
+        let temp = tempfile::tempdir().unwrap();
+        let repo = temp.path().join("app");
+        fs::create_dir(&repo).unwrap();
+        git(&repo, &["init", "-q", "-b", "main"], None);
+        let target = temp.path().join("elsewhere");
+        fs::write(&target, "export A=1\n").unwrap();
+        std::os::unix::fs::symlink(&target, repo.join(".envrc")).unwrap();
+        let installed = install(
+            &host(temp.path()),
+            repo.to_str().unwrap(),
+            "gho_16C7e42F292c6912E7710c838347Ae178B4a",
+            &AtomicBool::new(false),
+        )
+        .unwrap();
+        assert_eq!(installed, Installed::WithoutEnvrc);
+        assert_eq!(fs::read_to_string(&target).unwrap(), "export A=1\n");
     }
 
     #[test]

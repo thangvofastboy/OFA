@@ -77,10 +77,10 @@ pub(crate) fn source_state(
 branch=$(git symbolic-ref -q --short HEAD || :)
 head=$(git rev-parse HEAD)
 unpushed=$(git rev-list --count HEAD --not --remotes 2>/dev/null || echo 0)
-git status --porcelain=v1 --untracked-files=all > "${{TMPDIR:-/tmp}}/herdr-teleport-status.$$"
-changed=$(wc -l < "${{TMPDIR:-/tmp}}/herdr-teleport-status.$$")
-untracked=$(grep -c '^??' "${{TMPDIR:-/tmp}}/herdr-teleport-status.$$" || :)
-rm -f "${{TMPDIR:-/tmp}}/herdr-teleport-status.$$"
+# Held in a variable, not a predictable file another user could plant.
+status=$(git status --porcelain=v1 --untracked-files=all)
+changed=$(printf '%s' "$status" | grep -c '' || :)
+untracked=$(printf '%s\n' "$status" | grep -c '^??' || :)
 printf '%s\n%s\n%s\n%s\n%s\n' "$branch" "$head" "$unpushed" "$changed" "$untracked"
 "#,
         checkout = shell_quote(checkout)
@@ -451,12 +451,19 @@ fi
 pub(crate) fn reclaim(
     host: &Host,
     checkout: &str,
+    branch: &str,
     reference: &str,
     backup: &str,
     cancelled: &AtomicBool,
 ) -> Result<()> {
+    // Only while the checkout is still on the branch the work left from: one
+    // switched to other work since would have that branch reset under it.
+    // Untracked files go before the reset, by the checkout's own ignore
+    // rules, so files it ignored (and the backup does not hold) stay even
+    // when the incoming `.gitignore` no longer ignores them.
     let body = format!(
         r#"cd -- {checkout}
+test "$(git symbolic-ref -q HEAD)" = {branch_ref} || {{ echo "the checkout is no longer on" {branch_name} >&2; exit 3; }}
 t=$(mktemp -d "${{TMPDIR:-/tmp}}/herdr-teleport.XXXXXXXXXX")
 trap 'rm -rf "$t"' EXIT
 cp "$(git rev-parse --git-path index)" "$t/index"
@@ -467,14 +474,16 @@ GIT_COMMITTER_NAME=Herdr GIT_COMMITTER_EMAIL=teleport@herdr.invalid
 export GIT_AUTHOR_NAME GIT_AUTHOR_EMAIL GIT_COMMITTER_NAME GIT_COMMITTER_EMAIL
 saved=$(git commit-tree --no-gpg-sign "$tree" -p HEAD -m 'herdr teleport: checkout before the work came back')
 git update-ref {backup} "$saved"
-git reset -q --hard {head}
 git clean -fdq
+git reset -q --hard {head}
 git read-tree -m -u HEAD {reference}
 git read-tree {staged}
 git update-ref -d {reference}
 git update-index -q --refresh >/dev/null 2>&1 || :
 "#,
         checkout = shell_quote(checkout),
+        branch_ref = shell_quote(&format!("refs/heads/{branch}")),
+        branch_name = shell_quote(branch),
         backup = shell_quote(backup),
         head = shell_quote(&format!("{reference}~2")),
         reference = shell_quote(reference),

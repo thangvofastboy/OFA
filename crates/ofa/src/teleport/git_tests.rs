@@ -2,7 +2,10 @@ use super::*;
 use herdr_client::ConnectTarget;
 use std::{fs, path::Path, process::Command};
 
-fn git(dir: &Path, args: &[&str]) -> String {
+#[path = "git_tests/reclaim_branch.rs"]
+mod reclaim_branch;
+
+pub(super) fn git(dir: &Path, args: &[&str]) -> String {
     let output = Command::new("git")
         .arg("-C")
         .arg(dir)
@@ -23,21 +26,21 @@ fn git(dir: &Path, args: &[&str]) -> String {
     String::from_utf8_lossy(&output.stdout).into_owned()
 }
 
-fn write(path: &Path, bytes: &[u8]) {
+pub(super) fn write(path: &Path, bytes: &[u8]) {
     fs::create_dir_all(path.parent().unwrap()).unwrap();
     fs::write(path, bytes).unwrap();
 }
 
-struct Fixture {
-    _temp: tempfile::TempDir,
-    source: std::path::PathBuf,
-    checkout: std::path::PathBuf,
-    destination: std::path::PathBuf,
+pub(super) struct Fixture {
+    pub(super) _temp: tempfile::TempDir,
+    pub(super) source: std::path::PathBuf,
+    pub(super) checkout: std::path::PathBuf,
+    pub(super) destination: std::path::PathBuf,
 }
 
 /// A source repo with a linked `feature` worktree holding one new commit and
 /// every kind of uncommitted change, and a destination clone that predates it.
-fn fixture() -> Fixture {
+pub(super) fn fixture() -> Fixture {
     let temp = tempfile::tempdir().unwrap();
     let source = temp.path().join("source repo");
     fs::create_dir(&source).unwrap();
@@ -98,7 +101,7 @@ fn fixture() -> Fixture {
     }
 }
 
-fn key(repo: &Path) -> String {
+pub(super) fn key(repo: &Path) -> String {
     let common = git(repo, &["rev-parse", "--git-common-dir"]);
     let common = Path::new(common.trim());
     if common.is_absolute() {
@@ -300,7 +303,7 @@ fn a_branch_whose_commits_the_destination_has_still_moves() {
 }
 
 /// Capture `from`'s work, carry it into `to_key`, and return the reference.
-fn carry(host: &Host, from: &Path, to_key: &str, branch: &str, name: &str) -> String {
+pub(super) fn carry(host: &Host, from: &Path, to_key: &str, branch: &str, name: &str) -> String {
     let cancelled = AtomicBool::new(false);
     let dest = destination_branch(host, to_key, branch, &cancelled).unwrap();
     let reference = format!("refs/herdr-teleport/{name}");
@@ -348,6 +351,7 @@ fn teleporting_back_reclaims_the_old_checkout_and_keeps_a_backup() {
     reclaim(
         &host,
         fx.checkout.to_str().unwrap(),
+        "feature",
         &back,
         backup,
         &cancelled,

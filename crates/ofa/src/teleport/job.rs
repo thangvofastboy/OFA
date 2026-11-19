@@ -459,7 +459,7 @@ fn land(
             .map(|tab| tab.tab_id.clone())
             .collect();
         let backup = reference.replacen("refs/herdr-teleport/", "refs/herdr-teleport/backup/", 1);
-        git::reclaim(to, &checkout, reference, &backup, cancelled)?;
+        git::reclaim(to, &checkout, &review.branch, reference, &backup, cancelled)?;
         report(Step::Tabs);
         let made: TabCreated = to.herdr(
             Step::Tabs,

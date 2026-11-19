@@ -431,8 +431,9 @@ pub(crate) fn run(
 }
 
 /// Land the work in a new worktree and start the pane's program in its first
-/// pane. Until the program starts, the worktree holds nothing but the copied
-/// work, so a failure removes it again. Returns its workspace and pane.
+/// pane. Until the program is being started, the worktree holds nothing but
+/// the copied work, so a failure removes it again; after that it is left
+/// behind, with its path in the error. Returns its workspace and pane.
 fn into_worktree(
     review: &Review,
     branch: Option<&str>,
@@ -446,12 +447,40 @@ fn into_worktree(
     let created = create_worktree(review, branch, reference, report, cancelled)?;
     let path = &created.worktree.path;
     let pane = &created.root_pane.pane_id;
+    // Once the program is being started it may already write to the
+    // checkout; a failure from then on leaves the worktree in place, unless
+    // Herdr plainly refused to run it.
+    let mut launching = false;
     let landed = (|| {
         report(Step::Restore);
         git::restore(to, path, reference, cancelled)?;
-        launch(review, from, path, pane, warnings, report, cancelled)
+        launch(
+            review,
+            from,
+            path,
+            pane,
+            warnings,
+            &mut |step| {
+                launching |= step == Step::Launch;
+                report(step);
+            },
+            cancelled,
+        )
     })();
     if let Err(error) = landed {
+        let refused = matches!(
+            &error,
+            Error::Script {
+                source: herdr_client::Error::ScriptExit { .. },
+                ..
+            }
+        );
+        if launching && !refused {
+            return Err(Error::LeftBehind {
+                path: path.clone(),
+                cause: Box::new(error),
+            });
+        }
         let workspace = &created.workspace.workspace_id;
         let removed = to.herdr_ok(
             Step::CreateWorktree,
