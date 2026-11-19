@@ -79,7 +79,7 @@
     <string name="all_keys">All keys</string>
     <string name="arrange">Arrange</string>
     <string name="bubble">Status bubble</string>
-    <string name="bubble_hint">Floats over other apps. Turns red when an agent is blocked.</string>
+    <string name="bubble_hint">Floats over other apps. Turns red when an agent is blocked; alerts come from every paired computer.</string>
     <string name="bubble_running">OFA is watching your agents</string>
     <string name="done">Done</string>
     <string name="keys_title">Special keys</string>

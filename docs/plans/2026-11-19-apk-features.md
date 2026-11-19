@@ -286,11 +286,29 @@ Mỗi phase build được, `./gradlew testDebugUnitTest assembleDebug` xanh, me
 
 | Task | File | Việc | Xong khi | Độ khó / nghiêm trọng | Làm | Review |
 |---|---|---|---|---|---|---|
-| P1.T1 | `A/Watcher.kt` (mới), `A/test/.../WatcherTest.kt` (mới) | Logic thuần: `Fleet`, `ServerState`, backoff mỗi máy (tối đa 10 phút), 401 → `refused` dừng hẳn máy đó; hàm `next(fleet, results, now)` không mạng | `WatcherTest` xanh: gộp nhiều máy, backoff độc lập, 401 dừng không thử lại | logic mới / nghiêm trọng (token, lockout server) | opus high | opus high + advisor |
+| P1.T1 (Base: d0acd6be) | `A/Watcher.kt` (mới), `A/test/.../WatcherTest.kt` (mới) | Logic thuần: `Fleet`, `ServerState`, backoff mỗi máy (tối đa 10 phút), 401 → `refused` dừng hẳn máy đó; hàm `next(fleet, results, now)` không mạng | `WatcherTest` xanh: gộp nhiều máy, backoff độc lập, 401 dừng không thử lại | logic mới / nghiêm trọng (token, lockout server) | opus high | opus high + advisor |
 | P1.T2 | `A/BubbleService.kt` (vòng `watch` 106-141), `A/Api.kt` (parse ngoài Main đã xong ở 656038aa) | Thay `watch()` một máy bằng vòng Watcher cho mọi `Store.load()`; giữ cổng màn hình bật + app không ở trước; dừng khi `ACTION_SCREEN_OFF` (receiver) thay vì thức 30 s để kiểm `isInteractive` | build xanh; thử tay: 2 máy, tắt một máy → máy kia vẫn báo; màn hình tắt → không có request | pattern có sẵn / nghiêm trọng (dịch vụ nền) | opus medium | opus high |
-| P1.T3 | `A/Watcher.kt`, prefs "fleet" | Ghi bản chụp `Fleet` cuối + thời điểm vào SharedPreferences (cho widget F2) | test: ghi/đọc lại bản chụp, bỏ máy đã gỡ | pattern / thường | sonnet medium | opus medium |
+| P1.T3 | `A/Watcher.kt` (hoặc `A/FleetSnapshot.kt`), prefs "fleet" | Ghi bản chụp tối thiểu cho widget F2: mỗi máy (origin, alias) số agent đang chạy / chờ / xong, các refusal key (origin + SHA-256 token, không bao giờ token thô), thời điểm. Định dạng chuỗi thuần tự viết (org.json là stub trong JUnit), không lưu tên agent; `nextAt` không bao giờ lưu. Khôi phục: chạy qua `next(Store.load())` để bỏ máy đã gỡ | test round-trip chuỗi, refusal sống qua restart, máy đã gỡ bị bỏ | logic mới / nghiêm trọng (trạng thái suy từ token trên đĩa) | opus high | opus high + advisor |
 
 P1.T1 trước; P1.T2 và P1.T3 cùng sửa `Watcher.kt` nên chạy tuần tự sau T1.
+
+Trạng thái P1 (2026-11-19): T1, T2, T3 xong, mỗi task qua review opus/high (T1, T3 thêm advisor);
+`./gradlew testDebugUnitTest assembleDebug` xanh (WatcherTest 21, SeenTest 7, FleetSnapshotTest 15).
+Thử tay CHƯA CHẠY (không có điện thoại trên adb): hai máy / một máy tắt; màn hình tắt không có request;
+thông báo agent bị chặn ghi tên máy khi có nhiều máy.
+
+Ghi chú cho F2 (widget): lọc bản chụp "fleet" theo `Store.load()` (file giữ máy đã gỡ tới lần lưu kế);
+máy bị từ chối giữ số đếm cũ, widget cần trạng thái "ghép đôi lại".
+
+Quyết định cho P1.T2 (advisor 2026-11-19):
+- Chấm của bubble vẫn theo `Store.last()`; thông báo (alert) phủ mọi máy.
+- `blockedSeen` / `waitingSeen` tách theo máy (key `Server.key()`), để máy B không bắn lại hay xoá alert của máy A.
+- Poll các máy đến hạn song song, mỗi request có timeout; một coroutine duy nhất sở hữu `next()` và luôn truyền đủ `Store.load()`.
+- Ngủ tới `nextDue()` (đồng hồ `SystemClock.elapsedRealtime()`); thức khi màn hình bật và khi Store đổi (ghép/gỡ/đổi tên).
+- Cổng giữ nguyên (màn hình bật và app không ở trước). Hệ quả ghi nhận: khi app đang mở ở máy A, máy B/C không được theo dõi.
+- Receiver `SCREEN_OFF`/`SCREEN_ON` đăng ký trong vòng đời service, không exported.
+- Không đổi khi nào `BubbleService` chạy: tắt bubble thì không có watcher.
+- Cache `Api` theo `Server.key()`, tỉa theo fleet mỗi vòng.
 
 ### P2 — F1 Thông báo có nút (+ F12 bản đầu)
 

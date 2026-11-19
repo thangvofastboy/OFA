@@ -41,7 +41,7 @@ internal fun List<Server>.renamed(origin: String, alias: String): List<Server> {
  * the PWA keeps it in `sessionStorage`.
  */
 class Store(context: Context) {
-    private val prefs = context.getSharedPreferences("servers", Context.MODE_PRIVATE)
+    private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     fun load(): List<Server> {
         val array = runCatching { JSONArray(prefs.getString(KEY, "[]")) }.getOrElse { JSONArray() }
@@ -60,7 +60,7 @@ class Store(context: Context) {
 
     fun remove(origin: String): List<Server> = save(load().filter { it.origin != origin })
 
-    /** The server last opened, which the bubble watches. */
+    /** The server last opened, whose state colours the bubble's dot; alerts cover every computer. */
     fun last(): Server? {
         val origin = prefs.getString(LAST, null)
         val servers = load()
@@ -82,8 +82,10 @@ class Store(context: Context) {
         return servers
     }
 
-    private companion object {
-        const val KEY = "servers"
-        const val LAST = "last"
+    companion object {
+        /** The SharedPreferences file; a change there is a pairing added, removed, renamed or opened. */
+        internal const val PREFS = "servers"
+        private const val KEY = "servers"
+        private const val LAST = "last"
     }
 }

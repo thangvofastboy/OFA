@@ -6,14 +6,18 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
+import android.content.SharedPreferences
 import android.content.pm.ServiceInfo
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
+import android.os.SystemClock
 import android.provider.Settings
 import android.view.Gravity
 import android.view.MotionEvent
@@ -22,6 +26,7 @@ import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.ImageView
 import androidx.compose.ui.graphics.toArgb
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
@@ -29,18 +34,23 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.abs
 
 /**
  * A floating OFA icon over other apps while OFA Remote is in the background:
  * tap it to come back, drag it anywhere. Its dot turns amber when proposals
- * wait and red when an agent is blocked, and those raise a notification too.
- * OFA has no push server, so this service asks the last-opened computer every
- * [POLL_MS]; it runs only while the user keeps the bubble on in Settings.
+ * wait and red when an agent is blocked on the last-opened computer, and those
+ * raise a notification for every paired computer. OFA has no push server, so
+ * this service asks each computer every [WATCH_POLL_MS]; it runs only while the
+ * user keeps the bubble on in Settings.
  */
 class BubbleService : Service() {
     override fun attachBaseContext(newBase: Context) = super.attachBaseContext(Language.wrap(newBase))
@@ -49,16 +59,31 @@ class BubbleService : Service() {
     private var bubble: View? = null
     private var dot: View? = null
     private lateinit var windows: WindowManager
-    // What was last seen, so a notification fires on a change, not every poll.
-    private var blockedSeen = emptySet<String>()
-    private var waitingSeen = 0
+    private var dotColor = Palette.good
+    // Re-checks the gate and the schedule; a wake never polls a server before it is due.
+    private val wake = Channel<Unit>(Channel.CONFLATED)
+    private val screen = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            wake.trySend(Unit)
+        }
+    }
+    private var screenRegistered = false
+    // A field: SharedPreferences holds its listeners weakly.
+    private val paired = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> wake.trySend(Unit) }
     // The system refused the bubble once; said once, not on every return to the background.
     private var overlayRefused = false
 
     private val visibility = object : DefaultLifecycleObserver {
         // The app's own screens show everything; the bubble is for the rest.
-        override fun onStart(owner: LifecycleOwner) = hide()
-        override fun onStop(owner: LifecycleOwner) = show()
+        override fun onStart(owner: LifecycleOwner) {
+            hide()
+            wake.trySend(Unit)
+        }
+
+        override fun onStop(owner: LifecycleOwner) {
+            show()
+            wake.trySend(Unit)
+        }
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -93,71 +118,121 @@ class BubbleService : Service() {
         if (Settings.canDrawOverlays(this) && !appVisible()) {
             show()
         }
+        // Screen off closes the gate and screen on reopens it, so the loop sleeps
+        // instead of waking every poll to check. System broadcasts still reach a
+        // receiver that is not exported.
+        val filter = IntentFilter(Intent.ACTION_SCREEN_ON).apply { addAction(Intent.ACTION_SCREEN_OFF) }
+        ContextCompat.registerReceiver(this, screen, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        screenRegistered = true
+        getSharedPreferences(Store.PREFS, MODE_PRIVATE).registerOnSharedPreferenceChangeListener(paired)
         scope.launch { watch() }
     }
 
     override fun onDestroy() {
+        // onCreate returns early when the service never reached the foreground.
+        if (screenRegistered) {
+            unregisterReceiver(screen)
+            getSharedPreferences(Store.PREFS, MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(paired)
+        }
         ProcessLifecycleOwner.get().lifecycle.removeObserver(visibility)
         hide()
         scope.cancel()
         super.onDestroy()
     }
 
+    /**
+     * The only owner of the fleet: each round polls the computers due, together, then folds every
+     * outcome into one [next] with the whole Store. Between rounds it sleeps until the next
+     * computer is due, or until the screen, the app's visibility or the pairings change.
+     */
     private suspend fun watch() {
         val power = getSystemService(PowerManager::class.java)
         val store = Store(this)
-        var api: Api? = null
-        var apiFor: Server? = null
-        // The computer refused this token: asking again only adds to the failures
-        // that lock its API for every phone. A new pairing is a new server.
-        var refused: Server? = null
-        var failures = 0
+        // Kept across polls: each remembers its address check, so no lookup each time.
+        val apis = mutableMapOf<Pairing, Api>()
+        var seen = emptyMap<Pairing, Seen>()
+        // Refusals survive a restart here, so a refused token is not sent once more each time.
+        val prefs = getSharedPreferences(FLEET_PREFS, MODE_PRIVATE)
+        // A value of another type (a tampered file) throws; it reads as nothing saved.
+        var saved = decodeFleet(try { prefs.getString(FLEET_KEY, null) } catch (_: ClassCastException) { null })
+        var fleet = saved.restore()
         while (scope.isActive) {
             // Battery: nobody sees a dot with the screen off, and while the app is
             // open its live feed already shows everything, so ask only otherwise.
-            val wanted = power.isInteractive && !appVisible()
-            val server = if (wanted) store.last() else null
-            if (server != null && server != refused) {
-                try {
-                    // Kept across polls: it remembers the address check, so no lookup each time.
-                    val client = api.takeIf { apiFor == server } ?: Api(server.origin, server.token).also {
-                        api = it
-                        apiFor = server
-                    }
-                    report(client.agents(), client.queue())
-                    failures = 0
-                } catch (failure: CancellationException) {
-                    throw failure
-                } catch (failure: ApiError) {
-                    if (failure.status == 401) refused = server else failures++
-                } catch (_: Exception) {
-                    // Unreachable for now (Tailscale off, computer asleep): try again later.
-                    failures++
+            val open = power.isInteractive && !appVisible()
+            fleet = fleet.next(store.load(), emptyMap(), SystemClock.elapsedRealtime(), System.currentTimeMillis())
+            val due = if (open) fleet.due(SystemClock.elapsedRealtime()) else emptyList()
+            if (due.isNotEmpty()) {
+                val results = coroutineScope {
+                    due.map { server ->
+                        val api = apis.getOrPut(server.key()) { Api(server.origin, server.token) }
+                        async { server to poll(api) }
+                    }.awaitAll().toMap()
                 }
+                val servers = store.load()
+                fleet = fleet.next(servers, results, SystemClock.elapsedRealtime(), System.currentTimeMillis())
+                val (after, alerts) = seen.after(servers, results)
+                seen = after
+                report(fleet, alerts)
             }
-            // Each failure in a row doubles the wait, up to ten minutes.
-            delay((POLL_MS shl failures.coerceAtMost(5)).coerceAtMost(MAX_POLL_MS))
+            val keys = fleet.servers.mapTo(mutableSetOf()) { it.server.key() }
+            apis.keys.retainAll(keys)
+            seen = seen.filterKeys { it in keys }
+            paint(fleet, store.last())
+            val snapshot = fleet.snapshot(System.currentTimeMillis(), saved)
+            if (!snapshot.sameContent(saved)) {
+                prefs.edit().putString(FLEET_KEY, snapshot.encode()).apply()
+                saved = snapshot
+            }
+            if (due.isNotEmpty()) continue
+            val wait = fleet.nextDue()?.takeIf { open }?.let { (it - SystemClock.elapsedRealtime()).coerceAtLeast(0) }
+            if (wait == null) wake.receive() else withTimeoutOrNull(wait) { wake.receive() }
         }
+    }
+
+    private suspend fun poll(api: Api): Poll = try {
+        // No coroutine timeout: Api blocks inside withContext(IO), so one could only discard a
+        // late reply. Api's own connect and read timeouts are the real limit.
+        Poll.Done(api.agents(), api.queue())
+    } catch (failure: CancellationException) {
+        throw failure
+    } catch (failure: ApiError) {
+        Poll.Rejected(failure.status)
+    } catch (_: Exception) {
+        // Unreachable for now (Tailscale off, computer asleep): try again later.
+        Poll.Unreachable
     }
 
     private fun appVisible() =
         ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)
 
-    private fun report(agents: Agents, queue: List<Proposal>) {
-        val blocked = agents.agents.filter { it.status == "blocked" }
-        val newlyBlocked = blocked.filter { it.paneId !in blockedSeen }
-        if (newlyBlocked.isNotEmpty()) {
-            alert(getString(R.string.alert_blocked, newlyBlocked.joinToString { it.label }), BLOCKED_ID)
+    // One notification per id per round: the ids are shared by every computer, so the
+    // waiting count is the fleet's total, not the count of the computer that grew.
+    private fun report(fleet: Fleet, alerts: Alerts) {
+        if (alerts.newlyBlocked.isNotEmpty()) {
+            val many = fleet.servers.size > 1
+            alert(getString(R.string.alert_blocked, alerts.blockedLabels(many)), BLOCKED_ID)
         }
-        if (queue.size > waitingSeen) alert(resources.getQuantityString(R.plurals.alert_waiting, queue.size, queue.size), WAITING_ID)
-        blockedSeen = blocked.mapTo(mutableSetOf()) { it.paneId }
-        waitingSeen = queue.size
-        val color = when {
-            blocked.isNotEmpty() -> Palette.bad
-            queue.isNotEmpty() -> Palette.warn
+        if (alerts.moreWaiting) {
+            val waiting = fleet.waiting()
+            alert(resources.getQuantityString(R.plurals.alert_waiting, waiting, waiting), WAITING_ID)
+        }
+    }
+
+    /**
+     * The dot shows the last-opened computer's last good poll; neutral until it has one, or once
+     * it refused this phone, so another computer's colour never stays on it.
+     */
+    private fun paint(fleet: Fleet, last: Server?) {
+        val state = last?.let { server -> fleet.servers.firstOrNull { it.server.key() == server.key() } }
+        val agents = state?.agents?.takeUnless { state.refused }
+        dotColor = when {
+            agents == null -> Palette.good
+            agents.agents.any { it.status == "blocked" } -> Palette.bad
+            state.queue.isNotEmpty() -> Palette.warn
             else -> Palette.good
         }
-        (dot?.background as? GradientDrawable)?.setColor(color.toArgb())
+        (dot?.background as? GradientDrawable)?.setColor(dotColor.toArgb())
     }
 
     // Blocked and waiting have their own ids, so one does not replace the other.
@@ -206,7 +281,7 @@ class BubbleService : Service() {
         val status = View(this).apply {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
-                setColor(Palette.good.toArgb())
+                setColor(dotColor.toArgb())
                 setStroke(2, Palette.canvas.toArgb())
             }
         }
@@ -295,9 +370,6 @@ class BubbleService : Service() {
         private const val ALERT_ID = 2
         private const val BLOCKED_ID = 4
         private const val WAITING_ID = 5
-        // ponytail: fixed poll; a server push (the live feed in a service) would cut it to zero.
-        private const val POLL_MS = 30_000L
-        private const val MAX_POLL_MS = 10 * 60_000L
         private const val TAP_SLOP = 12f
 
         /** False when the system would not start it, which some phones do under battery rules. */

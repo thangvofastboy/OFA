@@ -79,7 +79,7 @@
     <string name="all_keys">Tất cả phím</string>
     <string name="arrange">Sắp xếp</string>
     <string name="bubble">Bong bóng trạng thái</string>
-    <string name="bubble_hint">Nổi trên các app khác. Chuyển đỏ khi có agent bị chặn.</string>
+    <string name="bubble_hint">Nổi trên các app khác. Chuyển đỏ khi có agent bị chặn; thông báo đến từ mọi máy đã ghép đôi.</string>
     <string name="bubble_running">OFA đang theo dõi các agent</string>
     <string name="done">Xong</string>
     <string name="keys_title">Phím đặc biệt</string>
