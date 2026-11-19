@@ -115,6 +115,17 @@ impl Backend for Calls {
             image.pane
         ))
     }
+
+    fn click(
+        &self,
+        row: u16,
+        offset: u32,
+        _: &str,
+        _: &str,
+        pane_only: bool,
+    ) -> Result<Value, Failure> {
+        self.note(format!("click {row} {offset} {pane_only}"))
+    }
 }
 
 struct Phone {

@@ -60,23 +60,17 @@ pub(crate) enum Input {
 /// need not wrap or scroll. Text from the pane is untrusted; control characters
 /// become spaces so no escape it carries runs on the phone.
 pub(crate) fn render(frame: &FrameData, revision: String, colors: Colors) -> Screen {
-    let width = usize::from(frame.width).max(1);
     // Autowrap off: a row the phone draws wider than the daemon did is clipped
     // at the edge instead of spilling onto the row below.
     let mut ansi = String::from("\x1b[?25l\x1b[?7l");
-    for (y, row) in frame
-        .cells
-        .chunks(width)
-        .take(usize::from(frame.height))
-        .enumerate()
-    {
+    for (y, row) in rows(frame).enumerate() {
         if ansi.len() > MAX_SCREEN {
             break;
         }
         let _ = write!(ansi, "\x1b[{};1H", y + 1);
         let mut style = Style::default();
         let mut realign = false;
-        for (x, cell) in row.iter().enumerate().filter(|(_, cell)| !cell.skip) {
+        for (x, cell) in row {
             // The phone's font may give a non-ASCII symbol (emoji, box drawing,
             // ambiguous width) another width than the daemon did, so the next
             // cell goes back to the daemon's column.
@@ -103,6 +97,54 @@ pub(crate) fn render(frame: &FrameData, revision: String, colors: Colors) -> Scr
         revision,
         rows: frame.height,
     }
+}
+
+/// Where a phone's tap lands in the frame it was shown.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Spot {
+    /// The tapped row's text differs from the frame's, so its columns cannot be trusted.
+    Changed,
+    Column(u16),
+    Outside,
+}
+
+/// The column under UTF-16 `offset` in `row` as the phone shows it, `shown`
+/// being that row's text. The phone's row text is what `render` writes for
+/// the row's cells, so walking the same cells maps an offset to its column.
+pub(crate) fn column_at(frame: &FrameData, row: u16, offset: u32, shown: &str) -> Spot {
+    let Some(cells) = rows(frame).nth(usize::from(row)) else {
+        return Spot::Outside;
+    };
+    let offset = usize::try_from(offset).unwrap_or(usize::MAX);
+    let mut text = String::new();
+    let mut start = 0;
+    let mut column = None;
+    for (x, cell) in cells {
+        let before = text.len();
+        push_symbol(&cell.symbol, &mut text);
+        start += text[before..].encode_utf16().count();
+        if column.is_none() && offset < start {
+            column = Some(x);
+        }
+    }
+    // The phone may pad spaces past the end of a row to draw the cursor.
+    if text.trim_end_matches(' ') != shown.trim_end_matches(' ') {
+        return Spot::Changed;
+    }
+    column
+        .and_then(|x| u16::try_from(x).ok())
+        .map_or(Spot::Outside, Spot::Column)
+}
+
+/// The grid's rows as the phone gets them, each its drawn cells with their
+/// daemon columns; wide-character continuation cells are left out.
+fn rows(frame: &FrameData) -> impl Iterator<Item = impl Iterator<Item = (usize, &CellData)>> {
+    let width = usize::from(frame.width).max(1);
+    frame
+        .cells
+        .chunks(width)
+        .take(usize::from(frame.height))
+        .map(|row| row.iter().enumerate().filter(|(_, cell)| !cell.skip))
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

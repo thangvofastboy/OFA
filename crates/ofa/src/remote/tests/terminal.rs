@@ -19,7 +19,7 @@ use std::{
 };
 
 const HOST: &str = "127.0.0.1:7878";
-const LAN: IpAddr = IpAddr::V4(Ipv4Addr::new(192, 168, 1, 25));
+pub(super) const LAN: IpAddr = IpAddr::V4(Ipv4Addr::new(192, 168, 1, 25));
 
 fn cell(symbol: &str, fg: u32, bg: u32, modifier: u16) -> CellData {
     CellData {
@@ -178,9 +178,14 @@ fn ctrl_letters_become_control_key_presses() {
     ));
 }
 
+/// One recorded click: row, offset, row text, screen revision, and whether
+/// only the focused pane was shown.
+pub(super) type Click = (u16, u32, String, String, bool);
+
 /// Answers the terminal calls and records what was typed.
 #[derive(Default)]
-struct Echo {
+pub(super) struct Echo {
+    pub(super) clicked: Mutex<Vec<Click>>,
     typed: Mutex<Vec<Input>>,
 }
 
@@ -257,17 +262,30 @@ impl Backend for Echo {
     fn send_image(&self, _: Image) -> Result<Value, Failure> {
         Ok(json!({}))
     }
+
+    fn click(
+        &self,
+        row: u16,
+        offset: u32,
+        text: &str,
+        revision: &str,
+        pane_only: bool,
+    ) -> Result<Value, Failure> {
+        let click = (row, offset, text.to_owned(), revision.to_owned(), pane_only);
+        self.clicked.lock().unwrap().push(click);
+        Ok(json!({ "queued": true }))
+    }
 }
 
-struct Fixture {
+pub(super) struct Fixture {
     api: Api,
-    echo: Arc<Echo>,
+    pub(super) echo: Arc<Echo>,
     now: Instant,
     store: Arc<Store>,
     _dir: tempfile::TempDir,
 }
 
-fn fixture(settings: Settings) -> Fixture {
+pub(super) fn fixture(settings: Settings) -> Fixture {
     let dir = tempfile::tempdir().unwrap();
     let store = Arc::new(Store::open(Some(dir.path().to_owned())));
     let echo = Arc::new(Echo::default());
@@ -280,7 +298,12 @@ fn fixture(settings: Settings) -> Fixture {
     }
 }
 
-fn request(method: Method, path: &str, token: Option<&str>, body: Option<&Value>) -> Request {
+pub(super) fn request(
+    method: Method,
+    path: &str,
+    token: Option<&str>,
+    body: Option<&Value>,
+) -> Request {
     let mut headers = vec![("host".to_owned(), HOST.to_owned())];
     if let Some(token) = token {
         headers.push(("authorization".to_owned(), format!("Bearer {token}")));
@@ -303,7 +326,7 @@ fn request(method: Method, path: &str, token: Option<&str>, body: Option<&Value>
 }
 
 impl Fixture {
-    fn pair(&self) -> String {
+    pub(super) fn pair(&self) -> String {
         let code = self.store.begin_pairing(self.now).unwrap();
         let body = json!({ "code": code.digits, "name": "Test phone" });
         let answer = self.api.handle(
@@ -315,7 +338,7 @@ impl Fixture {
         answer["token"].as_str().unwrap().to_owned()
     }
 
-    fn send(&self, request: &Request) -> (u16, Value) {
+    pub(super) fn send(&self, request: &Request) -> (u16, Value) {
         let response = self.api.handle(request, self.now, 1_700_000_000);
         (
             response.status,
@@ -324,7 +347,7 @@ impl Fixture {
     }
 }
 
-fn open(bind: IpAddr) -> Settings {
+pub(super) fn open(bind: IpAddr) -> Settings {
     Settings {
         allow_terminal: true,
         bind,
@@ -360,16 +383,16 @@ fn a_local_network_address_needs_a_secret_key_to_serve_the_terminal() {
     assert_eq!(body["error"], "terminal_network");
 }
 
-const KEY: &str = "correct-horse-battery";
+pub(super) const KEY: &str = "correct-horse-battery";
 
-fn keyed(bind: IpAddr) -> Settings {
+pub(super) fn keyed(bind: IpAddr) -> Settings {
     Settings::parse(&format!(
         "enabled = true\nallow_terminal = true\nbind = \"{bind}\"\nterminal_secret = \"{KEY}\""
     ))
     .unwrap()
 }
 
-fn with_key(mut request: Request, key: &str) -> Request {
+pub(super) fn with_key(mut request: Request, key: &str) -> Request {
     request
         .headers
         .push(("x-ofa-terminal-secret".to_owned(), key.to_owned()));

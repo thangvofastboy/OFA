@@ -48,6 +48,13 @@ enum Op {
     Agents,
     Attachable,
     Checkout,
+    Click {
+        row: u16,
+        offset: u32,
+        text: String,
+        revision: String,
+        pane_only: bool,
+    },
     Decide {
         ids: Vec<i64>,
         approve: bool,
@@ -206,6 +213,23 @@ impl Backend for AppBackend {
         self.json(Op::Scroll(lines))
     }
 
+    fn click(
+        &self,
+        row: u16,
+        offset: u32,
+        text: &str,
+        revision: &str,
+        pane_only: bool,
+    ) -> Result<Value, Failure> {
+        self.json(Op::Click {
+            row,
+            offset,
+            text: text.to_owned(),
+            revision: revision.to_owned(),
+            pane_only,
+        })
+    }
+
     fn refresh_usage(&self) -> Result<Value, Failure> {
         self.json(Op::RefreshUsage)
     }
@@ -320,6 +344,14 @@ fn run(op: Op, cx: &mut App) -> Result<Answer, Failure> {
         Op::Attachable => Ok(Answer::Attachable(screen::attachable(cx))),
         Op::PasteFile { path, pane } => desk::paste_file(cx, path, pane).map(Answer::Json),
         Op::Scroll(lines) => screen::scroll(cx, lines).map(Answer::Json),
+        Op::Click {
+            row,
+            offset,
+            text,
+            revision,
+            pane_only,
+        } => screen::click(cx, row, offset, &text, &revision, pane_only)
+            .map(|clicked| Answer::Json(screen::click_answer(clicked))),
         Op::RefreshUsage => screen::refresh_usage(cx).map(Answer::Json),
     }
 }

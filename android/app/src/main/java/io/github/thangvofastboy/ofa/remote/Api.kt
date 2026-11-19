@@ -50,6 +50,17 @@ enum class Desk(val wire: String) {
     PreviousTab("previous_tab"),
 }
 
+/** Why the computer did not click where the phone tapped. */
+enum class ClickRefusal { NoMouse, Changed, Popup, Outside }
+
+/** The computer's `reason`; one this app does not know is kept silent, as `Outside` is. */
+internal fun clickRefusal(reason: String?): ClickRefusal = when (reason) {
+    "no_mouse" -> ClickRefusal.NoMouse
+    "changed" -> ClickRefusal.Changed
+    "popup" -> ClickRefusal.Popup
+    else -> ClickRefusal.Outside
+}
+
 /**
  * A file name an HTTP header can carry: Android refuses any header value
  * outside printable ASCII, so `ảnh chụp.jpg` goes as `anh_chup.jpg`. The
@@ -204,6 +215,19 @@ class Api(private val origin: String, private val token: String?) {
     /** Scrolls the focused pane: up into its history when `lines` is positive. */
     suspend fun scroll(lines: Int, secret: String?) {
         post("/api/terminal/scroll", JSONObject().put("lines", lines), secretHeader(secret))
+    }
+
+    /**
+     * Clicks the character at UTF-16 `offset` of `row` in the screen last
+     * shown, whose text was `text`; null when the click was queued.
+     */
+    suspend fun click(row: Int, offset: Int, text: String, revision: String, paneOnly: Boolean, secret: String?): ClickRefusal? {
+        val headers = buildMap {
+            if (paneOnly) put("X-OFA-Pane", "focused")
+            secret?.let { put("X-OFA-Terminal-Secret", it) }
+        }
+        val answer = post("/api/terminal/click", JSONObject().put("row", row).put("offset", offset).put("text", text).put("revision", revision), headers)
+        return if (answer.optBoolean("queued")) null else clickRefusal(answer.text("reason"))
     }
 
     /** Pastes a picture into `paneId`, or the focused pane, as the computer's image paste does. */

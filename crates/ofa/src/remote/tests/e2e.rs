@@ -80,6 +80,10 @@ impl Backend for Fixed {
     fn send_image(&self, _: Image) -> Result<Value, Failure> {
         Ok(json!({}))
     }
+
+    fn click(&self, _: u16, _: u32, _: &str, _: &str, _: bool) -> Result<Value, Failure> {
+        Ok(json!({}))
+    }
 }
 
 /// One request, one connection; the status and the JSON body.

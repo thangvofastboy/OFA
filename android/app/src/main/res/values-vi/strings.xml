@@ -55,6 +55,9 @@
     <string name="pane_only">Chỉ agent đang chọn</string>
     <string name="profiles">Profile (claude-swap)</string>
     <string name="refresh">Làm mới</string>
+    <string name="click_no_mouse">Chương trình này không dùng chuột</string>
+    <string name="click_changed">Màn hình vừa đổi, chạm lại</string>
+    <string name="click_popup">Đóng popup trên máy tính trước</string>
     <string name="scroll_bottom">Cuộn về cuối</string>
     <string name="switch_body">Mọi Claude Code trên máy tính giờ dùng tài khoản này.</string>
     <string name="switch_profile">Chuyển</string>

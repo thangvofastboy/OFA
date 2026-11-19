@@ -44,6 +44,13 @@ const MAX_PROFILE_NAME: usize = 64;
 /// The most lines one scroll request moves: enough to reach the top of a long
 /// history in one go, within the u16 a wheel event carries.
 const MAX_SCROLL: i64 = 5_000;
+/// A click's limits: the rows the phone keeps, and a row's text, which is a
+/// few hundred cells at most.
+const MAX_CLICK_ROWS: u64 = 500;
+const MAX_CLICK_OFFSET: u64 = 4_096;
+const MAX_CLICK_TEXT: usize = 4_096;
+/// The longest screen revision a click may name; a real one is far shorter.
+const MAX_CLICK_REVISION: usize = 256;
 
 fn pane_only(request: &Request) -> bool {
     request.header(PANE_HEADER) == Some("focused")
@@ -124,6 +131,16 @@ pub(crate) trait Backend: Send + Sync {
     fn run(&self, command: Command) -> Result<Value, Failure>;
     /// Scrolls the focused pane, up into its history when `lines` is positive.
     fn scroll(&self, lines: i16) -> Result<Value, Failure>;
+    /// Clicks at UTF-16 `offset` of row `row` of the terminal the phone was
+    /// shown, `text` being that row as it showed it and `revision` that screen's.
+    fn click(
+        &self,
+        row: u16,
+        offset: u32,
+        text: &str,
+        revision: &str,
+        pane_only: bool,
+    ) -> Result<Value, Failure>;
     /// Reads plan usage again.
     fn refresh_usage(&self) -> Result<Value, Failure>;
     /// This machine's listening ports, to open as web pages on the phone.
@@ -157,6 +174,8 @@ pub(crate) struct Api {
     attaches: Attaches,
     backend: Arc<dyn Backend>,
     lockout: Mutex<Lockout>,
+    /// When the phone last scrolled; the live feed samples faster after it.
+    scrolled: Mutex<Option<Instant>>,
     settings: Settings,
     store: Arc<Store>,
     streams: Arc<AtomicUsize>,
@@ -237,6 +256,7 @@ impl Api {
             attaches: Attaches::default(),
             backend,
             lockout: Mutex::new(Lockout::default()),
+            scrolled: Mutex::new(None),
             settings,
             store,
             streams: Arc::new(AtomicUsize::new(0)),
@@ -284,6 +304,10 @@ impl Api {
 
     pub(super) fn backend(&self) -> &dyn Backend {
         self.backend.as_ref()
+    }
+
+    pub(super) fn last_scroll(&self) -> Option<Instant> {
+        *self.scrolled.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     fn locked(&self, now: Instant) -> bool {
@@ -409,6 +433,7 @@ impl Api {
             ("/api/share", false) => return self.share(request, now, true),
             ("/api/unshare", false) => return self.share(request, now, false),
             ("/api/terminal/scroll", false) => return self.scroll(request, now),
+            ("/api/terminal/click", false) => return self.click(request, now),
             ("/api/usage/refresh", false) => self.backend.refresh_usage(),
             ("/api/profile", false) => return self.switch_profile(request),
             ("/api/unpair", false) => {
@@ -429,6 +454,7 @@ impl Api {
                 | "/api/terminal/input"
                 | "/api/terminal/focus"
                 | "/api/terminal/scroll"
+                | "/api/terminal/click"
                 | "/api/usage/refresh"
                 | "/api/profile"
                 | "/api/command"
@@ -820,6 +846,50 @@ impl Api {
             );
         };
         match self.backend.scroll(lines) {
+            Ok(value) => {
+                *self.scrolled.lock().unwrap_or_else(PoisonError::into_inner) = Some(now);
+                json_response(200, &value)
+            }
+            Err(failure) => failure_response(failure),
+        }
+    }
+
+    /// Clicks where the phone tapped, as the computer's mouse would. A click
+    /// is input into a pane, so the terminal gate applies.
+    fn click(&self, request: &Request, now: Instant) -> Response {
+        if let Err(response) = self.terminal_gate(request, now) {
+            return response;
+        }
+        let tap = parse_body(request).and_then(|body| {
+            let row = body.get("row").and_then(Value::as_u64)?;
+            let offset = body.get("offset").and_then(Value::as_u64)?;
+            let text = body.get("text").and_then(Value::as_str)?;
+            let revision = body.get("revision").and_then(Value::as_str)?;
+            if row >= MAX_CLICK_ROWS
+                || offset > MAX_CLICK_OFFSET
+                || text.len() > MAX_CLICK_TEXT
+                || revision.len() > MAX_CLICK_REVISION
+            {
+                return None;
+            }
+            Some((
+                u16::try_from(row).ok()?,
+                u32::try_from(offset).ok()?,
+                text.to_owned(),
+                revision.to_owned(),
+            ))
+        });
+        let Some((row, offset, text, revision)) = tap else {
+            return error(
+                400,
+                "bad_request",
+                "Send {\"row\", \"offset\", \"text\", \"revision\"}: row below 500, offset to 4096",
+            );
+        };
+        match self
+            .backend
+            .click(row, offset, &text, &revision, pane_only(request))
+        {
             Ok(value) => json_response(200, &value),
             Err(failure) => failure_response(failure),
         }

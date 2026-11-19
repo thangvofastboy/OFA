@@ -16,6 +16,11 @@ use std::{
     time::{Duration, Instant},
 };
 
+/// Between terminal samples for a moment after the phone scrolls, so the
+/// history it swipes through moves smoothly rather than at the idle tick.
+const SCROLL_TICK: Duration = Duration::from_millis(33);
+const SCROLL_FOR: Duration = Duration::from_millis(1500);
+
 /// Feeds open at once; each holds a connection thread.
 pub(super) const MAX_STREAMS: usize = 4;
 
@@ -139,7 +144,15 @@ pub(super) fn run(
             out.flush()?;
             beat = Instant::now();
         }
-        thread::sleep(timing.tick);
+        thread::sleep(pause(timing.tick, api.last_scroll(), Instant::now()));
+    }
+}
+
+/// The wait before the next sample: shorter while the phone is scrolling.
+pub(super) fn pause(tick: Duration, scrolled: Option<Instant>, now: Instant) -> Duration {
+    match scrolled {
+        Some(at) if now.saturating_duration_since(at) < SCROLL_FOR => tick.min(SCROLL_TICK),
+        _ => tick,
     }
 }
 

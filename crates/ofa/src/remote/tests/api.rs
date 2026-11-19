@@ -113,6 +113,20 @@ impl Backend for Stub {
             json!({ "queued": true }),
         )
     }
+
+    fn click(
+        &self,
+        row: u16,
+        offset: u32,
+        _: &str,
+        _: &str,
+        pane_only: bool,
+    ) -> Result<Value, Failure> {
+        self.answer(
+            &format!("click {row} {offset} {pane_only}"),
+            json!({ "queued": true }),
+        )
+    }
 }
 
 struct Fixture {

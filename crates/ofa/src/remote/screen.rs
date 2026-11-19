@@ -1,16 +1,25 @@
 //! The focused terminal for the phone: the frontmost window's live surface,
 //! rendered, and input sent to its focused pane through the window's
-//! connection. It also moves focus to an agent's pane, scrolls that pane, and
-//! reads the plan usage the window shows. All run on the UI thread.
+//! connection. It also moves focus to an agent's pane, scrolls that pane,
+//! clicks where the phone tapped, and reads the plan usage the window shows.
+//! All run on the UI thread.
 use super::{
     api::Failure,
     pane_attach::Attachable,
-    terminal::{self, Colors, Input, Screen},
+    terminal::{self, Colors, Input, Screen, Spot},
 };
-use crate::{connection::ConnectionBridge, i18n::tr, terminal::InputTarget, window::HerdrWindow};
-use gpui::App;
-use herdr_client::protocol::{
-    ClientMouseKind, ClientMousePosition, ClientPaneInputEvent, FrameData, SurfaceRect,
+use crate::{
+    i18n::tr,
+    terminal::{InputTarget, wheel_target},
+    window::HerdrWindow,
+};
+use gpui::{App, Modifiers};
+use herdr_client::{
+    ClientHandle,
+    protocol::{
+        ClientMouseButton, ClientMouseKind, ClientMousePosition, ClientPaneInputEvent, FrameData,
+        PaneSurfaceFrame, PaneSurfacePane, SurfaceRect,
+    },
 };
 use serde_json::{Value, json};
 use std::{
@@ -95,14 +104,37 @@ pub(crate) fn crop(frame: &FrameData, rect: SurfaceRect) -> FrameData {
 /// Sends `input` to the focused pane. Reports it queued, not received: the
 /// daemon's answer comes later and this call does not wait for it.
 pub(crate) fn type_in(cx: &App, input: Input) -> Result<Value, Failure> {
-    send_to_focused(cx, |_| terminal::event(input))
+    send_to_focused(cx, |_| [terminal::event(input)])
 }
 
 /// Scrolls the focused pane by `lines`, up into its history when positive. A
 /// pane whose program reads the mouse gets the wheel; any other scrolls its
 /// own history, as the computer's wheel does.
 pub(crate) fn scroll(cx: &App, lines: i16) -> Result<Value, Failure> {
-    send_to_focused(cx, |rect| ClientPaneInputEvent::Mouse {
+    send_to_focused(cx, |pane| {
+        scroll_events(pane.inner_rect, pane.mouse_reporting, lines)
+    })
+}
+
+/// The most wheel events one phone scroll sends a mouse-reporting program.
+pub(super) const MAX_WHEEL_EVENTS: u16 = 64;
+
+/// The wheel events for scrolling a pane by `lines`, up when positive. Herdr
+/// gives a mouse-reporting program one wheel button per event whatever its
+/// count, so that pane gets one-line events, at most `MAX_WHEEL_EVENTS`; any
+/// other pane gets one event with the whole count for Herdr's own history.
+/// `lines` is never 0: the API refuses it before here.
+pub(super) fn scroll_events(
+    rect: SurfaceRect,
+    mouse_reporting: bool,
+    lines: i16,
+) -> Vec<ClientPaneInputEvent> {
+    let count = if mouse_reporting {
+        lines.unsigned_abs().min(MAX_WHEEL_EVENTS)
+    } else {
+        1
+    };
+    let event = ClientPaneInputEvent::Mouse {
         kind: if lines > 0 {
             ClientMouseKind::ScrollUp
         } else {
@@ -114,14 +146,19 @@ pub(crate) fn scroll(cx: &App, lines: i16) -> Result<Value, Failure> {
         },
         geometry: None,
         modifiers: 0,
-        lines: lines.unsigned_abs(),
-    })
+        lines: if mouse_reporting {
+            1
+        } else {
+            lines.unsigned_abs()
+        },
+    };
+    vec![event; usize::from(count)]
 }
 
-/// Sends the event `make` builds for the focused pane's inner rect.
-fn send_to_focused(
+/// Sends the events `make` builds for the focused pane, as one input message.
+fn send_to_focused<E: IntoIterator<Item = ClientPaneInputEvent>>(
     cx: &App,
-    make: impl FnOnce(SurfaceRect) -> ClientPaneInputEvent,
+    make: impl FnOnce(&PaneSurfacePane) -> E,
 ) -> Result<Value, Failure> {
     with_frontmost(cx, |view| {
         let frame = view.live.surface.as_deref().ok_or_else(no_terminal)?;
@@ -130,23 +167,137 @@ fn send_to_focused(
             .iter()
             .find(|pane| pane.focused)
             .ok_or_else(|| Failure::Refused(tr("No pane has focus.").to_owned()))?;
-        let handle = view
-            .endpoints
-            .get(view.selected_endpoint)
-            .and_then(|endpoint| endpoint.connection.handle.as_ref())
-            .ok_or_else(|| {
-                Failure::Refused(tr("OFA is not connected to a terminal.").to_owned())
-            })?;
-        ConnectionBridge::send_input(
-            handle,
-            &frame.boot_id,
-            &InputTarget::Pane(pane.pane_id.clone()),
-            make(pane.inner_rect),
-        )
-        .map_err(|error| Failure::Refused(error.to_string()))?;
+        connection(view)?
+            .send_input(&frame.boot_id, &pane.pane_id, make(pane))
+            .map_err(|error| Failure::Refused(error.to_string()))?;
         Ok(json!({ "queued": true }))
     })
     .unwrap_or(Err(Failure::Unavailable))
+}
+
+/// The window's link to its daemon.
+fn connection(view: &HerdrWindow) -> Result<&ClientHandle, Failure> {
+    view.endpoints
+        .get(view.selected_endpoint)
+        .and_then(|endpoint| endpoint.connection.handle.as_ref())
+        .ok_or_else(|| Failure::Refused(tr("OFA is not connected to a terminal.").to_owned()))
+}
+
+/// Why a phone's tap clicked nothing.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Reason {
+    /// The tapped row is no longer what the phone showed.
+    Changed,
+    /// The program under the tap does not read the mouse.
+    NoMouse,
+    /// The tap is past the row's text, or on no pane.
+    Outside,
+    /// A popup covers the terminal, and the phone is not shown it.
+    Popup,
+}
+
+/// The phone's answer to a tap: queued, or why nothing was.
+pub(super) fn click_answer(clicked: Result<(), Reason>) -> Value {
+    let reason = match clicked {
+        Ok(()) => return json!({ "queued": true }),
+        Err(Reason::Changed) => "changed",
+        Err(Reason::NoMouse) => "no_mouse",
+        Err(Reason::Outside) => "outside",
+        Err(Reason::Popup) => "popup",
+    };
+    json!({ "queued": false, "reason": reason })
+}
+
+/// Clicks where the phone tapped: UTF-16 `offset` into row `row` of the frame
+/// it was shown, `text` being that row as shown and `revision` that frame's.
+/// Reports the click queued, not received, as [`type_in`] does.
+pub(super) fn click(
+    cx: &App,
+    row: u16,
+    offset: u32,
+    text: &str,
+    revision: &str,
+    pane_only: bool,
+) -> Result<Result<(), Reason>, Failure> {
+    with_frontmost(cx, |view| {
+        let surface = view.live.surface.as_deref().ok_or_else(no_terminal)?;
+        // As the computer's mouse: no click into a surface still being rebuilt.
+        if !view.live.surface_ready() {
+            return Ok(Err(Reason::Changed));
+        }
+        let (target, events) = match aim(surface, row, offset, text, revision, pane_only) {
+            Ok(aimed) => aimed,
+            Err(reason) => return Ok(Err(reason)),
+        };
+        let handle = connection(view)?;
+        // Press and release go in one message, so a full queue cannot take
+        // the press and leave the button held.
+        match &target {
+            InputTarget::Pane(id) => handle.send_input(&surface.boot_id, id, events),
+            InputTarget::Popup(id) => handle.send_popup_input(&surface.boot_id, id, events),
+        }
+        .map_err(|error| Failure::Refused(error.to_string()))?;
+        Ok(Ok(()))
+    })
+    .unwrap_or(Err(Failure::Unavailable))
+}
+
+/// The pane a tap lands in and the left press and release that click it, as
+/// the computer's mouse would, or why it clicks nothing. The tap is in the
+/// frame [`screen`] gave the phone: the focused pane alone with `pane_only`
+/// when one has focus, else the whole tab. `revision` is that frame's.
+pub(super) fn aim(
+    surface: &PaneSurfaceFrame,
+    row: u16,
+    offset: u32,
+    text: &str,
+    revision: &str,
+    pane_only: bool,
+) -> Result<(InputTarget, [ClientPaneInputEvent; 2]), Reason> {
+    // The phone is shown the grid under a popup, never the popup itself.
+    if surface.popup.is_some() {
+        return Err(Reason::Popup);
+    }
+    let pane = pane_only
+        .then(|| surface.panes.iter().find(|pane| pane.focused))
+        .flatten();
+    // A frame's revision ends with the pane it showed (empty for the whole
+    // tab), after three colon-free parts: once focus moves or pane-only is
+    // toggled, the phone's rows are another frame's.
+    let shown = revision.splitn(4, ':').nth(3);
+    if shown != Some(pane.map_or("", |pane| pane.pane_id.as_str())) {
+        return Err(Reason::Changed);
+    }
+    let spot = match pane {
+        Some(pane) => {
+            terminal::column_at(&crop(&surface.frame, pane.inner_rect), row, offset, text)
+        }
+        None => terminal::column_at(&surface.frame, row, offset, text),
+    };
+    let column = match spot {
+        Spot::Column(column) => column,
+        Spot::Changed => return Err(Reason::Changed),
+        Spot::Outside => return Err(Reason::Outside),
+    };
+    let (left, top) = pane.map_or((0, 0), |pane| (pane.inner_rect.x, pane.inner_rect.y));
+    // One unit per cell, aimed at the cell's middle.
+    let hit = wheel_target(
+        surface,
+        f32::from(left) + f32::from(column) + 0.5,
+        f32::from(top) + f32::from(row) + 0.5,
+        1.0,
+        1.0,
+    )
+    .ok_or(Reason::Outside)?;
+    if !hit.mouse_reporting {
+        return Err(Reason::NoMouse);
+    }
+    let events = [
+        ClientMouseKind::Down(ClientMouseButton::Left),
+        ClientMouseKind::Up(ClientMouseButton::Left),
+    ]
+    .map(|kind| hit.mouse_event(kind, Modifiers::default()));
+    Ok((hit.target, events))
 }
 
 /// Claude Code's label as the status bar shows it, or null without a session.

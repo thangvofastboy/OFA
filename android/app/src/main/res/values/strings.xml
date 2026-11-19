@@ -55,6 +55,9 @@
     <string name="pane_only">Only the selected agent</string>
     <string name="profiles">Profiles (claude-swap)</string>
     <string name="refresh">Refresh</string>
+    <string name="click_no_mouse">This program does not use the mouse</string>
+    <string name="click_changed">The screen changed, tap again</string>
+    <string name="click_popup">Close the popup on the computer first</string>
     <string name="scroll_bottom">Scroll to the bottom</string>
     <string name="switch_body">Every Claude Code on the computer now uses this account.</string>
     <string name="switch_profile">Switch</string>
