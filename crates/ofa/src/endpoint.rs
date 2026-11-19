@@ -166,6 +166,8 @@ pub(super) struct Endpoint {
     detached: bool,
     initial_surface: bool,
     sounds: crate::sound::Policy,
+    /// What the window's cached sidebar draws, set before each poll.
+    pub(crate) sidebar_reads: crate::state::quiet::SidebarReads,
 }
 
 impl Endpoint {
@@ -230,6 +232,7 @@ impl Endpoint {
             detached: false,
             initial_surface: false,
             sounds: Default::default(),
+            sidebar_reads: Default::default(),
         }
     }
 
@@ -291,7 +294,10 @@ impl Endpoint {
     fn poll(&mut self, now: Instant) -> Redraw {
         let mut changed = Redraw::None;
         if let Some(mut state) = self.connection.take_update() {
-            changed = if self.live.only_surface_changed(&state) {
+            changed = if self
+                .live
+                .only_surface_changed_for(&state, &self.sidebar_reads)
+            {
                 Redraw::Terminal
             } else {
                 Redraw::Window

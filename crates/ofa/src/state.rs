@@ -6,6 +6,7 @@ use herdr_client::{
 use std::sync::Arc;
 
 mod agent_recency;
+pub(crate) mod quiet;
 
 use agent_recency::AgentRecency;
 
@@ -236,10 +237,22 @@ impl Default for LiveState {
 }
 
 impl LiveState {
-    /// Whether `next` repaints only the terminal: everything else the window
-    /// draws from, the sidebar above all, reads as it did in `self`. Every
-    /// field is named so a new one must decide whether it can change quietly.
+    /// `only_surface_changed_for` with nothing counted as quiet.
+    #[cfg(test)]
     pub(crate) fn only_surface_changed(&self, next: &Self) -> bool {
+        self.only_surface_changed_for(next, &quiet::SidebarReads::Everything)
+    }
+
+    /// Whether `next` repaints only the terminal: everything else the window
+    /// draws from, the sidebar above all, reads as it did in `self`, or a new
+    /// snapshot differs only in what `reads` says the cached sidebar does not
+    /// draw. Every field is named so a new one must decide whether it can
+    /// change quietly.
+    pub(crate) fn only_surface_changed_for(
+        &self,
+        next: &Self,
+        reads: &quiet::SidebarReads,
+    ) -> bool {
         let Self {
             sound_events,
             reload_sound,
@@ -314,7 +327,11 @@ impl LiveState {
             && *window_title == self.window_title
             && Arc::ptr_eq(sound_cancel, &self.sound_cancel)
             && Arc::ptr_eq(sound_connection_cancel, &self.sound_connection_cancel)
-            && same_arc(snapshot, &self.snapshot)
+            && (same_arc(snapshot, &self.snapshot)
+                || match (snapshot, &self.snapshot) {
+                    (Some(new), Some(old)) => reads.quiet(old, new),
+                    _ => false,
+                })
             && *previous_pane == self.previous_pane
             && *status == self.status
             && *error == self.error

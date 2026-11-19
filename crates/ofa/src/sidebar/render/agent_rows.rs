@@ -90,6 +90,34 @@ impl HerdrWindow {
         (list, count, focused)
     }
 
+    /// What the agents' rows read from a snapshot beyond its structure: the
+    /// configured token keys and whether the terminal title shows. Herdr's
+    /// own row shows neither.
+    pub(crate) fn sidebar_reads(&self) -> crate::state::quiet::SidebarReads {
+        use crate::config::AgentToken;
+        let mut tokens = std::collections::BTreeSet::new();
+        let mut titles = false;
+        if self.custom_agent_rows() {
+            let layout = &self.config.sidebar_layout.agents;
+            for token in layout
+                .rows_by_agent
+                .values()
+                .chain(std::iter::once(&layout.rows))
+                .flatten()
+                .flatten()
+            {
+                match &token.token {
+                    AgentToken::Custom(name) => {
+                        tokens.insert(name.clone());
+                    }
+                    AgentToken::TerminalTitle | AgentToken::TerminalTitleStripped => titles = true,
+                    _ => {}
+                }
+            }
+        }
+        crate::state::quiet::SidebarReads::Agents { tokens, titles }
+    }
+
     /// Whether the agents' rows follow a configured `[sidebar_layout.agents]`.
     fn custom_agent_rows(&self) -> bool {
         self.config.usage.inline

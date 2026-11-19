@@ -60,7 +60,9 @@ impl HerdrWindow {
         // OSC 52 writes are drained per endpoint so they are written once and
         // never linger in a live state that a later poll would re-read.
         let mut clipboard_writes = std::collections::VecDeque::new();
+        let reads = self.sidebar_reads();
         for (index, endpoint) in self.endpoints.iter_mut().enumerate() {
+            endpoint.sidebar_reads.clone_from(&reads);
             let updated = endpoint.poll(Instant::now());
             clipboard_writes.append(&mut endpoint.live.clipboard_writes);
             // Bells are a presentation effect: only the selected endpoint's
