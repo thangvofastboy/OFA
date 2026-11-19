@@ -49,3 +49,12 @@ fn a_window_behind_the_others_ticks_at_power_savers_pace() {
         assert_eq!(profile.window_tick(false), Profile::Saver.tick());
     }
 }
+
+#[test]
+fn on_screen_probes_slow_down_while_the_app_is_behind() {
+    let base = Duration::from_secs(2);
+    assert_eq!(unseen(Profile::Balanced, true, base), base);
+    assert_eq!(unseen(Profile::Balanced, false, base), base * 4);
+    // Power saver and being behind both apply.
+    assert_eq!(unseen(Profile::Saver, false, base), base * 16);
+}

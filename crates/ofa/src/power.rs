@@ -138,6 +138,21 @@ pub(crate) fn scale(base: Duration) -> Duration {
     profile().scale(base)
 }
 
+/// [`scale`] for a probe that only feeds what is on screen (load, ports):
+/// as power saver slows it, so does every window being behind others.
+pub(crate) fn scale_unseen(base: Duration) -> Duration {
+    unseen(profile(), foreground(), base)
+}
+
+fn unseen(profile: Profile, foreground: bool, base: Duration) -> Duration {
+    let base = profile.scale(base);
+    if foreground {
+        base
+    } else {
+        base.saturating_mul(Profile::Saver.slowdown())
+    }
+}
+
 /// Whether animations may run.under the active profile.
 pub(crate) fn effects() -> bool {
     profile().effects()

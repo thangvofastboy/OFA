@@ -190,7 +190,7 @@ fn run(host: &Host, stop: &Stop, results: &mpsc::SyncSender<Result<Ports>>) {
         });
         let due = Instant::now()
             + if result.is_ok() {
-                crate::power::scale(INTERVAL)
+                crate::power::scale_unseen(INTERVAL)
             } else {
                 RETRY
             };
