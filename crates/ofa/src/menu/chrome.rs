@@ -51,6 +51,17 @@ impl HerdrWindow {
             crate::agent_skill::AgentSkill::choose(crate::agent_skill::Choice::Declined, cx);
         }
         self.decline_agent_message(cx);
+        // A delete dialog closed unanswered forgets the refusal it kept for its
+        // force confirmation, so a later delete asks again rather than starting
+        // in force mode against changes made since.
+        if self.menu.deletion.is_some()
+            && self
+                .removal
+                .as_ref()
+                .is_some_and(|removal| !removal.waiting())
+        {
+            self.removal = None;
+        }
         let return_focus = self
             .menu
             .application

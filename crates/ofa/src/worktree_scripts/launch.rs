@@ -30,8 +30,11 @@ pub(crate) fn command_line(kind: ScriptKind, force: bool) -> &'static str {
         (ScriptKind::Archive, false) => {
             r#"sh -ec 'eval "$OFA_WORKTREE_SCRIPT"; exec "${HERDR_BIN_PATH:-herdr}" worktree remove --workspace "$HERDR_WORKSPACE_ID"'"#
         }
+        // The user confirmed removing the checkout as it was. Anything the
+        // script or an agent changes in it meanwhile must not go with it:
+        // the force is kept only while `git status` reads as it did before.
         (ScriptKind::Archive, true) => {
-            r#"sh -ec 'eval "$OFA_WORKTREE_SCRIPT"; exec "${HERDR_BIN_PATH:-herdr}" worktree remove --workspace "$HERDR_WORKSPACE_ID" --force'"#
+            r#"sh -ec 's=$(git status --porcelain=v1 --untracked-files=all 2>/dev/null | cksum); eval "$OFA_WORKTREE_SCRIPT"; f=; [ "$s" = "$(git status --porcelain=v1 --untracked-files=all 2>/dev/null | cksum)" ] && f=--force; exec "${HERDR_BIN_PATH:-herdr}" worktree remove --workspace "$HERDR_WORKSPACE_ID" $f'"#
         }
     }
 }

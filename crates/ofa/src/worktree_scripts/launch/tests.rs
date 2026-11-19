@@ -16,11 +16,11 @@ fn typed_lines_hold_no_repository_content_and_survive_any_shell() {
             .and_then(|rest| rest.strip_suffix('\''))
             .unwrap();
         assert!(!quoted.contains(['\'', '\\', '\n']), "{line}");
-        assert!(quoted.starts_with(r#"eval "$OFA_WORKTREE_SCRIPT""#));
+        assert!(quoted.contains(r#"eval "$OFA_WORKTREE_SCRIPT""#));
     }
     assert!(!command_line(ScriptKind::Run, true).contains("remove"));
     assert!(!command_line(ScriptKind::Archive, false).contains("--force"));
-    assert!(command_line(ScriptKind::Archive, true).ends_with("--force'"));
+    assert!(command_line(ScriptKind::Archive, true).contains("--force"));
 }
 
 #[test]
@@ -50,6 +50,56 @@ fn archive_line_removes_only_after_the_script_succeeds() {
     assert_eq!(
         std::fs::read_to_string(&log).unwrap(),
         "one\nits fine\nworktree remove --workspace w7 --force\n"
+    );
+}
+
+#[test]
+#[cfg(unix)]
+fn a_forced_archive_keeps_what_changed_while_its_script_ran() {
+    let dir = tempfile::tempdir().unwrap();
+    let repo = dir.path().join("repo");
+    std::fs::create_dir(&repo).unwrap();
+    let git = |args: &[&str]| {
+        assert!(
+            std::process::Command::new("git")
+                .arg("-C")
+                .arg(&repo)
+                .args(args)
+                .env("GIT_AUTHOR_NAME", "t")
+                .env("GIT_AUTHOR_EMAIL", "t@t")
+                .env("GIT_COMMITTER_NAME", "t")
+                .env("GIT_COMMITTER_EMAIL", "t@t")
+                .status()
+                .unwrap()
+                .success()
+        );
+    };
+    git(&["init", "-q"]);
+    std::fs::write(repo.join("dirty.txt"), "confirmed\n").unwrap();
+    let log = dir.path().join("log");
+    let herdr = dir.path().join("herdr");
+    std::fs::write(&herdr, "#!/bin/sh\nprintf '%s\\n' \"$*\" >> \"$LOG\"\n").unwrap();
+    std::fs::set_permissions(&herdr, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+    let run = |script: &str| {
+        std::process::Command::new("/bin/sh")
+            .args(["-c", command_line(ScriptKind::Archive, true)])
+            .current_dir(&repo)
+            .env_clear()
+            .env("PATH", "/usr/bin:/bin")
+            .env("LOG", &log)
+            .env("HERDR_BIN_PATH", &herdr)
+            .env("HERDR_WORKSPACE_ID", "w7")
+            .env(SCRIPT_ENV, script)
+            .status()
+            .unwrap()
+    };
+    // Nothing new: the confirmed state is forced away.
+    assert!(run("true").success());
+    // Something new appeared during the script: no force this time.
+    assert!(run("echo late > late.txt").success());
+    assert_eq!(
+        std::fs::read_to_string(&log).unwrap(),
+        "worktree remove --workspace w7 --force\nworktree remove --workspace w7\n"
     );
 }
 

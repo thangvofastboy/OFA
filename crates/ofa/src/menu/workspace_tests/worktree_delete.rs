@@ -118,6 +118,13 @@ fn dismissed_removal_reports_refusals(cx: &mut gpui::TestAppContext) {
             view.open_workspace_dialog(WorkspaceAction::DeleteWorktree, window, cx);
             assert!(view.menu.deletion.as_ref().unwrap().force);
             view.dismiss_menu(window, cx);
+            // Closing it unanswered forgets the refusal: the next dialog asks
+            // again instead of starting in force mode hours later.
+            assert!(view.removal.is_none());
+            view.open_workspace_menu("w4", Default::default(), window, cx);
+            view.open_workspace_dialog(WorkspaceAction::DeleteWorktree, window, cx);
+            assert!(!view.menu.deletion.as_ref().unwrap().force);
+            view.dismiss_menu(window, cx);
             // An accepted removal leaves nothing behind for the next dialog.
             view.removal = Some(super::super::Removal { force: true, ..removal("forced") });
             view.local_error = None;
