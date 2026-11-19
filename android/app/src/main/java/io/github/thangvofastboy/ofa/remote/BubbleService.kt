@@ -162,12 +162,23 @@ class BubbleService : Service() {
 
     // Blocked and waiting have their own ids, so one does not replace the other.
     private fun alert(text: String, id: Int = ALERT_ID) {
+        // With the app locked, agent names stay out of the notification itself:
+        // the lock screen shows full content on many phones, and the app's lock
+        // does not reach it.
+        val private = getString(R.string.alert_private)
+        val hidden = Notification.Builder(this, CHANNEL_ALERTS)
+            .setSmallIcon(R.drawable.ic_notify)
+            .setContentTitle("OFA")
+            .setContentText(private)
+            .build()
         val notification = Notification.Builder(this, CHANNEL_ALERTS)
             .setSmallIcon(R.drawable.ic_notify)
             .setContentTitle("OFA")
-            .setContentText(text)
+            .setContentText(if (Prefs.lock(this)) private else text)
             .setContentIntent(openApp())
             .setAutoCancel(true)
+            .setVisibility(Notification.VISIBILITY_PRIVATE)
+            .setPublicVersion(hidden)
             .build()
         getSystemService(NotificationManager::class.java).notify(id, notification)
     }

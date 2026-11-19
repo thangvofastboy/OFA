@@ -7,6 +7,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import android.view.ViewGroup
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
 import androidx.core.net.toUri
 import android.annotation.SuppressLint
@@ -236,9 +238,21 @@ private fun PageView(url: String, close: () -> Unit) {
                         // Only the shared page loads here, with its script and
                         // storage on; a link elsewhere opens in the phone's browser.
                         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                            // A frame inside the page stays in it; only the page itself leaves.
+                            if (!request.isForMainFrame) return false
                             val target = request.url
                             if (target.scheme to target.authority == origin) return false
                             runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, target)) }
+                            return true
+                        }
+
+                        // Android may end the page's renderer (low memory, a runaway
+                        // page): the page closes rather than the whole app.
+                        override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                            (view.parent as? ViewGroup)?.removeView(view)
+                            view.destroy()
+                            if (web === view) web = null
+                            close()
                             return true
                         }
                     }
