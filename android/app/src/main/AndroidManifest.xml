@@ -51,6 +51,10 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="A floating shortcut to OFA that also watches it for agents needing attention." />
         </service>
+        <!-- A notification's Approve, Reject and Reply buttons; only this app's PendingIntents reach it. -->
+        <receiver
+            android:name=".NotificationActions"
+            android:exported="false" />
         <service
             android:name=".OfaTileService"
             android:icon="@drawable/ic_notify"

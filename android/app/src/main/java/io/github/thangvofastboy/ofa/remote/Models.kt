@@ -40,6 +40,8 @@ data class Agent(
     val focused: Boolean,
     /** Its Herdr tab; empty from an OFA that predates it. */
     val tabId: String = "",
+    /** Rises on every state change, so a new prompt in the same pane differs; null from an older OFA. */
+    val stateSeq: Long? = null,
 )
 
 data class Tab(val id: String, val workspaceId: String, val number: Int, val label: String, val status: String, val focused: Boolean)
@@ -129,6 +131,7 @@ fun JSONObject.toAgents() = Agents(
             status = it.text("status") ?: "unknown",
             focused = it.optBoolean("focused"),
             tabId = it.text("tab_id") ?: "",
+            stateSeq = it.long("state_seq"),
         )
     }.filter { it.paneId.isNotEmpty() }.distinctBy { it.paneId },
     tabs = objects("tabs").map {

@@ -76,7 +76,10 @@ object Prefs {
     var enterSends by mutableStateOf(false)
         private set
 
-    private fun of(context: Context) = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+    /** The SharedPreferences file; BubbleService listens to it for the app lock. */
+    internal const val FILE = "settings"
+
+    private fun of(context: Context) = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
     fun load(context: Context) {
         val prefs = of(context)

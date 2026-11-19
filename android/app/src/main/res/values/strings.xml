@@ -127,10 +127,6 @@
     <string name="back">Back</string>
     <string name="forward">Forward</string>
     <string name="open_outside">Open in the browser</string>
-    <plurals name="alert_waiting">
-        <item quantity="one">%1$d proposal waiting for approval</item>
-        <item quantity="other">%1$d proposals waiting for approval</item>
-    </plurals>
     <string name="model">Model</string>
     <string name="change_model">Change model and effort</string>
     <string name="change_advisor">Change advisor</string>
@@ -187,4 +183,26 @@
     <string name="settings_floating">Over other apps</string>
     <string name="settings_security">Security</string>
     <string name="settings_terminal">Terminal</string>
+    <string name="notice_approved">Approved</string>
+    <string name="notice_rejected">Rejected</string>
+    <string name="notice_replied">Reply sent</string>
+    <string name="notice_approvals_off">Approving from a phone is off on this computer</string>
+    <string name="notice_secret_needed">This computer needs its terminal secret. Open the app to reply.</string>
+    <string name="notice_moved_on">The agent moved on; nothing was sent</string>
+    <string name="notice_empty">Nothing to send</string>
+    <string name="notice_too_long">Longer than 256 characters. Open the app to reply.</string>
+    <string name="notice_unpaired">This computer no longer accepts this phone</string>
+    <string name="notice_timed_out">The computer did not answer in time</string>
+    <string name="notice_failed">Could not reach the computer</string>
+    <string name="notice_refused">The computer refused that</string>
+    <string name="notice_unlock">Unlock the phone first</string>
+    <string name="notice_sending">Sending…</string>
+    <string name="notice_terminal_off">Replying from a notification is off on this computer. Open the app.</string>
+    <string name="notice_typed_not_sent">Typed but not sent. Open the app to press Enter.</string>
+    <string name="notice_reply">Reply</string>
+    <string name="notice_proposal">Proposal: %1$s</string>
+    <plurals name="notice_more">
+        <item quantity="one">%1$d more waiting on this computer</item>
+        <item quantity="other">%1$d more waiting on this computer</item>
+    </plurals>
 </resources>

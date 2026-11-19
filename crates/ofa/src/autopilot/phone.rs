@@ -94,6 +94,9 @@ pub(crate) fn agents(cx: &App) -> Value {
                 "title": agent.terminal_title_stripped.as_deref().map(short),
                 "status": status_key(agent.agent_status),
                 "focused": agent.focused,
+                // Rises with each state change, so the phone can tell the
+                // question it answers from a later one in the same pane.
+                "state_seq": agent.state_change_seq,
             })
         })
         .collect();

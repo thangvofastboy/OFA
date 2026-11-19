@@ -5,6 +5,7 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.app.RemoteInput
 import android.app.Service
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -14,6 +15,7 @@ import android.content.SharedPreferences
 import android.content.pm.ServiceInfo
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.Icon
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
@@ -60,6 +62,11 @@ class BubbleService : Service() {
     private var dot: View? = null
     private lateinit var windows: WindowManager
     private var dotColor = Palette.good
+    // The notices on screen and what they were drawn with; only the watch loop touches these.
+    private var kept = emptySet<NoticeKey>()
+    private var shownAbilities = emptyMap<String, Abilities>()
+    private var shownLocked: Boolean? = null
+    private var shownMore = emptyMap<String, Int>()
     // Re-checks the gate and the schedule; a wake never polls a server before it is due.
     private val wake = Channel<Unit>(Channel.CONFLATED)
     private val screen = object : BroadcastReceiver() {
@@ -69,7 +76,8 @@ class BubbleService : Service() {
     }
     private var screenRegistered = false
     // A field: SharedPreferences holds its listeners weakly.
-    private val paired = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> wake.trySend(Unit) }
+    // On Store (pairings) and on the settings file (the app lock).
+    private val prefsChanged = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> wake.trySend(Unit) }
     // The system refused the bubble once; said once, not on every return to the background.
     private var overlayRefused = false
 
@@ -124,7 +132,8 @@ class BubbleService : Service() {
         val filter = IntentFilter(Intent.ACTION_SCREEN_ON).apply { addAction(Intent.ACTION_SCREEN_OFF) }
         ContextCompat.registerReceiver(this, screen, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
         screenRegistered = true
-        getSharedPreferences(Store.PREFS, MODE_PRIVATE).registerOnSharedPreferenceChangeListener(paired)
+        WATCHED_PREFS.forEach { getSharedPreferences(it, MODE_PRIVATE).registerOnSharedPreferenceChangeListener(prefsChanged) }
+        clearStale()
         scope.launch { watch() }
     }
 
@@ -132,7 +141,7 @@ class BubbleService : Service() {
         // onCreate returns early when the service never reached the foreground.
         if (screenRegistered) {
             unregisterReceiver(screen)
-            getSharedPreferences(Store.PREFS, MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(paired)
+            WATCHED_PREFS.forEach { getSharedPreferences(it, MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(prefsChanged) }
         }
         ProcessLifecycleOwner.get().lifecycle.removeObserver(visibility)
         hide()
@@ -150,7 +159,9 @@ class BubbleService : Service() {
         val store = Store(this)
         // Kept across polls: each remembers its address check, so no lookup each time.
         val apis = mutableMapOf<Pairing, Api>()
-        var seen = emptyMap<Pairing, Seen>()
+        // A computer's `approve` setting, and when its overview was last asked (monotonic).
+        val approve = mutableMapOf<Pairing, Boolean>()
+        val overviewTried = mutableMapOf<Pairing, Long>()
         // Refusals survive a restart here, so a refused token is not sent once more each time.
         val prefs = getSharedPreferences(FLEET_PREFS, MODE_PRIVATE)
         // A value of another type (a tampered file) throws; it reads as nothing saved.
@@ -163,22 +174,38 @@ class BubbleService : Service() {
             fleet = fleet.next(store.load(), emptyMap(), SystemClock.elapsedRealtime(), System.currentTimeMillis())
             val due = if (open) fleet.due(SystemClock.elapsedRealtime()) else emptyList()
             if (due.isNotEmpty()) {
-                val results = coroutineScope {
+                val asked = SystemClock.elapsedRealtime()
+                val polled = coroutineScope {
                     due.map { server ->
                         val api = apis.getOrPut(server.key()) { Api(server.origin, server.token) }
-                        async { server to poll(api) }
-                    }.awaitAll().toMap()
+                        val ask = overviewDue(overviewTried[server.key()], asked)
+                        async {
+                            val outcome = poll(api)
+                            // Only a computer that answered is asked, so an unreachable one keeps "first sight".
+                            val overview = ask && outcome is Poll.Done
+                            val approval = if (overview) approval(api) else null
+                            // An overview 401 refuses the computer just as an agents 401 does: never asked again.
+                            val refused = (approval?.exceptionOrNull() as? ApiError)?.status == 401
+                            Polled(server, if (refused) Poll.Rejected(401) else outcome, overview, approval?.getOrNull())
+                        }
+                    }.awaitAll()
                 }
-                val servers = store.load()
-                fleet = fleet.next(servers, results, SystemClock.elapsedRealtime(), System.currentTimeMillis())
-                val (after, alerts) = seen.after(servers, results)
-                seen = after
-                report(fleet, alerts)
+                polled.forEach {
+                    if (it.askedOverview) overviewTried[it.server.key()] = asked
+                    it.approve?.let { value -> approve[it.server.key()] = value }
+                }
+                val results = polled.associate { it.server to it.poll }
+                fleet = fleet.next(store.load(), results, SystemClock.elapsedRealtime(), System.currentTimeMillis())
             }
             val keys = fleet.servers.mapTo(mutableSetOf()) { it.server.key() }
             apis.keys.retainAll(keys)
-            seen = seen.filterKeys { it in keys }
+            approve.keys.retainAll(keys)
+            overviewTried.keys.retainAll(keys)
             paint(fleet, store.last())
+            val abilities = fleet.servers.associate { state ->
+                state.server.origin to Abilities(approve[state.server.key()], ReplyRefusals.contains(state.server.origin))
+            }
+            notices(fleet, abilities)
             val snapshot = fleet.snapshot(System.currentTimeMillis(), saved)
             if (!snapshot.sameContent(saved)) {
                 prefs.edit().putString(FLEET_KEY, snapshot.encode()).apply()
@@ -203,20 +230,125 @@ class BubbleService : Service() {
         Poll.Unreachable
     }
 
+    // A failed overview keeps the last known setting; it never fails the poll it rode on.
+    // A failed overview keeps the last known setting; only a 401 changes the poll it rode on.
+    private suspend fun approval(api: Api): Result<Boolean> = try {
+        Result.success(api.overview().approve)
+    } catch (failure: CancellationException) {
+        throw failure
+    } catch (failure: Exception) {
+        Result.failure(failure)
+    }
+
+    private class Polled(val server: Server, val poll: Poll, val askedOverview: Boolean, val approve: Boolean?)
+
     private fun appVisible() =
         ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)
 
-    // One notification per id per round: the ids are shared by every computer, so the
-    // waiting count is the fleet's total, not the count of the computer that grew.
-    private fun report(fleet: Fleet, alerts: Alerts) {
-        if (alerts.newlyBlocked.isNotEmpty()) {
-            val many = fleet.servers.size > 1
-            alert(getString(R.string.alert_blocked, alerts.blockedLabels(many)), BLOCKED_ID)
+    /**
+     * Posts this round's notices. When the app lock or a computer's abilities change, the live
+     * notices concerned come back in `show` and are posted over their own ids: the content (names,
+     * buttons) is replaced in place, and setOnlyAlertOnce keeps that silent.
+     */
+    private fun notices(fleet: Fleet, abilities: Map<String, Abilities>) {
+        val locked = Prefs.lock(this)
+        val lockChanged = shownLocked != null && shownLocked != locked
+        val stale = if (lockChanged) kept.mapTo(mutableSetOf()) { it.origin } else changedAbilities(shownAbilities, abilities)
+        val manager = getSystemService(NotificationManager::class.java)
+        // Redrawn only while still showing in its computer's group: a swiped-away notice stays
+        // away, and the receiver's result line (same id, no group) keeps its place.
+        val showing = if (stale.isEmpty() && !lockChanged) emptyMap() else
+            runCatching { manager.activeNotifications }.getOrDefault(emptyArray()).associate { it.id to it.notification.group }
+        val refresh = kept.filterTo(mutableSetOf()) { it.origin in stale && showing[noticeId(it)] == groupOf(it.origin) }
+        val moreShowing = shownMore.keys.filterTo(mutableSetOf()) { showing[moreId(it)] == groupOf(it) }
+        val round = fleet.notices(kept, abilities, locked, Build.VERSION.SDK_INT < Build.VERSION_CODES.S, refresh)
+        if (lockChanged && locked) {
+            // Names off the screen at once: cancelling is not rate limited, posting may be.
+            refresh.forEach { manager.cancel(noticeId(it)) }
+            moreShowing.forEach { manager.cancel(moreId(it)) }
         }
-        if (alerts.moreWaiting) {
-            val waiting = fleet.waiting()
-            alert(resources.getQuantityString(R.plurals.alert_waiting, waiting, waiting), WAITING_ID)
+        round.cancel.forEach(manager::cancel)
+        round.show.forEach { manager.notify(it.id, notification(it, locked)) }
+        val labels = fleet.servers.associate { it.server.origin to it.server.label }
+        (shownMore.keys - round.hidden.keys).forEach { manager.cancel(moreId(it)) }
+        // Posted when its count changes, redrawn on a lock change only while still showing.
+        round.hidden.forEach { (origin, count) ->
+            if (shownMore[origin] != count || (lockChanged && origin in moreShowing)) {
+                manager.notify(moreId(origin), more(origin, count, labels[origin].takeUnless { locked }))
+            }
         }
+        kept = round.kept
+        shownAbilities = abilities
+        shownLocked = locked
+        shownMore = round.hidden
+    }
+
+    private fun notification(notice: Notice, locked: Boolean): Notification {
+        val title = when {
+            notice.title == null -> getString(R.string.alert_private)
+            notice.kind == NoticeKind.BLOCKED -> getString(R.string.alert_blocked, notice.title)
+            else -> getString(R.string.notice_proposal, notice.title)
+        }
+        val actions = notice.actions.map { action(notice, it) }
+        val builder = alertBuilder(title, notice.group).setSubText(notice.computer)
+        notice.detail?.let(builder::setContentText)
+        actions.forEach(builder::addAction)
+        // A watch may not honour setAuthenticationRequired, so it gets no buttons while locked.
+        if (!locked) builder.extend(Notification.WearableExtender().addActions(actions))
+        return builder.build()
+    }
+
+    private fun action(notice: Notice, kind: NoticeAction): Notification.Action {
+        val label = getString(
+            when (kind) {
+                NoticeAction.APPROVE -> R.string.approve
+                NoticeAction.REJECT -> R.string.reject
+                NoticeAction.REPLY -> R.string.notice_reply
+                NoticeAction.OPEN -> R.string.open
+            },
+        )
+        val icon = Icon.createWithResource(this, R.drawable.ic_notify)
+        val builder = Notification.Action.Builder(icon, label, NotificationActions.pendingIntent(this, notice, kind))
+        if (kind == NoticeAction.REPLY) {
+            builder.addRemoteInput(RemoteInput.Builder(NotificationContract.REMOTE_INPUT_REPLY).setLabel(label).build())
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) builder.setAuthenticationRequired(notice.authRequired)
+        return builder.build()
+    }
+
+    // `computer` is null with the app lock on: the line then names nothing.
+    private fun more(origin: String, count: Int, computer: String?): Notification =
+        alertBuilder(resources.getQuantityString(R.plurals.notice_more, count, count), groupOf(origin))
+            .setSubText(computer)
+            .build()
+
+    /**
+     * Every alert is VISIBILITY_PRIVATE with a generic public version: the lock screen shows
+     * full content on many phones, and the app's lock does not reach it.
+     */
+    private fun alertBuilder(title: String, group: String?): Notification.Builder {
+        val hidden = Notification.Builder(this, NotificationContract.CHANNEL)
+            .setSmallIcon(R.drawable.ic_notify)
+            .setContentTitle("OFA")
+            .setContentText(getString(R.string.alert_private))
+            .build()
+        return Notification.Builder(this, NotificationContract.CHANNEL)
+            .setSmallIcon(R.drawable.ic_notify)
+            .setContentTitle(title)
+            .setContentIntent(openApp())
+            .setAutoCancel(true)
+            .setOnlyAlertOnce(true)
+            .setGroup(group)
+            .setVisibility(Notification.VISIBILITY_PRIVATE)
+            .setPublicVersion(hidden)
+    }
+
+    /** Notices left by an older process: this one's `kept` starts empty and could never cancel them. */
+    private fun clearStale() {
+        val manager = getSystemService(NotificationManager::class.java)
+        runCatching { manager.activeNotifications }.getOrDefault(emptyArray()).filter {
+            it.id >= FIRST_NOTICE_ID || it.id in LEGACY_IDS || it.notification.group?.startsWith(NotificationContract.PREFIX) == true
+        }.forEach { manager.cancel(it.tag, it.id) }
     }
 
     /**
@@ -235,27 +367,9 @@ class BubbleService : Service() {
         (dot?.background as? GradientDrawable)?.setColor(dotColor.toArgb())
     }
 
-    // Blocked and waiting have their own ids, so one does not replace the other.
-    private fun alert(text: String, id: Int = ALERT_ID) {
-        // With the app locked, agent names stay out of the notification itself:
-        // the lock screen shows full content on many phones, and the app's lock
-        // does not reach it.
-        val private = getString(R.string.alert_private)
-        val hidden = Notification.Builder(this, CHANNEL_ALERTS)
-            .setSmallIcon(R.drawable.ic_notify)
-            .setContentTitle("OFA")
-            .setContentText(private)
-            .build()
-        val notification = Notification.Builder(this, CHANNEL_ALERTS)
-            .setSmallIcon(R.drawable.ic_notify)
-            .setContentTitle("OFA")
-            .setContentText(if (Prefs.lock(this)) private else text)
-            .setContentIntent(openApp())
-            .setAutoCancel(true)
-            .setVisibility(Notification.VISIBILITY_PRIVATE)
-            .setPublicVersion(hidden)
-            .build()
-        getSystemService(NotificationManager::class.java).notify(id, notification)
+    private fun alert(text: String) {
+        val title = if (Prefs.lock(this)) getString(R.string.alert_private) else text
+        getSystemService(NotificationManager::class.java).notify(ALERT_ID, alertBuilder(title, null).build())
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -359,17 +473,17 @@ class BubbleService : Service() {
             NotificationChannel(CHANNEL_STATUS, getString(R.string.bubble), NotificationManager.IMPORTANCE_MIN),
         )
         manager.createNotificationChannel(
-            NotificationChannel(CHANNEL_ALERTS, getString(R.string.alerts), NotificationManager.IMPORTANCE_HIGH),
+            NotificationChannel(NotificationContract.CHANNEL, getString(R.string.alerts), NotificationManager.IMPORTANCE_HIGH),
         )
     }
 
     companion object {
         private const val CHANNEL_STATUS = "bubble"
-        private const val CHANNEL_ALERTS = "alerts"
         private const val STATUS_ID = 1
         private const val ALERT_ID = 2
-        private const val BLOCKED_ID = 4
-        private const val WAITING_ID = 5
+        // The blocked and waiting alerts of versions before per-item notices.
+        private val LEGACY_IDS = setOf(4, 5)
+        private val WATCHED_PREFS = listOf(Store.PREFS, Prefs.FILE)
         private const val TAP_SLOP = 12f
 
         /** False when the system would not start it, which some phones do under battery rules. */

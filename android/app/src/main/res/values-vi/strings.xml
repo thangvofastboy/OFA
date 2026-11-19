@@ -127,9 +127,6 @@
     <string name="back">Quay lại</string>
     <string name="forward">Tiến tới</string>
     <string name="open_outside">Mở bằng trình duyệt</string>
-    <plurals name="alert_waiting">
-        <item quantity="other">%1$d đề xuất đang chờ duyệt</item>
-    </plurals>
     <string name="model">Model</string>
     <string name="change_model">Đổi model và effort</string>
     <string name="change_advisor">Đổi advisor</string>
@@ -183,4 +180,25 @@
     <string name="settings_floating">Nổi trên app khác</string>
     <string name="settings_security">Bảo mật</string>
     <string name="settings_terminal">Terminal</string>
+    <string name="notice_approved">Đã duyệt</string>
+    <string name="notice_rejected">Đã từ chối</string>
+    <string name="notice_replied">Đã gửi trả lời</string>
+    <string name="notice_approvals_off">Máy tính này đang tắt duyệt từ điện thoại</string>
+    <string name="notice_secret_needed">Máy tính cần mã bí mật terminal. Mở app để trả lời.</string>
+    <string name="notice_moved_on">Agent đã đổi trạng thái; chưa gửi gì</string>
+    <string name="notice_empty">Không có gì để gửi</string>
+    <string name="notice_too_long">Dài hơn 256 ký tự. Mở app để trả lời.</string>
+    <string name="notice_unpaired">Máy tính này không còn nhận điện thoại này</string>
+    <string name="notice_timed_out">Máy tính không trả lời kịp</string>
+    <string name="notice_failed">Không kết nối được tới máy tính</string>
+    <string name="notice_refused">Máy tính từ chối yêu cầu này</string>
+    <string name="notice_unlock">Mở khoá điện thoại trước</string>
+    <string name="notice_sending">Đang gửi…</string>
+    <string name="notice_terminal_off">Máy tính này không cho trả lời từ thông báo. Mở app.</string>
+    <string name="notice_typed_not_sent">Đã gõ nhưng chưa gửi. Mở app để nhấn Enter.</string>
+    <string name="notice_reply">Trả lời</string>
+    <string name="notice_proposal">Đề xuất: %1$s</string>
+    <plurals name="notice_more">
+        <item quantity="other">Còn %1$d mục đang chờ trên máy này</item>
+    </plurals>
 </resources>

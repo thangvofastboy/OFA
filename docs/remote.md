@@ -188,7 +188,7 @@ lại ngay. `/api/overview`, `/api/queue`, `/api/terminal` vẫn hoạt động 
 
 | Lệnh gọi | Việc | Điều kiện |
 | --- | --- | --- |
-| `GET /api/agents` | thêm mảng `agents` (pane, workspace, tên, trạng thái) và `tabs` bên cạnh `workspaces` | đã ghép |
+| `GET /api/agents` | thêm mảng `agents` (pane, workspace, tên, trạng thái, `state_seq` tăng mỗi lần trạng thái đổi, để điện thoại phân biệt câu hỏi nó trả lời với câu hỏi sau) và `tabs` bên cạnh `workspaces` | đã ghép |
 | `POST /api/terminal/focus` `{pane_id}`, `{tab_id}` hoặc `{workspace_id}` | chuyển máy tính sang agent, tab hoặc workspace đó, như bấm ở sidebar | như terminal |
 | `POST /api/command` `{command}` | mở workspace, tab, chia pane (`workspace`, `tab`, `split_right`, `split_down`) hoặc đổi tab (`next_tab`, `previous_tab`); không có lệnh đóng | như terminal |
 | `POST /api/terminal/input` `{..., pane_id}` | gõ vào pane của một agent mà không đổi focus | như terminal |
@@ -212,6 +212,11 @@ máy dùng từ lần chạy sau.
 `android/` là app native dùng cùng API này: ghép đôi bằng QR, tổng quan, hàng chờ,
 agent, terminal (gõ tiếng Việt được) và dừng khẩn cấp. Cách build xem
 `android/README.md`.
+
+Khi bật bong bóng, app Android theo dõi mọi máy đã ghép đôi (màn hình bật, app ở nền) và báo
+bằng thông báo có nút: proposal mới có **Từ chối** (và **Duyệt** khi máy bật `allow_approve`),
+agent bị chặn có **Trả lời** (cần desktop có trường `state_seq`, `allow_terminal`, và địa chỉ không
+đòi terminal secret) cùng **Mở**. Mọi nút đều cần điện thoại đã mở khoá.
 
 ## Chưa có
 

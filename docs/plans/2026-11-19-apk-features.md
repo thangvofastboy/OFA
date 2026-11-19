@@ -314,7 +314,7 @@ Quyết định cho P1.T2 (advisor 2026-11-19):
 
 | Task | File | Việc | Xong khi | Độ khó / nghiêm trọng | Làm | Review |
 |---|---|---|---|---|---|---|
-| P2.T1 | `A/Alerts.kt` (mới, tách khỏi `BubbleService.alert`), test | Logic thuần: từ `Fleet` cũ/mới ra danh sách thông báo: proposal mới → `Approve/Reject` (chỉ khi `approve` bật), agent blocked → `Reply/Open` (Reply chỉ khi máy không đòi terminal secret); id ổn định; ẩn mọi nút khi khoá app bật trên Android < 12 | test xanh cho từng nhánh | logic mới / nghiêm trọng (duyệt từ xa) | opus high | opus high + advisor |
+| P2.T1 (Base: 06ebf104) | `A/Alerts.kt` (mới, tách khỏi `BubbleService.alert`), test | Logic thuần: từ `Fleet` cũ/mới ra danh sách thông báo: proposal mới → `Approve/Reject` (chỉ khi `approve` bật), agent blocked → `Reply/Open` (Reply chỉ khi máy không đòi terminal secret); id ổn định; ẩn mọi nút khi khoá app bật trên Android < 12 | test xanh cho từng nhánh | logic mới / nghiêm trọng (duyệt từ xa) | opus high | opus high + advisor |
 | P2.T2 | `A/NotificationActions.kt` (mới, receiver không exported), `AndroidManifest.xml` | `decide(id, approve)`; Reply: gọi lại `/api/agents`, chỉ gõ nếu pane vẫn là agent đó và đang blocked, lọc ký tự điều khiển, chia ≤ 256 ký tự; cập nhật thông báo "Đã duyệt"/lỗi; `setAuthenticationRequired(true)` (Android 12+) khi khoá app bật; `WearableExtender` cho F12 | build xanh; test cho kiểm tra pane trước khi gõ và lọc text | logic mới / nghiêm trọng | opus high | opus high + advisor |
 | P2.T3 | `A/BubbleService.kt`, strings (en, vi) | Nối Alerts + NotificationActions vào vòng Watcher; `setGroup` theo máy; `VISIBILITY_PRIVATE` như 90ae9108 | thử tay trên máy thật: duyệt proposal, trả lời agent, khoá app bật | pattern / thường | sonnet medium | opus medium |
 
