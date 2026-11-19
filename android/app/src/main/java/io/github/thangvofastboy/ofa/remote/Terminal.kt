@@ -1,5 +1,6 @@
 package io.github.thangvofastboy.ofa.remote
 
+import androidx.compose.material.icons.automirrored.rounded.WrapText
 import androidx.compose.material.icons.rounded.Add
 import kotlinx.coroutines.CoroutineScope
 import androidx.core.content.edit
@@ -156,11 +157,15 @@ data class TermOptions(
     val hideInput: Boolean = true,
     /** Show the find bar over the terminal. */
     val find: Boolean = false,
+    /** Long rows wrap to the screen's width instead of panning sideways; a TUI's boxes then break. */
+    val wrap: Boolean = false,
 )
 
 val TermOptionsSaver = listSaver<TermOptions, Boolean>(
-    save = { listOf(it.fit, it.paneOnly, it.freeze, it.zen, it.hideInput, it.find) },
-    restore = { TermOptions(it[0], it[1], it[2], it[3], it.getOrElse(4) { true }, it.getOrElse(5) { false }) },
+    save = { listOf(it.fit, it.paneOnly, it.freeze, it.zen, it.hideInput, it.find, it.wrap) },
+    restore = {
+        TermOptions(it[0], it[1], it[2], it[3], it.getOrElse(4) { true }, it.getOrElse(5) { false }, it.getOrElse(6) { false })
+    },
 )
 
 /** The header's Actions menu for the terminal tab. */
@@ -197,6 +202,7 @@ fun TerminalActions(
         item(R.string.freeze, Icons.Rounded.PauseCircle, view.freeze) { change(view.copy(freeze = !view.freeze)) }
         item(R.string.zen, Icons.Rounded.SelfImprovement, view.zen) { change(view.copy(zen = !view.zen)) }
         item(R.string.hide_input, Icons.Rounded.VisibilityOff, view.hideInput) { change(view.copy(hideInput = !view.hideInput)) }
+        item(R.string.wrap_lines, Icons.AutoMirrored.Rounded.WrapText, view.wrap) { change(view.copy(wrap = !view.wrap)) }
         HorizontalDivider()
         item(R.string.scroll_top, Icons.Rounded.VerticalAlignTop, act = toTop)
         item(R.string.scroll_bottom, Icons.Rounded.VerticalAlignBottom, act = toBottom)
@@ -433,7 +439,7 @@ fun TerminalTab(
                     }
                 }
                 TermCanvas(
-                    frame, view.fit, view.hideInput, if (view.find) query else "", Modifier.weight(1f).fillMaxWidth(),
+                    frame, view.fit, view.wrap, view.hideInput, if (view.find) query else "", Modifier.weight(1f).fillMaxWidth(),
                     scrollHistory = { swipes.trySend(it) },
                     tap = ::click,
                 )
@@ -650,6 +656,7 @@ private fun saveZoom(context: Context, zoom: Float) =
 private fun TermCanvas(
     frame: Frame?,
     fit: Boolean,
+    wrap: Boolean,
     hideInput: Boolean,
     query: String,
     modifier: Modifier,
@@ -754,15 +761,16 @@ private fun TermCanvas(
                     rows.scrollTo(rows.maxValue * first / shown.size.coerceAtLeast(1))
                 }
             }
-            // Rows never wrap, as on the computer: a TUI's boxes keep their shape and
-            // a screen wider than the phone pans sideways.
+            // By default rows never wrap, as on the computer: a TUI's boxes keep their
+            // shape and a screen wider than the phone pans sideways. With Wrap on, long
+            // rows break to the screen's width instead and nothing pans.
             // Fit's estimate of a glyph's width can be a few pixels short; a fitted
             // screen clips that rather than catching diagonal swipes.
-            val pans = !fit || size > fitted + 0.01f
+            val pans = !wrap && (!fit || size > fitted + 0.01f)
             Column(Modifier.verticalScroll(rows).then(if (pans) Modifier.horizontalScroll(rememberScrollState()) else Modifier)) {
                 // Keyed by row, so an unchanged row is skipped rather than
                 // compared against whatever row now sits in its slot.
-                shown.forEach { (index, row) -> key(index) { TermRow(row, index, style, rowTap) } }
+                shown.forEach { (index, row) -> key(index) { TermRow(row, index, style, wrap, rowTap) } }
             }
         }
         }
@@ -779,7 +787,7 @@ internal fun keptRows(count: Int, hidden: IntRange?): List<Int> = (0 until count
  * when nothing else took the gesture.
  */
 @Composable
-private fun TermRow(row: AnnotatedString, index: Int, style: TextStyle, tap: (Int, Int, String) -> Unit) {
+private fun TermRow(row: AnnotatedString, index: Int, style: TextStyle, wrap: Boolean, tap: (Int, Int, String) -> Unit) {
     val onTap by rememberUpdatedState(tap)
     // Read only when tapped, so a new layout does not recompose the row.
     val layout = remember { arrayOfNulls<TextLayoutResult>(1) }
@@ -804,8 +812,8 @@ private fun TermRow(row: AnnotatedString, index: Int, style: TextStyle, tap: (In
             }
         },
         style = style,
-        softWrap = false,
-        maxLines = 1,
+        softWrap = wrap,
+        maxLines = if (wrap) Int.MAX_VALUE else 1,
         onTextLayout = { layout[0] = it },
     )
 }
@@ -813,7 +821,7 @@ private fun TermRow(row: AnnotatedString, index: Int, style: TextStyle, tap: (In
 /**
  * The character under `position`, or null on an empty row. The layout gives
  * the caret boundary nearest the finger, which is after a glyph tapped on its
- * right half.
+ * right half, or the start of the next line when Wrap breaks a row.
  */
 private fun charAt(layout: TextLayoutResult, position: Offset): Int? {
     val text = layout.layoutInput.text.text
@@ -823,7 +831,7 @@ private fun charAt(layout: TextLayoutResult, position: Offset): Int? {
     if (offset > 0 && (position.x < box.left || position.y < box.top)) offset--
     // Stepped back into an emoji: its first half names the character.
     if (offset > 0 && Character.isLowSurrogate(text[offset])) offset--
-    // Past the end of a short row: nothing is under the finger.
+    // Past the end of a short row or wrapped line: nothing is under the finger.
     if (position.x > layout.getBoundingBox(offset).right) return null
     return offset
 }

@@ -114,6 +114,7 @@
     <string name="close">Close</string>
     <string name="send_image">Send a picture</string>
     <string name="image_sending">Sending the picture…</string>
+    <string name="wrap_lines">Wrap long lines</string>
     <string name="hide_input">Hide the agent\'s input box</string>
     <string name="tab_workspaces">Workspaces</string>
     <string name="sidebar">Workspaces and agents</string>
