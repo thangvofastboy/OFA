@@ -320,5 +320,15 @@ Quyết định cho P1.T2 (advisor 2026-11-19):
 
 P2.T1 và P2.T2 khác file, chạy song song được; P2.T3 sau cùng.
 
-Gate mỗi phase: `cd android && ./gradlew testDebugUnitTest assembleDebug`; không đổi Rust nên không cần `just ci`.
+Trạng thái P2 (2026-11-20): T1, T2, T3 xong và commit `4322934b`; mỗi task qua review opus/high, phase
+qua advisor. Gradle xanh (Alerts 23, AlertsRefresh 3, NotificationActions 15, NoticeSchedule 3, Watcher
+21, FleetSnapshot 15); `just ci` xanh (server thêm `state_seq` vào `/api/agents`). Quyết định của user:
+mọi nút đều cần điện thoại mở khoá (`setAuthenticationRequired` trên 31+, receiver từ chối khi máy
+khoá trên mọi phiên bản). Thử tay CHƯA CHẠY: duyệt/từ chối, trả lời, khoá app, Wear.
+Chưa kiểm chứng: Herdr có tăng `state_change_seq` giữa hai câu hỏi liên tiếp mà không qua "working"
+hay không; nếu không, chặn trả-lời-nhầm-câu chỉ là một phần (cần quan sát `herdr agent list` qua một
+chu kỳ chặn → trả lời → chặn). Giới hạn đã biết: khởi động lại service báo lại tối đa 8 thông báo; bấm nút thất bại để lại thông báo
+không còn nút; agent bị chặn lại giữa hai lần poll thì trả lời nhận "moved on".
+
+Gate mỗi phase: `cd android && ./gradlew testDebugUnitTest assembleDebug`; phase có đổi Rust thì thêm `just ci`.
 QA tay bắt buộc trên điện thoại thật (adb hiện không có máy kết nối): thông báo, nút, màn hình khoá, Wear (nếu có).
