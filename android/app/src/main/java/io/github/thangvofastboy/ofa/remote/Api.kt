@@ -478,7 +478,8 @@ class Api(private val origin: String, private val token: String?) {
 
     /** One request; an I/O failure marks the address unreachable when `blames`. */
     private fun once(path: String, body: JSONObject?, headers: Map<String, String>, blames: Boolean): JSONObject {
-            val address = checkPermitted()
+            // A lookup that fails sends nothing: a write may then be queued (Outbox).
+            val address = beforeSend { checkPermitted() }
             val connection = open(path, address, headers)
             try {
                 if (body != null) {
@@ -487,6 +488,8 @@ class Api(private val origin: String, private val token: String?) {
                     connection.doOutput = true
                     connection.setRequestProperty("Content-Type", "application/json")
                     connection.setRequestProperty("X-OFA-Remote", "1")
+                    // Only a failure to connect is "not sent"; the body, once written, may have been typed.
+                    beforeSend { connection.connect() }
                     connection.outputStream.use { it.write(body.toString().toByteArray()) }
                 }
                 val status = connection.responseCode

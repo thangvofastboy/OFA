@@ -256,4 +256,17 @@
     <string name="pr_state_draft">Draft</string>
     <string name="pr_state_merged">Merged</string>
     <string name="pr_state_closed">Closed</string>
+    <string name="outbox_queued">Queued (%1$d)</string>
+    <string name="outbox_send">Send queue (%1$d)</string>
+    <string name="outbox_clear">Discard the queue</string>
+    <string name="outbox_queued_to">Queued for %1$s. Tap Send queue once OFA is reachable.</string>
+    <string name="outbox_full">The queue is full (%1$d prompts). Send or discard it first.</string>
+    <string name="outbox_too_long">This prompt is too long to queue (4 KiB at most).</string>
+    <string name="outbox_gone">%1$s is no longer the agent this prompt was written for. It is kept in the queue.</string>
+    <plurals name="outbox_expired">
+        <item quantity="one">Dropped %1$d queued prompt older than 24 hours.</item>
+        <item quantity="other">Dropped %1$d queued prompts older than 24 hours.</item>
+    </plurals>
+    <string name="outbox_rejected">OFA refused a queued prompt for %1$s (%2$s). It was dropped.</string>
+    <string name="outbox_lost">The connection dropped while a prompt for %1$s was being typed. It may be partly typed and is not sent again.</string>
 </resources>

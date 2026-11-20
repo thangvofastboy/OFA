@@ -145,6 +145,9 @@ fun TerminalTab(
     inputs: Mutex,
     /** Where the Actions menu reads the frame shown, to copy or share it. */
     capture: TermCapture,
+    /** Text prompts typed while the computer cannot be reached wait here. */
+    outbox: Outbox,
+    online: Boolean,
     expired: () -> Unit,
 ) {
     val messages = Messages.current()
@@ -160,6 +163,7 @@ fun TerminalTab(
     val app = LocalContext.current.applicationContext
     val snippetStore = remember { SnippetStore(app) }
     var snippets by remember { mutableStateOf(snippetStore.load()) }
+    val latestAgents by rememberUpdatedState(agents)
 
 
     SideEffect { capture.frame = frame }
@@ -412,6 +416,9 @@ fun TerminalTab(
                     send(inputs)
                 }
             }
+            OutboxBar(outbox, online) {
+                call { outbox.flush({ latestAgents }) { pane, input -> api.typeInto(pane, input, secret.value) } }
+            }
             Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 6.dp), verticalAlignment = Alignment.Bottom) {
                 fun submit() {
                     if (line.isEmpty()) { send(listOf(Input.Key("enter"))); return }
@@ -419,7 +426,10 @@ fun TerminalTab(
                     // nothing new was typed meanwhile.
                     val typed = line
                     line = ""
-                    send(typing(typed, enter = true)) { if (line.isEmpty()) line = typed }
+                    val target = agents.firstOrNull { it.focused }
+                    call({ if (line.isEmpty()) line = typed }) {
+                        outbox.type(typing(typed, enter = true), typed, target) { api.type(it, secret.value) }
+                    }
                 }
                 // One button for everything that is not typing, so the field
                 // gets the row's width: attachments and the saved texts.

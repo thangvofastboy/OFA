@@ -100,7 +100,7 @@ const val AGENTS_TAB = 2
 private const val NEW_TAB_SETTLE_MS = 1_500L
 // The most a scroll moves, which the server caps too: "to the bottom" for any history.
 private const val MAX_SCROLL = 5_000
-private val TERMINAL_CODES = setOf("terminal_disabled", "terminal_network", "terminal_secret", "refused")
+internal val TERMINAL_CODES = setOf("terminal_disabled", "terminal_network", "terminal_secret", "refused")
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -161,6 +161,10 @@ fun HomeScreen(server: Server, back: () -> Unit, signedOut: (SignOut) -> Unit, s
     fun say(text: String?) {
         text?.let { scope.launch { snackbar.showSnackbar(it) } }
     }
+
+    // Prompts typed while the computer could not be reached; they are sent only when the user taps.
+    val outbox = remember(server) { Outbox(context, server.origin, ::say) }
+    LaunchedEffect(outbox) { outbox.prune() }
 
     /** Runs `call`; a 401 means OFA dropped this phone, so it pairs again. */
     suspend fun guarded(call: suspend () -> Unit) {
@@ -405,6 +409,8 @@ fun HomeScreen(server: Server, back: () -> Unit, signedOut: (SignOut) -> Unit, s
             work = scope,
             inputs = inputs,
             capture = capture,
+            outbox = outbox,
+            online = offline == null,
         ) { onSignedOut(SignOut.Expired) }
     }
 

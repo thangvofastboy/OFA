@@ -252,4 +252,16 @@
     <string name="pr_state_draft">Bản nháp</string>
     <string name="pr_state_merged">Đã gộp</string>
     <string name="pr_state_closed">Đã đóng</string>
+    <string name="outbox_queued">Đã xếp hàng (%1$d)</string>
+    <string name="outbox_send">Gửi hàng đợi (%1$d)</string>
+    <string name="outbox_clear">Xóa hàng đợi</string>
+    <string name="outbox_queued_to">Đã xếp hàng cho %1$s. Bấm Gửi hàng đợi khi kết nối lại được OFA.</string>
+    <string name="outbox_full">Hàng đợi đã đầy (%1$d prompt). Hãy gửi hoặc xóa trước.</string>
+    <string name="outbox_too_long">Prompt này quá dài để xếp hàng (tối đa 4 KiB).</string>
+    <string name="outbox_gone">%1$s không còn là agent mà prompt này được viết cho. Prompt vẫn được giữ trong hàng đợi.</string>
+    <plurals name="outbox_expired">
+        <item quantity="other">Đã bỏ %1$d prompt trong hàng đợi cũ hơn 24 giờ.</item>
+    </plurals>
+    <string name="outbox_rejected">OFA từ chối một prompt đang chờ cho %1$s (%2$s). Prompt đã bị bỏ.</string>
+    <string name="outbox_lost">Kết nối đứt khi đang gõ prompt cho %1$s. Có thể đã gõ một phần và sẽ không gửi lại.</string>
 </resources>

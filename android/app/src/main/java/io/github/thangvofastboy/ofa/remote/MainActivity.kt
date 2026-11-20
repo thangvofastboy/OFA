@@ -21,6 +21,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import io.github.thangvofastboy.ofa.remote.widget.EXTRA_ORIGIN
 import io.github.thangvofastboy.ofa.remote.widget.EXTRA_TAB
@@ -91,6 +92,9 @@ private sealed interface Route {
 @Composable
 private fun App(store: Store, link: LinkRequest?, linkUsed: () -> Unit) {
     var servers by remember { mutableStateOf(store.load()) }
+    val appContext = LocalContext.current.applicationContext
+    // A computer forgotten takes its waiting prompts with it: its pane ids may name other agents later.
+    fun forget(origin: String) = OutboxStore(appContext, origin).save(emptyList())
     // The link this composition starts with sets the first route; later ones come through the effect below.
     val firstLink = remember { link }
     var route by remember {
@@ -119,7 +123,10 @@ private fun App(store: Store, link: LinkRequest?, linkUsed: () -> Unit) {
             servers = servers,
             open = { route = Route.Home(it) },
             add = { route = Route.Pair(null) },
-            remove = { servers = store.remove(it.origin) },
+            remove = {
+                forget(it.origin)
+                servers = store.remove(it.origin)
+            },
             rename = { server, alias -> servers = store.rename(server.origin, alias) },
             allAgents = { route = Route.Fleet },
         )
@@ -144,6 +151,7 @@ private fun App(store: Store, link: LinkRequest?, linkUsed: () -> Unit) {
                 back = { route = Route.Servers },
                 // OFA no longer knows the token: revoked on the computer, or forgotten here.
                 signedOut = { reason ->
+                    if (reason == SignOut.Forgotten) forget(current.server.origin)
                     servers = store.remove(current.server.origin)
                     route = if (reason == SignOut.Expired) Route.Pair(current.server.origin, current.server.alias) else Route.Servers
                 },
