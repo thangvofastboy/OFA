@@ -16,6 +16,7 @@ use std::{
     sync::atomic::AtomicU64,
 };
 
+mod cleanup_removal;
 mod close_pane;
 mod close_sequence;
 mod dead_keys;

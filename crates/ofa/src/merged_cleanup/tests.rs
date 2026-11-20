@@ -26,7 +26,7 @@ fn candidate(snapshot: &ClientShellSnapshot, index: usize) -> Candidate {
     }
 }
 
-fn clean() -> Report {
+pub(crate) fn clean() -> Report {
     Report {
         head: HEAD.into(),
         ..Report::default()
@@ -247,5 +247,113 @@ fn the_probe_reads_a_linked_checkouts_head_status_and_archive_script() {
     assert!(probe(&input, &AtomicBool::new(true)).is_err());
 }
 
+/// A connected fixture window whose `w4` is an idle linked worktree with a
+/// merged pull request in the cache.
+pub(crate) fn merged_window(view: &mut HerdrWindow) -> Candidate {
+    view.live.status = crate::state::ConnectionStatus::Connected;
+    let mut snapshot = (**view.live.snapshot.as_ref().unwrap()).clone();
+    for workspace in &mut snapshot.workspaces {
+        workspace.agent_status = AgentStatus::Idle;
+    }
+    let candidate = candidate(&snapshot, 4);
+    view.live.snapshot = Some(Arc::new(snapshot));
+    view.menu.pr_cache.seed(
+        candidate.input.clone(),
+        merged(State::Merged),
+        Instant::now(),
+    );
+    candidate
+}
+
+/// A finished check of `candidate` that found it clean at the merged head.
+fn checked(candidate: &Candidate) -> Probe {
+    let (sender, receiver) = mpsc::sync_channel(1);
+    sender.send(Ok(clean())).unwrap();
+    Probe {
+        candidate: candidate.clone(),
+        receiver,
+        cancelled: Arc::new(AtomicBool::new(false)),
+    }
+}
+
+/// The cleanup drawer's probe of workspace `index`, selected from a scan
+/// that offered it, with `report` as its probe found and its checkout
+/// unchanged.
+pub(crate) fn drawer_probe(
+    view: &HerdrWindow,
+    index: usize,
+    report: crate::Result<Report>,
+) -> crate::cleanup::Probed {
+    let snapshot = view.live.snapshot.clone().unwrap();
+    let workspace = &snapshot.workspaces[index];
+    let mut scanned = crate::cleanup::Report {
+        caches: Default::default(),
+        docker: crate::cleanup::Docker::Unavailable(crate::cleanup::Unavailable::NotInstalled),
+        worktrees: Default::default(),
+    };
+    scanned
+        .worktrees
+        .workspaces
+        .push(crate::cleanup::fixtures::Worktree {
+            focused: false,
+            label: workspace.label.clone(),
+            number: Some(8),
+            path: None,
+            size: None,
+            state: crate::cleanup::WorktreeState::Removable,
+            workspace: workspace.workspace_id.clone(),
+        });
+    let cache = &view.menu.pr_cache;
+    let selection =
+        crate::cleanup::Selection::new(scanned.items(), &snapshot, |input| cache.get(input));
+    crate::cleanup::Probed {
+        job: selection.workspaces()[0].clone(),
+        report,
+        same_checkout: true,
+    }
+}
+
+/// The candidate whose removal waits on the daemon.
+pub(crate) fn removing(view: &HerdrWindow) -> Option<&Candidate> {
+    view.merged_cleanup
+        .removing
+        .as_ref()
+        .map(|(candidate, _)| candidate)
+}
+
+/// Another removal waits on the daemon for `candidate`.
+pub(crate) fn hold_removal(view: &mut HerdrWindow, candidate: Candidate) {
+    view.merged_cleanup.removing = Some((candidate, "auto".into()));
+}
+
+/// The daemon answered `requested` with `answer`.
+pub(crate) fn answer(
+    view: &mut HerdrWindow,
+    requested: &crate::cleanup::Requested,
+    answer: Answer,
+) {
+    view.merged_cleanup.scope = Some((
+        requested.connection.0,
+        requested.connection.1,
+        requested.boot_id.clone(),
+    ));
+    view.merged_cleanup
+        .answers
+        .push((requested.request.clone(), answer));
+}
+
+/// Whether an automatic check is running.
+pub(crate) fn probing(view: &HerdrWindow) -> bool {
+    view.merged_cleanup.probe.is_some()
+}
+
+/// A merged pull request on `input`'s branch, cached as just looked up.
+pub(crate) fn seed_merged(view: &mut HerdrWindow, input: Input) {
+    view.menu
+        .pr_cache
+        .seed(input, merged(State::Merged), Instant::now());
+}
+
+mod drawer;
 mod ignored;
 mod window;

@@ -9,6 +9,9 @@ use std::{path::Path, time::Instant};
 
 mod flow;
 mod groups;
+mod remove_flow;
+mod ticks;
+mod worktrees;
 
 /// A report with only Docker filled in.
 fn report(docker: Docker) -> Report {
@@ -84,4 +87,98 @@ fn tick_until(cx: &mut VisualTestContext, mut ended: impl FnMut(&mut VisualTestC
         cx.run_until_parked();
         std::thread::yield_now();
     }
+}
+
+/// A scan that offers one of everything removable. Its items, in order:
+/// two caches (the first under a pane), an image, a container, the build
+/// cache, a volume, a prune, and a workspace worktree.
+fn offered() -> Scanned {
+    let mut report = report(local_docker(DockerItems {
+        build_cache: Some(1 << 20),
+        containers: vec![fixtures::Container {
+            age: None,
+            id: "c1".into(),
+            name: "db".into(),
+            project: None,
+        }],
+        images: vec![fixtures::Image {
+            id: "sha256:aaaaaaaaaaaa".into(),
+            size: Some(1 << 20),
+        }],
+        volumes: vec![fixtures::Volume {
+            name: "pgdata".into(),
+            size: Some(1 << 20),
+        }],
+        ..DockerItems::default()
+    }));
+    report
+        .worktrees
+        .workspaces
+        .push(removable("done", "/w/done"));
+    report.worktrees.prune.push(fixtures::Prune {
+        entries: vec!["worktrees/x: gone".into()],
+        repo: "/w/app".into(),
+    });
+    for root in ["/w/app", "/w/lib"] {
+        report
+            .caches
+            .found
+            .push(cache(root, "target", CacheSize::Exact(2048)));
+    }
+    Scanned {
+        open: vec![PathBuf::from("/w/app/src")],
+        report,
+    }
+}
+
+/// The drawer on [`offered`], scanned under `slot`.
+fn open_offered(view: &Entity<HerdrWindow>, slot: &'static Slot, cx: &mut VisualTestContext) {
+    cx.update(|window, cx| {
+        view.update(cx, |view, cx| {
+            view.start_cleanup_scan(slot, |_| Ok(offered()), window, cx);
+        })
+    });
+    tick_until(cx, |cx| {
+        view.read_with(cx, |view, _| {
+            view.cleanup_drawer
+                .as_ref()
+                .is_some_and(|drawer| drawer.listing().is_some())
+        })
+    });
+    // Let the drawer finish sliding in (it times itself by the real clock),
+    // so a click at a control's centre lands on the control.
+    std::thread::sleep(SLIDE + Duration::from_millis(60));
+    draw(cx);
+}
+
+fn click_on(cx: &mut VisualTestContext, selector: &'static str) {
+    let Some(bounds) = cx.debug_bounds(selector) else {
+        panic!("no {selector}");
+    };
+    cx.simulate_click(bounds.center(), Modifiers::default());
+}
+
+/// What is ticked, as the lines name it.
+fn ticked_labels(view: &Entity<HerdrWindow>, cx: &mut VisualTestContext) -> Vec<String> {
+    view.read_with(cx, |view, _| {
+        let drawer = view.cleanup_drawer.as_ref().unwrap();
+        drawer
+            .listing()
+            .unwrap()
+            .chosen()
+            .iter()
+            .map(|item| rows::label(item.target()))
+            .collect()
+    })
+}
+
+/// The ticked item of the line called `label`.
+fn item_of(listing: &Listing, label: &str) -> usize {
+    listing
+        .groups
+        .iter()
+        .flat_map(|group| &group.lines)
+        .find(|line| line.label == label)
+        .and_then(|line| line.item)
+        .unwrap()
 }

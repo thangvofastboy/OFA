@@ -217,7 +217,7 @@ pub(super) fn untracked<'a>(relatives: &[&'a str], stdout: &[u8], truncated: boo
 /// Which of `relatives` Git ignores and tracks nothing in: one
 /// `check-ignore` and one `ls-files` for them all. Any doubt keeps a
 /// directory out.
-fn git_allows<'a>(root: &str, relatives: &[&'a str]) -> Result<Vec<&'a str>> {
+pub(super) fn git_allows<'a>(root: &str, relatives: &[&'a str]) -> Result<Vec<&'a str>> {
     if relatives.is_empty() {
         return Ok(Vec::new());
     }

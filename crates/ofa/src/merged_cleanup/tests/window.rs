@@ -1,35 +1,6 @@
 use super::*;
 use crate::sidebar::layout_tests::fixture_window;
 
-/// A connected fixture window whose `w4` is an idle linked worktree with a
-/// merged pull request in the cache.
-fn merged_window(view: &mut HerdrWindow) -> Candidate {
-    view.live.status = crate::state::ConnectionStatus::Connected;
-    let mut snapshot = (**view.live.snapshot.as_ref().unwrap()).clone();
-    for workspace in &mut snapshot.workspaces {
-        workspace.agent_status = AgentStatus::Idle;
-    }
-    let candidate = candidate(&snapshot, 4);
-    view.live.snapshot = Some(Arc::new(snapshot));
-    view.menu.pr_cache.seed(
-        candidate.input.clone(),
-        merged(State::Merged),
-        Instant::now(),
-    );
-    candidate
-}
-
-/// A finished check of `candidate` that found it clean at the merged head.
-fn checked(candidate: &Candidate) -> Probe {
-    let (sender, receiver) = mpsc::sync_channel(1);
-    sender.send(Ok(clean())).unwrap();
-    Probe {
-        candidate: candidate.clone(),
-        receiver,
-        cancelled: Arc::new(AtomicBool::new(false)),
-    }
-}
-
 #[gpui::test]
 fn pending_navigation_defers_the_decision(cx: &mut gpui::TestAppContext) {
     let (view, cx) = cx.add_window_view(fixture_window);

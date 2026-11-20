@@ -336,7 +336,6 @@ Leave zen	Thoát Zen
 Leave zen ({})	Thoát Zen ({})
 Clean up	Dọn dẹp
 Build caches	Cache build
-Preview only. Nothing is deleted.	Chỉ xem trước. Không xoá gì cả.
 Nothing to clean up.	Không có gì để dọn.
 Open in a pane	Đang mở
 Scanning...	Đang quét...
@@ -374,3 +373,36 @@ Docker is not installed.	Docker chưa được cài.
 Docker is not running.	Docker không chạy.
 Docker on this machine: {}	Docker trên máy này: {}
 Docker	Docker
+Tick what to delete. Containers, volumes and anything in an open checkout start unticked.	Chọn mục cần xoá. Container, volume và mục trong checkout đang mở mặc định không chọn.
+Delete {}	Xoá {}
+Delete the selected items?	Xoá các mục đã chọn?
+{} item(s)	{} mục
+Volumes may hold database data. Deleting them cannot be undone.	Volume có thể chứa dữ liệu database. Xoá rồi không khôi phục được.
+Each item is checked again just before it goes; any that changed are skipped.	Mỗi mục được kiểm tra lại ngay trước khi xoá; mục nào đã thay đổi sẽ bị bỏ qua.
+Removing {} ({}/{})	Đang xoá {} ({}/{})
+Asking Herdr to remove {} ({}/{})	Đang nhờ Herdr xoá {} ({}/{})
+Waiting for Herdr to remove the worktrees	Đang chờ Herdr xoá các worktree
+Requested	Đã yêu cầu
+Removed	Đã xoá
+Freed {}	Đã giải phóng {}
+Not removed	Không xoá được
+Herdr restarted since the scan	Herdr đã khởi động lại sau lúc quét
+Docker now talks to another daemon	Docker giờ nói chuyện với daemon khác
+Git now tracks it or no longer ignores it	Git giờ theo dõi nó hoặc không còn ignore nó
+It is already gone	Đã không còn nữa
+It is now a symbolic link	Giờ nó là symlink
+The file that marks its kind is gone	File đánh dấu loại của nó đã mất
+It now resolves somewhere else	Giờ nó trỏ tới chỗ khác
+It is in use again	Lại đang được dùng
+The container is running again or gone	Container đang chạy lại hoặc đã mất
+Git would now prune something else	Git giờ sẽ dọn thứ khác
+The workspace changed since the scan	Workspace đã đổi sau lúc quét
+Another worktree removal was still waiting	Một lần xoá worktree khác vẫn đang chờ
+Cancelled	Đã huỷ
+Failed: {}	Lỗi: {}
+You are in that workspace now	Bạn đang ở trong workspace đó
+Switch to this machine's local session	Hãy chuyển sang phiên cục bộ của máy này
+Removing build caches is not supported on this platform	Nền tảng này chưa hỗ trợ xoá cache build
+Herdr refused: {}	Herdr từ chối: {}
+A scan or removal is still running or stopping. Close this and try again.	Một lượt quét hoặc xoá đang chạy hoặc đang dừng. Hãy đóng bảng này rồi thử lại.
+The removal stopped unexpectedly. Some items may already have been deleted.	Lượt xoá dừng đột ngột. Một số mục có thể đã bị xoá.

@@ -1,16 +1,24 @@
 //! Finding what can be cleaned up on this machine: worktrees of merged pull
 //! requests, rebuildable build caches in the checkouts Herdr knows, and
-//! Docker leftovers. Everything here only reads; removal is a separate step
-//! the user confirms. Every program it runs gets its arguments from a pure
-//! function in its group's module, so a test can prove none of them writes.
+//! Docker leftovers, and removing what the user picked from them. The scan
+//! only reads: every program it runs gets its arguments from a pure function
+//! in its group's module, so a test can prove none of them writes. Every
+//! command that removes lives in `remove`, which accepts only what a scan
+//! offered and checks each item again first.
 
 mod caches;
 mod docker;
+mod remove;
 mod scan;
 mod worktrees;
 
 pub(crate) use caches::CacheSize;
 pub(crate) use docker::{Docker, DockerItems, Unavailable};
+pub(crate) use remove::{
+    Changed, Error as RemoveError, Freed, Item, Outcome, Probed, Progress as RemoveProgress,
+    Reason, Refused, Requested, Selection, Skipped, Target, WorkspaceJob, confirmed,
+    probe_workspace, remove, verdict,
+};
 pub(crate) use scan::{Input, Phase, Report, Step, scan};
 pub(crate) use worktrees::{Kept, WorktreeState};
 /// What the drawer's tests need to build reports by hand.
@@ -19,7 +27,7 @@ pub(crate) mod fixtures {
     pub(crate) use super::{
         caches::Cache,
         docker::{Container, Image, Volume},
-        worktrees::{Unmanaged, Worktree},
+        worktrees::{Prune, Unmanaged, Worktree},
     };
 }
 
@@ -91,6 +99,8 @@ pub enum Error {
         #[source]
         source: std::io::Error,
     },
+    #[error(transparent)]
+    Remove(#[from] remove::Error),
     #[error("{program} could not {operation}")]
     Run {
         program: &'static str,

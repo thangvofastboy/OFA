@@ -2,7 +2,8 @@
 //! each group says is tested without a window, and render only walks it.
 use crate::{
     cleanup::{
-        CacheSize, Docker, DockerItems, Kept, Phase, Report, Step, Unavailable, WorktreeState,
+        CacheSize, Docker, DockerItems, Item, Kept, Phase, Report, Step, Target, Unavailable,
+        WorktreeState,
     },
     i18n::{tr, trf},
     merged_cleanup::Skip,
@@ -35,7 +36,7 @@ impl Kind {
         }
     }
 
-    fn title(self) -> &'static str {
+    pub(super) fn title(self) -> &'static str {
         match self {
             Self::Worktrees => tr("Worktrees"),
             Self::Caches => tr("Build caches"),
@@ -85,6 +86,9 @@ pub(super) struct Line {
     /// Why it is kept, or what it is.
     pub(super) reason: Option<String>,
     pub(super) size: Option<String>,
+    /// Which of the report's removable items this is, as an index into
+    /// `Report::items`; `None` for what is only listed.
+    pub(super) item: Option<usize>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -133,7 +137,7 @@ fn inside(open: &[std::path::PathBuf], path: &Path) -> bool {
     open.iter().any(|cwd| cwd.starts_with(path))
 }
 
-fn kept_reason(kept: Kept) -> &'static str {
+pub(super) fn kept_reason(kept: Kept) -> &'static str {
     match kept {
         Kept::CheckFailed => tr("Could not be checked"),
         Kept::Skip(Skip::Dirty) => tr("Has uncommitted or untracked files"),
@@ -144,15 +148,54 @@ fn kept_reason(kept: Kept) -> &'static str {
     }
 }
 
-fn worktrees(report: &Report, open: &[std::path::PathBuf]) -> Group {
+/// The index of the first of `items` that `is` accepts.
+fn index_of(items: &[Item], is: impl Fn(&Target) -> bool) -> Option<usize> {
+    items.iter().position(|item| is(item.target()))
+}
+
+fn workspace_label(label: &str, number: Option<u64>) -> String {
+    match number {
+        Some(number) => format!("{label} #{number}"),
+        None => label.to_owned(),
+    }
+}
+
+fn image_label(id: &str) -> String {
+    trf("Image {}", &[&id.chars().take(12).collect::<String>()])
+}
+
+fn container_label(name: &str, project: Option<&str>) -> String {
+    match project {
+        Some(project) => format!("{name} ({project})"),
+        None => name.to_owned(),
+    }
+}
+
+fn volume_label(name: &str) -> String {
+    trf("Volume {}", &[&name])
+}
+
+/// What a removable item is called, in the lines and in the result.
+pub(super) fn label(target: &Target) -> String {
+    match target {
+        Target::BuildCache { .. } => tr("Build cache").to_owned(),
+        Target::Cache(cache) => cache.path.display().to_string(),
+        Target::Container { container, .. } => {
+            container_label(&container.name, container.project.as_deref())
+        }
+        Target::Image { image, .. } => image_label(&image.id),
+        Target::Prune(prune) => prune.repo.clone(),
+        Target::Volume { volume, .. } => volume_label(&volume.name),
+        Target::Workspace(tree) => workspace_label(&tree.label, tree.number),
+    }
+}
+
+fn worktrees(report: &Report, open: &[std::path::PathBuf], items: &[Item]) -> Group {
     let found = &report.worktrees;
     let mut total = Total::default();
     let mut lines = Vec::new();
     for tree in &found.workspaces {
-        let label = match tree.number {
-            Some(number) => format!("{} #{number}", tree.label),
-            None => tree.label.clone(),
-        };
+        let label = workspace_label(&tree.label, tree.number);
         let reason = match tree.state {
             WorktreeState::Removable => {
                 total.add(tree.size);
@@ -170,6 +213,10 @@ fn worktrees(report: &Report, open: &[std::path::PathBuf]) -> Group {
             open: tree.focused || tree.path.as_deref().is_some_and(|p| inside(open, p)),
             reason: Some(reason.to_owned()),
             size: size_text(tree.size),
+            item: index_of(
+                items,
+                |target| matches!(target, Target::Workspace(t) if t == tree),
+            ),
         });
     }
     for tree in &found.unmanaged {
@@ -189,6 +236,7 @@ fn worktrees(report: &Report, open: &[std::path::PathBuf]) -> Group {
             open: inside(open, Path::new(&tree.path)),
             reason: Some(reason.to_owned()),
             size: size_text(tree.size),
+            ..Line::default()
         });
     }
     for prune in &found.prune {
@@ -198,6 +246,10 @@ fn worktrees(report: &Report, open: &[std::path::PathBuf]) -> Group {
                 "{} stale Git entries for folders that are gone",
                 &[&prune.entries.len()],
             )),
+            item: index_of(
+                items,
+                |target| matches!(target, Target::Prune(p) if p == prune),
+            ),
             ..Line::default()
         });
     }
@@ -215,7 +267,7 @@ fn worktrees(report: &Report, open: &[std::path::PathBuf]) -> Group {
     }
 }
 
-fn caches(report: &Report, open: &[std::path::PathBuf]) -> Group {
+fn caches(report: &Report, open: &[std::path::PathBuf], items: &[Item]) -> Group {
     let found = &report.caches;
     let mut total = Total::default();
     let mut lines = Vec::new();
@@ -226,6 +278,10 @@ fn caches(report: &Report, open: &[std::path::PathBuf]) -> Group {
             open: inside(open, &cache.root),
             reason: None,
             size: size_text(Some(cache.size)),
+            item: index_of(
+                items,
+                |target| matches!(target, Target::Cache(c) if c == cache),
+            ),
         });
     }
     let mut notes: Vec<String> = found
@@ -258,26 +314,24 @@ fn age_text(age: Duration) -> String {
     }
 }
 
-fn docker_items(items: &DockerItems) -> (Vec<Line>, Total) {
+fn docker_items(found: &DockerItems, items: &[Item]) -> (Vec<Line>, Total) {
     let mut total = Total::default();
     let mut lines = Vec::new();
-    for image in &items.images {
+    for image in &found.images {
         total.add_bytes(image.size);
         lines.push(Line {
-            label: trf(
-                "Image {}",
-                &[&image.id.chars().take(12).collect::<String>()],
-            ),
+            label: image_label(&image.id),
             reason: Some(tr("Untagged; nothing uses it").to_owned()),
             size: image.size.map(bytes_text),
+            item: index_of(
+                items,
+                |target| matches!(target, Target::Image { image: i, .. } if i == image),
+            ),
             ..Line::default()
         });
     }
-    for container in &items.containers {
-        let label = match &container.project {
-            Some(project) => format!("{} ({project})", container.name),
-            None => container.name.clone(),
-        };
+    for container in &found.containers {
+        let label = container_label(&container.name, container.project.as_deref());
         let reason = match container.age {
             Some(age) => trf("Stopped {} ago; kept, it may hold data", &[&age_text(age)]),
             None => tr("Stopped; kept, it may hold data").to_owned(),
@@ -285,35 +339,44 @@ fn docker_items(items: &DockerItems) -> (Vec<Line>, Total) {
         lines.push(Line {
             label,
             reason: Some(reason),
+            item: index_of(
+                items,
+                |target| matches!(target, Target::Container { container: c, .. } if c == container),
+            ),
             ..Line::default()
         });
     }
-    for volume in &items.volumes {
+    for volume in &found.volumes {
         total.add_bytes(volume.size);
         lines.push(Line {
-            label: trf("Volume {}", &[&volume.name]),
+            label: volume_label(&volume.name),
             reason: Some(tr("Unused; kept, it may hold database data").to_owned()),
             size: volume.size.map(bytes_text),
+            item: index_of(
+                items,
+                |target| matches!(target, Target::Volume { volume: v, .. } if v == volume),
+            ),
             ..Line::default()
         });
     }
-    if let Some(bytes) = items.build_cache {
+    if let Some(bytes) = found.build_cache {
         total.add_bytes(Some(bytes));
         lines.push(Line {
             label: tr("Build cache").to_owned(),
             reason: Some(tr("Rebuilt when needed").to_owned()),
             size: Some(bytes_text(bytes)),
+            item: index_of(items, |target| matches!(target, Target::BuildCache { .. })),
             ..Line::default()
         });
     }
     (lines, total)
 }
 
-fn docker(report: &Report) -> Group {
+fn docker(report: &Report, items: &[Item]) -> Group {
     let (lines, notes, total) = match &report.docker {
-        Docker::Local { host, items } => {
-            let (lines, mut total) = docker_items(items);
-            let mut notes: Vec<String> = items.failed.iter().map(ToString::to_string).collect();
+        Docker::Local { host, items: found } => {
+            let (lines, mut total) = docker_items(found, items);
+            let mut notes: Vec<String> = found.failed.iter().map(ToString::to_string).collect();
             total.at_least |= !notes.is_empty();
             notes.push(trf("Docker on this machine: {}", &[host]));
             (lines, notes, Some(total))
@@ -347,12 +410,14 @@ fn docker(report: &Report) -> Group {
     }
 }
 
-/// Every group of `report`. `open` holds the directories panes are in.
+/// Every group of `report`. `open` holds the directories panes are in, and
+/// each line that can be removed names its place in `report.items()`.
 pub(super) fn groups(report: &Report, open: &[std::path::PathBuf]) -> Vec<Group> {
+    let items = report.items();
     vec![
-        worktrees(report, open),
-        caches(report, open),
-        docker(report),
+        worktrees(report, open, &items),
+        caches(report, open, &items),
+        docker(report, &items),
     ]
 }
 

@@ -1,0 +1,500 @@
+//! Removing what the user ticked: the confirmation, the run on a thread of
+//! its own under the scan's slot, the workspace worktrees that go through
+//! the daemon one at a time, and the result. The window only follows; every
+//! check that decides whether something may go is in `cleanup`.
+use super::{
+    Canceller, CleanupDrawer, Failure, HerdrWindow, Scan,
+    pick::{Size, workspace_size},
+    reasons, rows,
+};
+use crate::{
+    background_run::{self, Job, Slot},
+    cleanup::{
+        self, Freed, Outcome, Probed, Reason, Refused, RemoveProgress, Requested, Selection,
+        Skipped, Target, WorkspaceJob,
+    },
+    i18n::{tr, trf},
+    merged_cleanup::Answer,
+};
+use gpui::{prelude::*, *};
+use std::{
+    sync::{
+        Arc, Mutex, PoisonError,
+        atomic::{AtomicBool, Ordering},
+    },
+    time::Duration,
+};
+
+/// How often a worktree's turn or answer is looked at.
+const TICK: Duration = Duration::from_millis(250);
+/// How many ticks one worktree may wait for its turn, and then for its
+/// answer: 60 seconds.
+const PATIENCE: usize = 240;
+
+/// How a workspace worktree is checked and then asked of the daemon, as
+/// functions so a test can stand in for the daemon.
+#[derive(Clone, Copy)]
+pub(super) struct Wire {
+    /// Runs off the UI thread.
+    pub(super) probe: fn(WorkspaceJob, &AtomicBool) -> Probed,
+    pub(super) send: fn(&mut HerdrWindow, Probed) -> Result<Requested, Box<Refused>>,
+}
+
+impl Wire {
+    pub(super) const LIVE: Self = Self {
+        probe: cleanup::probe_workspace,
+        send: HerdrWindow::request_cleanup_removal,
+    };
+}
+
+/// Where a removal is.
+pub(super) enum Removal {
+    /// The removal of everything but workspace worktrees.
+    Running {
+        progress: Arc<Mutex<Option<RemoveProgress>>>,
+        _cancel: Canceller,
+    },
+    /// Workspace worktrees, sent to the daemon one at a time.
+    Worktrees(Stage),
+}
+
+pub(super) struct Stage {
+    _cancel: Canceller,
+    /// What the first part did; workspaces are added as they are confirmed.
+    freed: Freed,
+    skipped: Vec<Skipped>,
+    /// The workspace the stage is on, and how many it handled.
+    current: Option<String>,
+    handled: usize,
+    total: usize,
+    requested: Vec<Requested>,
+}
+
+/// What the finished removal tells.
+pub(super) struct Summary {
+    pub(super) freed: Size,
+    /// Item and why it stayed.
+    pub(super) skipped: Vec<(String, String)>,
+    /// Worktrees asked of the daemon that it has not yet dropped.
+    pub(super) requested: Vec<String>,
+}
+
+/// Where a requested worktree stands in the daemon's answers.
+#[derive(Debug, PartialEq, Eq)]
+pub(super) enum Standing {
+    Gone,
+    Pending,
+    Refused(String),
+}
+
+impl HerdrWindow {
+    /// Opens the confirmation for what is ticked.
+    pub(super) fn ask_cleanup_removal(&mut self, cx: &mut Context<Self>) {
+        let Some(drawer) = &mut self.cleanup_drawer else {
+            return;
+        };
+        let Scan::Done(listing) = &drawer.scan else {
+            return;
+        };
+        if drawer.removal.is_none() && listing.any_chosen() {
+            drawer.confirming = true;
+            drawer.notice = None;
+            cx.notify();
+        }
+    }
+
+    pub(super) fn cancel_cleanup_removal_ask(&mut self, cx: &mut Context<Self>) {
+        if let Some(drawer) = &mut self.cleanup_drawer
+            && std::mem::take(&mut drawer.confirming)
+        {
+            cx.notify();
+        }
+    }
+
+    /// The user confirmed: remove what is ticked, on this machine's daemon only.
+    pub(super) fn confirm_cleanup_removal(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.confirm_cleanup_removal_with(&super::SCAN, run_removal, Wire::LIVE, window, cx);
+    }
+
+    /// [`Self::confirm_cleanup_removal`] with the removal that runs, so a
+    /// test can watch what it is given instead of deleting.
+    pub(super) fn confirm_cleanup_removal_with(
+        &mut self,
+        slot: &'static Slot,
+        run: impl FnOnce(Selection, &Job<'_, Option<RemoveProgress>>) -> Outcome + Send + 'static,
+        wire: Wire,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let local = self.pr_origin() == Some(crate::pull_request::Origin::Local);
+        let items = {
+            let Some(drawer) = &mut self.cleanup_drawer else {
+                return;
+            };
+            let Scan::Done(listing) = &drawer.scan else {
+                return;
+            };
+            if !std::mem::take(&mut drawer.confirming) || drawer.removal.is_some() {
+                return;
+            }
+            listing.chosen()
+        };
+        let Some(snapshot) = self.live.snapshot.as_ref().filter(|_| local) else {
+            if let Some(drawer) = &mut self.cleanup_drawer {
+                drawer.notice = Some(Failure::NotLocal);
+            }
+            return cx.notify();
+        };
+        let cache = &self.menu.pr_cache;
+        let selection = Selection::new(items, snapshot, |input| cache.get(input));
+        self.start_cleanup_removal(slot, selection, run, wire, window, cx);
+    }
+
+    /// Starts removing `selection` with `run` under `slot`, which is the
+    /// scan's, so a scan and a removal never overlap. Workspace worktrees
+    /// it leaves go through `wire`.
+    pub(super) fn start_cleanup_removal(
+        &mut self,
+        slot: &'static Slot,
+        selection: Selection,
+        run: impl FnOnce(Selection, &Job<'_, Option<RemoveProgress>>) -> Outcome + Send + 'static,
+        wire: Wire,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(drawer) = &mut self.cleanup_drawer else {
+            return;
+        };
+        drawer.confirming = false;
+        match background_run::start(slot, "ofa-cleanup-remove", None, move |job| {
+            run(selection, job)
+        }) {
+            Ok(run) => {
+                let progress = run.progress();
+                let cancel = Canceller(run.canceller());
+                let task =
+                    background_run::watch(run, window, cx, move |this, outcome, window, cx| {
+                        this.finish_cleanup_run(outcome, wire, window, cx);
+                    });
+                drawer.replace_task(task);
+                drawer.removal = Some(Removal::Running {
+                    progress,
+                    _cancel: cancel,
+                });
+            }
+            Err(error) => drawer.notice = Some(Failure::removal(error)),
+        }
+        cx.notify();
+    }
+
+    fn finish_cleanup_run(
+        &mut self,
+        outcome: Result<Outcome, background_run::Error>,
+        wire: Wire,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(drawer) = &mut self.cleanup_drawer else {
+            return;
+        };
+        let outcome = match outcome {
+            Ok(outcome) => outcome,
+            Err(error) => {
+                drawer.removal = None;
+                drawer.notice = Some(Failure::removal(error));
+                return self.scan_cleanup(window, cx);
+            }
+        };
+        let Outcome {
+            freed,
+            skipped,
+            workspaces,
+            ..
+        } = outcome;
+        let cancel = Canceller(Arc::new(AtomicBool::new(false)));
+        let flag = cancel.0.clone();
+        drawer.removal = Some(Removal::Worktrees(Stage {
+            _cancel: cancel,
+            freed,
+            skipped,
+            current: None,
+            handled: 0,
+            total: workspaces.len(),
+            requested: Vec::new(),
+        }));
+        let task = self.follow_worktrees(workspaces, flag, wire, window, cx);
+        if let Some(drawer) = &mut self.cleanup_drawer {
+            drawer.replace_task(task);
+        }
+        cx.notify();
+    }
+
+    /// Sends each of `jobs` once the daemon is free, then waits for the
+    /// daemon to drop them, each wait bounded.
+    fn follow_worktrees(
+        &mut self,
+        jobs: Vec<WorkspaceJob>,
+        cancelled: Arc<AtomicBool>,
+        wire: Wire,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Task<()> {
+        let executor = cx.background_executor().clone();
+        cx.spawn_in(
+            window,
+            async move |this: WeakEntity<Self>, cx: &mut AsyncWindowContext| {
+                for job in jobs {
+                    let label = rows::label(job.item().target());
+                    if this
+                        .update(cx, |this, cx| this.stage_on(Some(label), cx))
+                        .is_err()
+                    {
+                        return;
+                    }
+                    let mut job = job;
+                    let mut waited = 0;
+                    let skipped = loop {
+                        if cancelled.load(Ordering::Acquire) {
+                            break Some(Skipped {
+                                item: job.item().clone(),
+                                reason: Reason::Cancelled,
+                            });
+                        }
+                        let Ok(waiting) = this.update(cx, |this, _| this.cleanup_removal_waiting())
+                        else {
+                            return;
+                        };
+                        if !waiting {
+                            let (flag, item) = (cancelled.clone(), job);
+                            let probe = wire.probe;
+                            let probed = executor.spawn(async move { probe(item, &flag) }).await;
+                            let Ok(sent) = this.update(cx, |this, _| (wire.send)(this, probed))
+                            else {
+                                return;
+                            };
+                            match sent {
+                                Ok(requested) => {
+                                    if this
+                                        .update(cx, |this, cx| this.stage_requested(requested, cx))
+                                        .is_err()
+                                    {
+                                        return;
+                                    }
+                                    break None;
+                                }
+                                Err(refused) => {
+                                    let Refused { job: back, reason } = *refused;
+                                    job = back;
+                                    if !matches!(reason, Reason::Busy) || waited >= PATIENCE {
+                                        break Some(Skipped {
+                                            item: job.item().clone(),
+                                            reason,
+                                        });
+                                    }
+                                }
+                            }
+                        } else if waited >= PATIENCE {
+                            break Some(Skipped {
+                                item: job.item().clone(),
+                                reason: Reason::Busy,
+                            });
+                        }
+                        waited += 1;
+                        executor.timer(TICK).await;
+                    };
+                    if let Some(skipped) = skipped
+                        && this
+                            .update(cx, |this, cx| this.stage_skipped(skipped, cx))
+                            .is_err()
+                    {
+                        return;
+                    }
+                }
+                let mut waited = 0;
+                loop {
+                    let Ok(settled) = this.update(cx, |this, _| this.worktrees_settled()) else {
+                        return;
+                    };
+                    if settled || waited >= PATIENCE || cancelled.load(Ordering::Acquire) {
+                        break;
+                    }
+                    waited += 1;
+                    executor.timer(TICK).await;
+                }
+                let _ = this.update_in(cx, |this, window, cx| {
+                    this.finish_cleanup_removal(window, cx);
+                });
+            },
+        )
+    }
+
+    fn stage_mut(&mut self) -> Option<&mut Stage> {
+        match &mut self.cleanup_drawer.as_mut()?.removal {
+            Some(Removal::Worktrees(stage)) => Some(stage),
+            _ => None,
+        }
+    }
+
+    fn stage_on(&mut self, current: Option<String>, cx: &mut Context<Self>) {
+        if let Some(stage) = self.stage_mut() {
+            stage.current = current;
+            cx.notify();
+        }
+    }
+
+    fn stage_requested(&mut self, requested: Requested, cx: &mut Context<Self>) {
+        if let Some(stage) = self.stage_mut() {
+            stage.handled += 1;
+            stage.requested.push(requested);
+            cx.notify();
+        }
+    }
+
+    fn stage_skipped(&mut self, skipped: Skipped, cx: &mut Context<Self>) {
+        if let Some(stage) = self.stage_mut() {
+            stage.handled += 1;
+            stage.skipped.push(skipped);
+            cx.notify();
+        }
+    }
+
+    /// Where `requested` stands: the daemon's refusal, the daemon's "removed"
+    /// with the workspace gone from the snapshot, or neither yet. Queued is not removed.
+    pub(super) fn standing(&self, requested: &Requested) -> Standing {
+        if let Some(Answer::Refused { message, .. }) = self.cleanup_removal_answer(requested) {
+            return Standing::Refused(message.clone());
+        }
+        // A workspace that is merely missing may have been closed in Herdr,
+        // leaving its worktree on disk: only the daemon's answer says it went.
+        let removed = matches!(
+            self.cleanup_removal_answer(requested),
+            Some(Answer::Removed)
+        );
+        let gone = self
+            .live
+            .snapshot
+            .as_ref()
+            .and_then(|snapshot| cleanup::confirmed(requested, snapshot));
+        if removed && gone == Some(true) {
+            Standing::Gone
+        } else {
+            Standing::Pending
+        }
+    }
+
+    /// Every worktree sent has an outcome.
+    fn worktrees_settled(&self) -> bool {
+        let Some(Removal::Worktrees(stage)) = self
+            .cleanup_drawer
+            .as_ref()
+            .and_then(|drawer| drawer.removal.as_ref())
+        else {
+            return true;
+        };
+        stage
+            .requested
+            .iter()
+            .all(|requested| self.standing(requested) != Standing::Pending)
+    }
+
+    /// The worktrees' turn is over: tell the result and scan again.
+    fn finish_cleanup_removal(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(Removal::Worktrees(stage)) = self
+            .cleanup_drawer
+            .as_mut()
+            .and_then(|drawer| drawer.removal.take())
+        else {
+            return;
+        };
+        let mut freed = Size {
+            bytes: stage.freed.bytes,
+            inexact: !stage.freed.exact,
+        };
+        let mut skipped: Vec<(String, String)> = stage
+            .skipped
+            .iter()
+            .map(|skipped| {
+                (
+                    rows::label(skipped.item.target()),
+                    reasons::text(&skipped.reason),
+                )
+            })
+            .collect();
+        let mut requested = Vec::new();
+        for sent in &stage.requested {
+            let label = rows::label(sent.item.target());
+            match self.standing(sent) {
+                Standing::Gone => {
+                    if let Target::Workspace(tree) = sent.item.target() {
+                        freed.add(workspace_size(tree.size));
+                    }
+                }
+                Standing::Refused(message) => skipped.push((label, reasons::refused(&message))),
+                Standing::Pending => requested.push(label),
+            }
+        }
+        if let Some(drawer) = &mut self.cleanup_drawer {
+            drawer.summary = Some(Summary {
+                freed,
+                skipped,
+                requested,
+            });
+        }
+        // From scratch: the old report is never patched.
+        self.scan_cleanup(window, cx);
+    }
+}
+
+/// The removal itself, on its thread.
+fn run_removal(selection: Selection, job: &Job<'_, Option<RemoveProgress>>) -> Outcome {
+    cleanup::remove(selection, job.cancel_flag(), |step| {
+        *job.progress()
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = Some(step);
+    })
+}
+
+/// The line over the bar while the removal runs.
+pub(super) fn removing(step: Option<&RemoveProgress>) -> (String, crate::progress::Progress) {
+    let Some(step) = step else {
+        return (
+            tr("Removing...").to_owned(),
+            crate::progress::Progress::Busy,
+        );
+    };
+    let (current, total) = ((step.done + 1).min(step.total.max(1)), step.total.max(1));
+    let label = trf(
+        "Removing {} ({}/{})",
+        &[&rows::label(step.item.target()), &current, &total],
+    );
+    let fraction = step.done as f32 / step.total.max(1) as f32;
+    (label, crate::progress::Progress::Working(fraction))
+}
+
+impl Stage {
+    /// The line over the bar while worktrees are sent and awaited.
+    pub(super) fn line(&self) -> (String, crate::progress::Progress) {
+        let total = self.total.max(1);
+        let shown = (self.handled + 1).min(total);
+        let label = match (&self.current, self.handled < self.total) {
+            (Some(name), true) => trf("Asking Herdr to remove {} ({}/{})", &[name, &shown, &total]),
+            _ => tr("Waiting for Herdr to remove the worktrees").to_owned(),
+        };
+        let fraction = self.handled as f32 / total as f32;
+        (label, crate::progress::Progress::Working(fraction))
+    }
+
+    pub(super) fn requested(&self) -> &[Requested] {
+        &self.requested
+    }
+}
+
+impl CleanupDrawer {
+    /// Follows what runs now. The task being replaced may be the one
+    /// calling, so it is let go to finish, not cancelled mid-poll.
+    fn replace_task(&mut self, task: Task<()>) {
+        if let Some(old) = self._task.replace(task) {
+            old.detach();
+        }
+    }
+}

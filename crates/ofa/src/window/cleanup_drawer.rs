@@ -1,9 +1,18 @@
 //! The Clean up drawer on the window's right: scans this machine for what
 //! could be freed, and shows it by group with sizes and why anything is kept.
-//! Read-only for now; nothing here removes a thing. The scan runs on a thread
-//! of its own (see `background_run`) and stops when the drawer closes.
+//! The user ticks what to delete and confirms; `cleanup` checks each item
+//! again as it removes it. Scan and removal run on a thread of their own
+//! (see `background_run`), share one slot, and stop when the drawer closes.
+mod pick;
+mod reasons;
+mod removal;
 mod rows;
+mod view;
 
+use self::{
+    pick::Listing,
+    removal::{Removal, Summary},
+};
 use super::{HerdrWindow, right_bar::drawer_width};
 use crate::{
     background_run::{self, Job, Slot},
@@ -41,6 +50,10 @@ struct Scanned {
 enum Failure {
     /// Another scan is still running or still stopping.
     Busy,
+    /// Another scan or removal holds the slot when a removal starts.
+    RemovalBusy,
+    /// A removal's thread ended without a result.
+    RemovalStopped,
     /// The shown session is not this machine's own daemon, whose paths and
     /// Docker the scan could not mean.
     NotLocal,
@@ -62,6 +75,25 @@ impl Failure {
             Self::Scan(error) => error.to_string(),
             Self::Spawn(error) => error.to_string(),
             Self::Stopped => tr("The scan stopped unexpectedly.").to_owned(),
+            Self::RemovalBusy => {
+                tr("A scan or removal is still running or stopping. Close this and try again.")
+                    .to_owned()
+            }
+            Self::RemovalStopped => {
+                tr("The removal stopped unexpectedly. Some items may already have been deleted.")
+                    .to_owned()
+            }
+        }
+    }
+}
+
+impl Failure {
+    /// `error` of a removal, which says things a scan's does not.
+    fn removal(error: background_run::Error) -> Self {
+        match error {
+            background_run::Error::AlreadyRunning => Self::RemovalBusy,
+            background_run::Error::Stopped => Self::RemovalStopped,
+            other => other.into(),
         }
     }
 }
@@ -87,7 +119,7 @@ impl Drop for Canceller {
 }
 
 enum Scan {
-    Done(Vec<rows::Group>),
+    Done(Listing),
     Failed(Failure),
     Running {
         progress: Arc<Mutex<Option<Step>>>,
@@ -97,18 +129,34 @@ enum Scan {
 
 pub(crate) struct CleanupDrawer {
     collapsed: HashSet<rows::Kind>,
+    /// The confirmation is open.
+    confirming: bool,
+    /// Why the last attempt to remove did not start.
+    notice: Option<Failure>,
+    /// Set while something is being removed.
+    removal: Option<Removal>,
     scan: Scan,
-    /// Follows the scan; dropped with the drawer.
+    /// What the last removal did, kept across the scan that follows it.
+    summary: Option<Summary>,
+    /// Follows the scan or the removal; dropped with the drawer.
     _task: Option<Task<()>>,
 }
 
 impl CleanupDrawer {
-    fn failed(failure: Failure) -> Self {
+    fn new(scan: Scan, task: Option<Task<()>>) -> Self {
         Self {
             collapsed: HashSet::new(),
-            scan: Scan::Failed(failure),
-            _task: None,
+            confirming: false,
+            notice: None,
+            removal: None,
+            scan,
+            summary: None,
+            _task: task,
         }
+    }
+
+    fn failed(failure: Failure) -> Self {
+        Self::new(Scan::Failed(failure), None)
     }
 }
 
@@ -135,10 +183,15 @@ impl HerdrWindow {
         }
         // One drawer at a time.
         self.close_orchestrator_popup(window, cx);
+        self.scan_cleanup(window, cx);
+    }
+
+    /// Scans this machine from scratch, in the drawer that is open or opens.
+    fn scan_cleanup(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let local = self.pr_origin() == Some(Origin::Local);
         let Some(snapshot) = self.live.snapshot.as_ref().filter(|_| local) else {
-            self.cleanup_drawer = Some(CleanupDrawer::failed(Failure::NotLocal));
-            return cx.notify();
+            self.show_cleanup_drawer(CleanupDrawer::failed(Failure::NotLocal), cx);
+            return;
         };
         let cache = &self.menu.pr_cache;
         let input = Input::new(
@@ -188,17 +241,30 @@ impl HerdrWindow {
                 let task = background_run::watch(run, window, cx, |this, outcome, _, cx| {
                     this.finish_cleanup_scan(outcome, cx);
                 });
-                CleanupDrawer {
-                    collapsed: HashSet::new(),
-                    scan: Scan::Running {
+                CleanupDrawer::new(
+                    Scan::Running {
                         progress,
                         _cancel: cancel,
                     },
-                    _task: Some(task),
-                }
+                    Some(task),
+                )
             }
             Err(error) => CleanupDrawer::failed(error.into()),
         };
+        self.show_cleanup_drawer(drawer, cx);
+    }
+
+    /// Shows `drawer` in place of the open one, keeping what its last
+    /// removal did. The old one's task may be the caller, so it is let go
+    /// to finish.
+    fn show_cleanup_drawer(&mut self, mut drawer: CleanupDrawer, cx: &mut Context<Self>) {
+        if let Some(mut old) = self.cleanup_drawer.take() {
+            drawer.summary = old.summary.take();
+            drawer.notice = old.notice.take();
+            if let Some(task) = old._task.take() {
+                task.detach();
+            }
+        }
         self.cleanup_drawer = Some(drawer);
         cx.notify();
     }
@@ -212,7 +278,7 @@ impl HerdrWindow {
             return;
         };
         drawer.scan = match outcome {
-            Ok(Ok(scanned)) => Scan::Done(rows::groups(&scanned.report, &scanned.open)),
+            Ok(Ok(scanned)) => Scan::Done(Listing::new(&scanned.report, &scanned.open)),
             Ok(Err(error)) => Scan::Failed(Failure::Scan(error)),
             Err(error) => Scan::Failed(error.into()),
         };
@@ -236,10 +302,33 @@ impl HerdrWindow {
         cx.notify();
     }
 
+    /// Ticks or clears one removable item, unless a removal runs.
+    fn toggle_cleanup_item(&mut self, item: usize, cx: &mut Context<Self>) {
+        let Some(drawer) = &mut self.cleanup_drawer else {
+            return;
+        };
+        if let (Scan::Done(listing), None) = (&mut drawer.scan, &drawer.removal) {
+            listing.toggle(item);
+            cx.notify();
+        }
+    }
+
+    fn toggle_cleanup_group_ticks(&mut self, kind: rows::Kind, cx: &mut Context<Self>) {
+        let Some(drawer) = &mut self.cleanup_drawer else {
+            return;
+        };
+        if let (Scan::Done(listing), None) = (&mut drawer.scan, &drawer.removal) {
+            listing.toggle_group(kind);
+            cx.notify();
+        }
+    }
+
     fn render_cleanup_group(
         &self,
         group: &rows::Group,
+        listing: &Listing,
         collapsed: bool,
+        locked: bool,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
         let theme = &self.theme;
@@ -266,6 +355,28 @@ impl HerdrWindow {
                     .flex_none()
                     .text_color(rgb(crate::icons::tint_for(chevron, theme.subtext()))),
             )
+            .when(listing.has_items(kind), |row| {
+                let selector = format!("{id}-check");
+                row.child(
+                    div()
+                        .id((id, 2_usize))
+                        .debug_selector(move || selector.clone())
+                        .opacity(if locked { 0.5 } else { 1. })
+                        .child(crate::toggles::checkbox(
+                            theme,
+                            14.,
+                            listing.group_ticked(kind),
+                        ))
+                        // Not a click on the header, which folds the group.
+                        .on_mouse_down(
+                            MouseButton::Left,
+                            cx.listener(move |this, _, _, cx| {
+                                cx.stop_propagation();
+                                this.toggle_cleanup_group_ticks(kind, cx);
+                            }),
+                        ),
+                )
+            })
             .child(
                 div()
                     .flex_1()
@@ -289,14 +400,29 @@ impl HerdrWindow {
                 .text_color(rgb(theme.muted))
                 .child(text)
         };
-        let lines = group.lines.iter().map(|line| {
+        let lines = group.lines.iter().enumerate().map(|(position, line)| {
+            let mark = line.item.map(|item| (item, listing.is_ticked(item)));
             div()
+                .id((id, 10 + position))
                 .flex()
                 .items_start()
                 .gap(px(8.))
                 .px(px(12.))
                 .pl(px(30.))
                 .py(px(4.))
+                .when_some(mark.filter(|_| !locked), |row, (item, _)| {
+                    row.cursor_pointer()
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.toggle_cleanup_item(item, cx);
+                        }))
+                })
+                .child(match mark {
+                    Some((item, ticked)) => div()
+                        .debug_selector(move || format!("cleanup-check-{item}"))
+                        .opacity(if locked { 0.5 } else { 1. })
+                        .child(crate::toggles::checkbox(theme, 14., ticked)),
+                    None => div().size(px(14.)).flex_none(),
+                })
                 .child(
                     div()
                         .flex_1()
@@ -355,73 +481,57 @@ impl HerdrWindow {
 
     fn render_cleanup_body(&self, drawer: &CleanupDrawer, cx: &mut Context<Self>) -> Div {
         let theme = &self.theme;
+        let body = div()
+            .flex()
+            .flex_col()
+            .when_some(drawer.summary.as_ref(), |col, summary| {
+                col.child(self.render_cleanup_summary(summary))
+            })
+            .when_some(drawer.notice.as_ref(), |col, notice| {
+                col.child(
+                    div()
+                        .debug_selector(|| "cleanup-notice".into())
+                        .px(px(12.))
+                        .py(px(6.))
+                        .text_color(rgb(theme.muted))
+                        .child(notice.text()),
+                )
+            });
         match &drawer.scan {
             Scan::Running { progress, .. } => {
                 let step = *progress.lock().unwrap_or_else(PoisonError::into_inner);
                 let (label, fraction) = rows::scanning(step);
-                let spinner = "icons/refresh.svg";
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap(px(8.))
-                    .p(px(12.))
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap(px(8.))
-                            .child(
-                                div().debug_selector(|| "cleanup-spinner".into()).child(
-                                    svg()
-                                        .path(spinner)
-                                        .size(px(14.))
-                                        .text_color(rgb(crate::icons::tint_for(
-                                            spinner,
-                                            theme.subtext(),
-                                        )))
-                                        .with_animation(
-                                            "cleanup-spinner",
-                                            Animation::new(Duration::from_secs(1)).repeat(),
-                                            |icon, delta| {
-                                                icon.with_transformation(Transformation::rotate(
-                                                    percentage(delta),
-                                                ))
-                                            },
-                                        ),
-                                ),
-                            )
-                            .child(
-                                div()
-                                    .debug_selector(|| "cleanup-progress-label".into())
-                                    .text_color(rgb(theme.muted))
-                                    .child(label),
-                            ),
-                    )
-                    .child(crate::progress::bar(
-                        "cleanup-progress",
-                        fraction,
-                        crate::menu::accent(theme).into(),
-                        rgb(theme.active).into(),
-                    ))
+                body.child(self.render_cleanup_progress(label, fraction))
             }
-            Scan::Failed(failure) => div()
-                .debug_selector(|| "cleanup-failure".into())
-                .p(px(12.))
-                .text_color(rgb(theme.muted))
-                .child(failure.text()),
-            Scan::Done(groups) => div()
-                .flex()
-                .flex_col()
+            Scan::Failed(failure) => body.child(
+                div()
+                    .debug_selector(|| "cleanup-failure".into())
+                    .p(px(12.))
+                    .text_color(rgb(theme.muted))
+                    .child(failure.text()),
+            ),
+            Scan::Done(listing) => body
                 .child(
                     div()
                         .px(px(12.))
                         .py(px(8.))
                         .text_xs()
                         .text_color(rgb(theme.muted))
-                        .child(tr("Preview only. Nothing is deleted.")),
+                        .child(tr(
+                            "Tick what to delete. Containers, volumes and anything in an open checkout start unticked.",
+                        )),
                 )
-                .children(groups.iter().map(|group| {
-                    self.render_cleanup_group(group, drawer.collapsed.contains(&group.kind), cx)
+                .when_some(drawer.removal.as_ref(), |col, removal| {
+                    col.child(self.render_cleanup_removal(removal))
+                })
+                .children(listing.groups.iter().map(|group| {
+                    self.render_cleanup_group(
+                        group,
+                        listing,
+                        drawer.collapsed.contains(&group.kind),
+                        drawer.removal.is_some(),
+                        cx,
+                    )
                 })),
         }
     }
@@ -495,6 +605,13 @@ impl HerdrWindow {
                     .min_h_0()
                     .overflow_y_scroll()
                     .child(self.render_cleanup_body(drawer, cx)),
+            )
+            .when_some(drawer.listing(), |panel, listing| {
+                panel.child(self.render_cleanup_footer(drawer, listing, cx))
+            })
+            .when_some(
+                drawer.listing().filter(|_| drawer.confirming),
+                |panel, listing| panel.child(self.render_cleanup_confirm(listing, cx)),
             )
             .with_animation(
                 "cleanup-drawer-slide",

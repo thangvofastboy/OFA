@@ -8,6 +8,7 @@ use std::{
 
 mod caches;
 mod docker;
+mod remove;
 mod scan;
 mod worktrees;
 

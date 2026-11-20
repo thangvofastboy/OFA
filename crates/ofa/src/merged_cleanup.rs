@@ -37,6 +37,8 @@ const ASK_DEFER: Duration = Duration::from_secs(5);
 const RETRY: Duration = Duration::from_secs(300);
 /// Candidates remembered at once, so a long session cannot grow the ledger.
 const LEDGER_LIMIT: usize = 128;
+/// Daemon answers kept for the cleanup drawer to read.
+const ANSWER_LIMIT: usize = 32;
 /// The local Git and file reads of one check.
 const PROBE_DEADLINE: Duration = Duration::from_secs(15);
 
@@ -183,10 +185,25 @@ impl Drop for Probe {
     }
 }
 
+/// How the daemon answered a `worktree.remove`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Answer {
+    Removed,
+    /// The daemon's code and message, or no code when the request itself
+    /// failed; display text only.
+    Refused {
+        code: Option<String>,
+        message: String,
+    },
+}
+
 /// The window's automatic cleanup, fenced like a menu action by selection
 /// epoch, connection generation, and daemon boot.
 #[derive(Default)]
 pub(crate) struct Cleanup {
+    /// The answers to removals sent in this scope, by request ID, newest
+    /// last.
+    answers: Vec<(String, Answer)>,
     scope: Option<(u64, u64, String)>,
     probe: Option<Probe>,
     /// The removal sent for a candidate, by request ID, until it is answered.
@@ -236,6 +253,12 @@ pub(crate) fn probe(input: &Input, cancelled: &AtomicBool) -> crate::Result<Repo
     })
 }
 
+/// `worktree.remove`'s parameters: never forced, and never trusting the
+/// repository's scripts, which only the delete dialog can offer.
+fn remove_params(workspace: &str) -> serde_json::Value {
+    serde_json::json!({"workspace_id": workspace, "force": false, "trust_repository": false})
+}
+
 /// Whether `git status --porcelain --ignored` lists an ignored entry outside
 /// every rebuildable directory.
 pub(crate) fn keeps_ignored_files(status: &str) -> bool {
@@ -260,19 +283,26 @@ impl HerdrWindow {
     /// Scan for a merged pull request, check its checkout off the UI thread,
     /// and remove it or ask. One check and one removal at a time.
     pub(crate) fn update_merged_cleanup(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let scope = self.cleanup_scope();
         if !self.config.remove_merged_worktrees {
-            if self.merged_cleanup.scope.is_some() {
+            // A removal the cleanup drawer asked for is still answered here.
+            let same = self.merged_cleanup.scope == scope;
+            if same && self.merged_cleanup.removing.is_some() {
+                self.finish_merged_removal(cx);
+            } else if same {
+                // The automatic part stops; answers stay for the drawer.
+                self.merged_cleanup = Cleanup {
+                    answers: std::mem::take(&mut self.merged_cleanup.answers),
+                    scope,
+                    ..Cleanup::default()
+                };
+            } else if self.merged_cleanup.scope.is_some() || self.merged_cleanup.removing.is_some()
+            {
+                // One from an older connection is never answered.
                 self.merged_cleanup = Cleanup::default();
             }
             return;
         }
-        let scope = self.live.snapshot.as_ref().map(|snapshot| {
-            (
-                self.selection_epoch,
-                self.endpoints[self.selected_endpoint].generation,
-                snapshot.boot_id.clone(),
-            )
-        });
         let active = self.live.status.is_connected()
             && self.pr_origin() == Some(Origin::Local)
             && scope.is_some();
@@ -391,24 +421,140 @@ impl HerdrWindow {
                 self.merged_cleanup.ledger.settle(candidate, None);
             }
             Ok(Action::Remove) => {
-                let request = self.endpoints[self.selected_endpoint]
-                    .connection
-                    .request_cleanup(
-                        &snapshot.boot_id,
-                        herdr_client::Method::WorktreeRemove,
-                        serde_json::json!({"workspace_id": candidate.workspace,
-                            "force": false, "trust_repository": false}),
-                    );
-                match request {
-                    Ok(id) => self.merged_cleanup.removing = Some((candidate, id)),
-                    Err(_) => {
-                        tracing::warn!(category = "not_queued", "Merged worktree kept");
-                        self.merged_cleanup.ledger.settle(candidate, retry);
-                    }
+                if self
+                    .queue_merged_removal(&snapshot.boot_id, candidate.clone())
+                    .is_err()
+                {
+                    tracing::warn!(category = "not_queued", "Merged worktree kept");
+                    self.merged_cleanup.ledger.settle(candidate, retry);
                 }
             }
         }
         cx.notify();
+    }
+
+    /// The connection a removal belongs to: selection epoch, connection
+    /// generation, and daemon boot.
+    fn cleanup_scope(&self) -> Option<(u64, u64, String)> {
+        self.live.snapshot.as_ref().map(|snapshot| {
+            (
+                self.selection_epoch,
+                self.endpoints[self.selected_endpoint].generation,
+                snapshot.boot_id.clone(),
+            )
+        })
+    }
+
+    /// The one way a worktree removal is sent: `worktree.remove` without
+    /// force, answered through the cleanup's slot by
+    /// [`Self::finish_merged_removal`].
+    fn queue_merged_removal(
+        &mut self,
+        boot_id: &str,
+        candidate: Candidate,
+    ) -> crate::Result<String> {
+        let id = self.endpoints[self.selected_endpoint]
+            .connection
+            .request_cleanup(
+                boot_id,
+                herdr_client::Method::WorktreeRemove,
+                remove_params(&candidate.workspace),
+            )?;
+        self.merged_cleanup.removing = Some((candidate, id.clone()));
+        Ok(id)
+    }
+
+    /// The daemon's answer to a removal the drawer asked for, once it came
+    /// on the connection it was sent on. `None` while it waits, or once
+    /// that connection is gone: a refusal is told apart from a snapshot
+    /// that has not caught up yet.
+    pub(crate) fn cleanup_removal_answer(
+        &self,
+        requested: &crate::cleanup::Requested,
+    ) -> Option<&Answer> {
+        let (epoch, generation, boot) = self.merged_cleanup.scope.as_ref()?;
+        if (*epoch, *generation) != requested.connection || *boot != requested.boot_id {
+            return None;
+        }
+        self.merged_cleanup
+            .answers
+            .iter()
+            .rev()
+            .find(|(id, _)| *id == requested.request)
+            .map(|(_, answer)| answer)
+    }
+
+    /// Whether a worktree removal is still waiting on the daemon. The
+    /// cleanup drawer sends its next one only once this is false.
+    pub(crate) fn cleanup_removal_waiting(&self) -> bool {
+        self.merged_cleanup.removing.is_some() || self.removal_pending()
+    }
+
+    /// Ask the daemon to remove a worktree the cleanup drawer probed, after
+    /// deciding it again with `merged_cleanup`'s rules against the live
+    /// snapshot. Sent through the same path and slot as the automatic
+    /// cleanup, which then waits on it; the answer is applied by
+    /// [`Self::update_merged_cleanup`] even while that cleanup is off.
+    pub(crate) fn request_cleanup_removal(
+        &mut self,
+        probed: crate::cleanup::Probed,
+    ) -> Result<crate::cleanup::Requested, Box<crate::cleanup::Refused>> {
+        let crate::cleanup::Probed {
+            job,
+            report,
+            same_checkout,
+        } = probed;
+        self.send_cleanup_removal(&job, report, same_checkout)
+            .map_err(|reason| Box::new(crate::cleanup::Refused { job, reason }))
+    }
+
+    fn send_cleanup_removal(
+        &mut self,
+        job: &crate::cleanup::WorkspaceJob,
+        report: crate::Result<Report>,
+        same_checkout: bool,
+    ) -> Result<crate::cleanup::Requested, crate::cleanup::Reason> {
+        use crate::cleanup::Reason;
+        let Some(snapshot) = self.live.snapshot.clone() else {
+            return Err(Reason::NotLocal);
+        };
+        if !self.live.status.is_connected() || self.pr_origin() != Some(Origin::Local) {
+            return Err(Reason::NotLocal);
+        }
+        if self.cleanup_removal_waiting()
+            || self.live.activation_pending()
+            || self.menu.open_on(job.workspace())
+        {
+            return Err(Reason::Busy);
+        }
+        let cache = &self.menu.pr_cache;
+        let live = candidates(&snapshot, |input| cache.get(input))
+            .find(|candidate| candidate.workspace == job.workspace());
+        let candidate =
+            crate::cleanup::verdict(job, report, same_checkout, &snapshot, live.as_ref())?;
+        let scope = self.cleanup_scope();
+        let Some((epoch, generation, _)) = scope.clone() else {
+            return Err(Reason::NotLocal);
+        };
+        if self.merged_cleanup.scope != scope {
+            self.merged_cleanup = Cleanup {
+                scope,
+                ..Cleanup::default()
+            };
+        }
+        // An automatic check of the same checkout would only send it again.
+        if self
+            .merged_cleanup
+            .probe
+            .as_ref()
+            .is_some_and(|probe| probe.candidate == candidate)
+        {
+            self.merged_cleanup.probe = None;
+        }
+        let request = self
+            .queue_merged_removal(&snapshot.boot_id, candidate)
+            .map_err(|error| Reason::Failed(crate::cleanup::RemoveError::Queue(Box::new(error))))?;
+        Ok(job.requested((epoch, generation), request))
     }
 
     /// Apply the daemon's answer to the cleanup's removal. Only success
@@ -443,18 +589,28 @@ impl HerdrWindow {
         let Some((candidate, _)) = self.merged_cleanup.removing.take() else {
             return;
         };
-        let refusal = match result {
-            Err(error) => Some(error.to_string()),
-            Ok(response) => response
-                .get("error")
-                .filter(|error| !error.is_null())
-                .map(|error| {
+        let answer = match result {
+            Err(error) => Answer::Refused {
+                code: None,
+                message: error.to_string(),
+            },
+            Ok(response) => match response.get("error").filter(|error| !error.is_null()) {
+                Some(error) => {
                     let (code, message) = menu::endpoint_error(error);
-                    format!("{code}: {message}")
-                }),
+                    Answer::Refused {
+                        code: Some(code.to_owned()),
+                        message: message.to_owned(),
+                    }
+                }
+                None => Answer::Removed,
+            },
         };
-        match refusal {
-            None => {
+        if self.merged_cleanup.answers.len() == ANSWER_LIMIT {
+            self.merged_cleanup.answers.remove(0);
+        }
+        self.merged_cleanup.answers.push((request, answer.clone()));
+        match answer {
+            Answer::Removed => {
                 let number = candidate.number;
                 self.merged_cleanup.ledger.settle(candidate, None);
                 self.show_flash(
@@ -465,7 +621,11 @@ impl HerdrWindow {
                     cx,
                 );
             }
-            Some(error) => {
+            Answer::Refused { code, message } => {
+                let error = match code {
+                    Some(code) => format!("{code}: {message}"),
+                    None => message,
+                };
                 tracing::warn!(category = "refused", "Merged worktree kept");
                 self.merged_cleanup
                     .ledger
@@ -478,4 +638,4 @@ impl HerdrWindow {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

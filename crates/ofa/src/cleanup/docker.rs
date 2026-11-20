@@ -247,7 +247,7 @@ pub(super) fn parse_size(text: &str) -> Option<u64> {
 
 /// An ID or name safe to hand back to Docker: bounded, printable, and not
 /// an option.
-fn valid_name(text: &str) -> bool {
+pub(super) fn valid_name(text: &str) -> bool {
     !text.is_empty()
         && text.len() <= 256
         && !text.starts_with('-')
@@ -390,7 +390,7 @@ fn docker(
 }
 
 /// A listing's standard output, or why it failed.
-fn listing(program: &OsStr, args: &[String], operation: &'static str) -> Result<String> {
+pub(super) fn listing(program: &OsStr, args: &[String], operation: &'static str) -> Result<String> {
     let output = match docker(program, args, TIMEOUT, operation)? {
         Run::Ran(output) => output,
         Run::Missing => {
@@ -418,7 +418,7 @@ fn listing(program: &OsStr, args: &[String], operation: &'static str) -> Result<
 }
 
 /// The endpoint, from `DOCKER_HOST` or the current context.
-fn resolve(
+pub(super) fn resolve(
     program: &OsStr,
     environment: Environment<'_>,
 ) -> std::result::Result<Endpoint, Unavailable> {
