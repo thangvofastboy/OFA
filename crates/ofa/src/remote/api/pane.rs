@@ -2,13 +2,16 @@
 //! [`Api::terminal_gate`] first, as a phone holding a token can type into a shell.
 
 use super::{
-    Api, Instant, Request, Response, Value, bounded_id, error, failure_response, json_response,
-    pane_only, parse_body, screen_body,
+    Api, Instant, Method, Request, Response, Value, bounded_id, error, failure_response,
+    json_response, pane_only, parse_body, screen_body,
 };
 use crate::navigation::NavigationTarget;
-use crate::remote::{desk, pane_attach::Size, tab_rename, terminal};
+use crate::remote::{desk, pane_attach::Size, screen::MAX_PANE_ID, tab_rename, terminal};
 use serde_json::json;
-use std::sync::PoisonError;
+use std::{
+    sync::PoisonError,
+    time::{SystemTime, UNIX_EPOCH},
+};
 
 /// The most lines one scroll request moves: enough to reach the top of a long
 /// history in one go, within the u16 a wheel event carries.
@@ -22,6 +25,43 @@ const MAX_CLICK_TEXT: usize = 4_096;
 const MAX_CLICK_REVISION: usize = 256;
 
 impl Api {
+    /// What the agent in `pane` last said, for the phone to read aloud. It is
+    /// the conversation, so it is as private as the terminal and judged by the
+    /// same gate. The pane is part of the path, as a query is not kept.
+    pub(super) fn last_reply(&self, request: &Request, pane: &str, now: Instant) -> Response {
+        if request.method != Method::Get {
+            return error(405, "method", "Use GET");
+        }
+        if let Err(response) = self.terminal_gate(request, now) {
+            return response;
+        }
+        let id_char = |c: char| c.is_ascii_alphanumeric() || matches!(c, ':' | '-' | '_' | '.');
+        if pane.is_empty() || pane.len() > MAX_PANE_ID || !pane.chars().all(id_char) {
+            return error(400, "bad_request", "The pane id is not one Herdr makes");
+        }
+        match self.backend.last_reply(pane) {
+            Ok(Some(reply)) => json_response(
+                200,
+                &json!({
+                    "pane_id": pane,
+                    "id": reply.id,
+                    "text": reply.text,
+                    "truncated": reply.truncated,
+                    "timestamp": reply.timestamp,
+                    // The computer's clock, so the phone can tell a reply
+                    // written after a turn began from the one before it.
+                    "server_time_ms": SystemTime::now()
+                        .duration_since(UNIX_EPOCH)
+                        .ok()
+                        .and_then(|since| u64::try_from(since.as_millis()).ok())
+                        .unwrap_or(0),
+                }),
+            ),
+            Ok(None) => error(404, "no_reply", "The agent has no reply to read"),
+            Err(failure) => failure_response(failure),
+        }
+    }
+
     pub(super) fn screen(&self, request: &Request, now: Instant) -> Response {
         if let Err(response) = self.terminal_gate(request, now) {
             return response;

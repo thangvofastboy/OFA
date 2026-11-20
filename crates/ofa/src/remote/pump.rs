@@ -11,7 +11,8 @@ use super::{
     desk,
     devices::Store,
     http::{self, Handler},
-    pane_attach::Attachable,
+    last_reply::{self, LastReply},
+    pane_attach::{Attachable, pane_get},
     screen,
     terminal::{Input, Screen},
 };
@@ -281,6 +282,28 @@ impl Backend for AppBackend {
         match self.call(Op::Attachable) {
             Ok(Answer::Attachable(attachable)) => attachable,
             _ => None,
+        }
+    }
+
+    /// Asks the UI thread only for the focused window's daemon socket; the
+    /// daemon and the transcript are read here, off it.
+    fn last_reply(&self, pane_id: &str) -> Result<Option<LastReply>, Failure> {
+        let Some(focus) = self.attachable() else {
+            return Err(Failure::Refused(
+                "Only an agent on this computer can be read aloud".to_owned(),
+            ));
+        };
+        let pane = pane_get(&focus.socket, pane_id)?;
+        let Ok(home) = crate::config::home() else {
+            return Ok(None);
+        };
+        let roots = last_reply::allowed_roots(crate::cost::claude_roots(), &home);
+        let read =
+            last_reply::session_of(&pane).and_then(|session| last_reply::read(&roots, &session));
+        match read {
+            Ok(reply) => Ok(Some(reply)),
+            Err(error) if error.is_absent() => Ok(None),
+            Err(_) => Err(Failure::Unavailable),
         }
     }
 

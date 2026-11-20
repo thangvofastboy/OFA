@@ -136,6 +136,15 @@ pub(super) fn api_socket(client: &Path) -> Option<PathBuf> {
 
 /// Asks the daemon which terminal runs in `pane_id`.
 fn terminal_id(client: &Path, pane_id: &str) -> Result<String, Failure> {
+    pane_get(client, pane_id)?["terminal_id"]
+        .as_str()
+        .map(str::to_owned)
+        .ok_or_else(|| Failure::Refused("Herdr did not name the pane's terminal".to_owned()))
+}
+
+/// The daemon's `pane.get` answer for `pane_id`: the `pane` object, with its
+/// terminal and agent session. Blocking, so never on the UI thread.
+pub(super) fn pane_get(client: &Path, pane_id: &str) -> Result<Value, Failure> {
     let refused = |text: &str| Failure::Refused(text.to_owned());
     let api = api_socket(client).ok_or_else(|| refused("Herdr's API socket is unknown"))?;
     let ask = || -> std::io::Result<Vec<u8>> {
@@ -157,13 +166,13 @@ fn terminal_id(client: &Path, pane_id: &str) -> Result<String, Failure> {
         Ok(reply)
     };
     let reply = ask().map_err(|_| refused("Herdr's API did not answer"))?;
-    let reply: Value =
+    let mut reply: Value =
         serde_json::from_slice(reply.split(|b| *b == b'\n').next().unwrap_or_default())
             .map_err(|_| refused("Herdr's API answered something else"))?;
-    reply["result"]["pane"]["terminal_id"]
-        .as_str()
-        .map(str::to_owned)
-        .ok_or_else(|| refused("Herdr did not name the pane's terminal"))
+    match reply["result"]["pane"].take() {
+        pane @ Value::Object(_) => Ok(pane),
+        _ => Err(refused("Herdr did not find the pane")),
+    }
 }
 
 /// The daemon's output without its string commands (see the module notes),

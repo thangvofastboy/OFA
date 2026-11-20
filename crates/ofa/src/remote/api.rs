@@ -19,6 +19,7 @@ use super::{
     devices::{Device, Store},
     health,
     http::{FILE_PATH, IMAGE_PATH, MAX_BODY, Method, Reply, Request, Response, Stream},
+    last_reply::LastReply,
     lockout::Lockout,
     pane_attach::{Attachable, Attaches},
     screen::MAX_PANE_ID,
@@ -126,6 +127,12 @@ pub(crate) trait Backend: Send + Sync {
     /// Renames the tab `tab_id` of this machine's session to `name`, which the
     /// route has already trimmed and bounded.
     fn rename_tab(&self, _tab_id: &str, _name: &str) -> Result<Value, Failure> {
+        Err(Failure::Unavailable)
+    }
+    /// What the Claude Code agent in `pane_id` last said, read from its
+    /// transcript on this computer: `None` when it has no such reply (another
+    /// kind of agent, no transcript). A session on another machine is refused.
+    fn last_reply(&self, _pane_id: &str) -> Result<Option<LastReply>, Failure> {
         Err(Failure::Unavailable)
     }
     /// Opens the computer's Clean up drawer, to be reviewed and confirmed at
@@ -416,6 +423,13 @@ impl Api {
 
     fn authorized(&self, request: &Request, device: &Device, now: Instant) -> Response {
         let get = request.method == Method::Get;
+        if let Some(pane) = request
+            .path
+            .strip_prefix("/api/agents/")
+            .and_then(|rest| rest.strip_suffix("/last-reply"))
+        {
+            return self.last_reply(request, pane, now);
+        }
         let result = match (request.path.as_str(), get) {
             ("/api/overview", true) => self.overview_for(&device.name),
             ("/api/queue", true) => self.backend.queue(),

@@ -214,6 +214,7 @@ lại ngay. `/api/overview`, `/api/queue`, `/api/terminal` vẫn hoạt động 
 | `GET /api/health` | CPU, RAM và ổ đĩa của máy này: `cpu` (%, `null` nếu chưa đo được), `memory` `{used, total, percent}`, `disk` `{available, total, percent}` của ổ chứa thư mục home (byte), `cores`, và `warn` `{cpu, memory, disk}` là ngưỡng cảnh báo (75, 80, 80). Không dựa vào thanh trạng thái: mỗi yêu cầu tự đo trên luồng của nó, không bao giờ trên luồng giao diện; các yêu cầu cách nhau dưới 2 giây dùng chung một lần đo, nên số lần đo không tăng theo số điện thoại. Đo lỗi thì 503 `unavailable`. Phản hồi cỡ cố định | chỉ cần token |
 | `GET /api/pr` | pull request của workspace đang focus, đọc từ bộ nhớ đệm PR mà cửa sổ máy tính đã giữ (không gọi GitHub, không bắt đầu tra cứu): `number`, `url`, `title` (tối đa 200 ký tự), `state` (`open`, `draft`, `merged`, `closed`), `head`, `base`, `review` (`approved`, `changes_requested`, `review_required`, `none`), `counts` `{passed, failed, pending, skipped}` tính trên mọi check, `checks` (tối đa 50, check lỗi rồi check đang chạy xếp trước; mỗi mục `{name, outcome, url?}`, `url` chỉ có khi là liên kết https tới log), `checks_truncated`. Là `null` khi chưa có PR hoặc bộ nhớ đệm chưa tra cứu. Chỉ cần token, không cần `allow_terminal`: đây là siêu dữ liệu chỉ đọc cùng loại với tên workspace trong `/api/agents`, còn thứ cần cổng terminal là nhập liệu và nội dung mã | đã ghép |
 | `GET /api/changes` | các thay đổi chưa commit của workspace đang focus: từng tệp với số dòng +/− và diff (tối đa 300 tệp, 4000 dòng) | như terminal |
+| `GET /api/agents/{pane_id}/last-reply` | câu trả lời cuối của agent Claude Code trong pane đó, để điện thoại đọc to: `{pane_id, id, text, truncated, timestamp, server_time_ms}`. Daemon cho biết session của pane (`agent_session` của `pane.get`), văn bản lấy từ transcript trong `~/.claude/projects` (đường dẫn phải nằm trong thư mục đó sau khi theo symlink; chỉ đọc 1 MiB cuối, chạy ở luồng HTTP, không phải luồng giao diện). Chỉ lấy khối `text` của lượt trả lời sau lời nhắn cuối, bỏ `thinking`/`tool_use`/sidechain/lỗi API, bỏ ký tự điều khiển, cắt còn 2 KiB (`truncated`). `id` và `timestamp` (RFC 3339) để điện thoại không đọc lại một câu và bỏ câu cũ hơn lượt vừa chạy; `server_time_ms` là đồng hồ máy tính. Pane id nằm trong đường dẫn (chữ, số, `:` `-` `_` `.`, tối đa 128). `404 no_reply`: không phải Claude, không có transcript hoặc chưa có văn bản; `409`: phiên ở máy khác (SSH/WSL) | như terminal |
 | `POST /api/share` `{port}`, `POST /api/unshare` `{port}` | mở một trang web của máy này cho đúng điện thoại đã hỏi: relay TCP từ địa chỉ điều khiển từ xa tới `localhost:<port>`; địa chỉ khác bị từ chối; tự đóng sau 10 phút không dùng; tối đa 4 | như terminal |
 | `POST /api/usage/refresh` | đọc lại usage; `overview` có thêm `usage` và `claude` (model, effort, advisor, context như thanh trạng thái) | đã ghép |
 | `POST /api/profile` `{name}` | chuyển profile claude-swap; `overview` có thêm `profiles` | đã ghép |
@@ -233,6 +234,13 @@ bằng thông báo có nút: proposal mới có **Từ chối** (và **Duyệt**
 agent bị chặn có **Trả lời** (cần desktop có trường `state_seq`, `allow_terminal`, và địa chỉ không
 đòi terminal secret) cùng **Mở**. Mọi nút đều cần điện thoại đã mở khoá. Trước khi gõ, điện thoại kiểm tra agent vẫn chờ
 đúng câu hỏi đó; nếu hai câu hỏi nối tiếp nhau rất nhanh, nên mở app để trả lời.
+
+**Đọc to câu trả lời** (Settings, mặc định tắt): khi app đang ở trước và agent đang xem chuyển từ
+`working` sang `done`/`idle` (`state_seq` tăng), điện thoại gọi `GET /api/agents/{pane_id}/last-reply`
+một lần (thử lại tối đa 3 lần cách 500 ms nếu transcript ghi chậm hoặc trả về câu của lượt trước) rồi
+đọc bằng `TextToSpeech` theo ngôn ngữ của app; nút **Dừng đọc** hiện khi đang đọc. Chỉ agent Claude
+Code trên chính máy này, cần `allow_terminal` (và secret nếu địa chỉ đòi). Không đọc khi khoá app đang
+che, khi app ra nền, khi đang gọi điện; thiếu giọng đọc cho ngôn ngữ của app thì báo và tự tắt.
 
 Trên thẻ máy, khi máy không trả lời mà đã có `wake` (và không đi qua Tailscale), app hiện nút
 **Đánh thức**: gửi gói magic 102 byte (UDP broadcast, cổng 9) rồi chờ tối đa 60 giây cho máy trả

@@ -21,7 +21,7 @@ mod tests;
 
 pub use error::{Error, Result};
 pub(crate) use pricing::override_path as pricing_path;
-pub(crate) use worker::{Spend, install, refresh, remote_spend, spend};
+pub(crate) use worker::{Spend, claude_roots, install, refresh, remote_spend, spend};
 
 /// `micro` millionths of a dollar as the user reads it: "$1,234.56", "<$0.01".
 pub(crate) fn usd(micro: i64) -> String {

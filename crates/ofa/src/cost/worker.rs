@@ -240,6 +240,15 @@ pub(crate) fn roots() -> Vec<(Source, PathBuf)> {
     roots
 }
 
+/// The Claude Code transcript folders alone, for readers that open one session.
+pub(crate) fn claude_roots() -> Vec<PathBuf> {
+    roots()
+        .into_iter()
+        .filter(|(source, _)| *source == Source::Claude)
+        .map(|(_, path)| path)
+        .collect()
+}
+
 /// Reads what `roots`' transcripts gained since their cursors, newest
 /// transcripts first, within `limits`, and records it in `store`.
 pub(crate) fn scan(

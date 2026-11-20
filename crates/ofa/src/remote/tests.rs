@@ -12,6 +12,7 @@ mod e2e;
 mod files;
 mod health;
 mod http;
+mod last_reply;
 mod network;
 mod pane_attach;
 mod phone;

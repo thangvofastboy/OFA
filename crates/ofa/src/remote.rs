@@ -31,6 +31,7 @@ mod devices;
 mod files;
 mod health;
 mod http;
+mod last_reply;
 mod lockout;
 mod network;
 mod pane_attach;
@@ -97,6 +98,8 @@ pub enum Error {
     DeviceLimit { limit: usize },
     #[error(transparent)]
     File(#[from] files::FileError),
+    #[error(transparent)]
+    LastReply(#[from] last_reply::Error),
     #[error("Remote control needs a state directory")]
     NoStateDirectory,
     #[error("The pairing code is wrong or expired")]
