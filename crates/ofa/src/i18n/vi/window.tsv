@@ -406,3 +406,4 @@ Removing build caches is not supported on this platform	Nền tảng này chưa 
 Herdr refused: {}	Herdr từ chối: {}
 A scan or removal is still running or stopping. Close this and try again.	Một lượt quét hoặc xoá đang chạy hoặc đang dừng. Hãy đóng bảng này rồi thử lại.
 The removal stopped unexpectedly. Some items may already have been deleted.	Lượt xoá dừng đột ngột. Một số mục có thể đã bị xoá.
+Scan again	Quét lại

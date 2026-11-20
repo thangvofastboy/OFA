@@ -8,6 +8,8 @@ use core::prelude::v1::test;
 use std::{path::Path, time::Instant};
 
 mod control;
+mod escape;
+mod failure;
 mod flow;
 mod groups;
 mod remove_flow;

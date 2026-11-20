@@ -125,6 +125,11 @@ impl HerdrWindow {
         self.cleanup_drawer = Some(CleanupDrawer::failed(Failure::Busy));
     }
 
+    /// A failed drawer shown as the real one is: with its own focus.
+    pub(crate) fn show_cleanup_failed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.show_cleanup_drawer(CleanupDrawer::failed(Failure::Busy), window, cx);
+    }
+
     pub(crate) fn seed_cleanup_scanning(
         &mut self,
     ) -> std::sync::Arc<std::sync::atomic::AtomicBool> {

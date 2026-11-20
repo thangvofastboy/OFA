@@ -132,6 +132,9 @@ pub(crate) struct CleanupDrawer {
     collapsed: HashSet<rows::Kind>,
     /// The confirmation is open.
     confirming: bool,
+    /// Keyboard focus of the drawer, so Escape is its own only while the user
+    /// is in it; None until shown in a window.
+    focus: Option<FocusHandle>,
     /// Why the last attempt to remove did not start.
     notice: Option<Failure>,
     /// Set while something is being removed.
@@ -148,6 +151,7 @@ impl CleanupDrawer {
         Self {
             collapsed: HashSet::new(),
             confirming: false,
+            focus: None,
             notice: None,
             removal: None,
             scan,
@@ -197,7 +201,7 @@ impl HerdrWindow {
     fn scan_cleanup(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let local = self.pr_origin() == Some(Origin::Local);
         let Some(snapshot) = self.live.snapshot.as_ref().filter(|_| local) else {
-            self.show_cleanup_drawer(CleanupDrawer::failed(Failure::NotLocal), cx);
+            self.show_cleanup_drawer(CleanupDrawer::failed(Failure::NotLocal), window, cx);
             return;
         };
         let cache = &self.menu.pr_cache;
@@ -258,13 +262,21 @@ impl HerdrWindow {
             }
             Err(error) => CleanupDrawer::failed(error.into()),
         };
-        self.show_cleanup_drawer(drawer, cx);
+        self.show_cleanup_drawer(drawer, window, cx);
     }
 
     /// Shows `drawer` in place of the open one, keeping what its last
     /// removal did. The old one's task may be the caller, so it is let go
     /// to finish.
-    fn show_cleanup_drawer(&mut self, mut drawer: CleanupDrawer, cx: &mut Context<Self>) {
+    fn show_cleanup_drawer(
+        &mut self,
+        mut drawer: CleanupDrawer,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let focus = cx.focus_handle();
+        window.focus(&focus, cx);
+        drawer.focus = Some(focus);
         if let Some(mut old) = self.cleanup_drawer.take() {
             drawer.summary = old.summary.take();
             drawer.notice = old.notice.take();
@@ -296,6 +308,24 @@ impl HerdrWindow {
     pub(crate) fn close_cleanup_drawer(&mut self, cx: &mut Context<Self>) {
         if self.cleanup_drawer.take().is_some() {
             cx.notify();
+        }
+    }
+
+    /// Escape in the drawer: cancels the confirmation first, then closes the
+    /// drawer and hands focus back to the window. While a removal runs it does
+    /// nothing, so a stray key cannot stop it.
+    fn cleanup_drawer_escape(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(drawer) = &self.cleanup_drawer else {
+            return;
+        };
+        if drawer.removal.is_some() {
+            return;
+        }
+        if drawer.confirming {
+            self.cancel_cleanup_removal_ask(cx);
+        } else {
+            self.close_cleanup_drawer(cx);
+            window.focus(&self.focus, cx);
         }
     }
 
@@ -500,7 +530,7 @@ impl HerdrWindow {
                         .debug_selector(|| "cleanup-notice".into())
                         .px(px(12.))
                         .py(px(6.))
-                        .text_color(rgb(theme.muted))
+                        .text_color(crate::menu::danger(theme))
                         .child(notice.text()),
                 )
             });
@@ -513,17 +543,40 @@ impl HerdrWindow {
             Scan::Failed(failure) => body.child(
                 div()
                     .debug_selector(|| "cleanup-failure".into())
+                    .flex()
+                    .flex_col()
+                    .items_start()
+                    .gap(px(8.))
                     .p(px(12.))
-                    .text_color(rgb(theme.muted))
-                    .child(failure.text()),
+                    .text_color(crate::menu::danger(theme))
+                    .child(failure.text())
+                    // Scanning again off this machine's own session fails the same way.
+                    .when(!matches!(failure, Failure::NotLocal), |col| {
+                        col.child(
+                            div()
+                                .id("cleanup-scan-again")
+                                .debug_selector(|| "cleanup-scan-again".into())
+                                .px(px(12.))
+                                .py(px(6.))
+                                .rounded(px(corners::control()))
+                                .border_1()
+                                .border_color(rgb(theme.active))
+                                .text_color(rgb(theme.foreground))
+                                .cursor_pointer()
+                                .hover(|style| style.bg(rgb(theme.hover())))
+                                .child(tr("Scan again"))
+                                .on_click(cx.listener(|this, _, window, cx| {
+                                    this.scan_cleanup(window, cx);
+                                })),
+                        )
+                    }),
             ),
             Scan::Done(listing) => body
                 .child(
                     div()
                         .px(px(12.))
                         .py(px(8.))
-                        .text_xs()
-                        .text_color(rgb(theme.muted))
+                        .text_color(rgb(theme.subtext()))
                         .child(tr(
                             "Tick what to delete. Containers, volumes and anything in an open checkout start unticked.",
                         )),
@@ -554,7 +607,7 @@ impl HerdrWindow {
             .flex()
             .items_center()
             .justify_center()
-            .size(px(26.))
+            .size(px(32.))
             .rounded(px(corners::control()))
             .text_color(rgb(theme.subtext()))
             .cursor_pointer()
@@ -588,6 +641,27 @@ impl HerdrWindow {
             .border_color(rgb(crate::popup_style::hairline(theme)))
             .shadow(crate::popup_style::shadow())
             .occlude()
+            .when_some(drawer.focus.as_ref(), |panel, focus| {
+                let focus = focus.clone();
+                let escape_focus = focus.clone();
+                panel
+                    .track_focus(&focus)
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(move |_, _, window, cx| window.focus(&focus, cx)),
+                    )
+                    .on_key_down(cx.listener(move |this, event: &KeyDownEvent, window, cx| {
+                        // Only while the drawer has the keyboard: with focus in
+                        // a pane, Escape and IME composition stay the pane's.
+                        if event.keystroke.key == "escape"
+                            && !event.keystroke.modifiers.modified()
+                            && escape_focus.is_focused(window)
+                        {
+                            cx.stop_propagation();
+                            this.cleanup_drawer_escape(window, cx);
+                        }
+                    }))
+            })
             .child(
                 div()
                     .flex()
