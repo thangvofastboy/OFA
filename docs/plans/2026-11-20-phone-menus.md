@@ -1,4 +1,4 @@
-Status: reviewed round 2 2026-11-20 — ship M3 (nav keys + Focus) first; tap-to-pick parked until a tutien sample exists
+Status: done 2026-11-20 — M3 shipped (16d90a9f); M1/M2 tap-to-pick closed, see "Kết luận tap-to-pick"
 Path: full (new interaction on the phone terminal; Terminal.kt is at ~990 lines)
 
 # Điện thoại: chọn mục trong menu phím mũi tên, và chế độ tập trung
@@ -89,3 +89,12 @@ M2 và M3 cùng sửa `Terminal.kt`: chạy tuần tự, không song song. Mỗi
 ## Câu hỏi mở
 
 1. Tutien đánh dấu dòng chọn bằng ký tự hay chỉ màu nền? Chờ mẫu từ user.
+
+## Kết luận tap-to-pick (2026-11-20)
+
+Đọc mã nguồn plugin tutien (`~/.claude/plugins/cache/tutien/tutien/0.3.5/hooks/pane.tsx:548-620`): bảng
+Cài đặt là một pane mod của Claude Code gồm lưới `Button` (mỗi mục 2–6 nút xếp ngang, `flexWrap`), mục
+đang chọn đánh `✓` trong nhãn, còn nút đang focus do Claude Code tô (không có ký tự con trỏ). Điều hướng là
+lưới hai chiều Tab/mũi tên, không phải danh sách đánh số một cột, nên đếm số lần ↑/↓ từ chỗ chạm không suy
+ra được và không kiểm được con trỏ đã tới chưa. M1/M2 đóng: hàng phím điều hướng + Tập trung (M3) là cách
+dùng bảng này trên điện thoại; câu hỏi đánh số của Claude Code đã có chip trả lời.
