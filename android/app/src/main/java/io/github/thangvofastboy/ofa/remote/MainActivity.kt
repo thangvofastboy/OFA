@@ -129,6 +129,7 @@ private fun App(store: Store, link: LinkRequest?, linkUsed: () -> Unit) {
             },
             rename = { server, alias -> servers = store.rename(server.origin, alias) },
             allAgents = { route = Route.Fleet },
+            wakeFound = { server, wake -> servers = store.waking(server.origin, wake) },
         )
         Route.Fleet -> AllAgentsScreen(
             servers = servers,
@@ -149,6 +150,7 @@ private fun App(store: Store, link: LinkRequest?, linkUsed: () -> Unit) {
                 focusPane = current.focusPane,
                 launch = current.launch,
                 back = { route = Route.Servers },
+                wakeFound = { wake -> servers = store.waking(current.server.origin, wake) },
                 // OFA no longer knows the token: revoked on the computer, or forgotten here.
                 signedOut = { reason ->
                     if (reason == SignOut.Forgotten) forget(current.server.origin)

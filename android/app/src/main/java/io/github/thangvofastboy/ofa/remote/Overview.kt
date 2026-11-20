@@ -85,8 +85,11 @@ fun OverviewTab(
     refreshing: Boolean,
     actions: OverviewActions,
     api: Api,
+    /** Wakes the computer while it cannot be reached; null when it has no way to be woken. */
+    wakeBar: (@Composable () -> Unit)? = null,
 ) {
     val health = rememberHealth(api)
+    val cleanup = rememberCleanupAsk(api, overview?.cleanupRequest == true)
     val pullRequest = rememberPullRequest(api)
     val working = agents.workspaces.count { it.status == "working" }
     val blocked = agents.workspaces.count { it.status == "blocked" }
@@ -103,6 +106,7 @@ fun OverviewTab(
             modifier = Modifier.fillMaxSize(),
         ) {
             offline?.let { item { Banner(it) } }
+            wakeBar?.let { item { it() } }
 
             // Glanceable Dashboard Card: Company, Mode & Live Metrics in a single compact card
             item {
@@ -165,7 +169,7 @@ fun OverviewTab(
                 }
             }
 
-            health?.let { item { HealthCard(it, offline != null) } }
+            health?.let { item { HealthCard(it, offline != null, cleanup) } }
             pullRequest?.let { item { PullRequestCard(it, offline != null) } }
 
             // Quick Actions Hub: Instant one-tap access to primary developer actions

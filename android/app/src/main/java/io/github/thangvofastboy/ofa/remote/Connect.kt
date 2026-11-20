@@ -211,8 +211,11 @@ fun ServersScreen(
     remove: (Server) -> Unit,
     rename: (Server, String) -> Unit,
     allAgents: () -> Unit,
+    /** Keeps the wake details a computer paired before OFA gave them out has handed over. */
+    wakeFound: (Server, Wake) -> Unit = { _, _ -> },
 ) {
     var naming by remember { mutableStateOf<Server?>(null) }
+    val reach = rememberReach(servers, wakeFound)
     Glow {
         Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 20.dp, vertical = 16.dp)) {
             Spacer(Modifier.height(24.dp))
@@ -221,7 +224,7 @@ fun ServersScreen(
             LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (servers.isNotEmpty()) item(key = "all-agents") { AllAgentsCard(allAgents) }
                 items(servers, key = { it.origin }) { server ->
-                    ServerCard(server, open = { open(server) }, rename = { naming = server }, remove = { remove(server) })
+                    ServerCard(server, reach[server.origin] == false, open = { open(server) }, rename = { naming = server }, remove = { remove(server) })
                 }
             }
             Spacer(Modifier.height(12.dp))
@@ -278,49 +281,50 @@ private fun AliasDialog(server: Server, dismiss: () -> Unit, save: (String) -> U
 }
 
 @Composable
-private fun ServerCard(server: Server, open: () -> Unit, rename: () -> Unit, remove: () -> Unit) {
+private fun ServerCard(server: Server, down: Boolean, open: () -> Unit, rename: () -> Unit, remove: () -> Unit) {
     val host = remember(server) { parseTarget(server.origin)?.host.orEmpty() }
     val tailnet = remember(host) { onTailnet(host) }
-    Row(
+    Column(
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(22.dp))
             .background(Palette.surfaceContainer)
-            .border(Hairline, RoundedCornerShape(22.dp))
-            .clickable(onClick = open)
-            .padding(14.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .border(Hairline, RoundedCornerShape(22.dp)),
     ) {
-        Box(
-            Modifier
-                .size(46.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .background(Palette.accentSoft),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(Icons.Rounded.Computer, null, tint = Palette.accent)
-        }
-        Spacer(Modifier.size(14.dp))
-        Column(Modifier.weight(1f)) {
-            Text(server.label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Spacer(Modifier.height(2.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (tailnet) {
-                    Text(
-                        "Tailscale",
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = Palette.good,
-                        modifier = Modifier.clip(CircleShape).background(Palette.good.copy(alpha = 0.16f)).padding(horizontal = 6.dp, vertical = 2.dp),
-                    )
-                    Spacer(Modifier.size(6.dp))
-                }
-                Text(server.origin.removePrefix("http://"), style = MaterialTheme.typography.bodySmall, color = Palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Row(Modifier.fillMaxWidth().clickable(onClick = open).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier
+                    .size(46.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Palette.accentSoft),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Rounded.Computer, null, tint = Palette.accent)
             }
+            Spacer(Modifier.size(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(server.label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.height(2.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (tailnet) {
+                        Text(
+                            "Tailscale",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = Palette.good,
+                            modifier = Modifier.clip(CircleShape).background(Palette.good.copy(alpha = 0.16f)).padding(horizontal = 6.dp, vertical = 2.dp),
+                        )
+                        Spacer(Modifier.size(6.dp))
+                    }
+                    Text(server.origin.removePrefix("http://"), style = MaterialTheme.typography.bodySmall, color = Palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            IconButton(onClick = rename) { Icon(Icons.Rounded.Edit, stringResource(R.string.rename), tint = Palette.muted) }
+            IconButton(onClick = remove) { Icon(Icons.Rounded.DeleteOutline, stringResource(R.string.remove), tint = Palette.muted) }
+            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = Palette.muted)
         }
-        IconButton(onClick = rename) { Icon(Icons.Rounded.Edit, stringResource(R.string.rename), tint = Palette.muted) }
-        IconButton(onClick = remove) { Icon(Icons.Rounded.DeleteOutline, stringResource(R.string.remove), tint = Palette.muted) }
-        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = Palette.muted)
+        // Only a silent computer is woken: a refusal means it is on and needs pairing again, not waking.
+        if (down && canWake(server)) WakeAction(server, woken = open, modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 12.dp))
     }
 }
 
@@ -352,8 +356,8 @@ fun PairScreen(origin: String?, cancel: (() -> Unit)?, paired: (Server) -> Unit)
         error = null
         scope.launch {
             try {
-                val token = Api(target.origin, null).pair(pin, name.trim().clip(MAX_NAME))
-                paired(Server(target.host, target.origin, token))
+                val answer = Api(target.origin, null).pair(pin, name.trim().clip(MAX_NAME))
+                paired(Server(target.host, target.origin, answer.token, wake = answer.wake))
             } catch (failure: Exception) {
                 error = messages.describe(failure)
             } finally {

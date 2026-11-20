@@ -264,4 +264,16 @@
     </plurals>
     <string name="outbox_rejected">OFA từ chối một prompt đang chờ cho %1$s (%2$s). Prompt đã bị bỏ.</string>
     <string name="outbox_lost">Kết nối đứt khi đang gõ prompt cho %1$s. Có thể đã gõ một phần và sẽ không gửi lại.</string>
+    <string name="cleanup_ask">Dọn rác…</string>
+    <string name="cleanup_sent">Đã gửi, xác nhận trên máy tính</string>
+    <string name="cleanup_off">Máy tính này không nhận yêu cầu dọn rác từ điện thoại.</string>
+    <string name="cleanup_refused">Cửa sổ hiện tại của máy tính không dọn rác được.</string>
+    <string name="cleanup_failed">Không gửi được yêu cầu.</string>
+    <string name="wake">Đánh thức</string>
+    <string name="wake_waiting">Đang đánh thức, tối đa 60 giây…</string>
+    <string name="wake_up">Máy tính đã bật. Đang kết nối…</string>
+    <string name="wake_timeout">Không thấy máy trả lời sau 60 giây. Kiểm tra Wake-on-LAN đã bật trên máy tính.</string>
+    <string name="wake_failed">Không gửi được gói đánh thức. Điện thoại có đang dùng Wi-Fi không?</string>
+    <string name="wake_lan_only">Chỉ hoạt động khi điện thoại cùng mạng nội bộ với máy tính.</string>
+    <string name="cleanup_already">Vừa gửi yêu cầu rồi, xác nhận trên máy tính.</string>
 </resources>

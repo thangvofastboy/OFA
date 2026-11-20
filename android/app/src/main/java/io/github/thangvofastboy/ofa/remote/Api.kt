@@ -28,6 +28,9 @@ class ApiError(val status: Int, val code: String?, message: String) : Exception(
 /** The address resolves outside the ranges OFA serves, so no request is sent. */
 class NotPermitted(val host: String) : Exception("$host is not on Tailscale, a private network, or this device")
 
+/** A pairing's answer: the device token, and the details that wake the computer when it gave some. */
+class Paired(val token: String, val wake: Wake?)
+
 /** One message of the live feed. */
 sealed interface Live {
     data class Summary(val overview: Overview) : Live
@@ -158,8 +161,18 @@ class Api(private val origin: String, private val token: String?) {
         @Volatile var next = 0
     }
 
-    suspend fun pair(code: String, name: String): String =
-        post("/api/pair", JSONObject().put("code", code).put("name", name)).getString("token")
+    suspend fun pair(code: String, name: String): Paired {
+        val answer = post("/api/pair", JSONObject().put("code", code).put("name", name))
+        return Paired(answer.getString("token"), answer.optJSONObject("device")?.optJSONObject("wake")?.toWake())
+    }
+
+    /** The details that wake this computer, which it keeps for its paired phones; a 404 means an OFA without the route. */
+    suspend fun wakeInfo(): JSONObject = get("/api/wake-info")
+
+    /** Asks the computer to open its Clean up drawer for a person there to confirm; a 403 means the computer has it off. */
+    suspend fun askCleanup() {
+        post("/api/cleanup/ask", JSONObject())
+    }
 
     /** The one-shot calls, for an OFA that predates the live feed. */
     // Parsed off the main thread: the bubble and the old polling ask often.

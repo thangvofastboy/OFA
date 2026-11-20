@@ -1,6 +1,9 @@
 package io.github.thangvofastboy.ofa.remote
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -11,12 +14,14 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,11 +37,13 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import org.json.JSONObject
 import kotlin.math.roundToInt
 
 /** How often the card asks, while it is shown and the app is in front. */
 internal const val HEALTH_POLL_MS = 10_000L
+private const val CLEANUP_SENT_MS = 6_000L
 private const val CRITICAL = 90.0
 private const val GIB = 1024.0 * 1024 * 1024
 
@@ -163,8 +170,55 @@ fun rememberHealth(api: Api): HealthReading? {
     return health.takeIf { enabled }
 }
 
+/** Where a "Clean up" request from the phone stands. */
+enum class CleanupState { Idle, Sending, Sent, Already, Off, Refused, Missing, Failed }
+
+/** The "Clean up…" button of the health card: shown only when the computer's overview allows it. */
+class CleanupAsk(val state: CleanupState, val ask: () -> Unit)
+
+/** What the computer's answer to the ask means for the button: `error` is null when it opened the drawer. */
+internal fun cleanupOutcome(error: Throwable?): CleanupState = when {
+    error == null -> CleanupState.Sent
+    error is ApiError && error.code == "cleanup_disabled" -> CleanupState.Off
+    error is ApiError && error.status == 429 -> CleanupState.Already
+    error is ApiError && error.status == 404 -> CleanupState.Missing
+    error is ApiError && error.status == 409 -> CleanupState.Refused
+    else -> CleanupState.Failed
+}
+
+/**
+ * The request to open the computer's Clean up drawer, or null while the computer does not allow it.
+ * It asks once at a time; the computer's own drawer asks the person there before anything is removed.
+ */
 @Composable
-fun HealthCard(reading: HealthReading, offline: Boolean) {
+fun rememberCleanupAsk(api: Api, allowed: Boolean): CleanupAsk? {
+    val scope = rememberCoroutineScope()
+    var state by remember(api) { mutableStateOf(CleanupState.Idle) }
+    LaunchedEffect(state) {
+        if (state == CleanupState.Idle || state == CleanupState.Sending) return@LaunchedEffect
+        delay(CLEANUP_SENT_MS)
+        state = CleanupState.Idle
+    }
+    if (!allowed) return null
+    return CleanupAsk(state) {
+        if (state != CleanupState.Sending) {
+            state = CleanupState.Sending
+            scope.launch {
+                state = try {
+                    api.askCleanup()
+                    cleanupOutcome(null)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    cleanupOutcome(error)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun HealthCard(reading: HealthReading, offline: Boolean, cleanup: CleanupAsk? = null) {
     val health = reading.health
     val stale = reading.stale || offline
     val readings = parts(health)
@@ -193,10 +247,35 @@ fun HealthCard(reading: HealthReading, offline: Boolean) {
         colors = CardDefaults.cardColors(containerColor = Palette.surfaceContainer),
         border = Hairline,
     ) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.Memory, null, Modifier.padding(end = 10.dp).size(20.dp), tint = Palette.accent)
-            Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-            if (stale) Text(stringResource(R.string.health_stale), style = MaterialTheme.typography.labelSmall, color = Palette.muted)
+        Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.Memory, null, Modifier.padding(end = 10.dp).size(20.dp), tint = Palette.accent)
+                Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                if (stale) Text(stringResource(R.string.health_stale), style = MaterialTheme.typography.labelSmall, color = Palette.muted)
+            }
+            if (cleanup != null && !offline) CleanupRow(cleanup)
+        }
+    }
+}
+
+@Composable
+private fun CleanupRow(cleanup: CleanupAsk) {
+    val message = when (cleanup.state) {
+        CleanupState.Sent -> R.string.cleanup_sent
+        CleanupState.Already -> R.string.cleanup_already
+        CleanupState.Off -> R.string.cleanup_off
+        CleanupState.Refused -> R.string.cleanup_refused
+        CleanupState.Missing -> R.string.needs_update
+        CleanupState.Failed -> R.string.cleanup_failed
+        CleanupState.Idle, CleanupState.Sending -> null
+    }
+    Spacer(Modifier.height(6.dp))
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        message?.let {
+            Text(stringResource(it), style = MaterialTheme.typography.bodySmall, color = if (cleanup.state == CleanupState.Sent || cleanup.state == CleanupState.Already) Palette.good else Palette.muted, modifier = Modifier.weight(1f))
+        } ?: Spacer(Modifier.weight(1f))
+        TextButton(onClick = cleanup.ask, enabled = cleanup.state != CleanupState.Sending) {
+            Text(stringResource(R.string.cleanup_ask), color = Palette.accent)
         }
     }
 }

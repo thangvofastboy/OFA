@@ -104,7 +104,16 @@ internal val TERMINAL_CODES = setOf("terminal_disabled", "terminal_network", "te
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomeScreen(server: Server, back: () -> Unit, signedOut: (SignOut) -> Unit, startTab: Int = 0, focusPane: String? = null, launch: Int = 0) {
+fun HomeScreen(
+    server: Server,
+    back: () -> Unit,
+    signedOut: (SignOut) -> Unit,
+    startTab: Int = 0,
+    focusPane: String? = null,
+    launch: Int = 0,
+    /** Keeps the wake details this computer gives, when the phone had none or they changed. */
+    wakeFound: (Wake) -> Unit = {},
+) {
     val api = remember(server) { Api(server.origin, server.token) }
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
@@ -151,6 +160,17 @@ fun HomeScreen(server: Server, back: () -> Unit, signedOut: (SignOut) -> Unit, s
     // The terminal secret lives for this screen only, never on disk.
     val secret = remember { mutableStateOf<String?>(null) }
     val tailscale = remember(server) { onTailnet(server.host()) }
+    // A computer paired before OFA gave out wake details hands them over once it is reached.
+    val keepWake by rememberUpdatedState(wakeFound)
+    // This screen's own copy: the route keeps the server it was opened with, which the save does not replace.
+    var wake by remember(server) { mutableStateOf(server.wake) }
+    LaunchedEffect(api) {
+        val answer = reach { api.wakeDetails() }
+        if (answer is Reach.Up && answer.wake != null && answer.wake != wake) {
+            wake = answer.wake
+            keepWake(answer.wake)
+        }
+    }
     // The feed outlives recompositions; it must call the latest callback.
     val onSignedOut by rememberUpdatedState(signedOut)
     val notAnswering = stringResource(R.string.not_answering)
@@ -500,7 +520,10 @@ fun HomeScreen(server: Server, back: () -> Unit, signedOut: (SignOut) -> Unit, s
             } else if (wide && !zen && (tab == AGENTS_TAB || tab == TERMINAL_TAB)) {
                 SplitPanes(list = { AgentsTab(agents, desk) }, terminal = { terminalTab() })
             } else when (tab) {
-                0 -> OverviewTab(overview, agents, queue, offline, refreshing, actions, api)
+                0 -> OverviewTab(
+                    overview, agents, queue, offline, refreshing, actions, api,
+                    wakeBar = if (offline != null && canWake(server.copy(wake = wake))) ({ WakeAction(server.copy(wake = wake), woken = {}) }) else null,
+                )
                 1 -> WorkspacesTab(agents, desk)
                 2 -> if (zen) terminalTab() else AgentsTab(agents, desk)
                 else -> terminalTab()

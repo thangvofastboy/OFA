@@ -269,4 +269,16 @@
     </plurals>
     <string name="outbox_rejected">OFA refused a queued prompt for %1$s (%2$s). It was dropped.</string>
     <string name="outbox_lost">The connection dropped while a prompt for %1$s was being typed. It may be partly typed and is not sent again.</string>
+    <string name="cleanup_ask">Clean up…</string>
+    <string name="cleanup_sent">Sent. Confirm on the computer.</string>
+    <string name="cleanup_off">This computer does not accept clean up requests from a phone.</string>
+    <string name="cleanup_refused">Clean up is not available in the computer\'s current window.</string>
+    <string name="cleanup_failed">Could not send the request.</string>
+    <string name="wake">Wake</string>
+    <string name="wake_waiting">Waking, up to 60 seconds…</string>
+    <string name="wake_up">The computer is on. Connecting…</string>
+    <string name="wake_timeout">No answer after 60 seconds. Check that Wake-on-LAN is on for the computer.</string>
+    <string name="wake_failed">Could not send the wake packet. Is this phone on Wi-Fi?</string>
+    <string name="wake_lan_only">Works only when this phone is on the same local network as the computer.</string>
+    <string name="cleanup_already">Already asked a moment ago. Confirm on the computer.</string>
 </resources>

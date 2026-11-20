@@ -15,6 +15,8 @@ data class Overview(
     val profiles: Profiles?,
     /** Claude Code's model, effort and advisor, as the computer's status bar shows them. */
     val claude: String? = null,
+    /** Whether the computer lets this phone ask it to open its Clean up drawer. */
+    val cleanupRequest: Boolean = false,
 )
 
 /** Plan usage as the computer's status bar shows it. */
@@ -70,6 +72,7 @@ fun JSONObject.toOverview() = Overview(
     digest = text("digest"),
     device = text("device"),
     approve = optBoolean("approve"),
+    cleanupRequest = optBoolean("cleanup_request"),
     usage = optJSONObject("usage")?.let { usage ->
         Usage(
             providers = usage.objects("providers").map { provider ->
