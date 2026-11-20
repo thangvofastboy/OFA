@@ -20,6 +20,7 @@ mod actions;
 mod batch;
 mod by_number;
 mod cache;
+mod check_links;
 mod fetch;
 mod fork_branch;
 mod lookup;

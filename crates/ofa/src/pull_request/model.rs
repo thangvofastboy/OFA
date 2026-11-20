@@ -232,9 +232,24 @@ pub(super) struct Check {
     status: CheckStatus,
     #[serde(default)]
     conclusion: Outcome,
+    /// A check run's `detailsUrl` or a status context's `targetUrl`: where its
+    /// log is. Untrusted, so parse keeps only a bounded https link.
+    #[serde(default, rename = "detailsUrl", alias = "targetUrl")]
+    url: Option<String>,
 }
 
 impl Check {
+    /// The longest log link kept.
+    pub(super) const MAX_URL: usize = 512;
+
+    pub(super) fn set_url(&mut self) {
+        self.url = self.url.take().filter(|url| {
+            url.len() <= Self::MAX_URL
+                && url.starts_with("https://")
+                && !url.chars().any(|c| c.is_control() || c.is_whitespace())
+        });
+    }
+
     pub(super) fn outcome(&self) -> Outcome {
         match self.kind {
             CheckKind::StatusContext => self.state,
@@ -395,6 +410,15 @@ impl PullRequest {
             .map(|check| (check.name.as_str(), check.outcome()))
     }
 
+    /// [`PullRequest::check_list`] with each check's log link, when it has a
+    /// usable one.
+    pub fn check_details(&self) -> impl Iterator<Item = (&str, Outcome, Option<&str>)> {
+        self.status_check_rollup
+            .iter()
+            .flatten()
+            .map(|check| (check.name.as_str(), check.outcome(), check.url.as_deref()))
+    }
+
     pub fn checks(&self) -> String {
         let mut counts = [0usize; Outcome::ALL.len()];
         for check in self.status_check_rollup.iter().flatten() {
@@ -499,19 +523,28 @@ pub(crate) fn clean(text: &str) -> String {
 
 #[cfg(any(test, all(feature = "integration-test", target_os = "macos")))]
 pub(crate) fn fixture() -> crate::Result<PullRequest> {
+    fixture_with(
+        "Improve workspace context menus with a deliberately long PR title for narrow native layouts",
+        serde_json::json!([
+            {"__typename": "CheckRun", "name": "test", "status": "COMPLETED", "conclusion": "SUCCESS"},
+            {"__typename": "StatusContext", "context": "ci/lint", "state": "FAILURE", "targetUrl": "https://ci.example/lint/1"},
+            {"__typename": "CheckRun", "name": "build", "status": "IN_PROGRESS", "conclusion": null}
+        ]),
+    )
+}
+
+/// [`fixture`] with its own title and the checks GraphQL would report.
+#[cfg(any(test, all(feature = "integration-test", target_os = "macos")))]
+pub(crate) fn fixture_with(title: &str, checks: serde_json::Value) -> crate::Result<PullRequest> {
     parse(&serde_json::json!([{
         "number": 8, "url": "https://github.com/example/project/pull/8",
-        "title": "Improve workspace context menus with a deliberately long PR title for narrow native layouts",
+        "title": title,
         "state": "OPEN", "isDraft": false, "headRefName": "feature", "baseRefName": "main",
         "additions": 1730, "deletions": 31, "changedFiles": 16,
         "updatedAt": "2026-09-20T12:00:00Z", "mergeStateStatus": "BLOCKED", "reviewDecision": "REVIEW_REQUIRED",
         "headRepositoryOwner": {"login": "example"},
         "id": "PR_kwDOfixture8", "headRefOid": "0123456789abcdef0123456789abcdef01234567",
-        "statusCheckRollup": [
-            {"__typename": "CheckRun", "name": "test", "status": "COMPLETED", "conclusion": "SUCCESS"},
-            {"__typename": "StatusContext", "context": "ci/lint", "state": "FAILURE"},
-            {"__typename": "CheckRun", "name": "build", "status": "IN_PROGRESS", "conclusion": null}
-        ]
+        "statusCheckRollup": checks
     }]).to_string(), "example", "project", "feature")?
     .map(|mut pr| {
         pr.merge_methods = MergeMethod::ALL.to_vec();

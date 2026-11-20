@@ -74,6 +74,7 @@ pub(super) enum Op {
     },
     Picture(Image),
     Ports,
+    PullRequest,
     RefreshUsage,
     RenameTab {
         name: String,
@@ -267,6 +268,10 @@ impl Backend for AppBackend {
         self.json(Op::Ports)
     }
 
+    fn pull_request(&self) -> Result<Value, Failure> {
+        self.json(Op::PullRequest)
+    }
+
     fn attachable(&self) -> Option<Attachable> {
         match self.call(Op::Attachable) {
             Ok(Answer::Attachable(attachable)) => attachable,
@@ -366,6 +371,7 @@ fn run(op: Op, cx: &mut App) -> Result<Answer, Failure> {
         Op::Run(command) => desk::run(cx, command).map(Answer::Json),
         Op::Picture(image) => desk::send_image(cx, image).map(Answer::Json),
         Op::Ports => Ok(Answer::Json(screen::ports(cx))),
+        Op::PullRequest => Ok(Answer::Json(super::pr::read(cx))),
         Op::Checkout => Ok(Answer::Checkout(screen::checkout(cx))),
         Op::Attachable => Ok(Answer::Attachable(screen::attachable(cx))),
         Op::PasteFile { path, pane } => desk::paste_file(cx, path, pane).map(Answer::Json),

@@ -35,6 +35,7 @@ mod lockout;
 mod network;
 mod pane_attach;
 mod panel;
+mod pr;
 mod pump;
 mod qr;
 mod report;

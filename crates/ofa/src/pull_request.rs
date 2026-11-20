@@ -27,7 +27,7 @@ pub(crate) use fetch::{by_number, local_repository, repository_key};
 #[cfg(unix)]
 pub(crate) use model::MergeState;
 #[cfg(any(test, all(feature = "integration-test", target_os = "macos")))]
-pub(crate) use model::fixture;
+pub(crate) use model::{fixture, fixture_with};
 
 use fetch::Origins;
 use parse::{parse_graphql, parse_numbered};

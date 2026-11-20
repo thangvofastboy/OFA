@@ -1,0 +1,214 @@
+//! The calls that read or drive the focused terminal. Each is judged by
+//! [`Api::terminal_gate`] first, as a phone holding a token can type into a shell.
+
+use super::{
+    Api, Instant, Request, Response, Value, bounded_id, error, failure_response, json_response,
+    pane_only, parse_body, screen_body,
+};
+use crate::navigation::NavigationTarget;
+use crate::remote::{desk, pane_attach::Size, tab_rename, terminal};
+use serde_json::json;
+use std::sync::PoisonError;
+
+/// The most lines one scroll request moves: enough to reach the top of a long
+/// history in one go, within the u16 a wheel event carries.
+const MAX_SCROLL: i64 = 5_000;
+/// A click's limits: the rows the phone keeps, and a row's text, which is a
+/// few hundred cells at most.
+const MAX_CLICK_ROWS: u64 = 500;
+const MAX_CLICK_OFFSET: u64 = 4_096;
+const MAX_CLICK_TEXT: usize = 4_096;
+/// The longest screen revision a click may name; a real one is far shorter.
+const MAX_CLICK_REVISION: usize = 256;
+
+impl Api {
+    pub(super) fn screen(&self, request: &Request, now: Instant) -> Response {
+        if let Err(response) = self.terminal_gate(request, now) {
+            return response;
+        }
+        // A phone that names its grid gets the pane at that size, when the
+        // window reaches its daemon on this machine.
+        if let Some(size) = request.header("x-ofa-size").and_then(Size::parse)
+            && let Some(attachable) = self.backend.attachable()
+        {
+            return match self
+                .attaches
+                .serve(attachable, size, request.header("x-ofa-cursor"))
+            {
+                Ok(value) => json_response(200, &value),
+                Err(failure) => failure_response(failure),
+            };
+        }
+        match self
+            .backend
+            .screen(request.header("x-ofa-screen"), pane_only(request))
+        {
+            Ok(None) => json_response(200, &json!({ "unchanged": true })),
+            Ok(Some(screen)) => json_response(200, &screen_body(&screen)),
+            Err(failure) => failure_response(failure),
+        }
+    }
+
+    pub(super) fn type_in(&self, request: &Request, now: Instant) -> Response {
+        if let Err(response) = self.terminal_gate(request, now) {
+            return response;
+        }
+        let Some(body) = parse_body(request) else {
+            return error(400, "bad_request", "Send {\"text\"} or {\"key\"}");
+        };
+        let input = match terminal::parse_input(&body) {
+            Ok(input) => input,
+            Err(message) => return error(400, "bad_request", message),
+        };
+        let pane = match body.get("pane_id") {
+            None => None,
+            Some(id) => match bounded_id(id) {
+                Some(id) => Some(id),
+                None => return error(400, "bad_request", "pane_id must be a short id"),
+            },
+        };
+        match self.backend.type_in(input, pane) {
+            Ok(value) => json_response(200, &value),
+            Err(failure) => failure_response(failure),
+        }
+    }
+
+    /// Moves the computer's focus to a workspace, tab or agent pane. It changes
+    /// what the desktop shows, as typing changes what runs, so the terminal
+    /// gate applies.
+    pub(super) fn focus(&self, request: &Request, now: Instant) -> Response {
+        if let Err(response) = self.terminal_gate(request, now) {
+            return response;
+        }
+        let target = parse_body(request).and_then(|body| {
+            let id = |key: &str| body.get(key).and_then(bounded_id);
+            match (id("workspace_id"), id("tab_id"), id("pane_id")) {
+                (Some(id), None, None) => Some(NavigationTarget::Workspace(id)),
+                (None, Some(id), None) => Some(NavigationTarget::Tab(id)),
+                (None, None, Some(id)) => Some(NavigationTarget::Pane(id)),
+                _ => None,
+            }
+        });
+        let Some(target) = target else {
+            return error(
+                400,
+                "bad_request",
+                "Send one of {\"workspace_id\"}, {\"tab_id\"}, {\"pane_id\"}",
+            );
+        };
+        match self.backend.focus(target) {
+            Ok(value) => json_response(200, &value),
+            Err(failure) => failure_response(failure),
+        }
+    }
+
+    /// Renames a tab. It changes what the computer's tab strip shows, so it is
+    /// as private as focusing or typing: the terminal's gate, not only a token.
+    pub(super) fn rename_tab(&self, request: &Request, now: Instant) -> Response {
+        if let Err(response) = self.terminal_gate(request, now) {
+            return response;
+        }
+        let Some(body) = parse_body(request) else {
+            return error(400, "bad_request", "Send {\"tab_id\", \"name\"}");
+        };
+        let Some(tab_id) = body.get("tab_id").and_then(bounded_id) else {
+            return error(400, "bad_request", "tab_id must be a short id");
+        };
+        let name = match tab_rename::name(body.get("name")) {
+            Ok(name) => name,
+            Err(refusal) => return error(400, "bad_request", &refusal.to_string()),
+        };
+        match self.backend.rename_tab(&tab_id, &name) {
+            Ok(value) => json_response(200, &value),
+            Err(failure) => failure_response(failure),
+        }
+    }
+
+    /// Opens a workspace, tab or split on the computer, as its shortcut would.
+    pub(super) fn create(&self, request: &Request, now: Instant) -> Response {
+        if let Err(response) = self.terminal_gate(request, now) {
+            return response;
+        }
+        let command = parse_body(request).and_then(|body| {
+            body.get("command")
+                .and_then(Value::as_str)
+                .and_then(desk::command)
+        });
+        let Some(command) = command else {
+            return error(
+                400,
+                "bad_request",
+                "Send {\"command\"}: workspace, tab, split_right, split_down, next_tab or previous_tab",
+            );
+        };
+        match self.backend.run(command) {
+            Ok(value) => json_response(200, &value),
+            Err(failure) => failure_response(failure),
+        }
+    }
+
+    pub(super) fn scroll(&self, request: &Request, now: Instant) -> Response {
+        if let Err(response) = self.terminal_gate(request, now) {
+            return response;
+        }
+        let lines = parse_body(request)
+            .and_then(|body| body.get("lines").and_then(Value::as_i64))
+            .filter(|lines| *lines != 0 && lines.abs() <= MAX_SCROLL)
+            .and_then(|lines| i16::try_from(lines).ok());
+        let Some(lines) = lines else {
+            return error(
+                400,
+                "bad_request",
+                "Send {\"lines\"}: 1 to 5000, negative to scroll down",
+            );
+        };
+        match self.backend.scroll(lines) {
+            Ok(value) => {
+                *self.scrolled.lock().unwrap_or_else(PoisonError::into_inner) = Some(now);
+                json_response(200, &value)
+            }
+            Err(failure) => failure_response(failure),
+        }
+    }
+
+    /// Clicks where the phone tapped, as the computer's mouse would. A click
+    /// is input into a pane, so the terminal gate applies.
+    pub(super) fn click(&self, request: &Request, now: Instant) -> Response {
+        if let Err(response) = self.terminal_gate(request, now) {
+            return response;
+        }
+        let tap = parse_body(request).and_then(|body| {
+            let row = body.get("row").and_then(Value::as_u64)?;
+            let offset = body.get("offset").and_then(Value::as_u64)?;
+            let text = body.get("text").and_then(Value::as_str)?;
+            let revision = body.get("revision").and_then(Value::as_str)?;
+            if row >= MAX_CLICK_ROWS
+                || offset > MAX_CLICK_OFFSET
+                || text.len() > MAX_CLICK_TEXT
+                || revision.len() > MAX_CLICK_REVISION
+            {
+                return None;
+            }
+            Some((
+                u16::try_from(row).ok()?,
+                u32::try_from(offset).ok()?,
+                text.to_owned(),
+                revision.to_owned(),
+            ))
+        });
+        let Some((row, offset, text, revision)) = tap else {
+            return error(
+                400,
+                "bad_request",
+                "Send {\"row\", \"offset\", \"text\", \"revision\"}: row below 500, offset to 4096",
+            );
+        };
+        match self
+            .backend
+            .click(row, offset, &text, &revision, pane_only(request))
+        {
+            Ok(value) => json_response(200, &value),
+            Err(failure) => failure_response(failure),
+        }
+    }
+}

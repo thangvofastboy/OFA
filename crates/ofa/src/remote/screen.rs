@@ -435,7 +435,7 @@ fn no_terminal() -> Failure {
 }
 
 /// Runs `read` on the frontmost main window, if one is open.
-fn with_frontmost<T>(cx: &App, read: impl FnOnce(&HerdrWindow) -> T) -> Option<T> {
+pub(super) fn with_frontmost<T>(cx: &App, read: impl FnOnce(&HerdrWindow) -> T) -> Option<T> {
     let view = crate::autopilot::windows(cx)
         .into_iter()
         .find_map(|handle| handle.read(cx).ok())?;

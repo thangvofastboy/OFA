@@ -8,25 +8,25 @@
 //! send. All but pairing need `Authorization: Bearer <device token>`. Ten
 //! failed pairings or tokens within a minute close the door for a minute to
 //! the address that made them, so one host cannot lock every phone out.
+mod pane;
+mod transfer;
+
+pub(crate) use transfer::{Image, ImageKind};
+
 use super::{
     Error, assets,
     config::{Settings, permitted, tailnet_or_loopback},
-    desk,
     devices::{Device, Store},
-    files, health,
+    health,
     http::{FILE_PATH, IMAGE_PATH, MAX_BODY, Method, Reply, Request, Response, Stream},
     lockout::Lockout,
-    pane_attach::{Attachable, Attaches, Size},
+    pane_attach::{Attachable, Attaches},
     screen::MAX_PANE_ID,
     share,
     stream::{self, Slot, Terminal, Timing},
-    tab_rename,
-    terminal::{self, Input, Screen},
+    terminal::{Input, Screen},
 };
-use crate::{
-    controls::Command,
-    navigation::{NavigationTarget, OwnedNavigationTarget},
-};
+use crate::{controls::Command, navigation::OwnedNavigationTarget};
 use serde_json::{Value, json};
 use std::{
     net::IpAddr,
@@ -43,16 +43,6 @@ const TERMINAL_HEADER: &str = "x-ofa-terminal";
 const PANE_HEADER: &str = "x-ofa-pane";
 /// The longest profile name the phone may send.
 const MAX_PROFILE_NAME: usize = 64;
-/// The most lines one scroll request moves: enough to reach the top of a long
-/// history in one go, within the u16 a wheel event carries.
-const MAX_SCROLL: i64 = 5_000;
-/// A click's limits: the rows the phone keeps, and a row's text, which is a
-/// few hundred cells at most.
-const MAX_CLICK_ROWS: u64 = 500;
-const MAX_CLICK_OFFSET: u64 = 4_096;
-const MAX_CLICK_TEXT: usize = 4_096;
-/// The longest screen revision a click may name; a real one is far shorter.
-const MAX_CLICK_REVISION: usize = 256;
 
 fn pane_only(request: &Request) -> bool {
     request.header(PANE_HEADER) == Some("focused")
@@ -62,43 +52,6 @@ const MAX_IDS: usize = 50;
 const MAX_CODE: usize = 12;
 const MAX_NAME: usize = 80;
 const MAX_MESSAGE: usize = 200;
-
-/// A picture's format, from its content type, checked against its bytes.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum ImageKind {
-    Jpeg,
-    Png,
-    Webp,
-}
-
-impl ImageKind {
-    fn from_mime(mime: &str) -> Option<Self> {
-        match mime.split(';').next().map(str::trim) {
-            Some("image/jpeg") => Some(Self::Jpeg),
-            Some("image/png") => Some(Self::Png),
-            Some("image/webp") => Some(Self::Webp),
-            _ => None,
-        }
-    }
-
-    /// Whether `bytes` start as this format's files do.
-    pub(crate) fn matches(self, bytes: &[u8]) -> bool {
-        match self {
-            Self::Jpeg => bytes.starts_with(&[0xff, 0xd8, 0xff]),
-            Self::Png => bytes.starts_with(b"\x89PNG\r\n\x1a\n"),
-            Self::Webp => bytes.len() >= 12 && &bytes[..4] == b"RIFF" && &bytes[8..12] == b"WEBP",
-        }
-    }
-}
-
-/// A picture the phone sends to a pane.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct Image {
-    pub(crate) kind: ImageKind,
-    pub(crate) bytes: Vec<u8>,
-    /// The pane to paste into; the focused one without it.
-    pub(crate) pane: Option<String>,
-}
 
 /// Why the app could not answer.
 #[derive(Debug, PartialEq, Eq)]
@@ -156,6 +109,10 @@ pub(crate) trait Backend: Send + Sync {
     /// The focused checkout's uncommitted changes, as `review::changes`
     /// lists them; a code change is as private as the terminal.
     fn changes(&self) -> Result<Value, Failure> {
+        Err(Failure::Unavailable)
+    }
+    /// The focused workspace's pull request and its checks, `null` without one.
+    fn pull_request(&self) -> Result<Value, Failure> {
         Err(Failure::Unavailable)
     }
     /// The focused pane a phone may attach to; `None` keeps it on [`Backend::screen`].
@@ -437,6 +394,7 @@ impl Api {
                 };
             }
             ("/api/agents", true) => self.backend.agents(),
+            ("/api/pr", true) => self.backend.pull_request(),
             ("/api/stop", false) => self.backend.stop(),
             ("/api/decide", false) => return self.decide(request),
             ("/api/terminal", true) => return self.screen(request, now),
@@ -466,7 +424,7 @@ impl Api {
             }
             (
                 "/api/overview" | "/api/queue" | "/api/agents" | "/api/terminal" | "/api/changes"
-                | "/api/health",
+                | "/api/health" | "/api/pr",
                 false,
             ) => {
                 return error(405, "method", "Use GET");
@@ -613,252 +571,6 @@ impl Api {
         Ok(())
     }
 
-    fn screen(&self, request: &Request, now: Instant) -> Response {
-        if let Err(response) = self.terminal_gate(request, now) {
-            return response;
-        }
-        // A phone that names its grid gets the pane at that size, when the
-        // window reaches its daemon on this machine.
-        if let Some(size) = request.header("x-ofa-size").and_then(Size::parse)
-            && let Some(attachable) = self.backend.attachable()
-        {
-            return match self
-                .attaches
-                .serve(attachable, size, request.header("x-ofa-cursor"))
-            {
-                Ok(value) => json_response(200, &value),
-                Err(failure) => failure_response(failure),
-            };
-        }
-        match self
-            .backend
-            .screen(request.header("x-ofa-screen"), pane_only(request))
-        {
-            Ok(None) => json_response(200, &json!({ "unchanged": true })),
-            Ok(Some(screen)) => json_response(200, &screen_body(&screen)),
-            Err(failure) => failure_response(failure),
-        }
-    }
-
-    fn type_in(&self, request: &Request, now: Instant) -> Response {
-        if let Err(response) = self.terminal_gate(request, now) {
-            return response;
-        }
-        let Some(body) = parse_body(request) else {
-            return error(400, "bad_request", "Send {\"text\"} or {\"key\"}");
-        };
-        let input = match terminal::parse_input(&body) {
-            Ok(input) => input,
-            Err(message) => return error(400, "bad_request", message),
-        };
-        let pane = match body.get("pane_id") {
-            None => None,
-            Some(id) => match bounded_id(id) {
-                Some(id) => Some(id),
-                None => return error(400, "bad_request", "pane_id must be a short id"),
-            },
-        };
-        match self.backend.type_in(input, pane) {
-            Ok(value) => json_response(200, &value),
-            Err(failure) => failure_response(failure),
-        }
-    }
-
-    /// Moves the computer's focus to a workspace, tab or agent pane. It changes
-    /// what the desktop shows, as typing changes what runs, so the terminal
-    /// gate applies.
-    fn focus(&self, request: &Request, now: Instant) -> Response {
-        if let Err(response) = self.terminal_gate(request, now) {
-            return response;
-        }
-        let target = parse_body(request).and_then(|body| {
-            let id = |key: &str| body.get(key).and_then(bounded_id);
-            match (id("workspace_id"), id("tab_id"), id("pane_id")) {
-                (Some(id), None, None) => Some(NavigationTarget::Workspace(id)),
-                (None, Some(id), None) => Some(NavigationTarget::Tab(id)),
-                (None, None, Some(id)) => Some(NavigationTarget::Pane(id)),
-                _ => None,
-            }
-        });
-        let Some(target) = target else {
-            return error(
-                400,
-                "bad_request",
-                "Send one of {\"workspace_id\"}, {\"tab_id\"}, {\"pane_id\"}",
-            );
-        };
-        match self.backend.focus(target) {
-            Ok(value) => json_response(200, &value),
-            Err(failure) => failure_response(failure),
-        }
-    }
-
-    /// Renames a tab. It changes what the computer's tab strip shows, so it is
-    /// as private as focusing or typing: the terminal's gate, not only a token.
-    fn rename_tab(&self, request: &Request, now: Instant) -> Response {
-        if let Err(response) = self.terminal_gate(request, now) {
-            return response;
-        }
-        let Some(body) = parse_body(request) else {
-            return error(400, "bad_request", "Send {\"tab_id\", \"name\"}");
-        };
-        let Some(tab_id) = body.get("tab_id").and_then(bounded_id) else {
-            return error(400, "bad_request", "tab_id must be a short id");
-        };
-        let name = match tab_rename::name(body.get("name")) {
-            Ok(name) => name,
-            Err(refusal) => return error(400, "bad_request", &refusal.to_string()),
-        };
-        match self.backend.rename_tab(&tab_id, &name) {
-            Ok(value) => json_response(200, &value),
-            Err(failure) => failure_response(failure),
-        }
-    }
-
-    /// Opens a workspace, tab or split on the computer, as its shortcut would.
-    fn create(&self, request: &Request, now: Instant) -> Response {
-        if let Err(response) = self.terminal_gate(request, now) {
-            return response;
-        }
-        let command = parse_body(request).and_then(|body| {
-            body.get("command")
-                .and_then(Value::as_str)
-                .and_then(desk::command)
-        });
-        let Some(command) = command else {
-            return error(
-                400,
-                "bad_request",
-                "Send {\"command\"}: workspace, tab, split_right, split_down, next_tab or previous_tab",
-            );
-        };
-        match self.backend.run(command) {
-            Ok(value) => json_response(200, &value),
-            Err(failure) => failure_response(failure),
-        }
-    }
-
-    /// Keeps a file from the phone on this machine, then pastes its path into
-    /// a pane. The file is written here, off the UI thread, in a directory
-    /// only this user reads; the newest [`files::KEEP`] stay.
-    fn file(&self, request: &Request, now: Instant) -> Response {
-        if let Err(response) = self.terminal_gate(request, now) {
-            return response;
-        }
-        if request.body.is_empty() {
-            return error(400, "bad_request", "Send the file's bytes");
-        }
-        let pane = match pane_header(request) {
-            Ok(pane) => pane,
-            Err(response) => return response,
-        };
-        let name = request.header("x-ofa-file-name").unwrap_or("file");
-        let path = match files::keep(name, &request.body) {
-            Ok(path) => path,
-            Err(failure) => return error(507, "file", &failure.to_string()),
-        };
-        match self.backend.paste_file(path.clone(), pane) {
-            Ok(value) => json_response(200, &value),
-            Err(failure) => {
-                // Not pasted, so not needed: it would only crowd out kept files.
-                let _ = std::fs::remove_file(&path);
-                failure_response(failure)
-            }
-        }
-    }
-
-    /// The listening ports, and which of them the phone has opened. A page of
-    /// this machine is as private as its terminal, so the same gate applies.
-    fn ports(&self, request: &Request, now: Instant) -> Response {
-        if let Err(response) = self.terminal_gate(request, now) {
-            return response;
-        }
-        match self.backend.ports() {
-            Ok(mut value) => {
-                let shared: Vec<Value> = self
-                    .shares
-                    .list()
-                    .into_iter()
-                    .map(|(port, public)| json!({ "port": port, "public": public }))
-                    .collect();
-                value["shared"] = shared.into();
-                json_response(200, &value)
-            }
-            Err(failure) => failure_response(failure),
-        }
-    }
-
-    /// Opens (`open`) or closes a relay from the remote-control address to a
-    /// port of this machine, for the phone that asks and no one else.
-    fn share(&self, request: &Request, now: Instant, open: bool) -> Response {
-        if let Err(response) = self.terminal_gate(request, now) {
-            return response;
-        }
-        let port = parse_body(request)
-            .and_then(|body| body.get("port").and_then(Value::as_u64))
-            .and_then(|port| u16::try_from(port).ok())
-            .filter(|port| *port != 0);
-        let Some(port) = port else {
-            return error(400, "bad_request", "Send {\"port\"}: 1 to 65535");
-        };
-        let Some(phone) = request.peer else {
-            return error(403, "share", "Cannot tell which phone asked");
-        };
-        if !open {
-            return match self.shares.close(port, phone) {
-                Ok(closed) => json_response(200, &json!({ "closed": closed })),
-                Err(failure) => error(403, "share", &failure.to_string()),
-            };
-        }
-        // Only a server this machine's workspaces run, as /api/ports lists:
-        // never a database or a service that listens on the loopback alone.
-        let listed = self.backend.ports().is_ok_and(|ports| {
-            ports["ports"].as_array().is_some_and(|list| {
-                list.iter()
-                    .any(|entry| entry["port"].as_u64() == Some(u64::from(port)))
-            })
-        });
-        if !listed {
-            return error(403, "share", "Only a server a workspace runs can be opened");
-        }
-        match self.shares.open(self.settings.bind, port, phone) {
-            Ok(public) => json_response(200, &json!({ "port": port, "public": public })),
-            Err(failure) => error(409, "share", &failure.to_string()),
-        }
-    }
-
-    /// Pastes the phone's picture into a pane. Its bytes must be the format the
-    /// content type names; the pane, when given, a short id.
-    fn image(&self, request: &Request, now: Instant) -> Response {
-        if let Err(response) = self.terminal_gate(request, now) {
-            return response;
-        }
-        let Some(kind) = request
-            .header("content-type")
-            .map(str::to_ascii_lowercase)
-            .as_deref()
-            .and_then(ImageKind::from_mime)
-        else {
-            return error(400, "bad_request", "Send a PNG, JPEG or WebP picture");
-        };
-        if request.body.is_empty() || !kind.matches(&request.body) {
-            return error(400, "bad_request", "The picture is not the type it says");
-        }
-        let pane = match pane_header(request) {
-            Ok(pane) => pane,
-            Err(response) => return response,
-        };
-        let image = Image {
-            kind,
-            bytes: request.body.clone(),
-            pane,
-        };
-        match self.backend.send_image(image) {
-            Ok(value) => json_response(200, &value),
-            Err(failure) => failure_response(failure),
-        }
-    }
-
     /// Switches the Claude profile. The name is checked again by claude-swap's
     /// bridge before it reaches a command line; here it is only bounded.
     fn switch_profile(&self, request: &Request) -> Response {
@@ -875,85 +587,6 @@ impl Api {
             Ok(value) => json_response(200, &value),
             Err(failure) => failure_response(failure),
         }
-    }
-
-    fn scroll(&self, request: &Request, now: Instant) -> Response {
-        if let Err(response) = self.terminal_gate(request, now) {
-            return response;
-        }
-        let lines = parse_body(request)
-            .and_then(|body| body.get("lines").and_then(Value::as_i64))
-            .filter(|lines| *lines != 0 && lines.abs() <= MAX_SCROLL)
-            .and_then(|lines| i16::try_from(lines).ok());
-        let Some(lines) = lines else {
-            return error(
-                400,
-                "bad_request",
-                "Send {\"lines\"}: 1 to 5000, negative to scroll down",
-            );
-        };
-        match self.backend.scroll(lines) {
-            Ok(value) => {
-                *self.scrolled.lock().unwrap_or_else(PoisonError::into_inner) = Some(now);
-                json_response(200, &value)
-            }
-            Err(failure) => failure_response(failure),
-        }
-    }
-
-    /// Clicks where the phone tapped, as the computer's mouse would. A click
-    /// is input into a pane, so the terminal gate applies.
-    fn click(&self, request: &Request, now: Instant) -> Response {
-        if let Err(response) = self.terminal_gate(request, now) {
-            return response;
-        }
-        let tap = parse_body(request).and_then(|body| {
-            let row = body.get("row").and_then(Value::as_u64)?;
-            let offset = body.get("offset").and_then(Value::as_u64)?;
-            let text = body.get("text").and_then(Value::as_str)?;
-            let revision = body.get("revision").and_then(Value::as_str)?;
-            if row >= MAX_CLICK_ROWS
-                || offset > MAX_CLICK_OFFSET
-                || text.len() > MAX_CLICK_TEXT
-                || revision.len() > MAX_CLICK_REVISION
-            {
-                return None;
-            }
-            Some((
-                u16::try_from(row).ok()?,
-                u32::try_from(offset).ok()?,
-                text.to_owned(),
-                revision.to_owned(),
-            ))
-        });
-        let Some((row, offset, text, revision)) = tap else {
-            return error(
-                400,
-                "bad_request",
-                "Send {\"row\", \"offset\", \"text\", \"revision\"}: row below 500, offset to 4096",
-            );
-        };
-        match self
-            .backend
-            .click(row, offset, &text, &revision, pane_only(request))
-        {
-            Ok(value) => json_response(200, &value),
-            Err(failure) => failure_response(failure),
-        }
-    }
-}
-
-/// The pane a picture or file goes to, from `X-OFA-Pane-Id`; none for the
-/// focused one.
-fn pane_header(request: &Request) -> Result<Option<String>, Response> {
-    match request.header("x-ofa-pane-id") {
-        None => Ok(None),
-        Some(id) if !id.is_empty() && id.len() <= MAX_PANE_ID => Ok(Some(id.to_owned())),
-        Some(_) => Err(error(
-            400,
-            "bad_request",
-            "X-OFA-Pane-Id must be a short id",
-        )),
     }
 }
 

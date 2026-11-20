@@ -156,6 +156,7 @@ fn parse_with_owner(text: &str, owner: &str, repo: &str, branch: &str, head_owne
     }
     for check in pr.status_check_rollup.iter_mut().flatten() {
         check.name = clean(&check.name).chars().take(128).collect();
+        check.set_url();
     }
     pr.checks_summary = pr.checks();
     Ok(Some(pr))

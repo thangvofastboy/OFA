@@ -14,6 +14,7 @@ mod http;
 mod network;
 mod pane_attach;
 mod phone;
+mod pr;
 mod pump_jobs;
 mod qr;
 mod report;
