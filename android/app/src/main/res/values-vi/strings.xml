@@ -233,4 +233,14 @@
     <string name="fleet_unreachable">%1$s: không kết nối được</string>
     <string name="health_stale">không cập nhật</string>
     <string name="fleet_refused">%1$s: cần ghép đôi lại</string>
+    <string name="widget_label">Agent OFA</string>
+    <string name="widget_description">Agent đang chạy, đang chờ và đã xong trên từng máy tính.</string>
+    <string name="widget_working">%1$d đang chạy</string>
+    <string name="widget_waiting">%1$d chờ</string>
+    <string name="widget_done">%1$d xong</string>
+    <string name="widget_no_data">Chưa có dữ liệu</string>
+    <string name="widget_refused">Cần ghép đôi lại máy này</string>
+    <string name="widget_empty">Chưa ghép máy nào. Chạm để mở OFA.</string>
+    <string name="tab_rename_title">Đổi tên tab</string>
+    <string name="tab_rename_limit">Tối đa %1$d ký tự</string>
 </resources>

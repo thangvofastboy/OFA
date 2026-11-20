@@ -1,6 +1,7 @@
 package io.github.thangvofastboy.ofa.remote
 
 import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 import androidx.fragment.app.FragmentActivity
 import androidx.activity.SystemBarStyle
@@ -14,16 +15,47 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import io.github.thangvofastboy.ofa.remote.widget.EXTRA_ORIGIN
+import io.github.thangvofastboy.ofa.remote.widget.EXTRA_TAB
+import io.github.thangvofastboy.ofa.remote.widget.FleetWidget
+import io.github.thangvofastboy.ofa.remote.widget.deepLink
 import java.io.IOException
 import java.net.InetAddress
 
+/**
+ * A widget row's request to open a computer, unchecked: any app can send these extras. A class, not a
+ * data class, so each arrival is a new value even when the extras repeat.
+ */
+private class LinkRequest(val origin: String?, val tab: String?)
+
 class MainActivity : FragmentActivity() {
+    // Held here, not in the composition, so a link that arrives while the app is locked waits for the unlock.
+    private var link by mutableStateOf<LinkRequest?>(null)
+
     override fun attachBaseContext(newBase: Context) = super.attachBaseContext(Language.wrap(newBase))
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        link = linkOf(intent)
+    }
+
+    // The widget shows the paired list and its counts; redraw it for whatever changed while the app was open.
+    override fun onStop() {
+        super.onStop()
+        FleetWidget.refresh(applicationContext)
+    }
+
+    private fun linkOf(intent: Intent): LinkRequest? =
+        // A hostile extra can fail to unparcel; it counts as no link.
+        runCatching { LinkRequest(intent.getStringExtra(EXTRA_ORIGIN), intent.getStringExtra(EXTRA_TAB)) }.getOrNull()?.takeIf { it.origin != null }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -33,12 +65,14 @@ class MainActivity : FragmentActivity() {
         Palette.load(applicationContext)
         Prefs.load(applicationContext)
         val store = Store(applicationContext)
+        // A restore after the process died gets the same intent back; its link was already used.
+        if (savedInstanceState == null) link = linkOf(intent)
         // The bubble the user turned on comes back with the app after a reboot or a kill.
         if (Prefs.bubble(this) && android.provider.Settings.canDrawOverlays(this)) BubbleService.start(this)
         setContent {
             OfaTheme {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    Locked { App(store) }
+                    Locked { App(store, link) { link = null } }
                 }
             }
         }
@@ -50,20 +84,33 @@ private sealed interface Route {
     /** `alias` carries the user's name for a computer across pairing it again. */
     data class Pair(val origin: String?, val alias: String? = null) : Route
     data object Fleet : Route
-    data class Home(val server: Server, val startTab: Int = 0, val focusPane: String? = null) : Route
+    /** `launch` tells one widget arrival from another, so a link to the tab already open still switches to it. */
+    data class Home(val server: Server, val startTab: Int = 0, val focusPane: String? = null, val launch: Int = 0) : Route
 }
 
 @Composable
-private fun App(store: Store) {
+private fun App(store: Store, link: LinkRequest?, linkUsed: () -> Unit) {
     var servers by remember { mutableStateOf(store.load()) }
+    // The link this composition starts with sets the first route; later ones come through the effect below.
+    val firstLink = remember { link }
     var route by remember {
         mutableStateOf<Route>(
-            when (servers.size) {
-                0 -> Route.Pair(null)
-                1 -> Route.Home(servers[0])
-                else -> Route.Servers
-            },
+            firstLink?.let { deepLink(servers, it.origin, it.tab) }?.let { Route.Home(it.server, startTab = it.tab) }
+                ?: when (servers.size) {
+                    0 -> Route.Pair(null)
+                    1 -> Route.Home(servers[0])
+                    else -> Route.Servers
+                },
         )
+    }
+    var launches by remember { mutableIntStateOf(0) }
+    LaunchedEffect(link) {
+        val request = link ?: return@LaunchedEffect
+        // Checked against the pairings as they are now, not as this screen last saw them.
+        if (request !== firstLink) deepLink(store.load(), request.origin, request.tab)?.let {
+            route = Route.Home(it.server, startTab = it.tab, launch = ++launches)
+        }
+        linkUsed()
     }
     BackHandler(route !is Route.Servers && servers.isNotEmpty()) { route = Route.Servers }
     LaunchedEffect(route) { (route as? Route.Home)?.let { store.opened(it.server) } }
@@ -87,17 +134,21 @@ private fun App(store: Store) {
             servers = store.put(server)
             route = Route.Home(servers.firstOrNull { s -> s.origin == server.origin } ?: server)
         }
-        is Route.Home -> HomeScreen(
-            server = current.server,
-            startTab = current.startTab,
-            focusPane = current.focusPane,
-            back = { route = Route.Servers },
-            // OFA no longer knows the token: revoked on the computer, or forgotten here.
-            signedOut = { reason ->
-                servers = store.remove(current.server.origin)
-                route = if (reason == SignOut.Expired) Route.Pair(current.server.origin, current.server.alias) else Route.Servers
-            },
-        )
+        // A link to the computer already open switches its tab in place (`launch`); another computer is a new screen.
+        is Route.Home -> key(current.server.origin) {
+            HomeScreen(
+                server = current.server,
+                startTab = current.startTab,
+                focusPane = current.focusPane,
+                launch = current.launch,
+                back = { route = Route.Servers },
+                // OFA no longer knows the token: revoked on the computer, or forgotten here.
+                signedOut = { reason ->
+                    servers = store.remove(current.server.origin)
+                    route = if (reason == SignOut.Expired) Route.Pair(current.server.origin, current.server.alias) else Route.Servers
+                },
+            )
+        }
     }
 }
 

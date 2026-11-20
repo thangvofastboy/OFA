@@ -32,6 +32,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
+import io.github.thangvofastboy.ofa.remote.widget.FleetWidget
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -210,6 +211,7 @@ class BubbleService : Service() {
             if (!snapshot.sameContent(saved)) {
                 prefs.edit().putString(FLEET_KEY, snapshot.encode()).apply()
                 saved = snapshot
+                FleetWidget.refresh(this)
             }
             if (due.isNotEmpty()) continue
             val wait = fleet.nextDue()?.takeIf { open }?.let { (it - SystemClock.elapsedRealtime()).coerceAtLeast(0) }

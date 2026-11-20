@@ -103,7 +103,7 @@ private val TERMINAL_CODES = setOf("terminal_disabled", "terminal_network", "ter
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomeScreen(server: Server, back: () -> Unit, signedOut: (SignOut) -> Unit, startTab: Int = 0, focusPane: String? = null) {
+fun HomeScreen(server: Server, back: () -> Unit, signedOut: (SignOut) -> Unit, startTab: Int = 0, focusPane: String? = null, launch: Int = 0) {
     val api = remember(server) { Api(server.origin, server.token) }
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
@@ -135,6 +135,13 @@ fun HomeScreen(server: Server, back: () -> Unit, signedOut: (SignOut) -> Unit, s
     val openChat = rememberChatBubble()
     var browserOpen by rememberSaveable { mutableStateOf(false) }
     var changesOpen by rememberSaveable { mutableStateOf(false) }
+    // A widget link to this computer while it is open: switch to its tab, keeping drafts and the terminal.
+    LaunchedEffect(launch) {
+        if (launch == 0) return@LaunchedEffect
+        tab = startTab
+        browserOpen = false
+        changesOpen = false
+    }
     var refreshing by remember { mutableStateOf(false) }
     // How the terminal is shown; the header's Action menu sets them.
     var view by rememberSaveable(stateSaver = TermOptionsSaver) { mutableStateOf(TermOptions()) }
@@ -301,6 +308,7 @@ fun HomeScreen(server: Server, back: () -> Unit, signedOut: (SignOut) -> Unit, s
             workspace.id?.let { id -> scope.launch { guarded { api.focusWorkspace(id, secret.value) } } }
         },
         focusTab = { target -> scope.launch { guarded { api.focusTab(target.id, secret.value) } } },
+        rename = { target, name -> scope.launch { guarded { api.renameTab(target.id, name, secret.value) } } },
         run = { command -> scope.launch { guarded { api.command(command, secret.value) } } },
         newAgent = {
             scope.launch {

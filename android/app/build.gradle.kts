@@ -79,6 +79,8 @@ dependencies {
     implementation(libs.compose.material3)
     implementation(libs.coroutines.android)
     implementation(libs.exifinterface)
+    // The home-screen widget; it brings WorkManager and DataStore along.
+    implementation(libs.glance.appwidget)
     // Backdrop blur for the floating glass tab bar.
     implementation(libs.haze.blur)
     implementation(libs.lifecycle.compose)

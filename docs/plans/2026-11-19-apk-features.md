@@ -85,7 +85,7 @@ Test: ánh xạ proposal → action/intent extras; quyết định ẩn nút khi
 ## F2. Widget màn hình chính
 
 Hành vi: widget 2×2 / 4×2: mỗi máy một dòng "Office ● 3 đang chạy · 1 chờ · 2 xong", dòng "chờ" màu cam.
-Chạm dòng → mở thẳng máy đó, tab Agents, cuộn tới agent đang chờ.
+Chạm dòng → mở thẳng máy đó, tab Agents, cuộn tới agent đang chờ (phần cuộn tới agent đang chờ: hoãn, chưa làm).
 
 - Dependency mới: `androidx.glance:glance-appwidget` (Compose cho widget; app đã dùng Compose).
   Version vào `gradle/libs.versions.toml`.

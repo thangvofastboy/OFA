@@ -237,4 +237,14 @@
     <string name="fleet_unreachable">%1$s: cannot connect</string>
     <string name="health_stale">not current</string>
     <string name="fleet_refused">%1$s: pair this computer again</string>
+    <string name="widget_label">OFA agents</string>
+    <string name="widget_description">Agents running, waiting and done on each computer.</string>
+    <string name="widget_working">%1$d running</string>
+    <string name="widget_waiting">%1$d waiting</string>
+    <string name="widget_done">%1$d done</string>
+    <string name="widget_no_data">No data yet</string>
+    <string name="widget_refused">Pair this computer again</string>
+    <string name="widget_empty">No computer paired. Tap to open OFA.</string>
+    <string name="tab_rename_title">Rename tab</string>
+    <string name="tab_rename_limit">At most %1$d characters</string>
 </resources>

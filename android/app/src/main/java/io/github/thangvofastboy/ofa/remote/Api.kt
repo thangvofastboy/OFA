@@ -206,6 +206,11 @@ class Api(private val origin: String, private val token: String?) {
         post("/api/terminal/focus", JSONObject().put("tab_id", id), secretHeader(secret))
     }
 
+    /** Renames tab `tabId` on the computer; `name` is already [tabName]-checked. A 404 means an OFA without the route. */
+    suspend fun renameTab(tabId: String, name: String, secret: String?) {
+        post("/api/tabs/rename", JSONObject().put("tab_id", tabId).put("name", name), secretHeader(secret))
+    }
+
     /** Opens a workspace, tab or split on the computer: one of `Desk`'s commands. */
     suspend fun command(desk: Desk, secret: String?) {
         post("/api/command", JSONObject().put("command", desk.wire), secretHeader(secret))

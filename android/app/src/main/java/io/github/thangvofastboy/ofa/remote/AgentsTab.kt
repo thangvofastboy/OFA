@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -30,7 +31,6 @@ import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -67,6 +67,8 @@ class DeskActions(
     val openAgent: (Agent) -> Unit,
     val focusWorkspace: (Workspace) -> Unit,
     val focusTab: (Tab) -> Unit,
+    /** Renames a tab; `name` is already [tabName]-checked. */
+    val rename: (Tab, String) -> Unit,
     val run: (Desk) -> Unit,
     /** A new tab, then `claude` typed into it. */
     val newAgent: () -> Unit,
@@ -81,6 +83,7 @@ class DeskActions(
 @Composable
 fun WorkspacesTab(agents: Agents, actions: DeskActions) {
     var prompting by remember { mutableStateOf<Agent?>(null) }
+    val askRename = rememberTabRenamer(actions.rename)
     val byWorkspace = remember(agents) { agents.agents.groupBy { it.workspaceId } }
     val tabsBy = remember(agents) { agents.tabs.groupBy { it.workspaceId } }
     LazyColumn(contentPadding = PaddingValues(start = 12.dp, top = 12.dp, end = 12.dp, bottom = 12.dp + bottomClearance()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -92,6 +95,7 @@ fun WorkspacesTab(agents: Agents, actions: DeskActions) {
                 tabsBy[workspace.id].orEmpty(),
                 byWorkspace[workspace.id].orEmpty(),
                 actions,
+                askRename,
             ) { prompting = it }
         }
     }
@@ -122,6 +126,7 @@ private fun WorkspaceCard(
     tabs: List<Tab>,
     agents: List<Agent>,
     actions: DeskActions,
+    askRename: (Tab) -> Unit,
     prompt: (Agent) -> Unit,
 ) {
     Panel {
@@ -145,11 +150,13 @@ private fun WorkspaceCard(
             Spacer(Modifier.size(8.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 tabs.forEach { tab ->
-                    FilterChip(
+                    GlassChip(
+                        tab.label.ifEmpty { "${tab.number}" },
+                        { actions.focusTab(tab) },
                         selected = tab.focused,
-                        onClick = { actions.focusTab(tab) },
-                        label = { Text(tab.label.ifEmpty { "${tab.number}" }, maxLines = 1) },
-                        leadingIcon = { Dot(statusColor(tab.status)) },
+                        leading = { Dot(statusColor(tab.status)) },
+                        onLongClick = { askRename(tab) },
+                        longClickLabel = stringResource(R.string.tab_rename_title),
                     )
                 }
             }
@@ -223,6 +230,7 @@ private fun PromptDialog(agent: Agent, dismiss: () -> Unit, send: (String) -> Un
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun QuickSwitcher(agents: Agents, actions: DeskActions, dismiss: () -> Unit) {
+    val askRename = rememberTabRenamer(actions.rename)
     val byWorkspace = remember(agents) { agents.agents.groupBy { it.workspaceId } }
     val tabsBy = remember(agents) { agents.tabs.groupBy { it.workspaceId } }
     ModalBottomSheet(onDismissRequest = dismiss, containerColor = Popup.sheetColor, shape = Popup.sheetShape) {
@@ -253,10 +261,12 @@ fun QuickSwitcher(agents: Agents, actions: DeskActions, dismiss: () -> Unit) {
                     )
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         tabsBy[workspace.id].orEmpty().forEach { tab ->
-                            FilterChip(
+                            GlassChip(
+                                tab.label.ifEmpty { "${tab.number}" },
+                                { actions.focusTab(tab); dismiss() },
                                 selected = tab.focused,
-                                onClick = { actions.focusTab(tab); dismiss() },
-                                label = { Text(tab.label.ifEmpty { "${tab.number}" }, maxLines = 1) },
+                                onLongClick = { askRename(tab) },
+                                longClickLabel = stringResource(R.string.tab_rename_title),
                             )
                         }
                         byWorkspace[workspace.id].orEmpty().forEach { agent ->
@@ -351,6 +361,7 @@ fun AgentsTab(agents: Agents, actions: DeskActions) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun Sidebar(agents: Agents, actions: DeskActions, computers: () -> Unit, browser: () -> Unit, close: () -> Unit) {
+    val askRename = rememberTabRenamer(actions.rename)
     val byWorkspace = remember(agents) { agents.agents.groupBy { it.workspaceId } }
     val tabsBy = remember(agents) { agents.tabs.groupBy { it.workspaceId } }
     LazyColumn(
@@ -400,7 +411,14 @@ fun Sidebar(agents: Agents, actions: DeskActions, computers: () -> Unit, browser
                     }
                 }
                 tabsBy[workspace.id].orEmpty().forEach { tab ->
-                    SideRow(Icons.Rounded.Tab, tab.label.ifEmpty { "${tab.number}" }, tab.focused, statusColor(tab.status)) {
+                    SideRow(
+                        Icons.Rounded.Tab,
+                        tab.label.ifEmpty { "${tab.number}" },
+                        tab.focused,
+                        statusColor(tab.status),
+                        hold = { askRename(tab) },
+                        holdLabel = stringResource(R.string.tab_rename_title),
+                    ) {
                         actions.focusTab(tab)
                         close()
                     }
@@ -417,14 +435,22 @@ fun Sidebar(agents: Agents, actions: DeskActions, computers: () -> Unit, browser
 }
 
 @Composable
-private fun SideRow(icon: ImageVector, label: String, focused: Boolean, status: androidx.compose.ui.graphics.Color, open: () -> Unit) {
+private fun SideRow(
+    icon: ImageVector,
+    label: String,
+    focused: Boolean,
+    status: androidx.compose.ui.graphics.Color,
+    hold: (() -> Unit)? = null,
+    holdLabel: String? = null,
+    open: () -> Unit,
+) {
     Row(
         Modifier
             .fillMaxWidth()
             .padding(start = 18.dp, top = 2.dp)
             .clip(MaterialTheme.shapes.small)
             .background(if (focused) Palette.raised else androidx.compose.ui.graphics.Color.Transparent)
-            .clickable(onClick = open)
+            .combinedClickable(onClick = open, onLongClick = hold, onLongClickLabel = holdLabel)
             .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -437,7 +463,7 @@ private fun SideRow(icon: ImageVector, label: String, focused: Boolean, status: 
 
 /** The agents along the top of the terminal: tap one to show its terminal. */
 @Composable
-fun AgentStrip(agents: List<Agent>, tabs: List<Tab>, open: (Agent) -> Unit) {
+fun AgentStrip(agents: List<Agent>, tabs: List<Tab>, open: (Agent) -> Unit, holdLabel: String? = null, hold: ((Agent) -> Unit)? = null) {
     if (agents.isEmpty()) return
     androidx.compose.foundation.lazy.LazyRow(
         contentPadding = PaddingValues(horizontal = 8.dp),
@@ -445,7 +471,14 @@ fun AgentStrip(agents: List<Agent>, tabs: List<Tab>, open: (Agent) -> Unit) {
         modifier = Modifier.padding(vertical = 6.dp),
     ) {
         items(agents, key = { it.paneId }) { agent ->
-            GlassChip(chipLabel(agent, tabs), { open(agent) }, selected = agent.focused, leading = { Dot(statusColor(agent.status)) })
+            GlassChip(
+                chipLabel(agent, tabs),
+                { open(agent) },
+                selected = agent.focused,
+                leading = { Dot(statusColor(agent.status)) },
+                onLongClick = hold?.let { { it(agent) } },
+                longClickLabel = holdLabel,
+            )
         }
     }
 }

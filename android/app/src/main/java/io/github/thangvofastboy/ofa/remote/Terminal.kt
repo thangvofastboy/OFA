@@ -426,7 +426,9 @@ fun TerminalTab(
             else -> Box(Modifier.weight(1f)) {
                 Column(Modifier.fillMaxSize()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.weight(1f)) { AgentStrip(agents, tabs, openAgent) }
+                    Box(Modifier.weight(1f)) {
+                        RenamableAgentStrip(agents, tabs, openAgent) { tabId, name -> call { api.renameTab(tabId, name, secret.value) } }
+                    }
                     // Claude's model, effort and advisor behind one icon; its menu shows them and opens Claude's own pickers.
                     ClaudeMenu(claude, modelMenu, { modelMenu = it }) { command -> send(typing(command, enter = true)) }
                 }

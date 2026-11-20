@@ -62,6 +62,8 @@ fun GlassChip(
     selected: Boolean = false,
     monospace: Boolean = false,
     leading: (@Composable () -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null,
+    longClickLabel: String? = null,
 ) {
     val shape = RoundedCornerShape(50)
     val background = if (selected) Palette.accentSoft else Palette.surfaceContainerHigh
@@ -73,7 +75,12 @@ fun GlassChip(
             .clip(shape)
             .background(background)
             .border(border, shape)
-            .clickable(role = Role.Button, onClick = onClick)
+            .combinedClickable(
+                role = Role.Button,
+                onClick = onClick,
+                onLongClick = onLongClick,
+                onLongClickLabel = longClickLabel,
+            )
             .padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
