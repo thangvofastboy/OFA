@@ -104,6 +104,10 @@
     <string name="bubble_blocked">Máy chặn bong bóng. Trên Xiaomi, hãy cho OFA Remote hiện pop-up khi chạy nền.</string>
     <string name="bubble_failed">Không chạy được bong bóng. Hãy cho OFA Remote chạy nền.</string>
     <string name="scroll_top">Lên đầu lịch sử</string>
+    <string name="copy_all">Sao chép tất cả</string>
+    <string name="share_image">Chia sẻ ảnh</string>
+    <string name="copied">Đã sao chép</string>
+    <string name="capture_failed">Không lưu được ảnh</string>
     <string name="keep_awake">Giữ màn hình sáng</string>
     <string name="keep_awake_hint">Khi đang mở terminal.</string>
     <string name="haptics">Rung khi bấm phím</string>

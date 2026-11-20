@@ -124,6 +124,7 @@ fun HomeScreen(server: Server, back: () -> Unit, signedOut: (SignOut) -> Unit, s
     // The terminal's inputs, one request at a time; here, not in its tab, so a
     // send still going when the tab is left keeps its place in line.
     val inputs = remember { Mutex() }
+    val capture = remember { TermCapture() }
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val haze = rememberHazeState()
     val context = LocalContext.current
@@ -403,6 +404,8 @@ fun HomeScreen(server: Server, back: () -> Unit, signedOut: (SignOut) -> Unit, s
                                 toTop = { scope.launch { guarded { api.scroll(MAX_SCROLL, secret.value) } } },
                                 keys = { keysOpen = true },
                                 switcher = { switcherOpen = true },
+                                capture = capture,
+                                say = ::say,
                             )
                         }
                     }
@@ -477,6 +480,7 @@ fun HomeScreen(server: Server, back: () -> Unit, signedOut: (SignOut) -> Unit, s
                     say = ::say,
                     work = scope,
                     inputs = inputs,
+                    capture = capture,
                 ) { onSignedOut(SignOut.Expired) }
             }
             }

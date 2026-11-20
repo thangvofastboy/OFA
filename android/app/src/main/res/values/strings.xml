@@ -104,6 +104,10 @@
     <string name="bubble_blocked">The phone blocks the bubble. On Xiaomi, also allow pop-ups in the background for OFA Remote.</string>
     <string name="bubble_failed">The bubble could not start. Allow OFA Remote to run in the background.</string>
     <string name="scroll_top">Scroll to the top of history</string>
+    <string name="copy_all">Copy all</string>
+    <string name="share_image">Share image</string>
+    <string name="copied">Copied</string>
+    <string name="capture_failed">The picture could not be saved</string>
     <string name="keep_awake">Keep the screen on</string>
     <string name="keep_awake_hint">While the terminal is open.</string>
     <string name="haptics">Vibrate on keys</string>
