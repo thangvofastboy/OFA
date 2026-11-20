@@ -547,6 +547,11 @@ fun HomeScreen(
                     tab = it
                 }
             }
+            ReadAloud(
+                api, agents, secret.value,
+                // Top centre: the bottom holds the terminal's input row, and zen's buttons take the top corners.
+                Modifier.align(Alignment.TopCenter).padding(top = 8.dp),
+            )
         }
     }
 

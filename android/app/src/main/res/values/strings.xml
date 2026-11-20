@@ -236,6 +236,10 @@
     <string name="health_disk">Disk</string>
     <string name="show_load">Show computer load</string>
     <string name="show_load_hint">CPU, memory and disk of the computer, on the Overview tab.</string>
+    <string name="read_aloud">Read replies aloud</string>
+    <string name="read_aloud_hint">When the agent you are watching finishes, the phone speaks its last reply (Claude Code only; needs the terminal on). Speaks the conversation out loud, so it is off until you turn it on.</string>
+    <string name="read_aloud_stop">Stop reading</string>
+    <string name="read_aloud_no_voice">This phone has no voice installed for the app\'s language, so reading aloud is off. Install one in the phone\'s text-to-speech settings.</string>
     <string name="all_agents">All agents</string>
     <string name="all_agents_hint">Every agent on every computer</string>
     <string name="fleet_unreachable">%1$s: cannot connect</string>

@@ -57,6 +57,7 @@ import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.automirrored.rounded.KeyboardReturn
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Memory
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.material.icons.rounded.ZoomOutMap
 import androidx.compose.material3.Icon
@@ -79,6 +80,10 @@ object Prefs {
     var showHealth by mutableStateOf(true)
         private set
 
+    /** Off until turned on: it says the conversation out loud (see ReadAloud). */
+    var readAloud by mutableStateOf(false)
+        private set
+
     /** The SharedPreferences file; BubbleService listens to it for the app lock. */
     internal const val FILE = "settings"
 
@@ -90,6 +95,7 @@ object Prefs {
         haptics = prefs.getBoolean("haptics", true)
         enterSends = prefs.getBoolean("enter_sends", false)
         showHealth = prefs.getBoolean("show_health", true)
+        readAloud = prefs.getBoolean("read_aloud", false)
     }
 
     fun setKeepAwake(context: Context, on: Boolean) {
@@ -110,6 +116,11 @@ object Prefs {
     fun setShowHealth(context: Context, on: Boolean) {
         showHealth = on
         of(context).edit { putBoolean("show_health", on) }
+    }
+
+    fun setReadAloud(context: Context, on: Boolean) {
+        readAloud = on
+        of(context).edit { putBoolean("read_aloud", on) }
     }
 
     /** Back to the fitted size the terminal starts at. */
@@ -218,6 +229,8 @@ fun SettingsDialog(openChat: () -> Unit, dismiss: () -> Unit) {
                 }
                 Spacer(Modifier.size(14.dp))
                 Toggle(R.string.show_load, R.string.show_load_hint, Icons.Rounded.Memory, Prefs.showHealth) { Prefs.setShowHealth(context, it) }
+                Spacer(Modifier.size(14.dp))
+                Toggle(R.string.read_aloud, R.string.read_aloud_hint, Icons.AutoMirrored.Rounded.VolumeUp, Prefs.readAloud) { Prefs.setReadAloud(context, it) }
             }
             Group(R.string.settings_floating) {
                 if (ChatBubble.supported) {

@@ -299,6 +299,16 @@ class Api(private val origin: String, private val token: String?) {
         }
     }
 
+    /** What the agent in `paneId` last said, or null when it has no reply to read (not Claude Code, no transcript yet). */
+    suspend fun lastReply(paneId: String, secret: String?): LastReply? {
+        val path = replyPath(paneId) ?: return null
+        return try {
+            get(path, secretHeader(secret)).toLastReply()
+        } catch (error: ApiError) {
+            if (error.status == 404 && error.code == "no_reply") null else throw error
+        }
+    }
+
     /** This machine's listening ports, and which the phone has opened. */
     suspend fun ports(secret: String?): Ports = get("/api/ports", secretHeader(secret)).toPorts()
 

@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -87,7 +88,7 @@ fun Locked(content: @Composable () -> Unit) {
     // While locked, the screens leave the accessibility tree, so a screen
     // reader cannot read or press what the cover hides.
     Box(Modifier.fillMaxSize().then(if (locked) Modifier.clearAndSetSemantics {} else Modifier)) {
-        content()
+        CompositionLocalProvider(LocalAppLocked provides locked) { content() }
     }
     if (locked) {
         Cover(activity) {

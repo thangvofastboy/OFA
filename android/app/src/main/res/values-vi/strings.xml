@@ -232,6 +232,10 @@
     <string name="health_disk">Ổ đĩa</string>
     <string name="show_load">Hiện tải máy tính</string>
     <string name="show_load_hint">CPU, RAM và ổ đĩa của máy tính, ở tab Tổng quan.</string>
+    <string name="read_aloud">Đọc to câu trả lời</string>
+    <string name="read_aloud_hint">Khi agent bạn đang xem xong việc, điện thoại đọc câu trả lời cuối của nó (chỉ Claude Code; cần bật terminal). Nội dung hội thoại được đọc thành tiếng nên tính năng tắt cho đến khi bạn bật.</string>
+    <string name="read_aloud_stop">Dừng đọc</string>
+    <string name="read_aloud_no_voice">Điện thoại chưa có giọng đọc cho ngôn ngữ của app nên đã tắt đọc to. Hãy cài giọng đọc trong cài đặt chuyển văn bản thành giọng nói của máy.</string>
     <string name="all_agents">Tất cả agent</string>
     <string name="all_agents_hint">Agent của mọi máy tính</string>
     <string name="fleet_unreachable">%1$s: không kết nối được</string>
