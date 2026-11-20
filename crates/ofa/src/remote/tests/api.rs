@@ -17,8 +17,8 @@ pub(super) const HOST: &str = "127.0.0.1:7878";
 /// Records what the phone asked and answers from fixed data.
 #[derive(Default)]
 pub(super) struct Stub {
-    calls: Mutex<Vec<String>>,
-    failure: Mutex<Option<Failure>>,
+    pub(super) calls: Mutex<Vec<String>>,
+    pub(super) failure: Mutex<Option<Failure>>,
 }
 
 impl Stub {
@@ -126,6 +126,10 @@ impl Backend for Stub {
             &format!("click {row} {offset} {pane_only}"),
             json!({ "queued": true }),
         )
+    }
+
+    fn ask_cleanup(&self) -> Result<Value, Failure> {
+        self.answer("ask_cleanup", json!({ "asked": true }))
     }
 }
 

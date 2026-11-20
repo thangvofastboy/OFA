@@ -56,6 +56,10 @@ pub(crate) struct Settings {
     /// Whether a phone may approve what the autopilot proposes; rejecting a
     /// proposal and the emergency stop never need it.
     pub(crate) allow_approve: bool,
+    /// Whether a phone may ask the computer to open its Clean up drawer. It
+    /// only opens it, for the person at the computer to review and confirm;
+    /// a phone can never delete anything.
+    pub(crate) allow_cleanup_request: bool,
     /// Whether a phone may see the focused terminal and type into it. Off by
     /// default: a paired phone then holds a shell, so it is served only on a
     /// loopback or Tailscale address (see [`tailnet_or_loopback`]).
@@ -77,6 +81,7 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             allow_approve: false,
+            allow_cleanup_request: false,
             allow_terminal: false,
             allowed_hosts: Vec::new(),
             bind: IpAddr::V4(Ipv4Addr::LOCALHOST),

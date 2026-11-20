@@ -52,6 +52,7 @@ const SETTLE_WITHIN: Duration = Duration::from_secs(3);
 
 pub(super) enum Op {
     Agents,
+    AskCleanup,
     Attachable,
     Checkout,
     Click {
@@ -228,6 +229,10 @@ impl Backend for AppBackend {
         self.json(Op::Run(command))
     }
 
+    fn ask_cleanup(&self) -> Result<Value, Failure> {
+        self.json(Op::AskCleanup)
+    }
+
     fn rename_tab(&self, tab_id: &str, name: &str) -> Result<Value, Failure> {
         self.json(Op::RenameTab {
             name: name.to_owned(),
@@ -367,6 +372,7 @@ fn run(op: Op, cx: &mut App) -> Result<Answer, Failure> {
             pane: Some(pane),
         } => desk::type_into(cx, &pane, input).map(Answer::Json),
         Op::Focus(target) => desk::navigate(cx, target).map(Answer::Json),
+        Op::AskCleanup => desk::ask_cleanup(cx).map(Answer::Json),
         Op::RenameTab { name, tab_id } => desk::rename_tab(cx, &tab_id, &name).map(Answer::Json),
         Op::Run(command) => desk::run(cx, command).map(Answer::Json),
         Op::Picture(image) => desk::send_image(cx, image).map(Answer::Json),

@@ -572,3 +572,4 @@ Address of your Grafana, such as https://grafana.example.com. Empty turns the ta
 Use an https:// address without a user name, password or query.	Dùng địa chỉ https:// không có tên người dùng, mật khẩu hay query.
 Only this computer's own tabs can be renamed from the phone.	Chỉ đổi tên được tab của chính máy tính này từ điện thoại.
 That tab is not on this window's connection.	Tab này không thuộc kết nối của cửa sổ hiện tại.
+Clean up scans this computer's own Herdr session, which this window does not show.	Dọn rác quét phiên Herdr của chính máy tính này, mà cửa sổ này không hiển thị.

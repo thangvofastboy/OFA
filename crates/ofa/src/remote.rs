@@ -44,6 +44,7 @@ mod share;
 mod stream;
 mod tab_rename;
 mod terminal;
+mod wake;
 
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]

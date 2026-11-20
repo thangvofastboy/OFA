@@ -25,6 +25,7 @@ use super::{
     share,
     stream::{self, Slot, Terminal, Timing},
     terminal::{Input, Screen},
+    wake,
 };
 use crate::{controls::Command, navigation::OwnedNavigationTarget};
 use serde_json::{Value, json};
@@ -32,7 +33,7 @@ use std::{
     net::IpAddr,
     path::PathBuf,
     sync::{Arc, Mutex, PoisonError, atomic::AtomicUsize},
-    time::Instant,
+    time::{Duration, Instant},
 };
 
 /// The live feed: a stream of state and terminal changes.
@@ -47,6 +48,9 @@ const MAX_PROFILE_NAME: usize = 64;
 fn pane_only(request: &Request) -> bool {
     request.header(PANE_HEADER) == Some("focused")
 }
+
+/// How long after one clean up ask the next is refused.
+const CLEANUP_COOLDOWN: Duration = Duration::from_secs(30);
 
 const MAX_IDS: usize = 50;
 const MAX_CODE: usize = 12;
@@ -124,6 +128,11 @@ pub(crate) trait Backend: Send + Sync {
     fn rename_tab(&self, _tab_id: &str, _name: &str) -> Result<Value, Failure> {
         Err(Failure::Unavailable)
     }
+    /// Opens the computer's Clean up drawer, to be reviewed and confirmed at
+    /// the computer. It never removes anything.
+    fn ask_cleanup(&self) -> Result<Value, Failure> {
+        Err(Failure::Unavailable)
+    }
 }
 
 pub(crate) struct Api {
@@ -131,12 +140,18 @@ pub(crate) struct Api {
     backend: Arc<dyn Backend>,
     health: health::Health,
     lockout: Mutex<Lockout>,
+    /// When a phone last asked for a clean up, which opens a window on the
+    /// computer: asked again within [`CLEANUP_COOLDOWN`] is turned away.
+    last_cleanup_ask: Mutex<Option<Instant>>,
     /// When the phone last scrolled; the live feed samples faster after it.
     scrolled: Mutex<Option<Instant>>,
     settings: Settings,
     store: Arc<Store>,
     streams: Arc<AtomicUsize>,
     shares: share::Shares,
+    /// Reads the wake details of the card OFA listens on, at the moment a
+    /// phone asks; tests replace it.
+    wake: fn(IpAddr) -> Option<wake::Wake>,
 }
 
 fn json_response(status: u16, body: &Value) -> Response {
@@ -213,13 +228,29 @@ impl Api {
             attaches: Attaches::default(),
             backend,
             health: health::Health::local(),
+            last_cleanup_ask: Mutex::new(None),
             lockout: Mutex::new(Lockout::default()),
             scrolled: Mutex::new(None),
             settings,
             store,
             streams: Arc::new(AtomicUsize::new(0)),
             shares: share::Shares::default(),
+            wake: wake::detect,
         }
+    }
+
+    /// Replaces the interface reading behind the wake details, which tests do
+    /// not want taken from the real machine.
+    #[cfg(test)]
+    pub(super) fn with_wake(mut self, wake: fn(IpAddr) -> Option<wake::Wake>) -> Self {
+        self.wake = wake;
+        self
+    }
+
+    /// The details a paired phone wakes this computer with, read from the
+    /// interface the server is bound to: `null` when there are none.
+    fn wake_info(&self) -> Value {
+        (self.wake)(self.settings.bind).map_or(Value::Null, wake::Wake::to_json)
     }
 
     /// Replaces the sampler behind `/api/health`, which tests do not want
@@ -263,6 +294,7 @@ impl Api {
     pub(super) fn overview_for(&self, device: &str) -> Result<Value, Failure> {
         self.backend.overview().map(|mut overview| {
             overview["approve"] = self.settings.allow_approve.into();
+            overview["cleanup_request"] = self.settings.allow_cleanup_request.into();
             overview["device"] = device.into();
             overview
         })
@@ -395,7 +427,9 @@ impl Api {
             }
             ("/api/agents", true) => self.backend.agents(),
             ("/api/pr", true) => self.backend.pull_request(),
+            ("/api/wake-info", true) => Ok(json!({ "wake": self.wake_info() })),
             ("/api/stop", false) => self.backend.stop(),
+            ("/api/cleanup/ask", false) => return self.ask_cleanup(now),
             ("/api/decide", false) => return self.decide(request),
             ("/api/terminal", true) => return self.screen(request, now),
             ("/api/terminal/input", false) => return self.type_in(request, now),
@@ -424,13 +458,14 @@ impl Api {
             }
             (
                 "/api/overview" | "/api/queue" | "/api/agents" | "/api/terminal" | "/api/changes"
-                | "/api/health" | "/api/pr",
+                | "/api/health" | "/api/pr" | "/api/wake-info",
                 false,
             ) => {
                 return error(405, "method", "Use GET");
             }
             (
                 "/api/stop"
+                | "/api/cleanup/ask"
                 | "/api/decide"
                 | "/api/unpair"
                 | "/api/terminal/input"
@@ -476,13 +511,14 @@ impl Api {
         match self.store.redeem(code, name, now, unix) {
             Ok((token, device)) => {
                 let saved = self.store.save().is_ok();
+                let mut paired = json!({ "id": device.id, "name": device.name });
+                let wake = self.wake_info();
+                if !wake.is_null() {
+                    paired["wake"] = wake;
+                }
                 json_response(
                     200,
-                    &json!({
-                        "token": token,
-                        "device": { "id": device.id, "name": device.name },
-                        "saved": saved,
-                    }),
+                    &json!({ "token": token, "device": paired, "saved": saved }),
                 )
             }
             Err(Error::DeviceLimit { .. }) => error(
@@ -494,6 +530,39 @@ impl Api {
                 self.fail(now, request.peer);
                 error(401, "bad_code", "That code is wrong or has expired")
             }
+        }
+    }
+
+    /// Asks the computer to open its Clean up drawer. The body is not read:
+    /// the call has nothing to say but that it was made.
+    fn ask_cleanup(&self, now: Instant) -> Response {
+        if !self.settings.allow_cleanup_request {
+            return error(
+                403,
+                "cleanup_disabled",
+                "Asking for a clean up from a phone is off; set allow_cleanup_request = true in ofa-remote.toml",
+            );
+        }
+        {
+            let mut last = self
+                .last_cleanup_ask
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner);
+            if last
+                .and_then(|at| now.checked_duration_since(at))
+                .is_some_and(|since| since < CLEANUP_COOLDOWN)
+            {
+                return error(
+                    429,
+                    "too_soon",
+                    "A clean up was asked a moment ago; confirm it on the computer",
+                );
+            }
+            *last = Some(now);
+        }
+        match self.backend.ask_cleanup() {
+            Ok(value) => json_response(200, &value),
+            Err(failure) => failure_response(failure),
         }
     }
 

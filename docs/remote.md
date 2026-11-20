@@ -31,6 +31,7 @@ enabled = true
 bind = "100.101.102.103"   # địa chỉ Tailscale hoặc IP mạng nội bộ của máy này
 port = 7878                # mặc định 7878
 allow_approve = false      # true: điện thoại được phép duyệt (xem "Quyền")
+allow_cleanup_request = false   # true: điện thoại được yêu cầu mở drawer Dọn rác trên máy tính
 allowed_hosts = ["mac.tail1234.ts.net"]   # tên máy thêm vào, vd MagicDNS
 ```
 
@@ -61,6 +62,14 @@ hoặc tất cả trong cửa sổ, hoặc bấm **Quên điện thoại này** 
 
 Có thể "Thêm vào màn hình chính" để dùng như app.
 
+Khi ghép đôi, câu trả lời có thêm `device.wake` `{mac, broadcast}` nếu máy tính bind vào địa chỉ mạng
+nội bộ (IPv4 riêng): địa chỉ phần cứng của card mạng đó và địa chỉ broadcast của mạng, để app Android
+gửi gói Wake-on-LAN khi máy tắt. Địa chỉ này định danh thiết bị nên chỉ đi tới điện thoại đã ghép
+(trong câu trả lời ghép đôi và `GET /api/wake-info`), không bao giờ nằm trong overview hay luồng.
+Máy bind Tailscale hoặc loopback không có `wake`, vì gói broadcast không đi qua Tailscale. Đọc card
+mạng chỉ làm trên Linux và macOS (`getifaddrs`); trên Windows không có, nên không có `wake`.
+Phần macOS chưa được biên dịch hay chạy thử ở đây.
+
 ## Dấu trang và kết nối đã lưu (trên điện thoại)
 
 Sau khi ghép đôi, địa chỉ trang sạch (không mã, không token), nên đánh dấu trang trong
@@ -90,6 +99,7 @@ thấy" chỉ nằm trong bộ nhớ, không lưu xuống đĩa. `ofa remote sta
 | Từ chối đề xuất | đã ghép |
 | Dừng khẩn cấp (tắt mọi autopilot, xóa hàng chờ) | đã ghép |
 | **Duyệt** đề xuất | `allow_approve = true` |
+| **Dọn rác…**: yêu cầu máy tính mở drawer Dọn rác | `allow_cleanup_request = true`; chỉ mở drawer, người ngồi ở máy tính phải xem và xác nhận, điện thoại không xoá được gì |
 | Xem terminal đang focus, gõ chữ và phím đặc biệt vào đó | `allow_terminal = true`; địa chỉ loopback/Tailscale, hoặc mạng nội bộ kèm `terminal_secret` |
 
 Duyệt từ điện thoại đi qua đúng đường duyệt của cửa sổ Autopilot: hành động chạy
@@ -199,6 +209,8 @@ lại ngay. `/api/overview`, `/api/queue`, `/api/terminal` vẫn hoạt động 
 | `POST /api/terminal/image` | dán ảnh (PNG, JPEG, WebP, tối đa 8 MiB; `X-OFA-Pane-Id` tuỳ chọn) vào pane như dán ảnh trên máy tính | như terminal |
 | `POST /api/terminal/file` | lưu tệp (tối đa 8 MiB, tên gửi trong `X-OFA-File-Name`) vào `phone-files/` của thư mục trạng thái, chỉ chủ máy đọc được, giữ 50 tệp mới nhất, rồi dán đường dẫn vào pane như kéo thả tệp | như terminal |
 | `GET /api/ports` | các cổng đang lắng nghe trên máy này và cổng nào đang mở cho điện thoại | như terminal |
+| `POST /api/cleanup/ask` | yêu cầu máy tính mở drawer Dọn rác (như `ofa cleanup open`) để người ở máy xác nhận; không xoá gì, drawer đang mở thì để nguyên, trả `{"asked": true}`. Cờ tắt: 403 `cleanup_disabled`; cửa sổ không hiện phiên của chính máy này: 409 `refused`. `overview` có `cleanup_request` cho biết cờ | `allow_cleanup_request = true` |
+| `GET /api/wake-info` | `{"wake": {mac, broadcast}}` của card mạng OFA đang lắng nghe, hoặc `{"wake": null}` (Tailscale, loopback, Windows): cho máy đã ghép trước khi có `device.wake` | đã ghép |
 | `GET /api/health` | CPU, RAM và ổ đĩa của máy này: `cpu` (%, `null` nếu chưa đo được), `memory` `{used, total, percent}`, `disk` `{available, total, percent}` của ổ chứa thư mục home (byte), `cores`, và `warn` `{cpu, memory, disk}` là ngưỡng cảnh báo (75, 80, 80). Không dựa vào thanh trạng thái: mỗi yêu cầu tự đo trên luồng của nó, không bao giờ trên luồng giao diện; các yêu cầu cách nhau dưới 2 giây dùng chung một lần đo, nên số lần đo không tăng theo số điện thoại. Đo lỗi thì 503 `unavailable`. Phản hồi cỡ cố định | chỉ cần token |
 | `GET /api/pr` | pull request của workspace đang focus, đọc từ bộ nhớ đệm PR mà cửa sổ máy tính đã giữ (không gọi GitHub, không bắt đầu tra cứu): `number`, `url`, `title` (tối đa 200 ký tự), `state` (`open`, `draft`, `merged`, `closed`), `head`, `base`, `review` (`approved`, `changes_requested`, `review_required`, `none`), `counts` `{passed, failed, pending, skipped}` tính trên mọi check, `checks` (tối đa 50, check lỗi rồi check đang chạy xếp trước; mỗi mục `{name, outcome, url?}`, `url` chỉ có khi là liên kết https tới log), `checks_truncated`. Là `null` khi chưa có PR hoặc bộ nhớ đệm chưa tra cứu. Chỉ cần token, không cần `allow_terminal`: đây là siêu dữ liệu chỉ đọc cùng loại với tên workspace trong `/api/agents`, còn thứ cần cổng terminal là nhập liệu và nội dung mã | đã ghép |
 | `GET /api/changes` | các thay đổi chưa commit của workspace đang focus: từng tệp với số dòng +/− và diff (tối đa 300 tệp, 4000 dòng) | như terminal |
@@ -221,6 +233,11 @@ bằng thông báo có nút: proposal mới có **Từ chối** (và **Duyệt**
 agent bị chặn có **Trả lời** (cần desktop có trường `state_seq`, `allow_terminal`, và địa chỉ không
 đòi terminal secret) cùng **Mở**. Mọi nút đều cần điện thoại đã mở khoá. Trước khi gõ, điện thoại kiểm tra agent vẫn chờ
 đúng câu hỏi đó; nếu hai câu hỏi nối tiếp nhau rất nhanh, nên mở app để trả lời.
+
+Trên thẻ máy, khi máy không trả lời mà đã có `wake` (và không đi qua Tailscale), app hiện nút
+**Đánh thức**: gửi gói magic 102 byte (UDP broadcast, cổng 9) rồi chờ tối đa 60 giây cho máy trả
+lời và kết nối lại. Chỉ hoạt động khi điện thoại cùng mạng nội bộ với máy tính, và máy phải bật
+Wake-on-LAN trong BIOS và card mạng; app nói rõ điều này trên giao diện.
 
 ## Chưa có
 

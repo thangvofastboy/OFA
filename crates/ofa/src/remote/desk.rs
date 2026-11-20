@@ -100,6 +100,32 @@ pub(crate) fn rename_tab(cx: &mut App, tab_id: &str, name: &str) -> Result<Value
     })
 }
 
+/// Asks the window for its Clean up drawer, for the person at the computer to
+/// review. See [`open_cleanup`] for what is checked.
+pub(crate) fn ask_cleanup(cx: &mut App) -> Result<Value, Failure> {
+    with_window(cx, open_cleanup)
+}
+
+/// Opens the Clean up drawer, which scans, only when the window shows this
+/// machine's own session: the drawer's scan is of this machine, so it is the
+/// same refusal as `ofa cleanup open`'s. An open drawer is left exactly as it
+/// is, so a repeated ask is the same single pending request. Nothing here can
+/// remove a file: deleting stays behind the drawer's own confirmation.
+pub(super) fn open_cleanup(
+    view: &mut crate::window::HerdrWindow,
+    window: &mut gpui::Window,
+    cx: &mut gpui::Context<crate::window::HerdrWindow>,
+) -> Result<Value, Failure> {
+    if view.pr_origin() != Some(crate::pull_request::Origin::Local) {
+        return Err(Failure::Refused(
+            tr("Clean up scans this computer's own Herdr session, which this window does not show.")
+                .to_owned(),
+        ));
+    }
+    view.control_open_cleanup(window, cx);
+    Ok(json!({ "asked": true }))
+}
+
 /// A full queue is the app being busy and a gone connection or boot is the
 /// window not being connected, both to retry; anything else is a refusal.
 fn queue_failure(error: herdr_client::SendError) -> Failure {
