@@ -148,6 +148,7 @@ fun TerminalTab(
     /** Text prompts typed while the computer cannot be reached wait here. */
     outbox: Outbox,
     online: Boolean,
+    retry: () -> Unit = {},
     expired: () -> Unit,
 ) {
     val messages = Messages.current()
@@ -416,7 +417,7 @@ fun TerminalTab(
                     send(inputs)
                 }
             }
-            OutboxBar(outbox, online) {
+            OutboxBar(outbox, online, retry) {
                 call { outbox.flush({ latestAgents }) { pane, input -> api.typeInto(pane, input, secret.value) } }
             }
             Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 6.dp), verticalAlignment = Alignment.Bottom) {

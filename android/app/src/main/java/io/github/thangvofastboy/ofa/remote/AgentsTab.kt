@@ -88,6 +88,7 @@ fun WorkspacesTab(agents: Agents, actions: DeskActions) {
     val tabsBy = remember(agents) { agents.tabs.groupBy { it.workspaceId } }
     LazyColumn(contentPadding = PaddingValues(start = 12.dp, top = 12.dp, end = 12.dp, bottom = 12.dp + bottomClearance()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item { CreateRow(actions) }
+        item { RenameHint(agents.tabs.size) }
         if (agents.workspaces.isEmpty()) item { Empty(stringResource(R.string.agents_empty)) }
         itemsIndexed(agents.workspaces, key = { index, it -> it.id ?: "label:${it.label}:$index" }) { _, workspace ->
             WorkspaceCard(
@@ -369,6 +370,7 @@ fun Sidebar(agents: Agents, actions: DeskActions, computers: () -> Unit, browser
         contentPadding = PaddingValues(12.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
+        item { RenameHint(agents.tabs.size) }
         item {
             Row(
                 Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable { close(); computers() }.padding(10.dp),

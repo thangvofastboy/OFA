@@ -122,6 +122,8 @@ fun HomeScreen(
     var queue by remember { mutableStateOf<List<Proposal>>(emptyList()) }
     var agents by remember { mutableStateOf(Agents(emptyList(), emptyList())) }
     var offline by remember { mutableStateOf<String?>(null) }
+    // Bumped by "Retry connection": restarts the feed now instead of after its wait.
+    var reconnect by remember { mutableIntStateOf(0) }
     var screen by remember { mutableStateOf<Screen?>(null) }
     var terminalRefused by remember { mutableStateOf<ApiError?>(null) }
     // Set when OFA has no live feed (an older build): the one-shot calls poll instead.
@@ -207,7 +209,7 @@ fun HomeScreen(
     val wide = rememberWide()
     val wantTerminal = terminalShown(tab, wide)
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(api, wantTerminal, shown.paneOnly, secret.value, legacy) {
+    LaunchedEffect(api, wantTerminal, shown.paneOnly, secret.value, legacy, reconnect) {
         if (legacy) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             // One dropped connection (the phone waking, Tailscale re-routing) is
@@ -261,7 +263,7 @@ fun HomeScreen(
         }
     }
 
-    LaunchedEffect(api, legacy, wantTerminal, shown.paneOnly, secret.value) {
+    LaunchedEffect(api, legacy, wantTerminal, shown.paneOnly, secret.value, reconnect) {
         if (!legacy) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             var known: String? = null
@@ -431,6 +433,7 @@ fun HomeScreen(
             capture = capture,
             outbox = outbox,
             online = offline == null,
+            retry = { reconnect++ },
         ) { onSignedOut(SignOut.Expired) }
     }
 
@@ -522,6 +525,7 @@ fun HomeScreen(
             } else when (tab) {
                 0 -> OverviewTab(
                     overview, agents, queue, offline, refreshing, actions, api,
+                    retry = { reconnect++ },
                     wakeBar = if (offline != null && canWake(server.copy(wake = wake))) ({ WakeAction(server.copy(wake = wake), woken = {}) }) else null,
                 )
                 1 -> WorkspacesTab(agents, desk)
@@ -648,7 +652,7 @@ private sealed interface Confirm {
 private fun Server.host(): String = parseTarget(origin)?.host.orEmpty()
 
 @Composable
-fun Banner(text: String, icon: ImageVector = Icons.Default.Warning) {
+fun Banner(text: String, icon: ImageVector = Icons.Default.Warning, retry: (() -> Unit)? = null) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -660,7 +664,8 @@ fun Banner(text: String, icon: ImageVector = Icons.Default.Warning) {
     ) {
         Icon(icon, null, Modifier.size(20.dp), tint = Palette.bad)
         Spacer(Modifier.size(10.dp))
-        Text(text, style = MaterialTheme.typography.bodySmall, color = Palette.text)
+        Text(text, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = Palette.text)
+        retry?.let { TextButton(onClick = it) { Text(stringResource(R.string.retry_connection)) } }
     }
 }
 

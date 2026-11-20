@@ -30,7 +30,7 @@ internal fun clearNeedsConfirm(count: Int): Boolean = count >= 2
  * never automatically, because a pane id may now belong to another agent.
  */
 @Composable
-fun OutboxBar(outbox: Outbox, online: Boolean, send: () -> Unit) {
+fun OutboxBar(outbox: Outbox, online: Boolean, retry: () -> Unit = {}, send: () -> Unit) {
     val count = outbox.items.size
     if (count == 0) return
     var confirm by remember { mutableStateOf(false) }
@@ -54,6 +54,7 @@ fun OutboxBar(outbox: Outbox, online: Boolean, send: () -> Unit) {
             GlassChip(stringResource(R.string.outbox_send, count), { if (!outbox.busy) send() }, selected = true)
         } else {
             Text(stringResource(R.string.outbox_queued, count), style = MaterialTheme.typography.labelLarge, color = Palette.warn)
+            TextButton(onClick = retry) { Text(stringResource(R.string.retry_connection)) }
         }
         // Not while a pass is typing the queue out.
         if (!outbox.busy) GlassIconButton(

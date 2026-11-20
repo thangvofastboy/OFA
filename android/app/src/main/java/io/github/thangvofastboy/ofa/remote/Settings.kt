@@ -84,6 +84,10 @@ object Prefs {
     var readAloud by mutableStateOf(false)
         private set
 
+    /** True once the user has dismissed the "hold a tab's name to rename it" hint. */
+    var renameHintSeen by mutableStateOf(true)
+        private set
+
     /** The SharedPreferences file; BubbleService listens to it for the app lock. */
     internal const val FILE = "settings"
 
@@ -96,6 +100,12 @@ object Prefs {
         enterSends = prefs.getBoolean("enter_sends", false)
         showHealth = prefs.getBoolean("show_health", true)
         readAloud = prefs.getBoolean("read_aloud", false)
+        renameHintSeen = prefs.getBoolean("rename_hint_seen", false)
+    }
+
+    fun markRenameHintSeen(context: Context) {
+        renameHintSeen = true
+        of(context).edit { putBoolean("rename_hint_seen", true) }
     }
 
     fun setKeepAwake(context: Context, on: Boolean) {

@@ -87,6 +87,7 @@ fun OverviewTab(
     api: Api,
     /** Wakes the computer while it cannot be reached; null when it has no way to be woken. */
     wakeBar: (@Composable () -> Unit)? = null,
+    retry: (() -> Unit)? = null,
 ) {
     val health = rememberHealth(api)
     val cleanup = rememberCleanupAsk(api, overview?.cleanupRequest == true)
@@ -105,7 +106,7 @@ fun OverviewTab(
             verticalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.fillMaxSize(),
         ) {
-            offline?.let { item { Banner(it) } }
+            offline?.let { item { Banner(it, retry = retry) } }
             wakeBar?.let { item { it() } }
 
             // Glanceable Dashboard Card: Company, Mode & Live Metrics in a single compact card

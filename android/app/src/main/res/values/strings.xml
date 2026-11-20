@@ -301,4 +301,7 @@
     <string name="pr_check_skipped">Skipped</string>
     <string name="health_level_warn">high</string>
     <string name="health_level_bad">critical</string>
+    <string name="retry_connection">Retry connection</string>
+    <string name="rename_hint">Hold a tab\'s name to rename it</string>
+    <string name="got_it">Got it</string>
 </resources>

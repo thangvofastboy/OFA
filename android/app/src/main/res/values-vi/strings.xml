@@ -296,4 +296,7 @@
     <string name="pr_check_skipped">Bỏ qua</string>
     <string name="health_level_warn">cao</string>
     <string name="health_level_bad">nguy hiểm</string>
+    <string name="retry_connection">Kết nối lại</string>
+    <string name="rename_hint">Nhấn giữ tên tab để đổi tên</string>
+    <string name="got_it">Đã hiểu</string>
 </resources>
