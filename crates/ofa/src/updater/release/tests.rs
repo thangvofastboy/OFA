@@ -4,6 +4,7 @@ use ed25519_dalek::{Signer, SigningKey};
 
 mod beta_channel;
 mod null_body;
+mod openssl_vector;
 mod package_selection;
 mod packages;
 mod rate_limit;

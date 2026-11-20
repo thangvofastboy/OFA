@@ -267,10 +267,14 @@ fn run(
     updates: &mpsc::SyncSender<Update>,
     cancelled: &AtomicBool,
 ) {
-    // Linux `sysinfo` otherwise keeps every process's stat file open, up to
-    // half this app's descriptors, which its terminals need. Elsewhere a no-op.
-    sysinfo::set_open_files_limit(0);
-    let mut system = System::new();
+    let mut system = match System::new() {
+        Ok(system) => system,
+        Err(error) => {
+            // The list shows why; a closed list has nothing left to tell.
+            let _ = updates.send(Update::Listing(Err(Error::SystemInfo(error))));
+            return;
+        }
+    };
     let mut sightings = HashMap::new();
     let mut listed = 0;
     let mut root = None;

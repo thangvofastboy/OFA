@@ -36,7 +36,7 @@ cocoa                = "0.27"
 config_loader        = { default-features = false, features = ["toml"], package = "config", version = "0.15.25" }
 core-graphics        = "0.25"
 crossbeam-channel    = "0.5"
-ed25519-dalek        = { default-features = false, features = ["std"], version = "2.2" }
+ed25519-dalek        = { default-features = false, version = "3" }
 flate2               = "1"
 # Use the same strict macOS family lookup as GPUI, including legacy aliases.
 font-kit             = { package = "zed-font-kit", version = "=0.14.1-zed" }
@@ -83,7 +83,7 @@ rusqlite             = { features = ["bundled"], version = "0.41" }
 rodio                = { default-features = false, features = ["playback", "symphonia-mp3", "tracing"], version = "0.23.0" }
 # Find in Files: literal and regex text search, already built for others.
 regex                = { default-features = false, features = ["perf", "std", "unicode"], version = "1.13" }
-rustix               = { features = ["event", "fs", "process", "pty", "termios"], version = "=1.1.5" }
+rustix               = { features = ["event", "fs", "process", "pty", "termios"], version = "=1.1.6" }
 # Already in the lockfile through ureq; the Discord gateway reuses it.
 rustls               = { default-features = false, features = ["ring", "std", "tls12"], version = "0.23" }
 secrecy              = { features = ["serde"], version = "=0.10.3" }
@@ -94,12 +94,12 @@ serde_ignored        = "0.1.14"
 sha1                 = "0.11.0"
 sha2                 = "0.11.0"
 # Reads embedded bitmap strikes to spot fonts GPUI's Linux rasterizer panics on.
-skrifa               = { default-features = false, features = ["std"], version = "0.48" }
+skrifa               = { default-features = false, features = ["std"], version = "0.49" }
 # Diff syntax colouring: bundled grammars, parsed with the pure-Rust regex
 # engine, no themes (colours come from the app's theme).
 syntect              = { default-features = false, features = ["default-syntaxes", "parsing", "regex-fancy"], version = "5.3" }
-# The version GPUI's screen capture already locks; only CPU and memory are read.
-sysinfo              = { default-features = false, features = ["disk", "system"], version = "0.39.6" }
+# Only CPU, memory, load, uptime, disks, and processes are read.
+sysinfo              = { default-features = false, features = ["disk", "system"], version = "0.40.1" }
 tar                  = "0.4"
 tempfile             = "3"
 test-case            = "3"

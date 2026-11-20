@@ -187,7 +187,7 @@ fn process_text_is_bounded_and_has_no_control_characters() {
 #[test]
 fn kill_signals_only_the_exact_process_chosen() {
     use std::os::unix::process::ExitStatusExt;
-    let mut system = System::new();
+    let mut system = System::new().unwrap();
     system.refresh_processes_specifics(ProcessesToUpdate::All, true, ProcessRefreshKind::nothing());
     let me = identity(system.process(Pid::from_u32(std::process::id())).unwrap());
     let spawn = || {

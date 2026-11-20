@@ -813,6 +813,8 @@ pub enum Error {
     StaleWorkspace,
     #[error("{} exceeds {limit} bytes", path.display())]
     StateFileSize { path: PathBuf, limit: u64 },
+    #[error("Could not read this computer's system information.")]
+    SystemInfo(#[source] sysinfo::Error),
     #[error("CPU and memory output was not understood.")]
     SystemLoadOutput,
     #[error("Could not read CPU and memory on this host.")]

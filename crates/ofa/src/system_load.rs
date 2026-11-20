@@ -61,7 +61,7 @@ impl Source {
     fn open(host: &Host) -> Result<Self> {
         match host {
             Host::Local => Ok(Self::Local {
-                system: Box::new(sysinfo::System::new()),
+                system: Box::new(sysinfo::System::new().map_err(Error::SystemInfo)?),
                 primed: false,
                 disk: HomeDisk::open(),
             }),
@@ -92,7 +92,6 @@ impl Source {
                 system.refresh_memory();
                 let cpu = std::mem::replace(primed, true)
                     .then(|| system.global_cpu_usage().clamp(0., 100.));
-                let load = sysinfo::System::load_average();
                 Ok(Sample {
                     cpu,
                     memory: Some(Memory {
@@ -103,14 +102,14 @@ impl Source {
                     cores: u32::try_from(system.cpus().len())
                         .ok()
                         .filter(|cores| *cores > 0),
-                    // Windows keeps no load average; sysinfo reports zeros.
-                    load: (!cfg!(windows)).then_some([
-                        load.one as f32,
-                        load.five as f32,
-                        load.fifteen as f32,
-                    ]),
+                    // Windows keeps no load average; sysinfo reports it unsupported.
+                    load: sysinfo::System::load_average()
+                        .ok()
+                        .map(|load| [load.one as f32, load.five as f32, load.fifteen as f32]),
                     disk: disk.sample(),
-                    uptime: Some(sysinfo::System::uptime()).filter(|seconds| *seconds > 0),
+                    uptime: sysinfo::System::uptime()
+                        .ok()
+                        .filter(|seconds| *seconds > 0),
                 })
             }
             Self::Remote { shell, os, ticks } => {
@@ -128,17 +127,11 @@ impl Source {
 /// calls. CPU usage is measured between two calls, so the first has none.
 pub(crate) struct LocalSampler(Source);
 
-impl Default for LocalSampler {
-    fn default() -> Self {
-        Self(Source::Local {
-            system: Box::new(sysinfo::System::new()),
-            primed: false,
-            disk: HomeDisk::open(),
-        })
-    }
-}
-
 impl LocalSampler {
+    pub(crate) fn new() -> Result<Self> {
+        Source::open(&Host::Local).map(Self)
+    }
+
     pub(crate) fn sample(&mut self) -> Result<Sample> {
         self.0.sample()
     }
@@ -147,7 +140,8 @@ impl LocalSampler {
 /// This machine's volume holding the home directory, found once: listing every
 /// mount on each sample would also touch slow network mounts.
 struct HomeDisk {
-    disks: sysinfo::Disks,
+    /// `None` when the mounts could not be listed: CPU and memory still are.
+    disks: Option<sysinfo::Disks>,
     index: Option<usize>,
 }
 
@@ -155,15 +149,19 @@ impl HomeDisk {
     fn open() -> Self {
         let disks = sysinfo::Disks::new_with_refreshed_list_specifics(
             sysinfo::DiskRefreshKind::nothing().with_storage(),
-        );
-        let index = crate::config::home().ok().and_then(|home| {
-            home_volume(&home, disks.list().iter().map(sysinfo::Disk::mount_point))
-        });
+        )
+        .ok();
+        let index = disks
+            .as_ref()
+            .zip(crate::config::home().ok())
+            .and_then(|(disks, home)| {
+                home_volume(&home, disks.iter().map(sysinfo::Disk::mount_point))
+            });
         Self { disks, index }
     }
 
     fn sample(&mut self) -> Option<Disk> {
-        let disk = self.disks.list_mut().get_mut(self.index?)?;
+        let disk = self.disks.as_mut()?.get_mut(self.index?)?;
         disk.refresh_specifics(sysinfo::DiskRefreshKind::nothing().with_storage());
         Some(Disk {
             available: disk.available_space().min(disk.total_space()),

@@ -1,6 +1,6 @@
 use super::*;
 use crate::system_load::{
-    home_volume,
+    HomeDisk, home_volume,
     render::{storage, uptime},
     sample::Disk,
 };
@@ -133,4 +133,19 @@ fn this_machine_reports_its_uptime_and_home_volume() {
     assert!(sample.uptime.is_some_and(|seconds| seconds > 0));
     let disk = sample.disk.expect("the home directory lies on some volume");
     assert!(disk.total > 0 && disk.available <= disk.total, "{disk:?}");
+}
+
+#[test]
+fn unlisted_disks_still_sample_cpu_and_memory() {
+    let mut source = Source::Local {
+        system: Box::new(sysinfo::System::new().unwrap()),
+        primed: false,
+        disk: HomeDisk {
+            disks: None,
+            index: Some(0),
+        },
+    };
+    let sample = source.sample().unwrap();
+    assert!(sample.disk.is_none());
+    assert!(sample.memory.is_some());
 }

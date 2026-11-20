@@ -37,12 +37,15 @@ impl Health {
     pub(super) fn local() -> Self {
         let mut sampler: Option<LocalSampler> = None;
         Self::new(move || {
-            let fresh = sampler.is_none();
-            let sampler = sampler.get_or_insert_with(LocalSampler::default);
-            if fresh {
-                sampler.sample()?;
-                thread::sleep(PRIME);
-            }
+            let sampler = match &mut sampler {
+                Some(sampler) => sampler,
+                None => {
+                    let sampler = sampler.insert(LocalSampler::new()?);
+                    sampler.sample()?;
+                    thread::sleep(PRIME);
+                    sampler
+                }
+            };
             sampler.sample()
         })
     }
