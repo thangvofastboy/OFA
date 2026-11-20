@@ -87,6 +87,7 @@ fun OverviewTab(
     api: Api,
 ) {
     val health = rememberHealth(api)
+    val pullRequest = rememberPullRequest(api)
     val working = agents.workspaces.count { it.status == "working" }
     val blocked = agents.workspaces.count { it.status == "blocked" }
     val count = overview?.waiting ?: queue.size
@@ -165,6 +166,7 @@ fun OverviewTab(
             }
 
             health?.let { item { HealthCard(it, offline != null) } }
+            pullRequest?.let { item { PullRequestCard(it, offline != null) } }
 
             // Quick Actions Hub: Instant one-tap access to primary developer actions
             item {

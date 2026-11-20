@@ -247,4 +247,9 @@
     <string name="widget_empty">Chưa ghép máy nào. Chạm để mở OFA.</string>
     <string name="tab_rename_title">Đổi tên tab</string>
     <string name="tab_rename_limit">Tối đa %1$d ký tự</string>
+    <string name="pr_no_checks">chưa có check</string>
+    <string name="pr_more_checks">Chỉ liệt kê các check đầu tiên</string>
+    <string name="pr_state_draft">Bản nháp</string>
+    <string name="pr_state_merged">Đã gộp</string>
+    <string name="pr_state_closed">Đã đóng</string>
 </resources>

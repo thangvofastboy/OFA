@@ -251,4 +251,9 @@
     <string name="widget_empty">No computer paired. Tap to open OFA.</string>
     <string name="tab_rename_title">Rename tab</string>
     <string name="tab_rename_limit">At most %1$d characters</string>
+    <string name="pr_no_checks">no checks</string>
+    <string name="pr_more_checks">Only the first checks are listed</string>
+    <string name="pr_state_draft">Draft</string>
+    <string name="pr_state_merged">Merged</string>
+    <string name="pr_state_closed">Closed</string>
 </resources>

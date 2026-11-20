@@ -171,6 +171,8 @@ class Api(private val origin: String, private val token: String?) {
 
     /** The computer's CPU, memory and disk; a 404 means an OFA without the route. */
     suspend fun health(): Health = get("/api/health").toHealth()
+    /** The focused workspace's pull request; null when it has none. */
+    suspend fun pullRequest(): PullRequestView? = get("/api/pr").toPullRequest()
 
     /** The focused terminal, or `null` while it is still at `known`. */
     suspend fun screen(known: String?, paneOnly: Boolean, secret: String?): Screen? {
@@ -491,9 +493,9 @@ class Api(private val origin: String, private val token: String?) {
                 if (status !in 200..299) throw failure(connection, status)
                 // Read to the end and close: the connection then returns to the pool.
                 val text = connection.inputStream.use(::readBounded)
-                // An empty reply is an empty object; anything else must parse, or
+                // An empty reply, or a JSON null, is an empty object; anything else must parse, or
                 // a caller would fail later on a missing field with no hint why.
-                if (text.isBlank()) return JSONObject()
+                if (text.isBlank() || text.trim() == "null") return JSONObject()
                 return runCatching { JSONObject(text) }.getOrElse {
                     throw ApiError(status, "bad_response", "The computer sent a reply this app cannot read")
                 }
