@@ -15,6 +15,7 @@ use crate::{
 };
 use chrono::{DateTime, Utc};
 use herdr_client::protocol::ClientShellSnapshot;
+use serde::{Deserialize, Serialize};
 use std::{
     ops::Deref,
     path::{Path, PathBuf},
@@ -133,7 +134,8 @@ impl Input {
 }
 
 /// The groups in the order they are scanned and shown.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub(crate) enum Phase {
     Worktrees,
     Caches,
@@ -141,7 +143,7 @@ pub(crate) enum Phase {
 }
 
 /// How far the scan is: `done` of `total` items in `phase`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct Step {
     pub(crate) done: usize,
     pub(crate) phase: Phase,

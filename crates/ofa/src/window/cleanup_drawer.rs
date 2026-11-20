@@ -3,6 +3,7 @@
 //! The user ticks what to delete and confirms; `cleanup` checks each item
 //! again as it removes it. Scan and removal run on a thread of their own
 //! (see `background_run`), share one slot, and stop when the drawer closes.
+mod control;
 mod pick;
 mod reasons;
 mod removal;
@@ -119,7 +120,7 @@ impl Drop for Canceller {
 }
 
 enum Scan {
-    Done(Listing),
+    Done(Box<Listing>),
     Failed(Failure),
     Running {
         progress: Arc<Mutex<Option<Step>>>,
@@ -181,6 +182,12 @@ impl HerdrWindow {
         if self.cleanup_drawer.is_some() {
             return self.close_cleanup_drawer(cx);
         }
+        self.open_cleanup_drawer(window, cx);
+    }
+
+    /// Opens the drawer on a fresh scan. Only with none open: showing a
+    /// drawer replaces the open one, which cancels what it runs.
+    fn open_cleanup_drawer(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         // One drawer at a time.
         self.close_orchestrator_popup(window, cx);
         self.scan_cleanup(window, cx);
@@ -278,7 +285,7 @@ impl HerdrWindow {
             return;
         };
         drawer.scan = match outcome {
-            Ok(Ok(scanned)) => Scan::Done(Listing::new(&scanned.report, &scanned.open)),
+            Ok(Ok(scanned)) => Scan::Done(Box::new(Listing::new(&scanned.report, &scanned.open))),
             Ok(Err(error)) => Scan::Failed(Failure::Scan(error)),
             Err(error) => Scan::Failed(error.into()),
         };

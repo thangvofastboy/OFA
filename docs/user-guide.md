@@ -279,6 +279,18 @@ Nút chuyển nhanh dạng 3 biểu tượng nằm ngay cạnh thanh tìm kiếm
 ### 6.6. Giao Diện Tương Tác
 - **Chế độ năng lượng**: Settings › General › Power profile gồm Tiết kiệm điện, Cân bằng, Hiệu năng. Tiết kiệm điện tắt cuộn mượt và đo nền thưa hơn bốn lần. Không giới hạn cứng CPU hay RAM.
 
+### 6.7. Dọn Dẹp Ổ Đĩa (Clean up)
+- Bấm icon thùng rác **Clean up** trên thanh truy cập nhanh bên phải (bật thanh này bằng `[right_bar] show = true`; giấu icon bằng `cleanup = false`). Một ngăn trượt ra từ cạnh phải và **quét máy này** để tìm thứ có thể giải phóng. Bấm icon lần nữa, bấm nền mờ hoặc đóng cửa sổ thì đóng ngăn và **dừng** lượt quét hoặc lượt xóa đang chạy. Clean up chỉ làm việc với phiên Herdr local của máy này; ở phiên khác hoặc host SSH, ngăn báo cần chuyển về phiên local và không quét gì.
+- **Quét** chỉ đọc, chạy ở luồng riêng nên giao diện không bị khựng, hiện tên giai đoạn (worktree, build cache, Docker) cùng tiến độ `n/tổng`. Kết quả chia ba nhóm, mỗi nhóm có tổng dung lượng có thể giải phóng; dấu `≥` nghĩa là con số chỉ là cận dưới (kích thước chưa đo hết, quét chưa đủ, hoặc worktree chưa tra cứu được pull request):
+  - **Worktrees**: workspace Herdr trên worktree đã merge và sạch thì có thể xóa; cái còn lại bị **giữ** kèm lý do (có file chưa commit hoặc chưa theo dõi, có file ignored chỉ checkout này có, có commit sau lúc merge, agent đang làm việc trong đó, chạy archive script khi xóa, hoặc không kiểm tra được). Worktree Git biết mà không workspace nào dùng chỉ được **liệt kê**, kèm các mục metadata cũ mà `git worktree prune` sẽ bỏ.
+  - **Build caches**: `target/`, `node_modules/`, `.gradle/`, `build/` và `__pycache__/` trong các checkout Herdr biết, chỉ khi file đánh dấu loại đó còn nguyên.
+  - **Docker**: image không gắn tag và không ai dùng, container đã dừng, volume không dùng, build cache. Chỉ với Docker chạy trên máy này; Docker ở máy khác hoặc chưa cài/chưa chạy thì chỉ có ghi chú.
+- **Tick chọn**: mặc định đã tick thứ dựng lại được hoặc đã merge (workspace worktree, build cache, image, build cache Docker; cache trong thư mục có pane đang mở thì không). Container, volume và dọn metadata Git **không** tick sẵn vì có thể chứa dữ liệu. Bấm một dòng để tick/bỏ tick, ô vuông ở tiêu đề nhóm tick cả nhóm; dòng có dấu hiệu pane đang ở trong đó. Đang xóa thì các ô tick bị khóa.
+- **Xóa**: nút **Delete** (kèm dung lượng sẽ giải phóng) mở hộp xác nhận nêu số mục mỗi nhóm; tick volume thì có thêm cảnh báo đỏ. Chỉ khi bạn xác nhận mới xóa gì đó, và chỉ những mục đã tick.
+- **Kiểm tra lại từng mục**: trước khi xóa mỗi mục, OFA kiểm tra lại nó còn đúng như lúc quét, nếu không thì **bỏ qua** và ghi lý do (Herdr đã khởi động lại, Docker nay nói chuyện với daemon khác, thư mục nay là symlink hoặc đã chuyển chỗ, file đánh dấu loại cache đã mất, Git nay theo dõi nó, container chạy lại, volume được dùng lại, workspace đã đổi). Worktree của workspace đi qua daemon Herdr từng cái một: OFA kiểm tra lại pull request và trạng thái sạch rồi mới xin daemon xóa, và chỉ tính là đã giải phóng khi daemon trả lời đã xóa và workspace biến khỏi snapshot; yêu cầu mới được xếp hàng thì hiện là **đang chờ Herdr**. Workspace bạn đang đứng, hoặc có agent đang bận, không bị xóa.
+- Xóa xong, OFA hiện kết quả (đã giải phóng bao nhiêu, mục nào bị bỏ qua và vì sao) rồi **quét lại từ đầu**; báo cáo cũ không bao giờ được vá lại.
+- **Dòng lệnh**: `ofa cleanup open` mở ngăn rồi trả về ngay (ngăn đã mở thì để nguyên, vì đóng đi mở lại sẽ hủy lượt quét hoặc xóa đang chạy); `ofa cleanup [--wait GIÂY]` đọc trạng thái và báo cáo, không bao giờ tự quét hay mở giao diện. Không có lệnh xóa: xóa chỉ làm được ở hộp xác nhận của ngăn. Xem [docs/cli.md](cli.md).
+
 ---
 
 ## 7. ⚡ Bảng Tra Cứu Toàn Bộ Phím Tắt & Lệnh OFA CLI
@@ -310,6 +322,7 @@ Nút chuyển nhanh dạng 3 biểu tượng nằm ngay cạnh thanh tìm kiếm
 | `ofa skills` | Xem danh sách 313 kỹ năng gói sẵn và trạng thái bật/tắt |
 | `ofa skills enable --category <nhóm>` | Bật toàn bộ kỹ năng thuộc nhóm (marketing, seo, dev,...) |
 | `ofa lessons` | Liệt kê các kinh nghiệm, bài học đã lưu lại cho dự án hiện tại |
+| `ofa cleanup open`, `ofa cleanup --wait 300` | Mở ngăn Clean up trong cửa sổ của bạn, rồi đọc kết quả quét (không bao giờ xóa; xóa chỉ ở hộp xác nhận của ngăn) |
 | `ofa docs` | Xuất dàn ý Markdown của repository kèm ước tính dung lượng token |
 | `ofa company list` | Liệt kê các tổ chức / công ty đa agent đã cấu hình |
 | `ofa company init <mẫu> --name <tên>` | Khởi tạo cấu hình công ty mới từ mẫu (dev, marketing,...) |

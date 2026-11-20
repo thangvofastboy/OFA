@@ -4,6 +4,7 @@
 //! page) is parked as a [`Watch`] and checked on every tick.
 mod app;
 mod browser;
+mod cleanup;
 mod events;
 mod hosts;
 mod settings;
@@ -244,6 +245,7 @@ fn named_window(request: &Request) -> Option<u64> {
         Request::Host(call) => call.caller.window,
         Request::Settings(call) => call.caller.window,
         Request::Events(call) => call.caller.window,
+        Request::Cleanup(call) => call.caller.window,
     }
 }
 
@@ -255,6 +257,7 @@ fn serve(incoming: socket::Incoming, state: &mut State, cx: &mut App) {
             | Request::Host(_)
             | Request::Settings(_)
             | Request::Events(_)
+            | Request::Cleanup(_)
     );
     if let Some(id) = named_window(&incoming.request)
         && !main_windows(cx)
@@ -286,6 +289,7 @@ fn serve(incoming: socket::Incoming, state: &mut State, cx: &mut App) {
         Request::Host(call) => hosts::serve(call, incoming, &mut state.watches, cx),
         Request::Settings(call) => settings::serve(call, incoming, &mut state.watches, cx),
         Request::Events(call) => events::serve(call, incoming, &mut state.watches, cx),
+        Request::Cleanup(call) => cleanup::serve(call, incoming, &mut state.watches, cx),
     }
 }
 

@@ -1,7 +1,7 @@
 //! What the user ticked in a finished scan, and what ticking it would free.
 //! Pure, so the defaults and the totals are tested without a window.
 use super::rows::{self, Kind};
-use crate::cleanup::{CacheSize, Item, Report, Target};
+use crate::cleanup::{CacheSize, Item, Overview, Report, Target};
 use std::{collections::HashSet, path::PathBuf};
 
 /// A scan's groups with the items they can remove and which are ticked.
@@ -9,6 +9,9 @@ pub(super) struct Listing {
     pub(super) groups: Vec<rows::Group>,
     /// `Report::items`, which a line's `item` indexes.
     items: Vec<Item>,
+    /// The report as the command line reads it, kept because the report
+    /// itself is not.
+    overview: Overview,
     ticked: HashSet<usize>,
 }
 
@@ -89,8 +92,13 @@ impl Listing {
         Self {
             groups,
             items,
+            overview: Overview::new(report, open),
             ticked,
         }
+    }
+
+    pub(super) fn overview(&self) -> &Overview {
+        &self.overview
     }
 
     pub(super) fn is_ticked(&self, item: usize) -> bool {

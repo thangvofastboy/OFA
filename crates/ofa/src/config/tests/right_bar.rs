@@ -50,3 +50,18 @@ fn every_icon_key_and_id_is_unique() {
         assert_eq!(item.id(), format!("right-bar-{}", item.key()));
     }
 }
+
+#[test]
+fn the_cleanup_icon_is_on_by_default_and_its_own_key_hides_it() -> anyhow::Result<()> {
+    assert_eq!(RightBarItem::Cleanup.key(), "cleanup");
+    assert_eq!(RightBarItem::Cleanup.id(), "right-bar-cleanup");
+    assert!(RightBarItem::Cleanup.default_shown());
+    assert!(RightBarItem::ALL.contains(&RightBarItem::Cleanup));
+    let shown = Config::parse("[right_bar]\nshow = true\n")?.right_bar;
+    assert!(shown.shows(RightBarItem::Cleanup));
+    let hidden = Config::parse("[right_bar]\nshow = true\ncleanup = false\n")?.right_bar;
+    assert!(!hidden.shows(RightBarItem::Cleanup));
+    // Hiding it leaves its neighbours as they were.
+    assert!(hidden.shows(RightBarItem::Remote));
+    Ok(())
+}

@@ -12,7 +12,7 @@ use removal::{Removal, Wire};
 use std::sync::{Arc, atomic::AtomicBool};
 
 /// Workspace `w4`, offered by a scan as merged and 1 MiB, as a job.
-fn job(view: &mut HerdrWindow) -> WorkspaceJob {
+pub(super) fn job(view: &mut HerdrWindow) -> WorkspaceJob {
     merged_window(view);
     let snapshot = view.live.snapshot.clone().unwrap();
     let workspace = &snapshot.workspaces[4];
@@ -31,7 +31,7 @@ fn job(view: &mut HerdrWindow) -> WorkspaceJob {
     selection.workspaces()[0].clone()
 }
 
-fn probed(job: WorkspaceJob, _: &AtomicBool) -> Probed {
+pub(super) fn probed(job: WorkspaceJob, _: &AtomicBool) -> Probed {
     Probed {
         job,
         report: Ok(crate::merged_cleanup::Report::default()),
@@ -40,7 +40,7 @@ fn probed(job: WorkspaceJob, _: &AtomicBool) -> Probed {
 }
 
 /// The daemon takes the request, which says nothing yet of the removal.
-fn accepted(_: &mut HerdrWindow, probed: Probed) -> Result<Requested, Box<Refused>> {
+pub(super) fn accepted(_: &mut HerdrWindow, probed: Probed) -> Result<Requested, Box<Refused>> {
     Ok(probed.job.requested((0, 0), "req-1".into()))
 }
 
@@ -52,7 +52,7 @@ fn busy(_: &mut HerdrWindow, probed: Probed) -> Result<Requested, Box<Refused>> 
 }
 
 /// Opens the drawer and runs a removal that leaves only `w4` to the daemon.
-fn removing_w4(
+pub(super) fn removing_w4(
     view: &Entity<HerdrWindow>,
     wire: Wire,
     slot: &'static Slot,

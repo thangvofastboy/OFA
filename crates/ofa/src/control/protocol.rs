@@ -3,6 +3,7 @@
 //! flat form; every other family sends `{"method", "caller", "op"}` with a
 //! family-specific `op`, and is answered with a family-specific `reply`.
 pub(crate) mod app;
+pub(crate) mod cleanup;
 pub(crate) mod events;
 pub(crate) mod hosts;
 pub(crate) mod settings;
@@ -14,7 +15,8 @@ use serde::{Deserialize, Serialize};
 
 /// Raised whenever a request or reply changes shape, so `status` can tell
 /// an outdated app from a refused request. 3: `browser.open` placement.
-pub(crate) const PROTOCOL_VERSION: u32 = 3;
+/// 4: the `cleanup` family.
+pub(crate) const PROTOCOL_VERSION: u32 = 4;
 
 /// Older apps and clients know only tabs, so a tab is left off the wire.
 fn is_tab(placement: &Placement) -> bool {
@@ -59,6 +61,8 @@ pub(crate) enum Request {
     Settings(Call<settings::SettingsOp>),
     #[serde(rename = "events")]
     Events(Call<events::EventsOp>),
+    #[serde(rename = "cleanup")]
+    Cleanup(Call<cleanup::CleanupOp>),
 }
 
 /// A request of a family other than the browser's: who asks, and what.
@@ -80,6 +84,7 @@ impl Request {
             Self::Tab(call) => call.op.wait_seconds(),
             Self::Host(call) => call.op.wait_seconds(),
             Self::Settings(call) => call.op.wait_seconds(),
+            Self::Cleanup(call) => call.op.wait_seconds(),
             _ => 0,
         };
         wait.min(MAX_WAIT_SECONDS)
@@ -230,6 +235,9 @@ pub(crate) enum Response {
     },
     Events {
         reply: events::Reply,
+    },
+    Cleanup {
+        reply: cleanup::Reply,
     },
     Error {
         code: ErrorCode,

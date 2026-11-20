@@ -1,0 +1,155 @@
+//! What the command line asks of the drawer: open it, and read its state.
+//! Reading never scans, opens, or changes anything; opening never touches a
+//! drawer that is already open.
+use super::{
+    CleanupDrawer, Failure, HerdrWindow, Scan,
+    removal::{Removal, Summary},
+};
+use crate::cleanup::{FailureKind, ItemRef, RemovalStage, Removed, State};
+use gpui::{Context, Window};
+use std::sync::PoisonError;
+
+impl HerdrWindow {
+    /// Opens the drawer, which scans, and tells whether one was open already.
+    /// An open drawer is left exactly as it is: showing a new one would drop
+    /// the old one's cancel handles and stop its scan or removal.
+    pub(crate) fn control_open_cleanup(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        if self.cleanup_drawer.is_some() {
+            return true;
+        }
+        self.open_cleanup_drawer(window, cx);
+        false
+    }
+
+    /// The drawer's state now.
+    pub(crate) fn control_cleanup_state(&self) -> State {
+        match &self.cleanup_drawer {
+            None => State::Closed,
+            Some(drawer) => drawer.state(),
+        }
+    }
+}
+
+impl Failure {
+    fn kind(&self) -> FailureKind {
+        match self {
+            Self::Busy => FailureKind::Busy,
+            Self::NotLocal => FailureKind::NotLocal,
+            Self::RemovalBusy => FailureKind::RemovalBusy,
+            Self::RemovalStopped => FailureKind::RemovalStopped,
+            Self::Scan(_) => FailureKind::ScanFailed,
+            Self::Spawn(_) => FailureKind::SpawnFailed,
+            Self::Stopped => FailureKind::Stopped,
+        }
+    }
+
+    /// The failure's own words, where it has some.
+    fn message(&self) -> Option<String> {
+        let text = match self {
+            Self::Scan(error) => error.to_string(),
+            Self::Spawn(error) => error.to_string(),
+            _ => return None,
+        };
+        Some(crate::cleanup::clip(&text))
+    }
+}
+
+impl Summary {
+    fn removed(&self) -> Removed {
+        Removed {
+            freed: crate::cleanup::Size {
+                bytes: self.freed.bytes,
+                exact: !self.freed.inexact,
+            },
+            pending: self.requested.len(),
+            skipped: self.skipped.len(),
+        }
+    }
+}
+
+impl CleanupDrawer {
+    fn state(&self) -> State {
+        if let Some(removal) = &self.removal {
+            return match removal {
+                Removal::Running { progress, .. } => {
+                    let step = progress
+                        .lock()
+                        .unwrap_or_else(PoisonError::into_inner)
+                        .clone();
+                    State::Removing {
+                        current: step.as_ref().map(|step| ItemRef::from(step.item.target())),
+                        done: step.as_ref().map_or(0, |step| step.done),
+                        stage: RemovalStage::Items,
+                        total: step.as_ref().map_or(0, |step| step.total),
+                    }
+                }
+                Removal::Worktrees(stage) => stage.state(),
+            };
+        }
+        match &self.scan {
+            Scan::Running { progress, .. } => State::Scanning {
+                step: *progress.lock().unwrap_or_else(PoisonError::into_inner),
+            },
+            Scan::Failed(failure) => State::Failed {
+                message: failure.message(),
+                reason: failure.kind(),
+            },
+            Scan::Done(listing) => State::Report {
+                last_removal: self.summary.as_ref().map(Summary::removed),
+                report: Box::new(listing.overview().clone()),
+            },
+        }
+    }
+}
+
+/// Drawers in each state, for tests of what reads and opens them. Each
+/// returns the flag that goes up if the drawer's work is cancelled.
+#[cfg(test)]
+impl HerdrWindow {
+    pub(crate) fn seed_cleanup_report(
+        &mut self,
+        report: &crate::cleanup::Report,
+        open: &[std::path::PathBuf],
+    ) {
+        self.cleanup_drawer = Some(CleanupDrawer::new(
+            Scan::Done(Box::new(super::pick::Listing::new(report, open))),
+            None,
+        ));
+    }
+
+    pub(crate) fn seed_cleanup_failed(&mut self) {
+        self.cleanup_drawer = Some(CleanupDrawer::failed(Failure::Busy));
+    }
+
+    pub(crate) fn seed_cleanup_scanning(
+        &mut self,
+    ) -> std::sync::Arc<std::sync::atomic::AtomicBool> {
+        let flag = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let scan = Scan::Running {
+            progress: std::sync::Arc::default(),
+            _cancel: super::Canceller(flag.clone()),
+        };
+        self.cleanup_drawer = Some(CleanupDrawer::new(scan, None));
+        flag
+    }
+
+    /// A removal of items, over a finished scan of `report`.
+    pub(crate) fn seed_cleanup_removing(
+        &mut self,
+        report: &crate::cleanup::Report,
+    ) -> std::sync::Arc<std::sync::atomic::AtomicBool> {
+        let flag = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        self.seed_cleanup_report(report, &[]);
+        if let Some(drawer) = &mut self.cleanup_drawer {
+            drawer.removal = Some(Removal::Running {
+                progress: std::sync::Arc::default(),
+                _cancel: super::Canceller(flag.clone()),
+            });
+        }
+        flag
+    }
+}

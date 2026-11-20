@@ -8,18 +8,25 @@
 
 mod caches;
 mod docker;
+mod overview;
 mod remove;
 mod scan;
+mod state;
 mod worktrees;
 
 pub(crate) use caches::CacheSize;
 pub(crate) use docker::{Docker, DockerItems, Unavailable};
+pub(crate) use overview::{
+    Availability, CacheLine, DockerLine, Group, ItemKind, ItemRef, KeptBecause, Overview, Size,
+    Total, Verdict, WorktreeLine, clip, inside,
+};
 pub(crate) use remove::{
     Changed, Error as RemoveError, Freed, Item, Outcome, Probed, Progress as RemoveProgress,
     Reason, Refused, Requested, Selection, Skipped, Target, WorkspaceJob, confirmed,
     probe_workspace, remove, verdict,
 };
 pub(crate) use scan::{Input, Phase, Report, Step, scan};
+pub(crate) use state::{FailureKind, RemovalStage, Removed, State};
 pub(crate) use worktrees::{Kept, WorktreeState};
 /// What the drawer's tests need to build reports by hand.
 #[cfg(test)]
@@ -31,10 +38,12 @@ pub(crate) mod fixtures {
     };
 }
 
+use serde::{Deserialize, Serialize};
 use std::{path::PathBuf, time::Duration};
 
 /// Kinds of directory a build or a package manager makes again.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub(crate) enum Kind {
     // keep-sorted start
     /// `target/` beside `Cargo.toml`, tagged by Cargo.

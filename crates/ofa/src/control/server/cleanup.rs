@@ -1,0 +1,126 @@
+//! `cleanup open` and `cleanup status`: the Clean up drawer of the window.
+//! The scan is the drawer's own, run on this machine's session only; a
+//! request never starts a second one, and reading never opens or scans.
+//! Deleting has no request: it stays behind the drawer's confirmation.
+use super::{Watches, deadline, in_free_window, socket, window_for};
+use crate::{
+    HerdrWindow,
+    cleanup::State,
+    control::protocol::{
+        Call, Caller, ErrorCode, Response,
+        cleanup::{CleanupOp, Reply},
+    },
+    pull_request::Origin,
+};
+use gpui::{App, Context, Window};
+use std::{
+    path::Path,
+    time::{Duration, Instant},
+};
+
+#[cfg(test)]
+mod tests;
+
+pub(super) fn serve(
+    call: Call<CleanupOp>,
+    incoming: socket::Incoming,
+    watches: &mut Watches,
+    cx: &mut App,
+) {
+    let Call { caller, op } = call;
+    match op {
+        CleanupOp::Open => incoming.respond(in_free_window(&caller, cx, |view, window, cx| {
+            open(view, &caller, window, cx)
+        })),
+        CleanupOp::Status { wait_seconds } => status(caller, wait_seconds, incoming, watches, cx),
+    }
+}
+
+fn open(
+    view: &mut HerdrWindow,
+    caller: &Caller,
+    window: &mut Window,
+    cx: &mut Context<HerdrWindow>,
+) -> Response {
+    if let Err(refused) = own_session(view, caller) {
+        return refused;
+    }
+    Response::Cleanup {
+        reply: Reply::Opened {
+            already_open: view.control_open_cleanup(window, cx),
+        },
+    }
+}
+
+/// The drawer's state, for a caller whose session this window shows.
+fn read(view: &HerdrWindow, caller: &Caller) -> Result<State, Response> {
+    own_session(view, caller)?;
+    Ok(view.control_cleanup_state())
+}
+
+/// What a request answers with now: the state once it is final or `--wait`
+/// ran out (the caller reads an unfinished one as "not yet"), a refusal at
+/// once, else nothing, which keeps it waiting.
+fn answer(read: Result<State, Response>, out_of_time: bool) -> Option<Response> {
+    match read {
+        Err(refused) => Some(refused),
+        Ok(state) if state.settled() || out_of_time => Some(reply(state)),
+        Ok(_) => None,
+    }
+}
+
+/// Clean up means this machine's own session. A window showing another
+/// session of the machine, or another host, is refused, so a request never
+/// reads or opens a drawer of a session that is not the caller's.
+fn own_session(view: &HerdrWindow, caller: &Caller) -> Result<(), Response> {
+    if let Some(daemon) = &caller.daemon_socket
+        && !view.shows_daemon(Path::new(daemon))
+    {
+        return Err(Response::error(
+            ErrorCode::WorkspaceNotFound,
+            "This window shows another Herdr session than yours; `ofa window list` shows the others",
+        ));
+    }
+    if view.pr_origin() != Some(Origin::Local) {
+        return Err(Response::error(
+            ErrorCode::Failed,
+            "Clean up scans this machine's own Herdr session, which this window does not show",
+        ));
+    }
+    Ok(())
+}
+
+fn reply(state: State) -> Response {
+    Response::Cleanup {
+        reply: Reply::Status { state },
+    }
+}
+
+fn status(
+    caller: Caller,
+    wait_seconds: u64,
+    incoming: socket::Incoming,
+    watches: &mut Watches,
+    cx: &mut App,
+) {
+    let handle = match window_for(&caller, cx) {
+        Ok(handle) => handle,
+        Err(response) => return incoming.respond(response),
+    };
+    // The drawer is looked up on every check: a removal ends in a rescan,
+    // which replaces it.
+    let look = move |cx: &mut App| {
+        handle
+            .read_with(cx, |view, _| read(view, &caller))
+            .unwrap_or_else(|_| Err(Response::error(ErrorCode::NoWindow, "The window closed")))
+    };
+    let wait = Duration::from_secs(wait_seconds);
+    let until = deadline(wait, Instant::now());
+    watches.add(
+        incoming,
+        wait,
+        move |cx| answer(look(cx), Instant::now() >= until),
+        Response::error(ErrorCode::Timeout, "OFA did not answer in time"),
+        cx,
+    );
+}

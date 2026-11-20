@@ -7,6 +7,7 @@ use crate::{
 use core::prelude::v1::test;
 use std::{path::Path, time::Instant};
 
+mod control;
 mod flow;
 mod groups;
 mod remove_flow;

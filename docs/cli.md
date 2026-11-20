@@ -134,6 +134,8 @@ Every command accepts:
 | `autopilot [status]` | The chosen company's autopilot mode (`off`, `supervised`, or `auto`), how many proposals wait for approval, and its last plan (no app needed) |
 | `autopilot queue` | The proposals waiting for approval, each with its reason, member, persona, repository, and issue (no app needed; exits 4 with none) |
 | `autopilot stop` | Emergency stop: the running app turns every company's autopilot off at once and clears the waiting proposals |
+| `cleanup open` | Open the Clean up drawer in the window, which scans this machine for merged worktrees, build caches, and Docker leftovers. Returns at once; an open drawer is left as it is, since closing it would cancel a scan or removal that runs. The window must show this machine's own session, else exit 1 |
+| `cleanup [status] [--wait S]` | What the drawer holds, without starting or opening anything: `closed`, `scanning` (with its phase), `removing`, `failed` (with a `reason` key), or `report`. A report lists each group (worktrees with why each is kept, build caches, Docker as `local`, `remote`, `not_installed` or `not_responding`) with at most 50 lines, the group's `count`, `total` (`at_least` when a size is a lower bound), `incomplete`, and `truncated`. Exits 0 with a report, even one with nothing to clean (`nothing_to_clean`), 4 while there is none (no drawer, scanning, removing, or `--wait` ran out), 1 when the scan failed or the window shows another machine's session, 5 when it shows another session of this machine. `--wait` waits up to S seconds (at most 600) for a scan or removal to finish; with no drawer open it also waits for the user to open one |
 
 ### Hosts
 
@@ -212,6 +214,10 @@ proposals are approved or rejected only in the app's Autopilot window;
 `autopilot` reads them and can stop the autopilot, never approve. Nothing here installs,
 starts, stops, or upgrades Herdr, and `update` never installs the app.
 
+Deleting what Clean up finds has no command either: `cleanup` only opens the
+drawer and reads it. Ticking and the delete confirmation stay in the drawer,
+which checks each item again as it removes it.
+
 Adding a device has no command either: the Add Device dialog runs it. Its
 setup workspace runs `OFA __device-setup-attach SOCKET`, an internal
 helper that shows the setup the app runs (see the Native Shell README's
@@ -229,6 +235,6 @@ request is `{"method", "caller", "op"}`, where `caller` carries the pane,
 workspace, daemon socket, and window, and `op` is tagged with `"op"`. Browser
 requests keep their original flat form (`browser.open`, `browser.reload`,
 `browser.feedback`, `notes.send`). `status` reports the protocol version,
-currently 2. Requests and responses are bounded to 256 KiB, a request that
+currently 4. Requests and responses are bounded to 256 KiB, a request that
 waits says for how long (at most 600 seconds), and the app answers at most a
 few requests at a time.

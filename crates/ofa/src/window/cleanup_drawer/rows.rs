@@ -3,7 +3,7 @@
 use crate::{
     cleanup::{
         CacheSize, Docker, DockerItems, Item, Kept, Phase, Report, Step, Target, Unavailable,
-        WorktreeState,
+        WorktreeState, inside,
     },
     i18n::{tr, trf},
     merged_cleanup::Skip,
@@ -129,12 +129,6 @@ fn size_text(size: Option<CacheSize>) -> Option<String> {
         CacheSize::Exact(bytes) => Some(bytes_text(bytes)),
         CacheSize::AtLeast(bytes) => Some(format!("\u{2265} {}", bytes_text(bytes))),
     }
-}
-
-/// Whether a pane is in `path` or below it. Components, not a string prefix,
-/// so `/a/app` does not contain `/a/app-2`.
-fn inside(open: &[std::path::PathBuf], path: &Path) -> bool {
-    open.iter().any(|cwd| cwd.starts_with(path))
 }
 
 pub(super) fn kept_reason(kept: Kept) -> &'static str {

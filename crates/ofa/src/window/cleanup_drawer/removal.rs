@@ -10,8 +10,8 @@ use super::{
 use crate::{
     background_run::{self, Job, Slot},
     cleanup::{
-        self, Freed, Outcome, Probed, Reason, Refused, RemoveProgress, Requested, Selection,
-        Skipped, Target, WorkspaceJob,
+        self, Freed, ItemKind, ItemRef, Outcome, Probed, Reason, Refused, RemovalStage,
+        RemoveProgress, Requested, Selection, Skipped, State, Target, WorkspaceJob,
     },
     i18n::{tr, trf},
     merged_cleanup::Answer,
@@ -486,6 +486,19 @@ impl Stage {
 
     pub(super) fn requested(&self) -> &[Requested] {
         &self.requested
+    }
+
+    /// Where the worktrees' turn is, for the command line.
+    pub(super) fn state(&self) -> State {
+        State::Removing {
+            current: self.current.as_ref().map(|name| ItemRef {
+                kind: ItemKind::Workspace,
+                name: cleanup::clip(name),
+            }),
+            done: self.handled,
+            stage: RemovalStage::Worktrees,
+            total: self.total,
+        }
     }
 }
 

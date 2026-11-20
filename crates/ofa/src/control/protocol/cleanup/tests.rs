@@ -1,0 +1,234 @@
+#![allow(clippy::unwrap_used)]
+use super::*;
+use crate::{
+    cleanup::{
+        CacheSize, Docker, DockerItems, FailureKind, Kept, Overview, RemovalStage, Removed, Report,
+        State, WorktreeState, fixtures,
+    },
+    control::protocol::{Call, Caller, MAX_MESSAGE, MAX_WAIT_SECONDS, Request, Response},
+    merged_cleanup::Skip,
+};
+use serde_json::json;
+use std::path::PathBuf;
+
+fn call(op: &str) -> String {
+    format!(r#"{{"method":"cleanup","caller":{{}},"op":{op}}}"#)
+}
+
+#[test]
+fn requests_have_a_stable_wire_form() {
+    let open = Request::Cleanup(Call {
+        caller: Caller::default(),
+        op: CleanupOp::Open,
+    });
+    assert_eq!(
+        serde_json::to_string(&open).unwrap(),
+        r#"{"method":"cleanup","caller":{"pane_id":null,"workspace_id":null,"daemon_socket":null},"op":{"op":"open"}}"#
+    );
+    assert_eq!(
+        serde_json::from_str::<Request>(&call(r#"{"op":"open"}"#)).unwrap(),
+        open
+    );
+    let status: Request =
+        serde_json::from_str(&call(r#"{"op":"status","wait_seconds":30}"#)).unwrap();
+    assert!(matches!(
+        status,
+        Request::Cleanup(Call {
+            op: CleanupOp::Status { wait_seconds: 30 },
+            ..
+        })
+    ));
+    let bare: Request = serde_json::from_str(&call(r#"{"op":"status"}"#)).unwrap();
+    assert_eq!(bare.wait_seconds(), 0);
+}
+
+#[test]
+fn unknown_operations_and_fields_are_rejected() {
+    // Deleting, ticking, and confirming have no request at all.
+    for invalid in [
+        call(r#"{"op":"delete"}"#),
+        call(r#"{"op":"confirm"}"#),
+        call(r#"{"op":"tick","item":1}"#),
+        call(r#"{"op":"status","force":true}"#),
+        call(r#"{"op":"status","wait_seconds":-1}"#),
+        r#"{"method":"cleanup","caller":{}}"#.to_owned(),
+    ] {
+        assert!(
+            serde_json::from_str::<Request>(&invalid).is_err(),
+            "{invalid}"
+        );
+    }
+}
+
+#[test]
+fn only_a_status_waits_and_never_longer_than_the_bound() {
+    let wait = |op| {
+        Request::Cleanup(Call {
+            caller: Caller::default(),
+            op,
+        })
+        .wait_seconds()
+    };
+    assert_eq!(wait(CleanupOp::Open), 0);
+    assert_eq!(wait(CleanupOp::Status { wait_seconds: 45 }), 45);
+    assert_eq!(
+        wait(CleanupOp::Status {
+            wait_seconds: u64::MAX
+        }),
+        MAX_WAIT_SECONDS
+    );
+}
+
+#[test]
+fn each_state_has_stable_keys() {
+    let step = crate::cleanup::Step {
+        done: 2,
+        phase: crate::cleanup::Phase::Caches,
+        total: 9,
+    };
+    for (state, expected) in [
+        (State::Closed, json!({"state": "closed"})),
+        (
+            State::Scanning { step: None },
+            json!({"state": "scanning", "step": null}),
+        ),
+        (
+            State::Scanning { step: Some(step) },
+            json!({"state": "scanning", "step": {"done": 2, "phase": "caches", "total": 9}}),
+        ),
+        (
+            State::Removing {
+                current: None,
+                done: 1,
+                stage: RemovalStage::Worktrees,
+                total: 3,
+            },
+            json!({"state": "removing", "current": null, "done": 1,
+                   "stage": "worktrees", "total": 3}),
+        ),
+        (
+            State::Failed {
+                message: None,
+                reason: FailureKind::NotLocal,
+            },
+            json!({"state": "failed", "message": null, "reason": "not_local"}),
+        ),
+    ] {
+        let text = serde_json::to_string(&state).unwrap();
+        assert_eq!(
+            serde_json::from_str::<serde_json::Value>(&text).unwrap(),
+            expected
+        );
+        assert_eq!(serde_json::from_str::<State>(&text).unwrap(), state);
+        assert_eq!(state.settled(), matches!(state, State::Failed { .. }));
+    }
+    let report = State::Report {
+        last_removal: Some(Removed {
+            freed: crate::cleanup::Size {
+                bytes: 5,
+                exact: false,
+            },
+            pending: 1,
+            skipped: 2,
+        }),
+        report: Box::new(Overview::new(
+            &Report {
+                caches: Default::default(),
+                docker: Docker::Unavailable(crate::cleanup::Unavailable::NotInstalled),
+                worktrees: Default::default(),
+            },
+            &[],
+        )),
+    };
+    let value = serde_json::to_value(&report).unwrap();
+    assert_eq!(value["state"], "report");
+    assert_eq!(
+        value["last_removal"],
+        json!({"freed": {"bytes": 5, "exact": false}, "pending": 1, "skipped": 2})
+    );
+    assert_eq!(value["report"]["nothing_to_clean"], true);
+    assert!(report.settled());
+    assert_eq!(serde_json::from_value::<State>(value).unwrap(), report);
+}
+
+/// Every group at its cap, with the longest text the scan could carry in
+/// four-byte characters: the reply still fits the socket's bound.
+#[test]
+fn the_largest_report_fits_one_response() {
+    let long = "\u{1F600}".repeat(1000);
+    let mut found = Report {
+        caches: Default::default(),
+        docker: Docker::Local {
+            host: long.clone(),
+            items: DockerItems {
+                containers: (0..200)
+                    .map(|n| fixtures::Container {
+                        age: Some(std::time::Duration::from_secs(n)),
+                        id: long.clone(),
+                        name: long.clone(),
+                        project: Some(long.clone()),
+                    })
+                    .collect(),
+                images: (0..200)
+                    .map(|_| fixtures::Image {
+                        id: long.clone(),
+                        size: Some(u64::MAX),
+                    })
+                    .collect(),
+                volumes: (0..200)
+                    .map(|_| fixtures::Volume {
+                        name: long.clone(),
+                        size: Some(u64::MAX),
+                    })
+                    .collect(),
+                build_cache: Some(u64::MAX),
+                ..DockerItems::default()
+            },
+        },
+        worktrees: Default::default(),
+    };
+    found.caches.found = (0..200)
+        .map(|_| fixtures::Cache {
+            kind: crate::cleanup::Kind::Node,
+            path: PathBuf::from(&long),
+            root: PathBuf::from(&long),
+            size: CacheSize::AtLeast(u64::MAX),
+        })
+        .collect();
+    found.worktrees.workspaces = (0..200)
+        .map(|_| fixtures::Worktree {
+            focused: true,
+            label: long.clone(),
+            number: Some(u64::MAX),
+            path: Some(PathBuf::from(&long)),
+            size: Some(CacheSize::AtLeast(u64::MAX)),
+            state: WorktreeState::Kept(Kept::Skip(Skip::Dirty)),
+            workspace: long.clone(),
+        })
+        .collect();
+    found.worktrees.unmanaged = (0..200)
+        .map(|_| fixtures::Unmanaged {
+            branch: Some(long.clone()),
+            detached: false,
+            locked: true,
+            path: long.clone(),
+            prunable: Some(long.clone()),
+            repo: long.clone(),
+            size: Some(CacheSize::AtLeast(u64::MAX)),
+        })
+        .collect();
+    let response = Response::Cleanup {
+        reply: Reply::Status {
+            state: State::Report {
+                last_removal: None,
+                report: Box::new(Overview::new(&found, &[])),
+            },
+        },
+    };
+    let size = serde_json::to_vec(&response).unwrap().len();
+    assert!(size < MAX_MESSAGE, "{size} bytes");
+    assert_eq!(
+        serde_json::from_slice::<Response>(&serde_json::to_vec(&response).unwrap()).unwrap(),
+        response
+    );
+}
