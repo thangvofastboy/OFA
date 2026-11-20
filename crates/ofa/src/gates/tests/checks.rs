@@ -1,8 +1,8 @@
 use super::*;
-use crate::gates::{
-    runner::{checks_line, run_checks},
-    sanitize::fix_prompt,
-};
+#[cfg(unix)]
+use crate::gates::runner::run_checks;
+use crate::gates::{runner::checks_line, sanitize::fix_prompt};
+#[cfg(unix)]
 use std::sync::atomic::AtomicBool;
 
 #[test]

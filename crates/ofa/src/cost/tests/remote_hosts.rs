@@ -1,7 +1,7 @@
 use super::*;
-use crate::ledger::{
-    CostFilter, HostScope, NewEntry, RunMeta, Store, Subject, TimelineKind, actor,
-};
+#[cfg(unix)]
+use crate::ledger::HostScope;
+use crate::ledger::{CostFilter, NewEntry, RunMeta, Store, Subject, TimelineKind, actor};
 use herdr_client::ScriptLimits;
 use pricing::Pricing;
 use remote::{REMOTE_LIMITS, RemoteLimits};
@@ -13,6 +13,7 @@ fn repo() -> Uuid {
 }
 
 struct Fixture {
+    #[cfg_attr(not(unix), allow(dead_code))] // read by the unix tests; holds the directory open
     dir: tempfile::TempDir,
     store: Store,
 }
@@ -25,6 +26,7 @@ fn fixture() -> Fixture {
 }
 
 impl Fixture {
+    #[cfg_attr(not(unix), allow(dead_code))] // used by unix-only tests
     fn home(&self) -> PathBuf {
         self.dir.path().join("home")
     }
@@ -45,6 +47,7 @@ impl Fixture {
 
     /// Scans `box` by running its scripts on this machine in the
     /// fixture's home.
+    #[cfg_attr(not(unix), allow(dead_code))] // used by unix-only tests
     fn scan(&mut self, limits: &RemoteLimits) -> remote::HostScan {
         let home = self.home();
         let mut local = crate::teleport::Host::new(&herdr_client::ConnectTarget::Local).unwrap();
@@ -61,6 +64,7 @@ impl Fixture {
         remote::scan_host(&mut self.store, "box", &pricing, limits, &mut run).unwrap()
     }
 
+    #[cfg_attr(not(unix), allow(dead_code))] // used by unix-only tests
     fn total(&self, filter: CostFilter) -> crate::ledger::CostTotals {
         self.store.cost_totals(&filter).unwrap()
     }

@@ -11,6 +11,7 @@ pub(super) struct Listing {
     items: Vec<Item>,
     /// The report as the command line reads it, kept because the report
     /// itself is not.
+    #[cfg_attr(not(unix), allow(dead_code))] // only the unix control socket asks
     overview: Overview,
     ticked: HashSet<usize>,
 }
@@ -97,6 +98,7 @@ impl Listing {
         }
     }
 
+    #[cfg_attr(not(unix), allow(dead_code))] // only the unix control socket asks
     pub(super) fn overview(&self) -> &Overview {
         &self.overview
     }

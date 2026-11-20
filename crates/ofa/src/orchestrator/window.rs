@@ -144,6 +144,7 @@ impl HerdrWindow {
 impl HerdrWindow {
     /// Starts `gate` on run `run` in the orchestrator view listing it, for
     /// the user; `None` when no view of this window lists the run.
+    #[cfg_attr(not(unix), allow(dead_code))] // only the unix control socket asks
     pub(crate) fn start_gate(
         &mut self,
         run: &str,
@@ -163,6 +164,7 @@ impl HerdrWindow {
     /// Opens the dispatch dialog again for the issue of run `run`, in the
     /// view listing it, and brings that view forward; `None` when no view
     /// of this window lists the run.
+    #[cfg_attr(not(unix), allow(dead_code))] // only the unix control socket asks
     pub(crate) fn open_retry(
         &mut self,
         run: &str,

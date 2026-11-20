@@ -36,7 +36,10 @@ pub(crate) use describe::next_run;
 pub(crate) use describe::relative;
 pub(crate) use notice::{open_due, run_now};
 pub(crate) use prefill::{ItemQuery, Prefill, Staged, workspace_for};
-pub(crate) use scheduler::{Scheduler, install, record_manual};
+pub(crate) use scheduler::{Scheduler, install};
+// Only the unix control socket records a manual run here.
+#[cfg(unix)]
+pub(crate) use scheduler::record_manual;
 
 /// Why a routine could not be opened.
 #[derive(Debug, thiserror::Error)]

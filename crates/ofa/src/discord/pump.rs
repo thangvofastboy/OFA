@@ -293,6 +293,7 @@ fn deliver(cx: &App, link: &Link, text: &str) -> Result<String, String> {
 
 /// The caller's agent: its pane in its own workspace. Pane IDs repeat across
 /// daemons, so a pane ID alone could name another session's agent.
+#[cfg_attr(not(unix), allow(dead_code))] // only the unix control socket asks
 pub(super) fn caller_agent<'a>(
     snapshot: &'a ClientShellSnapshot,
     workspace: &str,
@@ -346,7 +347,7 @@ pub(crate) fn prepare_link(
 
 /// Starts a bridge no network backs: its gateway gives up at once, but
 /// links see a running bridge.
-#[cfg(test)]
+#[cfg(all(test, unix))]
 pub(crate) fn install_idle_bridge(cx: &mut App) {
     let bridge = super::bridge::start_for_test(secrecy::SecretString::from("test-token"), || {
         Err::<tungstenite::WebSocket<std::net::TcpStream>, _>(Error::Rejected { code: 4004 })

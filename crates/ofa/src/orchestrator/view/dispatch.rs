@@ -306,6 +306,7 @@ impl OrchestratorView {
 
     /// Starts the open dialog from an earlier attempt: `note` as its extra
     /// instructions, and a branch name no other branch has.
+    #[cfg_attr(not(unix), allow(dead_code))] // only the unix control socket asks
     pub(super) fn prefill_dialog(&mut self, note: &str, cx: &mut Context<Self>) {
         let Some(dialog) = &self.dialog else {
             return;

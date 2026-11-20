@@ -1,5 +1,4 @@
 use super::*;
-use crate::protocol::{RenderEncoding, TerminalFrame, read_message};
 
 fn shared() -> Shared {
     Shared {
@@ -51,6 +50,7 @@ fn output_nobody_reads_ends_the_attach_instead_of_growing() {
 #[cfg(unix)]
 mod daemon {
     use super::*;
+    use crate::protocol::{RenderEncoding, TerminalFrame, read_message};
     use crate::transport::Listener;
 
     fn send(stream: &mut Stream, message: ServerMessage) {

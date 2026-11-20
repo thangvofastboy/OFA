@@ -314,6 +314,7 @@ pub(crate) fn drawer_probe(
 }
 
 /// The candidate whose removal waits on the daemon.
+#[cfg_attr(not(unix), allow(dead_code))] // used by unix-only tests
 pub(crate) fn removing(view: &HerdrWindow) -> Option<&Candidate> {
     view.merged_cleanup
         .removing
@@ -343,11 +344,13 @@ pub(crate) fn answer(
 }
 
 /// Whether an automatic check is running.
+#[cfg_attr(not(unix), allow(dead_code))] // used by unix-only tests
 pub(crate) fn probing(view: &HerdrWindow) -> bool {
     view.merged_cleanup.probe.is_some()
 }
 
 /// A merged pull request on `input`'s branch, cached as just looked up.
+#[cfg_attr(not(unix), allow(dead_code))] // used by unix-only tests
 pub(crate) fn seed_merged(view: &mut HerdrWindow, input: Input) {
     view.menu
         .pr_cache

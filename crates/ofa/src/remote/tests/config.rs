@@ -6,6 +6,14 @@ fn parse(text: &str) -> std::result::Result<Settings, Parse> {
     Settings::parse(text)
 }
 
+/// The refusal of a well-formed file with a bad value.
+fn invalid(text: &str) -> Option<Error> {
+    match parse(text) {
+        Err(Parse::Invalid(error)) => Some(*error),
+        _ => None,
+    }
+}
+
 #[test]
 fn the_defaults_are_off_and_local() {
     let settings = parse("").unwrap();
@@ -49,8 +57,8 @@ fn only_this_machine_private_networks_and_tailscale_may_be_bound() {
         assert!(!permitted(ip), "{bad}");
         assert!(
             matches!(
-                parse(&format!("bind = \"{bad}\"")),
-                Err(Parse::Invalid(Error::PublicBind { .. }))
+                invalid(&format!("bind = \"{bad}\"")),
+                Some(Error::PublicBind { .. })
             ),
             "{bad}"
         );
@@ -61,15 +69,12 @@ fn only_this_machine_private_networks_and_tailscale_may_be_bound() {
 fn unknown_keys_bad_ports_and_bad_host_names_are_refused() {
     assert!(matches!(parse("speed = 1"), Err(Parse::Toml(_))));
     assert!(matches!(parse("port = 70000"), Err(Parse::Toml(_))));
-    assert!(matches!(
-        parse("port = 0"),
-        Err(Parse::Invalid(Error::ZeroPort))
-    ));
+    assert!(matches!(invalid("port = 0"), Some(Error::ZeroPort)));
     for bad in ["a b", "-x", "x/y", "", "é.example"] {
         assert!(
             matches!(
-                parse(&format!("allowed_hosts = [{bad:?}]")),
-                Err(Parse::Invalid(Error::BadHost { .. }))
+                invalid(&format!("allowed_hosts = [{bad:?}]")),
+                Some(Error::BadHost { .. })
             ),
             "{bad:?}"
         );

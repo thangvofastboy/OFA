@@ -1,6 +1,8 @@
+#[cfg(unix)]
+use crate::cleanup::docker::{Endpoint, endpoint};
 use crate::cleanup::docker::{
-    Endpoint, Environment, Image, endpoint, image_sizes_args, parse_build_cache, parse_containers,
-    parse_image_sizes, parse_names, parse_size, parse_volume_sizes,
+    Environment, Image, image_sizes_args, parse_build_cache, parse_containers, parse_image_sizes,
+    parse_names, parse_size, parse_volume_sizes,
 };
 use chrono::{DateTime, Utc};
 use std::time::Duration;

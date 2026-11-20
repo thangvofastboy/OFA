@@ -22,6 +22,7 @@ const BRANCHES: &[&str] = &[
     "x/y/z",
 ];
 
+#[cfg(unix)]
 const GLOBS: &[&str] = &[
     "*",
     "**",

@@ -152,14 +152,18 @@ pub(crate) enum Changed {
     /// Docker would now talk to another daemon than the one scanned.
     Endpoint,
     /// Git ignores it no longer, or now tracks a file in it.
+    #[cfg_attr(not(unix), allow(dead_code))] // only the unix control socket asks
     GitKeeps,
     /// It is no longer there.
     Gone,
     /// It is now a symbolic link.
+    #[cfg_attr(not(unix), allow(dead_code))] // only the unix control socket asks
     Link,
     /// Its kind's marker beside it is gone.
+    #[cfg_attr(not(unix), allow(dead_code))] // only the unix control socket asks
     MarkerGone,
     /// Its path now resolves elsewhere, or out of its checkout.
+    #[cfg_attr(not(unix), allow(dead_code))] // only the unix control socket asks
     Moved,
     /// The image is tagged or the volume is used again.
     NoLongerDangling,

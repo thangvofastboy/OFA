@@ -66,6 +66,7 @@ pub(crate) enum State {
 
 impl State {
     /// Nothing more will change without the user: a report or a failure.
+    #[cfg_attr(not(unix), allow(dead_code))] // only the unix control socket asks
     pub(crate) fn settled(&self) -> bool {
         matches!(self, Self::Failed { .. } | Self::Report { .. })
     }

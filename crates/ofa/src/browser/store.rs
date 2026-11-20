@@ -331,6 +331,7 @@ impl Store {
 
     /// The tabs a pane's agent opened on one daemon. Pane IDs repeat across
     /// daemons, so a pane ID alone could name another session's tabs.
+    #[cfg_attr(not(unix), allow(dead_code))] // only the unix control socket asks
     pub(crate) fn opened_by_in<'a>(
         &'a self,
         scope: &'a Scope,

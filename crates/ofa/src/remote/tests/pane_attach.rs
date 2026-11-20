@@ -1,9 +1,6 @@
 //! The phone's attach: grid parsing, the daemon's sockets, stripping the
 //! daemon's string commands, and a fake daemon that the phone attaches to.
-use crate::remote::{
-    pane_attach::{Attachable, Attaches, Size, api_socket, untrusted},
-    terminal::Colors,
-};
+use crate::remote::pane_attach::{Size, api_socket, untrusted};
 use std::path::Path;
 
 #[test]
@@ -70,6 +67,10 @@ fn an_endless_string_is_dropped_rather_than_held_forever() {
 #[cfg(unix)]
 mod daemon {
     use super::*;
+    use crate::remote::{
+        pane_attach::{Attachable, Attaches},
+        terminal::Colors,
+    };
     use herdr_client::protocol::{
         ClientMessage, MAX_FRAME_SIZE, RenderEncoding, ServerMessage, TerminalFrame, read_message,
         write_message,

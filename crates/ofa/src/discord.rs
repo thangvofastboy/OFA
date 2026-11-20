@@ -19,7 +19,7 @@ mod tests;
 
 pub(crate) use bridge::Bridge;
 pub use error::Error;
-#[cfg(test)]
+#[cfg(all(test, unix))]
 pub(crate) use pump::{Discord, Link, install_idle_bridge};
 pub(crate) use pump::{PendingLink, confirm_link, install};
 #[cfg(unix)]

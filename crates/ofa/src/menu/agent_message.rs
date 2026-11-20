@@ -19,6 +19,7 @@ use std::time::Instant;
 impl HerdrWindow {
     /// Shows the question for `message`; false when another page holds the
     /// window.
+    #[cfg_attr(not(unix), allow(dead_code))] // only the unix control socket asks
     pub(crate) fn ask_to_send_message(
         &mut self,
         message: AgentMessage,

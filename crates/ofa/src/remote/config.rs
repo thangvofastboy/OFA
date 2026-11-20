@@ -107,7 +107,7 @@ impl Settings {
                 path: path.to_owned(),
                 source,
             },
-            Parse::Invalid(error) => error,
+            Parse::Invalid(error) => *error,
         })
     }
 
@@ -140,7 +140,9 @@ impl Settings {
 
     pub(crate) fn parse(text: &str) -> std::result::Result<Self, Parse> {
         let settings: Self = toml::from_str(text).map_err(Parse::Toml)?;
-        settings.validate().map_err(Parse::Invalid)?;
+        settings
+            .validate()
+            .map_err(|error| Parse::Invalid(Box::new(error)))?;
         Ok(settings)
     }
 
@@ -187,7 +189,8 @@ fn read_text(path: &Path) -> Result<Option<String>> {
 #[derive(Debug)]
 pub(crate) enum Parse {
     Toml(toml::de::Error),
-    Invalid(Error),
+    /// Boxed: `Error` is within a word of the size clippy calls large on Windows.
+    Invalid(Box<Error>),
 }
 
 /// Whether `ip` is this machine, a private network, or Tailscale's range.

@@ -1,7 +1,7 @@
 use super::*;
-use crate::gates::runner::{
-    self as runners, e2e_line, e2e_report, execute, review_line, review_report,
-};
+#[cfg(unix)]
+use crate::gates::runner::execute;
+use crate::gates::runner::{self as runners, e2e_line, e2e_report, review_line, review_report};
 use crate::{
     company::{E2eSetup, GateTable, ReviewMode},
     policy::{self, Actor, Intent},

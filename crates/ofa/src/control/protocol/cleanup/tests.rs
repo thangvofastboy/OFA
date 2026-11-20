@@ -1,11 +1,13 @@
 #![allow(clippy::unwrap_used)]
 use super::*;
+#[cfg(unix)]
+use crate::control::protocol::MAX_MESSAGE;
 use crate::{
     cleanup::{
         CacheSize, Docker, DockerItems, FailureKind, Kept, Overview, RemovalStage, Removed, Report,
         State, WorktreeState, fixtures,
     },
-    control::protocol::{Call, Caller, MAX_MESSAGE, MAX_WAIT_SECONDS, Request, Response},
+    control::protocol::{Call, Caller, MAX_WAIT_SECONDS, Request, Response},
     merged_cleanup::Skip,
 };
 use serde_json::json;
@@ -225,8 +227,11 @@ fn the_largest_report_fits_one_response() {
             },
         },
     };
-    let size = serde_json::to_vec(&response).unwrap().len();
-    assert!(size < MAX_MESSAGE, "{size} bytes");
+    #[cfg(unix)]
+    {
+        let size = serde_json::to_vec(&response).unwrap().len();
+        assert!(size < MAX_MESSAGE, "{size} bytes");
+    }
     assert_eq!(
         serde_json::from_slice::<Response>(&serde_json::to_vec(&response).unwrap()).unwrap(),
         response

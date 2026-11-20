@@ -46,7 +46,10 @@ pub(crate) use proposal::Proposal;
 pub(crate) use runner::install;
 #[cfg(test)]
 pub(crate) use state::stop_in;
-pub(crate) use state::{Autopilot, Stopped, emergency_stop, mode, set_mode, subject, waiting};
+pub(crate) use state::{Autopilot, emergency_stop, mode, set_mode, subject, waiting};
+// Only the unix control socket names it.
+#[cfg(unix)]
+pub(crate) use state::Stopped;
 
 /// Why the autopilot could not do what was asked.
 #[derive(Debug, thiserror::Error)]

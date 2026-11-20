@@ -101,6 +101,7 @@ pub(crate) fn changes(cx: &App) -> u64 {
 
 /// A timed hold's time left as the status bar shows it beside the cup:
 /// hours and minutes, minutes, or under a minute.
+#[cfg_attr(not(unix), allow(dead_code))] // only the unix control socket asks
 pub(crate) fn countdown(left: std::time::Duration) -> String {
     let minutes = left.as_secs().div_ceil(60);
     match (minutes / 60, minutes % 60) {

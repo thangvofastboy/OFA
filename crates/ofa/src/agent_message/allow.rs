@@ -10,7 +10,9 @@ use std::{
 
 /// How long an allowance lasts.
 pub(crate) const LASTS: Duration = Duration::from_secs(60 * 60);
+#[cfg_attr(not(unix), allow(dead_code))] // only the unix control socket asks
 const BURST_WINDOW: Duration = Duration::from_secs(60);
+#[cfg_attr(not(unix), allow(dead_code))] // only the unix control socket asks
 const BURST: usize = 6;
 /// Allowances held at once; the oldest go first.
 const MAX_GRANTS: usize = 16;
@@ -21,6 +23,7 @@ struct Grant {
     from: String,
     to: String,
     until: Instant,
+    #[cfg_attr(not(unix), allow(dead_code))] // only the unix control socket asks
     sent: VecDeque<Instant>,
 }
 
@@ -57,6 +60,7 @@ impl Allowances {
 
     /// Whether `message` may go unasked now; counts it against the sender's
     /// burst allowance when it may.
+    #[cfg_attr(not(unix), allow(dead_code))] // only the unix control socket asks
     pub(crate) fn permits(&mut self, message: &AgentMessage, now: Instant) -> bool {
         self.grants.retain(|grant| grant.until > now);
         let Some(from) = message.sender_pane() else {
@@ -82,6 +86,7 @@ impl Allowances {
     }
 
     /// Ends every allowance; how many there were.
+    #[cfg_attr(not(unix), allow(dead_code))] // only the unix control socket asks
     pub(crate) fn revoke_all(&mut self, now: Instant) -> usize {
         self.grants.retain(|grant| grant.until > now);
         std::mem::take(&mut self.grants).len()

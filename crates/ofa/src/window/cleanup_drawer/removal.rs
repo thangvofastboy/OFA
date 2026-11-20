@@ -489,6 +489,7 @@ impl Stage {
     }
 
     /// Where the worktrees' turn is, for the command line.
+    #[cfg_attr(not(unix), allow(dead_code))] // only the unix control socket asks
     pub(super) fn state(&self) -> State {
         State::Removing {
             current: self.current.as_ref().map(|name| ItemRef {

@@ -11,6 +11,7 @@ use gpui::{Context, Window};
 pub(crate) const MAX_NOTE: usize = 2048;
 
 #[derive(Debug, PartialEq, Eq, thiserror::Error)]
+#[cfg_attr(not(unix), allow(dead_code))] // only the unix control socket asks
 pub enum RetryRefusal {
     #[error("No run {0} is listed here")]
     NotFound(String),
@@ -23,6 +24,7 @@ pub enum RetryRefusal {
 impl OrchestratorView {
     /// Opens the dispatch dialog for the issue of run `run`, with `note` as
     /// its extra instructions.
+    #[cfg_attr(not(unix), allow(dead_code))] // only the unix control socket asks
     pub(crate) fn retry_run(
         &mut self,
         run: &str,
@@ -57,6 +59,7 @@ impl OrchestratorView {
 }
 
 /// `base`, or `base-2`, `base-3`, … the first no branch in `taken` has.
+#[cfg_attr(not(unix), allow(dead_code))] // only the unix control socket asks
 pub(super) fn fresh_branch(base: &str, taken: &[String]) -> String {
     if !taken.iter().any(|branch| branch == base) {
         return base.to_owned();

@@ -36,6 +36,7 @@ impl HerdrWindow {
 
     /// Opens saved connection `id`, read with its password from this app's
     /// own file and keyring on a worker, never from the caller that asked.
+    #[cfg_attr(not(unix), allow(dead_code))] // only the unix control socket asks
     pub(crate) fn start_saved_database(&mut self, id: String, cx: &mut Context<Self>) {
         let read = cx.background_executor().spawn(async move {
             let connection = super::store::load(&super::store::path()?)?

@@ -26,6 +26,7 @@ impl HerdrWindow {
     }
 
     /// The drawer's state now.
+    #[cfg_attr(not(unix), allow(dead_code))] // only the unix control socket asks
     pub(crate) fn control_cleanup_state(&self) -> State {
         match &self.cleanup_drawer {
             None => State::Closed,
@@ -35,6 +36,7 @@ impl HerdrWindow {
 }
 
 impl Failure {
+    #[cfg_attr(not(unix), allow(dead_code))] // only the unix control socket asks
     fn kind(&self) -> FailureKind {
         match self {
             Self::Busy => FailureKind::Busy,
@@ -48,6 +50,7 @@ impl Failure {
     }
 
     /// The failure's own words, where it has some.
+    #[cfg_attr(not(unix), allow(dead_code))] // only the unix control socket asks
     fn message(&self) -> Option<String> {
         let text = match self {
             Self::Scan(error) => error.to_string(),
@@ -59,6 +62,7 @@ impl Failure {
 }
 
 impl Summary {
+    #[cfg_attr(not(unix), allow(dead_code))] // only the unix control socket asks
     fn removed(&self) -> Removed {
         Removed {
             freed: crate::cleanup::Size {
@@ -72,6 +76,7 @@ impl Summary {
 }
 
 impl CleanupDrawer {
+    #[cfg_attr(not(unix), allow(dead_code))] // only the unix control socket asks
     fn state(&self) -> State {
         if let Some(removal) = &self.removal {
             return match removal {
@@ -109,6 +114,7 @@ impl CleanupDrawer {
 /// Drawers in each state, for tests of what reads and opens them. Each
 /// returns the flag that goes up if the drawer's work is cancelled.
 #[cfg(test)]
+#[cfg_attr(not(unix), allow(dead_code))] // used by unix-only tests
 impl HerdrWindow {
     pub(crate) fn seed_cleanup_report(
         &mut self,
