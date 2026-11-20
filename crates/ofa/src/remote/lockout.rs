@@ -64,9 +64,9 @@ impl Lockout {
     }
 }
 
-/// The address failures are counted under: an IPv6 peer by its /64, which
-/// one host can fill with addresses of its own.
-fn key(ip: IpAddr) -> IpAddr {
+/// The address failures, and open connections, are counted under: an IPv6
+/// peer by its /64, which one host can fill with addresses of its own.
+pub(super) fn key(ip: IpAddr) -> IpAddr {
     match ip {
         IpAddr::V4(_) => ip,
         IpAddr::V6(v6) => {

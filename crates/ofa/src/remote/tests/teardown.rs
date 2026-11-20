@@ -20,7 +20,7 @@ use std::{
 };
 
 fn echo() -> Handler {
-    Arc::new(|request| {
+    Handler::new(|request| {
         Reply::Response(Response {
             body: request.path.clone().into_bytes(),
             headers: Vec::new(),
@@ -71,7 +71,7 @@ fn a_kept_alive_connection_answers_nothing_once_the_server_stops() {
 fn a_live_feed_ends_once_the_server_stops() {
     let listener = bind("127.0.0.1:0".parse().unwrap()).unwrap();
     let address = listener.local_addr().unwrap();
-    let handler: Handler = Arc::new(|_| {
+    let handler: Handler = Handler::new(|_| {
         Reply::Stream(Box::new(|out, present| {
             while present() {
                 if out.write_all(b": tick\n\n").is_err() {

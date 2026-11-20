@@ -2,8 +2,11 @@
 //! remote-control address to a port on this machine's loopback, so a dev
 //! server listening only on `localhost` can be reached over Tailscale.
 //!
-//! Only the phone that asked may use a relay, and only it may close one: a
-//! connection from any other address is closed unread. A relay ends when that
+//! A relay belongs to the paired phone that asked for it: only that phone sees
+//! it, shares it again or closes it, and another phone is refused. A
+//! connection from any address but that phone's is closed unread; the relay
+//! is raw TCP, so phones behind one source address (a subnet router that
+//! rewrites it) cannot be told apart there. A relay ends when that
 //! phone asks, after [`IDLE`] without a connection, or when remote control
 //! stops; ending it also cuts every connection it carries, so access stops at
 //! once. Bytes pass through unread, so websockets and hot reload work.
@@ -25,8 +28,9 @@ pub(crate) const MAX_SHARES: usize = 4;
 const MAX_CONNECTIONS: usize = 32;
 /// A relay nobody has connected through for this long closes.
 const IDLE: Duration = Duration::from_secs(600);
-/// How often a relay checks whether it has gone idle.
-const IDLE_CHECK: Duration = Duration::from_secs(15);
+/// How often a relay checks whether it has gone idle or its phone was
+/// forgotten, which ends it within this long of a revoke on the desktop.
+const CHECK: Duration = Duration::from_secs(2);
 const CONNECT: Duration = Duration::from_secs(5);
 
 /// Why a page could not be shared or closed.
@@ -42,10 +46,20 @@ pub enum ShareError {
     NotYours,
 }
 
+/// Whether the phone with this device id is still paired.
+pub(crate) type Paired = Arc<dyn Fn(&str) -> bool + Send + Sync>;
+
 /// What one relay's threads share: the connections it carries, so ending it
 /// can cut them, and when it last had one.
 struct Line {
     stop: AtomicBool,
+    /// The paired phone, by its device id, that asked for it.
+    owner: String,
+    /// Asked by the relay's own threads, never the UI's: ending a relay can
+    /// wait on a connection to itself.
+    paired: Paired,
+    /// The address of the phone that owns it, the only one let through.
+    phone: Mutex<IpAddr>,
     /// Where the relay listens, to wake its accept and to never dial itself.
     listen: SocketAddr,
     carried: Mutex<HashMap<u64, TcpStream>>,
@@ -71,6 +85,41 @@ impl Line {
         self.carried.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    /// Whether its phone is no longer paired, revoked here or on the desktop.
+    fn forgotten(&self) -> bool {
+        !(self.paired)(&self.owner)
+    }
+
+    /// Starts carrying `client`, from `from`, when that is the owner's address
+    /// and there is room. Checked and recorded under the address's lock, so a
+    /// [`Line::readdress`] cannot slip between and leave it uncut.
+    fn carry(&self, from: Option<IpAddr>, client: &TcpStream) -> Option<u64> {
+        let phone = self.phone.lock().unwrap_or_else(PoisonError::into_inner);
+        if from != Some(*phone) || self.active.load(Ordering::Acquire) >= MAX_CONNECTIONS {
+            return None;
+        }
+        let id = self.next.fetch_add(1, Ordering::AcqRel);
+        if let Ok(handle) = client.try_clone() {
+            self.carried().insert(id, handle);
+        }
+        self.active.fetch_add(1, Ordering::AcqRel);
+        Some(id)
+    }
+
+    /// Lets only `phone` through from now on. Connections from the old address
+    /// are cut, as that address may now be another host's.
+    fn readdress(&self, phone: IpAddr) {
+        let mut current = self.phone.lock().unwrap_or_else(PoisonError::into_inner);
+        if *current == phone {
+            return;
+        }
+        *current = phone;
+        // Still under the address's lock, so only old connections are cut.
+        for stream in self.carried().values() {
+            let _ = stream.shutdown(Shutdown::Both);
+        }
+    }
+
     /// Stops accepting, cuts every connection, and wakes the blocked accept.
     fn end(&self) {
         if self.stop.swap(true, Ordering::AcqRel) {
@@ -88,11 +137,21 @@ impl Line {
     }
 }
 
-/// One shared page: where the phone reaches it, and who asked.
+/// One shared page: where the phone reaches it, and its line.
 struct Relay {
     public: u16,
-    phone: IpAddr,
     line: Arc<Line>,
+}
+
+impl Relay {
+    /// The port the phone `owner`, now at `phone`, opens; refused for another.
+    fn reuse(&self, owner: &str, phone: IpAddr) -> Result<u16, ShareError> {
+        if self.line.owner != owner {
+            return Err(ShareError::NotYours);
+        }
+        self.line.readdress(phone);
+        Ok(self.public)
+    }
 }
 
 impl Drop for Relay {
@@ -102,19 +161,35 @@ impl Drop for Relay {
 }
 
 /// The pages shared now, by the local port they lead to.
-#[derive(Default)]
 pub(crate) struct Shares {
+    paired: Paired,
     relays: Mutex<HashMap<u16, Relay>>,
 }
 
 impl Shares {
-    /// Shares `port` with the phone at `phone`, listening on `bind`, and
-    /// returns the port the phone opens. Sharing it again keeps the relay.
-    pub(crate) fn open(&self, bind: IpAddr, port: u16, phone: IpAddr) -> Result<u16, ShareError> {
+    /// No pages shared yet; `paired` says whether a device id is still paired.
+    pub(crate) fn new(paired: impl Fn(&str) -> bool + Send + Sync + 'static) -> Self {
+        Self {
+            paired: Arc::new(paired),
+            relays: Mutex::new(HashMap::new()),
+        }
+    }
+
+    /// Shares `port` with the paired phone `owner` at `phone`, listening on
+    /// `bind`, and returns the port the phone opens. Sharing it again keeps the
+    /// relay and moves it to the phone's current address; a port another phone
+    /// shares is refused.
+    pub(crate) fn open(
+        &self,
+        bind: IpAddr,
+        port: u16,
+        owner: &str,
+        phone: IpAddr,
+    ) -> Result<u16, ShareError> {
         {
             let relays = self.lock();
             if let Some(relay) = relays.get(&port) {
-                return Ok(relay.public);
+                return relay.reuse(owner, phone);
             }
             if relays.len() >= MAX_SHARES {
                 return Err(ShareError::Full);
@@ -132,13 +207,16 @@ impl Shares {
         let mut relays = self.lock();
         // Another request may have shared it, or filled the table, meanwhile.
         if let Some(relay) = relays.get(&port) {
-            return Ok(relay.public);
+            return relay.reuse(owner, phone);
         }
         if relays.len() >= MAX_SHARES {
             return Err(ShareError::Full);
         }
         let line = Arc::new(Line {
             stop: AtomicBool::new(false),
+            owner: owner.to_owned(),
+            paired: self.paired.clone(),
+            phone: Mutex::new(phone),
             listen,
             carried: Mutex::new(HashMap::new()),
             next: AtomicU64::new(0),
@@ -149,7 +227,7 @@ impl Shares {
         let serving = line.clone();
         thread::Builder::new()
             .name("ofa-remote-share".into())
-            .spawn(move || serve(&listener, port, phone, &serving))
+            .spawn(move || serve(&listener, port, &serving))
             .map_err(ShareError::Listen)?;
         let watching = line.clone();
         // Ends the relay once idle; asleep otherwise, so an open share costs nothing.
@@ -157,8 +235,8 @@ impl Shares {
             .name("ofa-remote-share-idle".into())
             .spawn(move || {
                 while !watching.ended() {
-                    thread::sleep(IDLE_CHECK);
-                    if watching.idle() {
+                    thread::sleep(CHECK);
+                    if watching.idle() || watching.forgotten() {
                         watching.end();
                     }
                 }
@@ -167,28 +245,36 @@ impl Shares {
             port,
             Relay {
                 public: listen.port(),
-                phone,
                 line,
             },
         );
         Ok(listen.port())
     }
 
-    /// Ends the relay to `port` for the phone that opened it; false when there was none.
-    pub(crate) fn close(&self, port: u16, phone: IpAddr) -> Result<bool, ShareError> {
+    /// Ends the relay to `port` for the phone `owner` that opened it; false
+    /// when there was none.
+    pub(crate) fn close(&self, port: u16, owner: &str) -> Result<bool, ShareError> {
         let mut relays = self.lock();
         match relays.get(&port) {
             None => Ok(false),
-            Some(relay) if relay.phone != phone => Err(ShareError::NotYours),
+            Some(relay) if relay.line.owner != owner => Err(ShareError::NotYours),
             Some(_) => Ok(relays.remove(&port).is_some()),
         }
     }
 
-    /// The local ports shared now, with the ports the phone opens.
-    pub(crate) fn list(&self) -> Vec<(u16, u16)> {
+    /// Ends the relays of phones no longer paired at once, rather than at
+    /// their next check: a phone that pairs again gets a new id and must not be
+    /// refused its own page by the relay it opened before.
+    pub(crate) fn forget_unpaired(&self) {
+        self.lock().retain(|_, relay| !relay.line.forgotten());
+    }
+
+    /// The local ports the phone `owner` shares now, with the ports it opens.
+    pub(crate) fn list(&self, owner: &str) -> Vec<(u16, u16)> {
         let relays = self.lock();
         let mut list: Vec<_> = relays
             .iter()
+            .filter(|(_, relay)| relay.line.owner == owner)
             .map(|(port, relay)| (*port, relay.public))
             .collect();
         list.sort_unstable();
@@ -217,7 +303,7 @@ fn local(port: u16, avoid: Option<SocketAddr>) -> Option<TcpStream> {
     .find_map(|address| TcpStream::connect_timeout(&address, CONNECT).ok())
 }
 
-fn serve(listener: &TcpListener, port: u16, phone: IpAddr, line: &Arc<Line>) {
+fn serve(listener: &TcpListener, port: u16, line: &Arc<Line>) {
     // Blocking: the accept returns for a connection, or for `end`'s wake-up.
     let _ = listener.set_nonblocking(false);
     for client in listener.incoming() {
@@ -227,17 +313,17 @@ fn serve(listener: &TcpListener, port: u16, phone: IpAddr, line: &Arc<Line>) {
         let Ok(client) = client else {
             continue;
         };
-        let from = client.peer_addr().map(|address| address.ip());
+        if line.forgotten() {
+            let _ = client.shutdown(Shutdown::Both);
+            line.end();
+            break;
+        }
+        let from = client.peer_addr().map(|address| address.ip()).ok();
         // Only the phone that asked; anyone else on the network is turned away.
-        if from.ok() != Some(phone) || line.active.load(Ordering::Acquire) >= MAX_CONNECTIONS {
+        let Some(id) = line.carry(from, &client) else {
             let _ = client.shutdown(Shutdown::Both);
             continue;
-        }
-        let id = line.next.fetch_add(1, Ordering::AcqRel);
-        if let Ok(handle) = client.try_clone() {
-            line.carried().insert(id, handle);
-        }
-        line.active.fetch_add(1, Ordering::AcqRel);
+        };
         line.touch();
         let carrying = line.clone();
         // Reaching the local server can take up to CONNECT; doing it here keeps

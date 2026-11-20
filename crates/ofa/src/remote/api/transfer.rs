@@ -2,9 +2,10 @@
 //! machine. Each is judged by [`Api::terminal_gate`] first.
 
 use super::{
-    Api, Instant, Request, Response, Value, error, failure_response, json_response, parse_body,
+    Api, Instant, Request, Response, Value, error, failure_response, host_refused, json_response,
+    parse_body, write_headers,
 };
-use crate::remote::{files, screen::MAX_PANE_ID};
+use crate::remote::{devices::Device, files, screen::MAX_PANE_ID};
 use serde_json::json;
 
 /// A picture's format, from its content type, checked against its bytes.
@@ -45,6 +46,19 @@ pub(crate) struct Image {
 }
 
 impl Api {
+    /// Judges an upload on its head, before its megabytes are read: the same
+    /// checks, in the same order, that answering it runs first, so a request
+    /// without a valid token or terminal key is refused unread and counts
+    /// once toward the lockout.
+    pub(crate) fn admit(&self, request: &Request, now: Instant) -> Result<(), Response> {
+        if !self.host_permitted(request) {
+            return Err(host_refused());
+        }
+        write_headers(request)?;
+        self.authenticate(request, now)?;
+        self.terminal_gate(request, now)
+    }
+
     /// Keeps a file from the phone on this machine, then pastes its path into
     /// a pane. The file is written here, off the UI thread, in a directory
     /// only this user reads; the newest [`files::KEEP`] stay.
@@ -74,17 +88,18 @@ impl Api {
         }
     }
 
-    /// The listening ports, and which of them the phone has opened. A page of
+    /// The listening ports, and which of them this phone has opened. A page of
     /// this machine is as private as its terminal, so the same gate applies.
-    pub(super) fn ports(&self, request: &Request, now: Instant) -> Response {
+    pub(super) fn ports(&self, request: &Request, device: &Device, now: Instant) -> Response {
         if let Err(response) = self.terminal_gate(request, now) {
             return response;
         }
+        self.shares.forget_unpaired();
         match self.backend.ports() {
             Ok(mut value) => {
                 let shared: Vec<Value> = self
                     .shares
-                    .list()
+                    .list(&device.id)
                     .into_iter()
                     .map(|(port, public)| json!({ "port": port, "public": public }))
                     .collect();
@@ -96,11 +111,18 @@ impl Api {
     }
 
     /// Opens (`open`) or closes a relay from the remote-control address to a
-    /// port of this machine, for the phone that asks and no one else.
-    pub(super) fn share(&self, request: &Request, now: Instant, open: bool) -> Response {
+    /// port of this machine, for the paired phone `device` and no one else.
+    pub(super) fn share(
+        &self,
+        request: &Request,
+        device: &Device,
+        now: Instant,
+        open: bool,
+    ) -> Response {
         if let Err(response) = self.terminal_gate(request, now) {
             return response;
         }
+        self.shares.forget_unpaired();
         let port = parse_body(request)
             .and_then(|body| body.get("port").and_then(Value::as_u64))
             .and_then(|port| u16::try_from(port).ok())
@@ -112,7 +134,7 @@ impl Api {
             return error(403, "share", "Cannot tell which phone asked");
         };
         if !open {
-            return match self.shares.close(port, phone) {
+            return match self.shares.close(port, &device.id) {
                 Ok(closed) => json_response(200, &json!({ "closed": closed })),
                 Err(failure) => error(403, "share", &failure.to_string()),
             };
@@ -128,7 +150,10 @@ impl Api {
         if !listed {
             return error(403, "share", "Only a server a workspace runs can be opened");
         }
-        match self.shares.open(self.settings.bind, port, phone) {
+        match self
+            .shares
+            .open(self.settings.bind, port, &device.id, phone)
+        {
             Ok(public) => json_response(200, &json!({ "port": port, "public": public })),
             Err(failure) => error(409, "share", &failure.to_string()),
         }

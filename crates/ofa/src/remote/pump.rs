@@ -610,7 +610,9 @@ fn start(settings: Settings, store: Arc<Store>, cx: &mut App) -> super::Result<R
             profiles: std::sync::Mutex::new(None),
         }),
     ));
-    let handler: Handler = Arc::new(move |request| api.reply(request, Instant::now(), unix_now()));
+    let answering = api.clone();
+    let handler = Handler::new(move |request| answering.reply(request, Instant::now(), unix_now()))
+        .admitting(move |request| api.admit(request, Instant::now()));
     let stop = Arc::new(AtomicBool::new(false));
     let done = Arc::new(AtomicBool::new(false));
     let (serving, finished) = (stop.clone(), done.clone());

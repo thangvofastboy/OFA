@@ -178,6 +178,31 @@ fn error(status: u16, code: &str, message: &str) -> Response {
     json_response(status, &json!({ "error": code, "message": message }))
 }
 
+/// Refuses a write without the content type its route takes or the custom
+/// header a cross-site form cannot send. A picture is sent as its bytes, a
+/// file as octets, every other write as JSON.
+fn write_headers(request: &Request) -> Result<(), Response> {
+    if request.method != Method::Post {
+        return Ok(());
+    }
+    let kind = request.header("content-type").map(str::to_ascii_lowercase);
+    let allowed = if request.path == IMAGE_PATH {
+        kind.as_deref().and_then(ImageKind::from_mime).is_some()
+    } else if request.path == FILE_PATH {
+        kind.is_some_and(|kind| kind.starts_with("application/octet-stream"))
+    } else {
+        kind.is_some_and(|kind| kind.starts_with("application/json"))
+    };
+    if !allowed || request.header("x-ofa-remote") != Some("1") {
+        return Err(error(
+            400,
+            "bad_request",
+            "Send JSON with the X-OFA-Remote header",
+        ));
+    }
+    Ok(())
+}
+
 /// The refusal for a `Host` this server does not serve.
 fn host_refused() -> Response {
     error(403, "host", "This address is not one OFA serves")
@@ -231,6 +256,10 @@ pub(super) fn host_allowed(settings: &Settings, host: &str) -> bool {
 
 impl Api {
     pub(crate) fn new(settings: Settings, store: Arc<Store>, backend: Arc<dyn Backend>) -> Self {
+        let shares = share::Shares::new({
+            let store = store.clone();
+            move |id| store.is_paired(id)
+        });
         Self {
             attaches: Attaches::default(),
             backend,
@@ -241,7 +270,7 @@ impl Api {
             settings,
             store,
             streams: Arc::new(AtomicUsize::new(0)),
-            shares: share::Shares::default(),
+            shares,
             wake: wake::detect,
         }
     }
@@ -394,20 +423,8 @@ impl Api {
         if !request.path.starts_with("/api/") {
             return error(404, "not_found", "Not found");
         }
-        if request.method == Method::Post {
-            // A picture is sent as its bytes; every other write as JSON. Both
-            // need the custom header a cross-site form cannot send.
-            let kind = request.header("content-type").map(str::to_ascii_lowercase);
-            let allowed = if request.path == IMAGE_PATH {
-                kind.as_deref().and_then(ImageKind::from_mime).is_some()
-            } else if request.path == FILE_PATH {
-                kind.is_some_and(|kind| kind.starts_with("application/octet-stream"))
-            } else {
-                kind.is_some_and(|kind| kind.starts_with("application/json"))
-            };
-            if !allowed || request.header("x-ofa-remote") != Some("1") {
-                return error(400, "bad_request", "Send JSON with the X-OFA-Remote header");
-            }
+        if let Err(response) = write_headers(request) {
+            return response;
         }
         if request.path == "/api/pair" {
             return match request.method {
@@ -452,21 +469,22 @@ impl Api {
             ("/api/tabs/rename", false) => return self.rename_tab(request, now),
             (IMAGE_PATH, false) => return self.image(request, now),
             (FILE_PATH, false) => return self.file(request, now),
-            ("/api/ports", true) => return self.ports(request, now),
+            ("/api/ports", true) => return self.ports(request, device, now),
             ("/api/changes", true) => {
                 if let Err(response) = self.terminal_gate(request, now) {
                     return response;
                 }
                 self.backend.changes()
             }
-            ("/api/share", false) => return self.share(request, now, true),
-            ("/api/unshare", false) => return self.share(request, now, false),
+            ("/api/share", false) => return self.share(request, device, now, true),
+            ("/api/unshare", false) => return self.share(request, device, now, false),
             ("/api/terminal/scroll", false) => return self.scroll(request, now),
             ("/api/terminal/click", false) => return self.click(request, now),
             ("/api/usage/refresh", false) => self.backend.refresh_usage(),
             ("/api/profile", false) => return self.switch_profile(request),
             ("/api/unpair", false) => {
                 self.store.revoke(&device.id);
+                self.shares.forget_unpaired();
                 let saved = self.store.save();
                 return json_response(200, &json!({ "unpaired": true, "saved": saved.is_ok() }));
             }
@@ -524,6 +542,9 @@ impl Api {
         }
         match self.store.redeem(code, name, now, unix) {
             Ok((token, device)) => {
+                // A phone pairing again gets a new id: if its old one is gone,
+                // so are the pages that id held.
+                self.shares.forget_unpaired();
                 let saved = self.store.save().is_ok();
                 let mut paired = json!({ "id": device.id, "name": device.name });
                 let wake = self.wake_info();

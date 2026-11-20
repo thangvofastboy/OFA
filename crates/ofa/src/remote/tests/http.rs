@@ -139,7 +139,7 @@ fn a_response_has_its_length_and_never_a_split_header() {
 fn the_server_answers_over_a_real_socket_and_stops() {
     let listener = bind("127.0.0.1:0".parse().unwrap()).unwrap();
     let address = listener.local_addr().unwrap();
-    let handler: Handler = Arc::new(|request| {
+    let handler: Handler = Handler::new(|request| {
         Reply::Response(Response {
             body: request.path.clone().into_bytes(),
             headers: Vec::new(),
@@ -196,7 +196,7 @@ fn a_kept_alive_response_says_so_and_a_closed_one_does_not() {
 fn a_kept_alive_connection_serves_requests_in_turn_until_one_asks_to_close() {
     let listener = bind("127.0.0.1:0".parse().unwrap()).unwrap();
     let address = listener.local_addr().unwrap();
-    let handler: Handler = Arc::new(|request| {
+    let handler: Handler = Handler::new(|request| {
         Reply::Response(Response {
             body: request.path.clone().into_bytes(),
             headers: Vec::new(),
@@ -261,21 +261,5 @@ fn only_the_picture_route_takes_a_large_body() {
             .body
             .len(),
         big.len()
-    );
-}
-
-#[test]
-fn a_large_body_without_a_token_is_not_read() {
-    let big = vec![b'x'; MAX_BODY + 1];
-    let mut request = format!(
-        "POST /api/terminal/file HTTP/1.1\r\nHost: x\r\nContent-Length: {}\r\n\r\n",
-        big.len()
-    )
-    .into_bytes();
-    request.extend_from_slice(&big);
-    let deadline = Instant::now() + Duration::from_secs(5);
-    assert_eq!(
-        read_request(&mut request.as_slice(), deadline),
-        Err(ReadError::TooLarge)
     );
 }

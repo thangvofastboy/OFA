@@ -139,8 +139,10 @@ fn a_phone_pairs_reads_decides_stops_and_forgets_over_a_socket() {
         ..Settings::default()
     };
     let api = Arc::new(Api::new(settings, store.clone(), Arc::new(Fixed)));
-    let handler: Handler =
-        Arc::new(move |request| api.reply(request, Instant::now(), 1_700_000_000));
+    let answering = api.clone();
+    let handler =
+        Handler::new(move |request| answering.reply(request, Instant::now(), 1_700_000_000))
+            .admitting(move |request| api.admit(request, Instant::now()));
     let stop = Arc::new(AtomicBool::new(false));
     let serving = stop.clone();
     let thread = std::thread::spawn(move || serve(&listener, &handler, &serving));

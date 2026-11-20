@@ -158,8 +158,17 @@ bằng địa chỉ; ở mạng không phải tailnet, hãy đặt `terminal_sec
 - Trang web đặt nội dung bằng `textContent`, CSP chặn script/style nội tuyến và mọi
   origin khác.
 - Server giới hạn kích thước đầu, thân và thời gian đọc yêu cầu, tối đa 16 kết nối cùng
-  lúc. Một kết nối giữ mở tối đa 100 yêu cầu và đóng sau 10 giây rảnh; luồng trực tiếp
-  (bên dưới) tối đa 4 cái cùng lúc.
+  lúc và 12 kết nối từ một địa chỉ, để một máy trong LAN không chiếm hết. IPv6 tính
+  theo /64, trừ loopback và địa chỉ Tailscale (`fd7a:115c:a1e0::/48`), vốn mỗi địa chỉ
+  là một máy. Kết nối thừa nhận 503 rồi bị đóng ngay mà không chờ; điện thoại đã kịp
+  gửi yêu cầu có thể thấy kết nối bị reset thay vì 503. Một kết nối giữ mở tối đa 100
+  yêu cầu và đóng sau 10 giây rảnh; luồng trực tiếp (bên dưới) tối đa 4 cái cùng lúc.
+- Ảnh và tệp gửi lên (thân lớn hơn 8 KiB) được xét trên phần đầu trước khi đọc thân:
+  `Host`, content type, `X-OFA-Remote`, token rồi cổng terminal. Thiếu hoặc sai token
+  nhận 401 (tính vào lần khóa), terminal tắt hoặc sai khóa nhận 403. Thân không được
+  dùng: server gửi lời từ chối, ngừng ghi, rồi đọc bỏ tối đa phần thân đã khai trong 10
+  giây trước khi đóng, để điện thoại đang gửi dở vẫn nhận được lời từ chối thay vì bị
+  reset. Mỗi lúc chỉ đọc hai thân lớn.
 - Agent chạy cùng tài khoản hệ điều hành đọc được `remote-devices.json` nhưng chỉ thấy
   hash. Một agent đã chiếm được token (ví dụ đọc `localStorage` của trình duyệt) sẽ
   hành động như điện thoại: vì vậy `allow_approve` mặc định tắt.
@@ -208,14 +217,14 @@ lại ngay. `/api/overview`, `/api/queue`, `/api/terminal` vẫn hoạt động 
 | `X-OFA-Pane: focused` | trên `/api/terminal` và luồng: chỉ gửi pane đang focus, không cả tab | như terminal |
 | `POST /api/terminal/image` | dán ảnh (PNG, JPEG, WebP, tối đa 8 MiB; `X-OFA-Pane-Id` tuỳ chọn) vào pane như dán ảnh trên máy tính | như terminal |
 | `POST /api/terminal/file` | lưu tệp (tối đa 8 MiB, tên gửi trong `X-OFA-File-Name`) vào `phone-files/` của thư mục trạng thái, chỉ chủ máy đọc được, giữ 50 tệp mới nhất, rồi dán đường dẫn vào pane như kéo thả tệp | như terminal |
-| `GET /api/ports` | các cổng đang lắng nghe trên máy này và cổng nào đang mở cho điện thoại | như terminal |
+| `GET /api/ports` | các cổng đang lắng nghe trên máy này và cổng nào đang mở cho chính điện thoại đang hỏi (`shared` không liệt kê trang của điện thoại khác) | như terminal |
 | `POST /api/cleanup/ask` | yêu cầu máy tính mở drawer Dọn rác (như `ofa cleanup open`) để người ở máy xác nhận; không xoá gì, drawer đang mở thì để nguyên, trả `{"asked": true}`. Cờ tắt: 403 `cleanup_disabled`; cửa sổ không hiện phiên của chính máy này: 409 `refused`. `overview` có `cleanup_request` cho biết cờ | `allow_cleanup_request = true` |
 | `GET /api/wake-info` | `{"wake": {mac, broadcast}}` của card mạng OFA đang lắng nghe, hoặc `{"wake": null}` (Tailscale, loopback, Windows): cho máy đã ghép trước khi có `device.wake` | đã ghép |
 | `GET /api/health` | CPU, RAM và ổ đĩa của máy này: `cpu` (%, `null` nếu chưa đo được), `memory` `{used, total, percent}`, `disk` `{available, total, percent}` của ổ chứa thư mục home (byte), `cores`, và `warn` `{cpu, memory, disk}` là ngưỡng cảnh báo (75, 80, 80). Không dựa vào thanh trạng thái: mỗi yêu cầu tự đo trên luồng của nó, không bao giờ trên luồng giao diện; các yêu cầu cách nhau dưới 2 giây dùng chung một lần đo, nên số lần đo không tăng theo số điện thoại. Đo lỗi thì 503 `unavailable`. Phản hồi cỡ cố định | chỉ cần token |
 | `GET /api/pr` | pull request của workspace đang focus, đọc từ bộ nhớ đệm PR mà cửa sổ máy tính đã giữ (không gọi GitHub, không bắt đầu tra cứu): `number`, `url`, `title` (tối đa 200 ký tự), `state` (`open`, `draft`, `merged`, `closed`), `head`, `base`, `review` (`approved`, `changes_requested`, `review_required`, `none`), `counts` `{passed, failed, pending, skipped}` tính trên mọi check, `checks` (tối đa 50, check lỗi rồi check đang chạy xếp trước; mỗi mục `{name, outcome, url?}`, `url` chỉ có khi là liên kết https tới log), `checks_truncated`. Là `null` khi chưa có PR hoặc bộ nhớ đệm chưa tra cứu. Chỉ cần token, không cần `allow_terminal`: đây là siêu dữ liệu chỉ đọc cùng loại với tên workspace trong `/api/agents`, còn thứ cần cổng terminal là nhập liệu và nội dung mã | đã ghép |
 | `GET /api/changes` | các thay đổi chưa commit của workspace đang focus: từng tệp với số dòng +/− và diff (tối đa 300 tệp, 4000 dòng) | như terminal |
 | `GET /api/agents/{pane_id}/last-reply` | câu trả lời cuối của agent Claude Code trong pane đó, để điện thoại đọc to: `{pane_id, id, text, truncated, timestamp, server_time_ms}`. Daemon cho biết session của pane (`agent_session` của `pane.get`), văn bản lấy từ transcript trong `~/.claude/projects` (đường dẫn phải nằm trong thư mục đó sau khi theo symlink; chỉ đọc 1 MiB cuối, chạy ở luồng HTTP, không phải luồng giao diện). Chỉ lấy khối `text` của lượt trả lời sau lời nhắn cuối, bỏ `thinking`/`tool_use`/sidechain/lỗi API, bỏ ký tự điều khiển, cắt còn 2 KiB (`truncated`). `id` và `timestamp` (RFC 3339) để điện thoại không đọc lại một câu và bỏ câu cũ hơn lượt vừa chạy; `server_time_ms` là đồng hồ máy tính. Pane id nằm trong đường dẫn (chữ, số, `:` `-` `_` `.`, tối đa 128). `404 no_reply`: không phải Claude, không có transcript hoặc chưa có văn bản; `409`: phiên ở máy khác (SSH/WSL) | như terminal |
-| `POST /api/share` `{port}`, `POST /api/unshare` `{port}` | mở một trang web của máy này cho đúng điện thoại đã hỏi: relay TCP từ địa chỉ điều khiển từ xa tới `localhost:<port>`; địa chỉ khác bị từ chối; tự đóng sau 10 phút không dùng; tối đa 4 | như terminal |
+| `POST /api/share` `{port}`, `POST /api/unshare` `{port}` | mở một trang web của máy này cho đúng điện thoại đã hỏi: relay TCP từ địa chỉ điều khiển từ xa tới `localhost:<port>`. Relay thuộc về điện thoại đã ghép (theo device id) đã mở nó: điện thoại khác mở lại cổng đó nhận 409, đóng nhận 403 (`Another phone opened that page`). Chính điện thoại đó mở lại từ địa chỉ mới thì relay giữ cổng công khai, chuyển sang địa chỉ mới và cắt kết nối từ địa chỉ cũ. Relay của điện thoại đã bị quên (tự bỏ ghép, hoặc Revoke trên máy tính) đóng trong vòng 2 giây và cắt mọi kết nối của nó. Ghép lại cấp device id mới; nếu lần ghép cũ vẫn còn trong danh sách thì relay cũ vẫn thuộc về nó và chặn trang đó (409) tới khi Revoke lần ghép cũ hoặc relay tự đóng. Kết nối từ địa chỉ khác bị từ chối; relay là TCP thô nên hai điện thoại sau cùng một địa chỉ nguồn (ví dụ subnet router của Tailscale đổi địa chỉ) không phân biệt được. Tự đóng sau 10 phút không dùng; tối đa 4 | như terminal |
 | `POST /api/usage/refresh` | đọc lại usage; `overview` có thêm `usage` và `claude` (model, effort, advisor, context như thanh trạng thái) | đã ghép |
 | `POST /api/profile` `{name}` | chuyển profile claude-swap; `overview` có thêm `profiles` | đã ghép |
 

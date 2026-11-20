@@ -57,12 +57,18 @@ pub(super) enum Terminal {
     Refused(Response),
 }
 
-/// One of the feeds in use; dropping it frees its place.
+/// One of the feeds, or connections, in use; dropping it frees its place.
 pub(super) struct Slot(Arc<AtomicUsize>);
 
 impl Slot {
     pub(super) fn take(open: &Arc<AtomicUsize>) -> Option<Self> {
-        if open.fetch_add(1, Ordering::AcqRel) >= MAX_STREAMS {
+        Self::within(open, MAX_STREAMS)
+    }
+
+    /// A place among at most `max` counted by `open`, freed when dropped, so a
+    /// panicking holder cannot leak it.
+    pub(super) fn within(open: &Arc<AtomicUsize>, max: usize) -> Option<Self> {
+        if open.fetch_add(1, Ordering::AcqRel) >= max {
             open.fetch_sub(1, Ordering::AcqRel);
             return None;
         }

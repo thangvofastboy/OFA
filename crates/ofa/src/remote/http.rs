@@ -3,12 +3,13 @@
 //! time bounded, no pipelining, no chunked bodies, no new dependency. A reply
 //! may instead be a stream that keeps its connection while it writes (the live
 //! feed). Parsing is separate from the sockets so it can be tested on bytes.
-use super::{Error, Result};
+use super::{Error, Result, lockout, stream::Slot};
 use std::{
+    collections::HashMap,
     io::{Read, Write},
-    net::{SocketAddr, TcpListener, TcpStream},
+    net::{IpAddr, SocketAddr, TcpListener, TcpStream},
     sync::{
-        Arc,
+        Arc, Mutex, PoisonError,
         atomic::{AtomicBool, AtomicUsize, Ordering},
     },
     thread,
@@ -55,7 +56,7 @@ pub(crate) struct Request {
     /// The path without its query.
     pub(crate) path: String,
     /// Who connected, when the socket says.
-    pub(crate) peer: Option<std::net::IpAddr>,
+    pub(crate) peer: Option<IpAddr>,
 }
 
 impl Request {
@@ -139,11 +140,48 @@ fn find(haystack: &[u8], needle: &[u8]) -> Option<usize> {
         .position(|window| window == needle)
 }
 
-/// Reads one request from `reader`, giving up at `deadline`.
+/// A request whose head is read and whose body may still be on the wire.
+pub(crate) struct Head {
+    /// The request, its body holding only what came with the head.
+    request: Request,
+    /// The body's declared length.
+    length: usize,
+}
+
+impl Head {
+    /// Whether its body is larger than an ordinary request's: only an upload's
+    /// may be, and that one is judged on its head before the body is read.
+    fn large(&self) -> bool {
+        self.length > MAX_BODY
+    }
+
+    /// Whether it sends a picture or a file, which gets more time.
+    fn upload(&self) -> bool {
+        is_upload(self.request.method, &self.request.path)
+    }
+}
+
+fn is_upload(method: Method, path: &str) -> bool {
+    method == Method::Post && (path == IMAGE_PATH || path == FILE_PATH)
+}
+
+/// Reads one whole request from `reader`, giving up at `deadline`. Nothing
+/// judges its head first, so the server itself reads with [`read_head`].
+#[cfg(test)]
 pub(crate) fn read_request(
     reader: &mut impl Read,
     deadline: Instant,
 ) -> std::result::Result<Request, ReadError> {
+    let head = read_head(reader, deadline)?;
+    read_body(reader, head, deadline)
+}
+
+/// Reads one request's head from `reader`, giving up at `deadline`, and
+/// checks its body's declared length without reading the body.
+pub(crate) fn read_head(
+    reader: &mut impl Read,
+    deadline: Instant,
+) -> std::result::Result<Head, ReadError> {
     let mut buffer = Vec::with_capacity(1024);
     let mut chunk = [0u8; 1024];
     let head_end = loop {
@@ -209,34 +247,51 @@ pub(crate) fn read_request(
         headers.push((name, value));
     }
     let length = length.unwrap_or(0);
-    let image = method == Method::Post && (path == IMAGE_PATH || path == FILE_PATH);
+    let image = is_upload(method, &path);
     if length > if image { MAX_IMAGE_BODY } else { MAX_BODY } {
         return Err(ReadError::TooLarge);
     }
-    // A large body is read before the token is checked, so only one that names
-    // a token is read at all, and only a couple at a time: a stranger cannot
-    // tie up the connections by trickling megabytes in.
-    let _large = if length > MAX_BODY {
-        let named = headers
-            .iter()
-            .any(|(name, value)| name == "authorization" && value.starts_with("Bearer "));
-        if !named {
-            return Err(ReadError::TooLarge);
-        }
-        Some(LargeBody::take().ok_or(ReadError::Busy)?)
-    } else {
-        None
-    };
-    let deadline = if image {
-        deadline.max(Instant::now() + IMAGE_TIME)
-    } else {
-        deadline
-    };
     let mut body = buffer[head_end + 4..].to_vec();
     if body.len() > length {
         // Pipelined bytes are not served: one request per connection.
         body.truncate(length);
     }
+    Ok(Head {
+        request: Request {
+            body,
+            headers,
+            method,
+            path,
+            peer: None,
+        },
+        length,
+    })
+}
+
+/// Reads the rest of `head`'s body from `reader`, giving up at `deadline`, or
+/// later for an upload. Only a couple of large bodies are read at a time, so
+/// paired phones cannot tie up the connections by trickling megabytes in.
+pub(crate) fn read_body(
+    reader: &mut impl Read,
+    head: Head,
+    deadline: Instant,
+) -> std::result::Result<Request, ReadError> {
+    let _large = if head.large() {
+        Some(LargeBody::take().ok_or(ReadError::Busy)?)
+    } else {
+        None
+    };
+    let deadline = if head.upload() {
+        deadline.max(Instant::now() + IMAGE_TIME)
+    } else {
+        deadline
+    };
+    let Head {
+        mut request,
+        length,
+    } = head;
+    let body = &mut request.body;
+    let mut chunk = [0u8; 1024];
     while body.len() < length {
         if Instant::now() >= deadline {
             return Err(ReadError::TimedOut);
@@ -255,13 +310,7 @@ pub(crate) fn read_request(
             Err(_) => return Err(ReadError::Closed),
         }
     }
-    Ok(Request {
-        body,
-        headers,
-        method,
-        path,
-        peer: None,
-    })
+    Ok(request)
 }
 
 fn request_line(line: &str) -> std::result::Result<(Method, String), ReadError> {
@@ -388,8 +437,113 @@ pub(crate) enum Reply {
     Stream(Stream),
 }
 
-/// What answers a request.
-pub(crate) type Handler = Arc<dyn Fn(&Request) -> Reply + Send + Sync>;
+type Answer = dyn Fn(&Request) -> Reply + Send + Sync;
+/// Judges a request on its head alone, `Err` holding the refusal.
+type Admit = dyn Fn(&Request) -> std::result::Result<(), Response> + Send + Sync;
+
+/// What answers a request, and what judges an upload before its body is read.
+#[derive(Clone)]
+pub(crate) struct Handler {
+    answer: Arc<Answer>,
+    /// Without one, every large body is refused unread.
+    admit: Option<Arc<Admit>>,
+}
+
+impl Handler {
+    pub(crate) fn new(answer: impl Fn(&Request) -> Reply + Send + Sync + 'static) -> Self {
+        Self {
+            answer: Arc::new(answer),
+            admit: None,
+        }
+    }
+
+    /// Lets a large body be read once `admit` accepts its request's head, so
+    /// a request without a valid token is refused before megabytes arrive.
+    pub(crate) fn admitting(
+        mut self,
+        admit: impl Fn(&Request) -> std::result::Result<(), Response> + Send + Sync + 'static,
+    ) -> Self {
+        self.admit = Some(Arc::new(admit));
+        self
+    }
+
+    /// Whether the body of `head`'s request may be read.
+    fn admits(&self, head: &Head) -> std::result::Result<(), Response> {
+        if !head.large() {
+            return Ok(());
+        }
+        match &self.admit {
+            Some(admit) => admit(&head.request),
+            None => Err(plain(413)),
+        }
+    }
+}
+
+/// Connections from one peer address held at once: a phone's browser opens up
+/// to six to one host, the live feed among them, and the app polls beside
+/// it, so one LAN host cannot take every connection.
+pub(crate) const MAX_PER_PEER: usize = 12;
+
+/// Tailscale's IPv6 range, fd7a:115c:a1e0::/48: each address is one device.
+const TAILSCALE_V6: [u16; 3] = [0xfd7a, 0x115c, 0xa1e0];
+
+/// The address a peer's connections are counted under: an IPv6 peer by its
+/// /64, which one host can fill with addresses of its own, except a loopback
+/// or Tailscale peer, whose every address is its own device.
+pub(crate) fn peer_key(ip: IpAddr) -> IpAddr {
+    match ip {
+        IpAddr::V6(v6) if v6.is_loopback() || v6.segments()[..3] == TAILSCALE_V6 => ip,
+        _ => lockout::key(ip),
+    }
+}
+
+/// Connections open per peer address, counted under [`peer_key`].
+#[derive(Default)]
+struct Peers(Mutex<HashMap<Option<IpAddr>, usize>>);
+
+/// One connection's place in [`Peers`]; dropping it frees the place.
+struct PeerSlot {
+    peers: Arc<Peers>,
+    key: Option<IpAddr>,
+}
+
+impl Peers {
+    fn take(self: &Arc<Self>, peer: Option<IpAddr>) -> Option<PeerSlot> {
+        let key = peer.map(peer_key);
+        let mut open = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let count = open.entry(key).or_default();
+        if *count >= MAX_PER_PEER {
+            return None;
+        }
+        *count += 1;
+        Some(PeerSlot {
+            peers: self.clone(),
+            key,
+        })
+    }
+}
+
+impl Drop for PeerSlot {
+    fn drop(&mut self) {
+        let mut open = self.peers.0.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(count) = open.get_mut(&self.key) {
+            *count = count.saturating_sub(1);
+            if *count == 0 {
+                open.remove(&self.key);
+            }
+        }
+    }
+}
+
+/// Answers a connection that is not served with 503, from the accept loop,
+/// which must not wait: one non-blocking write to a fresh socket, which its
+/// empty send buffer takes whole, then a close. A client that already sent
+/// its request may see a reset instead, as its bytes go unread.
+fn turn_away(mut stream: TcpStream) {
+    if stream.set_nonblocking(true).is_ok() {
+        let _ = write_response(&mut stream, &plain(503));
+    }
+}
 
 pub(crate) fn bind(addr: SocketAddr) -> Result<TcpListener> {
     let listener = TcpListener::bind(addr).map_err(|source| Error::Bind { addr, source })?;
@@ -405,32 +559,81 @@ pub(crate) fn bind(addr: SocketAddr) -> Result<TcpListener> {
 /// once rather than when each phone lets go.
 pub(crate) fn serve(listener: &TcpListener, handler: &Handler, stop: &Arc<AtomicBool>) {
     let active = Arc::new(AtomicUsize::new(0));
+    let peers = Arc::new(Peers::default());
     while !stop.load(Ordering::Acquire) {
         match listener.accept() {
-            Ok((stream, _)) => {
-                if active.fetch_add(1, Ordering::AcqRel) >= MAX_CONNECTIONS {
-                    active.fetch_sub(1, Ordering::AcqRel);
-                    let mut stream = stream;
-                    let _ = stream.set_write_timeout(Some(WRITE_TIME));
-                    let _ = write_response(&mut stream, &plain(503));
+            Ok((stream, address)) => {
+                let Some(peer) = peers.take(Some(address.ip())) else {
+                    turn_away(stream);
                     continue;
-                }
-                let (handler, active, stop) = (handler.clone(), active.clone(), stop.clone());
-                let spawned = thread::Builder::new()
+                };
+                let Some(place) = Slot::within(&active, MAX_CONNECTIONS) else {
+                    turn_away(stream);
+                    continue;
+                };
+                let (handler, stop) = (handler.clone(), stop.clone());
+                // Both places move into the thread and are freed when it ends,
+                // panics, or is never spawned.
+                let _ = thread::Builder::new()
                     .name("ofa-remote-connection".into())
-                    .spawn({
-                        let active = active.clone();
-                        move || {
-                            connection(stream, &handler, &stop);
-                            active.fetch_sub(1, Ordering::AcqRel);
-                        }
+                    .spawn(move || {
+                        let _places = (peer, place);
+                        connection(stream, &handler, &stop);
                     });
-                if spawned.is_err() {
-                    active.fetch_sub(1, Ordering::AcqRel);
-                }
             }
             Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => thread::sleep(POLL),
             Err(_) => thread::sleep(POLL),
+        }
+    }
+}
+
+/// Why a connection's next request is not served.
+enum Unread {
+    Failed(ReadError),
+    /// The handler refused its head; `unread` bytes of its body were not read.
+    Refused {
+        response: Response,
+        unread: usize,
+    },
+}
+
+/// Reads the next request from `peer`: its head, then its body only once the
+/// handler admits the head.
+fn read_admitted(
+    stream: &mut TcpStream,
+    handler: &Handler,
+    peer: Option<IpAddr>,
+    deadline: Instant,
+) -> std::result::Result<Request, Unread> {
+    let mut head = read_head(stream, deadline).map_err(Unread::Failed)?;
+    // Before judging it: failures are counted against the peer that made them.
+    head.request.peer = peer;
+    if let Err(response) = handler.admits(&head) {
+        let unread = head.length.saturating_sub(head.request.body.len());
+        return Err(Unread::Refused { response, unread });
+    }
+    read_body(stream, head, deadline).map_err(Unread::Failed)
+}
+
+/// After a refusal: says no more will be written, then reads and drops up to
+/// `unread` bytes for at most [`REQUEST_TIME`]. Closing with a body unread
+/// makes the kernel reset the connection, and the client would lose the
+/// refusal with it.
+fn drain(stream: &mut TcpStream, unread: usize) {
+    let _ = stream.shutdown(std::net::Shutdown::Write);
+    let deadline = Instant::now() + REQUEST_TIME;
+    let mut left = unread;
+    let mut chunk = [0u8; 16 * 1024];
+    while left > 0 && Instant::now() < deadline {
+        match stream.read(&mut chunk) {
+            Ok(0) => return,
+            Ok(count) => left = left.saturating_sub(count),
+            Err(error)
+                if matches!(
+                    error.kind(),
+                    std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
+                ) => {}
+            Err(_) => return,
         }
     }
 }
@@ -446,13 +649,20 @@ fn connection(mut stream: TcpStream, handler: &Handler, stop: &AtomicBool) {
     loop {
         let _ = stream.set_read_timeout(Some(READ_STEP));
         let wait = if served == 0 { REQUEST_TIME } else { IDLE_TIME };
-        let request = match read_request(&mut stream, Instant::now() + wait) {
-            Ok(request) => Request { peer, ..request },
+        let request = match read_admitted(&mut stream, handler, peer, Instant::now() + wait) {
+            Ok(request) => request,
             // A kept-alive connection the client left idle is closed quietly.
-            Err(ReadError::TimedOut) if served > 0 => break,
-            Err(error) => {
+            Err(Unread::Failed(ReadError::TimedOut)) if served > 0 => break,
+            Err(Unread::Failed(error)) => {
                 if let Some(status) = error.status() {
                     let _ = write_response(&mut stream, &plain(status));
+                }
+                break;
+            }
+            // Its body is still on the wire, so the connection cannot go on.
+            Err(Unread::Refused { response, unread }) => {
+                if write_response(&mut stream, &response).is_ok() {
+                    drain(&mut stream, unread);
                 }
                 break;
             }
@@ -463,7 +673,7 @@ fn connection(mut stream: TcpStream, handler: &Handler, stop: &AtomicBool) {
         }
         served += 1;
         let keep_alive = served < MAX_REQUESTS && !request.wants_close();
-        match handler(&request) {
+        match (handler.answer)(&request) {
             Reply::Response(response) => {
                 if write_response_with(&mut stream, &response, keep_alive).is_err() || !keep_alive {
                     break;
