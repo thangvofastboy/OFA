@@ -126,6 +126,12 @@ agent đó (không tự Enter, mặc định); ảnh gửi như "Send image" hi�
   nên một trang web chia sẻ vào không thể tự nhấn Enter), chỉ đọc URI qua ContentResolver, giới hạn kích
   thước như `MAX_UPLOAD`.
 
+- Agent đang `blocked` không nhận chia sẻ: text gõ vào là phím trả lời menu của nó. APK hỏi lại
+  `/api/agents` trước mỗi đoạn gõ và dừng (giữ số đoạn đã gõ để tiếp tục) nếu agent vừa bị chặn.
+  Giới hạn đã biết: phát hiện `blocked` của daemon trễ so với màn hình, nên giữa hai lần hỏi vẫn có
+  khe hở nhỏ; chỉ từ chối phía server (route `terminal/input` từ chối khi pane đang `blocked`) mới đóng
+  hẳn khe này.
+
 Test: chọn đích (một máy/nhiều máy), cắt text, từ chối MIME không hỗ trợ.
 
 ## F5. Pull request và CI
@@ -153,6 +159,8 @@ Hành vi: tab Overview có thẻ "CPU 34% · RAM 12/32 GB · Ổ đĩa 81%" (c�
 - `POST /api/cleanup/ask`: sau cờ mới `allow_cleanup_request` (mặc định tắt) trong ofa-remote.toml; chỉ mở
   drawer dọn rác trên desktop, một yêu cầu đang chờ tại một thời điểm, trả `{"asked": true}`.
 - APK: thẻ trong Overview.
+
+**Hoãn sang F6b:** `POST /api/cleanup/ask` và nút "Dọn rác…" không nằm trong F6; làm ở task F6b sau (chờ tính năng dọn rác desktop).
 
 Phụ thuộc: nút dọn rác chờ tính năng dọn rác desktop. Test Rust: health có giới hạn; `ask` bị từ chối khi
 cờ tắt, chỉ mở drawer, không xoá gì.

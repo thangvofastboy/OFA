@@ -37,6 +37,7 @@ import androidx.compose.material.icons.rounded.Computer
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.QrCodeScanner
+import androidx.compose.material.icons.rounded.SmartToy
 import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -84,7 +85,7 @@ private const val MAX_NAME = 40
 
 /** The canvas with two soft glows of the accent behind it, for the connect screens. */
 @Composable
-private fun Glow(content: @Composable BoxScope.() -> Unit) {
+internal fun Glow(content: @Composable BoxScope.() -> Unit) {
     val accent = Palette.accent
     val second = Palette.good
     Box(
@@ -209,6 +210,7 @@ fun ServersScreen(
     add: () -> Unit,
     remove: (Server) -> Unit,
     rename: (Server, String) -> Unit,
+    allAgents: () -> Unit,
 ) {
     var naming by remember { mutableStateOf<Server?>(null) }
     Glow {
@@ -217,6 +219,7 @@ fun ServersScreen(
             Hero(stringResource(R.string.servers_title), stringResource(R.string.servers_hint))
             Spacer(Modifier.height(24.dp))
             LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (servers.isNotEmpty()) item(key = "all-agents") { AllAgentsCard(allAgents) }
                 items(servers, key = { it.origin }) { server ->
                     ServerCard(server, open = { open(server) }, rename = { naming = server }, remove = { remove(server) })
                 }
@@ -226,6 +229,28 @@ fun ServersScreen(
         }
     }
     naming?.let { server -> AliasDialog(server, dismiss = { naming = null }) { rename(server, it); naming = null } }
+}
+
+@Composable
+private fun AllAgentsCard(open: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(22.dp))
+            .background(Palette.accentSoft)
+            .border(Hairline, RoundedCornerShape(22.dp))
+            .clickable(onClick = open)
+            .padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Rounded.SmartToy, null, tint = Palette.accent)
+        Spacer(Modifier.size(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.all_agents), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.all_agents_hint), style = MaterialTheme.typography.bodySmall, color = Palette.muted)
+        }
+        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = Palette.muted)
+    }
 }
 
 /** Asks what to call `server`; an empty name gives it back its address. */

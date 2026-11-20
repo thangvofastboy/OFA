@@ -49,7 +49,8 @@ private sealed interface Route {
     data object Servers : Route
     /** `alias` carries the user's name for a computer across pairing it again. */
     data class Pair(val origin: String?, val alias: String? = null) : Route
-    data class Home(val server: Server) : Route
+    data object Fleet : Route
+    data class Home(val server: Server, val startTab: Int = 0, val focusPane: String? = null) : Route
 }
 
 @Composable
@@ -73,6 +74,12 @@ private fun App(store: Store) {
             add = { route = Route.Pair(null) },
             remove = { servers = store.remove(it.origin) },
             rename = { server, alias -> servers = store.rename(server.origin, alias) },
+            allAgents = { route = Route.Fleet },
+        )
+        Route.Fleet -> AllAgentsScreen(
+            servers = servers,
+            back = { route = Route.Servers },
+            open = { server, pane -> route = Route.Home(server, startTab = TERMINAL_TAB, focusPane = pane) },
         )
         is Route.Pair -> PairScreen(current.origin, cancel = if (servers.isEmpty()) null else ({ route = Route.Servers })) {
             // Only the computer being paired again keeps its name; a scanned code may be another one.
@@ -82,6 +89,8 @@ private fun App(store: Store) {
         }
         is Route.Home -> HomeScreen(
             server = current.server,
+            startTab = current.startTab,
+            focusPane = current.focusPane,
             back = { route = Route.Servers },
             // OFA no longer knows the token: revoked on the computer, or forgotten here.
             signedOut = { reason ->

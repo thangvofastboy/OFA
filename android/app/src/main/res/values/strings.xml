@@ -208,4 +208,33 @@
         <item quantity="one">%1$d more waiting on this computer</item>
         <item quantity="other">%1$d more waiting on this computer</item>
     </plurals>
+    <string name="share_label">Send to an agent</string>
+    <string name="share_title">Send to an agent</string>
+    <string name="share_pick_computer">Choose the computer</string>
+    <string name="share_pick_agent">Choose the agent to send to</string>
+    <string name="share_text_hint">The text goes into the agent\'s prompt. It is not sent: press Enter in OFA.</string>
+    <string name="share_picture_hint">The picture is pasted into the agent\'s prompt.</string>
+    <string name="share_clipped">Only the first %1$d characters are sent.</string>
+    <string name="share_no_computer">No computer is paired yet. Open OFA Remote to pair one.</string>
+    <string name="share_open_app">Open OFA Remote</string>
+    <string name="share_unsupported">OFA cannot take this. Share plain text or a picture.</string>
+    <string name="share_empty">There is no text to send.</string>
+    <string name="share_unreadable">That picture could not be read.</string>
+    <string name="share_too_large">That picture is too large to send.</string>
+    <string name="share_partial">Part of the text is already in the prompt. Choosing the agent again sends the rest.</string>
+    <string name="share_sent_text">Added to %1$s\'s prompt. Press Enter in OFA to send it.</string>
+    <string name="share_sent_picture">Picture sent to %1$s.</string>
+    <string name="share_blocked">Waiting for an answer: a typed key would answer it</string>
+    <string name="share_blocked_now">This agent is waiting for an answer. Answer it first, then share again.</string>
+    <string name="share_retry">Try again</string>
+    <string name="health_cpu">CPU</string>
+    <string name="health_ram">RAM</string>
+    <string name="health_disk">Disk</string>
+    <string name="show_load">Show computer load</string>
+    <string name="show_load_hint">CPU, memory and disk of the computer, on the Overview tab.</string>
+    <string name="all_agents">All agents</string>
+    <string name="all_agents_hint">Every agent on every computer</string>
+    <string name="fleet_unreachable">%1$s: cannot connect</string>
+    <string name="health_stale">not current</string>
+    <string name="fleet_refused">%1$s: pair this computer again</string>
 </resources>

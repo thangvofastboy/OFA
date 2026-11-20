@@ -1,0 +1,202 @@
+package io.github.thangvofastboy.ofa.remote
+
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Memory
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import org.json.JSONObject
+import kotlin.math.roundToInt
+
+/** How often the card asks, while it is shown and the app is in front. */
+internal const val HEALTH_POLL_MS = 10_000L
+private const val CRITICAL = 90.0
+private const val GIB = 1024.0 * 1024 * 1024
+
+/** The computer's load as `GET /api/health` reports it; every part may be missing. */
+data class Health(
+    val cpu: Double?,
+    val memoryUsed: Long?,
+    val memoryTotal: Long?,
+    val diskPercent: Double?,
+    val warn: Warn = Warn(),
+) {
+    val memoryPercent: Double?
+        get() = if (memoryUsed != null && memoryTotal != null && memoryTotal > 0) memoryUsed * 100.0 / memoryTotal else null
+}
+
+/** The percentages from which each reading turns to a warning: the computer's own. */
+data class Warn(val cpu: Double = 75.0, val memory: Double = 80.0, val disk: Double = 80.0)
+
+enum class Level { Ok, Warn, Bad }
+
+enum class Gauge { Cpu, Ram, Disk }
+
+/** One reading as shown: its text, and how worrying it is. */
+data class Part(val gauge: Gauge, val value: String, val level: Level)
+
+/** Past `warn` a reading is a warning; from 90 % it is critical, as on the computer. */
+fun level(percent: Double?, warn: Double): Level = when {
+    percent == null -> Level.Ok
+    percent >= CRITICAL -> Level.Bad
+    percent >= warn -> Level.Warn
+    else -> Level.Ok
+}
+
+/** Whole GB, or one decimal below 10 GB where a whole number says little. */
+fun gigabytes(bytes: Long): String {
+    val gb = bytes / GIB
+    if (gb >= 10) return gb.roundToInt().toString()
+    val tenths = (gb * 10).roundToInt()
+    return if (tenths % 10 == 0) (tenths / 10).toString() else "${tenths / 10}.${tenths % 10}"
+}
+
+/** The readings to show, in order; one the computer could not give is left out. */
+fun parts(health: Health): List<Part> = buildList {
+    health.cpu?.let { add(Part(Gauge.Cpu, "${it.roundToInt()}%", level(it, health.warn.cpu))) }
+    val used = health.memoryUsed
+    val total = health.memoryTotal
+    if (used != null && total != null && total > 0) {
+        add(Part(Gauge.Ram, "${gigabytes(used)}/${gigabytes(total)} GB", level(health.memoryPercent, health.warn.memory)))
+    }
+    health.diskPercent?.let { add(Part(Gauge.Disk, "${it.roundToInt()}%", level(it, health.warn.disk))) }
+}
+
+internal fun JSONObject.toHealth(): Health {
+    val memory = optJSONObject("memory")
+    val warn = optJSONObject("warn")
+    val fallback = Warn()
+    return Health(
+        cpu = double("cpu"),
+        memoryUsed = memory?.long("used"),
+        memoryTotal = memory?.long("total"),
+        diskPercent = optJSONObject("disk")?.double("percent"),
+        warn = Warn(
+            cpu = warn?.double("cpu") ?: fallback.cpu,
+            memory = warn?.double("memory") ?: fallback.memory,
+            disk = warn?.double("disk") ?: fallback.disk,
+        ),
+    )
+}
+
+/** The last reading, and whether the latest ask failed since it was taken. */
+data class HealthReading(val health: Health, val stale: Boolean)
+
+/** What one ask came to. */
+internal sealed interface HealthAnswer {
+    class Reading(val health: Health) : HealthAnswer
+
+    /** An older OFA, with no such route: not worth asking again. */
+    data object Missing : HealthAnswer
+
+    data object Failed : HealthAnswer
+}
+
+internal suspend fun askHealth(api: Api): HealthAnswer = try {
+    HealthAnswer.Reading(api.health())
+} catch (cancelled: CancellationException) {
+    throw cancelled
+} catch (error: ApiError) {
+    if (error.status == 404) HealthAnswer.Missing else HealthAnswer.Failed
+} catch (_: Exception) {
+    HealthAnswer.Failed
+}
+
+/**
+ * The computer's load, asked every [HEALTH_POLL_MS] while the caller is shown
+ * and the app is in front, and not at all with the setting off. Null until the
+ * first answer, after a 404 from an older OFA, and with the setting off. A
+ * failed ask keeps the last reading but marks it stale, so it never looks current.
+ */
+@Composable
+fun rememberHealth(api: Api): HealthReading? {
+    val enabled = Prefs.showHealth
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    var health by remember(api) { mutableStateOf<HealthReading?>(null) }
+    LaunchedEffect(api, enabled, lifecycle) {
+        if (!enabled) {
+            health = null
+            return@LaunchedEffect
+        }
+        var missing = false
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (!missing) {
+                when (val answer = askHealth(api)) {
+                    is HealthAnswer.Reading -> health = HealthReading(answer.health, stale = false)
+                    HealthAnswer.Missing -> {
+                        missing = true
+                        health = null
+                    }
+                    HealthAnswer.Failed -> health = health?.copy(stale = true)
+                }
+                if (!missing) delay(HEALTH_POLL_MS)
+            }
+        }
+    }
+    return health.takeIf { enabled }
+}
+
+@Composable
+fun HealthCard(reading: HealthReading, offline: Boolean) {
+    val health = reading.health
+    val stale = reading.stale || offline
+    val readings = parts(health)
+    if (readings.isEmpty()) return
+    val separator = SpanStyle(color = Palette.muted)
+    val text = buildAnnotatedString {
+        readings.forEachIndexed { index, part ->
+            if (index > 0) withStyle(separator) { append(" · ") }
+            val label = when (part.gauge) {
+                Gauge.Cpu -> stringResource(R.string.health_cpu)
+                Gauge.Ram -> stringResource(R.string.health_ram)
+                Gauge.Disk -> stringResource(R.string.health_disk)
+            }
+            withStyle(SpanStyle(color = Palette.muted)) { append("$label ") }
+            val color = when (part.level) {
+                Level.Ok -> Palette.text
+                Level.Warn -> Palette.warn
+                Level.Bad -> Palette.bad
+            }
+            withStyle(SpanStyle(color = color, fontWeight = FontWeight.SemiBold)) { append(part.value) }
+        }
+    }
+    Card(
+        modifier = Modifier.fillMaxWidth().alpha(if (stale) 0.5f else 1f),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = Palette.surfaceContainer),
+        border = Hairline,
+    ) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.Memory, null, Modifier.padding(end = 10.dp).size(20.dp), tint = Palette.accent)
+            Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+            if (stale) Text(stringResource(R.string.health_stale), style = MaterialTheme.typography.labelSmall, color = Palette.muted)
+        }
+    }
+}

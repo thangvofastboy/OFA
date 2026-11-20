@@ -851,7 +851,7 @@ private fun charAt(layout: TextLayoutResult, position: Offset): Int? {
 }
 
 @Composable
-private fun SecretForm(unlock: (String) -> Unit) {
+internal fun SecretForm(unlock: (String) -> Unit) {
     var key by remember { mutableStateOf("") }
     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Banner(stringResource(R.string.secret_help), Icons.Default.Lock)
@@ -913,7 +913,7 @@ private fun span(style: Style, colors: TermColors): SpanStyle {
 }
 
 /** The longest side a sent picture keeps, as the computer's paste would shrink it anyway. */
-private const val IMAGE_SIDE = 2048
+internal const val IMAGE_SIDE = 2048
 
 /** Shrink an in-memory bitmap down to [IMAGE_SIDE] and compress to JPEG bytes. */
 private fun compressBitmap(bitmap: Bitmap): ByteArray {
@@ -957,7 +957,7 @@ private fun shrink(context: Context, uri: android.net.Uri): ByteArray {
  * often stored sideways with a tag saying so, and the JPEG made from the
  * bitmap carries no tag, so the turn is applied to the pixels instead.
  */
-private fun exifRotation(stream: java.io.InputStream): Float =
+internal fun exifRotation(stream: java.io.InputStream): Float =
     when (
         runCatching { androidx.exifinterface.media.ExifInterface(stream) }.getOrNull()
             ?.getAttributeInt(androidx.exifinterface.media.ExifInterface.TAG_ORIENTATION, androidx.exifinterface.media.ExifInterface.ORIENTATION_NORMAL)
@@ -968,7 +968,7 @@ private fun exifRotation(stream: java.io.InputStream): Float =
         else -> 0f
     }
 
-private fun upright(bitmap: android.graphics.Bitmap, degrees: Float): android.graphics.Bitmap {
+internal fun upright(bitmap: android.graphics.Bitmap, degrees: Float): android.graphics.Bitmap {
     if (degrees == 0f) return bitmap
     val turn = android.graphics.Matrix().apply { postRotate(degrees) }
     return android.graphics.Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, turn, true)

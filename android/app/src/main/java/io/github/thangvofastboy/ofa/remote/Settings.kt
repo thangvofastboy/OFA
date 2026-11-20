@@ -56,6 +56,7 @@ import androidx.compose.material.icons.rounded.BubbleChart
 import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.automirrored.rounded.KeyboardReturn
 import androidx.compose.material.icons.rounded.LightMode
+import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.material.icons.rounded.ZoomOutMap
 import androidx.compose.material3.Icon
@@ -75,6 +76,8 @@ object Prefs {
         private set
     var enterSends by mutableStateOf(false)
         private set
+    var showHealth by mutableStateOf(true)
+        private set
 
     /** The SharedPreferences file; BubbleService listens to it for the app lock. */
     internal const val FILE = "settings"
@@ -86,6 +89,7 @@ object Prefs {
         keepAwake = prefs.getBoolean("keep_awake", false)
         haptics = prefs.getBoolean("haptics", true)
         enterSends = prefs.getBoolean("enter_sends", false)
+        showHealth = prefs.getBoolean("show_health", true)
     }
 
     fun setKeepAwake(context: Context, on: Boolean) {
@@ -101,6 +105,11 @@ object Prefs {
     fun setEnterSends(context: Context, on: Boolean) {
         enterSends = on
         of(context).edit { putBoolean("enter_sends", on) }
+    }
+
+    fun setShowHealth(context: Context, on: Boolean) {
+        showHealth = on
+        of(context).edit { putBoolean("show_health", on) }
     }
 
     /** Back to the fitted size the terminal starts at. */
@@ -207,6 +216,8 @@ fun SettingsDialog(openChat: () -> Unit, dismiss: () -> Unit) {
                         ) { Text(names[index], maxLines = 1) }
                     }
                 }
+                Spacer(Modifier.size(14.dp))
+                Toggle(R.string.show_load, R.string.show_load_hint, Icons.Rounded.Memory, Prefs.showHealth) { Prefs.setShowHealth(context, it) }
             }
             Group(R.string.settings_floating) {
                 if (ChatBubble.supported) {

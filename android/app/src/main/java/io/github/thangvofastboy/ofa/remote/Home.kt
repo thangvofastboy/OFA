@@ -103,7 +103,7 @@ private val TERMINAL_CODES = setOf("terminal_disabled", "terminal_network", "ter
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomeScreen(server: Server, back: () -> Unit, signedOut: (SignOut) -> Unit, startTab: Int = 0) {
+fun HomeScreen(server: Server, back: () -> Unit, signedOut: (SignOut) -> Unit, startTab: Int = 0, focusPane: String? = null) {
     val api = remember(server) { Api(server.origin, server.token) }
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
@@ -265,6 +265,16 @@ fun HomeScreen(server: Server, back: () -> Unit, signedOut: (SignOut) -> Unit, s
                 delay(if (wantTerminal) TERMINAL_POLL_MS else POLL_MS)
             }
         }
+    }
+
+    // A pane to focus once the terminal answers (after the secret, if one is needed).
+    var pendingFocus by remember { mutableStateOf(focusPane) }
+    val terminalReady = screen != null && terminalRefused == null
+    LaunchedEffect(pendingFocus, terminalReady) {
+        val pane = pendingFocus ?: return@LaunchedEffect
+        if (!terminalReady) return@LaunchedEffect
+        pendingFocus = null
+        guarded { api.focus(pane, secret.value) }
     }
 
     val zen = shown.zen && tab == TERMINAL_TAB
@@ -440,7 +450,7 @@ fun HomeScreen(server: Server, back: () -> Unit, signedOut: (SignOut) -> Unit, s
             } else if (changesOpen) {
                 ChangesScreen(api, secret.value, ::say) { changesOpen = false }
             } else when (tab) {
-                0 -> OverviewTab(overview, agents, queue, offline, refreshing, actions)
+                0 -> OverviewTab(overview, agents, queue, offline, refreshing, actions, api)
                 1 -> WorkspacesTab(agents, desk)
                 2 -> AgentsTab(agents, desk)
                 else -> TerminalTab(

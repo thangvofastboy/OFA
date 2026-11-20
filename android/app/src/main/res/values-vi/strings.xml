@@ -204,4 +204,33 @@
     <plurals name="notice_more">
         <item quantity="other">Còn %1$d mục đang chờ trên máy này</item>
     </plurals>
+    <string name="share_label">Gửi cho agent</string>
+    <string name="share_title">Gửi cho agent</string>
+    <string name="share_pick_computer">Chọn máy tính</string>
+    <string name="share_pick_agent">Chọn agent để gửi tới</string>
+    <string name="share_text_hint">Văn bản được điền vào ô prompt của agent, chưa gửi: nhấn Enter trong OFA.</string>
+    <string name="share_picture_hint">Ảnh được dán vào ô prompt của agent.</string>
+    <string name="share_clipped">Chỉ gửi %1$d ký tự đầu.</string>
+    <string name="share_no_computer">Chưa ghép đôi máy tính nào. Mở OFA Remote để ghép đôi.</string>
+    <string name="share_open_app">Mở OFA Remote</string>
+    <string name="share_unsupported">OFA không nhận được nội dung này. Hãy chia sẻ văn bản hoặc ảnh.</string>
+    <string name="share_empty">Không có văn bản để gửi.</string>
+    <string name="share_unreadable">Không đọc được ảnh này.</string>
+    <string name="share_too_large">Ảnh này quá lớn để gửi.</string>
+    <string name="share_partial">Một phần văn bản đã nằm trong ô prompt. Chọn lại agent để gửi phần còn lại.</string>
+    <string name="share_sent_text">Đã điền vào prompt của %1$s. Nhấn Enter trong OFA để gửi.</string>
+    <string name="share_sent_picture">Đã gửi ảnh cho %1$s.</string>
+    <string name="share_blocked">Đang chờ câu trả lời: phím gõ vào sẽ trả lời nó</string>
+    <string name="share_blocked_now">Agent này đang chờ câu trả lời. Hãy trả lời trước rồi chia sẻ lại.</string>
+    <string name="share_retry">Thử lại</string>
+    <string name="health_cpu">CPU</string>
+    <string name="health_ram">RAM</string>
+    <string name="health_disk">Ổ đĩa</string>
+    <string name="show_load">Hiện tải máy tính</string>
+    <string name="show_load_hint">CPU, RAM và ổ đĩa của máy tính, ở tab Tổng quan.</string>
+    <string name="all_agents">Tất cả agent</string>
+    <string name="all_agents_hint">Agent của mọi máy tính</string>
+    <string name="fleet_unreachable">%1$s: không kết nối được</string>
+    <string name="health_stale">không cập nhật</string>
+    <string name="fleet_refused">%1$s: cần ghép đôi lại</string>
 </resources>

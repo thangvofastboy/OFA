@@ -169,6 +169,9 @@ class Api(private val origin: String, private val token: String?) {
 
     suspend fun agents(): Agents = get("/api/agents").let { withContext(Dispatchers.Default) { it.toAgents() } }
 
+    /** The computer's CPU, memory and disk; a 404 means an OFA without the route. */
+    suspend fun health(): Health = get("/api/health").toHealth()
+
     /** The focused terminal, or `null` while it is still at `known`. */
     suspend fun screen(known: String?, paneOnly: Boolean, secret: String?): Screen? {
         val headers = buildMap {
@@ -529,7 +532,7 @@ private fun readBounded(stream: InputStream): String {
     return out.toString(Charsets.UTF_8.name())
 }
 
-private const val MAX_TEXT = 256
+internal const val MAX_TEXT = 256
 
 /**
  * What a typed line becomes: NFC text in pieces of at most 256 code points (the
