@@ -196,6 +196,68 @@ thoại đọc đoạn trả lời cuối.
 Chưa có nguồn dữ liệu: đây là spike tìm nguồn trước khi plan. Mọi văn bản lấy từ transcript/terminal
 phải nằm sau `terminal_gate`.
 
+### F8 spike result (2026-11-20)
+
+Khuyến nghị: **GO có điều kiện** — chỉ cho agent Claude Code (có `agent_session`), qua transcript. Không làm
+bản dự phòng từ văn bản terminal.
+
+**1. Desktop đã đọc transcript chưa?** Có, nhưng không lấy văn bản trả lời.
+- `crates/ofa/src/claude_status.rs:114-134` (`read`): lấy transcript `*.jsonl` mới nhất dưới
+  `~/.claude/projects/<dự án>/` (`newest_transcript`, `:137-157`, chỉ sâu một cấp), đọc đuôi 256 KiB
+  (`TAIL`, `:18`; `last_reply` `:165-172`), tìm dòng `assistant` không phải sidechain. Chỉ lấy `model` và token
+  context, chạy nền mỗi 5 s (`window/construct.rs:69-76`). "Mới nhất" là theo cả máy, không theo pane.
+- `crates/ofa/src/cost/scan.rs:148-160` (`read`) + `cost/scan/claude.rs:43`: đọc tăng dần theo cursor
+  (path, offset, mtime), giới hạn byte, dòng lỗi bị bỏ qua. Chỉ lấy `message.usage`.
+- `teleport/sessions.rs:137-139` tìm đúng file bằng `"${CLAUDE_CONFIG_DIR:-$HOME/.claude}"/projects/*/<id>.jsonl`;
+  `teleport/launch.rs:532` (`claude_project_dir`) tính tên thư mục dự án từ cwd.
+- Chưa có chỗ nào trích `message.content` (khối `type:"text"`). Cần đọc thêm, nhưng cùng khuôn đọc đuôi có
+  giới hạn của `claude_status.rs`.
+
+**2. Nguồn chọn: transcript Claude theo session của pane.**
+- Ánh xạ pane → session: JSON API của Herdr trả `agent_session {agent, kind: id|path, source, value}` cho từng
+  pane (`teleport/snapshot.rs:76-99`; ví dụ `:266`). Giao thức nhị phân mà `/api/agents` đang dùng
+  (`ClientShellAgent`, `herdr-protocol/src/wire.rs:419-435`) KHÔNG có session hay cwd, nên server phải gọi
+  `pane.get` qua API socket như `remote/pane_attach.rs:135-165` đã làm cho `terminal_id`. Chưa kiểm chứng
+  `pane.get` có trả `agent_session` (snapshot hiện lấy từ lệnh khác); đây là việc đầu tiên của bước vào lộ trình.
+- `kind: id` → tìm `projects/*/<id>.jsonl` (như `sessions.rs:137`); `kind: path` → dùng đường dẫn, phải
+  canonicalize và kiểm nằm trong `$CLAUDE_CONFIG_DIR/projects`. Agent không phải Claude: không có trường.
+- Server: thêm `last_reply` (≤ 2 KiB, cắt ở ranh giới ký tự) và `reply_seq` vào JSON của từng agent
+  (`autopilot/phone.rs:70-92`). Trường chỉ có khi `terminal_gate` qua (`api.rs:610`): nên làm route riêng
+  `GET /api/agents/reply?pane_id=` qua gate (như `api/pane.rs`), KHÔNG nhét vào `/api/agents` vì feed này
+  không qua gate. Đọc file ở luồng HTTP (như `profiles()` ở `pump.rs:182-200`), không ở UI thread; đọc đuôi
+  ≤ 256 KiB, lấy các khối `text` của dòng assistant cuối cùng không sidechain sau lời nhắn user cuối, bỏ khối
+  `tool_use`/`thinking`. Chuỗi trả về là dữ liệu không tin cậy: bỏ ký tự điều khiển.
+- APK: khi `status` của agent đang focus đổi working → idle/done (`state_seq` tăng, `phone.rs:92`), gọi route
+  trên một lần, rồi đọc. Bật/tắt trong Settings, mặc định tắt.
+
+**3. Dự phòng: văn bản terminal bỏ ANSI.** Không đề xuất. `Screen.ansi` (`remote/terminal.rs:44-50`) là lưới
+đã dựng, không phải luồng văn bản: lẫn khung hộp, thanh trạng thái, prompt, dòng spinner, diff, đường kẻ; câu
+bị ngắt theo số cột; lịch sử cuộn không có. Đọc to sẽ đọc cả ký tự viền và tên tool. Bỏ ANSI không sửa được
+các vấn đề này.
+
+**4. Android.**
+- `TextToSpeech` cần `Locale`; app đã có chọn ngôn ngữ (`A/Settings.kt:9-12,139`): dùng locale đó, nếu
+  `isLanguageAvailable` trả thiếu thì báo và tắt tính năng thay vì đọc sai giọng. Văn bản trả lời có thể khác
+  ngôn ngữ UI: đọc bằng locale của app, ghi rõ giới hạn.
+- Nút dừng: hành động trên thông báo (`BubbleService.kt` đã là foreground service `specialUse`) gọi `stop()`;
+  tự dừng khi mất audio focus, khi tắt tính năng, hoặc khi có lượt đọc mới. Hàng đợi tối đa một lượt.
+- Pin: chỉ đọc khi màn hình sáng hoặc đang có kết nối feed; không giữ wake lock; 2 KiB ≈ 20-30 s đọc; engine
+  được shutdown khi rảnh. Cần chống đọc lặp (nhớ `state_seq` đã đọc) và không đọc khi đang gọi điện.
+
+**Rủi ro.**
+- Đọc nội dung hội thoại ra loa có thể lộ thông tin ở nơi công cộng: mặc định tắt, cần bật chủ động.
+- Định dạng transcript của Claude Code không có hợp đồng ổn định: phải bỏ qua dòng lạ, và tính năng ẩn khi
+  parse hỏng (cùng nguyên tắc dòng không tin cậy ở `cost/scan.rs`).
+- `kind: path` và id từ API là dữ liệu ngoài: không nối chuỗi vào đường dẫn khi chưa kiểm tra; chỉ cho id
+  ký tự `[A-Za-z0-9-]`.
+- Race: transcript ghi chậm hơn đổi trạng thái; có thể đọc câu trả lời cũ. Giải pháp: so `timestamp` dòng với
+  thời điểm đổi trạng thái, thử lại tối đa 3 lần cách 500 ms.
+- Phiên Claude nằm ở máy từ xa (teleport) thì không có file local: không có trường, APK ẩn nút.
+- Thêm một lần gọi API socket mỗi lần agent xong, cần giới hạn tần suất.
+
+**Việc còn mở trước khi vào lộ trình:** xác minh `agent_session` có ở `pane.get`/`pane.list`; xác nhận cấu
+trúc `message.content` trên transcript thật; quyết định đọc cả khi màn hình tắt hay không.
+
 ## F9. Bố cục ngang / tablet
 
 Hành vi: chiều rộng ≥ 840 dp → hai cột: danh sách agent trái, terminal phải; < 840 dp giữ như hiện tại.
