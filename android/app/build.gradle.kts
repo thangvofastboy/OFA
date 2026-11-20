@@ -12,7 +12,10 @@ val appVersion = Properties().apply {
 
 android {
     namespace = "io.github.thangvofastboy.ofa.remote"
-    compileSdk = 37
+    // Compose 1.13 needs 37.1; targetSdk stays 37.
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
 
     // Lists the app in the phone's per-app language settings (Android 13+).
     androidResources {
