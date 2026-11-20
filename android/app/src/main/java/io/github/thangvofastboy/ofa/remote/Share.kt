@@ -11,9 +11,12 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -42,8 +45,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.content.IntentCompat
 import androidx.core.graphics.scale
@@ -108,13 +115,23 @@ internal fun shareComputers(servers: List<Server>, lastOrigin: String?): List<Se
 
 /**
  * Types `chunks` from `from` on, calling `typed` with the count delivered after each. A failure
- * leaves that count behind, so a retry carries on from it and nothing is typed twice.
+ * leaves that count behind, so a retry carries on from it and nothing is typed twice. `stop` is asked
+ * before each piece; true ends the run early and the result is false.
  */
-internal suspend fun typeChunks(chunks: List<Input>, from: Int, type: suspend (Input) -> Unit, typed: (Int) -> Unit) {
+internal suspend fun typeChunks(
+    chunks: List<Input>,
+    from: Int,
+    type: suspend (Input) -> Unit,
+    stop: () -> Boolean = { false },
+    typed: (Int) -> Unit,
+): Boolean {
     for (index in from until chunks.size) {
+        // Asked between pieces only: a piece in flight is always finished, never cut in two.
+        if (stop()) return false
         type(chunks[index])
         typed(index + 1)
     }
+    return true
 }
 
 private sealed interface Shared {
@@ -223,12 +240,14 @@ private suspend fun pictureBytes(context: Context, uri: Uri): ByteArray {
 private class SendState {
     var busy by mutableStateOf(false)
     var delivered by mutableIntStateOf(0)
+    /** Cancel was asked: the send ends after the piece in flight. */
+    var stopRequested by mutableStateOf(false)
     var key: Pair<String, String>? = null
 }
 
 /**
  * Opened from another app's Share menu: the text or picture goes into an agent's prompt on one of
- * the paired computers. Nothing is sent until the user taps an agent, and shared text is typed
+ * the paired computers. Nothing is sent until the user picks an agent and taps Send, and shared text is typed
  * without Enter.
  */
 class ShareActivity : FragmentActivity() {
@@ -269,8 +288,9 @@ private fun ShareScreen(store: Store, first: Shared, close: () -> Unit, openApp:
     var picked by remember { mutableStateOf<Server?>(null) }
     val server = servers.singleOrNull() ?: picked
     BackHandler(picked != null && servers.size > 1 && !sending.busy) { picked = null }
-    // Leaving mid-send would cut the text in two.
-    BackHandler(sending.busy) {}
+    // Back mid-send stops it after the piece in flight, which is the only clean cut; a picture is one request.
+    val canStop = sending.busy && shared is Shared.Words
+    BackHandler(sending.busy) { if (canStop) sending.stopRequested = true }
     Column(
         Modifier.fillMaxSize().background(Palette.canvas).safeDrawingPadding().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -278,7 +298,7 @@ private fun ShareScreen(store: Store, first: Shared, close: () -> Unit, openApp:
         Text(stringResource(R.string.share_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         when {
             shared is Shared.Refused -> Banner(stringResource((shared as Shared.Refused).why))
-            shared is Shared.Pending -> CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 2.dp)
+            shared is Shared.Pending -> Loading()
             servers.isEmpty() -> {
                 Banner(stringResource(R.string.share_no_computer))
                 Button(onClick = openApp, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.share_open_app)) }
@@ -287,7 +307,7 @@ private fun ShareScreen(store: Store, first: Shared, close: () -> Unit, openApp:
                 Text(stringResource(R.string.share_pick_computer), color = Palette.muted)
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(servers, key = { it.origin }) { computer ->
-                        Panel(Modifier.clickable { picked = computer }) {
+                        Panel(Modifier.clickable(role = Role.Button) { picked = computer }) {
                             Text(computer.label, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
@@ -295,13 +315,24 @@ private fun ShareScreen(store: Store, first: Shared, close: () -> Unit, openApp:
             }
             else -> AgentStep(server, shared, sending, close)
         }
-        Spacer(Modifier.weight(1f))
-        TextButton(onClick = close, enabled = !sending.busy, modifier = Modifier.align(Alignment.End)) { Text(stringResource(R.string.cancel)) }
+        // Nearly no weight, so a long agent list keeps the room and Send stays on screen.
+        Spacer(Modifier.weight(0.001f))
+        TextButton(
+            onClick = { if (sending.busy) sending.stopRequested = true else close() },
+            enabled = !sending.busy || (canStop && !sending.stopRequested),
+            modifier = Modifier.align(Alignment.End),
+        ) { Text(stringResource(if (sending.busy) R.string.share_stop else R.string.cancel)) }
     }
 }
 
 @Composable
-private fun AgentStep(server: Server, shared: Shared, sending: SendState, close: () -> Unit) {
+private fun Loading(size: Dp = 28.dp) {
+    val label = stringResource(R.string.share_loading)
+    CircularProgressIndicator(Modifier.size(size).semantics { contentDescription = label }, strokeWidth = 2.dp)
+}
+
+@Composable
+private fun ColumnScope.AgentStep(server: Server, shared: Shared, sending: SendState, close: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val messages = Messages.current()
@@ -314,6 +345,9 @@ private fun AgentStep(server: Server, shared: Shared, sending: SendState, close:
     var secret by remember(server) { mutableStateOf<String?>(null) }
     var needSecret by remember(server) { mutableStateOf(false) }
     var target by remember(server) { mutableStateOf<Agent?>(null) }
+    // The agent chosen by a tap; nothing is typed until Send.
+    var chosen by remember(server) { mutableStateOf<String?>(null) }
+    var stoppedAt by remember(server) { mutableStateOf<Int?>(null) }
 
     fun describe(error: Exception): String = when {
         error is PictureRefused -> context.getString(error.why)
@@ -334,7 +368,7 @@ private fun AgentStep(server: Server, shared: Shared, sending: SendState, close:
         }
     }
 
-    // Only a tap on an agent, or the secret's form, ever calls this.
+    // Only the Send button, or the secret's form, ever calls this.
     fun send(agent: Agent) {
         if (sending.busy || shareBlocked(agent.status)) return
         // A resumed send belongs to the agent it began on.
@@ -343,6 +377,8 @@ private fun AgentStep(server: Server, shared: Shared, sending: SendState, close:
         sending.key = key
         target = agent
         sending.busy = true
+        sending.stopRequested = false
+        stoppedAt = null
         failure = null
         scope.launch {
             try {
@@ -353,7 +389,14 @@ private fun AgentStep(server: Server, shared: Shared, sending: SendState, close:
                     if (fresh == null || shareBlocked(fresh.status)) throw AgentBlocked()
                 }
                 when (shared) {
-                    is Shared.Words -> typeChunks(shared.text.inputs, sending.delivered, { stillOpen(); api.typeInto(agent.paneId, it, secret) }) { sending.delivered = it }
+                    is Shared.Words -> {
+                        val finished = typeChunks(shared.text.inputs, sending.delivered, { stillOpen(); api.typeInto(agent.paneId, it, secret) }, { sending.stopRequested }) { sending.delivered = it }
+                        if (!finished) {
+                            // Stopped on request: say what is already in the prompt, stay open so Send can resume.
+                            stoppedAt = sending.delivered
+                            return@launch
+                        }
+                    }
                     is Shared.Picture -> {
                         val jpeg = pictureBytes(context, shared.uri)
                         stillOpen()
@@ -384,6 +427,7 @@ private fun AgentStep(server: Server, shared: Shared, sending: SendState, close:
         is Shared.Pending, is Shared.Refused -> Unit
     }
     failure?.let { Banner(it) }
+    stoppedAt?.let { Text(stringResource(R.string.share_stopped, it, (shared as? Shared.Words)?.text?.inputs?.size ?: it), color = Palette.muted, style = MaterialTheme.typography.bodySmall) }
     if (sending.delivered > 0 && failure != null) Text(stringResource(R.string.share_partial), color = Palette.muted, style = MaterialTheme.typography.bodySmall)
     val list = agents
     when {
@@ -393,15 +437,21 @@ private fun AgentStep(server: Server, shared: Shared, sending: SendState, close:
             target?.let(::send)
         }
         list == null && failure != null -> Button(onClick = { reload++ }) { Text(stringResource(R.string.share_retry)) }
-        list == null -> CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 2.dp)
+        list == null -> Loading()
         list.agents.isEmpty() -> Text(stringResource(R.string.agents_none), color = Palette.muted)
         else -> {
             Text(stringResource(R.string.share_pick_agent), color = Palette.muted)
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            LazyColumn(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(list.agents, key = { it.paneId }) { agent ->
                     val place = list.workspaces.firstOrNull { it.id == agent.workspaceId }?.label
                     val blocked = shareBlocked(agent.status)
-                    Panel(Modifier.clickable(enabled = !sending.busy && !blocked) { send(agent) }.alpha(if (blocked) 0.5f else 1f)) {
+                    val picked = chosen == agent.paneId && !blocked
+                    Panel(
+                        Modifier
+                            .selectable(selected = picked, enabled = !sending.busy && !blocked, role = Role.RadioButton) { chosen = agent.paneId; stoppedAt = null }
+                            .then(if (picked) Modifier.border(2.dp, Palette.accent, androidx.compose.foundation.shape.RoundedCornerShape(16.dp)) else Modifier)
+                            .alpha(if (blocked) 0.5f else 1f),
+                    ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Dot(statusColor(agent.status))
                             Spacer(Modifier.size(10.dp))
@@ -416,6 +466,12 @@ private fun AgentStep(server: Server, shared: Shared, sending: SendState, close:
                     }
                 }
             }
+            val pick = list.agents.firstOrNull { it.paneId == chosen }
+            Button(
+                onClick = { pick?.let(::send) },
+                enabled = pick != null && !sending.busy && !shareBlocked(pick.status),
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text(stringResource(R.string.share_send)) }
         }
     }
 }

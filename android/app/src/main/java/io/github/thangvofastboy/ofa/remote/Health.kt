@@ -27,6 +27,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -217,6 +219,13 @@ fun rememberCleanupAsk(api: Api, allowed: Boolean): CleanupAsk? {
     }
 }
 
+/** A mark beside a reading that is not Ok, so the level does not rest on colour alone. */
+internal fun levelMark(level: Level): String = when (level) {
+    Level.Ok -> ""
+    Level.Warn -> " !"
+    Level.Bad -> " !!"
+}
+
 @Composable
 fun HealthCard(reading: HealthReading, offline: Boolean, cleanup: CleanupAsk? = null) {
     val health = reading.health
@@ -224,6 +233,9 @@ fun HealthCard(reading: HealthReading, offline: Boolean, cleanup: CleanupAsk? = 
     val readings = parts(health)
     if (readings.isEmpty()) return
     val separator = SpanStyle(color = Palette.muted)
+    val spoken = ArrayList<String>()
+    val high = stringResource(R.string.health_level_warn)
+    val critical = stringResource(R.string.health_level_bad)
     val text = buildAnnotatedString {
         readings.forEachIndexed { index, part ->
             if (index > 0) withStyle(separator) { append(" · ") }
@@ -238,19 +250,24 @@ fun HealthCard(reading: HealthReading, offline: Boolean, cleanup: CleanupAsk? = 
                 Level.Warn -> Palette.warn
                 Level.Bad -> Palette.bad
             }
-            withStyle(SpanStyle(color = color, fontWeight = FontWeight.SemiBold)) { append(part.value) }
+            withStyle(SpanStyle(color = color, fontWeight = FontWeight.SemiBold)) { append(part.value + levelMark(part.level)) }
+            spoken += "$label ${part.value}" + when (part.level) {
+                Level.Ok -> ""
+                Level.Warn -> " ($high)"
+                Level.Bad -> " ($critical)"
+            }
         }
     }
     Card(
-        modifier = Modifier.fillMaxWidth().alpha(if (stale) 0.5f else 1f),
+        modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = Palette.surfaceContainer),
         border = Hairline,
     ) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.Memory, null, Modifier.padding(end = 10.dp).size(20.dp), tint = Palette.accent)
-                Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                Icon(Icons.Rounded.Memory, null, Modifier.padding(end = 10.dp).size(20.dp).alpha(if (stale) 0.5f else 1f), tint = Palette.accent)
+                Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f).semantics { contentDescription = spoken.joinToString(", ") })
                 if (stale) Text(stringResource(R.string.health_stale), style = MaterialTheme.typography.labelSmall, color = Palette.muted)
             }
             if (cleanup != null && !offline) CleanupRow(cleanup)

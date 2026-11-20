@@ -281,4 +281,20 @@
     <string name="wake_failed">Could not send the wake packet. Is this phone on Wi-Fi?</string>
     <string name="wake_lan_only">Works only when this phone is on the same local network as the computer.</string>
     <string name="cleanup_already">Already asked a moment ago. Confirm on the computer.</string>
+    <string name="outbox_clear_body">Discard all %1$d queued prompts? They are not sent.</string>
+    <string name="outbox_clear_confirm">Discard</string>
+    <string name="fleet_loading">Looking for agents</string>
+    <string name="fleet_retry">Retry</string>
+    <string name="share_send">Send</string>
+    <string name="share_stop">Stop</string>
+    <string name="share_loading">Loading</string>
+    <string name="share_stopped">Stopped. %1$d of %2$d pieces are already in the prompt. Send again to carry on.</string>
+    <string name="pr_expanded">Expanded</string>
+    <string name="pr_collapsed">Collapsed</string>
+    <string name="pr_check_passed">Passed</string>
+    <string name="pr_check_failed">Failed</string>
+    <string name="pr_check_pending">Running</string>
+    <string name="pr_check_skipped">Skipped</string>
+    <string name="health_level_warn">high</string>
+    <string name="health_level_bad">critical</string>
 </resources>

@@ -1,18 +1,26 @@
 package io.github.thangvofastboy.ofa.remote
 
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
 
 /** The longest tab name the computer takes, in characters: the same bound as OFA's `/api/tabs/rename`. */
 const val MAX_TAB_NAME = 64
@@ -69,7 +77,11 @@ fun RenamableAgentStrip(
  */
 @Composable
 fun TabRenameDialog(tab: Tab, dismiss: () -> Unit, save: (String) -> Unit) {
-    var text by remember(tab.id) { mutableStateOf(tab.label) }
+    // Starts with the whole name selected, so typing replaces it.
+    var field by remember(tab.id) { mutableStateOf(TextFieldValue(tab.label, TextRange(0, tab.label.length))) }
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(tab.id) { focus.requestFocus() }
+    val text = field.text
     val name = tabName(text)
     val tooLong = tabNameTooLong(text)
     AlertDialog(
@@ -79,10 +91,12 @@ fun TabRenameDialog(tab: Tab, dismiss: () -> Unit, save: (String) -> Unit) {
         title = { Text(stringResource(R.string.tab_rename_title)) },
         text = {
             OutlinedTextField(
-                text,
-                { text = it.clip(MAX_TAB_INPUT) },
-                Modifier.fillMaxWidth(),
+                field,
+                { field = if (it.text.length > MAX_TAB_INPUT) it.copy(text = it.text.clip(MAX_TAB_INPUT)) else it },
+                Modifier.fillMaxWidth().focusRequester(focus),
                 singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { name?.let(save) }),
                 isError = tooLong,
                 supportingText = if (tooLong) {
                     { Text(stringResource(R.string.tab_rename_limit, MAX_TAB_NAME)) }

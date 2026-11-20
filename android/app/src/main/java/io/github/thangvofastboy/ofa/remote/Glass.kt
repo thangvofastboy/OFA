@@ -113,20 +113,23 @@ fun GlassIconButton(
 ) {
     val bg = if (accent) Palette.accent else Palette.surfaceContainerHigh
     val iconTint = if (accent) Palette.theme.onAccent else Palette.text
+    // The clickable wraps the 48 dp minimum, so the whole target responds, not only the drawn circle.
     Box(
-        modifier
-            // The touch target is at least 48 dp whatever the drawn size.
-            .minimumInteractiveComponentSize()
-            .size(size)
-            // Shadow before clip, or the clip cuts the shadow away.
-            .shadow(if (accent) 8.dp else 2.dp, CircleShape, ambientColor = Color.Black.copy(alpha = 0.3f), spotColor = Color.Black.copy(alpha = 0.2f))
-            .clip(CircleShape)
-            .background(bg)
-            .border(1.dp, if (accent) Color.Transparent else Palette.outlineVariant, CircleShape)
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick, role = Role.Button),
+        modifier.minimumInteractiveComponentSize().clip(CircleShape).combinedClickable(onClick = onClick, onLongClick = onLongClick, role = Role.Button),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, description, Modifier.size(size * 0.52f), tint = iconTint)
+        Box(
+            Modifier
+                .size(size)
+                // Shadow before clip, or the clip cuts the shadow away.
+                .shadow(if (accent) 8.dp else 2.dp, CircleShape, ambientColor = Color.Black.copy(alpha = 0.3f), spotColor = Color.Black.copy(alpha = 0.2f))
+                .clip(CircleShape)
+                .background(bg)
+                .border(1.dp, if (accent) Color.Transparent else Palette.outlineVariant, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(icon, description, Modifier.size(size * 0.52f), tint = iconTint)
+        }
     }
 }
 

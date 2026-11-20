@@ -276,4 +276,20 @@
     <string name="wake_failed">Không gửi được gói đánh thức. Điện thoại có đang dùng Wi-Fi không?</string>
     <string name="wake_lan_only">Chỉ hoạt động khi điện thoại cùng mạng nội bộ với máy tính.</string>
     <string name="cleanup_already">Vừa gửi yêu cầu rồi, xác nhận trên máy tính.</string>
+    <string name="outbox_clear_body">Xóa cả %1$d lời nhắc đang chờ? Chúng sẽ không được gửi.</string>
+    <string name="outbox_clear_confirm">Xóa</string>
+    <string name="fleet_loading">Đang tìm agent</string>
+    <string name="fleet_retry">Thử lại</string>
+    <string name="share_send">Gửi</string>
+    <string name="share_stop">Dừng</string>
+    <string name="share_loading">Đang tải</string>
+    <string name="share_stopped">Đã dừng. %1$d trên %2$d phần đã nằm trong lời nhắc. Gửi lại để làm tiếp.</string>
+    <string name="pr_expanded">Đã mở rộng</string>
+    <string name="pr_collapsed">Đã thu gọn</string>
+    <string name="pr_check_passed">Đạt</string>
+    <string name="pr_check_failed">Lỗi</string>
+    <string name="pr_check_pending">Đang chạy</string>
+    <string name="pr_check_skipped">Bỏ qua</string>
+    <string name="health_level_warn">cao</string>
+    <string name="health_level_bad">nguy hiểm</string>
 </resources>

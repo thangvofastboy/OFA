@@ -2,6 +2,7 @@ package io.github.thangvofastboy.ofa.remote
 
 import android.content.Context
 import androidx.compose.foundation.BorderStroke
+import io.github.thangvofastboy.ofa.remote.widget.FleetWidget
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -16,6 +17,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -49,7 +58,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
 
 /** How often the All agents screen asks every computer; it polls only while it is on screen. */
 internal const val FLEET_VIEW_POLL_MS = 5_000L
@@ -125,6 +133,12 @@ suspend fun pollAgents(
 @Composable
 fun AllAgentsScreen(servers: List<Server>, back: () -> Unit, open: (Server, String) -> Unit) {
     var view by remember { mutableStateOf<AllAgents?>(null) }
+    // Raised by a Retry tap: polls at once, and forgets the refusals so a refused computer is asked again.
+    var retry by remember { mutableIntStateOf(0) }
+    val refused = remember { HashSet<Pairing>() }
+    // Refusals the user cleared with Retry since the round began; only these are left out of that round's result.
+    val cleared = remember { HashSet<Pairing>() }
+    val savedRefusals = remember { HashSet<RefusalKey>() }
     val current by rememberUpdatedState(servers)
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val context = LocalContext.current
@@ -132,20 +146,23 @@ fun AllAgentsScreen(servers: List<Server>, back: () -> Unit, open: (Server, Stri
     LaunchedEffect(lifecycle) {
         val apis = HashMap<Pairing, Api>()
         // Pairings the watcher saw refused survive a reopen of this screen and a restart.
-        val saved = try {
+        savedRefusals += try {
             decodeFleet(context.getSharedPreferences(FLEET_PREFS, Context.MODE_PRIVATE).getString(FLEET_KEY, null)).refused.toSet()
         } catch (_: ClassCastException) {
             emptySet()
         }
-        val refused = HashSet<Pairing>()
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
-                val results = pollAgents(current, skip = { it.key() in refused || it.refusalKey() in saved }) { server ->
+                val seen = retry
+                cleared.clear()
+                val results = pollAgents(current, skip = { it.key() in refused || it.refusalKey() in savedRefusals }) { server ->
                     apis.getOrPut(server.key()) { Api(server.origin, server.token) }.agents().agents
                 }
-                refused += results.filterIsInstance<ComputerAgents.Failed>().filter { it.refused }.map { it.server.key() }
+                // A Retry tapped mid-round already cleared these; this round's skips must not bring them back.
+                refused += results.filterIsInstance<ComputerAgents.Failed>().filter { it.refused }.map { it.server.key() }.filter { it !in cleared }
                 view = mergeAgents(results)
-                delay(FLEET_VIEW_POLL_MS)
+                // A Retry tap cuts the wait short.
+                if (retry == seen) withTimeoutOrNull(FLEET_VIEW_POLL_MS) { snapshotFlow { retry }.first { it != seen } }
             }
         }
     }
@@ -160,12 +177,20 @@ fun AllAgentsScreen(servers: List<Server>, back: () -> Unit, open: (Server, Stri
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            if (shown == null) item(key = "loading") {
+                Row(Modifier.fillMaxWidth().padding(24.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                    val label = stringResource(R.string.fleet_loading)
+                    CircularProgressIndicator(Modifier.size(20.dp).semantics { contentDescription = label }, strokeWidth = 2.dp)
+                    Spacer(Modifier.size(10.dp))
+                    Text(label, color = Palette.muted)
+                }
+            }
             if (shown != null && shown.groups.isEmpty() && shown.unreachable.isEmpty() && shown.refused.isEmpty()) item { Empty(stringResource(R.string.agents_none)) }
             shown?.refused?.let { gone ->
-                items(gone, key = { "r:${it.origin}" }) { server -> UnreachableRow(server, R.string.fleet_refused) }
+                items(gone, key = { "r:${it.origin}" }) { server -> UnreachableRow(server, R.string.fleet_refused) { cleared += server.key(); retryRefused(context, server, refused, savedRefusals); retry++ } }
             }
             shown?.unreachable?.let { down ->
-                items(down, key = { "x:${it.origin}" }) { server -> UnreachableRow(server, R.string.fleet_unreachable) }
+                items(down, key = { "x:${it.origin}" }) { server -> UnreachableRow(server, R.string.fleet_unreachable) { retry++ } }
             }
             shown?.groups?.forEach { (group, members) ->
                 item(key = "g:${group.name}") {
@@ -177,6 +202,8 @@ fun AllAgentsScreen(servers: List<Server>, back: () -> Unit, open: (Server, Stri
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.SemiBold,
                             color = Palette.muted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
@@ -189,7 +216,7 @@ fun AllAgentsScreen(servers: List<Server>, back: () -> Unit, open: (Server, Stri
 }
 
 @Composable
-private fun UnreachableRow(server: Server, text: Int) {
+private fun UnreachableRow(server: Server, text: Int, retry: () -> Unit) {
     val shape = RoundedCornerShape(14.dp)
     Row(
         Modifier.fillMaxWidth().clip(shape).background(Palette.surfaceContainerLow).border(BorderStroke(1.dp, Palette.bad.copy(alpha = 0.4f)), shape).padding(12.dp),
@@ -203,7 +230,30 @@ private fun UnreachableRow(server: Server, text: Int) {
             color = Palette.muted,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
         )
+        TextButton(onClick = retry) { Text(stringResource(R.string.fleet_retry)) }
+    }
+}
+
+/**
+ * Forgets that `server`'s token was refused, here and in the saved snapshot, so the next poll asks
+ * it again. The watcher still holds its own refusal and writes it back with its next snapshot, so
+ * the clear lasts only for this screen session.
+ */
+private fun retryRefused(context: Context, server: Server, refused: MutableSet<Pairing>, saved: MutableSet<RefusalKey>) {
+    refused -= server.key()
+    val key = server.refusalKey()
+    saved -= key
+    val prefs = context.getSharedPreferences(FLEET_PREFS, Context.MODE_PRIVATE)
+    val snapshot = try {
+        decodeFleet(prefs.getString(FLEET_KEY, null))
+    } catch (_: ClassCastException) {
+        return
+    }
+    if (key in snapshot.refused) {
+        prefs.edit().putString(FLEET_KEY, snapshot.copy(refused = snapshot.refused - key).encode()).apply()
+        FleetWidget.refresh(context)
     }
 }
 

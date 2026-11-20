@@ -5,14 +5,19 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.Remove
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -29,6 +34,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -206,18 +214,22 @@ fun PullRequestCard(reading: PullRequestReading, offline: Boolean) {
             withStyle(SpanStyle(color = if (pr.counts.failed > 0) Palette.bad else Palette.text)) { append(summary) }
         }
     }
+    val expandedLabel = stringResource(if (open) R.string.pr_expanded else R.string.pr_collapsed)
     Card(
-        modifier = Modifier.fillMaxWidth().alpha(if (stale) 0.5f else 1f),
+        modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = Palette.surfaceContainer),
         border = Hairline,
     ) {
         Column {
             Row(
-                Modifier.fillMaxWidth().clickable { open = !open }.padding(horizontal = 14.dp, vertical = 12.dp),
+                Modifier.fillMaxWidth()
+                    .clickable(role = Role.Button) { open = !open }
+                    .semantics { stateDescription = expandedLabel }
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(Icons.Rounded.Code, null, Modifier.padding(end = 10.dp).size(20.dp), tint = Palette.accent)
+                Icon(Icons.Rounded.Code, null, Modifier.padding(end = 10.dp).size(20.dp).alpha(if (stale) 0.5f else 1f), tint = Palette.accent)
                 Column(Modifier.weight(1f)) {
                     Text(line, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     val stateLabel = when (pr.state) {
@@ -228,7 +240,8 @@ fun PullRequestCard(reading: PullRequestReading, offline: Boolean) {
                     }
                     val second = listOfNotNull(stateLabel, pr.title.ifEmpty { null }).joinToString(" · ")
                     if (second.isNotEmpty()) {
-                        Text(second, style = MaterialTheme.typography.labelSmall, color = Palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        // Open, the title wraps in full; closed, it is one line.
+                        Text(second, style = MaterialTheme.typography.labelSmall, color = Palette.muted, maxLines = if (open) Int.MAX_VALUE else 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
                 if (stale) Text(stringResource(R.string.health_stale), style = MaterialTheme.typography.labelSmall, color = Palette.muted, modifier = Modifier.padding(start = 8.dp))
@@ -241,23 +254,33 @@ fun PullRequestCard(reading: PullRequestReading, offline: Boolean) {
                 pr.checks.forEach { check ->
                     val link = openableLink(check)
                     val (mark, color) = when (check.outcome) {
-                        CheckOutcome.Passed -> "✓" to Palette.good
-                        CheckOutcome.Failed -> "✗" to Palette.bad
-                        CheckOutcome.Pending -> "⏳" to Palette.warn
-                        CheckOutcome.Skipped -> "–" to Palette.muted
+                        CheckOutcome.Passed -> Icons.Rounded.Check to Palette.good
+                        CheckOutcome.Failed -> Icons.Rounded.Close to Palette.bad
+                        CheckOutcome.Pending -> Icons.Rounded.Schedule to Palette.warn
+                        CheckOutcome.Skipped -> Icons.Rounded.Remove to Palette.muted
                     }
+                    val outcome = stringResource(
+                        when (check.outcome) {
+                            CheckOutcome.Passed -> R.string.pr_check_passed
+                            CheckOutcome.Failed -> R.string.pr_check_failed
+                            CheckOutcome.Pending -> R.string.pr_check_pending
+                            CheckOutcome.Skipped -> R.string.pr_check_skipped
+                        },
+                    )
                     Row(
                         Modifier.fillMaxWidth()
+                            .heightIn(min = 48.dp)
                             .then(
-                                if (link == null) Modifier else Modifier.clickable {
+                                if (link == null) Modifier else Modifier.clickable(role = Role.Button) {
                                     runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, link.toUri())) }
                                 },
                             )
                             .padding(horizontal = 14.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(mark, color = color, modifier = Modifier.padding(end = 10.dp))
-                        Text(check.name, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Icon(mark, outcome, Modifier.padding(end = 10.dp).size(18.dp), tint = color)
+                        // Whole name: a check's full name is how it is told apart from the others.
+                        Text(check.name, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
                         if (link != null) {
                             Icon(Icons.AutoMirrored.Rounded.OpenInNew, stringResource(R.string.open_outside), Modifier.size(18.dp), tint = Palette.accent)
                         }

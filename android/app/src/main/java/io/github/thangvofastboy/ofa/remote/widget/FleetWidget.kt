@@ -144,12 +144,12 @@ private fun ComputerRow(context: Context, row: WidgetRow, now: Long, narrow: Boo
                 maxLines = 1,
             )
             val polled = (row.state as? RowState.Counts)?.let { pollTime(context, it.at, now) }
-            if (polled != null) Text(polled, style = TextStyle(color = SECONDARY, fontSize = 10.sp), maxLines = 1)
+            if (polled != null) Text(polled, style = TextStyle(color = SECONDARY, fontSize = 11.sp), maxLines = 1)
         }
         when (val state = row.state) {
             is RowState.Counts -> Counts(context, state, narrow)
-            RowState.NoData -> Text(context.getString(R.string.widget_no_data), style = TextStyle(color = SECONDARY, fontSize = 11.sp))
-            RowState.Refused -> Text(context.getString(R.string.widget_refused), style = TextStyle(color = WARN, fontSize = 11.sp))
+            RowState.NoData -> Text(context.getString(R.string.widget_no_data), style = TextStyle(color = SECONDARY, fontSize = 12.sp))
+            RowState.Refused -> Text(context.getString(R.string.widget_refused), style = TextStyle(color = WARN, fontSize = 12.sp))
         }
     }
 }
@@ -168,30 +168,30 @@ private fun Counts(context: Context, counts: RowState.Counts, narrow: Boolean) {
     val waitingColor = if (counts.waiting > 0) WARN else SECONDARY
     if (!narrow) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("●", style = TextStyle(color = dot, fontSize = 11.sp))
+            Text("●", style = TextStyle(color = dot, fontSize = 12.sp))
             Gap(6.dp)
-            Text(working, style = TextStyle(color = PRIMARY, fontSize = 11.sp))
+            Text(working, style = TextStyle(color = PRIMARY, fontSize = 12.sp))
             Separator()
-            Text(waiting, style = TextStyle(color = waitingColor, fontSize = 11.sp, fontWeight = FontWeight.Bold))
+            Text(waiting, style = TextStyle(color = waitingColor, fontSize = 12.sp, fontWeight = FontWeight.Bold))
             Separator()
-            Text(done, style = TextStyle(color = PRIMARY, fontSize = 11.sp))
+            Text(done, style = TextStyle(color = PRIMARY, fontSize = 12.sp))
         }
         return
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text("●", style = TextStyle(color = dot, fontSize = 11.sp))
+        Text("●", style = TextStyle(color = dot, fontSize = 12.sp))
         Gap(6.dp)
-        Text(working, style = TextStyle(color = PRIMARY, fontSize = 11.sp))
+        Text(working, style = TextStyle(color = PRIMARY, fontSize = 12.sp))
     }
-    Text(waiting, style = TextStyle(color = waitingColor, fontSize = 11.sp, fontWeight = FontWeight.Bold))
-    Text(done, style = TextStyle(color = PRIMARY, fontSize = 11.sp))
+    Text(waiting, style = TextStyle(color = waitingColor, fontSize = 12.sp, fontWeight = FontWeight.Bold))
+    Text(done, style = TextStyle(color = PRIMARY, fontSize = 12.sp))
 }
 
 @Composable
 private fun Gap(width: Dp) = Spacer(GlanceModifier.width(width))
 
 @Composable
-private fun Separator() = Text(" · ", style = TextStyle(color = SECONDARY, fontSize = 11.sp))
+private fun Separator() = Text(" · ", style = TextStyle(color = SECONDARY, fontSize = 12.sp))
 
 /**
  * When the counts were taken, as a clock time and, on another day, the date too. Not "5 min ago":
