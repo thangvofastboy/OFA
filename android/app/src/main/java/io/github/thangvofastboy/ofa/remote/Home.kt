@@ -96,6 +96,7 @@ private const val POLL_MS = 4_000L
 private const val LIVE_BUFFER = 32
 private const val TERMINAL_POLL_MS = 700L
 const val TERMINAL_TAB = 3
+const val AGENTS_TAB = 2
 private const val NEW_TAB_SETTLE_MS = 1_500L
 // The most a scroll moves, which the server caps too: "to the bottom" for any history.
 private const val MAX_SCROLL = 5_000
@@ -179,7 +180,8 @@ fun HomeScreen(server: Server, back: () -> Unit, signedOut: (SignOut) -> Unit, s
 
     // One live feed while this screen is shown: it sends state as it changes, and
     // the terminal only while its tab is open. Its key restarts it on a change.
-    val wantTerminal = tab == TERMINAL_TAB
+    val wide = rememberWide()
+    val wantTerminal = terminalShown(tab, wide)
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(api, wantTerminal, shown.paneOnly, secret.value, legacy) {
         if (legacy) return@LaunchedEffect
@@ -285,7 +287,14 @@ fun HomeScreen(server: Server, back: () -> Unit, signedOut: (SignOut) -> Unit, s
         guarded { api.focus(pane, secret.value) }
     }
 
-    val zen = shown.zen && tab == TERMINAL_TAB
+    // Rotating from side by side to one pane leaves the Agents tab: keep the terminal the user opened in view.
+    var wasWide by remember { mutableStateOf(wide) }
+    LaunchedEffect(wide) {
+        if (wasWide && !wide && tab == AGENTS_TAB) tab = TERMINAL_TAB
+        wasWide = wide
+    }
+
+    val zen = shown.zen && wantTerminal
     // Back leaves Zen first, rather than the computer.
     BackHandler(enabled = zen) { view = view.copy(zen = false, focus = false) }
 
@@ -293,7 +302,8 @@ fun HomeScreen(server: Server, back: () -> Unit, signedOut: (SignOut) -> Unit, s
     fun showTerminal() {
         browserOpen = false
         changesOpen = false
-        tab = TERMINAL_TAB
+        // Side by side, the terminal is already in view: stay on the tab the agent was tapped in.
+        if (!wide) tab = TERMINAL_TAB
     }
 
     val desk = DeskActions(
@@ -377,6 +387,27 @@ fun HomeScreen(server: Server, back: () -> Unit, signedOut: (SignOut) -> Unit, s
             }
         },
     ) {
+    val terminalTab: @Composable () -> Unit = {
+        TerminalTab(
+            api = api,
+            secret = secret,
+            screen = screen,
+            refused = terminalRefused,
+            view = shown,
+            keys = keys,
+            agents = agents.agents,
+            tabs = agents.tabs,
+            openAgent = desk.openAgent,
+            claude = overview?.claude,
+            leaveZen = { view = view.copy(zen = false, focus = false) },
+            closeFind = { view = view.copy(find = false) },
+            say = ::say,
+            work = scope,
+            inputs = inputs,
+            capture = capture,
+        ) { onSignedOut(SignOut.Expired) }
+    }
+
     Scaffold(
         containerColor = Palette.canvas,
         snackbarHost = { SnackbarHost(snackbar) },
@@ -389,7 +420,7 @@ fun HomeScreen(server: Server, back: () -> Unit, signedOut: (SignOut) -> Unit, s
                     usage = usageHeadline(overview),
                     menu = { scope.launch { drawer.open() } },
                 ) {
-                    if (tab == TERMINAL_TAB) {
+                    if (wantTerminal) {
                         Box {
                             // An icon, not a labelled chip: the label pushed the connection line off a narrow header.
                             IconButton(onClick = { actionsOpen = true }, modifier = Modifier.size(38.dp)) {
@@ -460,28 +491,13 @@ fun HomeScreen(server: Server, back: () -> Unit, signedOut: (SignOut) -> Unit, s
                 BrowserScreen(api, secret.value, ::say) { browserOpen = false }
             } else if (changesOpen) {
                 ChangesScreen(api, secret.value, ::say) { changesOpen = false }
+            } else if (wide && !zen && (tab == AGENTS_TAB || tab == TERMINAL_TAB)) {
+                SplitPanes(list = { AgentsTab(agents, desk) }, terminal = { terminalTab() })
             } else when (tab) {
                 0 -> OverviewTab(overview, agents, queue, offline, refreshing, actions, api)
                 1 -> WorkspacesTab(agents, desk)
-                2 -> AgentsTab(agents, desk)
-                else -> TerminalTab(
-                    api = api,
-                    secret = secret,
-                    screen = screen,
-                    refused = terminalRefused,
-                    view = shown,
-                    keys = keys,
-                    agents = agents.agents,
-                    tabs = agents.tabs,
-                    openAgent = desk.openAgent,
-                    claude = overview?.claude,
-                    leaveZen = { view = view.copy(zen = false, focus = false) },
-                    closeFind = { view = view.copy(find = false) },
-                    say = ::say,
-                    work = scope,
-                    inputs = inputs,
-                    capture = capture,
-                ) { onSignedOut(SignOut.Expired) }
+                2 -> if (zen) terminalTab() else AgentsTab(agents, desk)
+                else -> terminalTab()
             }
             }
           }
