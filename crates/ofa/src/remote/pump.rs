@@ -75,6 +75,10 @@ pub(super) enum Op {
     Picture(Image),
     Ports,
     RefreshUsage,
+    RenameTab {
+        name: String,
+        tab_id: String,
+    },
     Run(Command),
     Screen {
         known: Option<String>,
@@ -223,6 +227,13 @@ impl Backend for AppBackend {
         self.json(Op::Run(command))
     }
 
+    fn rename_tab(&self, tab_id: &str, name: &str) -> Result<Value, Failure> {
+        self.json(Op::RenameTab {
+            name: name.to_owned(),
+            tab_id: tab_id.to_owned(),
+        })
+    }
+
     fn scroll(&self, lines: i16) -> Result<Value, Failure> {
         self.json(Op::Scroll(lines))
     }
@@ -351,6 +362,7 @@ fn run(op: Op, cx: &mut App) -> Result<Answer, Failure> {
             pane: Some(pane),
         } => desk::type_into(cx, &pane, input).map(Answer::Json),
         Op::Focus(target) => desk::navigate(cx, target).map(Answer::Json),
+        Op::RenameTab { name, tab_id } => desk::rename_tab(cx, &tab_id, &name).map(Answer::Json),
         Op::Run(command) => desk::run(cx, command).map(Answer::Json),
         Op::Picture(image) => desk::send_image(cx, image).map(Answer::Json),
         Op::Ports => Ok(Answer::Json(screen::ports(cx))),

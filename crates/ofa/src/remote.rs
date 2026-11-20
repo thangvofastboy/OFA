@@ -41,6 +41,7 @@ mod report;
 mod screen;
 mod share;
 mod stream;
+mod tab_rename;
 mod terminal;
 
 #[cfg(test)]

@@ -20,6 +20,7 @@ mod report;
 mod share;
 mod stream;
 mod stream_scroll;
+mod tab_rename;
 mod teardown;
 mod terminal;
 mod theme;

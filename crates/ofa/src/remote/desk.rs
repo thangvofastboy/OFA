@@ -57,6 +57,62 @@ pub(crate) fn navigate(cx: &mut App, target: OwnedNavigationTarget) -> Result<Va
     })
 }
 
+/// Renames the tab `tab_id` with the daemon's `tab.rename`, as the tab menu's
+/// Rename does. Only a tab of the window's current connection when that runs
+/// on this machine: an SSH or WSL session is not the computer's own. The
+/// request is queued, not acknowledged; the tab menu's result slot is left
+/// alone so a rename open on the desk is not disturbed. The checks of the
+/// window's connection (remote target, unknown tab, not ready) need a window
+/// and are not covered by the route tests, which stub the app.
+pub(crate) fn rename_tab(cx: &mut App, tab_id: &str, name: &str) -> Result<Value, Failure> {
+    with_window(cx, |view, _, _| {
+        let snapshot = view.live.snapshot.as_deref().ok_or_else(not_connected)?;
+        let endpoint = view
+            .endpoints
+            .get(view.selected_endpoint)
+            .ok_or_else(not_connected)?;
+        if endpoint.connection.target.is_remote() {
+            return Err(Failure::Refused(
+                tr("Only this computer's own tabs can be renamed from the phone.").to_owned(),
+            ));
+        }
+        if !snapshot.tabs.iter().any(|tab| tab.tab_id == tab_id) {
+            return Err(Failure::Refused(
+                tr("That tab is not on this window's connection.").to_owned(),
+            ));
+        }
+        if !view.input_ready() {
+            return Err(not_connected());
+        }
+        let handle = endpoint
+            .connection
+            .handle
+            .as_ref()
+            .ok_or_else(not_connected)?;
+        handle
+            .request(
+                &snapshot.boot_id,
+                herdr_client::Method::TabRename,
+                json!({ "tab_id": tab_id, "label": name }),
+            )
+            .map_err(queue_failure)?;
+        Ok(json!({ "queued": true }))
+    })
+}
+
+/// A full queue is the app being busy and a gone connection or boot is the
+/// window not being connected, both to retry; anything else is a refusal.
+fn queue_failure(error: herdr_client::SendError) -> Failure {
+    use herdr_client::SendError;
+    match error {
+        SendError::Full => Failure::Busy,
+        SendError::Disconnected | SendError::MissingBootId | SendError::CommandBoot => {
+            not_connected()
+        }
+        other => Failure::Refused(other.to_string()),
+    }
+}
+
 /// Runs `command` as its shortcut would, on the window's focused workspace.
 pub(crate) fn run(cx: &mut App, command: Command) -> Result<Value, Failure> {
     with_window(cx, |view, window, cx| {

@@ -20,6 +20,7 @@ use super::{
     screen::MAX_PANE_ID,
     share,
     stream::{self, Slot, Terminal, Timing},
+    tab_rename,
     terminal::{self, Input, Screen},
 };
 use crate::{
@@ -160,6 +161,11 @@ pub(crate) trait Backend: Send + Sync {
     /// The focused pane a phone may attach to; `None` keeps it on [`Backend::screen`].
     fn attachable(&self) -> Option<Attachable> {
         None
+    }
+    /// Renames the tab `tab_id` of this machine's session to `name`, which the
+    /// route has already trimmed and bounded.
+    fn rename_tab(&self, _tab_id: &str, _name: &str) -> Result<Value, Failure> {
+        Err(Failure::Unavailable)
     }
 }
 
@@ -437,6 +443,7 @@ impl Api {
             ("/api/terminal/input", false) => return self.type_in(request, now),
             ("/api/terminal/focus", false) => return self.focus(request, now),
             ("/api/command", false) => return self.create(request, now),
+            ("/api/tabs/rename", false) => return self.rename_tab(request, now),
             (IMAGE_PATH, false) => return self.image(request, now),
             (FILE_PATH, false) => return self.file(request, now),
             ("/api/ports", true) => return self.ports(request, now),
@@ -475,6 +482,7 @@ impl Api {
                 | "/api/usage/refresh"
                 | "/api/profile"
                 | "/api/command"
+                | "/api/tabs/rename"
                 | "/api/share"
                 | "/api/unshare"
                 | IMAGE_PATH
@@ -680,6 +688,28 @@ impl Api {
             );
         };
         match self.backend.focus(target) {
+            Ok(value) => json_response(200, &value),
+            Err(failure) => failure_response(failure),
+        }
+    }
+
+    /// Renames a tab. It changes what the computer's tab strip shows, so it is
+    /// as private as focusing or typing: the terminal's gate, not only a token.
+    fn rename_tab(&self, request: &Request, now: Instant) -> Response {
+        if let Err(response) = self.terminal_gate(request, now) {
+            return response;
+        }
+        let Some(body) = parse_body(request) else {
+            return error(400, "bad_request", "Send {\"tab_id\", \"name\"}");
+        };
+        let Some(tab_id) = body.get("tab_id").and_then(bounded_id) else {
+            return error(400, "bad_request", "tab_id must be a short id");
+        };
+        let name = match tab_rename::name(body.get("name")) {
+            Ok(name) => name,
+            Err(refusal) => return error(400, "bad_request", &refusal.to_string()),
+        };
+        match self.backend.rename_tab(&tab_id, &name) {
             Ok(value) => json_response(200, &value),
             Err(failure) => failure_response(failure),
         }
