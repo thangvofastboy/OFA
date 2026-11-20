@@ -273,6 +273,7 @@ class Api(private val origin: String, private val token: String?) {
         secret: String?,
         extra: Map<String, String>,
     ) = withContext(Dispatchers.IO) {
+        refuseUnusableToken()
         val address = checkPermitted()
         val connection = open(path, address, buildMap {
             secret?.let { put("X-OFA-Terminal-Secret", it) }
@@ -353,6 +354,7 @@ class Api(private val origin: String, private val token: String?) {
             if (paneOnly) put("X-OFA-Pane", "focused")
             secret?.let { put("X-OFA-Terminal-Secret", it) }
         }
+        refuseUnusableToken()
         val address = checkPermitted()
         val connection = open("/api/stream", address, headers)
         // Set before the request starts, which is when the socket takes it.
@@ -422,6 +424,18 @@ class Api(private val origin: String, private val token: String?) {
 
     private suspend fun post(path: String, body: JSONObject, headers: Map<String, String> = emptyMap()) =
         request(path, body, headers)
+
+    /**
+     * A token [Store] could not open is refused here, without a request: a real refusal counts
+     * toward locking the API for every phone. A lost one is refused as the computer would (401),
+     * so the computer is paired again; an unavailable one is a passing failure, never a 401.
+     */
+    private fun refuseUnusableToken() {
+        when (token) {
+            LOST_TOKEN -> throw ApiError(401, TOKEN_LOST, "This phone must be paired again")
+            UNAVAILABLE_TOKEN -> throw ApiError(503, VAULT_UNAVAILABLE, "This phone cannot read its saved pairing right now")
+        }
+    }
 
     /**
      * Every call routes here, so a saved server whose name now resolves elsewhere
@@ -502,6 +516,7 @@ class Api(private val origin: String, private val token: String?) {
     /** One request; an I/O failure marks the address unreachable when `blames`. */
     private fun once(path: String, body: JSONObject?, headers: Map<String, String>, blames: Boolean): JSONObject {
             // A lookup that fails sends nothing: a write may then be queued (Outbox).
+            refuseUnusableToken()
             val address = beforeSend { checkPermitted() }
             val connection = open(path, address, headers)
             try {

@@ -36,6 +36,7 @@ import io.github.thangvofastboy.ofa.remote.widget.FleetWidget
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -172,7 +173,7 @@ class BubbleService : Service() {
             // Battery: nobody sees a dot with the screen off, and while the app is
             // open its live feed already shows everything, so ask only otherwise.
             val open = power.isInteractive && !appVisible()
-            fleet = fleet.next(store.load(), emptyMap(), SystemClock.elapsedRealtime(), System.currentTimeMillis())
+            fleet = fleet.next(withContext(Dispatchers.IO) { store.load() }, emptyMap(), SystemClock.elapsedRealtime(), System.currentTimeMillis())
             val due = if (open) fleet.due(SystemClock.elapsedRealtime()) else emptyList()
             if (due.isNotEmpty()) {
                 val asked = SystemClock.elapsedRealtime()
@@ -196,13 +197,13 @@ class BubbleService : Service() {
                     it.approve?.let { value -> approve[it.server.key()] = value }
                 }
                 val results = polled.associate { it.server to it.poll }
-                fleet = fleet.next(store.load(), results, SystemClock.elapsedRealtime(), System.currentTimeMillis())
+                fleet = fleet.next(withContext(Dispatchers.IO) { store.load() }, results, SystemClock.elapsedRealtime(), System.currentTimeMillis())
             }
             val keys = fleet.servers.mapTo(mutableSetOf()) { it.server.key() }
             apis.keys.retainAll(keys)
             approve.keys.retainAll(keys)
             overviewTried.keys.retainAll(keys)
-            paint(fleet, store.last())
+            paint(fleet, withContext(Dispatchers.IO) { store.last() })
             val abilities = fleet.servers.associate { state ->
                 state.server.origin to Abilities(approve[state.server.key()], ReplyRefusals.contains(state.server.origin))
             }

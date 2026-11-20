@@ -21,6 +21,10 @@ import androidx.annotation.ChecksSdkIntAtLeast
 import androidx.annotation.RequiresApi
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.activity.SystemBarStyle
@@ -149,15 +153,18 @@ class ChatActivity : FragmentActivity() {
         enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
         Palette.load(applicationContext)
         Prefs.load(applicationContext)
-        val server = Store(applicationContext).last()
+        val store = Store(applicationContext)
         setContent {
             OfaTheme {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     Locked {
-                        if (server == null) {
-                            Empty(androidx.compose.ui.res.stringResource(R.string.chat_bubble_unpaired))
-                        } else {
-                            HomeScreen(server, back = { finish() }, signedOut = ::signedOut, startTab = TERMINAL_TAB)
+                        // Keystore may stall, so the pairing is read off the main thread; empty when there is none.
+                        val last by produceState<List<Server>?>(null) { value = withContext(Dispatchers.IO) { listOfNotNull(store.last()) } }
+                        val server = last?.firstOrNull()
+                        when {
+                            last == null -> Unit
+                            server == null -> Empty(androidx.compose.ui.res.stringResource(R.string.chat_bubble_unpaired))
+                            else -> HomeScreen(server, back = { finish() }, signedOut = ::signedOut, startTab = TERMINAL_TAB)
                         }
                     }
                 }

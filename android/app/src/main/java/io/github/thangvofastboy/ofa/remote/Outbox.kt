@@ -51,6 +51,8 @@ private enum class Fate { Keep, Reject, Lost }
 private fun fate(failure: Throwable, delivered: Int): Fate = when {
     delivered > 0 -> Fate.Lost
     failure is NotSent -> Fate.Keep
+    // Keystore could not open the token, so nothing was sent; a later try may open it.
+    failure is ApiError && failure.code == VAULT_UNAVAILABLE -> Fate.Keep
     failure is ApiError && failure.status in 400..499 ->
         if (failure.status == 401 || failure.status == 404 || failure.code in TERMINAL_CODES) Fate.Keep else Fate.Reject
     else -> Fate.Lost

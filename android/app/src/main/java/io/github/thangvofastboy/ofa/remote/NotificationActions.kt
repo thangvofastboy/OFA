@@ -91,6 +91,8 @@ internal fun outcomeOf(action: NoticeAction, failure: Throwable?): ActionOutcome
         NoticeAction.OPEN -> ActionOutcome.Gone
     }
     failure !is ApiError -> ActionOutcome.Failed
+    // Keystore could not open the token for now: nothing was sent, and the pairing stands.
+    failure.code == VAULT_UNAVAILABLE -> ActionOutcome.Failed
     failure.status == 403 && failure.code == "approvals_disabled" -> ActionOutcome.ApprovalsOff
     failure.status == 403 && failure.code == "terminal_secret" -> ActionOutcome.SecretNeeded
     failure.status == 403 && (failure.code == "terminal_disabled" || failure.code == "terminal_network") -> ActionOutcome.TerminalOff

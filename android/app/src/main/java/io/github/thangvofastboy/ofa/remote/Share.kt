@@ -37,6 +37,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -284,7 +285,11 @@ private fun ShareScreen(store: Store, first: Shared, close: () -> Unit, openApp:
         if (first is Shared.Pending) shared = withContext(Dispatchers.IO) { settle(context, first) }
     }
     val sending = remember { SendState() }
-    val servers = remember { shareComputers(store.load(), store.last()?.origin) }
+    // Keystore may stall, so the pairings are read off the main thread.
+    val loaded by produceState<List<Server>?>(null) {
+        value = withContext(Dispatchers.IO) { shareComputers(store.load(), store.last()?.origin) }
+    }
+    val servers = loaded.orEmpty()
     var picked by remember { mutableStateOf<Server?>(null) }
     val server = servers.singleOrNull() ?: picked
     BackHandler(picked != null && servers.size > 1 && !sending.busy) { picked = null }
@@ -298,7 +303,7 @@ private fun ShareScreen(store: Store, first: Shared, close: () -> Unit, openApp:
         Text(stringResource(R.string.share_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         when {
             shared is Shared.Refused -> Banner(stringResource((shared as Shared.Refused).why))
-            shared is Shared.Pending -> Loading()
+            shared is Shared.Pending || loaded == null -> Loading()
             servers.isEmpty() -> {
                 Banner(stringResource(R.string.share_no_computer))
                 Button(onClick = openApp, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.share_open_app)) }
