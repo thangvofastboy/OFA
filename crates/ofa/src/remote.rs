@@ -29,6 +29,7 @@ mod config;
 mod desk;
 mod devices;
 mod files;
+mod health;
 mod http;
 mod lockout;
 mod network;

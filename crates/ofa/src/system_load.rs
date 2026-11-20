@@ -19,11 +19,10 @@ use crate::{
 pub(crate) use render::{
     CPU_WARN, DISK_WARN, MEMORY_WARN, gauges, line, severity, storage, tooltip, uptime,
 };
-// The control socket, Unix only, reads samples too.
-#[cfg(unix)]
+// The control socket and the phone API read samples too.
 pub(crate) use sample::Sample;
-#[cfg(not(unix))]
-use sample::Sample;
+#[cfg(test)]
+pub(crate) use sample::{Disk as SampleDisk, Memory as SampleMemory};
 use sample::{Disk, Memory, Os, Ticks};
 use std::{
     collections::{HashMap, VecDeque},
@@ -121,6 +120,27 @@ impl Source {
                 Ok(answer.sample)
             }
         }
+    }
+}
+
+/// This machine's samples, taken by the caller when it wants one: for readers
+/// with no worker of their own, such as the phone API. Nothing runs between
+/// calls. CPU usage is measured between two calls, so the first has none.
+pub(crate) struct LocalSampler(Source);
+
+impl Default for LocalSampler {
+    fn default() -> Self {
+        Self(Source::Local {
+            system: Box::new(sysinfo::System::new()),
+            primed: false,
+            disk: HomeDisk::open(),
+        })
+    }
+}
+
+impl LocalSampler {
+    pub(crate) fn sample(&mut self) -> Result<Sample> {
+        self.0.sample()
     }
 }
 

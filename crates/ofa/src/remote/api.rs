@@ -13,7 +13,7 @@ use super::{
     config::{Settings, permitted, tailnet_or_loopback},
     desk,
     devices::{Device, Store},
-    files,
+    files, health,
     http::{FILE_PATH, IMAGE_PATH, MAX_BODY, Method, Reply, Request, Response, Stream},
     lockout::Lockout,
     pane_attach::{Attachable, Attaches, Size},
@@ -166,6 +166,7 @@ pub(crate) trait Backend: Send + Sync {
 pub(crate) struct Api {
     attaches: Attaches,
     backend: Arc<dyn Backend>,
+    health: health::Health,
     lockout: Mutex<Lockout>,
     /// When the phone last scrolled; the live feed samples faster after it.
     scrolled: Mutex<Option<Instant>>,
@@ -248,6 +249,7 @@ impl Api {
         Self {
             attaches: Attaches::default(),
             backend,
+            health: health::Health::local(),
             lockout: Mutex::new(Lockout::default()),
             scrolled: Mutex::new(None),
             settings,
@@ -255,6 +257,14 @@ impl Api {
             streams: Arc::new(AtomicUsize::new(0)),
             shares: share::Shares::default(),
         }
+    }
+
+    /// Replaces the sampler behind `/api/health`, which tests do not want
+    /// reading the real machine.
+    #[cfg(test)]
+    pub(super) fn with_health(mut self, health: health::Health) -> Self {
+        self.health = health;
+        self
     }
 
     fn host_permitted(&self, request: &Request) -> bool {
@@ -414,6 +424,12 @@ impl Api {
         let result = match (request.path.as_str(), get) {
             ("/api/overview", true) => self.overview_for(&device.name),
             ("/api/queue", true) => self.backend.queue(),
+            ("/api/health", true) => {
+                return match self.health.read(now) {
+                    Some(reading) => json_response(200, &reading),
+                    None => error(503, "unavailable", "This computer's load could not be read"),
+                };
+            }
             ("/api/agents", true) => self.backend.agents(),
             ("/api/stop", false) => self.backend.stop(),
             ("/api/decide", false) => return self.decide(request),
@@ -442,7 +458,8 @@ impl Api {
                 return json_response(200, &json!({ "unpaired": true, "saved": saved.is_ok() }));
             }
             (
-                "/api/overview" | "/api/queue" | "/api/agents" | "/api/terminal" | "/api/changes",
+                "/api/overview" | "/api/queue" | "/api/agents" | "/api/terminal" | "/api/changes"
+                | "/api/health",
                 false,
             ) => {
                 return error(405, "method", "Use GET");

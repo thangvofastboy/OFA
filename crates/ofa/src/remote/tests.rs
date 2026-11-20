@@ -9,6 +9,7 @@ mod config_save;
 mod devices;
 mod e2e;
 mod files;
+mod health;
 mod http;
 mod network;
 mod pane_attach;
