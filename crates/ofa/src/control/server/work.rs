@@ -76,11 +76,11 @@ pub(super) fn serve(call: Call<WorkOp>, incoming: socket::Incoming, _: &mut Watc
             message::ask(view, &caller, &to, &text, window, cx)
         }),
         WorkOp::MessageRevoke => message::revoke(cx),
-        WorkOp::DiscordLink { channel } => in_window(&caller, cx, |view, _, cx| {
-            discord::run(view, &caller, Some(&channel), cx)
+        WorkOp::DiscordLink { channel } => in_free_window(&caller, cx, |view, window, cx| {
+            discord::link(view, &caller, &channel, window, cx)
         }),
         WorkOp::DiscordUnlink => in_window(&caller, cx, |view, _, cx| {
-            discord::run(view, &caller, None, cx)
+            discord::unlink(view, &caller, cx)
         }),
         WorkOp::Retry { run, note } => in_free_window(&caller, cx, |view, window, cx| {
             retry::open(view, &run, &note, window, cx)

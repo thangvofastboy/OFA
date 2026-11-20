@@ -19,9 +19,11 @@ mod tests;
 
 pub(crate) use bridge::Bridge;
 pub use error::Error;
-pub(crate) use pump::install;
+#[cfg(test)]
+pub(crate) use pump::{Discord, Link, install_idle_bridge};
+pub(crate) use pump::{PendingLink, confirm_link, install};
 #[cfg(unix)]
-pub(crate) use pump::{link, unlink};
+pub(crate) use pump::{prepare_link, unlink};
 pub(crate) use report::{Report, Token, report, update_settings};
 pub(crate) use settings::Settings;
 pub(crate) use token::{clear as clear_token, load as load_token, save as save_token};

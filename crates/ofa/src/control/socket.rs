@@ -21,6 +21,10 @@ use std::{
 };
 
 const IO_TIMEOUT: Duration = Duration::from_secs(2);
+/// How long a client has to send its whole request line. `IO_TIMEOUT` alone
+/// restarts with every byte, so a client sending one byte at a time could hold
+/// a connection slot open for as long as it liked.
+const REQUEST_DEADLINE: Duration = Duration::from_secs(5);
 /// How long a caller waits for the UI, which may be busy or have no window.
 const ANSWER_TIMEOUT: Duration = Duration::from_secs(10);
 /// Requests waiting for the UI. Each connection holds one, so this bounds
@@ -84,6 +88,46 @@ impl Incoming {
     }
 }
 
+/// An exclusive advisory lock on a file beside the socket. The file stays on
+/// disk: removing it would let two instances lock different files.
+struct SocketLock(std::fs::File);
+
+impl SocketLock {
+    /// Takes the lock without waiting: `bind` runs on the UI thread, and an
+    /// instance that finds another one binding should not serve anyway.
+    fn acquire(socket: &Path) -> crate::Result<Self> {
+        use std::os::unix::fs::OpenOptionsExt;
+        let mut name = socket.file_name().unwrap_or_default().to_owned();
+        name.push(".lock");
+        let path = socket.with_file_name(name);
+        let file = std::fs::OpenOptions::new()
+            .create(true)
+            .truncate(false)
+            .write(true)
+            .mode(0o600)
+            .open(&path)
+            .map_err(|source| crate::Error::ControlSocketLock {
+                path: path.clone(),
+                source,
+            })?;
+        match file.try_lock() {
+            Ok(()) => Ok(Self(file)),
+            Err(std::fs::TryLockError::WouldBlock) => {
+                Err(crate::Error::ControlSocketBinding { path })
+            }
+            Err(std::fs::TryLockError::Error(source)) => {
+                Err(crate::Error::ControlSocketLock { path, source })
+            }
+        }
+    }
+}
+
+impl Drop for SocketLock {
+    fn drop(&mut self) {
+        let _ = self.0.unlock();
+    }
+}
+
 pub(crate) struct Server {
     path: PathBuf,
     requests: Receiver<Event>,
@@ -97,6 +141,10 @@ impl Server {
             std::fs::create_dir_all(parent)?;
             std::fs::set_permissions(parent, std::fs::Permissions::from_mode(0o700))?;
         }
+        // Probing, removing, and rebinding must not interleave with another
+        // instance doing the same, or each could delete the socket the other
+        // just bound. The lock is released when this returns.
+        let _lock = SocketLock::acquire(path)?;
         let listener = match UnixListener::bind(path) {
             Ok(listener) => listener,
             Err(error) if error.kind() == io::ErrorKind::AddrInUse => {
@@ -180,6 +228,43 @@ fn read_line(reader: impl Read) -> crate::Result<Vec<u8>> {
     Ok(line)
 }
 
+/// Reads from a stream that must deliver a whole request before `deadline`,
+/// however the peer paces its bytes.
+struct DeadlineReader<'a> {
+    stream: &'a UnixStream,
+    deadline: Instant,
+}
+
+impl Read for DeadlineReader<'_> {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        // A zero timeout is an error to set, so an expired deadline stops here.
+        let remaining = self.deadline.saturating_duration_since(Instant::now());
+        if remaining.is_zero() {
+            return Err(io::ErrorKind::TimedOut.into());
+        }
+        self.stream
+            .set_read_timeout(Some(remaining.min(IO_TIMEOUT)))?;
+        self.stream.read(buf)
+    }
+}
+
+/// Reads and parses the request line, taking at most `within` in total.
+fn read_request(stream: &UnixStream, within: Duration) -> crate::Result<Request> {
+    let deadline = Instant::now() + within;
+    let line = read_line(DeadlineReader { stream, deadline }).map_err(|error| match error {
+        crate::Error::Io(io_error)
+            if matches!(
+                io_error.kind(),
+                io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut
+            ) && Instant::now() >= deadline =>
+        {
+            crate::Error::ControlRequestTimeout
+        }
+        other => other,
+    })?;
+    Ok(serde_json::from_slice(&line)?)
+}
+
 fn write_line(mut writer: impl Write, message: &impl serde::Serialize) -> crate::Result<()> {
     let mut bytes = serde_json::to_vec(message)?;
     bytes.push(b'\n');
@@ -246,7 +331,7 @@ fn serve(stream: UnixStream, queue: &SyncSender<Event>) {
         tracing::debug!(%error, "Control connection setup failed");
         return;
     }
-    let request = read_line(&stream).and_then(|line| Ok(serde_json::from_slice::<Request>(&line)?));
+    let request = read_request(&stream, REQUEST_DEADLINE);
     let (request, response) = match request {
         Ok(request) => {
             if let Err(error) = stream.set_nonblocking(true) {
@@ -332,7 +417,9 @@ mod tests {
     };
     use super::*;
 
+    mod bind_lock;
     mod cancellation;
+    mod request_deadline;
 
     fn open(url: &str) -> Request {
         Request::Open(BrowserOpen {

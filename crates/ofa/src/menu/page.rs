@@ -33,6 +33,9 @@ pub(crate) enum Page {
     /// Picks a saved SSH device's terminal theme.
     DeviceTheme,
     Dialog(WorkspaceAction),
+    /// Asks before linking an agent's tab to a Discord channel.
+    #[cfg_attr(not(unix), allow(dead_code))] // only the unix control socket asks
+    DiscordLink,
     /// One prompt sent to several agents, and their comparison.
     FanOut,
     /// Names a saved SSH device's port to forward to this computer.

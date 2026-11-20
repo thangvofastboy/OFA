@@ -106,19 +106,55 @@ pub(super) fn open_browser(request: &BrowserOpen, cx: &mut App) -> Response {
     )
 }
 
-/// Reloads every page the calling pane opened, in every window.
+/// Reloads every page the calling pane opened on the caller's own daemon, in
+/// every window. With `--window`, only the pages of workspaces that window
+/// lists, in that window.
 pub(super) fn reload(caller: &Caller, cx: &mut App) -> Response {
-    let Some(pane) = caller.pane_id.as_deref().filter(|pane| plain(pane, 256)) else {
+    let Some(pane) = caller
+        .pane_id
+        .as_deref()
+        .filter(|pane| plain(pane, 256) && valid_caller(caller))
+    else {
         return Response::error(
             ErrorCode::InvalidRequest,
             "browser reload runs in the Herdr pane that opened the page",
         );
     };
-    let tabs: Vec<_> = cx
+    let Some(daemon) = caller.daemon_socket.as_deref() else {
+        return Response::error(
+            ErrorCode::InvalidRequest,
+            "browser reload requires the caller's daemon socket",
+        );
+    };
+    let scope = Scope::local(Path::new(daemon));
+    let opened: Vec<_> = cx
         .try_global::<crate::browser::Store>()
-        .map(|store| store.opened_by(pane).map(|tab| tab.id).collect())
+        .map(|store| store.opened_by_in(&scope, pane).cloned().collect())
         .unwrap_or_default();
-    for handle in main_windows(cx) {
+    let mut windows = main_windows(cx);
+    if let Some(id) = caller.window {
+        windows.retain(|handle| handle.window_id().as_u64() == id);
+    }
+    let tabs: Vec<_> = match caller.window {
+        None => opened.iter().map(|tab| tab.id).collect(),
+        // Tab IDs are global, so only this window's own tabs count: a window
+        // showing none of them has nothing to reload.
+        Some(_) => opened
+            .iter()
+            .filter(|tab| {
+                windows.iter().any(|handle| {
+                    handle
+                        .read_with(cx, |view, _| {
+                            view.endpoint_showing(&tab.scope, &tab.workspace_id)
+                                .is_some()
+                        })
+                        .unwrap_or(false)
+                })
+            })
+            .map(|tab| tab.id)
+            .collect(),
+    };
+    for handle in windows {
         let _ = handle.update(cx, |view, _, _| view.reload_browser_tabs(&tabs));
     }
     Response::Reloaded { tabs: tabs.len() }

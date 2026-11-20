@@ -12,8 +12,26 @@ pub enum Error {
     NoSettingsFolder,
     #[error("the system keyring is unavailable")]
     KeyringUnavailable(#[source] Box<crate::Error>),
+    #[error("A Discord channel id is digits only. Copy it with Developer Mode on.")]
+    #[cfg_attr(not(unix), allow(dead_code))] // only the unix control socket links
+    InvalidChannel,
     #[error("a Discord user id is digits only, 15 to 25 of them")]
     InvalidUser,
+    #[error("OFA has no state from the daemon yet.")]
+    LinkNoState,
+    #[error(
+        "The Discord link is not running: enable it and save a token first (`ofa discord status`)."
+    )]
+    LinkNotRunning,
+    #[error(
+        "The agent's session changed while the question was open; run `ofa discord link` again."
+    )]
+    LinkStale,
+    #[error("Run this inside an agent's pane.")]
+    #[cfg_attr(not(unix), allow(dead_code))] // only the unix control socket asks
+    NotAgentPane,
+    #[error("At most {max} tabs can be linked.")]
+    TooManyLinks { max: usize },
     #[error("the Discord settings file could not be read")]
     Settings(#[source] Box<crate::Error>),
     #[error("the Discord settings file is not valid")]

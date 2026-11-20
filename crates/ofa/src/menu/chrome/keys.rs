@@ -314,6 +314,9 @@ impl HerdrWindow {
             "enter" if self.menu.page == Some(Page::AgentMessage) => {
                 self.confirm_agent_message(window, cx);
             }
+            // An agent decides when this opens, so a press of Enter meant
+            // for the terminal must not confirm it: Yes is click-only.
+            "enter" if self.menu.page == Some(Page::DiscordLink) => {}
             "enter" if self.menu.page == Some(Page::OpenLink) => {
                 self.confirm_open_link(window, cx);
             }

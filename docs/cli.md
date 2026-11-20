@@ -35,6 +35,14 @@ Every command accepts:
   act on another session's window. Outside Herdr, it acts in the frontmost
   window.
 
+The caller's pane, workspace, and daemon come from environment variables the
+caller sends about itself, so caller identity is not a security boundary: any
+local process under the same user can send another pane's values, and
+`env -u HERDR_SOCKET_PATH` changes what a command reports. They choose which
+window or pane a command acts in and never grant more than the user's own
+access. What would be risky to run on request still opens the app's own dialog,
+where the user confirms.
+
 | Exit | Meaning |
 | --- | --- |
 | 0 | Done |
@@ -126,7 +134,7 @@ Every command accepts:
 | `discord token` | Save the bot token read from standard input in the system keyring; never printed. `discord forget` removes it |
 | `discord enable`, `disable` | Turn the link on or off in `ofa-discord.toml`; OFA reads it when it starts |
 | `discord allow USER_ID`, `disallow USER_ID` | Who may type into an agent from Discord. With nobody allowed the bot obeys no one |
-| `discord link CHANNEL_ID`, `unlink` | From an agent's pane: link its tab to a channel, so allowed users' messages there are typed into the agent and its status changes are posted back. Lasts until OFA quits |
+| `discord link CHANNEL_ID`, `unlink` | From an agent's pane: link its tab to a channel, so allowed users' messages there are typed into the agent and its status changes are posted back. Asks in the app first; the link exists once you confirm. Lasts until OFA quits |
 | `remote open` | Open the app's remote-control window, where a phone is paired with a code only that window shows, and removed |
 | `db [list]` | The saved database connections in `databases.toml` beside the config: name, kind, and where each points (no app needed; never prints a password) |
 | `db open NAME` | Open the connection's own client (`psql`, `mysql`, `sqlite3`, `redis-cli`) in a new tab of your window, with its saved password from the system keyring. Connections and their SQL files are managed in the Databases panel |
@@ -237,4 +245,5 @@ requests keep their original flat form (`browser.open`, `browser.reload`,
 `browser.feedback`, `notes.send`). `status` reports the protocol version,
 currently 4. Requests and responses are bounded to 256 KiB, a request that
 waits says for how long (at most 600 seconds), and the app answers at most a
-few requests at a time.
+few requests at a time. A request must arrive within 5 seconds
+in total, however slowly its bytes are sent.

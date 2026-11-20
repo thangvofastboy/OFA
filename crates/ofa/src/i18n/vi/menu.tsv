@@ -458,3 +458,5 @@ End with {} below it	Kết thúc kèm {} tiến trình con
 Asked {} of {} processes to quit.	Đã yêu cầu {} trên {} tiến trình thoát.
 busy 30s+	bận 30s+
 {} holding the CPU	{} tiến trình ngốn CPU
+Link {} to Discord channel {}?	Liên kết {} với kênh Discord {}?
+Allowed users in that channel can type into this agent, and its status changes are posted there. The link lasts until OFA quits.	Người dùng được phép trong kênh đó có thể gõ vào agent này, và các thay đổi trạng thái của nó được đăng ở đó. Liên kết kéo dài đến khi thoát OFA.

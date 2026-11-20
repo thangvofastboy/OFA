@@ -2,6 +2,8 @@
 use super::*;
 use crate::control::protocol::Request;
 
+mod reload;
+mod reload_window;
 mod scoped_notes;
 
 #[test]

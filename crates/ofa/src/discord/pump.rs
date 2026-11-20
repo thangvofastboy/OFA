@@ -6,7 +6,6 @@
 #[cfg(unix)]
 use super::rest::valid_id;
 use super::{Bridge, Error, Inbound, Settings, bridge::Status};
-#[cfg(unix)]
 use crate::HerdrWindow;
 use crate::{
     agent_message::{
@@ -21,7 +20,6 @@ use herdr_client::protocol::{AgentStatus, ClientShellAgent, ClientShellSnapshot}
 use std::{collections::HashMap, sync::Arc, time::Duration};
 
 const TICK: Duration = Duration::from_secs(1);
-#[cfg(unix)]
 const MAX_LINKS: usize = 16;
 const LABEL_CHARS: usize = 60;
 
@@ -306,50 +304,86 @@ pub(super) fn caller_agent<'a>(
         .find(|agent| agent.pane_id == pane && agent.workspace_id == workspace)
 }
 
-/// Links the agent in `pane` of `workspace` to `channel`, replacing any
-/// earlier link of either. The caller resolved `workspace` on the window's
-/// selected host, whose state `view.live` is. Answers with what it linked,
-/// or why it could not.
+/// A link the user has yet to confirm: the tab and daemon session it was
+/// resolved on, and the agent as the question names it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[cfg_attr(not(unix), allow(dead_code))] // only the unix control socket asks
+pub(crate) struct PendingLink {
+    pub(crate) label: String,
+    pub(crate) link: Link,
+}
+
+/// Checks everything about linking the agent in `pane` of `workspace` to
+/// `channel` that can fail, and resolves its tab, without linking: an
+/// agent's request to link waits for the user's confirmation. The caller
+/// resolved `workspace` on the window's selected host, whose state
+/// `view.live` is.
 #[cfg(unix)]
-pub(crate) fn link(
+pub(crate) fn prepare_link(
     view: &HerdrWindow,
     workspace: &str,
     pane: &str,
     channel: &str,
-    cx: &mut App,
-) -> Result<String, String> {
+    cx: &App,
+) -> Result<PendingLink, Error> {
     if !valid_id(channel) {
-        return Err(
-            "A Discord channel id is digits only. Copy it with Developer Mode on.".to_owned(),
-        );
+        return Err(Error::InvalidChannel);
     }
-    if cx
-        .try_global::<Discord>()
-        .is_none_or(|d| d.bridge.is_none())
-    {
-        return Err("The Discord link is not running: enable it and save a token first (`ofa discord status`).".to_owned());
+    if !running(cx) {
+        return Err(Error::LinkNotRunning);
     }
-    let snapshot = view
-        .live
-        .snapshot
-        .as_deref()
-        .ok_or_else(|| "OFA has no state from the daemon yet.".to_owned())?;
-    let agent = caller_agent(snapshot, workspace, pane)
-        .ok_or_else(|| "Run this inside an agent's pane.".to_owned())?;
+    let snapshot = view.live.snapshot.as_deref().ok_or(Error::LinkNoState)?;
+    let agent = caller_agent(snapshot, workspace, pane).ok_or(Error::NotAgentPane)?;
+    Ok(PendingLink {
+        label: label(agent),
+        link: Link {
+            boot: snapshot.boot_id.clone(),
+            channel: channel.to_owned(),
+            tab: agent.tab_id.clone(),
+        },
+    })
+}
+
+/// Starts a bridge no network backs: its gateway gives up at once, but
+/// links see a running bridge.
+#[cfg(test)]
+pub(crate) fn install_idle_bridge(cx: &mut App) {
+    let bridge = super::bridge::start_for_test(secrecy::SecretString::from("test-token"), || {
+        Err::<tungstenite::WebSocket<std::net::TcpStream>, _>(Error::Rejected { code: 4004 })
+    });
+    cx.default_global::<Discord>().bridge = Some(bridge);
+}
+
+fn running(cx: &App) -> bool {
+    cx.try_global::<Discord>()
+        .is_some_and(|discord| discord.bridge.is_some())
+}
+
+/// Links the tab `pending` names, replacing any earlier link of either its
+/// tab or its channel, once the user has said yes. The window may have moved
+/// to another daemon session or lost the agent since it asked.
+pub(crate) fn confirm_link(
+    view: &HerdrWindow,
+    pending: &PendingLink,
+    cx: &mut App,
+) -> Result<String, Error> {
+    let link = &pending.link;
+    let snapshot = view.live.snapshot.as_deref().ok_or(Error::LinkNoState)?;
+    if snapshot.boot_id != link.boot || target(snapshot, &link.tab).is_none() {
+        return Err(Error::LinkStale);
+    }
+    if !running(cx) {
+        return Err(Error::LinkNotRunning);
+    }
     let discord = cx.global_mut::<Discord>();
-    let boot = snapshot.boot_id.as_str();
     discord
         .links
-        .retain(|l| l.channel != channel && !(l.boot == boot && l.tab == agent.tab_id));
+        .retain(|l| l.channel != link.channel && !(l.boot == link.boot && l.tab == link.tab));
     if discord.links.len() >= MAX_LINKS {
-        return Err(format!("At most {MAX_LINKS} tabs can be linked."));
+        return Err(Error::TooManyLinks { max: MAX_LINKS });
     }
-    discord.links.push(Link {
-        boot: boot.to_owned(),
-        channel: channel.to_owned(),
-        tab: agent.tab_id.clone(),
-    });
-    Ok(format!("Linked {} to the channel.", label(agent)))
+    discord.links.push(link.clone());
+    Ok(format!("Linked {} to the channel.", pending.label))
 }
 
 /// Removes the link of the tab the agent in `pane` runs in.
@@ -359,14 +393,14 @@ pub(crate) fn unlink(
     workspace: &str,
     pane: &str,
     cx: &mut App,
-) -> Result<String, String> {
+) -> Result<String, Error> {
     let snapshot = view.live.snapshot.as_deref();
     let (boot, tab) = snapshot
         .and_then(|snapshot| {
             let agent = caller_agent(snapshot, workspace, pane)?;
             Some((snapshot.boot_id.clone(), agent.tab_id.clone()))
         })
-        .ok_or_else(|| "Run this inside an agent's pane.".to_owned())?;
+        .ok_or(Error::NotAgentPane)?;
     let discord = cx.default_global::<Discord>();
     let before = discord.links.len();
     discord

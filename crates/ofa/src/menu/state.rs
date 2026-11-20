@@ -65,6 +65,8 @@ pub(crate) struct MenuState {
     pub(super) session_edit: Option<super::sessions::Edit>,
     /// The message the agent-message question is about.
     pub(crate) agent_message: Option<crate::agent_message::AgentMessage>,
+    /// The Discord link the question is about.
+    pub(super) discord_link: Option<super::discord_link::Question>,
     /// The app's process list, while its dialog is open.
     pub(super) app_processes: Option<super::app_processes::AppProcesses>,
     /// The process drawer's sort and folds, kept while it is closed.
@@ -319,6 +321,7 @@ impl MenuState {
             wsl_remove: None,
             session_edit: None,
             agent_message: None,
+            discord_link: None,
             app_processes: None,
             app_process_view: Default::default(),
             open_link: None,
@@ -392,6 +395,7 @@ impl MenuState {
         self.wsl_remove = None;
         self.session_edit = None;
         self.agent_message = None;
+        self.discord_link = None;
         self.sidebar_group = None;
         self.open_link = None;
         self.devices_scroll.set_offset(Point::default());

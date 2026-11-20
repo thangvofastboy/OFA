@@ -9,6 +9,7 @@ mod checkpoints;
 mod chrome;
 mod colors;
 mod devices;
+mod discord_link;
 mod fan_out;
 mod git;
 mod github;

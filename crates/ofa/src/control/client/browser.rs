@@ -94,8 +94,14 @@ fn open(
     Output::data(text, &response)
 }
 
-fn reload() -> crate::Result<Output> {
-    match send(&Request::Reload(caller(None)?))? {
+fn reload(context: &Context) -> crate::Result<Output> {
+    // Pane IDs repeat across daemons, so the daemon is always named.
+    let caller = Caller {
+        daemon_socket: Some(notes_daemon()?),
+        window: context.window,
+        ..caller(None)?
+    };
+    match send(&Request::Reload(caller))? {
         Response::Reloaded { tabs: 0 } => Err(crate::Error::ControlRejected {
             code: ErrorCode::InvalidRequest,
             message: "This pane has no browser tabs open".into(),
@@ -167,7 +173,7 @@ pub(super) fn run(command: BrowserCommand, context: &Context) -> crate::Result<O
             focus,
             placement,
         } => open(&target, workspace, focus, placement, context),
-        BrowserCommand::Reload => reload(),
+        BrowserCommand::Reload => reload(context),
         BrowserCommand::Feedback { wait } => feedback(wait, context),
         BrowserCommand::List => tabs::list(true, context),
         BrowserCommand::Close { id } => context.act(Request::Tab, TabOp::Close { id }),

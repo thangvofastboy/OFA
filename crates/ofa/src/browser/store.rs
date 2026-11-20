@@ -329,6 +329,17 @@ impl Store {
             .map(|tab| tab.id)
     }
 
+    /// The tabs a pane's agent opened on one daemon. Pane IDs repeat across
+    /// daemons, so a pane ID alone could name another session's tabs.
+    pub(crate) fn opened_by_in<'a>(
+        &'a self,
+        scope: &'a Scope,
+        pane_id: &'a str,
+    ) -> impl Iterator<Item = &'a Tab> + 'a {
+        self.opened_by(pane_id)
+            .filter(move |tab| &tab.scope == scope)
+    }
+
     /// The tabs a pane's agent opened.
     pub(crate) fn opened_by<'a>(&'a self, pane_id: &'a str) -> impl Iterator<Item = &'a Tab> + 'a {
         self.tabs

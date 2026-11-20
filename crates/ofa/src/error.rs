@@ -108,6 +108,8 @@ pub enum Error {
     ConnectionBusy,
     #[error("The connection is not ready. Try again.")]
     ConnectionNotReady,
+    #[error("The daemon socket path must be UTF-8 for control requests: {}", path.display())]
+    ControlDaemonSocketEncoding { path: PathBuf },
     #[error("Control request or response exceeds {limit} bytes")]
     ControlMessageSize { limit: usize },
     #[error("OFA closed the control connection without answering")]
@@ -117,8 +119,18 @@ pub enum Error {
         code: crate::control::ErrorCode,
         message: String,
     },
+    #[error("The control request was not sent in time")]
+    ControlRequestTimeout,
+    #[error("Another OFA is binding {}", path.display())]
+    ControlSocketBinding { path: PathBuf },
     #[error("Another OFA already serves {}", path.display())]
     ControlSocketInUse { path: PathBuf },
+    #[error("The control socket lock {} failed: {source}", path.display())]
+    ControlSocketLock {
+        path: PathBuf,
+        #[source]
+        source: io::Error,
+    },
     #[error("OFA is not running, or its control socket {} is unreachable: {source}", path.display())]
     ControlUnavailable {
         path: PathBuf,

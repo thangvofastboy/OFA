@@ -5,6 +5,8 @@ use crate::sidebar::layout_tests::{REPO_KEY, fixture_window, snapshot};
 mod autopilot;
 mod dialogs;
 mod discord;
+mod discord_confirm;
+mod discord_keys;
 mod identity;
 mod list_budget;
 mod message;

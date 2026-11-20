@@ -146,19 +146,20 @@ fn caller_daemon() -> crate::Result<Option<String>> {
     if std::env::var_os("HERDR_SOCKET_PATH").is_none() {
         return Ok(None);
     }
-    let path = herdr_client::ConnectTarget::Local.socket_path()?;
-    Ok(path.to_str().map(str::to_owned))
+    notes_daemon().map(Some)
 }
 
 /// Notes must never fall back to pane-only routing, even in the default session.
 fn notes_daemon() -> crate::Result<String> {
-    let path = herdr_client::ConnectTarget::Local.socket_path()?;
+    daemon_string(herdr_client::ConnectTarget::Local.socket_path()?)
+}
+
+/// The socket as the protocol carries it. A path that is not UTF-8 is an
+/// error, not a caller who names no daemon: that would route by pane alone.
+fn daemon_string(path: std::path::PathBuf) -> crate::Result<String> {
     path.into_os_string()
         .into_string()
-        .map_err(|_| crate::Error::ControlRejected {
-            code: ErrorCode::InvalidRequest,
-            message: "The daemon socket must be UTF-8 for control requests".into(),
-        })
+        .map_err(|path| crate::Error::ControlDaemonSocketEncoding { path: path.into() })
 }
 
 pub(super) fn env_id(name: &str) -> Option<String> {
