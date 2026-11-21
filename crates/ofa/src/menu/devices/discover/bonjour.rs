@@ -158,11 +158,9 @@ pub(super) fn candidate(
     if !valid_host(host) || port == 0 {
         return None;
     }
-    let instance = fullname
-        .strip_suffix(SERVICE)
-        .unwrap_or(fullname)
-        .trim_end_matches('.');
-    let name = if instance.is_empty() { host } else { instance };
+    // A fullname read from the network keeps its RFC 6763 escapes (`\.`).
+    let instance = mdns_sd::instance_name_unescaped(fullname);
+    let name = if instance.is_empty() { host } else { &instance };
     let target = if port == 22 {
         host.to_owned()
     } else {

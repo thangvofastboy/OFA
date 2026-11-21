@@ -62,8 +62,8 @@ image                = { default-features = false, features = ["gif", "jpeg", "p
 nucleo-matcher       = "0.3.1"
 # Bonjour browsing for SSH hosts in the Add Device dialog; it runs its own
 # thread and needs no async runtime.
-mdns-sd              = { default-features = false, version = "0.21.5" }
-nix                  = { default-features = false, features = ["net", "socket", "term", "user"], version = "=0.31.3" }
+mdns-sd              = { default-features = false, version = "0.22.0" }
+nix                  = { default-features = false, features = ["net", "socket", "term", "user"], version = "=0.32.0" }
 objc                 = "0.2"
 # The Secret Service client GPUI's Linux platform links, with its async-io backend.
 oo7                  = { default-features = false, features = ["async-std", "native_crypto"], version = "0.6" }
@@ -79,7 +79,7 @@ objc2-web-kit        = { default-features = false, features = ["WKSnapshotConfig
 # Asks for Dock badge permission; the version GPUI's macOS platform already links.
 objc2-user-notifications ={ default-features = false, features = ["UNUserNotificationCenter", "block2", "std"], version = "0.3.2" }
 raw-window-handle    = "0.6"
-rusqlite             = { features = ["bundled"], version = "0.41" }
+rusqlite             = { features = ["bundled"], version = "0.43" }
 rodio                = { default-features = false, features = ["playback", "symphonia-mp3", "tracing"], version = "0.23.0" }
 # Find in Files: literal and regex text search, already built for others.
 regex                = { default-features = false, features = ["perf", "std", "unicode"], version = "1.13" }
@@ -94,7 +94,7 @@ serde_ignored        = "0.1.14"
 sha1                 = "0.11.0"
 sha2                 = "0.11.0"
 # Reads embedded bitmap strikes to spot fonts GPUI's Linux rasterizer panics on.
-skrifa               = { default-features = false, features = ["std"], version = "0.49" }
+skrifa               = { default-features = false, features = ["std"], version = "0.50" }
 # Diff syntax colouring: bundled grammars, parsed with the pure-Rust regex
 # engine, no themes (colours come from the app's theme).
 syntect              = { default-features = false, features = ["default-syntaxes", "parsing", "regex-fancy"], version = "5.3" }
@@ -122,7 +122,7 @@ ureq                 = "3"
 webpki-roots         = "1"
 uuid                 = { features = ["serde", "v4", "v5"], version = "1" }
 windows-sys          = { features = ["Win32_Foundation", "Win32_System_Pipes"], version = "0.61.2" }
-zeroize              = "=1.9.1"
+zeroize              = "=1.9.2"
 
 # Shipped builds favour a smaller, faster executable over build time: one
 # codegen unit with whole-program LTO lets LLVM inline across GPUI and this

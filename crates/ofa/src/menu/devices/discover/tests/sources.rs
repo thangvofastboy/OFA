@@ -31,6 +31,21 @@ fn bonjour_suggests_the_announced_host_and_its_port() {
 }
 
 #[test]
+fn bonjour_shows_an_escaped_instance_name_unescaped() {
+    let local = HashSet::new();
+    let addresses = ["192.168.1.20".parse().unwrap()];
+    let found = bonjour::candidate(
+        r"Mac\.mini 2._ssh._tcp.local.",
+        "mini.local.",
+        22,
+        &addresses,
+        &local,
+    )
+    .unwrap();
+    assert_eq!(found.name, "Mac.mini 2");
+}
+
+#[test]
 fn bonjour_skips_this_machine_and_unsafe_names() {
     let local = HashSet::from(["192.168.1.2".parse().unwrap()]);
     let mine = ["fe80::1".parse().unwrap(), "192.168.1.2".parse().unwrap()];
