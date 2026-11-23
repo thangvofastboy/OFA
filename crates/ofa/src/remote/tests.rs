@@ -9,6 +9,7 @@ mod config;
 mod config_save;
 mod devices;
 mod e2e;
+mod failure_paths;
 mod files;
 mod health;
 mod http;

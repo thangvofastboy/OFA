@@ -542,8 +542,9 @@ impl Api {
         }
         match self.store.redeem(code, name, now, unix) {
             Ok((token, device)) => {
-                // A phone pairing again gets a new id: if its old one is gone,
-                // so are the pages that id held.
+                // A phone pairing again gets a new id. Pages its old id held end
+                // only once that id is unpaired or revoked; while it is still
+                // paired they stay its own, as a device name proves nothing.
                 self.shares.forget_unpaired();
                 let saved = self.store.save().is_ok();
                 let mut paired = json!({ "id": device.id, "name": device.name });
@@ -578,7 +579,9 @@ impl Api {
                 "Asking for a clean up from a phone is off; set allow_cleanup_request = true in ofa-remote.toml",
             );
         }
-        {
+        // The slot is taken before asking, so two asks at once open one
+        // drawer, and given back when the app did not take the ask.
+        let before = {
             let mut last = self
                 .last_cleanup_ask
                 .lock()
@@ -593,11 +596,20 @@ impl Api {
                     "A clean up was asked a moment ago; confirm it on the computer",
                 );
             }
-            *last = Some(now);
-        }
+            last.replace(now)
+        };
         match self.backend.ask_cleanup() {
             Ok(value) => json_response(200, &value),
-            Err(failure) => failure_response(failure),
+            Err(failure) => {
+                let mut last = self
+                    .last_cleanup_ask
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner);
+                if *last == Some(now) {
+                    *last = before;
+                }
+                failure_response(failure)
+            }
         }
     }
 

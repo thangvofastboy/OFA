@@ -8,6 +8,7 @@
 //! the file must resolve inside the projects folder (a symlink out of it is
 //! refused), only a bounded tail is read, lines that do not parse are skipped,
 //! and the answer has its control characters removed and its length clipped.
+use super::api::Failure;
 use serde_json::Value;
 use std::{
     fs::File,
@@ -49,6 +50,19 @@ impl Error {
     /// that exists and could not be read.
     pub(super) fn is_absent(&self) -> bool {
         !matches!(self, Self::Read { .. })
+    }
+}
+
+/// What the phone is told of a read: nothing to read is no reply, and a
+/// transcript that could not be read is a refusal, not a timeout. Its path
+/// stays on this machine.
+pub(super) fn answer(read: Result<LastReply, Error>) -> Result<Option<LastReply>, Failure> {
+    match read {
+        Ok(reply) => Ok(Some(reply)),
+        Err(error) if error.is_absent() => Ok(None),
+        Err(_) => Err(Failure::Refused(
+            "Cannot read the agent's transcript".to_owned(),
+        )),
     }
 }
 

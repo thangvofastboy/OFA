@@ -263,8 +263,10 @@ impl Shares {
     }
 
     /// Ends the relays of phones no longer paired at once, rather than at
-    /// their next check: a phone that pairs again gets a new id and must not be
-    /// refused its own page by the relay it opened before.
+    /// their next check, so a phone that unpaired and paired again under a new
+    /// id is not refused its own page by the relay it opened before. A phone
+    /// that paired again without unpairing still has its old id paired, and
+    /// that id keeps its relays until it is revoked or they go idle.
     pub(crate) fn forget_unpaired(&self) {
         self.lock().retain(|_, relay| !relay.line.forgotten());
     }

@@ -1,6 +1,9 @@
 //! Failed pairings, tokens and terminal keys, counted per peer address: ten
 //! within a minute close the door to that address for a minute, so one host
-//! cannot lock every phone out.
+//! cannot lock every phone out. Addresses are keyed as connections are
+//! ([`http::peer_key`]): a Tailscale or loopback peer by its own address,
+//! since a tailnet's devices share one /64.
+use super::http;
 use std::{
     collections::{HashMap, VecDeque},
     net::IpAddr,
@@ -27,13 +30,13 @@ pub(super) struct Lockout(HashMap<Option<IpAddr>, Strikes>);
 impl Lockout {
     pub(super) fn locked(&self, now: Instant, peer: Option<IpAddr>) -> bool {
         self.0
-            .get(&peer.map(key))
+            .get(&peer.map(http::peer_key))
             .and_then(|strikes| strikes.until)
             .is_some_and(|until| now < until)
     }
 
     pub(super) fn fail(&mut self, now: Instant, peer: Option<IpAddr>) {
-        let peer = peer.map(key);
+        let peer = peer.map(http::peer_key);
         let peers = &mut self.0;
         peers.retain(|_, strikes| {
             strikes
@@ -64,8 +67,8 @@ impl Lockout {
     }
 }
 
-/// The address failures, and open connections, are counted under: an IPv6
-/// peer by its /64, which one host can fill with addresses of its own.
+/// An IPv6 address by its /64, which one host can fill with addresses of its
+/// own; [`http::peer_key`] builds on it.
 pub(super) fn key(ip: IpAddr) -> IpAddr {
     match ip {
         IpAddr::V4(_) => ip,

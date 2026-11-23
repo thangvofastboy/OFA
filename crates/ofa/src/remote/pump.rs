@@ -136,7 +136,7 @@ pub(crate) struct Remote {
 impl Global for Remote {}
 
 /// Asks the UI thread through the channel.
-struct AppBackend {
+pub(super) struct AppBackend {
     jobs: SyncSender<Job>,
     /// claude-swap's profiles as last read, and when: the live feed asks for
     /// the overview every second, and these are files.
@@ -144,6 +144,13 @@ struct AppBackend {
 }
 
 impl AppBackend {
+    pub(super) fn new(jobs: SyncSender<Job>) -> Self {
+        Self {
+            jobs,
+            profiles: std::sync::Mutex::new(None),
+        }
+    }
+
     fn call(&self, op: Op) -> Result<Answer, Failure> {
         let (reply, wait) = mpsc::sync_channel(1);
         let deadline = Instant::now() + ANSWER_WITHIN;
@@ -288,7 +295,8 @@ impl Backend for AppBackend {
     /// Asks the UI thread only for the focused window's daemon socket; the
     /// daemon and the transcript are read here, off it.
     fn last_reply(&self, pane_id: &str) -> Result<Option<LastReply>, Failure> {
-        let Some(focus) = self.attachable() else {
+        // Busy or unanswered is said as such, not as a pane that is not here.
+        let Answer::Attachable(Some(focus)) = self.call(Op::Attachable)? else {
             return Err(Failure::Refused(
                 "Only an agent on this computer can be read aloud".to_owned(),
             ));
@@ -300,11 +308,7 @@ impl Backend for AppBackend {
         let roots = last_reply::allowed_roots(crate::cost::claude_roots(), &home);
         let read =
             last_reply::session_of(&pane).and_then(|session| last_reply::read(&roots, &session));
-        match read {
-            Ok(reply) => Ok(Some(reply)),
-            Err(error) if error.is_absent() => Ok(None),
-            Err(_) => Err(Failure::Unavailable),
-        }
+        last_reply::answer(read)
     }
 
     /// Asks the UI thread only for the checkout; Git runs here, off it.
@@ -602,14 +606,7 @@ fn start(settings: Settings, store: Arc<Store>, cx: &mut App) -> super::Result<R
     let address = settings.address();
     let listener = http::bind(address)?;
     let (jobs, calls) = mpsc::sync_channel::<Job>(QUEUE);
-    let api = Arc::new(Api::new(
-        settings,
-        store,
-        Arc::new(AppBackend {
-            jobs,
-            profiles: std::sync::Mutex::new(None),
-        }),
-    ));
+    let api = Arc::new(Api::new(settings, store, Arc::new(AppBackend::new(jobs))));
     let answering = api.clone();
     let handler = Handler::new(move |request| answering.reply(request, Instant::now(), unix_now()))
         .admitting(move |request| api.admit(request, Instant::now()));

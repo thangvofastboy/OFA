@@ -40,6 +40,10 @@ const MAX_REQUESTS: usize = 100;
 const READ_STEP: Duration = Duration::from_secs(2);
 const WRITE_TIME: Duration = Duration::from_secs(5);
 const POLL: Duration = Duration::from_millis(50);
+/// The most a request turned away as too large or busy has drained before
+/// its connection closes: a little over the largest upload. A larger body, or
+/// one still coming after [`REQUEST_TIME`], may see a reset instead.
+const MAX_DRAIN: usize = 2 * MAX_IMAGE_BODY;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Method {
@@ -654,8 +658,13 @@ fn connection(mut stream: TcpStream, handler: &Handler, stop: &AtomicBool) {
             // A kept-alive connection the client left idle is closed quietly.
             Err(Unread::Failed(ReadError::TimedOut)) if served > 0 => break,
             Err(Unread::Failed(error)) => {
-                if let Some(status) = error.status() {
-                    let _ = write_response(&mut stream, &plain(status));
+                if let Some(status) = error.status()
+                    && write_response(&mut stream, &plain(status)).is_ok()
+                    && matches!(error, ReadError::TooLarge | ReadError::Busy)
+                {
+                    // Its body is still coming: drained, so the client reads
+                    // the refusal rather than a reset.
+                    drain(&mut stream, MAX_DRAIN);
                 }
                 break;
             }
