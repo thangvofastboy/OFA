@@ -222,6 +222,7 @@
     <string name="share_unreadable">Không đọc được ảnh này.</string>
     <string name="share_too_large">Ảnh này quá lớn để gửi.</string>
     <string name="share_partial">Một phần văn bản đã nằm trong ô prompt. Chọn lại agent để gửi phần còn lại.</string>
+    <string name="share_maybe_typed">Kết nối đứt khi đang gửi một phần, nên phần đó có thể đã nằm trong ô prompt. Hãy kiểm tra ô prompt: gửi lại sẽ tiếp tục từ sau phần đó.</string>
     <string name="share_sent_text">Đã điền vào prompt của %1$s. Nhấn Enter trong OFA để gửi.</string>
     <string name="share_sent_picture">Đã gửi ảnh cho %1$s.</string>
     <string name="share_blocked">Đang chờ câu trả lời: phím gõ vào sẽ trả lời nó</string>
@@ -279,6 +280,7 @@
     <string name="wake_timeout">Không thấy máy trả lời sau 60 giây. Kiểm tra Wake-on-LAN đã bật trên máy tính.</string>
     <string name="wake_failed">Không gửi được gói đánh thức. Điện thoại có đang dùng Wi-Fi không?</string>
     <string name="wake_lan_only">Chỉ hoạt động khi điện thoại cùng mạng nội bộ với máy tính.</string>
+    <string name="wake_sent">Đã gửi gói đánh thức. Điện thoại không đọc được thông tin ghép đôi đã lưu nên không kiểm tra được máy tính đã bật chưa.</string>
     <string name="cleanup_already">Vừa gửi yêu cầu rồi, xác nhận trên máy tính.</string>
     <string name="outbox_clear_body">Xóa cả %1$d lời nhắc đang chờ? Chúng sẽ không được gửi.</string>
     <string name="outbox_clear_confirm">Xóa</string>

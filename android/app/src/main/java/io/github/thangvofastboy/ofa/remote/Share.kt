@@ -54,7 +54,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.content.IntentCompat
-import androidx.core.graphics.scale
 import androidx.fragment.app.FragmentActivity
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -114,22 +113,41 @@ internal fun sharedText(raw: CharSequence?): SharedText? {
 internal fun shareComputers(servers: List<Server>, lastOrigin: String?): List<Server> =
     servers.sortedWith(compareByDescending<Server> { it.origin == lastOrigin }.thenBy(String.CASE_INSENSITIVE_ORDER) { it.label })
 
+/** A piece failed after it may have left the phone; it counts as delivered, so it is never typed again. */
+internal class MaybeTyped(cause: Exception) : Exception(cause.message, cause)
+
 /**
- * Types `chunks` from `from` on, calling `typed` with the count delivered after each. A failure
- * leaves that count behind, so a retry carries on from it and nothing is typed twice. `stop` is asked
- * before each piece; true ends the run early and the result is false.
+ * Types `chunks` from `from` on, calling `typed` with the count delivered after each, so a retry
+ * carries on from it and nothing is typed twice. `check` runs before each piece and its failure
+ * types nothing. A piece that fails once it may have left ([mayHaveTyped]), or is cancelled in
+ * flight, counts as delivered and `uncertain` is called, so the user can be told to check the
+ * prompt even when the screen that asked is gone; the failure comes back as [MaybeTyped]. `stop` is asked before each piece; true ends the run early and the result is false.
  */
 internal suspend fun typeChunks(
     chunks: List<Input>,
     from: Int,
     type: suspend (Input) -> Unit,
     stop: () -> Boolean = { false },
+    check: suspend () -> Unit = {},
+    uncertain: () -> Unit = {},
     typed: (Int) -> Unit,
 ): Boolean {
     for (index in from until chunks.size) {
         // Asked between pieces only: a piece in flight is always finished, never cut in two.
         if (stop()) return false
-        type(chunks[index])
+        check()
+        try {
+            type(chunks[index])
+        } catch (cancelled: CancellationException) {
+            typed(index + 1)
+            uncertain()
+            throw cancelled
+        } catch (failure: Exception) {
+            if (!mayHaveTyped(failure)) throw failure
+            typed(index + 1)
+            uncertain()
+            throw MaybeTyped(failure)
+        }
         typed(index + 1)
     }
     return true
@@ -199,17 +217,11 @@ private fun shrinkBytes(bytes: ByteArray): ByteArray? {
     val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
     android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
     if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
-    var sample = 1
-    while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= IMAGE_SIDE) sample *= 2
-    val options = android.graphics.BitmapFactory.Options().apply { inSampleSize = sample }
+    val options = android.graphics.BitmapFactory.Options().apply { inSampleSize = sampleFor(bounds.outWidth, bounds.outHeight) }
+    // The turn is read first, so no bitmap is held while it is.
+    val degrees = exifRotation(ByteArrayInputStream(bytes))
     val decoded = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options) ?: return null
-    val ratio = IMAGE_SIDE.toFloat() / maxOf(decoded.width, decoded.height)
-    val scaled = if (ratio < 1f) decoded.scale((decoded.width * ratio).toInt(), (decoded.height * ratio).toInt()) else decoded
-    val bitmap = upright(scaled, exifRotation(ByteArrayInputStream(bytes)))
-    return ByteArrayOutputStream().use { out ->
-        bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, out)
-        out.toByteArray()
-    }
+    return jpegOf(decoded, degrees)
 }
 
 /**
@@ -243,6 +255,8 @@ private class SendState {
     var delivered by mutableIntStateOf(0)
     /** Cancel was asked: the send ends after the piece in flight. */
     var stopRequested by mutableStateOf(false)
+    /** The last piece counted may be in the prompt or not: the send failed or was cancelled while it was in flight. */
+    var maybeTyped by mutableStateOf(false)
     var key: Pair<String, String>? = null
 }
 
@@ -385,6 +399,7 @@ private fun ColumnScope.AgentStep(server: Server, shared: Shared, sending: SendS
         sending.stopRequested = false
         stoppedAt = null
         failure = null
+        sending.maybeTyped = false
         scope.launch {
             try {
                 // Asked again before every piece: a working agent can open a permission menu mid-send.
@@ -395,7 +410,14 @@ private fun ColumnScope.AgentStep(server: Server, shared: Shared, sending: SendS
                 }
                 when (shared) {
                     is Shared.Words -> {
-                        val finished = typeChunks(shared.text.inputs, sending.delivered, { stillOpen(); api.typeInto(agent.paneId, it, secret) }, { sending.stopRequested }) { sending.delivered = it }
+                        val finished = typeChunks(
+                            shared.text.inputs,
+                            sending.delivered,
+                            { api.typeInto(agent.paneId, it, secret) },
+                            { sending.stopRequested },
+                            { stillOpen() },
+                            { sending.maybeTyped = true },
+                        ) { sending.delivered = it }
                         if (!finished) {
                             // Stopped on request: say what is already in the prompt, stay open so Send can resume.
                             stoppedAt = sending.delivered
@@ -415,7 +437,8 @@ private fun ColumnScope.AgentStep(server: Server, shared: Shared, sending: SendS
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                if (error is ApiError && error.status == 403 && error.code == "terminal_secret") needSecret = true else failure = describe(error)
+                val cause = (error as? MaybeTyped)?.cause as? Exception ?: error
+                if (cause is ApiError && cause.status == 403 && cause.code == "terminal_secret") needSecret = true else failure = describe(cause)
             } finally {
                 sending.busy = false
             }
@@ -433,7 +456,13 @@ private fun ColumnScope.AgentStep(server: Server, shared: Shared, sending: SendS
     }
     failure?.let { Banner(it) }
     stoppedAt?.let { Text(stringResource(R.string.share_stopped, it, (shared as? Shared.Words)?.text?.inputs?.size ?: it), color = Palette.muted, style = MaterialTheme.typography.bodySmall) }
-    if (sending.delivered > 0 && failure != null) Text(stringResource(R.string.share_partial), color = Palette.muted, style = MaterialTheme.typography.bodySmall)
+    if (sending.delivered > 0 && failure != null) {
+        if (!sending.maybeTyped) Text(stringResource(R.string.share_partial), color = Palette.muted, style = MaterialTheme.typography.bodySmall)
+    }
+    // Shown after Back and return too: the step that saw the failure is gone, the send state is not.
+    if (sending.maybeTyped && sending.delivered > 0) {
+        Text(stringResource(R.string.share_maybe_typed), color = Palette.muted, style = MaterialTheme.typography.bodySmall)
+    }
     val list = agents
     when {
         needSecret -> SecretForm {

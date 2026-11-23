@@ -64,6 +64,12 @@ class Store(context: Context) {
 
     fun load(): List<Server> = synchronized(LOCK) { stored().map { it.server } }
 
+    /**
+     * The pairings with every sealed token left unopened ([readUnopened]): no Keystore work and no
+     * write. For a reader that shows names only, such as the widget; never for asking a computer.
+     */
+    fun loadUnopened(): List<Server> = synchronized(LOCK) { stored(unseal = false).map { it.server } }
+
     /** Saves `server`, replacing any earlier pairing with the same origin. */
     fun put(server: Server): List<Server> = change { it.putting(server) }
 
@@ -93,14 +99,14 @@ class Store(context: Context) {
         save(edit(before.map { it.server }), before)
     }
 
-    /** The pairings on disk, after sealing any token still in plain text. */
-    private fun stored(): List<Entry> {
+    /** The pairings on disk, after sealing any token still in plain text; with `unseal` false, as [loadUnopened] says. */
+    private fun stored(unseal: Boolean = true): List<Entry> {
         val array = runCatching { JSONArray(prefs.getString(KEY, "[]")) }.getOrElse { JSONArray() }
         val entries = List(array.length()) { array.optJSONObject(it) }.filterNotNull()
             .filter { parseTarget(it.optString("origin")) != null }
         val reads = entries.map { json ->
             val origin = json.optString("origin")
-            readToken(json.storedToken(), { open(origin, it) }, { TokenVault.seal(origin, it) })
+            if (unseal) readToken(json.storedToken(), { open(origin, it) }, { TokenVault.seal(origin, it) }) else readUnopened(json.storedToken())
         }
         val moves = entries.zip(reads).mapNotNull { (json, read) ->
             (read as? TokenRead.Ready)?.sealed?.let { json to migrationSteps(json.storedToken(), it) }

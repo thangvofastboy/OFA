@@ -52,8 +52,8 @@ import kotlinx.coroutines.delay
 import org.json.JSONObject
 import java.net.URI
 
-/** How often the card asks, while it is shown and the app is in front. */
-internal const val PR_POLL_MS = 30_000L
+/** How long the card waits between asks, while it is shown and the app is in front; longer while asks keep failing. */
+internal val PR_STEPS_MS = longArrayOf(30_000, 60_000, 120_000)
 
 /** The longest log link the app will open; the computer keeps no longer one. */
 private const val MAX_LINK = 512
@@ -170,28 +170,37 @@ internal suspend fun askPullRequest(api: Api): PullRequestAnswer = try {
 }
 
 /**
- * The pull request, asked every [PR_POLL_MS] while the caller is shown and the
+ * The pull request, asked every [PR_STEPS_MS] step while the caller is shown and the
  * app is in front. Null until the first answer, while there is no pull request,
  * and after a 404 from an older OFA, which stops the asking. A failed ask keeps
  * the last one but marks it stale, so it never looks current.
  */
 @Composable
-fun rememberPullRequest(api: Api): PullRequestReading? {
+fun rememberPullRequest(api: Api, online: Boolean = true): PullRequestReading? {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var reading by remember(api) { mutableStateOf<PullRequestReading?>(null) }
-    LaunchedEffect(api, lifecycle) {
+    // `online` coming back starts over: asked at once, at the first step.
+    LaunchedEffect(api, lifecycle, online) {
         var missing = false
+        var failures = 0
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (!missing) {
                 when (val answer = askPullRequest(api)) {
-                    is PullRequestAnswer.Found -> reading = answer.pr?.let { PullRequestReading(it, stale = false) }
+                    is PullRequestAnswer.Found -> {
+                        reading = answer.pr?.let { PullRequestReading(it, stale = false) }
+                        failures = 0
+                    }
                     PullRequestAnswer.Missing -> {
                         missing = true
                         reading = null
                     }
-                    PullRequestAnswer.Failed -> reading = reading?.copy(stale = true)
+                    PullRequestAnswer.Failed -> {
+                        reading = reading?.copy(stale = true)
+                        failures++
+                    }
                 }
-                if (!missing) delay(PR_POLL_MS)
+                // Offline, the live feed already says so: ask as if every ask failed.
+                if (!missing) delay(pollWait(PR_STEPS_MS, if (online) failures else failures + 1))
             }
         }
     }

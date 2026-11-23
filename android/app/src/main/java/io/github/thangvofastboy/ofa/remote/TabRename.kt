@@ -80,7 +80,6 @@ fun TabRenameDialog(tab: Tab, dismiss: () -> Unit, save: (String) -> Unit) {
     // Starts with the whole name selected, so typing replaces it.
     var field by remember(tab.id) { mutableStateOf(TextFieldValue(tab.label, TextRange(0, tab.label.length))) }
     val focus = remember { FocusRequester() }
-    LaunchedEffect(tab.id) { focus.requestFocus() }
     val text = field.text
     val name = tabName(text)
     val tooLong = tabNameTooLong(text)
@@ -104,6 +103,9 @@ fun TabRenameDialog(tab: Tab, dismiss: () -> Unit, save: (String) -> Unit) {
                     null
                 },
             )
+            // Here, in the dialog's own window and after the field, so the requester is attached;
+            // runCatching still spares a crash if it is not, as the keyboard is only a convenience.
+            LaunchedEffect(tab.id) { runCatching { focus.requestFocus() } }
         },
         dismissButton = { TextButton(onClick = dismiss) { Text(stringResource(R.string.cancel)) } },
         confirmButton = { Button(onClick = { name?.let(save) }, enabled = name != null) { Text(stringResource(R.string.save)) } },

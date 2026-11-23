@@ -226,6 +226,7 @@
     <string name="share_unreadable">That picture could not be read.</string>
     <string name="share_too_large">That picture is too large to send.</string>
     <string name="share_partial">Part of the text is already in the prompt. Choosing the agent again sends the rest.</string>
+    <string name="share_maybe_typed">The connection dropped while a piece was being sent, so it may already be in the prompt. Check the prompt: sending again carries on after that piece.</string>
     <string name="share_sent_text">Added to %1$s\'s prompt. Press Enter in OFA to send it.</string>
     <string name="share_sent_picture">Picture sent to %1$s.</string>
     <string name="share_blocked">Waiting for an answer: a typed key would answer it</string>
@@ -284,6 +285,7 @@
     <string name="wake_timeout">No answer after 60 seconds. Check that Wake-on-LAN is on for the computer.</string>
     <string name="wake_failed">Could not send the wake packet. Is this phone on Wi-Fi?</string>
     <string name="wake_lan_only">Works only when this phone is on the same local network as the computer.</string>
+    <string name="wake_sent">Wake packet sent. This phone cannot read its saved pairing, so it cannot check whether the computer is on.</string>
     <string name="cleanup_already">Already asked a moment ago. Confirm on the computer.</string>
     <string name="outbox_clear_body">Discard all %1$d queued prompts? They are not sent.</string>
     <string name="outbox_clear_confirm">Discard</string>

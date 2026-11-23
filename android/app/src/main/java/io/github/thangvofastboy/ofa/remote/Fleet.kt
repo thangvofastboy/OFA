@@ -1,6 +1,7 @@
 package io.github.thangvofastboy.ofa.remote
 
 import android.content.Context
+import android.os.SystemClock
 import androidx.compose.foundation.BorderStroke
 import io.github.thangvofastboy.ofa.remote.widget.FleetWidget
 import androidx.compose.foundation.background
@@ -59,8 +60,30 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 
-/** How often the All agents screen asks every computer; it polls only while it is on screen. */
-internal const val FLEET_VIEW_POLL_MS = 5_000L
+/**
+ * How long the All agents screen waits before asking a computer again; it polls only while it is on
+ * screen. A computer that keeps failing waits a step longer each time; one that answers is asked
+ * at the first step, so a blocked or finished agent shows within about 10 s. The user's Retry starts over.
+ */
+internal val FLEET_VIEW_STEPS_MS = longArrayOf(10_000, 30_000, 60_000)
+
+/**
+ * The servers of `current` to ask now: those [Backoff] finds due and those with no answer yet.
+ * The rest keep their answer from `previous`.
+ */
+internal fun dueServers(current: List<Server>, previous: Map<Pairing, ComputerAgents>, schedule: Backoff<Pairing>, now: Long): List<Server> =
+    current.filter { it.key() !in previous || schedule.due(it.key(), now) }
+
+/** A failure after a failure: the computer is still unreachable. An answer, even the same agents, is never quiet. */
+internal fun quiet(before: ComputerAgents?, after: ComputerAgents): Boolean =
+    after is ComputerAgents.Failed && before is ComputerAgents.Failed
+
+/** The refusals the watcher saved in the fleet snapshot; empty when there is none, or it is unreadable. */
+internal fun readSavedRefusals(context: Context): Set<RefusalKey> = try {
+    decodeFleet(context.getSharedPreferences(FLEET_PREFS, Context.MODE_PRIVATE).getString(FLEET_KEY, null)).refused.toSet()
+} catch (_: ClassCastException) {
+    emptySet()
+}
 
 /** One computer's answer in a round. */
 sealed interface ComputerAgents {
@@ -146,23 +169,36 @@ fun AllAgentsScreen(servers: List<Server>, back: () -> Unit, open: (Server, Stri
     LaunchedEffect(lifecycle) {
         val apis = HashMap<Pairing, Api>()
         // Pairings the watcher saw refused survive a reopen of this screen and a restart.
-        savedRefusals += try {
-            decodeFleet(context.getSharedPreferences(FLEET_PREFS, Context.MODE_PRIVATE).getString(FLEET_KEY, null)).refused.toSet()
-        } catch (_: ClassCastException) {
-            emptySet()
-        }
+        savedRefusals += readSavedRefusals(context)
+        val previous = HashMap<Pairing, ComputerAgents>()
+        val schedule = Backoff<Pairing>(FLEET_VIEW_STEPS_MS)
+        var handled = retry
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            // Back in front: every computer is asked at once.
+            schedule.reset()
             while (true) {
                 val seen = retry
+                // The user acted: everyone is asked now, at the first step.
+                if (seen != handled) {
+                    schedule.reset()
+                    handled = seen
+                }
                 cleared.clear()
-                val results = pollAgents(current, skip = { it.key() in refused || it.refusalKey() in savedRefusals }) { server ->
+                val now = SystemClock.elapsedRealtime()
+                val asked = pollAgents(dueServers(current, previous, schedule, now), skip = { it.key() in refused || it.refusalKey() in savedRefusals }) { server ->
                     apis.getOrPut(server.key()) { Api(server.origin, server.token) }.agents().agents
                 }
+                asked.forEach { result ->
+                    schedule.record(result.server.key(), now, quiet(previous[result.server.key()], result))
+                    previous[result.server.key()] = result
+                }
+                val results = current.mapNotNull { previous[it.key()] }
                 // A Retry tapped mid-round already cleared these; this round's skips must not bring them back.
                 refused += results.filterIsInstance<ComputerAgents.Failed>().filter { it.refused }.map { it.server.key() }.filter { it !in cleared }
                 view = mergeAgents(results)
                 // A Retry tap cuts the wait short.
-                if (retry == seen) withTimeoutOrNull(FLEET_VIEW_POLL_MS) { snapshotFlow { retry }.first { it != seen } }
+                val wait = schedule.nextIn(current.map { it.key() }, SystemClock.elapsedRealtime()) ?: FLEET_VIEW_STEPS_MS.first()
+                if (retry == seen) withTimeoutOrNull(wait) { snapshotFlow { retry }.first { it != seen } }
             }
         }
     }
@@ -245,6 +281,7 @@ private fun retryRefused(context: Context, server: Server, refused: MutableSet<P
     refused -= server.key()
     val key = server.refusalKey()
     saved -= key
+    ReachPoll.forget(key)
     val prefs = context.getSharedPreferences(FLEET_PREFS, Context.MODE_PRIVATE)
     val snapshot = try {
         decodeFleet(prefs.getString(FLEET_KEY, null))

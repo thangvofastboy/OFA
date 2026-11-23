@@ -1,5 +1,6 @@
 package io.github.thangvofastboy.ofa.remote
 
+import android.os.SystemClock
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -24,56 +25,56 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.IOException
 
-/** How often the computers list asks each computer whether it is there, while it is shown. */
-private const val REACH_POLL_MS = 5_000L
-
-/** Where waking one computer stands. */
-private enum class Waking { Idle, Waiting, Up, TimedOut, SendFailed }
+/** Where waking one computer stands. `Sent`: the packet went, but this phone cannot ask whether it worked. */
+private enum class Waking { Idle, Waiting, Up, TimedOut, SendFailed, Sent }
 
 /**
- * Whether each computer in `servers` answers, by origin, asked every few seconds while the caller is
- * shown and the app is in front. The ask is the wake-details call, so a computer paired before OFA
+ * What each computer in `servers` answered, by origin, asked while the caller is shown and the app
+ * is in front: each once, then only a silent one again, less often the longer it stays silent ([ReachPoll]). The ask is the wake-details call, so a computer paired before OFA
  * gave them out hands them over here, and `found` is told to keep them. Empty until the first round.
  */
 @Composable
-internal fun rememberReach(servers: List<Server>, found: (Server, Wake) -> Unit): Map<String, Boolean> {
-    var up by remember { mutableStateOf<Map<String, Boolean>>(emptyMap()) }
+internal fun rememberReach(servers: List<Server>, found: (Server, Wake) -> Unit): Map<String, Reach> {
+    var seen by remember { mutableStateOf<Map<String, Reach>>(emptyMap()) }
     val current by rememberUpdatedState(servers)
     val keep by rememberUpdatedState(found)
+    // Outlives a stop and start of the app; its refusals outlive the screen too (see [ReachPoll]).
+    val poll = remember { ReachPoll() }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val context = LocalContext.current
     LaunchedEffect(lifecycle) {
+        // Refusals the watcher saved, so a cold start does not ask a refused pairing once more.
+        poll.seed(withContext(Dispatchers.IO) { readSavedRefusals(context.applicationContext) })
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            val apis = HashMap<String, Api>()
+            val apis = HashMap<Pairing, Api>()
+            // Back in front: whatever changed while away is asked once.
+            poll.restart()
             while (true) {
-                val round = coroutineScope {
-                    current.map { server ->
-                        async {
-                            val api = apis.getOrPut(server.origin + server.token) { Api(server.origin, server.token) }
-                            val answer = reach { api.wakeDetails() }
-                            if (answer is Reach.Up && answer.wake != null && answer.wake != server.wake) keep(server, answer.wake)
-                            server.origin to (answer is Reach.Up)
-                        }
-                    }.awaitAll().toMap()
+                seen = poll.round(current, SystemClock.elapsedRealtime()) { server ->
+                    val api = apis.getOrPut(server.key()) { Api(server.origin, server.token) }
+                    reach { api.wakeDetails() }.also { answer ->
+                        if (answer is Reach.Up && answer.wake != null && answer.wake != server.wake) keep(server, answer.wake)
+                    }
                 }
-                up = round
-                delay(REACH_POLL_MS)
+                // Nothing silent: no one is asked, the loop only looks again for a new pairing.
+                delay(poll.nextIn(current, SystemClock.elapsedRealtime()) ?: REACH_STEPS_MS.last())
             }
         }
     }
-    return up
+    return seen
 }
 
 /**
@@ -100,9 +101,15 @@ fun WakeAction(server: Server, woken: () -> Unit, modifier: Modifier = Modifier)
                 state = Waking.SendFailed
                 return@launch
             }
-            val up = waitUntilUp(up = { reach { api.wakeDetails() } is Reach.Up })
-            state = if (up) Waking.Up else Waking.TimedOut
-            if (up) onWoken()
+            // A refusal ends the wait as well: asking again would only add to the computer's lockout.
+            var last: Reach = Reach.Down
+            waitUntilUp(up = { reach { api.wakeDetails() }.also { last = it } != Reach.Down })
+            state = when {
+                last.answered -> Waking.Up
+                last == Reach.Unasked -> Waking.Sent
+                else -> Waking.TimedOut
+            }
+            if (last.answered) onWoken()
         }
     }
 
@@ -118,6 +125,7 @@ fun WakeAction(server: Server, woken: () -> Unit, modifier: Modifier = Modifier)
                 Waking.Up -> R.string.wake_up
                 Waking.TimedOut -> R.string.wake_timeout
                 Waking.SendFailed -> R.string.wake_failed
+                Waking.Sent -> R.string.wake_sent
                 Waking.Idle -> null
             }
             status?.let { Text(stringResource(it), style = MaterialTheme.typography.bodySmall, color = Palette.muted, modifier = Modifier.weight(1f)) }

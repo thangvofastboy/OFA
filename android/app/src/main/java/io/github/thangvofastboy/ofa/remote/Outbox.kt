@@ -49,13 +49,22 @@ private enum class Fate { Keep, Reject, Lost }
  * typed part of it is [Fate.Lost].
  */
 private fun fate(failure: Throwable, delivered: Int): Fate = when {
-    delivered > 0 -> Fate.Lost
-    failure is NotSent -> Fate.Keep
-    // Keystore could not open the token, so nothing was sent; a later try may open it.
-    failure is ApiError && failure.code == VAULT_UNAVAILABLE -> Fate.Keep
+    delivered > 0 || mayHaveTyped(failure) -> Fate.Lost
     failure is ApiError && failure.status in 400..499 ->
         if (failure.status == 401 || failure.status == 404 || failure.code in TERMINAL_CODES) Fate.Keep else Fate.Reject
-    else -> Fate.Lost
+    else -> Fate.Keep
+}
+
+/**
+ * Whether a failed request to type may still have typed its text. Not when it never left the phone,
+ * nor when Keystore could not open the token (nothing was sent), nor when OFA answered with a
+ * refusal (4xx). Anything later (a timeout awaiting the reply, a reset, a 5xx) may have.
+ */
+fun mayHaveTyped(failure: Throwable): Boolean = when {
+    failure is NotSent -> false
+    failure is ApiError && failure.code == VAULT_UNAVAILABLE -> false
+    failure is ApiError && failure.status in 400..499 -> false
+    else -> true
 }
 
 /** A text prompt waiting for the computer, with the agent it was written for. */
@@ -195,23 +204,72 @@ class OutboxStore(context: Context, private val origin: String) {
 }
 
 /**
- * The prompts typed while the computer could not be reached, and what to tell the user.
- * Used on the main thread, from the home screen's scope.
+ * One computer's queue as the whole process sees it: every screen of that computer (the app and
+ * the chat bubble) holds this same instance, so none types a prompt another already sent, or
+ * overwrites one another just queued. Read and written on the main thread; writes also hold [lock].
+ */
+class SharedOutbox internal constructor(private val lock: Any, private val load: () -> List<Queued>, private val save: (List<Queued>) -> Unit) {
+    var items by mutableStateOf(load())
+        private set
+
+    /** A pass over the queue is running, on any screen; another waits for it. */
+    var busy by mutableStateOf(false)
+        internal set
+
+    internal fun keep(list: List<Queued>) = synchronized(lock) {
+        items = list
+        save(list)
+    }
+
+    /** Drops every prompt, on disk and for every screen. */
+    internal fun forget() = keep(emptyList())
+}
+
+/**
+ * The [SharedOutbox] of each origin, made on first use from `open`'s load and save. An entry is
+ * never removed, so a computer paired again after being forgotten still has a single queue.
+ */
+internal class OutboxRegistry(private val open: (String) -> Pair<() -> List<Queued>, (List<Queued>) -> Unit>) {
+    private val queues = HashMap<String, SharedOutbox>()
+
+    fun of(origin: String): SharedOutbox = synchronized(queues) {
+        queues.getOrPut(origin) { open(origin).let { (load, save) -> SharedOutbox(queues, load, save) } }
+    }
+
+    fun forget(origin: String) = of(origin).forget()
+}
+
+/** The process-wide queues, kept in the "outbox" preferences. */
+object Outboxes {
+    @Volatile
+    private var registry: OutboxRegistry? = null
+
+    private fun registry(context: Context): OutboxRegistry = registry ?: synchronized(this) {
+        registry ?: context.applicationContext.let { app ->
+            OutboxRegistry { origin -> OutboxStore(app, origin).let { store -> store::load to store::save } }
+        }.also { registry = it }
+    }
+
+    fun of(context: Context, origin: String): SharedOutbox = registry(context).of(origin)
+
+    /** Clears `origin`'s queue for every screen showing it, and on disk. */
+    fun forget(context: Context, origin: String) = registry(context).forget(origin)
+}
+
+/**
+ * The prompts typed while the computer could not be reached, and what to tell the user. The queue
+ * is the computer's [SharedOutbox]; `say` is this screen's. Used on the main thread, from the home
+ * screen's scope.
  */
 class Outbox(private val context: Context, origin: String, private val say: (String?) -> Unit) {
-    private val store = OutboxStore(context.applicationContext, origin)
+    private val shared = Outboxes.of(context, origin)
 
-    var items by mutableStateOf(store.load())
-        private set
+    val items: List<Queued> get() = shared.items
 
     /** A pass over the queue is running; the button waits for it. */
-    var busy by mutableStateOf(false)
-        private set
+    val busy: Boolean get() = shared.busy
 
-    private fun keep(list: List<Queued>) {
-        items = list
-        store.save(list)
-    }
+    private fun keep(list: List<Queued>) = shared.keep(list)
 
     /** Drops the prompts older than 24 h and says so. */
     fun prune(now: Long = System.currentTimeMillis()) {
@@ -263,10 +321,11 @@ class Outbox(private val context: Context, origin: String, private val say: (Str
 
     /** Sends the queue, then throws what stopped it, if anything, for the caller to show. */
     suspend fun flush(agents: () -> List<Agent>, type: suspend (paneId: String, input: Input) -> Unit) {
-        if (busy) return
-        busy = true
+        // Checked and set with no suspension between, on the main thread, so two screens never both pass.
+        if (shared.busy) return
+        shared.busy = true
         try {
-            val result = flushQueue({ items }, System.currentTimeMillis(), agents, type, ::keep)
+            val result = flushQueue({ shared.items }, System.currentTimeMillis(), agents, type, ::keep)
             if (result.expired > 0) say(context.resources.getQuantityString(R.plurals.outbox_expired, result.expired, result.expired))
             result.sent.forEach { say(context.getString(R.string.sent_to, it.label)) }
             result.rejected.forEach { say(context.getString(R.string.outbox_rejected, it.item.label, it.error.message.orEmpty())) }
@@ -274,7 +333,7 @@ class Outbox(private val context: Context, origin: String, private val say: (Str
             result.lost?.let { say(context.getString(R.string.outbox_lost, it.label)) }
             result.failure?.let { throw it }
         } finally {
-            busy = false
+            shared.busy = false
         }
     }
 }

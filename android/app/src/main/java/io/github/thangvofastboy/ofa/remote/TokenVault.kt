@@ -100,6 +100,17 @@ internal fun readToken(stored: StoredToken, open: (String) -> Opened, seal: (Str
 }
 
 /**
+ * What a stored token comes to without asking Keystore, for a reader that only shows names: a
+ * sealed token stays unopened, which [UNAVAILABLE_TOKEN] stands for, so an [Api] made from it
+ * refuses without sending. Plaintext from an older build is used as it is; nothing is migrated.
+ */
+internal fun readUnopened(stored: StoredToken): TokenRead = when {
+    stored.sealed != null -> TokenRead.Unavailable
+    stored.plain != null -> TokenRead.Ready(stored.plain)
+    else -> TokenRead.Missing
+}
+
+/**
  * The two writes that move a plaintext token to `sealed`, each committed before the next: the
  * sealed form beside the plaintext, then the sealed form alone. A crash between them leaves both,
  * which [readToken] reads as the sealed one.

@@ -224,7 +224,7 @@ fun ServersScreen(
             LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (servers.isNotEmpty()) item(key = "all-agents") { AllAgentsCard(allAgents) }
                 items(servers, key = { it.origin }) { server ->
-                    ServerCard(server, reach[server.origin] == false, open = { open(server) }, rename = { naming = server }, remove = { remove(server) })
+                    ServerCard(server, reach[server.origin], open = { open(server) }, rename = { naming = server }, remove = { remove(server) })
                 }
             }
             Spacer(Modifier.height(12.dp))
@@ -281,7 +281,8 @@ private fun AliasDialog(server: Server, dismiss: () -> Unit, save: (String) -> U
 }
 
 @Composable
-private fun ServerCard(server: Server, down: Boolean, open: () -> Unit, rename: () -> Unit, remove: () -> Unit) {
+private fun ServerCard(server: Server, reach: Reach?, open: () -> Unit, rename: () -> Unit, remove: () -> Unit) {
+    val down = reach == Reach.Down
     val host = remember(server) { parseTarget(server.origin)?.host.orEmpty() }
     val tailnet = remember(host) { onTailnet(host) }
     Column(
@@ -324,6 +325,12 @@ private fun ServerCard(server: Server, down: Boolean, open: () -> Unit, rename: 
             Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = Palette.muted)
         }
         // Only a silent computer is woken: a refusal means it is on and needs pairing again, not waking.
+        if (reach == Reach.Refused) Text(
+            stringResource(R.string.fleet_refused, server.label),
+            style = MaterialTheme.typography.bodySmall,
+            color = Palette.warn,
+            modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 12.dp),
+        )
         if (down && canWake(server)) WakeAction(server, woken = open, modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 12.dp))
     }
 }

@@ -123,11 +123,13 @@ private fun Screens(store: Store, loaded: List<Server>, link: LinkRequest?, link
         }
     }
     // A computer forgotten takes its waiting prompts with it: its pane ids may name other agents later.
-    // The prompts go first, in the same change, so no pairing removal ever leaves them behind.
-    fun forgetting(origin: String) = change({ store ->
-        OutboxStore(appContext, origin).save(emptyList())
-        store.remove(origin)
-    })
+    // The prompts go first, so no pairing removal ever leaves them behind. They are cleared here on
+    // the main thread, where every screen reads and writes its queue, so no screen writes back a list
+    // read before the clear.
+    fun forgetting(origin: String) {
+        Outboxes.forget(appContext, origin)
+        change({ store -> store.remove(origin) })
+    }
     // The link this composition starts with sets the first route; later ones come through the effect below.
     val firstLink = remember { link }
     var route by remember {

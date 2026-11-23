@@ -2,6 +2,9 @@ package io.github.thangvofastboy.ofa.remote
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -128,22 +131,107 @@ internal fun <T> sendToAny(addresses: List<T>, send: (T) -> Unit) {
 
 /** What asking a computer whether it is there came to. */
 internal sealed interface Reach {
-    /** It answered, even with a refusal or "no such route"; `wake` is what it gave, if anything. */
+    /** It answered, even with "no such route"; `wake` is what it gave, if anything. */
     class Up(val wake: Wake?) : Reach
+
+    /**
+     * It answered 401: it is on, but this pairing is gone. Every further ask is a strike toward the
+     * lockout that refuses this phone, and every phone on its network, so it is not asked again.
+     */
+    data object Refused : Reach
+
+    /** This phone could not use its saved token, so nothing was asked: neither up nor down. */
+    data object Unasked : Reach
 
     /** Silence: it could not be reached. */
     data object Down : Reach
 }
 
-/** Runs `fetch`, which asks the computer for its wake details: only silence is [Reach.Down]. */
+/** The computer answered, a refusal included. */
+internal val Reach.answered: Boolean get() = this is Reach.Up || this is Reach.Refused
+
+/** Asking this pairing again cannot change the answer, and a refusal would only add to the lockout. */
+internal val Reach.final: Boolean get() = this is Reach.Refused || this is Reach.Unasked
+
+/**
+ * Runs `fetch`, which asks the computer for its wake details: only silence is [Reach.Down]. The
+ * phone's own refusals of a lost or unreadable token never reached the computer, so they are
+ * [Reach.Unasked], not an answer.
+ */
 internal suspend fun reach(fetch: suspend () -> Wake?): Reach = try {
     Reach.Up(fetch())
 } catch (cancelled: CancellationException) {
     throw cancelled
-} catch (_: ApiError) {
-    Reach.Up(null)
+} catch (error: ApiError) {
+    when {
+        error.code == TOKEN_LOST || error.code == VAULT_UNAVAILABLE -> Reach.Unasked
+        error.status == 401 -> Reach.Refused
+        else -> Reach.Up(null)
+    }
 } catch (_: Exception) {
     Reach.Down
+}
+
+/** How long the computers list waits before asking a silent computer again: longer each time it stays silent. */
+internal val REACH_STEPS_MS = longArrayOf(5_000, 30_000, 60_000)
+
+/**
+ * What the computers list knows of each pairing, and whom it asks next. Only a silent computer is
+ * asked again, sooner while it has just gone quiet and less often the longer it stays so: one that
+ * answered stays known until [restart], and a [final] answer is never asked again, as a refusal
+ * adds to the computer's lockout. A new token is a new pairing, so it is asked. One loop owns it.
+ *
+ * `refused` holds the refusals by [RefusalKey], never a raw token. It outlives this poll, so a
+ * pairing refused on one visit to the screen is not asked on the next: by default it is the one
+ * set of the whole process, and [seed] adds those the fleet snapshot saved, which a cold start keeps.
+ */
+internal class ReachPoll(private val refused: MutableSet<RefusalKey> = REFUSED) {
+    private val last = HashMap<Pairing, Reach>()
+    private val silent = Backoff<Pairing>(REACH_STEPS_MS)
+
+    fun seed(keys: Collection<RefusalKey>) {
+        refused += keys
+    }
+
+    /** On return to the screen, or when the user acts: every pairing not [final] is asked once more. */
+    fun restart() {
+        last.values.removeAll { !it.final }
+        silent.reset()
+    }
+
+    private fun due(server: Server, now: Long): Boolean = when (last[server.key()]) {
+        null -> true
+        Reach.Down -> silent.due(server.key(), now)
+        else -> false
+    }
+
+    /** Asks every due server at once; gives each server's latest answer by origin. */
+    suspend fun round(servers: List<Server>, now: Long, ask: suspend (Server) -> Reach): Map<String, Reach> {
+        servers.filter { it.key() !in last && it.refusalKey() in refused }.forEach { last[it.key()] = Reach.Refused }
+        val asked = coroutineScope {
+            servers.filter { due(it, now) }.map { server -> async { server to ask(server) } }.awaitAll()
+        }
+        for ((server, answer) in asked) {
+            if (answer == Reach.Down) silent.record(server.key(), now, quiet = last[server.key()] == Reach.Down)
+            last[server.key()] = answer
+            if (answer == Reach.Refused) refused += server.refusalKey()
+        }
+        return servers.mapNotNull { server -> last[server.key()]?.let { server.origin to it } }.toMap()
+    }
+
+    /** How long until a silent server among `servers` is due, or null when none is silent. */
+    fun nextIn(servers: List<Server>, now: Long): Long? =
+        silent.nextIn(servers.filter { last[it.key()] == Reach.Down }.map { it.key() }, now)
+
+    companion object {
+        /** Refusals the computers list has seen in this process. */
+        private val REFUSED: MutableSet<RefusalKey> = java.util.Collections.synchronizedSet(HashSet())
+
+        /** The user asked for `key` to be tried again (All agents' Retry): the next visit asks it. */
+        fun forget(key: RefusalKey) {
+            REFUSED -= key
+        }
+    }
 }
 
 /**

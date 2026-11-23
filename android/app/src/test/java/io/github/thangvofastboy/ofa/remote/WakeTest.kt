@@ -96,8 +96,8 @@ class WakeTest {
     fun aComputerIsDownOnlyWhenItIsSilent() = runBlocking {
         assertTrue(reach { wake } is Reach.Up)
         assertEquals(wake, (reach { wake } as Reach.Up).wake)
-        // Any answer from the computer, a refusal or a missing route included, means it is on.
-        assertTrue(reach { throw ApiError(401, "unauthorized", "no") } is Reach.Up)
+        // Any answer from the computer, a missing route included, means it is on; a 401 is its own answer.
+        assertEquals(Reach.Refused, reach { throw ApiError(401, "unauthorized", "no") })
         assertTrue(reach { throw ApiError(404, "not_found", "no") } is Reach.Up)
         assertTrue(reach { throw IOException("timeout") } is Reach.Down)
         try {

@@ -76,7 +76,11 @@ class FleetWidget : GlanceAppWidget() {
             val prefs = context.getSharedPreferences(FLEET_PREFS, Context.MODE_PRIVATE)
             // A value of another type (a tampered file) throws; it reads as nothing saved.
             val text = try { prefs.getString(FLEET_KEY, null) } catch (_: ClassCastException) { null }
-            return widgetRows(decodeFleet(text), Store(context).load())
+            val snapshot = decodeFleet(text)
+            // A token is opened only to tell a refused pairing, by its hash. With none refused, a
+            // redraw asks Keystore nothing: often a cold process, whose opened-token cache is empty.
+            val store = Store(context)
+            return widgetRows(snapshot, if (snapshot.refused.isEmpty()) store.loadUnopened() else store.load())
         }
 
         /**

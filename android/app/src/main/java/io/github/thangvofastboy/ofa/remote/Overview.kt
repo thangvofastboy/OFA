@@ -89,9 +89,9 @@ fun OverviewTab(
     wakeBar: (@Composable () -> Unit)? = null,
     retry: (() -> Unit)? = null,
 ) {
-    val health = rememberHealth(api)
+    val health = rememberHealth(api, online = offline == null)
     val cleanup = rememberCleanupAsk(api, overview?.cleanupRequest == true)
-    val pullRequest = rememberPullRequest(api)
+    val pullRequest = rememberPullRequest(api, online = offline == null)
     val working = agents.workspaces.count { it.status == "working" }
     val blocked = agents.workspaces.count { it.status == "blocked" }
     val count = overview?.waiting ?: queue.size

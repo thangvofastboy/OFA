@@ -99,7 +99,7 @@ class ShareTest {
         var delivered = 0
         var failAt: Int? = 3
         val type: suspend (Input) -> Unit = {
-            if (typed.size == failAt) throw IOException("link lost")
+            if (typed.size == failAt) throw NotSent(IOException("link lost"))
             typed += (it as Input.Text).text
         }
         try {

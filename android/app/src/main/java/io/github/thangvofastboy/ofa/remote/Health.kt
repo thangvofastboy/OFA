@@ -43,8 +43,11 @@ import kotlinx.coroutines.launch
 import org.json.JSONObject
 import kotlin.math.roundToInt
 
-/** How often the card asks, while it is shown and the app is in front. */
-internal const val HEALTH_POLL_MS = 10_000L
+/**
+ * How long the card waits between asks, while it is shown and the app is in front: first under the
+ * computer's 10 s keep-alive, so the connection is reused, then longer while asks keep failing.
+ */
+internal val HEALTH_STEPS_MS = longArrayOf(8_000, 30_000, 60_000)
 private const val CLEANUP_SENT_MS = 6_000L
 private const val CRITICAL = 90.0
 private const val GIB = 1024.0 * 1024 * 1024
@@ -139,33 +142,42 @@ internal suspend fun askHealth(api: Api): HealthAnswer = try {
 }
 
 /**
- * The computer's load, asked every [HEALTH_POLL_MS] while the caller is shown
+ * The computer's load, asked every [HEALTH_STEPS_MS] step while the caller is shown
  * and the app is in front, and not at all with the setting off. Null until the
  * first answer, after a 404 from an older OFA, and with the setting off. A
  * failed ask keeps the last reading but marks it stale, so it never looks current.
  */
 @Composable
-fun rememberHealth(api: Api): HealthReading? {
+fun rememberHealth(api: Api, online: Boolean = true): HealthReading? {
     val enabled = Prefs.showHealth
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var health by remember(api) { mutableStateOf<HealthReading?>(null) }
-    LaunchedEffect(api, enabled, lifecycle) {
+    // `online` coming back starts over: asked at once, at the first step.
+    LaunchedEffect(api, enabled, lifecycle, online) {
         if (!enabled) {
             health = null
             return@LaunchedEffect
         }
         var missing = false
+        var failures = 0
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (!missing) {
                 when (val answer = askHealth(api)) {
-                    is HealthAnswer.Reading -> health = HealthReading(answer.health, stale = false)
+                    is HealthAnswer.Reading -> {
+                        health = HealthReading(answer.health, stale = false)
+                        failures = 0
+                    }
                     HealthAnswer.Missing -> {
                         missing = true
                         health = null
                     }
-                    HealthAnswer.Failed -> health = health?.copy(stale = true)
+                    HealthAnswer.Failed -> {
+                        health = health?.copy(stale = true)
+                        failures++
+                    }
                 }
-                if (!missing) delay(HEALTH_POLL_MS)
+                // Offline, the live feed already says so: ask as if every ask failed.
+                if (!missing) delay(pollWait(HEALTH_STEPS_MS, if (online) failures else failures + 1))
             }
         }
     }

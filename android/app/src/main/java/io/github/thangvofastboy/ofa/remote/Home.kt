@@ -62,6 +62,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -185,7 +186,8 @@ fun HomeScreen(
     }
 
     // Prompts typed while the computer could not be reached; they are sent only when the user taps.
-    val outbox = remember(server) { Outbox(context, server.origin, ::say) }
+    // Its queue is the one every screen of this computer shares, so the bubble and the app never diverge.
+    val outbox = remember(server.origin) { Outbox(context, server.origin, ::say) }
     LaunchedEffect(outbox) { outbox.prune() }
 
     /** Runs `call`; a 401 means OFA dropped this phone, so it pairs again. */
@@ -413,7 +415,9 @@ fun HomeScreen(
             }
         },
     ) {
-    val terminalTab: @Composable () -> Unit = {
+    // Movable, so a switch between the narrow and wide layout or into Zen keeps the tab's state: the
+    // draft, and a camera, picker or voice result still to come. The latest arguments reach it through `content`.
+    val terminalContent by rememberUpdatedState<@Composable () -> Unit> {
         TerminalTab(
             api = api,
             secret = secret,
@@ -436,6 +440,7 @@ fun HomeScreen(
             retry = { reconnect++ },
         ) { onSignedOut(SignOut.Expired) }
     }
+    val terminalTab = remember { movableContentOf { terminalContent() } }
 
     Scaffold(
         containerColor = Palette.canvas,
@@ -526,7 +531,7 @@ fun HomeScreen(
                 0 -> OverviewTab(
                     overview, agents, queue, offline, refreshing, actions, api,
                     retry = { reconnect++ },
-                    wakeBar = if (offline != null && canWake(server.copy(wake = wake))) ({ WakeAction(server.copy(wake = wake), woken = {}) }) else null,
+                    wakeBar = if (offline != null && canWake(server.copy(wake = wake))) ({ WakeAction(server.copy(wake = wake), woken = { reconnect++ }) }) else null,
                 )
                 1 -> WorkspacesTab(agents, desk)
                 2 -> if (zen) terminalTab() else AgentsTab(agents, desk)

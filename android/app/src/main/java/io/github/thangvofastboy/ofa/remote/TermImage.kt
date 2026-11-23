@@ -22,27 +22,54 @@ internal fun compressBitmap(bitmap: Bitmap): ByteArray {
     }
 }
 
+/**
+ * The power-of-two `inSampleSize` that shrinks a `width` by `height` picture while it is decoded,
+ * before its pixels are allocated: the largest that leaves the long side at least 3/4 of `side`.
+ * The decode then lands under 3/2 of `side`, so a 12 MP photo takes about 12 MiB, not 47, and only
+ * a result over `side` is scaled again.
+ */
+internal fun sampleFor(width: Int, height: Int, side: Int = IMAGE_SIDE): Int {
+    val longest = maxOf(width, height)
+    var sample = 1
+    while (longest / (sample * 2) >= side * 3 / 4) sample *= 2
+    return sample
+}
+
+/**
+ * `decoded` turned by `degrees`, no larger than [IMAGE_SIDE] a side, as JPEG. Takes `decoded`:
+ * it and every bitmap made on the way are recycled as soon as the next one exists.
+ */
+internal fun jpegOf(decoded: Bitmap, degrees: Float): ByteArray {
+    val ratio = IMAGE_SIDE.toFloat() / maxOf(decoded.width, decoded.height)
+    val scaled = if (ratio < 1f) decoded.scale((decoded.width * ratio).toInt(), (decoded.height * ratio).toInt()) else decoded
+    if (scaled !== decoded) decoded.recycle()
+    val bitmap = upright(scaled, degrees)
+    if (bitmap !== scaled) scaled.recycle()
+    return try {
+        java.io.ByteArrayOutputStream().use { out ->
+            bitmap.compress(Bitmap.CompressFormat.JPEG, 85, out)
+            out.toByteArray()
+        }
+    } finally {
+        bitmap.recycle()
+    }
+}
+
 /** The picture at `uri` as JPEG, no wider or taller than [IMAGE_SIDE]. */
 internal fun shrink(context: Context, uri: android.net.Uri): ByteArray {
     val resolver = context.contentResolver
     val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
     resolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, bounds) }
-    var sample = 1
-    while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= IMAGE_SIDE) sample *= 2
-    val options = android.graphics.BitmapFactory.Options().apply { inSampleSize = sample }
+    val options = android.graphics.BitmapFactory.Options().apply { inSampleSize = sampleFor(bounds.outWidth, bounds.outHeight) }
     val decoded = resolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, options) }
         ?: throw java.io.IOException("unreadable picture")
-    val scale = IMAGE_SIDE.toFloat() / maxOf(decoded.width, decoded.height)
-    val scaled = if (scale < 1f) {
-        decoded.scale((decoded.width * scale).toInt(), (decoded.height * scale).toInt())
-    } else {
-        decoded
+    val degrees = try {
+        resolver.openInputStream(uri)?.use(::exifRotation) ?: 0f
+    } catch (failure: Exception) {
+        decoded.recycle()
+        throw failure
     }
-    val bitmap = upright(scaled, resolver.openInputStream(uri)?.use(::exifRotation) ?: 0f)
-    return java.io.ByteArrayOutputStream().use { out ->
-        bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, out)
-        out.toByteArray()
-    }
+    return jpegOf(decoded, degrees)
 }
 
 /**
