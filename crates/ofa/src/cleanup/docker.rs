@@ -93,7 +93,10 @@ pub(crate) struct DockerItems {
 /// The endpoint `DOCKER_HOST` names, or else the current context's. Local
 /// means the system socket, the rootless socket in `runtime_dir`
 /// (`XDG_RUNTIME_DIR`), or a named pipe on this machine. Any other Unix
-/// socket may be forwarded from another machine, so it is remote.
+/// socket may be forwarded from another machine, so it is remote. That
+/// includes Docker Desktop's, under `~/.docker`: nothing about the path
+/// shows that the daemon behind it is this machine's, so it is refused
+/// rather than trusted by name.
 pub(super) fn endpoint(
     docker_host: Option<&str>,
     context_host: &str,
@@ -174,6 +177,14 @@ pub(super) fn image_sizes_args(host: &str, ids: &[Image]) -> Vec<String> {
     );
     args.extend(ids.iter().map(|image| image.id.clone()));
     args
+}
+
+/// How many tags image `id` has; a dangling image has none.
+pub(super) fn image_tags_args(host: &str, id: &str) -> Vec<String> {
+    pinned(
+        host,
+        &["image", "inspect", "--format", "{{len .RepoTags}}", id],
+    )
 }
 
 pub(super) fn containers_args(host: &str) -> Vec<String> {
@@ -258,20 +269,14 @@ pub(super) fn valid_name(text: &str) -> bool {
 
 /// One ID or name per line, valid ones only, without repeats.
 pub(super) fn parse_names(stdout: &str) -> Vec<String> {
-    let mut names: Vec<String> = Vec::new();
-    for name in stdout
+    let mut seen = std::collections::HashSet::new();
+    stdout
         .lines()
         .map(str::trim)
-        .filter(|name| valid_name(name))
-    {
-        if names.len() == MAX_ITEMS {
-            break;
-        }
-        if !names.iter().any(|known| known == name) {
-            names.push(name.to_owned());
-        }
-    }
-    names
+        .filter(|name| valid_name(name) && seen.insert(*name))
+        .take(MAX_ITEMS)
+        .map(str::to_owned)
+        .collect()
 }
 
 /// `ID<TAB>bytes` lines from `image inspect`.
@@ -359,6 +364,29 @@ pub(super) fn parse_build_cache(stdout: &str) -> Option<u64> {
             row.get("Reclaimable")
                 .and_then(serde_json::Value::as_str)
                 .and_then(parse_size)
+        })
+}
+
+/// What the builder cache could free, from the `BuildCache` records of
+/// `system df --verbose --format '{{json .}}'`: the records neither in use
+/// nor shared, which is how the Docker CLI sums its `Reclaimable`. `None`
+/// when the output has no such records list or a size does not read, so
+/// the plain `system df` is asked instead.
+pub(super) fn parse_verbose_build_cache(stdout: &str) -> Option<u64> {
+    let value = serde_json::from_str::<serde_json::Value>(stdout.trim()).ok()?;
+    let flag = |record: &serde_json::Value, key: &str| match record.get(key) {
+        Some(serde_json::Value::Bool(set)) => *set,
+        Some(serde_json::Value::String(text)) => text == "true",
+        _ => false,
+    };
+    value
+        .get("BuildCache")?
+        .as_array()?
+        .iter()
+        .filter(|record| !flag(record, "InUse") && !flag(record, "Shared"))
+        .try_fold(0_u64, |total, record| {
+            let size = record.get("Size")?.as_str().and_then(parse_size)?;
+            Some(total.saturating_add(size))
         })
 }
 
@@ -541,11 +569,6 @@ pub(super) fn scan_with(
         Err(error) => items.failed.push(error),
     }
     stop()?;
-    match listing(program, &df_args(&host), "read the builder cache") {
-        Ok(stdout) => items.build_cache = parse_build_cache(&stdout),
-        Err(error) => items.failed.push(error),
-    }
-    stop()?;
     match listing(program, &volumes_args(&host), "list unused volumes") {
         Ok(stdout) => {
             items.volumes = parse_names(&stdout)
@@ -555,6 +578,9 @@ pub(super) fn scan_with(
         }
         Err(error) => items.failed.push(error),
     }
+    // Each `system df` has the daemon measure everything, so the verbose one
+    // that sizes volumes also gives the builder cache when it can.
+    let mut build_cache = None;
     if !items.volumes.is_empty() {
         stop()?;
         match listing(program, &df_verbose_args(&host), "read volume sizes") {
@@ -563,9 +589,18 @@ pub(super) fn scan_with(
                 for volume in &mut items.volumes {
                     volume.size = sizes.get(&volume.name).copied().flatten();
                 }
+                build_cache = parse_verbose_build_cache(&stdout);
             }
             Err(error) => items.failed.push(error),
         }
     }
+    if build_cache.is_none() {
+        stop()?;
+        match listing(program, &df_args(&host), "read the builder cache") {
+            Ok(stdout) => build_cache = parse_build_cache(&stdout),
+            Err(error) => items.failed.push(error),
+        }
+    }
+    items.build_cache = build_cache;
     Ok(Docker::Local { host, items })
 }

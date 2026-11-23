@@ -131,6 +131,8 @@ impl HerdrWindow {
         let sidebar_search = sidebar::SidebarSearch::new(cx);
         let surface_signal = cx.new(|_| SurfaceSignal);
         let sidebar_invalidation = Self::invalidate_sidebar(cx);
+        let cleanup_view = Self::new_cleanup_view(cx);
+        let cleanup_invalidation = Self::invalidate_cleanup_drawer(cx);
         let host_theme = Self::observe_host_theme(cx);
         let browser = crate::browser::Browser::new(cx);
         // Another window, or an agent, may open or close a tab.
@@ -169,6 +171,7 @@ impl HerdrWindow {
             _appearance: appearance_change,
             _browser_tabs: browser_tabs,
             _claude_poll: claude_poll,
+            _cleanup_invalidation: cleanup_invalidation,
             _dependency_check: dependency_check,
             _host_theme: host_theme,
             _poll: poll,
@@ -194,6 +197,7 @@ impl HerdrWindow {
             checkpoints: Default::default(),
             claude: Default::default(),
             cleanup_drawer: None,
+            cleanup_view,
             code_indexes: Default::default(),
             code_views: Default::default(),
             collapsed_repos: Default::default(),

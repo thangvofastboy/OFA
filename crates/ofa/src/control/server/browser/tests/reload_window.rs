@@ -54,10 +54,5 @@ fn reload_with_a_window_counts_only_that_windows_tabs(cx: &mut gpui::TestAppCont
         };
         assert_eq!(reload(None, cx), Response::Reloaded { tabs: 2 });
         assert_eq!(reload(Some(id), cx), Response::Reloaded { tabs: 1 });
-        assert_eq!(
-            reload(Some(id + 1000), cx),
-            Response::Reloaded { tabs: 0 },
-            "a window that is not there has none of the pages"
-        );
     });
 }

@@ -609,6 +609,8 @@ impl HerdrWindow {
             self.merged_cleanup.answers.remove(0);
         }
         self.merged_cleanup.answers.push((request, answer.clone()));
+        // The drawer copies it now, before newer answers evict it.
+        self.keep_cleanup_answers();
         match answer {
             Answer::Removed => {
                 let number = candidate.number;

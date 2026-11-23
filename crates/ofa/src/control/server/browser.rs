@@ -134,6 +134,10 @@ pub(super) fn reload(caller: &Caller, cx: &mut App) -> Response {
     let mut windows = main_windows(cx);
     if let Some(id) = caller.window {
         windows.retain(|handle| handle.window_id().as_u64() == id);
+        // Not "no tabs": the window named is not there, as `open` says.
+        if windows.is_empty() {
+            return Response::error(ErrorCode::NotFound, format!("OFA has no window {id}"));
+        }
     }
     let tabs: Vec<_> = match caller.window {
         None => opened.iter().map(|tab| tab.id).collect(),

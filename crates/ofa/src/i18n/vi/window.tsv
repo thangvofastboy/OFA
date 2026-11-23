@@ -368,7 +368,7 @@ Volume {}	Volume {}
 Unused; kept, it may hold database data	Không dùng; giữ lại, có thể chứa dữ liệu database
 Build cache	Cache build
 Rebuilt when needed	Dựng lại khi cần
-Docker runs on another machine ({}); it is not cleaned from here.	Docker ở máy khác ({}); không dọn từ đây.
+Docker at {} is not known to run on this machine; it is not cleaned from here.	Docker tại {} không được xác định là chạy trên máy này; không dọn từ đây.
 Docker is not installed.	Docker chưa được cài.
 Docker is not running.	Docker không chạy.
 Docker on this machine: {}	Docker trên máy này: {}

@@ -41,11 +41,12 @@ impl Size {
 }
 
 /// Whether a scan's `target` starts ticked: what is rebuilt or merged is,
-/// what may hold data (containers, volumes) or only tidies Git is not.
+/// unless it is in an open checkout; what may hold data (containers,
+/// volumes) or only tidies Git is not.
 fn ticked_by_default(target: &Target, open: bool) -> bool {
     match target {
-        Target::BuildCache { .. } | Target::Image { .. } | Target::Workspace(_) => true,
-        Target::Cache(_) => !open,
+        Target::BuildCache { .. } | Target::Image { .. } => true,
+        Target::Cache(_) | Target::Workspace(_) => !open,
         Target::Container { .. } | Target::Prune(_) | Target::Volume { .. } => false,
     }
 }
@@ -80,8 +81,8 @@ pub(super) fn workspace_size(size: Option<CacheSize>) -> Size {
 
 impl Listing {
     pub(super) fn new(report: &Report, open: &[PathBuf]) -> Self {
-        let groups = rows::groups(report, open);
         let items = report.items();
+        let groups = rows::groups_of(report, open, &items);
         let ticked = groups
             .iter()
             .flat_map(|group| &group.lines)

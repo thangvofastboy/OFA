@@ -22,11 +22,12 @@ use crate::{
 };
 use herdr_client::protocol::ClientShellSnapshot;
 use std::{
+    collections::HashSet,
     ffi::OsStr,
     ops::Deref,
     path::PathBuf,
     sync::atomic::{AtomicBool, Ordering},
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 /// How long one removal command may take; pruning the builder cache can
@@ -372,7 +373,7 @@ fn same_checkout(job: &WorkspaceJob, cancelled: &AtomicBool) -> bool {
     let stop = || cancelled.load(Ordering::Relaxed);
     let now = crate::pull_request::local_checkout(
         &job.candidate.input,
-        std::time::Instant::now() + CHECKOUT_DEADLINE,
+        Instant::now() + CHECKOUT_DEADLINE,
         &stop,
     );
     let canonical = |path: &std::path::Path| std::fs::canonicalize(path).ok();
@@ -540,8 +541,11 @@ pub(super) fn remove_with(
     };
     let total = items.len();
     let mut remover = Remover {
+        containers: None,
         endpoint: None,
+        images: None,
         tools,
+        volumes: None,
     };
     for (done, item) in items.into_iter().enumerate() {
         progress(Progress {
@@ -594,10 +598,50 @@ fn freed(target: &Target) -> (Option<u64>, bool) {
     }
 }
 
-/// One removal run's state: the Docker endpoint, resolved once.
+/// How old a listing of dangling images, stopped containers or unused
+/// volumes may be when an item is checked against it. The daemon itself
+/// refuses to remove a running container, a volume in use, or an image a
+/// container uses without `--force`, which no command passes, and each image
+/// has its tags read again just before; listing again for every item made a
+/// removal of thousands take minutes.
+pub(super) const RELIST: Duration = Duration::from_secs(5);
+
+/// One removal run's state: the Docker endpoint, resolved once, and the
+/// latest listings.
 struct Remover<'a> {
+    containers: Option<Listed>,
     endpoint: Option<Result<Endpoint, docker::Unavailable>>,
+    images: Option<Listed>,
     tools: Tools<'a>,
+    volumes: Option<Listed>,
+}
+
+/// What a listing held, and when it was read.
+pub(super) struct Listed {
+    at: Instant,
+    names: HashSet<String>,
+}
+
+/// Whether `name` is in `listed`, which `list` reads again once it is
+/// [`RELIST`] old.
+pub(super) fn listed(
+    listed: &mut Option<Listed>,
+    name: &str,
+    now: Instant,
+    list: impl FnOnce() -> Result<HashSet<String>, Reason>,
+) -> Result<bool, Reason> {
+    let fresh = listed
+        .as_ref()
+        .is_some_and(|listed| now.duration_since(listed.at) < RELIST);
+    if !fresh {
+        *listed = Some(Listed {
+            at: now,
+            names: list()?,
+        });
+    }
+    Ok(listed
+        .as_ref()
+        .is_some_and(|listed| listed.names.contains(name)))
 }
 
 impl Remover<'_> {
@@ -610,13 +654,19 @@ impl Remover<'_> {
             Target::Cache(cache) => remove_cache(cache),
             Target::Container { container, host } => {
                 self.pin(host)?;
-                let listed =
-                    self.list(&docker::containers_args(host), "list stopped containers")?;
-                let now = chrono::Utc::now();
-                if !docker::parse_containers(&listed, now)
-                    .iter()
-                    .any(|stopped| stopped.id == container.id)
-                {
+                let tools = self.tools;
+                let stopped = listed(&mut self.containers, &container.id, Instant::now(), || {
+                    let listed = list(
+                        tools,
+                        &docker::containers_args(host),
+                        "list stopped containers",
+                    )?;
+                    Ok(docker::parse_containers(&listed, chrono::Utc::now())
+                        .into_iter()
+                        .map(|stopped| stopped.id)
+                        .collect())
+                })?;
+                if !stopped {
                     return Err(Reason::Changed(Changed::NoLongerStopped));
                 }
                 self.docker(
@@ -629,9 +679,27 @@ impl Remover<'_> {
             Target::Image { host, image } => {
                 self.pin(host)?;
                 // `image rm` of an image tagged since the scan would delete
-                // a named image; it must still be dangling.
-                let listed = self.list(&docker::images_args(host), "list dangling images")?;
-                if !docker::parse_names(&listed).contains(&image.id) {
+                // a named image: it must still be dangling, and have no tag
+                // just before. Docker has no removal that refuses a tagged
+                // image by itself: one tagged between this check and the
+                // removal is still deleted.
+                let tools = self.tools;
+                let dangling = listed(&mut self.images, &image.id, Instant::now(), || {
+                    let listed = list(tools, &docker::images_args(host), "list dangling images")?;
+                    Ok(docker::parse_names(&listed).into_iter().collect())
+                })?;
+                if !dangling {
+                    return Err(Reason::Changed(Changed::NoLongerDangling));
+                }
+                if !docker::valid_name(&image.id) {
+                    return Err(Reason::Changed(Changed::Gone));
+                }
+                let tags = list(
+                    self.tools,
+                    &docker::image_tags_args(host, &image.id),
+                    "check an image's tags",
+                )?;
+                if tags.trim() != "0" {
                     return Err(Reason::Changed(Changed::NoLongerDangling));
                 }
                 self.docker(Command::ImageRm, host, &image.id, "remove an image")
@@ -639,8 +707,12 @@ impl Remover<'_> {
             Target::Prune(prune) => prune_worktrees(prune),
             Target::Volume { host, volume } => {
                 self.pin(host)?;
-                let listed = self.list(&docker::volumes_args(host), "list unused volumes")?;
-                if !docker::parse_names(&listed).contains(&volume.name) {
+                let tools = self.tools;
+                let unused = listed(&mut self.volumes, &volume.name, Instant::now(), || {
+                    let listed = list(tools, &docker::volumes_args(host), "list unused volumes")?;
+                    Ok(docker::parse_names(&listed).into_iter().collect())
+                })?;
+                if !unused {
                     return Err(Reason::Changed(Changed::NoLongerDangling));
                 }
                 self.docker(Command::VolumeRm, host, &volume.name, "remove a volume")
@@ -662,11 +734,6 @@ impl Remover<'_> {
         }
     }
 
-    fn list(&self, args: &[String], operation: &'static str) -> Result<String, Reason> {
-        docker::listing(self.tools.docker, args, operation)
-            .map_err(|error| Reason::Failed(Error::Check(Box::new(error))))
-    }
-
     fn docker(
         &self,
         command: Command,
@@ -686,6 +753,12 @@ impl Remover<'_> {
         )
         .map_err(|error| Reason::Failed(Error::Command(Box::new(error))))
     }
+}
+
+/// A Docker listing's output, as a check before removing.
+fn list(tools: Tools<'_>, args: &[String], operation: &'static str) -> Result<String, Reason> {
+    docker::listing(tools.docker, args, operation)
+        .map_err(|error| Reason::Failed(Error::Check(Box::new(error))))
 }
 
 /// Runs a removal command to its end, which must succeed.

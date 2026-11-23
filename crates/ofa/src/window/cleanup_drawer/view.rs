@@ -75,9 +75,9 @@ impl HerdrWindow {
             Removal::Worktrees(stage) => {
                 let theme = &self.theme;
                 let (label, fraction) = stage.line();
-                self.render_cleanup_progress(label, fraction).children(
-                    stage.requested().iter().map(|requested| {
-                        let (selector, text) = match self.standing(requested) {
+                self.render_cleanup_progress(label, fraction)
+                    .children(stage.sent().map(|(requested, kept)| {
+                        let (selector, text) = match self.standing(requested, kept) {
                             Standing::Pending => ("cleanup-requested", tr("Requested").to_owned()),
                             Standing::Gone => ("cleanup-removed", tr("Removed").to_owned()),
                             Standing::Refused(message) => {
@@ -101,8 +101,7 @@ impl HerdrWindow {
                                     .text_color(rgb(theme.muted))
                                     .child(text),
                             )
-                    }),
-                )
+                    }))
             }
         }
     }

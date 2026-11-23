@@ -68,6 +68,10 @@ pub(super) struct Stage {
     handled: usize,
     total: usize,
     requested: Vec<Requested>,
+    /// The daemon's answer to each of `requested`, by position, copied as
+    /// soon as it is seen: the window keeps only its latest few answers, and
+    /// drops them all when its connection or cleanup resets.
+    answers: Vec<Option<Answer>>,
 }
 
 /// What the finished removal tells.
@@ -141,7 +145,7 @@ impl HerdrWindow {
         };
         let Some(snapshot) = self.live.snapshot.as_ref().filter(|_| local) else {
             if let Some(drawer) = &mut self.cleanup_drawer {
-                drawer.notice = Some(Failure::NotLocal);
+                drawer.notice = Some(Failure::NotLocal.into());
             }
             return cx.notify();
         };
@@ -182,7 +186,7 @@ impl HerdrWindow {
                     _cancel: cancel,
                 });
             }
-            Err(error) => drawer.notice = Some(Failure::removal(error)),
+            Err(error) => drawer.notice = Some(Failure::removal(error).into()),
         }
         cx.notify();
     }
@@ -201,7 +205,7 @@ impl HerdrWindow {
             Ok(outcome) => outcome,
             Err(error) => {
                 drawer.removal = None;
-                drawer.notice = Some(Failure::removal(error));
+                drawer.notice = Some(Failure::removal(error).into());
                 return self.scan_cleanup(window, cx);
             }
         };
@@ -221,6 +225,7 @@ impl HerdrWindow {
             handled: 0,
             total: workspaces.len(),
             requested: Vec::new(),
+            answers: Vec::new(),
         }));
         let task = self.follow_worktrees(workspaces, flag, wire, window, cx);
         if let Some(drawer) = &mut self.cleanup_drawer {
@@ -260,8 +265,10 @@ impl HerdrWindow {
                                 reason: Reason::Cancelled,
                             });
                         }
-                        let Ok(waiting) = this.update(cx, |this, _| this.cleanup_removal_waiting())
-                        else {
+                        let Ok(waiting) = this.update(cx, |this, _| {
+                            this.keep_cleanup_answers();
+                            this.cleanup_removal_waiting()
+                        }) else {
                             return;
                         };
                         if !waiting {
@@ -312,7 +319,10 @@ impl HerdrWindow {
                 }
                 let mut waited = 0;
                 loop {
-                    let Ok(settled) = this.update(cx, |this, _| this.worktrees_settled()) else {
+                    let Ok(settled) = this.update(cx, |this, _| {
+                        this.keep_cleanup_answers();
+                        this.worktrees_settled()
+                    }) else {
                         return;
                     };
                     if settled || waited >= PATIENCE || cancelled.load(Ordering::Acquire) {
@@ -346,6 +356,7 @@ impl HerdrWindow {
         if let Some(stage) = self.stage_mut() {
             stage.handled += 1;
             stage.requested.push(requested);
+            stage.answers.push(None);
             cx.notify();
         }
     }
@@ -358,18 +369,45 @@ impl HerdrWindow {
         }
     }
 
+    /// Copies the window's answers to the worktrees sent before newer
+    /// answers or a reset drop them. Called as each answer comes and on
+    /// every look at the stage.
+    pub(crate) fn keep_cleanup_answers(&mut self) {
+        let Some(Removal::Worktrees(stage)) = self
+            .cleanup_drawer
+            .as_ref()
+            .and_then(|drawer| drawer.removal.as_ref())
+        else {
+            return;
+        };
+        let found: Vec<(usize, Answer)> = stage
+            .sent()
+            .enumerate()
+            .filter(|(_, (_, kept))| kept.is_none())
+            .filter_map(|(index, (requested, _))| {
+                Some((index, self.cleanup_removal_answer(requested)?.clone()))
+            })
+            .collect();
+        if let Some(stage) = self.stage_mut() {
+            for (index, answer) in found {
+                if let Some(kept) = stage.answers.get_mut(index) {
+                    *kept = Some(answer);
+                }
+            }
+        }
+    }
+
     /// Where `requested` stands: the daemon's refusal, the daemon's "removed"
-    /// with the workspace gone from the snapshot, or neither yet. Queued is not removed.
-    pub(super) fn standing(&self, requested: &Requested) -> Standing {
-        if let Some(Answer::Refused { message, .. }) = self.cleanup_removal_answer(requested) {
+    /// with the workspace gone from the snapshot, or neither yet. Queued is
+    /// not removed. `kept` is its answer as the stage copied it.
+    pub(super) fn standing(&self, requested: &Requested, kept: Option<&Answer>) -> Standing {
+        let answer = kept.or_else(|| self.cleanup_removal_answer(requested));
+        if let Some(Answer::Refused { message, .. }) = answer {
             return Standing::Refused(message.clone());
         }
         // A workspace that is merely missing may have been closed in Herdr,
         // leaving its worktree on disk: only the daemon's answer says it went.
-        let removed = matches!(
-            self.cleanup_removal_answer(requested),
-            Some(Answer::Removed)
-        );
+        let removed = matches!(answer, Some(Answer::Removed));
         let gone = self
             .live
             .snapshot
@@ -392,13 +430,13 @@ impl HerdrWindow {
             return true;
         };
         stage
-            .requested
-            .iter()
-            .all(|requested| self.standing(requested) != Standing::Pending)
+            .sent()
+            .all(|(requested, kept)| self.standing(requested, kept) != Standing::Pending)
     }
 
     /// The worktrees' turn is over: tell the result and scan again.
     fn finish_cleanup_removal(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.keep_cleanup_answers();
         let Some(Removal::Worktrees(stage)) = self
             .cleanup_drawer
             .as_mut()
@@ -421,9 +459,9 @@ impl HerdrWindow {
             })
             .collect();
         let mut requested = Vec::new();
-        for sent in &stage.requested {
+        for (sent, kept) in stage.sent() {
             let label = rows::label(sent.item.target());
-            match self.standing(sent) {
+            match self.standing(sent, kept) {
                 Standing::Gone => {
                     if let Target::Workspace(tree) = sent.item.target() {
                         freed.add(workspace_size(tree.size));
@@ -484,8 +522,11 @@ impl Stage {
         (label, crate::progress::Progress::Working(fraction))
     }
 
-    pub(super) fn requested(&self) -> &[Requested] {
-        &self.requested
+    /// Each worktree sent, with its answer once the stage copied it.
+    pub(super) fn sent(&self) -> impl Iterator<Item = (&Requested, Option<&Answer>)> {
+        self.requested
+            .iter()
+            .zip(self.answers.iter().map(Option::as_ref))
     }
 
     /// Where the worktrees' turn is, for the command line.

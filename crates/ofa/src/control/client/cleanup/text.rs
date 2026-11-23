@@ -1,8 +1,8 @@
 //! The drawer's state as lines for a person.
 use crate::{
     cleanup::{
-        Availability, CacheLine, DockerLine, FailureKind, Group, ItemKind, ItemRef, KeptBecause,
-        Overview, Phase, RemovalStage, Removed, Size, State, Total, Verdict, WorktreeLine,
+        Availability, CacheLine, DockerLine, Group, ItemKind, ItemRef, KeptBecause, Overview,
+        Phase, RemovalStage, Removed, Size, State, Total, Verdict, WorktreeLine,
     },
     control::client::hosts::bytes,
 };
@@ -150,7 +150,7 @@ fn report(report: &Overview, removed: Option<&Removed>) -> String {
     let title = match &docker.availability {
         Availability::Local { host } => format!("Docker on this machine ({host})"),
         Availability::Remote { host } => {
-            format!("Docker runs on another machine ({host}); not cleaned from here")
+            format!("Docker at {host} is not known to run on this machine; not cleaned from here")
         }
         Availability::NotInstalled => "Docker is not installed".into(),
         Availability::NotResponding { .. } => "Docker is not running".into(),
@@ -197,15 +197,7 @@ pub(super) fn state(state: &State) -> String {
             format!("{part} {done} of {total} done{current}")
         }
         State::Failed { message, reason } => {
-            let why = match reason {
-                FailureKind::Busy => "another scan is still running or stopping",
-                FailureKind::NotLocal => "the window does not show this machine's own session",
-                FailureKind::RemovalBusy => "a scan or removal is still running or stopping",
-                FailureKind::RemovalStopped => "the removal stopped unexpectedly",
-                FailureKind::ScanFailed => "the scan failed",
-                FailureKind::SpawnFailed => "the scan could not start",
-                FailureKind::Stopped => "the scan stopped unexpectedly",
-            };
+            let why = reason.why();
             match message {
                 Some(message) => format!("Clean up has nothing to show: {why}: {message}"),
                 None => format!("Clean up has nothing to show: {why}"),

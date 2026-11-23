@@ -3,6 +3,7 @@
 //! The user ticks what to delete and confirms; `cleanup` checks each item
 //! again as it removes it. Scan and removal run on a thread of their own
 //! (see `background_run`), share one slot, and stop when the drawer closes.
+mod cached;
 mod control;
 mod pick;
 mod reasons;
@@ -10,6 +11,7 @@ mod removal;
 mod rows;
 mod view;
 
+pub(crate) use self::cached::DrawerView;
 use self::{
     pick::Listing,
     removal::{Removal, Summary},
@@ -19,7 +21,7 @@ use crate::{
     background_run::{self, Job, Slot},
     cleanup::{self, Input, Report, Step},
     config::{RightBarItem, corners},
-    i18n::tr,
+    i18n::{tr, trf},
     pull_request::Origin,
 };
 use gpui::{prelude::*, *};
@@ -109,6 +111,24 @@ impl From<background_run::Error> for Failure {
     }
 }
 
+/// Why the last attempt to remove did not start. It is told through the
+/// scan that follows it, and dropped by the one after.
+#[derive(Debug)]
+struct Notice {
+    failure: Failure,
+    /// A scan finished since it was set.
+    scanned: bool,
+}
+
+impl From<Failure> for Notice {
+    fn from(failure: Failure) -> Self {
+        Self {
+            failure,
+            scanned: false,
+        }
+    }
+}
+
 /// Asks the scan to stop when dropped, however the drawer goes: its button,
 /// its scrim, another drawer replacing it, or the window closing.
 struct Canceller(Arc<AtomicBool>);
@@ -136,7 +156,7 @@ pub(crate) struct CleanupDrawer {
     /// is in it; None until shown in a window.
     focus: Option<FocusHandle>,
     /// Why the last attempt to remove did not start.
-    notice: Option<Failure>,
+    notice: Option<Notice>,
     /// Set while something is being removed.
     removal: Option<Removal>,
     scan: Scan,
@@ -279,7 +299,7 @@ impl HerdrWindow {
         drawer.focus = Some(focus);
         if let Some(mut old) = self.cleanup_drawer.take() {
             drawer.summary = old.summary.take();
-            drawer.notice = old.notice.take();
+            drawer.notice = old.notice.take().filter(|notice| !notice.scanned);
             if let Some(task) = old._task.take() {
                 task.detach();
             }
@@ -296,6 +316,9 @@ impl HerdrWindow {
         let Some(drawer) = &mut self.cleanup_drawer else {
             return;
         };
+        if let Some(notice) = &mut drawer.notice {
+            notice.scanned = true;
+        }
         drawer.scan = match outcome {
             Ok(Ok(scanned)) => Scan::Done(Box::new(Listing::new(&scanned.report, &scanned.open))),
             Ok(Err(error)) => Scan::Failed(Failure::Scan(error)),
@@ -437,7 +460,8 @@ impl HerdrWindow {
                 .text_color(rgb(theme.muted))
                 .child(text)
         };
-        let lines = group.lines.iter().enumerate().map(|(position, line)| {
+        let (shown, hidden) = group.shown(locked);
+        let lines = shown.iter().enumerate().map(|(position, line)| {
             let mark = line.item.map(|item| (item, listing.is_ticked(item)));
             div()
                 .id((id, 10 + position))
@@ -509,6 +533,12 @@ impl HerdrWindow {
             .child(header)
             .when(!collapsed, |col| {
                 col.children(lines)
+                    .when(hidden > 0, |col| {
+                        col.child(
+                            note(trf("{} more not shown", &[&hidden]))
+                                .debug_selector(move || format!("{id}-more")),
+                        )
+                    })
                     .children(group.notes.iter().cloned().map(note))
                     .when(empty, |col| {
                         col.child(note(tr("Nothing to clean up.").to_owned()))
@@ -531,7 +561,7 @@ impl HerdrWindow {
                         .px(px(12.))
                         .py(px(6.))
                         .text_color(crate::menu::danger(theme))
-                        .child(notice.text()),
+                        .child(notice.failure.text()),
                 )
             });
         match &drawer.scan {
@@ -596,7 +626,7 @@ impl HerdrWindow {
         }
     }
 
-    /// The drawer, or nothing while it is closed.
+    /// The drawer, or nothing while it is closed; `DrawerView` draws it.
     pub(super) fn render_cleanup_drawer(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let drawer = self.cleanup_drawer.as_ref()?;
         let theme = &self.theme;
@@ -699,13 +729,11 @@ impl HerdrWindow {
                 Animation::new(SLIDE).with_easing(ease_out_quint()),
                 move |panel, delta| panel.right(relative(-width * (1. - delta))),
             );
+        // `cached::DrawerView` places it beside the right bar.
         Some(
             div()
-                .absolute()
-                .top_0()
-                .bottom_0()
-                .left_0()
-                .right(px(self.right_bar_width()))
+                .relative()
+                .size_full()
                 .child(
                     div()
                         .id("cleanup-drawer-scrim")

@@ -3,13 +3,13 @@
 use crate::{
     cleanup::{
         CacheSize, Docker, DockerItems, Item, Kept, Phase, Report, Step, Target, Unavailable,
-        WorktreeState, inside,
+        WorktreeState, clip, inside,
     },
     i18n::{tr, trf},
     merged_cleanup::Skip,
     progress::Progress,
 };
-use std::{path::Path, time::Duration};
+use std::{iter::Peekable, path::Path, time::Duration};
 
 /// The groups, in the order they are drawn.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -59,7 +59,7 @@ impl Total {
             self.at_least = true;
             return;
         };
-        self.bytes += size.bytes();
+        self.bytes = self.bytes.saturating_add(size.bytes());
         self.at_least |= matches!(size, CacheSize::AtLeast(_));
     }
 
@@ -101,9 +101,21 @@ pub(super) struct Group {
     pub(super) total: Option<Total>,
 }
 
+/// The most lines a group draws while a removal runs. The removal's
+/// spinner redraws the drawer every frame, and no line can be ticked then.
+pub(super) const LOCKED_LINES: usize = 50;
+
 impl Group {
     pub(super) fn title(&self) -> &'static str {
         self.kind.title()
+    }
+
+    /// The lines to draw and how many are left out: every line, or only the
+    /// first [`LOCKED_LINES`] while a removal runs.
+    pub(super) fn shown(&self, locked: bool) -> (&[Line], usize) {
+        let cap = if locked { LOCKED_LINES } else { usize::MAX };
+        let (shown, rest) = self.lines.split_at(self.lines.len().min(cap));
+        (shown, rest.len())
     }
 }
 
@@ -142,9 +154,28 @@ pub(super) fn kept_reason(kept: Kept) -> &'static str {
     }
 }
 
-/// The index of the first of `items` that `is` accepts.
-fn index_of(items: &[Item], is: impl Fn(&Target) -> bool) -> Option<usize> {
-    items.iter().position(|item| is(item.target()))
+/// The indices of the `items` of one kind, in order, for [`claim`].
+fn of_kind<'a>(
+    items: &'a [Item],
+    is_kind: impl Fn(&Target) -> bool + 'a,
+) -> Peekable<impl Iterator<Item = usize> + 'a> {
+    items
+        .iter()
+        .enumerate()
+        .filter(move |(_, item)| is_kind(item.target()))
+        .map(|(index, _)| index)
+        .peekable()
+}
+
+/// The next of `indices` when its item is the one `is` accepts. A kind's
+/// items are in the order its lines are, so each line takes the next one:
+/// equal twins get one index each, and finding one costs no search.
+fn claim(
+    indices: &mut Peekable<impl Iterator<Item = usize>>,
+    items: &[Item],
+    is: impl Fn(&Target) -> bool,
+) -> Option<usize> {
+    indices.next_if(|index| items.get(*index).is_some_and(|item| is(item.target())))
 }
 
 fn workspace_label(label: &str, number: Option<u64>) -> String {
@@ -188,6 +219,8 @@ fn worktrees(report: &Report, open: &[std::path::PathBuf], items: &[Item]) -> Gr
     let found = &report.worktrees;
     let mut total = Total::default();
     let mut lines = Vec::new();
+    let mut workspaces = of_kind(items, |target| matches!(target, Target::Workspace(_)));
+    let mut prunes = of_kind(items, |target| matches!(target, Target::Prune(_)));
     for tree in &found.workspaces {
         let label = workspace_label(&tree.label, tree.number);
         let reason = match tree.state {
@@ -207,7 +240,8 @@ fn worktrees(report: &Report, open: &[std::path::PathBuf], items: &[Item]) -> Gr
             open: tree.focused || tree.path.as_deref().is_some_and(|p| inside(open, p)),
             reason: Some(reason.to_owned()),
             size: size_text(tree.size),
-            item: index_of(
+            item: claim(
+                &mut workspaces,
                 items,
                 |target| matches!(target, Target::Workspace(t) if t == tree),
             ),
@@ -240,7 +274,8 @@ fn worktrees(report: &Report, open: &[std::path::PathBuf], items: &[Item]) -> Gr
                 "{} stale Git entries for folders that are gone",
                 &[&prune.entries.len()],
             )),
-            item: index_of(
+            item: claim(
+                &mut prunes,
                 items,
                 |target| matches!(target, Target::Prune(p) if p == prune),
             ),
@@ -250,7 +285,12 @@ fn worktrees(report: &Report, open: &[std::path::PathBuf], items: &[Item]) -> Gr
     let notes: Vec<String> = found
         .failed
         .iter()
-        .map(|(repo, error)| trf("Could not read worktrees of {}: {}", &[repo, error]))
+        .map(|(repo, error)| {
+            trf(
+                "Could not read worktrees of {}: {}",
+                &[repo, &clip(&error.to_string())],
+            )
+        })
         .collect();
     total.at_least |= !notes.is_empty();
     Group {
@@ -265,6 +305,7 @@ fn caches(report: &Report, open: &[std::path::PathBuf], items: &[Item]) -> Group
     let found = &report.caches;
     let mut total = Total::default();
     let mut lines = Vec::new();
+    let mut caches = of_kind(items, |target| matches!(target, Target::Cache(_)));
     for cache in &found.found {
         total.add(Some(cache.size));
         lines.push(Line {
@@ -272,7 +313,8 @@ fn caches(report: &Report, open: &[std::path::PathBuf], items: &[Item]) -> Group
             open: inside(open, &cache.root),
             reason: None,
             size: size_text(Some(cache.size)),
-            item: index_of(
+            item: claim(
+                &mut caches,
                 items,
                 |target| matches!(target, Target::Cache(c) if c == cache),
             ),
@@ -283,12 +325,12 @@ fn caches(report: &Report, open: &[std::path::PathBuf], items: &[Item]) -> Group
         .iter()
         .map(|root| trf("Not scanned in full: {}", &[&root.display()]))
         .collect();
-    notes.extend(
-        found
-            .failed
-            .iter()
-            .map(|(root, error)| trf("Could not scan {}: {}", &[&root.display(), error])),
-    );
+    notes.extend(found.failed.iter().map(|(root, error)| {
+        trf(
+            "Could not scan {}: {}",
+            &[&root.display(), &clip(&error.to_string())],
+        )
+    }));
     total.at_least |= !notes.is_empty();
     Group {
         kind: Kind::Caches,
@@ -311,13 +353,18 @@ fn age_text(age: Duration) -> String {
 fn docker_items(found: &DockerItems, items: &[Item]) -> (Vec<Line>, Total) {
     let mut total = Total::default();
     let mut lines = Vec::new();
+    let mut images = of_kind(items, |target| matches!(target, Target::Image { .. }));
+    let mut containers = of_kind(items, |target| matches!(target, Target::Container { .. }));
+    let mut volumes = of_kind(items, |target| matches!(target, Target::Volume { .. }));
+    let mut build_cache = of_kind(items, |target| matches!(target, Target::BuildCache { .. }));
     for image in &found.images {
         total.add_bytes(image.size);
         lines.push(Line {
             label: image_label(&image.id),
             reason: Some(tr("Untagged; nothing uses it").to_owned()),
             size: image.size.map(bytes_text),
-            item: index_of(
+            item: claim(
+                &mut images,
                 items,
                 |target| matches!(target, Target::Image { image: i, .. } if i == image),
             ),
@@ -333,7 +380,8 @@ fn docker_items(found: &DockerItems, items: &[Item]) -> (Vec<Line>, Total) {
         lines.push(Line {
             label,
             reason: Some(reason),
-            item: index_of(
+            item: claim(
+                &mut containers,
                 items,
                 |target| matches!(target, Target::Container { container: c, .. } if c == container),
             ),
@@ -346,7 +394,8 @@ fn docker_items(found: &DockerItems, items: &[Item]) -> (Vec<Line>, Total) {
             label: volume_label(&volume.name),
             reason: Some(tr("Unused; kept, it may hold database data").to_owned()),
             size: volume.size.map(bytes_text),
-            item: index_of(
+            item: claim(
+                &mut volumes,
                 items,
                 |target| matches!(target, Target::Volume { volume: v, .. } if v == volume),
             ),
@@ -359,7 +408,9 @@ fn docker_items(found: &DockerItems, items: &[Item]) -> (Vec<Line>, Total) {
             label: tr("Build cache").to_owned(),
             reason: Some(tr("Rebuilt when needed").to_owned()),
             size: Some(bytes_text(bytes)),
-            item: index_of(items, |target| matches!(target, Target::BuildCache { .. })),
+            item: claim(&mut build_cache, items, |target| {
+                matches!(target, Target::BuildCache { .. })
+            }),
             ..Line::default()
         });
     }
@@ -370,7 +421,11 @@ fn docker(report: &Report, items: &[Item]) -> Group {
     let (lines, notes, total) = match &report.docker {
         Docker::Local { host, items: found } => {
             let (lines, mut total) = docker_items(found, items);
-            let mut notes: Vec<String> = found.failed.iter().map(ToString::to_string).collect();
+            let mut notes: Vec<String> = found
+                .failed
+                .iter()
+                .map(|error| clip(&error.to_string()))
+                .collect();
             total.at_least |= !notes.is_empty();
             notes.push(trf("Docker on this machine: {}", &[host]));
             (lines, notes, Some(total))
@@ -378,7 +433,7 @@ fn docker(report: &Report, items: &[Item]) -> Group {
         Docker::Remote { host } => (
             Vec::new(),
             vec![trf(
-                "Docker runs on another machine ({}); it is not cleaned from here.",
+                "Docker at {} is not known to run on this machine; it is not cleaned from here.",
                 &[host],
             )],
             None,
@@ -406,12 +461,21 @@ fn docker(report: &Report, items: &[Item]) -> Group {
 
 /// Every group of `report`. `open` holds the directories panes are in, and
 /// each line that can be removed names its place in `report.items()`.
+#[cfg(test)]
 pub(super) fn groups(report: &Report, open: &[std::path::PathBuf]) -> Vec<Group> {
-    let items = report.items();
+    groups_of(report, open, &report.items())
+}
+
+/// [`groups`] over `items`, which are `report.items()`, read once.
+pub(super) fn groups_of(
+    report: &Report,
+    open: &[std::path::PathBuf],
+    items: &[Item],
+) -> Vec<Group> {
     vec![
-        worktrees(report, open, &items),
-        caches(report, open, &items),
-        docker(report, &items),
+        worktrees(report, open, items),
+        caches(report, open, items),
+        docker(report, items),
     ]
 }
 

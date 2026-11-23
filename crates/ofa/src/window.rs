@@ -100,6 +100,8 @@ pub(crate) struct HerdrWindow {
     pub(crate) _browser_tabs: Subscription,
     /// Keeps the background reader of the Claude session shown in the status bar.
     pub(crate) _claude_poll: Task<()>,
+    /// Hands this view's notifications to the open drawer's cached view.
+    pub(crate) _cleanup_invalidation: Subscription,
     /// The startup check for a newer Herdr and the plugins' list.
     pub(crate) _dependency_check: Task<()>,
     pub(crate) _host_theme: Subscription,
@@ -141,6 +143,8 @@ pub(crate) struct HerdrWindow {
     pub(crate) claude: crate::claude_status::Status,
     /// The cleanup scan beside the content, read-only for now.
     pub(crate) cleanup_drawer: Option<cleanup_drawer::CleanupDrawer>,
+    /// Draws `cleanup_drawer`, cached apart from this view.
+    pub(crate) cleanup_view: Entity<cleanup_drawer::DrawerView>,
     /// Checkouts indexed for Go to Symbol and Go to File.
     pub(crate) code_indexes: crate::code_search::Indexes,
     /// Code tabs' views, by tab.

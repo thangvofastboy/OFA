@@ -11,6 +11,8 @@ use std::sync::{
     atomic::{AtomicBool, Ordering},
 };
 
+mod open_failed;
+
 /// The layout fixture, as the local daemon's own session when `local`.
 fn window(local: bool, cx: &mut TestAppContext) -> (Entity<HerdrWindow>, &mut VisualTestContext) {
     cx.add_window_view(|window, cx| {

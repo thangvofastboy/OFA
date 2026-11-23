@@ -545,6 +545,8 @@ pub(crate) fn fixture_window(window: &mut Window, cx: &mut Context<HerdrWindow>)
         selection_epoch: 0,
         claude: Default::default(),
         cleanup_drawer: None,
+        cleanup_view: HerdrWindow::new_cleanup_view(cx),
+        _cleanup_invalidation: HerdrWindow::invalidate_cleanup_drawer(cx),
         catalog: crate::endpoint::Catalog::new(&ConnectTarget::Socket(
             "/unused-layout-test.sock".into(),
         )),

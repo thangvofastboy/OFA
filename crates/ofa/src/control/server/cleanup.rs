@@ -45,9 +45,27 @@ fn open(
     if let Err(refused) = own_session(view, caller) {
         return refused;
     }
-    Response::Cleanup {
-        reply: Reply::Opened {
-            already_open: view.control_open_cleanup(window, cx),
+    let already_open = view.control_open_cleanup(window, cx);
+    open_answer(already_open, view.control_cleanup_state())
+}
+
+/// What `cleanup open` answers, given the drawer's `state` after it. A new
+/// drawer whose scan could not even start, such as while another window
+/// scans, opened nothing to wait for, so it is a failure.
+fn open_answer(already_open: bool, state: State) -> Response {
+    match state {
+        State::Failed { message, reason } if !already_open => {
+            let why = reason.why();
+            Response::error(
+                ErrorCode::Failed,
+                match message {
+                    Some(message) => format!("Clean up could not scan: {why}: {message}"),
+                    None => format!("Clean up could not scan: {why}"),
+                },
+            )
+        }
+        _ => Response::Cleanup {
+            reply: Reply::Opened { already_open },
         },
     }
 }

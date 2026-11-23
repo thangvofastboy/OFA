@@ -29,6 +29,21 @@ pub(crate) enum FailureKind {
     Stopped,
 }
 
+impl FailureKind {
+    /// Why, in a few words, for the command line.
+    pub(crate) fn why(self) -> &'static str {
+        match self {
+            Self::Busy => "another scan is still running or stopping",
+            Self::NotLocal => "the window does not show this machine's own session",
+            Self::RemovalBusy => "a scan or removal is still running or stopping",
+            Self::RemovalStopped => "the removal stopped unexpectedly",
+            Self::ScanFailed => "the scan failed",
+            Self::SpawnFailed => "the scan could not start",
+            Self::Stopped => "the scan stopped unexpectedly",
+        }
+    }
+}
+
 /// What the last removal did.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct Removed {

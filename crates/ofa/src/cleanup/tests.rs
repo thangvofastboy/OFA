@@ -8,8 +8,14 @@ use std::{
 
 mod caches;
 mod docker;
+#[cfg(unix)]
+mod docker_desktop;
+mod docker_df;
 mod overview;
+#[cfg(unix)]
+mod pathspec;
 mod remove;
+mod remove_lists;
 mod scan;
 mod worktrees;
 

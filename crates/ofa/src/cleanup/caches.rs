@@ -218,13 +218,22 @@ pub(super) fn untracked<'a>(relatives: &[&'a str], stdout: &[u8], truncated: boo
 /// `check-ignore` and one `ls-files` for them all. Any doubt keeps a
 /// directory out.
 pub(super) fn git_allows<'a>(root: &str, relatives: &[&'a str]) -> Result<Vec<&'a str>> {
+    // Git reads a path that starts with `:` as pathspec magic (`:(top)x` is
+    // `x`), and `check-ignore` refuses `GIT_LITERAL_PATHSPECS`, so such a
+    // folder is never offered. Other paths only widen what `ls-files`
+    // matches, which keeps more out, never less.
+    let relatives: Vec<&'a str> = relatives
+        .iter()
+        .copied()
+        .filter(|relative| !relative.starts_with(':'))
+        .collect();
     if relatives.is_empty() {
         return Ok(Vec::new());
     }
     let output = git_input(
         root,
         &check_ignore_args(),
-        &check_ignore_input(relatives),
+        &check_ignore_input(&relatives),
         "check ignored files",
     )?;
     if output.truncated {
@@ -236,7 +245,7 @@ pub(super) fn git_allows<'a>(root: &str, relatives: &[&'a str]) -> Result<Vec<&'
             operation: "check ignored files",
             details: crate::process::complaint(&output.stderr),
         })?;
-    let ignored: Vec<&str> = relatives
+    let ignored: Vec<&'a str> = relatives
         .iter()
         .copied()
         .filter(|dir| ignored.iter().any(|path| path == dir))

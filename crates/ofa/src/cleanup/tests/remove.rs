@@ -276,6 +276,7 @@ echo "$*" >> "{dir}/log"
 if [ "$1" = context ]; then echo {HOST}; exit 0; fi
 case "$3 $4" in
   "image ls") cat "{dir}/images" ;;
+  "image inspect") if grep -qx "$7" "{dir}/images"; then echo 0; else echo 1; fi ;;
   "container ls") cat "{dir}/containers" ;;
   "volume ls") cat "{dir}/volumes" ;;
   "image rm"|"container rm"|"volume rm"|"builder prune") ;;

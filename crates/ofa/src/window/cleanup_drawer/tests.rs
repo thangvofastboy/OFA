@@ -7,11 +7,16 @@ use crate::{
 use core::prelude::v1::test;
 use std::{path::Path, time::Instant};
 
+mod answers_kept;
+mod cached;
 mod control;
 mod escape;
 mod failure;
 mod flow;
 mod groups;
+mod indices;
+mod notice;
+mod open_checkouts;
 mod remove_flow;
 mod ticks;
 mod worktrees;

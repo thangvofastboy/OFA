@@ -79,7 +79,7 @@ fn requested(view: &Entity<HerdrWindow>, cx: &mut VisualTestContext) -> usize {
             .as_ref()
             .and_then(|d| d.removal.as_ref())
         {
-            Some(Removal::Worktrees(stage)) => stage.requested().len(),
+            Some(Removal::Worktrees(stage)) => stage.sent().count(),
             _ => 0,
         }
     })
@@ -115,7 +115,7 @@ fn removed(view: &Entity<HerdrWindow>, cx: &mut VisualTestContext) {
                 .as_ref()
                 .and_then(|d| d.removal.as_ref())
             {
-                Some(Removal::Worktrees(stage)) => stage.requested()[0].clone(),
+                Some(Removal::Worktrees(stage)) => stage.sent().next().unwrap().0.clone(),
                 _ => panic!("no worktree was requested"),
             };
             answer(view, &sent, Answer::Removed);
