@@ -90,6 +90,8 @@
     <string name="move_up">Lên</string>
     <string name="new_agent">Agent</string>
     <string name="new_tab">Tab</string>
+    <string name="new_tab_action">Tab mới</string>
+    <string name="new_tab_done">Đã mở tab mới</string>
     <string name="new_workspace">Workspace</string>
     <string name="next_tab">Tab sau</string>
     <string name="previous_tab">Tab trước</string>

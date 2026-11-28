@@ -114,6 +114,8 @@ fun HomeScreen(
     launch: Int = 0,
     /** Keeps the wake details this computer gives, when the phone had none or they changed. */
     wakeFound: (Wake) -> Unit = {},
+    /** Reads and keeps the terminal's view options on the phone; the chat bubble's small window does neither. */
+    keepView: Boolean = true,
 ) {
     val api = remember(server) { Api(server.origin, server.token) }
     val scope = rememberCoroutineScope()
@@ -158,7 +160,10 @@ fun HomeScreen(
     }
     var refreshing by remember { mutableStateOf(false) }
     // How the terminal is shown; the header's Action menu sets them.
-    var view by rememberSaveable(stateSaver = TermOptionsSaver) { mutableStateOf(TermOptions()) }
+    var view by rememberSaveable(stateSaver = TermOptionsSaver) { mutableStateOf(if (keepView) TermLook.load(context) else TermOptions()) }
+    // Keyed on the stored fields only: Freeze and Find toggles write nothing.
+    val kept = view.copy(freeze = false, find = false)
+    LaunchedEffect(kept) { if (keepView) TermLook.save(context, kept) }
     val shown = view.shown()
     // The terminal secret lives for this screen only, never on disk.
     val secret = remember { mutableStateOf<String?>(null) }
@@ -370,6 +375,25 @@ fun HomeScreen(
         },
     )
 
+    // One tab per tap: a second tap while the first is on its way does nothing.
+    var tabPending by remember { mutableStateOf(false) }
+    val tabOpened = stringResource(R.string.new_tab_done)
+    val newTab = {
+        if (!tabPending) {
+            tabPending = true
+            scope.launch {
+                try {
+                    guarded {
+                        api.command(Desk.Tab, secret.value)
+                        say(tabOpened)
+                    }
+                } finally {
+                    tabPending = false
+                }
+            }
+        }
+    }
+
     val actions = OverviewActions(
         approve = { confirm = Confirm.Approve(it) },
         reject = {
@@ -438,6 +462,7 @@ fun HomeScreen(
             outbox = outbox,
             online = offline == null,
             retry = { reconnect++ },
+            newTab = newTab,
         ) { onSignedOut(SignOut.Expired) }
     }
     val terminalTab = remember { movableContentOf { terminalContent() } }
@@ -469,6 +494,7 @@ fun HomeScreen(
                                 toTop = { scope.launch { guarded { api.scroll(MAX_SCROLL, secret.value) } } },
                                 keys = { keysOpen = true },
                                 switcher = { switcherOpen = true },
+                                newTab = newTab,
                                 capture = capture,
                                 say = ::say,
                             )

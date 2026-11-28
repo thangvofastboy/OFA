@@ -164,7 +164,7 @@ class ChatActivity : FragmentActivity() {
                         when {
                             last == null -> Unit
                             server == null -> Empty(androidx.compose.ui.res.stringResource(R.string.chat_bubble_unpaired))
-                            else -> HomeScreen(server, back = { finish() }, signedOut = ::signedOut, startTab = TERMINAL_TAB)
+                            else -> HomeScreen(server, back = { finish() }, signedOut = ::signedOut, startTab = TERMINAL_TAB, keepView = false)
                         }
                     }
                 }
