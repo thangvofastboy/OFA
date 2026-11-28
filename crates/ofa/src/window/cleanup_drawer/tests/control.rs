@@ -125,6 +125,7 @@ fn opening_during_a_removal_neither_cancels_nor_replaces_it(cx: &mut TestAppCont
     let (advance, wait) = mpsc::channel::<()>();
     let item = offered().report.items()[1].clone();
     let step = RemoveProgress {
+        command: None,
         done: 1,
         item: item.clone(),
         total: 4,
@@ -153,6 +154,7 @@ fn opening_during_a_removal_neither_cancels_nor_replaces_it(cx: &mut TestAppCont
         })
     });
     let removing = State::Removing {
+        command: None,
         current: Some(ItemRef {
             kind: ItemKind::Cache,
             name: "/w/lib/target".into(),

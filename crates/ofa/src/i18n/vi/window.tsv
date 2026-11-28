@@ -342,6 +342,8 @@ Scanning...	Đang quét...
 Scanning… worktrees ({}/{})	Đang quét… worktree ({}/{})
 Scanning… build caches ({}/{})	Đang quét… cache build ({}/{})
 Scanning… Docker ({}/{})	Đang quét… Docker ({}/{})
+Scanning… your caches and temp files ({}/{})	Đang quét… cache và tệp tạm của bạn ({}/{})
+Scanning… system caches, packages and logs ({}/{})	Đang quét… cache, gói và nhật ký hệ thống ({}/{})
 A scan is still running or stopping. Close this and try again.	Một lượt quét đang chạy hoặc đang dừng. Hãy đóng bảng này rồi thử lại.
 Clean up scans this machine. Switch to its local session.	Dọn dẹp chỉ quét máy này. Hãy chuyển sang phiên cục bộ của nó.
 The scan stopped unexpectedly.	Lượt quét dừng đột ngột.

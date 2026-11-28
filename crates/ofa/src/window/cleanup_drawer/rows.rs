@@ -208,8 +208,10 @@ pub(super) fn label(target: &Target) -> String {
         Target::Container { container, .. } => {
             container_label(&container.name, container.project.as_deref())
         }
+        Target::Home(entry) => match *entry {},
         Target::Image { image, .. } => image_label(&image.id),
         Target::Prune(prune) => prune.repo.clone(),
+        Target::System(entry) => match *entry {},
         Target::Volume { volume, .. } => volume_label(&volume.name),
         Target::Workspace(tree) => workspace_label(&tree.label, tree.number),
     }
@@ -480,23 +482,35 @@ pub(super) fn groups_of(
 }
 
 /// The scan's line and bar: the phase and its item count, with the bar
-/// filling across the three phases. Before the first step there is no
-/// fraction to show.
+/// filling across [`Phase::STEPPED`]. Before the first step, or for a phase
+/// outside it, there is no fraction to show.
 pub(super) fn scanning(step: Option<Step>) -> (String, Progress) {
     let Some(Step { done, phase, total }) = step else {
         return (tr("Scanning...").to_owned(), Progress::Busy);
     };
     let (current, last) = ((done + 1).min(total.max(1)), total.max(1));
     let shown: [&dyn std::fmt::Display; 2] = [&current, &last];
-    let (label, index) = match phase {
-        Phase::Worktrees => (trf("Scanning\u{2026} worktrees ({}/{})", &shown), 0.),
-        Phase::Caches => (trf("Scanning\u{2026} build caches ({}/{})", &shown), 1.),
-        Phase::Docker => (trf("Scanning\u{2026} Docker ({}/{})", &shown), 2.),
+    let label = match phase {
+        Phase::Worktrees => trf("Scanning\u{2026} worktrees ({}/{})", &shown),
+        Phase::Caches => trf("Scanning\u{2026} build caches ({}/{})", &shown),
+        Phase::Docker => trf("Scanning\u{2026} Docker ({}/{})", &shown),
+        Phase::Home => trf(
+            "Scanning\u{2026} your caches and temp files ({}/{})",
+            &shown,
+        ),
+        Phase::System => trf(
+            "Scanning\u{2026} system caches, packages and logs ({}/{})",
+            &shown,
+        ),
+    };
+    let Some(index) = Phase::STEPPED.iter().position(|stepped| *stepped == phase) else {
+        return (label, Progress::Busy);
     };
     let within = if total == 0 {
         0.
     } else {
         (done as f32 / total as f32).min(1.)
     };
-    (label, Progress::Working((index + within) / 3.))
+    let fraction = (index as f32 + within) / Phase::STEPPED.len() as f32;
+    (label, Progress::Working(fraction))
 }

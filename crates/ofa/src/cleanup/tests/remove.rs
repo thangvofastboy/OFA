@@ -5,7 +5,7 @@ use crate::cleanup::{
     caches::{Caches, scan_root},
     docker::{Container, Docker, DockerItems, Environment, Image, Unavailable, Volume},
     remove::{
-        Changed, Command, Item, Outcome, Progress, Reason, Selection, Target, Tools, confirmed,
+        Changed, Command, Item, Message, Outcome, Reason, Selection, Target, Tools, confirmed,
         remove_with, verdict,
     },
     worktrees::{Kept, Prune, Worktree, WorktreeState, Worktrees, prune_preview},
@@ -18,7 +18,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-const HOST: &str = "unix:///var/run/docker.sock";
+pub(super) const HOST: &str = "unix:///var/run/docker.sock";
 const HEAD: &str = "0123456789abcdef0123456789abcdef01234567";
 
 fn later() -> Instant {
@@ -29,6 +29,8 @@ fn report(caches: Caches, docker: Docker, worktrees: Worktrees) -> Report {
     Report {
         caches,
         docker,
+        home: Default::default(),
+        system: Default::default(),
         worktrees,
     }
 }
@@ -74,7 +76,7 @@ fn cache_named(name: &'static str) -> impl Fn(&Target) -> bool {
     move |target| matches!(target, Target::Cache(cache) if cache.path.ends_with(name))
 }
 
-fn tools(docker: &Path) -> Tools<'_> {
+pub(super) fn tools(docker: &Path) -> Tools<'_> {
     Tools {
         docker: docker.as_os_str(),
         environment: Environment::default(),
@@ -115,8 +117,10 @@ fn only_the_selected_cache_is_removed() {
         |_| None::<&PullRequest>,
     );
     let mut seen = Vec::new();
-    let outcome = remove(selection, &AtomicBool::new(false), |step| {
-        seen.push(step.item)
+    let outcome = remove(selection, &AtomicBool::new(false), |message| {
+        if let Message::Next { item, .. } = message {
+            seen.push(item);
+        }
     });
     assert!(outcome.skipped.is_empty(), "{:?}", outcome.skipped);
     assert_eq!(outcome.done, selected);
@@ -237,17 +241,20 @@ fn removing_a_cache_is_not_supported_here() {
 fn cancelling_stops_between_items() {
     let (_temp, root, report) = cached_repo();
     let cancelled = AtomicBool::new(false);
-    let mut seen: Vec<Progress> = Vec::new();
+    let mut seen: Vec<(usize, usize)> = Vec::new();
     let selection = Selection::new(
         report.items(),
         &crate::sidebar::layout_tests::snapshot(0),
         |_| None::<&PullRequest>,
     );
-    let outcome = remove_with(selection, tools(&missing_docker()), &cancelled, |step| {
-        if step.done == 1 {
+    let outcome = remove_with(selection, tools(&missing_docker()), &cancelled, |message| {
+        let Message::Next { done, total, .. } = message else {
+            return;
+        };
+        if done == 1 {
             cancelled.store(true, Ordering::Relaxed);
         }
-        seen.push(step);
+        seen.push((done, total));
     });
     assert_eq!(outcome.done.len(), 1);
     let all = report.items();
@@ -258,16 +265,13 @@ fn cancelling_stops_between_items() {
     // Caches are found in path order: `node_modules` first.
     assert!(!root.join("node_modules").exists());
     assert!(root.join("target/debug/app").is_file());
-    assert_eq!(
-        seen.first().map(|step| (step.done, step.total)),
-        Some((0, 2))
-    );
+    assert_eq!(seen.first(), Some(&(0, 2)));
 }
 
 /// A stand-in Docker CLI that logs every call and lists what the files
 /// beside it say is still dangling or stopped.
 #[cfg(unix)]
-fn fake_docker(dir: &Path) -> PathBuf {
+pub(super) fn fake_docker(dir: &Path) -> PathBuf {
     let path = dir.join("docker");
     let dir = dir.display();
     let script = format!(
@@ -288,7 +292,7 @@ esac
     path
 }
 
-fn docker_report() -> Report {
+pub(super) fn docker_report() -> Report {
     let items = DockerItems {
         build_cache: Some(5),
         containers: vec![Container {

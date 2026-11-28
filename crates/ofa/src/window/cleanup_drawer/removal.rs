@@ -485,10 +485,14 @@ impl HerdrWindow {
 
 /// The removal itself, on its thread.
 fn run_removal(selection: Selection, job: &Job<'_, Option<RemoveProgress>>) -> Outcome {
-    cleanup::remove(selection, job.cancel_flag(), |step| {
-        *job.progress()
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner) = Some(step);
+    cleanup::remove(selection, job.cancel_flag(), |message| {
+        RemoveProgress::follow(
+            &mut job
+                .progress()
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner),
+            message,
+        );
     })
 }
 
@@ -533,6 +537,7 @@ impl Stage {
     #[cfg_attr(not(unix), allow(dead_code))] // only the unix control socket asks
     pub(super) fn state(&self) -> State {
         State::Removing {
+            command: None,
             current: self.current.as_ref().map(|name| ItemRef {
                 kind: ItemKind::Workspace,
                 name: cleanup::clip(name),

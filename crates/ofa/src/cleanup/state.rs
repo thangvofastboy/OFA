@@ -70,6 +70,10 @@ pub(crate) enum State {
         report: Box<Overview>,
     },
     Removing {
+        /// The program `current` runs now, as one line; an app before this
+        /// field sends none.
+        #[serde(default)]
+        command: Option<String>,
         current: Option<ItemRef>,
         done: usize,
         stage: RemovalStage,

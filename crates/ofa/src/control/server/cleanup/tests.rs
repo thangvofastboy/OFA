@@ -49,6 +49,8 @@ fn nothing_found() -> Report {
     Report {
         caches: Default::default(),
         docker: Docker::Unavailable(Unavailable::NotInstalled),
+        home: Default::default(),
+        system: Default::default(),
         worktrees: Default::default(),
     }
 }
@@ -148,6 +150,7 @@ fn status_reads_the_drawer_in_every_state(cx: &mut TestAppContext) {
     assert_eq!(
         read(removing, cx),
         State::Removing {
+            command: None,
             current: None,
             done: 0,
             stage: RemovalStage::Items,

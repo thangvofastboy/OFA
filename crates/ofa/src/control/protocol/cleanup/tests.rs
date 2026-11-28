@@ -100,12 +100,13 @@ fn each_state_has_stable_keys() {
         ),
         (
             State::Removing {
+                command: None,
                 current: None,
                 done: 1,
                 stage: RemovalStage::Worktrees,
                 total: 3,
             },
-            json!({"state": "removing", "current": null, "done": 1,
+            json!({"state": "removing", "command": null, "current": null, "done": 1,
                    "stage": "worktrees", "total": 3}),
         ),
         (
@@ -137,6 +138,8 @@ fn each_state_has_stable_keys() {
             &Report {
                 caches: Default::default(),
                 docker: Docker::Unavailable(crate::cleanup::Unavailable::NotInstalled),
+                home: Default::default(),
+                system: Default::default(),
                 worktrees: Default::default(),
             },
             &[],
@@ -187,6 +190,8 @@ fn the_largest_report_fits_one_response() {
                 ..DockerItems::default()
             },
         },
+        home: Default::default(),
+        system: Default::default(),
         worktrees: Default::default(),
     };
     found.caches.found = (0..200)
@@ -219,11 +224,35 @@ fn the_largest_report_fits_one_response() {
             size: Some(CacheSize::AtLeast(u64::MAX)),
         })
         .collect();
+    let mut overview = Overview::new(&found, &[]);
+    // No scan finds home or system entries yet: fill them as one would.
+    let name = crate::cleanup::clip(&long);
+    let full = |kind| crate::cleanup::Group {
+        count: usize::MAX,
+        incomplete: true,
+        lines: (0..fixtures::MAX_ENTRY_LINES)
+            .map(|_| crate::cleanup::EntryLine {
+                kind,
+                name: name.clone(),
+                size: Some(crate::cleanup::Size {
+                    bytes: u64::MAX,
+                    exact: false,
+                }),
+            })
+            .collect(),
+        total: Some(crate::cleanup::Total {
+            at_least: true,
+            bytes: u64::MAX,
+        }),
+        truncated: true,
+    };
+    overview.home = full(crate::cleanup::ItemKind::TempEntry);
+    overview.system = full(crate::cleanup::ItemKind::SnapRevision);
     let response = Response::Cleanup {
         reply: Reply::Status {
             state: State::Report {
                 last_removal: None,
-                report: Box::new(Overview::new(&found, &[])),
+                report: Box::new(overview),
             },
         },
     };

@@ -1,0 +1,495 @@
+//! Removing one item at a time on this machine: Docker leftovers, caches,
+//! and worktree metadata, each checked again just before it goes.
+
+use super::{
+    Changed, Error, Item, Message, Outcome, Reason, Selection, Skipped, Target,
+    outcome::command_line,
+};
+use crate::cleanup::{
+    Error as ScanError, MAX_OUTPUT,
+    caches::{Cache, CacheSize},
+    docker::{self, Endpoint, Environment},
+    git_args,
+    worktrees::{Prune, prune_preview},
+};
+use std::{
+    collections::HashSet,
+    ffi::OsStr,
+    path::PathBuf,
+    sync::atomic::{AtomicBool, Ordering},
+    time::{Duration, Instant},
+};
+
+/// How long one removal command may take; pruning the builder cache can
+/// take minutes.
+const REMOVE_TIMEOUT: Duration = Duration::from_secs(600);
+
+macro_rules! destructive {
+    ($($name:ident => |$host:pat_param, $target:pat_param| $args:expr,)*) => {
+        /// Every command that removes something, declared once so a test
+        /// can read them all.
+        #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+        pub(in crate::cleanup) enum Command {
+            $($name,)*
+        }
+
+        impl Command {
+            #[cfg(test)]
+            pub(in crate::cleanup) const ALL: &[Self] = &[$(Self::$name,)*];
+
+            /// Its arguments for `host` (Docker) or the repository (Git),
+            /// acting on `target`.
+            pub(in crate::cleanup) fn args(self, host: &str, target: &str) -> Vec<String> {
+                match self {
+                    $(Self::$name => {
+                        let ($host, $target) = (host, target);
+                        strings(&$args)
+                    })*
+                }
+            }
+        }
+    };
+}
+
+destructive! {
+    BuilderPrune => |host, _| ["--host", host, "builder", "prune", "-f"],
+    ContainerRm => |host, id| ["--host", host, "container", "rm", id],
+    ImageRm => |host, id| ["--host", host, "image", "rm", id],
+    VolumeRm => |host, name| ["--host", host, "volume", "rm", name],
+    WorktreePrune => |repo, _| git_args(repo, &["worktree", "prune", "--verbose"]),
+}
+
+fn strings(args: &[&str]) -> Vec<String> {
+    args.iter().map(|arg| (*arg).to_owned()).collect()
+}
+
+/// The programs and environment removal runs with.
+#[derive(Clone, Copy, Debug)]
+pub(in crate::cleanup) struct Tools<'a> {
+    pub(in crate::cleanup) docker: &'a OsStr,
+    pub(in crate::cleanup) environment: Environment<'a>,
+}
+
+/// Remove `selection` in order, checking each item again first, and hand
+/// back its workspace worktrees for the window to send. Blocking and minutes long: run it on a thread of
+/// its own. `cancelled` stops it between items; a deletion already running
+/// finishes.
+pub(crate) fn remove(
+    selection: Selection,
+    cancelled: &AtomicBool,
+    progress: impl FnMut(Message),
+) -> Outcome {
+    let docker_host = std::env::var("DOCKER_HOST").ok();
+    let runtime_dir = std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from);
+    let tools = Tools {
+        docker: OsStr::new("docker"),
+        environment: Environment {
+            docker_host: docker_host.as_deref(),
+            runtime_dir: runtime_dir.as_deref(),
+        },
+    };
+    remove_with(selection, tools, cancelled, progress)
+}
+
+/// [`remove`] with `tools`.
+pub(in crate::cleanup) fn remove_with(
+    selection: Selection,
+    tools: Tools<'_>,
+    cancelled: &AtomicBool,
+    mut progress: impl FnMut(Message),
+) -> Outcome {
+    let Selection {
+        items,
+        skipped,
+        workspaces,
+    } = selection;
+    let mut outcome = Outcome {
+        skipped,
+        ..Outcome::default()
+    };
+    let total = items.len();
+    let mut remover = Remover {
+        containers: None,
+        endpoint: None,
+        images: None,
+        tools,
+        volumes: None,
+    };
+    for (done, item) in items.into_iter().enumerate() {
+        progress(Message::Next {
+            done,
+            item: item.clone(),
+            total,
+        });
+        if cancelled.load(Ordering::Relaxed) {
+            outcome.skipped.push(Skipped {
+                item,
+                reason: Reason::Cancelled,
+            });
+            continue;
+        }
+        let removed = remover.remove(&item, &mut |command| {
+            progress(Message::Running {
+                command,
+                item: item.clone(),
+            });
+        });
+        match removed {
+            Ok(()) => {
+                let (bytes, exact) = freed(item.target());
+                outcome.freed.add(bytes, exact);
+                outcome.done.push(item);
+            }
+            Err(reason) => outcome.skipped.push(Skipped { item, reason }),
+        }
+    }
+    if cancelled.load(Ordering::Relaxed) {
+        outcome
+            .skipped
+            .extend(workspaces.into_iter().map(|job| Skipped {
+                item: job.item,
+                reason: Reason::Cancelled,
+            }));
+    } else {
+        outcome.workspaces = workspaces;
+    }
+    outcome
+}
+
+/// What removing `target` frees, and whether that size is exact.
+fn freed(target: &Target) -> (Option<u64>, bool) {
+    match target {
+        Target::BuildCache { size, .. } => (Some(*size), false),
+        Target::Cache(cache) => (
+            Some(cache.size.bytes()),
+            matches!(cache.size, CacheSize::Exact(_)),
+        ),
+        Target::Container { .. } => (None, false),
+        Target::Home(entry) => match *entry {},
+        Target::Image { image, .. } => (image.size, false),
+        Target::Prune(_) => (Some(0), true),
+        Target::System(entry) => match *entry {},
+        Target::Volume { volume, .. } => (volume.size, false),
+        Target::Workspace(_) => (Some(0), true),
+    }
+}
+
+/// How old a listing of dangling images, stopped containers or unused
+/// volumes may be when an item is checked against it. The daemon itself
+/// refuses to remove a running container, a volume in use, or an image a
+/// container uses without `--force`, which no command passes, and each image
+/// has its tags read again just before; listing again for every item made a
+/// removal of thousands take minutes.
+pub(in crate::cleanup) const RELIST: Duration = Duration::from_secs(5);
+
+/// One removal run's state: the Docker endpoint, resolved once, and the
+/// latest listings.
+struct Remover<'a> {
+    containers: Option<Listed>,
+    endpoint: Option<Result<Endpoint, docker::Unavailable>>,
+    images: Option<Listed>,
+    tools: Tools<'a>,
+    volumes: Option<Listed>,
+}
+
+/// What a listing held, and when it was read.
+pub(in crate::cleanup) struct Listed {
+    at: Instant,
+    names: HashSet<String>,
+}
+
+/// Whether `name` is in `listed`, which `list` reads again once it is
+/// [`RELIST`] old.
+pub(in crate::cleanup) fn listed(
+    listed: &mut Option<Listed>,
+    name: &str,
+    now: Instant,
+    list: impl FnOnce() -> Result<HashSet<String>, Reason>,
+) -> Result<bool, Reason> {
+    let fresh = listed
+        .as_ref()
+        .is_some_and(|listed| now.duration_since(listed.at) < RELIST);
+    if !fresh {
+        *listed = Some(Listed {
+            at: now,
+            names: list()?,
+        });
+    }
+    Ok(listed
+        .as_ref()
+        .is_some_and(|listed| listed.names.contains(name)))
+}
+
+impl Remover<'_> {
+    /// Removes `item`, telling `running` each program's line just before
+    /// it runs and `None` once it returned.
+    fn remove(
+        &mut self,
+        item: &Item,
+        running: &mut impl FnMut(Option<String>),
+    ) -> Result<(), Reason> {
+        match item.target() {
+            Target::BuildCache { host, .. } => {
+                self.pin(host)?;
+                self.docker(
+                    Command::BuilderPrune,
+                    host,
+                    "",
+                    "prune the builder cache",
+                    running,
+                )
+            }
+            Target::Cache(cache) => remove_cache(cache),
+            Target::Container { container, host } => {
+                self.pin(host)?;
+                let tools = self.tools;
+                let stopped = listed(&mut self.containers, &container.id, Instant::now(), || {
+                    let listed = list(
+                        tools,
+                        &docker::containers_args(host),
+                        "list stopped containers",
+                    )?;
+                    Ok(docker::parse_containers(&listed, chrono::Utc::now())
+                        .into_iter()
+                        .map(|stopped| stopped.id)
+                        .collect())
+                })?;
+                if !stopped {
+                    return Err(Reason::Changed(Changed::NoLongerStopped));
+                }
+                self.docker(
+                    Command::ContainerRm,
+                    host,
+                    &container.id,
+                    "remove a container",
+                    running,
+                )
+            }
+            Target::Home(entry) => match *entry {},
+            Target::Image { host, image } => {
+                self.pin(host)?;
+                // `image rm` of an image tagged since the scan would delete
+                // a named image: it must still be dangling, and have no tag
+                // just before. Docker has no removal that refuses a tagged
+                // image by itself: one tagged between this check and the
+                // removal is still deleted.
+                let tools = self.tools;
+                let dangling = listed(&mut self.images, &image.id, Instant::now(), || {
+                    let listed = list(tools, &docker::images_args(host), "list dangling images")?;
+                    Ok(docker::parse_names(&listed).into_iter().collect())
+                })?;
+                if !dangling {
+                    return Err(Reason::Changed(Changed::NoLongerDangling));
+                }
+                if !docker::valid_name(&image.id) {
+                    return Err(Reason::Changed(Changed::Gone));
+                }
+                let tags = list(
+                    self.tools,
+                    &docker::image_tags_args(host, &image.id),
+                    "check an image's tags",
+                )?;
+                if tags.trim() != "0" {
+                    return Err(Reason::Changed(Changed::NoLongerDangling));
+                }
+                self.docker(
+                    Command::ImageRm,
+                    host,
+                    &image.id,
+                    "remove an image",
+                    running,
+                )
+            }
+            Target::Prune(prune) => prune_worktrees(prune, running),
+            Target::System(entry) => match *entry {},
+            Target::Volume { host, volume } => {
+                self.pin(host)?;
+                let tools = self.tools;
+                let unused = listed(&mut self.volumes, &volume.name, Instant::now(), || {
+                    let listed = list(tools, &docker::volumes_args(host), "list unused volumes")?;
+                    Ok(docker::parse_names(&listed).into_iter().collect())
+                })?;
+                if !unused {
+                    return Err(Reason::Changed(Changed::NoLongerDangling));
+                }
+                self.docker(
+                    Command::VolumeRm,
+                    host,
+                    &volume.name,
+                    "remove a volume",
+                    running,
+                )
+            }
+            // A workspace is never in `items`; `Selection` sets it apart.
+            Target::Workspace(_) => Err(Reason::Changed(Changed::Workspace)),
+        }
+    }
+
+    /// Refuses unless Docker still resolves to the scanned local `host`.
+    fn pin(&mut self, host: &str) -> Result<(), Reason> {
+        let tools = self.tools;
+        let endpoint = self
+            .endpoint
+            .get_or_insert_with(|| docker::resolve(tools.docker, tools.environment));
+        match endpoint {
+            Ok(Endpoint::Local(resolved)) if resolved == host => Ok(()),
+            _ => Err(Reason::Changed(Changed::Endpoint)),
+        }
+    }
+
+    fn docker(
+        &self,
+        command: Command,
+        host: &str,
+        target: &str,
+        operation: &'static str,
+        running: &mut impl FnMut(Option<String>),
+    ) -> Result<(), Reason> {
+        if !target.is_empty() && !docker::valid_name(target) {
+            return Err(Reason::Changed(Changed::Gone));
+        }
+        run(
+            "docker",
+            self.tools.docker,
+            &command.args(host, target),
+            &[("LC_ALL", "C")],
+            operation,
+            running,
+        )
+        .map_err(|error| Reason::Failed(Error::Command(Box::new(error))))
+    }
+}
+
+/// A Docker listing's output, as a check before removing.
+fn list(tools: Tools<'_>, args: &[String], operation: &'static str) -> Result<String, Reason> {
+    docker::listing(tools.docker, args, operation)
+        .map_err(|error| Reason::Failed(Error::Check(Box::new(error))))
+}
+
+/// Runs a removal command to its end, which must succeed, telling
+/// `running` its line, under `name`, first, and `None` once it returned,
+/// whether it succeeded or not.
+fn run(
+    name: &'static str,
+    program: &OsStr,
+    args: &[String],
+    env: &[(&str, &str)],
+    operation: &'static str,
+    running: &mut impl FnMut(Option<String>),
+) -> Result<(), ScanError> {
+    running(Some(command_line(name, args)));
+    let output = crate::process::run_bounded(
+        program,
+        args,
+        env.iter().copied(),
+        "",
+        REMOVE_TIMEOUT,
+        MAX_OUTPUT,
+    );
+    running(None);
+    let output = output.map_err(|source| ScanError::Run {
+        program: name,
+        operation,
+        source,
+    })?;
+    if !output.status.success() {
+        return Err(ScanError::Failed {
+            program: name,
+            operation,
+            details: crate::process::complaint(&output.stderr),
+        });
+    }
+    Ok(())
+}
+
+/// Prune one repository's worktree metadata, only while Git would drop
+/// exactly what was previewed.
+fn prune_worktrees(prune: &Prune, running: &mut impl FnMut(Option<String>)) -> Result<(), Reason> {
+    let now = prune_preview(&prune.repo)
+        .map_err(|error| Reason::Failed(Error::Check(Box::new(error))))?;
+    let mut previewed = prune.entries.clone();
+    let mut current = now.entries;
+    previewed.sort();
+    current.sort();
+    if previewed != current {
+        return Err(Reason::Changed(Changed::Prune));
+    }
+    run(
+        "git",
+        OsStr::new("git"),
+        &Command::WorktreePrune.args(&prune.repo, ""),
+        &[("LC_ALL", "C"), ("GIT_OPTIONAL_LOCKS", "0")],
+        "prune worktrees",
+        running,
+    )
+    .map_err(|error| Reason::Failed(Error::Command(Box::new(error))))
+}
+
+/// Delete a cache after checking, in this order: the path is a directory
+/// and not a link, the checkout still resolves to the scanned root, the path
+/// resolves to itself under it, its kind's marker is still beside it, and
+/// Git still ignores it and tracks nothing in it. The paths are resolved
+/// once more right before the delete, and the checked canonical path is what
+/// is deleted.
+#[cfg(unix)]
+fn remove_cache(cache: &Cache) -> Result<(), Reason> {
+    use crate::cleanup::caches::{git_allows, kind_of};
+    use std::{fs, io::ErrorKind};
+    let read = |path: &PathBuf, source: std::io::Error| {
+        if source.kind() == ErrorKind::NotFound {
+            Reason::Changed(Changed::Gone)
+        } else {
+            Reason::Failed(Error::Read {
+                path: path.clone(),
+                source,
+            })
+        }
+    };
+    let meta = fs::symlink_metadata(&cache.path).map_err(|source| read(&cache.path, source))?;
+    if meta.file_type().is_symlink() {
+        return Err(Reason::Changed(Changed::Link));
+    }
+    if !meta.is_dir() {
+        return Err(Reason::Changed(Changed::Gone));
+    }
+    let root = fs::canonicalize(&cache.root).map_err(|source| read(&cache.root, source))?;
+    let path = fs::canonicalize(&cache.path).map_err(|source| read(&cache.path, source))?;
+    if root != cache.root || path != cache.path || !path.starts_with(&root) || path == root {
+        return Err(Reason::Changed(Changed::Moved));
+    }
+    let (Some(parent), Some(name)) = (path.parent(), path.file_name().and_then(OsStr::to_str))
+    else {
+        return Err(Reason::Changed(Changed::Moved));
+    };
+    if kind_of(parent, name) != Some(cache.kind) {
+        return Err(Reason::Changed(Changed::MarkerGone));
+    }
+    let (Some(root_text), Some(relative)) = (
+        root.to_str(),
+        path.strip_prefix(&root).ok().and_then(|path| path.to_str()),
+    ) else {
+        return Err(Reason::Changed(Changed::Moved));
+    };
+    let allowed = git_allows(root_text, &[relative])
+        .map_err(|error| Reason::Failed(Error::Check(Box::new(error))))?;
+    if !allowed.contains(&relative) {
+        return Err(Reason::Changed(Changed::GitKeeps));
+    }
+    // Git took a while: resolve again just before deleting.
+    let still = |at: &PathBuf, was: &PathBuf| fs::canonicalize(at).ok().as_ref() == Some(was);
+    if !still(&cache.root, &root) || !still(&cache.path, &path) {
+        return Err(Reason::Changed(Changed::Moved));
+    }
+    // `remove_dir_all` unlinks a link at `path` itself and links inside the
+    // tree without following them. A parent directory swapped for a link
+    // after the check above is still followed: the checks narrow that
+    // window, they cannot close it.
+    fs::remove_dir_all(&path).map_err(|source| Reason::Failed(Error::Delete { path, source }))
+}
+
+/// Deleting caches is only proven on Unix, where `remove_dir_all` never
+/// follows a link; elsewhere it is refused rather than attempted.
+#[cfg(not(unix))]
+fn remove_cache(_: &Cache) -> Result<(), Reason> {
+    Err(Reason::Unsupported)
+}

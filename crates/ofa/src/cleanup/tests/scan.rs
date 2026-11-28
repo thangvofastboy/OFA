@@ -156,6 +156,13 @@ fn a_plain_folder_workspace_finds_its_repositorys_worktrees_and_caches() {
     assert_eq!(phases.first(), Some(&Phase::Worktrees));
     assert_eq!(phases.last(), Some(&Phase::Docker));
     assert!(phases.contains(&Phase::Caches));
+    // The drawer's bar fills across `Phase::STEPPED`, in its order.
+    let order = |phase| Phase::STEPPED.iter().position(|stepped| *stepped == phase);
+    assert!(
+        phases.iter().all(|phase| order(*phase).is_some()),
+        "{phases:?}"
+    );
+    assert!(phases.is_sorted_by_key(|phase| order(*phase)), "{phases:?}");
     assert!(steps.iter().all(|step| step.done < step.total));
     // Nothing was pruned.
     assert!(root.join(".git/worktrees/gone").exists());

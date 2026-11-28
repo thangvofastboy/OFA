@@ -48,6 +48,8 @@ fn ticked_by_default(target: &Target, open: bool) -> bool {
         Target::BuildCache { .. } | Target::Image { .. } => true,
         Target::Cache(_) | Target::Workspace(_) => !open,
         Target::Container { .. } | Target::Prune(_) | Target::Volume { .. } => false,
+        Target::Home(entry) => match *entry {},
+        Target::System(entry) => match *entry {},
     }
 }
 
@@ -64,8 +66,10 @@ fn size_of(target: &Target) -> Size {
             inexact: !matches!(cache.size, CacheSize::Exact(_)),
         },
         Target::Container { .. } => sized(None),
+        Target::Home(entry) => match *entry {},
         Target::Image { image, .. } => sized(image.size),
         Target::Prune(_) => Size::default(),
+        Target::System(entry) => match *entry {},
         Target::Volume { volume, .. } => sized(volume.size),
         Target::Workspace(tree) => workspace_size(tree.size),
     }

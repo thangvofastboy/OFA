@@ -7,6 +7,8 @@ use super::{
     caches::{self, Caches},
     docker::{self, Docker},
     git_ok,
+    home::{self, Home},
+    system::{self, System},
     worktrees::{self, Job, Worktree, WorktreeState, Worktrees},
 };
 use crate::{
@@ -140,6 +142,17 @@ pub(crate) enum Phase {
     Worktrees,
     Caches,
     Docker,
+    /// The user's own folders: dev tool, app and IDE caches, Trash, `/tmp`.
+    Home,
+    /// What only the administrator can clean.
+    System,
+}
+
+impl Phase {
+    /// The phases the scan reports steps for, in order; the scan test
+    /// fails on a step from any other. The home and system groups find
+    /// nothing yet and report none.
+    pub(crate) const STEPPED: &[Self] = &[Self::Worktrees, Self::Caches, Self::Docker];
 }
 
 /// How far the scan is: `done` of `total` items in `phase`.
@@ -154,6 +167,8 @@ pub(crate) struct Step {
 pub(crate) struct Report {
     pub(crate) caches: Caches,
     pub(crate) docker: Docker,
+    pub(crate) home: Home,
+    pub(crate) system: System,
     pub(crate) worktrees: Worktrees,
 }
 
@@ -257,9 +272,13 @@ pub(super) fn scan_with(
         total: 1,
     });
     let docker = docker()?;
+    let home = home::scan();
+    let system = system::scan();
     Ok(Report {
         caches,
         docker,
+        home,
+        system,
         worktrees,
     })
 }

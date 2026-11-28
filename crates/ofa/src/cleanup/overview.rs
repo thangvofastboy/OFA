@@ -13,6 +13,10 @@ use std::path::{Path, PathBuf};
 
 /// The most lines one group lists.
 pub(crate) const MAX_LINES: usize = 50;
+/// The most lines the home or system group lists. With every other group
+/// full, two more groups of [`MAX_LINES`] would pass the control socket's
+/// bound.
+pub(crate) const MAX_ENTRY_LINES: usize = 25;
 /// The longest path, name, or detail kept, in characters.
 const MAX_TEXT: usize = 200;
 
@@ -159,6 +163,15 @@ pub(crate) enum DockerLine {
     },
 }
 
+/// One line of the home or system groups: what it is, the name that says
+/// which, and its size when known.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct EntryLine {
+    pub kind: ItemKind,
+    pub name: String,
+    pub size: Option<Size>,
+}
+
 /// One group: its first lines, and what all of them add up to.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct Group<T> {
@@ -173,16 +186,35 @@ pub(crate) struct Group<T> {
     pub truncated: bool,
 }
 
+/// An empty group that counts nothing. By hand: a derive would ask `T`
+/// for a default it never needs.
+impl<T> Default for Group<T> {
+    fn default() -> Self {
+        Self {
+            count: 0,
+            incomplete: false,
+            lines: Vec::new(),
+            total: None,
+            truncated: false,
+        }
+    }
+}
+
 impl<T> Group<T> {
-    fn new(mut lines: Vec<T>, total: Option<Total>, incomplete: bool) -> Self {
+    fn new(lines: Vec<T>, total: Option<Total>, incomplete: bool) -> Self {
+        Self::capped(lines, total, incomplete, MAX_LINES)
+    }
+
+    /// A group that keeps its first `cap` lines.
+    fn capped(mut lines: Vec<T>, total: Option<Total>, incomplete: bool, cap: usize) -> Self {
         let count = lines.len();
-        lines.truncate(MAX_LINES);
+        lines.truncate(cap);
         Self {
             count,
             incomplete,
             lines,
             total,
-            truncated: count > MAX_LINES,
+            truncated: count > cap,
         }
     }
 }
@@ -209,8 +241,15 @@ pub(crate) struct DockerGroup {
 pub(crate) struct Overview {
     pub caches: Group<CacheLine>,
     pub docker: DockerGroup,
+    /// Caches, Trash and temp files in the user's own folders. An app
+    /// before these groups sends none.
+    #[serde(default)]
+    pub home: Group<EntryLine>,
     /// The scan offered nothing to remove.
     pub nothing_to_clean: bool,
+    /// What only the administrator can clean.
+    #[serde(default)]
+    pub system: Group<EntryLine>,
     pub worktrees: Group<WorktreeLine>,
 }
 
@@ -220,10 +259,35 @@ impl Overview {
         Self {
             caches: caches(report, open),
             docker: docker(report),
+            home: entries(report.home.found.iter().map(|entry| match *entry {})),
             nothing_to_clean: report.items().is_empty(),
+            system: entries(report.system.found.iter().map(|entry| match *entry {})),
             worktrees: worktrees(report, open),
         }
     }
+}
+
+/// A home or system group from its lines; a group with none counts
+/// nothing, so it shows no total.
+fn entries(lines: impl IntoIterator<Item = EntryLine>) -> Group<EntryLine> {
+    let lines: Vec<EntryLine> = lines
+        .into_iter()
+        .map(|line| EntryLine {
+            name: clip(&line.name),
+            ..line
+        })
+        .collect();
+    if lines.is_empty() {
+        return Group::new(lines, None, false);
+    }
+    let mut total = Total::default();
+    for size in lines.iter().map(|line| line.size) {
+        total.bytes = total
+            .bytes
+            .saturating_add(size.map_or(0, |size| size.bytes));
+        total.at_least |= !size.is_some_and(|size| size.exact);
+    }
+    Group::capped(lines, Some(total), false, MAX_ENTRY_LINES)
 }
 
 fn worktrees(report: &Report, open: &[PathBuf]) -> Group<WorktreeLine> {
@@ -374,13 +438,24 @@ fn docker(report: &Report) -> DockerGroup {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum ItemKind {
+    // keep-sorted start
+    AppCache,
+    AptCache,
+    AptPackage,
     BuildCache,
     Cache,
     Container,
+    DevCache,
+    IdeCache,
     Image,
+    Journal,
     Prune,
+    SnapRevision,
+    TempEntry,
+    Trash,
     Volume,
     Workspace,
+    // keep-sorted end
 }
 
 /// One removable item, named by its kind and the name its group shows.
@@ -396,8 +471,10 @@ impl From<&Target> for ItemRef {
             Target::BuildCache { .. } => (ItemKind::BuildCache, String::new()),
             Target::Cache(cache) => (ItemKind::Cache, cache.path.to_string_lossy().into_owned()),
             Target::Container { container, .. } => (ItemKind::Container, container.name.clone()),
+            Target::Home(entry) => match *entry {},
             Target::Image { image, .. } => (ItemKind::Image, image.id.clone()),
             Target::Prune(prune) => (ItemKind::Prune, prune.repo.clone()),
+            Target::System(entry) => match *entry {},
             Target::Volume { volume, .. } => (ItemKind::Volume, volume.name.clone()),
             Target::Workspace(tree) => (ItemKind::Workspace, tree.label.clone()),
         };

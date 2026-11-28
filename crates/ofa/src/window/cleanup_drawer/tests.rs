@@ -17,6 +17,7 @@ mod groups;
 mod indices;
 mod notice;
 mod open_checkouts;
+mod phases;
 mod remove_flow;
 mod ticks;
 mod worktrees;
@@ -26,6 +27,8 @@ fn report(docker: Docker) -> Report {
     Report {
         caches: Default::default(),
         docker,
+        home: Default::default(),
+        system: Default::default(),
         worktrees: Default::default(),
     }
 }

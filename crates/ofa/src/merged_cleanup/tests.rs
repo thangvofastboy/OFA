@@ -289,6 +289,8 @@ pub(crate) fn drawer_probe(
     let mut scanned = crate::cleanup::Report {
         caches: Default::default(),
         docker: crate::cleanup::Docker::Unavailable(crate::cleanup::Unavailable::NotInstalled),
+        home: Default::default(),
+        system: Default::default(),
         worktrees: Default::default(),
     };
     scanned

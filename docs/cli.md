@@ -143,7 +143,7 @@ where the user confirms.
 | `autopilot queue` | The proposals waiting for approval, each with its reason, member, persona, repository, and issue (no app needed; exits 4 with none) |
 | `autopilot stop` | Emergency stop: the running app turns every company's autopilot off at once and clears the waiting proposals |
 | `cleanup open` | Open the Clean up drawer in the window, which scans this machine for merged worktrees, build caches, and Docker leftovers. Returns at once; an open drawer is left as it is, since closing it would cancel a scan or removal that runs. The window must show this machine's own session, else exit 1; a new drawer whose scan cannot start, as while another window scans, also exits 1 |
-| `cleanup [status] [--wait S]` | What the drawer holds, without starting or opening anything: `closed`, `scanning` (with its phase), `removing`, `failed` (with a `reason` key), or `report`. A report lists each group (worktrees with why each is kept, build caches, Docker as `local`, `remote`, `not_installed` or `not_responding`) with at most 50 lines, the group's `count`, `total` (`at_least` when a size is a lower bound), `incomplete`, and `truncated`. Exits 0 with a report, even one with nothing to clean (`nothing_to_clean`), 4 while there is none (no drawer, scanning, removing, or `--wait` ran out), 1 when the scan failed or the window shows another machine's session, 5 when it shows another session of this machine. `--wait` waits up to S seconds (at most 600) for a scan or removal to finish; with no drawer open it also waits for the user to open one. Docker is `local` only through the system socket, the rootless one in `$XDG_RUNTIME_DIR`, or a named pipe; any other socket, Docker Desktop's under `~/.docker` included, may be forwarded from another machine and is `remote`. Each image is checked for tags just before it is removed, but one tagged in that moment is still removed: Docker has no removal that refuses it |
+| `cleanup [status] [--wait S]` | What the drawer holds, without starting or opening anything: `closed`, `scanning` (with its phase), `removing` (with `command`, the line of the program it runs, while one runs), `failed` (with a `reason` key), or `report`. A report lists each group (worktrees with why each is kept, build caches, Docker as `local`, `remote`, `not_installed` or `not_responding`, and `home` and `system`, which the text leaves out while they are empty) with at most 50 lines (25 for `home` and `system`), the group's `count`, `total` (`at_least` when a size is a lower bound), `incomplete`, and `truncated`. Exits 0 with a report, even one with nothing to clean (`nothing_to_clean`), 4 while there is none (no drawer, scanning, removing, or `--wait` ran out), 1 when the scan failed or the window shows another machine's session, 5 when it shows another session of this machine. `--wait` waits up to S seconds (at most 600) for a scan or removal to finish; with no drawer open it also waits for the user to open one. Docker is `local` only through the system socket, the rootless one in `$XDG_RUNTIME_DIR`, or a named pipe; any other socket, Docker Desktop's under `~/.docker` included, may be forwarded from another machine and is `remote`. Each image is checked for tags just before it is removed, but one tagged in that moment is still removed: Docker has no removal that refuses it |
 
 ### Hosts
 
@@ -243,7 +243,12 @@ request is `{"method", "caller", "op"}`, where `caller` carries the pane,
 workspace, daemon socket, and window, and `op` is tagged with `"op"`. Browser
 requests keep their original flat form (`browser.open`, `browser.reload`,
 `browser.feedback`, `notes.send`). `status` reports the protocol version,
-currently 4. Requests and responses are bounded to 256 KiB, a request that
-waits says for how long (at most 600 seconds), and the app answers at most a
-few requests at a time. A request must arrive within 5 seconds
+currently 5, and says so when it differs from the `ofa` that asks. Other
+commands do not compare versions: an older `ofa` can fail to read a reply
+whose shape changed. A protocol 4 `ofa` running `cleanup` against a
+protocol 5 app can report a decode error once the app sends an item kind or
+scan phase it does not know. Use the `ofa` that came with the app.
+Requests and responses are bounded to 256 KiB, a request that waits says
+for how long (at most 600 seconds), and the app answers at most a few
+requests at a time. A request must arrive within 5 seconds
 in total, however slowly its bytes are sent.

@@ -101,6 +101,8 @@ fn each_kind_is_listed_once_and_each_image_checked_just_before() {
             host: HOST.into(),
             items,
         },
+        home: Default::default(),
+        system: Default::default(),
         worktrees: Worktrees::default(),
     };
     let selection = Selection::new(

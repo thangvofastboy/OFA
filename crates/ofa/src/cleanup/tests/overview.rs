@@ -9,6 +9,8 @@ fn report(docker: Docker) -> Report {
     Report {
         caches: Default::default(),
         docker,
+        home: Default::default(),
+        system: Default::default(),
         worktrees: Default::default(),
     }
 }

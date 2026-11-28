@@ -8,17 +8,19 @@
 
 mod caches;
 mod docker;
+mod home;
 mod overview;
 mod remove;
 mod scan;
 mod state;
+mod system;
 mod worktrees;
 
 pub(crate) use caches::CacheSize;
 pub(crate) use docker::{Docker, DockerItems, Unavailable};
 pub(crate) use overview::{
-    Availability, CacheLine, DockerLine, Group, ItemKind, ItemRef, KeptBecause, Overview, Size,
-    Total, Verdict, WorktreeLine, clip, inside,
+    Availability, CacheLine, DockerLine, EntryLine, Group, ItemKind, ItemRef, KeptBecause,
+    Overview, Size, Total, Verdict, WorktreeLine, clip, inside,
 };
 pub(crate) use remove::{
     Changed, Error as RemoveError, Freed, Item, Outcome, Probed, Progress as RemoveProgress,
@@ -34,6 +36,7 @@ pub(crate) mod fixtures {
     pub(crate) use super::{
         caches::Cache,
         docker::{Container, Image, Volume},
+        overview::MAX_ENTRY_LINES,
         worktrees::{Prune, Unmanaged, Worktree},
     };
 }

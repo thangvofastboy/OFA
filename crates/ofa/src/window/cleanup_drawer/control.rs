@@ -86,6 +86,10 @@ impl CleanupDrawer {
                         .unwrap_or_else(PoisonError::into_inner)
                         .clone();
                     State::Removing {
+                        command: step
+                            .as_ref()
+                            .and_then(|step| step.command.as_deref())
+                            .map(crate::cleanup::clip),
                         current: step.as_ref().map(|step| ItemRef::from(step.item.target())),
                         done: step.as_ref().map_or(0, |step| step.done),
                         stage: RemovalStage::Items,

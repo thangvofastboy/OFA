@@ -14,9 +14,11 @@ mod docker_df;
 mod overview;
 #[cfg(unix)]
 mod pathspec;
+mod progress;
 mod remove;
 mod remove_lists;
 mod scan;
+mod wire;
 mod worktrees;
 
 /// A file at `path` under `root`, with its parent directories.

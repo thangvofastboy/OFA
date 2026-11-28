@@ -7,6 +7,8 @@ use crate::cleanup::{
 use crate::merged_cleanup::Skip;
 use std::path::PathBuf;
 
+mod kinds;
+
 fn report(found: &Report, removed: Option<Removed>) -> State {
     State::Report {
         last_removal: removed,
@@ -18,6 +20,8 @@ fn empty() -> Report {
     Report {
         caches: Default::default(),
         docker: Docker::Unavailable(Unavailable::NotInstalled),
+        home: Default::default(),
+        system: Default::default(),
         worktrees: Default::default(),
     }
 }
@@ -75,6 +79,7 @@ fn no_report_yet_exits_with_nothing_and_a_failure_exits_refused() {
         State::Scanning { step: None },
         State::Scanning { step: Some(step) },
         State::Removing {
+            command: None,
             current: Some(ItemRef {
                 kind: ItemKind::Cache,
                 name: "/w/app/target".into(),

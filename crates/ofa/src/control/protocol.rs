@@ -15,8 +15,9 @@ use serde::{Deserialize, Serialize};
 
 /// Raised whenever a request or reply changes shape, so `status` can tell
 /// an outdated app from a refused request. 3: `browser.open` placement.
-/// 4: the `cleanup` family.
-pub(crate) const PROTOCOL_VERSION: u32 = 4;
+/// 4: the `cleanup` family. 5: `cleanup` kinds, phases and groups for the
+/// home and system groups, and the removing command line.
+pub(crate) const PROTOCOL_VERSION: u32 = 5;
 
 /// Older apps and clients know only tabs, so a tab is left off the wire.
 fn is_tab(placement: &Placement) -> bool {

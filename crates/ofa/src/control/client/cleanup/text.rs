@@ -1,8 +1,8 @@
 //! The drawer's state as lines for a person.
 use crate::{
     cleanup::{
-        Availability, CacheLine, DockerLine, Group, ItemKind, ItemRef, KeptBecause, Overview,
-        Phase, RemovalStage, Removed, Size, State, Total, Verdict, WorktreeLine,
+        Availability, CacheLine, DockerLine, EntryLine, Group, ItemKind, ItemRef, KeptBecause,
+        Overview, Phase, RemovalStage, Removed, Size, State, Total, Verdict, WorktreeLine,
     },
     control::client::hosts::bytes,
 };
@@ -36,17 +36,63 @@ fn kept(because: KeptBecause) -> &'static str {
     }
 }
 
-fn item(item: &ItemRef) -> String {
-    let kind = match item.kind {
+/// An item as its kind and name; kinds that are one of a kind may have
+/// no name.
+fn named(kind: ItemKind, name: &str) -> String {
+    let kind = match kind {
+        // keep-sorted start
+        ItemKind::AppCache => "app cache",
+        ItemKind::AptCache => "apt package cache",
+        ItemKind::AptPackage => "package",
         ItemKind::BuildCache => return "Docker build cache".into(),
         ItemKind::Cache => "cache",
         ItemKind::Container => "container",
+        ItemKind::DevCache => "dev tool cache",
+        ItemKind::IdeCache => "IDE cache",
         ItemKind::Image => "image",
+        ItemKind::Journal => "system journal",
         ItemKind::Prune => "stale worktree entries of",
+        ItemKind::SnapRevision => "old snap revision",
+        ItemKind::TempEntry => "old temp entry",
+        ItemKind::Trash => "Trash",
         ItemKind::Volume => "volume",
         ItemKind::Workspace => "worktree",
+        // keep-sorted end
     };
-    format!("{kind} {}", item.name)
+    if name.is_empty() {
+        kind.to_owned()
+    } else {
+        format!("{kind} {name}")
+    }
+}
+
+/// `text` with its control characters and bidirectional overrides
+/// escaped, so a name cannot split the lines around it or reorder how they
+/// read.
+fn printable(text: &str) -> String {
+    text.chars()
+        .fold(String::with_capacity(text.len()), |mut out, c| {
+            if c.is_control() {
+                out.extend(c.escape_debug());
+            } else if matches!(c, '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}') {
+                out.extend(c.escape_unicode());
+            } else {
+                out.push(c);
+            }
+            out
+        })
+}
+
+fn item(item: &ItemRef) -> String {
+    printable(&named(item.kind, &item.name))
+}
+
+fn entry(line: &EntryLine) -> String {
+    let found = line
+        .size
+        .map(|s| format!(" ({})", size(s)))
+        .unwrap_or_default();
+    format!("{}{found}", named(line.kind, &line.name))
 }
 
 fn worktree(line: &WorktreeLine) -> String {
@@ -118,7 +164,8 @@ fn docker_line(line: &DockerLine) -> String {
 fn group<T>(title: &str, group: &Group<T>, line: impl Fn(&T) -> String, out: &mut String) {
     let _ = write!(
         out,
-        "{title}: {} found, {}",
+        "{}: {} found, {}",
+        printable(title),
         group.count,
         total(group.total)
     );
@@ -126,7 +173,7 @@ fn group<T>(title: &str, group: &Group<T>, line: impl Fn(&T) -> String, out: &mu
         out.push_str(" (not all of it could be read)");
     }
     for each in &group.lines {
-        let _ = write!(out, "\n  {}", line(each));
+        let _ = write!(out, "\n  {}", printable(&line(each)));
     }
     if group.truncated {
         let _ = write!(
@@ -156,6 +203,16 @@ fn report(report: &Overview, removed: Option<&Removed>) -> String {
         Availability::NotResponding { .. } => "Docker is not running".into(),
     };
     group(&title, &docker.group, docker_line, &mut out);
+    // An empty home or system group prints nothing at all.
+    for (title, found) in [
+        ("Your caches and temp files", &report.home),
+        ("System caches, packages and logs", &report.system),
+    ] {
+        if found.count > 0 {
+            out.push('\n');
+            group(title, found, entry, &mut out);
+        }
+    }
     if let Some(removed) = removed {
         let _ = write!(
             out,
@@ -176,11 +233,14 @@ pub(super) fn state(state: &State) -> String {
             let phase = match step.phase {
                 Phase::Caches => "build caches",
                 Phase::Docker => "Docker",
+                Phase::Home => "your caches and temp files",
+                Phase::System => "system caches, packages and logs",
                 Phase::Worktrees => "worktrees",
             };
             format!("Scanning {phase} ({}/{})", step.done + 1, step.total.max(1))
         }
         State::Removing {
+            command,
             current,
             done,
             stage,
@@ -194,12 +254,19 @@ pub(super) fn state(state: &State) -> String {
                 .as_ref()
                 .map(|current| format!(", now {}", item(current)))
                 .unwrap_or_default();
-            format!("{part} {done} of {total} done{current}")
+            let command = command
+                .as_deref()
+                .map(|command| format!(", running: {}", printable(command)))
+                .unwrap_or_default();
+            format!("{part} {done} of {total} done{current}{command}")
         }
         State::Failed { message, reason } => {
             let why = reason.why();
             match message {
-                Some(message) => format!("Clean up has nothing to show: {why}: {message}"),
+                Some(message) => format!(
+                    "Clean up has nothing to show: {why}: {}",
+                    printable(message)
+                ),
                 None => format!("Clean up has nothing to show: {why}"),
             }
         }

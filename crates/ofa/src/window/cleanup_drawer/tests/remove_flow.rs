@@ -131,6 +131,7 @@ fn the_button_and_boxes_lock_while_it_runs_then_the_result_shows(cx: &mut TestAp
     let (advance, wait) = mpsc::channel::<()>();
     let (finish, end) = mpsc::channel::<()>();
     let step = |done| RemoveProgress {
+        command: None,
         done,
         item: offered().report.items()[done].clone(),
         total: 4,
