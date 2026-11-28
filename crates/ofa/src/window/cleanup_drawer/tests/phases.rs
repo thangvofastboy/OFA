@@ -23,7 +23,7 @@ fn the_bar_fills_across_the_stepped_phases_in_order() {
 }
 
 #[test]
-fn a_phase_without_steps_is_named_with_a_busy_bar() {
+fn the_later_phases_are_named_and_one_without_steps_has_a_busy_bar() {
     for (phase, label) in [
         (
             Phase::Home,
@@ -34,7 +34,10 @@ fn a_phase_without_steps_is_named_with_a_busy_bar() {
             "Scanning\u{2026} system caches, packages and logs (1/2)",
         ),
     ] {
-        assert!(!Phase::STEPPED.contains(&phase));
-        assert_eq!(bar(phase, 0, 2), (label.to_owned(), Progress::Busy));
+        let (text, progress) = bar(phase, 0, 2);
+        assert_eq!(text, label);
+        if !Phase::STEPPED.contains(&phase) {
+            assert_eq!(progress, Progress::Busy);
+        }
     }
 }

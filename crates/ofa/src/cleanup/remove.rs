@@ -203,11 +203,7 @@ pub(crate) enum Reason {
     Kept(Skip),
     /// The window is not on this machine's daemon.
     NotLocal,
-    /// Removing a cache is not supported on this platform.
-    #[cfg_attr(
-        unix,
-        expect(dead_code, reason = "only made where caches cannot be deleted")
-    )]
+    /// Removing it is not supported on this platform, or not yet.
     Unsupported,
     // keep-sorted end
 }

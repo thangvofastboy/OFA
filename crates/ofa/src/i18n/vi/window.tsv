@@ -370,6 +370,9 @@ Volume {}	Volume {}
 Unused; kept, it may hold database data	Không dùng; giữ lại, có thể chứa dữ liệu database
 Build cache	Cache build
 Rebuilt when needed	Dựng lại khi cần
+Apt package cache	Cache gói apt
+System journal	Nhật ký hệ thống
+{} revision {}	{} (bản {})
 Docker at {} is not known to run on this machine; it is not cleaned from here.	Docker tại {} không được xác định là chạy trên máy này; không dọn từ đây.
 Docker is not installed.	Docker chưa được cài.
 Docker is not running.	Docker không chạy.

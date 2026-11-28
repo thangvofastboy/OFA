@@ -2,7 +2,8 @@
 use crate::{
     cleanup::{
         Availability, CacheLine, DockerLine, EntryLine, Group, ItemKind, ItemRef, KeptBecause,
-        Overview, Phase, RemovalStage, Removed, Size, State, Total, Verdict, WorktreeLine,
+        Overview, Phase, RemovalStage, Removed, Size, State, SystemNote, SystemPart, Total,
+        Verdict, WorktreeLine,
     },
     control::client::hosts::bytes,
 };
@@ -184,6 +185,26 @@ fn group<T>(title: &str, group: &Group<T>, line: impl Fn(&T) -> String, out: &mu
     }
 }
 
+/// Which system group a note is about, and why it offers nothing.
+fn system_note(note: &SystemNote) -> String {
+    let (part, why) = match note {
+        SystemNote::Failed { detail, part } => {
+            (part, format!("could not be read: {}", printable(detail)))
+        }
+        SystemNote::MissingProgram { part, program } => {
+            (part, format!("needs {}", printable(program)))
+        }
+        SystemNote::NotLinux { part } => (part, "only on Linux".to_owned()),
+    };
+    let part = match part {
+        SystemPart::AptCache => "apt package cache",
+        SystemPart::Packages => "unused packages and old kernels",
+        SystemPart::Snaps => "old snap revisions",
+        SystemPart::Journal => "system journal",
+    };
+    format!("{part}: {why}")
+}
+
 fn report(report: &Overview, removed: Option<&Removed>) -> String {
     let mut out = String::new();
     if report.nothing_to_clean {
@@ -212,6 +233,13 @@ fn report(report: &Overview, removed: Option<&Removed>) -> String {
             out.push('\n');
             group(title, found, entry, &mut out);
         }
+    }
+    if !report.system_notes.is_empty() {
+        out.push_str("\nSystem groups not offered here:");
+        for note in &report.system_notes {
+            let _ = write!(out, "\n  {}", system_note(note));
+        }
+        out.push('\n');
     }
     if let Some(removed) = removed {
         let _ = write!(

@@ -48,8 +48,9 @@ fn ticked_by_default(target: &Target, open: bool) -> bool {
         Target::BuildCache { .. } | Target::Image { .. } => true,
         Target::Cache(_) | Target::Workspace(_) => !open,
         Target::Container { .. } | Target::Prune(_) | Target::Volume { .. } => false,
-        Target::Home(entry) => match *entry {},
-        Target::System(entry) => match *entry {},
+        Target::Home(entry) => entry.ticked,
+        // Each asks for the administrator's password: the user picks them.
+        Target::System(_) => false,
     }
 }
 
@@ -66,10 +67,17 @@ fn size_of(target: &Target) -> Size {
             inexact: !matches!(cache.size, CacheSize::Exact(_)),
         },
         Target::Container { .. } => sized(None),
-        Target::Home(entry) => match *entry {},
+        // Up to: another hard link may keep a file's blocks.
+        Target::Home(entry) => sized(Some(entry.size.bytes())),
         Target::Image { image, .. } => sized(image.size),
         Target::Prune(_) => Size::default(),
-        Target::System(entry) => match *entry {},
+        Target::System(entry) => entry.size().map_or_else(
+            || sized(None),
+            |size| Size {
+                bytes: size.bytes,
+                inexact: !size.exact,
+            },
+        ),
         Target::Volume { volume, .. } => sized(volume.size),
         Target::Workspace(tree) => workspace_size(tree.size),
     }

@@ -2,8 +2,8 @@
 //! each group says is tested without a window, and render only walks it.
 use crate::{
     cleanup::{
-        CacheSize, Docker, DockerItems, Item, Kept, Phase, Report, Step, Target, Unavailable,
-        WorktreeState, clip, inside,
+        CacheSize, Docker, DockerItems, Item, Kept, Phase, Report, Step, SystemEntry, Target,
+        Unavailable, WorktreeState, clip, inside,
     },
     i18n::{tr, trf},
     merged_cleanup::Skip,
@@ -208,10 +208,15 @@ pub(super) fn label(target: &Target) -> String {
         Target::Container { container, .. } => {
             container_label(&container.name, container.project.as_deref())
         }
-        Target::Home(entry) => match *entry {},
+        Target::Home(entry) => entry.name.clone(),
         Target::Image { image, .. } => image_label(&image.id),
         Target::Prune(prune) => prune.repo.clone(),
-        Target::System(entry) => match *entry {},
+        Target::System(entry) => match entry {
+            SystemEntry::AptCache(_) => tr("Apt package cache").to_owned(),
+            SystemEntry::Journal(_) => tr("System journal").to_owned(),
+            SystemEntry::Package(package) => package.name.clone(),
+            SystemEntry::Snap(snap) => trf("{} revision {}", &[&snap.name, &snap.revision]),
+        },
         Target::Volume { volume, .. } => volume_label(&volume.name),
         Target::Workspace(tree) => workspace_label(&tree.label, tree.number),
     }

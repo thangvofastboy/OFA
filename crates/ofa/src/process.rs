@@ -63,7 +63,19 @@ pub(crate) fn run_bounded(
     command
         .args(args)
         .envs(env)
-        .current_dir(std::env::temp_dir())
+        .current_dir(std::env::temp_dir());
+    run_command(command, input, timeout, max_output)
+}
+
+/// [`run_bounded`] of a `command` whose program, arguments, environment and
+/// directory the caller set; its pipes and process group are set here.
+pub(crate) fn run_command(
+    mut command: Command,
+    input: &str,
+    timeout: Duration,
+    max_output: usize,
+) -> Result<Output, Error> {
+    command
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());

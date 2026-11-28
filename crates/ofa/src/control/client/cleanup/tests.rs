@@ -8,6 +8,7 @@ use crate::merged_cleanup::Skip;
 use std::path::PathBuf;
 
 mod kinds;
+mod system_notes;
 
 fn report(found: &Report, removed: Option<Removed>) -> State {
     State::Report {

@@ -211,4 +211,21 @@ Each phase builds, passes `just ci`, and can merge alone.
 | P4.T1 | system.rs builders, parsers, validators + tests | parser tests green | yes (system) | opus high | opus high + advisor |
 | P5.T1 | remove/system.rs, pkexec flow, cancel lock + stub tests | root_flow tests green, native QA on Ubuntu | yes (root) | opus high | opus high + advisor |
 
+Carried from the P2.T1 review (2026-11-29) into later tasks:
+- P2.T2: open the root once and compare `fstat` with the stored `(dev, ino)` of the root and of the entry, then walk
+  with `openat(O_NOFOLLOW|O_DIRECTORY|O_CLOEXEC)`. Recheck Temp and OldFiles inside the descriptor walk with
+  `fstatat` on the dir fd: owner, age against a cutoff computed at removal time, and no socket, FIFO or device. Refuse
+  the entry on the first failure; never reuse the path-based scan checks. Skip children on another device without
+  failing the entry. Trash `files/`, `info/` and `expunged/` are opened `O_NOFOLLOW`; a symlink there is nothing to
+  remove. When the contents go but the final `rmdir` fails (e.g. `/pip` under a root of `/`), report a partial
+  failure, not freed. Tick an `Itself` entry by default only when its owner is the user (`uid == euid`).
+- P2.T3: wire the Home rows in the same branch, since the CLI already lists Home entries. `toggle_group`
+  (`pick.rs:148`) must never bulk-tick Others, Trash or Temp entries. Add the root lock badge and "more not shown"
+  text left from P4.T1. Show the Overview's `system_notes` (unavailable and failed root groups) in the drawer.
+  Reword the drawer's `Reason::Unsupported` text (`reasons.rs`), which still names build caches only.
+- P3: print an inexact "up to" size (the journal, hard-linked home entries) as "up to", not "≥", in text.rs and the
+  drawer.
+- P5: take the snap name and revision from struct fields; rerun simulate and showmanual with `env_clear`; rely on the
+  fixed `of_release`.
+
 P1.T1 runs before everything. P2.T1 and P4.T1 touch different files and can run in parallel. P3 can run beside P4.

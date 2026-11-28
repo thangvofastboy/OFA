@@ -11,6 +11,8 @@ mod docker;
 #[cfg(unix)]
 mod docker_desktop;
 mod docker_df;
+#[cfg(target_os = "linux")]
+mod home;
 mod overview;
 #[cfg(unix)]
 mod pathspec;
@@ -18,6 +20,10 @@ mod progress;
 mod remove;
 mod remove_lists;
 mod scan;
+mod system_args;
+mod system_parse;
+#[cfg(target_os = "linux")]
+mod tmp_rules;
 mod wire;
 mod worktrees;
 

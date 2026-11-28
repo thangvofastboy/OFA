@@ -3,6 +3,7 @@
 //! when the scan ends, from the same report the drawer's lines come from, and
 //! bounded: a group keeps its first [`MAX_LINES`] lines and the totals of all
 //! of them, so a reply always fits the control socket.
+use super::system::{Absent, Part};
 use super::{
     CacheSize, Docker, DockerItems, Kept, Kind as CacheKind, Report, Target, Unavailable,
     WorktreeState,
@@ -250,6 +251,10 @@ pub(crate) struct Overview {
     /// What only the administrator can clean.
     #[serde(default)]
     pub system: Group<EntryLine>,
+    /// Why a system group offers nothing: it cannot be used here, or its
+    /// preview failed.
+    #[serde(default)]
+    pub system_notes: Vec<SystemNote>,
     pub worktrees: Group<WorktreeLine>,
 }
 
@@ -259,12 +264,78 @@ impl Overview {
         Self {
             caches: caches(report, open),
             docker: docker(report),
-            home: entries(report.home.found.iter().map(|entry| match *entry {})),
+            home: home(&report.home),
             nothing_to_clean: report.items().is_empty(),
-            system: entries(report.system.found.iter().map(|entry| match *entry {})),
+            system: system(&report.system),
+            system_notes: system_notes(&report.system),
             worktrees: worktrees(report, open),
         }
     }
+}
+
+/// The system group, counting what its caps left out and what could not
+/// be read.
+fn system(found: &super::system::System) -> Group<EntryLine> {
+    let mut group = entries(found.found.iter().map(super::system::Entry::line));
+    let more = found.more();
+    let incomplete = !found.failed.is_empty();
+    if more > 0 || incomplete {
+        group.count = group.count.saturating_add(more);
+        group.truncated |= more > 0;
+        group.incomplete = incomplete;
+        if let Some(total) = group.total.as_mut() {
+            total.at_least = true;
+        }
+    }
+    group
+}
+
+/// Why one system group offers nothing.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "status", rename_all = "snake_case")]
+pub(crate) enum SystemNote {
+    /// Its preview failed; the error and its causes, as display text.
+    Failed { detail: String, part: Part },
+    /// A program it needs is not at this absolute path.
+    MissingProgram { part: Part, program: String },
+    /// Only Linux has it.
+    NotLinux { part: Part },
+}
+
+fn system_notes(found: &super::system::System) -> Vec<SystemNote> {
+    let absent = found.unavailable.iter().map(|(part, absent)| match absent {
+        Absent::NotLinux => SystemNote::NotLinux { part: *part },
+        Absent::Program(program) => SystemNote::MissingProgram {
+            part: *part,
+            program: (*program).to_owned(),
+        },
+    });
+    let failed = found.failed.iter().map(|(part, error)| {
+        let mut detail = error.to_string();
+        let mut source = std::error::Error::source(error);
+        while let Some(cause) = source {
+            detail.push_str(": ");
+            detail.push_str(&cause.to_string());
+            source = cause.source();
+        }
+        SystemNote::Failed {
+            detail: clip(&detail),
+            part: *part,
+        }
+    });
+    absent.chain(failed).collect()
+}
+
+/// The home groups, counting what could not be read.
+fn home(found: &super::home::Home) -> Group<EntryLine> {
+    let mut group = entries(found.found.iter().map(super::home::Entry::line));
+    if !found.failed.is_empty() || !found.incomplete.is_empty() {
+        group.incomplete = true;
+        if let Some(total) = group.total.as_mut() {
+            total.at_least = true;
+        }
+    }
+    group
 }
 
 /// A home or system group from its lines; a group with none counts
@@ -471,10 +542,10 @@ impl From<&Target> for ItemRef {
             Target::BuildCache { .. } => (ItemKind::BuildCache, String::new()),
             Target::Cache(cache) => (ItemKind::Cache, cache.path.to_string_lossy().into_owned()),
             Target::Container { container, .. } => (ItemKind::Container, container.name.clone()),
-            Target::Home(entry) => match *entry {},
+            Target::Home(entry) => (entry.kind, entry.name.clone()),
             Target::Image { image, .. } => (ItemKind::Image, image.id.clone()),
             Target::Prune(prune) => (ItemKind::Prune, prune.repo.clone()),
-            Target::System(entry) => match *entry {},
+            Target::System(entry) => (entry.kind(), entry.name()),
             Target::Volume { volume, .. } => (ItemKind::Volume, volume.name.clone()),
             Target::Workspace(tree) => (ItemKind::Workspace, tree.label.clone()),
         };

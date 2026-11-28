@@ -150,9 +150,9 @@ pub(crate) enum Phase {
 
 impl Phase {
     /// The phases the scan reports steps for, in order; the scan test
-    /// fails on a step from any other. The home and system groups find
-    /// nothing yet and report none.
-    pub(crate) const STEPPED: &[Self] = &[Self::Worktrees, Self::Caches, Self::Docker];
+    /// fails on a step from any other. The system groups' few quick steps
+    /// show a busy bar instead.
+    pub(crate) const STEPPED: &[Self] = &[Self::Worktrees, Self::Caches, Self::Docker, Self::Home];
 }
 
 /// How far the scan is: `done` of `total` items in `phase`.
@@ -202,17 +202,34 @@ pub(crate) fn scan(
     cancelled: &AtomicBool,
     progress: impl FnMut(Step),
 ) -> Result<Report> {
-    scan_with(input, cancelled, progress, || {
-        docker::scan(now, &|| cancelled.load(Ordering::Relaxed))
-    })
+    let stop = || cancelled.load(Ordering::Relaxed);
+    scan_with(
+        input,
+        cancelled,
+        progress,
+        || docker::scan(now, &stop),
+        |progress| system::scan(progress, &stop),
+        |progress| {
+            home::scan(now.into(), &stop, |done, total| {
+                progress(Step {
+                    done,
+                    phase: Phase::Home,
+                    total,
+                });
+            })
+        },
+    )
 }
 
-/// [`scan`] with `docker` as the Docker group's scan.
-pub(super) fn scan_with(
+/// [`scan`] with `docker` as the Docker group's scan, `system` as the
+/// system groups', and `home` as the home groups'.
+pub(super) fn scan_with<P: FnMut(Step)>(
     input: &Input,
     flag: &AtomicBool,
-    mut progress: impl FnMut(Step),
+    mut progress: P,
     docker: impl FnOnce() -> Result<Docker>,
+    system: impl FnOnce(&mut P) -> Result<System>,
+    home: impl FnOnce(&mut P) -> Home,
 ) -> Result<Report> {
     let cancelled = &|| flag.load(Ordering::Relaxed);
     let stop = || {
@@ -272,8 +289,10 @@ pub(super) fn scan_with(
         total: 1,
     });
     let docker = docker()?;
-    let home = home::scan();
-    let system = system::scan();
+    stop()?;
+    let home = home(&mut progress);
+    stop()?;
+    let system = system(&mut progress)?;
     Ok(Report {
         caches,
         docker,

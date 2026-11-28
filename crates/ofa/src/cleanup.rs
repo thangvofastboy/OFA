@@ -20,7 +20,7 @@ pub(crate) use caches::CacheSize;
 pub(crate) use docker::{Docker, DockerItems, Unavailable};
 pub(crate) use overview::{
     Availability, CacheLine, DockerLine, EntryLine, Group, ItemKind, ItemRef, KeptBecause,
-    Overview, Size, Total, Verdict, WorktreeLine, clip, inside,
+    Overview, Size, SystemNote, Total, Verdict, WorktreeLine, clip, inside,
 };
 pub(crate) use remove::{
     Changed, Error as RemoveError, Freed, Item, Outcome, Probed, Progress as RemoveProgress,
@@ -29,6 +29,7 @@ pub(crate) use remove::{
 };
 pub(crate) use scan::{Input, Phase, Report, Step, scan};
 pub(crate) use state::{FailureKind, RemovalStage, Removed, State};
+pub(crate) use system::{Entry as SystemEntry, Part as SystemPart};
 pub(crate) use worktrees::{Kept, WorktreeState};
 /// What the drawer's tests need to build reports by hand.
 #[cfg(test)]
@@ -100,6 +101,8 @@ pub enum Error {
         operation: &'static str,
         details: String,
     },
+    #[error(transparent)]
+    Home(#[from] home::Error),
     #[error("{program} printed output that was not understood while trying to {operation}")]
     Output {
         program: &'static str,
@@ -120,6 +123,8 @@ pub enum Error {
         #[source]
         source: crate::process::Error,
     },
+    #[error(transparent)]
+    System(#[from] system::Error),
     // keep-sorted end
 }
 

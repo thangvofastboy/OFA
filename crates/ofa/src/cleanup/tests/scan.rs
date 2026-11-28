@@ -117,6 +117,8 @@ fn a_plain_folder_workspace_finds_its_repositorys_worktrees_and_caches() {
         &AtomicBool::new(false),
         |step| steps.push(step),
         || Ok(Docker::Unavailable(Unavailable::NotInstalled)),
+        |_| Ok(Default::default()),
+        |_| crate::cleanup::home::Home::default(),
     )
     .unwrap();
 
@@ -172,6 +174,8 @@ fn a_plain_folder_workspace_finds_its_repositorys_worktrees_and_caches() {
         &AtomicBool::new(true),
         |_| {},
         || panic!("Docker is not scanned once cancelled"),
+        |_| panic!("the system groups are not scanned once cancelled"),
+        |_| panic!("the home groups are not scanned once cancelled"),
     );
     assert!(matches!(cancelled, Err(Error::Cancelled)));
 }
@@ -193,6 +197,8 @@ fn cancelling_while_the_scan_runs_reaches_it_through_the_shared_flag() {
             }
         },
         || panic!("Docker is not scanned once cancelled"),
+        |_| panic!("the system groups are not scanned once cancelled"),
+        |_| panic!("the home groups are not scanned once cancelled"),
     );
     assert!(matches!(result, Err(Error::Cancelled)));
 }

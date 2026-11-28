@@ -165,10 +165,13 @@ fn freed(target: &Target) -> (Option<u64>, bool) {
             matches!(cache.size, CacheSize::Exact(_)),
         ),
         Target::Container { .. } => (None, false),
-        Target::Home(entry) => match *entry {},
+        // Up to: another hard link may keep a file's blocks.
+        Target::Home(entry) => (Some(entry.size.bytes()), false),
         Target::Image { image, .. } => (image.size, false),
         Target::Prune(_) => (Some(0), true),
-        Target::System(entry) => match *entry {},
+        Target::System(entry) => entry
+            .size()
+            .map_or((None, false), |size| (Some(size.bytes), size.exact)),
         Target::Volume { volume, .. } => (volume.size, false),
         Target::Workspace(_) => (Some(0), true),
     }
@@ -265,7 +268,9 @@ impl Remover<'_> {
                     running,
                 )
             }
-            Target::Home(entry) => match *entry {},
+            // Removing a home entry, with its checks again, comes with
+            // its own descriptor-based walker; until then none goes.
+            Target::Home(_) => Err(Reason::Unsupported),
             Target::Image { host, image } => {
                 self.pin(host)?;
                 // `image rm` of an image tagged since the scan would delete
@@ -301,7 +306,8 @@ impl Remover<'_> {
                 )
             }
             Target::Prune(prune) => prune_worktrees(prune, running),
-            Target::System(entry) => match *entry {},
+            // Running as the administrator comes with its own removal.
+            Target::System(_) => Err(Reason::Unsupported),
             Target::Volume { host, volume } => {
                 self.pin(host)?;
                 let tools = self.tools;
