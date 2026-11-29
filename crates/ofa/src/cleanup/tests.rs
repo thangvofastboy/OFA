@@ -24,8 +24,12 @@ mod progress;
 mod remove;
 mod remove_lists;
 mod report;
+#[cfg(target_os = "linux")]
+mod root_flow;
 mod scan;
 mod system_args;
+#[cfg(target_os = "linux")]
+mod system_args_remove;
 mod system_parse;
 #[cfg(target_os = "linux")]
 mod tmp_rules;

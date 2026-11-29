@@ -2,7 +2,7 @@
 //! each group says is tested without a window, and render only walks it.
 use crate::{
     cleanup::{
-        CacheSize, Docker, DockerItems, Item, Kept, Phase, Report, Step, SystemEntry, Target,
+        CacheSize, Docker, DockerItems, Item, Kept, Phase, Report, Step, SystemNote, Target,
         Unavailable, WorktreeState, clip, inside,
     },
     i18n::{tr, trf},
@@ -17,14 +17,36 @@ pub(super) enum Kind {
     Worktrees,
     Caches,
     Docker,
+    DevCaches,
+    AppCaches,
+    TempFiles,
+    Ide,
+    System,
 }
 
 impl Kind {
+    /// In the order the groups are drawn.
+    pub(super) const ALL: &'static [Self] = &[
+        Self::Worktrees,
+        Self::Caches,
+        Self::Docker,
+        Self::DevCaches,
+        Self::AppCaches,
+        Self::TempFiles,
+        Self::Ide,
+        Self::System,
+    ];
+
     pub(super) fn id(self) -> &'static str {
         match self {
             Self::Worktrees => "cleanup-group-worktrees",
             Self::Caches => "cleanup-group-caches",
             Self::Docker => "cleanup-group-docker",
+            Self::DevCaches => "cleanup-group-dev-caches",
+            Self::AppCaches => "cleanup-group-app-caches",
+            Self::TempFiles => "cleanup-group-temp-files",
+            Self::Ide => "cleanup-group-ide",
+            Self::System => "cleanup-group-system",
         }
     }
 
@@ -33,6 +55,11 @@ impl Kind {
             Self::Worktrees => "cleanup-group-worktrees-header",
             Self::Caches => "cleanup-group-caches-header",
             Self::Docker => "cleanup-group-docker-header",
+            Self::DevCaches => "cleanup-group-dev-caches-header",
+            Self::AppCaches => "cleanup-group-app-caches-header",
+            Self::TempFiles => "cleanup-group-temp-files-header",
+            Self::Ide => "cleanup-group-ide-header",
+            Self::System => "cleanup-group-system-header",
         }
     }
 
@@ -41,6 +68,11 @@ impl Kind {
             Self::Worktrees => tr("Worktrees"),
             Self::Caches => tr("Build caches"),
             Self::Docker => tr("Docker"),
+            Self::DevCaches => tr("Dev tool caches"),
+            Self::AppCaches => tr("App caches"),
+            Self::TempFiles => tr("Trash and old temp files"),
+            Self::Ide => tr("IDE and agent caches"),
+            Self::System => tr("System (administrator)"),
         }
     }
 }
@@ -51,6 +83,8 @@ impl Kind {
 pub(super) struct Total {
     pub(super) at_least: bool,
     pub(super) bytes: u64,
+    /// The bytes are an upper bound, as another hard link may keep some.
+    pub(super) up_to: bool,
 }
 
 impl Total {
@@ -71,10 +105,17 @@ impl Total {
         let size = bytes_text(self.bytes);
         if self.at_least {
             format!("\u{2265} {size}")
+        } else if self.up_to {
+            up_to(&size)
         } else {
             size
         }
     }
+}
+
+/// `size` as a bound a removal may not reach.
+pub(super) fn up_to(size: &str) -> String {
+    trf("up to {}", &[&size])
 }
 
 /// One entry of a group.
@@ -89,12 +130,16 @@ pub(super) struct Line {
     /// Which of the report's removable items this is, as an index into
     /// `Report::items`; `None` for what is only listed.
     pub(super) item: Option<usize>,
+    /// Removing it asks for the administrator's password.
+    pub(super) lock: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Group {
     pub(super) kind: Kind,
     pub(super) lines: Vec<Line>,
+    /// Entries past the scan's caps, which no line is drawn for.
+    pub(super) more: usize,
     /// Explanations of what is missing or could not be read.
     pub(super) notes: Vec<String>,
     /// `None` when nothing in the group is counted, such as Docker elsewhere.
@@ -136,7 +181,7 @@ pub(super) fn bytes_text(bytes: u64) -> String {
     format!("{value:.1} {unit}")
 }
 
-fn size_text(size: Option<CacheSize>) -> Option<String> {
+pub(super) fn size_text(size: Option<CacheSize>) -> Option<String> {
     match size? {
         CacheSize::Exact(bytes) => Some(bytes_text(bytes)),
         CacheSize::AtLeast(bytes) => Some(format!("\u{2265} {}", bytes_text(bytes))),
@@ -155,7 +200,7 @@ pub(super) fn kept_reason(kept: Kept) -> &'static str {
 }
 
 /// The indices of the `items` of one kind, in order, for [`claim`].
-fn of_kind<'a>(
+pub(super) fn of_kind<'a>(
     items: &'a [Item],
     is_kind: impl Fn(&Target) -> bool + 'a,
 ) -> Peekable<impl Iterator<Item = usize> + 'a> {
@@ -170,7 +215,7 @@ fn of_kind<'a>(
 /// The next of `indices` when its item is the one `is` accepts. A kind's
 /// items are in the order its lines are, so each line takes the next one:
 /// equal twins get one index each, and finding one costs no search.
-fn claim(
+pub(super) fn claim(
     indices: &mut Peekable<impl Iterator<Item = usize>>,
     items: &[Item],
     is: impl Fn(&Target) -> bool,
@@ -208,15 +253,10 @@ pub(super) fn label(target: &Target) -> String {
         Target::Container { container, .. } => {
             container_label(&container.name, container.project.as_deref())
         }
-        Target::Home(entry) => entry.name.clone(),
+        Target::Home(entry) => super::home_rows::home_label(entry),
         Target::Image { image, .. } => image_label(&image.id),
         Target::Prune(prune) => prune.repo.clone(),
-        Target::System(entry) => match entry {
-            SystemEntry::AptCache(_) => tr("Apt package cache").to_owned(),
-            SystemEntry::Journal(_) => tr("System journal").to_owned(),
-            SystemEntry::Package(package) => package.name.clone(),
-            SystemEntry::Snap(snap) => trf("{} revision {}", &[&snap.name, &snap.revision]),
-        },
+        Target::System(entry) => super::home_rows::system_label(entry),
         Target::Volume { volume, .. } => volume_label(&volume.name),
         Target::Workspace(tree) => workspace_label(&tree.label, tree.number),
     }
@@ -252,6 +292,7 @@ fn worktrees(report: &Report, open: &[std::path::PathBuf], items: &[Item]) -> Gr
                 items,
                 |target| matches!(target, Target::Workspace(t) if t == tree),
             ),
+            ..Line::default()
         });
     }
     for tree in &found.unmanaged {
@@ -303,6 +344,7 @@ fn worktrees(report: &Report, open: &[std::path::PathBuf], items: &[Item]) -> Gr
     Group {
         kind: Kind::Worktrees,
         lines,
+        more: 0,
         notes,
         total: Some(total),
     }
@@ -325,6 +367,7 @@ fn caches(report: &Report, open: &[std::path::PathBuf], items: &[Item]) -> Group
                 items,
                 |target| matches!(target, Target::Cache(c) if c == cache),
             ),
+            ..Line::default()
         });
     }
     let mut notes: Vec<String> = found
@@ -342,6 +385,7 @@ fn caches(report: &Report, open: &[std::path::PathBuf], items: &[Item]) -> Group
     Group {
         kind: Kind::Caches,
         lines,
+        more: 0,
         notes,
         total: Some(total),
     }
@@ -461,6 +505,7 @@ fn docker(report: &Report, items: &[Item]) -> Group {
     Group {
         kind: Kind::Docker,
         lines,
+        more: 0,
         notes,
         total,
     }
@@ -470,20 +515,26 @@ fn docker(report: &Report, items: &[Item]) -> Group {
 /// each line that can be removed names its place in `report.items()`.
 #[cfg(test)]
 pub(super) fn groups(report: &Report, open: &[std::path::PathBuf]) -> Vec<Group> {
-    groups_of(report, open, &report.items())
+    let notes = crate::cleanup::Overview::new(report, open).system_notes;
+    groups_of(report, open, &report.items(), &notes)
 }
 
-/// [`groups`] over `items`, which are `report.items()`, read once.
+/// [`groups`] over `items`, which are `report.items()`, read once, and the
+/// overview's `system_notes`.
 pub(super) fn groups_of(
     report: &Report,
     open: &[std::path::PathBuf],
     items: &[Item],
+    system_notes: &[SystemNote],
 ) -> Vec<Group> {
-    vec![
+    let mut groups = vec![
         worktrees(report, open, items),
         caches(report, open, items),
         docker(report, items),
-    ]
+    ];
+    groups.extend(super::home_rows::home(report, items));
+    groups.push(super::home_rows::system(report, items, system_notes));
+    groups
 }
 
 /// The scan's line and bar: the phase and its item count, with the bar

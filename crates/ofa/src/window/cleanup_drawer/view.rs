@@ -3,7 +3,7 @@
 use super::{
     CleanupDrawer, HerdrWindow, Scan,
     pick::Listing,
-    removal::{Removal, Standing, Summary, removing},
+    removal::{Removal, Standing, Summary, removing, root_command},
     rows,
 };
 use crate::{
@@ -69,8 +69,19 @@ impl HerdrWindow {
                     .lock()
                     .unwrap_or_else(PoisonError::into_inner)
                     .clone();
+                let root = root_command(step.as_ref());
                 let (label, fraction) = removing(step.as_ref());
-                self.render_cleanup_progress(label, fraction)
+                self.render_cleanup_progress(label, fraction).when(root, |col| {
+                    col.child(
+                        div()
+                            .debug_selector(|| "cleanup-root-lock".into())
+                            .text_xs()
+                            .text_color(rgb(self.theme.muted))
+                            .child(tr(
+                                "Running as the administrator: this cannot be stopped until it ends, since stopping dpkg midway can break the system.",
+                            )),
+                    )
+                })
             }
             Removal::Worktrees(stage) => {
                 let theme = &self.theme;
@@ -197,6 +208,10 @@ impl HerdrWindow {
     pub(super) fn render_cleanup_confirm(&self, listing: &Listing, cx: &mut Context<Self>) -> Div {
         let theme = &self.theme;
         let danger = crate::menu::danger(theme);
+        let prompts = self
+            .cleanup_drawer
+            .as_ref()
+            .map_or(0, |drawer| drawer.prompts);
         let button = |id: &'static str| {
             div()
                 .id(id)
@@ -241,6 +256,16 @@ impl HerdrWindow {
                         .text_color(danger)
                         .child(tr(
                             "Volumes may hold database data. Deleting them cannot be undone.",
+                        )),
+                )
+            })
+            .when(prompts > 0, |card| {
+                card.child(
+                    div()
+                        .debug_selector(|| "cleanup-confirm-prompts".into())
+                        .child(trf(
+                            "Up to {} administrator password prompt(s) follow, one per command.",
+                            &[&prompts],
                         )),
                 )
             })

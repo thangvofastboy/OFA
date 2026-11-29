@@ -8,8 +8,9 @@
 
 use std::{
     ffi::OsStr,
-    io::{Read, Write},
-    process::{Command, ExitStatus, Stdio},
+    fs::File,
+    io::{Read, Seek, SeekFrom, Write},
+    process::{Child, Command, ExitStatus, Stdio},
     sync::mpsc,
     thread,
     time::{Duration, Instant},
@@ -113,24 +114,10 @@ pub(crate) fn run_command(
         });
     }
     drop(sender);
-    let start = Instant::now();
-    let status = loop {
-        match child.try_wait() {
-            Ok(Some(status)) => break status,
-            Ok(None) if start.elapsed() < timeout => thread::sleep(POLL),
-            // Timed out, or the wait failed: neither leaves the program, or
-            // anything it started, running.
-            failed => {
-                kill_group(&child);
-                let _ = child.kill();
-                let _ = child.wait();
-                return Err(match failed {
-                    Err(source) => Error::Spawn(source),
-                    Ok(_) => Error::TimedOut,
-                });
-            }
-        }
-    };
+    let status = wait(&mut child, timeout, |child| {
+        let _ = end(child);
+        true
+    })?;
     // Not joined: the program is gone, and one it left running could still
     // hold stdin full. The write's result was never used.
     drop(writer);
@@ -159,10 +146,100 @@ pub(crate) fn run_command(
     })
 }
 
+/// How a program run with no pipe ended.
+#[derive(Debug)]
+pub(crate) struct Ended {
+    pub(crate) status: ExitStatus,
+    /// The end of what it complained.
+    pub(crate) stderr: Vec<u8>,
+}
+
+/// Runs `command` with no pipe at all, so it can never die writing to one
+/// that closed with this process (a quit, a restart, a crash): nothing on
+/// its input, its output discarded, and its complaints in an unlinked
+/// temporary file, whose last `max_stderr` bytes come back. For a program
+/// this process may lose the right to end, such as one pkexec runs as root:
+/// at `timeout` it is asked to end through `kill` once; when that fails
+/// (`EPERM` once it belongs to root) it is waited on to its end, however
+/// long, and how it ended is returned.
+pub(crate) fn run_unpiped(
+    mut command: Command,
+    timeout: Duration,
+    max_stderr: usize,
+    mut kill: impl FnMut(&mut Child) -> std::io::Result<()>,
+) -> Result<Ended, Error> {
+    let complaints = tempfile::tempfile().map_err(Error::Spawn)?;
+    command
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(complaints.try_clone().map_err(Error::Spawn)?);
+    #[cfg(unix)]
+    std::os::unix::process::CommandExt::process_group(&mut command, 0);
+    let mut child = command.spawn().map_err(Error::Spawn)?;
+    // The command keeps its own copy of the file's descriptor.
+    drop(command);
+    let status = wait(&mut child, timeout, |child| kill(child).is_ok())?;
+    Ok(Ended {
+        status,
+        stderr: last_bytes(complaints, max_stderr),
+    })
+}
+
+/// The last `max` bytes of `file`; what cannot be read is left out.
+fn last_bytes(mut file: File, max: usize) -> Vec<u8> {
+    let length = file.seek(SeekFrom::End(0)).unwrap_or(0);
+    let mut bytes = Vec::new();
+    if file
+        .seek(SeekFrom::Start(length.saturating_sub(max as u64)))
+        .is_ok()
+    {
+        let _ = file.take(max as u64).read_to_end(&mut bytes);
+    }
+    bytes
+}
+
+/// Waits for `child` to end. At `timeout`, `overdue` is asked once to end
+/// it: true when it did, so the run is [`Error::TimedOut`], false to wait on
+/// however long. A failed wait leaves neither the program nor anything it
+/// started running.
+fn wait(
+    child: &mut Child,
+    timeout: Duration,
+    mut overdue: impl FnMut(&mut Child) -> bool,
+) -> Result<ExitStatus, Error> {
+    let start = Instant::now();
+    let mut patient = false;
+    loop {
+        match child.try_wait() {
+            Ok(Some(status)) => return Ok(status),
+            Ok(None) if patient || start.elapsed() < timeout => thread::sleep(POLL),
+            Ok(None) => {
+                if overdue(child) {
+                    let _ = child.wait();
+                    return Err(Error::TimedOut);
+                }
+                patient = true;
+            }
+            Err(source) => {
+                let _ = end(child);
+                let _ = child.wait();
+                return Err(Error::Spawn(source));
+            }
+        }
+    }
+}
+
+/// Ends `child` and the process group it leads, which a program this
+/// process may no longer signal refuses.
+pub(crate) fn end(child: &mut Child) -> std::io::Result<()> {
+    kill_group(child);
+    child.kill()
+}
+
 /// Ends the process group `child` leads. A program that finished but left
 /// one holding its output (`Held`) is not ended this way: that may be a
 /// daemon an updater restarted on purpose.
-fn kill_group(child: &std::process::Child) {
+fn kill_group(child: &Child) {
     #[cfg(unix)]
     if let Some(pid) = i32::try_from(child.id())
         .ok()

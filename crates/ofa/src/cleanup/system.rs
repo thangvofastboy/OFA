@@ -26,11 +26,11 @@ pub(super) const SNAP: &str = "/usr/bin/snap";
 pub(super) const UNAME: &str = "/usr/bin/uname";
 
 /// Where apt keeps the packages it downloaded.
-const APT_ARCHIVES: &str = "/var/cache/apt/archives";
+pub(super) const APT_ARCHIVES: &str = "/var/cache/apt/archives";
 /// Where snapd keeps each revision's file, `NAME_REV.snap`.
-const SNAP_FILES: &str = "/var/lib/snapd/snaps";
+pub(super) const SNAP_FILES: &str = "/var/lib/snapd/snaps";
 /// Where journald writes, persistent and volatile.
-const JOURNAL_DIRS: [&str; 2] = ["/var/log/journal", "/run/log/journal"];
+pub(super) const JOURNAL_DIRS: [&str; 2] = ["/var/log/journal", "/run/log/journal"];
 
 /// The most packages, and the most snap revisions, offered; the rest are
 /// counted as more not shown.
@@ -41,8 +41,8 @@ pub(super) const JOURNAL_KEEP: u64 = 200 * 1024 * 1024;
 const MAX_FILES: usize = 65_536;
 /// How long one preview program may take.
 const TIMEOUT: Duration = Duration::from_secs(30);
-/// The only `PATH` a preview program sees.
-const PATH: &str = "/usr/sbin:/usr/bin:/sbin:/bin";
+/// The only `PATH` a program the groups run sees.
+pub(super) const PATH: &str = "/usr/sbin:/usr/bin:/sbin:/bin";
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -574,7 +574,7 @@ fn preview(
 }
 
 /// The absolute `path` on the machine at `root`.
-fn under(root: &Path, path: &str) -> PathBuf {
+pub(super) fn under(root: &Path, path: &str) -> PathBuf {
     root.join(path.trim_start_matches('/'))
 }
 
@@ -593,21 +593,15 @@ fn executable(path: &Path) -> bool {
 /// Runs `program` read-only at `root`, bounded, in `/` with a clean
 /// environment, untranslated messages and nothing on its input, and returns
 /// what it printed.
-fn run(
+pub(super) fn run(
     root: &Path,
     program: &'static str,
     args: &[&str],
     operation: &'static str,
 ) -> Result<String, Error> {
-    let name = program.rsplit('/').next().unwrap_or(program);
-    // Nothing inherited, such as `APT_CONFIG`, can change what it does.
-    let mut command = Command::new(under(root, program));
-    command
-        .args(args)
-        .env_clear()
-        .env("PATH", PATH)
-        .env("LC_ALL", "C")
-        .current_dir("/");
+    let name = program_name(program);
+    let mut command = command(root, program);
+    command.args(args);
     let output =
         crate::process::run_command(command, "", TIMEOUT, MAX_OUTPUT).map_err(|source| {
             Error::Run {
@@ -630,6 +624,24 @@ fn run(
         });
     }
     Ok(String::from_utf8_lossy(&output.stdout).into_owned())
+}
+
+/// `program` by its last path part, as messages name it.
+pub(super) fn program_name(program: &'static str) -> &'static str {
+    program.rsplit('/').next().unwrap_or(program)
+}
+
+/// `program` at `root`, set to run in `/` with a clean environment and
+/// untranslated messages: nothing inherited, such as `APT_CONFIG`, can
+/// change what it does.
+pub(super) fn command(root: &Path, program: &str) -> Command {
+    let mut command = Command::new(under(root, program));
+    command
+        .env_clear()
+        .env("PATH", PATH)
+        .env("LC_ALL", "C")
+        .current_dir("/");
+    command
 }
 
 /// The total size of the `.deb` files directly in `archives`; at least

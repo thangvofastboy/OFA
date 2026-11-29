@@ -5,6 +5,7 @@
 //! (see `background_run`), share one slot, and stop when the drawer closes.
 mod cached;
 mod control;
+mod home_rows;
 mod pick;
 mod reasons;
 mod removal;
@@ -157,6 +158,8 @@ pub(crate) struct CleanupDrawer {
     focus: Option<FocusHandle>,
     /// Why the last attempt to remove did not start.
     notice: Option<Notice>,
+    /// Password prompts the open confirmation announces.
+    prompts: usize,
     /// Set while something is being removed.
     removal: Option<Removal>,
     /// Free space around the last run: `before` is that of the scan it started from.
@@ -177,6 +180,7 @@ impl CleanupDrawer {
             confirming: false,
             focus: None,
             notice: None,
+            prompts: 0,
             removal: None,
             run_space: RunSpace::default(),
             scan,
@@ -210,7 +214,8 @@ fn with_resolved(cwds: Vec<PathBuf>) -> Vec<PathBuf> {
 impl HerdrWindow {
     pub(super) fn toggle_cleanup_drawer(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.cleanup_drawer.is_some() {
-            return self.close_cleanup_drawer(cx);
+            self.close_cleanup_drawer(cx);
+            return;
         }
         self.open_cleanup_drawer(window, cx);
     }
@@ -364,11 +369,18 @@ impl HerdrWindow {
         cx.notify();
     }
 
-    /// Closes the drawer, which stops a scan still running.
-    pub(crate) fn close_cleanup_drawer(&mut self, cx: &mut Context<Self>) {
+    /// Closes the drawer, which stops a scan or removal still running, but
+    /// never while a command runs as the administrator: false then.
+    pub(crate) fn close_cleanup_drawer(&mut self, cx: &mut Context<Self>) -> bool {
+        if let Some(drawer) = &self.cleanup_drawer
+            && !drawer.let_go()
+        {
+            return false;
+        }
         if self.cleanup_drawer.take().is_some() {
             cx.notify();
         }
+        true
     }
 
     /// Escape in the drawer: cancels the confirmation first, then closes the
@@ -384,8 +396,9 @@ impl HerdrWindow {
         if drawer.confirming {
             self.cancel_cleanup_removal_ask(cx);
         } else {
-            self.close_cleanup_drawer(cx);
-            window.focus(&self.focus, cx);
+            if self.close_cleanup_drawer(cx) {
+                window.focus(&self.focus, cx);
+            }
         }
     }
 
@@ -533,6 +546,19 @@ impl HerdrWindow {
                                 .items_center()
                                 .gap(px(6.))
                                 .child(div().min_w_0().truncate().child(line.label.clone()))
+                                .when(line.lock, |row| {
+                                    row.child(
+                                        svg()
+                                            .path("icons/lock.svg")
+                                            .debug_selector(|| "cleanup-lock-badge".into())
+                                            .size(px(11.))
+                                            .flex_none()
+                                            .text_color(rgb(crate::icons::tint_for(
+                                                "icons/lock.svg",
+                                                theme.muted,
+                                            ))),
+                                    )
+                                })
                                 .when(line.open, |row| {
                                     row.child(
                                         div()
@@ -570,9 +596,9 @@ impl HerdrWindow {
             .child(header)
             .when(!collapsed, |col| {
                 col.children(lines)
-                    .when(hidden > 0, |col| {
+                    .when(hidden + group.more > 0, |col| {
                         col.child(
-                            note(trf("{} more not shown", &[&hidden]))
+                            note(trf("{} more not shown", &[&(hidden + group.more)]))
                                 .debug_selector(move || format!("{id}-more")),
                         )
                     })
@@ -690,7 +716,10 @@ impl HerdrWindow {
                     .size(px(14.))
                     .text_color(rgb(crate::icons::tint_for("icons/x.svg", theme.subtext()))),
             )
-            .on_click(cx.listener(|this, _, _, cx| this.close_cleanup_drawer(cx)));
+            .when(drawer.root_running(), |close| close.opacity(0.5))
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.close_cleanup_drawer(cx);
+            }));
         let panel = div()
             .id("cleanup-drawer")
             .debug_selector(|| "cleanup-drawer".into())
@@ -781,7 +810,9 @@ impl HerdrWindow {
                         .occlude()
                         .on_mouse_down(
                             MouseButton::Left,
-                            cx.listener(|this, _, _, cx| this.close_cleanup_drawer(cx)),
+                            cx.listener(|this, _, _, cx| {
+                                this.close_cleanup_drawer(cx);
+                            }),
                         ),
                 )
                 .child(panel)

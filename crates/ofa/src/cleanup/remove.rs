@@ -14,13 +14,14 @@ mod home;
 mod local;
 mod outcome;
 mod selection;
+#[cfg(target_os = "linux")]
+mod system;
 
 use super::{
     Error as ScanError, Report,
     caches::Cache,
     docker::{Container, Docker, Image, Volume},
     home::Entry as HomeEntry,
-    system,
     worktrees::{Prune, Worktree, WorktreeState},
 };
 use crate::merged_cleanup::Skip;
@@ -34,11 +35,26 @@ pub(super) use home::{
 pub(in crate::cleanup) use local::freed;
 pub(crate) use local::remove;
 #[cfg(test)]
-pub(super) use local::{Command, RELIST, Tools, listed, remove_with};
+pub(super) use local::{Command, Privileged, RELIST, Tools, listed, remove_with};
 #[cfg(test)]
 pub(in crate::cleanup) use outcome::command_line;
 pub(crate) use outcome::{Freed, Message, Outcome, Progress, Requested, confirmed};
 pub(crate) use selection::{Probed, Refused, Selection, WorkspaceJob, probe_workspace, verdict};
+#[cfg(target_os = "linux")]
+pub(crate) use system::prompts;
+#[cfg(all(test, target_os = "linux"))]
+pub(super) use system::{
+    Error as SystemRemoveError, State as PackageState, Stayed, apt_clean_args, dpkg_remove_args,
+    dpkg_status_args, ended, journal_vacuum_args, parse_status, pkexec_args, refused, removed,
+    snap_remove_args, tail,
+};
+
+/// How many password prompts removing `items` asks: none where there are
+/// no system groups.
+#[cfg(not(target_os = "linux"))]
+pub(crate) fn prompts(_: &[Item]) -> usize {
+    0
+}
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -66,6 +82,9 @@ pub enum Error {
         #[source]
         source: std::io::Error,
     },
+    #[cfg(target_os = "linux")]
+    #[error(transparent)]
+    System(#[from] system::Error),
     // keep-sorted end
 }
 
@@ -79,7 +98,7 @@ pub(crate) enum Target {
     Home(HomeEntry),
     Image { host: String, image: Image },
     Prune(Prune),
-    System(system::Entry),
+    System(super::system::Entry),
     Volume { host: String, volume: Volume },
     Workspace(Worktree),
     // keep-sorted end
@@ -180,6 +199,9 @@ pub enum Changed {
     /// It is now a symbolic link.
     #[cfg_attr(not(unix), allow(dead_code))] // only the unix control socket asks
     Link,
+    /// A package is now installed by hand.
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))] // only Linux has system groups
+    Manual,
     /// Its kind's marker beside it is gone.
     #[cfg_attr(not(unix), allow(dead_code))] // only the unix control socket asks
     MarkerGone,
@@ -193,6 +215,9 @@ pub enum Changed {
     NoLongerDangling,
     /// The container is running again, or gone.
     NoLongerStopped,
+    /// autoremove would no longer remove the package.
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))] // only Linux has system groups
+    NotAutoremovable,
     /// Something in a temp entry changed within the last week.
     #[cfg_attr(not(target_os = "linux"), allow(dead_code))] // only Linux removes home entries
     NotOld,
@@ -201,6 +226,12 @@ pub enum Changed {
     Owner,
     /// `git worktree prune` would now drop something else.
     Prune,
+    /// The package belongs to the running kernel, or that is unknown.
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))] // only Linux has system groups
+    RunningKernel,
+    /// The snap revision is no longer a disabled one.
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))] // only Linux has system groups
+    SnapActive,
     /// A temp entry now holds a socket, FIFO, or device node.
     #[cfg_attr(not(target_os = "linux"), allow(dead_code))] // only Linux removes home entries
     Special,
@@ -228,8 +259,14 @@ pub(crate) enum Reason {
     Focused,
     /// One of `merged_cleanup`'s refusals.
     Kept(Skip),
+    /// The administrator password was not given for its command.
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))] // only Linux has system groups
+    NotAuthorized,
     /// The window is not on this machine's daemon.
     NotLocal,
+    /// Another package manager held its lock; nothing was changed.
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))] // only Linux has system groups
+    PackageManagerBusy,
     /// Removing it is not supported on this platform, or not yet.
     Unsupported,
     // keep-sorted end

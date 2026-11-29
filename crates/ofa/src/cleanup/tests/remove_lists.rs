@@ -113,6 +113,7 @@ fn each_kind_is_listed_once_and_each_image_checked_just_before() {
     let tools = Tools {
         docker: docker.as_os_str(),
         environment: Environment::default(),
+        system: super::remove::no_system(),
     };
     let outcome = remove_with(selection, tools, &AtomicBool::new(false), |_| {});
 

@@ -5,8 +5,8 @@ use crate::cleanup::{
     caches::{Caches, scan_root},
     docker::{Container, Docker, DockerItems, Environment, Image, Unavailable, Volume},
     remove::{
-        Changed, Command, Item, Message, Outcome, Reason, Selection, Target, Tools, confirmed,
-        remove_with, verdict,
+        Changed, Command, Item, Message, Outcome, Privileged, Reason, Selection, Target, Tools,
+        confirmed, remove_with, verdict,
     },
     worktrees::{Kept, Prune, Worktree, WorktreeState, Worktrees, prune_preview},
 };
@@ -80,6 +80,16 @@ pub(super) fn tools(docker: &Path) -> Tools<'_> {
     Tools {
         docker: docker.as_os_str(),
         environment: Environment::default(),
+        system: no_system(),
+    }
+}
+
+/// A machine with none of the administrator's programs.
+pub(super) fn no_system() -> Privileged<'static> {
+    Privileged {
+        kill: crate::process::end,
+        root: Path::new("/nonexistent/ofa-test-root"),
+        timeout: Duration::from_secs(5),
     }
 }
 
@@ -414,6 +424,7 @@ fn another_endpoint_than_the_scanned_one_removes_nothing() {
                 docker_host: Some("tcp://10.0.0.2:2375"),
                 runtime_dir: None,
             },
+            system: no_system(),
         },
         &AtomicBool::new(false),
         |_| {},

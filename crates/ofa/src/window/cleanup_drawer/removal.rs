@@ -101,6 +101,7 @@ impl HerdrWindow {
             return;
         };
         if drawer.removal.is_none() && listing.any_chosen() {
+            drawer.prompts = cleanup::prompts(&listing.chosen());
             drawer.confirming = true;
             drawer.notice = None;
             cx.notify();
@@ -495,6 +496,13 @@ impl HerdrWindow {
     }
 }
 
+/// Whether `step` is a system item's command running.
+pub(super) fn root_command(step: Option<&RemoveProgress>) -> bool {
+    step.is_some_and(|step| {
+        step.command.is_some() && matches!(step.item.target(), Target::System(_))
+    })
+}
+
 /// The removal itself, on its thread.
 fn run_removal(selection: Selection, job: &Job<'_, Option<RemoveProgress>>) -> Outcome {
     cleanup::remove(selection, job.cancel_flag(), |message| {
@@ -562,6 +570,37 @@ impl Stage {
 }
 
 impl CleanupDrawer {
+    /// Whether a command runs as the administrator right now. It is never
+    /// stopped, so the drawer cannot close, which would cancel, until it ends.
+    pub(super) fn root_running(&self) -> bool {
+        let Some(Removal::Running { progress, .. }) = &self.removal else {
+            return false;
+        };
+        root_command(
+            progress
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .as_ref(),
+        )
+    }
+
+    /// Asks what runs to stop, unless a command runs as the administrator,
+    /// and says whether the drawer may close. The check and the request are
+    /// one step under the progress lock, where the removal names a command
+    /// before it checks the flag: either the command is seen here, or the
+    /// flag is seen there and the command never starts.
+    pub(super) fn let_go(&self) -> bool {
+        let Some(Removal::Running { progress, _cancel }) = &self.removal else {
+            return true;
+        };
+        let step = progress.lock().unwrap_or_else(PoisonError::into_inner);
+        if root_command(step.as_ref()) {
+            return false;
+        }
+        _cancel.0.store(true, Ordering::Release);
+        true
+    }
+
     /// Follows what runs now. The task being replaced may be the one
     /// calling, so it is let go to finish, not cancelled mid-poll.
     fn replace_task(&mut self, task: Task<()>) {

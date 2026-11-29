@@ -5,6 +5,8 @@ use std::time::Instant;
 
 #[cfg(unix)]
 mod group;
+#[cfg(unix)]
+mod patient;
 
 const NONE: [(&str, &str); 0] = [];
 const LONG: Duration = Duration::from_secs(10);

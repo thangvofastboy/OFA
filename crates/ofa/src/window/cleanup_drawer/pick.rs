@@ -94,7 +94,8 @@ pub(super) fn workspace_size(size: Option<CacheSize>) -> Size {
 impl Listing {
     pub(super) fn new(report: &Report, open: &[PathBuf]) -> Self {
         let items = report.items();
-        let groups = rows::groups_of(report, open, &items);
+        let overview = Overview::new(report, open);
+        let groups = rows::groups_of(report, open, &items, &overview.system_notes);
         let ticked = groups
             .iter()
             .flat_map(|group| &group.lines)
@@ -106,7 +107,7 @@ impl Listing {
         Self {
             groups,
             items,
-            overview: Overview::new(report, open),
+            overview,
             ticked,
         }
     }
@@ -127,11 +128,29 @@ impl Listing {
     }
 
     /// The removable items of `kind`'s group.
-    fn members(&self, kind: Kind) -> impl Iterator<Item = usize> + '_ {
+    fn all_members(&self, kind: Kind) -> impl Iterator<Item = usize> + '_ {
         self.groups
             .iter()
             .filter(move |group| group.kind == kind)
             .flat_map(|group| group.lines.iter().filter_map(|line| line.item))
+    }
+
+    /// The items of `kind`'s group that ticking the group ticks.
+    fn members(&self, kind: Kind) -> impl Iterator<Item = usize> + '_ {
+        self.all_members(kind)
+            .filter(|item| self.bulk_tickable(*item))
+    }
+
+    /// Whether ticking a whole group may tick `item`. What starts unticked
+    /// because it may hold something wanted (unknown cache folders, the
+    /// Trash, temp files, a cache whose tool runs) and what asks for the
+    /// administrator's password is ticked one at a time.
+    fn bulk_tickable(&self, item: usize) -> bool {
+        match self.items[item].target() {
+            Target::Home(entry) => entry.ticked,
+            Target::System(_) => false,
+            _ => true,
+        }
     }
 
     /// Whether every item of the group is ticked; a group with none is not.
@@ -144,14 +163,17 @@ impl Listing {
         self.members(kind).next().is_some()
     }
 
-    /// Ticks the whole group, or clears it when it is all ticked.
+    /// Ticks what a group tick may tick, or clears the whole group when that
+    /// is all ticked.
     pub(super) fn toggle_group(&mut self, kind: Kind) {
-        let members: Vec<usize> = self.members(kind).collect();
         if self.group_ticked(kind) {
-            for item in members {
+            // Clearing leaves nothing of the group ticked, hand-ticked too.
+            let all: Vec<usize> = self.all_members(kind).collect();
+            for item in all {
                 self.ticked.remove(&item);
             }
         } else {
+            let members: Vec<usize> = self.members(kind).collect();
             self.ticked.extend(members);
         }
     }
@@ -185,12 +207,13 @@ impl Listing {
     /// How many ticked items each group holds, for the confirmation.
     pub(super) fn chosen_counts(&self) -> Vec<(Kind, usize)> {
         let counts = |kind| {
-            self.members(kind)
+            self.all_members(kind)
                 .filter(|item| self.is_ticked(*item))
                 .count()
         };
-        [Kind::Worktrees, Kind::Caches, Kind::Docker]
-            .into_iter()
+        Kind::ALL
+            .iter()
+            .copied()
             .map(|kind| (kind, counts(kind)))
             .filter(|(_, count)| *count > 0)
             .collect()

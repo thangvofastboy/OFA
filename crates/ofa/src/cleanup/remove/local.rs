@@ -15,7 +15,8 @@ use crate::cleanup::{
 use std::{
     collections::HashSet,
     ffi::OsStr,
-    path::PathBuf,
+    path::{Path, PathBuf},
+    process::Child,
     sync::atomic::{AtomicBool, Ordering},
     time::{Duration, Instant},
 };
@@ -68,6 +69,36 @@ fn strings(args: &[&str]) -> Vec<String> {
 pub(in crate::cleanup) struct Tools<'a> {
     pub(in crate::cleanup) docker: &'a OsStr,
     pub(in crate::cleanup) environment: Environment<'a>,
+    pub(in crate::cleanup) system: Privileged<'a>,
+}
+
+/// Where the administrator's programs are looked up, and how one running
+/// past its time is asked to end.
+#[derive(Clone, Copy, Debug)]
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))] // only Linux has system groups
+pub(in crate::cleanup) struct Privileged<'a> {
+    /// Refused (`EPERM`) once the command belongs to root; it is then
+    /// waited on to its end.
+    pub(in crate::cleanup) kill: fn(&mut Child) -> std::io::Result<()>,
+    /// Each absolute program path is looked up under it.
+    pub(in crate::cleanup) root: &'a Path,
+    pub(in crate::cleanup) timeout: Duration,
+}
+
+impl Privileged<'static> {
+    /// The machine itself. Under test it is a path that does not exist, so
+    /// no test can reach the real pkexec even through the live removal.
+    fn live() -> Self {
+        #[cfg(not(test))]
+        let root = Path::new("/");
+        #[cfg(test)]
+        let root = Path::new("/nonexistent/ofa-test-root");
+        Self {
+            kill: crate::process::end,
+            root,
+            timeout: REMOVE_TIMEOUT,
+        }
+    }
 }
 
 /// Remove `selection` in order, checking each item again first, and hand
@@ -87,6 +118,7 @@ pub(crate) fn remove(
             docker_host: docker_host.as_deref(),
             runtime_dir: runtime_dir.as_deref(),
         },
+        system: Privileged::live(),
     };
     remove_with(selection, tools, cancelled, progress)
 }
@@ -107,7 +139,12 @@ pub(in crate::cleanup) fn remove_with(
         skipped,
         ..Outcome::default()
     };
-    let total = items.len();
+    // What runs as the administrator goes after everything in process.
+    let (system, items): (Vec<Item>, Vec<Item>) = items
+        .into_iter()
+        .partition(|item| matches!(item.target(), Target::System(_)));
+    let total = items.len() + system.len();
+    let local = items.len();
     let mut remover = Remover {
         cancelled,
         containers: None,
@@ -144,6 +181,15 @@ pub(in crate::cleanup) fn remove_with(
             Err(reason) => outcome.skipped.push(Skipped { item, reason }),
         }
     }
+    remove_system(
+        system,
+        local,
+        total,
+        tools.system,
+        cancelled,
+        &mut progress,
+        &mut outcome,
+    );
     if cancelled.load(Ordering::Relaxed) {
         outcome
             .skipped
@@ -306,7 +352,7 @@ impl Remover<'_> {
                 )
             }
             Target::Prune(prune) => prune_worktrees(prune, running),
-            // Running as the administrator comes with its own removal.
+            // Set apart before the loop: `remove_system` runs them last.
             Target::System(_) => Err(Reason::Unsupported),
             Target::Volume { host, volume } => {
                 self.pin(host)?;
@@ -495,6 +541,28 @@ fn remove_cache(cache: &Cache) -> Result<(), Reason> {
 
 #[cfg(target_os = "linux")]
 use super::home::remove as remove_home;
+
+#[cfg(target_os = "linux")]
+use super::system::remove as remove_system;
+
+/// The system groups are only offered, and removed, on Linux.
+#[cfg(not(target_os = "linux"))]
+fn remove_system(
+    items: Vec<Item>,
+    _: usize,
+    _: usize,
+    _: Privileged<'_>,
+    _: &AtomicBool,
+    _: &mut impl FnMut(Message),
+    outcome: &mut Outcome,
+) {
+    outcome
+        .skipped
+        .extend(items.into_iter().map(|item| Skipped {
+            item,
+            reason: Reason::Unsupported,
+        }));
+}
 
 /// The home groups are only scanned, and removed, on Linux.
 #[cfg(not(target_os = "linux"))]

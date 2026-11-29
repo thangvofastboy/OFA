@@ -166,7 +166,12 @@ background" button (own plans); any control command that removes.
   Claude files are age-gated. The pnpm and Herdr items are dropped.
 - Privilege: four fixed programs, validated names only, no shell, `--` before names. dpkg refuses to cascade.
 - The residual race between the final simulate and dpkg: a package marked manual in that window could be removed.
-  The window is under a second and nothing depends on that package. Accepted and documented.
+  The recheck runs before the polkit prompt, so the window includes however long the user takes at the prompt.
+  dpkg still refuses to remove a package something depends on, so the risk stays small. Accepted and documented.
+- Native QA for root commands:
+  - leave a polkit prompt open past the 600 s timeout
+  - quit OFA while dpkg runs; dpkg must finish
+  - cancel between two commands
 - A Claude shell snapshot older than 7 days can still belong to a session that has been open that long. The risk is
   small, and that sub-item can be unticked.
 - `snap` run through pkexec: native QA confirms it prompts and that 126/127 come back on cancel.

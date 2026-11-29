@@ -19,6 +19,7 @@ mod worktrees;
 
 pub(crate) use caches::CacheSize;
 pub(crate) use docker::{Docker, DockerItems, Unavailable};
+pub(crate) use home::{Entry as HomeEntry, Scope as HomeScope};
 pub(crate) use overview::{
     Availability, CacheLine, DockerLine, EntryLine, Group, ItemKind, ItemRef, KeptBecause,
     Overview, Size, SystemNote, Total, Verdict, WorktreeLine, clip, inside,
@@ -26,7 +27,7 @@ pub(crate) use overview::{
 pub(crate) use remove::{
     Changed, Error as RemoveError, Freed, Item, Outcome, Probed, Progress as RemoveProgress,
     Reason, Refused, Requested, Selection, Skipped, Target, WorkspaceJob, confirmed,
-    probe_workspace, remove, verdict,
+    probe_workspace, prompts, remove, verdict,
 };
 pub(crate) use report::{RunSpace, Snapshot};
 pub(crate) use scan::{Input, Phase, Report, Step, scan};
@@ -39,7 +40,9 @@ pub(crate) mod fixtures {
     pub(crate) use super::{
         caches::Cache,
         docker::{Container, Image, Volume},
+        home::FileId,
         overview::MAX_ENTRY_LINES,
+        system::{Package, Snap},
         worktrees::{Prune, Unmanaged, Worktree},
     };
 }

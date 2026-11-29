@@ -13,14 +13,18 @@ fn changed(changed: Changed) -> &'static str {
         Changed::GitKeeps => tr("Git now tracks it or no longer ignores it"),
         Changed::Gone => tr("It is already gone"),
         Changed::Link => tr("It is now a symbolic link"),
+        Changed::Manual => tr("It is now installed by hand"),
         Changed::MarkerGone => tr("The file that marks its kind is gone"),
         Changed::Mounted => tr("Something is mounted in it"),
         Changed::Moved => tr("It now resolves somewhere else"),
         Changed::NoLongerDangling => tr("It is in use again"),
         Changed::NoLongerStopped => tr("The container is running again or gone"),
+        Changed::NotAutoremovable => tr("Another package needs it again"),
         Changed::NotOld => tr("Something in it changed within the last week"),
         Changed::Owner => tr("It now belongs to another user"),
         Changed::Prune => tr("Git would now prune something else"),
+        Changed::RunningKernel => tr("It belongs to the running kernel"),
+        Changed::SnapActive => tr("That snap revision is in use again"),
         Changed::Special => tr("It now holds a socket, FIFO or device"),
         Changed::TooMany => tr("It now holds too much to check"),
         Changed::Workspace => tr("The workspace changed since the scan"),
@@ -47,10 +51,14 @@ pub(super) fn text(reason: &Reason) -> String {
         Reason::Failed(error) => trf("Failed: {}", &[&chain(error)]),
         Reason::Focused => tr("You are in that workspace now").to_owned(),
         Reason::Kept(skip) => kept_reason(Kept::Skip(*skip)).to_owned(),
-        Reason::NotLocal => tr("Switch to this machine's local session").to_owned(),
-        Reason::Unsupported => {
-            tr("Removing build caches is not supported on this platform").to_owned()
+        Reason::NotAuthorized => {
+            tr("Not authorized: the administrator password was not given").to_owned()
         }
+        Reason::NotLocal => tr("Switch to this machine's local session").to_owned(),
+        Reason::PackageManagerBusy => {
+            tr("Another package manager was running; nothing was changed").to_owned()
+        }
+        Reason::Unsupported => tr("Removing this is not supported here").to_owned(),
     }
 }
 

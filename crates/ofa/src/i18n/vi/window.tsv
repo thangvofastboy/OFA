@@ -385,6 +385,8 @@ Delete the selected items?	Xoá các mục đã chọn?
 Volumes may hold database data. Deleting them cannot be undone.	Volume có thể chứa dữ liệu database. Xoá rồi không khôi phục được.
 Each item is checked again just before it goes; any that changed are skipped.	Mỗi mục được kiểm tra lại ngay trước khi xoá; mục nào đã thay đổi sẽ bị bỏ qua.
 Removing {} ({}/{})	Đang xoá {} ({}/{})
+Running as the administrator: this cannot be stopped until it ends, since stopping dpkg midway can break the system.	Đang chạy với quyền quản trị viên: không thể dừng cho tới khi xong, vì dừng dpkg giữa chừng có thể làm hỏng hệ thống.
+Up to {} administrator password prompt(s) follow, one per command.	Sẽ hỏi mật khẩu quản trị viên tối đa {} lần, mỗi lệnh một lần.
 Asking Herdr to remove {} ({}/{})	Đang nhờ Herdr xoá {} ({}/{})
 Waiting for Herdr to remove the worktrees	Đang chờ Herdr xoá các worktree
 Requested	Đã yêu cầu
@@ -412,8 +414,38 @@ Cancelled	Đã huỷ
 Failed: {}	Lỗi: {}
 You are in that workspace now	Bạn đang ở trong workspace đó
 Switch to this machine's local session	Hãy chuyển sang phiên cục bộ của máy này
-Removing build caches is not supported on this platform	Nền tảng này chưa hỗ trợ xoá cache build
+Removing this is not supported here	Chưa hỗ trợ xoá mục này ở đây
 Herdr refused: {}	Herdr từ chối: {}
+It is now installed by hand	Gói này giờ được cài thủ công
+Another package needs it again	Một gói khác lại cần nó
+It belongs to the running kernel	Nó thuộc kernel đang chạy
+That snap revision is in use again	Bản snap này lại đang được dùng
+Not authorized: the administrator password was not given	Không được cấp quyền: chưa nhập mật khẩu quản trị viên
+Another package manager was running; nothing was changed	Một trình quản lý gói khác đang chạy; chưa có gì thay đổi
+Clean up is running a command as the administrator. Wait for it to finish.	Dọn dẹp đang chạy một lệnh với quyền quản trị viên. Hãy đợi lệnh chạy xong.
 A scan or removal is still running or stopping. Close this and try again.	Một lượt quét hoặc xoá đang chạy hoặc đang dừng. Hãy đóng bảng này rồi thử lại.
 The removal stopped unexpectedly. Some items may already have been deleted.	Lượt xoá dừng đột ngột. Một số mục có thể đã bị xoá.
 Scan again	Quét lại
+Dev tool caches	Cache công cụ lập trình
+App caches	Cache ứng dụng
+Trash and old temp files	Thùng rác và tệp tạm cũ
+IDE and agent caches	Cache IDE và agent
+System (administrator)	Hệ thống (quản trị viên)
+Trash	Thùng rác
+Only files older than a week	Chỉ các tệp cũ hơn một tuần
+Untouched for over a week	Không đụng tới hơn một tuần
+Everything you moved to the Trash	Mọi thứ bạn đã chuyển vào Thùng rác
+up to {}	tối đa {}
+Could not scan your folders: {}	Không quét được thư mục của bạn: {}
+Unused packages and old kernels	Gói không dùng và kernel cũ
+Old snap revisions	Bản snap cũ
+{}: could not be read ({})	{}: không đọc được ({})
+{}: needs {}, which is not installed	{}: cần {} nhưng chưa được cài
+{}: only available on Linux	{}: chỉ có trên Linux
+Downloaded packages, fetched again when needed	Gói đã tải về, sẽ tải lại khi cần
+Archived journal files; the active ones stay	Tệp nhật ký đã lưu trữ; tệp đang ghi được giữ lại
+Old kernel	Kernel cũ
+No longer needed	Không còn cần
+Old revision; the active one stays	Bản cũ; bản đang dùng được giữ lại
+Asks for the administrator password, once per command	Hỏi mật khẩu quản trị viên, mỗi lệnh một lần
+Only available on Linux	Chỉ có trên Linux
