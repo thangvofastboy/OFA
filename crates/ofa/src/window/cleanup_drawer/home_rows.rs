@@ -27,18 +27,6 @@ fn home_reason(entry: &HomeEntry) -> Option<&'static str> {
     }
 }
 
-/// The group a home entry is drawn in, or `None` for a kind no home group
-/// offers.
-fn home_kind(kind: ItemKind) -> Option<Kind> {
-    match kind {
-        ItemKind::DevCache => Some(Kind::DevCaches),
-        ItemKind::AppCache => Some(Kind::AppCaches),
-        ItemKind::Trash | ItemKind::TempEntry => Some(Kind::TempFiles),
-        ItemKind::IdeCache => Some(Kind::Ide),
-        _ => None,
-    }
-}
-
 /// The four home groups, in display order. The scan's entries are read once,
 /// in its order, which is the order of their items; each line goes to its
 /// kind's group. An entry of no home kind goes to the first group, so it
@@ -60,7 +48,7 @@ pub(super) fn home(report: &Report, items: &[Item]) -> Vec<Group> {
     for entry in &found.found {
         let slot = KINDS
             .iter()
-            .position(|kind| home_kind(entry.kind) == Some(*kind))
+            .position(|kind| Kind::of(entry.kind.into()) == *kind)
             .unwrap_or(0);
         let group = &mut groups[slot];
         let total = group.total.get_or_insert(Total {
@@ -122,7 +110,7 @@ fn inexact(text: &str, size: CacheSize) -> String {
     }
 }
 
-fn part_title(part: SystemPart) -> &'static str {
+pub(super) fn part_title(part: SystemPart) -> &'static str {
     match part {
         SystemPart::AptCache => tr("Apt package cache"),
         SystemPart::Packages => tr("Unused packages and old kernels"),

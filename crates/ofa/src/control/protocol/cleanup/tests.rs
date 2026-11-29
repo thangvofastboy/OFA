@@ -127,12 +127,14 @@ fn each_state_has_stable_keys() {
     }
     let report = State::Report {
         last_removal: Some(Removed {
+            at_least: false,
             freed: crate::cleanup::Size {
                 bytes: 5,
                 exact: false,
             },
             pending: 1,
             skipped: 2,
+            up_to: false,
         }),
         report: Box::new(Overview::new(
             &Report {
@@ -243,6 +245,7 @@ fn the_largest_report_fits_one_response() {
         total: Some(crate::cleanup::Total {
             at_least: true,
             bytes: u64::MAX,
+            up_to: false,
         }),
         truncated: true,
     };

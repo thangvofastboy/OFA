@@ -47,11 +47,20 @@ impl FailureKind {
 /// What the last removal did.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct Removed {
+    /// `freed` counts a lower bound or an unknown size. With `up_to` as
+    /// well it is an estimate either way. Both flags are absent from an
+    /// older app's reply, whose inexact `freed` is a lower bound, and left
+    /// out while false.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub at_least: bool,
     pub freed: Size,
     /// Worktrees the daemon was asked for and had not yet dropped.
     pub pending: usize,
     /// Items left alone because they changed since the scan.
     pub skipped: usize,
+    /// `freed` counts an upper bound, such as a hard-linked home entry's.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub up_to: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

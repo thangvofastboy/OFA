@@ -6,6 +6,7 @@ use std::{
     process::Command,
 };
 
+mod bounds;
 mod caches;
 mod docker;
 #[cfg(unix)]
@@ -30,6 +31,8 @@ mod scan;
 mod system_args;
 #[cfg(target_os = "linux")]
 mod system_args_remove;
+#[cfg(target_os = "linux")]
+mod system_freed;
 mod system_parse;
 #[cfg(target_os = "linux")]
 mod tmp_rules;

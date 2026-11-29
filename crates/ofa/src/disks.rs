@@ -19,14 +19,12 @@ pub(crate) struct Mount {
 
 impl Mount {
     /// Backed by memory, so freeing space here frees RAM and not disk.
-    #[cfg_attr(not(test), allow(dead_code))] // the report view reads it
     pub(crate) fn is_memory(&self) -> bool {
         matches!(self.fs_name().as_str(), "tmpfs" | "ramfs")
     }
 
     /// Snapshots may keep deleted files' blocks, so removing a file can free
     /// less than its size, or nothing.
-    #[cfg_attr(not(test), allow(dead_code))] // the report view reads it
     pub(crate) fn may_hold_snapshots(&self) -> bool {
         matches!(self.fs_name().as_str(), "btrfs" | "zfs")
     }

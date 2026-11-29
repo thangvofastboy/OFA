@@ -1,9 +1,9 @@
 //! The drawer's state as lines for a person.
 use crate::{
     cleanup::{
-        Availability, CacheLine, DockerLine, EntryLine, Group, ItemKind, ItemRef, KeptBecause,
-        Overview, Phase, RemovalStage, Removed, Size, State, SystemNote, SystemPart, Total,
-        Verdict, WorktreeLine,
+        Availability, Bound, CacheLine, DockerLine, EntryLine, Group, ItemKind, ItemRef,
+        KeptBecause, Mark, Overview, Phase, RemovalStage, Removed, Size, State, SystemNote,
+        SystemPart, Total, Verdict, WorktreeLine, bound,
     },
     control::client::hosts::bytes,
 };
@@ -18,10 +18,30 @@ fn size(size: Size) -> String {
     }
 }
 
+/// A bound a removal may not reach, such as a hard-linked home entry's.
+fn up_to(text: &str) -> String {
+    format!("up to {text}")
+}
+
+/// `n` bytes with the way it may be off, as the drawer says it: "≈" when
+/// either way, "up to" for an upper bound, "≥" for a lower one.
+fn bounded(n: u64, at_least: bool, upper: bool) -> String {
+    let text = bytes(n);
+    match bound(at_least, upper) {
+        Some(Mark::Estimate) => format!("\u{2248} {text}"),
+        Some(Mark::UpTo) => up_to(&text),
+        Some(Mark::AtLeast) => format!("\u{2265} {text}"),
+        None => text,
+    }
+}
+
 fn total(total: Option<Total>) -> String {
     match total {
-        Some(Total { at_least, bytes: n }) if at_least => format!("\u{2265} {}", bytes(n)),
-        Some(Total { bytes: n, .. }) => bytes(n),
+        Some(Total {
+            at_least,
+            bytes: n,
+            up_to,
+        }) => bounded(n, at_least, up_to),
         None => "-".into(),
     }
 }
@@ -91,7 +111,10 @@ fn item(item: &ItemRef) -> String {
 fn entry(line: &EntryLine) -> String {
     let found = line
         .size
-        .map(|s| format!(" ({})", size(s)))
+        .map(|s| match line.kind.size_bound(Some(s)) {
+            Some(Bound::UpTo) => format!(" ({})", up_to(&bytes(s.bytes))),
+            _ => format!(" ({})", size(s)),
+        })
         .unwrap_or_default();
     format!("{}{found}", named(line.kind, &line.name))
 }
@@ -242,12 +265,15 @@ fn report(report: &Overview, removed: Option<&Removed>) -> String {
         out.push('\n');
     }
     if let Some(removed) = removed {
+        // An older app sends no bound: its inexact total is a lower one.
+        let freed = match (removed.at_least, removed.up_to) {
+            (false, false) => size(removed.freed),
+            (at_least, up_to) => bounded(removed.freed.bytes, at_least, up_to),
+        };
         let _ = write!(
             out,
-            "\nLast removal freed {}; {} left alone, {} still waiting for Herdr",
-            size(removed.freed),
-            removed.skipped,
-            removed.pending
+            "\nLast removal freed {freed}; {} left alone, {} still waiting for Herdr",
+            removed.skipped, removed.pending
         );
     }
     out

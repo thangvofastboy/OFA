@@ -358,7 +358,7 @@ fn docker_removes_by_id_on_the_scanned_host_and_skips_what_changed() {
         [Changed::NoLongerDangling]
     ));
     assert_eq!(outcome.done.len(), 4, "{:?}", outcome.done);
-    assert!(!outcome.freed.exact);
+    assert!(!outcome.freed.exact());
     let log = fs::read_to_string(temp.path().join("log")).unwrap();
     let calls: Vec<&str> = log.lines().collect();
     for call in &calls {

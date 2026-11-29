@@ -79,8 +79,9 @@ fn sizes_say_what_is_known() {
             Some("up to 7.0 MiB"),
         ]
     );
-    // A package has no size, so the total is a lower bound.
-    assert!(group.total.unwrap().text().starts_with('\u{2265}'));
+    // A package has no size and the journal's is an upper bound, so the
+    // total may be off either way.
+    assert!(group.total.unwrap().text().starts_with('\u{2248}'));
     assert_eq!(group.lines[1].reason.as_deref(), Some("Old kernel"));
 }
 

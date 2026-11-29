@@ -449,3 +449,9 @@ No longer needed	Không còn cần
 Old revision; the active one stays	Bản cũ; bản đang dùng được giữ lại
 Asks for the administrator password, once per command	Hỏi mật khẩu quản trị viên, mỗi lệnh một lần
 Only available on Linux	Chỉ có trên Linux
+Memory ({})	Bộ nhớ ({})
+Reading free space...	Đang đọc dung lượng trống...
+{} free before, {} after	Trống {} trước, {} sau
+Held in memory: this freed RAM, not disk	Nằm trong bộ nhớ: phần này giải phóng RAM, không phải ổ đĩa
+Btrfs or ZFS snapshots may keep removed files, so the space may not come back yet	Snapshot Btrfs hoặc ZFS có thể còn giữ tệp đã xoá, nên dung lượng có thể chưa trở lại ngay
+Worktrees Herdr still has to remove are not in these figures	Các worktree Herdr chưa xoá xong không có trong các số liệu này

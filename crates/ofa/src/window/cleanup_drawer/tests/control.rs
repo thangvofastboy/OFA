@@ -1,8 +1,8 @@
 use super::worktrees::{accepted, probed, removing_w4};
 use super::*;
 use crate::cleanup::{
-    Error as ScanError, FailureKind, ItemKind, ItemRef, Outcome, Phase, Reason, RemovalStage,
-    RemoveProgress, Selection, Skipped, State, Step,
+    Error as ScanError, FailureKind, Freed, ItemKind, ItemRef, Outcome, Phase, Reason,
+    RemovalStage, RemoveProgress, Selection, Skipped, State, Step,
 };
 use removal::Wire;
 use std::sync::{atomic::Ordering, mpsc};
@@ -259,14 +259,16 @@ fn a_finished_scan_reads_as_its_report_and_a_removal_adds_what_it_did(cx: &mut T
 
     cx.update(|_, cx| {
         view.update(cx, |view, _| {
-            view.cleanup_drawer.as_mut().unwrap().summary = Some(Summary {
-                freed: pick::Size {
+            view.cleanup_drawer.as_mut().unwrap().summary = Some(Summary::new(
+                Freed {
+                    at_least: true,
                     bytes: 7,
-                    inexact: true,
+                    up_to: false,
                 },
-                skipped: vec![("a".into(), "b".into())],
-                requested: vec!["c".into(), "d".into()],
-            });
+                Default::default(),
+                vec![("a".into(), "b".into())],
+                vec!["c".into(), "d".into()],
+            ));
         })
     });
     let State::Report { last_removal, .. } = state(&view, cx) else {
@@ -274,5 +276,6 @@ fn a_finished_scan_reads_as_its_report_and_a_removal_adds_what_it_did(cx: &mut T
     };
     let removed = last_removal.unwrap();
     assert_eq!((removed.freed.bytes, removed.freed.exact), (7, false));
+    assert!(removed.at_least && !removed.up_to);
     assert_eq!((removed.skipped, removed.pending), (1, 2));
 }

@@ -2,8 +2,9 @@
 //! confirmation, the progress of a removal, and its result.
 use super::{
     CleanupDrawer, HerdrWindow, Scan,
+    bars::{self, Eased},
     pick::Listing,
-    removal::{Removal, Standing, Summary, removing, root_command},
+    removal::{Removal, Standing, removing, root_command},
     rows,
 };
 use crate::{
@@ -12,7 +13,7 @@ use crate::{
     progress::Progress,
 };
 use gpui::{prelude::*, *};
-use std::{sync::PoisonError, time::Duration};
+use std::{cell::Cell, sync::PoisonError, time::Duration};
 
 impl HerdrWindow {
     /// A spinner, a line, and a bar: a scan's or a removal's progress.
@@ -55,14 +56,71 @@ impl HerdrWindow {
             )
             .child(crate::progress::bar(
                 "cleanup-progress",
-                progress,
+                // The spinner already shows it is alive: one repeating
+                // animation at a time.
+                match progress {
+                    Progress::Working(fraction) => Progress::Fraction(fraction),
+                    Progress::Busy => Progress::Fraction(0.),
+                    other => other,
+                },
                 crate::menu::accent(theme).into(),
                 rgb(theme.active).into(),
             ))
     }
 
+    /// The row being worked on: a beating dot, its line, the program it
+    /// runs, if any, and a bar easing from `from` to `to`.
+    pub(super) fn render_cleanup_live(
+        &self,
+        label: String,
+        command: Option<&str>,
+        (from, to): (f32, f32),
+    ) -> Div {
+        let theme = &self.theme;
+        let accent: Hsla = crate::menu::accent(theme).into();
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(8.))
+            .p(px(12.))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(8.))
+                    .child(bars::pulse(accent))
+                    .child(
+                        div()
+                            .debug_selector(|| "cleanup-progress-label".into())
+                            .min_w_0()
+                            .truncate()
+                            .text_color(rgb(theme.muted))
+                            .child(label),
+                    ),
+            )
+            .when_some(command, |col, command| {
+                col.child(
+                    div()
+                        .debug_selector(|| "cleanup-command".into())
+                        .pl(px(16.))
+                        .text_xs()
+                        .text_color(rgb(theme.subtext()))
+                        .truncate()
+                        .child(command.to_owned()),
+                )
+            })
+            .child(bars::eased(
+                "cleanup-progress",
+                from,
+                to,
+                accent,
+                rgb(theme.active).into(),
+            ))
+    }
+
     /// What a removal in progress shows above the groups.
-    pub(super) fn render_cleanup_removal(&self, removal: &Removal) -> Div {
+    /// `shown` is where its bar was last drawn going.
+    pub(super) fn render_cleanup_removal(&self, removal: &Removal, shown: &Cell<Eased>) -> Div {
         match removal {
             Removal::Running { progress, .. } => {
                 let step = progress
@@ -70,8 +128,10 @@ impl HerdrWindow {
                     .unwrap_or_else(PoisonError::into_inner)
                     .clone();
                 let root = root_command(step.as_ref());
-                let (label, fraction) = removing(step.as_ref());
-                self.render_cleanup_progress(label, fraction).when(root, |col| {
+                let (label, to) = removing(step.as_ref());
+                let span = Eased::toward(shown, to);
+                let command = step.as_ref().and_then(|step| step.command.as_deref());
+                self.render_cleanup_live(label, command, span).when(root, |col| {
                     col.child(
                         div()
                             .debug_selector(|| "cleanup-root-lock".into())
@@ -85,8 +145,8 @@ impl HerdrWindow {
             }
             Removal::Worktrees(stage) => {
                 let theme = &self.theme;
-                let (label, fraction) = stage.line();
-                self.render_cleanup_progress(label, fraction)
+                let (label, to) = stage.line();
+                self.render_cleanup_live(label, None, Eased::toward(shown, to))
                     .children(stage.sent().map(|(requested, kept)| {
                         let (selector, text) = match self.standing(requested, kept) {
                             Standing::Pending => ("cleanup-requested", tr("Requested").to_owned()),
@@ -115,53 +175,6 @@ impl HerdrWindow {
                     }))
             }
         }
-    }
-
-    /// "Freed X" and what stayed, with why.
-    pub(super) fn render_cleanup_summary(&self, summary: &Summary) -> Div {
-        let theme = &self.theme;
-        let stayed = summary
-            .skipped
-            .iter()
-            .cloned()
-            .chain(
-                summary
-                    .requested
-                    .iter()
-                    .map(|label| (label.clone(), tr("Requested").to_owned())),
-            )
-            .collect::<Vec<_>>();
-        div()
-            .debug_selector(|| "cleanup-summary".into())
-            .flex()
-            .flex_col()
-            .gap(px(4.))
-            .px(px(12.))
-            .py(px(8.))
-            .border_b_1()
-            .border_color(rgb(theme.active))
-            .child(
-                div()
-                    .debug_selector(|| "cleanup-freed".into())
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .child(trf("Freed {}", &[&summary.freed.text()])),
-            )
-            .when(!stayed.is_empty(), |col| {
-                col.child(
-                    div()
-                        .text_xs()
-                        .text_color(rgb(theme.muted))
-                        .child(tr("Not removed")),
-                )
-                .children(stayed.into_iter().map(|(label, reason)| {
-                    div()
-                        .debug_selector(|| "cleanup-stayed".into())
-                        .flex()
-                        .flex_col()
-                        .child(div().truncate().child(label))
-                        .child(div().text_xs().text_color(rgb(theme.muted)).child(reason))
-                }))
-            })
     }
 
     /// The delete button under the groups, which says what it would free.

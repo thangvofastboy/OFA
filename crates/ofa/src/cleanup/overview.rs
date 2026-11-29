@@ -49,11 +49,16 @@ impl From<CacheSize> for Size {
 }
 
 /// What a group could free. `at_least` when a size it counts is only a lower
-/// bound or unknown, or the group could not be read in full.
+/// bound or unknown, or the group could not be read in full; `up_to` when
+/// a size it counts is an upper bound a removal may not reach.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct Total {
     pub at_least: bool,
     pub bytes: u64,
+    /// Absent from an older app's reply, which never said so, and left out
+    /// while false.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub up_to: bool,
 }
 
 impl Total {
@@ -352,11 +357,14 @@ fn entries(lines: impl IntoIterator<Item = EntryLine>) -> Group<EntryLine> {
         return Group::new(lines, None, false);
     }
     let mut total = Total::default();
-    for size in lines.iter().map(|line| line.size) {
+    for line in &lines {
+        let size = line.size;
         total.bytes = total
             .bytes
             .saturating_add(size.map_or(0, |size| size.bytes));
-        total.at_least |= !size.is_some_and(|size| size.exact);
+        let bound = line.kind.size_bound(size);
+        total.at_least |= bound == Some(Bound::AtLeast) || size.is_none();
+        total.up_to |= bound == Some(Bound::UpTo);
     }
     Group::capped(lines, Some(total), false, MAX_ENTRY_LINES)
 }
@@ -529,6 +537,83 @@ pub(crate) enum ItemKind {
     // keep-sorted end
 }
 
+/// Which way a size that is not exact may be off.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Bound {
+    /// More may be there: the size could not be read in full.
+    AtLeast,
+    /// Less may be freed: another hard link may keep a file, or only part
+    /// of what was measured goes.
+    UpTo,
+}
+
+/// How a size that may be off is written beside it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Mark {
+    /// "≥": more may be there.
+    AtLeast,
+    /// "≈": it may be off either way.
+    Estimate,
+    /// "up to": less may be freed.
+    UpTo,
+}
+
+/// The mark of a size that may be a lower bound, an upper bound, or both;
+/// `None` when exact. The drawer and the command line each only word it.
+pub(crate) fn bound(at_least: bool, up_to: bool) -> Option<Mark> {
+    match (at_least, up_to) {
+        (true, true) => Some(Mark::Estimate),
+        (false, true) => Some(Mark::UpTo),
+        (true, false) => Some(Mark::AtLeast),
+        (false, false) => None,
+    }
+}
+
+impl ItemKind {
+    pub(crate) fn of(target: &Target) -> Self {
+        match target {
+            Target::BuildCache { .. } => Self::BuildCache,
+            Target::Cache(_) => Self::Cache,
+            Target::Container { .. } => Self::Container,
+            Target::Home(entry) => entry.kind,
+            Target::Image { .. } => Self::Image,
+            Target::Prune(_) => Self::Prune,
+            Target::System(entry) => entry.kind(),
+            Target::Volume { .. } => Self::Volume,
+            Target::Workspace(_) => Self::Workspace,
+        }
+    }
+
+    /// How far an entry of this kind sized `size` may be from what its
+    /// removal frees; `None` when exact or unknown. A home entry is counted
+    /// once per hard link, so its exact size is an upper bound. The
+    /// journal's estimate is one too, since vacuuming keeps the active
+    /// files; what a vacuum measured is exact.
+    pub(crate) fn size_bound(self, size: Option<Size>) -> Option<Bound> {
+        let size = size?;
+        match self {
+            Self::Journal => (!size.exact).then_some(Bound::UpTo),
+            Self::AppCache | Self::DevCache | Self::IdeCache | Self::TempEntry | Self::Trash => {
+                Some(if size.exact {
+                    Bound::UpTo
+                } else {
+                    Bound::AtLeast
+                })
+            }
+            Self::AptCache
+            | Self::AptPackage
+            | Self::BuildCache
+            | Self::Cache
+            | Self::Container
+            | Self::Image
+            | Self::Prune
+            | Self::SnapRevision
+            | Self::Volume
+            | Self::Workspace => (!size.exact).then_some(Bound::AtLeast),
+        }
+    }
+}
+
 /// One removable item, named by its kind and the name its group shows.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct ItemRef {
@@ -538,19 +623,19 @@ pub(crate) struct ItemRef {
 
 impl From<&Target> for ItemRef {
     fn from(target: &Target) -> Self {
-        let (kind, name) = match target {
-            Target::BuildCache { .. } => (ItemKind::BuildCache, String::new()),
-            Target::Cache(cache) => (ItemKind::Cache, cache.path.to_string_lossy().into_owned()),
-            Target::Container { container, .. } => (ItemKind::Container, container.name.clone()),
-            Target::Home(entry) => (entry.kind, entry.name.clone()),
-            Target::Image { image, .. } => (ItemKind::Image, image.id.clone()),
-            Target::Prune(prune) => (ItemKind::Prune, prune.repo.clone()),
-            Target::System(entry) => (entry.kind(), entry.name()),
-            Target::Volume { volume, .. } => (ItemKind::Volume, volume.name.clone()),
-            Target::Workspace(tree) => (ItemKind::Workspace, tree.label.clone()),
+        let name = match target {
+            Target::BuildCache { .. } => String::new(),
+            Target::Cache(cache) => cache.path.to_string_lossy().into_owned(),
+            Target::Container { container, .. } => container.name.clone(),
+            Target::Home(entry) => entry.name.clone(),
+            Target::Image { image, .. } => image.id.clone(),
+            Target::Prune(prune) => prune.repo.clone(),
+            Target::System(entry) => entry.name(),
+            Target::Volume { volume, .. } => volume.name.clone(),
+            Target::Workspace(tree) => tree.label.clone(),
         };
         Self {
-            kind,
+            kind: ItemKind::of(target),
             name: clip(&name),
         }
     }

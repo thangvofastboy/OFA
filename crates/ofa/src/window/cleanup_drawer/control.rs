@@ -65,12 +65,14 @@ impl Summary {
     #[cfg_attr(not(unix), allow(dead_code))] // only the unix control socket asks
     fn removed(&self) -> Removed {
         Removed {
+            at_least: self.freed.at_least,
             freed: crate::cleanup::Size {
                 bytes: self.freed.bytes,
-                exact: !self.freed.inexact,
+                exact: self.freed.exact(),
             },
             pending: self.requested.len(),
             skipped: self.skipped.len(),
+            up_to: self.freed.up_to,
         }
     }
 }

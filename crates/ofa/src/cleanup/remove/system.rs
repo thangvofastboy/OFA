@@ -13,11 +13,11 @@
 //! never taken from its exit code.
 
 use super::{
-    Changed, Item, Message, Outcome, Reason, Skipped, Target, local::Privileged,
+    Changed, Freed, Item, Message, Outcome, Reason, Skipped, Target, local::Privileged,
     outcome::command_line,
 };
 use crate::cleanup::{
-    CacheSize, MAX_OUTPUT,
+    CacheSize, ItemKind as Kind, MAX_OUTPUT, Size,
     system::{
         self as scan, APT_ARCHIVES, APT_GET, APT_MARK, DPKG, Entry, JOURNAL_DIRS, JOURNALCTL,
         PKEXEC, Part, SNAP, SNAP_FILES, Snap, UNAME,
@@ -103,9 +103,6 @@ impl From<Stayed> for Reason {
         }
     }
 }
-
-/// What removing one item freed, and whether that size is exact.
-type Freed = (Option<u64>, bool);
 
 /// `apt-get` deleting the downloaded packages.
 pub(in crate::cleanup) fn apt_clean_args() -> [&'static str; 2] {
@@ -415,10 +412,7 @@ pub(super) fn remove(
         };
         for (item, verdict) in verdicts {
             match verdict {
-                Ok((bytes, exact)) => {
-                    outcome.freed.add(bytes, exact);
-                    outcome.done.push(item);
-                }
+                Ok(freed) => outcome.record(item, freed),
                 Err(stayed) => outcome.skipped.push(Skipped {
                     item,
                     reason: stayed.into(),
@@ -480,21 +474,18 @@ fn single(
             let archives = scan::under(root, APT_ARCHIVES);
             let before = scan::deb_size(&archives).unwrap_or(*scanned);
             privileged.run("apt-get", &apt_clean_args(), cancelled, running)?;
-            Ok(match scan::deb_size(&archives) {
-                Ok(after) => (
-                    Some(before.bytes().saturating_sub(after.bytes())),
-                    matches!((before, after), (CacheSize::Exact(_), CacheSize::Exact(_))),
-                ),
-                Err(_) => (Some(before.bytes()), false),
-            })
+            Ok(apt_freed(before, scan::deb_size(&archives).ok()))
         }
         Entry::Journal(reclaimable) => {
             let dirs = JOURNAL_DIRS.map(|dir| scan::under(root, dir));
             let before = scan::journal_blocks(&dirs);
             privileged.run("journalctl", &journal_vacuum_args(), cancelled, running)?;
             Ok(match (before, scan::journal_blocks(&dirs)) {
-                (Some(before), Some(after)) => (Some(before.saturating_sub(after)), true),
-                _ => (Some(*reclaimable), false),
+                (Some(before), Some(after)) => {
+                    measured(Kind::Journal, before.saturating_sub(after), true)
+                }
+                // The scan's estimate, which `size_bound` makes an upper bound.
+                _ => measured(Kind::Journal, *reclaimable, false),
             })
         }
         Entry::Package(_) => Err(Error::Invalid.into()),
@@ -513,13 +504,53 @@ fn single(
                 scan::under(root, SNAP_FILES).join(format!("{}_{}.snap", snap.name, snap.revision));
             match fs::symlink_metadata(file) {
                 Err(error) if error.kind() == ErrorKind::NotFound => {
-                    Ok((snap.size, snap.size.is_some()))
+                    Ok(snap_freed(snap.size, true))
                 }
                 // snapd keeps a revision's file until the revision is gone.
                 Ok(_) => Err(Error::StillInstalled.into()),
-                Err(_) => Ok((snap.size, false)),
+                Err(_) => Ok(snap_freed(snap.size, false)),
             }
         }
+    }
+}
+
+fn measured(kind: Kind, bytes: u64, exact: bool) -> Freed {
+    Freed::of(kind, Some(Size { bytes, exact }))
+}
+
+fn snap_freed(size: Option<u64>, exact: bool) -> Freed {
+    Freed::of(Kind::SnapRevision, size.map(|bytes| Size { bytes, exact }))
+}
+
+/// What `apt-get clean` freed: the archives `before` less those `after`.
+/// When they cannot be read again it freed at most what was there, an upper
+/// bound, unless `before` itself was only a lower bound.
+pub(in crate::cleanup) fn apt_freed(before: CacheSize, after: Option<CacheSize>) -> Freed {
+    let partial = |size: CacheSize| matches!(size, CacheSize::AtLeast(_));
+    match after {
+        // A lower-bound `before` makes the difference a lower bound; a
+        // lower-bound `after` makes it an upper bound.
+        Some(after) => Freed {
+            at_least: partial(before),
+            bytes: before.bytes().saturating_sub(after.bytes()),
+            up_to: partial(after),
+        },
+        None => Freed {
+            at_least: partial(before),
+            bytes: before.bytes(),
+            up_to: true,
+        },
+    }
+}
+
+/// What removing a package freed, by dpkg's `Installed-Size`: an upper
+/// bound, since `--remove` keeps its configuration files and the size is
+/// the packager's estimate of what it installs. Unknown is at least nothing.
+pub(in crate::cleanup) fn package_freed(installed: Option<u64>) -> Freed {
+    Freed {
+        at_least: installed.is_none(),
+        bytes: installed.unwrap_or_default(),
+        up_to: installed.is_some(),
     }
 }
 
@@ -570,7 +601,7 @@ fn packages(
                 let size = stanzas(&before, name)
                     .filter_map(|stanza| stanza.size)
                     .max();
-                Ok((size, false))
+                Ok(package_freed(size))
             }
             (_, Err(stayed)) => Err(stayed.clone()),
             (Ok(_), Ok(())) => Err(Error::StillInstalled.into()),

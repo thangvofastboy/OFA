@@ -3,12 +3,15 @@
 //! The user ticks what to delete and confirms; `cleanup` checks each item
 //! again as it removes it. Scan and removal run on a thread of their own
 //! (see `background_run`), share one slot, and stop when the drawer closes.
+mod bars;
 mod cached;
 mod control;
 mod home_rows;
+mod palette;
 mod pick;
 mod reasons;
 mod removal;
+mod report;
 mod rows;
 mod view;
 
@@ -27,6 +30,7 @@ use crate::{
 };
 use gpui::{prelude::*, *};
 use std::{
+    cell::Cell,
     collections::HashSet,
     path::PathBuf,
     sync::{
@@ -158,6 +162,8 @@ pub(crate) struct CleanupDrawer {
     focus: Option<FocusHandle>,
     /// Why the last attempt to remove did not start.
     notice: Option<Notice>,
+    /// Where the removal's bar was last drawn going.
+    progress_shown: Cell<bars::Eased>,
     /// Password prompts the open confirmation announces.
     prompts: usize,
     /// Set while something is being removed.
@@ -180,6 +186,7 @@ impl CleanupDrawer {
             confirming: false,
             focus: None,
             notice: None,
+            progress_shown: Cell::default(),
             prompts: 0,
             removal: None,
             run_space: RunSpace::default(),
@@ -276,6 +283,8 @@ impl HerdrWindow {
 
     /// Repaints once `space` has been read, so what shows it never stays on
     /// "reading". Polls with a growing wait, bounded; off the render path.
+    /// A read slower than the bound (about half a minute) is picked up by
+    /// the next finished scan or the next time the drawer is shown.
     fn notify_when_read(&self, space: Snapshot, window: &mut Window, cx: &mut Context<Self>) {
         let executor = cx.background_executor().clone();
         cx.spawn_in(
@@ -291,7 +300,10 @@ impl HerdrWindow {
                 }
                 // One last look: a read landing during the final wait still repaints.
                 if space.get().is_some() {
-                    let _ = this.update(cx, |_, cx| cx.notify());
+                    let _ = this.update(cx, |this, cx| {
+                        this.settle_cleanup_space();
+                        cx.notify();
+                    });
                 }
             },
         )
@@ -347,6 +359,9 @@ impl HerdrWindow {
             }
         }
         self.cleanup_drawer = Some(drawer);
+        // The last run's space may have landed after `notify_when_read`
+        // stopped looking; a drawer shown again picks it up.
+        self.settle_cleanup_space();
         cx.notify();
     }
 
@@ -366,6 +381,7 @@ impl HerdrWindow {
             Ok(Err(error)) => Scan::Failed(Failure::Scan(error)),
             Err(error) => Scan::Failed(error.into()),
         };
+        self.settle_cleanup_space();
         cx.notify();
     }
 
@@ -487,6 +503,7 @@ impl HerdrWindow {
                         ),
                 )
             })
+            .child(self.render_cleanup_swatch(kind))
             .child(
                 div()
                     .flex_1()
@@ -675,7 +692,7 @@ impl HerdrWindow {
                         )),
                 )
                 .when_some(drawer.removal.as_ref(), |col, removal| {
-                    col.child(self.render_cleanup_removal(removal))
+                    col.child(self.render_cleanup_removal(removal, &drawer.progress_shown))
                 })
                 .children(listing.groups.iter().map(|group| {
                     self.render_cleanup_group(

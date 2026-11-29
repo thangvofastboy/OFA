@@ -187,10 +187,7 @@ fn pkexecs_exit_codes_say_whether_the_password_was_given() {
         b"dpkg: error: dpkg status database is locked by another process",
         b"E: Could not get lock /var/cache/apt/archives/lock. It is held by process 9",
     ] {
-        assert!(matches!(
-            ended("dpkg", Some(2), stderr),
-            Err(Stayed::Busy)
-        ));
+        assert!(matches!(ended("dpkg", Some(2), stderr), Err(Stayed::Busy)));
     }
     assert!(matches!(
         ended("dpkg", Some(1), b"dpkg: dependency problems prevent removal of libold1"),
@@ -297,7 +294,10 @@ fn only_what_is_still_autoremovable_and_not_manual_goes() {
         verdict("linux-image-6.8.0-45-generic"),
         Some(Stayed::Changed(Changed::RunningKernel))
     ));
-    assert!(matches!(verdict("-rf"), Some(Stayed::Failed(SystemRemoveError::Invalid))));
+    assert!(matches!(
+        verdict("-rf"),
+        Some(Stayed::Failed(SystemRemoveError::Invalid))
+    ));
     // An unknown running kernel lets no kernel go.
     assert!(matches!(
         refused(
@@ -352,8 +352,14 @@ fn pkexec_never_falls_back_to_asking_on_a_terminal() {
 
 #[test]
 fn each_refusal_becomes_its_own_reason() {
-    assert!(matches!(Reason::from(Stayed::NotAuthorized), Reason::NotAuthorized));
-    assert!(matches!(Reason::from(Stayed::Busy), Reason::PackageManagerBusy));
+    assert!(matches!(
+        Reason::from(Stayed::NotAuthorized),
+        Reason::NotAuthorized
+    ));
+    assert!(matches!(
+        Reason::from(Stayed::Busy),
+        Reason::PackageManagerBusy
+    ));
     assert!(matches!(Reason::from(Stayed::Cancelled), Reason::Cancelled));
     assert!(matches!(
         Reason::from(Stayed::Changed(Changed::SnapActive)),

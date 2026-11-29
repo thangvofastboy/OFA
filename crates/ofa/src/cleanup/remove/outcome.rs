@@ -1,6 +1,7 @@
 //! What a removal run reports: progress, bytes freed, and what was left.
 
 use super::{Item, Skipped, WorkspaceJob};
+use crate::cleanup::{Bound, ItemKind, Size, report::FreedByGroup};
 use herdr_client::protocol::ClientShellSnapshot;
 
 /// What the removal thread tells as it goes.
@@ -70,32 +71,43 @@ pub(in crate::cleanup) fn command_line(
     line
 }
 
-/// Bytes removed. Not `exact` when a size was a lower bound or unknown, or
-/// came from Docker, whose images share layers.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// Bytes removed, and which way the count may be off: `at_least` when a
+/// size was a lower bound or unknown, `up_to` when it was an upper bound,
+/// such as a hard-linked home entry's. Both together mean an estimate.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Freed {
+    pub(crate) at_least: bool,
     pub(crate) bytes: u64,
-    pub(crate) exact: bool,
-}
-
-impl Default for Freed {
-    fn default() -> Self {
-        Self {
-            bytes: 0,
-            exact: true,
-        }
-    }
+    pub(crate) up_to: bool,
 }
 
 impl Freed {
-    pub(in crate::cleanup) fn add(&mut self, bytes: Option<u64>, exact: bool) {
-        self.bytes = self.bytes.saturating_add(bytes.unwrap_or_default());
-        self.exact &= exact && bytes.is_some();
+    /// What removing an item of `kind` freed, `size` as measured or, when
+    /// nothing measured it, as scanned; unknown counts as at least nothing.
+    pub(crate) fn of(kind: ItemKind, size: Option<Size>) -> Self {
+        let bound = kind.size_bound(size);
+        Self {
+            at_least: size.is_none() || bound == Some(Bound::AtLeast),
+            bytes: size.map_or(0, |size| size.bytes),
+            up_to: bound == Some(Bound::UpTo),
+        }
+    }
+
+    pub(crate) fn add(&mut self, other: Self) {
+        self.bytes = self.bytes.saturating_add(other.bytes);
+        self.at_least |= other.at_least;
+        self.up_to |= other.up_to;
+    }
+
+    pub(crate) fn exact(self) -> bool {
+        !self.at_least && !self.up_to
     }
 }
 
 #[derive(Debug, Default)]
 pub(crate) struct Outcome {
+    /// What `done` freed per group, as measured.
+    pub(crate) by_group: FreedByGroup,
     pub(crate) done: Vec<Item>,
     /// What `done` freed; workspace worktrees are never counted here.
     pub(crate) freed: Freed,
@@ -104,6 +116,15 @@ pub(crate) struct Outcome {
     /// time: each through [`probe_workspace`] and then the window's
     /// `request_cleanup_removal`.
     pub(crate) workspaces: Vec<WorkspaceJob>,
+}
+
+impl Outcome {
+    /// `item` went, freeing `freed`.
+    pub(in crate::cleanup) fn record(&mut self, item: Item, freed: Freed) {
+        self.freed.add(freed);
+        self.by_group.add(item.target(), freed);
+        self.done.push(item);
+    }
 }
 
 /// A `worktree.remove` the daemon was asked for. Queued is not done: the

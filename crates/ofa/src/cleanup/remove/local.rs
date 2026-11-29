@@ -2,12 +2,12 @@
 //! and worktree metadata, each checked again just before it goes.
 
 use super::{
-    Changed, Error, Item, Message, Outcome, Reason, Selection, Skipped, Target,
+    Changed, Error, Freed, Item, Message, Outcome, Reason, Selection, Skipped, Target,
     outcome::command_line,
 };
 use crate::cleanup::{
-    Error as ScanError, MAX_OUTPUT,
-    caches::{Cache, CacheSize},
+    Error as ScanError, ItemKind, MAX_OUTPUT, Size,
+    caches::Cache,
     docker::{self, Endpoint, Environment},
     git_args,
     worktrees::{Prune, prune_preview},
@@ -174,9 +174,8 @@ pub(in crate::cleanup) fn remove_with(
         });
         match removed {
             Ok(()) => {
-                let (bytes, exact) = freed(item.target());
-                outcome.freed.add(bytes, exact);
-                outcome.done.push(item);
+                let freed = freed(item.target());
+                outcome.record(item, freed);
             }
             Err(reason) => outcome.skipped.push(Skipped { item, reason }),
         }
@@ -203,25 +202,29 @@ pub(in crate::cleanup) fn remove_with(
     outcome
 }
 
-/// What removing `target` frees, and whether that size is exact.
-pub(in crate::cleanup) fn freed(target: &Target) -> (Option<u64>, bool) {
-    match target {
-        Target::BuildCache { size, .. } => (Some(*size), false),
-        Target::Cache(cache) => (
-            Some(cache.size.bytes()),
-            matches!(cache.size, CacheSize::Exact(_)),
-        ),
-        Target::Container { .. } => (None, false),
-        // Up to: another hard link may keep a file's blocks.
-        Target::Home(entry) => (Some(entry.size.bytes()), false),
-        Target::Image { image, .. } => (image.size, false),
-        Target::Prune(_) => (Some(0), true),
-        Target::System(entry) => entry
-            .size()
-            .map_or((None, false), |size| (Some(size.bytes), size.exact)),
-        Target::Volume { volume, .. } => (volume.size, false),
-        Target::Workspace(_) => (Some(0), true),
-    }
+/// What removing `target` frees, by the scan's sizes. Docker's are lower
+/// bounds, as images share layers.
+pub(in crate::cleanup) fn freed(target: &Target) -> Freed {
+    let inexact = |bytes| Size {
+        bytes,
+        exact: false,
+    };
+    let size = match target {
+        Target::BuildCache { size, .. } => Some(inexact(*size)),
+        Target::Cache(cache) => Some(cache.size.into()),
+        Target::Container { .. } => None,
+        // `size_bound` makes it an upper bound: another hard link may keep
+        // a file's blocks.
+        Target::Home(entry) => Some(entry.size.into()),
+        Target::Image { image, .. } => image.size.map(inexact),
+        Target::Prune(_) | Target::Workspace(_) => Some(Size {
+            bytes: 0,
+            exact: true,
+        }),
+        Target::System(entry) => entry.size(),
+        Target::Volume { volume, .. } => volume.size.map(inexact),
+    };
+    Freed::of(ItemKind::of(target), size)
 }
 
 /// How old a listing of dangling images, stopped containers or unused

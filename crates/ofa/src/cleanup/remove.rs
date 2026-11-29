@@ -32,7 +32,6 @@ pub(super) use home::{
     Checks as HomeChecks, Error as HomeRemoveError, Rules as HomeRules, refuse_mounts,
     remove_with as remove_home_with,
 };
-pub(in crate::cleanup) use local::freed;
 pub(crate) use local::remove;
 #[cfg(test)]
 pub(super) use local::{Command, Privileged, RELIST, Tools, listed, remove_with};
@@ -44,9 +43,9 @@ pub(crate) use selection::{Probed, Refused, Selection, WorkspaceJob, probe_works
 pub(crate) use system::prompts;
 #[cfg(all(test, target_os = "linux"))]
 pub(super) use system::{
-    Error as SystemRemoveError, State as PackageState, Stayed, apt_clean_args, dpkg_remove_args,
-    dpkg_status_args, ended, journal_vacuum_args, parse_status, pkexec_args, refused, removed,
-    snap_remove_args, tail,
+    Error as SystemRemoveError, State as PackageState, Stayed, apt_clean_args, apt_freed,
+    dpkg_remove_args, dpkg_status_args, ended, journal_vacuum_args, package_freed, parse_status,
+    pkexec_args, refused, removed, snap_remove_args, tail,
 };
 
 /// How many password prompts removing `items` asks: none where there are

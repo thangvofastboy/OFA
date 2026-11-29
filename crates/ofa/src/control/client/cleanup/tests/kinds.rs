@@ -107,25 +107,31 @@ fn a_home_or_system_group_with_lines_prints_them() {
         total: Some(Total {
             at_least: false,
             bytes: 2 << 20,
+            up_to: true,
         }),
         truncated: false,
     };
     let mut overview = Overview::new(&empty(), &[]);
     overview.home = group(ItemKind::DevCache, "npm");
     overview.system = group(ItemKind::Journal, "");
+    // As the scan sends it: the journal's size is never exact.
+    overview.system.lines[0].size = Some(Size {
+        bytes: 2 << 20,
+        exact: false,
+    });
     let (text, ..) = run(&State::Report {
         last_removal: None,
         report: Box::new(overview),
     });
     assert!(
         text.contains(
-            "Your caches and temp files: 1 found, 2.0 MiB\n  dev tool cache npm (2.0 MiB)"
+            "Your caches and temp files: 1 found, up to 2.0 MiB\n  dev tool cache npm (up to 2.0 MiB)"
         ),
         "{text}"
     );
     assert!(
         text.contains(
-            "System caches, packages and logs: 1 found, 2.0 MiB\n  system journal (2.0 MiB)"
+            "System caches, packages and logs: 1 found, up to 2.0 MiB\n  system journal (up to 2.0 MiB)"
         ),
         "{text}"
     );
@@ -173,4 +179,67 @@ fn a_failure_message_and_bidi_overrides_are_escaped() {
     let text = removing(ItemKind::TempEntry, "/tmp/\u{202E}txt.exe", None);
     assert!(!text.contains('\u{202E}'), "{text:?}");
     assert!(text.ends_with(r"/tmp/\u{202e}txt.exe"), "{text}");
+}
+
+#[test]
+fn the_last_removal_says_which_way_its_total_may_be_off() {
+    let text = |at_least, up_to, exact| {
+        run(&State::Report {
+            last_removal: Some(Removed {
+                at_least,
+                freed: Size {
+                    bytes: 2 << 20,
+                    exact,
+                },
+                pending: 0,
+                skipped: 0,
+                up_to,
+            }),
+            report: Box::new(Overview::new(&empty(), &[])),
+        })
+        .0
+    };
+    let says = |text: String, freed: &str| {
+        assert!(
+            text.contains(&format!("Last removal freed {freed};")),
+            "{text}"
+        );
+    };
+    says(text(false, true, false), "up to 2.0 MiB");
+    says(text(true, false, false), "\u{2265} 2.0 MiB");
+    says(text(true, true, false), "\u{2248} 2.0 MiB");
+    says(text(false, false, true), "2.0 MiB");
+    // An older app sends no bound: an inexact total was a lower one.
+    says(text(false, false, false), "\u{2265} 2.0 MiB");
+}
+
+#[test]
+fn a_group_total_with_both_bounds_is_an_estimate() {
+    let mut overview = Overview::new(&empty(), &[]);
+    overview.home = Group {
+        count: 1,
+        incomplete: true,
+        lines: vec![EntryLine {
+            kind: ItemKind::DevCache,
+            name: "npm".into(),
+            size: Some(Size {
+                bytes: 2 << 20,
+                exact: true,
+            }),
+        }],
+        total: Some(Total {
+            at_least: true,
+            bytes: 2 << 20,
+            up_to: true,
+        }),
+        truncated: false,
+    };
+    let (text, ..) = run(&State::Report {
+        last_removal: None,
+        report: Box::new(overview),
+    });
+    assert!(
+        text.contains("Your caches and temp files: 1 found, \u{2248} 2.0 MiB"),
+        "{text}"
+    );
 }

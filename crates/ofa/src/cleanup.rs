@@ -21,15 +21,15 @@ pub(crate) use caches::CacheSize;
 pub(crate) use docker::{Docker, DockerItems, Unavailable};
 pub(crate) use home::{Entry as HomeEntry, Scope as HomeScope};
 pub(crate) use overview::{
-    Availability, CacheLine, DockerLine, EntryLine, Group, ItemKind, ItemRef, KeptBecause,
-    Overview, Size, SystemNote, Total, Verdict, WorktreeLine, clip, inside,
+    Availability, Bound, CacheLine, DockerLine, EntryLine, Group, ItemKind, ItemRef, KeptBecause,
+    Mark, Overview, Size, SystemNote, Total, Verdict, WorktreeLine, bound, clip, inside,
 };
 pub(crate) use remove::{
     Changed, Error as RemoveError, Freed, Item, Outcome, Probed, Progress as RemoveProgress,
     Reason, Refused, Requested, Selection, Skipped, Target, WorkspaceJob, confirmed,
     probe_workspace, prompts, remove, verdict,
 };
-pub(crate) use report::{RunSpace, Snapshot};
+pub(crate) use report::{FreedByGroup, Group as FreedGroup, MountChange, RunSpace, Snapshot};
 pub(crate) use scan::{Input, Phase, Report, Step, scan};
 pub(crate) use state::{FailureKind, RemovalStage, Removed, State};
 pub(crate) use system::{Entry as SystemEntry, Part as SystemPart};

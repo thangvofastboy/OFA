@@ -136,7 +136,7 @@ fn summary(
             .as_ref()
             .unwrap();
         (
-            summary.freed.text(),
+            summary.freed_text(),
             summary.skipped.clone(),
             summary.requested.clone(),
         )

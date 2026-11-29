@@ -2,8 +2,8 @@
 //! each group says is tested without a window, and render only walks it.
 use crate::{
     cleanup::{
-        CacheSize, Docker, DockerItems, Item, Kept, Phase, Report, Step, SystemNote, Target,
-        Unavailable, WorktreeState, clip, inside,
+        CacheSize, Docker, DockerItems, FreedGroup, Item, Kept, Mark, Phase, Report, Step,
+        SystemNote, Target, Unavailable, WorktreeState, bound, clip, inside,
     },
     i18n::{tr, trf},
     merged_cleanup::Skip,
@@ -63,6 +63,20 @@ impl Kind {
         }
     }
 
+    /// The drawer group that shows `group`'s rows.
+    pub(super) fn of(group: FreedGroup) -> Self {
+        match group {
+            FreedGroup::Worktrees => Self::Worktrees,
+            FreedGroup::Caches => Self::Caches,
+            FreedGroup::Docker => Self::Docker,
+            FreedGroup::DevCaches => Self::DevCaches,
+            FreedGroup::AppCaches => Self::AppCaches,
+            FreedGroup::TempFiles => Self::TempFiles,
+            FreedGroup::IdeCaches => Self::Ide,
+            FreedGroup::System(_) => Self::System,
+        }
+    }
+
     pub(super) fn title(self) -> &'static str {
         match self {
             Self::Worktrees => tr("Worktrees"),
@@ -102,14 +116,19 @@ impl Total {
     }
 
     pub(super) fn text(self) -> String {
-        let size = bytes_text(self.bytes);
-        if self.at_least {
-            format!("\u{2265} {size}")
-        } else if self.up_to {
-            up_to(&size)
-        } else {
-            size
-        }
+        bounded(self.bytes, self.at_least, self.up_to)
+    }
+}
+
+/// `bytes` with the way it may be off: "≈" when it may be off either way,
+/// "up to" for an upper bound, "≥" for a lower one.
+pub(super) fn bounded(bytes: u64, at_least: bool, up_to: bool) -> String {
+    let size = bytes_text(bytes);
+    match bound(at_least, up_to) {
+        Some(Mark::Estimate) => format!("\u{2248} {size}"),
+        Some(Mark::UpTo) => self::up_to(&size),
+        Some(Mark::AtLeast) => format!("\u{2265} {size}"),
+        None => size,
     }
 }
 

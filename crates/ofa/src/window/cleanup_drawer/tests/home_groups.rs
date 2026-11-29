@@ -136,7 +136,8 @@ fn a_home_size_is_an_upper_bound() {
     let groups = rows::groups(&report, &[]);
     let dev = only(&groups, Kind::DevCaches);
     assert_eq!(dev.lines[0].size.as_deref(), Some("\u{2265} 1.0 MiB"));
-    assert!(dev.total.unwrap().text().starts_with('\u{2265}'));
+    // A lower bound beside an upper one: off either way.
+    assert!(dev.total.unwrap().text().starts_with('\u{2248}'));
 }
 
 #[test]
@@ -157,11 +158,12 @@ fn an_unread_entry_is_noted_in_its_own_group_and_only_that_total_is_a_lower_boun
     let app = only(&groups, Kind::AppCaches);
     assert_eq!(app.notes.len(), 1);
     assert!(app.notes[0].contains("mystery"));
-    assert!(app.total.unwrap().text().starts_with('\u{2265}'));
+    // Unread and hard-linked: off either way.
+    assert!(app.total.unwrap().text().starts_with('\u{2248}'));
     for kind in [Kind::DevCaches, Kind::TempFiles, Kind::Ide] {
         let group = only(&groups, kind);
         assert!(group.notes.is_empty());
-        assert!(!group.total.unwrap().text().starts_with('\u{2265}'));
+        assert!(group.total.unwrap().text().starts_with("up to"));
     }
 }
 

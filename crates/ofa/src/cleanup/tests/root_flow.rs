@@ -4,12 +4,13 @@
 //! administrator here.
 use super::*;
 use crate::cleanup::{
+    FreedGroup,
     docker::Environment,
     remove::{
         Changed, Item, Message, Outcome, Privileged, Reason, Selection, SystemRemoveError, Target,
         Tools, prompts, remove_with,
     },
-    system::{APT_GET, APT_MARK, DPKG, Entry, PKEXEC, Package, SNAP, Snap, UNAME},
+    system::{APT_GET, APT_MARK, DPKG, Entry, PKEXEC, Package, Part, SNAP, Snap, UNAME},
 };
 use crate::pull_request::PullRequest;
 use std::{
@@ -298,7 +299,16 @@ fn every_command_runs_through_pkexec_in_order_after_its_recheck() {
     ));
     // Measured again: the cache, dpkg's Installed-Size, the snap file, the journal.
     assert_eq!(outcome.freed.bytes, 12 + 100 * 1024 + 7 + archived);
-    assert!(!outcome.freed.exact);
+    assert!(!outcome.freed.exact());
+    // Each group keeps what was measured, not what the scan guessed.
+    let journal = outcome
+        .by_group
+        .iter()
+        .find(|(group, _)| *group == FreedGroup::System(Part::Journal))
+        .unwrap()
+        .1;
+    assert_eq!(journal.bytes, archived);
+    assert!(journal.exact());
     assert!(
         !machine
             .root

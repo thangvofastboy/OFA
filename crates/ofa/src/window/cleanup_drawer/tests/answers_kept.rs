@@ -79,7 +79,7 @@ fn a_removed_answer_the_window_dropped_still_frees_the_worktree(cx: &mut TestApp
             .summary
             .as_ref()
             .unwrap();
-        (summary.freed.text(), summary.requested.len())
+        (summary.freed_text(), summary.requested.len())
     });
     assert_eq!(freed, "1.0 MiB");
     assert_eq!(waiting, 0);

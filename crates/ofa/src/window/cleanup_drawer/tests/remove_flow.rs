@@ -13,10 +13,12 @@ fn outcome() -> Outcome {
         .unwrap()
         .clone();
     Outcome {
+        by_group: Default::default(),
         done: items[1..3].to_vec(),
         freed: Freed {
+            at_least: true,
             bytes: 3 << 20,
-            exact: false,
+            up_to: false,
         },
         skipped: vec![Skipped {
             item: volume,
@@ -154,13 +156,11 @@ fn the_button_and_boxes_lock_while_it_runs_then_the_result_shows(cx: &mut TestAp
         })
     });
     draw(cx);
-    for selector in [
-        "cleanup-spinner",
-        "cleanup-progress",
-        "cleanup-progress-fill",
-    ] {
+    for selector in ["cleanup-pulse", "cleanup-progress", "cleanup-progress-fill"] {
         assert!(cx.debug_bounds(selector).is_some(), "{selector}");
     }
+    // The running row's pulse is the one repeating animation.
+    assert!(cx.debug_bounds("cleanup-spinner").is_none());
     assert!(REMOVAL.is_taken(), "a scan cannot start meanwhile");
     let (label, _) = removal::removing(Some(&step(1)));
     assert_eq!(label, "Removing /w/lib/target (2/4)");
@@ -195,7 +195,7 @@ fn the_button_and_boxes_lock_while_it_runs_then_the_result_shows(cx: &mut TestAp
     }
     state(&view, cx, |drawer| {
         let summary = drawer.summary.as_ref().unwrap();
-        assert_eq!(summary.freed.text(), "\u{2248} 3.0 MiB");
+        assert_eq!(summary.freed_text(), "\u{2265} 3.0 MiB");
         assert_eq!(
             summary.skipped,
             [("Volume pgdata".to_owned(), "It is in use again".to_owned())]

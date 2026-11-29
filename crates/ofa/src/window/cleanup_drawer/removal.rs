@@ -3,15 +3,15 @@
 //! the daemon one at a time, and the result. The window only follows; every
 //! check that decides whether something may go is in `cleanup`.
 use super::{
-    Canceller, CleanupDrawer, Failure, HerdrWindow, Scan,
-    pick::{Size, workspace_size},
-    reasons, rows,
+    Canceller, CleanupDrawer, Failure, HerdrWindow, Scan, bars::Eased, reasons, report::RunReport,
+    rows,
 };
 use crate::{
     background_run::{self, Job, Slot},
     cleanup::{
-        self, Freed, ItemKind, ItemRef, Outcome, Probed, Reason, Refused, RemovalStage,
-        RemoveProgress, Requested, RunSpace, Selection, Skipped, State, Target, WorkspaceJob,
+        self, Freed, FreedByGroup, ItemKind, ItemRef, Outcome, Probed, Reason, Refused,
+        RemovalStage, RemoveProgress, Requested, RunSpace, Selection, Skipped, State, Target,
+        WorkspaceJob,
     },
     i18n::{tr, trf},
     merged_cleanup::Answer,
@@ -60,6 +60,8 @@ pub(super) enum Removal {
 
 pub(super) struct Stage {
     _cancel: Canceller,
+    /// What the first part freed per group; confirmed workspaces are added.
+    by_group: FreedByGroup,
     /// What the first part did; workspaces are added as they are confirmed.
     freed: Freed,
     skipped: Vec<Skipped>,
@@ -76,11 +78,15 @@ pub(super) struct Stage {
 
 /// What the finished removal tells.
 pub(super) struct Summary {
-    pub(super) freed: Size,
-    /// Item and why it stayed.
-    pub(super) skipped: Vec<(String, String)>,
+    pub(super) freed: Freed,
+    /// Each group's bar and the disks' space.
+    pub(super) report: RunReport,
     /// Worktrees asked of the daemon that it has not yet dropped.
     pub(super) requested: Vec<String>,
+    /// Item and why it stayed.
+    pub(super) skipped: Vec<(String, String)>,
+    /// `skipped`, then `requested` as requested: what the report lists.
+    pub(super) stayed: Vec<(String, String)>,
 }
 
 /// Where a requested worktree stands in the daemon's answers.
@@ -182,6 +188,7 @@ impl HerdrWindow {
                         this.finish_cleanup_run(outcome, wire, window, cx);
                     });
                 drawer.replace_task(task);
+                drawer.progress_shown.set(Eased::default());
                 drawer.run_space = RunSpace::begin(&drawer.scan_space);
                 drawer.removal = Some(Removal::Running {
                     progress,
@@ -217,6 +224,7 @@ impl HerdrWindow {
             }
         };
         let Outcome {
+            by_group,
             freed,
             skipped,
             workspaces,
@@ -224,8 +232,12 @@ impl HerdrWindow {
         } = outcome;
         let cancel = Canceller(Arc::new(AtomicBool::new(false)));
         let flag = cancel.0.clone();
+        // The worktrees' bar starts over from empty, never back from where
+        // the items' bar ended.
+        drawer.progress_shown.set(Eased::default());
         drawer.removal = Some(Removal::Worktrees(Stage {
             _cancel: cancel,
+            by_group,
             freed,
             skipped,
             current: None,
@@ -444,17 +456,14 @@ impl HerdrWindow {
     /// The worktrees' turn is over: tell the result and scan again.
     fn finish_cleanup_removal(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.keep_cleanup_answers();
-        let Some(Removal::Worktrees(stage)) = self
+        let Some(Removal::Worktrees(mut stage)) = self
             .cleanup_drawer
             .as_mut()
             .and_then(|drawer| drawer.removal.take())
         else {
             return;
         };
-        let mut freed = Size {
-            bytes: stage.freed.bytes,
-            inexact: !stage.freed.exact,
-        };
+        let mut freed = stage.freed;
         let mut skipped: Vec<(String, String)> = stage
             .skipped
             .iter()
@@ -466,12 +475,16 @@ impl HerdrWindow {
             })
             .collect();
         let mut requested = Vec::new();
+        let mut by_group = std::mem::take(&mut stage.by_group);
         for (sent, kept) in stage.sent() {
             let label = rows::label(sent.item.target());
             match self.standing(sent, kept) {
                 Standing::Gone => {
                     if let Target::Workspace(tree) = sent.item.target() {
-                        freed.add(workspace_size(tree.size));
+                        // The scan's size: the daemon tells nothing of it.
+                        let gone = Freed::of(ItemKind::Workspace, tree.size.map(Into::into));
+                        freed.add(gone);
+                        by_group.add(sent.item.target(), gone);
                     }
                 }
                 Standing::Refused(message) => skipped.push((label, reasons::refused(&message))),
@@ -482,11 +495,12 @@ impl HerdrWindow {
         if let Some(drawer) = &mut self.cleanup_drawer {
             // The worktrees are gone or given up on: read the space on a worker.
             space = drawer.run_space.finish();
-            drawer.summary = Some(Summary {
+            drawer.summary = Some(Summary::new(
                 freed,
+                RunReport::new(&by_group),
                 skipped,
                 requested,
-            });
+            ));
         }
         if let Some(space) = space {
             self.notify_when_read(space, window, cx);
@@ -517,33 +531,32 @@ fn run_removal(selection: Selection, job: &Job<'_, Option<RemoveProgress>>) -> O
 }
 
 /// The line over the bar while the removal runs.
-pub(super) fn removing(step: Option<&RemoveProgress>) -> (String, crate::progress::Progress) {
+pub(super) fn removing(step: Option<&RemoveProgress>) -> (String, f32) {
     let Some(step) = step else {
-        return (
-            tr("Removing...").to_owned(),
-            crate::progress::Progress::Busy,
-        );
+        return (tr("Removing...").to_owned(), 0.);
     };
     let (current, total) = ((step.done + 1).min(step.total.max(1)), step.total.max(1));
     let label = trf(
         "Removing {} ({}/{})",
         &[&rows::label(step.item.target()), &current, &total],
     );
-    let fraction = step.done as f32 / step.total.max(1) as f32;
-    (label, crate::progress::Progress::Working(fraction))
+    (label, fraction(step.done, step.total))
+}
+
+fn fraction(done: usize, total: usize) -> f32 {
+    done as f32 / total.max(1) as f32
 }
 
 impl Stage {
     /// The line over the bar while worktrees are sent and awaited.
-    pub(super) fn line(&self) -> (String, crate::progress::Progress) {
+    pub(super) fn line(&self) -> (String, f32) {
         let total = self.total.max(1);
         let shown = (self.handled + 1).min(total);
         let label = match (&self.current, self.handled < self.total) {
             (Some(name), true) => trf("Asking Herdr to remove {} ({}/{})", &[name, &shown, &total]),
             _ => tr("Waiting for Herdr to remove the worktrees").to_owned(),
         };
-        let fraction = self.handled as f32 / total as f32;
-        (label, crate::progress::Progress::Working(fraction))
+        (label, fraction(self.handled, self.total))
     }
 
     /// Each worktree sent, with its answer once the stage copied it.

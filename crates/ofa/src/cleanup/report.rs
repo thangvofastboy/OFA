@@ -3,7 +3,10 @@
 //! differ on purpose: other programs write meanwhile, and Btrfs or ZFS
 //! snapshots may keep removed blocks.
 
-use super::remove::{Freed, Item, Target, freed};
+use super::{
+    ItemKind, SystemPart,
+    remove::{Freed, Target},
+};
 use crate::disks::Mount;
 use std::{
     collections::BTreeMap,
@@ -11,56 +14,86 @@ use std::{
     thread,
 };
 
-/// The part of the cleanup an item belongs to.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub(crate) enum Group {
-    // Declaration order is the order a report lists them.
+/// Declares [`Group`] and the list of its groups that are not system
+/// parts from one table, so a new group cannot be left out of
+/// [`Group::all`].
+macro_rules! groups {
+    ($($group:ident),+ $(,)?) => {
+        /// The group of the cleanup an item belongs to, as its report shows
+        /// it: the system part of the drawer splits by what each command
+        /// cleans. Declaration order is the order a report lists them.
+        #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+        pub(crate) enum Group {
+            $($group,)+
+            System(SystemPart),
+        }
+
+        impl Group {
+            const OWN: &[Self] = &[$(Self::$group),+];
+        }
+    };
+}
+
+groups! {
+    Worktrees,
     Caches,
     Docker,
-    Home,
-    System,
-    Worktrees,
+    DevCaches,
+    AppCaches,
+    TempFiles,
+    IdeCaches,
 }
 
 impl Group {
+    /// Every group, in report order.
+    pub(crate) fn all() -> impl Iterator<Item = Self> {
+        Self::OWN
+            .iter()
+            .copied()
+            .chain(SystemPart::ALL.iter().copied().map(Self::System))
+    }
+
     pub(crate) fn of(target: &Target) -> Self {
-        match target {
-            Target::Cache(_) => Self::Caches,
-            Target::BuildCache { .. }
-            | Target::Container { .. }
-            | Target::Image { .. }
-            | Target::Volume { .. } => Self::Docker,
-            Target::Home(_) => Self::Home,
-            Target::System(_) => Self::System,
-            Target::Prune(_) | Target::Workspace(_) => Self::Worktrees,
+        ItemKind::of(target).into()
+    }
+}
+
+/// The one place an item's kind picks its group.
+impl From<ItemKind> for Group {
+    fn from(kind: ItemKind) -> Self {
+        match kind {
+            ItemKind::AppCache => Self::AppCaches,
+            ItemKind::AptCache => Self::System(SystemPart::AptCache),
+            ItemKind::AptPackage => Self::System(SystemPart::Packages),
+            ItemKind::BuildCache | ItemKind::Container | ItemKind::Image | ItemKind::Volume => {
+                Self::Docker
+            }
+            ItemKind::Cache => Self::Caches,
+            ItemKind::DevCache => Self::DevCaches,
+            ItemKind::IdeCache => Self::IdeCaches,
+            ItemKind::Journal => Self::System(SystemPart::Journal),
+            ItemKind::Prune | ItemKind::Workspace => Self::Worktrees,
+            ItemKind::SnapRevision => Self::System(SystemPart::Snaps),
+            ItemKind::TempEntry | ItemKind::Trash => Self::TempFiles,
         }
     }
 }
 
-/// The bytes each group freed, from the items a run removed. `removed` is
-/// what the local removal finished plus the workspace worktrees the daemon
-/// confirmed gone. A worktree's size is the scan's estimate, so that group
-/// is never exact.
-#[cfg_attr(not(test), allow(dead_code))] // the report view reads it
-pub(crate) fn freed_by_group(removed: &[Item]) -> Vec<(Group, Freed)> {
-    let mut groups: BTreeMap<Group, Freed> = BTreeMap::new();
-    for item in removed {
-        let (bytes, exact) = match item.target() {
-            Target::Workspace(tree) => (
-                tree.size.map(|size| size.bytes()),
-                matches!(tree.size, Some(crate::cleanup::CacheSize::Exact(_))),
-            ),
-            target => freed(target),
-        };
-        groups
-            .entry(Group::of(item.target()))
-            .or_default()
-            .add(bytes, exact);
+/// The bytes each group freed, as each removal measured them: the local
+/// removal records every item it finished, and the window adds the
+/// workspace worktrees the daemon confirmed gone.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct FreedByGroup(BTreeMap<Group, Freed>);
+
+impl FreedByGroup {
+    pub(crate) fn add(&mut self, target: &Target, freed: Freed) {
+        self.0.entry(Group::of(target)).or_default().add(freed);
     }
-    if let Some(worktrees) = groups.get_mut(&Group::Worktrees) {
-        worktrees.exact = false;
+
+    /// Each group that freed anything, in report order.
+    pub(crate) fn iter(&self) -> impl Iterator<Item = (Group, Freed)> + '_ {
+        self.0.iter().map(|(group, freed)| (*group, *freed))
     }
-    groups.into_iter().collect()
 }
 
 /// Mounts read on a thread of their own, so a hung network mount can stall
@@ -120,7 +153,6 @@ pub(crate) struct MountChange {
 
 impl MountChange {
     /// Space gained; negative when something else wrote more than was freed.
-    #[cfg_attr(not(test), allow(dead_code))] // the report view reads it
     pub(crate) fn gained(&self) -> i128 {
         i128::from(self.after) - i128::from(self.before)
     }
@@ -152,13 +184,10 @@ impl RunSpace {
         Some(self.after.clone())
     }
 
-    /// The mounts read both times; empty while either read is pending.
-    #[cfg_attr(not(test), allow(dead_code))] // the report view reads it
-    pub(crate) fn changes(&self) -> Vec<MountChange> {
-        let (Some(before), Some(after)) = (self.before.get(), self.after.get()) else {
-            return Vec::new();
-        };
-        before
+    /// The mounts read both times; `None` while either read is pending.
+    pub(crate) fn changes(&self) -> Option<Vec<MountChange>> {
+        let (before, after) = (self.before.get()?, self.after.get()?);
+        let changes = before
             .iter()
             .filter_map(|before| {
                 let after = after
@@ -170,6 +199,7 @@ impl RunSpace {
                     mount: after.clone(),
                 })
             })
-            .collect()
+            .collect();
+        Some(changes)
     }
 }

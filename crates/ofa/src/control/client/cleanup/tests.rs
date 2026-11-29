@@ -124,12 +124,14 @@ fn a_report_exits_done_even_with_nothing_to_clean() {
 #[test]
 fn the_text_says_what_is_kept_and_what_is_found() {
     let removed = Removed {
+        at_least: false,
         freed: Size {
             bytes: 3 << 20,
             exact: false,
         },
         pending: 1,
         skipped: 2,
+        up_to: false,
     };
     let (text, ..) = run(&report(&something(), Some(removed)));
     assert!(text.contains("Worktrees: 2 found, 2.0 MiB"), "{text}");
