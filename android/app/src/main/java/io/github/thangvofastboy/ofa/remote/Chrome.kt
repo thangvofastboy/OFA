@@ -37,7 +37,20 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.Menu
+import androidx.compose.foundation.clickable
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -60,6 +73,19 @@ import androidx.compose.ui.unit.sp
 /** Below this width the header drops its usage pill. */
 private const val WIDE_HEADER_DP = 400
 
+/** One computer in the header's switcher list. */
+data class ComputerRow(val server: Server, val label: String, val origin: String, val current: Boolean)
+
+/** The rows, in `computers` order; the current one (by origin) shows `currentTitle`, which is what the header shows. */
+fun computerRows(computers: List<Server>, currentOrigin: String, currentTitle: String): List<ComputerRow> =
+    computers.map {
+        val current = it.origin == currentOrigin
+        ComputerRow(it, if (current) currentTitle else it.label, it.origin, current)
+    }
+
+/** The header's computer switcher: `pick` gets a computer other than the current one, `all` opens the computers list. */
+class ComputerMenu(val rows: List<ComputerRow>, val pick: (Server) -> Unit, val all: () -> Unit)
+
 /**
  * A one-line header, 52 dp following Material 3 Expressive guidelines:
  * clear typography, distinct status pill, tonal usage badge, and screen actions.
@@ -71,6 +97,7 @@ fun CompactHeader(
     online: Boolean,
     usage: String?,
     menu: () -> Unit,
+    computers: ComputerMenu? = null,
     actions: @Composable RowScope.() -> Unit,
 ) {
     Row(
@@ -85,30 +112,93 @@ fun CompactHeader(
         IconButton(onClick = menu, modifier = Modifier.size(44.dp)) {
             Icon(Icons.Rounded.Menu, stringResource(R.string.sidebar), Modifier.size(24.dp), tint = Palette.text)
         }
-        Column(Modifier.weight(1f).padding(start = 2.dp)) {
-            Text(
-                title,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = Palette.text,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier
-                        .size(7.dp)
-                        .clip(CircleShape)
-                        .background(if (online) Palette.good else Palette.bad)
-                )
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    fontSize = 11.sp,
-                    color = Palette.muted,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+        val switchable = computers != null && computers.rows.size > 1
+        // Keyed on switchable, so the menu starts closed whenever the switcher appears or goes.
+        var switching by remember(switchable) { mutableStateOf(false) }
+        val expandedText = stringResource(R.string.pr_expanded)
+        val collapsedText = stringResource(R.string.pr_collapsed)
+        val statusText = stringResource(if (online) R.string.computer_online else R.string.computer_offline)
+        val switchLabel = stringResource(R.string.switch_computer)
+        Box(Modifier.weight(1f).padding(start = 2.dp)) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .then(
+                        if (switchable) Modifier
+                            .heightIn(min = 48.dp)
+                            .clickable(role = Role.Button, onClickLabel = switchLabel) { switching = true }
+                            .semantics {
+                                stateDescription = if (switching) expandedText else collapsedText
+                            }
+                        else Modifier
+                    ),
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Palette.text,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    if (switchable) Icon(Icons.Rounded.ArrowDropDown, null, Modifier.size(20.dp), tint = Palette.muted)
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        Modifier
+                            .size(7.dp)
+                            .clip(CircleShape)
+                            .background(if (online) Palette.good else Palette.bad)
+                            .semantics { contentDescription = statusText }
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontSize = 11.sp,
+                        color = Palette.muted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            if (switchable) SaasMenu(expanded = switching, onDismissRequest = { switching = false }) {
+                computers.rows.forEach { row ->
+                    DropdownMenuItem(
+                        modifier = Modifier.semantics { selected = row.current },
+                        text = {
+                            Column {
+                                Text(
+                                    row.label,
+                                    color = if (row.current) Palette.accent else Palette.text,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    row.origin,
+                                    fontSize = 11.sp,
+                                    color = Palette.muted,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        },
+                        trailingIcon = if (row.current) {
+                            { Icon(Icons.Filled.Check, stringResource(R.string.current), Modifier.size(18.dp), tint = Palette.accent) }
+                        } else null,
+                        onClick = {
+                            switching = false
+                            if (!row.current) computers.pick(row.server)
+                        },
+                    )
+                }
+                HorizontalDivider(color = Palette.outlineVariant)
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.all_computers), color = Palette.text) },
+                    onClick = { switching = false; computers.all() },
                 )
             }
         }

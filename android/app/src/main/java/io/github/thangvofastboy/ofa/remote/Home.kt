@@ -116,6 +116,10 @@ fun HomeScreen(
     wakeFound: (Wake) -> Unit = {},
     /** Reads and keeps the terminal's view options on the phone; the chat bubble's small window does neither. */
     keepView: Boolean = true,
+    /** The paired computers the header can switch between; empty (the chat bubble) hides the switcher. */
+    computers: List<Server> = emptyList(),
+    /** Opens another computer, on the tab the user is on. */
+    switchTo: (Server, Int) -> Unit = { _, _ -> },
 ) {
     val api = remember(server) { Api(server.origin, server.token) }
     val scope = rememberCoroutineScope()
@@ -472,12 +476,16 @@ fun HomeScreen(
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             if (!zen) {
+                val headerTitle = server.alias ?: overview?.company ?: server.name
                 CompactHeader(
-                    title = server.alias ?: overview?.company ?: server.name,
+                    title = headerTitle,
                     subtitle = if (tailscale) "Tailscale · ${server.origin.removePrefix("http://")}" else server.origin,
                     online = offline == null,
                     usage = usageHeadline(overview),
                     menu = { scope.launch { drawer.open() } },
+                    computers = computers.takeIf { it.size > 1 }?.let { all ->
+                        ComputerMenu(computerRows(all, server.origin, headerTitle), pick = { switchTo(it, tab) }, all = back)
+                    },
                 ) {
                     if (wantTerminal) {
                         Box {

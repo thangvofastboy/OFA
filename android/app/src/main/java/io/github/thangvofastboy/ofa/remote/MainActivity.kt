@@ -192,6 +192,8 @@ private fun Screens(store: Store, loaded: List<Server>, link: LinkRequest?, link
                 focusPane = current.focusPane,
                 launch = current.launch,
                 back = { route = Route.Servers },
+                computers = servers,
+                switchTo = { server, tab -> route = Route.Home(server, startTab = tab) },
                 wakeFound = { wake -> change({ it.waking(current.server.origin, wake) }) },
                 // OFA no longer knows the token: revoked on the computer, or forgotten here.
                 signedOut = { reason ->
