@@ -93,6 +93,7 @@ fn draw(cx: &mut VisualTestContext) {
 
 /// Advances the fake clock until `ended` holds, within a bounded wait for
 /// the scan's real thread.
+#[track_caller]
 fn tick_until(cx: &mut VisualTestContext, mut ended: impl FnMut(&mut VisualTestContext) -> bool) {
     let deadline = Instant::now() + Duration::from_secs(10);
     while !ended(cx) {
@@ -154,6 +155,16 @@ fn open_offered(view: &Entity<HerdrWindow>, slot: &'static Slot, cx: &mut Visual
         view.update(cx, |view, cx| {
             view.start_cleanup_scan(slot, |_| Ok(offered()), window, cx);
         })
+    });
+    // A refused start never lists anything: say so rather than wait it out.
+    view.read_with(cx, |view, _| {
+        if let Some(CleanupDrawer {
+            scan: Scan::Failed(failure),
+            ..
+        }) = &view.cleanup_drawer
+        {
+            panic!("the scan did not start: {failure:?}");
+        }
     });
     tick_until(cx, |cx| {
         view.read_with(cx, |view, _| {

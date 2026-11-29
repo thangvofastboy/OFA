@@ -52,14 +52,15 @@ fn busy(_: &mut HerdrWindow, probed: Probed) -> Result<Requested, Box<Refused>> 
 }
 
 /// Opens the drawer and runs a removal that leaves only `w4` to the daemon.
+/// The scan runs under the caller's `slot` too, as in the app: a slot shared
+/// by every caller lets a parallel test's scan refuse this one's.
 pub(super) fn removing_w4(
     view: &Entity<HerdrWindow>,
     wire: Wire,
     slot: &'static Slot,
     cx: &mut VisualTestContext,
 ) {
-    static SCAN: Slot = Slot::new();
-    open_offered(view, &SCAN, cx);
+    open_offered(view, slot, cx);
     let job = cx.update(|_, cx| view.update(cx, |view, _| job(view)));
     cx.update(|window, cx| {
         view.update(cx, |view, cx| {
