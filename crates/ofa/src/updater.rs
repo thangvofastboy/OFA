@@ -1,8 +1,10 @@
 //! GUI-local update service. Workers own all transport, staging, and process waits.
 mod auto;
+mod background;
 mod channel;
 mod error;
 use crate::i18n::{tr, trf};
+pub(crate) use background::UpdateNotice;
 pub use channel::UpdateChannel;
 pub use error::UpdateError;
 use error::{Result, UpdateError as Error};
@@ -78,15 +80,7 @@ pub(super) enum State {
 
 impl State {
     fn busy(&self) -> bool {
-        matches!(
-            self,
-            Self::Checking
-                | Self::Downloading { .. }
-                | Self::Installing
-                | Self::Upgrading { .. }
-                | Self::Restarting
-                | Self::Cancelling
-        )
+        background::running(self)
     }
 }
 

@@ -55,6 +55,7 @@ mod tab_tear;
 mod tab_zoom;
 mod toasts;
 mod transfers;
+mod update_chip;
 mod zen;
 #[cfg(test)]
 pub(crate) use transfers::tests::Peer as MockPeer;
@@ -167,6 +168,9 @@ pub(crate) struct HerdrWindow {
     pub(crate) deliveries: crate::agent_notes::Deliveries,
     /// The startup dependency check's dialog; see `dependencies`.
     pub(crate) dependencies: crate::dependencies::Dialog,
+    /// The user sent the dependencies run to the background, so its end
+    /// shows a toast; see `finish_dependency_action`.
+    pub(crate) dependencies_background: bool,
     /// Orchestrator views moved into windows of their own, by their old tab.
     pub(crate) detached_orchestrators:
         std::collections::HashMap<crate::browser::TabId, crate::orchestrator::Detached>,
@@ -375,6 +379,9 @@ pub(crate) struct HerdrWindow {
     pub(crate) tool_tab: Option<crate::tool_tab::Job>,
     /// SSH tunnels to remote ports that listen on their host's loopback only.
     pub(crate) tunnels: crate::listening_ports::Tunnels,
+    /// The user sent the app update to the background, so its end shows a
+    /// toast; see `update_chip`.
+    pub(crate) update_background: bool,
     pub(crate) update_preview: Option<updater::State>,
     pub(crate) updater: updater::Updater,
     pub(crate) usage: crate::usage::Usage,
@@ -505,6 +512,8 @@ impl HerdrWindow {
     fn tick(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.updater.set_channel(self.config.updates.channel);
         self.updater.set_auto(self.config.updates.auto);
+        // Cloned only for a backgrounded run: the state carries release notes.
+        let previous = self.update_background.then(|| self.updater.state().clone());
         if self.updater.poll() {
             match self.updater.commit_restart() {
                 Ok(true) => {
@@ -515,6 +524,9 @@ impl HerdrWindow {
                 Err(error) => eprintln!("App update restart failed: {error}"),
             }
             cx.notify();
+        }
+        if let Some(previous) = previous {
+            self.finish_background_update(&previous, cx);
         }
         if self.avatars.as_mut().is_some_and(|avatars| avatars.poll()) {
             cx.notify();

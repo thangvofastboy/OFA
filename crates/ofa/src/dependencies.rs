@@ -69,11 +69,23 @@ fn report(steps: &Mutex<Steps>, next: Steps) {
     *steps.lock().unwrap_or_else(PoisonError::into_inner) = next;
 }
 
+/// What a round of updates covers, for the status bar chip's label.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum Round {
+    /// Herdr itself, with or without the plugins after it.
+    #[default]
+    Herdr,
+    /// Only the Herdr and Claude Code plugins.
+    Plugins,
+}
+
 /// The dialog's state: what the check found and the last action's outcome.
 #[derive(Default)]
 pub(crate) struct Dialog {
     pub(crate) report: Option<Report>,
     pub(crate) busy: bool,
+    /// What the running round covers.
+    pub(crate) round: Round,
     pub(crate) message: Option<String>,
     /// Keeps the action running while the dialog is open.
     pub(crate) task: Option<gpui::Task<()>>,

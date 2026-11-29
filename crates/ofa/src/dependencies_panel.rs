@@ -29,6 +29,8 @@ impl HerdrWindow {
             return;
         }
         self.menu.page = Some(Page::Dependencies);
+        // Seeing the dialog again takes the run back from the background.
+        self.dependencies_background = false;
         cx.notify();
     }
 
@@ -51,11 +53,10 @@ impl HerdrWindow {
     /// Runs `action` on a thread of its own, since updates take minutes and
     /// the shared background pool is small. While it runs, the dialog shows
     /// the step it reports, checked a few times a second; nothing is polled
-    /// otherwise. A failure opens the dialog, or with another menu up shows a
-    /// note, so an update started at launch without the dialog still says why
-    /// it failed.
+    /// otherwise. Its end is reported by `finish_dependency_action`.
     fn start_dependency_action(
         &mut self,
+        round: dependencies::Round,
         action: impl FnOnce(&Mutex<Steps>) -> dependencies::Result<String> + Send + 'static,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -88,33 +89,58 @@ impl HerdrWindow {
             }
         };
         self.dependencies.busy = true;
+        self.dependencies.round = round;
         self.dependencies.message = None;
         self.dependencies.steps = run.progress();
         let task = background_run::watch(run, window, cx, |this, outcome, window, cx| {
-            this.dependencies.busy = false;
             // The thread ended without an outcome: the action panicked.
             let outcome = outcome.unwrap_or_else(|error| match error {
                 background_run::Error::Stopped
                 | background_run::Error::AlreadyRunning
                 | background_run::Error::Spawn(_) => Err(dependencies::Error::Stopped),
             });
-            let failed = outcome.is_err();
-            let message = match outcome {
-                Ok(message) => message,
-                Err(error) => error.to_string(),
-            };
-            this.dependencies.message = Some(message.clone());
-            // Another menu is the user's: a note says what failed
-            // rather than replacing it with the dialog.
-            match this.menu.page {
-                _ if !failed => {}
-                None => this.open_dependencies(window, cx),
-                Some(Page::Dependencies) => {}
-                Some(_) => this.show_flash(crate::window::Flash::warning(message), cx),
-            }
-            cx.notify();
+            this.finish_dependency_action(outcome, window, cx);
         });
         self.dependencies.task = Some(task);
+        cx.notify();
+    }
+
+    /// Reports how a run ended. The open dialog shows it. A run the user sent
+    /// to the background says so in a toast, which waits behind another menu.
+    /// Otherwise only a failure speaks: it opens the dialog, or with another
+    /// menu up shows a note, so an update started at launch without the
+    /// dialog still says why it failed.
+    fn finish_dependency_action(
+        &mut self,
+        outcome: dependencies::Result<String>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.dependencies.busy = false;
+        // Taken first: reopening the dialog below clears it too.
+        let background = std::mem::take(&mut self.dependencies_background);
+        let failed = outcome.is_err();
+        let message = match outcome {
+            Ok(message) => message,
+            Err(error) => error.to_string(),
+        };
+        self.dependencies.message = Some(message.clone());
+        match self.menu.page {
+            Some(Page::Dependencies) => {}
+            _ if background => {
+                let body = if failed {
+                    trf("Update failed: {}", &[&message])
+                } else {
+                    message
+                };
+                self.background_toast(tr("Herdr and plugins"), body, cx);
+            }
+            _ if !failed => {}
+            None => self.open_dependencies(window, cx),
+            // Another menu is the user's: a note says what failed rather
+            // than replacing it with the dialog.
+            Some(_) => self.show_flash(crate::window::Flash::warning(message), cx),
+        }
         cx.notify();
     }
 
@@ -143,7 +169,13 @@ impl HerdrWindow {
         if AUTO_UPDATE_STARTED.swap(true, Ordering::AcqRel) {
             return;
         }
+        let round = if herdr {
+            dependencies::Round::Herdr
+        } else {
+            dependencies::Round::Plugins
+        };
         self.start_dependency_action(
+            round,
             move |steps| {
                 let mut done = Vec::new();
                 let mut failed = None;
@@ -184,6 +216,7 @@ impl HerdrWindow {
 
     pub(super) fn start_herdr_update(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.start_dependency_action(
+            dependencies::Round::Herdr,
             |steps| {
                 dependencies::update_herdr(steps)?;
                 Ok(
@@ -208,6 +241,7 @@ impl HerdrWindow {
         // The plugins are a snapshot of the list the check read, so the
         // action updates exactly what the dialog showed.
         self.start_dependency_action(
+            dependencies::Round::Plugins,
             move |steps| {
                 // Each step runs whatever the other did.
                 let herdr = if herdr_installed {
@@ -537,11 +571,18 @@ impl HerdrWindow {
                     .justify_end()
                     .gap(px(8.))
                     .child(
+                        // Only a headless update sets `busy`; a tool install
+                        // runs in a terminal tab and leaves this as Later.
                         button("dependencies-later".into())
-                            .child(tr("Later"))
-                            .on_click(
-                                cx.listener(|this, _, window, cx| this.dismiss_menu(window, cx)),
-                            ),
+                            .child(if self.dependencies.busy {
+                                tr("Run in background")
+                            } else {
+                                tr("Later")
+                            })
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.dependencies_background = this.dependencies.busy;
+                                this.dismiss_menu(window, cx)
+                            })),
                     )
                     .when(report.herdr.is_some() && !busy, |row| {
                         row.child(
