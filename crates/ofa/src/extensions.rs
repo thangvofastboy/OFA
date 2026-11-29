@@ -11,6 +11,8 @@ mod parse;
 #[cfg(test)]
 mod tests;
 
+pub(crate) use cli::{ConfigEnv, Place};
+pub(crate) use files::skills_in;
 pub(crate) use ops::{Op, apply};
 pub(crate) use parse::{parse_claude_plugins, parse_herdr_plugins, parse_mcp_list};
 
@@ -89,6 +91,18 @@ pub(crate) fn load() -> Snapshot {
     snapshot.skills = files::skills();
     snapshot.agents = files::agents();
     snapshot
+}
+
+/// What `claude mcp list` prints when run in `at`, so its project and local
+/// scopes are those of the folder and config it names. Blocks on the
+/// command, and may start a project's servers: run it on a worker, and only
+/// when the user asks.
+#[expect(
+    dead_code,
+    reason = "the Claude session drawer runs it on Refresh, in the next change"
+)]
+pub(crate) fn mcp_list_text_at(at: Place<'_>) -> Result<String, Error> {
+    cli::run_at("claude", &["mcp", "list"], at)
 }
 
 #[derive(Debug, thiserror::Error)]

@@ -5,6 +5,7 @@
 use super::Error;
 use std::{
     io::Read,
+    path::Path,
     process::{Command, Stdio},
     time::{Duration, Instant},
 };
@@ -15,10 +16,50 @@ const ERROR_LIMIT: u64 = 64 * 1024;
 /// Characters of the tool's last error line kept for the page.
 const DETAIL_LIMIT: usize = 200;
 
+/// Which `CLAUDE_CONFIG_DIR` a command runs with.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum ConfigEnv<'a> {
+    /// Whatever the login environment gives it.
+    #[default]
+    Inherit,
+    /// None: Claude Code's default folder, even if the login shell sets one.
+    Default,
+    Dir(&'a Path),
+}
+
+/// Where a command runs: its working folder, and its config folder.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Place<'a> {
+    pub(crate) config: ConfigEnv<'a>,
+    pub(crate) cwd: Option<&'a Path>,
+}
+
+/// Sets `place` on `command`, after the login environment so it wins.
+pub(super) fn place(command: &mut Command, place: Place<'_>) {
+    if let Some(cwd) = place.cwd {
+        command.current_dir(cwd);
+    }
+    match place.config {
+        ConfigEnv::Inherit => {}
+        ConfigEnv::Default => {
+            command.env_remove("CLAUDE_CONFIG_DIR");
+        }
+        ConfigEnv::Dir(dir) => {
+            command.env("CLAUDE_CONFIG_DIR", dir);
+        }
+    }
+}
+
 /// What `program` prints on success, read at most [`OUTPUT_LIMIT`] bytes.
 pub(super) fn run(program: &'static str, args: &[&str]) -> Result<String, Error> {
+    run_at(program, args, Place::default())
+}
+
+/// [`run`], in `at`.
+pub(super) fn run_at(program: &'static str, args: &[&str], at: Place<'_>) -> Result<String, Error> {
     let mut command = Command::new(program);
     crate::login_env::apply(&mut command);
+    place(&mut command, at);
     let mut child = command
         .args(args)
         .stdin(Stdio::null())

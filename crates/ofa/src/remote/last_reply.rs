@@ -4,52 +4,42 @@
 //! HTTP threads, never the UI thread: it opens a file.
 //!
 //! The transcript is another program's file with no stable contract, and its
-//! text is untrusted. The session id is checked before it is joined to a path,
-//! the file must resolve inside the projects folder (a symlink out of it is
-//! refused), only a bounded tail is read, lines that do not parse are skipped,
-//! and the answer has its control characters removed and its length clipped.
+//! text is untrusted. `claude_session::locate` finds it (the session id
+//! checked before it is joined to a path, a symlink out of the projects
+//! folders refused) and reads only a bounded tail; lines that do not parse
+//! are skipped, and the answer has its control characters removed and its
+//! length clipped.
 use super::api::Failure;
+use crate::claude_session::{self, Root, Session, locate};
 use serde_json::Value;
-use std::{
-    fs::File,
-    io::{Read, Seek, SeekFrom},
-    path::{Path, PathBuf},
-};
 
 /// How much of the end of a transcript is read. One line (a tool result, an
 /// API blob) is a few hundred KiB at most, and the reply sits near the end.
 const TAIL: u64 = 1024 * 1024;
 /// The longest text sent, in bytes, cut at a character boundary.
 pub(super) const MAX_TEXT: usize = 2 * 1024;
-/// Claude Code's session ids are UUIDs; anything longer is not one.
-const MAX_SESSION_ID: usize = 64;
 const MAX_STAMP: usize = 40;
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
-    #[error("The session id is not one Claude Code makes")]
-    BadId,
-    #[error("The agent is not Claude Code")]
-    NotClaude,
-    #[error("The session has no transcript on this machine")]
-    NoTranscript,
+    #[error(transparent)]
+    Locate(#[from] claude_session::Error),
     #[error("The agent has not replied to the last prompt")]
     NoReply,
-    #[error("The transcript is outside the Claude projects folder")]
-    Outside,
-    #[error("Cannot read the transcript {}", path.display())]
-    Read {
-        path: PathBuf,
-        #[source]
-        source: std::io::Error,
-    },
 }
 
 impl Error {
     /// Whether the agent simply has nothing to read, as opposed to a file
     /// that exists and could not be read.
     pub(super) fn is_absent(&self) -> bool {
-        !matches!(self, Self::Read { .. })
+        use claude_session::Error as Locate;
+        matches!(
+            self,
+            Self::NoReply
+                | Self::Locate(
+                    Locate::BadId | Locate::NotClaude | Locate::NoTranscript | Locate::Outside
+                )
+        )
     }
 }
 
@@ -66,13 +56,6 @@ pub(super) fn answer(read: Result<LastReply, Error>) -> Result<Option<LastReply>
     }
 }
 
-/// How Herdr names an agent's session.
-#[derive(Debug, PartialEq, Eq)]
-pub(super) enum Session {
-    Id(String),
-    Path(PathBuf),
-}
-
 /// The last reply of an agent, as the phone gets it.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct LastReply {
@@ -86,131 +69,11 @@ pub(crate) struct LastReply {
     pub(crate) timestamp: String,
 }
 
-/// The Claude session of a `pane.get` pane object.
-pub(super) fn session_of(pane: &Value) -> Result<Session, Error> {
-    let session = &pane["agent_session"];
-    if session["agent"].as_str() != Some("claude") {
-        return Err(Error::NotClaude);
-    }
-    let value = session["value"].as_str().ok_or(Error::NoTranscript)?;
-    match session["kind"].as_str() {
-        Some("id") => Ok(Session::Id(value.to_owned())),
-        Some("path") => Ok(Session::Path(PathBuf::from(value))),
-        _ => Err(Error::NoTranscript),
-    }
-}
-
-/// The most claude-swap profile folders looked in.
-const MAX_PROFILES: usize = 64;
-
-/// The folders a transcript may be read from: Claude Code's own `projects`
-/// folders (`claude`, as the cost scan finds them) and each claude-swap
-/// profile's session folder, which an agent started under that profile
-/// writes to as its `CLAUDE_CONFIG_DIR`.
-pub(super) fn allowed_roots(claude: Vec<PathBuf>, home: &Path) -> Vec<PathBuf> {
-    let sessions = crate::claude_swap::profiles_dir(home).join(".sessions");
-    let mut roots = claude;
-    if let Ok(profiles) = std::fs::read_dir(sessions) {
-        roots.extend(
-            profiles
-                .flatten()
-                .take(MAX_PROFILES)
-                .map(|profile| profile.path().join("projects")),
-        );
-    }
-    roots
-}
-
 /// The last reply of `session`, read under one of `roots`.
-pub(super) fn read(roots: &[PathBuf], session: &Session) -> Result<LastReply, Error> {
-    let path = find(roots, session)?;
-    let bytes = tail(&path)?;
+pub(super) fn read(roots: &[Root], session: &Session) -> Result<LastReply, Error> {
+    let located = locate::find(roots, session)?;
+    let bytes = locate::tail(&located.transcript, TAIL)?;
     parse(&bytes).ok_or(Error::NoReply)
-}
-
-/// The session's transcript, resolved: it exists, is a regular `.jsonl` file,
-/// and lies inside one of `roots` once every symlink is followed.
-fn find(roots: &[PathBuf], session: &Session) -> Result<PathBuf, Error> {
-    let roots: Vec<PathBuf> = roots
-        .iter()
-        .filter_map(|root| root.canonicalize().ok())
-        .collect();
-    if roots.is_empty() {
-        return Err(Error::NoTranscript);
-    }
-    let candidate = match session {
-        Session::Path(path) => path.clone(),
-        Session::Id(id) => {
-            if id.is_empty()
-                || id.len() > MAX_SESSION_ID
-                || !id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
-            {
-                return Err(Error::BadId);
-            }
-            let name = format!("{id}.jsonl");
-            roots
-                .iter()
-                .filter_map(|root| std::fs::read_dir(root).ok())
-                .flat_map(|projects| projects.flatten())
-                .map(|project| project.path().join(&name))
-                .find(|path| path.exists())
-                .ok_or(Error::NoTranscript)?
-        }
-    };
-    let resolved = candidate.canonicalize().map_err(|_| Error::NoTranscript)?;
-    if !roots.iter().any(|root| resolved.starts_with(root)) {
-        return Err(Error::Outside);
-    }
-    if !resolved.is_file() || resolved.extension().is_none_or(|ext| ext != "jsonl") {
-        return Err(Error::NoTranscript);
-    }
-    Ok(resolved)
-}
-
-/// Whether `file`, just opened from `resolved`, is still what `resolved`
-/// names: not swapped for a symlink or another file since it was resolved.
-#[cfg(unix)]
-fn is_same_file(file: &File, resolved: &Path) -> bool {
-    use std::os::unix::fs::MetadataExt;
-    match (file.metadata(), std::fs::symlink_metadata(resolved)) {
-        (Ok(opened), Ok(named)) => {
-            named.is_file() && opened.dev() == named.dev() && opened.ino() == named.ino()
-        }
-        _ => false,
-    }
-}
-
-#[cfg(not(unix))]
-fn is_same_file(file: &File, resolved: &Path) -> bool {
-    std::fs::symlink_metadata(resolved).is_ok_and(|named| named.is_file())
-        && file.metadata().is_ok_and(|opened| opened.is_file())
-}
-
-/// The last [`TAIL`] bytes of the file, from the start of a line: a cut
-/// first line is dropped. Bytes, not text, as the cut may fall inside a
-/// character.
-pub(super) fn tail(path: &Path) -> Result<Vec<u8>, Error> {
-    let read = |source| Error::Read {
-        path: path.to_owned(),
-        source,
-    };
-    let mut file = File::open(path).map_err(read)?;
-    if !is_same_file(&file, path) {
-        return Err(Error::Outside);
-    }
-    let len = file.metadata().map_err(read)?.len();
-    let start = len.saturating_sub(TAIL);
-    file.seek(SeekFrom::Start(start)).map_err(read)?;
-    let mut bytes = Vec::new();
-    file.take(TAIL).read_to_end(&mut bytes).map_err(read)?;
-    if start > 0 {
-        let from = bytes
-            .iter()
-            .position(|b| *b == b'\n')
-            .map_or(bytes.len(), |at| at + 1);
-        bytes.drain(..from);
-    }
-    Ok(bytes)
 }
 
 /// The text of the last main-thread assistant reply after the last prompt,

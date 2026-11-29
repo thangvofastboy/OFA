@@ -305,9 +305,10 @@ impl Backend for AppBackend {
         let Ok(home) = crate::config::home() else {
             return Ok(None);
         };
-        let roots = last_reply::allowed_roots(crate::cost::claude_roots(), &home);
-        let read =
-            last_reply::session_of(&pane).and_then(|session| last_reply::read(&roots, &session));
+        let roots = crate::claude_session::allowed_roots(crate::cost::claude_roots(), &home);
+        let read = crate::claude_session::session_of(&pane)
+            .map_err(last_reply::Error::from)
+            .and_then(|session| last_reply::read(&roots, &session));
         last_reply::answer(read)
     }
 
