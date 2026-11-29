@@ -25,13 +25,16 @@ use std::{
 };
 
 #[cfg(target_os = "linux")]
-pub(super) use {dirs::Dirs, find::scan_in};
+pub(super) use {
+    dirs::Dirs,
+    find::{MAX_TEMP_ENTRIES, cutoff, scan_in},
+};
 #[cfg(all(test, target_os = "linux"))]
 pub(super) use {
     find::{TempRules, temp_entry},
     procs::{Process, processes_within, state},
     table::{Find, HOME_GROUPS, Marker, Running},
-    tree::{Limits, measure},
+    tree::{Limits, measure, mount_root},
 };
 
 /// How old every file of a temp tree or a Claude Code file must be.
@@ -57,7 +60,7 @@ pub(crate) enum Scope {
 
 /// A file or folder as the file system knows it, so a removal can tell
 /// it is still the one scanned and not something moved into its place.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(crate) struct FileId {
     pub(crate) dev: u64,
     pub(crate) ino: u64,

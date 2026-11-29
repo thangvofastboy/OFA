@@ -398,6 +398,11 @@ It is already gone	Đã không còn nữa
 It is now a symbolic link	Giờ nó là symlink
 The file that marks its kind is gone	File đánh dấu loại của nó đã mất
 It now resolves somewhere else	Giờ nó trỏ tới chỗ khác
+Something in it changed within the last week	Có thứ bên trong vừa đổi trong tuần qua
+It now belongs to another user	Giờ nó thuộc về người dùng khác
+It now holds a socket, FIFO or device	Giờ bên trong có socket, FIFO hoặc thiết bị
+Something is mounted in it	Có thứ đang được mount bên trong
+It now holds too much to check	Giờ bên trong có quá nhiều thứ để kiểm tra
 It is in use again	Lại đang được dùng
 The container is running again or gone	Container đang chạy lại hoặc đã mất
 Git would now prune something else	Git giờ sẽ dọn thứ khác

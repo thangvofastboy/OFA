@@ -9,6 +9,8 @@
 //! `worktree.remove`, after [`verdict`] decides them again against the live
 //! snapshot.
 
+#[cfg(target_os = "linux")]
+mod home;
 mod local;
 mod outcome;
 mod selection;
@@ -17,12 +19,19 @@ use super::{
     Error as ScanError, Report,
     caches::Cache,
     docker::{Container, Docker, Image, Volume},
-    home, system,
+    home::Entry as HomeEntry,
+    system,
     worktrees::{Prune, Worktree, WorktreeState},
 };
 use crate::merged_cleanup::Skip;
 use std::path::PathBuf;
 
+#[cfg(all(test, target_os = "linux"))]
+pub(super) use home::{
+    Checks as HomeChecks, Error as HomeRemoveError, Rules as HomeRules, refuse_mounts,
+    remove_with as remove_home_with,
+};
+pub(in crate::cleanup) use local::freed;
 pub(crate) use local::remove;
 #[cfg(test)]
 pub(super) use local::{Command, RELIST, Tools, listed, remove_with};
@@ -44,6 +53,9 @@ pub enum Error {
         #[source]
         source: std::io::Error,
     },
+    #[cfg(target_os = "linux")]
+    #[error(transparent)]
+    Home(#[from] home::Error),
     #[error("could not check the worktree again")]
     Probe(#[source] Box<crate::Error>),
     #[error("could not ask the daemon to remove the worktree")]
@@ -64,7 +76,7 @@ pub(crate) enum Target {
     BuildCache { host: String, size: u64 },
     Cache(Cache),
     Container { container: Container, host: String },
-    Home(home::Entry),
+    Home(HomeEntry),
     Image { host: String, image: Image },
     Prune(Prune),
     System(system::Entry),
@@ -154,7 +166,7 @@ impl Report {
 
 /// What differs from the scan, so an item was left alone.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Changed {
+pub enum Changed {
     // keep-sorted start
     /// The daemon restarted; its workspace IDs are new.
     Boot,
@@ -171,6 +183,9 @@ pub(crate) enum Changed {
     /// Its kind's marker beside it is gone.
     #[cfg_attr(not(unix), allow(dead_code))] // only the unix control socket asks
     MarkerGone,
+    /// Something is mounted at or in a home entry.
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))] // only Linux removes home entries
+    Mounted,
     /// Its path now resolves elsewhere, or out of its checkout.
     #[cfg_attr(not(unix), allow(dead_code))] // only the unix control socket asks
     Moved,
@@ -178,8 +193,20 @@ pub(crate) enum Changed {
     NoLongerDangling,
     /// The container is running again, or gone.
     NoLongerStopped,
+    /// Something in a temp entry changed within the last week.
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))] // only Linux removes home entries
+    NotOld,
+    /// A temp entry, or something in it, now belongs to another user.
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))] // only Linux removes home entries
+    Owner,
     /// `git worktree prune` would now drop something else.
     Prune,
+    /// A temp entry now holds a socket, FIFO, or device node.
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))] // only Linux removes home entries
+    Special,
+    /// A temp entry now holds too much to check in full.
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))] // only Linux removes home entries
+    TooMany,
     /// The workspace's checkout, branch, or merged pull request changed.
     Workspace,
     // keep-sorted end

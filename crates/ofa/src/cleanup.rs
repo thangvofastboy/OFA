@@ -11,6 +11,7 @@ mod docker;
 mod home;
 mod overview;
 mod remove;
+mod report;
 mod scan;
 mod state;
 mod system;
@@ -27,6 +28,7 @@ pub(crate) use remove::{
     Reason, Refused, Requested, Selection, Skipped, Target, WorkspaceJob, confirmed,
     probe_workspace, remove, verdict,
 };
+pub(crate) use report::{RunSpace, Snapshot};
 pub(crate) use scan::{Input, Phase, Report, Step, scan};
 pub(crate) use state::{FailureKind, RemovalStage, Removed, State};
 pub(crate) use system::{Entry as SystemEntry, Part as SystemPart};

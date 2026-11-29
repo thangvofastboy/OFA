@@ -14,10 +14,15 @@ fn changed(changed: Changed) -> &'static str {
         Changed::Gone => tr("It is already gone"),
         Changed::Link => tr("It is now a symbolic link"),
         Changed::MarkerGone => tr("The file that marks its kind is gone"),
+        Changed::Mounted => tr("Something is mounted in it"),
         Changed::Moved => tr("It now resolves somewhere else"),
         Changed::NoLongerDangling => tr("It is in use again"),
         Changed::NoLongerStopped => tr("The container is running again or gone"),
+        Changed::NotOld => tr("Something in it changed within the last week"),
+        Changed::Owner => tr("It now belongs to another user"),
         Changed::Prune => tr("Git would now prune something else"),
+        Changed::Special => tr("It now holds a socket, FIFO or device"),
+        Changed::TooMany => tr("It now holds too much to check"),
         Changed::Workspace => tr("The workspace changed since the scan"),
     }
 }

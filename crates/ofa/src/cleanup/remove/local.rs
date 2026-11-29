@@ -109,6 +109,7 @@ pub(in crate::cleanup) fn remove_with(
     };
     let total = items.len();
     let mut remover = Remover {
+        cancelled,
         containers: None,
         endpoint: None,
         images: None,
@@ -157,7 +158,7 @@ pub(in crate::cleanup) fn remove_with(
 }
 
 /// What removing `target` frees, and whether that size is exact.
-fn freed(target: &Target) -> (Option<u64>, bool) {
+pub(in crate::cleanup) fn freed(target: &Target) -> (Option<u64>, bool) {
     match target {
         Target::BuildCache { size, .. } => (Some(*size), false),
         Target::Cache(cache) => (
@@ -188,6 +189,7 @@ pub(in crate::cleanup) const RELIST: Duration = Duration::from_secs(5);
 /// One removal run's state: the Docker endpoint, resolved once, and the
 /// latest listings.
 struct Remover<'a> {
+    cancelled: &'a AtomicBool,
     containers: Option<Listed>,
     endpoint: Option<Result<Endpoint, docker::Unavailable>>,
     images: Option<Listed>,
@@ -268,9 +270,7 @@ impl Remover<'_> {
                     running,
                 )
             }
-            // Removing a home entry, with its checks again, comes with
-            // its own descriptor-based walker; until then none goes.
-            Target::Home(_) => Err(Reason::Unsupported),
+            Target::Home(entry) => remove_home(entry, self.cancelled),
             Target::Image { host, image } => {
                 self.pin(host)?;
                 // `image rm` of an image tagged since the scan would delete
@@ -491,6 +491,15 @@ fn remove_cache(cache: &Cache) -> Result<(), Reason> {
     // after the check above is still followed: the checks narrow that
     // window, they cannot close it.
     fs::remove_dir_all(&path).map_err(|source| Reason::Failed(Error::Delete { path, source }))
+}
+
+#[cfg(target_os = "linux")]
+use super::home::remove as remove_home;
+
+/// The home groups are only scanned, and removed, on Linux.
+#[cfg(not(target_os = "linux"))]
+fn remove_home(_: &super::HomeEntry, _: &AtomicBool) -> Result<(), Reason> {
+    Err(Reason::Unsupported)
 }
 
 /// Deleting caches is only proven on Unix, where `remove_dir_all` never

@@ -176,12 +176,7 @@ fn home_volume<'a>(
     home: &std::path::Path,
     mounts: impl IntoIterator<Item = &'a std::path::Path>,
 ) -> Option<usize> {
-    mounts
-        .into_iter()
-        .enumerate()
-        .filter(|(_, mount)| home.starts_with(mount))
-        .max_by_key(|(_, mount)| mount.as_os_str().len())
-        .map(|(index, _)| index)
+    crate::disks::volume_index(home, mounts)
 }
 
 fn remote(error: Error) -> Error {

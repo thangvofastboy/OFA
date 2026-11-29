@@ -88,7 +88,7 @@ impl Default for Freed {
 }
 
 impl Freed {
-    pub(super) fn add(&mut self, bytes: Option<u64>, exact: bool) {
+    pub(in crate::cleanup) fn add(&mut self, bytes: Option<u64>, exact: bool) {
         self.bytes = self.bytes.saturating_add(bytes.unwrap_or_default());
         self.exact &= exact && bytes.is_some();
     }

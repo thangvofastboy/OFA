@@ -13,12 +13,17 @@ mod docker_desktop;
 mod docker_df;
 #[cfg(target_os = "linux")]
 mod home;
+#[cfg(target_os = "linux")]
+mod home_race;
+#[cfg(target_os = "linux")]
+mod home_remove;
 mod overview;
 #[cfg(unix)]
 mod pathspec;
 mod progress;
 mod remove;
 mod remove_lists;
+mod report;
 mod scan;
 mod system_args;
 mod system_parse;

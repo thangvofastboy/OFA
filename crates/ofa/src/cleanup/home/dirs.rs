@@ -25,6 +25,9 @@ pub(in crate::cleanup) struct Dirs {
     pub(in crate::cleanup) home: PathBuf,
     /// `$npm_config_cache`, or `~/.npm`; its `_cacache` is the entry.
     pub(in crate::cleanup) npm: PathBuf,
+    /// The user whose temp entries are offered and whose named caches
+    /// start ticked: who this app runs as, but in tests.
+    pub(in crate::cleanup) owner: u32,
     /// `$PIP_CACHE_DIR`, or `pip` in the cache folder.
     pub(in crate::cleanup) pip: PathBuf,
     /// Where running processes are listed; `/proc` but in tests.
@@ -58,6 +61,7 @@ impl Dirs {
             npm: absolute("npm_config_cache")
                 .or_else(|| absolute("NPM_CONFIG_CACHE"))
                 .unwrap_or_else(|| home.join(".npm")),
+            owner: rustix::process::geteuid().as_raw(),
             pip: absolute("PIP_CACHE_DIR").unwrap_or_else(|| cache.join("pip")),
             proc: PathBuf::from("/proc"),
             tmp: PathBuf::from("/tmp"),

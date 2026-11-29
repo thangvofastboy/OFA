@@ -11,7 +11,7 @@ use crate::{
     background_run::{self, Job, Slot},
     cleanup::{
         self, Freed, ItemKind, ItemRef, Outcome, Probed, Reason, Refused, RemovalStage,
-        RemoveProgress, Requested, Selection, Skipped, State, Target, WorkspaceJob,
+        RemoveProgress, Requested, RunSpace, Selection, Skipped, State, Target, WorkspaceJob,
     },
     i18n::{tr, trf},
     merged_cleanup::Answer,
@@ -181,6 +181,7 @@ impl HerdrWindow {
                         this.finish_cleanup_run(outcome, wire, window, cx);
                     });
                 drawer.replace_task(task);
+                drawer.run_space = RunSpace::begin(&drawer.scan_space);
                 drawer.removal = Some(Removal::Running {
                     progress,
                     _cancel: cancel,
@@ -205,7 +206,12 @@ impl HerdrWindow {
             Ok(outcome) => outcome,
             Err(error) => {
                 drawer.removal = None;
+                // The partial run's space still counts.
+                let space = drawer.run_space.finish();
                 drawer.notice = Some(Failure::removal(error).into());
+                if let Some(space) = space {
+                    self.notify_when_read(space, window, cx);
+                }
                 return self.scan_cleanup(window, cx);
             }
         };
@@ -471,12 +477,18 @@ impl HerdrWindow {
                 Standing::Pending => requested.push(label),
             }
         }
+        let mut space = None;
         if let Some(drawer) = &mut self.cleanup_drawer {
+            // The worktrees are gone or given up on: read the space on a worker.
+            space = drawer.run_space.finish();
             drawer.summary = Some(Summary {
                 freed,
                 skipped,
                 requested,
             });
+        }
+        if let Some(space) = space {
+            self.notify_when_read(space, window, cx);
         }
         // From scratch: the old report is never patched.
         self.scan_cleanup(window, cx);

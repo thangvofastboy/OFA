@@ -23,7 +23,7 @@ use std::{
 const MAX_ENTRIES: usize = 2_000_000;
 /// The most entries one temp tree's walk reads; a tree with more is not
 /// offered, since it could not be proven old.
-const MAX_TEMP_ENTRIES: usize = 100_000;
+pub(in crate::cleanup) const MAX_TEMP_ENTRIES: usize = 100_000;
 /// The most children of one folder looked at, for a `*`, the other app
 /// caches, or the temp folder.
 const MAX_CHILDREN: usize = 1024;
@@ -60,7 +60,7 @@ pub(in crate::cleanup) fn temp_entry(
 
 /// When a change must have happened before for an entry to be old, in
 /// seconds since the epoch. Before the epoch nothing is old.
-fn cutoff(now: SystemTime) -> i64 {
+pub(in crate::cleanup) fn cutoff(now: SystemTime) -> i64 {
     now.checked_sub(OLD)
         .and_then(|then| then.duration_since(UNIX_EPOCH).ok())
         .and_then(|since| i64::try_from(since.as_secs()).ok())
@@ -100,7 +100,7 @@ pub(in crate::cleanup) fn scan_in(
         home: fs::canonicalize(&dirs.home).unwrap_or_else(|_| dirs.home.clone()),
         incomplete: Vec::new(),
         kept,
-        owner: rustix::process::geteuid().as_raw(),
+        owner: dirs.owner,
         processes,
         protected,
         roots: Vec::new(),
@@ -245,7 +245,7 @@ impl<C: Fn() -> bool> Scan<'_, C> {
             if (self.cancelled)() {
                 return;
             }
-            let Some(id) = self.offerable(&path, &root, device) else {
+            let Some(meta) = self.offerable(&path, &root, device) else {
                 continue;
             };
             let Some(size) = self.size(&path, source.scope, device) else {
@@ -256,15 +256,18 @@ impl<C: Fn() -> bool> Scan<'_, C> {
                 CacheSize::AtLeast(0) => self.incomplete.push(path.clone()),
                 _ => {}
             }
+            // A cache folder the environment names may be anywhere, even
+            // another user's; only the user's own starts ticked.
+            let owned = source.find != Find::Itself || meta.uid() == self.owner;
             self.found.push(Entry {
-                id,
+                id: FileId::from(&meta),
                 kind: source.kind,
                 name,
                 root: root.clone(),
                 root_id,
                 scope: source.scope,
                 size,
-                ticked: ticked && marked(&path, source.marker),
+                ticked: ticked && owned && marked(&path, source.marker),
                 path,
             });
         }
@@ -273,7 +276,7 @@ impl<C: Fn() -> bool> Scan<'_, C> {
     /// What `path` is, when it may be offered: there, not a link, on
     /// `device`, resolving to itself strictly under `root`, and neither a
     /// protected or kept path nor holding one.
-    fn offerable(&self, path: &Path, root: &Path, device: u64) -> Option<FileId> {
+    fn offerable(&self, path: &Path, root: &Path, device: u64) -> Option<fs::Metadata> {
         let meta = fs::symlink_metadata(path).ok()?;
         if meta.file_type().is_symlink() || meta.dev() != device {
             return None;
@@ -285,7 +288,7 @@ impl<C: Fn() -> bool> Scan<'_, C> {
         }
         let holds = |paths: &[PathBuf]| paths.iter().any(|held| held.starts_with(path));
         (path.starts_with(root) && path != root && !holds(&self.protected) && !holds(&self.kept))
-            .then(|| FileId::from(&meta))
+            .then_some(meta)
     }
 
     /// What the entry at `path` frees, or `None` when it is not offered.

@@ -26,7 +26,7 @@ fn outcome() -> Outcome {
     }
 }
 
-fn start(
+pub(super) fn start(
     view: &Entity<HerdrWindow>,
     slot: &'static Slot,
     run: impl FnOnce(Selection, &Job<'_, Option<RemoveProgress>>) -> Outcome + Send + 'static,
@@ -39,7 +39,7 @@ fn start(
     });
 }
 
-fn state<T>(
+pub(super) fn state<T>(
     view: &Entity<HerdrWindow>,
     cx: &mut VisualTestContext,
     read: impl FnOnce(&CleanupDrawer) -> T,

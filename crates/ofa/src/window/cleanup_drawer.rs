@@ -19,7 +19,7 @@ use self::{
 use super::{HerdrWindow, right_bar::drawer_width};
 use crate::{
     background_run::{self, Job, Slot},
-    cleanup::{self, Input, Report, Step},
+    cleanup::{self, Input, Report, RunSpace, Snapshot, Step},
     config::{RightBarItem, corners},
     i18n::{tr, trf},
     pull_request::Origin,
@@ -159,7 +159,11 @@ pub(crate) struct CleanupDrawer {
     notice: Option<Notice>,
     /// Set while something is being removed.
     removal: Option<Removal>,
+    /// Free space around the last run: `before` is that of the scan it started from.
+    run_space: RunSpace,
     scan: Scan,
+    /// Free space read, off the UI thread, alongside this scan.
+    scan_space: Snapshot,
     /// What the last removal did, kept across the scan that follows it.
     summary: Option<Summary>,
     /// Follows the scan or the removal; dropped with the drawer.
@@ -174,7 +178,9 @@ impl CleanupDrawer {
             focus: None,
             notice: None,
             removal: None,
+            run_space: RunSpace::default(),
             scan,
+            scan_space: Snapshot::default(),
             summary: None,
             _task: task,
         }
@@ -238,6 +244,8 @@ impl HerdrWindow {
             .map(PathBuf::from)
             .filter(|cwd| cwd.is_absolute())
             .collect();
+        // Beside the scan, never in it: a hung mount must not stall Clean up.
+        let space = Snapshot::start();
         self.start_cleanup_scan(
             &SCAN,
             move |job| {
@@ -255,6 +263,34 @@ impl HerdrWindow {
             window,
             cx,
         );
+        if let Some(drawer) = &mut self.cleanup_drawer {
+            drawer.scan_space = space.clone();
+        }
+        self.notify_when_read(space, window, cx);
+    }
+
+    /// Repaints once `space` has been read, so what shows it never stays on
+    /// "reading". Polls with a growing wait, bounded; off the render path.
+    fn notify_when_read(&self, space: Snapshot, window: &mut Window, cx: &mut Context<Self>) {
+        let executor = cx.background_executor().clone();
+        cx.spawn_in(
+            window,
+            async move |this: WeakEntity<Self>, cx: &mut AsyncWindowContext| {
+                let mut wait = Duration::from_millis(25);
+                for _ in 0..12 {
+                    if space.get().is_some() {
+                        break;
+                    }
+                    executor.timer(wait).await;
+                    wait = (wait * 2).min(Duration::from_secs(5));
+                }
+                // One last look: a read landing during the final wait still repaints.
+                if space.get().is_some() {
+                    let _ = this.update(cx, |_, cx| cx.notify());
+                }
+            },
+        )
+        .detach();
     }
 
     /// Opens the drawer on `job`, run under `slot`, and follows it.
@@ -299,6 +335,7 @@ impl HerdrWindow {
         drawer.focus = Some(focus);
         if let Some(mut old) = self.cleanup_drawer.take() {
             drawer.summary = old.summary.take();
+            drawer.run_space = std::mem::take(&mut old.run_space);
             drawer.notice = old.notice.take().filter(|notice| !notice.scanned);
             if let Some(task) = old._task.take() {
                 task.detach();

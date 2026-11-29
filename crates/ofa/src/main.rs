@@ -54,6 +54,7 @@ mod diagnostics;
 mod dialog_input;
 mod digest;
 mod discord;
+mod disks;
 mod dispatch;
 mod doc_outline;
 mod editor;

@@ -3,6 +3,10 @@
 //! enters another device, and counts a file with several hard links once.
 
 use super::CacheSize;
+use rustix::{
+    fd::AsFd,
+    fs::{AtFlags, CWD, StatxAttributes, StatxFlags, statx},
+};
 use std::{
     collections::HashSet,
     fs::{self, Metadata},
@@ -55,6 +59,23 @@ pub(super) fn changed(meta: &Metadata) -> i64 {
 /// differs from its length.
 pub(super) fn disk_bytes(meta: &Metadata) -> u64 {
     meta.blocks().saturating_mul(512)
+}
+
+/// Whether `name` under `dir`, or `dir` itself for an empty name, is where
+/// something is mounted, which a bind mount on the same device also is.
+/// False when the kernel cannot tell (before Linux 5.8, or `statx`
+/// blocked); a removal then reads the mount table instead.
+pub(in crate::cleanup) fn mount_root(dir: impl AsFd, name: impl rustix::path::Arg) -> bool {
+    statx(
+        dir,
+        name,
+        AtFlags::EMPTY_PATH | AtFlags::SYMLINK_NOFOLLOW,
+        StatxFlags::empty(),
+    )
+    .is_ok_and(|found| {
+        let mount = StatxAttributes::MOUNT_ROOT;
+        found.stx_attributes_mask.contains(mount) && found.stx_attributes.contains(mount)
+    })
 }
 
 /// Walks every one of `roots` on `device` within `limits`, as one tree: an
@@ -135,9 +156,10 @@ impl Walk {
             self.tree.complete = false;
             return false;
         }
-        if meta.dev() != self.device {
-            // A mount inside the tree: neither counted nor entered, and
-            // the tree is not all on one device.
+        // A mount inside the tree, even a bind mount from the same device:
+        // neither counted nor entered, as removing it leaves it alone.
+        if meta.dev() != self.device || (!root && meta.is_dir() && mount_root(CWD, path.as_path()))
+        {
             self.tree.complete = false;
             return true;
         }

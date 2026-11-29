@@ -131,6 +131,7 @@ fn the_folders_come_from_the_environment_with_their_defaults() {
             gradle: "/h/.gradle".into(),
             home: "/h".into(),
             npm: "/h/.npm".into(),
+            owner: rustix::process::geteuid().as_raw(),
             pip: "/h/.cache/pip".into(),
             proc: "/proc".into(),
             tmp: "/tmp".into(),
@@ -744,4 +745,18 @@ fn a_named_go_cache_right_in_the_home_folder_is_offered() {
     assert_eq!(go.path, fixture.home.join(".gocache"));
     assert!(found.failed.is_empty(), "{:?}", found.failed);
     assert!(found.incomplete.is_empty(), "{:?}", found.incomplete);
+}
+
+#[test]
+fn a_named_cache_of_another_user_is_offered_unticked() {
+    let mut fixture = fixture_with(&[("GOCACHE", "~/.gocache")]);
+    for path in [".gocache/README", ".gocache/trim.txt", ".gocache/00/blob"] {
+        touch(&fixture.home, path);
+    }
+    fixture.dirs.owner = fixture.dirs.owner.wrapping_add(1);
+    let found = scan(&fixture.dirs);
+    assert!(!named(&found, "go").unwrap().ticked);
+    // A cache in a group's own folder is never another user's to tick.
+    touch(&fixture.home, ".npm/_cacache/a");
+    assert!(named(&scan(&fixture.dirs), "npm").unwrap().ticked);
 }

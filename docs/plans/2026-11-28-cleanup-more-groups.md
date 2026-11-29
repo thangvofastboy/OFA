@@ -223,6 +223,13 @@ Carried from the P2.T1 review (2026-11-29) into later tasks:
   (`pick.rs:148`) must never bulk-tick Others, Trash or Temp entries. Add the root lock badge and "more not shown"
   text left from P4.T1. Show the Overview's `system_notes` (unavailable and failed root groups) in the drawer.
   Reword the drawer's `Reason::Unsupported` text (`reasons.rs`), which still names build caches only.
+- Flaky drawer tests (seen 2026-11-28/29, not caused by this work): `worktrees::another_removal_waiting_on_the_daemon_holds_the_next_back`
+  and `worktrees::a_worktree_shows_requested_until_the_daemon_has_dropped_it` hit the 10 s wall-clock `tick_until`
+  (`window/cleanup_drawer/tests.rs:90`) on a cold, loaded run. Fix with explicit coordination instead of a wall-clock
+  race, as AGENTS.md asks; its own task before the branch's PR.
+- P3.T2: reuse `remove/local.rs`'s `freed()` (make it `pub(super)`) and drop the copy `target_freed` in
+  `cleanup/report.rs`; drop the temporary `allow(dead_code)` on the report items. The `after` snapshot misses
+  worktrees the daemon removes later: take it again when the daemon confirms, or say so in the report.
 - P3: print an inexact "up to" size (the journal, hard-linked home entries) as "up to", not "≥", in text.rs and the
   drawer.
 - P5: take the snap name and revision from struct fields; rerun simulate and showmanual with `env_clear`; rely on the
