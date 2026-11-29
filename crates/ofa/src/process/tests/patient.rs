@@ -40,7 +40,11 @@ fn nothing_it_writes_to_goes_through_a_pipe_and_only_the_end_comes_back() {
     let ended = run_unpiped(sh(script), LONG, 100, end).unwrap();
     assert!(ended.status.success());
     assert_eq!(ended.stderr.len(), 100);
-    assert!(ended.stderr.ends_with(b"a the end\n"), "{:?}", String::from_utf8_lossy(&ended.stderr));
+    assert!(
+        ended.stderr.ends_with(b"a the end\n"),
+        "{:?}",
+        String::from_utf8_lossy(&ended.stderr)
+    );
     // Neither its input nor its outputs are pipes.
     let ended = run_unpiped(
         sh("for fd in 0 1 2; do [ -p /proc/self/fd/$fd ] && echo \"pipe $fd\" >&2; done; exit 0"),
