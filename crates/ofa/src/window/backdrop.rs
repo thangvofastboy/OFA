@@ -50,7 +50,7 @@ impl HerdrWindow {
     pub(super) fn sync_backdrop(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let config = &self.config.backdrop;
         // An opaque ground hides a picture, so none is decoded for it.
-        let path = config.translucent().then(|| config.image_path()).flatten();
+        let path = config.shown_image();
         let state = &mut self.backdrop;
         if let Some(path) = state.picture.want(path) {
             let decode = cx.background_executor().spawn({

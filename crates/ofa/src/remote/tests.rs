@@ -14,6 +14,7 @@ mod files;
 mod health;
 mod http;
 mod last_reply;
+mod look;
 mod network;
 mod pane_attach;
 mod peer_cap;

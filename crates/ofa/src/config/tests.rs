@@ -3,6 +3,7 @@ use anyhow::Context as _;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 mod backdrop;
+mod backdrop_shown;
 mod bitmap_fonts;
 mod bold_color;
 mod builtin_names;

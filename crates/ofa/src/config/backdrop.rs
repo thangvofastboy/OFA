@@ -63,6 +63,12 @@ impl Backdrop {
     pub fn image_path(&self) -> Option<PathBuf> {
         self.image.as_deref().and_then(|image| resolve(image).ok())
     }
+
+    /// The picture the window really shows: an opaque ground hides one, so
+    /// there is none to show.
+    pub fn shown_image(&self) -> Option<PathBuf> {
+        self.translucent().then(|| self.image_path()).flatten()
+    }
 }
 
 /// Expands a leading `~/` and requires an absolute path, which a relative

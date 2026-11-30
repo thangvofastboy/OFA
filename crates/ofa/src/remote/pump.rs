@@ -12,6 +12,7 @@ use super::{
     devices::Store,
     http::{self, Handler},
     last_reply::{self, LastReply},
+    look::{self, FileChecks, Shown},
     pane_attach::{Attachable, pane_get},
     screen,
     terminal::{Input, Screen},
@@ -101,6 +102,11 @@ pub(super) enum Answer {
     /// The focused workspace's checkout, when this client may run Git in it.
     Checkout(Option<crate::pull_request::Input>),
     Json(Value),
+    /// The overview, and what the frontmost window shows, if any.
+    Overview {
+        look: Option<Shown>,
+        overview: Value,
+    },
     Screen(Option<Screen>),
 }
 
@@ -137,6 +143,10 @@ impl Global for Remote {}
 
 /// Asks the UI thread through the channel.
 pub(super) struct AppBackend {
+    /// The backdrop picture as last checked on disk.
+    files: FileChecks,
+    /// Where claude-swap's profiles are read from; none, none are read.
+    home: Option<PathBuf>,
     jobs: SyncSender<Job>,
     /// claude-swap's profiles as last read, and when: the live feed asks for
     /// the overview every second, and these are files.
@@ -144,8 +154,10 @@ pub(super) struct AppBackend {
 }
 
 impl AppBackend {
-    pub(super) fn new(jobs: SyncSender<Job>) -> Self {
+    pub(super) fn new(jobs: SyncSender<Job>, home: Option<PathBuf>) -> Self {
         Self {
+            files: FileChecks::default(),
+            home,
             jobs,
             profiles: std::sync::Mutex::new(None),
         }
@@ -168,10 +180,20 @@ impl AppBackend {
     fn json(&self, op: Op) -> Result<Value, Failure> {
         match self.call(op)? {
             Answer::Json(value) => Ok(value),
-            Answer::Attachable(_) | Answer::Screen(_) | Answer::Checkout(_) => {
-                Err(Failure::Unavailable)
-            }
+            Answer::Attachable(_)
+            | Answer::Screen(_)
+            | Answer::Checkout(_)
+            | Answer::Overview { .. } => Err(Failure::Unavailable),
         }
+    }
+
+    /// The `look` for what the window shows; the picture is checked here,
+    /// on the HTTP thread.
+    fn look(&self, shown: &Shown) -> Value {
+        let stamp = shown
+            .picture()
+            .and_then(|path| self.files.check(path, Instant::now()).ok());
+        look::of(shown, stamp.as_ref())
     }
 }
 
@@ -187,10 +209,14 @@ impl Backend for AppBackend {
         })
     }
 
-    /// The overview, with claude-swap's profiles read here on the HTTP
-    /// thread: they are files, which the UI thread must not wait on.
+    /// The overview, with claude-swap's profiles and the backdrop picture
+    /// read here on the HTTP thread: they are files, which the UI thread must
+    /// not wait on.
     fn overview(&self) -> Result<Value, Failure> {
-        let mut overview = self.json(Op::Overview)?;
+        let Answer::Overview { look, mut overview } = self.call(Op::Overview)? else {
+            return Err(Failure::Unavailable);
+        };
+        overview["look"] = look.map_or(Value::Null, |shown| self.look(&shown));
         let mut cached = self
             .profiles
             .lock()
@@ -200,7 +226,7 @@ impl Backend for AppBackend {
             .filter(|(at, _)| at.elapsed() < PROFILES_FOR)
             .map(|(_, value)| value.clone());
         overview["profiles"] = fresh.unwrap_or_else(|| {
-            let value = profiles();
+            let value = profiles(self.home.as_deref());
             *cached = Some((Instant::now(), value.clone()));
             value
         });
@@ -219,9 +245,10 @@ impl Backend for AppBackend {
         let known = known.map(str::to_owned);
         match self.call(Op::Screen { known, pane_only })? {
             Answer::Screen(screen) => Ok(screen),
-            Answer::Attachable(_) | Answer::Json(_) | Answer::Checkout(_) => {
-                Err(Failure::Unavailable)
-            }
+            Answer::Attachable(_)
+            | Answer::Json(_)
+            | Answer::Checkout(_)
+            | Answer::Overview { .. } => Err(Failure::Unavailable),
         }
     }
 
@@ -350,11 +377,11 @@ impl Backend for AppBackend {
 
 /// claude-swap's profiles and the one in use, or null without claude-swap.
 /// Names, quota and remarks only; a profile's credentials are never read.
-fn profiles() -> Value {
-    let Ok(home) = crate::config::home() else {
+fn profiles(home: Option<&std::path::Path>) -> Value {
+    let Some(home) = home else {
         return Value::Null;
     };
-    let profiles = crate::claude_swap::profiles(&home);
+    let profiles = crate::claude_swap::profiles(home);
     if profiles.is_empty() {
         return Value::Null;
     }
@@ -370,7 +397,7 @@ fn profiles() -> Value {
             })
         })
         .collect();
-    serde_json::json!({ "current": crate::claude_swap::current(&home), "list": list })
+    serde_json::json!({ "current": crate::claude_swap::current(home), "list": list })
 }
 
 /// Answers one call on the UI thread.
@@ -382,7 +409,8 @@ fn run(op: Op, cx: &mut App) -> Result<Answer, Failure> {
             let mut overview = crate::autopilot::overview(cx);
             overview["usage"] = screen::usage(cx);
             overview["claude"] = screen::claude(cx);
-            Ok(Answer::Json(overview))
+            let look = screen::with_frontmost(cx, |view| Shown::of(&view.theme, &view.config));
+            Ok(Answer::Overview { look, overview })
         }
         Op::Queue => Ok(Answer::Json(crate::autopilot::queue(cx))),
         Op::Decide { ids, approve } => crate::autopilot::decide_waiting(&ids, approve, cx)
@@ -607,7 +635,11 @@ fn start(settings: Settings, store: Arc<Store>, cx: &mut App) -> super::Result<R
     let address = settings.address();
     let listener = http::bind(address)?;
     let (jobs, calls) = mpsc::sync_channel::<Job>(QUEUE);
-    let api = Arc::new(Api::new(settings, store, Arc::new(AppBackend::new(jobs))));
+    let api = Arc::new(Api::new(
+        settings,
+        store,
+        Arc::new(AppBackend::new(jobs, crate::config::home().ok())),
+    ));
     let answering = api.clone();
     let handler = Handler::new(move |request| answering.reply(request, Instant::now(), unix_now()))
         .admitting(move |request| api.admit(request, Instant::now()));

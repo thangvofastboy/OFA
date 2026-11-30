@@ -174,7 +174,7 @@ impl ColorKey {
 }
 
 /// Whether `theme` reads as light, judged by its own background.
-fn light(theme: &Theme) -> bool {
+pub(crate) fn light(theme: &Theme) -> bool {
     crate::contrast::luminance(theme.background) > 0.4
 }
 
