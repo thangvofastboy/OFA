@@ -149,6 +149,8 @@ fun TerminalTab(
     outbox: Outbox,
     online: Boolean,
     retry: () -> Unit = {},
+    /** Opens a new tab on the computer, from the button beside Claude's menu. */
+    newTab: () -> Unit,
     expired: () -> Unit,
 ) {
     val messages = Messages.current()
@@ -312,6 +314,9 @@ fun TerminalTab(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f)) {
                         RenamableAgentStrip(agents, tabs, openAgent) { tabId, name -> call { api.renameTab(tabId, name, secret.value) } }
+                    }
+                    Box(Modifier.padding(end = 4.dp)) {
+                        GlassIconButton(Icons.Rounded.Add, stringResource(R.string.new_tab_action), newTab, size = 36.dp)
                     }
                     // Claude's model, effort and advisor behind one icon; its menu shows them and opens Claude's own pickers.
                     ClaudeMenu(claude, modelMenu, { modelMenu = it }) { command -> send(typing(command, enter = true)) }

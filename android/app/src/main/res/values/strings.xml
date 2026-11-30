@@ -90,6 +90,8 @@
     <string name="move_up">Move up</string>
     <string name="new_agent">Agent</string>
     <string name="new_tab">Tab</string>
+    <string name="new_tab_action">New tab</string>
+    <string name="new_tab_done">New tab opened</string>
     <string name="new_workspace">Workspace</string>
     <string name="next_tab">Next tab</string>
     <string name="previous_tab">Previous tab</string>
@@ -306,4 +308,9 @@
     <string name="retry_connection">Retry connection</string>
     <string name="rename_hint">Hold a tab\'s name to rename it</string>
     <string name="got_it">Got it</string>
+    <string name="switch_computer">Switch computer</string>
+    <string name="all_computers">All computers…</string>
+    <string name="current">Current</string>
+    <string name="computer_online">Online</string>
+    <string name="computer_offline">Offline</string>
 </resources>

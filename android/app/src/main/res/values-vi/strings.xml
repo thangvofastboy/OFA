@@ -90,6 +90,8 @@
     <string name="move_up">Lên</string>
     <string name="new_agent">Agent</string>
     <string name="new_tab">Tab</string>
+    <string name="new_tab_action">Tab mới</string>
+    <string name="new_tab_done">Đã mở tab mới</string>
     <string name="new_workspace">Workspace</string>
     <string name="next_tab">Tab sau</string>
     <string name="previous_tab">Tab trước</string>
@@ -301,4 +303,9 @@
     <string name="retry_connection">Kết nối lại</string>
     <string name="rename_hint">Nhấn giữ tên tab để đổi tên</string>
     <string name="got_it">Đã hiểu</string>
+    <string name="switch_computer">Đổi máy tính</string>
+    <string name="all_computers">Tất cả máy tính…</string>
+    <string name="current">Hiện tại</string>
+    <string name="computer_online">Trực tuyến</string>
+    <string name="computer_offline">Ngoại tuyến</string>
 </resources>

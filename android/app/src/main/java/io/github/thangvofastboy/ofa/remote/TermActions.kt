@@ -14,6 +14,7 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SelfImprovement
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.SwapHoriz
+import androidx.compose.material.icons.rounded.Tab
 import androidx.compose.material.icons.rounded.VerticalAlignBottom
 import androidx.compose.material.icons.rounded.VerticalAlignTop
 import androidx.compose.material.icons.rounded.VisibilityOff
@@ -47,6 +48,7 @@ fun TerminalActions(
     toTop: () -> Unit,
     keys: () -> Unit,
     switcher: () -> Unit,
+    newTab: () -> Unit,
     capture: TermCapture,
     say: (String?) -> Unit,
 ) {
@@ -100,6 +102,8 @@ fun TerminalActions(
         )
     }
     SaasMenu(expanded = expanded, onDismissRequest = dismiss) {
+        item(R.string.new_tab_action, Icons.Rounded.Tab, act = newTab)
+        HorizontalDivider()
         item(R.string.all_keys, Icons.Rounded.Keyboard, act = keys)
         item(R.string.quick_switch, Icons.Rounded.SwapHoriz, act = switcher)
         item(R.string.find, Icons.Rounded.Search, view.find) { change(view.copy(find = !view.find)) }
