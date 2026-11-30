@@ -405,3 +405,16 @@ Save "{}" as a text	Lưu "{}" thành văn bản
 Type it into the focused agent later	Gõ nó vào agent đang focus sau này
 Saved text	Văn bản đã lưu
 Type it into the focused agent	Gõ vào agent đang focus
+Run in background	Chạy nền
+Updating OFA {}%	Đang cập nhật OFA {}%
+Updating OFA...	Đang cập nhật OFA...
+Installing OFA...	Đang cài OFA...
+Update available: {}	Có bản cập nhật: {}
+Update ready to install with Homebrew	Bản cập nhật đã sẵn sàng để cài bằng Homebrew
+Ready to install	Sẵn sàng cài đặt
+OFA updated; restart to finish	Đã cập nhật OFA; khởi động lại để hoàn tất
+OFA is up to date	OFA đã là bản mới nhất
+Updating Herdr {}/{}	Đang cập nhật Herdr {}/{}
+Updating Herdr...	Đang cập nhật Herdr...
+Updating plugins {}/{}	Đang cập nhật plugin {}/{}
+Updating plugins...	Đang cập nhật plugin...

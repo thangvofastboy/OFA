@@ -4,6 +4,8 @@ use crate::dependencies::Report;
 use core::prelude::v1::test;
 use gpui::{TestAppContext, px, size};
 
+mod background;
+
 fn tool(id: &'static str, command: Option<&str>) -> Missing {
     Missing {
         id,

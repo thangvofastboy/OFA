@@ -119,8 +119,9 @@ fn release_notes_section(
         )
 }
 
-fn update_progress(state: &State, accent: Hsla, track: Hsla) -> Option<Div> {
-    let progress = match state {
+/// How far along `state` is, for the dialog's bar and the status bar chip.
+pub(crate) fn update_progress_of(state: &State) -> Option<Progress> {
+    Some(match state {
         State::Downloading { received, total } if *total > 0 && received < total => {
             Progress::Fraction(*received as f32 / *total as f32)
         }
@@ -134,7 +135,11 @@ fn update_progress(state: &State, accent: Hsla, track: Hsla) -> Option<Div> {
         | State::Restarting
         | State::Cancelling => Progress::Busy,
         _ => return None,
-    };
+    })
+}
+
+fn update_progress(state: &State, accent: Hsla, track: Hsla) -> Option<Div> {
+    let progress = update_progress_of(state)?;
     Some(progress::bar(
         "app-update-progress",
         progress,
@@ -179,6 +184,11 @@ impl HerdrWindow {
             return;
         }
         self.menu.page = Some(Page::AppUpdate);
+        // Seeing the dialog again takes the run back from the background;
+        // the QA preview shows no real run, so it leaves the flag alone.
+        if !preview {
+            self.update_background = false;
+        }
         // Every opening starts at the top of the notes.
         self.app_update_notes_scroll.set_offset(Point::default());
         // The preview exists to exercise the dialog, so it carries a real body:
@@ -429,7 +439,34 @@ impl HerdrWindow {
                             cx.open_url(&url);
                         }),
                 )
-            });
+            })
+            // The run keeps going without the dialog; its end shows a toast.
+            .when(
+                self.update_preview.is_none() && !self.updater.settled(),
+                |buttons| {
+                    buttons.child(
+                        div()
+                            .id("app-update-background")
+                            .debug_selector(|| "app-update-background".into())
+                            .px(px(12.))
+                            .py(px(8.))
+                            .rounded(px(crate::config::corners::control()))
+                            .cursor_pointer()
+                            .text_color(rgb(theme.muted))
+                            .hover(|s| s.bg(rgb(theme.active)).text_color(rgb(theme.foreground)))
+                            .child(tr("Run in background"))
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                cx.stop_propagation();
+                                // A run that settled since the frame was drawn has
+                                // no end left to report.
+                                if !this.updater.settled() {
+                                    this.update_background = true;
+                                }
+                                this.dismiss_menu(window, cx);
+                            })),
+                    )
+                },
+            );
         if let Some(action) = action {
             let label = match action {
                 UpdateAction::Check if matches!(state, State::Error(_)) => tr("Retry"),
