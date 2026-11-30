@@ -177,6 +177,7 @@ impl Render for HerdrWindow {
             self.config.panes,
             self.terminal_theme().background,
             self.theme.primary(),
+            self.fill(),
         );
         let look = super::regions::Look {
             font: font.clone(),

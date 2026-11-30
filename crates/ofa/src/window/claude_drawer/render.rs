@@ -380,7 +380,7 @@ impl HerdrWindow {
             .on_click(cx.listener(|this, _, _, cx| {
                 this.close_claude_drawer(cx);
             }));
-        let panel = div()
+        let panel = crate::popup_style::drawer_panel(div(), theme)
             .id("claude-drawer")
             .debug_selector(|| "claude-drawer".into())
             .absolute()
@@ -390,12 +390,8 @@ impl HerdrWindow {
             .w(relative(width))
             .flex()
             .flex_col()
-            .bg(rgb(theme.surface))
             .text_color(rgb(theme.foreground))
             .text_sm()
-            .border_l_1()
-            .border_color(rgb(crate::popup_style::hairline(theme)))
-            .shadow(crate::popup_style::shadow())
             .occlude()
             .when_some(drawer.focus.as_ref(), |panel, focus| {
                 let focus = focus.clone();
@@ -458,7 +454,7 @@ impl HerdrWindow {
                         .debug_selector(|| "claude-drawer-scrim".into())
                         .absolute()
                         .size_full()
-                        .bg(hsla(0., 0., 0., 0.32))
+                        .bg(crate::popup_style::SCRIM)
                         .occlude()
                         .on_mouse_down(
                             MouseButton::Left,

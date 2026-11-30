@@ -3,6 +3,7 @@ use crate::cleanup::{
     Item, RemoveProgress, SystemEntry, Target,
     fixtures::{Package, Snap},
 };
+use crate::config::RightBarItem as BarItem;
 use std::sync::atomic::Ordering;
 
 /// A cache, then one of each system item: the apt cache, two packages, a
@@ -171,4 +172,23 @@ fn no_prompt_count_without_a_system_item(cx: &mut TestAppContext) {
         view.cleanup_drawer.as_ref().unwrap().confirming
     }));
     assert!(cx.debug_bounds("cleanup-confirm-prompts").is_none());
+}
+
+#[gpui::test]
+fn a_right_bar_item_refused_while_cleanup_runs_as_root_lights_nothing(cx: &mut TestAppContext) {
+    let (view, cx) = drawer_window(cx);
+    let report = root_report();
+    let system = report.items()[1].clone();
+    cx.update(|_, cx| view.update(cx, |view, _| view.seed_cleanup_removing(&report)));
+    running(&view, cx, &system, Some("pkexec /usr/bin/apt-get clean"));
+    cx.update(|window, cx| {
+        view.update(cx, |view, cx| {
+            view.right_bar_click(BarItem::Notes, window, cx);
+        })
+    });
+    view.read_with(cx, |view, _| {
+        assert!(view.orchestrator_popup.is_none());
+        assert_eq!(view.drawer_item, None);
+        assert_eq!(view.active_item(), Some(BarItem::Cleanup));
+    });
 }

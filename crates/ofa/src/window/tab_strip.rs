@@ -281,15 +281,20 @@ impl HerdrWindow {
                         // An overlay, not a border: a border would shrink the
                         // content box and colour the tab's right rule too.
                         .when(selected, |tab| {
-                            tab.child(
-                                div()
-                                    .absolute()
-                                    .bottom_0()
-                                    .left_0()
-                                    .right_0()
-                                    .h(px(2.))
-                                    .bg(rgb(self.theme.primary())),
-                            )
+                            let bar = div()
+                                .debug_selector(move || slot.selector("tab-accent"))
+                                .absolute()
+                                .h(px(2.))
+                                .bg(rgb(self.theme.primary()));
+                            // The app interface's pill is rounded, so its bar
+                            // sits on top, inset to stay inside the curve.
+                            tab.child(if self.config.interface.is_app() {
+                                bar.top_0()
+                                    .left(px(APP_TAB_RADIUS))
+                                    .right(px(APP_TAB_RADIUS))
+                            } else {
+                                bar.bottom_0().left_0().right_0()
+                            })
                         })
                         .child(
                             div()

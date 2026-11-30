@@ -265,6 +265,7 @@ impl HerdrWindow {
 
     /// Makes the popup's orchestrator the full tab and shows it.
     pub(crate) fn orchestrator_popup_full(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.drawer_item = None;
         let Some(popup) = self.orchestrator_popup.take() else {
             return;
         };
@@ -274,6 +275,7 @@ impl HerdrWindow {
 
     /// Closes the popup, and the tab behind it when the popup made that tab.
     pub(crate) fn close_orchestrator_popup(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.drawer_item = None;
         let Some(popup) = self.orchestrator_popup.take() else {
             return;
         };

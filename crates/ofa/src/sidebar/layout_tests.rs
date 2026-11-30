@@ -480,6 +480,7 @@ pub(crate) fn fixture_window(window: &mut Window, cx: &mut Context<HerdrWindow>)
         pane_layout_running: false,
         dispatch_job: None,
         dispatch_setups: Default::default(),
+        drawer_item: None,
         explain: Default::default(),
         fan_out: None,
         selection: None,

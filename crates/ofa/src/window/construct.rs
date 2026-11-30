@@ -225,6 +225,7 @@ impl HerdrWindow {
             devices_overview: Default::default(),
             dispatch_job: None,
             dispatch_setups: Default::default(),
+            drawer_item: None,
             editor_open: None,
             editor_panes: Vec::new(),
             endpoints: vec![endpoint::Endpoint::new(

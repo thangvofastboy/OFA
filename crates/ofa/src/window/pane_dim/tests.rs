@@ -40,10 +40,31 @@ fn only_the_focused_pane_of_a_split_is_ringed() {
     assert_eq!(ringed(&split).map(|rect| rect.x), Some(40));
     assert_eq!(ringed(&[pane(0, true)]), None);
     let none = crate::config::panes::Panes::default();
-    assert_eq!(Look::new(none, 0, 0), None);
+    assert_eq!(Look::new(none, 0, 0, opaque()), None);
     let ring = crate::config::panes::Panes {
         focus_ring: true,
         ..none
     };
-    assert!(Look::new(ring, 0, 0x3b82f6).is_some());
+    assert!(Look::new(ring, 0, 0x3b82f6, opaque()).is_some());
+}
+
+fn opaque() -> crate::backdrop::Fill {
+    crate::backdrop::Fill::new(
+        &crate::config::Theme::default(),
+        &crate::config::Backdrop::default(),
+    )
+}
+
+#[test]
+fn the_veil_keeps_its_strength_opaque_and_lightens_over_a_backdrop() {
+    assert_eq!(veil_alpha(opaque()), VEIL_ALPHA);
+    let backdrop = crate::config::Backdrop {
+        image: Some("wallpaper.png".into()),
+        opacity: 0.75,
+        ..Default::default()
+    };
+    let fill = crate::backdrop::Fill::new(&crate::config::Theme::default(), &backdrop);
+    assert!(fill.translucent());
+    let lighter = veil_alpha(fill);
+    assert!(lighter > 0. && lighter < VEIL_ALPHA, "{lighter}");
 }

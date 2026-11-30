@@ -67,6 +67,27 @@ impl HerdrWindow {
     ) {
         let width = drawer_width(item).unwrap_or(MAX_POPUP_WIDTH);
         self.open_orchestrator_popup(width, window, cx, apply);
+        // The popup may not have opened (Clean up busy, no workspace), and
+        // opening one can close another workspace's, which clears the field.
+        if self.orchestrator_popup.is_some() {
+            self.drawer_item = Some(item);
+        }
+    }
+
+    /// The item whose drawer is open, for the strip to mark.
+    pub(super) fn active_item(&self) -> Option<Item> {
+        if self.cleanup_drawer.is_some() {
+            Some(Item::Cleanup)
+        } else if self.claude_drawer.is_some() {
+            Some(Item::Claude)
+        } else if self
+            .orchestrator_popup
+            .is_some_and(|popup| self.orchestrators.contains_key(&popup.tab()))
+        {
+            self.drawer_item
+        } else {
+            None
+        }
     }
 
     /// How much of the window's right edge the strip takes.
@@ -126,28 +147,46 @@ impl HerdrWindow {
             return None;
         }
         let theme = &self.theme;
+        let active_item = self.active_item();
         let buttons = Item::ALL
             .iter()
             .filter(|&&item| bar.shows(item))
             .map(|&item| {
                 let (id, icon) = (item.id(), item.icon());
+                let active = active_item == Some(item);
+                let wash = theme.primary_wash();
                 div()
                     .id(id)
                     .debug_selector(move || id.into())
+                    .relative()
                     .flex()
                     .items_center()
                     .justify_center()
                     .w(px(WIDTH))
                     .h(px(WIDTH))
                     .cursor_pointer()
-                    .hover(|style| style.bg(rgb(theme.active)))
+                    .when(active, |button| button.bg(rgb(wash)))
+                    .when(!active, |button| {
+                        button.hover(|style| style.bg(rgb(theme.active)))
+                    })
                     .tooltip(self.hint(tr(item.label())))
-                    .child(
-                        svg()
-                            .path(icon)
-                            .size(px(ICON))
-                            .text_color(rgb(crate::icons::tint_for(icon, theme.foreground))),
-                    )
+                    .when(active, |button| {
+                        button.child(
+                            div()
+                                .debug_selector(|| "right-bar-active".into())
+                                .absolute()
+                                .top_0()
+                                .bottom_0()
+                                .left_0()
+                                .w(px(2.))
+                                .bg(rgb(theme.primary())),
+                        )
+                    })
+                    .child(svg().path(icon).size(px(ICON)).text_color(rgb(if active {
+                        crate::icons::tint_for(icon, theme.text_on(wash))
+                    } else {
+                        crate::icons::tint_for(icon, theme.foreground)
+                    })))
                     .on_click(cx.listener(move |this, _, window, cx| {
                         this.right_bar_click(item, window, cx);
                     }))
@@ -171,3 +210,6 @@ impl HerdrWindow {
         )
     }
 }
+
+#[cfg(test)]
+mod tests;

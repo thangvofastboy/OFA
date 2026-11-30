@@ -17,6 +17,29 @@ pub(crate) fn popup<E: Styled>(surface: E, theme: &Theme) -> E {
         .shadow(shadow())
 }
 
+/// The dim layer behind a drawer; a click on it closes the drawer.
+pub(crate) const SCRIM: Hsla = Hsla {
+    h: 0.,
+    s: 0.,
+    l: 0.,
+    a: 0.32,
+};
+
+/// `panel` dressed as a right-side drawer: surface, a hairline on its open
+/// (left) side only, the popup shadow and rounded leading corners. Its right
+/// edge stays square against the right bar. GPUI masks are rectangles, so
+/// children are not clipped to the radius: a row with a background at the
+/// drawer's left edge would square the corner again.
+pub(crate) fn drawer_panel<E: Styled>(panel: E, theme: &Theme) -> E {
+    panel
+        .bg(rgb(theme.surface))
+        .border_l_1()
+        .border_color(rgb(hairline(theme)))
+        .shadow(shadow())
+        .rounded_tl(px(corners::panel()))
+        .rounded_bl(px(corners::panel()))
+}
+
 /// The popup's edge: a faint step from the surface toward its text.
 pub(crate) fn hairline(theme: &Theme) -> u32 {
     mix(theme.surface, theme.foreground, 14)

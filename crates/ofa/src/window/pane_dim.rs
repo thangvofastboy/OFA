@@ -7,6 +7,15 @@ use herdr_client::protocol::{PaneSurfacePane, SurfaceRect};
 
 /// How much of the background the veil lays over a pane's cells.
 pub(crate) const VEIL_ALPHA: f32 = 0.38;
+
+/// The veil's alpha under `fill`. A veil of the background lies on a window
+/// that is already translucent, so at full strength it would hide a backdrop
+/// picture behind the unfocused panes; it takes the same square of the
+/// window's opacity as any other mark, and stays as it was when opaque.
+pub(crate) fn veil_alpha(fill: crate::backdrop::Fill) -> f32 {
+    VEIL_ALPHA * fill.mark()
+}
+
 /// The ring's width in logical pixels.
 const RING: f32 = 1.5;
 
@@ -34,7 +43,7 @@ fn split(panes: &[PaneSurfacePane]) -> bool {
 /// What a window paints over its panes, from `[panes]` and its colours.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Look {
-    veil: Option<u32>,
+    veil: Option<(u32, f32)>,
     ring: Option<u32>,
 }
 
@@ -44,9 +53,12 @@ impl Look {
         panes: crate::config::panes::Panes,
         background: u32,
         accent: u32,
+        fill: crate::backdrop::Fill,
     ) -> Option<Self> {
         let look = Self {
-            veil: panes.dim_unfocused.then_some(background),
+            veil: panes
+                .dim_unfocused
+                .then_some((background, veil_alpha(fill))),
             ring: panes.focus_ring.then_some(accent),
         };
         (look.veil.is_some() || look.ring.is_some()).then_some(look)
@@ -73,8 +85,8 @@ impl Look {
                 ),
             )
         };
-        if let Some(background) = self.veil {
-            let color = gpui::Hsla::from(rgb(background)).opacity(VEIL_ALPHA);
+        if let Some((background, alpha)) = self.veil {
+            let color = gpui::Hsla::from(rgb(background)).opacity(alpha);
             for rect in veiled(panes) {
                 window.paint_quad(fill(bounds(rect), color));
             }

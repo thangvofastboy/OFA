@@ -200,6 +200,10 @@ pub(crate) struct HerdrWindow {
     pub(crate) dispatch_job: Option<crate::dispatch::Job>,
     /// Dispatched worktrees' setup scripts, waiting for their hosts in order.
     pub(crate) dispatch_setups: std::collections::VecDeque<crate::dispatch::Setup>,
+    /// The right-bar item whose orchestrator page the popup shows; nine items
+    /// share the one popup, which cannot tell them apart. Set only once the
+    /// popup has opened and cleared when it closes.
+    pub(crate) drawer_item: Option<config::RightBarItem>,
     /// The editor pane being opened, if any.
     pub(crate) editor_open: Option<crate::editor::Job>,
     /// Editor panes whose Neovim later files open in.

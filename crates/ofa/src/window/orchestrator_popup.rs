@@ -45,7 +45,7 @@ impl HerdrWindow {
         };
         let width = popup.width();
         let escape_view = view.clone();
-        let panel = div()
+        let panel = crate::popup_style::drawer_panel(div(), theme)
             .id("orchestrator-popup")
             .debug_selector(|| "orchestrator-popup".into())
             .absolute()
@@ -55,12 +55,8 @@ impl HerdrWindow {
             .w(relative(width))
             .flex()
             .flex_col()
-            .bg(rgb(theme.surface))
             // Flush to the window's right edge, so only its open side has the
-            // popups' hairline, square corners, and their shadow.
-            .border_l_1()
-            .border_color(rgb(crate::popup_style::hairline(theme)))
-            .shadow(crate::popup_style::shadow())
+            // hairline and rounded corners, like the other drawers.
             .occlude()
             .on_key_down(cx.listener(move |this, event: &KeyDownEvent, window, cx| {
                 // Escape is the drawer's only when the view's list has the
@@ -103,7 +99,15 @@ impl HerdrWindow {
                         ),
                     ),
             )
-            .child(div().flex_1().min_h_0().child(view))
+            // The view paints its own background, which GPUI does not clip to
+            // the panel's radius; the gap keeps the bottom-left corner round.
+            .child(
+                div()
+                    .flex_1()
+                    .min_h_0()
+                    .mb(px(corners::panel()))
+                    .child(view),
+            )
             .with_animation(
                 ElementId::Name(format!("orchestrator-popup-slide-{:?}", popup.tab()).into()),
                 Animation::new(SLIDE).with_easing(ease_out_quint()),
@@ -122,7 +126,7 @@ impl HerdrWindow {
                         .debug_selector(|| "orchestrator-popup-scrim".into())
                         .absolute()
                         .size_full()
-                        .bg(hsla(0., 0., 0., 0.32))
+                        .bg(crate::popup_style::SCRIM)
                         .occlude()
                         .on_mouse_down(
                             MouseButton::Left,
