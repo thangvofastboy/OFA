@@ -3,6 +3,7 @@
 //! or, with `--json`, as one JSON document.
 mod app;
 mod browser;
+mod claude;
 mod cleanup;
 mod events;
 mod help;
@@ -405,6 +406,7 @@ pub(crate) fn run(invocation: Invocation) -> ExitCode {
         ControlCommand::Assist(command) => local::assist(&command),
         ControlCommand::Autopilot(command) => local::autopilot(command, &context),
         ControlCommand::Cleanup(command) => cleanup::cleanup(command, &context),
+        ControlCommand::Claude(command) => claude::claude(command, &context),
         ControlCommand::Remote(command) => local::remote(command, &context),
         ControlCommand::Db(command) => local::db(command, &context),
         ControlCommand::Discord(command) => local::discord(command, &context),

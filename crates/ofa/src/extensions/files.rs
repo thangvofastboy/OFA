@@ -13,10 +13,12 @@ const MAX_ENTRIES: usize = 500;
 
 /// The user's skills, from `~/.claude/skills`.
 pub(super) fn skills() -> Vec<Entry> {
-    let Some(root) = claude_dir("skills") else {
-        return Vec::new();
-    };
-    sorted_dirs(&root)
+    claude_dir("skills").map_or_else(Vec::new, |root| skills_in(&root))
+}
+
+/// The skills in `root`, one folder each with a `SKILL.md`, by name.
+pub(crate) fn skills_in(root: &Path) -> Vec<Entry> {
+    sorted_dirs(root)
         .iter()
         .filter_map(|dir| front_matter(&dir.join("SKILL.md")))
         .collect()

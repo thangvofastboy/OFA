@@ -9,6 +9,7 @@ mod agent_name;
 mod fix_task;
 mod forget;
 mod grant;
+mod launch_record;
 mod ledger;
 mod parent;
 mod remove;

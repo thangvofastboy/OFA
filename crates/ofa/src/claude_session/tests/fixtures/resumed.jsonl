@@ -1,0 +1,3 @@
+{"type":"summary","summary":"Earlier work","leafUuid":"r0000000-0000-4000-8000-0000000000ff"}
+{"type":"user","uuid":"r0000000-0000-4000-8000-000000000001","parentUuid":"r0000000-0000-4000-8000-0000000000fe","isSidechain":false,"message":{"role":"user","content":"go on"},"sessionId":"1b57a8cc-07d5-44f6-a964-35e5af9cd2da"}
+{"type":"assistant","uuid":"r0000000-0000-4000-8000-000000000002","parentUuid":"r0000000-0000-4000-8000-000000000001","isSidechain":false,"message":{"model":"claude-opus-5-5","role":"assistant","content":[{"type":"text","text":"ok"}],"usage":{"input_tokens":3,"cache_creation_input_tokens":1200,"cache_read_input_tokens":90000,"output_tokens":40}},"sessionId":"1b57a8cc-07d5-44f6-a964-35e5af9cd2da"}

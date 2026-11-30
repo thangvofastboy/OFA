@@ -131,6 +131,8 @@ impl HerdrWindow {
         let sidebar_search = sidebar::SidebarSearch::new(cx);
         let surface_signal = cx.new(|_| SurfaceSignal);
         let sidebar_invalidation = Self::invalidate_sidebar(cx);
+        let claude_view = Self::new_claude_view(cx);
+        let claude_invalidation = Self::invalidate_claude_drawer(cx);
         let cleanup_view = Self::new_cleanup_view(cx);
         let cleanup_invalidation = Self::invalidate_cleanup_drawer(cx);
         let host_theme = Self::observe_host_theme(cx);
@@ -170,6 +172,7 @@ impl HerdrWindow {
             _activation: activation,
             _appearance: appearance_change,
             _browser_tabs: browser_tabs,
+            _claude_invalidation: claude_invalidation,
             _claude_poll: claude_poll,
             _cleanup_invalidation: cleanup_invalidation,
             _dependency_check: dependency_check,
@@ -196,6 +199,9 @@ impl HerdrWindow {
             chats: Default::default(),
             checkpoints: Default::default(),
             claude: Default::default(),
+            claude_drawer: None,
+            claude_kept: Default::default(),
+            claude_view,
             cleanup_drawer: None,
             cleanup_view,
             code_indexes: Default::default(),

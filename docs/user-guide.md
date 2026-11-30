@@ -291,6 +291,15 @@ Nút chuyển nhanh dạng 3 biểu tượng nằm ngay cạnh thanh tìm kiếm
 - Xóa xong, OFA hiện kết quả (đã giải phóng bao nhiêu, mục nào bị bỏ qua và vì sao) rồi **quét lại từ đầu**; báo cáo cũ không bao giờ được vá lại.
 - **Dòng lệnh**: `ofa cleanup open` mở ngăn rồi trả về ngay (ngăn đã mở thì để nguyên, vì đóng đi mở lại sẽ hủy lượt quét hoặc xóa đang chạy); `ofa cleanup [--wait GIÂY]` đọc trạng thái và báo cáo, không bao giờ tự quét hay mở giao diện. Không có lệnh xóa: xóa chỉ làm được ở hộp xác nhận của ngăn. Xem [docs/cli.md](cli.md).
 
+### 6.8. Phiên Claude (Claude session)
+
+- Bấm icon **Claude session** trên thanh truy cập nhanh bên phải (giấu bằng `claude = false` trong `[right_bar]`). Ngăn trượt ra cho **ô đang focus** và đi theo khi bạn đổi ô. Mở ngăn này thì ngăn Clean up và popup orchestrator đóng lại; đóng bằng nút X, Escape, bấm nền mờ hoặc bấm icon lần nữa.
+- **Môi trường**: profile Claude đang dùng (claude-swap), repo và nhánh/worktree. Khi các profile dùng chung một thư mục `projects` mà OFA không biết phiên thuộc profile nào, ngăn ghi "Profile: chưa biết" và không đọc cấu hình người dùng của profile nào.
+- **Ngữ cảnh**: "Đã dùng X% · N / cửa sổ", thanh màu và các dòng Tin nhắn, System prompt + công cụ, File bộ nhớ, Skills, Vùng đệm tự nén, Còn trống. Chỉ tổng đã dùng là chính xác; phần chia là **ước tính**. Ngăn đọc lại đuôi transcript mỗi 5 giây khi đang mở và app ở phía trước.
+- **Kết nối**: server MCP từ cấu hình user, project và local. Trạng thái thật (`claude mcp list`) chỉ chạy khi bạn bấm **Refresh**, mỗi lần một lượt, vì lệnh này có thể khởi động server của dự án.
+- **Thay đổi**: pull request của nhánh (từ bộ nhớ đệm PR của OFA), nút mở PR và mở review.
+- Chỉ dùng cho phiên Herdr local; cửa sổ SSH thì ngăn báo đang hiện máy khác và không đọc gì.
+
 ---
 
 ## 7. ⚡ Bảng Tra Cứu Toàn Bộ Phím Tắt & Lệnh OFA CLI

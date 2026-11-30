@@ -239,7 +239,7 @@ fn every_row_s_item_lands_in_a_bar_of_its_swatch() {
 #[test]
 fn a_bar_eases_from_the_value_last_shown() {
     use crate::cleanup::RemoveProgress;
-    use crate::window::cleanup_drawer::bars::Eased;
+    use crate::window::drawer_kit::bars::Eased;
     use std::cell::Cell;
     let step = |done| RemoveProgress {
         command: None,
@@ -368,7 +368,7 @@ fn the_live_line_shows_the_command_only_while_one_runs(cx: &mut TestAppContext) 
 
 #[gpui::test]
 fn the_worktrees_bar_starts_from_empty_not_from_the_items_bar(cx: &mut TestAppContext) {
-    use crate::window::cleanup_drawer::bars::Eased;
+    use crate::window::drawer_kit::bars::Eased;
     use std::sync::mpsc;
     static SLOT: Slot = Slot::new();
     static REMOVAL: Slot = Slot::new();

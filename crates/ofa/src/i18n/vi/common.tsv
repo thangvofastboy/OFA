@@ -51,3 +51,5 @@ Update	Cập nhật
 User Guide	Hướng dẫn sử dụng
 Yes	Có
 The language of menus, settings, and dialogs.	Ngôn ngữ của menu, cài đặt và hộp thoại.
+The window's Herdr connection has no socket to ask	Cửa sổ không có socket kết nối Herdr để hỏi
+This window shows another Herdr session than yours; `ofa window list` shows the others	Cửa sổ này hiển thị phiên Herdr khác với phiên của bạn; `ofa window list` liệt kê các phiên khác

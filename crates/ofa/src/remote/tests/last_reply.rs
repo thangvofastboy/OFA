@@ -6,15 +6,18 @@ use crate::remote::{
     config::Settings,
     devices::Store,
     http::{Method, Request},
-    last_reply::{self, Error, LastReply, MAX_TEXT, Session},
+    last_reply::{self, Error, LastReply, MAX_TEXT},
     terminal::{Input, Screen},
 };
-use crate::{controls::Command, navigation::OwnedNavigationTarget};
+use crate::{
+    claude_session::{self, Root, Session, locate::ConfigOrigin},
+    controls::Command,
+    navigation::OwnedNavigationTarget,
+};
 use serde_json::{Value, json};
 use std::{
     fs,
     net::{IpAddr, Ipv4Addr},
-    path::Path,
     sync::{Arc, Mutex},
     time::Instant,
 };
@@ -167,8 +170,11 @@ impl Home {
     fn projects(&self) -> std::path::PathBuf {
         self.dir.path().join("projects")
     }
-    fn roots(&self) -> Vec<std::path::PathBuf> {
-        vec![self.projects()]
+    fn roots(&self) -> Vec<Root> {
+        vec![Root {
+            origin: ConfigOrigin::Default,
+            path: self.projects(),
+        }]
     }
     fn transcript(&self, bytes: &[u8]) -> std::path::PathBuf {
         let path = self.projects().join(format!("-work-app/{SESSION}.jsonl"));
@@ -219,203 +225,43 @@ fn tool_result_of(size: usize) -> Value {
 }
 
 #[test]
-fn a_session_id_is_checked_before_it_joins_a_path() {
-    let home = Home::new();
-    fs::write(home.dir.path().join("secret.jsonl"), lines(&[said("leak")])).unwrap();
-    for id in [
-        "../secret",
-        "a/b",
-        "",
-        "id with space",
-        "é",
-        &"a".repeat(65),
-    ] {
-        let found = last_reply::read(&home.roots(), &Session::Id(id.to_owned()));
-        assert!(matches!(found, Err(Error::BadId)), "{id:?}");
-    }
-    assert!(matches!(
-        last_reply::read(&home.roots(), &Session::Id("0000-none".to_owned())),
-        Err(Error::NoTranscript)
-    ));
-}
-
-#[cfg(unix)]
-#[test]
-fn a_symlink_out_of_the_projects_folder_is_refused() {
-    let home = Home::new();
-    let outside = home.dir.path().join("secret.jsonl");
-    fs::write(&outside, lines(&[prompt("go"), said("leak")])).unwrap();
-    std::os::unix::fs::symlink(
-        &outside,
-        home.projects().join(format!("-work-app/{SESSION}.jsonl")),
-    )
-    .unwrap();
-    assert!(matches!(
-        last_reply::read(&home.roots(), &session()),
-        Err(Error::Outside)
-    ));
-    assert!(matches!(
-        last_reply::read(&home.roots(), &Session::Path(outside)),
-        Err(Error::Outside)
-    ));
-}
-
-#[cfg(unix)]
-#[test]
-fn a_file_swapped_for_a_symlink_after_resolving_is_not_read() {
-    let home = Home::new();
-    let real = home.transcript(&lines(&[prompt("go"), said("Real")]));
-    assert!(last_reply::tail(&real).is_ok());
-    let link = home.projects().join("-work-app/swapped.jsonl");
-    std::os::unix::fs::symlink(&real, &link).unwrap();
-    assert!(matches!(last_reply::tail(&link), Err(Error::Outside)));
-}
-
-#[cfg(unix)]
-#[test]
-fn a_symlinked_folder_that_stays_inside_is_fine() {
-    let home = Home::new();
-    let real = home.transcript(&lines(&[prompt("go"), said("Inside")]));
-    let link = home.projects().join("link.jsonl");
-    std::os::unix::fs::symlink(&real, &link).unwrap();
-    assert_eq!(
-        last_reply::read(&home.roots(), &Session::Path(link))
-            .unwrap()
-            .text,
-        "Inside"
-    );
-}
-
-#[test]
-fn a_path_session_must_be_a_transcript_inside_the_folder() {
-    let home = Home::new();
-    let inside = home.transcript(&lines(&[prompt("go"), said("Hello")]));
-    assert_eq!(
-        last_reply::read(&home.roots(), &Session::Path(inside))
-            .unwrap()
-            .text,
-        "Hello"
-    );
-    let dotted = home.projects().join("-work-app/../../secret.jsonl");
-    fs::write(home.dir.path().join("secret.jsonl"), b"{}").unwrap();
-    for path in [
-        dotted,
-        "/etc/passwd".into(),
-        Path::new("relative.jsonl").to_owned(),
-    ] {
-        let found = last_reply::read(&home.roots(), &Session::Path(path));
-        assert!(matches!(found, Err(Error::Outside | Error::NoTranscript)));
-    }
-    // A folder with a transcript's name is not one.
-    fs::create_dir(home.projects().join("-work-app/dir.jsonl")).unwrap();
-    let folder = home.projects().join("-work-app/dir.jsonl");
-    assert!(matches!(
-        last_reply::read(&home.roots(), &Session::Path(folder)),
-        Err(Error::NoTranscript)
-    ));
-    let wrong = home.projects().join("-work-app/notes.txt");
-    fs::write(&wrong, b"hi").unwrap();
-    assert!(matches!(
-        last_reply::read(&home.roots(), &Session::Path(wrong)),
-        Err(Error::NoTranscript)
-    ));
-}
-
-#[test]
-fn a_profiles_session_folder_is_a_root_too() {
-    let home = Home::new();
-    let profile = home
-        .dir
-        .path()
-        .join("home/.config/claude-cli-profiles/.sessions/work");
-    fs::create_dir_all(profile.join("projects/-w")).unwrap();
-    fs::write(
-        profile.join(format!("projects/-w/{SESSION}.jsonl")),
-        lines(&[prompt("go"), said("From a profile")]),
-    )
-    .unwrap();
-    let roots = last_reply::allowed_roots(vec![home.projects()], &home.dir.path().join("home"));
-    assert_eq!(roots.len(), 2);
-    let reply = last_reply::read(&roots, &session()).unwrap();
-    assert_eq!(reply.text, "From a profile");
-    // Not a root of its own: the first alone does not find it.
-    assert!(matches!(
-        last_reply::read(&home.roots(), &session()),
-        Err(Error::NoTranscript)
-    ));
-    // A path under either root is inside; one under neither is not.
-    let outside = home.dir.path().join("x.jsonl");
-    fs::write(&outside, b"{}").unwrap();
-    assert!(matches!(
-        last_reply::read(&roots, &Session::Path(outside)),
-        Err(Error::Outside)
-    ));
-}
-
-#[test]
-fn a_missing_projects_folder_is_no_transcript() {
-    let dir = tempfile::tempdir().unwrap();
-    assert!(matches!(
-        last_reply::read(&[dir.path().join("none")], &session()),
-        Err(Error::NoTranscript)
-    ));
-}
-
-#[test]
-fn only_a_claude_session_names_a_transcript() {
-    let pane = |session: Value| json!({ "agent": "claude", "agent_session": session });
-    assert_eq!(
-        last_reply::session_of(&pane(
-            json!({ "agent": "claude", "kind": "id", "value": "abc" })
-        ))
-        .unwrap(),
-        Session::Id("abc".into())
-    );
-    assert_eq!(
-        last_reply::session_of(&pane(
-            json!({ "agent": "claude", "kind": "path", "value": "/x/y.jsonl" })
-        ))
-        .unwrap(),
-        Session::Path("/x/y.jsonl".into())
-    );
-    for other in [
-        pane(json!({ "agent": "codex", "kind": "id", "value": "abc" })),
-        pane(Value::Null),
-        json!({ "agent": "claude" }),
-    ] {
-        assert!(matches!(
-            last_reply::session_of(&other),
-            Err(Error::NotClaude)
-        ));
-    }
-    for odd in [
-        json!({ "agent": "claude", "kind": "url", "value": "abc" }),
-        json!({ "agent": "claude", "kind": "id" }),
-    ] {
-        assert!(matches!(
-            last_reply::session_of(&pane(odd)),
-            Err(Error::NoTranscript)
-        ));
-    }
-}
-
-#[test]
 fn only_a_failed_read_is_more_than_nothing_to_say() {
-    let read = Error::Read {
+    let read = Error::Locate(claude_session::Error::Read {
         path: "x".into(),
         source: std::io::Error::other("boom"),
-    };
+    });
     assert!(!read.is_absent());
     assert!(std::error::Error::source(&read).is_some());
     for absent in [
-        Error::BadId,
-        Error::NotClaude,
         Error::NoReply,
-        Error::NoTranscript,
-        Error::Outside,
+        Error::Locate(claude_session::Error::BadId),
+        Error::Locate(claude_session::Error::NotClaude),
+        Error::Locate(claude_session::Error::NoTranscript),
+        Error::Locate(claude_session::Error::Outside),
     ] {
         assert!(absent.is_absent());
     }
+    // Anything else is a failure, not silence.
+    for failed in [
+        Error::Locate(claude_session::Error::TooLarge {
+            path: "x".into(),
+            limit: 1,
+        }),
+        Error::Locate(claude_session::Error::NotLocal),
+    ] {
+        assert!(!failed.is_absent());
+    }
+}
+
+#[test]
+fn a_transcript_the_lookup_refuses_is_nothing_to_say() {
+    let home = Home::new();
+    let found = last_reply::read(&home.roots(), &Session::Id("../secret".to_owned()));
+    assert!(matches!(
+        found,
+        Err(Error::Locate(claude_session::Error::BadId))
+    ));
+    assert!(found.is_err_and(|error| error.is_absent()));
 }
 
 #[cfg(unix)]
@@ -447,7 +293,7 @@ fn the_daemons_pane_names_the_agents_session() {
         (&asked["method"], &asked["params"]["pane_id"]),
         (&json!("pane.get"), &json!("w1:p8"))
     );
-    assert_eq!(last_reply::session_of(&pane).unwrap(), session());
+    assert_eq!(claude_session::session_of(&pane).unwrap(), session());
 }
 
 #[test]

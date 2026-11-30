@@ -31,7 +31,7 @@ pub(crate) use {
     },
     host::Host,
     job::{HostRepositories, Place, Retired, Source, open_repositories},
-    launch::AgentKind,
+    launch::{AgentKind, claude_project_dir},
     marks::{Mark, Marks},
     snapshot::{
         Envelope, HostSnapshot, PaneInfoResult, ProcessInfo, ProcessInfoResult, SnapshotResult,

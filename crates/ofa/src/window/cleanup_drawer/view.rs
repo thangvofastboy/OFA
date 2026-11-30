@@ -88,7 +88,7 @@ impl HerdrWindow {
                     .flex()
                     .items_center()
                     .gap(px(8.))
-                    .child(bars::pulse(accent))
+                    .child(bars::pulse("cleanup-pulse", accent))
                     .child(
                         div()
                             .debug_selector(|| "cleanup-progress-label".into())

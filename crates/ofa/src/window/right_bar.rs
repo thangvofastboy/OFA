@@ -26,7 +26,7 @@ pub(crate) fn drawer_width(item: Item) -> Option<f32> {
         Item::Grafana => Some(0.6),
         Item::Project => Some(0.5),
         Item::Linear | Item::Orchestrator => Some(0.6),
-        Item::Cleanup => Some(0.45),
+        Item::Claude | Item::Cleanup => Some(0.45),
         Item::Companies => Some(MAX_POPUP_WIDTH),
         Item::E2e
         | Item::Files
@@ -106,6 +106,7 @@ impl HerdrWindow {
             Item::Companies => {
                 self.open_drawer(item, window, cx, |view, cx| view.show_companies(cx));
             }
+            Item::Claude => self.toggle_claude_drawer(window, cx),
             Item::Cleanup => self.toggle_cleanup_drawer(window, cx),
             Item::Profiles => self.open_claude_profiles(window, cx),
             Item::E2e => cx.open_url("http://127.0.0.1:4477"),

@@ -125,10 +125,10 @@ fn reading_aloud_says_busy_or_unanswered_rather_than_not_here() {
 #[test]
 fn an_unreadable_transcript_is_refused_without_its_path() {
     let path = PathBuf::from("/home/someone/.claude/projects/x/secret.jsonl");
-    let read = Err(Error::Read {
+    let read = Err(Error::Locate(crate::claude_session::Error::Read {
         path,
         source: std::io::Error::other("denied"),
-    });
+    }));
     match last_reply::answer(read) {
         Err(Failure::Refused(message)) => assert!(!message.contains("secret"), "{message}"),
         other => panic!("not a refusal: {:?}", other.err()),

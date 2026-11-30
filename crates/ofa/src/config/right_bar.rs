@@ -101,6 +101,7 @@ items! {
     linear: Linear, "icons/linear.svg", trk("Linear issues"), true;
     companies: Companies, "icons/user.svg", trk("Companies"), true;
     profiles: Profiles, "icons/devices.svg", trk("Claude profiles"), true;
+    claude: Claude, "icons/agent-claude.svg", trk("Claude session"), true;
     e2e: E2e, "icons/pass.svg", trk("E2E dashboard"), true;
     cleanup: Cleanup, "icons/trash.svg", trk("Clean up"), true;
     remote: Remote, "icons/device-mobile.svg", trk("Remote control"), true;

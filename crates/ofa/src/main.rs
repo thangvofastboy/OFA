@@ -25,6 +25,7 @@ mod caffeine;
 mod caret;
 mod chat;
 mod checkpoint;
+mod claude_session;
 mod claude_status;
 mod claude_swap;
 mod cleanup;
