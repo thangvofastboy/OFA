@@ -49,6 +49,8 @@
 | 🎨 | **Giao Diện Kính Lỏng (Liquid Glass)** | Bo góc mềm mại khí động học, hiệu ứng mờ nền desktop (Backdrop Blur xuyên thấu), và các theme dùng cả ngày (`Graphite`, `Midnight Navy`, `Porcelain`, `Kanagawa Wave`, `Vesper`). |
 | 🏢 | **Mô Hình "Công Ty" Đa Agent** | Phân quyền vai trò, thiết lập trần ngân sách USD (`spend_cap_usd`), chuyển giao (`[[handoffs]]`) và chế độ tự chạy Autopilot với chính sách an toàn (`auto`, `confirm`, `deny`). |
 | 📱 | **Mobile Remote PWA Thế Hệ Mới** | Biến điện thoại thành remote đa năng qua LAN/Tailscale: Dải phím nổi **Mobile Dev Quick Bar** (`ESC`, `Ctrl+C`, `Tab`, `|`,...), báo rung & push notification khi gặp Bell, khóa vân tay/Face ID & PIN 4 số. |
+| 🤖 | **App Android OFA Remote** | App điện thoại gốc (APK) song song với PWA: xem và gõ vào terminal, quản lý workspace/tab/agent, mở tab mới, gửi ảnh và file, bubble chat nổi, widget, khóa vân tay. |
+| 🧹 | **Dọn Rác Trong Một Ngăn** | Ngăn **Clean up** ở thanh bên phải quét worktree của PR đã merge, build cache trong các checkout, đồ thừa Docker, cache tool dev (cargo, npm, pip, Go, Gradle, Maven), cache ứng dụng trong `~/.cache`, Thùng rác và file tạm cũ trong `/tmp`, cache IDE/agent; trên Ubuntu thêm apt cache, gói thừa và kernel cũ, revision snap cũ, journal. Xem trước rồi tick chọn, nhóm cần quyền root chạy qua `pkexec`. Báo cáo sau khi chạy: dung lượng trống trước/sau, thanh màu từng nhóm, lệnh đang chạy, mục bị bỏ qua và lý do. |
 | 🚀 | **Công Cụ Nâng Cao** | Sandbox cho lệnh kiểm tra gate (container dùng một lần, giới hạn RAM/CPU tùy chọn); nén output trước khi Explain; tự tạo checkpoint trước lệnh kiểm tra rủi ro. |
 | 🎨 | **Giao Diện Tương Tác** | Chế độ năng lượng (Tiết kiệm điện, Cân bằng, Hiệu năng). |
 | 🎙️ | **Nhập Lệnh Bằng Giọng Nói (trên điện thoại)** | Chạm micro trong PWA trên điện thoại để đọc yêu cầu bằng tiếng Việt / tiếng Anh, chuyển thành prompt của Agent. App desktop không có nhập giọng nói. |
@@ -120,7 +122,12 @@ ofa docs                        # Xuất dàn ý Markdown của repository để
 ofa assist "câu hỏi của bạn"    # Hỏi trợ lý AI về lỗi dòng lệnh hiện tại
 ofa theme "Kanagawa Wave"       # Đổi nhanh theme giao diện sang Kanagawa Wave
 ofa status                      # Kiểm tra trạng thái kết nối daemon và số lượng agent
+ofa cleanup open                # Mở ngăn dọn rác và quét máy
+ofa cleanup --wait 300          # Xem kết quả quét (chỉ đọc; việc xóa xác nhận trong app)
 ```
+
+> [!NOTE]
+> **Dọn rác an toàn**: chỉ xóa đúng những mục lần quét đã liệt kê, và kiểm tra lại từng mục ngay trước khi xóa. Không đi theo symlink, không vượt sang ổ hay mount point khác; Thùng rác và `/tmp` mặc định không được tick. Gỡ gói dùng `dpkg --remove` nên không gỡ lan sang gói khác và giữ lại cấu hình trong `/etc`; kernel đang chạy không bao giờ bị liệt kê.
 
 ---
 
