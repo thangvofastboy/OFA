@@ -19,7 +19,8 @@ const MAX_SERVERS: usize = 256;
 const MAX_NAME: usize = 128;
 
 /// Where a server is configured.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub(crate) enum Scope {
     /// Only in `claude mcp list`: a plugin's or a claude.ai connector.
     Live,
@@ -31,7 +32,8 @@ pub(crate) enum Scope {
     User,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub(crate) enum Transport {
     Http,
     Sse,
@@ -98,8 +100,9 @@ fn rows(servers: BTreeMap<String, ServerConfig>, scope: Scope) -> Vec<Connector>
         .collect()
 }
 
-/// A name without control characters, cut to [`MAX_NAME`] characters.
-fn clean(name: &str) -> String {
+/// A name without control characters, cut to [`MAX_NAME`] characters:
+/// another program's text, shown as a label.
+pub(super) fn clean(name: &str) -> String {
     name.chars()
         .filter(|c| !c.is_control())
         .take(MAX_NAME)
@@ -107,13 +110,46 @@ fn clean(name: &str) -> String {
 }
 
 /// The user scope and `cwd`'s local scope from Claude Code's state file.
+#[cfg(test)]
 pub(crate) fn parse_state(bytes: &[u8], cwd: &str) -> serde_json::Result<Vec<Connector>> {
+    parse_state_at(bytes, &[cwd.to_owned()])
+}
+
+/// The user scope, and the local scope of the first of `keys` the state
+/// file has an entry for.
+fn parse_state_at(bytes: &[u8], keys: &[String]) -> serde_json::Result<Vec<Connector>> {
     let mut state: State = serde_json::from_slice(bytes)?;
     let mut connectors = rows(state.servers, Scope::User);
-    if let Some(local) = state.projects.remove(cwd) {
+    if let Some(local) = keys.iter().find_map(|key| state.projects.remove(key)) {
         connectors.extend(rows(local.servers, Scope::Local));
     }
     Ok(connectors)
+}
+
+/// The keys `cwd`'s entry may have in the state file's `projects`, most
+/// exact first. Checked against this machine's five state files (keys
+/// only, 2026-11-30): every key is absolute, has no trailing slash and has
+/// every symlink resolved; every key inside a Git checkout is that
+/// checkout's root (a clone or a linked worktree), and the only keys
+/// without `.git` are folders outside any checkout. So a session started in
+/// a subfolder is keyed by its checkout's root: the cwd as given, then as
+/// it resolves, then `repo` are tried.
+pub(crate) fn local_keys(cwd: &str, repo: Option<&Path>) -> Vec<String> {
+    let given = match cwd.trim_end_matches('/') {
+        "" => "/",
+        trimmed => trimmed,
+    };
+    let mut keys = vec![given.to_owned()];
+    let resolved = std::fs::canonicalize(given).ok();
+    let repo = repo.and_then(|repo| std::fs::canonicalize(repo).ok());
+    for key in [resolved, repo].into_iter().flatten() {
+        if let Some(key) = key.to_str()
+            && !keys.iter().any(|known| known == key)
+        {
+            keys.push(key.to_owned());
+        }
+    }
+    keys
 }
 
 /// The project scope from a `.mcp.json`.
@@ -165,9 +201,23 @@ pub(crate) fn configured(state: &Path, repo: Option<&Path>, cwd: &str) -> Config
         Ok(rows) => configured.connectors.extend(rows),
         Err(error) => configured.notes.push(error),
     };
-    add(scope(state, |bytes| parse_state(bytes, cwd)));
+    let keys = local_keys(cwd, repo);
+    add(scope(state, |bytes| parse_state_at(bytes, &keys)));
     if let Some(repo) = repo {
         add(scope(&repo.join(".mcp.json"), parse_project));
+    }
+    configured
+}
+
+/// Only the project scope, for a session whose config folder is unknown:
+/// no state file is read, since it might be another profile's.
+pub(crate) fn project_only(repo: Option<&Path>) -> Configured {
+    let mut configured = Configured::default();
+    if let Some(repo) = repo {
+        match scope(&repo.join(".mcp.json"), parse_project) {
+            Ok(rows) => configured.connectors = rows,
+            Err(error) => configured.notes.push(error),
+        }
     }
     configured
 }

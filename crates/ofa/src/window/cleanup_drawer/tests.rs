@@ -18,6 +18,7 @@ mod home_groups;
 mod indices;
 mod notice;
 mod open_checkouts;
+mod other_drawers;
 mod palette;
 mod phases;
 mod remove_flow;

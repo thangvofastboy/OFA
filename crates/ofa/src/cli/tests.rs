@@ -3,6 +3,7 @@ use control::BrowserCommand;
 
 mod assist_commands;
 mod autopilot_commands;
+mod claude_commands;
 mod cleanup_commands;
 mod company_commands;
 mod control_commands;

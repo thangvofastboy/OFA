@@ -6,6 +6,7 @@ mod app;
 mod assist;
 mod autopilot;
 mod browser;
+mod claude;
 mod cleanup;
 mod company;
 mod db;
@@ -33,6 +34,7 @@ pub use app::{AppCommand, UiCommand, WindowCommand};
 pub use assist::AssistCommand;
 pub use autopilot::AutopilotCommand;
 pub use browser::{BrowserCommand, Placement};
+pub use claude::ClaudeCommand;
 pub use cleanup::CleanupCommand;
 pub use company::{CompanyCommand, OrgCommand};
 pub use db::DbCommand;
@@ -145,6 +147,8 @@ pub enum ControlCommand {
     Autopilot(AutopilotCommand),
     /// The Clean up drawer: open it, or read what it found.
     Cleanup(CleanupCommand),
+    /// The Claude Code session of a pane, or the Claude session drawer.
+    Claude(ClaudeCommand),
     /// Remote control from a phone: status answered here, or the window.
     Remote(RemoteCommand),
     /// Saved database connections: listed here, or one opened in the app.
@@ -294,6 +298,10 @@ pub const FAMILIES: &[(&str, &str)] = &[
     (
         "cleanup",
         "The Clean up drawer: open it, or read what it found; deleting stays in the app",
+    ),
+    (
+        "claude",
+        "The Claude Code session of a pane: context, memory, skills, connectors; or open its drawer",
     ),
     (
         "remote",
@@ -529,6 +537,7 @@ fn command(family: &'static str, args: &mut Args) -> Result<ControlCommand, CliE
         "assist" => ControlCommand::Assist(assist::assist(args)?),
         "autopilot" => ControlCommand::Autopilot(autopilot::autopilot(args)?),
         "cleanup" => ControlCommand::Cleanup(cleanup::cleanup(args)?),
+        "claude" => ControlCommand::Claude(claude::claude(args)?),
         "remote" => ControlCommand::Remote(remote::remote(args)?),
         "db" => ControlCommand::Db(db::db(args)?),
         "notebook" => ControlCommand::Notebook(notebook::notebook(args)?),

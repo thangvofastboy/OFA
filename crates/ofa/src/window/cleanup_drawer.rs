@@ -3,7 +3,6 @@
 //! The user ticks what to delete and confirms; `cleanup` checks each item
 //! again as it removes it. Scan and removal run on a thread of their own
 //! (see `background_run`), share one slot, and stop when the drawer closes.
-mod bars;
 mod cached;
 mod control;
 mod home_rows;
@@ -20,7 +19,7 @@ use self::{
     pick::Listing,
     removal::{Removal, Summary},
 };
-use super::{HerdrWindow, right_bar::drawer_width};
+use super::{HerdrWindow, drawer_kit::bars, right_bar::drawer_width};
 use crate::{
     background_run::{self, Job, Slot},
     cleanup::{self, Input, Report, RunSpace, Snapshot, Step},
@@ -231,6 +230,7 @@ impl HerdrWindow {
     /// drawer replaces the open one, which cancels what it runs.
     fn open_cleanup_drawer(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         // One drawer at a time.
+        self.close_claude_drawer(cx);
         self.close_orchestrator_popup(window, cx);
         self.scan_cleanup(window, cx);
     }

@@ -10,8 +10,12 @@
 //! transcript text, environment values, headers or account fields.
 //! `.credentials.json` and claude-swap's `<profile>.json` are never opened.
 
+pub(crate) mod config_dir;
 pub(crate) mod connectors;
 pub(crate) mod context;
+pub(crate) mod environ;
+pub(crate) mod gather;
+pub(crate) mod launches;
 pub(crate) mod locate;
 pub(crate) mod memory;
 #[cfg(test)]

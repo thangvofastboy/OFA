@@ -3,6 +3,7 @@ use super::*;
 use serde_json::{Value, json};
 use std::{fs, path::Path};
 
+mod config_dir;
 mod connectors;
 mod context;
 mod locate;

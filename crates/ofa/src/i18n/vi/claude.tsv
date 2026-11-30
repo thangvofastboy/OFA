@@ -1,0 +1,42 @@
+# claude: the Claude session drawer. English<TAB>Tiếng Việt, one label per line.
+Claude session	Phiên Claude
+Environment	Môi trường
+Connectors	Kết nối
+Open pull request	Mở pull request
+{} (worktree {})	{} (worktree {})
+Newest session in this folder	Phiên mới nhất trong thư mục này
+The session has no reply yet.	Phiên chưa có câu trả lời nào.
+Estimated: Claude Code's transcripts record totals, not categories. Only the total used is exact.	Ước tính: transcript của Claude Code chỉ ghi tổng, không ghi theo loại. Chỉ tổng đã dùng là chính xác.
+The window is inferred from usage: the model's default is smaller.	Cửa sổ được suy ra từ mức dùng: mặc định của model nhỏ hơn.
+This model's window is unknown.	Chưa biết cửa sổ ngữ cảnh của model này.
+The profile is unknown, so only this repository's servers are shown and their status is not checked.	Chưa biết profile nên chỉ hiện server của repo này và không kiểm tra trạng thái.
+No MCP servers configured	Chưa cấu hình server MCP nào
+{} config files could not be read	Không đọc được {} file cấu hình
+Could not check the servers: {}	Không kiểm tra được server: {}
+{} · +{} −{} · {} files · {}	{} · +{} −{} · {} file · {}
+No pull request for this branch	Nhánh này chưa có pull request
+Claude session details read this computer's files; this window shows another computer	Chi tiết phiên Claude đọc file của máy này; cửa sổ này đang hiện máy khác
+Reading the session…	Đang đọc phiên…
+The session's files could not be read	Không đọc được file của phiên
+No Claude Code session in this pane	Ô này không có phiên Claude Code
+Used {}% · {} / {}	Đã dùng {}% · {} / {}
+Used {}	Đã dùng {}
+Messages	Tin nhắn
+System prompt + tools	System prompt + công cụ
+Memory files	File bộ nhớ
+Session so far	Phiên đến giờ
+Autocompact buffer	Vùng đệm tự nén
+Free space	Còn trống
+The first reply held more than the last, so there is no split.	Câu trả lời đầu lớn hơn câu cuối nên không chia được.
+The session was compacted, so there is no split.	Phiên đã được nén nên không chia được.
+The session's first reply was not found, so there is no split.	Không tìm thấy câu trả lời đầu của phiên nên không chia được.
+The model changed since the first reply, so there is no split.	Model đã đổi từ câu trả lời đầu nên không chia được.
+The transcript starts mid-session, so there is no split.	Transcript bắt đầu giữa phiên nên không chia được.
+Profile: unknown (shared projects folder)	Profile: chưa biết (thư mục projects dùng chung)
+Profile: {}	Profile: {}
+Profile: default	Profile: mặc định
+plugin or claude.ai	plugin hoặc claude.ai
+project	dự án
+user	người dùng
+Changes	Thay đổi
+The profile is unknown, so memory files and skills count only this repository's. Files a CLAUDE.md imports are never counted.	Chưa biết profile nên file bộ nhớ và skills chỉ tính của repo này. File được CLAUDE.md import không bao giờ được tính.

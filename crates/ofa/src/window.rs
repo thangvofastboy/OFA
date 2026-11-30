@@ -7,6 +7,8 @@ mod annotate;
 mod announcement;
 pub(crate) mod app_chrome;
 mod backdrop;
+pub(crate) mod claude_control;
+pub(crate) mod claude_drawer;
 mod cleanup_drawer;
 mod clipboard;
 mod commands;
@@ -15,6 +17,7 @@ mod construct;
 mod copy_mode;
 mod device_themes;
 mod double_shift;
+mod drawer_kit;
 pub(crate) mod explain;
 mod file_drop;
 mod file_links;
@@ -98,6 +101,8 @@ pub(crate) struct HerdrWindow {
     pub(crate) _activation: Subscription,
     pub(crate) _appearance: Subscription,
     pub(crate) _browser_tabs: Subscription,
+    /// Hands this view's notifications to the open Claude drawer's view.
+    pub(crate) _claude_invalidation: Subscription,
     /// Keeps the background reader of the Claude session shown in the status bar.
     pub(crate) _claude_poll: Task<()>,
     /// Hands this view's notifications to the open drawer's cached view.
@@ -141,6 +146,13 @@ pub(crate) struct HerdrWindow {
     pub(crate) checkpoints: crate::checkpoint::Checkpoints,
     /// The Claude Code session the status bar shows; see `claude_status`.
     pub(crate) claude: crate::claude_status::Status,
+    /// The Claude session drawer beside the content.
+    pub(crate) claude_drawer: Option<claude_drawer::ClaudeDrawer>,
+    /// What the Claude drawer keeps across panes and reopening: each
+    /// session's compaction and window, and the one `claude mcp list` run.
+    pub(crate) claude_kept: claude_drawer::Kept,
+    /// Draws `claude_drawer`, cached apart from this view.
+    pub(crate) claude_view: Entity<claude_drawer::DrawerView>,
     /// The cleanup scan beside the content, read-only for now.
     pub(crate) cleanup_drawer: Option<cleanup_drawer::CleanupDrawer>,
     /// Draws `cleanup_drawer`, cached apart from this view.

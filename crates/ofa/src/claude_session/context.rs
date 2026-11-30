@@ -127,7 +127,12 @@ impl Line {
             return None;
         }
         let message = self.message?;
-        let model = message.model.filter(|model| model != "<synthetic>")?;
+        // The model id is shown and compared: kept clean of control
+        // characters (a terminal escape in a crafted transcript) and short.
+        let model = message
+            .model
+            .filter(|model| model != "<synthetic>")
+            .map(|model| super::connectors::clean(&model))?;
         let usage = message.usage?;
         Some(Turn {
             model,
@@ -203,7 +208,8 @@ pub(crate) fn read_tail(located: &Located) -> Result<Tail> {
 pub(crate) struct Estimated(pub(crate) u64);
 
 /// Why the split is not shown.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub(crate) enum Unusable {
     /// The first reply's input is larger than the last one's.
     AboveTotal,

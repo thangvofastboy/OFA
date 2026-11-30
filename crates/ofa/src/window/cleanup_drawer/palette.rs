@@ -4,42 +4,29 @@ use super::rows::Kind;
 use crate::{
     cleanup::{FreedGroup as Group, SystemPart as Part},
     config::Theme,
+    window::drawer_kit::palette,
 };
 
-/// The fixed hue of `group`, as a light tone for dark themes and a deep
-/// one for light themes: spread around the wheel at a similar lightness, so
-/// no group outshouts another.
-fn hue(group: Group, light: bool) -> u32 {
-    let (dark_theme, light_theme) = match group {
-        Group::Worktrees => (0x6aa5ff, 0x2f6fd6),
-        Group::Caches => (0xffa05a, 0xc65a00),
-        Group::Docker => (0x4fd0e0, 0x00849a),
-        Group::DevCaches => (0x6fd27a, 0x1f8a3a),
-        Group::AppCaches => (0xc39bff, 0x8a4fd0),
-        Group::TempFiles => (0xf2d060, 0x9a6a00),
-        Group::IdeCaches => (0xff8fb0, 0xc23a6a),
-        Group::System(Part::AptCache) => (0xc9a27e, 0x7a5a3a),
-        Group::System(Part::Packages) => (0xff7b6b, 0xb52a1c),
-        Group::System(Part::Snaps) => (0xb8d860, 0x5f7f00),
-        Group::System(Part::Journal) => (0xa9b4cc, 0x5c6780),
-    };
-    if light { light_theme } else { dark_theme }
+/// `group`'s place in the shared palette.
+fn index(group: Group) -> usize {
+    match group {
+        Group::Worktrees => 0,
+        Group::Caches => 1,
+        Group::Docker => 2,
+        Group::DevCaches => 3,
+        Group::AppCaches => 4,
+        Group::TempFiles => 5,
+        Group::IdeCaches => 6,
+        Group::System(Part::AptCache) => 7,
+        Group::System(Part::Packages) => 8,
+        Group::System(Part::Snaps) => 9,
+        Group::System(Part::Journal) => 10,
+    }
 }
 
-/// WCAG's minimum for graphics: bars and swatches are marks, not text.
-const MARK_RATIO: f32 = 3.;
-
-/// `group`'s colour on `theme`: its tone for the theme's lightness, moved
-/// only as far as needed to stand 3:1 off the drawer's background, its
-/// surface and the bars' track, so a theme the tones do not suit still
-/// reads.
+/// `group`'s colour on `theme`.
 pub(super) fn color(theme: &Theme, group: Group) -> u32 {
-    let light = crate::contrast::luminance(theme.background) > 0.5;
-    crate::contrast::ink_on_chrome(
-        hue(group, light),
-        [theme.background, theme.surface, theme.active],
-        MARK_RATIO,
-    )
+    palette::color(theme, index(group))
 }
 
 /// The report groups a drawer group's rows feed, in report order: one

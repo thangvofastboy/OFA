@@ -3,6 +3,7 @@
 //! flat form; every other family sends `{"method", "caller", "op"}` with a
 //! family-specific `op`, and is answered with a family-specific `reply`.
 pub(crate) mod app;
+pub(crate) mod claude;
 pub(crate) mod cleanup;
 pub(crate) mod events;
 pub(crate) mod hosts;
@@ -16,8 +17,9 @@ use serde::{Deserialize, Serialize};
 /// Raised whenever a request or reply changes shape, so `status` can tell
 /// an outdated app from a refused request. 3: `browser.open` placement.
 /// 4: the `cleanup` family. 5: `cleanup` kinds, phases and groups for the
-/// home and system groups, and the removing command line.
-pub(crate) const PROTOCOL_VERSION: u32 = 5;
+/// home and system groups, and the removing command line. 6: the `claude`
+/// family.
+pub(crate) const PROTOCOL_VERSION: u32 = 6;
 
 /// Older apps and clients know only tabs, so a tab is left off the wire.
 fn is_tab(placement: &Placement) -> bool {
@@ -64,6 +66,8 @@ pub(crate) enum Request {
     Events(Call<events::EventsOp>),
     #[serde(rename = "cleanup")]
     Cleanup(Call<cleanup::CleanupOp>),
+    #[serde(rename = "claude")]
+    Claude(Call<claude::ClaudeOp>),
 }
 
 /// A request of a family other than the browser's: who asks, and what.
@@ -86,6 +90,7 @@ impl Request {
             Self::Host(call) => call.op.wait_seconds(),
             Self::Settings(call) => call.op.wait_seconds(),
             Self::Cleanup(call) => call.op.wait_seconds(),
+            Self::Claude(call) => call.op.wait_seconds(),
             _ => 0,
         };
         wait.min(MAX_WAIT_SECONDS)
@@ -239,6 +244,9 @@ pub(crate) enum Response {
     },
     Cleanup {
         reply: cleanup::Reply,
+    },
+    Claude {
+        reply: claude::Reply,
     },
     Error {
         code: ErrorCode,

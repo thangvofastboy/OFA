@@ -25,13 +25,6 @@ mod caffeine;
 mod caret;
 mod chat;
 mod checkpoint;
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "the Claude session drawer and `ofa claude` build on it next"
-    )
-)]
 mod claude_session;
 mod claude_status;
 mod claude_swap;

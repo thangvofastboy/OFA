@@ -482,6 +482,7 @@ pub(super) const CATALOG: &[Entry] = &[
     right_bar(RightBarItem::Linear),
     right_bar(RightBarItem::Companies),
     right_bar(RightBarItem::Profiles),
+    right_bar(RightBarItem::Claude),
     right_bar(RightBarItem::E2e),
     right_bar(RightBarItem::Cleanup),
     right_bar(RightBarItem::Remote),

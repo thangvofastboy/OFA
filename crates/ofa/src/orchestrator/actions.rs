@@ -781,6 +781,32 @@ pub(super) fn parent_of<'a>(snapshot: &'a HostSnapshot, workspace_id: &'a str) -
         .map(|workspace| workspace.workspace_id.as_str())
 }
 
+/// Passes `started` on, first remembering the profile a local agent was
+/// started with, for the Claude session drawer: only once it has started,
+/// and only with the terminal it runs in, since Herdr reuses pane ids.
+pub(super) fn remember_profile<T>(
+    started: Result<T>,
+    local: bool,
+    socket: Option<PathBuf>,
+    pane_id: &str,
+    terminal_id: Option<&str>,
+    config_dir: Option<&std::path::Path>,
+) -> Result<T> {
+    if started.is_ok()
+        && local
+        && let (Some(socket), Some(terminal_id), Some(config_dir)) =
+            (socket, terminal_id, config_dir)
+    {
+        crate::claude_session::launches::record(
+            socket,
+            pane_id.to_owned(),
+            terminal_id.to_owned(),
+            config_dir.to_owned(),
+        );
+    }
+    started
+}
+
 fn launch(
     destination: &Destination,
     request: &DispatchRequest,
@@ -870,12 +896,20 @@ fn launch(
         start.push("--");
         start.extend(agent_flags);
     }
-    start::agent(
+    let started = start::agent(
         host,
         &start,
         &herdr_session.pane_id,
         created.root_pane.terminal_id.as_deref(),
         cancelled,
+    );
+    remember_profile(
+        started,
+        herdr_session.host.is_none(),
+        destination.target.socket_path().ok(),
+        &herdr_session.pane_id,
+        created.root_pane.terminal_id.as_deref(),
+        request.config_dir.as_deref(),
     )?;
     // The pane is the target: a name could match an agent started elsewhere.
     herdr(

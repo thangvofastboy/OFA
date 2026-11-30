@@ -216,6 +216,7 @@ impl HerdrWindow {
             );
             return;
         }
+        self.close_claude_drawer(cx);
         // A popup whose tab was closed elsewhere has nothing to show; it is
         // replaced rather than blocking the button.
         let open = self.orchestrator_popup.filter(|popup| {

@@ -144,7 +144,28 @@ fn terminal_id(client: &Path, pane_id: &str) -> Result<String, Failure> {
 
 /// The daemon's `pane.get` answer for `pane_id`: the `pane` object, with its
 /// terminal and agent session. Blocking, so never on the UI thread.
-pub(super) fn pane_get(client: &Path, pane_id: &str) -> Result<Value, Failure> {
+pub(crate) fn pane_get(client: &Path, pane_id: &str) -> Result<Value, Failure> {
+    match api(client, "pane.get", pane_id)?["pane"].take() {
+        pane @ Value::Object(_) => Ok(pane),
+        _ => Err(Failure::Refused("Herdr did not find the pane".to_owned())),
+    }
+}
+
+/// The daemon's `pane.process_info` answer for `pane_id`: the processes in
+/// the pane's foreground, each with its name and pid. Blocking, so never on
+/// the UI thread.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+pub(crate) fn pane_processes(client: &Path, pane_id: &str) -> Result<Value, Failure> {
+    match api(client, "pane.process_info", pane_id)?["process_info"].take() {
+        info @ Value::Object(_) => Ok(info),
+        _ => Err(Failure::Refused(
+            "Herdr did not describe the pane's processes".to_owned(),
+        )),
+    }
+}
+
+/// One request of the daemon's JSON API about `pane_id`, and its `result`.
+fn api(client: &Path, method: &str, pane_id: &str) -> Result<Value, Failure> {
     let refused = |text: &str| Failure::Refused(text.to_owned());
     let api = api_socket(client).ok_or_else(|| refused("Herdr's API socket is unknown"))?;
     let ask = || -> std::io::Result<Vec<u8>> {
@@ -152,7 +173,7 @@ pub(super) fn pane_get(client: &Path, pane_id: &str) -> Result<Value, Failure> {
         stream.set_read_timeout(Some(API_WITHIN))?;
         stream.set_write_timeout(Some(API_WITHIN))?;
         let request =
-            json!({ "id": "ofa:remote", "method": "pane.get", "params": { "pane_id": pane_id } });
+            json!({ "id": "ofa:remote", "method": method, "params": { "pane_id": pane_id } });
         stream.write_all(format!("{request}\n").as_bytes())?;
         let mut reply = Vec::new();
         let mut buf = [0; 8192];
@@ -169,10 +190,7 @@ pub(super) fn pane_get(client: &Path, pane_id: &str) -> Result<Value, Failure> {
     let mut reply: Value =
         serde_json::from_slice(reply.split(|b| *b == b'\n').next().unwrap_or_default())
             .map_err(|_| refused("Herdr's API answered something else"))?;
-    match reply["result"]["pane"].take() {
-        pane @ Value::Object(_) => Ok(pane),
-        _ => Err(refused("Herdr did not find the pane")),
-    }
+    Ok(reply["result"].take())
 }
 
 /// The daemon's output without its string commands (see the module notes),

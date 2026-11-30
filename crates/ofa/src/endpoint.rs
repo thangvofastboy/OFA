@@ -191,6 +191,21 @@ impl Endpoint {
     }
 
     /// Refreshes state derived from `live` after it is replaced.
+    /// Tells the Claude session drawer's launch records which boot this
+    /// daemon runs, when it changed from `previous`. Only this machine's
+    /// daemons: a remote pane's profile is never recorded.
+    fn note_boot(&self, previous: Option<&str>) {
+        let Some(boot) = self.live.snapshot.as_ref().map(|s| s.boot_id.as_str()) else {
+            return;
+        };
+        if Some(boot) == previous || matches!(self.connection.target, ConnectTarget::Ssh { .. }) {
+            return;
+        }
+        if let Ok(socket) = self.connection.target.socket_path() {
+            crate::claude_session::launches::observe_boot(socket, boot);
+        }
+    }
+
     pub(crate) fn sync_live(&mut self) {
         #[cfg(any(target_os = "macos", target_os = "linux"))]
         if let Some(warning) = self.live.local_peer_warning.take() {
@@ -244,6 +259,7 @@ impl Endpoint {
         self.generation += 1;
         self.live = self.connection.take_update().unwrap_or_default();
         self.sync_live();
+        self.note_boot(None);
     }
 
     /// The SSH target and session this device was saved with. The sessions list
@@ -339,8 +355,10 @@ impl Endpoint {
                 (state.snapshot.as_deref(), state.surface.as_ref()),
                 crate::palette::unix_now(),
             );
+            let previous_boot = self.live.snapshot.as_ref().map(|s| s.boot_id.clone());
             self.live = state;
             self.sync_live();
+            self.note_boot(previous_boot.as_deref());
         }
         if self
             .connection

@@ -192,6 +192,7 @@ impl HerdrWindow {
     /// The swatch leading a drawer group's header, in its bars' colours.
     pub(super) fn render_cleanup_swatch(&self, kind: rows::Kind) -> Div {
         bars::swatch(
+            "cleanup-swatch",
             palette::groups_of(kind).map(|group| rgb(palette::color(&self.theme, group)).into()),
         )
     }
@@ -222,6 +223,7 @@ impl HerdrWindow {
             )
             .when(counted, |col| {
                 col.child(bars::stacked(
+                    "cleanup-share",
                     report.serial,
                     report
                         .groups
@@ -242,7 +244,7 @@ impl HerdrWindow {
                             .flex()
                             .items_center()
                             .gap(px(6.))
-                            .child(bars::swatch([color(bar.group)]))
+                            .child(bars::swatch("cleanup-swatch", [color(bar.group)]))
                             .child(div().flex_1().min_w_0().truncate().child(title(bar.group)))
                             .child(
                                 div()
@@ -252,6 +254,7 @@ impl HerdrWindow {
                             ),
                     )
                     .child(bars::share(
+                        "cleanup-group-bar",
                         report.serial,
                         position,
                         color(bar.group),
