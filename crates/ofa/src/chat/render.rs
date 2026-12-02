@@ -265,7 +265,8 @@ impl HerdrWindow {
     }
 
     /// `terminal` with a button over its corner that shows its agent as a
-    /// chat again, when the user switched that agent to its terminal.
+    /// chat again, when the user switched that agent to its terminal. It
+    /// sits at the foot: the top corner holds the pane's close button.
     pub(crate) fn with_chat_return(
         &mut self,
         terminal: AnyElement,
@@ -280,7 +281,7 @@ impl HerdrWindow {
             .flex()
             .child(terminal)
             .child(
-                div().absolute().top(px(8.)).right(px(12.)).child(
+                div().absolute().bottom(px(8.)).right(px(12.)).child(
                     self.chat_button(tr("Chat"), "chat-return")
                         .bg(rgb(self.theme.background))
                         .on_click(cx.listener(move |this, _, window, cx| {
