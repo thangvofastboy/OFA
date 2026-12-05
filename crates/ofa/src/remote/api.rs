@@ -15,7 +15,7 @@ pub(crate) use transfer::{Image, ImageKind};
 
 use super::{
     Error, assets,
-    config::{Settings, permitted, tailnet_or_loopback},
+    config::{PhoneCleanup, Settings, permitted, tailnet_or_loopback},
     devices::{Device, Store},
     health,
     http::{FILE_PATH, IMAGE_PATH, MAX_BODY, Method, Reply, Request, Response, Stream},
@@ -330,7 +330,7 @@ impl Api {
     pub(super) fn overview_for(&self, device: &str) -> Result<Value, Failure> {
         self.backend.overview().map(|mut overview| {
             overview["approve"] = self.settings.allow_approve.into();
-            overview["cleanup_request"] = self.settings.allow_cleanup_request.into();
+            overview["cleanup_request"] = (self.settings.phone_cleanup != PhoneCleanup::Off).into();
             overview["device"] = device.into();
             overview
         })
@@ -572,11 +572,11 @@ impl Api {
     /// Asks the computer to open its Clean up drawer. The body is not read:
     /// the call has nothing to say but that it was made.
     fn ask_cleanup(&self, now: Instant) -> Response {
-        if !self.settings.allow_cleanup_request {
+        if self.settings.phone_cleanup == PhoneCleanup::Off {
             return error(
                 403,
                 "cleanup_disabled",
-                "Asking for a clean up from a phone is off; set allow_cleanup_request = true in ofa-remote.toml",
+                "Phone clean up is off; turn it on in the Remote control window on the computer",
             );
         }
         // The slot is taken before asking, so two asks at once open one

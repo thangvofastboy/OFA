@@ -52,7 +52,7 @@ mod wake;
 mod tests;
 
 pub(crate) use api::Failure as ApiFailure;
-pub(crate) use config::{Settings, permitted};
+pub(crate) use config::{PhoneCleanup, Settings, permitted};
 pub(crate) use network::{Addresses, Reach, reach_of};
 pub(crate) use pane_attach::{pane_get, pane_processes};
 pub(crate) use panel::open as open_panel;

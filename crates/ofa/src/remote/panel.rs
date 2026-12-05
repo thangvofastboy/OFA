@@ -3,7 +3,7 @@
 //! paired phones, each of which can be removed. It draws the [`Remote`]
 //! global; the code and the list change only through the buttons.
 use super::{
-    Addresses, Reach, Settings,
+    Addresses, PhoneCleanup, Reach, Settings,
     devices::{CONNECTED_WITHIN, Presence},
     pump::{Remote, pairing_url, url},
     qr, reach_of,
@@ -66,6 +66,16 @@ const NETWORKS: [(Reach, &str); 3] = [
     (Reach::LocalNetwork, trk("Local network")),
     (Reach::Tailscale, trk("Tailscale")),
     (Reach::ThisMachine, trk("This machine")),
+];
+
+/// The phone clean up modes, in the order they are offered.
+const PHONE_CLEANUP: &[(PhoneCleanup, &str)] = &[
+    (PhoneCleanup::Off, trk("Off")),
+    (PhoneCleanup::Ask, trk("Ask, confirm here")),
+    (
+        PhoneCleanup::ConfirmOnPhone,
+        trk("Pick and confirm on the phone"),
+    ),
 ];
 
 impl Panel {
@@ -253,6 +263,44 @@ impl Panel {
                             change(cx, |next| next.bind = ip);
                         }))
                     })
+            }))
+    }
+
+    /// The phone clean up modes as chips; picking one restarts the listener,
+    /// as every other change here does.
+    fn cleanup_choice(&self, chosen: PhoneCleanup, cx: &mut Context<Self>) -> Div {
+        let theme = &self.theme;
+        div()
+            .flex()
+            .gap(px(6.))
+            .flex_wrap()
+            .children(PHONE_CLEANUP.iter().map(|(mode, label)| {
+                let mode = *mode;
+                let selected = mode == chosen;
+                div()
+                    .id(SharedString::from(format!("remote-cleanup-{mode:?}")))
+                    .debug_selector(move || format!("remote-cleanup-{mode:?}"))
+                    .px(px(12.))
+                    .py(px(6.))
+                    .rounded(px(corners::control() * 1.5))
+                    .border_1()
+                    .border_color(rgb(if selected {
+                        theme.primary()
+                    } else {
+                        theme.active
+                    }))
+                    .when(selected, |chip| {
+                        chip.bg(rgb(theme.primary()))
+                            .text_color(rgb(theme.text_on(theme.primary())))
+                    })
+                    .when(!selected, |chip| {
+                        chip.cursor_pointer()
+                            .hover(|chip| chip.bg(rgb(theme.active)))
+                            .on_click(cx.listener(move |_, _, _, cx| {
+                                change(cx, |next| next.phone_cleanup = mode);
+                            }))
+                    })
+                    .child(tr(label).to_owned())
             }))
     }
 }
@@ -458,6 +506,16 @@ impl Render for Panel {
                 "The phone terminal is refused on a local network address. Set terminal_secret in ofa-remote.toml, or use Tailscale or this machine.",
             )
         };
+        let cleanup_note = match settings.phone_cleanup {
+            PhoneCleanup::Off => tr("Off: the phone cannot open or run Clean up."),
+            PhoneCleanup::Ask => tr(
+                "A paired phone may open Clean up here; you review and confirm at this computer.",
+            ),
+            PhoneCleanup::ConfirmOnPhone => tr(
+                "A paired phone may pick items and confirm their removal itself. System groups, Docker volumes and containers still confirm here.",
+            ),
+        };
+        let cleanup_on_phone = settings.phone_cleanup == PhoneCleanup::ConfirmOnPhone;
         list = list.child(
             self.card()
                 .child(self.row(
@@ -465,7 +523,15 @@ impl Render for Panel {
                     tr("A paired phone may approve what the autopilot proposes. Rejecting and the emergency stop are always allowed."),
                     approve,
                 ))
-                .child(self.row(tr("Phone terminal"), terminal_note, terminal)),
+                .child(self.row(tr("Phone terminal"), terminal_note, terminal))
+                .child(div().child(tr("Phone clean up").to_owned()))
+                .child(self.cleanup_choice(settings.phone_cleanup, cx))
+                .child(self.muted(cleanup_note))
+                .when(cleanup_on_phone, |card| {
+                    card.child(div().text_color(rgb(red)).child(tr(
+                        "Caches, Trash and temp files can then be deleted with nobody at this computer, after a 10 second countdown you can cancel here. An older OFA cannot read this setting.",
+                    )))
+                }),
         );
 
         // When the phone cannot connect.
