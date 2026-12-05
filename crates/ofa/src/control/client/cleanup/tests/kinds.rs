@@ -192,6 +192,7 @@ fn the_last_removal_says_which_way_its_total_may_be_off() {
                     exact,
                 },
                 pending: 0,
+                report: None,
                 skipped: 0,
                 up_to,
             }),

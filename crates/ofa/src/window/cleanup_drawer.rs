@@ -7,6 +7,7 @@ mod cached;
 mod control;
 mod home_rows;
 mod palette;
+mod phone;
 mod pick;
 mod reasons;
 mod removal;
@@ -161,6 +162,8 @@ pub(crate) struct CleanupDrawer {
     focus: Option<FocusHandle>,
     /// Why the last attempt to remove did not start.
     notice: Option<Notice>,
+    /// What phones asked of this drawer; kept across scans.
+    phone: phone::Phone,
     /// Where the removal's bar was last drawn going.
     progress_shown: Cell<bars::Eased>,
     /// Password prompts the open confirmation announces.
@@ -170,6 +173,9 @@ pub(crate) struct CleanupDrawer {
     /// Free space around the last run: `before` is that of the scan it started from.
     run_space: RunSpace,
     scan: Scan,
+    /// The finished scan's id, unique across windows, which a phone's
+    /// request must name.
+    scan_id: Option<u64>,
     /// Free space read, off the UI thread, alongside this scan.
     scan_space: Snapshot,
     /// What the last removal did, kept across the scan that follows it.
@@ -185,11 +191,13 @@ impl CleanupDrawer {
             confirming: false,
             focus: None,
             notice: None,
+            phone: phone::Phone::default(),
             progress_shown: Cell::default(),
             prompts: 0,
             removal: None,
             run_space: RunSpace::default(),
             scan,
+            scan_id: None,
             scan_space: Snapshot::default(),
             summary: None,
             _task: task,
@@ -237,6 +245,12 @@ impl HerdrWindow {
 
     /// Scans this machine from scratch, in the drawer that is open or opens.
     fn scan_cleanup(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(drawer) = &mut self.cleanup_drawer
+            && drawer.starting()
+        {
+            drawer.notice = Some(Failure::RemovalBusy.into());
+            return cx.notify();
+        }
         let local = self.pr_origin() == Some(Origin::Local);
         let Some(snapshot) = self.live.snapshot.as_ref().filter(|_| local) else {
             self.show_cleanup_drawer(CleanupDrawer::failed(Failure::NotLocal), window, cx);
@@ -354,6 +368,8 @@ impl HerdrWindow {
             drawer.summary = old.summary.take();
             drawer.run_space = std::mem::take(&mut old.run_space);
             drawer.notice = old.notice.take().filter(|notice| !notice.scanned);
+            // A waiting clean up is not carried: it goes with the old drawer.
+            drawer.phone = std::mem::take(&mut old.phone);
             if let Some(task) = old._task.take() {
                 task.detach();
             }
@@ -381,6 +397,7 @@ impl HerdrWindow {
             Ok(Err(error)) => Scan::Failed(Failure::Scan(error)),
             Err(error) => Scan::Failed(error.into()),
         };
+        drawer.scan_id = matches!(drawer.scan, Scan::Done(_)).then(phone::next_scan_id);
         self.settle_cleanup_space();
         cx.notify();
     }
@@ -643,7 +660,8 @@ impl HerdrWindow {
                         .text_color(crate::menu::danger(theme))
                         .child(notice.failure.text()),
                 )
-            });
+            })
+            .children(self.render_cleanup_phone_refused(drawer));
         match &drawer.scan {
             Scan::Running { progress, .. } => {
                 let step = *progress.lock().unwrap_or_else(PoisonError::into_inner);
@@ -692,7 +710,7 @@ impl HerdrWindow {
                         )),
                 )
                 .when_some(drawer.removal.as_ref(), |col, removal| {
-                    col.child(self.render_cleanup_removal(removal, &drawer.progress_shown))
+                    col.child(self.render_cleanup_removal(removal, &drawer.progress_shown, cx))
                 })
                 .children(listing.groups.iter().map(|group| {
                     self.render_cleanup_group(

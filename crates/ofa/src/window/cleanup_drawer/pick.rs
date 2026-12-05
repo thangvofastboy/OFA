@@ -121,6 +121,19 @@ impl Listing {
         self.ticked.contains(&item)
     }
 
+    /// The removable item at `index`, as a line's `item` names it.
+    pub(super) fn item(&self, index: usize) -> Option<&Item> {
+        self.items.get(index)
+    }
+
+    /// What removing the item at `index` frees, as the scan sized it.
+    pub(super) fn item_size(&self, index: usize) -> Size {
+        self.items
+            .get(index)
+            .map(|item| size_of(item.target()))
+            .unwrap_or_default()
+    }
+
     pub(super) fn toggle(&mut self, item: usize) {
         if !self.ticked.remove(&item) {
             self.ticked.insert(item);

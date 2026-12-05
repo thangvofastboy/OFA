@@ -5,7 +5,10 @@ use super::{
     CleanupDrawer, Failure, HerdrWindow, Scan,
     removal::{Removal, Summary},
 };
-use crate::cleanup::{FailureKind, ItemRef, RemovalStage, Removed, State};
+use crate::cleanup::{
+    FailureKind, GroupFreed, ItemRef, MAX_STAYED, MountChange, RemovalStage, Removed, RunSummary,
+    SpaceChange, Stayed, State, clip,
+};
 use gpui::{Context, Window};
 use std::sync::PoisonError;
 
@@ -62,8 +65,9 @@ impl Failure {
 }
 
 impl Summary {
+    /// `changes` is the run's free space, once both reads are in.
     #[cfg_attr(not(unix), allow(dead_code))] // only the unix control socket asks
-    fn removed(&self) -> Removed {
+    fn removed(&self, changes: Option<Vec<MountChange>>) -> Removed {
         Removed {
             at_least: self.freed.at_least,
             freed: crate::cleanup::Size {
@@ -71,8 +75,45 @@ impl Summary {
                 exact: self.freed.exact(),
             },
             pending: self.requested.len(),
+            report: Some(self.run_summary(changes)),
             skipped: self.skipped.len(),
             up_to: self.freed.up_to,
+        }
+    }
+
+    /// What the run did, bounded, as the phone and the command line read it.
+    pub(super) fn run_summary(&self, changes: Option<Vec<MountChange>>) -> RunSummary {
+        RunSummary {
+            freed: self
+                .by_group
+                .iter()
+                .map(|(group, freed)| GroupFreed {
+                    group,
+                    size: crate::cleanup::Size {
+                        bytes: freed.bytes,
+                        exact: freed.exact(),
+                    },
+                })
+                .collect(),
+            more_skipped: self.stayed.len().saturating_sub(MAX_STAYED),
+            skipped: self
+                .stayed
+                .iter()
+                .take(MAX_STAYED)
+                .map(|(name, reason)| Stayed {
+                    name: clip(name),
+                    reason: clip(reason),
+                })
+                .collect(),
+            space: changes
+                .unwrap_or_default()
+                .iter()
+                .map(|change| SpaceChange {
+                    after: change.after,
+                    before: change.before,
+                    mount: clip(&change.mount.mount_point.display().to_string()),
+                })
+                .collect(),
         }
     }
 }
@@ -82,6 +123,10 @@ impl CleanupDrawer {
     fn state(&self) -> State {
         if let Some(removal) = &self.removal {
             return match removal {
+                Removal::Pending(pending) => State::Starting {
+                    device: pending.device.clone(),
+                    starts_in: pending.starts_in,
+                },
                 Removal::Running { progress, .. } => {
                     let step = progress
                         .lock()
@@ -110,7 +155,10 @@ impl CleanupDrawer {
                 reason: failure.kind(),
             },
             Scan::Done(listing) => State::Report {
-                last_removal: self.summary.as_ref().map(Summary::removed),
+                last_removal: self
+                    .summary
+                    .as_ref()
+                    .map(|summary| summary.removed(self.run_space.changes())),
                 report: Box::new(listing.overview().clone()),
             },
         }

@@ -3,15 +3,19 @@
 //! the daemon one at a time, and the result. The window only follows; every
 //! check that decides whether something may go is in `cleanup`.
 use super::{
-    Canceller, CleanupDrawer, Failure, HerdrWindow, Scan, bars::Eased, reasons, report::RunReport,
+    Canceller, CleanupDrawer, Failure, HerdrWindow, Scan,
+    bars::Eased,
+    phone::{Audit, Pending},
+    reasons,
+    report::RunReport,
     rows,
 };
 use crate::{
     background_run::{self, Job, Slot},
     cleanup::{
-        self, Freed, FreedByGroup, ItemKind, ItemRef, Outcome, Probed, Reason, Refused,
-        RemovalStage, RemoveProgress, Requested, RunSpace, Selection, Skipped, State, Target,
-        WorkspaceJob,
+        self, Freed, FreedByGroup, Item, ItemKind, ItemRef, Outcome, PhoneRefusal, Probed, Reason,
+        Refused, RemovalStage, RemoveProgress, Requested, RunSpace, Selection, Skipped, State,
+        Target, WorkspaceJob,
     },
     i18n::{tr, trf},
     merged_cleanup::Answer,
@@ -47,8 +51,19 @@ impl Wire {
     };
 }
 
+/// Who asked for a removal.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) enum Requester {
+    /// The person at the computer, through the drawer's confirmation.
+    Desktop,
+    /// A paired phone, by its cleaned name, once its countdown ran out.
+    Phone(String),
+}
+
 /// Where a removal is.
 pub(super) enum Removal {
+    /// A clean up a phone confirmed, counting down to its start.
+    Pending(Pending),
     /// The removal of everything but workspace worktrees.
     Running {
         progress: Arc<Mutex<Option<RemoveProgress>>>,
@@ -78,6 +93,10 @@ pub(super) struct Stage {
 
 /// What the finished removal tells.
 pub(super) struct Summary {
+    /// Who started it, when a phone did.
+    pub(super) audit: Option<Audit>,
+    /// What each group freed, for the phone and the command line.
+    pub(super) by_group: FreedByGroup,
     pub(super) freed: Freed,
     /// Each group's bar and the disks' space.
     pub(super) report: RunReport,
@@ -137,7 +156,6 @@ impl HerdrWindow {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let local = self.pr_origin() == Some(crate::pull_request::Origin::Local);
         let items = {
             let Some(drawer) = &mut self.cleanup_drawer else {
                 return;
@@ -145,20 +163,78 @@ impl HerdrWindow {
             let Scan::Done(listing) = &drawer.scan else {
                 return;
             };
-            if !std::mem::take(&mut drawer.confirming) || drawer.removal.is_some() {
+            if !std::mem::take(&mut drawer.confirming) {
                 return;
             }
             listing.chosen()
         };
-        let Some(snapshot) = self.live.snapshot.as_ref().filter(|_| local) else {
-            if let Some(drawer) = &mut self.cleanup_drawer {
-                drawer.notice = Some(Failure::NotLocal.into());
-            }
-            return cx.notify();
+        let Err(refusal) =
+            self.start_cleanup_from(items, Requester::Desktop, slot, run, wire, window, cx)
+        else {
+            return;
+        };
+        let failure = match refusal {
+            PhoneRefusal::NotLocal => Some(Failure::NotLocal),
+            // A phone's clean up counts down, or a run goes on.
+            PhoneRefusal::Busy => Some(Failure::RemovalBusy),
+            // `start_cleanup_removal` told why already.
+            _ => None,
+        };
+        if let (Some(failure), Some(drawer)) = (failure, &mut self.cleanup_drawer) {
+            drawer.notice = Some(failure.into());
+        }
+        cx.notify();
+    }
+
+    /// Starts removing `items`, which a finished scan in this drawer
+    /// offered, behind every guard the desktop and the phone share: no
+    /// removal waits or runs (the worktrees' stage included), the window
+    /// shows this machine's own daemon, and there is a live snapshot to
+    /// decide workspaces against. A phone's start is kept for the report.
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn start_cleanup_from(
+        &mut self,
+        items: Vec<Item>,
+        requester: Requester,
+        slot: &'static Slot,
+        run: impl FnOnce(Selection, &Job<'_, Option<RemoveProgress>>) -> Outcome + Send + 'static,
+        wire: Wire,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Result<(), PhoneRefusal> {
+        let local = self.pr_origin() == Some(crate::pull_request::Origin::Local);
+        let drawer = self.cleanup_drawer.as_ref().ok_or(PhoneRefusal::Changed)?;
+        if !matches!(drawer.scan, Scan::Done(_)) {
+            return Err(PhoneRefusal::Changed);
+        }
+        if drawer.removal.is_some() {
+            return Err(PhoneRefusal::Busy);
+        }
+        let Some(snapshot) = self.live.snapshot.as_deref().filter(|_| local) else {
+            return Err(PhoneRefusal::NotLocal);
+        };
+        let audit = match requester {
+            Requester::Desktop => None,
+            Requester::Phone(device) => Some(Audit::new(device, &items)),
         };
         let cache = &self.menu.pr_cache;
         let selection = Selection::new(items, snapshot, |input| cache.get(input));
         self.start_cleanup_removal(slot, selection, run, wire, window, cx);
+        let Some(drawer) = &mut self.cleanup_drawer else {
+            return Err(PhoneRefusal::NotStarted);
+        };
+        if drawer.removal.is_none() {
+            return Err(PhoneRefusal::NotStarted);
+        }
+        if let Some(audit) = &audit {
+            tracing::info!(
+                device = %audit.device,
+                items = ?audit.labels,
+                "Clean up from a phone started"
+            );
+        }
+        drawer.phone.audit = audit;
+        Ok(())
     }
 
     /// Starts removing `selection` with `run` under `slot`, which is the
@@ -495,12 +571,10 @@ impl HerdrWindow {
         if let Some(drawer) = &mut self.cleanup_drawer {
             // The worktrees are gone or given up on: read the space on a worker.
             space = drawer.run_space.finish();
-            drawer.summary = Some(Summary::new(
-                freed,
-                RunReport::new(&by_group),
-                skipped,
-                requested,
-            ));
+            let mut summary = Summary::new(freed, RunReport::new(&by_group), skipped, requested);
+            summary.audit = drawer.phone.audit.take();
+            summary.by_group = by_group;
+            drawer.summary = Some(summary);
         }
         if let Some(space) = space {
             self.notify_when_read(space, window, cx);
@@ -518,7 +592,7 @@ pub(super) fn root_command(step: Option<&RemoveProgress>) -> bool {
 }
 
 /// The removal itself, on its thread.
-fn run_removal(selection: Selection, job: &Job<'_, Option<RemoveProgress>>) -> Outcome {
+pub(super) fn run_removal(selection: Selection, job: &Job<'_, Option<RemoveProgress>>) -> Outcome {
     cleanup::remove(selection, job.cancel_flag(), |message| {
         RemoveProgress::follow(
             &mut job
@@ -578,6 +652,24 @@ impl Stage {
             done: self.handled,
             stage: RemovalStage::Worktrees,
             total: self.total,
+        }
+    }
+}
+
+#[cfg(test)]
+impl Stage {
+    /// A worktrees' stage that has sent nothing yet.
+    pub(super) fn waiting() -> Self {
+        Self {
+            _cancel: Canceller(Arc::default()),
+            by_group: FreedByGroup::default(),
+            freed: Freed::default(),
+            skipped: Vec::new(),
+            current: None,
+            handled: 0,
+            total: 1,
+            requested: Vec::new(),
+            answers: Vec::new(),
         }
     }
 }

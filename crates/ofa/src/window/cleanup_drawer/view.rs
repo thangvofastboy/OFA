@@ -120,8 +120,14 @@ impl HerdrWindow {
 
     /// What a removal in progress shows above the groups.
     /// `shown` is where its bar was last drawn going.
-    pub(super) fn render_cleanup_removal(&self, removal: &Removal, shown: &Cell<Eased>) -> Div {
+    pub(super) fn render_cleanup_removal(
+        &self,
+        removal: &Removal,
+        shown: &Cell<Eased>,
+        cx: &mut Context<Self>,
+    ) -> Div {
         match removal {
+            Removal::Pending(pending) => self.render_cleanup_starting(pending, cx),
             Removal::Running { progress, .. } => {
                 let step = progress
                     .lock()

@@ -130,6 +130,7 @@ fn the_text_says_what_is_kept_and_what_is_found() {
             exact: false,
         },
         pending: 1,
+        report: None,
         skipped: 2,
         up_to: false,
     };
