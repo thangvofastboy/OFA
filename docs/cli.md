@@ -226,7 +226,11 @@ starts, stops, or upgrades Herdr, and `update` never installs the app.
 
 Deleting what Clean up finds has no command either: `cleanup` only opens the
 drawer and reads it. Ticking and the delete confirmation stay in the drawer,
-which checks each item again as it removes it.
+which checks each item again as it removes it. The one exception is a paired
+phone under `phone_cleanup = "confirm_on_phone"` in `ofa-remote.toml`: it may
+confirm user-level items, and the drawer counts down 10 seconds (`starting`
+above) in which `ofa cleanup` shows it and the drawer can cancel it. Root
+groups, Docker volumes and containers stay at the computer.
 
 Adding a device has no command either: the Add Device dialog runs it. Its
 setup workspace runs `OFA __device-setup-attach SOCKET`, an internal

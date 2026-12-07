@@ -32,6 +32,7 @@ bind = "100.101.102.103"   # địa chỉ Tailscale hoặc IP mạng nội bộ 
 port = 7878                # mặc định 7878
 allow_approve = false      # true: điện thoại được phép duyệt (xem "Quyền")
 allow_cleanup_request = false   # true: điện thoại được yêu cầu mở drawer Dọn rác trên máy tính
+phone_cleanup = "off"           # "ask" (như allow_cleanup_request = true) hoặc "confirm_on_phone": điện thoại chọn và xác nhận xoá
 allowed_hosts = ["mac.tail1234.ts.net"]   # tên máy thêm vào, vd MagicDNS
 ```
 
@@ -99,7 +100,7 @@ thấy" chỉ nằm trong bộ nhớ, không lưu xuống đĩa. `ofa remote sta
 | Từ chối đề xuất | đã ghép |
 | Dừng khẩn cấp (tắt mọi autopilot, xóa hàng chờ) | đã ghép |
 | **Duyệt** đề xuất | `allow_approve = true` |
-| **Dọn rác…**: yêu cầu máy tính mở drawer Dọn rác | `allow_cleanup_request = true`; chỉ mở drawer, người ngồi ở máy tính phải xem và xác nhận, điện thoại không xoá được gì |
+| **Dọn rác…**: yêu cầu máy tính mở drawer Dọn rác | `phone_cleanup = "ask"` (hoặc `allow_cleanup_request = true`): chỉ mở drawer, người ngồi ở máy tính phải xem và xác nhận. `"confirm_on_phone"`: điện thoại chọn mục cấp người dùng và xác nhận, drawer đếm ngược 10 giây rồi xoá; nhóm root, volume và container Docker vẫn phải xác nhận ở máy tính |
 | Xem terminal đang focus, gõ chữ và phím đặc biệt vào đó | `allow_terminal = true`; địa chỉ loopback/Tailscale, hoặc mạng nội bộ kèm `terminal_secret` |
 
 Duyệt từ điện thoại đi qua đúng đường duyệt của cửa sổ Autopilot: hành động chạy
@@ -218,7 +219,11 @@ lại ngay. `/api/overview`, `/api/queue`, `/api/terminal` vẫn hoạt động 
 | `POST /api/terminal/image` | dán ảnh (PNG, JPEG, WebP, tối đa 8 MiB; `X-OFA-Pane-Id` tuỳ chọn) vào pane như dán ảnh trên máy tính | như terminal |
 | `POST /api/terminal/file` | lưu tệp (tối đa 8 MiB, tên gửi trong `X-OFA-File-Name`) vào `phone-files/` của thư mục trạng thái, chỉ chủ máy đọc được, giữ 50 tệp mới nhất, rồi dán đường dẫn vào pane như kéo thả tệp | như terminal |
 | `GET /api/ports` | các cổng đang lắng nghe trên máy này và cổng nào đang mở cho chính điện thoại đang hỏi (`shared` không liệt kê trang của điện thoại khác) | như terminal |
-| `POST /api/cleanup/ask` | yêu cầu máy tính mở drawer Dọn rác (như `ofa cleanup open`) để người ở máy xác nhận; không xoá gì, drawer đang mở thì để nguyên, trả `{"asked": true}`. Cờ tắt: 403 `cleanup_disabled`; cửa sổ không hiện phiên của chính máy này: 409 `refused`. `overview` có `cleanup_request` cho biết cờ | `allow_cleanup_request = true` |
+| `POST /api/cleanup/ask` | yêu cầu máy tính mở drawer Dọn rác (như `ofa cleanup open`) để người ở máy xác nhận; không xoá gì, drawer đang mở thì để nguyên, trả `{"asked": true}`. Cờ tắt: 403 `cleanup_disabled`; cửa sổ không hiện phiên của chính máy này: 409 `refused`. `overview` có `cleanup_request` cho biết cờ | `phone_cleanup` khác `off` |
+| `POST /api/cleanup/open` | tên mới của `/api/cleanup/ask`, cùng hành vi; cả hai có cooldown 30 giây (429 `too_soon`) | `phone_cleanup` khác `off` |
+| `GET /api/cleanup` | không mở hay quét gì: `setting`; với `confirm_on_phone` còn có các dòng được chọn (`id`, `phone`), `scan`, trạng thái và báo cáo | `confirm_on_phone`, cộng `terminal_secret` ngoài Tailscale/loopback |
+| `POST /api/cleanup/remove` `{scan, window, ids}` | tối đa 300 `ids`; trả 202 `{started, starts_in}`, rồi máy tính đếm ngược 10 giây và kiểm lại từng mục. Từ chối: 400 `bad_request`, 403 `not_allowed`, 409 `changed`/`busy`/`not_local`, 429 `too_soon` (30 giây) | `confirm_on_phone`, như `GET` |
+| `POST /api/cleanup/cancel` `{scan, window}` | dừng đếm ngược, trả `{cancelled: true}`; 409 `nothing_pending` | `confirm_on_phone`, như `GET` |
 | `GET /api/wake-info` | `{"wake": {mac, broadcast}}` của card mạng OFA đang lắng nghe, hoặc `{"wake": null}` (Tailscale, loopback, Windows): cho máy đã ghép trước khi có `device.wake` | đã ghép |
 | `GET /api/health` | CPU, RAM và ổ đĩa của máy này: `cpu` (%, `null` nếu chưa đo được), `memory` `{used, total, percent}`, `disk` `{available, total, percent}` của ổ chứa thư mục home (byte), `cores`, và `warn` `{cpu, memory, disk}` là ngưỡng cảnh báo (75, 80, 80). Không dựa vào thanh trạng thái: mỗi yêu cầu tự đo trên luồng của nó, không bao giờ trên luồng giao diện; các yêu cầu cách nhau dưới 2 giây dùng chung một lần đo, nên số lần đo không tăng theo số điện thoại. Đo lỗi thì 503 `unavailable`. Phản hồi cỡ cố định | chỉ cần token |
 | `GET /api/pr` | pull request của workspace đang focus, đọc từ bộ nhớ đệm PR mà cửa sổ máy tính đã giữ (không gọi GitHub, không bắt đầu tra cứu): `number`, `url`, `title` (tối đa 200 ký tự), `state` (`open`, `draft`, `merged`, `closed`), `head`, `base`, `review` (`approved`, `changes_requested`, `review_required`, `none`), `counts` `{passed, failed, pending, skipped}` tính trên mọi check, `checks` (tối đa 50, check lỗi rồi check đang chạy xếp trước; mỗi mục `{name, outcome, url?}`, `url` chỉ có khi là liên kết https tới log), `checks_truncated`. Là `null` khi chưa có PR hoặc bộ nhớ đệm chưa tra cứu. Chỉ cần token, không cần `allow_terminal`: đây là siêu dữ liệu chỉ đọc cùng loại với tên workspace trong `/api/agents`, còn thứ cần cổng terminal là nhập liệu và nội dung mã | đã ghép |
