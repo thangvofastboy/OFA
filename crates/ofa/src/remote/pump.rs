@@ -7,6 +7,7 @@
 //! restart: it saves the settings, stops the listener, and starts it again.
 use super::{
     api::{Api, Backend, Failure, Image},
+    cleanup,
     config::{self, Settings},
     desk,
     devices::Store,
@@ -16,7 +17,12 @@ use super::{
     screen,
     terminal::{Input, Screen},
 };
-use crate::{controls::Command, i18n::tr, navigation::OwnedNavigationTarget};
+use crate::{
+    cleanup::{PhoneRefusal, PhoneRequest, ScanRef},
+    controls::Command,
+    i18n::tr,
+    navigation::OwnedNavigationTarget,
+};
 use gpui::{App, BackgroundExecutor, Global};
 use serde_json::Value;
 use std::{
@@ -56,6 +62,9 @@ pub(super) enum Op {
     AskCleanup,
     Attachable,
     Checkout,
+    CleanupCancel(ScanRef),
+    CleanupRemove(PhoneRequest),
+    CleanupView,
     Click {
         row: u16,
         offset: u32,
@@ -98,10 +107,14 @@ pub(super) enum Op {
 /// What the UI thread answers: JSON for most calls, the terminal for screens.
 pub(super) enum Answer {
     Attachable(Option<Attachable>),
+    /// Whether a phone's cancel stopped a clean up's countdown.
+    Cancelled(Result<(), PhoneRefusal>),
     /// The focused workspace's checkout, when this client may run Git in it.
     Checkout(Option<crate::pull_request::Input>),
     Json(Value),
     Screen(Option<Screen>),
+    /// The countdown's seconds of a phone's clean up, or why it was refused.
+    Started(Result<u64, PhoneRefusal>),
 }
 
 pub(super) struct Job {
@@ -168,9 +181,11 @@ impl AppBackend {
     fn json(&self, op: Op) -> Result<Value, Failure> {
         match self.call(op)? {
             Answer::Json(value) => Ok(value),
-            Answer::Attachable(_) | Answer::Screen(_) | Answer::Checkout(_) => {
-                Err(Failure::Unavailable)
-            }
+            Answer::Attachable(_)
+            | Answer::Cancelled(_)
+            | Answer::Checkout(_)
+            | Answer::Screen(_)
+            | Answer::Started(_) => Err(Failure::Unavailable),
         }
     }
 }
@@ -219,9 +234,11 @@ impl Backend for AppBackend {
         let known = known.map(str::to_owned);
         match self.call(Op::Screen { known, pane_only })? {
             Answer::Screen(screen) => Ok(screen),
-            Answer::Attachable(_) | Answer::Json(_) | Answer::Checkout(_) => {
-                Err(Failure::Unavailable)
-            }
+            Answer::Attachable(_)
+            | Answer::Cancelled(_)
+            | Answer::Checkout(_)
+            | Answer::Json(_)
+            | Answer::Started(_) => Err(Failure::Unavailable),
         }
     }
 
@@ -239,6 +256,24 @@ impl Backend for AppBackend {
 
     fn ask_cleanup(&self) -> Result<Value, Failure> {
         self.json(Op::AskCleanup)
+    }
+
+    fn cleanup_view(&self) -> Result<Value, Failure> {
+        self.json(Op::CleanupView)
+    }
+
+    fn cleanup_remove(&self, request: PhoneRequest) -> Result<u64, cleanup::Error> {
+        match self.call(Op::CleanupRemove(request))? {
+            Answer::Started(started) => Ok(started?),
+            _ => Err(Failure::Unavailable.into()),
+        }
+    }
+
+    fn cleanup_cancel(&self, scan: ScanRef) -> Result<(), cleanup::Error> {
+        match self.call(Op::CleanupCancel(scan))? {
+            Answer::Cancelled(cancelled) => Ok(cancelled?),
+            _ => Err(Failure::Unavailable.into()),
+        }
     }
 
     fn rename_tab(&self, tab_id: &str, name: &str) -> Result<Value, Failure> {
@@ -401,6 +436,9 @@ fn run(op: Op, cx: &mut App) -> Result<Answer, Failure> {
         } => desk::type_into(cx, &pane, input).map(Answer::Json),
         Op::Focus(target) => desk::navigate(cx, target).map(Answer::Json),
         Op::AskCleanup => desk::ask_cleanup(cx).map(Answer::Json),
+        Op::CleanupView => cleanup::read_window(cx).map(Answer::Json),
+        Op::CleanupRemove(request) => cleanup::remove_in_window(cx, request).map(Answer::Started),
+        Op::CleanupCancel(scan) => cleanup::cancel_in_window(cx, scan).map(Answer::Cancelled),
         Op::RenameTab { name, tab_id } => desk::rename_tab(cx, &tab_id, &name).map(Answer::Json),
         Op::Run(command) => desk::run(cx, command).map(Answer::Json),
         Op::Picture(image) => desk::send_image(cx, image).map(Answer::Json),

@@ -14,8 +14,8 @@ mod transfer;
 pub(crate) use transfer::{Image, ImageKind};
 
 use super::{
-    Error, assets,
-    config::{Settings, permitted, tailnet_or_loopback},
+    Error, assets, cleanup,
+    config::{PhoneCleanup, Settings, permitted, tailnet_or_loopback},
     devices::{Device, Store},
     health,
     http::{FILE_PATH, IMAGE_PATH, MAX_BODY, Method, Reply, Request, Response, Stream},
@@ -28,13 +28,17 @@ use super::{
     terminal::{Input, Screen},
     wake,
 };
-use crate::{controls::Command, navigation::OwnedNavigationTarget};
+use crate::{
+    cleanup::{PhoneRequest, ScanRef},
+    controls::Command,
+    navigation::OwnedNavigationTarget,
+};
 use serde_json::{Value, json};
 use std::{
     net::IpAddr,
     path::PathBuf,
     sync::{Arc, Mutex, PoisonError, atomic::AtomicUsize},
-    time::{Duration, Instant},
+    time::Instant,
 };
 
 /// The live feed: a stream of state and terminal changes.
@@ -50,13 +54,10 @@ fn pane_only(request: &Request) -> bool {
     request.header(PANE_HEADER) == Some("focused")
 }
 
-/// How long after one clean up ask the next is refused.
-const CLEANUP_COOLDOWN: Duration = Duration::from_secs(30);
-
 const MAX_IDS: usize = 50;
 const MAX_CODE: usize = 12;
 const MAX_NAME: usize = 80;
-const MAX_MESSAGE: usize = 200;
+pub(super) const MAX_MESSAGE: usize = 200;
 
 /// Why the app could not answer.
 #[derive(Debug, PartialEq, Eq)]
@@ -140,16 +141,29 @@ pub(crate) trait Backend: Send + Sync {
     fn ask_cleanup(&self) -> Result<Value, Failure> {
         Err(Failure::Unavailable)
     }
+    /// What a phone reads of the Clean up drawer: its state, the lines it
+    /// may tick and the scan they came from. Never opens or scans.
+    fn cleanup_view(&self) -> Result<Value, Failure> {
+        Err(Failure::Unavailable)
+    }
+    /// Starts the phone's pick once the drawer's countdown runs out, and
+    /// returns its seconds. The window checks every guard itself.
+    fn cleanup_remove(&self, _request: PhoneRequest) -> Result<u64, cleanup::Error> {
+        Err(Failure::Unavailable.into())
+    }
+    /// Stops the countdown of the removal `scan` named, in whichever window.
+    fn cleanup_cancel(&self, _scan: ScanRef) -> Result<(), cleanup::Error> {
+        Err(Failure::Unavailable.into())
+    }
 }
 
 pub(crate) struct Api {
     attaches: Attaches,
     backend: Arc<dyn Backend>,
+    /// When a phone last opened the Clean up drawer or started a removal.
+    cleanup: cleanup::Cooldowns,
     health: health::Health,
     lockout: Mutex<Lockout>,
-    /// When a phone last asked for a clean up, which opens a window on the
-    /// computer: asked again within [`CLEANUP_COOLDOWN`] is turned away.
-    last_cleanup_ask: Mutex<Option<Instant>>,
     /// When the phone last scrolled; the live feed samples faster after it.
     scrolled: Mutex<Option<Instant>>,
     settings: Settings,
@@ -161,7 +175,7 @@ pub(crate) struct Api {
     wake: fn(IpAddr) -> Option<wake::Wake>,
 }
 
-fn json_response(status: u16, body: &Value) -> Response {
+pub(super) fn json_response(status: u16, body: &Value) -> Response {
     Response {
         body: body.to_string().into_bytes(),
         headers: vec![
@@ -174,7 +188,7 @@ fn json_response(status: u16, body: &Value) -> Response {
     }
 }
 
-fn error(status: u16, code: &str, message: &str) -> Response {
+pub(super) fn error(status: u16, code: &str, message: &str) -> Response {
     json_response(status, &json!({ "error": code, "message": message }))
 }
 
@@ -263,8 +277,8 @@ impl Api {
         Self {
             attaches: Attaches::default(),
             backend,
+            cleanup: cleanup::Cooldowns::default(),
             health: health::Health::local(),
-            last_cleanup_ask: Mutex::new(None),
             lockout: Mutex::new(Lockout::default()),
             scrolled: Mutex::new(None),
             settings,
@@ -330,7 +344,8 @@ impl Api {
     pub(super) fn overview_for(&self, device: &str) -> Result<Value, Failure> {
         self.backend.overview().map(|mut overview| {
             overview["approve"] = self.settings.allow_approve.into();
-            overview["cleanup_request"] = self.settings.allow_cleanup_request.into();
+            overview["cleanup_request"] = (self.settings.phone_cleanup != PhoneCleanup::Off).into();
+            overview["phone_cleanup"] = json!(self.settings.phone_cleanup);
             overview["device"] = device.into();
             overview
         })
@@ -460,7 +475,24 @@ impl Api {
             ("/api/pr", true) => self.backend.pull_request(),
             ("/api/wake-info", true) => Ok(json!({ "wake": self.wake_info() })),
             ("/api/stop", false) => self.backend.stop(),
-            ("/api/cleanup/ask", false) => return self.ask_cleanup(now),
+            ("/api/cleanup", true) => {
+                let gate = || self.secret_gate(request, now);
+                return cleanup::view(self.settings.phone_cleanup, self.backend(), gate);
+            }
+            ("/api/cleanup/ask" | "/api/cleanup/open", false) => {
+                return self.cleanup.open(self.settings.phone_cleanup, self.backend(), now);
+            }
+            ("/api/cleanup/remove", false) => {
+                let gate = || self.secret_gate(request, now);
+                let setting = self.settings.phone_cleanup;
+                return self
+                    .cleanup
+                    .remove(setting, self.backend(), gate, request, &device.name, now);
+            }
+            ("/api/cleanup/cancel", false) => {
+                let gate = || self.secret_gate(request, now);
+                return cleanup::cancel(self.settings.phone_cleanup, self.backend(), gate, request);
+            }
             ("/api/decide", false) => return self.decide(request),
             ("/api/terminal", true) => return self.screen(request, now),
             ("/api/terminal/input", false) => return self.type_in(request, now),
@@ -490,7 +522,7 @@ impl Api {
             }
             (
                 "/api/overview" | "/api/queue" | "/api/agents" | "/api/terminal" | "/api/changes"
-                | "/api/health" | "/api/pr" | "/api/wake-info",
+                | "/api/health" | "/api/pr" | "/api/wake-info" | "/api/cleanup",
                 false,
             ) => {
                 return error(405, "method", "Use GET");
@@ -498,6 +530,9 @@ impl Api {
             (
                 "/api/stop"
                 | "/api/cleanup/ask"
+                | "/api/cleanup/open"
+                | "/api/cleanup/remove"
+                | "/api/cleanup/cancel"
                 | "/api/decide"
                 | "/api/unpair"
                 | "/api/terminal/input"
@@ -569,50 +604,6 @@ impl Api {
         }
     }
 
-    /// Asks the computer to open its Clean up drawer. The body is not read:
-    /// the call has nothing to say but that it was made.
-    fn ask_cleanup(&self, now: Instant) -> Response {
-        if !self.settings.allow_cleanup_request {
-            return error(
-                403,
-                "cleanup_disabled",
-                "Asking for a clean up from a phone is off; set allow_cleanup_request = true in ofa-remote.toml",
-            );
-        }
-        // The slot is taken before asking, so two asks at once open one
-        // drawer, and given back when the app did not take the ask.
-        let before = {
-            let mut last = self
-                .last_cleanup_ask
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner);
-            if last
-                .and_then(|at| now.checked_duration_since(at))
-                .is_some_and(|since| since < CLEANUP_COOLDOWN)
-            {
-                return error(
-                    429,
-                    "too_soon",
-                    "A clean up was asked a moment ago; confirm it on the computer",
-                );
-            }
-            last.replace(now)
-        };
-        match self.backend.ask_cleanup() {
-            Ok(value) => json_response(200, &value),
-            Err(failure) => {
-                let mut last = self
-                    .last_cleanup_ask
-                    .lock()
-                    .unwrap_or_else(PoisonError::into_inner);
-                if *last == Some(now) {
-                    *last = before;
-                }
-                failure_response(failure)
-            }
-        }
-    }
-
     fn decide(&self, request: &Request) -> Response {
         let Some(body) = parse_body(request) else {
             return error(400, "bad_request", "Send {\"ids\", \"approve\"}");
@@ -662,6 +653,14 @@ impl Api {
                 "The terminal is off; set allow_terminal = true in ofa-remote.toml",
             ));
         }
+        self.secret_gate(request, now)
+    }
+
+    /// The terminal's secret key without its `allow_terminal` check, for
+    /// calls as weighty as typing into a shell, such as removing files: off
+    /// a tailnet or loopback address the key is required, and a wrong one
+    /// counts toward the lockout.
+    fn secret_gate(&self, request: &Request, now: Instant) -> Result<(), Response> {
         let secret = &self.settings.terminal_secret;
         if !tailnet_or_loopback(self.settings.bind) && !secret.is_set() {
             return Err(error(
@@ -714,7 +713,7 @@ fn bounded_id(value: &Value) -> Option<String> {
         .map(str::to_owned)
 }
 
-fn parse_body(request: &Request) -> Option<Value> {
+pub(super) fn parse_body(request: &Request) -> Option<Value> {
     if request.body.is_empty() || request.body.len() > MAX_BODY {
         return None;
     }
@@ -723,7 +722,7 @@ fn parse_body(request: &Request) -> Option<Value> {
         .filter(Value::is_object)
 }
 
-fn failure_response(failure: Failure) -> Response {
+pub(super) fn failure_response(failure: Failure) -> Response {
     match failure {
         Failure::Busy => error(503, "busy", "OFA is busy; try again"),
         Failure::Unavailable => error(504, "unavailable", "OFA did not answer in time"),

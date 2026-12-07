@@ -51,6 +51,22 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 fun canUnlock(context: Context): Boolean =
     BiometricManager.from(context).canAuthenticate(BIOMETRIC_WEAK or DEVICE_CREDENTIAL) == BiometricManager.BIOMETRIC_SUCCESS
 
+/**
+ * Runs `then` once the phone's own unlock answers, when the app lock is on; at once when it is
+ * off, or when the phone has nothing to answer with, as [Locked] lets the user in then too.
+ */
+fun confirmWithLock(activity: FragmentActivity, title: String, then: () -> Unit) {
+    if (!Prefs.lock(activity) || !canUnlock(activity)) return then()
+    val callback = object : BiometricPrompt.AuthenticationCallback() {
+        override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) = then()
+    }
+    val info = BiometricPrompt.PromptInfo.Builder()
+        .setTitle(title)
+        .setAllowedAuthenticators(BIOMETRIC_WEAK or DEVICE_CREDENTIAL)
+        .build()
+    BiometricPrompt(activity, ContextCompat.getMainExecutor(activity), callback).authenticate(info)
+}
+
 /** How long the app may sit in the background before it asks again. */
 private const val GRACE_MS = 30_000L
 

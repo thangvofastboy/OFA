@@ -1,7 +1,7 @@
 //! What the Clean up drawer holds, as the command line reads it: no drawer, a
 //! scan or removal under way, why there is no report, or the report. Built by
 //! the window from its own state, so it never starts or changes anything.
-use super::{ItemRef, Overview, Size, Step};
+use super::{FreedGroup, ItemRef, Overview, Size, Step};
 use serde::{Deserialize, Serialize};
 
 /// Which part of a removal runs.
@@ -45,7 +45,7 @@ impl FailureKind {
 }
 
 /// What the last removal did.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct Removed {
     /// `freed` counts a lower bound or an unknown size. With `up_to` as
     /// well it is an estimate either way. Both flags are absent from an
@@ -56,11 +56,54 @@ pub(crate) struct Removed {
     pub freed: Size,
     /// Worktrees the daemon was asked for and had not yet dropped.
     pub pending: usize,
+    /// What each group freed, what stayed, and the disks' space; absent
+    /// from an older app's reply.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub report: Option<RunSummary>,
     /// Items left alone because they changed since the scan.
     pub skipped: usize,
     /// `freed` counts an upper bound, such as a hard-linked home entry's.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub up_to: bool,
+}
+
+/// The most items a run summary names as not removed; the rest are counted.
+pub(crate) const MAX_STAYED: usize = 20;
+
+/// What a finished removal did, group by group, as the phone and
+/// `cleanup status` read it. Bounded: names and reasons are clipped, and
+/// at most [`MAX_STAYED`] stayed items are listed.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct RunSummary {
+    pub freed: Vec<GroupFreed>,
+    /// Stayed items past [`MAX_STAYED`].
+    #[serde(default)]
+    pub more_skipped: usize,
+    /// Items not removed, with why, including worktrees Herdr still has to remove.
+    pub skipped: Vec<Stayed>,
+    /// Each disk's free space before the scan and after the run; empty
+    /// until both reads are in.
+    pub space: Vec<SpaceChange>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct GroupFreed {
+    pub group: FreedGroup,
+    pub size: Size,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct Stayed {
+    pub name: String,
+    pub reason: String,
+}
+
+/// One disk's free bytes around a run.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct SpaceChange {
+    pub after: u64,
+    pub before: u64,
+    pub mount: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -90,6 +133,9 @@ pub(crate) enum State {
     },
     /// `step` is `None` before the scan reports its first.
     Scanning { step: Option<Step> },
+    /// A clean up a phone asked for waits `starts_in` seconds, during
+    /// which it can be cancelled at the computer or from the phone.
+    Starting { device: String, starts_in: u64 },
 }
 
 impl State {

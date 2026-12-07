@@ -174,6 +174,24 @@ class Api(private val origin: String, private val token: String?) {
         post("/api/cleanup/ask", JSONObject())
     }
 
+    /** The computer's clean up view, parsed off the main thread. Never opens or scans; a 404 means an OFA without it. */
+    suspend fun cleanup(secret: String? = null): CleanupView =
+        get("/api/cleanup", secretHeader(secret)).let { withContext(Dispatchers.Default) { it.toCleanupView() } }
+
+    /** Opens the computer's drawer, which scans; a 429 means it was just asked, so the caller goes on to [cleanup]. */
+    suspend fun cleanupOpen(secret: String? = null) {
+        post("/api/cleanup/open", JSONObject(), secretHeader(secret))
+    }
+
+    /** Asks the computer to remove the lines `ids` of `scan` after its countdown; a 409 `changed` means list again. */
+    suspend fun cleanupRemove(scan: CleanupScan, ids: Collection<Long>, secret: String? = null): CleanupStarted =
+        post("/api/cleanup/remove", cleanupRemoveBody(scan, ids), secretHeader(secret)).toCleanupStarted()
+
+    /** Cancels a removal still counting down; a 409 `nothing_pending` means it already went ahead. */
+    suspend fun cleanupCancel(scan: CleanupScan, secret: String? = null) {
+        post("/api/cleanup/cancel", cleanupScanBody(scan), secretHeader(secret))
+    }
+
     /** The one-shot calls, for an OFA that predates the live feed. */
     // Parsed off the main thread: the bubble and the old polling ask often.
     suspend fun overview(): Overview = get("/api/overview").let { withContext(Dispatchers.Default) { it.toOverview() } }

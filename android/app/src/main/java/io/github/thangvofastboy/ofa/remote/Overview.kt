@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.Difference
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.SmartToy
@@ -73,6 +74,7 @@ class OverviewActions(
     val openSwitcher: () -> Unit = {},
     val newAgent: () -> Unit = {},
     val openTerminal: () -> Unit = {},
+    val openCleanup: () -> Unit = {},
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -90,7 +92,9 @@ fun OverviewTab(
     retry: (() -> Unit)? = null,
 ) {
     val health = rememberHealth(api, online = offline == null)
-    val cleanup = rememberCleanupAsk(api, overview?.cleanupRequest == true)
+    val pickOnPhone = overview?.phoneCleanup == CleanupSetting.ConfirmOnPhone
+    // The ask, which leaves the picking to the computer, only where the phone may not pick.
+    val cleanup = rememberCleanupAsk(api, overview?.cleanupRequest == true && !pickOnPhone)
     val pullRequest = rememberPullRequest(api, online = offline == null)
     val working = agents.workspaces.count { it.status == "working" }
     val blocked = agents.workspaces.count { it.status == "blocked" }
@@ -187,6 +191,7 @@ fun OverviewTab(
                     QuickActionPill(stringResource(R.string.browser), Icons.Rounded.Public, actions.openBrowser)
                     QuickActionPill(stringResource(R.string.changes), Icons.Rounded.Difference, actions.openChanges)
                     QuickActionPill(stringResource(R.string.quick_switch), Icons.Rounded.SwapHoriz, actions.openSwitcher)
+                    if (pickOnPhone && offline == null) QuickActionPill(stringResource(R.string.cleanup_title), Icons.Rounded.CleaningServices, actions.openCleanup)
                     QuickActionPill(stringResource(R.string.refresh), Icons.Default.Refresh, actions.refreshUsage)
                 }
             }

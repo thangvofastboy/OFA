@@ -18,6 +18,8 @@ mod network;
 mod pane_attach;
 mod peer_cap;
 mod phone;
+mod phone_cleanup;
+mod phone_cleanup_setting;
 mod pr;
 mod pump_jobs;
 mod qr;

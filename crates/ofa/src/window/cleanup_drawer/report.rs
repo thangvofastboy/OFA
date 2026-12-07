@@ -157,6 +157,8 @@ impl Summary {
             )
             .collect();
         Self {
+            audit: None,
+            by_group: FreedByGroup::default(),
             freed,
             report,
             requested,
@@ -221,6 +223,15 @@ impl HerdrWindow {
                     .font_weight(FontWeight::SEMIBOLD)
                     .child(trf("Freed {}", &[&summary.freed_text()])),
             )
+            .when_some(summary.audit.as_ref(), |col, audit| {
+                col.child(
+                    div()
+                        .debug_selector(|| "cleanup-audit".into())
+                        .text_xs()
+                        .text_color(muted)
+                        .child(audit.line()),
+                )
+            })
             .when(counted, |col| {
                 col.child(bars::stacked(
                     "cleanup-share",

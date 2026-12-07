@@ -6,7 +6,7 @@ use super::api::{HOST, Stub, request};
 use super::share::{LOOPBACK, PHONE, upper_server};
 use crate::remote::{
     api::{Api, Backend, Failure},
-    config::Settings,
+    config::{PhoneCleanup, Settings},
     devices::Store,
     http::{FILE_PATH, Handler, MAX_IMAGE_BODY, Method, Reply, Response, bind, serve},
     last_reply::{self, Error},
@@ -33,7 +33,7 @@ fn a_cleanup_ask_the_app_did_not_take_does_not_start_the_cooldown() {
     let store = Arc::new(Store::open(Some(dir.path().to_owned())));
     let stub = Arc::new(Stub::default());
     let settings = Settings {
-        allow_cleanup_request: true,
+        phone_cleanup: PhoneCleanup::Ask,
         ..Settings::default()
     };
     let api = Api::new(settings, store.clone(), stub.clone());

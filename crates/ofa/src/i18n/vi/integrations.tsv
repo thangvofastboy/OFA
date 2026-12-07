@@ -545,6 +545,13 @@ Turn on remote control above to show a pairing code.	Bật điều khiển từ 
 3. PERMISSIONS	3. QUYỀN
 Off: the phone cannot see or type into terminals.	Tắt: điện thoại không xem và không gõ được vào terminal.
 Phone terminal	Terminal trên điện thoại
+Phone clean up	Dọn dẹp từ điện thoại
+Ask, confirm here	Hỏi, xác nhận ở máy này
+Pick and confirm on the phone	Chọn và xác nhận trên điện thoại
+Off: the phone cannot open or run Clean up.	Tắt: điện thoại không mở và không chạy được Dọn dẹp.
+A paired phone may open Clean up here; you review and confirm at this computer.	Điện thoại đã ghép đôi được mở Dọn dẹp ở đây; bạn xem lại và xác nhận tại máy tính này.
+A paired phone may pick items and confirm their removal itself. System groups, Docker volumes and containers still confirm here.	Điện thoại đã ghép đôi được chọn mục và tự xác nhận xóa. Nhóm hệ thống, volume và container Docker vẫn xác nhận ở đây.
+Caches, Trash and temp files can then be deleted with nobody at this computer, after a 10 second countdown you can cancel here. An older OFA cannot read this setting.	Khi đó cache, Thùng rác và tệp tạm có thể bị xóa khi không có ai ở máy tính này, sau 10 giây đếm ngược mà bạn có thể hủy ở đây. OFA bản cũ không đọc được cài đặt này.
 IF THE PHONE CANNOT CONNECT	NẾU ĐIỆN THOẠI KHÔNG KẾT NỐI ĐƯỢC
 OFA listens on this machine only, so a phone cannot reach it. Pick Local network or Tailscale above.	OFA chỉ lắng nghe trên máy này nên điện thoại không kết nối được. Hãy chọn Mạng nội bộ hoặc Tailscale ở trên.
 Check that both are on the same Wi-Fi, or that Tailscale is on in both.	Kiểm tra hai thiết bị cùng Wi-Fi, hoặc Tailscale đang bật trên cả hai.
