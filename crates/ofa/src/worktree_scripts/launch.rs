@@ -76,7 +76,7 @@ pub(crate) fn locate(response: &Value, workspace: &str) -> crate::Result<Checkou
     let entries = (result["type"] == "worktree_list")
         .then(|| result["worktrees"].as_array())
         .flatten()
-        .ok_or(crate::Error::WorktreeScriptsCheckout)?;
+        .ok_or(super::Error::Checkout)?;
     let mut own = entries
         .iter()
         .filter(|entry| entry["open_workspace_id"] == workspace);
@@ -84,7 +84,7 @@ pub(crate) fn locate(response: &Value, workspace: &str) -> crate::Result<Checkou
         (Some(entry), None) => entry["path"].as_str().filter(|path| !path.is_empty()),
         _ => None,
     }
-    .ok_or(crate::Error::WorktreeScriptsCheckout)?;
+    .ok_or(super::Error::Checkout)?;
     Ok(Checkout {
         path: path.to_owned(),
         root: main_checkout(result),
@@ -124,7 +124,7 @@ pub(crate) fn created_tab(response: &Value) -> crate::Result<(String, String)> {
             ))
         })
         .flatten()
-        .ok_or(crate::Error::WorktreeScriptsResponse)
+        .ok_or(super::Error::Response.into())
 }
 
 fn response_result(response: &Value) -> crate::Result<&Value> {
