@@ -165,6 +165,7 @@ class CleanupModelsTest {
         assertEquals(CleanupRefusal.NotAllowed, cleanupRefusal(ApiError(403, "not_allowed", "off")))
         assertEquals(CleanupRefusal.Disabled, cleanupRefusal(ApiError(403, "cleanup_disabled", "off")))
         assertEquals(CleanupRefusal.NeedsSecret, cleanupRefusal(ApiError(403, "terminal_secret", "key")))
+        assertEquals(CleanupRefusal.NoSecretSet, cleanupRefusal(ApiError(403, "terminal_network", "set a secret")))
         assertEquals(CleanupRefusal.NotLocal, cleanupRefusal(ApiError(409, "not_local", "other session")))
         assertEquals(CleanupRefusal.BadRequest, cleanupRefusal(ApiError(400, "bad_request", "empty")))
         assertEquals(CleanupRefusal.Changed, cleanupRefusal(ApiError(409, "changed", "stale")))

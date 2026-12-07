@@ -13,6 +13,8 @@ enum class CleanupSetting(val wire: String) {
     ConfirmOnPhone("confirm_on_phone"),
 }
 
+internal fun cleanupSetting(word: String?): CleanupSetting? = CleanupSetting.values().firstOrNull { it.wire == word }
+
 /** `exact` is false for a lower bound. */
 data class CleanupSize(val bytes: Long, val exact: Boolean)
 
@@ -74,7 +76,7 @@ data class CleanupView(
 data class CleanupStarted(val startsIn: Int)
 
 /** Why a cleanup call did not go through, in the words the screen needs. */
-enum class CleanupRefusal { Outdated, Disabled, NeedsSecret, NotLocal, BadRequest, NotAllowed, Changed, Busy, NothingPending, TooSoon, Failed }
+enum class CleanupRefusal { Outdated, Disabled, NeedsSecret, NoSecretSet, NotLocal, BadRequest, NotAllowed, Changed, Busy, NothingPending, TooSoon, Failed }
 
 internal fun JSONObject.toCleanupSize(): CleanupSize? =
     if (has("bytes")) CleanupSize(optLong("bytes"), optBoolean("exact", true)) else null
@@ -122,7 +124,7 @@ internal fun JSONObject.toCleanupView(): CleanupView {
     val dropped = all.drop(CLEANUP_MAX_LINES).groupingBy { it.group }.eachCount()
     val moreAll = (more.keys + dropped.keys).associateWith { (more[it] ?: 0) + (dropped[it] ?: 0) }
     return CleanupView(
-        setting = text("setting")?.let { word -> CleanupSetting.values().firstOrNull { it.wire == word } },
+        setting = cleanupSetting(text("setting")),
         phase = optJSONObject("state")?.toCleanupPhase(),
         scan = optJSONObject("scan")?.let { scan ->
             val window = scan.text("window")
@@ -156,6 +158,8 @@ internal fun cleanupRefusal(error: Throwable): CleanupRefusal = when {
     error.status == 429 -> CleanupRefusal.TooSoon
     error.status == 403 && error.code == "cleanup_disabled" -> CleanupRefusal.Disabled
     error.status == 403 && error.code == "terminal_secret" -> CleanupRefusal.NeedsSecret
+    // A computer reached over a local network with no secret set: typing one here cannot help.
+    error.status == 403 && error.code == "terminal_network" -> CleanupRefusal.NoSecretSet
     error.status == 403 && error.code == "not_allowed" -> CleanupRefusal.NotAllowed
     error.status == 400 && error.code == "bad_request" -> CleanupRefusal.BadRequest
     error.status == 409 && error.code == "not_local" -> CleanupRefusal.NotLocal
@@ -181,3 +185,48 @@ data class CleanupTicks(val ticked: Set<Long>) {
 /** What the ticked lines add up to; `exact` is false when any counted size is a lower bound or unknown. */
 fun cleanupTotal(lines: List<CleanupLine>): CleanupSize =
     CleanupSize(lines.sumOf { it.size?.bytes ?: 0L }, lines.all { it.size?.exact == true })
+
+/** A removal this phone sent: the scan it named, and the report before it, so a different report means it ran. */
+data class CleanupSent(val scan: CleanupScan, val reportBefore: CleanupReport?)
+
+/** What the clean up screen shows, from the computer's view and what this phone sent. */
+sealed interface CleanupStage {
+    /** The computer's setting is not `confirm_on_phone`. */
+    data object Off : CleanupStage
+    /** A setting word this app does not know: the phone, not the computer, is behind. */
+    data object Outdated : CleanupStage
+    /** No drawer is open on the computer. */
+    data object Closed : CleanupStage
+    data object Scanning : CleanupStage
+    data object Review : CleanupStage
+    data class Starting(val startsIn: Int, val device: String?) : CleanupStage
+    data class Running(val command: String?, val done: Int, val total: Int) : CleanupStage
+    data class Report(val report: CleanupReport) : CleanupStage
+    /** What this phone sent did not run: cancelled, or refused when its countdown ended. */
+    data class Stopped(val refused: CleanupRefused?) : CleanupStage
+    data class Failed(val message: String?) : CleanupStage
+
+    /** Only these change without the person: the screen polls while one shows. */
+    val polls: Boolean get() = this is Scanning || this is Starting || this is Running
+}
+
+fun cleanupStage(view: CleanupView, sent: CleanupSent?): CleanupStage {
+    when (view.setting) {
+        null -> return CleanupStage.Outdated
+        CleanupSetting.ConfirmOnPhone -> Unit
+        else -> return CleanupStage.Off
+    }
+    val phase = view.phase
+    val report = view.report
+    return when {
+        phase is CleanupPhase.Starting -> CleanupStage.Starting(phase.startsIn, phase.device)
+        phase is CleanupPhase.Removing -> CleanupStage.Running(phase.command, phase.done, phase.total)
+        // shortcut: two runs with equal reports read as "did not run"; a run id from the computer would settle it.
+        sent != null && report != null && report != sent.reportBefore -> CleanupStage.Report(report)
+        phase == CleanupPhase.Scanning -> CleanupStage.Scanning
+        sent != null -> CleanupStage.Stopped(view.refused)
+        phase is CleanupPhase.Failed -> CleanupStage.Failed(phase.message)
+        phase == CleanupPhase.Report && view.scan != null -> CleanupStage.Review
+        else -> CleanupStage.Closed
+    }
+}

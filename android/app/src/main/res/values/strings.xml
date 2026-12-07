@@ -313,4 +313,49 @@
     <string name="current">Current</string>
     <string name="computer_online">Online</string>
     <string name="computer_offline">Offline</string>
+    <string name="cleanup_title">Clean up the computer</string>
+    <string name="cleanup_lock_title">Confirm the clean up</string>
+    <string name="cleanup_changed">The list changed; review it again.</string>
+    <string name="cleanup_nothing_pending">Too late to cancel: the clean up already started.</string>
+    <string name="cleanup_confirm_title">Remove these items?</string>
+    <string name="cleanup_confirm_body">Removed on %1$s; this cannot be undone.</string>
+    <string name="cleanup_confirm">Remove</string>
+    <string name="cleanup_phone_outdated">The computer has a clean up setting this app does not know. Update OFA on this phone.</string>
+    <string name="cleanup_phone_off">Picking and confirming on the phone is off. Choose it in the Remote control window on the computer.</string>
+    <string name="cleanup_no_secret_set">The computer is reached over a local network without a terminal secret. Set terminal_secret in ofa-remote.toml on the computer, or connect over Tailscale.</string>
+    <string name="cleanup_closed">Clean up is not open on the computer.</string>
+    <string name="cleanup_reopen">Scan again</string>
+    <string name="cleanup_scanning">The computer is scanning…</string>
+    <string name="cleanup_scan_failed">The scan failed on the computer.</string>
+    <string name="cleanup_starting">Starts on the computer in %1$d s. Someone there can still cancel it.</string>
+    <string name="cleanup_running">Removing: %1$d of %2$d</string>
+    <string name="cleanup_stopped">The clean up did not run.</string>
+    <string name="cleanup_review_again">Review again</string>
+    <string name="cleanup_nothing">Nothing to clean up.</string>
+    <string name="cleanup_computer_only">Confirm on the computer</string>
+    <string name="cleanup_done">Done. Freed:</string>
+    <string name="cleanup_skipped">Not removed</string>
+    <string name="cleanup_space">%1$s: %2$s free before, %3$s after</string>
+    <string name="cleanup_not_allowed">The computer refused these items. Review them again.</string>
+    <string name="cleanup_busy">A clean up is already waiting, running, or being confirmed on the computer.</string>
+    <string name="cleanup_too_soon">A clean up was started a moment ago; wait a little.</string>
+    <string name="cleanup_group_app_caches">App caches</string>
+    <string name="cleanup_group_caches">Build caches</string>
+    <string name="cleanup_group_dev_caches">Developer caches</string>
+    <string name="cleanup_group_docker">Docker</string>
+    <string name="cleanup_group_ide_caches">IDE caches</string>
+    <string name="cleanup_group_temp_files">Trash and temp files</string>
+    <string name="cleanup_group_worktrees">Merged worktrees</string>
+    <plurals name="cleanup_remove">
+        <item quantity="one">Remove %1$d item (%2$s)</item>
+        <item quantity="other">Remove %1$d items (%2$s)</item>
+    </plurals>
+    <plurals name="cleanup_confirm_count">
+        <item quantity="one">%1$d item, %2$s</item>
+        <item quantity="other">%1$d items, %2$s</item>
+    </plurals>
+    <plurals name="cleanup_more">
+        <item quantity="one">%d more on the computer</item>
+        <item quantity="other">%d more on the computer</item>
+    </plurals>
 </resources>

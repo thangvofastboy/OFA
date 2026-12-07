@@ -17,6 +17,8 @@ data class Overview(
     val claude: String? = null,
     /** Whether the computer lets this phone ask it to open its Clean up drawer. */
     val cleanupRequest: Boolean = false,
+    /** The computer's `phone_cleanup` setting; null from an OFA before it. */
+    val phoneCleanup: CleanupSetting? = null,
 )
 
 /** Plan usage as the computer's status bar shows it. */
@@ -73,6 +75,7 @@ fun JSONObject.toOverview() = Overview(
     device = text("device"),
     approve = optBoolean("approve"),
     cleanupRequest = optBoolean("cleanup_request"),
+    phoneCleanup = cleanupSetting(text("phone_cleanup")),
     usage = optJSONObject("usage")?.let { usage ->
         Usage(
             providers = usage.objects("providers").map { provider ->

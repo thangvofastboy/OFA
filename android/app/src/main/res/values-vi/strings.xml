@@ -308,4 +308,46 @@
     <string name="current">Hiện tại</string>
     <string name="computer_online">Trực tuyến</string>
     <string name="computer_offline">Ngoại tuyến</string>
+    <string name="cleanup_title">Dọn dẹp máy tính</string>
+    <string name="cleanup_lock_title">Xác nhận dọn dẹp</string>
+    <string name="cleanup_changed">Danh sách đã thay đổi; hãy xem lại.</string>
+    <string name="cleanup_nothing_pending">Quá muộn để huỷ: việc dọn dẹp đã bắt đầu.</string>
+    <string name="cleanup_confirm_title">Xoá các mục này?</string>
+    <string name="cleanup_confirm_body">Sẽ xoá trên %1$s; không thể hoàn tác.</string>
+    <string name="cleanup_confirm">Xoá</string>
+    <string name="cleanup_phone_outdated">Máy tính có một thiết lập dọn dẹp mà ứng dụng này chưa biết. Hãy cập nhật OFA trên điện thoại này.</string>
+    <string name="cleanup_phone_off">Chọn và xác nhận trên điện thoại đang tắt. Hãy bật nó trong cửa sổ Remote control trên máy tính.</string>
+    <string name="cleanup_no_secret_set">Máy tính được kết nối qua mạng nội bộ mà chưa có terminal secret. Đặt terminal_secret trong ofa-remote.toml trên máy tính, hoặc kết nối qua Tailscale.</string>
+    <string name="cleanup_closed">Dọn dẹp chưa mở trên máy tính.</string>
+    <string name="cleanup_reopen">Quét lại</string>
+    <string name="cleanup_scanning">Máy tính đang quét…</string>
+    <string name="cleanup_scan_failed">Quét thất bại trên máy tính.</string>
+    <string name="cleanup_starting">Bắt đầu trên máy tính sau %1$d giây. Người ở đó vẫn có thể huỷ.</string>
+    <string name="cleanup_running">Đang xoá: %1$d / %2$d</string>
+    <string name="cleanup_stopped">Việc dọn dẹp đã không chạy.</string>
+    <string name="cleanup_review_again">Xem lại</string>
+    <string name="cleanup_nothing">Không có gì để dọn.</string>
+    <string name="cleanup_computer_only">Xác nhận trên máy tính</string>
+    <string name="cleanup_done">Xong. Đã giải phóng:</string>
+    <string name="cleanup_skipped">Không xoá</string>
+    <string name="cleanup_space">%1$s: trống %2$s trước, %3$s sau</string>
+    <string name="cleanup_not_allowed">Máy tính từ chối các mục này. Hãy xem lại.</string>
+    <string name="cleanup_busy">Đã có một lần dọn dẹp đang chờ, đang chạy hoặc đang được xác nhận trên máy tính.</string>
+    <string name="cleanup_too_soon">Vừa bắt đầu một lần dọn dẹp; hãy chờ một chút.</string>
+    <string name="cleanup_group_app_caches">Bộ nhớ đệm ứng dụng</string>
+    <string name="cleanup_group_caches">Bộ nhớ đệm build</string>
+    <string name="cleanup_group_dev_caches">Bộ nhớ đệm công cụ dev</string>
+    <string name="cleanup_group_docker">Docker</string>
+    <string name="cleanup_group_ide_caches">Bộ nhớ đệm IDE</string>
+    <string name="cleanup_group_temp_files">Thùng rác và tệp tạm</string>
+    <string name="cleanup_group_worktrees">Worktree đã merge</string>
+    <plurals name="cleanup_remove">
+        <item quantity="other">Xoá %1$d mục (%2$s)</item>
+    </plurals>
+    <plurals name="cleanup_confirm_count">
+        <item quantity="other">%1$d mục, %2$s</item>
+    </plurals>
+    <plurals name="cleanup_more">
+        <item quantity="other">Còn %d mục trên máy tính</item>
+    </plurals>
 </resources>

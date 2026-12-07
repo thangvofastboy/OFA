@@ -43,6 +43,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -155,12 +156,16 @@ fun HomeScreen(
     val openChat = rememberChatBubble()
     var browserOpen by rememberSaveable { mutableStateOf(false) }
     var changesOpen by rememberSaveable { mutableStateOf(false) }
+    var cleanupOpen by rememberSaveable { mutableStateOf(false) }
+    // Browser and Changes take the screen from the clean up, however they were opened.
+    LaunchedEffect(browserOpen, changesOpen) { if (browserOpen || changesOpen) cleanupOpen = false }
     // A widget link to this computer while it is open: switch to its tab, keeping drafts and the terminal.
     LaunchedEffect(launch) {
         if (launch == 0) return@LaunchedEffect
         tab = startTab
         browserOpen = false
         changesOpen = false
+        cleanupOpen = false
     }
     var refreshing by remember { mutableStateOf(false) }
     // How the terminal is shown; the header's Action menu sets them.
@@ -339,6 +344,7 @@ fun HomeScreen(
     fun showTerminal() {
         browserOpen = false
         changesOpen = false
+        cleanupOpen = false
         // Side by side, the terminal is already in view: stay on the tab the agent was tapped in.
         if (!wide) tab = TERMINAL_TAB
     }
@@ -428,6 +434,7 @@ fun HomeScreen(
         openSwitcher = { switcherOpen = true },
         newAgent = desk.newAgent,
         openTerminal = { tab = TERMINAL_TAB },
+        openCleanup = { browserOpen = false; changesOpen = false; cleanupOpen = true },
     )
 
     // The hidden side panel, as the computer's left sidebar; the header's menu opens it.
@@ -522,6 +529,11 @@ fun HomeScreen(
                                 leadingIcon = { Icon(Icons.Rounded.Difference, null, tint = Palette.muted) },
                                 onClick = { menu = false; browserOpen = false; changesOpen = true },
                             )
+                            if (overview?.phoneCleanup == CleanupSetting.ConfirmOnPhone) DropdownMenuItem(
+                                text = { Text(stringResource(R.string.cleanup_title)) },
+                                leadingIcon = { Icon(Icons.Rounded.CleaningServices, null, tint = Palette.muted) },
+                                onClick = { menu = false; browserOpen = false; changesOpen = false; cleanupOpen = true },
+                            )
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.theme)) },
                                 leadingIcon = { Icon(Icons.Rounded.Palette, null, tint = Palette.muted) },
@@ -559,6 +571,8 @@ fun HomeScreen(
                 BrowserScreen(api, secret.value, ::say) { browserOpen = false }
             } else if (changesOpen) {
                 ChangesScreen(api, secret.value, ::say) { changesOpen = false }
+            } else if (cleanupOpen) {
+                CleanupScreen(api, secret, server.alias ?: overview?.company ?: server.name, ::say) { cleanupOpen = false }
             } else if (wide && !zen && (tab == AGENTS_TAB || tab == TERMINAL_TAB)) {
                 SplitPanes(list = { AgentsTab(agents, desk) }, terminal = { terminalTab() })
             } else when (tab) {
