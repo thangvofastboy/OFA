@@ -1,5 +1,7 @@
+use crate::cleanup::{PhoneRefusal, PhoneRequest, ScanRef};
 use crate::remote::{
     api::{Api, Backend, Failure, Image, host_allowed},
+    cleanup,
     config::Settings,
     devices::Store,
     http::{Method, Request},
@@ -17,8 +19,12 @@ pub(super) const HOST: &str = "127.0.0.1:7878";
 /// Records what the phone asked and answers from fixed data.
 #[derive(Default)]
 pub(super) struct Stub {
+    /// The Clean up drawer was open before the phone asked for it.
+    pub(super) already_open: Mutex<bool>,
     pub(super) calls: Mutex<Vec<String>>,
     pub(super) failure: Mutex<Option<Failure>>,
+    /// What the window says to the next clean up removal or cancel.
+    pub(super) refusal: Mutex<Option<PhoneRefusal>>,
 }
 
 impl Stub {
@@ -129,7 +135,34 @@ impl Backend for Stub {
     }
 
     fn ask_cleanup(&self) -> Result<Value, Failure> {
-        self.answer("ask_cleanup", json!({ "asked": true }))
+        let mut asked = json!({ "asked": true });
+        if *self.already_open.lock().unwrap() {
+            asked["already_open"] = true.into();
+        }
+        self.answer("ask_cleanup", asked)
+    }
+
+    fn cleanup_view(&self) -> Result<Value, Failure> {
+        self.answer(
+            "cleanup_view",
+            json!({ "lines": [], "scan": { "id": 4, "window": "9" } }),
+        )
+    }
+
+    fn cleanup_remove(&self, request: PhoneRequest) -> Result<u64, cleanup::Error> {
+        self.answer(&format!("cleanup_remove {request:?}"), Value::Null)?;
+        match self.refusal.lock().unwrap().take() {
+            Some(refusal) => Err(refusal.into()),
+            None => Ok(10),
+        }
+    }
+
+    fn cleanup_cancel(&self, scan: ScanRef) -> Result<(), cleanup::Error> {
+        self.answer(&format!("cleanup_cancel {scan:?}"), Value::Null)?;
+        match self.refusal.lock().unwrap().take() {
+            Some(refusal) => Err(refusal.into()),
+            None => Ok(()),
+        }
     }
 }
 

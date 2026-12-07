@@ -1,7 +1,7 @@
 //! `ofa-remote.toml`: whether remote control runs, where it listens, and what
 //! a paired phone may do. Missing means off.
 use super::{Error, Result};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::{
     io::Write,
     net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr},
@@ -51,7 +51,7 @@ impl Secret {
 }
 
 /// What a paired phone may do with the computer's Clean up.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum PhoneCleanup {
     /// The phone cannot touch Clean up.

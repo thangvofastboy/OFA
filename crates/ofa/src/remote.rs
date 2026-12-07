@@ -19,12 +19,14 @@
 //! - `http`: a small bounded HTTP/1.1 server, with no new dependency.
 //! - `stream`: the live feed the phone keeps open, as server-sent events.
 //! - `api`: routes, authentication, and the [`Backend`] they call.
+//! - `cleanup`: what a phone reads of the computer's Clean up and asks of it.
 //! - `assets`: the web app, embedded.
 //! - `pump`: the UI-thread side that answers the backend's calls.
 //! - `panel`: the window that shows the address and the pairing code.
 
 mod api;
 mod assets;
+mod cleanup;
 mod config;
 mod desk;
 mod devices;
@@ -78,6 +80,8 @@ pub enum Error {
         #[source]
         source: std::io::Error,
     },
+    #[error(transparent)]
+    Cleanup(#[from] cleanup::Error),
     #[error("Cannot edit {}", path.display())]
     ConfigEdit {
         path: PathBuf,

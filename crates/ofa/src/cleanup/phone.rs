@@ -65,7 +65,6 @@ pub(crate) struct PhoneView {
 }
 
 /// A phone's confirmed pick.
-#[allow(dead_code)] // built by `remote::cleanup` (P1.T2b)
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct PhoneRequest {
     /// The phone's name, untrusted: the window cleans and clips it.

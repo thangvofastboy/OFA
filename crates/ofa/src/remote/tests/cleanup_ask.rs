@@ -213,7 +213,10 @@ fn on_this_computer_the_ask_opens_the_drawer_and_a_repeat_leaves_it_alone(
 ) {
     let (view, cx) = window(cx, true);
     assert!(view.read_with(cx, |view, _| view.pr_origin() == Some(Origin::Local)));
-    assert_eq!(ask(&view, cx).unwrap(), json!({ "asked": true }));
+    assert_eq!(
+        ask(&view, cx).unwrap(),
+        json!({ "asked": true, "already_open": false })
+    );
     let opened = view.read_with(cx, |view, _| view.control_cleanup_state());
     // Opened, and nothing was removed: no removal runs and none is recorded.
     assert!(
@@ -221,7 +224,10 @@ fn on_this_computer_the_ask_opens_the_drawer_and_a_repeat_leaves_it_alone(
         "{opened:?}"
     );
     // A second ask is the same single pending request: the drawer stays as it is.
-    assert_eq!(ask(&view, cx).unwrap(), json!({ "asked": true }));
+    assert_eq!(
+        ask(&view, cx).unwrap(),
+        json!({ "asked": true, "already_open": true })
+    );
     let again = view.read_with(cx, |view, _| view.control_cleanup_state());
     assert_eq!(again, opened);
 }

@@ -224,7 +224,6 @@ impl HerdrWindow {
     /// What a phone reads: the drawer's state, the lines it may tick, the
     /// scan they came from, the last run's report, and the latest refusal.
     /// Never scans, opens, or changes anything.
-    #[allow(dead_code)] // read by `remote::cleanup` (P1.T2b)
     pub(crate) fn phone_cleanup_view(&self, window: &Window) -> PhoneView {
         let state = self.control_cleanup_state();
         let Some(drawer) = &self.cleanup_drawer else {
@@ -260,7 +259,6 @@ impl HerdrWindow {
 
     /// A phone confirmed `request`: checks every guard, then counts down
     /// [`PHONE_DELAY_SECS`] before the removal starts. Returns the delay.
-    #[allow(dead_code)] // called by `remote::cleanup` (P1.T2b)
     pub(crate) fn phone_cleanup_remove(
         &mut self,
         request: PhoneRequest,
@@ -323,7 +321,6 @@ impl HerdrWindow {
     /// The phone's Cancel: clears the waiting clean up only when it is the
     /// one `scan` named, so the phone never shows "cancelled" for one that
     /// went ahead or another's.
-    #[allow(dead_code)] // called by `remote::cleanup` (P1.T2b)
     pub(crate) fn phone_cleanup_cancel(
         &mut self,
         scan: ScanRef,
