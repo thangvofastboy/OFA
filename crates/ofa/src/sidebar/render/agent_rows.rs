@@ -175,6 +175,10 @@ impl HerdrWindow {
         let menu_endpoint = endpoint_id.clone();
         let menu_pane = id.clone();
         let menu_open = selected && self.pane_menu_target() == Some(id.as_str());
+        let drafted = self.draft_row_cx(&endpoint_id, &id, row_cx);
+        let pencil = drafted
+            .is_some()
+            .then(|| self.draft_pencil(&endpoint_id, &id));
         Cell::new(
             rows,
             RowData::Agent(AgentRow {
@@ -191,11 +195,12 @@ impl HerdrWindow {
                     .then(|| state_label(agent, tr(status_text(agent.agent_status)))),
                 lines,
             }),
-            row_cx,
+            drafted.as_ref().unwrap_or(row_cx),
         )
         .selected(selected && agent.focused)
         .highlighted(menu_open)
         .row()
+        .when_some(pencil, |row, pencil| row.relative().child(pencil))
         .when(gap > 0., |row| row.mt(px(gap)))
         .id(SharedString::from(format!("agent-{endpoint_id}-{id}")))
         .when(multi, |row| {

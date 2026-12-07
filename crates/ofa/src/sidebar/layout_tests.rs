@@ -31,6 +31,8 @@ mod device_footer_setting;
 #[cfg(test)]
 mod devices_layout;
 #[cfg(test)]
+mod draft_marks;
+#[cfg(test)]
 mod host_agents;
 #[cfg(test)]
 mod host_groups;

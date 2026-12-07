@@ -167,7 +167,27 @@ fun TerminalTab(
     val snippetStore = remember { SnippetStore(app) }
     var snippets by remember { mutableStateOf(snippetStore.load()) }
     val latestAgents by rememberUpdatedState(agents)
-
+    val drafts = remember(api) { Drafts(app, api.origin) }
+    // The agent whose draft the line holds, with its computer's store, so a switch of computer or
+    // pane never saves the line under, or sends it to, another agent.
+    var draftOf by remember { mutableStateOf<Pair<Drafts, String>?>(null) }
+    val focusedPane = agents.firstOrNull { it.focused }?.paneId
+    LaunchedEffect(drafts, focusedPane) {
+        val next = focusedPane?.let { drafts to it }
+        val old = draftOf
+        if (next == old) return@LaunchedEffect
+        old?.let { (store, pane) -> store.save(pane, line) }
+        // A pane that is not an agent gets an empty line. A line typed while no agent held it stays,
+        // and becomes this agent's draft.
+        if (old != null || line.isEmpty()) line = next?.let { (store, pane) -> store.load(pane) }.orEmpty()
+        draftOf = next
+    }
+    // Saved once typing pauses, so a killed app finds the line again.
+    LaunchedEffect(line, draftOf) {
+        val (store, pane) = draftOf ?: return@LaunchedEffect
+        delay(DRAFT_SAVE_DELAY_MS)
+        store.save(pane, line)
+    }
 
     SideEffect { capture.frame = frame }
 
@@ -429,12 +449,16 @@ fun TerminalTab(
                 fun submit() {
                     if (line.isEmpty()) { send(listOf(Input.Key("enter"))); return }
                     // Cleared at once; put back if it never reached the pane and
-                    // nothing new was typed meanwhile.
+                    // nothing new was typed meanwhile for the same agent. Its draft
+                    // stays until the line is typed (or queued in the outbox).
                     val typed = line
+                    val holder = draftOf
                     line = ""
                     val target = agents.firstOrNull { it.focused }
-                    call({ if (line.isEmpty()) line = typed }) {
-                        outbox.type(typing(typed, enter = true), typed, target) { api.type(it, secret.value) }
+                    call({ if (line.isEmpty() && draftOf == holder) line = typed }) {
+                        (holder?.first ?: drafts).send(holder?.second, typed) {
+                            outbox.type(typing(typed, enter = true), typed, target) { api.type(it, secret.value) }
+                        }
                     }
                 }
                 // One button for everything that is not typing, so the field
