@@ -481,7 +481,7 @@ fun HomeScreen(
                     title = headerTitle,
                     subtitle = if (tailscale) "Tailscale · ${server.origin.removePrefix("http://")}" else server.origin,
                     online = offline == null,
-                    usage = usageHeadline(overview),
+                    meters = headerMeters(overview),
                     menu = { scope.launch { drawer.open() } },
                     computers = computers.takeIf { it.size > 1 }?.let { all ->
                         ComputerMenu(computerRows(all, server.origin, headerTitle), pick = { switchTo(it, tab) }, all = back)

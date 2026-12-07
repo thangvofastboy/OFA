@@ -95,7 +95,7 @@ fun CompactHeader(
     title: String,
     subtitle: String,
     online: Boolean,
-    usage: String?,
+    meters: HeaderMeters?,
     menu: () -> Unit,
     computers: ComputerMenu? = null,
     actions: @Composable RowScope.() -> Unit,
@@ -202,43 +202,60 @@ fun CompactHeader(
                 )
             }
         }
-        // A narrow phone keeps its width for the title and the actions; the
-        // usage is on the Overview tab too.
+        // A narrow phone keeps the bars and drops their labels.
         val width = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
-        usage?.takeIf { width >= WIDE_HEADER_DP.dp }?.let {
-            Text(
-                it,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Medium,
-                color = Palette.accent,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
+        val wide = width >= WIDE_HEADER_DP.dp
+        meters?.let { meters ->
+            Row(
+                Modifier
                     .padding(horizontal = 4.dp)
-                    .widthIn(max = 140.dp)
                     .clip(RoundedCornerShape(50))
                     .background(Palette.surfaceContainerHigh)
                     .border(Hairline, RoundedCornerShape(50))
                     .padding(horizontal = 10.dp, vertical = 4.dp),
-            )
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                if (wide) meters.name?.let {
+                    Text(it, fontSize = 11.sp, fontWeight = FontWeight.Medium, color = Palette.accent, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 64.dp))
+                }
+                meters.bars.forEach { (tag, percent) ->
+                    Column(
+                        Modifier.semantics { contentDescription = "$tag ${percent.toInt()}%" },
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        if (wide) Text(tag, fontSize = 9.sp, color = Palette.muted, maxLines = 1)
+                        Meter(percent, Modifier.width(22.dp), thickness = 4)
+                    }
+                }
+            }
         }
         actions()
     }
 }
 
-/** The current profile's usage in a few characters: `work · 5h 34% · 7d 12%`. */
-fun usageHeadline(overview: Overview?): String? {
+/** The header's usage: the current profile's name and `(tag, percent)` bars. */
+data class HeaderMeters(val name: String?, val bars: List<Pair<String, Float>>)
+
+/** The current profile's 5h/7d quota first, else the status bar's usage, then the context. */
+fun headerMeters(overview: Overview?): HeaderMeters? {
     val profiles = overview?.profiles
     val current = profiles?.list?.firstOrNull { it.name == profiles.current }
-    if (current != null && (current.fiveHour != null || current.sevenDay != null)) {
-        return listOfNotNull(
+    val usage = if (current != null && (current.fiveHour != null || current.sevenDay != null)) {
+        HeaderMeters(
             current.name,
-            current.fiveHour?.let { "5h ${it.toInt()}%" },
-            current.sevenDay?.let { "7d ${it.toInt()}%" },
-        ).joinToString(" · ")
+            listOfNotNull(
+                current.fiveHour?.let { "5h" to it.toFloat() },
+                current.sevenDay?.let { "7d" to it.toFloat() },
+            ),
+        )
+    } else {
+        overview?.usage?.providers?.firstOrNull { it.windows.isNotEmpty() }?.windows
+            ?.let { windows -> HeaderMeters(null, windows.take(2).map { shortTitle(it.title) to it.used }) }
     }
-    val windows = overview?.usage?.providers?.firstOrNull { it.windows.isNotEmpty() }?.windows ?: return null
-    return windows.take(2).joinToString(" · ") { "${shortTitle(it.title)} ${it.used.toInt()}%" }
+    val context = overview?.contextPercent?.let { "ctx" to it }
+    if (usage == null && context == null) return null
+    return HeaderMeters(usage?.name, usage?.bars.orEmpty() + listOfNotNull(context))
 }
 
 private fun shortTitle(title: String) = when (title) {

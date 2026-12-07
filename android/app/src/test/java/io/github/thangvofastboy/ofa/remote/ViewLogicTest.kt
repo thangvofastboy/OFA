@@ -27,11 +27,26 @@ class ViewLogicTest {
     @Test
     fun theHeaderPrefersTheCurrentProfilesQuotaThenTheStatusBarsUsage() {
         val profiles = Profiles("work", listOf(Profile("work", false, 34.4, 12.0, null), Profile("home", false, 90.0, 50.0, null)))
-        assertEquals("work · 5h 34% · 7d 12%", usageHeadline(overview(profiles = profiles)))
+        assertEquals(HeaderMeters("work", listOf("5h" to 34.4f, "7d" to 12f)), headerMeters(overview(profiles = profiles)))
         val usage = Usage(listOf(Provider("Claude", "Max", null, listOf(UsageWindow("Session", 20f, null), UsageWindow("Weekly", 5f, null)))), null)
-        assertEquals("5h 20% · 7d 5%", usageHeadline(overview(usage = usage)))
-        assertNull(usageHeadline(overview()))
-        assertNull(usageHeadline(null))
+        assertEquals(HeaderMeters(null, listOf("5h" to 20f, "7d" to 5f)), headerMeters(overview(usage = usage)))
+        assertNull(headerMeters(overview()))
+        assertNull(headerMeters(null))
+    }
+
+    @Test
+    fun theHeaderAddsTheContextAfterTheUsage() {
+        val usage = Usage(listOf(Provider("Claude", "Max", null, listOf(UsageWindow("Session", 20f, null)))), null)
+        assertEquals(HeaderMeters(null, listOf("5h" to 20f, "ctx" to 9f)), headerMeters(overview(usage = usage).copy(contextPercent = 9f)))
+        assertEquals(HeaderMeters(null, listOf("ctx" to 85f)), headerMeters(overview().copy(contextPercent = 85f)))
+    }
+
+    @Test
+    fun metersTurnAmberAt60AndRedAt80LikeTheStatusBar() {
+        assertEquals(Level.Ok, usageLevel(59.9f))
+        assertEquals(Level.Warn, usageLevel(60f))
+        assertEquals(Level.Warn, usageLevel(79.9f))
+        assertEquals(Level.Bad, usageLevel(80f))
     }
 
     @Test
