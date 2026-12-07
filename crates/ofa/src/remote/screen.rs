@@ -307,6 +307,15 @@ pub(crate) fn claude(cx: &App) -> Value {
         .map_or(Value::Null, Value::from)
 }
 
+/// The last Claude reply's share of its model's window (0..=100), or null.
+pub(crate) fn context_percent(cx: &App) -> Value {
+    with_frontmost(cx, |view| view.claude.context_percent())
+        .flatten()
+        .map_or(Value::Null, |percent| {
+            Value::from(f64::from(percent.round()))
+        })
+}
+
 /// The focused workspace's checkout, when it is one this client may run Git in.
 pub(crate) fn checkout(cx: &App) -> Option<crate::pull_request::Input> {
     with_frontmost(cx, HerdrWindow::git_input).flatten()

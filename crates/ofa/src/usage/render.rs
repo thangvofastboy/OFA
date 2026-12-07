@@ -231,7 +231,7 @@ impl HerdrWindow {
                             .items_center()
                             .gap(px(4.))
                             .child(div().text_color(rgb(theme.muted)).child(tag(window)))
-                            .child(meter(window, theme))
+                            .child(meter(window.used, theme))
                             .child(
                                 div()
                                     .text_color(rgb(tint))
@@ -313,7 +313,8 @@ fn tag(window: &Limit) -> String {
     }
 }
 
-fn meter(window: &Limit, theme: &crate::config::Theme) -> impl IntoElement {
+/// A share `used` (0..=100) as a short bar coloured by its severity.
+pub(crate) fn meter(used: f32, theme: &crate::config::Theme) -> impl IntoElement {
     div()
         .w(px(METER_WIDTH))
         .h(px(5.))
@@ -324,9 +325,9 @@ fn meter(window: &Limit, theme: &crate::config::Theme) -> impl IntoElement {
         .child(
             div()
                 .h_full()
-                .w(px(METER_WIDTH * window.used / 100.))
+                .w(px(METER_WIDTH * used.clamp(0., 100.) / 100.))
                 .rounded_full()
-                .bg(rgb(color(window.used.into(), theme, calm(theme)))),
+                .bg(rgb(color(used.into(), theme, calm(theme)))),
         )
 }
 

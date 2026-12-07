@@ -417,6 +417,7 @@ fn run(op: Op, cx: &mut App) -> Result<Answer, Failure> {
             let mut overview = crate::autopilot::overview(cx);
             overview["usage"] = screen::usage(cx);
             overview["claude"] = screen::claude(cx);
+            overview["context_percent"] = screen::context_percent(cx);
             Ok(Answer::Json(overview))
         }
         Op::Queue => Ok(Answer::Json(crate::autopilot::queue(cx))),

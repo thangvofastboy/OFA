@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -315,22 +314,9 @@ private fun UsageCard(usage: Usage?, refreshing: Boolean, refresh: () -> Unit) {
                     )
                 }
                 Spacer(Modifier.height(4.dp))
-                Meter(window.used / 100f)
+                Meter(window.used)
             }
         }
-    }
-}
-
-/** A thin bar, amber past 70% and red past 90%, as the status bar colors usage. */
-@Composable
-private fun Meter(fraction: Float) {
-    val color = when {
-        fraction >= 0.9f -> Palette.bad
-        fraction >= 0.7f -> Palette.warn
-        else -> Palette.good
-    }
-    Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(50)).background(Palette.surfaceContainerHighest)) {
-        Box(Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).fillMaxHeight().clip(RoundedCornerShape(50)).background(color))
     }
 }
 

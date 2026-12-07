@@ -2,6 +2,8 @@
 
 use super::*;
 
+mod context_percent;
+
 #[test]
 fn model_ids_read_as_names_and_versions() {
     assert_eq!(pretty_model("claude-sonnet-5-5"), "Sonnet 5.5");

@@ -19,6 +19,8 @@ data class Overview(
     val cleanupRequest: Boolean = false,
     /** The computer's `phone_cleanup` setting; null from an OFA before it. */
     val phoneCleanup: CleanupSetting? = null,
+    /** The last Claude reply's share of its model's context window, 0..100. */
+    val contextPercent: Float? = null,
 )
 
 /** Plan usage as the computer's status bar shows it. */
@@ -96,6 +98,7 @@ fun JSONObject.toOverview() = Overview(
         )
     },
     claude = text("claude"),
+    contextPercent = optDouble("context_percent").takeUnless { it.isNaN() }?.toFloat()?.coerceIn(0f, 100f),
     profiles = optJSONObject("profiles")?.let { profiles ->
         Profiles(
             current = profiles.text("current"),
