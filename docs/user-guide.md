@@ -168,6 +168,7 @@ Nút chuyển nhanh dạng 3 biểu tượng nằm ngay cạnh thanh tìm kiếm
 - Tin nhắn của bạn ở bên phải, câu trả lời của agent hiện dạng Markdown, mỗi lệnh agent chạy (Bash, Read, Edit…) là một dòng gọn có dấu ✓ khi xong hoặc ✗ khi lỗi.
 - Gõ vào ô dưới cùng rồi nhấn `Enter` để nhắn cho agent; `Shift + Enter` để xuống dòng. Ô nhập tự xuống dòng khi chữ dài và cao dần tới 8 dòng. Khi agent đang hỏi xác nhận (ví dụ xin quyền chạy lệnh), bấm **Trả lời trong terminal**; trả lời xong khung chat tự quay lại.
 - Nút **Terminal** ở đầu khung chat hiện terminal của agent đó; nút **Chat** ở góc terminal đưa khung chat trở lại.
+- Chữ đã gõ trong khung chat mà chưa gửi được giữ riêng cho phiên Claude Code đó: đổi sang agent khác, quay lại, hay mở lại app thì chữ vẫn còn, và hàng agent trong sidebar có dấu bút chì. Gửi đi thì bản nháp mất; phiên mới do `/clear` mở bắt đầu trống. Bản nháp chỉ lưu trên máy này, trong `drafts.json` (tối đa 64 bản, mỗi bản 32 KiB).
 - Hiện chỉ hỗ trợ Claude Code chạy trên máy này. Agent khác (Codex, Gemini…) và agent trên máy SSH vẫn hiện terminal.
 
 ### 3.7. Điểm Khôi Phục Trước Lệnh Kiểm Tra Rủi Ro

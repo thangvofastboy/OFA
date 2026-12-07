@@ -67,7 +67,13 @@ impl Composer {
     }
 
     pub(crate) fn clear(&mut self, cx: &mut Context<Self>) {
-        self.buffer = Buffer::new("");
+        self.set_text("", cx);
+    }
+
+    /// Replaces the text, with the cursor at its end and no undo history.
+    pub(crate) fn set_text(&mut self, text: &str, cx: &mut Context<Self>) {
+        self.buffer = Buffer::new(text);
+        self.buffer.move_to_end(false);
         self.scroll = px(0.);
         cx.notify();
     }

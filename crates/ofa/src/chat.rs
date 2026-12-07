@@ -14,6 +14,7 @@
 //! prepared.
 
 mod composer;
+pub(crate) mod drafts;
 mod render;
 mod transcript;
 
@@ -24,6 +25,7 @@ use std::{
     collections::{HashMap, HashSet},
     path::PathBuf,
     rc::Rc,
+    sync::Arc,
     time::{Duration, Instant},
 };
 use transcript::{Conversation, Message, Outcome};
@@ -172,6 +174,10 @@ pub(crate) struct Chats {
     composer: Option<Entity<composer::Composer>>,
     /// Sends when the composer's Enter is pressed.
     _submit: Option<Subscription>,
+    /// The chat the composer's text is the draft of.
+    draft: Option<drafts::Held>,
+    /// The panes holding a draft as last seen, which the sidebar marks.
+    marks: Arc<drafts::Marks>,
     pub(crate) list: ListState,
     /// The rows `list` was last told about.
     listed: Option<(Key, usize)>,
@@ -189,6 +195,8 @@ impl Default for Chats {
             answering: HashSet::new(),
             composer: None,
             _submit: None,
+            draft: None,
+            marks: Arc::default(),
             list: ListState::new(0, ListAlignment::Bottom, px(400.)),
             listed: None,
             home: None,
@@ -286,6 +294,7 @@ impl HerdrWindow {
             }
             cx.notify();
         }
+        self.sync_chat_draft(cx);
         let Some(target) = self.chats.shown.clone() else {
             return;
         };
@@ -465,6 +474,7 @@ impl HerdrWindow {
         match sent {
             Ok(()) => {
                 composer.update(cx, |input, cx| input.clear(cx));
+                self.sync_chat_draft(cx);
                 if let Some(chat) = self.chats.chats.get_mut(&target.key) {
                     chat.sending.push(text.clone());
                     chat.rows.push(Row::Sending(text));

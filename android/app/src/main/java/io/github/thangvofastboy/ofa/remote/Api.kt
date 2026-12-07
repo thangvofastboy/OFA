@@ -146,7 +146,7 @@ private const val PERMIT_TTL_NS = 60_000_000_000L
  * a finished call leaves its connection to the pool, and only a failed one is
  * closed. The live feed (`/api/stream`) is one long reply in server-sent events.
  */
-class Api(private val origin: String, private val token: String?) {
+class Api(val origin: String, private val token: String?) {
     private val host = URI(origin).host.removePrefix("[").removeSuffix("]")
 
     // Android caches a lookup for about two seconds and the feed asks often, so
