@@ -186,7 +186,7 @@ fn the_agent_view_reads_back() -> anyhow::Result<()> {
     let directory = tempfile::tempdir()?;
     let path = directory.path().join("local.toml");
     assert_eq!(Config::parse("")?.interface, Interface::Terminal);
-    for view in [Interface::App, Interface::Terminal] {
+    for view in [Interface::App, Interface::Ide, Interface::Terminal] {
         Config::save_preference_path(Preference::Interface(view), &path)?;
         assert_eq!(Config::parse(&fs::read_to_string(&path)?)?.interface, view);
     }

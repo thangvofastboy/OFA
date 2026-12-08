@@ -179,7 +179,7 @@ fn the_terminal_button_switches_back_and_the_chat_button_returns(cx: &mut TestAp
     assert!(cx.debug_bounds("chat-return").is_some());
     view.read_with(cx, |view, _| assert!(view.chat_left().is_some()));
     let key = view.read_with(cx, |view, _| view.chat_left().unwrap());
-    cx.update(|_, cx| view.update(cx, |view, _| view.chats.terminal.remove(&key)));
+    cx.update(|_, cx| view.update(cx, |view, _| view.chats.wants_chat.insert(key, true)));
     tick(&view, cx);
     assert!(cx.debug_bounds("chat").is_some());
 }
@@ -235,3 +235,4 @@ fn sending_needs_a_connection_and_keeps_the_text_otherwise(cx: &mut TestAppConte
 
 mod composer;
 mod drafts;
+mod interface_ide;

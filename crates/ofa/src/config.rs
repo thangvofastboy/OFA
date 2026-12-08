@@ -21,6 +21,7 @@ mod fonts;
 mod github;
 pub(crate) mod grafana;
 mod input;
+mod interface;
 mod keybindings;
 mod layout;
 pub(crate) mod linear;
@@ -66,6 +67,7 @@ pub use github::{GitHubAccount, GitHubConfig};
 pub(crate) use github::{MAX_ACCOUNTS, valid_account_id, valid_owner};
 pub use grafana::Grafana;
 pub use input::Input;
+pub use interface::Interface;
 pub use layout::{Density, Layout, LayoutMode, Style};
 pub use linear::Linear;
 pub(crate) use notifications::NotificationDelivery;
@@ -250,34 +252,6 @@ pub struct Config {
     /// What Toggle Zen Mode does beyond hiding the chrome.
     pub zen: Zen,
     // keep-sorted end
-}
-
-/// The window's look: as a terminal multiplexer, or as an app.
-#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "kebab-case")]
-pub enum Interface {
-    /// Agents as their terminals, and the chrome in the terminal's style:
-    /// monospace labels and tabs as cells in a row.
-    #[default]
-    Terminal,
-    /// Claude Code agents as a conversation with a box to write in, and the
-    /// chrome as an app draws it: the interface font, and rounded tabs.
-    /// Agents the app cannot read show their terminal.
-    App,
-}
-
-impl Interface {
-    /// The interface the quick switch goes to from this one.
-    pub(crate) fn other(self) -> Self {
-        match self {
-            Self::Terminal => Self::App,
-            Self::App => Self::Terminal,
-        }
-    }
-
-    pub(crate) fn is_app(self) -> bool {
-        self == Self::App
-    }
 }
 
 /// Where a link-modifier click on a terminal's web link opens it. Holding
