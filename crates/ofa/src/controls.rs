@@ -567,7 +567,7 @@ pub const COMMANDS: &[CommandInfo] = &[
     CommandInfo {
         command: Command::ToggleInterface,
         name: "toggle_interface",
-        label: trk("Switch Interface (Terminal / App)"),
+        label: trk("Switch Interface (Terminal / Chat / IDE)"),
     },
     CommandInfo {
         command: Command::DevicesOverview,

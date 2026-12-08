@@ -538,6 +538,7 @@ impl Config {
                     let name = match view {
                         Interface::Terminal => "terminal",
                         Interface::App => "app",
+                        Interface::Ide => "ide",
                     };
                     (None, "interface", Some(name.into()))
                 }

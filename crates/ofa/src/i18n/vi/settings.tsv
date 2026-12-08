@@ -655,8 +655,8 @@ Use state names exactly as Linear shows them, at most 20.	Dùng tên trạng th�
 Specimen · Orchestrator	Mẫu · Bàn điều phối
 Show this icon on the quick access bar.	Hiện biểu tượng này trên thanh truy cập nhanh.
 Look	Giao diện
-App	App
-App shows Claude Code on this machine as a chat, and draws the sidebar and tabs in the interface font with rounded tabs. Only Claude Code shows as a chat for now; other agents keep their terminal.	App hiện Claude Code trên máy này thành khung chat, sidebar và thanh tab dùng font giao diện với tab bo góc. Hiện chỉ Claude Code hiện dạng chat; các agent khác vẫn hiện terminal.
+Chat and IDE draw the sidebar and tabs in the interface font with rounded tabs. Chat opens Claude Code on this machine as a chat; IDE keeps its terminal until you press Chat over it. Other agents keep their terminal.	Trò chuyện và IDE vẽ sidebar và tab bằng font giao diện, tab bo tròn. Trò chuyện mở Claude Code trên máy này thành khung chat; IDE giữ terminal cho tới khi bạn bấm nút Trò chuyện trên terminal. Agent khác vẫn hiện terminal.
+IDE	IDE
 Code	Code
 Language servers	Language server
 Start the language server each language has installed, such as rust-analyzer or gopls, for errors as you type, Go to Definition (F12), completion (Ctrl-Space) and formatting (Shift-Alt-F).	Chạy language server mà mỗi ngôn ngữ đã cài (như rust-analyzer hay gopls) để báo lỗi khi gõ, Đi tới định nghĩa (F12), gợi ý code (Ctrl-Space) và format (Shift-Alt-F).

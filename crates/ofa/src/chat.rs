@@ -1,7 +1,8 @@
-//! Agents as a chat: with `interface = "chat"`, the terminal area shows the
-//! focused tab's Claude Code agent as a conversation instead of its
-//! terminal, read from the session Claude Code writes on this machine, with
-//! a box that sends what you write to the agent's pane as if typed there.
+//! Agents as a chat: with `interface = "app"`, or once switched by hand under
+//! `"ide"`, the terminal area shows the focused tab's Claude Code agent as a
+//! conversation instead of its terminal, read from the session Claude Code
+//! writes on this machine, with a box that sends what you write to the
+//! agent's pane as if typed there.
 //!
 //! The daemon names the agent in each pane but not its session, so the
 //! session is the one Claude Code wrote last in the pane's directory. A
@@ -18,7 +19,7 @@ pub(crate) mod drafts;
 mod render;
 mod transcript;
 
-use crate::{HerdrWindow, config::Interface, icons::AgentIcon, release_notes};
+use crate::{HerdrWindow, icons::AgentIcon, release_notes};
 use gpui::{prelude::*, *};
 use herdr_client::protocol::{AgentStatus, ClientPaneInputEvent};
 use std::{
@@ -165,8 +166,9 @@ impl Chat {
 pub(crate) struct Chats {
     chats: HashMap<Key, Chat>,
     shown: Option<Target>,
-    /// Panes switched back to their terminal for the session.
-    terminal: HashSet<Key>,
+    /// Panes switched by hand for the session: `true` to show as a chat,
+    /// `false` to show the terminal. Others follow the interface's default.
+    wants_chat: HashMap<Key, bool>,
     /// Panes showing their terminal while their agent waits on a question;
     /// each comes back as a chat once the agent moves on.
     answering: HashSet<Key>,
@@ -191,7 +193,7 @@ impl Default for Chats {
         Self {
             chats: HashMap::new(),
             shown: None,
-            terminal: HashSet::new(),
+            wants_chat: HashMap::new(),
             answering: HashSet::new(),
             composer: None,
             _submit: None,
@@ -207,9 +209,26 @@ impl Default for Chats {
 impl HerdrWindow {
     /// The agent the focused tab shows as a chat, if any: the focused pane
     /// when it runs Claude Code, else the tab's first pane that does, on
-    /// this machine and not switched back to its terminal.
+    /// this machine, wanting a chat, and not answering in its terminal.
     fn chat_target(&self) -> Option<Target> {
-        if self.config.interface != Interface::App || self.selected_is_remote() {
+        let (target, answering) = self.claude_target()?;
+        (!answering && self.shows_chat(&target.key)).then_some(target)
+    }
+
+    /// Whether `key`'s pane shows as a chat: as switched by hand, else as the
+    /// interface opens Claude Code panes.
+    fn shows_chat(&self, key: &Key) -> bool {
+        self.chats
+            .wants_chat
+            .get(key)
+            .copied()
+            .unwrap_or(self.config.interface.chat_by_default())
+    }
+
+    /// The focused tab's Claude Code agent under the app's chrome, and whether
+    /// it shows its terminal to answer a question.
+    fn claude_target(&self) -> Option<(Target, bool)> {
+        if !self.config.interface.is_app() || self.selected_is_remote() {
             return None;
         }
         let snapshot = self
@@ -240,12 +259,13 @@ impl HerdrWindow {
         };
         let answering =
             self.chats.answering.contains(&key) && agent.agent_status == AgentStatus::Blocked;
-        (!answering && !self.chats.terminal.contains(&key)).then(|| Target {
+        let target = Target {
             key,
             cwd,
             status: agent.agent_status,
             title: agent.title.clone().or_else(|| agent.name.clone()),
-        })
+        };
+        Some((target, answering))
     }
 
     /// The chat the terminal area shows instead of the terminal, once its
@@ -500,30 +520,17 @@ impl HerdrWindow {
     /// The focused tab's agent this window shows as its terminal by choice,
     /// which a button over the terminal turns back into a chat.
     fn chat_left(&self) -> Option<Key> {
-        if self.config.interface != Interface::App || self.chats.shown.is_some() {
+        if self.chats.shown.is_some() {
             return None;
         }
-        let snapshot = self.live.snapshot.as_deref()?;
-        let tab = self.focused_herdr_tab()?;
-        let endpoint = &self.endpoints[self.selected_endpoint].id;
-        self.chats
-            .terminal
-            .iter()
-            .find(|key| {
-                &key.endpoint == endpoint
-                    && key.boot == snapshot.boot_id
-                    && snapshot
-                        .agents
-                        .iter()
-                        .any(|agent| agent.pane_id == key.pane && agent.tab_id == tab)
-            })
-            .cloned()
+        let (target, answering) = self.claude_target()?;
+        (!answering && !self.shows_chat(&target.key)).then_some(target.key)
     }
 
     /// Shows the shown chat's pane as its terminal again, for the session.
     fn show_chat_terminal(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(target) = self.chats.shown.take() {
-            self.chats.terminal.insert(target.key);
+            self.chats.wants_chat.insert(target.key, false);
         }
         window.focus(&self.focus, cx);
         cx.notify();

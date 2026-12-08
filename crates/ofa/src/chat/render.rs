@@ -284,7 +284,7 @@ impl HerdrWindow {
                     self.chat_button(tr("Chat"), "chat-return")
                         .bg(rgb(self.theme.background))
                         .on_click(cx.listener(move |this, _, window, cx| {
-                            this.chats.terminal.remove(&key);
+                            this.chats.wants_chat.insert(key.clone(), true);
                             this.poll_chats(window, cx);
                         })),
                 ),

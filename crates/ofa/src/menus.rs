@@ -310,7 +310,7 @@ pub(crate) fn menus(layout: Layout) -> Vec<Menu> {
                     },
                 ),
                 MenuItem::action(
-                    trk("Switch Interface (Terminal / App)"),
+                    trk("Switch Interface (Terminal / Chat / IDE)"),
                     RunCommand {
                         command: Command::ToggleInterface,
                     },
