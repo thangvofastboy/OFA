@@ -53,3 +53,12 @@ LICENSE at the root of this repository.
   `android/core-model/src/main/kotlin/org/sheprd/model/PendingFavorites.kt`
   (commit `f651f3270`): stars shown at once and kept over answers until OFA's
   agent list confirms them. Keyed by pane id only, one coalescing write per pane.
+- `src/worktree_scripts/include.rs` from
+  `crates/sheprd-gpui/src/worktree_scripts/include.rs` (commit `3689ee169`):
+  the ignored files `.worktreeinclude` names, copied from the main checkout
+  into a new worktree before its setup reads `.herdr/worktree.toml`. No cloud
+  or demo host; SSH has one script lane.
+- `src/worktree_scripts/include/tests.rs` and
+  `src/worktree_scripts/tests/include.rs` from the same paths under
+  `crates/sheprd-gpui/src/worktree_scripts/`: the same cases against
+  `herdr_client` and OFA's window.
