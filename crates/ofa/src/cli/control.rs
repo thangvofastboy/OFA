@@ -17,6 +17,7 @@ mod gate;
 mod guard;
 mod hosts;
 mod lessons;
+mod mcp;
 mod message;
 mod notebook;
 mod persona;
@@ -46,6 +47,7 @@ pub use gate::GateCommand;
 pub use guard::GuardCommand;
 pub use hosts::{HostCommand, PortsCommand, PrCommand};
 pub use lessons::{LessonPick, LessonsCommand};
+pub use mcp::{McpClient, McpCommand};
 pub use message::MessageCommand;
 pub use notebook::NotebookCommand;
 pub use persona::PersonaCommand;
@@ -61,6 +63,7 @@ pub use settings::{
 pub use skills::{SkillTarget, SkillsCommand};
 use std::ffi::OsString;
 pub use tabs::{CodeCommand, FileAt, Items, OrchestratorCommand, TabCommand};
+pub(crate) use work::MAX_TEXT;
 pub use work::{CheckpointCommand, FanOut, NotesCommand, WaitFor};
 
 /// What to do, and how the answer is printed.
@@ -209,6 +212,8 @@ pub enum ControlCommand {
     Lessons(LessonsCommand),
     Docs(DocsCommand),
     Message(MessageCommand),
+    /// Serve OFA's commands to an MCP client, or print the setup for one.
+    Mcp(McpCommand),
 }
 
 /// The words that start a control command, with a one-line summary each,
@@ -378,6 +383,10 @@ pub const FAMILIES: &[(&str, &str)] = &[
     (
         "message",
         "Ask to type a line into another agent's pane; the user confirms in the app",
+    ),
+    (
+        "mcp",
+        "Serve these commands to an AI client over MCP, or print the setup for one",
     ),
 ];
 
@@ -634,6 +643,7 @@ fn command(family: &'static str, args: &mut Args) -> Result<ControlCommand, CliE
         "lessons" => ControlCommand::Lessons(lessons::lessons(args)?),
         "skills" => ControlCommand::Skills(skills::skills(args)?),
         "message" => ControlCommand::Message(message::message(args)?),
+        "mcp" => ControlCommand::Mcp(mcp::mcp(args)?),
         _ => return Err(CliError::UnknownOption(family.into())),
     })
 }

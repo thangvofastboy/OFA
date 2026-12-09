@@ -32,13 +32,17 @@ pub(super) fn serve(call: Call<WorkOp>, incoming: socket::Incoming, _: &mut Watc
         WorkOp::Note => notes::get(&caller, cx),
         WorkOp::SetNote { text } => notes::set(&caller, &text, cx),
         WorkOp::Restore { id } => in_free_window(&caller, cx, |view, window, cx| {
-            flows::restore(view, &caller, id, window, cx)
+            let response = flows::restore(view, &caller, id, window, cx);
+            super::relay::announce(view, &caller, &response, cx);
+            response
         }),
         WorkOp::Script { kind } => in_window(&caller, cx, |view, _, cx| {
             flows::script(view, &caller, kind, cx)
         }),
         WorkOp::Teleport { host } => in_free_window(&caller, cx, |view, window, cx| {
-            flows::teleport(view, &caller, &host, window, cx)
+            let response = flows::teleport(view, &caller, &host, window, cx);
+            super::relay::announce(view, &caller, &response, cx);
+            response
         }),
         WorkOp::FanOut(request) => in_free_window(&caller, cx, |view, window, cx| {
             flows::fan_out(view, &caller, request, window, cx)
