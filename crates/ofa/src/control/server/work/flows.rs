@@ -158,6 +158,7 @@ fn launch(view: &HerdrWindow, caller: &Caller, kind: ScriptKind) -> Result<Launc
         repo: tree.label.clone(),
         repo_key: tree.key.clone(),
         checkout: None,
+        follow: true,
         force: false,
         requested: true,
     })

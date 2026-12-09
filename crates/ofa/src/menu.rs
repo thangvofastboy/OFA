@@ -58,6 +58,7 @@ pub(crate) use {
     page::{Page, WorkspaceAction},
     state::{MenuState, Removal},
     version_mismatch::Notice as VersionNotice,
+    workspace::{Creation, CreationError, CreationPhase, Creations},
     worktree_shortcut::WorktreeShortcut,
     worktree_source::WorktreeSource,
 };

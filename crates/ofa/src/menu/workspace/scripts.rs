@@ -28,6 +28,7 @@ impl HerdrWindow {
                 repo: tree.map_or_else(|| target.label.clone(), |tree| tree.label.clone()),
                 repo_key: tree.map(|tree| tree.key.clone()).unwrap_or_default(),
                 checkout: None,
+                follow: true,
                 force: false,
                 requested: true,
             }
@@ -168,14 +169,16 @@ impl HerdrWindow {
         .detach();
     }
 
-    /// The setup script a created checkout runs, from the daemon's answer:
-    /// it names the checkout and the repository's main checkout.
+    /// The setup script a created checkout of `target` runs, from the
+    /// daemon's answer: it names the checkout and the repository's main
+    /// checkout. `endpoint` fences it to the connection it was asked on.
     pub(super) fn setup_launch(
         &self,
+        target: &WorkspaceTarget,
+        endpoint: (u64, u64),
         result: &serde_json::Value,
         workspace: &str,
     ) -> Option<crate::worktree_scripts::Launch> {
-        let target = self.menu.target.as_ref()?;
         let tree = &result["workspace"]["worktree"];
         let text = |value: &serde_json::Value| {
             value
@@ -187,7 +190,7 @@ impl HerdrWindow {
         let known = target.worktree.as_ref();
         Some(crate::worktree_scripts::Launch {
             kind: crate::worktree_scripts::ScriptKind::Setup,
-            endpoint: self.menu.endpoint_target,
+            endpoint,
             endpoint_id: self.endpoints[self.selected_endpoint].id.clone(),
             boot: target.boot_id.clone(),
             workspace: workspace.to_owned(),
@@ -202,6 +205,7 @@ impl HerdrWindow {
                 path,
                 root: text(&tree["repo_root"]),
             }),
+            follow: true,
             force: false,
             requested: false,
         })

@@ -465,3 +465,7 @@ busy 30s+	bận 30s+
 {} holding the CPU	{} tiến trình ngốn CPU
 Link {} to Discord channel {}?	Liên kết {} với kênh Discord {}?
 Allowed users in that channel can type into this agent, and its status changes are posted there. The link lasts until OFA quits.	Người dùng được phép trong kênh đó có thể gõ vào agent này, và các thay đổi trạng thái của nó được đăng ở đó. Liên kết kéo dài đến khi thoát OFA.
+Checking out files	Đang checkout tệp
+{} s	{} giây
+New worktree: {}	Worktree mới: {}
+The connection was lost before Herdr answered. Retry to ask again.	Mất kết nối trước khi Herdr trả lời. Hãy thử lại để yêu cầu lần nữa.

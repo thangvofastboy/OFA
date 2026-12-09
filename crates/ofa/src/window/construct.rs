@@ -214,6 +214,7 @@ impl HerdrWindow {
             config_watch: None,
             configured_terminal_size,
             copy_mode: None,
+            creations: Default::default(),
             daemon_text: Default::default(),
             deliveries: Default::default(),
             dependencies: Default::default(),

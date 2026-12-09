@@ -70,3 +70,17 @@ LICENSE at the root of this repository.
   (commits `3b393cc3b`, `52129380b`): the new worktree form's base, sent as
   the full commit shown. An inline searchable list instead of a dropdown;
   `HEAD` keeps the ref the form sent before; no command preselects a branch.
+- `src/menu/workspace/creations.rs` from
+  `crates/sheprd-gpui/src/menu/workspace/creations.rs` and `creations/answer.rs`
+  (commits `992d3adf7`, `ce1ca21e7`, `c88c7c17d`): typed New worktree requests
+  sent with Herdr's focus left alone, one per device in their own answer slot,
+  followed only from the tab and pane they were asked from. One create step
+  read from the asking connection's mailbox; no reuse, landing, command line
+  or progress mark.
+- `src/sidebar/creation_row.rs` from
+  `crates/sheprd-gpui/src/menu/workspace/creations/row.rs`: the line under the
+  asking workspace with branch, elapsed seconds and Retry/Dismiss on a refusal.
+  Text only, no busy bar.
+- `src/menu/worktree_tests/background_create.rs` from
+  `crates/sheprd-gpui/src/menu/workspace/creations/tests.rs`: the same rules
+  against OFA's fixture daemon.
