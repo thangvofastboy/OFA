@@ -429,6 +429,24 @@ supported (`Type something`). Do not add a desktop Settings toggle (default).
 | P4.T6 | `AgentFilter.kt`, `AgentsTab.kt`, `Home.kt`, `TermLook.kt`, `AgentFilterTest.kt` | Filter chips, sort, unread count and dot (status `done`), persisted in `look` | `cd android && ./gradlew testDebugUnitTest --tests '*AgentFilterTest'` | pattern | N | sonnet, medium | opus, medium | C |
 | P4.T7 | `docs/remote.md`, `SHEPRD-NOTICE.md`, vi tsv | Document routes, fallback, list controls | `just check-i18n && git diff --check` | pattern | N | sonnet, medium | opus, medium | - |
 
+**P4.T3 spike findings (2026-12-09).** Yes: the window holds the blocked pane's cells while a chat hides
+the terminal, so P4.C ships. The chat only swaps the element drawn in the terminal slot
+(`window/render.rs`, `(Shown::Terminal, _) if ... chat.is_some()`); the connection keeps applying surface
+patches to `HerdrWindow::live.surface` (`Arc<PaneSurfaceFrame>`), which no paint acknowledgement gates.
+That surface is the focused tab's, with every visible pane in `panes` (`pane_id`, `inner_rect`,
+`content_revision`), and the chat's agent is always in the focused tab (`claude_target` filters on
+`tab_id`). Reading: `remote::crop(&surface.frame, pane.inner_rect)` then `window::explain::screen_text`,
+wrapped as `agent_prompt::on_surface`; the chat re-reads on the window tick only when the pane's
+`content_revision` moves, never while drawing. Keys: `ClientHandle::send_input(boot, pane, events)` with
+plain `ClientPaneInputEvent::Key` presses of `Up`/`Down`/`Enter` (as `crate::menu::enter_key`), the same
+path `send_chat` uses; Herdr has no endpoint method for answering a menu, so keys are not a substitute for
+an API call. Typed words go as `TextCommit`, and their Enter in a second input message so the TUI does not
+read words and Enter as one paste. Limits: a pane not visible in the focused tab (another tab, or hidden by
+a zoomed pane) has no cells, so its card falls back to `Answer in terminal`; boot and endpoint are checked
+against the chat's key. A second tap on the same `content_revision` is refused (desktop and phone), since
+the first tap's keys may not have reached the agent and the stale `selected` would move the highlight
+wrongly.
+
 ---
 
 ## P5. `ofa mcp`: an MCP server over the control socket

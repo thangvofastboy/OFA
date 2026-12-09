@@ -18,6 +18,7 @@ use super::{
     terminal::{Input, Screen},
 };
 use crate::{
+    agent_prompt::{Choose, Prompt},
     cleanup::{PhoneRefusal, PhoneRequest, ScanRef},
     controls::Command,
     i18n::tr,
@@ -62,6 +63,11 @@ pub(super) enum Op {
     AskCleanup,
     Attachable,
     Checkout,
+    /// Answers the menu the pane waits on, after reading it again.
+    Choose {
+        choose: Choose,
+        pane: String,
+    },
     CleanupCancel(ScanRef),
     CleanupRemove(PhoneRequest),
     CleanupView,
@@ -89,6 +95,8 @@ pub(super) enum Op {
     },
     Picture(Image),
     Ports,
+    /// Reads the menu the pane waits on.
+    Prompt(String),
     PullRequest,
     RefreshUsage,
     RenameTab {
@@ -116,6 +124,8 @@ pub(super) enum Answer {
     /// The focused workspace's checkout, when this client may run Git in it.
     Checkout(Option<crate::pull_request::Input>),
     Json(Value),
+    /// The menu a pane waits on, if it shows one.
+    Prompt(Option<Prompt>),
     Screen(Option<Screen>),
     /// Whether a phone's star found its agent.
     Starred(bool),
@@ -190,6 +200,7 @@ impl AppBackend {
             Answer::Attachable(_)
             | Answer::Cancelled(_)
             | Answer::Checkout(_)
+            | Answer::Prompt(_)
             | Answer::Screen(_)
             | Answer::Started(_)
             | Answer::Starred(_) => Err(Failure::Unavailable),
@@ -245,6 +256,7 @@ impl Backend for AppBackend {
             | Answer::Cancelled(_)
             | Answer::Checkout(_)
             | Answer::Json(_)
+            | Answer::Prompt(_)
             | Answer::Started(_)
             | Answer::Starred(_) => Err(Failure::Unavailable),
         }
@@ -292,6 +304,20 @@ impl Backend for AppBackend {
             Answer::Starred(found) => Ok(found),
             _ => Err(Failure::Unavailable),
         }
+    }
+
+    fn prompt(&self, pane_id: &str) -> Result<Option<Prompt>, Failure> {
+        match self.call(Op::Prompt(pane_id.to_owned()))? {
+            Answer::Prompt(prompt) => Ok(prompt),
+            _ => Err(Failure::Unavailable),
+        }
+    }
+
+    fn choose(&self, pane_id: &str, choose: Choose) -> Result<Value, Failure> {
+        self.json(Op::Choose {
+            choose,
+            pane: pane_id.to_owned(),
+        })
     }
 
     fn rename_tab(&self, tab_id: &str, name: &str) -> Result<Value, Failure> {
@@ -465,6 +491,8 @@ fn run(op: Op, cx: &mut App) -> Result<Answer, Failure> {
         Op::Run(command) => desk::run(cx, command).map(Answer::Json),
         Op::Picture(image) => desk::send_image(cx, image).map(Answer::Json),
         Op::Ports => Ok(Answer::Json(screen::ports(cx))),
+        Op::Prompt(pane) => screen::prompt(cx, &pane).map(Answer::Prompt),
+        Op::Choose { choose, pane } => screen::choose(cx, &pane, choose).map(Answer::Json),
         Op::PullRequest => Ok(Answer::Json(super::pr::read(cx))),
         Op::Checkout => Ok(Answer::Checkout(screen::checkout(cx))),
         Op::Attachable => Ok(Answer::Attachable(screen::attachable(cx))),

@@ -46,4 +46,14 @@ object TermLook {
     fun save(context: Context, options: TermOptions) = of(context).edit {
         options.lookChanges().forEach { (key, value) -> if (value == null) remove(key) else putBoolean(key, value) }
     }
+
+    /** The Agents tab's filter and sort, two keys in the same file. */
+    fun loadAgentList(context: Context): AgentListLook {
+        val prefs = of(context)
+        return agentListOf { key -> prefs.getString(key, null) }
+    }
+
+    fun saveAgentList(context: Context, look: AgentListLook) = of(context).edit {
+        look.changes().forEach { (key, value) -> if (value == null) remove(key) else putString(key, value) }
+    }
 }

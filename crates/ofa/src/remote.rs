@@ -60,6 +60,7 @@ pub(crate) use pane_attach::{pane_get, pane_processes};
 pub(crate) use panel::open as open_panel;
 pub(crate) use pump::{Remote, apply, install, settings_path};
 pub(crate) use report::Report;
+pub(crate) use screen::crop;
 
 #[cfg(test)]
 use assets::has as assets_has;

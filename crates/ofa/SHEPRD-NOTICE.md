@@ -84,3 +84,24 @@ LICENSE at the root of this repository.
 - `src/menu/worktree_tests/background_create.rs` from
   `crates/sheprd-gpui/src/menu/workspace/creations/tests.rs`: the same rules
   against OFA's fixture daemon.
+- `src/agent_prompt.rs` from `crates/sheprd-client/src/herdr/prompt.rs` and
+  `crates/sheprd-remote-control/src/web/prompt.rs` (commit `8f833ae4f`): the
+  numbered menu a terminal agent waits on, read from its screen, and the plan
+  that answers it only when the question shown is still on screen. Keys are
+  Herdr key codes sent as pane input; typed words must be one line; the pane's
+  text comes from the cells the window holds.
+- `src/agent_prompt/tests.rs` from `crates/sheprd-client/src/herdr/prompt/tests.rs`
+  and `crates/sheprd-remote-control/src/web/tests/prompt.rs`: the same cases,
+  plus marker-less lists, two markers, wrapped details, bounds and one-line words.
+- `src/remote/api/prompt.rs` from `crates/sheprd-remote-control/src/web/prompt.rs`:
+  `GET`/`POST /api/agents/<pane>/prompt`, behind the terminal gate, read and
+  answered on the UI thread through the window's connection, focused pane only.
+- `android/app/src/main/java/io/github/thangvofastboy/ofa/remote/QuestionSheet.kt`
+  (at the repository root) from the phone contract of
+  `crates/sheprd-remote-control/src/web/prompt.rs`: the question card above the
+  input; an OFA without the route keeps the number chips.
+- `android/app/src/main/java/io/github/thangvofastboy/ofa/remote/AgentFilter.kt`
+  (at the repository root), with the phone's agent list filter (commit
+  `6c1f4fcf6`) and unread count (commit `5325d20b3`) as UI references only:
+  filter and sort chips and the count of finished agents, which is Herdr's
+  `done` status rather than a per-phone read ledger.

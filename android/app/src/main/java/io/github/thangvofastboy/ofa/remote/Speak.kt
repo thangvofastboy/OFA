@@ -64,7 +64,8 @@ internal fun JSONObject.toLastReply(): LastReply? {
     return LastReply(id, words, text("timestamp"), long("server_time_ms") ?: 0L)
 }
 
-private val PANE_ID = Regex("[A-Za-z0-9:_.-]{1,128}")
+/** A pane id as Herdr makes them, safe in a path. */
+internal val PANE_ID = Regex("[A-Za-z0-9:_.-]{1,128}")
 
 /** The pane's id as the path of the call; anything else could change the path, so it asks nothing. */
 internal fun replyPath(paneId: String): String? =

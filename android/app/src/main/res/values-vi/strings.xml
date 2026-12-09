@@ -168,6 +168,14 @@
     <string name="group_working">Đang chạy</string>
     <string name="group_done">Xong</string>
     <string name="group_idle">Rảnh</string>
+    <string name="filter_all">Tất cả</string>
+    <string name="sort_needs_me">Cần tôi trước</string>
+    <string name="sort_name">Tên</string>
+    <string name="sort_recent">Gần đây</string>
+    <string name="agents_done_count">%1$d xong</string>
+    <string name="agents_none_match">Không có agent nào khớp</string>
+    <string name="question_words_hint">Câu trả lời của bạn</string>
+    <string name="question_send">Gửi câu trả lời</string>
     <string name="find">Tìm</string>
     <string name="find_hint">Tìm trên màn hình</string>
     <string name="take_photo">Chụp ảnh</string>

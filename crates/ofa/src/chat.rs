@@ -16,6 +16,7 @@
 
 mod composer;
 pub(crate) mod drafts;
+mod question;
 mod render;
 mod transcript;
 
@@ -172,6 +173,11 @@ pub(crate) struct Chats {
     /// Panes showing their terminal while their agent waits on a question;
     /// each comes back as a chat once the agent moves on.
     answering: HashSet<Key>,
+    /// The menu a blocked chat's pane shows, as last read.
+    question: Option<question::Question>,
+    /// The pane screen a tap on the card last answered, so a second tap on
+    /// the same screen does not press its keys twice.
+    answered: Option<(Key, u64)>,
     /// The box messages are written in, made when a chat first shows.
     composer: Option<Entity<composer::Composer>>,
     /// Sends when the composer's Enter is pressed.
@@ -195,6 +201,8 @@ impl Default for Chats {
             shown: None,
             wants_chat: HashMap::new(),
             answering: HashSet::new(),
+            question: None,
+            answered: None,
             composer: None,
             _submit: None,
             draft: None,
@@ -315,6 +323,9 @@ impl HerdrWindow {
             cx.notify();
         }
         self.sync_chat_draft(cx);
+        if self.sync_chat_question() {
+            cx.notify();
+        }
         let Some(target) = self.chats.shown.clone() else {
             return;
         };
