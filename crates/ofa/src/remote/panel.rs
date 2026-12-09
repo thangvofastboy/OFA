@@ -52,6 +52,13 @@ pub(crate) fn open(theme: Theme, font: FontConfig, cx: &mut App) {
     });
 }
 
+/// Whether the window is open, as while a phone pairs.
+pub(super) fn is_open(cx: &App) -> bool {
+    cx.try_global::<PanelHandle>()
+        .and_then(|handle| handle.0)
+        .is_some_and(|handle| handle.read(cx).is_ok())
+}
+
 struct Panel {
     /// This machine's network addresses, found when the window opens and on
     /// Refresh, never while drawing.

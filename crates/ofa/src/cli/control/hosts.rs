@@ -1,12 +1,18 @@
 //! `pr`, `host`, and `ports`.
 use super::{Args, CliError, unknown};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// The longest check name `pr log` sends; GitHub's are far shorter.
+const MAX_CHECK_NAME: usize = 256;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PrCommand {
     Status,
     Checks,
     Comments,
     Open,
+    /// The end of a failed GitHub Actions check's log: the named check, or
+    /// the first failed one with a log.
+    Log(Option<String>),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -32,6 +38,15 @@ pub(super) fn pr(args: &mut Args) -> Result<PrCommand, CliError> {
         Some("checks") => PrCommand::Checks,
         Some("comments") => PrCommand::Comments,
         Some("open") => PrCommand::Open,
+        Some("log") => PrCommand::Log(
+            args.optional_text()?
+                .map(|check| {
+                    (!check.is_empty() && check.chars().count() <= MAX_CHECK_NAME)
+                        .then_some(check)
+                        .ok_or(CliError::InvalidValue("CHECK"))
+                })
+                .transpose()?,
+        ),
         _ => return Err(unknown("pr", verb)),
     })
 }

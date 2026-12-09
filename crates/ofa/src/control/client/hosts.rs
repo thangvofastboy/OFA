@@ -26,10 +26,12 @@ fn no_pr(note: Option<String>) -> crate::Result<Output> {
 }
 
 pub(super) fn pr(command: PrCommand, context: &Context) -> crate::Result<Output> {
+    let checks = command == PrCommand::Checks;
     let op = match command {
         PrCommand::Status | PrCommand::Checks => HostOp::Pr,
         PrCommand::Comments => HostOp::PrComments,
         PrCommand::Open => HostOp::PrOpen,
+        PrCommand::Log(check) => HostOp::PrLog { check },
     };
     match context.call(Request::Host, op)? {
         Response::Done { message } => Ok(Output::message(message)),
@@ -38,10 +40,22 @@ pub(super) fn pr(command: PrCommand, context: &Context) -> crate::Result<Output>
         } => no_pr(note),
         Response::Host {
             reply: Reply::Pr { pr: Some(pr), .. },
-        } => match command {
-            PrCommand::Checks => Output::data(text::checks(&pr.checks), &pr.checks),
-            _ => Output::data(text::pr(&pr), &pr),
-        },
+        } if checks => Output::data(text::checks(&pr.checks), &pr.checks),
+        Response::Host {
+            reply: Reply::Pr { pr: Some(pr), .. },
+        } => Output::data(text::pr(&pr), &pr),
+        Response::Host {
+            reply:
+                Reply::Log {
+                    check,
+                    excerpt,
+                    truncated,
+                },
+        } => {
+            let json =
+                serde_json::json!({ "check": check, "excerpt": excerpt, "truncated": truncated });
+            Output::data(text::log(&check, &excerpt, truncated), &json)
+        }
         Response::Host {
             reply: Reply::Comments { comments },
         } => {

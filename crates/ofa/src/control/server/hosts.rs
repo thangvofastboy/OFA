@@ -39,6 +39,7 @@ pub(super) fn serve(
         }),
         HostOp::Pr => in_window(caller, cx, |view, _, _| pr::status(view, caller)),
         HostOp::PrComments => return pr::comments(call.caller, incoming, watches, cx),
+        HostOp::PrLog { check } => return pr::log(call.caller, check, incoming, watches, cx),
         HostOp::PrOpen => in_window(caller, cx, |view, window, cx| {
             pr::open(view, caller, window, cx)
         }),

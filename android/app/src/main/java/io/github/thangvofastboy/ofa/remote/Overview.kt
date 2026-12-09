@@ -174,7 +174,7 @@ fun OverviewTab(
             }
 
             health?.let { item { HealthCard(it, offline != null, cleanup) } }
-            pullRequest?.let { item { PullRequestCard(it, offline != null) } }
+            pullRequest?.let { item { PullRequestCard(it, offline != null, api) } }
 
             // Quick Actions Hub: Instant one-tap access to primary developer actions
             item {

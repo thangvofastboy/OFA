@@ -10,6 +10,8 @@
 //! the address that made them, so one host cannot lock every phone out.
 mod favorite;
 mod pane;
+mod pr_log;
+mod pr_merge;
 mod prompt;
 mod transfer;
 
@@ -24,6 +26,7 @@ use super::{
     last_reply::LastReply,
     lockout::Lockout,
     pane_attach::{Attachable, Attaches},
+    pr,
     screen::MAX_PANE_ID,
     share,
     stream::{self, Slot, Terminal, Timing},
@@ -35,6 +38,7 @@ use crate::{
     cleanup::{PhoneRequest, ScanRef},
     controls::Command,
     navigation::OwnedNavigationTarget,
+    pull_request::MergeMethod,
 };
 use serde_json::{Value, json};
 use std::{
@@ -174,6 +178,21 @@ pub(crate) trait Backend: Send + Sync {
     fn cleanup_cancel(&self, _scan: ScanRef) -> Result<(), cleanup::Error> {
         Err(Failure::Unavailable.into())
     }
+    /// The end of the log of check `index` of the list `/api/pr` sent, read
+    /// from GitHub off the UI thread.
+    fn pr_log(&self, _index: usize) -> Result<Value, pr::Error> {
+        Err(Failure::Unavailable.into())
+    }
+    /// Merges the focused pull request at `head` by `method` for the phone
+    /// named `device`, once the route has checked `allow_merge`.
+    fn pr_merge(
+        &self,
+        _head: &str,
+        _method: MergeMethod,
+        _device: &str,
+    ) -> Result<Value, pr::Error> {
+        Err(Failure::Unavailable.into())
+    }
 }
 
 pub(crate) struct Api {
@@ -183,6 +202,10 @@ pub(crate) struct Api {
     cleanup: cleanup::Cooldowns,
     health: health::Health,
     lockout: Mutex<Lockout>,
+    /// One phone log read at a time.
+    log_reading: pr_log::Once,
+    /// One phone merge at a time.
+    merging: pr_log::Once,
     /// When the phone last scrolled; the live feed samples faster after it.
     scrolled: Mutex<Option<Instant>>,
     settings: Settings,
@@ -299,6 +322,8 @@ impl Api {
             cleanup: cleanup::Cooldowns::default(),
             health: health::Health::local(),
             lockout: Mutex::new(Lockout::default()),
+            log_reading: pr_log::Once::default(),
+            merging: pr_log::Once::default(),
             scrolled: Mutex::new(None),
             settings,
             store,
@@ -488,6 +513,9 @@ impl Api {
         {
             return self.last_reply(request, pane, now);
         }
+        if let Some(index) = request.path.strip_prefix("/api/pr/log/") {
+            return self.pr_log(request, index);
+        }
         let result = match (request.path.as_str(), get) {
             ("/api/overview", true) => self.overview_for(&device.name),
             ("/api/queue", true) => self.backend.queue(),
@@ -499,7 +527,8 @@ impl Api {
             }
             ("/api/agents", true) => self.backend.agents(),
             ("/api/agents/favorite", false) => return self.favorite(request),
-            ("/api/pr", true) => self.backend.pull_request(),
+            ("/api/pr", true) => return self.pr_overview(),
+            ("/api/pr/merge", false) => return self.pr_merge(request, device),
             ("/api/wake-info", true) => Ok(json!({ "wake": self.wake_info() })),
             ("/api/stop", false) => self.backend.stop(),
             ("/api/cleanup", true) => {
@@ -507,14 +536,21 @@ impl Api {
                 return cleanup::view(self.settings.phone_cleanup, self.backend(), gate);
             }
             ("/api/cleanup/ask" | "/api/cleanup/open", false) => {
-                return self.cleanup.open(self.settings.phone_cleanup, self.backend(), now);
+                return self
+                    .cleanup
+                    .open(self.settings.phone_cleanup, self.backend(), now);
             }
             ("/api/cleanup/remove", false) => {
                 let gate = || self.secret_gate(request, now);
                 let setting = self.settings.phone_cleanup;
-                return self
-                    .cleanup
-                    .remove(setting, self.backend(), gate, request, &device.name, now);
+                return self.cleanup.remove(
+                    setting,
+                    self.backend(),
+                    gate,
+                    request,
+                    &device.name,
+                    now,
+                );
             }
             ("/api/cleanup/cancel", false) => {
                 let gate = || self.secret_gate(request, now);
@@ -562,6 +598,7 @@ impl Api {
                 | "/api/cleanup/remove"
                 | "/api/cleanup/cancel"
                 | "/api/decide"
+                | "/api/pr/merge"
                 | "/api/unpair"
                 | "/api/terminal/input"
                 | "/api/terminal/focus"

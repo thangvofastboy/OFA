@@ -122,3 +122,15 @@ LICENSE at the root of this repository.
   (`Via`, `Request::via`): only the MCP relay. `src/control/server/relay.rs` from
   `crates/sheprd-gpui/src/control/server/relay.rs`: the refusal while
   `[features] mcp` is off and the flash naming the client.
+- `src/github/check_log.rs` and `src/github/check_log/tests.rs` from
+  `crates/sheprd-github/src/check_log.rs` (3e97c303f): the job-log fetch that
+  follows GitHub's redirect without the token, the bounded tail, and the
+  excerpt that ends at the last `##[error]` line.
+- `src/remote/api/pr_log.rs` from
+  `crates/sheprd-remote-control/src/web/github.rs`: the log route's refusals
+  and one read at a time.
+- `src/remote/watchdog.rs` and `src/remote/tests/watchdog.rs` from
+  `crates/sheprd-gpui/src/remote/supervisor/heal.rs` and `tests/heal.rs`
+  (4e6c071b9, 874cbabe7): the probe, miss count, backoff and give-up.
+- `android/.../remote/PrMerge.kt` takes its shape (readiness, method, a
+  confirm naming PR, method and head) from the iOS merge card (b0f995814).

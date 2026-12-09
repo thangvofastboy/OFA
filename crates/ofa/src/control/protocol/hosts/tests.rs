@@ -147,3 +147,35 @@ fn host_replies_round_trip() {
         assert_eq!(serde_json::from_str::<Response>(&text).unwrap(), response);
     }
 }
+
+#[test]
+fn pr_log_names_its_check_only_when_given_and_waits_for_github() {
+    let call = |op| {
+        Request::Host(Call {
+            caller: Caller::default(),
+            op,
+        })
+    };
+    let first = serde_json::to_string(&call(HostOp::PrLog { check: None })).unwrap();
+    assert!(first.ends_with(r#""op":{"op":"pr_log"}}"#), "{first}");
+    let named = call(HostOp::PrLog {
+        check: Some("build".into()),
+    });
+    let text = serde_json::to_string(&named).unwrap();
+    assert!(
+        text.ends_with(r#""op":{"op":"pr_log","check":"build"}}"#),
+        "{text}"
+    );
+    assert_eq!(serde_json::from_str::<Request>(&text).unwrap(), named);
+    assert_eq!(named.wait_seconds(), LOG_WAIT_SECONDS);
+    assert!(LOG_WAIT_SECONDS <= MAX_WAIT_SECONDS);
+    let reply = Response::Host {
+        reply: Reply::Log {
+            check: "build".into(),
+            excerpt: "##[error]boom".into(),
+            truncated: true,
+        },
+    };
+    let text = serde_json::to_string(&reply).unwrap();
+    assert_eq!(serde_json::from_str::<Response>(&text).unwrap(), reply);
+}

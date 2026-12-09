@@ -216,6 +216,7 @@ for what only OFA shows or keeps.
 | Keep a note on this worktree (repository and branch) | `ofa notes set waiting on CI` |
 | Save the working tree before a risky change, and compare later | `ofa checkpoint create before refactor`, `ofa checkpoint diff ID` |
 | Your branch's pull request, its checks, and (with your workspace focused) its comments | `ofa pr`, `ofa pr checks`, `ofa pr comments` |
+| Why a CI check failed: the end of its GitHub Actions log | `ofa pr log [CHECK]` |
 | Open a dev server in a tab, forwarded when you run on an SSH host | `ofa ports open 3000` |
 | See the processes under a pane, with CPU and memory | `ofa processes` |
 | List or focus the app's windows and its own tabs | `ofa window`, `ofa tab`, `ofa tab focus ID` |

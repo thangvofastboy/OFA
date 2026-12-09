@@ -20,6 +20,7 @@ mod mcp_commands;
 mod message_commands;
 mod notebook_commands;
 mod persona_commands;
+mod pr_log_commands;
 mod remote_commands;
 mod review_scope;
 mod review_verdict;

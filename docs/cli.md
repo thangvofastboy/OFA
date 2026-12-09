@@ -157,6 +157,7 @@ where the user confirms.
 | --- | --- |
 | `host [list]`, `host select ID` | The window's hosts; show another one |
 | `pr [status]\|checks\|comments\|open` | Your branch's pull request, on the window's selected host. `comments` needs your workspace focused |
+| `pr log [CHECK]` | The end of a GitHub Actions check's log (at most 8 KiB, ending on its last `##[error]` line): CHECK by name from `pr checks`, or the first failed check that has one. `truncated` says part of the log is left out. Reads GitHub off the UI thread, waiting up to 45 seconds; a check that is not an Actions job is refused (`unsupported`) and keeps its link. An older app answers `invalid_request` |
 | `ports [list]` | Ports your workspace listens on, and forwards |
 | `ports forward\|unforward PORT` | Forward a port of the SSH host to this machine |
 | `ports open PORT` | `localhost:PORT` in a tab, forwarded first when remote |
@@ -247,15 +248,15 @@ The tools: `status`, `window_list`, `tab_list`, `browser_list`,
 `code_open`, `notes_list`, `notes_get`, `worktree_note_set`,
 `checkpoint_list`, `checkpoint_diff`, `checkpoint_create`,
 `checkpoint_restore`, `teleport`, `pr_status`, `pr_checks`, `pr_comments`,
-`ports_list`, `lessons_list`, `lessons_search`, `lessons_add`,
+`pr_log`, `ports_list`, `lessons_list`, `lessons_search`, `lessons_add`,
 `claude_status`, `favorite_list`, `favorite_set`, and `usage`. Each takes an
 optional `window` (an id from `window_list`), has a closed schema
 (`additionalProperties: false`), and says whether it only reads or opens a
 dialog. `checkpoint_restore` and `teleport` only open the app's dialog, which
 flashes the client's name; the user confirms there. No tool changes
 settings, drives the autopilot, gates, or companies, or answers a
-confirmation. Text a tool returns from pages, pull requests, notes, and
-lessons was written by others, and every answer is bounded to 256 KiB.
+confirmation. Text a tool returns from pages, pull requests, check logs,
+notes, and lessons was written by others, and every answer is bounded to 256 KiB.
 
 A call runs one at a time in the order it arrived; `ping` is answered while
 one runs, at most 16 calls wait, and a cancelled call gets no answer (one
