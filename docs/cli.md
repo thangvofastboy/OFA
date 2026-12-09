@@ -186,9 +186,10 @@ where the user confirms.
 | `message send --to PANE TEXT...` | Ask to type one line (at most 500 characters) into the agent in pane `PANE`, named as coming from your pane. The app asks in its own dialog and types nothing until the user confirms (the user may allow a pair for an hour, at most six messages a minute); `PANE` must be an agent of the window's selected host, not your own |
 | `message log [--limit N]` | The newest N (default 20) messages agents asked for and what became of each: sent, auto, declined, failed, refused (no app needed) |
 | `message revoke` | End every standing allowance to message without asking |
-| `lessons [list]` | What earlier runs learned about this repository, most confident first (no app needed) |
+| `lessons [list]` | What earlier runs learned about this repository, pinned first, then most confident; `--json` gives each one's `kind` and `pinned` (no app needed) |
 | `lessons search QUERY` | The lessons that mention QUERY, ignoring case, with their numbers in `list` (no app needed) |
-| `lessons add TEXT` | Record one line of at most 240 characters; recording it again raises its confidence |
+| `lessons add [--kind KIND] TEXT` | Record one line of at most 240 characters as a `fact` (default), `gotcha`, `command`, `decision`, `preference`, or `handoff`; recording it again raises its confidence and keeps its kind. Text holding a secret or token (`ghp_...`, `PASSWORD=...`), prompt markup such as `<system>`, an invisible or direction-changing character, or an order to ignore instructions is refused with the reason |
+| `lessons edit NUMBER TEXT` | Rewrite a lesson by its number in `list`, under the same checks, keeping its kind, confidence, and pin |
 | `lessons forget NUMBER\|--all` | Drop a lesson by its number in `list`, or all of them |
 | `skills [list]` | The bundled skills with their category and whether each is on (no app needed) |
 | `skills enable\|disable SKILL` | Install or remove one bundled skill under `~/.claude/skills` and `~/.agents/skills` (no app needed) |
@@ -197,6 +198,15 @@ where the user confirms.
 | `skills enable\|disable --category ID` | The same for every skill of a category: `quality`, `testing`, `planning`, `security`, `context`, `onboarding`, `critique`, `agents`, `languages`, `frontend`, `mobile`, `data`, `devops`, `design`, `marketing`, `business`, `finance`, `healthcare` |
 | `logs [--lines N] [--path]` | The app's log (no app needed) |
 | `diagnostics bundle PATH` | A redacted report for a bug (no app needed) |
+
+Only the user pins a lesson, in the orchestrator's Lessons tab, which also
+rewrites and deletes them; there is no `lessons pin`. A pinned lesson is never
+dropped when the list of 50 is full, and a dispatch sends pinned and confident
+lessons first, at most 8 and 1500 characters, fenced as untrusted data; one
+failing the checks above is left out. The lessons file gains `kind` and
+`pinned` fields: an older OFA still reads it and drops them on its next write.
+A kind this OFA does not know reads as `fact`. A lessons file that cannot be
+read or parsed is reported, and no command writes over it.
 
 Focus-on-hover between split terminal panes is on by default. Disable it with
 `ofa config set focus_follows_mouse false`.

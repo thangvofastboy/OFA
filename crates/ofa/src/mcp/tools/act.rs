@@ -8,6 +8,7 @@ use crate::cli::control::{
     BrowserCommand, CheckpointCommand, CodeCommand, ControlCommand, FavoriteCommand, FileAt,
     LessonsCommand, MAX_TEXT, NotesCommand, Placement,
 };
+use crate::lessons::Kind;
 use serde_json::json;
 
 /// The longest address, path, host, or pane id.
@@ -122,12 +123,21 @@ pub(super) const TOOLS: &[Spec] = &[
     Spec {
         name: "lessons_add",
         title: "Record a lesson",
-        description: "Record one short lesson about the repository the MCP server runs in (one line, at most 240 characters), for the next agent; recording it again raises its confidence.",
+        description: "Record one short lesson about the repository the MCP server runs in (one line, at most 240 characters), for the next agent; recording it again raises its confidence. Text holding a secret, prompt markup, hidden characters, or an order to ignore instructions is refused.",
         effect: Effect::Changes,
-        properties: || json!({ "text": string("The lesson.", SHORT_TEXT) }),
+        properties: || {
+            let kinds: Vec<_> = Kind::ALL.iter().map(|kind| kind.as_str()).collect();
+            json!({
+                "text": string("The lesson.", SHORT_TEXT),
+                "kind": { "type": "string", "enum": kinds, "description": "What the lesson is; default fact." },
+            })
+        },
         required: &["text"],
         build: |arguments| {
             Ok(ControlCommand::Lessons(LessonsCommand::Add {
+                kind: arguments
+                    .choice("kind", Kind::LISTED, Kind::parse)?
+                    .unwrap_or_default(),
                 repo: None,
                 text: arguments.required_text("text", SHORT_TEXT)?,
             }))

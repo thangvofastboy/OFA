@@ -88,8 +88,8 @@ const SPELLINGS: &[Spelling] = &[
     },
     Spelling {
         tool: "lessons_add",
-        arguments: r#"{"text":"Run just ci"}"#,
-        words: &["lessons", "add", "Run just ci"],
+        arguments: r#"{"text":"Run just ci","kind":"command"}"#,
+        words: &["lessons", "add", "--kind", "command", "Run just ci"],
     },
     Spelling {
         tool: "lessons_list",

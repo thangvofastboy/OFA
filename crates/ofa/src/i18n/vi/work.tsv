@@ -255,3 +255,7 @@ this app	app này
 End	Kết thúc
 End {} (pid {})?	Kết thúc {} (pid {})?
 It is asked to quit (SIGTERM) and may lose unsaved work. A language server ended here starts again only when the app does; a debug session ends.	Tiến trình được yêu cầu thoát (SIGTERM) và có thể mất dữ liệu chưa lưu. Language server bị kết thúc ở đây chỉ chạy lại khi app khởi động lại; phiên gỡ lỗi sẽ dừng.
+Lessons	Bài học
+lessons	bài học
+Pinned	Đã ghim
+What agents recorded about this repository. Pinned lessons are kept when the list is full and go first into every dispatch.	Những gì agent đã ghi lại về kho mã này. Bài học đã ghim được giữ lại khi danh sách đầy và luôn được gửi trước trong mỗi lần giao việc.

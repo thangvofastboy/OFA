@@ -11,6 +11,7 @@ use std::path::Path;
 
 pub(in crate::control::client) fn lessons(command: LessonsCommand) -> crate::Result<Output> {
     let (LessonsCommand::Add { repo, .. }
+    | LessonsCommand::Edit { repo, .. }
     | LessonsCommand::Forget { repo, .. }
     | LessonsCommand::List { repo }
     | LessonsCommand::Search { repo, .. }) = &command;
@@ -19,12 +20,16 @@ pub(in crate::control::client) fn lessons(command: LessonsCommand) -> crate::Res
         None => std::env::current_dir()?,
     };
     let id = repository_id(&folder)?;
-    let mut found = lessons::load(id);
+    let mut found = lessons::read(id)?;
     match command {
         LessonsCommand::List { .. } => {}
         LessonsCommand::Search { query, .. } => return describe(&found, Some(&query)),
-        LessonsCommand::Add { text, .. } => {
-            found.add(&text)?;
+        LessonsCommand::Add { kind, text, .. } => {
+            found.add(&text, kind)?;
+            lessons::save(id, &found)?;
+        }
+        LessonsCommand::Edit { number, text, .. } => {
+            found.edit(number, &text)?;
             lessons::save(id, &found)?;
         }
         LessonsCommand::Forget { which, .. } => {
@@ -61,7 +66,11 @@ fn describe(found: &Lessons, query: Option<&str>) -> crate::Result<Output> {
     } else {
         rows.iter()
             .map(|(number, lesson)| {
-                format!("{number:>3}  {:>2}%  {}", lesson.confidence, lesson.text)
+                let pin = if lesson.pinned { "pinned  " } else { "" };
+                format!(
+                    "{number:>3}  {:>2}%  {:<10}  {pin}{}",
+                    lesson.confidence, lesson.kind, lesson.text
+                )
             })
             .collect::<Vec<_>>()
             .join("\n")
@@ -69,7 +78,7 @@ fn describe(found: &Lessons, query: Option<&str>) -> crate::Result<Output> {
     let data: Vec<_> = rows
         .iter()
         .map(|(number, lesson)| {
-            json!({ "number": number, "text": lesson.text, "confidence": lesson.confidence, "seen": lesson.seen })
+            json!({ "number": number, "text": lesson.text, "kind": lesson.kind, "pinned": lesson.pinned, "confidence": lesson.confidence, "seen": lesson.seen })
         })
         .collect();
     Output::data(text, &data)

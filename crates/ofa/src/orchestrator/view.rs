@@ -20,6 +20,7 @@ mod grafana;
 mod hosts;
 mod inbox;
 mod kubernetes;
+mod lessons;
 mod linear_actions;
 mod list;
 mod look;
@@ -189,6 +190,8 @@ pub(crate) struct OrchestratorView {
     /// What earlier runs recorded for the open repository, read off the UI
     /// thread for the prompts a dispatch sends.
     lessons: Vec<String>,
+    /// The Lessons tab: the same repository's lessons in full, and its edits.
+    lesson_panel: lessons::Panel,
     unread_only: bool,
     skills_error: Option<String>,
     skills_open: Option<crate::skill_library::Category>,
@@ -330,6 +333,7 @@ impl OrchestratorView {
             seen: Default::default(),
             seen_repo: None,
             lessons: Vec::new(),
+            lesson_panel: Default::default(),
             unread_only: false,
             skills_error: None,
             skills_open: None,
@@ -735,7 +739,10 @@ impl OrchestratorView {
             return;
         }
         // So do the fields of a page tab: typing `j` or `/` in a form is text.
-        let page = matches!(self.tab, Tab::Companies | Tab::Notes | Tab::Databases);
+        let page = matches!(
+            self.tab,
+            Tab::Companies | Tab::Notes | Tab::Databases | Tab::Lessons
+        );
         if page && !self.focus.is_focused(window) {
             return;
         }

@@ -15,6 +15,7 @@ mod dialog;
 mod grafana;
 mod host_badges;
 mod kubernetes;
+mod lessons;
 mod linear;
 mod linear_edit;
 mod markdown;

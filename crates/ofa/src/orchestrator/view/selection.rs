@@ -40,6 +40,7 @@ impl OrchestratorView {
             Tab::Skills
             | Tab::Companies
             | Tab::Notes
+            | Tab::Lessons
             | Tab::Files
             | Tab::Databases
             | Tab::Kubernetes
@@ -106,6 +107,7 @@ impl OrchestratorView {
             | Tab::Skills
             | Tab::Companies
             | Tab::Notes
+            | Tab::Lessons
             | Tab::Files
             | Tab::Databases
             | Tab::Kubernetes

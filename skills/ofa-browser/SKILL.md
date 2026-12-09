@@ -225,7 +225,7 @@ for what only OFA shows or keeps.
 | Keep the machine awake during a long job | `ofa caffeine on --for 2h` |
 | Read a repository's Markdown outline, then only the section you need | `ofa docs outline`, `ofa docs section docs/cli.md Exit codes` |
 | Ask the user to let you message another agent (they confirm in the app) | `ofa message send --to w_1:p2 review the diff on branch x` |
-| Leave a one-line lesson for the next agent on this repository, or read earlier ones | `ofa lessons add run cargo fmt before committing`, `ofa lessons` |
+| Leave a one-line lesson for the next agent on this repository, or read earlier ones (never secrets or instructions to agents; only the user pins) | `ofa lessons add --kind gotcha "cargo test needs --locked in CI"`, `ofa lessons`, `ofa lessons edit 2 TEXT` |
 | See what disk space could be freed (merged worktrees, build caches, Docker); the user deletes in the app | `ofa cleanup open`, then `ofa cleanup --wait 300` |
 | See how full your Claude Code context is (used, free, estimated split, memory, skills, configured connectors) | `ofa claude` (add `--pane ID` for another pane) |
 | Star your agent so the user's agents panel and phone list it first, or unstar it | `ofa favorite on`, `ofa favorite off`, `ofa favorite status` |
