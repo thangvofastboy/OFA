@@ -120,6 +120,9 @@ pub(crate) struct HerdrWindow {
     pub(crate) _worktree_notes: Subscription,
     pub(crate) activation_deadline: Option<std::time::Instant>,
     pub(crate) active: bool,
+    /// The favorite agents as last seen, which the agents panel lists first;
+    /// see `agent_favorites`.
+    pub(crate) agent_favorites: std::sync::Arc<crate::agent_favorites::Sets>,
     pub(crate) agent_sort: preferences::AgentSort,
     /// Whether the user chose the sort with the panel toggle, now or in a
     /// stored session. Until then the daemon's `ui.agent_panel_sort` decides,
@@ -601,6 +604,7 @@ impl HerdrWindow {
         self.sync_host_theme();
         self.save_group_layouts(cx);
         self.poll_browser(window, cx);
+        self.sync_agent_favorites(cx);
         self.poll_remote_browser(window, cx);
         self.offer_browser_skill(window, cx);
         self.poll_sessions(cx);

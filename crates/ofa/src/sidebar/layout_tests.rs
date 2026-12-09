@@ -33,6 +33,8 @@ mod devices_layout;
 #[cfg(test)]
 mod draft_marks;
 #[cfg(test)]
+mod favorite_agents;
+#[cfg(test)]
 mod host_agents;
 #[cfg(test)]
 mod host_groups;
@@ -632,6 +634,7 @@ pub(crate) fn fixture_window(window: &mut Window, cx: &mut Context<HerdrWindow>)
         sidebar_split_modified: false,
         sidebar_preferences: None,
         sidebar_modified: false,
+        agent_favorites: Default::default(),
         agent_sort: Default::default(),
         agent_sort_modified: false,
         avatars: None,

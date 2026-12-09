@@ -76,6 +76,10 @@ pub(super) enum Op {
         ids: Vec<i64>,
         approve: bool,
     },
+    Favorite {
+        favorite: bool,
+        pane: String,
+    },
     Focus(OwnedNavigationTarget),
     Overview,
     Queue,
@@ -113,6 +117,8 @@ pub(super) enum Answer {
     Checkout(Option<crate::pull_request::Input>),
     Json(Value),
     Screen(Option<Screen>),
+    /// Whether a phone's star found its agent.
+    Starred(bool),
     /// The countdown's seconds of a phone's clean up, or why it was refused.
     Started(Result<u64, PhoneRefusal>),
 }
@@ -185,7 +191,8 @@ impl AppBackend {
             | Answer::Cancelled(_)
             | Answer::Checkout(_)
             | Answer::Screen(_)
-            | Answer::Started(_) => Err(Failure::Unavailable),
+            | Answer::Started(_)
+            | Answer::Starred(_) => Err(Failure::Unavailable),
         }
     }
 }
@@ -238,7 +245,8 @@ impl Backend for AppBackend {
             | Answer::Cancelled(_)
             | Answer::Checkout(_)
             | Answer::Json(_)
-            | Answer::Started(_) => Err(Failure::Unavailable),
+            | Answer::Started(_)
+            | Answer::Starred(_) => Err(Failure::Unavailable),
         }
     }
 
@@ -273,6 +281,16 @@ impl Backend for AppBackend {
         match self.call(Op::CleanupCancel(scan))? {
             Answer::Cancelled(cancelled) => Ok(cancelled?),
             _ => Err(Failure::Unavailable.into()),
+        }
+    }
+
+    fn favorite(&self, pane_id: &str, favorite: bool) -> Result<bool, Failure> {
+        match self.call(Op::Favorite {
+            favorite,
+            pane: pane_id.to_owned(),
+        })? {
+            Answer::Starred(found) => Ok(found),
+            _ => Err(Failure::Unavailable),
         }
     }
 
@@ -441,6 +459,9 @@ fn run(op: Op, cx: &mut App) -> Result<Answer, Failure> {
         Op::CleanupRemove(request) => cleanup::remove_in_window(cx, request).map(Answer::Started),
         Op::CleanupCancel(scan) => cleanup::cancel_in_window(cx, scan).map(Answer::Cancelled),
         Op::RenameTab { name, tab_id } => desk::rename_tab(cx, &tab_id, &name).map(Answer::Json),
+        Op::Favorite { favorite, pane } => Ok(Answer::Starred(crate::autopilot::favorite(
+            cx, &pane, favorite,
+        ))),
         Op::Run(command) => desk::run(cx, command).map(Answer::Json),
         Op::Picture(image) => desk::send_image(cx, image).map(Answer::Json),
         Op::Ports => Ok(Answer::Json(screen::ports(cx))),

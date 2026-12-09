@@ -79,7 +79,7 @@ fn open(
 }
 
 /// The pane to read: the one named, else the caller's own.
-fn pane_of(named: Option<String>, caller: &Caller) -> Result<String, Response> {
+pub(super) fn pane_of(named: Option<String>, caller: &Caller) -> Result<String, Response> {
     let pane = named.or_else(|| caller.pane_id.clone()).ok_or_else(|| {
         Response::error(
             ErrorCode::InvalidRequest,

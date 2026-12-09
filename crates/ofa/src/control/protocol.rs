@@ -6,6 +6,7 @@ pub(crate) mod app;
 pub(crate) mod claude;
 pub(crate) mod cleanup;
 pub(crate) mod events;
+pub(crate) mod favorite;
 pub(crate) mod hosts;
 pub(crate) mod settings;
 pub(crate) mod tabs;
@@ -68,6 +69,10 @@ pub(crate) enum Request {
     Cleanup(Call<cleanup::CleanupOp>),
     #[serde(rename = "claude")]
     Claude(Call<claude::ClaudeOp>),
+    /// New after protocol 6 without a bump: an older app answers
+    /// `invalid_request`, as for any method it does not know.
+    #[serde(rename = "favorite")]
+    Favorite(Call<favorite::FavoriteOp>),
 }
 
 /// A request of a family other than the browser's: who asks, and what.
@@ -247,6 +252,9 @@ pub(crate) enum Response {
     },
     Claude {
         reply: claude::Reply,
+    },
+    Favorite {
+        reply: favorite::Reply,
     },
     Error {
         code: ErrorCode,

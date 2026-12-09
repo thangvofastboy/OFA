@@ -32,3 +32,24 @@ LICENSE at the root of this repository.
 - `src/sidebar/layout_tests/draft_marks.rs` from
   `crates/sheprd-gpui/src/sidebar/layout_tests/drafted_agents.rs`: one test for
   the pencil and the text clearing it.
+- `src/agent_favorites.rs` from
+  `crates/sheprd-remote-control/src/control/favorites.rs` (commit `32e4e6c88`)
+  and `crates/sheprd-gpui/src/agent_favorites.rs` (commit `a70f7ee01`):
+  favorite agents, bounded per host and dropped on a new daemon boot. One JSON
+  file on this computer keyed by host instead of each host's daemon; herdr-core
+  and named-session panes dropped.
+- `src/agent_favorites/tests.rs` from
+  `crates/sheprd-remote-control/src/control/favorites/tests.rs`: the same cases,
+  plus the store's file, host keys and host bound.
+- `src/sidebar/favorites.rs` from `crates/sheprd-gpui/src/sidebar/agents/favorites.rs`
+  and the favorites marks of `crates/sheprd-gpui/src/sidebar/render/agent_rows.rs`
+  (commit `a70f7ee01`): the Favorites heading, the rule under it and the star.
+  Favorites are lifted above the user's groups; the row's text yields to the star.
+- `src/sidebar/layout_tests/favorite_agents.rs` from
+  `crates/sheprd-gpui/src/sidebar/layout_tests/favorite_agents.rs`: one host,
+  starred through the window, with the numbered order checked against the paint.
+- `android/app/src/main/java/io/github/thangvofastboy/ofa/remote/Favorites.kt`
+  (at the repository root) from
+  `android/core-model/src/main/kotlin/org/sheprd/model/PendingFavorites.kt`
+  (commit `f651f3270`): stars shown at once and kept over answers until OFA's
+  agent list confirms them. Keyed by pane id only, one coalescing write per pane.

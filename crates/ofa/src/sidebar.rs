@@ -6,6 +6,7 @@ mod cell;
 mod company;
 mod device_drag;
 mod draft_mark;
+mod favorites;
 mod group_rows;
 mod host_row;
 mod hover;

@@ -98,6 +98,8 @@
     <string name="prompt_hint">Prompt cho agent này</string>
     <string name="quick_switch">Chuyển nhanh</string>
     <string name="send_prompt">Gửi prompt</string>
+    <string name="favorite_add">Thêm vào yêu thích</string>
+    <string name="favorite_remove">Bỏ khỏi yêu thích</string>
     <string name="sent_to">Đã gửi tới %1$s</string>
     <string name="settings">Cài đặt</string>
     <string name="split_down">Chia dưới</string>

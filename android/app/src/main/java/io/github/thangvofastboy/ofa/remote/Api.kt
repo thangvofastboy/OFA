@@ -226,6 +226,11 @@ class Api(val origin: String, private val token: String?) {
         post("/api/unpair", JSONObject())
     }
 
+    /** Stars or unstars `paneId`'s agent on the computer; a 404 means the pane is gone or the OFA lacks the route. */
+    suspend fun favorite(paneId: String, favorite: Boolean) {
+        post("/api/agents/favorite", JSONObject().put("pane_id", paneId).put("favorite", favorite))
+    }
+
     /** Shows `paneId`'s agent in the terminal; the computer's focus moves with it. */
     suspend fun focus(paneId: String, secret: String?) {
         post("/api/terminal/focus", JSONObject().put("pane_id", paneId), secretHeader(secret))

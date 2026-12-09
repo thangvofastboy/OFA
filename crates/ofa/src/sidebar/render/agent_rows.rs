@@ -9,6 +9,7 @@ use crate::{
         Indicators, agent_name,
         agents::{agent_place, state_label, status_text},
         cell::{AgentRow, Cell, RowContext, RowData, layout_for},
+        favorites::Marks,
         layout::SidebarLook,
         line_height, tokens, wash,
     },
@@ -37,6 +38,9 @@ impl HerdrWindow {
         let mut count = 0;
         let mut children = 0;
         let mut focused = None;
+        // Favorites come first (`agent_slots`): a heading over them and a
+        // rule under them, which count as children for the reveal.
+        let mut marks = Marks::default();
         for slot in self.agent_slots(Arrangement::Grouped) {
             let (index, agent) = match slot {
                 Slot::Item(item) => item,
@@ -45,6 +49,10 @@ impl HerdrWindow {
                     count,
                     collapsed,
                 } => {
+                    if let Some(mark) = marks.next(false) {
+                        list = list.child(self.favorites_mark(mark, look));
+                        children += 1;
+                    }
                     list = list.child(self.group_header(Kind::Agents, group, count, collapsed, cx));
                     children += 1;
                     continue;
@@ -79,6 +87,10 @@ impl HerdrWindow {
             let Some(lines) = self.configured_agent_lines(agent, snapshot, row_cx.host) else {
                 continue;
             };
+            if let Some(mark) = marks.next(self.favorite_agent(index, &agent.pane_id)) {
+                list = list.child(self.favorites_mark(mark, look));
+                children += 1;
+            }
             if selected && agent.focused {
                 focused = Some(children);
             }
@@ -179,6 +191,9 @@ impl HerdrWindow {
         let pencil = drafted
             .is_some()
             .then(|| self.draft_pencil(&endpoint_id, &id));
+        let star = self.agent_star(index, &id, cx);
+        // The pencil and the star share one slot at the row's end.
+        let narrowed = drafted.or_else(|| star.is_some().then(|| self.star_row_cx(row_cx)));
         Cell::new(
             rows,
             RowData::Agent(AgentRow {
@@ -195,12 +210,13 @@ impl HerdrWindow {
                     .then(|| state_label(agent, tr(status_text(agent.agent_status)))),
                 lines,
             }),
-            drafted.as_ref().unwrap_or(row_cx),
+            narrowed.as_ref().unwrap_or(row_cx),
         )
         .selected(selected && agent.focused)
         .highlighted(menu_open)
         .row()
         .when_some(pencil, |row, pencil| row.relative().child(pencil))
+        .when_some(star, |row, star| row.relative().child(star))
         .when(gap > 0., |row| row.mt(px(gap)))
         .id(SharedString::from(format!("agent-{endpoint_id}-{id}")))
         .when(multi, |row| {

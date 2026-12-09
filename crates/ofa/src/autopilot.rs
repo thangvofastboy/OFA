@@ -41,7 +41,7 @@ mod tests;
 
 pub(crate) use mode::AutopilotMode;
 pub(crate) use panel::open as open_panel;
-pub(crate) use phone::{agents, decide_waiting, overview, queue, stop};
+pub(crate) use phone::{agents, decide_waiting, favorite, overview, queue, stop};
 pub(crate) use proposal::Proposal;
 pub(crate) use runner::install;
 #[cfg(test)]

@@ -8,6 +8,7 @@ use herdr_client::{Method, protocol::ClientShellSnapshot};
 use serde_json::{Value, json};
 
 pub(crate) mod carry;
+mod favorite;
 mod moves;
 mod processes;
 
@@ -36,6 +37,8 @@ struct Target {
     repository: Option<carry::PaneRepository>,
     /// Other devices the pane can move to, listed after `choices`.
     devices: Vec<carry::Device>,
+    /// Whether the agent in the pane is a favorite; `None` without an agent.
+    favorite: Option<bool>,
 }
 
 impl Target {
@@ -65,6 +68,7 @@ impl Target {
             choices: crate::pane_move::choices(snapshot, &pane.tab_id),
             repository: carry::PaneRepository::of(snapshot, &pane.workspace_id),
             devices: Vec::new(),
+            favorite: None,
         };
         target.validate(snapshot).ok()?;
         Some(target)
@@ -97,6 +101,8 @@ impl Target {
 #[derive(Clone, Copy)]
 enum Action {
     Rename,
+    /// Stars or unstars the agent in the pane (`agent_favorites`).
+    Favorite,
     SplitRight,
     SplitDown,
     Swap,
@@ -155,6 +161,7 @@ impl Action {
             ),
             Self::Clear => (Method::PaneClear, json!({"pane_id": target.pane})),
             Self::Rename
+            | Self::Favorite
             | Self::CopyId
             | Self::MoveToNewTab
             | Self::MoveToNewWorkspace
@@ -168,6 +175,8 @@ impl Action {
     fn label(self, target: &Target) -> &'static str {
         match self {
             Self::Rename => tr("Rename"),
+            Self::Favorite if target.favorite == Some(true) => tr("Remove from favorites"),
+            Self::Favorite => tr("Add to favorites"),
             Self::MoveToGroup => tr("Move to group..."),
             Self::RemoveFromGroup => tr("Remove from group"),
             Self::DeleteGroup => tr("Delete group"),
@@ -195,6 +204,7 @@ impl Action {
     fn icon(self) -> &'static str {
         match self {
             Self::Rename => "icons/pencil.svg",
+            Self::Favorite => "icons/star.svg",
             Self::MoveToGroup => "icons/sessions.svg",
             Self::RemoveFromGroup => "icons/x.svg",
             Self::DeleteGroup => "icons/trash.svg",
@@ -215,7 +225,7 @@ impl Action {
     /// The ANSI accent the icon takes when icons are colorful.
     fn accent(self) -> usize {
         match self {
-            Self::Rename | Self::EditScrollback => 3,
+            Self::Rename | Self::EditScrollback | Self::Favorite => 3,
             Self::MoveToGroup | Self::RemoveFromGroup | Self::DeleteGroup => 5,
             Self::SplitRight | Self::SplitDown | Self::Zoom => 4,
             Self::Swap | Self::CopyId => 6,
@@ -226,8 +236,9 @@ impl Action {
     }
 }
 
-const ACTIONS: [Action; 17] = [
+const ACTIONS: &[Action] = &[
     Action::Rename,
+    Action::Favorite,
     Action::SplitRight,
     Action::SplitDown,
     Action::Swap,
@@ -253,8 +264,10 @@ impl PaneMenu {
     /// processes on this machine.
     fn actions(&self) -> Vec<Action> {
         ACTIONS
-            .into_iter()
+            .iter()
+            .copied()
             .filter(|action| match action {
+                Action::Favorite => self.target.favorite.is_some(),
                 Action::Swap => self.target.focused.is_some(),
                 Action::MoveToNewTab | Action::MoveToNewWorkspace => self.movable,
                 Action::MoveTo => {
@@ -332,6 +345,7 @@ impl HerdrWindow {
             return;
         };
         target.devices = self.carry_devices(target.repository.as_ref());
+        target.favorite = self.pane_favorite(&target.pane);
         if !self.open_menu(window, cx) {
             return;
         }
@@ -513,6 +527,7 @@ impl HerdrWindow {
                 }
             }
             Action::Processes => self.open_pane_processes(cx),
+            Action::Favorite => self.toggle_pane_favorite(&target, window, cx),
             Action::CopyId => {
                 cx.write_to_clipboard(ClipboardItem::new_string(target.pane.clone()));
                 self.dismiss_menu(window, cx);

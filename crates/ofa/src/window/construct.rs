@@ -184,6 +184,7 @@ impl HerdrWindow {
             _worktree_notes: worktree_notes,
             activation_deadline: None,
             active: window.is_window_active(),
+            agent_favorites: Default::default(),
             agent_sort: preferences::AgentSort::default(),
             agent_sort_modified: false,
             app_update_notes: Default::default(),
