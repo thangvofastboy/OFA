@@ -11,6 +11,7 @@ use crate::{
 };
 use gpui::{Entity, VisualTestContext};
 
+mod background_create;
 mod base_picker;
 mod branch_first;
 mod branch_follows_name;

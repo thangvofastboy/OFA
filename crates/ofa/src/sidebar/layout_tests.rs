@@ -25,6 +25,8 @@ mod agent_rows;
 #[cfg(test)]
 mod configured_rows;
 #[cfg(test)]
+mod creation_row;
+#[cfg(test)]
 mod device_footer;
 #[cfg(test)]
 mod device_footer_setting;
@@ -490,6 +492,7 @@ pub(crate) fn fixture_window(window: &mut Window, cx: &mut Context<HerdrWindow>)
         selection_follow: Default::default(),
         find: None,
         copy_mode: None,
+        creations: Default::default(),
         find_memory: Default::default(),
         flash: None,
         configured_terminal_size: crate::config::Config::default().terminal.size,

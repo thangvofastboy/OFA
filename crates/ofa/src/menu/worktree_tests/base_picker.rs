@@ -61,7 +61,8 @@ fn the_form_sends_head_by_default_and_a_picked_branch_as_its_full_hash(
         });
         daemon.cx.update(|window, cx| {
             view.update(cx, |view, cx| {
-                view.menu.creation = None;
+                // The last round's creation still waits; only its request matters here.
+                view.creations = Default::default();
                 view.submit_workspace_dialog(window, cx);
                 assert!(view.menu.error.is_none(), "{:?}", view.menu.error);
             })

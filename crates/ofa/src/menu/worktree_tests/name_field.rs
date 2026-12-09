@@ -90,7 +90,8 @@ fn a_typed_name_labels_the_created_worktree(cx: &mut gpui::TestAppContext) {
         // already taken the name's proposal.
         let branch = daemon.cx.update(|window, cx| {
             view.update(cx, |view, cx| {
-                view.menu.creation = None;
+                // The last round's creation still waits; only its request matters here.
+                view.creations = Default::default();
                 view.submit_workspace_dialog(window, cx);
                 assert!(view.menu.error.is_none(), "{:?}", view.menu.error);
                 view.menu.input.as_ref().unwrap().text.clone()
@@ -102,7 +103,7 @@ fn a_typed_name_labels_the_created_worktree(cx: &mut gpui::TestAppContext) {
             assert_eq!(branch, "worktree/login-work");
         }
         let request = daemon.created_request();
-        let mut params = json!({"workspace_id": "w3", "base": "HEAD", "focus": true,
+        let mut params = json!({"workspace_id": "w3", "base": "HEAD", "focus": false,
             "trust_repository": false, "branch": branch});
         if !name.trim().is_empty() {
             params["label"] = json!("Login work");

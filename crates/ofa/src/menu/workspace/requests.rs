@@ -221,7 +221,10 @@ impl HerdrWindow {
         }
         // Only a new checkout is set up; an opened one already exists as it is.
         let setup = (!opening)
-            .then(|| self.setup_launch(result, &created))
+            .then(|| {
+                let target = self.menu.target.as_ref()?;
+                self.setup_launch(target, self.menu.endpoint_target, result, &created)
+            })
             .flatten();
         let endpoint = self.endpoints[self.selected_endpoint].id.clone();
         // A folded group would hide the new checkout the sidebar is about to select.
@@ -405,6 +408,7 @@ impl HerdrWindow {
                                 root: deletion.root.clone(),
                             }
                         }),
+                        follow: true,
                         force,
                         requested: true,
                     };
@@ -426,6 +430,15 @@ impl HerdrWindow {
             ) {
                 if self.menu.creation.is_some() {
                     return Ok(Submission::Awaiting {
+                        focus_changed: false,
+                    });
+                }
+                // Git may take a while to check the files out, so the dialog
+                // closes now and the sidebar follows the creation.
+                if action == WorkspaceAction::NewWorktree {
+                    let boot = target.boot_id.clone();
+                    self.create_in_background(&boot, params)?;
+                    return Ok(Submission::Queued {
                         focus_changed: false,
                     });
                 }

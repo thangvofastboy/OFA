@@ -177,6 +177,8 @@ pub(crate) struct HerdrWindow {
     pub(crate) configured_terminal_size: f32,
     /// Keyboard copy mode, when it holds the keyboard.
     pub(crate) copy_mode: Option<copy_mode::CopyModeState>,
+    /// Worktrees Herdr is creating in the background, shown in the sidebar.
+    pub(crate) creations: crate::menu::Creations,
     /// Prepared daemon announcement and release notes text.
     pub(crate) daemon_text: crate::release_notes::DaemonText,
     /// Notes waiting for their agents to be ready for them.
@@ -620,6 +622,7 @@ impl HerdrWindow {
         self.cancel_stale_image();
         self.poll_file_transfer(cx);
         self.update_workspace_dialog(window, cx);
+        self.poll_creations(cx);
         self.poll_teleport(window, cx);
         self.poll_carry(window, cx);
         self.poll_fan_out(window, cx);

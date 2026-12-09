@@ -2,6 +2,7 @@
 //! which sibling workspaces close with it, and the dialogs that carry those
 //! requests to the daemon and report what came back.
 
+mod creations;
 mod dispatch;
 pub(super) mod popover;
 mod render;
@@ -17,6 +18,9 @@ use herdr_client::{
     protocol::{ClientShellSnapshot, ClientShellWorkspace, ClientShellWorktree},
 };
 
+pub(crate) use creations::{Creation, Creations, Error as CreationError, Phase as CreationPhase};
+
+#[derive(Clone)]
 pub(crate) struct WorkspaceTarget {
     pub(super) boot_id: String,
     pub(super) id: String,
