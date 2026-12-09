@@ -9,6 +9,7 @@ use super::{
     terminal::{self, Colors, Input, Screen, Spot},
 };
 use crate::{
+    agent_prompt::{self, Choose, Prompt},
     i18n::tr,
     terminal::{InputTarget, wheel_target},
     window::HerdrWindow,
@@ -173,6 +174,75 @@ fn send_to_focused<E: IntoIterator<Item = ClientPaneInputEvent>>(
         Ok(json!({ "queued": true }))
     })
     .unwrap_or(Err(Failure::Unavailable))
+}
+
+/// The menu the pane `pane_id` waits on, read from the cells the frontmost
+/// window holds. Only its focused pane is read: a phone answers what the
+/// computer shows, and nothing else.
+pub(crate) fn prompt(cx: &App, pane_id: &str) -> Result<Option<Prompt>, Failure> {
+    with_frontmost(cx, |view| {
+        let frame = view.live.surface.as_deref().ok_or_else(no_terminal)?;
+        let pane = focused_pane(frame, pane_id)?;
+        Ok(agent_prompt::on_surface(frame, &pane.pane_id))
+    })
+    .unwrap_or(Err(Failure::Unavailable))
+}
+
+/// The pane screen a phone's answer last went to: boot, pane, and the
+/// pane's content revision. A second answer to the same screen is refused,
+/// as the first one's keys may not have reached the agent yet and would
+/// otherwise be pressed twice, the second time on a question never shown.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(super) struct Answered(Option<(String, String, u64)>);
+
+impl gpui::Global for Answered {}
+
+/// Answers the menu the focused pane `pane_id` waits on with `choose`. The
+/// screen is read again here, in the same call that sends the keys, so a
+/// question that changed since the phone saw it is refused, not answered.
+pub(crate) fn choose(cx: &mut App, pane_id: &str, choose: Choose) -> Result<Value, Failure> {
+    let last = cx.try_global::<Answered>().cloned().unwrap_or_default();
+    let (seen, sent) = with_frontmost(cx, |view| {
+        let frame = view.live.surface.as_deref().ok_or_else(no_terminal)?;
+        let pane = focused_pane(frame, pane_id)?;
+        let seen = Answered(Some((
+            frame.boot_id.clone(),
+            pane.pane_id.clone(),
+            pane.content_revision,
+        )));
+        let already = || Failure::Refused(tr("The question was already answered.").to_owned());
+        if seen == last {
+            return Err(already());
+        }
+        let shown = agent_prompt::on_surface(frame, &pane.pane_id).ok_or_else(already)?;
+        let plan = agent_prompt::plan(&shown, choose)
+            .map_err(|error| Failure::Refused(error.to_string()))?;
+        let connection = connection(view)?;
+        let sent = agent_prompt::messages(plan).into_iter().try_for_each(|events| {
+            connection.send_input(&frame.boot_id, &pane.pane_id, events)
+        });
+        Ok((seen, sent))
+    })
+    .unwrap_or(Err(Failure::Unavailable))?;
+    // Kept even when a send failed: a typed answer whose Enter did not queue
+    // has its words in already, and a second answer would type them again.
+    cx.set_global(seen);
+    sent.map_err(|error| Failure::Refused(error.to_string()))?;
+    Ok(json!({ "queued": true }))
+}
+
+/// The pane `pane_id` when it is the one the window has focused.
+fn focused_pane<'a>(
+    frame: &'a PaneSurfaceFrame,
+    pane_id: &str,
+) -> Result<&'a PaneSurfacePane, Failure> {
+    frame
+        .panes
+        .iter()
+        .find(|pane| pane.focused && pane.pane_id == pane_id)
+        .ok_or_else(|| {
+            Failure::Refused(tr("Focus that agent on the computer first.").to_owned())
+        })
 }
 
 /// The window's link to its daemon.

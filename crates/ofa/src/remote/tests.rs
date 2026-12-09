@@ -22,6 +22,7 @@ mod phone;
 mod phone_cleanup;
 mod phone_cleanup_setting;
 mod pr;
+mod prompt;
 mod pump_jobs;
 mod qr;
 mod report;

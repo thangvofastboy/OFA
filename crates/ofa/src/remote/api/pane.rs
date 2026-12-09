@@ -24,6 +24,12 @@ const MAX_CLICK_TEXT: usize = 4_096;
 /// The longest screen revision a click may name; a real one is far shorter.
 const MAX_CLICK_REVISION: usize = 256;
 
+/// Whether `pane`, taken from a path, is a pane id as Herdr makes them.
+pub(super) fn herdr_pane_id(pane: &str) -> bool {
+    let id_char = |c: char| c.is_ascii_alphanumeric() || matches!(c, ':' | '-' | '_' | '.');
+    !pane.is_empty() && pane.len() <= MAX_PANE_ID && pane.chars().all(id_char)
+}
+
 impl Api {
     /// What the agent in `pane` last said, for the phone to read aloud. It is
     /// the conversation, so it is as private as the terminal and judged by the
@@ -35,8 +41,7 @@ impl Api {
         if let Err(response) = self.terminal_gate(request, now) {
             return response;
         }
-        let id_char = |c: char| c.is_ascii_alphanumeric() || matches!(c, ':' | '-' | '_' | '.');
-        if pane.is_empty() || pane.len() > MAX_PANE_ID || !pane.chars().all(id_char) {
+        if !herdr_pane_id(pane) {
             return error(400, "bad_request", "The pane id is not one Herdr makes");
         }
         match self.backend.last_reply(pane) {

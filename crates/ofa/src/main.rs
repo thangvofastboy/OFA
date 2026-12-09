@@ -7,6 +7,7 @@ mod agent_favorites;
 mod agent_message;
 mod agent_notes;
 mod agent_pick;
+mod agent_prompt;
 mod agent_skill;
 mod app;
 #[cfg(any(target_os = "macos", test))]

@@ -59,6 +59,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -321,6 +322,13 @@ private fun Badge(status: String) {
 @Composable
 fun AgentsTab(agents: Agents, actions: DeskActions) {
     var prompting by remember { mutableStateOf<Agent?>(null) }
+    val context = LocalContext.current
+    var look by remember { mutableStateOf(TermLook.loadAgentList(context)) }
+    fun change(next: AgentListLook) {
+        look = next
+        TermLook.saveAgentList(context, next)
+    }
+    val listed = remember(agents, look) { listedAgents(agents.agents, look) }
     val workspaceName = remember(agents) { agents.workspaces.associate { it.id to it.label } }
     LazyColumn(
         contentPadding = PaddingValues(start = 12.dp, top = 12.dp, end = 12.dp, bottom = 12.dp + bottomClearance()),
@@ -335,10 +343,14 @@ fun AgentsTab(agents: Agents, actions: DeskActions) {
                 )
             }
         }
+        if (agents.agents.isNotEmpty()) {
+            item(key = "controls") { AgentListControls(look, doneCount(agents.agents), ::change) }
+        }
         if (agents.agents.isEmpty()) item { Empty(stringResource(R.string.agents_none)) }
-        // Those waiting on the user first, then the busy ones, then the rest.
-        agentGroups(agents.agents).forEach { (group, members) ->
-            item(key = "g:${group.name}") {
+        else if (listed.isEmpty()) item { Empty(stringResource(R.string.agents_none_match)) }
+        // By default those waiting on the user first, then the busy ones, then the rest.
+        listed.forEach { (group, members) ->
+            if (group != null) item(key = "g:${group.name}") {
                 Row(Modifier.padding(start = 6.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(8.dp).background(statusColor(group.status), CircleShape))
                     Spacer(Modifier.size(8.dp))
@@ -499,6 +511,38 @@ fun chipLabel(agent: Agent, tabs: List<Tab>): String {
     return when {
         tab.isEmpty() || tab.equals(agent.label, ignoreCase = true) -> agent.label
         else -> "$tab · ${agent.label}"
+    }
+}
+
+/** The filter chips, the sort chips, and how many agents finished. */
+@Composable
+private fun AgentListControls(look: AgentListLook, done: Int, change: (AgentListLook) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            AgentFilter.entries.forEach { filter ->
+                GlassChip(stringResource(filter.label), { change(look.copy(filter = filter)) }, selected = look.filter == filter)
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                AgentSort.entries.forEach { sort ->
+                    GlassChip(stringResource(sort.label), { change(look.copy(sort = sort)) }, selected = look.sort == sort)
+                }
+            }
+            if (done > 0) {
+                Spacer(Modifier.size(8.dp))
+                Box(Modifier.size(8.dp).background(Palette.accent, CircleShape))
+                Spacer(Modifier.size(6.dp))
+                Text(
+                    stringResource(R.string.agents_done_count, done),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = Palette.accent,
+                )
+            }
+        }
     }
 }
 

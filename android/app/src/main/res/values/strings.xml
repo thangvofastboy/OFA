@@ -170,6 +170,14 @@
     <string name="group_working">Working</string>
     <string name="group_done">Done</string>
     <string name="group_idle">Idle</string>
+    <string name="filter_all">All</string>
+    <string name="sort_needs_me">Needs me first</string>
+    <string name="sort_name">Name</string>
+    <string name="sort_recent">Recent</string>
+    <string name="agents_done_count">%1$d done</string>
+    <string name="agents_none_match">No agents match</string>
+    <string name="question_words_hint">Your answer</string>
+    <string name="question_send">Send answer</string>
     <string name="find">Find</string>
     <string name="find_hint">Find on screen</string>
     <string name="take_photo">Take a photo</string>

@@ -10,6 +10,7 @@
 //! the address that made them, so one host cannot lock every phone out.
 mod favorite;
 mod pane;
+mod prompt;
 mod transfer;
 
 pub(crate) use transfer::{Image, ImageKind};
@@ -30,6 +31,7 @@ use super::{
     wake,
 };
 use crate::{
+    agent_prompt::{Choose, Prompt},
     cleanup::{PhoneRequest, ScanRef},
     controls::Command,
     navigation::OwnedNavigationTarget,
@@ -141,6 +143,17 @@ pub(crate) trait Backend: Send + Sync {
     /// when none runs there, which the route answers as not found.
     fn favorite(&self, _pane_id: &str, _favorite: bool) -> Result<bool, Failure> {
         Ok(false)
+    }
+    /// The menu the agent in `pane_id` waits on, read from the cells the
+    /// computer's window shows; `None` when it shows none. Only the focused
+    /// pane is read: any other is refused.
+    fn prompt(&self, _pane_id: &str) -> Result<Option<Prompt>, Failure> {
+        Err(Failure::Unavailable)
+    }
+    /// Answers the menu `pane_id` waits on with `choose`, after reading it
+    /// again; refused when it is no longer the question the phone showed.
+    fn choose(&self, _pane_id: &str, _choose: Choose) -> Result<Value, Failure> {
+        Err(Failure::Unavailable)
     }
     /// Opens the computer's Clean up drawer, to be reviewed and confirmed at
     /// the computer. It never removes anything.
@@ -461,6 +474,13 @@ impl Api {
 
     fn authorized(&self, request: &Request, device: &Device, now: Instant) -> Response {
         let get = request.method == Method::Get;
+        if let Some(pane) = request
+            .path
+            .strip_prefix("/api/agents/")
+            .and_then(|rest| rest.strip_suffix("/prompt"))
+        {
+            return self.prompt(request, pane, now);
+        }
         if let Some(pane) = request
             .path
             .strip_prefix("/api/agents/")

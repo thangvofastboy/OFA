@@ -333,6 +333,22 @@ class Api(val origin: String, private val token: String?) {
         }
     }
 
+    /**
+     * The menu the agent in `paneId` waits on, read from the computer's screen; null when it
+     * shows none. Only the focused pane is read: another answers 409. A 404 `not_found` means
+     * an OFA without the route, which keeps the number chips.
+     */
+    suspend fun question(paneId: String, secret: String?): AgentQuestion? {
+        val path = questionPath(paneId) ?: return null
+        return get(path, secretHeader(secret)).toQuestion()
+    }
+
+    /** Takes `choice` of `question`; 409 when the computer's screen no longer shows that question. */
+    suspend fun answer(paneId: String, question: AgentQuestion, choice: QuestionChoice, text: String?, secret: String?) {
+        val path = questionPath(paneId) ?: return
+        post(path, answerBody(question, choice, text), secretHeader(secret))
+    }
+
     /** This machine's listening ports, and which the phone has opened. */
     suspend fun ports(secret: String?): Ports = get("/api/ports", secretHeader(secret)).toPorts()
 

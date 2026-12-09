@@ -382,17 +382,28 @@ fun TerminalTab(
         if (refused == null) {
             // An agent's numbered question: tap an answer instead of typing it.
             val answers = remember(frame) { frame?.let { choices(it.lines) }.orEmpty() }
-            if (answers.isNotEmpty()) {
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.padding(top = 6.dp, bottom = 2.dp),
-                ) {
-                    items(answers, key = { it.number }) { choice ->
-                        GlassChip("${choice.number}. ${choice.label}", {
-                            if (Prefs.haptics) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            send(listOf(Input.Text("${choice.number}")))
-                        }, selected = choice.number == 1)
+            // A computer that reads the menu shows it whole, with its question; the chips are the fallback.
+            val focusedAgent = agents.firstOrNull { it.focused }
+            QuestionArea(
+                api,
+                secret.value,
+                focusedAgent?.paneId,
+                asking = focusedAgent?.status == "blocked" || answers.isNotEmpty(),
+                revision = frame?.revision,
+                answer = { failed, act -> call(failed, act) },
+            ) {
+                if (answers.isNotEmpty()) {
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.padding(top = 6.dp, bottom = 2.dp),
+                    ) {
+                        items(answers, key = { it.number }) { choice ->
+                            GlassChip("${choice.number}. ${choice.label}", {
+                                if (Prefs.haptics) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                send(listOf(Input.Text("${choice.number}")))
+                            }, selected = choice.number == 1)
+                        }
                     }
                 }
             }

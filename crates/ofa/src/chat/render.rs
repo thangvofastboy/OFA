@@ -39,7 +39,7 @@ impl HerdrWindow {
         }
     }
 
-    fn chat_button(&self, label: &'static str, selector: &'static str) -> Stateful<Div> {
+    pub(super) fn chat_button(&self, label: &'static str, selector: &'static str) -> Stateful<Div> {
         let theme = &self.theme;
         let button = div()
             .id(selector)
@@ -208,7 +208,12 @@ impl HerdrWindow {
         });
         let blocked = target.status == AgentStatus::Blocked;
         let field = div().flex_1().min_w_0().child(composer);
-        let body = if blocked {
+        let question = blocked
+            .then(|| self.chat_question(target).cloned())
+            .flatten();
+        let body = if let Some(prompt) = question {
+            self.chat_question_card(&prompt, field, cx)
+        } else if blocked {
             div()
                 .debug_selector(|| "chat-blocked".into())
                 .flex_1()
