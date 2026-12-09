@@ -366,6 +366,9 @@ Every checkout of this repository is already open.	Mọi bản checkout của kh
 {} of {} local branches without a checkout	{} / {} nhánh cục bộ chưa có bản checkout
 No matching branches.	Không có nhánh phù hợp.
 Every branch already has a checkout.	Mọi nhánh đều đã có bản checkout.
+HEAD ({})	HEAD ({})
+Search branches...	Tìm nhánh...
+Branches are listed only for this machine's own daemon, so the worktree starts from {}.	Chỉ liệt kê nhánh cho daemon của chính máy này, nên worktree bắt đầu từ {}.
 {} of {} open pull requests	{} / {} pull request đang mở
 {} of {} open issues	{} / {} issue đang mở
 Opening {}. Dismissing does not cancel it.	Đang mở {}. Đóng bảng này không hủy thao tác.

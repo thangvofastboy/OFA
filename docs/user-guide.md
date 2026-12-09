@@ -107,6 +107,7 @@ Nút chuyển nhanh dạng 3 biểu tượng nằm ngay cạnh thanh tìm kiếm
 - Tạo và chuyển đổi giữa các git worktree chỉ bằng 1 cú click.
 - Mỗi worktree hoạt động độc lập trên thư mục riêng, cho phép bạn làm việc trên nhiều nhánh (`feature`, `bugfix`, `hotfix`) cùng lúc mà không phải stash hay checkout đè lên nhau.
 - Worktree mới là bản checkout sạch nên thiếu các file bị Git bỏ qua (`.env`, `CLAUDE.local.md`, `.herdr/worktree.toml` riêng). Liệt kê chúng trong `.worktreeinclude` ở gốc checkout chính (cú pháp `.gitignore`); trước khi đọc script setup, OFA chép các file khớp danh sách mà Git đang bỏ qua sang worktree, không ghi đè file đã có. Chưa hỗ trợ WSL và daemon cục bộ trên Windows.
+- Ở form **New worktree**, dòng **Start from** chọn điểm bắt đầu của nhánh mới: mặc định là `HEAD` (kèm tên nhánh của checkout), bấm vào để tìm và chọn một nhánh cục bộ khác, mỗi dòng có 7 ký tự đầu của commit. Nhánh đã chọn được gửi đi bằng mã commit đầy đủ đang hiển thị, nên nhánh có bị dời hay xoá trước khi Git chạy thì worktree vẫn bắt đầu đúng commit đó. Không fetch gì; danh sách chỉ đọc được với daemon cục bộ của chính máy này.
 
 ### 3.3. Điểm Khôi Phục Phiên (Checkpoints & Snapshots)
 - Lưu lại trạng thái của toàn bộ cửa sổ, tab và đường dẫn làm việc thành các Checkpoint.
