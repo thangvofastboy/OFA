@@ -51,6 +51,7 @@ impl OrchestratorView {
             Tab::Skills => return self.render_skills(cx),
             Tab::Companies => return self.render_companies(cx),
             Tab::Notes => return self.render_notes(cx),
+            Tab::Lessons => return self.render_lessons(cx),
             Tab::Files => return self.render_files(cx),
             Tab::Databases => return self.render_databases(cx),
             Tab::Kubernetes => return self.render_kubernetes(cx),
@@ -111,6 +112,7 @@ impl OrchestratorView {
             Tab::Skills => tr("skills"),
             Tab::Companies => tr("companies"),
             Tab::Notes => tr("notes"),
+            Tab::Lessons => tr("lessons"),
             Tab::Files => tr("files"),
             Tab::Databases => tr("connections"),
             Tab::Kubernetes => tr("pods"),
@@ -163,6 +165,7 @@ impl OrchestratorView {
             | Tab::Skills
             | Tab::Companies
             | Tab::Notes
+            | Tab::Lessons
             | Tab::Files
             | Tab::Databases
             | Tab::Kubernetes

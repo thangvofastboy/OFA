@@ -26,6 +26,7 @@ impl OrchestratorView {
                 Tab::Skills
                     | Tab::Companies
                     | Tab::Notes
+                    | Tab::Lessons
                     | Tab::Files
                     | Tab::Databases
                     | Tab::Kubernetes
@@ -201,6 +202,7 @@ impl OrchestratorView {
                 Tab::Board => Some(self.board.iter().map(Vec::len).sum()),
                 Tab::Skills => Some(self.skills.enabled_count()),
                 Tab::Companies => Some(crate::company::all(cx).len()),
+                Tab::Lessons => Some(self.lesson_panel.found.items().len()),
                 Tab::Files => Some(self.files.as_ref().map_or(0, |listing| listing.files.len())),
                 Tab::Kubernetes => Some(self.kubernetes_count()),
                 Tab::ArgoCd => Some(self.argocd.apps.len()),
@@ -340,6 +342,7 @@ impl OrchestratorView {
             Tab::Skills
             | Tab::Companies
             | Tab::Notes
+            | Tab::Lessons
             | Tab::Files
             | Tab::Databases
             | Tab::Kubernetes

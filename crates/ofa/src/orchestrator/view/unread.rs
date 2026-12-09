@@ -18,19 +18,20 @@ impl OrchestratorView {
     }
 
     /// Reads the repository's lessons off the UI thread, so a dispatch
-    /// never waits on the disk.
+    /// never waits on the disk, and the Lessons tab shows them.
     pub(super) fn reload_lessons(&mut self, cx: &mut Context<Self>) {
         let Some(repo) = self.seen_repo else {
             return;
         };
         let read = cx
             .background_executor()
-            .spawn(async move { crate::lessons::load(repo).to_send() });
+            .spawn(async move { crate::lessons::load(repo) });
         cx.spawn(async move |this, cx| {
-            let lessons = read.await;
-            let _ = this.update(cx, |this, _| {
+            let found = read.await;
+            let _ = this.update(cx, |this, cx| {
                 if this.seen_repo == Some(repo) {
-                    this.lessons = lessons;
+                    this.take_lessons(found);
+                    cx.notify();
                 }
             });
         })

@@ -366,7 +366,7 @@ pub const FAMILIES: &[(&str, &str)] = &[
     ),
     (
         "lessons",
-        "What earlier runs learned about this repository: list, add, forget",
+        "What earlier runs learned about this repository: list, add, edit, forget",
     ),
     (
         "skills",

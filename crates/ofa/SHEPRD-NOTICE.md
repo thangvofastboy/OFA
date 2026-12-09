@@ -134,3 +134,8 @@ LICENSE at the root of this repository.
   (4e6c071b9, 874cbabe7): the probe, miss count, backoff and give-up.
 - `android/.../remote/PrMerge.kt` takes its shape (readiness, method, a
   confirm naming PR, method and head) from the iOS merge card (b0f995814).
+- `src/lessons/safety.rs` from `crates/sheprd-memory/src/safety.rs`: what a lesson may not hold (hidden
+  characters, prompt markup, instruction overrides, secrets), with OFA's
+  `UNTRUSTED` fence markers in place of Sheprd's tags.
+- `src/lessons/kind.rs` from `crates/sheprd-memory/src/model.rs`: the entry
+  kinds, stored in OFA's lessons file.
