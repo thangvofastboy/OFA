@@ -189,6 +189,8 @@ Agent not available on this host	Agent không có trên máy chủ này
 Reinstall	Cài lại
 Installation not supported by this daemon	Daemon này không hỗ trợ cài đặt
 # Config labels
+MCP server	Máy chủ MCP
+Let AI clients started with `ofa mcp` (Claude Code, Codex, Cursor) use OFA's tools: windows, pages and notes, worktree notes, pull requests, lessons, checkpoints. Off, `ofa mcp` offers no tools and the app refuses what it relays.	Cho các ứng dụng AI khởi chạy bằng `ofa mcp` (Claude Code, Codex, Cursor) dùng các công cụ của OFA: cửa sổ, trang và ghi chú, ghi chú worktree, pull request, bài học, checkpoint. Khi tắt, `ofa mcp` không cung cấp công cụ nào và ứng dụng từ chối những gì nó chuyển tiếp.
 Open space menus on hover	Mở menu không gian khi di chuột
 Open a space's menu when the pointer rests on its sidebar row, without a right click. Moving the pointer anywhere but into that menu closes it again.	Mở menu của một không gian khi con trỏ dừng trên hàng của nó ở thanh bên, không cần nhấp chuột phải. Di con trỏ ra bất kỳ đâu ngoài menu đó sẽ đóng nó lại.
 Normal	Bình thường

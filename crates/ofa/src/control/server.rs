@@ -9,6 +9,7 @@ mod cleanup;
 mod events;
 mod favorite;
 mod hosts;
+mod relay;
 mod settings;
 pub(crate) use settings::caffeine_time_left;
 mod tabs;
@@ -264,6 +265,15 @@ fn serve(incoming: socket::Incoming, state: &mut State, cx: &mut App) {
             | Request::Cleanup(_)
             | Request::Claude(_)
     );
+    // Before anything acts: a relay the app does not allow now asks nothing.
+    if let Some(refused) = incoming
+        .request
+        .via()
+        .and_then(|via| relay::refusal(via, cx))
+    {
+        incoming.respond(refused);
+        return;
+    }
     if let Some(id) = named_window(&incoming.request)
         && !main_windows(cx)
             .iter()

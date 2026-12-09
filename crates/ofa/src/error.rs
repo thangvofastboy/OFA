@@ -546,6 +546,8 @@ pub enum Error {
     Lsp(#[from] crate::lsp::Error),
     #[error("This link's address is not valid, so it opens nothing.")]
     MalformedLink,
+    #[error(transparent)]
+    Mcp(#[from] crate::mcp::Error),
     #[error("Reopen the deletion dialog.")]
     MissingDeletion,
     #[error("HOME is not set")]

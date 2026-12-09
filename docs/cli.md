@@ -16,6 +16,8 @@ the app's shim at `~/.local/state/herdr/gpui/bin/ofa` offers
 and every other command exits 8. A few commands work from files alone and
 need no running app; they say so below.
 Windows builds have no control socket yet: commands that need the app exit 8.
+An AI client can call the same commands as tools through `ofa mcp`
+([MCP](#mcp)), once the user turns it on.
 
 ```sh
 ofa --help              # every command
@@ -214,6 +216,52 @@ ofa wait tab-closed 12 --timeout 600
 ofa wait window            # also waits for the app to start
 ```
 
+## MCP
+
+`ofa mcp` is a [Model Context Protocol](https://modelcontextprotocol.io)
+server over standard input and output (newline-delimited JSON-RPC 2.0,
+revisions `2025-11-25`, `2025-06-18`, and `2025-03-26`), so an AI client can
+call what these commands reach. The client starts it; nothing listens on a
+port. Each tool becomes the request its `ofa` command sends, marked
+`"via": {"mcp": {"client": NAME}}` with the name the client gave, so the app
+applies the same targeting, bounds, and dialogs.
+
+It is off until **Settings > General > MCP server** (`[features] mcp = true`,
+or `ofa config set features.mcp true`) is on. Off, `ofa mcp` lists no tools,
+answers a call with how to turn it on, and the app refuses any relayed
+request (`unsupported`, exit 8); with no window open the app cannot read the
+switch and refuses too. Reconnect the client after turning it on.
+
+| Command | What it does |
+| --- | --- |
+| `mcp` | Serve MCP on standard input and output; standard output carries only the protocol |
+| `mcp config [--client claude-code\|claude-desktop\|codex\|cursor]` | Print what to paste into the client, naming this executable (an AppImage names its own file) (no app needed) |
+
+```sh
+claude mcp add ofa -- /path/to/ofa mcp
+ofa mcp config --client codex      # [mcp_servers.ofa] for ~/.codex/config.toml
+```
+
+The tools: `status`, `window_list`, `tab_list`, `browser_list`,
+`browser_text`, `browser_open`, `browser_reload`, `browser_feedback`,
+`code_open`, `notes_list`, `notes_get`, `worktree_note_set`,
+`checkpoint_list`, `checkpoint_diff`, `checkpoint_create`,
+`checkpoint_restore`, `teleport`, `pr_status`, `pr_checks`, `pr_comments`,
+`ports_list`, `lessons_list`, `lessons_search`, `lessons_add`,
+`claude_status`, `favorite_list`, `favorite_set`, and `usage`. Each takes an
+optional `window` (an id from `window_list`), has a closed schema
+(`additionalProperties: false`), and says whether it only reads or opens a
+dialog. `checkpoint_restore` and `teleport` only open the app's dialog, which
+flashes the client's name; the user confirms there. No tool changes
+settings, drives the autopilot, gates, or companies, or answers a
+confirmation. Text a tool returns from pages, pull requests, notes, and
+lessons was written by others, and every answer is bounded to 256 KiB.
+
+A call runs one at a time in the order it arrived; `ping` is answered while
+one runs, at most 16 calls wait, and a cancelled call gets no answer (one
+cancelled before it ran never runs). Remote agents on SSH hosts have no
+socket to reach, so they get no tools.
+
 ## What stays in the app
 
 Commands never bypass a confirmation. Restoring a checkpoint, teleporting a
@@ -251,10 +299,13 @@ request is `{"method", "caller", "op"}`, where `caller` carries the pane,
 workspace, daemon socket, and window, and `op` is tagged with `"op"`. Browser
 requests keep their original flat form (`browser.open`, `browser.reload`,
 `browser.feedback`, `notes.send`). `status` reports the protocol version,
-currently 6, and says so when it differs from the `ofa` that asks. Other
+currently 7, and says so when it differs from the `ofa` that asks. Protocol 7
+added `via` to the caller and to feedback, for requests `ofa mcp` relays: an
+older app refuses those as unknown fields, so MCP fails closed against it,
+while a direct request leaves `via` off and reads the same as before. Other
 commands do not compare versions: an older `ofa` can fail to read a reply
 whose shape changed. A protocol 4 `ofa` running `cleanup` against a
-protocol 5 or 6 app can report a decode error once the app sends an item kind or
+protocol 5 or later app can report a decode error once the app sends an item kind or
 scan phase it does not know. A newer `ofa` asking an older app for a
 family it does not know, such as `favorite`, gets `invalid_request` (exit 1)
 naming the unknown variant; the app keeps running. Use the `ofa` that came with the app.

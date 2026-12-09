@@ -461,3 +461,5 @@ Clean up from {}	Dọn dẹp từ {}
 Starts in {} s. Cancel it in the Clean up drawer.	Bắt đầu sau {} giây. Huỷ trong ngăn Dọn dẹp.
 Clean up from {} starts in {} s	Dọn dẹp từ {} bắt đầu sau {} giây
 Refused a clean up from {} at {}: {}	Đã từ chối dọn dẹp từ {} lúc {}: {}
+{} asked for this dialog; nothing happens until you confirm	{} đã yêu cầu hộp thoại này; không có gì xảy ra cho đến khi bạn xác nhận
+An MCP client asked for this dialog; nothing happens until you confirm	Một ứng dụng MCP đã yêu cầu hộp thoại này; không có gì xảy ra cho đến khi bạn xác nhận

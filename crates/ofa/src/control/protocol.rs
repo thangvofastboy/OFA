@@ -8,19 +8,22 @@ pub(crate) mod cleanup;
 pub(crate) mod events;
 pub(crate) mod favorite;
 pub(crate) mod hosts;
+pub(crate) mod relay;
 pub(crate) mod settings;
 pub(crate) mod tabs;
 pub(crate) mod work;
 
 use crate::cli::control::Placement;
+use relay::Via;
 use serde::{Deserialize, Serialize};
 
 /// Raised whenever a request or reply changes shape, so `status` can tell
 /// an outdated app from a refused request. 3: `browser.open` placement.
 /// 4: the `cleanup` family. 5: `cleanup` kinds, phases and groups for the
 /// home and system groups, and the removing command line. 6: the `claude`
-/// family.
-pub(crate) const PROTOCOL_VERSION: u32 = 6;
+/// family. 7: `via` on the caller and on feedback, for requests `ofa mcp`
+/// relays; an older app refuses them as unknown fields, so MCP fails closed.
+pub(crate) const PROTOCOL_VERSION: u32 = 7;
 
 /// Older apps and clients know only tabs, so a tab is left off the wire.
 fn is_tab(placement: &Placement) -> bool {
@@ -130,6 +133,10 @@ pub(crate) struct Caller {
     /// The window to act in, by the ID `window list` reports.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub window: Option<u64>,
+    /// What relayed the request, absent when a person or script ran `ofa`
+    /// directly; see [`Via`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub via: Option<Via>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -153,6 +160,9 @@ pub(crate) struct FeedbackRequest {
     /// How long to wait for notes when none are waiting, at most
     /// `MAX_WAIT_SECONDS`.
     pub wait_seconds: u64,
+    /// As [`Caller::via`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub via: Option<Via>,
 }
 
 /// Notes the user wrote outside a window, such as in a UI mockup, for the
@@ -293,6 +303,7 @@ mod tests {
                 workspace_id: Some("w_1".into()),
                 daemon_socket: None,
                 window: None,
+                via: None,
             },
             focus: true,
             placement: Placement::Tab,
@@ -335,7 +346,8 @@ mod tests {
             Request::Feedback(FeedbackRequest {
                 daemon_socket: None,
                 pane_id: "w_1:p1".into(),
-                wait_seconds: 30
+                wait_seconds: 30,
+                via: None,
             })
         );
         let notes: Request = serde_json::from_str(

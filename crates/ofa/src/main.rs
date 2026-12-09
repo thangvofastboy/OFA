@@ -96,6 +96,7 @@ mod local_path;
 mod log_window;
 mod login_env;
 mod lsp;
+mod mcp;
 mod menu;
 mod menus;
 mod merged_cleanup;

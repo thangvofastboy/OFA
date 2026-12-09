@@ -105,3 +105,20 @@ LICENSE at the root of this repository.
   `6c1f4fcf6`) and unread count (commit `5325d20b3`) as UI references only:
   filter and sort chips and the count of finished agents, which is Herdr's
   `done` status rather than a per-phone read ledger.
+- `src/mcp.rs` and `src/mcp/{jsonrpc,line,server,session,tool,error}.rs` from
+  `crates/sheprd-mcp/src/` (commit `4c34f1371`): the runtime-free MCP server
+  over stdio (newline-delimited JSON-RPC 2.0, bounded messages, one call at a
+  time, `ping` during a call, cancellation), as a module of `ofa` instead of
+  a crate, with the `sheprd-gpui/src/mcp.rs` handler and the two error enums
+  merged.
+- `src/mcp/{arguments,setup,tools}.rs` and `src/mcp/tools/{read,act}.rs` from
+  `crates/sheprd-gpui/src/mcp/`: the shape (a `Spec` table where each tool
+  builds a typed `ControlCommand`, closed schemas, hints, `mcp config`
+  snippets); the tool table is rewritten for OFA's commands.
+- `src/mcp/tests.rs` and `src/mcp/tests/*.rs` from `crates/sheprd-mcp/src/tests/`
+  and `crates/sheprd-gpui/src/mcp/tests/`: the same cases, plus a check that
+  every tool builds the command its `ofa` spelling does.
+- `src/control/protocol/relay.rs` from `crates/sheprd-control-protocol/src/protocol.rs`
+  (`Via`, `Request::via`): only the MCP relay. `src/control/server/relay.rs` from
+  `crates/sheprd-gpui/src/control/server/relay.rs`: the refusal while
+  `[features] mcp` is off and the flash naming the client.

@@ -508,6 +508,7 @@ pub(super) const CATALOG: &[Entry] = &[
     ),
     // One per `[features]` flag; a test checks none is missing.
     // keep-sorted start
+    feature(Feature::Mcp),
     feature(Feature::SidebarHoverMenu),
     // keep-sorted end
     entry(
