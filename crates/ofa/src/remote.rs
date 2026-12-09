@@ -23,6 +23,7 @@
 //! - `assets`: the web app, embedded.
 //! - `pump`: the UI-thread side that answers the backend's calls.
 //! - `panel`: the window that shows the address and the pairing code.
+//! - `watchdog`: restarts a listener that silently stopped answering.
 
 mod api;
 mod assets;
@@ -48,6 +49,7 @@ mod stream;
 mod tab_rename;
 mod terminal;
 mod wake;
+mod watchdog;
 
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
@@ -111,6 +113,8 @@ pub enum Error {
     NoStateDirectory,
     #[error("The pairing code is wrong or expired")]
     NotPaired,
+    #[error(transparent)]
+    Pr(#[from] pr::Error),
     #[error(
         "Remote control binds {addr}, which is a public or wildcard address; use this machine, a private network, or Tailscale"
     )]

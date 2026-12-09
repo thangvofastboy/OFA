@@ -72,6 +72,9 @@ pub(crate) struct Settings {
     /// Whether a phone may approve what the autopilot proposes; rejecting a
     /// proposal and the emergency stop never need it.
     pub(crate) allow_approve: bool,
+    /// Whether a phone may merge the focused pull request, after its own
+    /// confirm sheet. Off by default and set only in the file.
+    pub(crate) allow_merge: bool,
     /// Whether a phone may see the focused terminal and type into it. Off by
     /// default: a paired phone then holds a shell, so it is served only on a
     /// loopback or Tailscale address (see [`tailnet_or_loopback`]).
@@ -96,6 +99,7 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             allow_approve: false,
+            allow_merge: false,
             allow_terminal: false,
             allowed_hosts: Vec::new(),
             bind: IpAddr::V4(Ipv4Addr::LOCALHOST),
@@ -113,6 +117,7 @@ impl Default for Settings {
 struct RawSettings {
     allow_approve: bool,
     allow_cleanup_request: Option<bool>,
+    allow_merge: bool,
     allow_terminal: bool,
     allowed_hosts: Vec<String>,
     bind: IpAddr,
@@ -127,6 +132,7 @@ impl Default for RawSettings {
         // Destructured in full, so a new field cannot miss its default here.
         let Settings {
             allow_approve,
+            allow_merge,
             allow_terminal,
             allowed_hosts,
             bind,
@@ -138,6 +144,7 @@ impl Default for RawSettings {
         Self {
             allow_approve,
             allow_cleanup_request: None,
+            allow_merge,
             allow_terminal,
             allowed_hosts,
             bind,
@@ -154,6 +161,7 @@ impl From<RawSettings> for Settings {
         let RawSettings {
             allow_approve,
             allow_cleanup_request,
+            allow_merge,
             allow_terminal,
             allowed_hosts,
             bind,
@@ -170,6 +178,7 @@ impl From<RawSettings> for Settings {
         };
         Self {
             allow_approve,
+            allow_merge,
             allow_terminal,
             allowed_hosts,
             bind,

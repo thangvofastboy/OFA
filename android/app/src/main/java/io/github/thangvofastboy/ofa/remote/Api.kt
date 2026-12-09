@@ -133,6 +133,8 @@ private const val CONNECT_MS = 5_000
 private const val READ_MS = 10_000
 // A picture of a few megabytes over a slow link.
 private const val UPLOAD_MS = 60_000
+// The computer reads GitHub for a check's log or a merge: up to two 20 s requests.
+private const val GITHUB_MS = 50_000
 /** The largest file the computer takes from the phone. */
 const val MAX_UPLOAD = 8 * 1024 * 1024
 private const val MAX_FILE_NAME = 120
@@ -204,6 +206,16 @@ class Api(val origin: String, private val token: String?) {
     suspend fun health(): Health = get("/api/health").toHealth()
     /** The focused workspace's pull request; null when it has none. */
     suspend fun pullRequest(): PullRequestView? = get("/api/pr").toPullRequest()
+
+    /** The end of check `index`'s log, as listed by [pullRequest]; a 404 means it has none or the OFA lacks the route. */
+    suspend fun pullRequestLog(index: Int): CheckLog = get("/api/pr/log/$index", readMs = GITHUB_MS).toCheckLog()
+
+    /**
+     * Merges the focused pull request at `head`, the commit the phone showed, by `method`.
+     * Sent once and never retried: a timeout leaves the outcome to be read from the next [pullRequest].
+     */
+    suspend fun mergePullRequest(head: String, method: String): MergeResult =
+        post("/api/pr/merge", JSONObject().put("head", head).put("method", method), readMs = GITHUB_MS).toMergeResult()
 
     /** The focused terminal, or `null` while it is still at `known`. */
     suspend fun screen(known: String?, paneOnly: Boolean, secret: String?): Screen? {
@@ -459,10 +471,11 @@ class Api(val origin: String, private val token: String?) {
         }
     }
 
-    private suspend fun get(path: String, headers: Map<String, String> = emptyMap()) = request(path, null, headers)
+    private suspend fun get(path: String, headers: Map<String, String> = emptyMap(), readMs: Int = READ_MS) =
+        request(path, null, headers, readMs)
 
-    private suspend fun post(path: String, body: JSONObject, headers: Map<String, String> = emptyMap()) =
-        request(path, body, headers)
+    private suspend fun post(path: String, body: JSONObject, headers: Map<String, String> = emptyMap(), readMs: Int = READ_MS) =
+        request(path, body, headers, readMs)
 
     /**
      * A token [Store] could not open is refused here, without a request: a real refusal counts
@@ -539,25 +552,26 @@ class Api(val origin: String, private val token: String?) {
      * reads it. A read is retried once on a fresh connection. A write never
      * reuses one (`Connection: close`), so it is sent once and never twice.
      */
-    private suspend fun request(path: String, body: JSONObject?, headers: Map<String, String>): JSONObject =
+    private suspend fun request(path: String, body: JSONObject?, headers: Map<String, String>, readMs: Int = READ_MS): JSONObject =
         withContext(Dispatchers.IO) {
             // A write never reuses a socket, so its failure is the address's.
             // A read's first failure is usually a pooled socket OFA closed
             // while idle, which says nothing about the address; its retry's is.
             try {
-                once(path, body, headers, blames = body != null)
+                once(path, body, headers, blames = body != null, readMs)
             } catch (stale: IOException) {
                 if (body != null) throw stale
-                once(path, null, headers, blames = true)
+                once(path, null, headers, blames = true, readMs)
             }
         }
 
     /** One request; an I/O failure marks the address unreachable when `blames`. */
-    private fun once(path: String, body: JSONObject?, headers: Map<String, String>, blames: Boolean): JSONObject {
+    private fun once(path: String, body: JSONObject?, headers: Map<String, String>, blames: Boolean, readMs: Int): JSONObject {
             // A lookup that fails sends nothing: a write may then be queued (Outbox).
             refuseUnusableToken()
             val address = beforeSend { checkPermitted() }
             val connection = open(path, address, headers)
+            connection.readTimeout = readMs
             try {
                 if (body != null) {
                     connection.setRequestProperty("Connection", "close")

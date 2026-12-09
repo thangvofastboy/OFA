@@ -36,7 +36,7 @@ impl HerdrWindow {
     /// The user's check for an action on the followed pull request: the
     /// active company, the repository by its main checkout and GitHub
     /// remote, the branch it merges into, and its run's timeline.
-    fn pr_gate(&self, cx: &App) -> crate::policy::Gate {
+    pub(crate) fn pr_gate(&self, cx: &App) -> crate::policy::Gate {
         let company = crate::company::active(cx);
         let input = self.git_input();
         let common = input.as_ref().and_then(|input| input.repo_key.clone());
@@ -61,6 +61,14 @@ impl HerdrWindow {
             ..crate::policy::Context::default()
         };
         crate::policy::Gate::user(context)
+    }
+
+    /// Looks `input`'s pull request up again, after a merge a phone made.
+    pub(crate) fn refresh_pr(&mut self, input: crate::pull_request::Input) {
+        if self.menu.github.connected() {
+            self.sync_pr_scope();
+            self.menu.pr_cache.refresh(input, Instant::now());
+        }
     }
 
     /// The token that reads the followed pull request's repository.

@@ -41,6 +41,8 @@ pub enum Error {
     Caffeine(#[from] crate::caffeine::CaffeineError),
     #[error(transparent)]
     Caret(#[from] crate::caret::Error),
+    #[error(transparent)]
+    CheckLog(#[from] crate::github::check_log::Error),
     #[error("That checkpoint was taken on another branch. Check that branch out to restore it.")]
     CheckpointBranch,
     #[error("A merge, rebase, cherry-pick, or revert is in progress. Finish or abort it first.")]

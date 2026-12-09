@@ -368,4 +368,39 @@
         <item quantity="one">%d more on the computer</item>
         <item quantity="other">%d more on the computer</item>
     </plurals>
+    <!-- Pull request check logs and merge -->
+    <string name="pr_log_open">Read the log</string>
+    <string name="pr_log_none">This check has no log OFA can read.</string>
+    <string name="pr_log_github">GitHub did not give the log. Try again later.</string>
+    <string name="pr_log_busy">Another log is being read. Try again shortly.</string>
+    <string name="pr_log_failed">The log could not be read.</string>
+    <string name="pr_log_truncated">The end of the log, up to its last error.</string>
+    <string name="pr_log_empty">The log is empty.</string>
+    <string name="pr_ready">Ready to merge</string>
+    <string name="pr_block_review_required">Blocked by a required review</string>
+    <string name="pr_block_changes_requested">Changes were requested</string>
+    <string name="pr_block_conflicts">Has merge conflicts</string>
+    <string name="pr_block_behind">The branch is behind its base</string>
+    <string name="pr_block_draft">Still a draft</string>
+    <string name="pr_block_checking">GitHub is still checking whether it can be merged</string>
+    <string name="pr_block_closed">Not open</string>
+    <string name="pr_block_blocked">Blocked by the branch\'s rules</string>
+    <string name="pr_method_merge">Merge commit</string>
+    <string name="pr_method_squash">Squash</string>
+    <string name="pr_method_rebase">Rebase</string>
+    <string name="pr_merge">Merge…</string>
+    <string name="pr_merging">Merging…</string>
+    <string name="pr_merge_done">Merged</string>
+    <string name="pr_merge_confirm_title">Merge pull request #%1$d?</string>
+    <string name="pr_merge_confirm_text">“%1$s” will be merged by %2$s at commit %3$s. This cannot be undone.</string>
+    <string name="pr_merge_confirm">Merge</string>
+    <string name="pr_merge_moved">The branch moved since this was shown. Look again before merging.</string>
+    <string name="pr_merge_disabled">Merging from the phone is off on the computer (allow_merge).</string>
+    <string name="pr_merge_not_ready">GitHub cannot merge it now.</string>
+    <string name="pr_merge_method">The repository does not allow this merge method.</string>
+    <string name="pr_merge_policy">The computer\'s policy refused the merge.</string>
+    <string name="pr_merge_running">A merge is already running.</string>
+    <string name="pr_merge_not_followed">Focus this pull request\'s workspace on the computer first.</string>
+    <string name="pr_merge_github">GitHub refused the merge.</string>
+    <string name="pr_merge_unknown">No answer: the merge may have gone through. Check the pull request before trying again.</string>
 </resources>

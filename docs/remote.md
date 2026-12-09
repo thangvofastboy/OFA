@@ -31,6 +31,7 @@ enabled = true
 bind = "100.101.102.103"   # địa chỉ Tailscale hoặc IP mạng nội bộ của máy này
 port = 7878                # mặc định 7878
 allow_approve = false      # true: điện thoại được phép duyệt (xem "Quyền")
+allow_merge = false        # true: điện thoại được merge pull request đang focus (chỉ sửa trong tệp)
 allow_cleanup_request = false   # true: điện thoại được yêu cầu mở drawer Dọn rác trên máy tính
 phone_cleanup = "off"           # "ask" (như allow_cleanup_request = true) hoặc "confirm_on_phone": điện thoại chọn và xác nhận xoá
 allowed_hosts = ["mac.tail1234.ts.net"]   # tên máy thêm vào, vd MagicDNS
@@ -40,6 +41,10 @@ allowed_hosts = ["mac.tail1234.ts.net"]   # tên máy thêm vào, vd MagicDNS
 `192.168/16`, `169.254/16`, `fc00::/7`, `fe80::/10`) hoặc Tailscale (`100.64/10`).
 Địa chỉ công khai và `0.0.0.0`/`::` bị từ chối khi nạp tệp, nên OFA không tự mở ra
 Internet. Mặc định `127.0.0.1` chỉ truy cập được từ chính máy tính.
+
+Tệp không chấp nhận khoá lạ, nên bản OFA cũ hơn (chưa biết `allow_merge`) từ chối
+cả tệp có dòng `allow_merge` và điều khiển từ xa không chạy cho tới khi xoá dòng đó.
+Chỉ thêm `allow_merge` khi mọi máy dùng chung tệp này đã chạy bản OFA có nó.
 
 `ofa remote` cho biết trạng thái; `ofa remote open` mở cửa sổ **Điều khiển từ xa**.
 
@@ -102,6 +107,8 @@ thấy" chỉ nằm trong bộ nhớ, không lưu xuống đĩa. `ofa remote sta
 | **Duyệt** đề xuất | `allow_approve = true` |
 | **Dọn rác…**: yêu cầu máy tính mở drawer Dọn rác | `phone_cleanup = "ask"` (hoặc `allow_cleanup_request = true`): chỉ mở drawer, người ngồi ở máy tính phải xem và xác nhận. `"confirm_on_phone"`: điện thoại chọn mục cấp người dùng và xác nhận, drawer đếm ngược 10 giây rồi xoá; nhóm root, volume và container Docker vẫn phải xác nhận ở máy tính |
 | Xem terminal đang focus, gõ chữ và phím đặc biệt vào đó | `allow_terminal = true`; địa chỉ loopback/Tailscale, hoặc mạng nội bộ kèm `terminal_secret` |
+| Đọc phần cuối log của một check GitHub Actions | đã ghép |
+| **Merge** pull request đang focus | `allow_merge = true` (chỉ trong tệp, mặc định tắt); xác nhận trên điện thoại |
 
 Duyệt từ điện thoại đi qua đúng đường duyệt của cửa sổ Autopilot: hành động chạy
 với tư cách bạn, qua quyền của công ty (`policy`), nên `deny`, vai trò, ngân sách và
@@ -227,12 +234,14 @@ lại ngay. `/api/overview`, `/api/queue`, `/api/terminal` vẫn hoạt động 
 | `POST /api/cleanup/cancel` `{scan, window}` | dừng đếm ngược, trả `{cancelled: true}`; 409 `nothing_pending` | `confirm_on_phone`, như `GET` |
 | `GET /api/wake-info` | `{"wake": {mac, broadcast}}` của card mạng OFA đang lắng nghe, hoặc `{"wake": null}` (Tailscale, loopback, Windows): cho máy đã ghép trước khi có `device.wake` | đã ghép |
 | `GET /api/health` | CPU, RAM và ổ đĩa của máy này: `cpu` (%, `null` nếu chưa đo được), `memory` `{used, total, percent}`, `disk` `{available, total, percent}` của ổ chứa thư mục home (byte), `cores`, và `warn` `{cpu, memory, disk}` là ngưỡng cảnh báo (75, 80, 80). Không dựa vào thanh trạng thái: mỗi yêu cầu tự đo trên luồng của nó, không bao giờ trên luồng giao diện; các yêu cầu cách nhau dưới 2 giây dùng chung một lần đo, nên số lần đo không tăng theo số điện thoại. Đo lỗi thì 503 `unavailable`. Phản hồi cỡ cố định | chỉ cần token |
-| `GET /api/pr` | pull request của workspace đang focus, đọc từ bộ nhớ đệm PR mà cửa sổ máy tính đã giữ (không gọi GitHub, không bắt đầu tra cứu): `number`, `url`, `title` (tối đa 200 ký tự), `state` (`open`, `draft`, `merged`, `closed`), `head`, `base`, `review` (`approved`, `changes_requested`, `review_required`, `none`), `counts` `{passed, failed, pending, skipped}` tính trên mọi check, `checks` (tối đa 50, check lỗi rồi check đang chạy xếp trước; mỗi mục `{name, outcome, url?}`, `url` chỉ có khi là liên kết https tới log), `checks_truncated`. Là `null` khi chưa có PR hoặc bộ nhớ đệm chưa tra cứu. Chỉ cần token, không cần `allow_terminal`: đây là siêu dữ liệu chỉ đọc cùng loại với tên workspace trong `/api/agents`, còn thứ cần cổng terminal là nhập liệu và nội dung mã | đã ghép |
+| `GET /api/pr` | pull request của workspace đang focus, đọc từ bộ nhớ đệm PR mà cửa sổ máy tính đã giữ (không gọi GitHub, không bắt đầu tra cứu): `number`, `url`, `title` (tối đa 200 ký tự), `state` (`open`, `draft`, `merged`, `closed`), `head`, `base`, `review` (`approved`, `changes_requested`, `review_required`, `none`), `counts` `{passed, failed, pending, skipped}` tính trên mọi check, `checks` (tối đa 50, check lỗi rồi check đang chạy xếp trước; mỗi mục `{name, outcome, url?}`, `url` chỉ có khi là liên kết https tới log), `checks_truncated`, `head_oid` (commit đầu nhánh mà merge sẽ ghim), `merge_methods` (những cách repository cho phép), `mergeable`, `merge_block` (lý do chưa merge được: `review_required`, `changes_requested`, `conflicts`, `behind`, `draft`, `checking`, `closed`, `blocked`, hoặc `null`), `allow_merge`; mỗi check có thêm `log` (máy tính đọc được log Actions của nó). Là `null` khi chưa có PR hoặc bộ nhớ đệm chưa tra cứu. Chỉ cần token, không cần `allow_terminal`: đây là siêu dữ liệu chỉ đọc cùng loại với tên workspace trong `/api/agents`, còn thứ cần cổng terminal là nhập liệu và nội dung mã | đã ghép |
 | `GET /api/changes` | các thay đổi chưa commit của workspace đang focus: từng tệp với số dòng +/− và diff (tối đa 300 tệp, 4000 dòng) | như terminal |
 | `GET /api/agents/{pane_id}/last-reply` | câu trả lời cuối của agent Claude Code trong pane đó, để điện thoại đọc to: `{pane_id, id, text, truncated, timestamp, server_time_ms}`. Daemon cho biết session của pane (`agent_session` của `pane.get`), văn bản lấy từ transcript trong `~/.claude/projects` (đường dẫn phải nằm trong thư mục đó sau khi theo symlink; chỉ đọc 1 MiB cuối, chạy ở luồng HTTP, không phải luồng giao diện). Chỉ lấy khối `text` của lượt trả lời sau lời nhắn cuối, bỏ `thinking`/`tool_use`/sidechain/lỗi API, bỏ ký tự điều khiển, cắt còn 2 KiB (`truncated`). `id` và `timestamp` (RFC 3339) để điện thoại không đọc lại một câu và bỏ câu cũ hơn lượt vừa chạy; `server_time_ms` là đồng hồ máy tính. Pane id nằm trong đường dẫn (chữ, số, `:` `-` `_` `.`, tối đa 128). `404 no_reply`: không phải Claude, không có transcript hoặc chưa có văn bản; `409`: phiên ở máy khác (SSH/WSL) | như terminal |
 | `GET /api/agents/{pane_id}/prompt`, `POST /api/agents/{pane_id}/prompt` `{question, number, label, text?}` | menu đánh số mà agent đang chờ (câu hỏi của Claude Code, hỏi quyền, phê duyệt của Codex), đọc từ các ô của pane mà cửa sổ máy tính đang giữ: `{"prompt": {"question": [...], "choices": [{"number", "label", "detail"?, "text"?}], "selected"}}`, hoặc `{"prompt": null}` khi không có menu. Chỉ nhận menu có đúng một lựa chọn được đánh dấu (`❯`, `›`, `>`), nên danh sách đánh số trong câu trả lời không bị coi là menu; tối đa 12 lựa chọn, 8 dòng câu hỏi, 400 ký tự mỗi dòng. `POST` gửi lại toàn bộ câu hỏi đã hiện và lựa chọn (số và nhãn); máy đọc lại màn hình rồi mới bấm Lên/Xuống tới lựa chọn và Enter, trả `{"queued": true}`. `409` khi câu hỏi hay lựa chọn đã đổi (`The question changed; look again.`), khi đã trả lời màn hình đó rồi, khi lựa chọn cần chữ (`text: true`, ví dụ `Type something`) mà thiếu `text` một dòng tối đa 4 KiB, hoặc khi pane không phải pane đang focus (`Focus that agent on the computer first.`). Pane id như `last-reply`. Không có lệnh `ofa` tương ứng: trả lời hỏi quyền là một xác nhận | như terminal |
 | `POST /api/share` `{port}`, `POST /api/unshare` `{port}` | mở một trang web của máy này cho đúng điện thoại đã hỏi: relay TCP từ địa chỉ điều khiển từ xa tới `localhost:<port>`. Relay thuộc về điện thoại đã ghép (theo device id) đã mở nó: điện thoại khác mở lại cổng đó nhận 409, đóng nhận 403 (`Another phone opened that page`). Chính điện thoại đó mở lại từ địa chỉ mới thì relay giữ cổng công khai, chuyển sang địa chỉ mới và cắt kết nối từ địa chỉ cũ. Relay của điện thoại đã bị quên (tự bỏ ghép, hoặc Revoke trên máy tính) đóng trong vòng 2 giây và cắt mọi kết nối của nó. Ghép lại cấp device id mới; nếu lần ghép cũ vẫn còn trong danh sách thì relay cũ vẫn thuộc về nó và chặn trang đó (409) tới khi Revoke lần ghép cũ hoặc relay tự đóng. Kết nối từ địa chỉ khác bị từ chối; relay là TCP thô nên hai điện thoại sau cùng một địa chỉ nguồn (ví dụ subnet router của Tailscale đổi địa chỉ) không phân biệt được. Tự đóng sau 10 phút không dùng; tối đa 4 | như terminal |
 | `POST /api/usage/refresh` | đọc lại usage; `overview` có thêm `usage`, `claude` (model, effort, advisor, context như thanh trạng thái) và `context_percent` (0..100 hoặc null) | đã ghép |
+| `GET /api/pr/log/<index>` | phần cuối log của check thứ `index` (đếm từ 0) trong danh sách `checks` mà `/api/pr` đã gửi: `{check, excerpt, truncated}`. `excerpt` tối đa 8 KiB, kết thúc ở dòng `##[error]` cuối cùng (hoặc cuối log), đã bỏ dấu thời gian, màu và ký tự điều khiển; `truncated` là có phần log bị lược. Chỉ check có `log: true` (job GitHub Actions `https://github.com/<owner>/<repo>/actions/runs/<run>/job/<job>` của chính repository của PR) mới đọc được; check khác, chỉ số ngoài danh sách: 404 `not_found`; chỉ số không phải số: 400. Điện thoại chỉ gửi chỉ số, không bao giờ gửi job hay URL, và token GitHub không rời máy tính: máy tính gửi token tới `api.github.com` rồi đọc log ở địa chỉ https nó chuyển hướng tới mà không kèm token. Đọc trên luồng HTTP (tối đa 20 giây mỗi yêu cầu), mỗi lúc một lần (503 `busy`); log dài quá 64 MiB bị từ chối (502 `github`) | đã ghép |
+| `POST /api/pr/merge` `{head, method}` | merge PR đang focus: `head` là commit (40 hoặc 64 ký tự hex) điện thoại đã hiện, `method` là `merge`, `squash` hoặc `rebase`. Trả `{merged, number, message}`; `merged` là `false` khi GitHub nhận nhưng chưa merge (merge queue). 403 `merge_disabled` khi `allow_merge` tắt; 409 `head_moved` khi nhánh đã đổi; 422 `not_mergeable` (kèm `reason`) hoặc `method_not_allowed`; 409 `merge_running` khi đang có một lần merge; 409 `not_followed` khi cửa sổ máy tính không theo PR này; 403 `policy` khi chính sách công ty từ chối; 502 `github` kèm lý do của GitHub. Merge đi qua đúng kiểm tra `policy` mà hộp thoại merge trên máy tính dùng, chỉ gửi một lần, không bao giờ thử lại; máy tính hiện thông báo `Merged #12 from <điện thoại>` | đã ghép |
 | `POST /api/profile` `{name}` | chuyển profile claude-swap; `overview` có thêm `profiles` | đã ghép |
 
 Chọn agent trên điện thoại đổi luôn pane đang focus trên máy tính, vì terminal trên
@@ -273,6 +282,16 @@ Trên thẻ máy, khi máy không trả lời mà đã có `wake` (và không đ
 **Đánh thức**: gửi gói magic 102 byte (UDP broadcast, cổng 9) rồi chờ tối đa 60 giây cho máy trả
 lời và kết nối lại. Chỉ hoạt động khi điện thoại cùng mạng nội bộ với máy tính, và máy phải bật
 Wake-on-LAN trong BIOS và card mạng; app nói rõ điều này trên giao diện.
+
+## Tự khởi động lại
+
+Khi điều khiển từ xa đang bật, OFA tự hỏi máy chủ của chính nó mỗi 15 giây (`GET /` trên
+địa chỉ đang nghe, không tính vào giới hạn đăng nhập sai). Ba lần hỏi liền mà không có trả lời
+(hoặc thấy luồng nghe đã dừng) thì OFA khởi động lại máy chủ với đúng cài đặt đang chạy, chờ 5, 10, 20, 40,
+60, 60 giây giữa các lần, và báo một dòng thông báo. Sau sáu lần không được, OFA dừng thử và báo
+mở cửa sổ **Điều khiển từ xa** để xem lý do. Nó không chạy khi lần lưu cài đặt gần nhất bị lỗi
+hoặc khi cửa sổ **Điều khiển từ xa** đang mở (lúc ghép đôi); tắt điều khiển từ xa hay đổi cài
+đặt thì bắt đầu đếm lại.
 
 ## Chưa có
 

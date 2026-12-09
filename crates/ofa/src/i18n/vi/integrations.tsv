@@ -582,3 +582,10 @@ Use an https:// address without a user name, password or query.	Dùng địa ch�
 Only this computer's own tabs can be renamed from the phone.	Chỉ đổi tên được tab của chính máy tính này từ điện thoại.
 That tab is not on this window's connection.	Tab này không thuộc kết nối của cửa sổ hiện tại.
 Clean up scans this computer's own Herdr session, which this window does not show.	Dọn rác quét phiên Herdr của chính máy tính này, mà cửa sổ này không hiển thị.
+
+# Phone pull request merge and phone-server self-heal
+Merged #{} from {}	Đã merge #{} từ {}
+GitHub accepted the merge of #{} from {}; it is not merged yet	GitHub đã nhận yêu cầu merge #{} từ {}; chưa merge xong
+Remote control stopped answering; OFA restarted it.	Điều khiển từ xa ngừng phản hồi; OFA đã khởi động lại nó.
+Remote control stopped answering and did not come back after several restarts.	Điều khiển từ xa ngừng phản hồi và không hoạt động lại sau nhiều lần khởi động lại.
+Remote control did not come back; open Remote control to see why.	Điều khiển từ xa không hoạt động lại; mở Điều khiển từ xa để xem lý do.

@@ -3,6 +3,7 @@
 //! and, once the user chooses it, to read that sign-in again.
 
 mod auth;
+pub(crate) mod check_log;
 mod cli;
 mod credentials;
 mod device;

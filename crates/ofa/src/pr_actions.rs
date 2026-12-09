@@ -593,6 +593,38 @@ pub(super) fn perform(
     }
 }
 
+/// The phone's merge: its own confirm sheet stands in for the dialog, so it
+/// runs here at once, exactly once, after the same policy check and naming
+/// the same head. Also says whether GitHub merged it rather than queued it.
+/// Blocks: never call it on the UI thread.
+pub(crate) fn merge_now(
+    target: &Target,
+    method: MergeMethod,
+    allowed: &[MergeMethod],
+    gate: Gate,
+    token: &SecretString,
+) -> crate::Result<(Outcome, bool)> {
+    if !target.writable {
+        return Err(Error::PrActionTarget);
+    }
+    if !allowed.contains(&method) {
+        return Err(Error::PrMergeMethod);
+    }
+    let grant = gate.check(Intent::Merge)?;
+    let mut merged = false;
+    let outcome = perform(
+        target,
+        &grant,
+        Action::Merge(method),
+        |context, query, variables| {
+            let response = crate::github::mutation(context, token, query, variables, API_TIMEOUT)?;
+            merged = response["data"]["mergePullRequest"]["pullRequest"]["state"] == "MERGED";
+            Ok(response)
+        },
+    )?;
+    Ok((outcome, merged))
+}
+
 /// The comment exists once GitHub answered without errors, so an odd reply
 /// is still a success: reporting failure would invite a duplicate. Only a
 /// link on this pull request is offered.

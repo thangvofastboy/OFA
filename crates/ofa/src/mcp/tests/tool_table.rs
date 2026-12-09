@@ -127,6 +127,11 @@ const SPELLINGS: &[Spelling] = &[
         words: &["pr", "comments"],
     },
     Spelling {
+        tool: "pr_log",
+        arguments: r#"{"check":"build"}"#,
+        words: &["pr", "log", "build"],
+    },
+    Spelling {
         tool: "pr_status",
         arguments: "{}",
         words: &["pr", "status"],

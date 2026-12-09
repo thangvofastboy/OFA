@@ -360,4 +360,39 @@
     <plurals name="cleanup_more">
         <item quantity="other">Còn %d mục trên máy tính</item>
     </plurals>
+    <!-- Pull request check logs and merge -->
+    <string name="pr_log_open">Đọc log</string>
+    <string name="pr_log_none">Check này không có log mà OFA đọc được.</string>
+    <string name="pr_log_github">GitHub không trả log. Hãy thử lại sau.</string>
+    <string name="pr_log_busy">Đang đọc một log khác. Hãy thử lại sau giây lát.</string>
+    <string name="pr_log_failed">Không đọc được log.</string>
+    <string name="pr_log_truncated">Phần cuối của log, tới lỗi cuối cùng.</string>
+    <string name="pr_log_empty">Log trống.</string>
+    <string name="pr_ready">Sẵn sàng merge</string>
+    <string name="pr_block_review_required">Bị chặn vì cần review bắt buộc</string>
+    <string name="pr_block_changes_requested">Có yêu cầu sửa đổi</string>
+    <string name="pr_block_conflicts">Có xung đột merge</string>
+    <string name="pr_block_behind">Nhánh đang chậm hơn nhánh gốc</string>
+    <string name="pr_block_draft">Vẫn là bản nháp</string>
+    <string name="pr_block_checking">GitHub vẫn đang kiểm tra có merge được không</string>
+    <string name="pr_block_closed">Không ở trạng thái mở</string>
+    <string name="pr_block_blocked">Bị chặn bởi quy tắc của nhánh</string>
+    <string name="pr_method_merge">Merge commit</string>
+    <string name="pr_method_squash">Squash</string>
+    <string name="pr_method_rebase">Rebase</string>
+    <string name="pr_merge">Merge…</string>
+    <string name="pr_merging">Đang merge…</string>
+    <string name="pr_merge_done">Đã merge</string>
+    <string name="pr_merge_confirm_title">Merge pull request #%1$d?</string>
+    <string name="pr_merge_confirm_text">“%1$s” sẽ được merge bằng %2$s tại commit %3$s. Không thể hoàn tác.</string>
+    <string name="pr_merge_confirm">Merge</string>
+    <string name="pr_merge_moved">Nhánh đã thay đổi từ lúc hiển thị. Hãy xem lại trước khi merge.</string>
+    <string name="pr_merge_disabled">Máy tính đang tắt merge từ điện thoại (allow_merge).</string>
+    <string name="pr_merge_not_ready">GitHub chưa merge được lúc này.</string>
+    <string name="pr_merge_method">Repository không cho phép cách merge này.</string>
+    <string name="pr_merge_policy">Chính sách trên máy tính đã từ chối merge.</string>
+    <string name="pr_merge_running">Đang có một lần merge chạy.</string>
+    <string name="pr_merge_not_followed">Hãy focus workspace của pull request này trên máy tính trước.</string>
+    <string name="pr_merge_github">GitHub đã từ chối merge.</string>
+    <string name="pr_merge_unknown">Không có phản hồi: có thể đã merge. Hãy kiểm tra pull request trước khi thử lại.</string>
 </resources>

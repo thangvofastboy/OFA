@@ -1,20 +1,23 @@
 //! `pr`, `pr checks`, `pr comments`, and `pr open`, read from the window's
 //! pull request cache. The cache is filled for the selected host's
 //! workspaces only, and the review conversation is loaded only for the
-//! focused branch, whose pull request the window's actions follow.
+//! focused branch, whose pull request the window's actions follow. `pr log`
+//! reads one GitHub Actions job's log on a background thread.
 use super::{Place, Watches, socket, window_for};
 use crate::{
     HerdrWindow,
     browser::WebUrl,
     control::protocol::{
         Caller, ErrorCode, Response,
-        hosts::{COMMENTS_WAIT_SECONDS, CheckInfo, CommentInfo, PrInfo, Reply},
+        hosts::{COMMENTS_WAIT_SECONDS, CheckInfo, CommentInfo, LOG_WAIT_SECONDS, PrInfo, Reply},
     },
+    github::check_log::{actions_job, excerpt, job_log},
     pr_actions::{Comment, Target},
-    pull_request::{MergeState, PullRequest, ReviewDecision, workspace_input},
+    pull_request::{MergeState, Outcome, PullRequest, ReviewDecision, workspace_input},
 };
 use gpui::{App, Context, Window};
-use std::time::Duration;
+use secrecy::SecretString;
+use std::{cell::RefCell, rc::Rc, sync::Arc, time::Duration};
 
 /// What the cache knows of the caller's branch.
 enum Lookup {
@@ -234,4 +237,105 @@ pub(super) fn open(
     super::page_answer(Some(how), || {
         format!("Opened the pull request in workspace {}", place.workspace)
     })
+}
+
+/// The job `pr log` reads, with the token for its repository's owner.
+struct LogJob {
+    check: String,
+    id: u64,
+    owner: String,
+    repo: String,
+    token: Arc<SecretString>,
+}
+
+/// The check named `check`, or the first failed one with a GitHub Actions
+/// log, of the caller's pull request.
+fn log_job(view: &HerdrWindow, caller: &Caller, check: Option<&str>) -> Result<LogJob, Response> {
+    let pr = match lookup(view, caller)? {
+        (_, Lookup::Found(pr)) => pr,
+        (_, Lookup::Missing(note)) => return Err(missing(note)),
+    };
+    let target = Target::for_reading(&pr)
+        .map_err(|error| Response::error(ErrorCode::Failed, error.to_string()))?;
+    let job_of =
+        |url: Option<&str>| url.and_then(|url| actions_job(url, &target.owner, &target.repo));
+    let found = pr.check_details().find(|(name, outcome, url)| match check {
+        Some(check) => *name == check,
+        None => *outcome == Outcome::Failed && job_of(*url).is_some(),
+    });
+    let Some((name, _, url)) = found else {
+        return Err(Response::error(
+            ErrorCode::NotFound,
+            match check {
+                Some(check) => format!("No check named {check}; see `ofa pr checks`"),
+                None => "No failed check has a GitHub Actions log".to_owned(),
+            },
+        ));
+    };
+    let id = job_of(url).ok_or_else(|| {
+        Response::error(
+            ErrorCode::Unsupported,
+            format!("Check {name} is not a GitHub Actions job; open its link instead"),
+        )
+    })?;
+    let tokens = view.pr_tokens().ok_or_else(|| {
+        Response::error(ErrorCode::InvalidRequest, "Sign in to GitHub in OFA first")
+    })?;
+    Ok(LogJob {
+        check: name.to_owned(),
+        id,
+        token: tokens.for_owner(&target.owner).clone(),
+        owner: target.owner,
+        repo: target.repo,
+    })
+}
+
+/// Reads the job's log off the UI thread and answers once it is read.
+pub(super) fn log(
+    caller: Caller,
+    check: Option<String>,
+    incoming: socket::Incoming,
+    watches: &mut Watches,
+    cx: &mut App,
+) {
+    let handle = match window_for(&caller, cx) {
+        Ok(handle) => handle,
+        Err(response) => return incoming.respond(response),
+    };
+    let found = handle
+        .read_with(cx, |view, _| log_job(view, &caller, check.as_deref()))
+        .unwrap_or_else(|_| Err(Response::error(ErrorCode::NoWindow, "The window closed")));
+    let job = match found {
+        Ok(job) => job,
+        Err(response) => return incoming.respond(response),
+    };
+    let task = cx.background_executor().spawn(async move {
+        match job_log(&job.token, &job.owner, &job.repo, job.id) {
+            Ok((log, cut)) => {
+                let (excerpt, left_out) = excerpt(&log);
+                Response::Host {
+                    reply: Reply::Log {
+                        check: job.check,
+                        excerpt,
+                        truncated: cut || left_out,
+                    },
+                }
+            }
+            Err(error) => Response::error(ErrorCode::Failed, error.to_string()),
+        }
+    });
+    let slot: Rc<RefCell<Option<Response>>> = Rc::default();
+    let filled = slot.clone();
+    cx.spawn(async move |_| {
+        let response = task.await;
+        filled.borrow_mut().replace(response);
+    })
+    .detach();
+    watches.add(
+        incoming,
+        Duration::from_secs(LOG_WAIT_SECONDS),
+        move |_| slot.borrow_mut().take(),
+        Response::error(ErrorCode::Timeout, "GitHub did not answer in time"),
+        cx,
+    );
 }

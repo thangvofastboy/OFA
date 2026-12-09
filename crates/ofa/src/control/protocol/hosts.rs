@@ -5,6 +5,9 @@ use serde::{Deserialize, Serialize};
 /// How long a pull request's comments may take to load.
 #[cfg(any(unix, test))]
 pub(crate) const COMMENTS_WAIT_SECONDS: u64 = 20;
+/// How long `pr log` may wait: two GitHub requests of up to 20 seconds.
+#[cfg(any(unix, test))]
+pub(crate) const LOG_WAIT_SECONDS: u64 = 45;
 /// How long `ports open` may wait for a new forward to listen.
 #[cfg(any(unix, test))]
 pub(crate) const FORWARD_WAIT_SECONDS: u64 = 20;
@@ -24,6 +27,12 @@ pub(crate) enum HostOp {
     PrComments,
     /// Open it in a browser tab.
     PrOpen,
+    /// The end of a failed GitHub Actions check's log: `check` by name, or
+    /// the first failed check that has one.
+    PrLog {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        check: Option<String>,
+    },
     /// Ports the caller's workspace's processes listen on, and forwards.
     Ports,
     /// Forward a port of the selected SSH host to this machine.
@@ -47,6 +56,7 @@ impl HostOp {
     pub(crate) fn wait_seconds(&self) -> u64 {
         match self {
             Self::PrComments => COMMENTS_WAIT_SECONDS,
+            Self::PrLog { .. } => LOG_WAIT_SECONDS,
             Self::OpenPort { .. } => FORWARD_WAIT_SECONDS,
             _ => 0,
         }
@@ -161,6 +171,13 @@ pub(crate) enum Reply {
     },
     Comments {
         comments: Vec<CommentInfo>,
+    },
+    /// The end of a check's log, up to its last error; `truncated` when
+    /// some of the log is not shown.
+    Log {
+        check: String,
+        excerpt: String,
+        truncated: bool,
     },
     Ports(Box<Ports>),
     Usage {

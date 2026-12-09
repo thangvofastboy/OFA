@@ -14,6 +14,7 @@ use super::{
     http::{self, Handler},
     last_reply::{self, LastReply},
     pane_attach::{Attachable, pane_get},
+    pr::{self, LogSource, MergePlan},
     screen,
     terminal::{Input, Screen},
 };
@@ -23,6 +24,7 @@ use crate::{
     controls::Command,
     i18n::tr,
     navigation::OwnedNavigationTarget,
+    pull_request::{Input as PrInput, MergeMethod},
 };
 use gpui::{App, BackgroundExecutor, Global};
 use serde_json::Value;
@@ -95,6 +97,20 @@ pub(super) enum Op {
     },
     Picture(Image),
     Ports,
+    /// Which job check `index` of the phone's list is.
+    PrLog(usize),
+    /// Checks a phone's merge of the focused pull request.
+    PrMerge {
+        head: String,
+        method: MergeMethod,
+    },
+    /// Says on the computer that a phone merged, and looks the PR up again.
+    PrMerged {
+        device: String,
+        input: PrInput,
+        merged: bool,
+        number: u64,
+    },
     /// Reads the menu the pane waits on.
     Prompt(String),
     PullRequest,
@@ -124,6 +140,10 @@ pub(super) enum Answer {
     /// The focused workspace's checkout, when this client may run Git in it.
     Checkout(Option<crate::pull_request::Input>),
     Json(Value),
+    /// The job a phone's log read names, for the HTTP thread to read.
+    PrLog(Result<Box<LogSource>, pr::Error>),
+    /// The merge a phone asked for, checked, for the HTTP thread to send.
+    PrMerge(Result<Box<MergePlan>, pr::Error>),
     /// The menu a pane waits on, if it shows one.
     Prompt(Option<Prompt>),
     Screen(Option<Screen>),
@@ -150,9 +170,19 @@ pub(crate) struct Running {
     done: Arc<AtomicBool>,
 }
 
+impl Running {
+    /// Whether its thread still serves the port.
+    pub(super) fn serving(&self) -> bool {
+        !self.done.load(Ordering::Acquire) && !self.stop.load(Ordering::Acquire)
+    }
+}
+
 /// Remote control as the app knows it, for the window that shows it.
 #[derive(Debug)]
 pub(crate) struct Remote {
+    /// Saving the last change failed; the watchdog leaves it alone until a
+    /// change saves.
+    pub(crate) apply_failed: bool,
     /// Why it is not serving, when enabled but unable to.
     pub(crate) error: Option<String>,
     pub(crate) generation: u64,
@@ -200,6 +230,8 @@ impl AppBackend {
             Answer::Attachable(_)
             | Answer::Cancelled(_)
             | Answer::Checkout(_)
+            | Answer::PrLog(_)
+            | Answer::PrMerge(_)
             | Answer::Prompt(_)
             | Answer::Screen(_)
             | Answer::Started(_)
@@ -256,6 +288,8 @@ impl Backend for AppBackend {
             | Answer::Cancelled(_)
             | Answer::Checkout(_)
             | Answer::Json(_)
+            | Answer::PrLog(_)
+            | Answer::PrMerge(_)
             | Answer::Prompt(_)
             | Answer::Started(_)
             | Answer::Starred(_) => Err(Failure::Unavailable),
@@ -362,6 +396,35 @@ impl Backend for AppBackend {
 
     fn pull_request(&self) -> Result<Value, Failure> {
         self.json(Op::PullRequest)
+    }
+
+    /// Asks the UI thread which job it is; GitHub is read here, off it.
+    fn pr_log(&self, index: usize) -> Result<Value, pr::Error> {
+        match self.call(Op::PrLog(index))? {
+            Answer::PrLog(source) => pr::read_log(&source?),
+            _ => Err(Failure::Unavailable.into()),
+        }
+    }
+
+    /// Asks the UI thread to check the merge, sends it from here, then has
+    /// the computer say so.
+    fn pr_merge(&self, head: &str, method: MergeMethod, device: &str) -> Result<Value, pr::Error> {
+        let head = head.to_owned();
+        let Answer::PrMerge(plan) = self.call(Op::PrMerge { head, method })? else {
+            return Err(Failure::Unavailable.into());
+        };
+        let plan = plan?;
+        let (input, number) = (plan.input.clone(), plan.number);
+        let (body, merged) = pr::merge(*plan)?;
+        // The merge is done whatever this answers: the flash is best effort.
+        let device = device.to_owned();
+        let _ = self.call(Op::PrMerged {
+            device,
+            input,
+            merged,
+            number,
+        });
+        Ok(body)
     }
 
     fn attachable(&self) -> Option<Attachable> {
@@ -493,7 +556,20 @@ fn run(op: Op, cx: &mut App) -> Result<Answer, Failure> {
         Op::Ports => Ok(Answer::Json(screen::ports(cx))),
         Op::Prompt(pane) => screen::prompt(cx, &pane).map(Answer::Prompt),
         Op::Choose { choose, pane } => screen::choose(cx, &pane, choose).map(Answer::Json),
-        Op::PullRequest => Ok(Answer::Json(super::pr::read(cx))),
+        Op::PullRequest => Ok(Answer::Json(pr::read(cx))),
+        Op::PrLog(index) => Ok(Answer::PrLog(pr::log_source(cx, index).map(Box::new))),
+        Op::PrMerge { head, method } => Ok(Answer::PrMerge(
+            pr::merge_plan(cx, &head, method).map(Box::new),
+        )),
+        Op::PrMerged {
+            device,
+            input,
+            merged,
+            number,
+        } => {
+            pr::announce(cx, &device, input, merged, number);
+            Ok(Answer::Json(Value::Null))
+        }
         Op::Checkout => Ok(Answer::Checkout(screen::checkout(cx))),
         Op::Attachable => Ok(Answer::Attachable(screen::attachable(cx))),
         Op::PasteFile { path, pane } => desk::paste_file(cx, path, pane).map(Answer::Json),
@@ -551,6 +627,7 @@ pub(crate) fn install(cx: &mut App) {
                 }
             };
             let mut remote = Remote {
+                apply_failed: false,
                 error,
                 generation: 0,
                 path,
@@ -568,6 +645,7 @@ pub(crate) fn install(cx: &mut App) {
                 }
             }
             cx.set_global(remote);
+            super::watchdog::watch(cx);
         });
     })
     .detach();
@@ -617,7 +695,7 @@ pub(crate) fn apply(next: Settings, cx: &mut App) {
 
 /// Once `next` is saved, restarts the listener with it, unless a newer
 /// change came meanwhile.
-fn restart(
+pub(super) fn restart(
     next: Settings,
     previous: Settings,
     generation: u64,
@@ -636,11 +714,13 @@ fn restart(
         Ok(false) => return,
         Err(error) => {
             tracing::warn!(%error, "Remote control settings were not saved");
+            remote.apply_failed = true;
             remote.error = Some(error.to_string());
             remote.settings = previous;
             return;
         }
     }
+    remote.apply_failed = false;
     remote.error = None;
     let previous = remote.running.take().map(|running| {
         running.stop.store(true, Ordering::Release);
