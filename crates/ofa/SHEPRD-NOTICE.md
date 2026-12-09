@@ -62,3 +62,11 @@ LICENSE at the root of this repository.
   `src/worktree_scripts/tests/include.rs` from the same paths under
   `crates/sheprd-gpui/src/worktree_scripts/`: the same cases against
   `herdr_client` and OFA's window.
+- `src/repo_items/bases.rs` and `src/repo_items/bases/tests.rs` from
+  `crates/sheprd-gpui/src/repo_items/bases.rs` and its `bases/tests.rs`
+  (commit `3b393cc3b`): local branches with their full commit, `HEAD` marked,
+  read with one bounded Git call; newest first and capped, no remote host.
+- `src/menu/worktree_base.rs` from `crates/sheprd-gpui/src/menu/worktree_base.rs`
+  (commits `3b393cc3b`, `52129380b`): the new worktree form's base, sent as
+  the full commit shown. An inline searchable list instead of a dropdown;
+  `HEAD` keeps the ref the form sent before; no command preselects a branch.

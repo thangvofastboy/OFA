@@ -70,83 +70,11 @@ fn the_name_field_keeps_its_keys(cx: &mut gpui::TestAppContext) {
 /// an empty one leaves the label out and the first proposal in place.
 #[gpui::test]
 fn a_typed_name_labels_the_created_worktree(cx: &mut gpui::TestAppContext) {
-    use gpui::AppContext;
-    use herdr_client::{
-        ConnectOptions, ConnectTarget, Method, Stream, connect_with_connector,
-        protocol::{endpoint::*, *},
-    };
-    use serde_json::{Value, json};
-    use std::time::Duration;
-    let (stream, mut server) = Stream::pair().unwrap();
-    server
-        .set_read_timeout(Some(Duration::from_secs(3)))
-        .unwrap();
-    let client = connect_with_connector(
-        ConnectTarget::Socket("/unused".into()),
-        ConnectOptions::default(),
-        true,
-        move |_, _| Ok(stream),
-    )
-    .unwrap();
-    assert!(matches!(
-        read_message(&mut server, MAX_FRAME_SIZE).unwrap(),
-        ClientMessage::EndpointControl { .. }
-    ));
-    let mut welcome: Value = serde_json::from_str(include_str!(
-        "../../../../herdr-protocol/tests/fixtures/endpoint-welcome-v1.json"
-    ))
-    .unwrap();
-    welcome["methods"] = json!(["worktree.list", "worktree.create", "workspace.focus"]);
-    let snapshot: ClientShellSnapshot = serde_json::from_str(include_str!(
-        "../../../../herdr-protocol/tests/fixtures/endpoint-snapshot-v1.json"
-    ))
-    .unwrap();
-    for (kind, data) in [
-        (ENDPOINT_WELCOME_KIND, welcome.to_string()),
-        (
-            ENDPOINT_SNAPSHOT_KIND,
-            serde_json::to_string(&snapshot).unwrap(),
-        ),
-    ] {
-        write_message(
-            &mut server,
-            &ServerMessage::EndpointControl {
-                kind: kind.into(),
-                data,
-            },
-            MAX_GRAPHICS_FRAME_SIZE,
-        )
-        .unwrap();
-    }
-    let connected = client.events.recv_timeout(Duration::from_secs(3)).unwrap();
-    let snapshot_event = client.events.recv_timeout(Duration::from_secs(3)).unwrap();
-    // No terminal render tree: it would enqueue unrelated resize requests.
-    struct Fixture(Entity<HerdrWindow>);
-    impl gpui::Render for Fixture {
-        fn render(
-            &mut self,
-            _: &mut gpui::Window,
-            _: &mut gpui::Context<Self>,
-        ) -> impl gpui::IntoElement {
-            gpui::div()
-        }
-    }
-    let (fixture, cx) = cx.add_window_view(|window, cx| {
-        Fixture(cx.new(|cx| sidebar::layout_tests::fixture_window(window, cx)))
-    });
-    let view = fixture.update(cx, |fixture, _| fixture.0.clone());
-    cx.update(|_, cx| {
-        view.update(cx, |view, _| {
-            view.live.apply(connected);
-            view.live.apply(snapshot_event);
-            std::sync::Arc::make_mut(view.live.snapshot.as_mut().unwrap()).workspaces =
-                sidebar::layout_tests::snapshot(7).workspaces;
-            view.endpoints[0].connection.handle = Some(client.handle.clone());
-            *view.endpoints[0].connection.inbox.lock().unwrap() = view.live.clone();
-        });
-    });
+    use serde_json::json;
+    let mut daemon = on_daemon(cx);
+    let view = daemon.view.clone();
     for name in ["  Login work ", "   "] {
-        let proposal = cx.update(|window, cx| {
+        let proposal = daemon.cx.update(|window, cx| {
             view.update(cx, |view, cx| {
                 view.menu.reset();
                 view.open_workspace_menu("w3", Default::default(), window, cx);
@@ -160,7 +88,7 @@ fn a_typed_name_labels_the_created_worktree(cx: &mut gpui::TestAppContext) {
         });
         // Submitted in its own update, as Enter is, so the branch has
         // already taken the name's proposal.
-        let branch = cx.update(|window, cx| {
+        let branch = daemon.cx.update(|window, cx| {
             view.update(cx, |view, cx| {
                 view.menu.creation = None;
                 view.submit_workspace_dialog(window, cx);
@@ -173,32 +101,7 @@ fn a_typed_name_labels_the_created_worktree(cx: &mut gpui::TestAppContext) {
         } else {
             assert_eq!(branch, "worktree/login-work");
         }
-        // The dialog also asks for the repository's checkouts on opening, and
-        // one request is in flight at a time, so each one is answered.
-        let request = loop {
-            let ClientMessage::ClientShellEndpointRequest { request, .. } =
-                read_message(&mut server, MAX_FRAME_SIZE).unwrap()
-            else {
-                continue;
-            };
-            let request: Value = serde_json::from_str(&request).unwrap();
-            let id = request["id"].as_str().unwrap();
-            let response = json!({"id": id, "error": {"code": "fixture", "message": "unused"}});
-            write_message(
-                &mut server,
-                &ServerMessage::ClientShellEndpointResponseChunk {
-                    boot_id: snapshot.boot_id.clone(),
-                    request_id: id.into(),
-                    final_chunk: true,
-                    data: serde_json::to_vec(&response).unwrap(),
-                },
-                MAX_GRAPHICS_FRAME_SIZE,
-            )
-            .unwrap();
-            if request["method"] == Method::WorktreeCreate.as_str() {
-                break request;
-            }
-        };
+        let request = daemon.created_request();
         let mut params = json!({"workspace_id": "w3", "base": "HEAD", "focus": true,
             "trust_repository": false, "branch": branch});
         if !name.trim().is_empty() {
@@ -206,5 +109,5 @@ fn a_typed_name_labels_the_created_worktree(cx: &mut gpui::TestAppContext) {
         }
         assert_eq!(request["params"], params);
     }
-    client.handle.disconnect();
+    daemon.client.handle.disconnect();
 }

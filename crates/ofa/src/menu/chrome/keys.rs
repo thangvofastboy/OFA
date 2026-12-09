@@ -56,6 +56,14 @@ impl HerdrWindow {
             // SearchInput and the platform own text editing and composition.
             return;
         }
+        // The base list's search edits itself; the list owns only its keys.
+        if self.worktree_base_focused(window, cx) {
+            if self.worktree_base_key(event, window, cx) {
+                cx.stop_propagation();
+                window.prevent_default();
+            }
+            return;
+        }
         // A listing has its own search field, so the branch draft must
         // not consume the keys typed into it.
         if self.worktree_source_key(event, window, cx) {

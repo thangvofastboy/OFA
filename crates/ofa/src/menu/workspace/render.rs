@@ -144,7 +144,8 @@ impl HerdrWindow {
                 &[&target.close_members.len()],
             ))),
             WorkspaceAction::NewWorktree => {
-                // Captions share a column so both fields start at the same edge.
+                // Captions share a column, wide enough for "Start from", so every
+                // field starts at the same edge.
                 let row = |caption: &'static str, field: AnyElement| {
                     div()
                         .flex()
@@ -153,12 +154,15 @@ impl HerdrWindow {
                         .child(
                             div()
                                 .flex_none()
-                                .w(px(font.size * 4.5))
+                                .w(px(font.size * 6.))
                                 .text_color(rgb(theme.muted))
                                 .child(caption),
                         )
                         .child(div().flex_1().min_w_0().child(field))
                 };
+                let base = self
+                    .form_base_label()
+                    .unwrap_or_else(|| target.base_label().to_owned());
                 body.children(self.menu.worktree.as_ref().map(|source| {
                     row(
                         tr("Name"),
@@ -169,6 +173,7 @@ impl HerdrWindow {
                     )
                 }))
                 .child(row(tr("Branch"), self.render_dialog_input(cx).into_any_element()))
+                .child(row(tr("Start from"), self.render_worktree_base(cx)))
                 .children(
                     self.menu
                         .dispatch
@@ -178,11 +183,11 @@ impl HerdrWindow {
                 .child(match dispatched {
                     Some(host) => trf(
                         "Creates a worktree from {} on {}{}, without granting repository trust:",
-                        &[&target.base_label(), &host.label, &clone_note(host)],
+                        &[&base, &host.label, &clone_note(host)],
                     ),
                     None => trf(
                         "Creates this folder from {}, without granting repository trust:",
-                        &[&target.base_label()],
+                        &[&base],
                     ),
                 })
                 .child(

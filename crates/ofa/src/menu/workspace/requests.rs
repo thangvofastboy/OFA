@@ -328,6 +328,11 @@ impl HerdrWindow {
                     .unwrap_or("")
             };
             let (method, mut params) = target.request(snapshot, action, text)?;
+            if action == WorkspaceAction::NewWorktree
+                && let Some(base) = self.form_base()
+            {
+                params["base"] = base.into();
+            }
             // The daemon names the workspace as it creates it, so no rename follows.
             if action == WorkspaceAction::NewWorktree
                 && let Some(name) = name
