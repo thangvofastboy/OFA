@@ -227,6 +227,7 @@ for what only OFA shows or keeps.
 | Leave a one-line lesson for the next agent on this repository, or read earlier ones | `ofa lessons add run cargo fmt before committing`, `ofa lessons` |
 | See what disk space could be freed (merged worktrees, build caches, Docker); the user deletes in the app | `ofa cleanup open`, then `ofa cleanup --wait 300` |
 | See how full your Claude Code context is (used, free, estimated split, memory, skills, configured connectors) | `ofa claude` (add `--pane ID` for another pane) |
+| Star your agent so the user's agents panel and phone list it first, or unstar it | `ofa favorite on`, `ofa favorite off`, `ofa favorite status` |
 | Check whether the app runs, and which windows and hosts it has | `ofa status` |
 
 Add `--json` to any command for machine-readable output; errors then come

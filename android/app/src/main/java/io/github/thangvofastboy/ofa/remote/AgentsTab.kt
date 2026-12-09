@@ -48,6 +48,8 @@ import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.CreateNewFolder
 import androidx.compose.material.icons.rounded.HorizontalSplit
 import androidx.compose.material.icons.rounded.SmartToy
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material.icons.rounded.Tab
 import androidx.compose.material.icons.rounded.VerticalSplit
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -73,6 +75,8 @@ class DeskActions(
     /** A new tab, then `claude` typed into it. */
     val newAgent: () -> Unit,
     val prompt: (Agent, String) -> Unit,
+    /** Stars or unstars an agent on the computer. */
+    val favorite: (Agent) -> Unit,
 )
 
 /**
@@ -164,13 +168,13 @@ private fun WorkspaceCard(
         }
         agents.forEach { agent ->
             Spacer(Modifier.size(8.dp))
-            AgentRow(agent, open = { actions.openAgent(agent) }, prompt = { prompt(agent) })
+            AgentRow(agent, open = { actions.openAgent(agent) }, prompt = { prompt(agent) }, star = { actions.favorite(agent) })
         }
     }
 }
 
 @Composable
-private fun AgentRow(agent: Agent, open: () -> Unit, prompt: () -> Unit) {
+private fun AgentRow(agent: Agent, open: () -> Unit, prompt: () -> Unit, star: () -> Unit) {
     val isFocused = agent.focused
     val shape = RoundedCornerShape(14.dp)
     Row(
@@ -197,6 +201,10 @@ private fun AgentRow(agent: Agent, open: () -> Unit, prompt: () -> Unit) {
                 Spacer(Modifier.height(2.dp))
                 Text(it, style = MaterialTheme.typography.labelSmall, color = Palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
+        }
+        IconButton(onClick = star) {
+            if (agent.favorite) Icon(Icons.Rounded.Star, stringResource(R.string.favorite_remove), tint = Palette.accent)
+            else Icon(Icons.Rounded.StarBorder, stringResource(R.string.favorite_add), tint = Palette.muted)
         }
         IconButton(onClick = prompt) { Icon(Icons.AutoMirrored.Filled.Send, stringResource(R.string.send_prompt), tint = Palette.muted) }
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, stringResource(R.string.open_terminal), tint = Palette.muted)
@@ -232,7 +240,7 @@ private fun PromptDialog(agent: Agent, dismiss: () -> Unit, send: (String) -> Un
 @Composable
 fun QuickSwitcher(agents: Agents, actions: DeskActions, dismiss: () -> Unit) {
     val askRename = rememberTabRenamer(actions.rename)
-    val byWorkspace = remember(agents) { agents.agents.groupBy { it.workspaceId } }
+    val byWorkspace = remember(agents) { favoritesFirst(agents.agents).groupBy { it.workspaceId } }
     val tabsBy = remember(agents) { agents.tabs.groupBy { it.workspaceId } }
     ModalBottomSheet(onDismissRequest = dismiss, containerColor = Popup.sheetColor, shape = Popup.sheetShape) {
         LazyColumn(Modifier.navigationBarsPadding(), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
@@ -347,7 +355,7 @@ fun AgentsTab(agents: Agents, actions: DeskActions) {
                     workspaceName[agent.workspaceId]?.let {
                         Text(it, style = MaterialTheme.typography.labelSmall, color = Palette.muted, modifier = Modifier.padding(start = 6.dp, bottom = 2.dp))
                     }
-                    AgentRow(agent, open = { actions.openAgent(agent) }, prompt = { prompting = agent })
+                    AgentRow(agent, open = { actions.openAgent(agent) }, prompt = { prompting = agent }, star = { actions.favorite(agent) })
                 }
             }
         }
@@ -502,8 +510,8 @@ enum class AgentGroup(val status: String, val title: Int) {
     Idle("idle", R.string.group_idle),
 }
 
-/** `agents` by group, waiting first, empty groups left out; an unknown status counts as idle. */
+/** `agents` by group, waiting first, starred first in each, empty groups left out; an unknown status counts as idle. */
 fun agentGroups(agents: List<Agent>): List<Pair<AgentGroup, List<Agent>>> {
-    val by = agents.groupBy { agent -> AgentGroup.entries.firstOrNull { it.status == agent.status } ?: AgentGroup.Idle }
+    val by = favoritesFirst(agents).groupBy { agent -> AgentGroup.entries.firstOrNull { it.status == agent.status } ?: AgentGroup.Idle }
     return AgentGroup.entries.mapNotNull { group -> by[group]?.let { group to it } }
 }

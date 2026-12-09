@@ -12,6 +12,7 @@ mod company;
 mod db;
 mod discord;
 mod docs;
+mod favorite;
 mod gate;
 mod guard;
 mod hosts;
@@ -40,6 +41,7 @@ pub use company::{CompanyCommand, OrgCommand};
 pub use db::DbCommand;
 pub use discord::DiscordCommand;
 pub use docs::DocsCommand;
+pub use favorite::FavoriteCommand;
 pub use gate::GateCommand;
 pub use guard::GuardCommand;
 pub use hosts::{HostCommand, PortsCommand, PrCommand};
@@ -149,6 +151,8 @@ pub enum ControlCommand {
     Cleanup(CleanupCommand),
     /// The Claude Code session of a pane, or the Claude session drawer.
     Claude(ClaudeCommand),
+    /// Star or unstar an agent, or list the starred ones.
+    Favorite(FavoriteCommand),
     /// Remote control from a phone: status answered here, or the window.
     Remote(RemoteCommand),
     /// Saved database connections: listed here, or one opened in the app.
@@ -302,6 +306,10 @@ pub const FAMILIES: &[(&str, &str)] = &[
     (
         "claude",
         "The Claude Code session of a pane: context, memory, skills, connectors; or open its drawer",
+    ),
+    (
+        "favorite",
+        "Star an agent so the agents panel and the phone list it first, or list the starred",
     ),
     (
         "remote",
@@ -538,6 +546,7 @@ fn command(family: &'static str, args: &mut Args) -> Result<ControlCommand, CliE
         "autopilot" => ControlCommand::Autopilot(autopilot::autopilot(args)?),
         "cleanup" => ControlCommand::Cleanup(cleanup::cleanup(args)?),
         "claude" => ControlCommand::Claude(claude::claude(args)?),
+        "favorite" => ControlCommand::Favorite(favorite::favorite(args)?),
         "remote" => ControlCommand::Remote(remote::remote(args)?),
         "db" => ControlCommand::Db(db::db(args)?),
         "notebook" => ControlCommand::Notebook(notebook::notebook(args)?),

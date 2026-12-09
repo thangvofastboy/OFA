@@ -48,6 +48,8 @@ data class Agent(
     val tabId: String = "",
     /** Rises on every state change, so a new prompt in the same pane differs; null from an older OFA. */
     val stateSeq: Long? = null,
+    /** Starred on the computer; false from an OFA that predates favorites. */
+    val favorite: Boolean = false,
 )
 
 data class Tab(val id: String, val workspaceId: String, val number: Int, val label: String, val status: String, val focused: Boolean)
@@ -141,6 +143,7 @@ fun JSONObject.toAgents() = Agents(
             focused = it.optBoolean("focused"),
             tabId = it.text("tab_id") ?: "",
             stateSeq = it.long("state_seq"),
+            favorite = it.optBoolean("favorite"),
         )
     }.filter { it.paneId.isNotEmpty() }.distinctBy { it.paneId },
     tabs = objects("tabs").map {

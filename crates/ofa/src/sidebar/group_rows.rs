@@ -65,13 +65,20 @@ impl HerdrWindow {
     }
 
     /// The agents the panel paints, in order, with the group headers among
-    /// them under [`Arrangement::Grouped`].
+    /// them under [`Arrangement::Grouped`]. Favorites come first, out of
+    /// their groups, each part in the order it had (`sidebar::favorites`).
     pub(super) fn agent_slots(
         &self,
         arrangement: Arrangement,
     ) -> Vec<Slot<(usize, &ClientShellAgent)>> {
-        let units: Vec<(Option<Member>, (usize, &ClientShellAgent))> = self
-            .listed_agents()
+        let (favorites, rest): (Vec<_>, Vec<_>) = if self.agent_favorites.any() {
+            self.listed_agents()
+                .into_iter()
+                .partition(|(index, agent)| self.favorite_agent(*index, &agent.pane_id))
+        } else {
+            (Vec::new(), self.listed_agents())
+        };
+        let units: Vec<(Option<Member>, (usize, &ClientShellAgent))> = rest
             .into_iter()
             .map(|(index, agent)| {
                 let member = self.endpoints.get(index).map(|endpoint| Member {
@@ -87,7 +94,11 @@ impl HerdrWindow {
             &self.sidebar_groups.agents,
             arrangement,
         );
-        crate::sidebar_groups::map_items(slots, |(_, agent)| agent)
+        favorites
+            .into_iter()
+            .map(Slot::Item)
+            .chain(crate::sidebar_groups::map_items(slots, |(_, agent)| agent))
+            .collect()
     }
 
     /// A group's header: its colour and name, its member count, and a chevron

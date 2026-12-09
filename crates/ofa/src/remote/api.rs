@@ -8,6 +8,7 @@
 //! send. All but pairing need `Authorization: Bearer <device token>`. Ten
 //! failed pairings or tokens within a minute close the door for a minute to
 //! the address that made them, so one host cannot lock every phone out.
+mod favorite;
 mod pane;
 mod transfer;
 
@@ -135,6 +136,11 @@ pub(crate) trait Backend: Send + Sync {
     /// kind of agent, no transcript). A session on another machine is refused.
     fn last_reply(&self, _pane_id: &str) -> Result<Option<LastReply>, Failure> {
         Err(Failure::Unavailable)
+    }
+    /// Stars or unstars the agent in `pane_id` on this computer: `false`
+    /// when none runs there, which the route answers as not found.
+    fn favorite(&self, _pane_id: &str, _favorite: bool) -> Result<bool, Failure> {
+        Ok(false)
     }
     /// Opens the computer's Clean up drawer, to be reviewed and confirmed at
     /// the computer. It never removes anything.
@@ -472,6 +478,7 @@ impl Api {
                 };
             }
             ("/api/agents", true) => self.backend.agents(),
+            ("/api/agents/favorite", false) => return self.favorite(request),
             ("/api/pr", true) => self.backend.pull_request(),
             ("/api/wake-info", true) => Ok(json!({ "wake": self.wake_info() })),
             ("/api/stop", false) => self.backend.stop(),
@@ -529,6 +536,7 @@ impl Api {
             }
             (
                 "/api/stop"
+                | "/api/agents/favorite"
                 | "/api/cleanup/ask"
                 | "/api/cleanup/open"
                 | "/api/cleanup/remove"

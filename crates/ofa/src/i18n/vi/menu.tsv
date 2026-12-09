@@ -438,6 +438,8 @@ Reviewer and tester agents and desktop notifications.	Agent review, agent test v
 Switches between Claude accounts; OFA lists its profiles and their usage.	Chuyển giữa các tài khoản Claude; OFA liệt kê profile và mức dùng của chúng.
 Move to group...	Chuyển vào nhóm...
 Remove from group	Bỏ khỏi nhóm
+Add to favorites	Thêm vào yêu thích
+Remove from favorites	Bỏ khỏi yêu thích
 Delete group	Xóa nhóm
 Move to group	Chuyển vào nhóm
 Groups fold their members in the sidebar. A name that exists adds to that group; any other name makes a new one.	Nhóm gom các mục trong thanh bên và thu gọn được. Tên đã có sẽ thêm mục vào nhóm đó; tên khác sẽ tạo nhóm mới.

@@ -167,6 +167,7 @@ fun TerminalTab(
     val snippetStore = remember { SnippetStore(app) }
     var snippets by remember { mutableStateOf(snippetStore.load()) }
     val latestAgents by rememberUpdatedState(agents)
+    val stripAgents = remember(agents) { favoritesFirst(agents) }
     val drafts = remember(api) { Drafts(app, api.origin) }
     // The agent whose draft the line holds, with its computer's store, so a switch of computer or
     // pane never saves the line under, or sends it to, another agent.
@@ -333,7 +334,7 @@ fun TerminalTab(
                 Column(Modifier.fillMaxSize()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f)) {
-                        RenamableAgentStrip(agents, tabs, openAgent) { tabId, name -> call { api.renameTab(tabId, name, secret.value) } }
+                        RenamableAgentStrip(stripAgents, tabs, openAgent) { tabId, name -> call { api.renameTab(tabId, name, secret.value) } }
                     }
                     Box(Modifier.padding(end = 4.dp)) {
                         GlassIconButton(Icons.Rounded.Add, stringResource(R.string.new_tab_action), newTab, size = 36.dp)

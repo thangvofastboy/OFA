@@ -128,7 +128,14 @@ fun HomeScreen(
     val messages = Messages.current()
     var overview by remember { mutableStateOf<Overview?>(null) }
     var queue by remember { mutableStateOf<List<Proposal>>(emptyList()) }
-    var agents by remember { mutableStateOf(Agents(emptyList(), emptyList())) }
+    var liveAgents by remember { mutableStateOf(Agents(emptyList(), emptyList())) }
+    var pendingFavorites by remember { mutableStateOf(PendingFavorites()) }
+    // What every list shows: the computer's agents with stars still on their way applied.
+    val agents = remember(liveAgents, pendingFavorites) { pendingFavorites.applyTo(liveAgents) }
+    fun received(next: Agents) {
+        liveAgents = next
+        pendingFavorites = pendingFavorites.settle(next.agents)
+    }
     var offline by remember { mutableStateOf<String?>(null) }
     // Bumped by "Retry connection": restarts the feed now instead of after its wait.
     var reconnect by remember { mutableIntStateOf(0) }
@@ -244,7 +251,7 @@ fun HomeScreen(
                         when (event) {
                             is Live.Summary -> overview = event.overview
                             is Live.Queue -> queue = event.items
-                            is Live.AgentList -> agents = event.agents
+                            is Live.AgentList -> received(event.agents)
                             is Live.Terminal -> {
                                 screen = event.screen
                                 terminalRefused = null
@@ -291,7 +298,7 @@ fun HomeScreen(
                         val nextAgents = async { api.agents() }
                         overview = nextOverview.await()
                         queue = nextQueue.await()
-                        agents = nextAgents.await()
+                        received(nextAgents.await())
                     }
                     if (wantTerminal) {
                         api.screen(known, shown.paneOnly, secret.value)?.let {
@@ -380,6 +387,30 @@ fun HomeScreen(
                 guarded {
                     inputs.withLock { typing(text, enter = true).forEach { api.typeInto(agent.paneId, it, secret.value) } }
                     say(sentTo.format(agent.label))
+                }
+            }
+        },
+        favorite = { agent ->
+            val pane = agent.paneId
+            val (state, start) = pendingFavorites.begin(pane, !agent.favorite)
+            pendingFavorites = state
+            if (start) scope.launch {
+                while (true) {
+                    val request = pendingFavorites.next(pane) ?: break
+                    var accepted = false
+                    guarded {
+                        try {
+                            api.favorite(pane, request.favorite)
+                            accepted = true
+                        } catch (gone: ApiError) {
+                            // The agent exited: drop the pending star quietly, not as an outdated OFA.
+                            if (gone.code != "no_agent") throw gone
+                        }
+                    }
+                    val server = liveAgents.agents.firstOrNull { it.paneId == pane }?.favorite
+                    val (after, again) = pendingFavorites.done(pane, request.token, accepted, server == request.favorite)
+                    pendingFavorites = after
+                    if (!again) break
                 }
             }
         },

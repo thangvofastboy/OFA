@@ -12,6 +12,7 @@ mod db_commands;
 mod digest_commands;
 mod discord_commands;
 mod docs_commands;
+mod favorite_commands;
 mod gate_commands;
 mod guard_commands;
 mod lessons_commands;

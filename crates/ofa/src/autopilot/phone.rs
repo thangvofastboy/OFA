@@ -66,8 +66,11 @@ pub(crate) fn queue(cx: &App) -> Value {
     json!({ "items": items })
 }
 
-/// One agent as the phone lists it.
-pub(super) fn agent_json(agent: &herdr_client::protocol::ClientShellAgent) -> Value {
+/// One agent as the phone lists it; `favorite` when it is starred.
+pub(super) fn agent_json(
+    agent: &herdr_client::protocol::ClientShellAgent,
+    favorite: bool,
+) -> Value {
     let label = [
         &agent.name,
         &agent.display_agent,
@@ -90,6 +93,7 @@ pub(super) fn agent_json(agent: &herdr_client::protocol::ClientShellAgent) -> Va
         // Rises with each state change, so the phone can tell the
         // question it answers from a later one in the same pane.
         "state_seq": agent.state_change_seq,
+        "favorite": favorite,
     })
 }
 
@@ -101,7 +105,7 @@ pub(crate) fn agents(cx: &App) -> Value {
         .agent_panes
         .iter()
         .take(MAX_ITEMS)
-        .map(agent_json)
+        .map(|agent| agent_json(agent, facts.favorites.contains(&agent.pane_id)))
         .collect();
     let workspaces: Vec<Value> = facts
         .workspaces
@@ -133,6 +137,19 @@ pub(crate) fn agents(cx: &App) -> Value {
         })
         .collect();
     json!({ "workspaces": workspaces, "tabs": tabs, "agents": agents })
+}
+
+/// Stars or unstars the agent the phone names in `pane`, in the frontmost
+/// window; `false` when none of this machine's daemons runs one there.
+pub(crate) fn favorite(cx: &mut App, pane: &str, favorite: bool) -> bool {
+    super::sync::windows(cx)
+        .into_iter()
+        .find_map(|handle| {
+            handle
+                .update(cx, |view, _, cx| view.star_local_agent(pane, favorite, cx))
+                .ok()
+        })
+        .unwrap_or(false)
 }
 
 fn status_key(status: AgentStatus) -> &'static str {
