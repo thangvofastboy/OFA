@@ -33,6 +33,7 @@ mod quality;
 mod retry;
 mod rows;
 mod run_report;
+mod security;
 mod selection;
 mod show;
 mod skills;
@@ -172,6 +173,8 @@ pub(crate) struct OrchestratorView {
     argocd: argocd::Argo,
     /// The Grafana tab's alerts, search and server.
     grafana: grafana::Gf,
+    /// The Security tab's Dependabot alerts.
+    security: security::Sec,
     /// The window's `[right_bar]`, which says which integration tabs show.
     right_bar: crate::config::RightBar,
     /// Whether the view is on screen; a closed drawer keeps its view.
@@ -322,6 +325,7 @@ impl OrchestratorView {
             kubernetes: Default::default(),
             argocd: Default::default(),
             grafana: Default::default(),
+            security: Default::default(),
             right_bar: Default::default(),
             visible: false,
             files_error: None,

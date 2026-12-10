@@ -14,6 +14,8 @@ use gpui::{prelude::*, *};
 use herdr_client::ConnectTarget;
 use std::sync::Arc;
 
+mod fix;
+
 /// Events waiting for the tick; a view cannot emit more than a few per frame.
 const MAX_EVENTS: usize = 16;
 
@@ -606,6 +608,7 @@ impl HerdrWindow {
                 cx,
             ),
             Event::OpenReviewAt { path } => self.open_review_at(&path, window, cx),
+            Event::FixAlert { prompt } => self.fix_alert(id, prompt, window, cx),
             Event::OpenRun {
                 endpoint, pane_id, ..
             } => {

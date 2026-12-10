@@ -9,6 +9,7 @@ pub(crate) mod events;
 pub(crate) mod favorite;
 pub(crate) mod hosts;
 pub(crate) mod relay;
+pub(crate) mod security;
 pub(crate) mod settings;
 pub(crate) mod tabs;
 pub(crate) mod work;
@@ -76,6 +77,9 @@ pub(crate) enum Request {
     /// `invalid_request`, as for any method it does not know.
     #[serde(rename = "favorite")]
     Favorite(Call<favorite::FavoriteOp>),
+    /// New after protocol 7 without a bump, as `favorite` was.
+    #[serde(rename = "security")]
+    Security(Call<security::SecurityOp>),
 }
 
 /// A request of a family other than the browser's: who asks, and what.
@@ -265,6 +269,9 @@ pub(crate) enum Response {
     },
     Favorite {
         reply: favorite::Reply,
+    },
+    Security {
+        reply: security::Reply,
     },
     Error {
         code: ErrorCode,

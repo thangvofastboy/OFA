@@ -10,6 +10,7 @@ mod events;
 mod favorite;
 mod hosts;
 mod relay;
+mod security;
 mod settings;
 pub(crate) use settings::caffeine_time_left;
 mod tabs;
@@ -251,6 +252,7 @@ fn named_window(request: &Request) -> Option<u64> {
         Request::Cleanup(call) => call.caller.window,
         Request::Claude(call) => call.caller.window,
         Request::Favorite(call) => call.caller.window,
+        Request::Security(call) => call.caller.window,
     }
 }
 
@@ -307,6 +309,7 @@ fn serve(incoming: socket::Incoming, state: &mut State, cx: &mut App) {
         Request::Cleanup(call) => cleanup::serve(call, incoming, &mut state.watches, cx),
         Request::Claude(call) => claude::serve(call, incoming, &mut state.watches, cx),
         Request::Favorite(call) => incoming.respond(favorite::serve(call, cx)),
+        Request::Security(call) => incoming.respond(security::serve(call, cx)),
     }
 }
 

@@ -10,6 +10,7 @@ mod favorite;
 mod help;
 mod hosts;
 mod local;
+mod security;
 mod settings;
 mod tabs;
 mod work;
@@ -463,6 +464,7 @@ pub(crate) fn dispatch(command: ControlCommand, context: &Context) -> crate::Res
         ControlCommand::Cleanup(command) => cleanup::cleanup(command, context),
         ControlCommand::Claude(command) => claude::claude(command, context),
         ControlCommand::Favorite(command) => favorite::favorite(command, context),
+        ControlCommand::Security(command) => security::security(command, context),
         ControlCommand::Remote(command) => local::remote(command, context),
         ControlCommand::Db(command) => local::db(command, context),
         ControlCommand::Discord(command) => local::discord(command, context),

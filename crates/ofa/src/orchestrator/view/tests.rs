@@ -22,6 +22,7 @@ mod markdown;
 mod retry;
 mod rows;
 mod run_report;
+mod security;
 mod sessions;
 mod skills;
 mod timeline_summary;

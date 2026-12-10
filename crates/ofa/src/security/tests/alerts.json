@@ -1,0 +1,55 @@
+{
+  "data": {
+    "repository": {
+      "hasVulnerabilityAlertsEnabled": true,
+      "vulnerabilityAlerts": {
+        "totalCount": 104,
+        "nodes": [
+          {
+            "number": 7,
+            "createdAt": "2026-11-02T10:00:00Z",
+            "vulnerableManifestPath": "package-lock.json",
+            "securityVulnerability": {
+              "severity": "MODERATE",
+              "vulnerableVersionRange": "< 1.2.6",
+              "firstPatchedVersion": { "identifier": "1.2.6" },
+              "package": { "name": "minimist", "ecosystem": "NPM" },
+              "advisory": { "ghsaId": "GHSA-xvch-5gv4-984h", "summary": "Prototype Pollution in minimist" }
+            }
+          },
+          {
+            "number": 12,
+            "createdAt": "2026-11-20T08:30:00Z",
+            "vulnerableManifestPath": "package.json",
+            "securityVulnerability": {
+              "severity": "CRITICAL",
+              "vulnerableVersionRange": "< 4.17.21",
+              "firstPatchedVersion": { "identifier": "4.17.21" },
+              "package": { "name": "lodash", "ecosystem": "NPM" },
+              "advisory": { "ghsaId": "GHSA-35jh-r3h4-6jhm", "summary": "Command Injection in lodash‮\u0007" }
+            }
+          },
+          {
+            "number": 3,
+            "createdAt": "2026-10-01T00:00:00Z",
+            "vulnerableManifestPath": "Cargo.lock",
+            "securityVulnerability": null
+          },
+          null,
+          {
+            "number": 9,
+            "createdAt": "2026-11-25T00:00:00Z",
+            "vulnerableManifestPath": "requirements.txt",
+            "securityVulnerability": {
+              "severity": "HIGH",
+              "vulnerableVersionRange": ">= 0, < 2.0",
+              "firstPatchedVersion": null,
+              "package": { "name": "leftpad; rm -rf /", "ecosystem": "PIP" },
+              "advisory": { "ghsaId": "GHSA-aaaa-bbbb-cccc", "summary": "No fix yet" }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

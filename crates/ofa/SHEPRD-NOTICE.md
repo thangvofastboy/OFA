@@ -139,3 +139,11 @@ LICENSE at the root of this repository.
   `UNTRUSTED` fence markers in place of Sheprd's tags.
 - `src/lessons/kind.rs` from `crates/sheprd-memory/src/model.rs`: the entry
   kinds, stored in OFA's lessons file.
+- `src/security.rs`, `src/security/model.rs` and `src/security/fetch.rs` from
+  `crates/sheprd-gpui/src/security.rs`, `security/model.rs` and
+  `security/fetch.rs`: the Dependabot alert model, `Severity`, `valid_name`,
+  the GHSA check, the GraphQL query and its parse, and the REST check of an
+  empty listing, read for the orchestrator's sources without private reports.
+- `src/control/server/security.rs` from
+  `crates/sheprd-gpui/src/control/server/hosts/security.rs`: the answer's alert
+  cap and byte budget.

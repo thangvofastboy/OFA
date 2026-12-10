@@ -222,6 +222,26 @@ pub(crate) fn mutation(
     Ok(result)
 }
 
+/// Whether api.github.com answers `path` (which starts with `/`) for this
+/// token: `Ok` when it does, its refusal otherwise. The bounded body is read
+/// and dropped. A check, never retried; no cooldown follows from it.
+pub(crate) fn rest_check(
+    context: &'static str,
+    token: &SecretString,
+    path: &str,
+    timeout: Duration,
+) -> Result<()> {
+    let reply = agent(timeout)
+        .get(format!("https://api.github.com{path}"))
+        .header("User-Agent", "Herdr-GPUI")
+        .header("Accept", "application/vnd.github+json")
+        .header("X-GitHub-Api-Version", "2022-11-28")
+        .header("Authorization", authorization(token)?)
+        .call()
+        .map_err(log::network(context))?;
+    response::<Value>(context, reply).map(drop)
+}
+
 /// The `owner/repo` a request names, so a refusal can say which repository
 /// GitHub would not show. Every repository query here uses these variables.
 fn requested_repository(variables: &Value) -> Option<String> {
