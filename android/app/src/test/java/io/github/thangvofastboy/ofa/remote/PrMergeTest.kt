@@ -72,6 +72,8 @@ class PrMergeTest {
         assertEquals(R.string.pr_merge_running, mergeFailure(ApiError(409, "merge_running", "busy")))
         assertEquals(R.string.pr_merge_disabled, mergeFailure(ApiError(403, "merge_disabled", "off")))
         assertEquals(R.string.pr_merge_unknown, mergeFailure(java.net.SocketTimeoutException()))
+        // The focused workspace has no pull request: definitely not merged, so not "may have gone through".
+        assertEquals(R.string.pr_merge_not_followed, mergeFailure(ApiError(404, "not_found", "none")))
         assertEquals("Base branch was modified", mergeDetail(ApiError(502, "github", "Base branch was modified")))
         assertNull(mergeDetail(ApiError(409, "head_moved", "moved")))
     }
@@ -93,5 +95,9 @@ class PrMergeTest {
         assertEquals(R.string.pr_log_github, logFailure(ApiError(502, "github", "down")))
         assertEquals(R.string.pr_log_busy, logFailure(ApiError(503, "busy", "busy")))
         assertEquals(R.string.pr_log_failed, logFailure(java.io.IOException()))
+        // The computer gates a log as it does the terminal.
+        for (code in listOf("terminal_disabled", "terminal_secret", "terminal_network")) {
+            assertEquals(R.string.pr_log_terminal, logFailure(ApiError(403, code, "gated")))
+        }
     }
 }

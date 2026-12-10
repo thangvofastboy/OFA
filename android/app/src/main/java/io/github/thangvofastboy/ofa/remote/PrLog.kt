@@ -55,6 +55,8 @@ internal fun logFailure(error: Throwable): Int = when {
     error.status == 404 -> R.string.pr_log_none
     error.code == "github" -> R.string.pr_log_github
     error.code == "busy" -> R.string.pr_log_busy
+    // The computer gates a log as it does the terminal.
+    error.code == "terminal_disabled" || error.code == "terminal_secret" || error.code == "terminal_network" -> R.string.pr_log_terminal
     else -> R.string.pr_log_failed
 }
 
@@ -63,11 +65,11 @@ internal fun logFailure(error: Throwable): Int = when {
  * shown, not retried; `link` is the check's own page, offered beside it.
  */
 @Composable
-fun CheckLogDialog(api: Api, index: Int, name: String, link: String?, dismiss: () -> Unit) {
+fun CheckLogDialog(api: Api, secret: String?, index: Int, name: String, link: String?, dismiss: () -> Unit) {
     var state by remember(index) { mutableStateOf<LogState>(LogState.Loading) }
     LaunchedEffect(api, index) {
         state = try {
-            LogState.Shown(api.pullRequestLog(index))
+            LogState.Shown(api.pullRequestLog(index, secret))
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {

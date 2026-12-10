@@ -145,7 +145,11 @@ impl Backend for Stub {
     fn cleanup_view(&self) -> Result<Value, Failure> {
         self.answer(
             "cleanup_view",
-            json!({ "lines": [], "scan": { "id": 4, "window": "9" } }),
+            json!({
+                "lines": [],
+                "scan": { "id": 4, "window": "9" },
+                "state": { "state": "report", "report": { "caches": {} }, "last_removal": null },
+            }),
         )
     }
 

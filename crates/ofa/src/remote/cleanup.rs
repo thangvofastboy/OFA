@@ -200,6 +200,13 @@ pub(super) fn view(
     match backend.cleanup_view() {
         Ok(mut view) => match view.as_object_mut() {
             Some(fields) => {
+                // The phone reads only the phase from `state`. A finished
+                // scan's state also holds the drawer's whole list and its last
+                // removal, unbounded, which `lines` and `report` carry bounded.
+                if let Some(state) = fields.get_mut("state").and_then(Value::as_object_mut) {
+                    state.remove("report");
+                    state.remove("last_removal");
+                }
                 fields.insert("setting".to_owned(), json!(setting));
                 json_response(200, &view)
             }

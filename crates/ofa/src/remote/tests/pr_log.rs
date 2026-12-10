@@ -236,9 +236,28 @@ fn only_actions_jobs_of_its_own_repository_have_a_log() {
     ));
 }
 
+/// The terminal on, on loopback: the gate a log read passes needs no key.
+fn terminal() -> Settings {
+    Settings {
+        allow_terminal: true,
+        ..Settings::default()
+    }
+}
+
+#[test]
+fn a_log_is_as_private_as_the_terminal() {
+    let phone = phone(Settings::default());
+    let (status, body) = phone.call(Method::Get, "/api/pr/log/0", None);
+    assert_eq!(
+        (status, body["error"].as_str()),
+        (403, Some("terminal_disabled"))
+    );
+    assert!(phone.calls().is_empty());
+}
+
 #[test]
 fn the_route_passes_the_index_and_returns_the_excerpt() {
-    let phone = phone(Settings::default());
+    let phone = phone(terminal());
     let excerpt = json!({ "check": "build", "excerpt": "##[error]boom", "truncated": true });
     phone.answer(Ok(excerpt.clone()));
     assert_eq!(
@@ -250,7 +269,7 @@ fn the_route_passes_the_index_and_returns_the_excerpt() {
 
 #[test]
 fn a_bad_index_is_refused_before_the_app_hears_of_it() {
-    let phone = phone(Settings::default());
+    let phone = phone(terminal());
     for path in [
         "/api/pr/log/",
         "/api/pr/log/x",
@@ -271,7 +290,7 @@ fn a_bad_index_is_refused_before_the_app_hears_of_it() {
 
 #[test]
 fn it_needs_a_token_and_a_get() {
-    let phone = phone(Settings::default());
+    let phone = phone(terminal());
     let response = phone.api.handle(
         &request(Method::Get, "/api/pr/log/0", None, None),
         phone.now,
@@ -283,7 +302,7 @@ fn it_needs_a_token_and_a_get() {
 
 #[test]
 fn failures_keep_their_meaning() {
-    let phone = phone(Settings::default());
+    let phone = phone(terminal());
     let cases = [
         (pr::Error::NoLog, 404, "not_found"),
         (pr::Error::NoPullRequest, 404, "not_found"),

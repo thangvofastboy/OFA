@@ -15,8 +15,12 @@ mod tests;
 use crate::state_file;
 pub use kind::Kind;
 pub use safety::Unsafe;
-use serde::{Deserialize, Serialize};
-use std::path::PathBuf;
+use serde::{Deserialize, Deserializer, Serialize};
+use serde_json::{Map, Value};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
 use uuid::Uuid;
 
 const MAX_LESSONS: usize = 50;
@@ -49,22 +53,65 @@ pub enum Error {
 
 /// One lesson. `kind` and `pinned` are newer than the file: an older file
 /// reads as facts, none pinned, and an older OFA drops both on its next
-/// write.
+/// write. Each field is read leniently, so one of the wrong shape, as a
+/// hand edit or another version may leave, reads as its default rather than
+/// making the file unreadable; fields this OFA does not know are kept.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct Lesson {
+    #[serde(default = "start", deserialize_with = "confidence")]
     pub(crate) confidence: u8,
+    #[serde(flatten)]
+    extra: Map<String, Value>,
     #[serde(default)]
     pub(crate) kind: Kind,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "flag")]
     pub(crate) pinned: bool,
+    #[serde(default = "once", deserialize_with = "seen")]
     pub(crate) seen: u32,
     pub(crate) text: String,
 }
 
-/// A repository's lessons, pinned first, then most confident.
+/// A repository's lessons, pinned first, then most confident. A lesson that
+/// cannot be read at all, such as one without text, is left out.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct Lessons {
+    #[serde(flatten)]
+    extra: Map<String, Value>,
+    #[serde(deserialize_with = "readable")]
     items: Vec<Lesson>,
+}
+
+fn start() -> u8 {
+    START
+}
+
+fn once() -> u32 {
+    1
+}
+
+fn confidence<'de, D: Deserializer<'de>>(deserializer: D) -> Result<u8, D::Error> {
+    Ok(Value::deserialize(deserializer)?
+        .as_u64()
+        .map_or(START, |n| {
+            u8::try_from(n.min(u64::from(CEILING))).unwrap_or(CEILING)
+        }))
+}
+
+fn flag<'de, D: Deserializer<'de>>(deserializer: D) -> Result<bool, D::Error> {
+    Ok(Value::deserialize(deserializer)?.as_bool().unwrap_or(false))
+}
+
+fn seen<'de, D: Deserializer<'de>>(deserializer: D) -> Result<u32, D::Error> {
+    Ok(Value::deserialize(deserializer)?
+        .as_u64()
+        .map_or(1, |n| u32::try_from(n).unwrap_or(u32::MAX)))
+}
+
+fn readable<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Vec<Lesson>, D::Error> {
+    Ok(Vec::<Value>::deserialize(deserializer)?
+        .into_iter()
+        .filter_map(|item| serde_json::from_value(item).ok())
+        .collect())
 }
 
 /// One change the Lessons tab makes. It is applied to the file as it is
@@ -131,6 +178,7 @@ impl Lessons {
                 }
                 self.items.push(Lesson {
                     confidence: START,
+                    extra: Map::new(),
                     kind,
                     pinned: false,
                     seen: 1,
@@ -250,11 +298,11 @@ fn path(repo: Uuid) -> Option<PathBuf> {
 /// read or parsed, so a change never saves over lessons it could not see.
 /// Blocking.
 pub(crate) fn read(repo: Uuid) -> crate::Result<Lessons> {
-    let Some(bytes) = path(repo)
-        .map(|path| state_file::read(&path, FILE_LIMIT))
-        .transpose()?
-        .flatten()
-    else {
+    path(repo).map_or_else(|| Ok(Lessons::default()), |path| read_at(&path))
+}
+
+fn read_at(path: &Path) -> crate::Result<Lessons> {
+    let Some(bytes) = state_file::read(path, FILE_LIMIT)? else {
         return Ok(Lessons::default());
     };
     Ok(serde_json::from_slice(&bytes)?)
@@ -266,18 +314,41 @@ pub(crate) fn load(repo: Uuid) -> Lessons {
     read(repo).unwrap_or_default()
 }
 
-/// Blocking.
-pub(crate) fn save(repo: Uuid, lessons: &Lessons) -> crate::Result<()> {
+/// Runs `change` on `repo`'s lessons as the file holds them now, then saves
+/// them, holding the repository's lock throughout so agents and the Lessons
+/// tab changing them at once do not drop each other's lessons. Writes
+/// nothing when `change` fails. Blocking.
+pub(crate) fn modify(
+    repo: Uuid,
+    change: impl FnOnce(&mut Lessons) -> crate::Result<()>,
+) -> crate::Result<Lessons> {
     let path = path(repo).ok_or(crate::Error::MissingStateRoot)?;
-    state_file::write(&path, lessons)
+    modify_at(&path, change)
+}
+
+fn modify_at(
+    path: &Path,
+    change: impl FnOnce(&mut Lessons) -> crate::Result<()>,
+) -> crate::Result<Lessons> {
+    let parent = path.parent().ok_or(crate::Error::MissingStateRoot)?;
+    fs::create_dir_all(parent)?;
+    // The lessons file is replaced by a rename, so the lock is a sibling
+    // that stays put, never truncated: Windows refuses that while another
+    // process holds the lock. It is released when `lock` drops.
+    let lock = fs::OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(path.with_extension("lock"))?;
+    lock.lock()?;
+    let mut found = read_at(path)?;
+    change(&mut found)?;
+    state_file::write(path, &found)?;
+    Ok(found)
 }
 
 /// Applies `change` to `repo`'s file as it is now, so a lesson recorded
-/// since the Lessons tab read it is kept. Writes nothing when it fails.
-/// Blocking.
+/// since the Lessons tab read it is kept. Blocking.
 pub(crate) fn update(repo: Uuid, change: &Change) -> crate::Result<Lessons> {
-    let mut found = read(repo)?;
-    change.apply(&mut found)?;
-    save(repo, &found)?;
-    Ok(found)
+    modify(repo, |found| Ok(change.apply(found)?))
 }

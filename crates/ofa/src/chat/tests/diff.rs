@@ -116,3 +116,32 @@ fn a_tool_row_opens_to_its_diff_and_closes_again(cx: &mut TestAppContext) {
     tick(&view, cx);
     assert!(cx.debug_bounds("chat-diff").is_none());
 }
+
+/// A newer session, as `/clear` starts, numbers its messages from the start
+/// again, so a diff open in the old one must not open the new one's row.
+#[gpui::test]
+fn a_newer_session_opens_with_every_diff_closed(cx: &mut TestAppContext) {
+    let home = tempfile::tempdir().unwrap();
+    let edit = json!({"type": "assistant", "message": {"content": [
+        {"type": "tool_use", "id": "t", "name": "Edit",
+         "input": {"file_path": "/work/app/a.rs", "old_string": "a", "new_string": "b"}}]}});
+    let first = session(home.path(), std::slice::from_ref(&edit));
+    let (view, cx) = window(cx, home.path(), Interface::App, "idle");
+    tick(&view, cx);
+    let row = cx.debug_bounds("chat-tool-diff").unwrap();
+    cx.simulate_click(row.center(), gpui::Modifiers::default());
+    tick(&view, cx);
+    assert!(cx.debug_bounds("chat-diff").is_some());
+    let newer = first.with_file_name("t.jsonl");
+    std::fs::write(&newer, format!("{edit}\n")).unwrap();
+    let later = std::time::SystemTime::now() + Duration::from_secs(60);
+    std::fs::File::options()
+        .write(true)
+        .open(&newer)
+        .unwrap()
+        .set_modified(later)
+        .unwrap();
+    tick(&view, cx);
+    assert!(cx.debug_bounds("chat-tool-diff").is_some());
+    assert!(cx.debug_bounds("chat-diff").is_none());
+}

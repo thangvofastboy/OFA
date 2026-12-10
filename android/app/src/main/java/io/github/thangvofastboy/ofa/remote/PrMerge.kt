@@ -66,7 +66,8 @@ fun mergeFailure(error: Throwable): Int = when ((error as? ApiError)?.code) {
     "method_not_allowed" -> R.string.pr_merge_method
     "policy" -> R.string.pr_merge_policy
     "merge_running", "busy" -> R.string.pr_merge_running
-    "not_followed" -> R.string.pr_merge_not_followed
+    // No pull request the computer can act on: refused before anything was sent.
+    "not_followed", "not_found" -> R.string.pr_merge_not_followed
     "github" -> R.string.pr_merge_github
     else -> R.string.pr_merge_unknown
 }

@@ -19,6 +19,7 @@ import java.io.InputStreamReader
 import java.net.HttpURLConnection
 import java.net.Inet6Address
 import java.net.InetAddress
+import java.net.SocketTimeoutException
 import java.net.URI
 import java.text.Normalizer
 
@@ -207,8 +208,12 @@ class Api(val origin: String, private val token: String?) {
     /** The focused workspace's pull request; null when it has none. */
     suspend fun pullRequest(): PullRequestView? = get("/api/pr").toPullRequest()
 
-    /** The end of check `index`'s log, as listed by [pullRequest]; a 404 means it has none or the OFA lacks the route. */
-    suspend fun pullRequestLog(index: Int): CheckLog = get("/api/pr/log/$index", readMs = GITHUB_MS).toCheckLog()
+    /**
+     * The end of check `index`'s log, as listed by [pullRequest]; a 404 means it has none or the OFA lacks the route.
+     * Gated as the terminal is: a CI log can hold as much as a diff.
+     */
+    suspend fun pullRequestLog(index: Int, secret: String?): CheckLog =
+        get("/api/pr/log/$index", secretHeader(secret), readMs = GITHUB_MS).toCheckLog()
 
     /**
      * Merges the focused pull request at `head`, the commit the phone showed, by `method`.
@@ -560,7 +565,7 @@ class Api(val origin: String, private val token: String?) {
             try {
                 once(path, body, headers, blames = body != null, readMs)
             } catch (stale: IOException) {
-                if (body != null) throw stale
+                if (body != null || !retriesRead(stale, readMs)) throw stale
                 once(path, null, headers, blames = true, readMs)
             }
         }
@@ -606,6 +611,14 @@ class Api(val origin: String, private val token: String?) {
         return ApiError(status, json.text("error"), json.text("message") ?: "HTTP $status")
     }
 }
+
+/**
+ * Whether a read that failed with `failure` is sent once more. A pooled socket OFA closed while idle fails
+ * at once, and a silent one after the phone's network moved times out within [READ_MS]; a long read that
+ * timed out (a check's log) would only wait, and keep the computer reading GitHub, as long again.
+ */
+internal fun retriesRead(failure: IOException, readMs: Int): Boolean =
+    failure !is SocketTimeoutException || readMs <= READ_MS
 
 private fun decode(name: String, data: String): Live? = runCatching {
     when (name) {

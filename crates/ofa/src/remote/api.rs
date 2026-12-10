@@ -514,7 +514,7 @@ impl Api {
             return self.last_reply(request, pane, now);
         }
         if let Some(index) = request.path.strip_prefix("/api/pr/log/") {
-            return self.pr_log(request, index);
+            return self.pr_log(request, index, now);
         }
         let result = match (request.path.as_str(), get) {
             ("/api/overview", true) => self.overview_for(&device.name),

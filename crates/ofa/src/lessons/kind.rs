@@ -56,11 +56,15 @@ impl Kind {
     }
 }
 
-/// A kind a newer OFA added reads as a fact, so one unknown word does not
-/// make the whole file unreadable; the next write stores it as `fact`.
+/// A kind a newer OFA added, or a value that is not a word, reads as a
+/// fact, so one unknown or damaged kind does not make the whole file
+/// unreadable; the next write stores it as `fact`.
 impl<'de> Deserialize<'de> for Kind {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        Ok(Self::parse(&String::deserialize(deserializer)?).unwrap_or_default())
+        Ok(serde_json::Value::deserialize(deserializer)?
+            .as_str()
+            .and_then(Self::parse)
+            .unwrap_or_default())
     }
 }
 

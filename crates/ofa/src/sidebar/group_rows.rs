@@ -72,9 +72,10 @@ impl HerdrWindow {
         arrangement: Arrangement,
     ) -> Vec<Slot<(usize, &ClientShellAgent)>> {
         let (favorites, rest): (Vec<_>, Vec<_>) = if self.agent_favorites.any() {
+            let hosts = self.favorite_hosts();
             self.listed_agents()
                 .into_iter()
-                .partition(|(index, agent)| self.favorite_agent(*index, &agent.pane_id))
+                .partition(|(index, agent)| self.favorite_in(&hosts, *index, &agent.pane_id))
         } else {
             (Vec::new(), self.listed_agents())
         };

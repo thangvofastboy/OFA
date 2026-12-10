@@ -3,6 +3,7 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 mod arguments;
+mod bounded;
 mod config_snippets;
 mod core_decode;
 mod core_lifecycle;

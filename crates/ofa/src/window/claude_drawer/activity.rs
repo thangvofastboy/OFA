@@ -25,6 +25,13 @@ fn state_label(state: State) -> &'static str {
     }
 }
 
+/// `path` as its folder, with the separator, and its file name, so a row
+/// can cut the folder and keep the name in view.
+pub(super) fn split_path(path: &str) -> (&str, &str) {
+    path.rfind(['/', '\\'])
+        .map_or(("", path), |at| path.split_at(at + 1))
+}
+
 impl HerdrWindow {
     fn claude_activity_section(&self, selector: &'static str, title: String) -> Div {
         div()
@@ -148,11 +155,28 @@ impl HerdrWindow {
             sections.push(
                 self.claude_activity_section("claude-drawer-changed-files", title)
                     .children(activity.changed_files.iter().take(ROWS).map(|path| {
+                        let (folder, name) = split_path(path);
+                        // The folder gives way first, so the file name stays.
                         div()
-                            .truncate()
+                            .debug_selector(|| "claude-drawer-changed-file".into())
+                            .flex()
+                            .min_w_0()
+                            .overflow_hidden()
                             .text_font(&self.config.terminal)
                             .text_xs()
-                            .child(path.clone())
+                            .child(
+                                div()
+                                    .min_w_0()
+                                    .truncate()
+                                    .text_color(rgb(theme.muted))
+                                    .child(folder.to_owned()),
+                            )
+                            .child(
+                                div()
+                                    .debug_selector(|| "claude-drawer-changed-name".into())
+                                    .flex_none()
+                                    .child(name.to_owned()),
+                            )
                     }))
                     .children(self.claude_activity_more(activity.changed_files.len())),
             );

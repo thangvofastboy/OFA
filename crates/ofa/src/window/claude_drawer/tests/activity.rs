@@ -88,3 +88,28 @@ fn a_tail_read_replaces_the_activity_and_a_failed_one_keeps_it() {
     drawer.apply(newer, &mut kept);
     assert_eq!(shown(&drawer), Activity::default());
 }
+
+#[test]
+fn a_path_splits_into_its_folder_and_file_name() {
+    use super::super::activity::split_path;
+    assert_eq!(
+        split_path("crates/ofa/src/chat.rs"),
+        ("crates/ofa/src/", "chat.rs")
+    );
+    assert_eq!(split_path("C:\\work\\main.rs"), ("C:\\work\\", "main.rs"));
+    assert_eq!(split_path("README.md"), ("", "README.md"));
+}
+
+/// A long path gives up its folder, never its file name.
+#[gpui::test]
+fn a_long_changed_path_keeps_its_file_name_in_view(cx: &mut TestAppContext) {
+    let (view, cx) = drawer_window(cx);
+    let mut gathered = with_activity("/t/a.jsonl");
+    let folder = "very-long-folder-name/".repeat(20);
+    gathered.activity.changed_files = vec![format!("{folder}kept_name.rs")];
+    show(&view, resolved(target("p1"), Ok(gathered)), cx);
+    let row = cx.debug_bounds("claude-drawer-changed-file").unwrap();
+    let name = cx.debug_bounds("claude-drawer-changed-name").unwrap();
+    assert!(name.right() <= row.right(), "{name:?} {row:?}");
+    assert!(name.left() >= row.left(), "{name:?} {row:?}");
+}

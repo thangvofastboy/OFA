@@ -235,7 +235,7 @@ fun rememberPullRequest(api: Api, online: Boolean = true): PullRequestReading? {
 }
 
 @Composable
-fun PullRequestCard(reading: PullRequestReading, offline: Boolean, api: Api) {
+fun PullRequestCard(reading: PullRequestReading, offline: Boolean, api: Api, secret: String?) {
     val pr = reading.pr
     val stale = reading.stale || offline
     var open by remember(pr.number) { mutableStateOf(false) }
@@ -339,7 +339,7 @@ fun PullRequestCard(reading: PullRequestReading, offline: Boolean, api: Api) {
     }
     logIndex?.let { index ->
         pr.checks.getOrNull(index)?.let { check ->
-            CheckLogDialog(api, index, check.name, safeLogUrl(check.url)) { logIndex = null }
+            CheckLogDialog(api, secret, index, check.name, safeLogUrl(check.url)) { logIndex = null }
         }
     }
 }

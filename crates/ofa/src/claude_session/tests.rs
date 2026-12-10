@@ -10,6 +10,7 @@ mod context;
 mod locate;
 mod memory;
 mod origin;
+mod sub_agents;
 mod window_size;
 
 const SESSION: &str = "1b57a8cc-07d5-44f6-a964-35e5af9cd2da";

@@ -99,6 +99,11 @@ impl BasePicker {
         }
     }
 
+    /// Whether the list may open: not once the branches could not be listed.
+    fn can_open(&self) -> bool {
+        self.bases.is_some() || self.message.is_none()
+    }
+
     /// `HEAD` heads the list until a search narrows it to branches.
     fn head_shown(&self) -> bool {
         self.query.is_empty()
@@ -284,7 +289,7 @@ impl HerdrWindow {
             self.close_worktree_base(window, cx);
             return;
         }
-        if picker.bases.is_none() && picker.message.is_some() {
+        if !picker.can_open() {
             return;
         }
         picker.open = true;
@@ -368,7 +373,9 @@ impl HerdrWindow {
         };
         let theme = &self.theme;
         let line = self.config.ui.line_height();
-        let enabled = self.menu.creation.is_none() && self.dispatch_job.is_none();
+        // A row that says why it cannot list shows no hover to click.
+        let enabled =
+            self.menu.creation.is_none() && self.dispatch_job.is_none() && picker.can_open();
         let button = div()
             .id("worktree-base")
             .debug_selector(|| "worktree-base".into())
@@ -415,17 +422,31 @@ impl HerdrWindow {
                             .debug_selector(|| "worktree-base-search".into())
                             .child(picker.search.clone()),
                     )
-                    .child(
-                        uniform_list(
-                            "worktree-base-rows",
-                            rows,
-                            cx.processor(|this, range: std::ops::Range<usize>, _, cx| {
-                                range.map(|row| this.render_base_row(row, cx)).collect()
-                            }),
+                    .when(rows == 0, |column| {
+                        column.child(
+                            div()
+                                .debug_selector(|| "worktree-base-empty".into())
+                                .h(px(line + 10.))
+                                .px(px(6.))
+                                .flex()
+                                .items_center()
+                                .text_color(rgb(theme.subtext()))
+                                .child(tr("No matching branches.")),
                         )
-                        .track_scroll(&picker.scroll)
-                        .h(px((line + 10.) * rows.clamp(1, VISIBLE_ROWS) as f32)),
-                    )
+                    })
+                    .when(rows > 0, |column| {
+                        column.child(
+                            uniform_list(
+                                "worktree-base-rows",
+                                rows,
+                                cx.processor(|this, range: std::ops::Range<usize>, _, cx| {
+                                    range.map(|row| this.render_base_row(row, cx)).collect()
+                                }),
+                            )
+                            .track_scroll(&picker.scroll)
+                            .h(px((line + 10.) * rows.min(VISIBLE_ROWS) as f32)),
+                        )
+                    })
             })
             .children(picker.message.clone().map(|message| {
                 div()

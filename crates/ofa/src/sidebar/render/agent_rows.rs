@@ -41,6 +41,7 @@ impl HerdrWindow {
         // Favorites come first (`agent_slots`): a heading over them and a
         // rule under them, which count as children for the reveal.
         let mut marks = Marks::default();
+        let hosts = self.favorite_hosts();
         for slot in self.agent_slots(Arrangement::Grouped) {
             let (index, agent) = match slot {
                 Slot::Item(item) => item,
@@ -87,7 +88,8 @@ impl HerdrWindow {
             let Some(lines) = self.configured_agent_lines(agent, snapshot, row_cx.host) else {
                 continue;
             };
-            if let Some(mark) = marks.next(self.favorite_agent(index, &agent.pane_id)) {
+            let favorite = self.favorite_in(&hosts, index, &agent.pane_id);
+            if let Some(mark) = marks.next(favorite) {
                 list = list.child(self.favorites_mark(mark, look));
                 children += 1;
             }
@@ -97,7 +99,8 @@ impl HerdrWindow {
             let gap = self.agent_row_gap(count);
             count += 1;
             children += 1;
-            list = list.child(self.agent_cell(index, agent, snapshot, &row_cx, lines, gap, cx));
+            let cell = self.agent_cell(index, agent, snapshot, &row_cx, lines, gap, favorite, cx);
+            list = list.child(cell);
         }
         (list, count, focused)
     }
@@ -172,6 +175,7 @@ impl HerdrWindow {
         row_cx: &RowContext,
         lines: Vec<Vec<tokens::ResolvedToken>>,
         gap: f32,
+        favorite: bool,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
         let rows = layout_for(self.config.layout.mode);
@@ -191,7 +195,7 @@ impl HerdrWindow {
         let pencil = drafted
             .is_some()
             .then(|| self.draft_pencil(&endpoint_id, &id));
-        let star = self.agent_star(index, &id, cx);
+        let star = favorite.then(|| self.agent_star(index, &id, cx)).flatten();
         // The pencil and the star share one slot at the row's end.
         let narrowed = drafted.or_else(|| star.is_some().then(|| self.star_row_cx(row_cx)));
         Cell::new(

@@ -5,9 +5,11 @@
 //! `GET /api/pr/log/<index>`: the end of a failed GitHub Actions check's log,
 //! up to its last error. The phone names check `index` of the list `/api/pr`
 //! sent it, never a job or a URL, so it cannot make OFA read anything but a
-//! job of the focused pull request's own repository. The read blocks on
-//! GitHub for up to 20 seconds on this HTTP thread, never the UI thread.
-use super::{Api, Method, Request, Response, error, failure_response, json_response, pr};
+//! job of the focused pull request's own repository. A CI log of a private
+//! repository can hold as much as a diff, so the terminal's gate applies, as
+//! it does to `/api/changes`. The read blocks on GitHub for up to 20 seconds
+//! on this HTTP thread, never the UI thread.
+use super::{Api, Instant, Method, Request, Response, error, failure_response, json_response, pr};
 use std::sync::atomic::{AtomicBool, Ordering};
 
 /// The largest place in the list a phone may ask for; the list holds fewer.
@@ -55,9 +57,12 @@ pub(super) fn refused(failure: pr::Error) -> Response {
 }
 
 impl Api {
-    pub(super) fn pr_log(&self, request: &Request, index: &str) -> Response {
+    pub(super) fn pr_log(&self, request: &Request, index: &str, now: Instant) -> Response {
         if request.method != Method::Get {
             return error(405, "method", "Use GET");
+        }
+        if let Err(response) = self.terminal_gate(request, now) {
+            return response;
         }
         // Digits only: `parse` would also take a sign.
         let index = Some(index)
