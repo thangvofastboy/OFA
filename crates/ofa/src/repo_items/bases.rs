@@ -85,7 +85,12 @@ pub(crate) fn list(input: &Input, cancelled: &impl Fn() -> bool) -> crate::Resul
     let mut command = Command::new("git");
     command
         .args(["-c", "core.fsmonitor=false", "--git-dir", &repo_key])
-        .args(["for-each-ref", "--sort=-committerdate", FORMAT, "refs/heads"]);
+        .args([
+            "for-each-ref",
+            "--sort=-committerdate",
+            FORMAT,
+            "refs/heads",
+        ]);
     let (ok, output) = run(&mut command, deadline, cancelled)?;
     if !ok {
         return Err(Error::GitFailed {

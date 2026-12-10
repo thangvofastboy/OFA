@@ -67,7 +67,10 @@ fn a_pick_is_refused_whole_for_any_id_the_phone_may_not_remove() {
     // A repeated id is one item, in the scan's order.
     let build = item_of(&listing, "Build cache");
     let items = lines::picked(&listing, &[build, cache, cache]).unwrap();
-    let labels: Vec<String> = items.iter().map(|item| rows::label(item.target())).collect();
+    let labels: Vec<String> = items
+        .iter()
+        .map(|item| rows::label(item.target()))
+        .collect();
     assert_eq!(labels, ["/w/lib/target", "Build cache"]);
 }
 
@@ -136,7 +139,10 @@ fn groups_go_over_the_wire_as_one_flat_name() {
         FreedGroup::System(SystemPart::Journal),
     ])
     .unwrap();
-    assert_eq!(names, serde_json::json!(["caches", "ide_caches", "journal"]));
+    assert_eq!(
+        names,
+        serde_json::json!(["caches", "ide_caches", "journal"])
+    );
     let back: Vec<FreedGroup> = serde_json::from_value(names).unwrap();
     assert_eq!(back[2], FreedGroup::System(SystemPart::Journal));
 }

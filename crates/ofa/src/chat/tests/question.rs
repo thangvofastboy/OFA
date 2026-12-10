@@ -87,7 +87,10 @@ fn blocked<'a>(
     lines: &[&str],
     peer: Option<&MockPeer>,
 ) -> (Entity<HerdrWindow>, &'a mut VisualTestContext) {
-    session(home, &[json!({"type": "user", "message": {"content": "x"}})]);
+    session(
+        home,
+        &[json!({"type": "user", "message": {"content": "x"}})],
+    );
     let (view, cx) = window(cx, home, Interface::App, "blocked");
     let shown = surface(lines, 1);
     let handle = peer.map(|peer| peer.client.handle.clone());
@@ -186,7 +189,13 @@ fn a_menu_that_changed_under_the_card_is_refused(cx: &mut TestAppContext) {
     // The pane now asks about another command; the card was not read again.
     let other: Vec<&str> = APPROVAL
         .iter()
-        .map(|line| if *line == "  cargo test" { "  rm -rf build" } else { line })
+        .map(|line| {
+            if *line == "  cargo test" {
+                "  rm -rf build"
+            } else {
+                line
+            }
+        })
         .collect();
     let changed = surface(&other, 2);
     cx.update(|_, cx| view.update(cx, |view, _| view.live.surface = Some(changed)));

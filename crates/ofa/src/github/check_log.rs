@@ -103,8 +103,8 @@ pub(crate) fn actions_job(url: &str, owner: &str, repo: &str) -> Option<u64> {
     };
     if !found_owner.eq_ignore_ascii_case(owner)
         || !found_repo.eq_ignore_ascii_case(repo)
-        || !number(*run)
-        || !number(*job)
+        || !number(run)
+        || !number(job)
     {
         return None;
     }

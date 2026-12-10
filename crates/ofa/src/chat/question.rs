@@ -113,7 +113,7 @@ impl HerdrWindow {
         };
         let words = choice.text;
         let text = words
-            .then(|| self.chats.composer.as_ref())
+            .then_some(self.chats.composer.as_ref())
             .flatten()
             .map(|composer| composer.read(cx).text().to_owned());
         let choose = Choose {
@@ -201,9 +201,9 @@ impl HerdrWindow {
                 theme.muted
             };
             card = card.child(
-                crate::button_style::tinted(button, theme, tone, true).on_click(cx.listener(
-                    move |this, _, _, cx| this.answer_chat_question(number, cx),
-                )),
+                crate::button_style::tinted(button, theme, tone, true).on_click(
+                    cx.listener(move |this, _, _, cx| this.answer_chat_question(number, cx)),
+                ),
             );
         }
         if prompt.choices.iter().any(|choice| choice.text) {
@@ -212,7 +212,9 @@ impl HerdrWindow {
         card.child(
             div().flex().justify_end().child(
                 self.chat_button(tr("Answer in terminal"), "chat-answer")
-                    .on_click(cx.listener(|this, _, window, cx| this.answer_in_terminal(window, cx))),
+                    .on_click(
+                        cx.listener(|this, _, window, cx| this.answer_in_terminal(window, cx)),
+                    ),
             ),
         )
     }

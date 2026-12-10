@@ -331,6 +331,6 @@ pub(super) fn state(state: &State) -> String {
         State::Report {
             last_removal,
             report: found,
-        } => report(found, last_removal.as_ref()),
+        } => report(found, last_removal.as_deref()),
     }
 }

@@ -401,7 +401,7 @@ impl Backend for AppBackend {
     /// Asks the UI thread which job it is; GitHub is read here, off it.
     fn pr_log(&self, index: usize) -> Result<Value, pr::Error> {
         match self.call(Op::PrLog(index))? {
-            Answer::PrLog(source) => pr::read_log(&source?),
+            Answer::PrLog(source) => pr::read_log(&*source?),
             _ => Err(Failure::Unavailable.into()),
         }
     }

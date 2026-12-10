@@ -118,7 +118,7 @@ pub(crate) enum State {
     },
     /// A scan finished; `last_removal` is what a removal before it did.
     Report {
-        last_removal: Option<Removed>,
+        last_removal: Option<Box<Removed>>,
         report: Box<Overview>,
     },
     Removing {

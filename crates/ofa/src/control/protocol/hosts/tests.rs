@@ -170,7 +170,7 @@ fn pr_log_names_its_check_only_when_given_and_waits_for_github() {
     );
     assert_eq!(serde_json::from_str::<Request>(&text).unwrap(), named);
     assert_eq!(named.wait_seconds(), LOG_WAIT_SECONDS);
-    assert!(LOG_WAIT_SECONDS <= MAX_WAIT_SECONDS);
+    const { assert!(LOG_WAIT_SECONDS <= MAX_WAIT_SECONDS) };
     let reply = Response::Host {
         reply: Reply::Log {
             check: "build".into(),

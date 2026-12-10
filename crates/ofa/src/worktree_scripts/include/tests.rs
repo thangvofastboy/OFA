@@ -97,6 +97,13 @@ fn write(path: &Path, text: &str) {
     fs::write(path, text).unwrap();
 }
 
+/// A script the copy runs, written without the `ETXTBSY` race.
+#[cfg(not(windows))]
+fn write_executable(path: &Path, text: &str) {
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    crate::test_executable::write(path, text, 0o755).unwrap();
+}
+
 #[cfg(not(windows))]
 #[test]
 fn copies_only_untracked_ignored_files_the_list_names() {
@@ -150,18 +157,16 @@ fn copies_only_untracked_ignored_files_the_list_names() {
 #[cfg(not(windows))]
 #[test]
 fn git_runs_no_fsmonitor_command_the_repository_configures() {
-    use std::os::unix::fs::PermissionsExt;
     let (_dir, main, linked) = repository(".env\n");
     write(&main.join(PATH), ".env\n");
     write(&main.join(".env"), "SECRET=1\n");
     // Git runs the setting as a shell command, so its path needs no quoting.
     let plain = tempfile::tempdir().unwrap();
     let (hook, ran) = (plain.path().join("hook"), plain.path().join("ran"));
-    write(
+    write_executable(
         &hook,
         &format!("#!/bin/sh\ntouch \"{}\"\nexit 1\n", ran.display()),
     );
-    fs::set_permissions(&hook, fs::Permissions::from_mode(0o755)).unwrap();
     git(&main, &["config", "core.fsmonitor", hook.to_str().unwrap()]);
 
     copy_isolated(&main, &linked);
@@ -287,17 +292,15 @@ fn a_windows_client_refuses_a_local_list_it_cannot_copy() {
 #[cfg(not(windows))]
 #[test]
 fn a_copy_that_fails_partway_leaves_nothing_for_a_retry_to_skip() {
-    use std::os::unix::fs::PermissionsExt;
     let (dir, main, linked) = repository(".env\n");
     write(&main.join(PATH), ".env\n");
     write(&main.join(".env"), "SECRET=1\n");
     // A `cp` that writes part of its destination, then fails, as a full disk would.
     let bin = dir.path().join("bin");
-    write(
+    write_executable(
         &bin.join("cp"),
         "#!/bin/sh\nfor last do :; done\nprintf partial >\"$last\"\nexit 1\n",
     );
-    fs::set_permissions(bin.join("cp"), fs::Permissions::from_mode(0o755)).unwrap();
     let failing = format!(
         "PATH={}:$PATH\nexport PATH\n",
         shell_quote(bin.to_str().unwrap())
@@ -380,7 +383,10 @@ fn a_secret_its_directory_protects_stays_private_in_an_existing_directory() {
     // Under `/tmp`, opened up, so other users can reach the worktree; the
     // per-user temporary directory would hide the exposure.
     let (dir, main, linked) = repository_in(Path::new("/tmp"), ".secrets/\n.env\n");
-    fs::set_permissions(dir.path(), fs::Permissions::from_mode(0o755)).unwrap();
+    // Explicit modes: other tests narrow this process's umask to 077.
+    for path in [dir.path(), &main, &linked] {
+        fs::set_permissions(path, fs::Permissions::from_mode(0o755)).unwrap();
+    }
     write(&main.join(PATH), ".secrets/\n.env\n");
     write(&main.join(".secrets/token"), "SECRET=1\n");
     write(&main.join(".env"), "PORT=1\n");
@@ -428,14 +434,13 @@ fn a_secret_is_never_open_to_others_while_it_is_copied() {
     // A `cp` that records the directory it wrote into, once the copy, with
     // the file's own mode, is complete.
     let (bin, seen) = (dir.path().join("bin"), dir.path().join("seen"));
-    write(
+    write_executable(
         &bin.join("cp"),
         &format!(
             "#!/bin/sh\n/bin/cp \"$@\" || exit\nfor last do :; done\nls -ld \"$(dirname \"$last\")\" >\"{}\"\n",
             seen.display()
         ),
     );
-    fs::set_permissions(bin.join("cp"), fs::Permissions::from_mode(0o755)).unwrap();
     let recording = format!(
         "PATH={}:$PATH\nexport PATH\n",
         shell_quote(bin.to_str().unwrap())

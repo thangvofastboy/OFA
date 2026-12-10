@@ -7,7 +7,7 @@ use super::{
 };
 use crate::cleanup::{
     FailureKind, GroupFreed, ItemRef, MAX_STAYED, MountChange, RemovalStage, Removed, RunSummary,
-    SpaceChange, Stayed, State, clip,
+    SpaceChange, State, Stayed, clip,
 };
 use gpui::{Context, Window};
 use std::sync::PoisonError;
@@ -60,7 +60,7 @@ impl Failure {
             Self::Spawn(error) => error.to_string(),
             _ => return None,
         };
-        Some(crate::cleanup::clip(&text))
+        Some(clip(&text))
     }
 }
 
@@ -136,7 +136,7 @@ impl CleanupDrawer {
                         command: step
                             .as_ref()
                             .and_then(|step| step.command.as_deref())
-                            .map(crate::cleanup::clip),
+                            .map(clip),
                         current: step.as_ref().map(|step| ItemRef::from(step.item.target())),
                         done: step.as_ref().map_or(0, |step| step.done),
                         stage: RemovalStage::Items,
@@ -158,7 +158,7 @@ impl CleanupDrawer {
                 last_removal: self
                     .summary
                     .as_ref()
-                    .map(|summary| summary.removed(self.run_space.changes())),
+                    .map(|summary| Box::new(summary.removed(self.run_space.changes()))),
                 report: Box::new(listing.overview().clone()),
             },
         }

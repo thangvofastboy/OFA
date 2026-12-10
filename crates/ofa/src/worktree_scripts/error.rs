@@ -3,7 +3,7 @@
 use std::io;
 
 #[derive(Debug, thiserror::Error)]
-pub(crate) enum Error {
+pub enum Error {
     // keep-sorted start
     #[error("Another worktree script is still starting")]
     Busy,

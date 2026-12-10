@@ -45,7 +45,7 @@ fn favorite_stars_lists_and_unstars_the_callers_agent(cx: &mut TestAppContext) {
         }
     );
     assert_eq!(
-        ask(FavoriteOp::Status, caller(None), cx),
+        ask(FavoriteOp::Status {}, caller(None), cx),
         Response::Favorite {
             reply: Reply::Status {
                 panes: vec!["p1".into()],
@@ -74,7 +74,7 @@ fn favorite_stars_lists_and_unstars_the_callers_agent(cx: &mut TestAppContext) {
         }
     ));
     assert_eq!(
-        ask(FavoriteOp::Status, caller(None), cx),
+        ask(FavoriteOp::Status {}, caller(None), cx),
         Response::Favorite {
             reply: Reply::Status { panes: Vec::new() },
         }
@@ -92,6 +92,8 @@ fn a_caller_of_another_session_is_refused(cx: &mut TestAppContext) {
         daemon_socket: Some("/nonexistent/other-session.sock".into()),
         ..caller(Some("p1"))
     };
-    let response = view.update(cx, |view, cx| answer(view, &caller, FavoriteOp::Status, cx));
+    let response = view.update(cx, |view, cx| {
+        answer(view, &caller, FavoriteOp::Status {}, cx)
+    });
     assert_eq!(code(&response), Some(ErrorCode::WorkspaceNotFound));
 }

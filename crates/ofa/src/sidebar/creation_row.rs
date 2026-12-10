@@ -64,10 +64,11 @@ fn line(
         );
     match item.phase() {
         CreationPhase::Creating => row
-            .child(div().flex_none().child(label_text(&trf(
-                "{} s",
-                &[&item.elapsed().as_secs()],
-            ))))
+            .child(
+                div()
+                    .flex_none()
+                    .child(label_text(&trf("{} s", &[&item.elapsed().as_secs()]))),
+            )
             .child(
                 div()
                     .min_w_0()
@@ -84,12 +85,15 @@ fn line(
                     .child(label_text(error)),
             )
             .child(
-                button(format!("creation-retry-{endpoint}-{key}"), tr("Retry"), theme).on_click(
-                    cx.listener(move |this, _: &ClickEvent, _, cx| {
-                        cx.stop_propagation();
-                        this.retry_creation(key, cx);
-                    }),
-                ),
+                button(
+                    format!("creation-retry-{endpoint}-{key}"),
+                    tr("Retry"),
+                    theme,
+                )
+                .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                    cx.stop_propagation();
+                    this.retry_creation(key, cx);
+                })),
             )
             .child(
                 button(

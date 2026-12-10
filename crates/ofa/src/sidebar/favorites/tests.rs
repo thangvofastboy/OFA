@@ -1,4 +1,5 @@
 use super::*;
+use core::prelude::v1::test;
 
 #[test]
 fn a_heading_tops_the_favorites_and_a_rule_ends_them() {

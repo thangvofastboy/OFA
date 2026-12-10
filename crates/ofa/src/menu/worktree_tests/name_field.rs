@@ -92,9 +92,11 @@ fn a_typed_name_labels_the_created_worktree(cx: &mut gpui::TestAppContext) {
             view.update(cx, |view, cx| {
                 // The last round's creation still waits; only its request matters here.
                 view.creations = Default::default();
+                // Read before submitting: Create closes the form at once.
+                let branch = view.menu.input.as_ref().unwrap().text.clone();
                 view.submit_workspace_dialog(window, cx);
                 assert!(view.menu.error.is_none(), "{:?}", view.menu.error);
-                view.menu.input.as_ref().unwrap().text.clone()
+                branch
             })
         });
         if name.trim().is_empty() {

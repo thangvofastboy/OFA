@@ -28,6 +28,7 @@ fn label_joins_only_what_is_known() {
         effort: Some("medium".into()),
         advisor: Some("fable".into()),
         context: Some(262_123),
+        profile: None,
     };
     assert_eq!(
         status.label().as_deref(),

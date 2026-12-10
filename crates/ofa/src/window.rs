@@ -178,7 +178,7 @@ pub(crate) struct HerdrWindow {
     /// Keyboard copy mode, when it holds the keyboard.
     pub(crate) copy_mode: Option<copy_mode::CopyModeState>,
     /// Worktrees Herdr is creating in the background, shown in the sidebar.
-    pub(crate) creations: crate::menu::Creations,
+    pub(crate) creations: menu::Creations,
     /// Prepared daemon announcement and release notes text.
     pub(crate) daemon_text: crate::release_notes::DaemonText,
     /// Notes waiting for their agents to be ready for them.

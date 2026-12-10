@@ -3,15 +3,15 @@ use crate::cleanup::{
     Outcome, PHONE_DELAY_SECS, PhoneRefusal, PhoneRequest, RemoveProgress, ScanRef, Selection,
     State,
 };
-use remove_flow::{start, state};
 use removal::{Removal, Requester, Wire};
+use remove_flow::{start, state};
 use std::sync::mpsc;
 
 /// [`drawer_window`] on this machine's daemon, its drawer on [`offered`].
-fn local_offered(
-    cx: &mut TestAppContext,
+fn local_offered<'a>(
+    cx: &'a mut TestAppContext,
     slot: &'static Slot,
-) -> (Entity<HerdrWindow>, &mut VisualTestContext) {
+) -> (Entity<HerdrWindow>, &'a mut VisualTestContext) {
     let (view, cx) = drawer_window(cx);
     cx.update(|_, cx| {
         view.update(cx, |view, _| {
@@ -139,15 +139,24 @@ fn a_phone_pick_waits_then_runs_exactly_what_it_named(cx: &mut TestAppContext) {
 
     wait(cx, PHONE_DELAY_SECS - 1);
     assert_eq!(starts_in(&view, cx), Some(1));
-    assert!(received.try_recv().is_err(), "nothing runs before the delay");
+    assert!(
+        received.try_recv().is_err(),
+        "nothing runs before the delay"
+    );
 
     wait(cx, 1);
     let labels = received.recv_timeout(Duration::from_secs(10)).unwrap();
     assert_eq!(labels, ["/w/lib/target", "Build cache"]);
-    assert!(state(&view, cx, |drawer| {
-        drawer.phone.audit.as_ref().map(|audit| audit.device.clone())
-    })
-    .is_some_and(|device| device == "Pixel"));
+    assert!(
+        state(&view, cx, |drawer| {
+            drawer
+                .phone
+                .audit
+                .as_ref()
+                .map(|audit| audit.device.clone())
+        })
+        .is_some_and(|device| device == "Pixel")
+    );
     // Close before the run ends, so no scan of this machine follows.
     cx.update(|_, cx| view.update(cx, |view, cx| view.close_cleanup_drawer(cx)));
 }
@@ -198,7 +207,10 @@ fn the_phone_cancels_only_the_clean_up_its_scan_started(cx: &mut TestAppContext)
     assert!(starts_in(&view, cx).is_some());
     assert!(cancel(cx, scan).is_ok());
     assert_eq!(starts_in(&view, cx), None);
-    assert!(matches!(cancel(cx, scan), Err(PhoneRefusal::NothingPending)));
+    assert!(matches!(
+        cancel(cx, scan),
+        Err(PhoneRefusal::NothingPending)
+    ));
     wait(cx, PHONE_DELAY_SECS + 1);
     assert!(received.try_recv().is_err());
 }
@@ -386,8 +398,20 @@ fn a_pane_opened_in_the_worktree_during_the_delay_stops_it(cx: &mut TestAppConte
     cx.update(|_, cx| {
         view.update(cx, |view, _| {
             let mut snapshot = (**view.live.snapshot.as_ref().unwrap()).clone();
-            snapshot.panes[0].cwd = Some("/w/merged/src".into());
-            view.live.snapshot = Some(std::sync::Arc::new(snapshot));
+            let workspace_id = snapshot.workspaces[4].workspace_id.clone();
+            snapshot
+                .panes
+                .push(herdr_client::protocol::ClientShellPane {
+                    pane_id: "opened".into(),
+                    tab_id: format!("{workspace_id}:opened"),
+                    workspace_id,
+                    label: None,
+                    cwd: Some("/w/merged/src".into()),
+                    foreground_cwd: None,
+                    focused: false,
+                    right_click_passthrough: false,
+                });
+            view.live.snapshot = Some(Arc::new(snapshot));
         })
     });
     wait(cx, PHONE_DELAY_SECS);
@@ -505,7 +529,11 @@ fn the_phone_view_names_the_scan_and_only_its_lines(cx: &mut TestAppContext) {
     let seen = cx.update(|window, cx| view.read(cx).phone_cleanup_view(window));
     assert_eq!(seen.scan, Some(picked.scan));
     assert!(matches!(seen.state, State::Report { .. }));
-    assert!(seen.lines.iter().any(|line| line.id == picked.ids[0] && line.phone));
+    assert!(
+        seen.lines
+            .iter()
+            .any(|line| line.id == picked.ids[0] && line.phone)
+    );
     assert!(seen.report.is_none() && seen.refused.is_none());
     let wire = serde_json::to_value(&seen).unwrap();
     assert_eq!(wire["scan"]["window"], picked.scan.window.to_string());

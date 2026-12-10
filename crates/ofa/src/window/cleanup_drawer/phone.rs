@@ -22,8 +22,8 @@ use crate::{
     notifications::Notice,
     pull_request::Origin,
 };
-use herdr_client::protocol::{ClientShellSnapshot, SemanticNotification, SemanticNotificationKind};
 use gpui::{AsyncWindowContext, Context, Task, WeakEntity, Window};
+use herdr_client::protocol::{ClientShellSnapshot, SemanticNotification, SemanticNotificationKind};
 use std::{
     collections::VecDeque,
     path::PathBuf,
@@ -330,9 +330,9 @@ impl HerdrWindow {
             .cleanup_drawer
             .as_ref()
             .and_then(|drawer| drawer.removal.as_ref())
-            .is_some_and(|removal| {
-                matches!(removal, Removal::Pending(pending) if pending.scan == scan)
-            });
+            .is_some_and(
+                |removal| matches!(removal, Removal::Pending(pending) if pending.scan == scan),
+            );
         if !waiting {
             return Err(PhoneRefusal::NothingPending);
         }
@@ -363,10 +363,7 @@ impl HerdrWindow {
         ids: &[usize],
         window: &Window,
     ) -> Result<Vec<Item>, PhoneRefusal> {
-        let drawer = self
-            .cleanup_drawer
-            .as_ref()
-            .ok_or(PhoneRefusal::Changed)?;
+        let drawer = self.cleanup_drawer.as_ref().ok_or(PhoneRefusal::Changed)?;
         let listing = drawer.listing().ok_or(PhoneRefusal::Changed)?;
         if scan.window != window_id(window)
             || drawer.scan_id != Some(scan.id)
