@@ -208,7 +208,10 @@ fn keys_move_the_highlight_then_take_it() {
         keys_to(&prompt, 2),
         [ClientKeyCode::Down, ClientKeyCode::Enter]
     );
-    assert_eq!(keys_to(&prompt, 0), [ClientKeyCode::Up, ClientKeyCode::Enter]);
+    assert_eq!(
+        keys_to(&prompt, 0),
+        [ClientKeyCode::Up, ClientKeyCode::Enter]
+    );
 }
 
 #[test]
@@ -246,7 +249,10 @@ fn words_go_into_the_choice_that_takes_them() {
         plan(&shown, choose(&shown, 3, Some("  "))),
         Err(Error::NeedsWords)
     );
-    assert_eq!(plan(&shown, choose(&shown, 3, None)), Err(Error::NeedsWords));
+    assert_eq!(
+        plan(&shown, choose(&shown, 3, None)),
+        Err(Error::NeedsWords)
+    );
     // A newline would answer before the words end.
     assert_eq!(
         plan(&shown, choose(&shown, 3, Some("one\nrm -rf /"))),

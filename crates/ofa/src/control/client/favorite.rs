@@ -15,7 +15,7 @@ use serde_json::json;
 pub(super) fn favorite(command: FavoriteCommand, context: &Context) -> crate::Result<Output> {
     let op = match command {
         FavoriteCommand::Set { favorite, pane } => FavoriteOp::Set { favorite, pane },
-        FavoriteCommand::Status => FavoriteOp::Status,
+        FavoriteCommand::Status => FavoriteOp::Status {},
     };
     match context.call(Request::Favorite, op)? {
         Response::Favorite {

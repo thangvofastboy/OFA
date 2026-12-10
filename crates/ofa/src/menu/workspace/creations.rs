@@ -20,7 +20,7 @@ use std::sync::{Arc, Mutex, Weak};
 use std::time::{Duration, Instant};
 
 #[derive(Debug, thiserror::Error)]
-pub(crate) enum Error {
+pub enum Error {
     #[error("A worktree is already being created on this device. Wait for it to finish.")]
     Busy,
 }
@@ -322,9 +322,7 @@ impl HerdrWindow {
             "Worktree ready"
         );
         if let Some(repo) = &item.history {
-            crate::dispatch::History::update(cx, |history| {
-                history.record(repo, &item.endpoint_id)
-            });
+            crate::dispatch::History::update(cx, |history| history.record(repo, &item.endpoint_id));
         }
         // The setup script runs on the shown device's connection, to the
         // daemon that made the checkout.

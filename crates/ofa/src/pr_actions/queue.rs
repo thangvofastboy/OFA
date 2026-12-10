@@ -16,7 +16,7 @@ pub(super) const ENQUEUE_MUTATION: &str = r#"mutation($id: ID!, $head: GitObject
 }"#;
 
 #[derive(Debug, thiserror::Error)]
-pub(crate) enum Error {
+pub enum Error {
     // keep-sorted start
     #[error("#{number} is in the merge queue, which merges it")]
     InQueue { number: u64 },

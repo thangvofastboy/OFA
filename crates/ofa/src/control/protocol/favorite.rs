@@ -12,8 +12,9 @@ pub(crate) enum FavoriteOp {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pane: Option<String>,
     },
-    /// The panes starred on the window's host.
-    Status,
+    /// The panes starred on the window's host. A struct variant, so
+    /// `deny_unknown_fields` refuses extra fields, which a unit variant skips.
+    Status {},
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

@@ -68,7 +68,7 @@ pub(super) const MAX_MESSAGE: usize = 200;
 
 /// Why the app could not answer.
 #[derive(Debug, PartialEq, Eq)]
-pub(crate) enum Failure {
+pub enum Failure {
     /// The app is busy with an earlier call.
     Busy,
     /// The app did not answer in time, or has nothing to answer from.

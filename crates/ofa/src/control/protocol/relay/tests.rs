@@ -54,7 +54,7 @@ fn every_family_carries_the_relay_it_was_given() {
     });
     let favorite = Request::Favorite(Call {
         caller: Caller::default(),
-        op: FavoriteOp::Status,
+        op: FavoriteOp::Status {},
     });
     for mut request in [feedback, favorite, Request::Reload(Caller::default())] {
         assert_eq!(request.via(), None);

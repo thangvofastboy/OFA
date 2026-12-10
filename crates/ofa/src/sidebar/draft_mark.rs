@@ -21,7 +21,7 @@ impl HerdrWindow {
         pane: &str,
         row_cx: &RowContext<'a>,
     ) -> Option<RowContext<'a>> {
-        self.chat_drafted(endpoint, pane).then(|| RowContext {
+        self.chat_drafted(endpoint, pane).then_some(RowContext {
             width: row_cx.width - MARK_SLOT,
             ..*row_cx
         })

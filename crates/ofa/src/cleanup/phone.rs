@@ -75,7 +75,7 @@ pub(crate) struct PhoneRequest {
 
 /// Why a phone's request was not taken, or a waiting clean up did not start.
 #[derive(Debug, thiserror::Error)]
-pub(crate) enum PhoneRefusal {
+pub enum PhoneRefusal {
     // keep-sorted start
     #[error("a clean up is waiting, running, or being confirmed at the computer")]
     Busy,

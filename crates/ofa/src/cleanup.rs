@@ -38,8 +38,8 @@ pub(crate) use remove::{
 pub(crate) use report::{FreedByGroup, Group as FreedGroup, MountChange, RunSpace, Snapshot};
 pub(crate) use scan::{Input, Phase, Report, Step, scan};
 pub(crate) use state::{
-    FailureKind, GroupFreed, MAX_STAYED, RemovalStage, Removed, RunSummary, SpaceChange, Stayed,
-    State,
+    FailureKind, GroupFreed, MAX_STAYED, RemovalStage, Removed, RunSummary, SpaceChange, State,
+    Stayed,
 };
 pub(crate) use system::{Entry as SystemEntry, Part as SystemPart};
 pub(crate) use worktrees::{Kept, WorktreeState};

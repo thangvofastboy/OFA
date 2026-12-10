@@ -14,9 +14,9 @@ fn submit(daemon: &mut Daemon<'_>) {
             view.open_workspace_dialog(WorkspaceAction::NewWorktree, window, cx);
         })
     });
-    daemon.cx.update(|window, cx| {
-        view.update(cx, |view, cx| view.submit_workspace_dialog(window, cx))
-    });
+    daemon
+        .cx
+        .update(|window, cx| view.update(cx, |view, cx| view.submit_workspace_dialog(window, cx)));
 }
 
 /// The request waiting in the creation slot, with its answer if any.
@@ -77,8 +77,12 @@ fn the_answer_lands_after_another_dialog_and_follows_when_still_there(
     let view = daemon.view.clone();
     daemon.cx.update(|_, cx| {
         view.update(cx, |view, cx| {
-            view.endpoints[0].connection.inbox.lock().unwrap().dialog_response =
-                Some(("other".into(), None));
+            view.endpoints[0]
+                .connection
+                .inbox
+                .lock()
+                .unwrap()
+                .dialog_response = Some(("other".into(), None));
             answer(view, created("w6"));
             view.poll_creations(cx);
             assert!(phases(view).is_empty());

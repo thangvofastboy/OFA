@@ -454,6 +454,7 @@ fn ordered(jobs: Vec<Job>) -> Vec<Job> {
 }
 
 /// The activity in the end of a session's transcript.
+#[cfg(test)]
 pub(crate) fn parse(bytes: &[u8]) -> Activity {
     let mut parser = Parser::default();
     parser.feed(bytes, false);

@@ -110,7 +110,12 @@ fn the_start_from_list_searches_branches_and_picks_with_the_keyboard(
     open_dialog(&view, cx, false, Tab::New);
     cx.update(|_, cx| {
         view.update(cx, |view, _| {
-            view.menu.worktree.as_mut().unwrap().base.listed(Ok(bases()));
+            view.menu
+                .worktree
+                .as_mut()
+                .unwrap()
+                .base
+                .listed(Ok(bases()));
         });
     });
     draw(cx);
@@ -139,7 +144,14 @@ fn the_start_from_list_searches_branches_and_picks_with_the_keyboard(
         assert_eq!(view.form_base().as_deref(), Some(OLD));
         assert_eq!(view.menu.page, dialog);
         // The branch draft never took the search's typing.
-        assert!(view.menu.input.as_ref().unwrap().text.starts_with("worktree/"));
+        assert!(
+            view.menu
+                .input
+                .as_ref()
+                .unwrap()
+                .text
+                .starts_with("worktree/")
+        );
     });
     cx.simulate_click(button.center(), gpui::Modifiers::none());
     draw(cx);

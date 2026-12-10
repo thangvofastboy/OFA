@@ -218,9 +218,9 @@ pub(crate) fn choose(cx: &mut App, pane_id: &str, choose: Choose) -> Result<Valu
         let plan = agent_prompt::plan(&shown, choose)
             .map_err(|error| Failure::Refused(error.to_string()))?;
         let connection = connection(view)?;
-        let sent = agent_prompt::messages(plan).into_iter().try_for_each(|events| {
-            connection.send_input(&frame.boot_id, &pane.pane_id, events)
-        });
+        let sent = agent_prompt::messages(plan)
+            .into_iter()
+            .try_for_each(|events| connection.send_input(&frame.boot_id, &pane.pane_id, events));
         Ok((seen, sent))
     })
     .unwrap_or(Err(Failure::Unavailable))?;
@@ -240,9 +240,7 @@ fn focused_pane<'a>(
         .panes
         .iter()
         .find(|pane| pane.focused && pane.pane_id == pane_id)
-        .ok_or_else(|| {
-            Failure::Refused(tr("Focus that agent on the computer first.").to_owned())
-        })
+        .ok_or_else(|| Failure::Refused(tr("Focus that agent on the computer first.").to_owned()))
 }
 
 /// The window's link to its daemon.

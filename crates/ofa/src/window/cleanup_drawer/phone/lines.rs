@@ -3,8 +3,8 @@
 //! Pure, so the caps and refusals are tested without a window.
 use super::super::{pick::Listing, rows::Kind};
 use crate::cleanup::{
-    FreedGroup, Item, ItemKind, MAX_ENTRY_LINES, MAX_LINES, MAX_PHONE_IDS, PhoneLine,
-    PhoneRefusal, Size, Target, clip,
+    FreedGroup, Item, ItemKind, MAX_ENTRY_LINES, MAX_LINES, MAX_PHONE_IDS, PhoneLine, PhoneRefusal,
+    Size, Target, clip,
 };
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -41,10 +41,7 @@ pub(in super::super) fn offered(
         let mut shown = 0;
         let mut first = None;
         for line in &group.lines {
-            let Some((id, item)) = line
-                .item
-                .and_then(|id| Some((id, listing.item(id)?)))
-            else {
+            let Some((id, item)) = line.item.and_then(|id| Some((id, listing.item(id)?))) else {
                 continue;
             };
             let target = item.target();

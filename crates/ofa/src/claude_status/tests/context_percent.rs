@@ -38,8 +38,8 @@ fn the_profile_is_the_claude_swap_pointer_when_its_file_exists() {
     let home = tempfile::tempdir().unwrap();
     assert_eq!(read(home.path()).profile(), None);
     let dir = crate::claude_swap::profiles_dir(home.path());
-    std::fs::create_dir_all(&dir).unwrap();
-    std::fs::write(dir.join(".current"), "work\n").unwrap();
-    std::fs::write(dir.join("work.json"), "{}").unwrap();
+    fs::create_dir_all(&dir).unwrap();
+    fs::write(dir.join(".current"), "work\n").unwrap();
+    fs::write(dir.join("work.json"), "{}").unwrap();
     assert_eq!(read(home.path()).profile(), Some("work"));
 }

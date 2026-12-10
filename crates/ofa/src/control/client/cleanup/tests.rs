@@ -12,7 +12,7 @@ mod system_notes;
 
 fn report(found: &Report, removed: Option<Removed>) -> State {
     State::Report {
-        last_removal: removed,
+        last_removal: removed.map(Box::new),
         report: Box::new(Overview::new(found, &[])),
     }
 }

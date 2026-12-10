@@ -35,7 +35,7 @@ fn answer(
         );
     }
     let (favorite, pane) = match op {
-        FavoriteOp::Status => {
+        FavoriteOp::Status {} => {
             return Response::Favorite {
                 reply: Reply::Status {
                     panes: view.starred_panes(cx),

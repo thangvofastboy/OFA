@@ -17,7 +17,7 @@ fn favorite_requests_read_as_the_client_sends_them() {
     assert!(matches!(
         status,
         Request::Favorite(Call {
-            op: FavoriteOp::Status,
+            op: FavoriteOp::Status {},
             ..
         })
     ));

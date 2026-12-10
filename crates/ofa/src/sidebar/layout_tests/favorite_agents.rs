@@ -75,6 +75,9 @@ fn a_favorite_is_listed_first_under_its_heading(cx: &mut gpui::TestAppContext) {
         gone.agents.retain(|agent| agent.pane_id != "p1");
         view.live.snapshot = Some(Arc::new(gone));
     });
-    assert!(star("p1", false, cx), "an exited agent's star can be removed");
+    assert!(
+        star("p1", false, cx),
+        "an exited agent's star can be removed"
+    );
     assert!(!star("p1", false, cx), "and only while it is starred");
 }

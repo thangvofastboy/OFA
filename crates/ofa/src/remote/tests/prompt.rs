@@ -233,7 +233,10 @@ fn the_question_reads_with_its_choices_and_null_without_one() {
         json!(["Bash command", "cargo test", "Do you want to proceed?"])
     );
     assert_eq!(prompt["selected"], 0);
-    assert_eq!(prompt["choices"][1]["label"], "Yes, and don't ask again for cargo");
+    assert_eq!(
+        prompt["choices"][1]["label"],
+        "Yes, and don't ask again for cargo"
+    );
     assert_eq!(prompt["choices"][2]["text"], true);
     *window.screen.lock().unwrap() = "Steps:\n1. Build\n2. Ship\n".to_owned();
     assert_eq!(phone.get(PATH), (200, json!({ "prompt": null })));
