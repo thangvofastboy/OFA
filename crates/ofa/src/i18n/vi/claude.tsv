@@ -40,3 +40,11 @@ project	dự án
 user	người dùng
 Changes	Thay đổi
 The profile is unknown, so memory files and skills count only this repository's. Files a CLAUDE.md imports are never counted.	Chưa biết profile nên file bộ nhớ và skills chỉ tính của repo này. File được CLAUDE.md import không bao giờ được tính.
+Plan {}/{}	Kế hoạch {}/{}
+Sub-agents	Agent con
+Shells	Shell nền
+Changed files · {}	File đã sửa · {}
+{} · {} running	{} · {} đang chạy
+{} more	còn {} mục
+(no description)	(không có mô tả)
+{} more lines	còn {} dòng

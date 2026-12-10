@@ -147,3 +147,9 @@ LICENSE at the root of this repository.
 - `src/control/server/security.rs` from
   `crates/sheprd-gpui/src/control/server/hosts/security.rs`: the answer's alert
   cap and byte budget.
+- `src/claude_session/activity.rs` and `src/window/claude_drawer/activity.rs`
+  from `crates/sheprd-gpui/src/chat/view/rail.rs` and
+  `chat/view/rail/activity.rs`: the rail's sections (plan, sub-agents,
+  shells, changed files), what runs first in start order and what ended most
+  recent first, and the row cap with the rest counted, built from Claude
+  Code's transcript instead of ACP activity events.

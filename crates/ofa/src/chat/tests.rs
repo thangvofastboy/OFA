@@ -234,6 +234,7 @@ fn sending_needs_a_connection_and_keeps_the_text_otherwise(cx: &mut TestAppConte
 }
 
 mod composer;
+mod diff;
 mod drafts;
 mod interface_ide;
 mod question;

@@ -1,6 +1,7 @@
 //! One bounded read of a pane's Claude Code session: Herdr's record of it,
-//! then its transcript, memory files, skills and configured connectors. Opens
-//! files, so only ever off the UI thread. Only names, sizes and counts leave.
+//! then its transcript, memory files, skills and configured connectors, and
+//! its activity. Opens files, so only ever off the UI thread. Only names,
+//! sizes, counts and clipped activity labels leave.
 use crate::{
     claude_session::{
         self,
@@ -49,6 +50,15 @@ impl Error {
 }
 
 pub(super) fn read(daemon: &Path, boot_id: Option<&str>, pane_id: &str) -> Result<Status, Error> {
+    report(pane_id, &gathered(daemon, boot_id, pane_id)?)
+}
+
+/// The pane's session, found and read.
+pub(super) fn gathered(
+    daemon: &Path,
+    boot_id: Option<&str>,
+    pane_id: &str,
+) -> Result<Gathered, Error> {
     let pane = pane_get(daemon, pane_id).map_err(|failure| Error::Pane {
         pane: pane_id.to_owned(),
         why: match failure {
@@ -61,7 +71,7 @@ pub(super) fn read(daemon: &Path, boot_id: Option<&str>, pane_id: &str) -> Resul
     let roots = claude_session::allowed_roots(crate::cost::claude_roots(), &home);
     let cwd = pane_cwd(&pane).ok_or(Error::NoCwd)?;
     let launch = launch_of(&pane, daemon, boot_id, pane_id);
-    let gathered = gather::gather(
+    Ok(gather::gather(
         &home,
         &roots,
         gather::Pane {
@@ -81,8 +91,7 @@ pub(super) fn read(daemon: &Path, boot_id: Option<&str>, pane_id: &str) -> Resul
             #[cfg(not(target_os = "linux"))]
             None
         },
-    )?;
-    report(pane_id, &gathered)
+    )?)
 }
 
 /// The config folder OFA started the pane's agent with. Herdr reuses pane

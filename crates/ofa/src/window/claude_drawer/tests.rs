@@ -1,6 +1,7 @@
 use super::*;
 use crate::{
     claude_session::{
+        activity::Activity,
         connectors::{Configured, Scope, Transport},
         context::{Head, Tail, Turn, Usage},
         locate::{ConfigDir, ConfigOrigin, Located},
@@ -11,6 +12,7 @@ use crate::{
 use core::prelude::v1::test;
 use read::Resolved;
 
+mod activity;
 mod apply;
 mod ask;
 mod mcp;
@@ -46,6 +48,7 @@ fn tail(model: &str, context: u64) -> Tail {
 /// A made-up session: no file behind any of its paths.
 fn gathered(transcript: &str, ambiguous: bool) -> Box<Gathered> {
     Box::new(Gathered {
+        activity: Activity::default(),
         configured: Configured {
             connectors: vec![Connector {
                 name: "db".into(),
@@ -91,6 +94,7 @@ fn resolved(target: Target, session: Result<Box<Gathered>, NoSession>) -> Read {
 fn tail_read(target: Target, transcript: &str, tail: Tail) -> Read {
     Read {
         found: Found::Tail {
+            activity: None,
             tail: Some(tail),
             transcript: transcript.into(),
         },
