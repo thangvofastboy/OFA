@@ -104,6 +104,7 @@ impl HerdrWindow {
             .map(|pr| pr.merge_methods.clone())
             .unwrap_or_default();
         self.menu.page = Some(Page::PrMerge);
+        self.menu.asked_by_command = false;
         self.menu.error = None;
         self.menu.merge_method = methods.first().copied();
         self.menu.merge_target = self.pr_actions.target().cloned();
@@ -152,6 +153,9 @@ impl HerdrWindow {
                 || self.menu.merge_target.as_ref() != self.pr_actions.target()
             {
                 return Err(crate::Error::PrMergeChanged);
+            }
+            if let Some(pr) = self.git_open_pull_request() {
+                crate::pr_actions::queue::merge_refusal(&pr)?;
             }
             let allowed = self
                 .git_open_pull_request()
@@ -246,7 +250,7 @@ impl HerdrWindow {
     }
 
     /// A dialog's titled header: the row's icon, a title, and the PR.
-    fn pr_dialog_header(&self, row: Row, title: &'static str) -> Div {
+    pub(super) fn pr_dialog_header(&self, row: Row, title: &'static str) -> Div {
         let theme = &self.theme;
         let font = &self.config.ui;
         let subtitle = self
@@ -290,7 +294,7 @@ impl HerdrWindow {
             )
     }
 
-    fn pr_dialog_error(&self) -> Option<Div> {
+    pub(super) fn pr_dialog_error(&self) -> Option<Div> {
         let theme = &self.theme;
         self.menu.error.as_ref().map(|error| {
             div()
@@ -304,7 +308,7 @@ impl HerdrWindow {
         })
     }
 
-    fn pr_button(
+    pub(super) fn pr_button(
         &self,
         id: &'static str,
         label: impl Into<SharedString>,
@@ -330,7 +334,7 @@ impl HerdrWindow {
             .child(label.into())
     }
 
-    fn pr_footer(&self) -> Div {
+    pub(super) fn pr_footer(&self) -> Div {
         div()
             .flex()
             .justify_end()
@@ -341,13 +345,14 @@ impl HerdrWindow {
             .border_color(rgb(self.theme.active))
     }
 
-    fn pr_back_button(&self, cx: &mut Context<Self>) -> Stateful<Div> {
+    pub(super) fn pr_back_button(&self, cx: &mut Context<Self>) -> Stateful<Div> {
         self.pr_button("pr-dialog-back", tr("Back"), false)
             .on_click(cx.listener(|this, _, _, cx| {
                 cx.stop_propagation();
                 this.menu.error = None;
                 this.menu.input = None;
                 this.menu.merge_target = None;
+                this.menu.asked_by_command = false;
                 this.menu.page = Some(Page::Git);
                 cx.notify();
             }))
@@ -531,6 +536,13 @@ impl HerdrWindow {
                         &[&pr.head_ref_name, &pr.base_ref_name],
                     ))),
             );
+            if let Some(line) = pr.stack_line() {
+                body = body.child(
+                    div()
+                        .debug_selector(|| "pr-merge-stack".into())
+                        .child(crate::sidebar::label_text(&line)),
+                );
+            }
             // GitHub has the final word; this is what it last reported.
             for (heading, label) in [
                 (tr("Review"), pr.review().to_owned()),

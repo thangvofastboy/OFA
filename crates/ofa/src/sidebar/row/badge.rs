@@ -215,7 +215,11 @@ pub(in crate::sidebar) struct PrBadge {
 impl PrBadge {
     pub(in crate::sidebar) fn new(pr: &crate::pull_request::PullRequest, theme: &Theme) -> Self {
         Self {
-            number: format!("#{}", pr.number),
+            // Its merge queue place or stack layer, as `#12 queued 3` or `#12 2/4`.
+            number: match pr.badge_note() {
+                Some(note) => format!("#{} {note}", pr.number),
+                None => format!("#{}", pr.number),
+            },
             color: pr.color(theme),
             additions: format!("+{}", compact(pr.additions)),
             deletions: format!("-{}", compact(pr.deletions)),

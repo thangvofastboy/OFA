@@ -153,3 +153,14 @@ LICENSE at the root of this repository.
   shells, changed files), what runs first in start order and what ended most
   recent first, and the row cap with the rest counted, built from Claude
   Code's transcript instead of ACP activity events.
+- `src/pull_request/stack.rs` from `crates/sheprd-github/src/pull_request/stack.rs`:
+  the stack model (`Stack`, `Layer`, `Blocker`, `Verdict`), the lowest
+  blocker, what a merge at a layer lands, and the merge queue entry, read
+  leniently and asked for only once GitHub's schema has stacks.
+- `src/pr_actions/queue.rs`, `src/menu/pr_queue.rs` and the `pr merge` and
+  `pr queue` handlers in `src/control/server/hosts/pr.rs` from
+  `crates/sheprd-gpui/src/menu/pr_queue.rs` and
+  `crates/sheprd-gpui/src/control/server/hosts/pr.rs`: the commands that only
+  open the Git popup's dialog, their refusals, Enter not confirming a dialog
+  a command opened, and the queue confirmation, adding through GraphQL
+  `enqueuePullRequest` instead of upstream's REST landing.

@@ -16,6 +16,7 @@ use crate::{
         Call, Caller, ErrorCode, Response,
         hosts::{HostOp, LoadInfo, Reply, UsageInfo, UsageWindow},
     },
+    menu::PrChange,
 };
 use gpui::App;
 use herdr_client::protocol::{ClientShellSnapshot, ClientShellWorkspace};
@@ -42,6 +43,12 @@ pub(super) fn serve(
         HostOp::PrLog { check } => return pr::log(call.caller, check, incoming, watches, cx),
         HostOp::PrOpen => in_window(caller, cx, |view, window, cx| {
             pr::open(view, caller, window, cx)
+        }),
+        HostOp::PrMerge { method } => in_window(caller, cx, |view, window, cx| {
+            pr::ask(view, caller, PrChange::Merge(method), window, cx)
+        }),
+        HostOp::PrQueue => in_window(caller, cx, |view, window, cx| {
+            pr::ask(view, caller, PrChange::Queue, window, cx)
         }),
         HostOp::Ports => in_window(caller, cx, |view, _, _| ports::list(view, caller)),
         HostOp::Forward { port } => in_window(caller, cx, |view, _, cx| {

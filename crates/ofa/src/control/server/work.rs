@@ -8,7 +8,7 @@
 //! pointed at that checkout; the user confirms them there.
 mod autopilot;
 mod discord;
-mod flows;
+pub(super) mod flows;
 mod gate;
 mod message;
 mod notes;
