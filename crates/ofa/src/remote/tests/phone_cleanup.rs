@@ -133,6 +133,8 @@ fn confirm_on_phone_reads_the_drawer_and_never_opens_it() {
     assert_eq!(status, 200);
     assert_eq!(body["setting"], "confirm_on_phone");
     assert_eq!(body["scan"], json!({ "id": 4, "window": "9" }));
+    // The phase only: a report's whole scan stays on the computer.
+    assert_eq!(body["state"], json!({ "state": "report" }));
     assert_eq!(phone.calls(), ["cleanup_view"]);
 }
 

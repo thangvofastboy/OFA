@@ -202,10 +202,10 @@ fun CompactHeader(
                 )
             }
         }
-        // A narrow phone keeps the bars and drops their labels.
+        // A narrow phone keeps its width for the title and the actions; the
+        // usage is on the Overview tab too.
         val width = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
-        val wide = width >= WIDE_HEADER_DP.dp
-        meters?.let { meters ->
+        meters?.takeIf { width >= WIDE_HEADER_DP.dp }?.let { meters ->
             Row(
                 Modifier
                     .padding(horizontal = 4.dp)
@@ -216,15 +216,20 @@ fun CompactHeader(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                if (wide) meters.name?.let {
+                meters.name?.let {
                     Text(it, fontSize = 11.sp, fontWeight = FontWeight.Medium, color = Palette.accent, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 64.dp))
                 }
                 meters.bars.forEach { (tag, percent) ->
+                    val spoken = stringResource(
+                        R.string.meter_used,
+                        meterLabel(tag)?.let { stringResource(it) } ?: tag,
+                        percent.toInt(),
+                    )
                     Column(
-                        Modifier.semantics { contentDescription = "$tag ${percent.toInt()}%" },
+                        Modifier.semantics { contentDescription = spoken },
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        if (wide) Text(tag, fontSize = 9.sp, color = Palette.muted, maxLines = 1)
+                        Text(tag, fontSize = 9.sp, color = Palette.muted, maxLines = 1)
                         Meter(percent, Modifier.width(22.dp), thickness = 4)
                     }
                 }
@@ -256,6 +261,16 @@ fun headerMeters(overview: Overview?): HeaderMeters? {
     val context = overview?.contextPercent?.let { "ctx" to it }
     if (usage == null && context == null) return null
     return HeaderMeters(usage?.name, usage?.bars.orEmpty() + listOfNotNull(context))
+}
+
+/** What a screen reader says for a bar's short tag; null for a tag read as it is. */
+fun meterLabel(tag: String): Int? = when (tag) {
+    "5h" -> R.string.meter_5h
+    "7d" -> R.string.meter_7d
+    "1d" -> R.string.meter_1d
+    "30d" -> R.string.meter_30d
+    "ctx" -> R.string.meter_ctx
+    else -> null
 }
 
 private fun shortTitle(title: String) = when (title) {

@@ -15,6 +15,10 @@ enum class CleanupSetting(val wire: String) {
 
 internal fun cleanupSetting(word: String?): CleanupSetting? = CleanupSetting.values().firstOrNull { it.wire == word }
 
+/** Whether the phone offers its own Clean up screen: the computer lets it pick, and is reachable now. */
+fun cleanupOnPhone(overview: Overview?, online: Boolean): Boolean =
+    online && overview?.phoneCleanup == CleanupSetting.ConfirmOnPhone
+
 /** `exact` is false for a lower bound. */
 data class CleanupSize(val bytes: Long, val exact: Boolean)
 

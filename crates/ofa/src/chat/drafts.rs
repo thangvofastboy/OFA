@@ -52,8 +52,9 @@ impl Place {
     }
 }
 
-/// The panes holding a draft, as `(endpoint, pane)`, which the sidebar marks.
-pub(crate) type Marks = BTreeSet<(String, String)>;
+/// The places holding a draft. The sidebar marks a pane while the session
+/// it shows is one of them.
+pub(crate) type Marks = BTreeSet<Place>;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 struct Draft {
@@ -102,10 +103,7 @@ fn bounded(text: &str) -> &str {
 }
 
 fn marks_of(drafts: &[Draft]) -> Marks {
-    drafts
-        .iter()
-        .map(|draft| (draft.place.endpoint.clone(), draft.place.pane.clone()))
-        .collect()
+    drafts.iter().map(|draft| draft.place.clone()).collect()
 }
 
 /// What a composer holds of the stored draft at its place: the version it
@@ -373,12 +371,39 @@ impl HerdrWindow {
         self.chats.draft = place.map(|place| Held { place, seen, typed });
     }
 
-    /// Whether the chat of `pane` on `endpoint` holds a draft not sent.
+    /// Whether the chat of `pane` on `endpoint` holds a draft not sent. Once
+    /// this window found the pane's session, only that session's draft
+    /// counts: one typed before a `/clear` stays kept, for a `--resume` to
+    /// bring back, but is no longer marked.
     pub(crate) fn chat_drafted(&self, endpoint: &str, pane: &str) -> bool {
-        self.chats
+        let mut drafted = self
+            .chats
             .marks
             .iter()
-            .any(|(marked, marked_pane)| marked == endpoint && marked_pane == pane)
+            .filter(|place| place.endpoint == endpoint && place.pane == pane)
+            .peekable();
+        if drafted.peek().is_none() {
+            return false;
+        }
+        match self.found_session(endpoint, pane) {
+            Some(session) => drafted.any(|place| place.session == session),
+            None => true,
+        }
+    }
+
+    /// The session this window last found in `pane` on `endpoint`, if it
+    /// looked there.
+    fn found_session(&self, endpoint: &str, pane: &str) -> Option<&str> {
+        let (_, chat) = self
+            .chats
+            .chats
+            .iter()
+            .filter(|(key, _)| key.endpoint == endpoint && key.pane == pane)
+            .max_by_key(|(_, chat)| chat.shown_at)?;
+        let Session::Found(path) = &chat.session else {
+            return None;
+        };
+        path.file_stem()?.to_str()
     }
 }
 

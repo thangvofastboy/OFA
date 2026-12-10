@@ -52,13 +52,14 @@ fn an_unknown_tool_or_malformed_call_is_a_protocol_error() {
 }
 
 #[test]
-fn an_answer_over_the_bound_becomes_a_tool_error() {
+fn an_answer_over_the_bound_is_cut_short_with_a_note() {
     let server = Running::start();
     server.initialize();
     let answer = server.ask(1, "tools/call", json!({ "name": "huge" }));
-    assert_eq!(answer["result"]["isError"], json!(true));
+    assert_eq!(answer["result"].get("isError"), None);
     let text = answer["result"]["content"][0]["text"].as_str().unwrap();
-    assert!(text.contains("exceeds"), "{text}");
+    assert!(text.starts_with("xxx"), "{text}");
+    assert!(text.ends_with(session::CUT_NOTE), "{text}");
     server.finish().unwrap();
 }
 

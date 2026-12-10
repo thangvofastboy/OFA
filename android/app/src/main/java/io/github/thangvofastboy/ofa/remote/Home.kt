@@ -560,7 +560,7 @@ fun HomeScreen(
                                 leadingIcon = { Icon(Icons.Rounded.Difference, null, tint = Palette.muted) },
                                 onClick = { menu = false; browserOpen = false; changesOpen = true },
                             )
-                            if (overview?.phoneCleanup == CleanupSetting.ConfirmOnPhone) DropdownMenuItem(
+                            if (cleanupOnPhone(overview, online = offline == null)) DropdownMenuItem(
                                 text = { Text(stringResource(R.string.cleanup_title)) },
                                 leadingIcon = { Icon(Icons.Rounded.CleaningServices, null, tint = Palette.muted) },
                                 onClick = { menu = false; browserOpen = false; changesOpen = false; cleanupOpen = true },
@@ -609,6 +609,7 @@ fun HomeScreen(
             } else when (tab) {
                 0 -> OverviewTab(
                     overview, agents, queue, offline, refreshing, actions, api,
+                    secret = secret.value,
                     retry = { reconnect++ },
                     wakeBar = if (offline != null && canWake(server.copy(wake = wake))) ({ WakeAction(server.copy(wake = wake), woken = { reconnect++ }) }) else null,
                 )

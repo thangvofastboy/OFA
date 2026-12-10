@@ -374,6 +374,7 @@
     <string name="pr_log_github">GitHub did not give the log. Try again later.</string>
     <string name="pr_log_busy">Another log is being read. Try again shortly.</string>
     <string name="pr_log_failed">The log could not be read.</string>
+    <string name="pr_log_terminal">Reading a log needs the phone terminal: turn it on at the computer, or enter its secret key in the Terminal tab.</string>
     <string name="pr_log_truncated">The end of the log, up to its last error.</string>
     <string name="pr_log_empty">The log is empty.</string>
     <string name="pr_ready">Ready to merge</string>
@@ -403,4 +404,10 @@
     <string name="pr_merge_not_followed">Focus this pull request\'s workspace on the computer first.</string>
     <string name="pr_merge_github">GitHub refused the merge.</string>
     <string name="pr_merge_unknown">No answer: the merge may have gone through. Check the pull request before trying again.</string>
+    <string name="meter_5h">5-hour limit</string>
+    <string name="meter_7d">7-day limit</string>
+    <string name="meter_1d">Daily limit</string>
+    <string name="meter_30d">Monthly limit</string>
+    <string name="meter_ctx">Context window</string>
+    <string name="meter_used">%1$s: %2$d%% used</string>
 </resources>

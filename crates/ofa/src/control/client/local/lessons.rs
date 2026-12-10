@@ -20,26 +20,27 @@ pub(in crate::control::client) fn lessons(command: LessonsCommand) -> crate::Res
         None => std::env::current_dir()?,
     };
     let id = repository_id(&folder)?;
-    let mut found = lessons::read(id)?;
-    match command {
-        LessonsCommand::List { .. } => {}
-        LessonsCommand::Search { query, .. } => return describe(&found, Some(&query)),
-        LessonsCommand::Add { kind, text, .. } => {
+    let found = match command {
+        LessonsCommand::List { .. } => lessons::read(id)?,
+        LessonsCommand::Search { query, .. } => return describe(&lessons::read(id)?, Some(&query)),
+        LessonsCommand::Add { kind, text, .. } => lessons::modify(id, |found| {
             found.add(&text, kind)?;
-            lessons::save(id, &found)?;
-        }
-        LessonsCommand::Edit { number, text, .. } => {
+            Ok(())
+        })?,
+        LessonsCommand::Edit { number, text, .. } => lessons::modify(id, |found| {
             found.edit(number, &text)?;
-            lessons::save(id, &found)?;
-        }
-        LessonsCommand::Forget { which, .. } => {
+            Ok(())
+        })?,
+        LessonsCommand::Forget { which, .. } => lessons::modify(id, |found| {
             match which {
                 LessonPick::All => found.clear(),
-                LessonPick::Number(number) => drop(found.forget(number)?),
+                LessonPick::Number(number) => {
+                    found.forget(number)?;
+                }
             }
-            lessons::save(id, &found)?;
-        }
-    }
+            Ok(())
+        })?,
+    };
     describe(&found, None)
 }
 

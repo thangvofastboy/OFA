@@ -175,4 +175,14 @@ class CleanupModelsTest {
         assertEquals(CleanupRefusal.Failed, cleanupRefusal(ApiError(400, "bad", "bad")))
         assertEquals(CleanupRefusal.Failed, cleanupRefusal(IOException("timeout")))
     }
+
+    @Test
+    fun theCleanUpScreenIsOfferedOnlyWhereThePhonePicksAndTheComputerIsReached() {
+        fun overview(setting: CleanupSetting?) =
+            JSONObject("{}").toOverview().copy(phoneCleanup = setting)
+        assertTrue(cleanupOnPhone(overview(CleanupSetting.ConfirmOnPhone), online = true))
+        assertFalse(cleanupOnPhone(overview(CleanupSetting.ConfirmOnPhone), online = false))
+        assertFalse(cleanupOnPhone(overview(CleanupSetting.Ask), online = true))
+        assertFalse(cleanupOnPhone(null, online = true))
+    }
 }

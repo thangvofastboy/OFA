@@ -72,16 +72,13 @@ impl HerdrWindow {
     }
 
     /// The star at the top end of a favorite agent's row, which unstars it;
-    /// `None` for an agent that is no favorite.
+    /// the caller knows the agent is a favorite.
     pub(super) fn agent_star(
         &self,
         index: usize,
         pane: &str,
         cx: &mut Context<Self>,
     ) -> Option<Stateful<Div>> {
-        if !self.favorite_agent(index, pane) {
-            return None;
-        }
         let endpoint = self.endpoints.get(index)?.id.clone();
         let selector = format!("agent-star-{endpoint}-{pane}");
         let pane = pane.to_owned();
@@ -96,7 +93,9 @@ impl HerdrWindow {
                 .flex()
                 .items_center()
                 .justify_center()
+                .rounded(px(crate::config::corners::control()))
                 .cursor_pointer()
+                .hover(|style| style.bg(rgb(self.theme.active)))
                 .child(
                     svg()
                         .path(STAR)

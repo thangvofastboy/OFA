@@ -44,9 +44,10 @@ pub(crate) const TAIL: u64 = 1024 * 1024;
 /// The end of each sub-agent's transcript read, for its edits.
 const SUB_AGENT_TAIL: u64 = 256 * 1024;
 /// The sub-agent transcripts read, newest first.
-const MAX_SUB_AGENT_FILES: usize = 4;
-/// Entries of the sub-agents folder looked at.
-const MAX_SUB_AGENT_ENTRIES: usize = 256;
+pub(super) const MAX_SUB_AGENT_FILES: usize = 4;
+/// Entries of the sub-agents folder looked at; the newest are kept among
+/// all of them, whatever order the folder lists them in.
+pub(super) const MAX_SUB_AGENT_ENTRIES: usize = 4096;
 /// Changed files kept, newest first.
 pub(crate) const MAX_FILES: usize = 50;
 /// Sub-agents, shells and plan steps kept, each.
@@ -466,8 +467,8 @@ fn is_own_dir(path: &Path) -> bool {
     std::fs::symlink_metadata(path).is_ok_and(|meta| meta.is_dir())
 }
 
-/// The newest sub-agent transcripts beside `transcript`.
-fn sub_agent_files(transcript: &Path) -> Vec<PathBuf> {
+/// The newest sub-agent transcripts beside `transcript`, newest first.
+pub(super) fn sub_agent_files(transcript: &Path) -> Vec<PathBuf> {
     let session = transcript.with_extension("");
     let folder = session.join("subagents");
     if !is_own_dir(&session) || !is_own_dir(&folder) {
@@ -476,24 +477,31 @@ fn sub_agent_files(transcript: &Path) -> Vec<PathBuf> {
     let Ok(entries) = std::fs::read_dir(&folder) else {
         return Vec::new();
     };
-    let mut files: Vec<_> = entries
-        .flatten()
-        .take(MAX_SUB_AGENT_ENTRIES)
-        .filter(|entry| {
-            let name = entry.file_name();
-            let name = name.to_string_lossy();
-            name.starts_with("agent-")
-                && name.ends_with(".jsonl")
-                && entry.file_type().is_ok_and(|kind| kind.is_file())
-        })
-        .filter_map(|entry| Some((entry.metadata().ok()?.modified().ok()?, entry.path())))
-        .collect();
-    files.sort_by_key(|(modified, _)| Reverse(*modified));
-    files
-        .into_iter()
-        .take(MAX_SUB_AGENT_FILES)
-        .map(|(_, path)| path)
-        .collect()
+    // At most `MAX_SUB_AGENT_FILES + 1` kept while looking, newest first.
+    let mut newest: Vec<(std::time::SystemTime, PathBuf)> =
+        Vec::with_capacity(MAX_SUB_AGENT_FILES + 1);
+    for entry in entries.flatten().take(MAX_SUB_AGENT_ENTRIES) {
+        let name = entry.file_name();
+        let name = name.to_string_lossy();
+        if !name.starts_with("agent-")
+            || !name.ends_with(".jsonl")
+            || !entry.file_type().is_ok_and(|kind| kind.is_file())
+        {
+            continue;
+        }
+        let Some(modified) = entry.metadata().ok().and_then(|meta| meta.modified().ok()) else {
+            continue;
+        };
+        if newest.len() == MAX_SUB_AGENT_FILES
+            && newest.last().is_some_and(|(oldest, _)| modified <= *oldest)
+        {
+            continue;
+        }
+        let at = newest.partition_point(|(kept, _)| *kept >= modified);
+        newest.insert(at, (modified, entry.path()));
+        newest.truncate(MAX_SUB_AGENT_FILES);
+    }
+    newest.into_iter().map(|(_, path)| path).collect()
 }
 
 /// Reads the end of `located`'s transcript and of its newest sub-agents'.

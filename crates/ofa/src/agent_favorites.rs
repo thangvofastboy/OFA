@@ -348,6 +348,19 @@ impl HerdrWindow {
             .is_some_and(|endpoint| self.agent_favorites.contains(&host_key(endpoint), pane))
     }
 
+    /// Each endpoint's host key, in the window's order: made once for a pass
+    /// over many agents rather than once an agent.
+    pub(crate) fn favorite_hosts(&self) -> Vec<Cow<'_, str>> {
+        self.endpoints.iter().map(host_key).collect()
+    }
+
+    /// [`Self::favorite_agent`] with the keys of [`Self::favorite_hosts`].
+    pub(crate) fn favorite_in(&self, hosts: &[Cow<'_, str>], index: usize, pane: &str) -> bool {
+        hosts
+            .get(index)
+            .is_some_and(|host| self.agent_favorites.contains(host, pane))
+    }
+
     /// Whether the agent in `pane`, on the selected host, is a favorite
     /// there; `None` when no agent runs in it.
     pub(crate) fn pane_favorite(&self, pane: &str) -> Option<bool> {

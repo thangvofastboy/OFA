@@ -69,3 +69,13 @@ fn config_lists_every_client_or_the_one_asked_for() {
     let clients = one.parts().1["clients"].as_object().unwrap();
     assert_eq!(clients.keys().collect::<Vec<_>>(), ["cursor"]);
 }
+
+#[test]
+fn a_codex_command_escapes_every_control_toml_refuses() {
+    let codex = setup::snippet(McpClient::Codex, Path::new("/opt/a\u{7f}b\u{1}c/ofa"));
+    assert!(
+        codex.contains(r#"command = "/opt/a\u007Fb\u0001c/ofa""#),
+        "{codex}"
+    );
+    assert!(!codex.contains('\u{7f}') && !codex.contains('\u{1}'));
+}

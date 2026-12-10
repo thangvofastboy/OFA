@@ -62,4 +62,13 @@ class ViewLogicTest {
         assertEquals(emptyList<String>(), slashCommands("hello").map { it.first })
         assertEquals(emptyList<String>(), slashCommands("/model opus").map { it.first })
     }
+
+    @Test
+    fun aMetersShortTagIsSpokenInWords() {
+        assertEquals(R.string.meter_5h, meterLabel("5h"))
+        assertEquals(R.string.meter_7d, meterLabel("7d"))
+        assertEquals(R.string.meter_ctx, meterLabel("ctx"))
+        // A provider's own title is read as it is.
+        assertNull(meterLabel("Opus"))
+    }
 }

@@ -301,11 +301,9 @@ impl HerdrWindow {
         });
         let blocked = target.status == AgentStatus::Blocked;
         let field = div().flex_1().min_w_0().child(composer);
-        let question = blocked
-            .then(|| self.chat_question(target).cloned())
-            .flatten();
+        let question = blocked.then(|| self.chat_question(target)).flatten();
         let body = if let Some(prompt) = question {
-            self.chat_question_card(&prompt, field, cx)
+            self.chat_question_card(prompt, field, cx)
         } else if blocked {
             div()
                 .debug_selector(|| "chat-blocked".into())
@@ -339,8 +337,10 @@ impl HerdrWindow {
                         .on_click(cx.listener(|this, _, _, cx| this.send_chat(cx))),
                 )
         };
+        // Shrinks in a short window so a question card's menu scrolls instead
+        // of pushing the composer off screen.
         div()
-            .flex_none()
+            .min_h_0()
             .w_full()
             .flex()
             .justify_center()

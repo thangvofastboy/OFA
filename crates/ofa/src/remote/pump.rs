@@ -227,15 +227,7 @@ impl AppBackend {
     fn json(&self, op: Op) -> Result<Value, Failure> {
         match self.call(op)? {
             Answer::Json(value) => Ok(value),
-            Answer::Attachable(_)
-            | Answer::Cancelled(_)
-            | Answer::Checkout(_)
-            | Answer::PrLog(_)
-            | Answer::PrMerge(_)
-            | Answer::Prompt(_)
-            | Answer::Screen(_)
-            | Answer::Started(_)
-            | Answer::Starred(_) => Err(Failure::Unavailable),
+            _ => Err(Failure::Unavailable),
         }
     }
 }
@@ -284,15 +276,7 @@ impl Backend for AppBackend {
         let known = known.map(str::to_owned);
         match self.call(Op::Screen { known, pane_only })? {
             Answer::Screen(screen) => Ok(screen),
-            Answer::Attachable(_)
-            | Answer::Cancelled(_)
-            | Answer::Checkout(_)
-            | Answer::Json(_)
-            | Answer::PrLog(_)
-            | Answer::PrMerge(_)
-            | Answer::Prompt(_)
-            | Answer::Started(_)
-            | Answer::Starred(_) => Err(Failure::Unavailable),
+            _ => Err(Failure::Unavailable),
         }
     }
 

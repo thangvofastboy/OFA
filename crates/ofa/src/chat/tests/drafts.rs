@@ -157,3 +157,35 @@ fn a_new_session_in_the_pane_starts_empty(cx: &mut TestAppContext) {
     let old = place(&view, "w0:p1", "s", cx);
     assert_eq!(kept(&old, cx).as_deref(), Some("half a thought"));
 }
+
+/// A draft of a session the pane no longer runs, as after a `/clear`, stays
+/// kept for a `--resume` to bring back but marks no pencil; a draft of the
+/// session the pane shows does.
+#[gpui::test]
+fn only_the_panes_current_session_marks_its_draft(cx: &mut TestAppContext) {
+    let home = tempfile::tempdir().unwrap();
+    session(
+        home.path(),
+        &[json!({"type": "user", "message": {"content": "x"}})],
+    );
+    let (view, cx) = window(cx, home.path(), Interface::App, "idle");
+    tick(&view, cx);
+    let drafted = |view: &Entity<HerdrWindow>, cx: &mut VisualTestContext| {
+        view.read_with(cx, |view, _| {
+            view.chat_drafted(&view.endpoints[0].id, "w0:p1")
+        })
+    };
+    let old = place(&view, "w0:p1", "old", cx);
+    cx.update(|_, cx| {
+        Drafts::record(cx, &old, "before the clear", None);
+    });
+    tick(&view, cx);
+    assert!(!drafted(&view, cx));
+    assert_eq!(kept(&old, cx).as_deref(), Some("before the clear"));
+    let current = place(&view, "w0:p1", "s", cx);
+    cx.update(|_, cx| {
+        Drafts::record(cx, &current, "after the clear", None);
+    });
+    tick(&view, cx);
+    assert!(drafted(&view, cx));
+}

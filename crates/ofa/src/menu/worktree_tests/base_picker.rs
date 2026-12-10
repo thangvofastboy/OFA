@@ -132,6 +132,7 @@ fn the_start_from_list_searches_branches_and_picks_with_the_keyboard(
     assert!(cx.debug_bounds("worktree-base-row-3").is_some());
     cx.simulate_input("old");
     draw(cx);
+    assert!(cx.debug_bounds("worktree-base-empty").is_none());
     // `HEAD` steps aside while searching, so the first row is the match.
     assert!(cx.debug_bounds("worktree-base-row-0").is_some());
     assert!(cx.debug_bounds("worktree-base-row-1").is_none());
@@ -156,6 +157,11 @@ fn the_start_from_list_searches_branches_and_picks_with_the_keyboard(
     cx.simulate_click(button.center(), gpui::Modifiers::none());
     draw(cx);
     assert!(cx.debug_bounds("worktree-base-search").is_some());
+    // A search nothing matches says so rather than leaving a blank list.
+    cx.simulate_input("zzz");
+    draw(cx);
+    assert!(cx.debug_bounds("worktree-base-empty").is_some());
+    assert!(cx.debug_bounds("worktree-base-row-0").is_none());
     cx.simulate_keystrokes("escape");
     draw(cx);
     assert!(cx.debug_bounds("worktree-base-search").is_none());

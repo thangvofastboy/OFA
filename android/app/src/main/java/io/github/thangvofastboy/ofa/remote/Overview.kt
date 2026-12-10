@@ -86,6 +86,8 @@ fun OverviewTab(
     refreshing: Boolean,
     actions: OverviewActions,
     api: Api,
+    /** The terminal's secret key, which a check's log needs as the terminal does. */
+    secret: String? = null,
     /** Wakes the computer while it cannot be reached; null when it has no way to be woken. */
     wakeBar: (@Composable () -> Unit)? = null,
     retry: (() -> Unit)? = null,
@@ -174,7 +176,7 @@ fun OverviewTab(
             }
 
             health?.let { item { HealthCard(it, offline != null, cleanup) } }
-            pullRequest?.let { item { PullRequestCard(it, offline != null, api) } }
+            pullRequest?.let { item { PullRequestCard(it, offline != null, api, secret) } }
 
             // Quick Actions Hub: Instant one-tap access to primary developer actions
             item {
@@ -190,7 +192,7 @@ fun OverviewTab(
                     QuickActionPill(stringResource(R.string.browser), Icons.Rounded.Public, actions.openBrowser)
                     QuickActionPill(stringResource(R.string.changes), Icons.Rounded.Difference, actions.openChanges)
                     QuickActionPill(stringResource(R.string.quick_switch), Icons.Rounded.SwapHoriz, actions.openSwitcher)
-                    if (pickOnPhone && offline == null) QuickActionPill(stringResource(R.string.cleanup_title), Icons.Rounded.CleaningServices, actions.openCleanup)
+                    if (cleanupOnPhone(overview, online = offline == null)) QuickActionPill(stringResource(R.string.cleanup_title), Icons.Rounded.CleaningServices, actions.openCleanup)
                     QuickActionPill(stringResource(R.string.refresh), Icons.Default.Refresh, actions.refreshUsage)
                 }
             }

@@ -70,4 +70,12 @@ class QuestionTest {
         assertNull(questionPath("../etc"))
         assertNull(questionPath(""))
     }
+
+    @Test
+    fun theChipsWaitForTheScreenAfterAnAnswer() {
+        assertTrue(chipsShown("r1", null))
+        // The frame the answer went from still shows the menu the computer left.
+        assertFalse(chipsShown("r1", "r1"))
+        assertTrue(chipsShown("r2", "r1"))
+    }
 }

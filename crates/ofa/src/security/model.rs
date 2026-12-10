@@ -198,7 +198,7 @@ fn plain(text: &str) -> bool {
         })
 }
 
-/// A `repository` answer of [`super::fetch::QUERY`].
+/// One repository's answer of [`super::fetch::query`].
 pub(crate) fn parse(response: &Value) -> Result<Alerts, Error> {
     let repository = response
         .get("data")

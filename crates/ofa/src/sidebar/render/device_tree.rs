@@ -84,6 +84,7 @@ impl HerdrWindow {
         };
         let mut count = 0;
         let mut focused = None;
+        let host = crate::agent_favorites::host_key(endpoint);
         for agent in sorted_agents(snapshot, self.agent_sort) {
             // Configured `[sidebar_layout.agents]` rows apply here as in the
             // agents panel, gap included.
@@ -94,7 +95,9 @@ impl HerdrWindow {
                 focused = Some(count);
             }
             let gap = self.agent_row_gap(count);
-            list = list.child(self.agent_cell(index, agent, snapshot, &row_cx, lines, gap, cx));
+            let favorite = self.agent_favorites.contains(&host, &agent.pane_id);
+            let cell = self.agent_cell(index, agent, snapshot, &row_cx, lines, gap, favorite, cx);
+            list = list.child(cell);
             count += 1;
         }
         if count == 0 {

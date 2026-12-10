@@ -78,6 +78,12 @@ internal fun answerBody(question: AgentQuestion, choice: QuestionChoice, text: S
 internal fun answerFits(text: String): Boolean =
     text.isNotBlank() && text.none { it.isISOControl() } && text.toByteArray(Charsets.UTF_8).size <= MAX_ANSWER_BYTES
 
+/**
+ * Whether the number chips show on screen `revision`: not on the one an answer was sent from, whose
+ * menu the computer has already left though this frame still shows it, so a tap cannot type a stray digit.
+ */
+internal fun chipsShown(revision: String?, answeredOn: String?): Boolean = answeredOn == null || revision != answeredOn
+
 /** A failure that means the computer's OFA predates the route: the number chips stay for this computer. */
 internal fun routeMissing(failure: Throwable): Boolean =
     failure is ApiError && failure.status == 404 && failure.code == "not_found"
@@ -102,6 +108,7 @@ internal fun QuestionArea(
     var missing by remember(api) { mutableStateOf(false) }
     var shown by remember(api, pane) { mutableStateOf<AgentQuestion?>(null) }
     var again by remember { mutableIntStateOf(0) }
+    var answeredOn by remember(api, pane) { mutableStateOf<String?>(null) }
     LaunchedEffect(api, pane, asking, revision, missing, again) {
         if (missing || pane == null || !asking) {
             shown = null
@@ -119,14 +126,16 @@ internal fun QuestionArea(
     }
     val question = shown
     if (question == null || pane == null) {
-        chips()
+        if (chipsShown(revision, answeredOn)) chips()
         return
     }
     var sending by remember(question) { mutableStateOf(false) }
     QuestionCard(question, sending) { choice, text ->
         sending = true
+        val shownOn = revision
         answer({ sending = false; again++ }) {
             api.answer(pane, question, choice, text, secret)
+            answeredOn = shownOn
             shown = null
         }
     }
@@ -153,7 +162,10 @@ private fun QuestionCard(question: AgentQuestion, sending: Boolean, choose: (Que
                     .fillMaxWidth()
                     .glass(MaterialTheme.shapes.small, if (index == question.selected) Palette.accentSoft else Palette.card, 0.dp)
                     .clickable(enabled = !sending) { if (choice.text) typing = choice else choose(choice, null) }
+                    // A one-line choice is still a full-size touch target.
+                    .heightIn(min = 48.dp)
                     .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.Center,
             ) {
                 Text("${choice.number}. ${choice.label}", fontWeight = FontWeight.SemiBold, color = Palette.text)
                 choice.detail?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Palette.muted) }

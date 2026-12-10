@@ -23,11 +23,7 @@ fn a_draft_belongs_to_its_session_and_sending_removes_it() {
     assert_eq!(text(&drafts, &place("p1", "s2")), None);
     assert_eq!(drafts.set(&place("p1", "s2"), "", None), None);
     assert_eq!(text(&drafts, &place("p1", "s1")), Some("half a thought"));
-    assert!(
-        drafts
-            .marks
-            .contains(&("local".to_owned(), "p1".to_owned()))
-    );
+    assert!(drafts.marks.contains(&place("p1", "s1")));
     // The same text again changes nothing.
     drafts.dirty = false;
     assert_eq!(drafts.set(&place("p1", "s1"), "half a thought", seen), seen);
@@ -62,10 +58,9 @@ fn the_marks_are_shared_until_a_pencil_comes_or_goes() {
     let seen = drafts.set(&place("p1", "s1"), "he", seen);
     drafts.set(&place("p1", "s1"), "hey", seen);
     assert!(Arc::ptr_eq(&marks, &drafts.marks));
-    // A second session in the same pane is the same pencil.
+    // A second session in the same pane is a mark of its own: the pencil
+    // shows for the one the pane runs.
     drafts.set(&place("p1", "s2"), "x", None);
-    assert!(Arc::ptr_eq(&marks, &drafts.marks));
-    drafts.set(&place("p2", "s3"), "x", None);
     assert!(!Arc::ptr_eq(&marks, &drafts.marks));
     assert_eq!(drafts.marks.len(), 2);
 }

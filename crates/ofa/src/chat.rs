@@ -415,6 +415,8 @@ impl HerdrWindow {
                             chat.session = Session::Found(path.clone());
                             chat.conversation = Some(Conversation::new(path));
                             chat.rows.clear();
+                            // The new session numbers its messages from the start.
+                            chat.expanded.clear();
                             chat.read_at = None;
                             this.chats.listed = None;
                         }
@@ -488,8 +490,8 @@ impl HerdrWindow {
     }
 
     /// Types what the composer holds into the shown agent's pane, then
-    /// Enter. Nothing is sent while the agent waits on a question of its
-    /// own, which only its terminal can answer.
+    /// Enter. No message is sent while the agent waits on a question of its
+    /// own: the text answers the card's typed choice, if it has one.
     fn send_chat(&mut self, cx: &mut Context<Self>) {
         let Some(target) = self.chats.shown.clone() else {
             return;
@@ -504,7 +506,15 @@ impl HerdrWindow {
             .filter(|c| !crate::notifications::unsafe_char(*c))
             .take(MAX_SEND)
             .collect();
-        if text.trim().is_empty() || target.status == AgentStatus::Blocked {
+        if text.trim().is_empty() {
+            return;
+        }
+        if target.status == AgentStatus::Blocked {
+            // Enter under the question card answers its choice that takes
+            // words, as a click on it would; nothing goes as a message.
+            if let Some(number) = self.typed_choice(&target) {
+                self.answer_chat_question(number, cx);
+            }
             return;
         }
         let Some(handle) = self.endpoints[self.selected_endpoint]

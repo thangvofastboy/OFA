@@ -366,6 +366,7 @@
     <string name="pr_log_github">GitHub không trả log. Hãy thử lại sau.</string>
     <string name="pr_log_busy">Đang đọc một log khác. Hãy thử lại sau giây lát.</string>
     <string name="pr_log_failed">Không đọc được log.</string>
+    <string name="pr_log_terminal">Đọc log cần terminal trên điện thoại: bật nó trên máy tính, hoặc nhập khóa bí mật ở tab Terminal.</string>
     <string name="pr_log_truncated">Phần cuối của log, tới lỗi cuối cùng.</string>
     <string name="pr_log_empty">Log trống.</string>
     <string name="pr_ready">Sẵn sàng merge</string>
@@ -395,4 +396,10 @@
     <string name="pr_merge_not_followed">Hãy focus workspace của pull request này trên máy tính trước.</string>
     <string name="pr_merge_github">GitHub đã từ chối merge.</string>
     <string name="pr_merge_unknown">Không có phản hồi: có thể đã merge. Hãy kiểm tra pull request trước khi thử lại.</string>
+    <string name="meter_5h">Giới hạn 5 giờ</string>
+    <string name="meter_7d">Giới hạn 7 ngày</string>
+    <string name="meter_1d">Giới hạn ngày</string>
+    <string name="meter_30d">Giới hạn tháng</string>
+    <string name="meter_ctx">Cửa sổ ngữ cảnh</string>
+    <string name="meter_used">%1$s: đã dùng %2$d%%</string>
 </resources>

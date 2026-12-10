@@ -18,6 +18,8 @@ const STATUS_GLYPH: f32 = 16.;
 /// The widest the focused agent's model gets, so a long name cannot crowd out
 /// the usage after it.
 const MODEL_WIDTH: f32 = 160.;
+/// The widest the Claude profile's name gets, for the same reason.
+pub(super) const PROFILE_WIDTH: f32 = 120.;
 
 impl HerdrWindow {
     /// The bar's height, which grows with the UI font.
@@ -485,10 +487,14 @@ impl HerdrWindow {
                 .px_1()
                 .text_color(rgb(self.theme.muted))
                 .children(profile.map(|name| {
+                    // A long profile name ends in an ellipsis rather than
+                    // pushing the bar's other parts out of a narrow window.
                     div()
                         .id("status-claude-profile")
+                        .debug_selector(|| "status-claude-profile".into())
                         .flex_none()
-                        .whitespace_nowrap()
+                        .max_w(px(PROFILE_WIDTH))
+                        .truncate()
                         .px_1()
                         .text_color(rgb(self.theme.foreground))
                         .child(name)

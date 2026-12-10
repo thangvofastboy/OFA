@@ -17,6 +17,9 @@ use crate::{
 use gpui::{prelude::*, *};
 use herdr_client::protocol::AgentStatus;
 
+/// Lines of the card's question and choices shown before they scroll.
+const MENU_LINES: f32 = 10.;
+
 /// Why a tap on a choice pressed nothing.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -99,9 +102,21 @@ impl HerdrWindow {
             .as_ref()
     }
 
+    /// The card's one choice that takes words, which Enter in the composer
+    /// answers with what was typed; `None` when there is not exactly one.
+    pub(super) fn typed_choice(&self, target: &Target) -> Option<u32> {
+        let mut words = self
+            .chat_question(target)?
+            .choices
+            .iter()
+            .filter(|choice| choice.text);
+        let choice = words.next()?;
+        words.next().is_none().then_some(choice.number)
+    }
+
     /// Takes choice `number` of the menu the card shows; a choice that takes
     /// words takes what the composer holds.
-    fn answer_chat_question(&mut self, number: u32, cx: &mut Context<Self>) {
+    pub(super) fn answer_chat_question(&mut self, number: u32, cx: &mut Context<Self>) {
         let Some(target) = self.chats.shown.clone() else {
             return;
         };
@@ -171,21 +186,30 @@ impl HerdrWindow {
         cx: &mut Context<Self>,
     ) -> Div {
         let theme = &self.theme;
-        let mut card = div()
-            .debug_selector(|| "chat-question".into())
-            .flex_1()
-            .min_w_0()
+        // A long menu scrolls inside the card, so the composer and the way to
+        // the terminal stay on screen in a short window.
+        let mut menu = div()
+            .id("chat-question-menu")
+            .debug_selector(|| "chat-question-menu".into())
             .flex()
             .flex_col()
-            .gap(px(6.));
+            .gap(px(6.))
+            .max_h(px(self.config.ui.line_height() * MENU_LINES))
+            .overflow_y_scroll();
         for line in &prompt.question {
-            card = card.child(div().text_color(rgb(theme.foreground)).child(line.clone()));
+            menu = menu.child(
+                div()
+                    .flex_none()
+                    .text_color(rgb(theme.foreground))
+                    .child(line.clone()),
+            );
         }
         for (index, choice) in prompt.choices.iter().enumerate() {
             let number = choice.number;
             let mut button = div()
                 .id(("chat-choice", index))
                 .debug_selector(move || format!("chat-choice-{number}"))
+                .flex_none()
                 .px(px(10.))
                 .py(px(4.))
                 .flex()
@@ -200,12 +224,20 @@ impl HerdrWindow {
             } else {
                 theme.muted
             };
-            card = card.child(
+            menu = menu.child(
                 crate::button_style::tinted(button, theme, tone, true).on_click(
                     cx.listener(move |this, _, _, cx| this.answer_chat_question(number, cx)),
                 ),
             );
         }
+        let mut card = div()
+            .debug_selector(|| "chat-question".into())
+            .flex_1()
+            .min_w_0()
+            .flex()
+            .flex_col()
+            .gap(px(6.))
+            .child(menu);
         if prompt.choices.iter().any(|choice| choice.text) {
             card = card.child(field);
         }

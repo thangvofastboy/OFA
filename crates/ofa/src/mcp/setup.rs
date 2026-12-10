@@ -88,10 +88,11 @@ pub(super) fn snippet_for(client: McpClient, executable: &Path, shell: Shell) ->
                 json!({ "mcpServers": { "ofa": { "command": command, "args": ["mcp"] } } });
             serde_json::to_string_pretty(&config).unwrap_or_default()
         }
-        // A TOML basic string takes JSON's escapes for what a path holds.
+        // A TOML basic string takes JSON's escapes for what a path holds,
+        // and also refuses a raw DEL, which JSON leaves as it is.
         McpClient::Codex => format!(
             "[mcp_servers.ofa]\ncommand = {}\nargs = [\"mcp\"]",
-            json!(command)
+            json!(command).to_string().replace('\u{7f}', "\\u007F")
         ),
     }
 }

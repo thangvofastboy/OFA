@@ -150,6 +150,8 @@ fn reads_resume_where_they_stopped_and_finish_a_cut_line() {
     std::fs::write(&path, user("fresh")).unwrap();
     conversation.read().unwrap();
     assert_eq!(messages(&conversation), [Message::User("fresh".into())]);
+    // Its message is numbered after the two before, not as the first again.
+    assert_eq!(conversation.first(), 2);
 }
 
 #[test]

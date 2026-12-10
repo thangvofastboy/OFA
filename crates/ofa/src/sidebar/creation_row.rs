@@ -114,7 +114,10 @@ fn button(selector: String, label: &'static str, theme: &Theme) -> Stateful<Div>
         .id(SharedString::from(selector.clone()))
         .debug_selector(move || selector)
         .flex_none()
+        .px_1()
+        .rounded(px(crate::config::corners::control()))
         .cursor_pointer()
         .text_color(crate::menu::accent(theme))
+        .hover(|style| style.bg(rgb(theme.active)))
         .child(label_text(label))
 }

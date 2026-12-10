@@ -209,8 +209,12 @@ dropped when the list of 50 is full, and a dispatch sends pinned and confident
 lessons first, at most 8 and 1500 characters, fenced as untrusted data; one
 failing the checks above is left out. The lessons file gains `kind` and
 `pinned` fields: an older OFA still reads it and drops them on its next write.
-A kind this OFA does not know reads as `fact`. A lessons file that cannot be
-read or parsed is reported, and no command writes over it.
+A kind this OFA does not know reads as `fact`, any other field of the wrong
+shape as its default, a lesson without text is left out, and fields this OFA
+does not know are kept. A lessons file that cannot be read or parsed is
+reported, and no command writes over it. A change holds a lock beside the
+file (`lessons/ID.lock`), so agents recording lessons at once keep each
+other's.
 
 Focus-on-hover between split terminal panes is on by default. Disable it with
 `ofa config set focus_follows_mouse false`.
@@ -272,7 +276,9 @@ dialog. `checkpoint_restore` and `teleport` only open the app's dialog, which
 flashes the client's name; the user confirms there. No tool changes
 settings, drives the autopilot, gates, or companies, or answers a
 confirmation. Text a tool returns from pages, pull requests, check logs,
-notes, and lessons was written by others, and every answer is bounded to 256 KiB.
+notes, and lessons was written by others, and every answer is bounded to 256 KiB:
+a larger one drops its structured data, then has its text cut short with a
+note saying so.
 
 A call runs one at a time in the order it arrived; `ping` is answered while
 one runs, at most 16 calls wait, and a cancelled call gets no answer (one

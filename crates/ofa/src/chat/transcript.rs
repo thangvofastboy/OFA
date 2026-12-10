@@ -188,7 +188,11 @@ impl Conversation {
         let mut file = File::open(&self.path)?;
         let len = file.metadata()?.len();
         if len < self.offset {
+            // Numbers keep counting, so no new message takes an old one's
+            // number and the chat's state for it, such as an open diff.
+            let pushed = self.pushed;
             *self = Self::new(self.path.clone());
+            self.pushed = pushed;
         }
         if len == self.offset {
             return Ok(false);

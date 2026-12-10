@@ -113,8 +113,8 @@ pub(crate) fn graphql(
 /// A query of aliased fields, each answered as its own `repository`: an error
 /// whose path starts at one alias fails only that one, as GitHub reports a
 /// repository it would not show beside ones it did. An exhausted quota, or an
-/// error no alias claims, fails the whole request. Pull request lookups are
-/// its only caller, so failures are logged under their context.
+/// error no alias claims, fails the whole request. Failures are logged under
+/// the `pull_request` context, Security tab reads' included.
 pub(crate) fn graphql_aliases(
     token: &SecretString,
     query: &str,
