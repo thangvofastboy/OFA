@@ -137,6 +137,11 @@ const SPELLINGS: &[Spelling] = &[
         words: &["pr", "status"],
     },
     Spelling {
+        tool: "security_list",
+        arguments: r#"{"min_severity":"high"}"#,
+        words: &["security", "list", "--min-severity", "high"],
+    },
+    Spelling {
         tool: "status",
         arguments: "{}",
         words: &["status"],

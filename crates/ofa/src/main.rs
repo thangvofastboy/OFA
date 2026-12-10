@@ -138,6 +138,7 @@ mod saved_texts;
 mod scrollback;
 mod search_input;
 mod search_scope;
+mod security;
 mod sessions;
 mod settings_panel;
 mod settings_window;

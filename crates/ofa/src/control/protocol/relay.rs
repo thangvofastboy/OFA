@@ -63,6 +63,7 @@ macro_rules! relay {
             Request::Cleanup(call) => $($borrow)+ call.caller.via,
             Request::Claude(call) => $($borrow)+ call.caller.via,
             Request::Favorite(call) => $($borrow)+ call.caller.via,
+            Request::Security(call) => $($borrow)+ call.caller.via,
         }
     };
 }

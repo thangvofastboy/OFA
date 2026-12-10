@@ -21,6 +21,7 @@ fn every_icon_shows_until_its_own_key_hides_it() -> anyhow::Result<()> {
         RightBarItem::Kubernetes,
         RightBarItem::ArgoCd,
         RightBarItem::Grafana,
+        RightBarItem::Security,
     ];
     for &item in RightBarItem::ALL {
         let on = !off_by_default.contains(&item);
@@ -28,7 +29,7 @@ fn every_icon_shows_until_its_own_key_hides_it() -> anyhow::Result<()> {
         assert_eq!(shown.shows(item), on, "{}", item.key());
     }
     let hidden = Config::parse(
-        "[right_bar]\nshow = true\nzen = false\nkubernetes = true\nargocd = true\ngrafana = true\n",
+        "[right_bar]\nshow = true\nzen = false\nkubernetes = true\nargocd = true\ngrafana = true\nsecurity = true\n",
     )?
     .right_bar;
     for &item in RightBarItem::ALL {

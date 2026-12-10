@@ -589,3 +589,13 @@ GitHub accepted the merge of #{} from {}; it is not merged yet	GitHub đã nhậ
 Remote control stopped answering; OFA restarted it.	Điều khiển từ xa ngừng phản hồi; OFA đã khởi động lại nó.
 Remote control stopped answering and did not come back after several restarts.	Điều khiển từ xa ngừng phản hồi và không hoạt động lại sau nhiều lần khởi động lại.
 Remote control did not come back; open Remote control to see why.	Điều khiển từ xa không hoạt động lại; mở Điều khiển từ xa để xem lý do.
+Sign in to GitHub to read Dependabot alerts	Đăng nhập GitHub để đọc cảnh báo Dependabot
+Reading Dependabot alerts…	Đang đọc cảnh báo Dependabot…
+No github.com repository among this view's sources	Không có kho github.com nào trong các nguồn của chế độ xem này
+GitHub's rate limit is spent; the next read waits until it refills	Đã hết hạn mức của GitHub; lần đọc sau sẽ chờ đến khi hạn mức được làm mới
+{} open alerts	{} cảnh báo đang mở
+Dependabot alerts are off	Cảnh báo Dependabot đang tắt
+Alerts are not available for this token	Token này không xem được cảnh báo
+Showing {} of {} alerts	Đang hiện {} trên {} cảnh báo
+Fix with agent	Sửa bằng agent
+Moderate	Trung bình

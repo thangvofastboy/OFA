@@ -24,6 +24,7 @@ mod persona;
 mod remote;
 mod review;
 mod routine;
+mod security;
 mod settings;
 mod skills;
 mod tabs;
@@ -56,6 +57,7 @@ pub use remote::RemoteCommand;
 pub use review::MAX_NOTE;
 pub use review::{ReviewCommand, ReviewShows};
 pub use routine::RoutineCommand;
+pub use security::SecurityCommand;
 pub use settings::{
     CaffeineCommand, ConfigCommand, IntegrationsCommand, KeybindsCommand, SoundCommand,
     ThemeCommand, UpdateCommand,
@@ -156,6 +158,8 @@ pub enum ControlCommand {
     Claude(ClaudeCommand),
     /// Star or unstar an agent, or list the starred ones.
     Favorite(FavoriteCommand),
+    /// The Dependabot alerts the app's Security tab last read.
+    Security(SecurityCommand),
     /// Remote control from a phone: status answered here, or the window.
     Remote(RemoteCommand),
     /// Saved database connections: listed here, or one opened in the app.
@@ -315,6 +319,10 @@ pub const FAMILIES: &[(&str, &str)] = &[
     (
         "favorite",
         "Star an agent so the agents panel and the phone list it first, or list the starred",
+    ),
+    (
+        "security",
+        "The Dependabot alerts the orchestrator's Security tab last read",
     ),
     (
         "remote",
@@ -556,6 +564,7 @@ fn command(family: &'static str, args: &mut Args) -> Result<ControlCommand, CliE
         "cleanup" => ControlCommand::Cleanup(cleanup::cleanup(args)?),
         "claude" => ControlCommand::Claude(claude::claude(args)?),
         "favorite" => ControlCommand::Favorite(favorite::favorite(args)?),
+        "security" => ControlCommand::Security(security::security(args)?),
         "remote" => ControlCommand::Remote(remote::remote(args)?),
         "db" => ControlCommand::Db(db::db(args)?),
         "notebook" => ControlCommand::Notebook(notebook::notebook(args)?),

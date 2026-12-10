@@ -776,6 +776,8 @@ pub enum Error {
     #[cfg(target_os = "linux")]
     #[error("GitHub keyring update failed. Unlock your desktop keyring and try again.")]
     SecretServiceWrite(#[source] Box<oo7::Error>),
+    #[error(transparent)]
+    Security(#[from] crate::security::Error),
     #[error("The selection reaches rows the pane no longer shows.")]
     SelectionOffscreen,
     #[error("Selection is too large to copy.")]
