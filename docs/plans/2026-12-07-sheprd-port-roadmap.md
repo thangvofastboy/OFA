@@ -846,49 +846,20 @@ drift as phases land.
 
 ---
 
-## Handoff: progress as of 2026-12-09
+## Handoff: done as of 2026-12-10
 
-Read this first in a new session. Worktree `../OFA-dev` (`/home/thangvo/Documents/Project/OFA-dev`),
-integration branch `develop` (pushed to origin). Rules the user set: one feature at a time; when a
-feature is reviewed, commit by explicit path, push its branch, `git merge --no-ff` into `develop`, push
-`develop`. Do NOT build or test per phase: build/test only once at the very end (below). If the usage
-quota runs out, stop and resume from here. Workers and reviewers per the task tables; to save tokens
-one desktop agent + one Android agent per phase, then one opus-high review of the whole phase diff.
+Every phase (P0-P10 and default-view) is merged into `develop`; the build fixes are `1e76e745`
+(merge `4e936c0c`). On `develop`: `just ci` green (12298 tests), `just lint-linux` green,
+`./gradlew testDebugUnitTest` 370/370. Built locally: `dist/OFA-20261210.1-x86_64-unknown-linux-gnu.AppImage`
+and `dist/OFA-Remote-0.3.25-android.apk`.
 
-### Done and merged into `develop`
+Checked after the build:
+- GitHub's GraphQL schema has every field P10 asks for: `PullRequest.isMergeQueueEnabled`,
+  `mergeQueueEntry { position }`, `stack { size entries { nodes { position pullRequest } } }`,
+  `stackEntry { position }`, and `enqueuePullRequest(expectedHeadOid)`.
+- `ofa mcp` (release build): initialize and `tools/list` answer; off by default it lists no tools,
+  with `[features] mcp = true` it lists 31 and maps a refusal to an MCP tool error.
 
-| Item | Branch | Commit | Merge |
-| --- | --- | --- | --- |
-| Roadmap + feature-gap docs | develop | dfd394a3 | - |
-| Phone-confirmed clean up (earlier plan) | feat/phone-confirmed-cleanup | 35a3fab5, 0f9d2d09, fb3f76fe | d96cd2b8 |
-| Header usage/context meters (earlier plan) | feat/header-usage-meters | 6396d5b0 | 58056d35 |
-| P0 error.rs room (`worktree_scripts::Error`) | refactor/worktree-scripts-error | fc498023 | 82917f18 |
-| P1 unsent drafts (chat + phone) | feat/chat-drafts | e2961dce | 3c1c52f9 |
-| Extra: `interface = "ide"` (Terminal / Chat / IDE), plan `docs/plans/2026-12-07-default-view.md` | feat/default-view | ab606f7d | 67e50da4 |
-| P2 favorite agents (desktop + phone) | feat/agent-favorites | 29e962e9 | f39447d7 |
-
-### P2 follow-ups for the final step
-
-- `FavoritesTest.kt` (and the older `CleanupModelsTest.kt`) parse with `org.json` in a JVM unit test;
-  if gradle reports "not mocked", add `testImplementation` of `org.json:json` through `libs`.
-- `docs/cli.md` says an older app answers `favorite` with `invalid_request`; not yet run against a
-  protocol-6 app.
-
-### Next, in order
-
-P3 (three PRs: A `.worktreeinclude`, B base-branch picker, C background creation), P4, P5, P6, P7, P8,
-P9, P10, each per its section above.
-
-### Final step (only after everything is merged)
-
-On `develop`: `just format`, `just ci`, `just lint-linux`, `cd android && ./gradlew testDebugUnitTest`;
-fix every failure (nothing merged so far has ever been compiled); then build the AppImage and the APK
-locally (no CI/CD).
-
-### Notes
-
-- Upstream Sheprd clone (read-only reference, checked out at 3689ee169e86): `/home/thangvo/Documents/Project/sheprd-ref/sheprd`. If gone, re-clone:
-  `git clone -q --filter=blob:none https://github.com/sheprd-labs/sheprd.git <scratch dir>/sheprd`
-  and fetch OFA: `git -C <scratch dir>/sheprd fetch -q /home/thangvo/Documents/Project/OFA-dev develop:ofa-develop`.
-- Decisions taken with the plan's defaults (see "Decisions needed from the user").
-- Auto mode may block `git commit` until the user allows it in the session ("commit đi").
+Not done: `just lint-windows` (no mingw on this machine), native UI QA of the new screens, a real
+MCP client session against a running app. Upstream reference clone:
+`/home/thangvo/Documents/Project/sheprd-ref/sheprd` (3689ee169e86).
