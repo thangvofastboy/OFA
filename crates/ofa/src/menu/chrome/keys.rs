@@ -255,7 +255,13 @@ impl HerdrWindow {
             }
             "enter" if self.menu.page == Some(Page::GitCommit) => self.submit_git_commit(cx),
             "enter" if self.menu.page == Some(Page::PrComment) => self.submit_pr_comment(cx),
+            // A dialog a command opened confirms only by a click: an Enter
+            // typed for a terminal must not land on it.
+            "enter"
+                if self.menu.asked_by_command
+                    && matches!(self.menu.page, Some(Page::PrMerge | Page::PrQueue)) => {}
             "enter" if self.menu.page == Some(Page::PrMerge) => self.submit_pr_merge(cx),
+            "enter" if self.menu.page == Some(Page::PrQueue) => self.submit_pr_queue(cx),
             "up" | "down" if self.menu.page == Some(Page::PrMerge) => {
                 self.cycle_merge_method(event.keystroke.key == "down", cx)
             }

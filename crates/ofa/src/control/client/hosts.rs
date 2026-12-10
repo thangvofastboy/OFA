@@ -31,6 +31,8 @@ pub(super) fn pr(command: PrCommand, context: &Context) -> crate::Result<Output>
         PrCommand::Status | PrCommand::Checks => HostOp::Pr,
         PrCommand::Comments => HostOp::PrComments,
         PrCommand::Open => HostOp::PrOpen,
+        PrCommand::Merge(method) => HostOp::PrMerge { method },
+        PrCommand::Queue => HostOp::PrQueue,
         PrCommand::Log(check) => HostOp::PrLog { check },
     };
     match context.call(Request::Host, op)? {

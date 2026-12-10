@@ -27,6 +27,15 @@ pub(crate) enum HostOp {
     PrComments,
     /// Open it in a browser tab.
     PrOpen,
+    /// Open the Git popup's merge dialog for it, with `method` chosen when
+    /// given. Only the dialog opens: the user confirms there.
+    PrMerge {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        method: Option<crate::pull_request::MergeMethod>,
+    },
+    /// Open the confirmation that adds it to its base branch's merge queue,
+    /// which the user confirms.
+    PrQueue,
     /// The end of a failed GitHub Actions check's log: `check` by name, or
     /// the first failed check that has one.
     PrLog {

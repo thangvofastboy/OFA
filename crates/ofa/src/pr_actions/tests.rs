@@ -4,6 +4,7 @@ use crate::pull_request::fixture;
 use serde_json::json;
 
 mod merged;
+mod queue;
 
 fn target() -> Target {
     Target::try_from(&fixture().unwrap()).unwrap()

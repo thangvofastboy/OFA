@@ -17,6 +17,7 @@ mod open_link;
 mod page;
 mod pr;
 mod pr_actions;
+mod pr_queue;
 mod sessions;
 mod settings;
 mod shortcut_editor;
@@ -65,6 +66,8 @@ pub(crate) use {
 
 pub(crate) use devices::enter as enter_key;
 use page::WorkspaceMenuAction;
+#[cfg(unix)]
+pub(crate) use pr_queue::PrChange;
 use state::Submission;
 use workspace::WorkspaceTarget;
 

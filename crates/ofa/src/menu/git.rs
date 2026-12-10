@@ -19,6 +19,7 @@ pub(super) enum Row {
     Review,
     Comment,
     Merge,
+    Queue,
 }
 
 impl Row {
@@ -29,7 +30,7 @@ impl Row {
             Self::PullRequest => "icons/git-branch.svg",
             Self::Review => "icons/pulse.svg",
             Self::Comment => "icons/plus.svg",
-            Self::Merge => "icons/arrow-right.svg",
+            Self::Merge | Self::Queue => "icons/arrow-right.svg",
         }
     }
 }
@@ -208,6 +209,9 @@ impl HerdrWindow {
             if !pr.is_draft && !pr.merge_methods.is_empty() {
                 rows.push((Row::Merge, "Merge...".into()));
             }
+            if crate::pr_actions::queue::queue_refusal(&pr).is_ok() && !pr.is_draft {
+                rows.push((Row::Queue, "Add to merge queue...".into()));
+            }
         }
         rows
     }
@@ -225,6 +229,7 @@ impl HerdrWindow {
             Row::Review => tr("Checks and comments").into(),
             Row::Comment => tr("Comment...").into(),
             Row::Merge => tr("Merge...").into(),
+            Row::Queue => tr("Add to merge queue...").into(),
         }
     }
 
@@ -255,6 +260,7 @@ impl HerdrWindow {
             Row::Review => self.open_pr_review(),
             Row::Comment => self.open_pr_comment(),
             Row::Merge => self.open_pr_merge(),
+            Row::Queue => self.open_pr_queue(),
         }
         cx.notify();
     }

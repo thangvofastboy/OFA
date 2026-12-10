@@ -7,6 +7,7 @@ mod fetch;
 mod lookup;
 mod model;
 mod parse;
+mod stack;
 mod store;
 
 #[cfg(test)]
@@ -20,6 +21,7 @@ pub(crate) use {
         Input, MergeMethod, Origin, Outcome, PullRequest, ReviewDecision, State, clean,
         repository_input, workspace_input,
     },
+    stack::{QueueEntry, Stack, Verdict},
     store::Shared,
 };
 

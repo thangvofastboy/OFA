@@ -723,6 +723,8 @@ pub enum Error {
         #[source]
         source: io::Error,
     },
+    #[error(transparent)]
+    PrQueue(#[from] crate::pr_actions::queue::Error),
     #[error("GitHub repository unavailable. Check repository access and token permissions.")]
     PrRepository,
     #[error("Local repository does not match daemon metadata.")]

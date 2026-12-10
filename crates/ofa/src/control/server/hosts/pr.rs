@@ -2,7 +2,8 @@
 //! pull request cache. The cache is filled for the selected host's
 //! workspaces only, and the review conversation is loaded only for the
 //! focused branch, whose pull request the window's actions follow. `pr log`
-//! reads one GitHub Actions job's log on a background thread.
+//! reads one GitHub Actions job's log on a background thread. `pr merge` and
+//! `pr queue` only open the window's own dialog, which the user confirms.
 use super::{Place, Watches, socket, window_for};
 use crate::{
     HerdrWindow,
@@ -12,8 +13,9 @@ use crate::{
         hosts::{COMMENTS_WAIT_SECONDS, CheckInfo, CommentInfo, LOG_WAIT_SECONDS, PrInfo, Reply},
     },
     github::check_log::{actions_job, excerpt, job_log},
-    pr_actions::{Comment, Target},
-    pull_request::{MergeState, Outcome, PullRequest, ReviewDecision, workspace_input},
+    menu::PrChange,
+    pr_actions::{Comment, Target, queue},
+    pull_request::{MergeState, Outcome, PullRequest, ReviewDecision, State, workspace_input},
 };
 use gpui::{App, Context, Window};
 use secrecy::SecretString;
@@ -338,4 +340,87 @@ pub(super) fn log(
         Response::error(ErrorCode::Timeout, "GitHub did not answer in time"),
         cx,
     );
+}
+
+// Adapted from Sheprd (Apache-2.0), revision 3689ee169e86: crates/sheprd-gpui/src/control/server/hosts/pr.rs
+// (`ask`, `refusal`). Changes: merge with a chosen method; queue add only; refusals from `pr_actions::queue`.
+/// `pr merge` and `pr queue`: opens the Git popup's dialog for the caller's
+/// pull request, which must be the focused workspace's, as the popup follows.
+/// Nothing is merged or queued until the user confirms there.
+pub(super) fn ask(
+    view: &mut HerdrWindow,
+    caller: &Caller,
+    change: PrChange,
+    window: &mut Window,
+    cx: &mut Context<HerdrWindow>,
+) -> Response {
+    let (place, pr) = match lookup(view, caller) {
+        Ok((place, Lookup::Found(pr))) => (place, pr),
+        Ok((_, Lookup::Missing(note))) => return missing(note),
+        Err(response) => return response,
+    };
+    // What the pull request itself rules out comes first: focusing a
+    // workspace cannot open a closed one.
+    if let Some(reason) = refusal(&pr, change) {
+        return Response::error(ErrorCode::InvalidRequest, reason);
+    }
+    let followed = Target::try_from(&*pr).ok().is_some_and(|wanted| {
+        view.pr_actions
+            .target()
+            .is_some_and(|target| target.same_pull_request(&wanted))
+    });
+    if !followed || !place.focused(view) {
+        return Response::error(
+            ErrorCode::InvalidRequest,
+            format!(
+                "Merging and queueing confirm in the Git popup, which follows the focused \
+                 workspace's open pull request; focus workspace {} first",
+                place.workspace
+            ),
+        );
+    }
+    if !view.ask_pr_change(change, window, cx) {
+        return Response::error(
+            ErrorCode::WindowBusy,
+            "A menu or dialog is open in the window; close it first",
+        );
+    }
+    super::super::work::flows::bring_forward(window, cx);
+    let what = match change {
+        PrChange::Merge(_) => "merge dialog",
+        PrChange::Queue => "merge queue confirmation",
+    };
+    Response::Done {
+        message: format!(
+            "Opened the {what} for #{} in OFA; the user confirms there",
+            pr.number
+        ),
+    }
+}
+
+/// Why `change` cannot be offered for `pr`, as the command says it.
+pub(super) fn refusal(pr: &PullRequest, change: PrChange) -> Option<String> {
+    let number = pr.number;
+    if pr.state != State::Open {
+        return Some(format!("#{number} is not open"));
+    }
+    if pr.is_draft {
+        return Some(format!(
+            "#{number} is a draft; mark it ready for review first"
+        ));
+    }
+    match change {
+        PrChange::Merge(_) if pr.merge_methods.is_empty() => {
+            Some("The repository allows no merge method".into())
+        }
+        PrChange::Merge(Some(method)) if !pr.merge_methods.contains(&method) => {
+            Some(crate::Error::PrMergeMethod.to_string())
+        }
+        PrChange::Merge(_) => queue::merge_refusal(pr)
+            .err()
+            .map(|error| error.to_string()),
+        PrChange::Queue => queue::queue_refusal(pr)
+            .err()
+            .map(|error| error.to_string()),
+    }
 }
