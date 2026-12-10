@@ -7,6 +7,7 @@
 //! untrusted: one that does not parse, or has an unexpected shape, is
 //! skipped. Text is cleaned of control and direction-override characters
 //! and bounded before anything draws it.
+use super::diff::Diff;
 use crate::notifications::unsafe_char;
 use serde::Deserialize;
 use serde_json::Value;
@@ -35,6 +36,8 @@ pub(crate) enum Message {
         name: String,
         /// What it ran on: a command, a file, a pattern.
         detail: String,
+        /// What it changed, for a tool that edits a file.
+        diff: Option<Diff>,
         outcome: Outcome,
     },
     /// Something that happened rather than something said: a slash
@@ -173,6 +176,12 @@ impl Conversation {
         self.messages.iter()
     }
 
+    /// The number the first message kept was pushed as, which stays its
+    /// own as older ones drop.
+    pub(crate) fn first(&self) -> u64 {
+        self.pushed - self.messages.len() as u64
+    }
+
     /// Reads what was written since the last read. Blocking: call it from a
     /// background task. A file that shrank was replaced and is read again.
     pub(crate) fn read(&mut self) -> std::io::Result<bool> {
@@ -229,8 +238,7 @@ impl Conversation {
 
     /// The message pushed as number `pushed`, if still kept.
     fn pushed_mut(&mut self, pushed: u64) -> Option<&mut Message> {
-        let dropped = self.pushed - self.messages.len() as u64;
-        let index = pushed.checked_sub(dropped)?;
+        let index = pushed.checked_sub(self.first())?;
         self.messages.get_mut(usize::try_from(index).ok()?)
     }
 
@@ -336,10 +344,13 @@ impl Conversation {
                         block.get("name").and_then(Value::as_str).unwrap_or("tool"),
                         60,
                     );
-                    let detail = block.get("input").map(summary).unwrap_or_default();
+                    let input = block.get("input");
+                    let detail = input.map(summary).unwrap_or_default();
+                    let diff = input.and_then(|input| Diff::of(&name, input));
                     self.push(Message::Tool {
                         name,
                         detail,
+                        diff,
                         outcome: Outcome::Running,
                     });
                     if let Some(id) = block.get("id").and_then(Value::as_str) {

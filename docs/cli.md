@@ -145,6 +145,7 @@ where the user confirms.
 | `autopilot queue` | The proposals waiting for approval, each with its reason, member, persona, repository, and issue (no app needed; exits 4 with none) |
 | `autopilot stop` | Emergency stop: the running app turns every company's autopilot off at once and clears the waiting proposals |
 | `claude [status] [--pane ID]` | The Claude Code session of a pane (default `HERDR_PANE_ID`): model, context used and free, the autocompact buffer, an estimated split (system prompt and tools, memory files, skills, messages; one total when the session was resumed or compacted), the config profile (`unknown` when profiles share a projects folder), memory file and skill counts, and configured MCP connectors (name, scope, transport; never env or headers) with notes for unreadable config. Estimates are marked `≈`, a window inferred from usage `≥`; `--json` marks the split `estimated`. Read once on a background thread, within 10 seconds; needs the window to show this machine's own session. Exits 5 when the pane runs no Claude session or has no reply yet (or the window shows another session), 1 for a bad pane ID (an invalid request, as in other families) or a window of another computer, 7 when the read times out |
+| `claude activity [--pane ID]` | What the pane's Claude Code session does beside its conversation, read from the last 1 MiB of its transcript and the ends of its newest sub-agent transcripts: the plan of its latest `TodoWrite` (steps with status), its sub-agents (`Agent` calls) and background shells (`Bash` with `run_in_background`), running first, each with its label, how long it ran and whether it is running, done, failed or stopped, and the files its `Edit`, `MultiEdit`, `Write` and `NotebookEdit` calls changed, its sub-agents' included (newest first, at most 50). Lists hold at most 50 items, labels 120 characters. `--json` returns the arrays with a `counts` object. Same window, timeout and exit codes as `claude status`, except that a session with no reply yet still answers |
 | `claude open` | Open the Claude session drawer; an open one is left as it is, and it closes the Clean up drawer (refused with exit 6 while Clean up runs a command as the administrator). Needs the window to show this machine's own session |
 | `favorite on\|off [--pane ID]` | Star the agent in a pane (default `HERDR_PANE_ID`), so the agents panel and the phone list it first under Favorites, or unstar it. `on` needs an agent running in the pane on the host the window shows; `off` also takes a starred pane whose agent has exited. `--json` prints `{"pane", "favorite"}`. Exits 5 when no agent runs there or the window shows another session, 1 for a bad pane ID |
 | `favorite [status]` | The panes starred on the window's host, the oldest first (`--json`: `{"panes": [...]}`). A host's favorites are dropped when its Herdr restarts, as pane IDs start over |
@@ -260,7 +261,8 @@ The tools: `status`, `window_list`, `tab_list`, `browser_list`,
 `checkpoint_list`, `checkpoint_diff`, `checkpoint_create`,
 `checkpoint_restore`, `teleport`, `pr_status`, `pr_checks`, `pr_comments`,
 `pr_log`, `ports_list`, `lessons_list`, `lessons_search`, `lessons_add`,
-`claude_status`, `favorite_list`, `favorite_set`, `security_list`, and
+`claude_status`, `claude_activity`, `favorite_list`, `favorite_set`,
+`security_list`, and
 `usage`. Each takes an
 optional `window` (an id from `window_list`), has a closed schema
 (`additionalProperties: false`), and says whether it only reads or opens a

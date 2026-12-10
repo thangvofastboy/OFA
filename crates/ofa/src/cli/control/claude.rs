@@ -1,10 +1,13 @@
 //! `claude`: the Claude Code session of a pane, and the Claude session
-//! drawer of the running app. `status` reads the session; `open` shows the
-//! drawer.
+//! drawer of the running app. `status` reads the session, `activity` what
+//! it does beside its conversation; `open` shows the drawer.
 use super::{Args, CliError, unknown};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ClaudeCommand {
+    /// The plan, sub-agents, shells and changed files of `pane`'s session,
+    /// default the caller's own.
+    Activity { pane: Option<String> },
     /// Open the drawer, unless it is open already.
     Open,
     /// The session of `pane`, default the caller's own (`HERDR_PANE_ID`).
@@ -20,6 +23,7 @@ pub(super) fn claude(args: &mut Args) -> Result<ClaudeCommand, CliError> {
         Some(verb) => verb.to_str().unwrap_or_default(),
     };
     Ok(match word {
+        "activity" => ClaudeCommand::Activity { pane },
         "status" => ClaudeCommand::Status { pane },
         "open" if pane.is_none() => ClaudeCommand::Open,
         "open" => {

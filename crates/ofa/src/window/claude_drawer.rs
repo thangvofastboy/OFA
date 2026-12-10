@@ -1,8 +1,10 @@
 //! The Claude session drawer on the window's right: the focused pane's
-//! Claude Code session, its context use and estimated split, its MCP
-//! servers and the branch's pull request. Everything is read off the UI
-//! thread by a refresh task that runs only while the drawer is open and the
-//! app is in front; render draws only what `apply` prepared.
+//! Claude Code session, its context use and estimated split, its plan,
+//! sub-agents, shells and changed files, its MCP servers and the branch's
+//! pull request. Everything is read off the UI thread by a refresh task that
+//! runs only while the drawer is open and the app is in front; render draws
+//! only what `apply` prepared.
+mod activity;
 mod cached;
 mod read;
 mod render;
@@ -221,7 +223,11 @@ impl ClaudeDrawer {
                     }
                 }
             }
-            Found::Tail { transcript, tail } => {
+            Found::Tail {
+                activity,
+                tail,
+                transcript,
+            } => {
                 let Shown::Session(gathered) = &mut self.session else {
                     return Applied::Fresh;
                 };
@@ -230,6 +236,9 @@ impl ClaudeDrawer {
                 }
                 if let Some(tail) = tail {
                     gathered.tail = tail;
+                }
+                if let Some(activity) = activity {
+                    gathered.activity = activity;
                 }
             }
         }

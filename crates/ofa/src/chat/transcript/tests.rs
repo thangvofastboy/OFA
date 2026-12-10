@@ -61,6 +61,7 @@ fn a_turn_reads_as_the_users_words_the_tools_and_the_answer() {
             Message::Tool {
                 name: "Bash".into(),
                 detail: "cargo build".into(),
+                diff: None,
                 outcome: Outcome::Done,
             },
             Message::Assistant("Fixed.\n\nDone.".into()),

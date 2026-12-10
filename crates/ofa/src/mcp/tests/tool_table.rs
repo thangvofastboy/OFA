@@ -67,6 +67,11 @@ const SPELLINGS: &[Spelling] = &[
         words: &["checkpoint", "restore", "3"],
     },
     Spelling {
+        tool: "claude_activity",
+        arguments: r#"{"pane":"w1:p2"}"#,
+        words: &["claude", "activity", "--pane", "w1:p2"],
+    },
+    Spelling {
         tool: "claude_status",
         arguments: r#"{"pane":"w1:p2"}"#,
         words: &["claude", "status", "--pane", "w1:p2"],

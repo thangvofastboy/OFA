@@ -15,12 +15,14 @@
 //! prepared.
 
 mod composer;
+mod diff;
 pub(crate) mod drafts;
 mod question;
 mod render;
 mod transcript;
 
 use crate::{HerdrWindow, icons::AgentIcon, release_notes};
+use diff::Diff;
 use gpui::{prelude::*, *};
 use herdr_client::protocol::{AgentStatus, ClientPaneInputEvent};
 use std::{
@@ -66,7 +68,11 @@ pub(crate) enum Row {
     Tool {
         name: String,
         detail: String,
+        diff: Option<Diff>,
         outcome: Outcome,
+        /// The message's number in the conversation, which keeps whether
+        /// its diff is open across reads.
+        seq: u64,
     },
     Note(String),
     /// Sent from here, not yet in the session.
@@ -84,25 +90,32 @@ enum Prepared {
     Tool {
         name: String,
         detail: String,
+        diff: Option<Diff>,
         outcome: Outcome,
+        seq: u64,
     },
     Note(String),
 }
 
 fn prepare(conversation: &Conversation) -> Vec<Prepared> {
+    let first = conversation.first();
     conversation
         .messages()
-        .map(|message| match message {
+        .zip(first..)
+        .map(|(message, seq)| match message {
             Message::User(text) => Prepared::User(text.clone()),
             Message::Assistant(text) => Prepared::Assistant(release_notes::parse(text)),
             Message::Tool {
                 name,
                 detail,
+                diff,
                 outcome,
             } => Prepared::Tool {
                 name: name.clone(),
                 detail: detail.clone(),
+                diff: diff.clone(),
                 outcome: *outcome,
+                seq,
             },
             Message::Note(text) => Prepared::Note(text.clone()),
         })
@@ -125,6 +138,8 @@ struct Chat {
     /// Taken by a read while it runs.
     conversation: Option<Conversation>,
     rows: Vec<Row>,
+    /// The tool rows whose diff is open, by their `seq`.
+    expanded: HashSet<u64>,
     /// Messages sent from here that the session does not hold yet.
     sending: Vec<String>,
     read_at: Option<Instant>,
@@ -143,11 +158,15 @@ impl Chat {
                 Prepared::Tool {
                     name,
                     detail,
+                    diff,
                     outcome,
+                    seq,
                 } => Row::Tool {
                     name,
                     detail,
+                    diff,
                     outcome,
+                    seq,
                 },
                 Prepared::Note(text) => Row::Note(text),
             })
@@ -159,6 +178,11 @@ impl Chat {
                 .any(|row| matches!(row, Row::User(text) if text.trim() == sent.trim()))
         });
         rows.extend(self.sending.iter().cloned().map(Row::Sending));
+        // Only rows still kept stay open, so the set stays bounded.
+        self.expanded.retain(|open| {
+            rows.iter()
+                .any(|row| matches!(row, Row::Tool { seq, .. } if seq == open))
+        });
         self.rows = rows;
     }
 }
