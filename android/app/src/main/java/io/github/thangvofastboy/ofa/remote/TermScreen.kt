@@ -9,6 +9,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -21,11 +22,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -46,9 +50,11 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.edit
+import kotlinx.coroutines.launch
 
 // A monospace cell is about 0.6 of the font size wide.
 internal const val CELL_WIDTH = 0.6f
@@ -104,10 +110,14 @@ internal fun TermCanvas(
     query: String,
     modifier: Modifier,
     scrollHistory: (Int) -> Unit,
+    paneKey: String? = null,
+    topClearance: Dp = 4.dp,
+    onJumpToBottom: (() -> Unit)? = null,
     /** A tap on a character: its row in `frame`, its UTF-16 offset, and the row's text. */
     tap: (Int, Int, String) -> Unit,
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val onHistory by rememberUpdatedState(scrollHistory)
     // One lambda for the screen's life: a new one each frame would make every
     // row recompose and lay out again, changed or not.
@@ -152,7 +162,15 @@ internal fun TermCanvas(
         // The newest lines are at the bottom: follow them as the screen grows,
         // unless the user has scrolled up to read, until they come back down.
         val rows = rememberScrollState()
+        val colsScroll = rememberScrollState()
         var following by remember { mutableStateOf(true) }
+        var draggingScrollbar by remember { mutableStateOf(false) }
+        var historyOffset by remember(paneKey) { mutableIntStateOf(0) }
+        val trackAndSendHistory by rememberUpdatedState { lines: Int ->
+            historyOffset = clampHistoryOffset(historyOffset, lines)
+            onHistory(lines)
+        }
+        val isDraggingBar by rememberUpdatedState(draggingScrollbar)
         LaunchedEffect(rows) {
             // Only an upward scroll stops following, at once, so a frame landing
             // mid-swipe does not pull the screen down; the app's own scrolls go
@@ -164,7 +182,9 @@ internal fun TermCanvas(
         }
         LaunchedEffect(rows) {
             // Not during a drag: the drag's higher priority would cancel this effect for good.
-            snapshotFlow { rows.maxValue }.collect { if (following && !rows.isScrollInProgress) rows.scrollTo(it) }
+            snapshotFlow { rows.maxValue }.collect {
+                if (following && !rows.isScrollInProgress && !isDraggingBar) rows.scrollTo(it)
+            }
         }
         // What the screen's own scroll did not use, past its top or bottom, goes
         // to the computer as lines: down the screen is up into history.
@@ -180,7 +200,7 @@ internal fun TermCanvas(
                     val lines = (carried / linePx).toInt()
                     if (lines != 0) {
                         carried -= lines * linePx
-                        onHistory(lines)
+                        trackAndSendHistory(lines)
                     }
                     return Offset(0f, available.y)
                 }
@@ -188,7 +208,8 @@ internal fun TermCanvas(
         }
         // Long-press selects across rows and offers Copy; hold the screen
         // (Actions) first so a new frame does not drop the selection.
-        Box(Modifier.nestedScroll(history)) {
+        Box(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize().nestedScroll(history)) {
         SelectionContainer {
             // Each kept row with its index in the frame, which a tap reports.
             val shown = remember(frame, hideInput, query) {
@@ -210,12 +231,47 @@ internal fun TermCanvas(
             // Fit's estimate of a glyph's width can be a few pixels short; a fitted
             // screen clips that rather than catching diagonal swipes.
             val pans = !wrap && (!fit || size > fitted + 0.01f)
-            Column(Modifier.verticalScroll(rows).then(if (pans) Modifier.horizontalScroll(rememberScrollState()) else Modifier)) {
+            Column(Modifier.verticalScroll(rows).then(if (pans) Modifier.horizontalScroll(colsScroll) else Modifier)) {
                 // Keyed by row, so an unchanged row is skipped rather than
                 // compared against whatever row now sits in its slot.
                 shown.forEach { (index, row) -> key(index) { TermRow(row, index, style, wrap, rowTap) } }
             }
         }
+        }
+        TermVerticalScrollbar(
+            scrollState = rows,
+            historyOffset = historyOffset,
+            onScrollViewport = { target ->
+                following = target >= rows.maxValue - FOLLOW_SLACK_PX
+                scope.launch { rows.scrollTo(target) }
+            },
+            onScrollHistory = { lines -> trackAndSendHistory(lines) },
+            onDragStateChanged = { draggingScrollbar = it },
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .padding(top = topClearance, bottom = 8.dp),
+        )
+        TermHorizontalScrollbar(
+            scrollState = colsScroll,
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .fillMaxWidth()
+                .padding(start = 4.dp, end = 26.dp, bottom = 1.dp),
+        )
+        TermJumpBottomButton(
+            visible = (!following && rows.maxValue > 0) || historyOffset > 0,
+            onClick = {
+                following = true
+                scope.launch { rows.scrollTo(rows.maxValue) }
+                if (historyOffset > 0) {
+                    if (onJumpToBottom != null) onJumpToBottom() else onHistory(-5_000)
+                    historyOffset = 0
+                }
+            },
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(end = 28.dp, bottom = 10.dp),
+        )
         }
     }
 }

@@ -88,6 +88,12 @@ pub(super) fn announce(
     snapshot: &ClientShellSnapshot,
     seen: &mut HashMap<String, AgentStatus>,
 ) -> Vec<(String, String)> {
+    // Forget panes this session closed; other daemon sessions keep theirs.
+    let prefix = format!("{}/", snapshot.boot_id);
+    seen.retain(|key, _| {
+        key.strip_prefix(&prefix)
+            .is_none_or(|pane| snapshot.agents.iter().any(|agent| agent.pane_id == pane))
+    });
     let mut posts = Vec::new();
     for link in links.iter().filter(|link| link.boot == snapshot.boot_id) {
         for agent in snapshot

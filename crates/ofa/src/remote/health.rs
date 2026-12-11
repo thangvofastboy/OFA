@@ -82,9 +82,14 @@ fn tenth(value: f32) -> f64 {
     (f64::from(value) * 10.).round() / 10.
 }
 
+/// Two decimals for load averages.
+fn hundredth(value: f32) -> f64 {
+    (f64::from(value) * 100.).round() / 100.
+}
+
 /// The reading as the phone reads it: percentages 0..=100 (null where the
-/// machine gave none), bytes, and the thresholds the app colours by. Its size
-/// is fixed.
+/// machine gave none), bytes, load averages, uptime, and the thresholds the app
+/// colours by. Its size is fixed.
 fn body(sample: &Sample) -> Value {
     json!({
         "cpu": sample.cpu.map(tenth),
@@ -99,6 +104,8 @@ fn body(sample: &Sample) -> Value {
             "percent": tenth(disk.used_percent()),
         })),
         "cores": sample.cores,
+        "load": sample.load.map(|[one, five, fifteen]| [hundredth(one), hundredth(five), hundredth(fifteen)]),
+        "uptime": sample.uptime,
         "warn": { "cpu": CPU_WARN, "memory": MEMORY_WARN, "disk": DISK_WARN },
     })
 }

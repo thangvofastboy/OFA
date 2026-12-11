@@ -361,6 +361,9 @@ fun TerminalTab(
                 TermCanvas(
                     frame, view.fit, view.wrap, view.hideInput, if (view.find) query else "", Modifier.weight(1f).fillMaxWidth(),
                     scrollHistory = { swipes.trySend(it) },
+                    paneKey = agents.firstOrNull { it.focused }?.paneId,
+                    topClearance = if (view.zen) 48.dp else 4.dp,
+                    onJumpToBottom = { swipes.trySend(-MAX_HISTORY) },
                     tap = ::click,
                 )
                 }
@@ -554,11 +557,11 @@ fun TerminalTab(
                         trailingIcon = {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 if (suggestion != null && line.isEmpty()) {
-                                    IconButton(onClick = { line = suggestion }, Modifier.size(36.dp)) {
+                                    IconButton(onClick = { line = suggestion }, Modifier.size(48.dp)) {
                                         Icon(Icons.Rounded.AutoAwesome, stringResource(R.string.use_suggestion), tint = Palette.accent)
                                     }
                                 }
-                                IconButton(onClick = ::startVoiceInput, Modifier.size(36.dp)) {
+                                IconButton(onClick = ::startVoiceInput, Modifier.size(48.dp)) {
                                     Icon(Icons.Rounded.Mic, stringResource(R.string.voice_input), tint = Palette.muted)
                                 }
                             }

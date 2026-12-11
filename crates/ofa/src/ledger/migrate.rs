@@ -1,7 +1,7 @@
 //! The ledger's schema, one step per `PRAGMA user_version`. Steps only ever
 //! append: a released step is never edited, since databases already ran it.
 use super::{Error, Result};
-use rusqlite::Connection;
+use rusqlite::{Connection, TransactionBehavior};
 use std::path::Path;
 
 /// Each step brings the schema from its index to the next version.
@@ -145,7 +145,18 @@ pub(super) fn migrate(connection: &mut Connection, path: &Path) -> Result<()> {
         .zip(STEPS)
         .skip(usize::try_from(found).unwrap_or(0))
     {
-        let transaction = connection.transaction()?;
+        let transaction = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let current = user_version(&transaction)?;
+        if current > SCHEMA_VERSION {
+            return Err(Error::NewerSchema {
+                path: path.to_owned(),
+                found: current,
+                known: SCHEMA_VERSION,
+            });
+        }
+        if current > version {
+            continue;
+        }
         transaction.execute_batch(step)?;
         transaction.pragma_update(None, "user_version", version + 1)?;
         transaction.commit()?;

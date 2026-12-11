@@ -7,6 +7,7 @@
 //! restart: it saves the settings, stops the listener, and starts it again.
 use super::{
     api::{Api, Backend, Failure, Image},
+    chat::{self, ChatFeed},
     cleanup,
     config::{self, Settings},
     desk,
@@ -436,6 +437,23 @@ impl Backend for AppBackend {
             .map_err(last_reply::Error::from)
             .and_then(|session| last_reply::read(&roots, &session));
         last_reply::answer(read)
+    }
+
+    fn chat(&self, pane_id: &str) -> Result<Option<ChatFeed>, Failure> {
+        let Answer::Attachable(Some(focus)) = self.call(Op::Attachable)? else {
+            return Err(Failure::Refused(
+                "Only an agent on this computer can be read".to_owned(),
+            ));
+        };
+        let pane = pane_get(&focus.socket, pane_id)?;
+        let Ok(home) = crate::config::home() else {
+            return Ok(None);
+        };
+        let roots = crate::claude_session::allowed_roots(crate::cost::claude_roots(), &home);
+        let read = crate::claude_session::session_of(&pane)
+            .map_err(last_reply::Error::from)
+            .and_then(|session| chat::read(&roots, &session));
+        chat::answer(read)
     }
 
     /// Asks the UI thread only for the checkout; Git runs here, off it.

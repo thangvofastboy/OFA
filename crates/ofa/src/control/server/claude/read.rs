@@ -64,7 +64,7 @@ pub(super) fn gathered(
         why: match failure {
             crate::remote::ApiFailure::Busy => "Herdr is busy".to_owned(),
             crate::remote::ApiFailure::Unavailable => "Herdr did not answer".to_owned(),
-            crate::remote::ApiFailure::Refused(why) => why,
+            crate::remote::ApiFailure::NotFound(why) | crate::remote::ApiFailure::Refused(why) => why,
         },
     })?;
     let home = crate::config::home().map_err(|_| Error::NoHome)?;

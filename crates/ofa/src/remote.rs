@@ -27,6 +27,7 @@
 
 mod api;
 mod assets;
+mod chat;
 mod cleanup;
 mod config;
 mod desk;
@@ -40,6 +41,7 @@ mod network;
 mod pane_attach;
 mod panel;
 mod pr;
+mod processes;
 mod pump;
 mod qr;
 mod report;

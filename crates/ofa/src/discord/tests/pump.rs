@@ -84,6 +84,18 @@ fn an_agent_is_announced_only_when_its_status_changes() {
 }
 
 #[test]
+fn a_closed_pane_is_forgotten_but_another_session_is_kept() {
+    let mut seen = HashMap::from([("another-boot/p9".to_owned(), AgentStatus::Idle)]);
+    let mut shell = snapshot(1);
+    announce(&link(), &shell, &mut seen);
+    let closed = format!("{}/{}", shell.boot_id, shell.agents[0].pane_id);
+    shell.agents.remove(0);
+    announce(&link(), &shell, &mut seen);
+    assert!(!seen.contains_key(&closed));
+    assert!(seen.contains_key("another-boot/p9"));
+}
+
+#[test]
 fn an_unlinked_tab_is_never_announced() {
     let mut seen = HashMap::new();
     let mut shell = snapshot(1);

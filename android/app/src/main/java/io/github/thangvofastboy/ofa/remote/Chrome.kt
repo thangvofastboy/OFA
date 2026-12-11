@@ -305,6 +305,7 @@ fun GlassTabs(
     selected: Int,
     haze: HazeState,
     modifier: Modifier = Modifier,
+    badges: Map<Int, Int> = emptyMap(),
     select: (Int) -> Unit,
 ) {
     val shape = RoundedCornerShape(50)
@@ -338,22 +339,34 @@ fun GlassTabs(
         items.forEachIndexed { index, (icon, label) ->
             val on = index == selected
             val itemShape = RoundedCornerShape(50)
+            val badgeCount = badges[index] ?: 0
             Box(
                 Modifier
                     .weight(1f)
                     .fillMaxHeight()
                     .clip(itemShape)
                     .background(if (on) Palette.accentSoft else Color.Transparent)
+                    .then(if (on) Modifier.border(1.dp, Palette.accent.copy(alpha = 0.45f), itemShape) else Modifier)
                     // Read as a tab, with whether it is the one shown.
                     .selectable(selected = on, role = Role.Tab) { select(index) },
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(
-                    icon,
-                    contentDescription = stringResource(label),
-                    modifier = Modifier.size(22.dp),
-                    tint = if (on) Palette.accent else Palette.muted,
-                )
+                Box(contentAlignment = Alignment.TopEnd) {
+                    Icon(
+                        icon,
+                        contentDescription = stringResource(label),
+                        modifier = Modifier.size(22.dp).padding(1.dp),
+                        tint = if (on) Palette.accent else Palette.muted,
+                    )
+                    if (badgeCount > 0) {
+                        Box(
+                            Modifier
+                                .size(8.dp)
+                                .clip(CircleShape)
+                                .background(Palette.bad),
+                        )
+                    }
+                }
             }
         }
     }
@@ -374,7 +387,7 @@ fun ThemeDialog(dismiss: () -> Unit) {
                         Modifier
                             .fillMaxWidth()
                             .clip(MaterialTheme.shapes.small)
-                            .selectable(selected = theme == Palette.theme, role = Role.RadioButton) { Palette.choose(context, theme) }
+                            .selectable(selected = theme.key == Palette.theme.key, role = Role.RadioButton) { Palette.choose(context, theme) }
                             .padding(10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -385,7 +398,7 @@ fun ThemeDialog(dismiss: () -> Unit) {
                         ) { Box(Modifier.size(12.dp).clip(CircleShape).background(theme.accent)) }
                         Spacer(Modifier.width(12.dp))
                         Text(theme.name, modifier = Modifier.weight(1f))
-                        if (theme == Palette.theme) Icon(Icons.Default.Check, null, tint = Palette.accent)
+                        if (theme.key == Palette.theme.key) Icon(Icons.Default.Check, null, tint = Palette.accent)
                     }
                 }
             }

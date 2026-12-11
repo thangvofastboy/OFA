@@ -379,6 +379,10 @@ impl OrchestratorView {
                 Some((self.snapshot.runs[index].id.clone(), status))
             })
             .collect();
+        let snapshot_runs = &self.snapshot.runs;
+        self.quality
+            .seen
+            .retain(|run, _| snapshot_runs.iter().any(|known| &known.id == run));
         let mut gates_on = None;
         for (run, status) in statuses {
             let before = self.quality.seen.insert(run.clone(), status);

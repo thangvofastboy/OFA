@@ -175,7 +175,7 @@ private fun WorkspaceCard(
 }
 
 @Composable
-private fun AgentRow(agent: Agent, open: () -> Unit, prompt: () -> Unit, star: () -> Unit) {
+private fun AgentRow(agent: Agent, open: () -> Unit, prompt: () -> Unit, star: () -> Unit, unread: Boolean = false) {
     val isFocused = agent.focused
     val shape = RoundedCornerShape(14.dp)
     Row(
@@ -191,13 +191,17 @@ private fun AgentRow(agent: Agent, open: () -> Unit, prompt: () -> Unit, star: (
         Dot(statusColor(agent.status))
         Spacer(Modifier.size(10.dp))
         Column(Modifier.weight(1f)) {
-            Text(
-                agent.label,
-                fontWeight = if (isFocused) FontWeight.SemiBold else FontWeight.Medium,
-                color = if (isFocused) Palette.accent else Palette.text,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    agent.label,
+                    fontWeight = if (isFocused || unread) FontWeight.SemiBold else FontWeight.Medium,
+                    color = if (isFocused) Palette.accent else Palette.text,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                if (unread) Dot(Palette.accent)
+            }
             agent.title?.takeIf { it != agent.label }?.let {
                 Spacer(Modifier.height(2.dp))
                 Text(it, style = MaterialTheme.typography.labelSmall, color = Palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -215,7 +219,7 @@ private fun AgentRow(agent: Agent, open: () -> Unit, prompt: () -> Unit, star: (
 
 /** A prompt for one agent, typed into its pane where it is; focus stays put. */
 @Composable
-private fun PromptDialog(agent: Agent, dismiss: () -> Unit, send: (String) -> Unit) {
+internal fun PromptDialog(agent: Agent, dismiss: () -> Unit, send: (String) -> Unit) {
     var text by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = dismiss,
@@ -320,7 +324,7 @@ private fun Badge(status: String) {
 
 /** Every agent in one list, whatever its workspace: open one, or send it a prompt. */
 @Composable
-fun AgentsTab(agents: Agents, actions: DeskActions) {
+fun AgentsTab(agents: Agents, actions: DeskActions, seenDone: Set<String> = emptySet()) {
     var prompting by remember { mutableStateOf<Agent?>(null) }
     val context = LocalContext.current
     var look by remember { mutableStateOf(TermLook.loadAgentList(context)) }
@@ -367,7 +371,7 @@ fun AgentsTab(agents: Agents, actions: DeskActions) {
                     workspaceName[agent.workspaceId]?.let {
                         Text(it, style = MaterialTheme.typography.labelSmall, color = Palette.muted, modifier = Modifier.padding(start = 6.dp, bottom = 2.dp))
                     }
-                    AgentRow(agent, open = { actions.openAgent(agent) }, prompt = { prompting = agent }, star = { actions.favorite(agent) })
+                    AgentRow(agent, open = { actions.openAgent(agent) }, prompt = { prompting = agent }, star = { actions.favorite(agent) }, unread = isUnreadDone(agent, seenDone))
                 }
             }
         }

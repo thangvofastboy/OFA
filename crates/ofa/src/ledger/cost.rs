@@ -117,8 +117,9 @@ pub(crate) struct RunCost {
 const SUMS: &str = "COALESCE(SUM(input_tokens), 0), COALESCE(SUM(output_tokens), 0), \
      COALESCE(SUM(cache_read_tokens), 0), COALESCE(SUM(cache_write_tokens), 0), \
      COALESCE(SUM(cost_micro_usd), 0), COUNT(*)";
+// `at >= COALESCE(..)` rather than `?3 IS NULL OR ..` so `cost_samples_at_idx` serves the 60s spend poll.
 const FILTER: &str = "(?1 IS NULL OR repo_uuid = ?1) AND (?2 IS NULL OR run_id = ?2) \
-     AND (?3 IS NULL OR at >= ?3) \
+     AND at >= COALESCE(?3, -9223372036854775808) \
      AND (?4 IS NULL OR (?4 = '' AND host IS NULL) OR host = ?4)";
 
 impl Store {
@@ -148,7 +149,9 @@ impl Store {
         samples: &[CostSample],
         cursors: &[(String, Cursor)],
     ) -> Result<usize> {
-        let transaction = self.connection.transaction()?;
+        let transaction = self
+            .connection
+            .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
         let mut added = 0;
         {
             let mut exists =

@@ -14,6 +14,7 @@ import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.ChatBubble
 import androidx.compose.material.icons.rounded.Difference
+import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -48,7 +49,6 @@ import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -99,6 +99,7 @@ private const val LIVE_BUFFER = 32
 private const val TERMINAL_POLL_MS = 700L
 const val TERMINAL_TAB = 3
 const val AGENTS_TAB = 2
+const val CHAT_TAB = 4
 private const val NEW_TAB_SETTLE_MS = 1_500L
 // The most a scroll moves, which the server caps too: "to the bottom" for any history.
 private const val MAX_SCROLL = 5_000
@@ -122,13 +123,15 @@ fun HomeScreen(
     /** Opens another computer, on the tab the user is on. */
     switchTo: (Server, Int) -> Unit = { _, _ -> },
 ) {
-    val api = remember(server) { Api(server.origin, server.token) }
+    val api = remember(server) { ApiPool.get(server) }
+    val cached = remember(server.origin) { ApiPool.cached(server.origin) }
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
     val messages = Messages.current()
-    var overview by remember { mutableStateOf<Overview?>(null) }
-    var queue by remember { mutableStateOf<List<Proposal>>(emptyList()) }
-    var liveAgents by remember { mutableStateOf(Agents(emptyList(), emptyList())) }
+    var overview by remember { mutableStateOf(cached?.overview) }
+    var queue by remember { mutableStateOf(cached?.queue.orEmpty()) }
+    var liveAgents by remember { mutableStateOf(cached?.agents ?: Agents(emptyList(), emptyList())) }
+    var liveHealth by remember { mutableStateOf(cached?.health?.let { HealthReading(it, stale = false) }) }
     var pendingFavorites by remember { mutableStateOf(PendingFavorites()) }
     // What every list shows: the computer's agents with stars still on their way applied.
     val agents = remember(liveAgents, pendingFavorites) { pendingFavorites.applyTo(liveAgents) }
@@ -144,6 +147,7 @@ fun HomeScreen(
     // Set when OFA has no live feed (an older build): the one-shot calls poll instead.
     var legacy by remember { mutableStateOf(false) }
     var tab by rememberSaveable { mutableIntStateOf(startTab) }
+    var seenDone by remember { mutableStateOf<Set<String>>(emptySet()) }
     var confirm by remember { mutableStateOf<Confirm?>(null) }
     var menu by remember { mutableStateOf(false) }
     var actionsOpen by remember { mutableStateOf(false) }
@@ -160,6 +164,9 @@ fun HomeScreen(
     var switcherOpen by remember { mutableStateOf(false) }
     var themeOpen by remember { mutableStateOf(false) }
     var settingsOpen by remember { mutableStateOf(false) }
+    var dispatchOpen by remember { mutableStateOf(false) }
+    val dispatchHistory = rememberDispatchHistory(context, emptyList())
+    val dispatchedToast = stringResource(R.string.dispatch_sent_toast)
     val openChat = rememberChatBubble()
     var browserOpen by rememberSaveable { mutableStateOf(false) }
     var changesOpen by rememberSaveable { mutableStateOf(false) }
@@ -231,8 +238,9 @@ fun HomeScreen(
     // the terminal only while its tab is open. Its key restarts it on a change.
     val wide = rememberWide()
     val wantTerminal = terminalShown(tab, wide)
+    val wantHealth = Prefs.showHealth
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(api, wantTerminal, shown.paneOnly, secret.value, legacy, reconnect) {
+    LaunchedEffect(api, wantTerminal, wantHealth, shown.paneOnly, secret.value, legacy, reconnect) {
         if (legacy) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             // One dropped connection (the phone waking, Tailscale re-routing) is
@@ -245,13 +253,27 @@ fun HomeScreen(
                     // queue only when they change, so a dropped one would stay stale.
                     // A full buffer pauses the socket's reader instead. An old
                     // terminal frame costs nothing: rendering keys on the newest.
-                    api.live(wantTerminal, shown.paneOnly, secret.value).buffer(LIVE_BUFFER).collect { event ->
+                    api.live(wantTerminal, shown.paneOnly, secret.value, health = wantHealth).buffer(LIVE_BUFFER).collect { event ->
                         failures = 0
                         if (event !is Live.Unavailable) offline = null
                         when (event) {
-                            is Live.Summary -> overview = event.overview
-                            is Live.Queue -> queue = event.items
-                            is Live.AgentList -> received(event.agents)
+                            is Live.Summary -> {
+                                overview = event.overview
+                                ApiPool.update(origin = server.origin, overview = event.overview)
+                            }
+                            is Live.Queue -> {
+                                queue = event.items
+                                ApiPool.update(origin = server.origin, queue = event.items)
+                            }
+                            is Live.AgentList -> {
+                                received(event.agents)
+                                seenDone = reconcileSeenDone(event.agents.agents, seenDone)
+                                ApiPool.update(origin = server.origin, agents = event.agents)
+                            }
+                            is Live.HealthUpdate -> {
+                                liveHealth = HealthReading(event.health, stale = false)
+                                ApiPool.update(origin = server.origin, health = event.health)
+                            }
                             is Live.Terminal -> {
                                 screen = event.screen
                                 terminalRefused = null
@@ -328,7 +350,7 @@ fun HomeScreen(
 
     // A pane to focus once the terminal answers (after the secret, if one is needed).
     var pendingFocus by remember { mutableStateOf(focusPane) }
-    val terminalReady = screen != null && terminalRefused == null
+    val terminalReady = (screen != null || tab == CHAT_TAB) && terminalRefused == null
     LaunchedEffect(pendingFocus, terminalReady) {
         val pane = pendingFocus ?: return@LaunchedEffect
         if (!terminalReady) return@LaunchedEffect
@@ -358,6 +380,7 @@ fun HomeScreen(
 
     val desk = DeskActions(
         openAgent = { agent ->
+            if (agent.status == "done") seenDone = seenDone + agent.paneId
             scope.launch {
                 guarded {
                     api.focus(agent.paneId, secret.value)
@@ -465,6 +488,9 @@ fun HomeScreen(
         openSwitcher = { switcherOpen = true },
         newAgent = desk.newAgent,
         openTerminal = { tab = TERMINAL_TAB },
+        openChatTab = { tab = CHAT_TAB },
+        openAgents = { tab = AGENTS_TAB },
+        assignTask = { dispatchOpen = true },
         openCleanup = { browserOpen = false; changesOpen = false; cleanupOpen = true },
     )
 
@@ -528,7 +554,7 @@ fun HomeScreen(
                     if (wantTerminal) {
                         Box {
                             // An icon, not a labelled chip: the label pushed the connection line off a narrow header.
-                            IconButton(onClick = { actionsOpen = true }, modifier = Modifier.size(38.dp)) {
+                            IconButton(onClick = { actionsOpen = true }, modifier = Modifier.size(48.dp)) {
                                 Icon(Icons.Rounded.Bolt, stringResource(R.string.actions), Modifier.size(20.dp), tint = Palette.muted)
                             }
                             TerminalActions(
@@ -548,7 +574,7 @@ fun HomeScreen(
                     }
                     // Browser and Changes live in the ⋮ menu; the header keeps its room for the connection line.
                     Box {
-                        IconButton(onClick = { menu = true }, modifier = Modifier.size(40.dp)) { Icon(Icons.Default.MoreVert, stringResource(R.string.more_options)) }
+                        IconButton(onClick = { menu = true }, modifier = Modifier.size(48.dp)) { Icon(Icons.Default.MoreVert, stringResource(R.string.more_options)) }
                         SaasMenu(expanded = menu, onDismissRequest = { menu = false }) {
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.browser)) },
@@ -605,31 +631,53 @@ fun HomeScreen(
             } else if (cleanupOpen) {
                 CleanupScreen(api, secret, server.alias ?: overview?.company ?: server.name, ::say) { cleanupOpen = false }
             } else if (wide && !zen && (tab == AGENTS_TAB || tab == TERMINAL_TAB)) {
-                SplitPanes(list = { AgentsTab(agents, desk) }, terminal = { terminalTab() })
+                SplitPanes(list = { AgentsTab(agents, desk, seenDone = seenDone) }, terminal = { terminalTab() })
             } else when (tab) {
                 0 -> OverviewTab(
                     overview, agents, queue, offline, refreshing, actions, api,
                     secret = secret.value,
                     retry = { reconnect++ },
                     wakeBar = if (offline != null && canWake(server.copy(wake = wake))) ({ WakeAction(server.copy(wake = wake), woken = { reconnect++ }) }) else null,
+                    liveHealth = liveHealth.takeIf { wantHealth },
                 )
                 1 -> WorkspacesTab(agents, desk)
-                2 -> if (zen) terminalTab() else AgentsTab(agents, desk)
+                2 -> if (zen) terminalTab() else AgentsTab(agents, desk, seenDone = seenDone)
+                CHAT_TAB -> ChatTab(
+                    api = api,
+                    secret = secret,
+                    refused = terminalRefused,
+                    agents = agents.agents,
+                    tabs = agents.tabs,
+                    claude = overview?.claude,
+                    online = offline == null,
+                    inputs = inputs,
+                    outbox = outbox,
+                    onOpenAgent = { agent ->
+                        if (agent.status == "done") seenDone = seenDone + agent.paneId
+                        scope.launch { guarded { api.focus(agent.paneId, secret.value) } }
+                    },
+                    onOpenTerminal = { tab = TERMINAL_TAB },
+                    onSay = { say(it) },
+                    onSignedOut = { onSignedOut(SignOut.Expired) },
+                )
                 else -> terminalTab()
             }
             }
           }
             if (!zen) {
+                val agentsAttention = attentionCount(agents.agents, seenDone)
                 GlassTabs(
                     items = listOf(
                         Icons.Default.Home to R.string.tab_overview,
                         Icons.Rounded.Workspaces to R.string.tab_workspaces,
                         Icons.Rounded.SmartToy to R.string.tab_agents,
                         Icons.Default.Edit to R.string.tab_terminal,
+                        Icons.Rounded.Forum to R.string.tab_chat,
                     ),
                     selected = tab,
                     haze = haze,
                     modifier = Modifier.align(Alignment.BottomCenter),
+                    badges = buildMap { if (agentsAttention > 0) put(AGENTS_TAB, agentsAttention) },
                 ) {
                     browserOpen = false
                     changesOpen = false
@@ -660,6 +708,36 @@ fun HomeScreen(
         )
     }
     if (switcherOpen) QuickSwitcher(agents, desk) { switcherOpen = false }
+    if (dispatchOpen) {
+        val dispatchSecrets = remember(server.origin, secret.value) {
+            mutableMapOf<String, String>().apply {
+                secret.value?.let { put(server.origin, it) }
+            }
+        }
+        val machine = MachineTelemetry(
+            server = server,
+            link = if (offline == null) MachineLink.Online else MachineLink.Offline,
+            health = liveHealth?.health,
+            overview = overview,
+            agents = agents,
+            queue = queue,
+        )
+        DispatchSheet(
+            payload = DispatchPayload.Custom(),
+            machines = listOf(machine),
+            secrets = dispatchSecrets,
+            linearApi = null,
+            preselectedOrigin = server.origin,
+            onRecord = dispatchHistory.add,
+            onDispatched = { dispatchedServer, paneId, _, _ ->
+                dispatchSecrets[dispatchedServer.origin]?.let { secret.value = it }
+                say(dispatchedToast.format(dispatchedServer.label))
+                if (paneId != null) tab = CHAT_TAB else tab = TERMINAL_TAB
+            },
+            onDismiss = { dispatchOpen = false },
+            onError = ::say,
+        )
+    }
     if (themeOpen) ThemeDialog { themeOpen = false }
     // The chat opener lives here, not in the sheet: closing the sheet would
     // drop a permission answer still on its way.

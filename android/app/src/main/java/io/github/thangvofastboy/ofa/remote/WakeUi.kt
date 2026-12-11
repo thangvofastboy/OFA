@@ -42,42 +42,6 @@ import java.io.IOException
 private enum class Waking { Idle, Waiting, Up, TimedOut, SendFailed, Sent }
 
 /**
- * What each computer in `servers` answered, by origin, asked while the caller is shown and the app
- * is in front: each once, then only a silent one again, less often the longer it stays silent ([ReachPoll]). The ask is the wake-details call, so a computer paired before OFA
- * gave them out hands them over here, and `found` is told to keep them. Empty until the first round.
- */
-@Composable
-internal fun rememberReach(servers: List<Server>, found: (Server, Wake) -> Unit): Map<String, Reach> {
-    var seen by remember { mutableStateOf<Map<String, Reach>>(emptyMap()) }
-    val current by rememberUpdatedState(servers)
-    val keep by rememberUpdatedState(found)
-    // Outlives a stop and start of the app; its refusals outlive the screen too (see [ReachPoll]).
-    val poll = remember { ReachPoll() }
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val context = LocalContext.current
-    LaunchedEffect(lifecycle) {
-        // Refusals the watcher saved, so a cold start does not ask a refused pairing once more.
-        poll.seed(withContext(Dispatchers.IO) { readSavedRefusals(context.applicationContext) })
-        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            val apis = HashMap<Pairing, Api>()
-            // Back in front: whatever changed while away is asked once.
-            poll.restart()
-            while (true) {
-                seen = poll.round(current, SystemClock.elapsedRealtime()) { server ->
-                    val api = apis.getOrPut(server.key()) { Api(server.origin, server.token) }
-                    reach { api.wakeDetails() }.also { answer ->
-                        if (answer is Reach.Up && answer.wake != null && answer.wake != server.wake) keep(server, answer.wake)
-                    }
-                }
-                // Nothing silent: no one is asked, the loop only looks again for a new pairing.
-                delay(poll.nextIn(current, SystemClock.elapsedRealtime()) ?: REACH_STEPS_MS.last())
-            }
-        }
-    }
-    return seen
-}
-
-/**
  * The wake button for a computer that cannot be reached, with a note that it works on the same LAN
  * only. It sends the magic packet, then waits up to a minute for the computer to answer and calls
  * `woken` once it does. The caller shows it only for a computer [canWake] allows.
