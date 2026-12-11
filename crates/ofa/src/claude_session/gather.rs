@@ -4,7 +4,9 @@
 //! sizes and servers the estimates and connector rows need. Socket-free:
 //! callers ask Herdr for the pane and its processes, so this stays testable.
 use super::{
-    Error, Result, config_dir,
+    Error, Result,
+    activity::{self, Activity},
+    config_dir,
     connectors::{self, Configured},
     context::{self, Head, Tail},
     environ::ProcessConfig,
@@ -33,6 +35,7 @@ pub(crate) struct Pane<'a> {
 /// A session found and read.
 #[derive(Debug)]
 pub(crate) struct Gathered {
+    pub(crate) activity: Activity,
     /// The servers its config scopes list. Only the project scope when the
     /// config folder is unknown (`located.ambiguous`).
     pub(crate) configured: Configured,
@@ -181,7 +184,9 @@ pub(crate) fn gather(
             pane.cwd.unwrap_or_default(),
         )
     };
+    let activity = activity::read_tail(&located.transcript);
     Ok(Gathered {
+        activity,
         configured,
         fallback,
         head,

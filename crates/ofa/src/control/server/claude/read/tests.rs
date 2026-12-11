@@ -19,6 +19,7 @@ fn gathered(ambiguous: bool) -> Gathered {
         },
     };
     Gathered {
+        activity: Default::default(),
         configured: Configured {
             connectors: vec![Connector {
                 name: "repo-server".into(),

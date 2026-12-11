@@ -18,7 +18,29 @@ fn lessons_lists_by_default_adds_and_forgets() {
         parse(&["lessons", "add", "run fmt first"]).unwrap().command,
         ControlCommand::Lessons(LessonsCommand::Add {
             repo: None,
+            kind: None,
             text: "run fmt first".into()
+        })
+    );
+    assert_eq!(
+        parse(&["lessons", "add", "--kind", "gotcha", "always format first"])
+            .unwrap()
+            .command,
+        ControlCommand::Lessons(LessonsCommand::Add {
+            repo: None,
+            kind: Some("gotcha".into()),
+            text: "always format first".into()
+        })
+    );
+    assert_eq!(
+        parse(&["lessons", "edit", "2", "--kind", "command", "just ci"])
+            .unwrap()
+            .command,
+        ControlCommand::Lessons(LessonsCommand::Edit {
+            repo: None,
+            number: 2,
+            kind: Some("command".into()),
+            text: "just ci".into()
         })
     );
     assert_eq!(
@@ -42,7 +64,10 @@ fn lessons_lists_by_default_adds_and_forgets() {
 #[test]
 fn lessons_refuses_a_missing_text_or_number() {
     assert!(parse(&["lessons", "add"]).is_err());
+    assert!(parse(&["lessons", "edit", "x", "new"]).is_err());
+    assert!(parse(&["lessons", "edit", "1"]).is_err());
     assert!(parse(&["lessons", "forget", "x"]).is_err());
+    assert!(parse(&["lessons", "pin", "1"]).is_err());
     assert!(parse(&["lessons", "wipe"]).is_err());
 }
 

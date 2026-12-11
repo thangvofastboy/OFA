@@ -144,6 +144,8 @@ impl Store {
         private::prepare(path)?;
         let mut connection = Connection::open(path)?;
         connection.busy_timeout(BUSY_TIMEOUT)?;
+        connection.pragma_update(None, "synchronous", "NORMAL")?;
+        connection.pragma_update(None, "temp_store", "MEMORY")?;
         let access = migrate(&mut connection)?;
         Ok(Self { connection, access })
     }
@@ -446,50 +448,51 @@ fn has_column(connection: &Connection, table: &str, column: &str) -> Result<bool
 
 fn insert_item(transaction: &Transaction<'_>, source: &str, item: &Item) -> Result<()> {
     let key = &item.key;
-    transaction.execute(
-        &format!(
-            "INSERT INTO issues (canonical_key, source, {ITEM_COLUMNS}) VALUES (?1, ?2, ?3, ?4, \
-             ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20) \
-             ON CONFLICT(canonical_key) DO UPDATE SET source = excluded.source, \
-             provider = excluded.provider, host = excluded.host, \
-             repository = excluded.repository, native_id = excluded.native_id, \
-             identifier = excluded.identifier, title = excluded.title, \
-             description = excluded.description, state = excluded.state, url = excluded.url, \
-             author = excluded.author, labels_json = excluded.labels_json, \
-             parent_id = excluded.parent_id, blocked_by_json = excluded.blocked_by_json, \
-             priority = excluded.priority, created_at = excluded.created_at, \
-             updated_at = excluded.updated_at, pull_request_json = excluded.pull_request_json, \
-             activity_json = excluded.activity_json"
-        ),
-        params![
-            key.canonical(),
-            source,
-            key.source.provider.as_str(),
-            key.source.host,
-            key.source.repository,
-            key.native_id,
-            item.identifier,
-            item.title,
-            item.description,
-            item.state,
-            item.url,
-            item.author,
-            encode("labels_json", &item.labels)?,
-            item.parent_id,
-            encode("blocked_by_json", &item.blocked_by)?,
-            item.priority,
-            item.created_at.map(time),
-            item.updated_at.map(time),
-            item.pull_request
-                .as_ref()
-                .map(|pr| encode("pull_request_json", pr))
-                .transpose()?,
-            item.activity
-                .as_ref()
-                .map(|activity| encode("activity_json", activity))
-                .transpose()?,
-        ],
+    let mut statement = transaction.prepare_cached(
+        "INSERT INTO issues (canonical_key, source, provider, host, repository, native_id, \
+         identifier, title, description, state, url, author, labels_json, parent_id, \
+         blocked_by_json, priority, created_at, updated_at, pull_request_json, activity_json) \
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, \
+         ?18, ?19, ?20) \
+         ON CONFLICT(canonical_key) DO UPDATE SET source = excluded.source, \
+         provider = excluded.provider, host = excluded.host, \
+         repository = excluded.repository, native_id = excluded.native_id, \
+         identifier = excluded.identifier, title = excluded.title, \
+         description = excluded.description, state = excluded.state, url = excluded.url, \
+         author = excluded.author, labels_json = excluded.labels_json, \
+         parent_id = excluded.parent_id, blocked_by_json = excluded.blocked_by_json, \
+         priority = excluded.priority, created_at = excluded.created_at, \
+         updated_at = excluded.updated_at, pull_request_json = excluded.pull_request_json, \
+         activity_json = excluded.activity_json",
     )?;
+    statement.execute(params![
+        key.canonical(),
+        source,
+        key.source.provider.as_str(),
+        key.source.host,
+        key.source.repository,
+        key.native_id,
+        item.identifier,
+        item.title,
+        item.description,
+        item.state,
+        item.url,
+        item.author,
+        encode("labels_json", &item.labels)?,
+        item.parent_id,
+        encode("blocked_by_json", &item.blocked_by)?,
+        item.priority,
+        item.created_at.map(time),
+        item.updated_at.map(time),
+        item.pull_request
+            .as_ref()
+            .map(|pr| encode("pull_request_json", pr))
+            .transpose()?,
+        item.activity
+            .as_ref()
+            .map(|activity| encode("activity_json", activity))
+            .transpose()?,
+    ])?;
     Ok(())
 }
 

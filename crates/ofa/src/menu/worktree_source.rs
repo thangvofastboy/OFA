@@ -623,7 +623,7 @@ impl HerdrWindow {
     /// The repository to read locally, under the same endpoint and staleness
     /// rules the PR section already enforces. A workspace the daemon has no
     /// worktree metadata for is read from its own directory.
-    fn local_repository_input(&self) -> crate::Result<crate::pull_request::Input> {
+    pub(super) fn local_repository_input(&self) -> crate::Result<crate::pull_request::Input> {
         if self.menu.target.is_none() || !self.menu_target_current() {
             return Err(crate::Error::StaleWorkspace);
         }

@@ -67,7 +67,13 @@ impl Composer {
     }
 
     pub(crate) fn clear(&mut self, cx: &mut Context<Self>) {
-        self.buffer = Buffer::new("");
+        self.set_text("", cx);
+    }
+
+    pub(crate) fn set_text(&mut self, text: &str, cx: &mut Context<Self>) {
+        let mut buffer = Buffer::new(text);
+        buffer.select_to(buffer.text().len(), false);
+        self.buffer = buffer;
         self.scroll = px(0.);
         cx.notify();
     }

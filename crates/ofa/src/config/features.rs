@@ -67,6 +67,8 @@ macro_rules! features {
 // description for translation; Settings shows them through `tr`.
 features! {
     // keep-sorted start
+    mcp: Mcp, trk("MCP server"),
+        trk("Allow local AI tools to drive OFA over the Model Context Protocol (`ofa mcp`). Off by default; turn on and reconnect your MCP client.");
     sidebar_hover_menu: SidebarHoverMenu, trk("Open space menus on hover"),
         trk("Open a space's menu when the pointer rests on its sidebar row, without a right click. Moving the pointer anywhere but into that menu closes it again.");
     // keep-sorted end

@@ -365,7 +365,12 @@ impl HerdrWindow {
             .when(
                 matches!(
                     page,
-                    Page::Git | Page::GitCommit | Page::PrReview | Page::PrComment | Page::PrMerge
+                    Page::Git
+                        | Page::GitCommit
+                        | Page::PrReview
+                        | Page::PrComment
+                        | Page::PrMerge
+                        | Page::PrQueue
                 ),
                 |panel| {
                     panel
@@ -651,6 +656,8 @@ impl HerdrWindow {
             panel = panel.child(self.render_pr_comment(cx));
         } else if page == Page::PrMerge {
             panel = panel.child(self.render_pr_merge(cx));
+        } else if page == Page::PrQueue {
+            panel = panel.child(self.render_pr_queue(cx));
         } else if matches!(
             page,
             Page::Host

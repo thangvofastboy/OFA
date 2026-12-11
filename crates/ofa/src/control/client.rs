@@ -6,25 +6,43 @@ mod browser;
 mod claude;
 mod cleanup;
 mod events;
+mod favorite;
 mod help;
 mod hosts;
 mod local;
+mod security;
 mod settings;
 mod tabs;
 mod work;
 
+#[cfg(unix)]
+use super::protocol::Via;
 use super::{
     ErrorCode,
     protocol::{Call, Caller, Request, Response},
 };
 #[cfg(unix)]
 use super::{socket, socket_path};
-use crate::cli::control::{BrowserCommand, ControlCommand, GateCommand, Invocation, ReviewCommand};
+use crate::cli::control::{
+    BrowserCommand, ControlCommand, GateCommand, Invocation, McpCommand, ReviewCommand,
+};
 use serde::Serialize;
 use std::{
+    cell::RefCell,
     io::{IsTerminal as _, Write as _},
     process::ExitCode,
 };
+
+#[cfg(unix)]
+thread_local! {
+    static RELAY: RefCell<Option<Via>> = const { RefCell::new(None) };
+}
+
+/// Stamps outgoing control requests sent on this thread with `via` until cleared.
+#[cfg(unix)]
+pub(crate) fn relay_as(via: Option<Via>) {
+    RELAY.with(|cell| *cell.borrow_mut() = via);
+}
 
 /// Exit statuses, the same for every command. 0 is done.
 pub(crate) mod exit {
@@ -92,6 +110,14 @@ impl Output {
     pub(crate) fn nothing(mut self) -> Self {
         self.status = exit::NOTHING;
         self
+    }
+
+    pub(crate) fn parts(&self) -> (&str, &serde_json::Value, bool) {
+        (
+            &self.text,
+            &self.json,
+            self.status != 0 && self.status != exit::NOTHING,
+        )
     }
 }
 
@@ -168,11 +194,16 @@ pub(super) fn env_id(name: &str) -> Option<String> {
 }
 
 fn caller(workspace: Option<String>) -> crate::Result<Caller> {
+    #[cfg(unix)]
+    let via = RELAY.with(|cell| cell.borrow().clone());
+    #[cfg(not(unix))]
+    let via = None;
     Ok(Caller {
         pane_id: env_id("HERDR_PANE_ID"),
         workspace_id: workspace.or_else(|| env_id("HERDR_WORKSPACE_ID")),
         daemon_socket: caller_daemon()?,
         window: None,
+        via,
     })
 }
 
@@ -239,6 +270,11 @@ pub(crate) fn status(error: &crate::Error) -> u8 {
         },
         _ => exit::REFUSED,
     }
+}
+
+/// The error's code as JSON names it.
+pub(crate) fn error_code(error: &crate::Error) -> &'static str {
+    code(error)
 }
 
 /// The error's code as JSON names it.
@@ -328,30 +364,55 @@ fn finish(result: crate::Result<Output>, json: bool) -> ExitCode {
 
 /// Runs a control command without starting GPUI.
 pub(crate) fn run(invocation: Invocation) -> ExitCode {
+    if matches!(invocation.command, ControlCommand::Mcp(McpCommand::Serve)) {
+        return crate::mcp::serve();
+    }
     let context = Context {
         json: invocation.json,
         window: invocation.window,
     };
-    let result = match invocation.command {
+    match invocation.command {
         ControlCommand::Help(family) => {
             println!("{}", help::usage(family));
-            return ExitCode::SUCCESS;
+            ExitCode::SUCCESS
         }
         ControlCommand::Browser(BrowserCommand::Help) => {
             println!("{}", help::usage(Some("browser")));
-            return ExitCode::SUCCESS;
+            ExitCode::SUCCESS
         }
         ControlCommand::Skill | ControlCommand::Browser(BrowserCommand::Skill) => {
             print!(
                 "{}",
                 crate::agent_skill::text(std::env::current_exe().ok().as_deref())
             );
-            return ExitCode::SUCCESS;
+            ExitCode::SUCCESS
         }
         ControlCommand::Browser(BrowserCommand::Example) => {
             print!("{}", browser::EXAMPLE);
-            return ExitCode::SUCCESS;
+            ExitCode::SUCCESS
         }
+        command => finish(dispatch(command, &context), context.json),
+    }
+}
+
+/// Dispatches a control command; called by [`run`] and `ofa mcp` tool calls.
+pub(crate) fn dispatch(command: ControlCommand, context: &Context) -> crate::Result<Output> {
+    let context = Context {
+        json: context.json,
+        window: context.window,
+    };
+    match command {
+        ControlCommand::Help(family) => Ok(Output::message(help::usage(family))),
+        ControlCommand::Browser(BrowserCommand::Help) => {
+            Ok(Output::message(help::usage(Some("browser"))))
+        }
+        ControlCommand::Skill | ControlCommand::Browser(BrowserCommand::Skill) => {
+            Ok(Output::message(crate::agent_skill::text(
+                std::env::current_exe().ok().as_deref(),
+            )))
+        }
+        ControlCommand::Browser(BrowserCommand::Example) => Ok(Output::message(browser::EXAMPLE)),
+        ControlCommand::Mcp(command) => crate::mcp::command(command),
         ControlCommand::Browser(command) => browser::run(command, &context),
         ControlCommand::Status => app::status(&context),
         ControlCommand::App(command) => app::app(command, &context),
@@ -407,6 +468,8 @@ pub(crate) fn run(invocation: Invocation) -> ExitCode {
         ControlCommand::Autopilot(command) => local::autopilot(command, &context),
         ControlCommand::Cleanup(command) => cleanup::cleanup(command, &context),
         ControlCommand::Claude(command) => claude::claude(command, &context),
+        ControlCommand::Favorite(command) => favorite::favorite(command, &context),
+        ControlCommand::Security(command) => security::security(command, &context),
         ControlCommand::Remote(command) => local::remote(command, &context),
         ControlCommand::Db(command) => local::db(command, &context),
         ControlCommand::Discord(command) => local::discord(command, &context),
@@ -444,8 +507,7 @@ pub(crate) fn run(invocation: Invocation) -> ExitCode {
         ControlCommand::Lessons(command) => local::lessons(command),
         ControlCommand::Docs(command) => local::docs(command),
         ControlCommand::Message(command) => local::message(command, &context),
-    };
-    finish(result, context.json)
+    }
 }
 
 #[cfg(test)]

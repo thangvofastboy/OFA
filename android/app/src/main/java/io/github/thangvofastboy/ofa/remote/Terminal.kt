@@ -167,6 +167,53 @@ fun TerminalTab(
     val snippetStore = remember { SnippetStore(app) }
     var snippets by remember { mutableStateOf(snippetStore.load()) }
     val latestAgents by rememberUpdatedState(agents)
+    val focusedAgent = agents.firstOrNull { it.focused }
+    val focusedPaneId = focusedAgent?.paneId
+    var lastDraftPane by remember { mutableStateOf<String?>(null) }
+    var structuredPrompt by remember { mutableStateOf<AgentPrompt?>(null) }
+    var promptBusy by remember { mutableStateOf(false) }
+    var promptUnsupported by remember(api.origin) { mutableStateOf(false) }
+
+    LaunchedEffect(focusedPaneId) {
+        if (focusedPaneId != null && focusedPaneId != lastDraftPane) {
+            val restored = Drafts.get(api.origin, focusedPaneId)
+            if (lastDraftPane != null || line.isEmpty()) line = restored
+            lastDraftPane = focusedPaneId
+        }
+    }
+    LaunchedEffect(line, focusedPaneId) {
+        val pane = focusedPaneId ?: return@LaunchedEffect
+        delay(400)
+        Drafts.save(app, api.origin, pane, line)
+    }
+    LaunchedEffect(api, focusedPaneId, focusedAgent?.status, secret.value, online, refused, promptUnsupported) {
+        if (refused != null || !shouldPollPrompt(focusedAgent, online, promptUnsupported)) {
+            structuredPrompt = null
+            return@LaunchedEffect
+        }
+        val paneId = focusedPaneId ?: return@LaunchedEffect
+        while (true) {
+            try {
+                when (val result = api.prompt(paneId, secret.value)) {
+                    PromptResult.Unsupported -> {
+                        promptUnsupported = true
+                        structuredPrompt = null
+                        return@LaunchedEffect
+                    }
+                    is PromptResult.Found -> structuredPrompt = result.prompt
+                }
+            } catch (c: CancellationException) {
+                throw c
+            } catch (e: ApiError) {
+                if (e.status == 401) {
+                    onExpired()
+                    return@LaunchedEffect
+                }
+            } catch (_: Exception) {
+            }
+            delay(1_500L)
+        }
+    }
 
 
     SideEffect { capture.frame = frame }
@@ -313,7 +360,7 @@ fun TerminalTab(
                 Column(Modifier.fillMaxSize()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f)) {
-                        RenamableAgentStrip(agents, tabs, openAgent) { tabId, name -> call { api.renameTab(tabId, name, secret.value) } }
+                        RenamableAgentStrip(agents, tabs, openAgent, origin = api.origin) { tabId, name -> call { api.renameTab(tabId, name, secret.value) } }
                     }
                     Box(Modifier.padding(end = 4.dp)) {
                         GlassIconButton(Icons.Rounded.Add, stringResource(R.string.new_tab_action), newTab, size = 36.dp)
@@ -340,6 +387,9 @@ fun TerminalTab(
                 TermCanvas(
                     frame, view.fit, view.wrap, view.hideInput, if (view.find) query else "", Modifier.weight(1f).fillMaxWidth(),
                     scrollHistory = { swipes.trySend(it) },
+                    paneKey = focusedPaneId,
+                    topClearance = if (view.zen) 48.dp else 4.dp,
+                    onJumpToBottom = { swipes.trySend(-MAX_HISTORY) },
                     tap = ::click,
                 )
                 }
@@ -359,19 +409,40 @@ fun TerminalTab(
             }
         }
         if (refused == null) {
-            // An agent's numbered question: tap an answer instead of typing it.
-            val answers = remember(frame) { frame?.let { choices(it.lines) }.orEmpty() }
-            if (answers.isNotEmpty()) {
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.padding(top = 6.dp, bottom = 2.dp),
-                ) {
-                    items(answers, key = { it.number }) { choice ->
-                        GlassChip("${choice.number}. ${choice.label}", {
-                            if (Prefs.haptics) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            send(listOf(Input.Text("${choice.number}")))
-                        }, selected = choice.number == 1)
+            val activePrompt = structuredPrompt
+            val activePane = focusedPaneId
+            if (activePrompt != null && activePane != null) {
+                QuestionCard(
+                    prompt = activePrompt,
+                    busy = promptBusy,
+                    onChoose = { choice, text ->
+                        if (Prefs.haptics) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        promptBusy = true
+                        call(failed = { promptBusy = false }) {
+                            try {
+                                api.answerPrompt(activePane, activePrompt, choice, text, secret.value)
+                                structuredPrompt = null
+                            } finally {
+                                promptBusy = false
+                            }
+                        }
+                    },
+                )
+            } else {
+                // Fallback when talking to an older server without `/prompt`: parse visible numbered lines.
+                val answers = remember(frame) { frame?.let { choices(it.lines) }.orEmpty() }
+                if (answers.isNotEmpty()) {
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.padding(top = 6.dp, bottom = 2.dp),
+                    ) {
+                        items(answers, key = { it.number }) { choice ->
+                            GlassChip("${choice.number}. ${choice.label}", {
+                                if (Prefs.haptics) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                send(listOf(Input.Text("${choice.number}")))
+                            }, selected = choice.number == 1)
+                        }
                     }
                 }
             }
@@ -433,7 +504,13 @@ fun TerminalTab(
                     val typed = line
                     line = ""
                     val target = agents.firstOrNull { it.focused }
-                    call({ if (line.isEmpty()) line = typed }) {
+                    if (target != null) Drafts.clear(app, api.origin, target.paneId)
+                    call({
+                        if (line.isEmpty()) {
+                            line = typed
+                            if (target != null) Drafts.save(app, api.origin, target.paneId, typed)
+                        }
+                    }) {
                         outbox.type(typing(typed, enter = true), typed, target) { api.type(it, secret.value) }
                     }
                 }
@@ -518,11 +595,11 @@ fun TerminalTab(
                         trailingIcon = {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 if (suggestion != null && line.isEmpty()) {
-                                    IconButton(onClick = { line = suggestion }, Modifier.size(36.dp)) {
+                                    IconButton(onClick = { line = suggestion }, Modifier.size(48.dp)) {
                                         Icon(Icons.Rounded.AutoAwesome, stringResource(R.string.use_suggestion), tint = Palette.accent)
                                     }
                                 }
-                                IconButton(onClick = ::startVoiceInput, Modifier.size(36.dp)) {
+                                IconButton(onClick = ::startVoiceInput, Modifier.size(48.dp)) {
                                     Icon(Icons.Rounded.Mic, stringResource(R.string.voice_input), tint = Palette.muted)
                                 }
                             }

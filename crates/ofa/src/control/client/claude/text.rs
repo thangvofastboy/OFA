@@ -148,3 +148,48 @@ pub(super) fn status(status: &Status) -> String {
     out.truncate(out.trim_end().len());
     out
 }
+
+pub(super) fn activity(activity: &crate::claude_session::activity::Activity) -> String {
+    use crate::claude_session::activity::{PlanStatus, WorkStatus};
+    if activity.is_empty() {
+        return "No activity recorded yet".into();
+    }
+    let mut out = String::new();
+    if !activity.plan.is_empty() {
+        let (done, total) = activity.plan_progress();
+        let _ = writeln!(out, "Plan ({done}/{total}):");
+        for item in &activity.plan {
+            let mark = match item.status {
+                PlanStatus::Completed => "[x]",
+                PlanStatus::InProgress => "[~]",
+                PlanStatus::Pending => "[ ]",
+            };
+            let _ = writeln!(out, "  {mark} {}", item.content);
+        }
+    }
+    let work_str = |s| match s {
+        WorkStatus::Running => "running",
+        WorkStatus::Done => "done",
+        WorkStatus::Failed => "failed",
+    };
+    if !activity.sub_agents.is_empty() {
+        let _ = writeln!(out, "Sub-agents ({}):", activity.sub_agents.len());
+        for agent in &activity.sub_agents {
+            let _ = writeln!(out, "  {:<8} {}", work_str(agent.status), agent.description);
+        }
+    }
+    if !activity.shells.is_empty() {
+        let _ = writeln!(out, "Shells ({}):", activity.shells.len());
+        for shell in &activity.shells {
+            let _ = writeln!(out, "  {:<8} {}", work_str(shell.status), shell.command);
+        }
+    }
+    if !activity.changed_files.is_empty() {
+        let _ = writeln!(out, "Changed files ({}):", activity.changed_files.len());
+        for file in &activity.changed_files {
+            let _ = writeln!(out, "  {:<12} {}", file.tool, file.path);
+        }
+    }
+    out.truncate(out.trim_end().len());
+    out
+}

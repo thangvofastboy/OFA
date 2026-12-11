@@ -124,4 +124,15 @@ mod tests {
         let bytes = read(&path, 1024).unwrap().unwrap();
         assert_eq!(serde_json::from_slice::<Vec<i32>>(&bytes).unwrap(), [2, 3]);
     }
+
+    #[cfg(unix)]
+    #[test]
+    fn written_files_keep_private_0600_mode_on_unix() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("private.json");
+        write(&path, &serde_json::json!({"secret": "draft"})).unwrap();
+        let mode = fs::metadata(&path).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode, 0o600);
+    }
 }

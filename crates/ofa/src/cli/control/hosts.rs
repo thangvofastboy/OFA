@@ -1,11 +1,14 @@
 //! `pr`, `host`, and `ports`.
 use super::{Args, CliError, unknown};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PrCommand {
     Status,
     Checks,
     Comments,
+    Log { check: Option<String> },
+    Merge { method: Option<String> },
+    Queue,
     Open,
 }
 
@@ -31,6 +34,26 @@ pub(super) fn pr(args: &mut Args) -> Result<PrCommand, CliError> {
         Some("status") => PrCommand::Status,
         Some("checks") => PrCommand::Checks,
         Some("comments") => PrCommand::Comments,
+        Some("log") => {
+            let check = match args.text_option("--check")? {
+                Some(name) => Some(name),
+                None => args.optional_text()?,
+            };
+            if check.as_deref().is_some_and(|name| name.trim().is_empty()) {
+                return Err(CliError::InvalidValue("CHECK"));
+            }
+            PrCommand::Log { check }
+        }
+        Some("merge") => {
+            let method = args.text_option("--method")?;
+            if let Some(m) = &method
+                && !matches!(m.as_str(), "merge" | "squash" | "rebase")
+            {
+                return Err(CliError::InvalidValue("--method"));
+            }
+            PrCommand::Merge { method }
+        }
+        Some("queue") => PrCommand::Queue,
         Some("open") => PrCommand::Open,
         _ => return Err(unknown("pr", verb)),
     })

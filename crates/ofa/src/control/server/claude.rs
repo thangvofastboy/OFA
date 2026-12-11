@@ -37,6 +37,7 @@ pub(super) fn serve(
             open(view, &caller, window, cx)
         })),
         ClaudeOp::Status { pane } => status(caller, pane, incoming, watches, cx),
+        ClaudeOp::Activity { pane } => activity(caller, pane, incoming, watches, cx),
     }
 }
 
@@ -146,4 +147,52 @@ fn answer(read: Result<crate::control::protocol::claude::Status, read::Error>) -
         },
         Err(error) => Response::error(error.code(), error.to_string()),
     }
+}
+
+fn activity(
+    caller: Caller,
+    pane: Option<String>,
+    incoming: socket::Incoming,
+    watches: &mut Watches,
+    cx: &mut App,
+) {
+    let pane = match pane_of(pane, &caller) {
+        Ok(pane) => pane,
+        Err(response) => return incoming.respond(response),
+    };
+    let handle = match window_for(&caller, cx) {
+        Ok(handle) => handle,
+        Err(response) => return incoming.respond(response),
+    };
+    let daemon = match handle.read_with(cx, |view, _| {
+        view.control_claude_daemon(caller.daemon_socket.as_deref())
+    }) {
+        Ok(Ok(daemon)) => daemon,
+        Ok(Err(refusal)) => return incoming.respond(refused(&refusal)),
+        Err(_) => {
+            return incoming.respond(Response::error(ErrorCode::NoWindow, "The window closed"));
+        }
+    };
+    let slot: Arc<Mutex<Option<Response>>> = Arc::default();
+    let done = slot.clone();
+    cx.background_executor()
+        .spawn(async move {
+            let response = match read::read_activity(&daemon.0, daemon.1.as_deref(), &pane) {
+                Ok(activity) => Response::Claude {
+                    reply: Reply::Activity {
+                        activity: Box::new(activity),
+                    },
+                },
+                Err(error) => Response::error(error.code(), error.to_string()),
+            };
+            *done.lock().unwrap_or_else(PoisonError::into_inner) = Some(response);
+        })
+        .detach();
+    watches.add(
+        incoming,
+        Duration::from_secs(STATUS_WITHIN_SECONDS),
+        move |_| slot.lock().unwrap_or_else(PoisonError::into_inner).take(),
+        Response::error(ErrorCode::Timeout, "OFA did not answer in time"),
+        cx,
+    );
 }

@@ -44,6 +44,7 @@ data class Agent(
     val tabId: String = "",
     /** Rises on every state change, so a new prompt in the same pane differs; null from an older OFA. */
     val stateSeq: Long? = null,
+    val favorite: Boolean = false,
 )
 
 data class Tab(val id: String, val workspaceId: String, val number: Int, val label: String, val status: String, val focused: Boolean)
@@ -135,6 +136,7 @@ fun JSONObject.toAgents() = Agents(
             focused = it.optBoolean("focused"),
             tabId = it.text("tab_id") ?: "",
             stateSeq = it.long("state_seq"),
+            favorite = it.optBoolean("favorite", false),
         )
     }.filter { it.paneId.isNotEmpty() }.distinctBy { it.paneId },
     tabs = objects("tabs").map {
@@ -236,3 +238,127 @@ fun JSONObject.toChanges() = Changes(
     },
     more = optInt("more"),
 )
+
+/** One running process from `GET /api/processes`. */
+data class ProcessInfo(
+    val pid: Int,
+    val name: String,
+    val cpu: Double,
+    val memory: Long,
+)
+
+data class ProcessList(
+    val total: Int,
+    val memoryTotal: Long,
+    val processes: List<ProcessInfo>,
+)
+
+fun JSONObject.toProcessList() = ProcessList(
+    total = optInt("total").coerceAtLeast(0),
+    memoryTotal = optLong("memory_total").coerceAtLeast(0L),
+    processes = objects("processes").mapNotNull { proc ->
+        val pid = proc.optInt("pid")
+        if (pid <= 0) return@mapNotNull null
+        ProcessInfo(
+            pid = pid,
+            name = proc.text("name") ?: "unknown",
+            cpu = proc.optDouble("cpu", 0.0).takeUnless(Double::isNaN)?.coerceAtLeast(0.0) ?: 0.0,
+            memory = proc.optLong("memory").coerceAtLeast(0L),
+        )
+    }.distinctBy { it.pid },
+)
+
+/** Formats memory bytes into concise human units (`1.4 GB`, `256 MB`, `4.2 MB`, `512 KB`). */
+fun formatMemory(bytes: Long): String {
+    if (bytes <= 0L) return "0 KB"
+    val kib = bytes / 1024.0
+    val mib = kib / 1024.0
+    val gib = mib / 1024.0
+    return when {
+        gib >= 1.0 -> String.format(java.util.Locale.US, "%.1f GB", gib)
+        mib >= 10.0 -> "${mib.toInt()} MB"
+        mib >= 1.0 -> String.format(java.util.Locale.US, "%.1f MB", mib)
+        else -> "${kib.toInt().coerceAtLeast(1)} KB"
+    }
+}
+
+sealed interface ChatItem {
+    data class User(val text: String) : ChatItem
+    data class Assistant(val text: String) : ChatItem
+    data class Tool(val name: String, val detail: String, val outcome: String) : ChatItem
+    data class Note(val text: String) : ChatItem
+}
+
+data class ChatFeed(val revision: String, val messages: List<ChatItem>)
+
+sealed interface ChatResult {
+    data class Updated(val feed: ChatFeed) : ChatResult
+    data object Unchanged : ChatResult
+    data object Unavailable : ChatResult
+}
+
+fun JSONObject.toChatFeed(): ChatFeed {
+    val items = objects("messages").mapNotNull { m ->
+        when (m.text("kind")) {
+            "user" -> m.text("text")?.let { ChatItem.User(it) }
+            "assistant" -> m.text("text")?.let { ChatItem.Assistant(it) }
+            "tool" -> ChatItem.Tool(
+                name = m.text("name") ?: "tool",
+                detail = m.text("detail") ?: "",
+                outcome = m.text("outcome") ?: "running",
+            )
+            "note" -> m.text("text")?.let { ChatItem.Note(it) }
+            else -> null
+        }
+    }
+    return ChatFeed(revision = text("revision") ?: "", messages = items)
+}
+
+data class PromptChoice(
+    val number: Int,
+    val label: String,
+    val detail: String?,
+    val text: Boolean,
+)
+
+data class AgentPrompt(
+    val question: List<String>,
+    val choices: List<PromptChoice>,
+    val selected: Int,
+)
+
+sealed interface PromptResult {
+    data class Found(val prompt: AgentPrompt?) : PromptResult
+    data object Unsupported : PromptResult
+}
+
+fun JSONObject.toAgentPromptOrNull(): AgentPrompt? {
+    val obj = optJSONObject("prompt") ?: return null
+    val qArr = obj.optJSONArray("question") ?: return null
+    val question = buildList {
+        for (i in 0 until qArr.length()) {
+            val line = qArr.optString(i, "")
+            if (line.isNotEmpty()) add(line)
+        }
+    }
+    val cArr = obj.optJSONArray("choices") ?: return null
+    val choices = buildList {
+        for (i in 0 until cArr.length()) {
+            val item = cArr.optJSONObject(i) ?: continue
+            val number = item.optInt("number", -1)
+            val label = item.text("label") ?: continue
+            if (number <= 0) continue
+            add(
+                PromptChoice(
+                    number = number,
+                    label = label,
+                    detail = item.text("detail"),
+                    text = item.optBoolean("text", false),
+                ),
+            )
+        }
+    }
+    if (choices.isEmpty()) return null
+    val selected = obj.optInt("selected", 0).coerceIn(0, choices.lastIndex)
+    return AgentPrompt(question = question, choices = choices, selected = selected)
+}

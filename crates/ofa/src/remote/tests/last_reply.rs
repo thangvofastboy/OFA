@@ -388,6 +388,7 @@ impl Backend for Replies {
             })),
             Err(Failure::Busy) => Err(Failure::Busy),
             Err(Failure::Unavailable) => Err(Failure::Unavailable),
+            Err(Failure::NotFound(text)) => Err(Failure::NotFound(text.clone())),
             Err(Failure::Refused(text)) => Err(Failure::Refused(text.clone())),
         }
     }

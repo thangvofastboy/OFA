@@ -59,6 +59,7 @@ fun RenamableAgentStrip(
     agents: List<Agent>,
     tabs: List<Tab>,
     open: (Agent) -> Unit,
+    origin: String? = null,
     rename: (tabId: String, name: String) -> Unit,
 ) {
     val ask = rememberTabRenamer { tab, name -> rename(tab.id, name) }
@@ -68,6 +69,7 @@ fun RenamableAgentStrip(
         open,
         holdLabel = stringResource(R.string.tab_rename_title),
         hold = { agent -> tabOf(agent, tabs)?.let(ask) },
+        origin = origin,
     )
 }
 

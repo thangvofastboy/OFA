@@ -6,6 +6,7 @@ fn caller(pane_id: Option<&str>) -> Caller {
         workspace_id: Some("w_1".into()),
         daemon_socket: None,
         window: None,
+        via: None,
     }
 }
 

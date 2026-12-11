@@ -12,16 +12,19 @@ mod company;
 mod db;
 mod discord;
 mod docs;
+mod favorite;
 mod gate;
 mod guard;
 mod hosts;
 mod lessons;
+mod mcp;
 mod message;
 mod notebook;
 mod persona;
 mod remote;
 mod review;
 mod routine;
+mod security;
 mod settings;
 mod skills;
 mod tabs;
@@ -40,10 +43,12 @@ pub use company::{CompanyCommand, OrgCommand};
 pub use db::DbCommand;
 pub use discord::DiscordCommand;
 pub use docs::DocsCommand;
+pub use favorite::FavoriteCommand;
 pub use gate::GateCommand;
 pub use guard::GuardCommand;
 pub use hosts::{HostCommand, PortsCommand, PrCommand};
 pub use lessons::{LessonPick, LessonsCommand};
+pub use mcp::{McpClient, McpCommand};
 pub use message::MessageCommand;
 pub use notebook::NotebookCommand;
 pub use persona::PersonaCommand;
@@ -52,6 +57,7 @@ pub use remote::RemoteCommand;
 pub use review::MAX_NOTE;
 pub use review::{ReviewCommand, ReviewShows};
 pub use routine::RoutineCommand;
+pub use security::SecurityCommand;
 pub use settings::{
     CaffeineCommand, ConfigCommand, IntegrationsCommand, KeybindsCommand, SoundCommand,
     ThemeCommand, UpdateCommand,
@@ -149,6 +155,10 @@ pub enum ControlCommand {
     Cleanup(CleanupCommand),
     /// The Claude Code session of a pane, or the Claude session drawer.
     Claude(ClaudeCommand),
+    /// Pin or list favorite agent panes on the selected host.
+    Favorite(FavoriteCommand),
+    /// Serve control commands over MCP stdio, or print client config.
+    Mcp(McpCommand),
     /// Remote control from a phone: status answered here, or the window.
     Remote(RemoteCommand),
     /// Saved database connections: listed here, or one opened in the app.
@@ -205,6 +215,7 @@ pub enum ControlCommand {
     Lessons(LessonsCommand),
     Docs(DocsCommand),
     Message(MessageCommand),
+    Security(SecurityCommand),
 }
 
 /// The words that start a control command, with a one-line summary each,
@@ -304,6 +315,14 @@ pub const FAMILIES: &[(&str, &str)] = &[
         "The Claude Code session of a pane: context, memory, skills, connectors; or open its drawer",
     ),
     (
+        "favorite",
+        "Pin or list favorite agent panes so they appear first in the sidebar and phone",
+    ),
+    (
+        "mcp",
+        "Run OFA's Model Context Protocol server on stdio, or print client setup",
+    ),
+    (
         "remote",
         "Remote control from a phone: status, and the window that pairs one",
     ),
@@ -329,6 +348,10 @@ pub const FAMILIES: &[(&str, &str)] = &[
     ("usage", "AI plan usage on the selected host"),
     ("system", "The selected host's load"),
     ("search", "Find a symbol or a file in the focused checkout"),
+    (
+        "security",
+        "Open Dependabot security alerts from the last read",
+    ),
     ("config", "ofa settings: path, get, set, reload, check"),
     ("theme", "List or choose a color theme"),
     ("font", "List or choose the terminal font"),
@@ -538,6 +561,8 @@ fn command(family: &'static str, args: &mut Args) -> Result<ControlCommand, CliE
         "autopilot" => ControlCommand::Autopilot(autopilot::autopilot(args)?),
         "cleanup" => ControlCommand::Cleanup(cleanup::cleanup(args)?),
         "claude" => ControlCommand::Claude(claude::claude(args)?),
+        "favorite" => ControlCommand::Favorite(favorite::favorite(args)?),
+        "mcp" => ControlCommand::Mcp(mcp::mcp(args)?),
         "remote" => ControlCommand::Remote(remote::remote(args)?),
         "db" => ControlCommand::Db(db::db(args)?),
         "notebook" => ControlCommand::Notebook(notebook::notebook(args)?),
@@ -623,6 +648,7 @@ fn command(family: &'static str, args: &mut Args) -> Result<ControlCommand, CliE
         "integrations" => ControlCommand::Integrations(settings::integrations(args)?),
         "docs" => ControlCommand::Docs(docs::docs(args)?),
         "lessons" => ControlCommand::Lessons(lessons::lessons(args)?),
+        "security" => ControlCommand::Security(security::security(args)?),
         "skills" => ControlCommand::Skills(skills::skills(args)?),
         "message" => ControlCommand::Message(message::message(args)?),
         _ => return Err(CliError::UnknownOption(family.into())),

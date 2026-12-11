@@ -2,6 +2,7 @@
 //! of a pane. Reading shows names, sizes and token counts only, never
 //! transcript text, environment values, headers or account fields.
 use crate::claude_session::{
+    activity::Activity,
     connectors::{Scope, Transport},
     context::Unusable,
 };
@@ -24,13 +25,18 @@ pub(crate) enum ClaudeOp {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pane: Option<String>,
     },
+    /// Plan, sub-agents, background shells, and changed files of `pane`.
+    Activity {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pane: Option<String>,
+    },
 }
 
 impl ClaudeOp {
     #[cfg(any(unix, test))]
     pub(crate) fn wait_seconds(&self) -> u64 {
         match self {
-            Self::Status { .. } => STATUS_WITHIN_SECONDS,
+            Self::Status { .. } | Self::Activity { .. } => STATUS_WITHIN_SECONDS,
             Self::Open => 0,
         }
     }
@@ -45,6 +51,9 @@ pub(crate) enum Reply {
     },
     Status {
         status: Box<Status>,
+    },
+    Activity {
+        activity: Box<Activity>,
     },
 }
 

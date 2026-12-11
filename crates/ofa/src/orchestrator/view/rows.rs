@@ -20,11 +20,13 @@ pub(crate) enum Tab {
     Skills,
     Companies,
     Notes,
+    Lessons,
     Files,
     Databases,
     Kubernetes,
     ArgoCd,
     Grafana,
+    Security,
 }
 
 impl Tab {
@@ -36,11 +38,13 @@ impl Tab {
         Self::Skills,
         Self::Companies,
         Self::Notes,
+        Self::Lessons,
         Self::Files,
         Self::Databases,
         Self::Kubernetes,
         Self::ArgoCd,
         Self::Grafana,
+        Self::Security,
     ];
 
     pub(crate) fn label(self) -> &'static str {
@@ -52,11 +56,13 @@ impl Tab {
             Self::Skills => trk("Skills"),
             Self::Companies => trk("Companies"),
             Self::Notes => trk("Notes"),
+            Self::Lessons => trk("Lessons"),
             Self::Files => trk("Files"),
             Self::Databases => trk("Databases"),
             Self::Kubernetes => trk("Kubernetes"),
             Self::ArgoCd => trk("Argo CD"),
             Self::Grafana => trk("Grafana"),
+            Self::Security => trk("Security"),
         }
     }
 
@@ -67,6 +73,7 @@ impl Tab {
             Self::Kubernetes => right_bar.kubernetes,
             Self::ArgoCd => right_bar.argocd,
             Self::Grafana => right_bar.grafana,
+            Self::Security => right_bar.security,
             _ => true,
         }
     }

@@ -46,6 +46,7 @@ fn tail(model: &str, context: u64) -> Tail {
 /// A made-up session: no file behind any of its paths.
 fn gathered(transcript: &str, ambiguous: bool) -> Box<Gathered> {
     Box::new(Gathered {
+        activity: Default::default(),
         configured: Configured {
             connectors: vec![Connector {
                 name: "db".into(),
@@ -91,6 +92,7 @@ fn resolved(target: Target, session: Result<Box<Gathered>, NoSession>) -> Read {
 fn tail_read(target: Target, transcript: &str, tail: Tail) -> Read {
     Read {
         found: Found::Tail {
+            activity: Default::default(),
             tail: Some(tail),
             transcript: transcript.into(),
         },
@@ -147,4 +149,42 @@ fn show(view: &Entity<HerdrWindow>, mut read: Read, cx: &mut VisualTestContext) 
         })
     });
     draw(cx);
+}
+
+#[test]
+fn apply_updates_activity_from_resolved_and_tail_reads() {
+    let mut g = gathered("/tmp/t.jsonl", false);
+    g.activity
+        .plan
+        .push(crate::claude_session::activity::PlanItem {
+            content: "Step 1".into(),
+            status: crate::claude_session::activity::PlanStatus::Completed,
+        });
+    let mut drawer = drawer_on("p1");
+    let mut kept = Kept::default();
+    assert_eq!(
+        drawer.apply(resolved(target("p1"), Ok(g)), &mut kept),
+        Applied::Fresh
+    );
+    assert_eq!(drawer.activity.plan.len(), 1);
+
+    let mut next_activity = Activity::default();
+    next_activity
+        .changed_files
+        .push(crate::claude_session::activity::ChangedFile {
+            path: "src/lib.rs".into(),
+            tool: "Edit".into(),
+        });
+    let tail_msg = Read {
+        found: Found::Tail {
+            activity: next_activity,
+            tail: Some(tail(MODEL, 140_000)),
+            transcript: "/tmp/t.jsonl".into(),
+        },
+        serial: 1,
+        target: target("p1"),
+    };
+    assert_eq!(drawer.apply(tail_msg, &mut kept), Applied::Fresh);
+    assert_eq!(drawer.activity.changed_files.len(), 1);
+    assert_eq!(drawer.activity.changed_files[0].path, "src/lib.rs");
 }

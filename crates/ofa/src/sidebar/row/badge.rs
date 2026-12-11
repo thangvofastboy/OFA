@@ -205,17 +205,21 @@ impl RowBadge {
 
 /// Cached pull request state for a worktree row: the number carries the
 /// lifecycle/readiness color, the counts sit under it.
-pub(in crate::sidebar) struct PrBadge {
-    pub(in crate::sidebar) number: String,
+pub(crate) struct PrBadge {
+    pub(crate) number: String,
     pub(in crate::sidebar) color: u32,
     pub(in crate::sidebar) additions: String,
     pub(in crate::sidebar) deletions: String,
 }
 
 impl PrBadge {
-    pub(in crate::sidebar) fn new(pr: &crate::pull_request::PullRequest, theme: &Theme) -> Self {
+    pub(crate) fn new(pr: &crate::pull_request::PullRequest, theme: &Theme) -> Self {
+        let number = match pr.queued_label() {
+            Some(label) => format!("#{} {label}", pr.number),
+            None => format!("#{}", pr.number),
+        };
         Self {
-            number: format!("#{}", pr.number),
+            number,
             color: pr.color(theme),
             additions: format!("+{}", compact(pr.additions)),
             deletions: format!("-{}", compact(pr.deletions)),

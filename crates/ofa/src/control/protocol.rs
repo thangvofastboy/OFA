@@ -6,7 +6,9 @@ pub(crate) mod app;
 pub(crate) mod claude;
 pub(crate) mod cleanup;
 pub(crate) mod events;
+pub(crate) mod favorite;
 pub(crate) mod hosts;
+pub(crate) mod security;
 pub(crate) mod settings;
 pub(crate) mod tabs;
 pub(crate) mod work;
@@ -18,8 +20,8 @@ use serde::{Deserialize, Serialize};
 /// an outdated app from a refused request. 3: `browser.open` placement.
 /// 4: the `cleanup` family. 5: `cleanup` kinds, phases and groups for the
 /// home and system groups, and the removing command line. 6: the `claude`
-/// family.
-pub(crate) const PROTOCOL_VERSION: u32 = 6;
+/// 6: the `claude` family. 7: the `favorite` family. 8: `security` and `pr log`.
+pub(crate) const PROTOCOL_VERSION: u32 = 8;
 
 /// Older apps and clients know only tabs, so a tab is left off the wire.
 fn is_tab(placement: &Placement) -> bool {
@@ -32,6 +34,8 @@ fn is_tab(placement: &Placement) -> bool {
 pub(crate) const MAX_MESSAGE: usize = 256 * 1024;
 /// The longest `browser feedback --wait`, in seconds.
 pub(crate) const MAX_WAIT_SECONDS: u64 = 600;
+/// The longest relayed client name accepted on [`Via`].
+pub(crate) const MAX_CLIENT_NAME: usize = 128;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "method", deny_unknown_fields)]
@@ -68,6 +72,10 @@ pub(crate) enum Request {
     Cleanup(Call<cleanup::CleanupOp>),
     #[serde(rename = "claude")]
     Claude(Call<claude::ClaudeOp>),
+    #[serde(rename = "favorite")]
+    Favorite(Call<favorite::FavoriteOp>),
+    #[serde(rename = "security")]
+    Security(Call<security::SecurityOp>),
 }
 
 /// A request of a family other than the browser's: who asks, and what.
@@ -94,6 +102,50 @@ impl Request {
             _ => 0,
         };
         wait.min(MAX_WAIT_SECONDS)
+    }
+
+    pub(crate) fn via(&self) -> Option<&Via> {
+        match self {
+            Self::Open(open) => open.caller.via.as_ref(),
+            Self::Reload(caller) | Self::Status(caller) => caller.via.as_ref(),
+            Self::Feedback(_) => None,
+            Self::Notes(notes) => notes.caller.via.as_ref(),
+            Self::App(call) => call.caller.via.as_ref(),
+            Self::Window(call) => call.caller.via.as_ref(),
+            Self::Ui(call) => call.caller.via.as_ref(),
+            Self::Command(call) => call.caller.via.as_ref(),
+            Self::Tab(call) => call.caller.via.as_ref(),
+            Self::Work(call) => call.caller.via.as_ref(),
+            Self::Host(call) => call.caller.via.as_ref(),
+            Self::Settings(call) => call.caller.via.as_ref(),
+            Self::Events(call) => call.caller.via.as_ref(),
+            Self::Cleanup(call) => call.caller.via.as_ref(),
+            Self::Claude(call) => call.caller.via.as_ref(),
+            Self::Favorite(call) => call.caller.via.as_ref(),
+            Self::Security(call) => call.caller.via.as_ref(),
+        }
+    }
+}
+
+/// How another program asked OFA to run a request on its behalf.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub(crate) enum Via {
+    Mcp {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        client: Option<String>,
+    },
+}
+
+impl Via {
+    pub(crate) fn is_valid(&self) -> bool {
+        match self {
+            Self::Mcp { client } => client.as_deref().is_none_or(|name| {
+                !name.is_empty()
+                    && name.len() <= MAX_CLIENT_NAME
+                    && !name.chars().any(char::is_control)
+            }),
+        }
     }
 }
 
@@ -125,6 +177,9 @@ pub(crate) struct Caller {
     /// The window to act in, by the ID `window list` reports.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub window: Option<u64>,
+    /// Present when a relay such as `ofa mcp` sent the request.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub via: Option<Via>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -248,6 +303,12 @@ pub(crate) enum Response {
     Claude {
         reply: claude::Reply,
     },
+    Favorite {
+        reply: favorite::Reply,
+    },
+    Security {
+        reply: security::Reply,
+    },
     Error {
         code: ErrorCode,
         message: String,
@@ -285,6 +346,7 @@ mod tests {
                 workspace_id: Some("w_1".into()),
                 daemon_socket: None,
                 window: None,
+                via: None,
             },
             focus: true,
             placement: Placement::Tab,

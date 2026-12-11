@@ -8,7 +8,9 @@ use super::{
     timeline::{KEEP_PER_RUN, MAX_PAYLOAD_BYTES, MAX_ROWS, TimelineKind},
 };
 use chrono::{DateTime, Utc};
-use rusqlite::{Connection, OpenFlags, OptionalExtension, Row, Transaction, params};
+use rusqlite::{
+    Connection, OpenFlags, OptionalExtension, Row, Transaction, TransactionBehavior, params,
+};
 use std::{fs, io, path::Path, time::Duration};
 use uuid::Uuid;
 
@@ -45,6 +47,9 @@ impl Store {
         let mut connection = Connection::open(path)?;
         connection.busy_timeout(BUSY_TIMEOUT)?;
         connection.pragma_update(None, "journal_mode", "WAL")?;
+        connection.pragma_update(None, "synchronous", "NORMAL")?;
+        connection.pragma_update(None, "temp_store", "MEMORY")?;
+        connection.pragma_update(None, "cache_size", -8000)?;
         migrate::migrate(&mut connection, path)?;
         Ok(Self { connection })
     }
@@ -59,6 +64,8 @@ impl Store {
             OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
         )?;
         connection.busy_timeout(BUSY_TIMEOUT)?;
+        connection.pragma_update(None, "query_only", "ON")?;
+        connection.pragma_update(None, "temp_store", "MEMORY")?;
         let found = migrate::user_version(&connection)?;
         if found > SCHEMA_VERSION {
             return Err(Error::NewerSchema {
@@ -100,7 +107,9 @@ impl Store {
                 limit: MAX_PAYLOAD_BYTES,
             });
         }
-        let transaction = self.connection.transaction()?;
+        let transaction = self
+            .connection
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
         let (repo, run) = match subject {
             Subject::Run { repo, run } => (*repo, run.clone()),
             Subject::Branch { repo, branch } => match run_on_branch(&transaction, *repo, branch)? {
@@ -144,28 +153,51 @@ impl Store {
         let limit = query.limit.clamp(1, MAX_ROWS) as i64;
         let repo = query.repo.map(|repo| repo.hyphenated().to_string());
         let columns = "id, repo_uuid, run_id, at, kind, actor, payload_json";
-        let filter = "run_id = ?1 AND (?2 IS NULL OR repo_uuid = ?2)";
-        let (sql, newest) = match query.after {
-            Some(_) => (
-                format!(
-                    "SELECT {columns} FROM timeline WHERE {filter} AND id > ?3 \
+        let (mut entries, newest) = match (repo.as_deref(), query.after) {
+            (Some(repo), Some(after)) => {
+                let mut statement = self.connection.prepare_cached(&format!(
+                    "SELECT {columns} FROM timeline \
+                     WHERE repo_uuid = ?1 AND run_id = ?2 AND id > ?3 \
                      ORDER BY id ASC LIMIT ?4"
-                ),
-                false,
-            ),
-            None => (
-                format!(
-                    "SELECT {columns} FROM timeline WHERE {filter} AND ?3 IS NULL \
-                     ORDER BY id DESC LIMIT ?4"
-                ),
-                true,
-            ),
+                ))?;
+                let rows = statement.query_map(params![repo, query.run, after, limit], |row| {
+                    Ok(entry_from_row(row))
+                })?;
+                (rows.map(|row| row?).collect::<Result<Vec<_>>>()?, false)
+            }
+            (Some(repo), None) => {
+                let mut statement = self.connection.prepare_cached(&format!(
+                    "SELECT {columns} FROM timeline \
+                     WHERE repo_uuid = ?1 AND run_id = ?2 \
+                     ORDER BY id DESC LIMIT ?3"
+                ))?;
+                let rows = statement.query_map(params![repo, query.run, limit], |row| {
+                    Ok(entry_from_row(row))
+                })?;
+                (rows.map(|row| row?).collect::<Result<Vec<_>>>()?, true)
+            }
+            (None, Some(after)) => {
+                let mut statement = self.connection.prepare_cached(&format!(
+                    "SELECT {columns} FROM timeline \
+                     WHERE run_id = ?1 AND id > ?2 \
+                     ORDER BY id ASC LIMIT ?3"
+                ))?;
+                let rows = statement.query_map(params![query.run, after, limit], |row| {
+                    Ok(entry_from_row(row))
+                })?;
+                (rows.map(|row| row?).collect::<Result<Vec<_>>>()?, false)
+            }
+            (None, None) => {
+                let mut statement = self.connection.prepare_cached(&format!(
+                    "SELECT {columns} FROM timeline \
+                     WHERE run_id = ?1 \
+                     ORDER BY id DESC LIMIT ?2"
+                ))?;
+                let rows = statement
+                    .query_map(params![query.run, limit], |row| Ok(entry_from_row(row)))?;
+                (rows.map(|row| row?).collect::<Result<Vec<_>>>()?, true)
+            }
         };
-        let mut statement = self.connection.prepare(&sql)?;
-        let rows = statement.query_map(params![query.run, repo, query.after, limit], |row| {
-            Ok(entry_from_row(row))
-        })?;
-        let mut entries = rows.map(|row| row?).collect::<Result<Vec<_>>>()?;
         if newest {
             entries.reverse();
         }

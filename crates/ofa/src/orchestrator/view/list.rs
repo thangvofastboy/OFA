@@ -51,11 +51,13 @@ impl OrchestratorView {
             Tab::Skills => return self.render_skills(cx),
             Tab::Companies => return self.render_companies(cx),
             Tab::Notes => return self.render_notes(cx),
+            Tab::Lessons => return self.render_lessons(cx),
             Tab::Files => return self.render_files(cx),
             Tab::Databases => return self.render_databases(cx),
             Tab::Kubernetes => return self.render_kubernetes(cx),
             Tab::ArgoCd => return self.render_argocd(cx),
             Tab::Grafana => return self.render_grafana(cx),
+            Tab::Security => return self.render_security(cx),
         };
         let list = if count == 0 {
             self.render_empty(cx).into_any_element()
@@ -111,11 +113,13 @@ impl OrchestratorView {
             Tab::Skills => tr("skills"),
             Tab::Companies => tr("companies"),
             Tab::Notes => tr("notes"),
+            Tab::Lessons => tr("lessons"),
             Tab::Files => tr("files"),
             Tab::Databases => tr("connections"),
             Tab::Kubernetes => tr("pods"),
             Tab::ArgoCd => tr("applications"),
             Tab::Grafana => tr("alerts"),
+            Tab::Security => tr("alerts"),
         };
         let loading = self.snapshot.error.is_none()
             && (self.snapshot.repo.is_none()
@@ -163,11 +167,13 @@ impl OrchestratorView {
             | Tab::Skills
             | Tab::Companies
             | Tab::Notes
+            | Tab::Lessons
             | Tab::Files
             | Tab::Databases
             | Tab::Kubernetes
             | Tab::ArgoCd
-            | Tab::Grafana => div().into_any_element(),
+            | Tab::Grafana
+            | Tab::Security => div().into_any_element(),
         }
     }
 

@@ -592,6 +592,7 @@ impl HerdrWindow {
                     spaces.child(element)
                 };
             }
+            spaces = self.append_creation_rows(spaces, &endpoint_id, &row_cx, &mut space_rows);
             // Agent rows come after every host: the panel interleaves them.
             // Only a host the panel lists can make the view a filtered one.
             if self.config.show_agents && endpoint.enabled {

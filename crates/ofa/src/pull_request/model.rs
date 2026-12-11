@@ -64,6 +64,15 @@ pub(crate) struct PullRequest {
     /// The merge methods the repository allows, in GitHub's own order.
     #[serde(skip)]
     pub merge_methods: Vec<MergeMethod>,
+    /// Whether this PR is currently waiting in the target branch's merge queue.
+    #[serde(default)]
+    pub is_in_merge_queue: bool,
+    /// 1-based position inside the merge queue, when GitHub reports it.
+    #[serde(default)]
+    pub merge_queue_position: Option<u64>,
+    /// Whether the base branch exposes a GitHub merge queue (`enqueuePullRequest`).
+    #[serde(default)]
+    pub has_merge_queue: bool,
 }
 
 /// How a pull request is merged: GitHub's `PullRequestMergeMethod`.
@@ -364,6 +373,9 @@ impl PullRequest {
             State::Open if self.is_draft => return theme.muted,
             State::Open => {}
         }
+        if self.is_in_merge_queue {
+            return theme.palette[6];
+        }
         let has_check = |outcome| {
             self.status_check_rollup
                 .iter()
@@ -445,8 +457,22 @@ impl PullRequest {
             .find(|wanted| outcomes().any(|outcome| outcome == *wanted))
     }
 
+    pub fn queued_label(&self) -> Option<String> {
+        if !self.is_in_merge_queue {
+            return None;
+        }
+        Some(match self.merge_queue_position {
+            Some(pos) => format!("queued #{pos}"),
+            None => "queued".to_owned(),
+        })
+    }
+
     pub fn merge_status(&self) -> &'static str {
-        self.merge_state_status.label()
+        if self.is_in_merge_queue {
+            trk("Queued for merge")
+        } else {
+            self.merge_state_status.label()
+        }
     }
 
     pub fn review(&self) -> &'static str {

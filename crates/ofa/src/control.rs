@@ -7,6 +7,9 @@
 //! an SSH host has no path to this machine's socket.
 
 mod client;
+#[cfg(test)]
+pub(crate) mod protocol;
+#[cfg(not(test))]
 mod protocol;
 #[cfg(unix)]
 mod server;
@@ -21,9 +24,11 @@ use crate::HerdrWindow;
 use crate::browser::Location;
 #[cfg(unix)]
 pub(crate) use crate::cli::control::Placement;
-pub(crate) use client::run;
+#[cfg(unix)]
+pub(crate) use client::relay_as;
 #[cfg(feature = "mockup")]
 pub(crate) use client::send_notes;
+pub(crate) use client::{Context, Output, dispatch, error_code, exit, run};
 #[cfg(unix)]
 use gpui::App;
 #[cfg(unix)]
@@ -31,6 +36,8 @@ use protocol::Caller;
 pub use protocol::ErrorCode;
 #[cfg(any(unix, feature = "mockup"))]
 pub(crate) use protocol::NotesTo;
+#[cfg(unix)]
+pub(crate) use protocol::Via;
 pub use protocol::{
     app::{FontSize, Size, Switch},
     events::{Cursor, EventKind},

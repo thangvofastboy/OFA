@@ -20,6 +20,14 @@ use std::time::{Duration, Instant};
 struct PanelHandle(Option<WindowHandle<Panel>>);
 impl Global for PanelHandle {}
 
+/// True while the pairing/settings panel window is open, so the watchdog pauses
+/// auto-restarts while the user inspects or edits remote settings.
+pub(super) fn is_open(cx: &App) -> bool {
+    cx.try_global::<PanelHandle>()
+        .and_then(|handle| handle.0)
+        .is_some_and(|handle| handle.read_with(cx, |_, _| ()).is_ok())
+}
+
 /// Opens the window, or brings back the one already open.
 pub(crate) fn open(theme: Theme, font: FontConfig, cx: &mut App) {
     cx.defer(move |cx| {

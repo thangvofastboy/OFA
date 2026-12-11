@@ -107,6 +107,7 @@ pub(crate) struct MenuState {
     /// The name a new tab or workspace dialog proposed. Submitting it
     /// unchanged, or nothing, leaves naming to the daemon, as Herdr does.
     pub(super) suggested_name: Option<String>,
+    pub(super) worktree_base: Option<super::worktree_base::BasePicker>,
     pub(super) worktree_open: Option<super::worktree_open::Picker>,
     pub(super) keybinds_scroll: ScrollHandle,
     pub(crate) keybinds_search: Option<Entity<crate::search_input::SearchInput>>,
@@ -347,6 +348,7 @@ impl MenuState {
             close_check: None,
             creation: None,
             suggested_name: None,
+            worktree_base: None,
             worktree_open: None,
             keybinds_scroll: ScrollHandle::new(),
             keybinds_search: None,
@@ -438,6 +440,7 @@ impl MenuState {
         self.close_check = None;
         self.creation = None;
         self.suggested_name = None;
+        self.worktree_base = None;
         self.worktree_open = None;
         self.close = None;
         self.worktree = None;

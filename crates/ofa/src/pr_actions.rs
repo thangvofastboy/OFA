@@ -62,6 +62,11 @@ const MERGE_MUTATION: &str = r#"mutation($id: ID!, $method: PullRequestMergeMeth
     pullRequest { state url }
   }
 }"#;
+const ENQUEUE_MUTATION: &str = r#"mutation($id: ID!, $head: GitObjectID!) {
+  enqueuePullRequest(input: {pullRequestId: $id, expectedHeadOid: $head}) {
+    mergeQueueEntry { position }
+  }
+}"#;
 
 /// The pull request an action addresses, taken from a lookup whose URL,
 /// repository, and branch were already verified. Comparing targets compares
@@ -149,6 +154,7 @@ impl Target {
 pub(crate) enum Action {
     Comment(String),
     Merge(MergeMethod),
+    Queue,
 }
 
 impl Action {
@@ -156,7 +162,7 @@ impl Action {
     pub(crate) fn intent(&self) -> Intent {
         match self {
             Self::Comment(_) => Intent::Comment,
-            Self::Merge(_) => Intent::Merge,
+            Self::Merge(_) | Self::Queue => Intent::Merge,
         }
     }
 
@@ -164,6 +170,7 @@ impl Action {
         match self {
             Self::Comment(_) => tr("Posting comment..."),
             Self::Merge(_) => tr("Merging..."),
+            Self::Queue => tr("Adding to merge queue..."),
         }
     }
 }
@@ -406,7 +413,7 @@ impl Actions {
             Action::Merge(method) if !allowed.contains(&method) => {
                 return Err(Error::PrMergeMethod);
             }
-            action @ Action::Merge(_) => action,
+            action @ (Action::Merge(_) | Action::Queue) => action,
         };
         // A queued read yields to the user's action; it can be reopened.
         if matches!(self.waiting, Some((_, Job::Conversation, _))) {
@@ -590,7 +597,37 @@ pub(super) fn perform(
             )?;
             merged(&response, target)
         }
+        Action::Queue => {
+            let response = send(
+                "pr_queue",
+                ENQUEUE_MUTATION,
+                serde_json::json!({"id": target.id, "head": target.head}),
+            )?;
+            queued(&response, target)
+        }
     }
+}
+
+/// Executes a head-pinned merge synchronously on the caller's background/HTTP
+/// thread, enforcing the same policy gate and GraphQL mutation as the desktop.
+pub(crate) fn merge_blocking(
+    target: &Target,
+    method: MergeMethod,
+    token: &SecretString,
+    gate: &Gate,
+) -> crate::Result<Outcome> {
+    if !target.writable {
+        return Err(Error::PrActionTarget);
+    }
+    let grant = gate.clone().check(Intent::Merge)?;
+    perform(
+        target,
+        &grant,
+        Action::Merge(method),
+        |context, query, variables| {
+            crate::github::mutation(context, token, query, variables, API_TIMEOUT)
+        },
+    )
 }
 
 /// The comment exists once GitHub answered without errors, so an odd reply
@@ -626,6 +663,18 @@ pub(super) fn merged(response: &Value, target: &Target) -> crate::Result<Outcome
                 &[&target.number],
             )
         },
+        url: Some(target.url.clone()),
+    })
+}
+
+pub(super) fn queued(response: &Value, target: &Target) -> crate::Result<Outcome> {
+    let position = response["data"]["enqueuePullRequest"]["mergeQueueEntry"]["position"].as_u64();
+    let message = match position {
+        Some(pos) => trf("Added #{} to merge queue (#{})", &[&target.number, &pos]),
+        None => trf("Added #{} to merge queue", &[&target.number]),
+    };
+    Ok(Outcome {
+        message,
         url: Some(target.url.clone()),
     })
 }

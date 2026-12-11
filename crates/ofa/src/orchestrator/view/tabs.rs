@@ -14,16 +14,19 @@ impl OrchestratorView {
             Tab::Skills => self.load_skills(cx),
             Tab::Companies => self.ensure_companies(cx),
             Tab::Notes => self.ensure_notes(cx),
+            Tab::Lessons => self.ensure_lessons(cx),
             Tab::Databases => self.ensure_databases(cx),
             Tab::Files => self.reload_files(cx),
             Tab::Kubernetes => self.ensure_kubernetes(cx),
             Tab::ArgoCd => self.ensure_argocd(cx),
             Tab::Grafana => self.ensure_grafana(cx),
+            Tab::Security => self.ensure_security(cx),
             Tab::Issues | Tab::PullRequests | Tab::Runs | Tab::Board => {}
         }
         self.tab = tab;
-        // A pending sync is for the tab it was armed on.
+        // A pending sync or fix confirm is for the tab it was armed on.
         self.argocd.confirm_sync = None;
+        self.security.confirm_fix = None;
         self.selected = None;
         self.sort_open = false;
         self.refresh_rows();
@@ -48,6 +51,7 @@ impl OrchestratorView {
         // back to an armed button against a state they no longer see.
         if self.visible && !visible {
             self.argocd.confirm_sync = None;
+            self.security.confirm_fix = None;
         }
         let reopened = !self.visible && visible;
         self.visible = visible;
@@ -59,6 +63,9 @@ impl OrchestratorView {
                 Tab::ArgoCd if self.argocd.started && !self.argocd.loading => self.read_argocd(cx),
                 Tab::Grafana if self.grafana.started && !self.grafana.loading => {
                     self.read_grafana_alerts(cx)
+                }
+                Tab::Security if self.security.started && !self.security.loading => {
+                    self.read_security(cx)
                 }
                 _ => {}
             }

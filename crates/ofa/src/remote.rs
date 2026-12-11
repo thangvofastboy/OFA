@@ -25,6 +25,7 @@
 
 mod api;
 mod assets;
+mod chat;
 mod config;
 mod desk;
 mod devices;
@@ -37,6 +38,7 @@ mod network;
 mod pane_attach;
 mod panel;
 mod pr;
+mod processes;
 mod pump;
 mod qr;
 mod report;
@@ -46,6 +48,7 @@ mod stream;
 mod tab_rename;
 mod terminal;
 mod wake;
+mod watchdog;
 
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
@@ -58,6 +61,8 @@ pub(crate) use pane_attach::{pane_get, pane_processes};
 pub(crate) use panel::open as open_panel;
 pub(crate) use pump::{Remote, apply, install, settings_path};
 pub(crate) use report::Report;
+pub(crate) use screen::crop as crop_frame;
+pub(crate) use terminal::plain_text as frame_plain_text;
 
 #[cfg(test)]
 use assets::has as assets_has;

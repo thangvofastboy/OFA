@@ -11,10 +11,13 @@ use crate::{
         hosts::{COMMENTS_WAIT_SECONDS, CheckInfo, CommentInfo, PrInfo, Reply},
     },
     pr_actions::{Comment, Target},
-    pull_request::{MergeState, PullRequest, ReviewDecision, workspace_input},
+    pull_request::{MergeState, Outcome, PullRequest, ReviewDecision, workspace_input},
 };
 use gpui::{App, Context, Window};
-use std::time::Duration;
+use std::{
+    sync::{Arc, Mutex},
+    time::Duration,
+};
 
 /// What the cache knows of the caller's branch.
 enum Lookup {
@@ -215,6 +218,158 @@ pub(super) fn comments(
     );
 }
 
+struct PreparedLog {
+    check: String,
+    owner: String,
+    repo: String,
+    job: u64,
+    token: Arc<secrecy::SecretString>,
+}
+
+fn prepare_log(
+    view: &HerdrWindow,
+    caller: &Caller,
+    check_query: Option<&str>,
+) -> Result<PreparedLog, Response> {
+    let (_, found) = lookup(view, caller)?;
+    let pr = match found {
+        Lookup::Found(pr) => pr,
+        Lookup::Missing(note) => return Err(missing(note)),
+    };
+    let tokens = view.pr_tokens().ok_or_else(|| {
+        Response::error(ErrorCode::InvalidRequest, "Sign in to GitHub in OFA first")
+    })?;
+    let checks: Vec<(&str, Outcome, Option<&str>)> = pr.check_details().collect();
+    let picked = if let Some(query) = check_query {
+        let lower = query.to_ascii_lowercase();
+        checks
+            .iter()
+            .find(|(name, _, _)| name.eq_ignore_ascii_case(query))
+            .or_else(|| {
+                checks
+                    .iter()
+                    .find(|(name, _, _)| name.to_ascii_lowercase().contains(&lower))
+            })
+            .copied()
+            .ok_or_else(|| {
+                Response::error(
+                    ErrorCode::NotFound,
+                    format!("Check {query:?} not found on pull request #{}", pr.number),
+                )
+            })?
+    } else {
+        checks
+            .iter()
+            .find(|(_, outcome, url)| {
+                *outcome == Outcome::Failed
+                    && url
+                        .and_then(crate::github::check_log::parse_actions_job_url)
+                        .is_some()
+            })
+            .or_else(|| {
+                checks.iter().find(|(_, _, url)| {
+                    url.and_then(crate::github::check_log::parse_actions_job_url)
+                        .is_some()
+                })
+            })
+            .copied()
+            .ok_or_else(|| {
+                if checks
+                    .iter()
+                    .any(|(_, outcome, _)| *outcome == Outcome::Failed)
+                {
+                    Response::error(
+                        ErrorCode::Unsupported,
+                        "Only GitHub Actions job logs can be read here",
+                    )
+                } else {
+                    Response::error(
+                        ErrorCode::NotFound,
+                        "No GitHub Actions check logs found on this pull request",
+                    )
+                }
+            })?
+    };
+    let (name, _, url) = picked;
+    let Some((owner, repo, job)) = url.and_then(crate::github::check_log::parse_actions_job_url)
+    else {
+        return Err(Response::error(
+            ErrorCode::Unsupported,
+            "Only GitHub Actions job logs can be read here",
+        ));
+    };
+    let token = tokens.for_owner(&owner).clone();
+    Ok(PreparedLog {
+        check: name.to_owned(),
+        owner,
+        repo,
+        job,
+        token,
+    })
+}
+
+pub(super) fn log(
+    caller: Caller,
+    check: Option<String>,
+    incoming: socket::Incoming,
+    watches: &mut Watches,
+    cx: &mut App,
+) {
+    let handle = match window_for(&caller, cx) {
+        Ok(handle) => handle,
+        Err(response) => return incoming.respond(response),
+    };
+    let prepared = match handle
+        .read_with(cx, |view, _| prepare_log(view, &caller, check.as_deref()))
+        .unwrap_or_else(|_| Err(Response::error(ErrorCode::NoWindow, "The window closed")))
+    {
+        Ok(prepared) => prepared,
+        Err(response) => return incoming.respond(response),
+    };
+    let slot: Arc<Mutex<Option<Response>>> = Arc::new(Mutex::new(None));
+    let filled = slot.clone();
+    let spawned = std::thread::Builder::new()
+        .name("ofa-pr-log".into())
+        .spawn(move || {
+            let response = match crate::github::check_log::job_log(
+                &prepared.token,
+                &prepared.owner,
+                &prepared.repo,
+                prepared.job,
+            ) {
+                Ok(raw) => {
+                    let (excerpt, truncated) = crate::github::check_log::excerpt(&raw);
+                    Response::Host {
+                        reply: Reply::PrLog {
+                            check: prepared.check,
+                            excerpt,
+                            truncated,
+                        },
+                    }
+                }
+                Err(error) => Response::error(ErrorCode::Failed, error.to_string()),
+            };
+            let mut guard = filled
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            *guard = Some(response);
+        });
+    if let Err(error) = spawned {
+        return incoming.respond(Response::error(ErrorCode::Failed, error.to_string()));
+    }
+    watches.add(
+        incoming,
+        Duration::from_secs(COMMENTS_WAIT_SECONDS),
+        move |_| {
+            slot.lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .take()
+        },
+        Response::error(ErrorCode::Timeout, "GitHub did not answer in time"),
+        cx,
+    );
+}
+
 pub(super) fn open(
     view: &mut HerdrWindow,
     caller: &Caller,
@@ -234,4 +389,85 @@ pub(super) fn open(
     super::page_answer(Some(how), || {
         format!("Opened the pull request in workspace {}", place.workspace)
     })
+}
+
+pub(super) fn merge(
+    view: &mut HerdrWindow,
+    caller: &Caller,
+    method: Option<&str>,
+    cx: &mut Context<HerdrWindow>,
+) -> Response {
+    let (place, found) = match lookup(view, caller) {
+        Ok(found) => found,
+        Err(response) => return response,
+    };
+    let pr = match found {
+        Lookup::Found(pr) => pr,
+        Lookup::Missing(note) => return missing(note),
+    };
+    if !place.focused(view) {
+        return Response::error(
+            ErrorCode::InvalidRequest,
+            format!(
+                "Merging opens the dialog for the focused workspace's pull request; focus workspace {} first",
+                place.workspace
+            ),
+        );
+    }
+    let parsed_method = match method {
+        Some("merge") => Some(crate::pull_request::MergeMethod::Merge),
+        Some("squash") => Some(crate::pull_request::MergeMethod::Squash),
+        Some("rebase") => Some(crate::pull_request::MergeMethod::Rebase),
+        Some(other) => {
+            return Response::error(
+                ErrorCode::InvalidRequest,
+                format!("Unknown merge method {other:?}; expected merge, squash, or rebase"),
+            );
+        }
+        None => None,
+    };
+    match view.open_pr_merge_with(parsed_method) {
+        Ok(()) => {
+            cx.notify();
+            Response::done(format!(
+                "Opened merge dialog for pull request #{}",
+                pr.number
+            ))
+        }
+        Err(error) => Response::error(ErrorCode::Failed, error.to_string()),
+    }
+}
+
+pub(super) fn queue(
+    view: &mut HerdrWindow,
+    caller: &Caller,
+    cx: &mut Context<HerdrWindow>,
+) -> Response {
+    let (place, found) = match lookup(view, caller) {
+        Ok(found) => found,
+        Err(response) => return response,
+    };
+    let pr = match found {
+        Lookup::Found(pr) => pr,
+        Lookup::Missing(note) => return missing(note),
+    };
+    if !place.focused(view) {
+        return Response::error(
+            ErrorCode::InvalidRequest,
+            format!(
+                "Queueing opens the dialog for the focused workspace's pull request; focus workspace {} first",
+                place.workspace
+            ),
+        );
+    }
+    match view.open_pr_queue() {
+        Ok(()) => {
+            cx.notify();
+            Response::done(format!(
+                "Opened merge queue dialog for pull request #{}",
+                pr.number
+            ))
+        }
+        Err(refusal) => Response::error(ErrorCode::InvalidRequest, refusal.to_string()),
+    }
 }

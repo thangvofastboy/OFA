@@ -96,6 +96,7 @@ impl HerdrWindow {
     /// Apply the daemon's answer to whichever worktree dialog is waiting for it,
     /// and to a removal whose dialog has already closed.
     pub(crate) fn update_workspace_dialog(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.poll_pending_creations(cx);
         self.update_pending_removal(window, cx);
         if let Some(check) = &mut self.menu.close_check
             && check.poll()
@@ -415,10 +416,24 @@ impl HerdrWindow {
                     focus_changed: true,
                 });
             }
-            if matches!(
-                action,
-                WorkspaceAction::NewWorktree | WorkspaceAction::OpenWorktree
-            ) {
+            if action == WorkspaceAction::NewWorktree {
+                let (boot_id, target_label, target_worktree) = (
+                    target.boot_id.clone(),
+                    target.label.clone(),
+                    target.worktree.clone(),
+                );
+                self.start_background_creation(
+                    boot_id,
+                    target_label,
+                    target_worktree,
+                    method,
+                    params,
+                )?;
+                return Ok(Submission::Queued {
+                    focus_changed: true,
+                });
+            }
+            if action == WorkspaceAction::OpenWorktree {
                 if self.menu.creation.is_some() {
                     return Ok(Submission::Awaiting {
                         focus_changed: false,

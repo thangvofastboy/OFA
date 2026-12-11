@@ -3,6 +3,7 @@
 //! transcript's tail while Herdr still names the same session.
 use crate::claude_session::{
     self, Error,
+    activity::{self, Activity},
     context::{self, Tail},
     environ,
     gather::{self, Gathered, Pane},
@@ -54,6 +55,7 @@ pub(crate) enum Found {
     Resolved(Box<Resolved>),
     /// The end of the session shown, read again; `None` when it could not be.
     Tail {
+        activity: Activity,
         tail: Option<Tail>,
         transcript: PathBuf,
     },
@@ -121,6 +123,7 @@ pub(super) fn run(ask: Ask) -> Read {
     {
         return Read {
             found: Found::Tail {
+                activity: activity::read_tail(&located.transcript),
                 tail: context::read_tail(located).ok(),
                 transcript: located.transcript.clone(),
             },

@@ -17,7 +17,10 @@ use herdr_client::{
     ConnectTarget,
     protocol::{AgentStatus, ClientShellAgent, ClientShellTab, ClientShellWorkspace},
 };
-use std::{collections::HashMap, path::Path};
+use std::{
+    collections::{HashMap, HashSet},
+    path::Path,
+};
 
 /// The most repositories synced at once for the autopilot.
 pub(crate) const MAX_SYNCED: usize = 8;
@@ -154,6 +157,8 @@ pub(crate) struct WindowFacts {
     pub(crate) agent_panes: Vec<ClientShellAgent>,
     /// The tabs of every workspace, for the phone to switch between.
     pub(crate) tabs: Vec<ClientShellTab>,
+    /// Pane IDs currently starred on local daemons, keyed per endpoint during collection.
+    pub(crate) favorite_panes: HashSet<String>,
 }
 
 impl std::fmt::Debug for WindowFacts {
@@ -216,6 +221,13 @@ pub(crate) fn window_facts(cx: &App) -> WindowFacts {
         );
         facts.agent_panes.extend(snapshot.agents.iter().cloned());
         facts.tabs.extend(snapshot.tabs.iter().cloned());
+        facts
+            .favorite_panes
+            .extend(crate::agent_favorites::AgentFavorites::panes(
+                cx,
+                &endpoint.id,
+                &snapshot.boot_id,
+            ));
     }
     facts
 }

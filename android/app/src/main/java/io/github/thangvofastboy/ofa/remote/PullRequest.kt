@@ -18,6 +18,7 @@ import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -79,6 +80,11 @@ data class PullRequestView(
     val checks: List<PullRequestCheck>,
     /** More checks exist than `checks` lists. */
     val truncated: Boolean,
+    val headOid: String = "",
+    val mergeMethods: List<String> = emptyList(),
+    val mergeable: Boolean = false,
+    val mergeReason: String = "",
+    val allowMerge: Boolean = false,
 )
 
 private fun outcomeOf(name: String?): CheckOutcome = when (name) {
@@ -99,6 +105,12 @@ internal fun JSONObject.toPullRequest(): PullRequestView? {
             add(PullRequestCheck(check.text("name").orEmpty(), outcomeOf(check.text("outcome")), check.text("url")))
         }
     }
+    val methodsJson = optJSONArray("merge_methods")
+    val mergeMethods = buildList {
+        for (i in 0 until (methodsJson?.length() ?: 0)) {
+            methodsJson?.optString(i)?.takeIf { it.isNotEmpty() }?.let(::add)
+        }
+    }
     return PullRequestView(
         number = number,
         title = text("title").orEmpty(),
@@ -112,6 +124,11 @@ internal fun JSONObject.toPullRequest(): PullRequestView? {
         ),
         checks = checks,
         truncated = optBoolean("checks_truncated"),
+        headOid = text("head_oid").orEmpty(),
+        mergeMethods = mergeMethods,
+        mergeable = optBoolean("mergeable"),
+        mergeReason = text("merge_reason").orEmpty(),
+        allowMerge = optBoolean("allow_merge"),
     )
 }
 
@@ -176,11 +193,11 @@ internal suspend fun askPullRequest(api: Api): PullRequestAnswer = try {
  * the last one but marks it stale, so it never looks current.
  */
 @Composable
-fun rememberPullRequest(api: Api, online: Boolean = true): PullRequestReading? {
+fun rememberPullRequest(api: Api, online: Boolean = true, refreshSignal: Int = 0): PullRequestReading? {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var reading by remember(api) { mutableStateOf<PullRequestReading?>(null) }
     // `online` coming back starts over: asked at once, at the first step.
-    LaunchedEffect(api, lifecycle, online) {
+    LaunchedEffect(api, lifecycle, online, refreshSignal) {
         var missing = false
         var failures = 0
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -208,10 +225,16 @@ fun rememberPullRequest(api: Api, online: Boolean = true): PullRequestReading? {
 }
 
 @Composable
-fun PullRequestCard(reading: PullRequestReading, offline: Boolean) {
+fun PullRequestCard(
+    reading: PullRequestReading,
+    offline: Boolean,
+    api: Api? = null,
+    onMerged: () -> Unit = {},
+) {
     val pr = reading.pr
     val stale = reading.stale || offline
     var open by remember(pr.number) { mutableStateOf(false) }
+    var inspectCheck by remember(pr.number) { mutableStateOf<Pair<Int, PullRequestCheck>?>(null) }
     val context = LocalContext.current
     val summary = checkSummary(pr.counts)
     val line = buildAnnotatedString {
@@ -260,8 +283,10 @@ fun PullRequestCard(reading: PullRequestReading, offline: Boolean) {
                 if (pr.checks.isEmpty()) {
                     Text(stringResource(R.string.pr_no_checks), Modifier.padding(horizontal = 14.dp).padding(bottom = 12.dp), style = MaterialTheme.typography.bodySmall, color = Palette.muted)
                 }
-                pr.checks.forEach { check ->
+                pr.checks.forEachIndexed { index, check ->
                     val link = openableLink(check)
+                    val canReadLog = api != null && check.outcome == CheckOutcome.Failed && !stale
+                    val clickable = canReadLog || link != null
                     val (mark, color) = when (check.outcome) {
                         CheckOutcome.Passed -> Icons.Rounded.Check to Palette.good
                         CheckOutcome.Failed -> Icons.Rounded.Close to Palette.bad
@@ -280,8 +305,16 @@ fun PullRequestCard(reading: PullRequestReading, offline: Boolean) {
                         Modifier.fillMaxWidth()
                             .heightIn(min = 48.dp)
                             .then(
-                                if (link == null) Modifier else Modifier.clickable(role = Role.Button) {
-                                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, link.toUri())) }
+                                if (!clickable) {
+                                    Modifier
+                                } else {
+                                    Modifier.clickable(role = Role.Button) {
+                                        if (canReadLog) {
+                                            inspectCheck = index to check
+                                        } else if (link != null) {
+                                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, link.toUri())) }
+                                        }
+                                    }
                                 },
                             )
                             .padding(horizontal = 14.dp, vertical = 8.dp),
@@ -290,7 +323,9 @@ fun PullRequestCard(reading: PullRequestReading, offline: Boolean) {
                         Icon(mark, outcome, Modifier.padding(end = 10.dp).size(18.dp), tint = color)
                         // Whole name: a check's full name is how it is told apart from the others.
                         Text(check.name, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-                        if (link != null) {
+                        if (canReadLog) {
+                            Icon(Icons.Rounded.Terminal, stringResource(R.string.pr_log_title), Modifier.size(18.dp), tint = Palette.accent)
+                        } else if (link != null) {
                             Icon(Icons.AutoMirrored.Rounded.OpenInNew, stringResource(R.string.open_outside), Modifier.size(18.dp), tint = Palette.accent)
                         }
                     }
@@ -298,7 +333,20 @@ fun PullRequestCard(reading: PullRequestReading, offline: Boolean) {
                 if (pr.truncated) {
                     Text(stringResource(R.string.pr_more_checks), Modifier.padding(horizontal = 14.dp).padding(bottom = 12.dp), style = MaterialTheme.typography.labelSmall, color = Palette.muted)
                 }
+                if (api != null && canShowMergeAction(pr, stale)) {
+                    PrMergeBar(pr = pr, api = api, onMerged = onMerged)
+                }
             }
         }
+    }
+
+    val selected = inspectCheck
+    if (selected != null && api != null) {
+        PrLogDialog(
+            index = selected.first,
+            check = selected.second,
+            api = api,
+            onDismiss = { inspectCheck = null },
+        )
     }
 }

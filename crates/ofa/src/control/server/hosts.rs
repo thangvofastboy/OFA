@@ -39,6 +39,11 @@ pub(super) fn serve(
         }),
         HostOp::Pr => in_window(caller, cx, |view, _, _| pr::status(view, caller)),
         HostOp::PrComments => return pr::comments(call.caller, incoming, watches, cx),
+        HostOp::PrLog { check } => return pr::log(call.caller, check, incoming, watches, cx),
+        HostOp::PrMerge { method } => in_free_window(caller, cx, |view, _, cx| {
+            pr::merge(view, caller, method.as_deref(), cx)
+        }),
+        HostOp::PrQueue => in_free_window(caller, cx, |view, _, cx| pr::queue(view, caller, cx)),
         HostOp::PrOpen => in_window(caller, cx, |view, window, cx| {
             pr::open(view, caller, window, cx)
         }),

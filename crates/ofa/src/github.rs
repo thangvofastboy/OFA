@@ -3,6 +3,7 @@
 //! and, once the user chooses it, to read that sign-in again.
 
 mod auth;
+pub(crate) mod check_log;
 mod cli;
 mod credentials;
 mod device;
@@ -20,7 +21,7 @@ mod tests;
 pub(crate) use {
     auth::Auth,
     device::{Profile, Source, VERIFY_URL},
-    http::{graphql, graphql_aliases, hidden_hint, mutation},
+    http::{graphql, graphql_aliases, hidden_hint, mutation, rest_get},
     routing::Tokens,
     store::{Account, Note, Store},
 };

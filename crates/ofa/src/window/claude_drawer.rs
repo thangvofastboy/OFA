@@ -3,6 +3,7 @@
 //! servers and the branch's pull request. Everything is read off the UI
 //! thread by a refresh task that runs only while the drawer is open and the
 //! app is in front; render draws only what `apply` prepared.
+mod activity;
 mod cached;
 mod read;
 mod render;
@@ -14,6 +15,7 @@ pub(crate) use self::read::{Found, NoSession, Read, Target};
 use super::HerdrWindow;
 use crate::{
     claude_session::{
+        activity::Activity,
         connectors::{self, Connector},
         context::{self, Context as SessionContext},
         gather::Gathered,
@@ -170,6 +172,7 @@ pub(crate) struct ClaudeDrawer {
     serial: u64,
     pub(crate) session: Shown,
     pub(crate) target: Option<Target>,
+    pub(super) activity: Activity,
     _task: Option<Task<()>>,
 }
 
@@ -188,6 +191,7 @@ impl ClaudeDrawer {
             serial: 0,
             session,
             target: None,
+            activity: Activity::default(),
             _task: None,
         }
     }
@@ -213,21 +217,29 @@ impl ClaudeDrawer {
                         if !same {
                             self.mcp = Mcp::Idle;
                         }
+                        self.activity = gathered.activity.clone();
                         self.session = Shown::Session(gathered);
                     }
                     Err(none) => {
+                        self.activity = Activity::default();
                         self.session = Shown::None(none);
                         self.mcp = Mcp::Idle;
                     }
                 }
             }
-            Found::Tail { transcript, tail } => {
+            Found::Tail {
+                activity,
+                transcript,
+                tail,
+            } => {
                 let Shown::Session(gathered) = &mut self.session else {
                     return Applied::Fresh;
                 };
                 if gathered.located.transcript != transcript {
                     return Applied::Stale;
                 }
+                gathered.activity = activity.clone();
+                self.activity = activity;
                 if let Some(tail) = tail {
                     gathered.tail = tail;
                 }

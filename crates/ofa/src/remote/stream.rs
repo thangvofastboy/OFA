@@ -42,7 +42,7 @@ pub(super) struct Timing {
 
 impl Timing {
     pub(super) const LIVE: Self = Self {
-        tick: Duration::from_millis(200),
+        tick: Duration::from_millis(120),
         slow_every: Duration::from_secs(1),
         beat_every: Duration::from_secs(15),
         lifetime: Duration::from_secs(600),
@@ -90,10 +90,24 @@ struct Part {
 }
 
 /// Writes the feed to `out` until it ends, `out` fails, or the lifetime passes.
+#[cfg(test)]
 pub(super) fn run(
     api: &Api,
     device: &str,
     terminal: Terminal,
+    timing: Timing,
+    out: &mut dyn Write,
+    present: &mut dyn FnMut() -> bool,
+) -> io::Result<()> {
+    run_with(api, device, terminal, false, timing, out, present)
+}
+
+/// Writes the feed to `out`, optionally including `event: health` updates.
+pub(super) fn run_with(
+    api: &Api,
+    device: &str,
+    terminal: Terminal,
+    include_health: bool,
     timing: Timing,
     out: &mut dyn Write,
     present: &mut dyn FnMut() -> bool,
@@ -116,6 +130,7 @@ pub(super) fn run(
         Part::default(),
         Part::default(),
     );
+    let mut last_health: Option<String> = None;
     let mut revision: Option<String> = None;
     loop {
         // A phone that left (a tab switch reopens the feed) frees its place
@@ -130,6 +145,13 @@ pub(super) fn run(
             publish(out, "overview", api.overview_for(device), &mut overview)?;
             publish(out, "queue", backend.queue(), &mut queue)?;
             publish(out, "agents", backend.agents(), &mut agents)?;
+            if include_health && let Some(reading) = api.health_read(Instant::now()) {
+                let text = reading.to_string();
+                if last_health.as_deref() != Some(text.as_str()) {
+                    send(out, "health", &text)?;
+                    last_health = Some(text);
+                }
+            }
         }
         if let Terminal::On { pane_only } = &terminal {
             match api.backend().screen(revision.as_deref(), *pane_only) {

@@ -24,6 +24,7 @@ fragment PullRequestFields on PullRequest {
   id number url title state isDraft headRefName headRefOid baseRefName additions deletions
   changedFiles updatedAt mergeStateStatus reviewDecision isCrossRepository
   headRepositoryOwner { login } headRepository { name }
+  isInMergeQueue mergeQueueEntry { position } mergeQueue { id }
   commits(last: 1) { nodes { commit { statusCheckRollup {
     contexts(first: 100) {
       pageInfo { hasNextPage }

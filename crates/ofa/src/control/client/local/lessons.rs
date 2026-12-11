@@ -3,7 +3,7 @@
 use super::Output;
 use crate::{
     cli::control::{LessonPick, LessonsCommand},
-    lessons::{self, Lessons},
+    lessons::{self, Kind, Lessons},
     orchestrator::Repository,
 };
 use serde_json::json;
@@ -11,6 +11,7 @@ use std::path::Path;
 
 pub(in crate::control::client) fn lessons(command: LessonsCommand) -> crate::Result<Output> {
     let (LessonsCommand::Add { repo, .. }
+    | LessonsCommand::Edit { repo, .. }
     | LessonsCommand::Forget { repo, .. }
     | LessonsCommand::List { repo }
     | LessonsCommand::Search { repo, .. }) = &command;
@@ -23,8 +24,19 @@ pub(in crate::control::client) fn lessons(command: LessonsCommand) -> crate::Res
     match command {
         LessonsCommand::List { .. } => {}
         LessonsCommand::Search { query, .. } => return describe(&found, Some(&query)),
-        LessonsCommand::Add { text, .. } => {
-            found.add(&text)?;
+        LessonsCommand::Add { kind, text, .. } => {
+            let kind = match kind {
+                Some(raw) => Kind::parse(&raw)?,
+                None => Kind::Fact,
+            };
+            found.add_with_kind(&text, kind)?;
+            lessons::save(id, &found)?;
+        }
+        LessonsCommand::Edit {
+            number, kind, text, ..
+        } => {
+            let kind = kind.as_deref().map(Kind::parse).transpose()?;
+            found.edit(number, &text, kind)?;
             lessons::save(id, &found)?;
         }
         LessonsCommand::Forget { which, .. } => {
@@ -61,7 +73,13 @@ fn describe(found: &Lessons, query: Option<&str>) -> crate::Result<Output> {
     } else {
         rows.iter()
             .map(|(number, lesson)| {
-                format!("{number:>3}  {:>2}%  {}", lesson.confidence, lesson.text)
+                let pin = if lesson.pinned { "*" } else { " " };
+                format!(
+                    "{pin}{number:>3}  {:>2}%  [{}]  {}",
+                    lesson.confidence,
+                    lesson.kind.as_str(),
+                    lesson.text
+                )
             })
             .collect::<Vec<_>>()
             .join("\n")
@@ -69,7 +87,14 @@ fn describe(found: &Lessons, query: Option<&str>) -> crate::Result<Output> {
     let data: Vec<_> = rows
         .iter()
         .map(|(number, lesson)| {
-            json!({ "number": number, "text": lesson.text, "confidence": lesson.confidence, "seen": lesson.seen })
+            json!({
+                "number": number,
+                "text": lesson.text,
+                "kind": lesson.kind.as_str(),
+                "pinned": lesson.pinned,
+                "confidence": lesson.confidence,
+                "seen": lesson.seen,
+            })
         })
         .collect();
     Output::data(text, &data)

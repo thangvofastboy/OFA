@@ -351,6 +351,7 @@ impl HerdrWindow {
                 .child(self.render_claude_environment(drawer))
                 .child(self.render_claude_context(drawer, gathered))
                 .child(self.render_claude_connectors(drawer, gathered, cx))
+                .children(self.render_claude_activity(&drawer.activity))
                 .child(self.render_claude_changes(drawer.pr.as_ref(), cx)),
         }
     }

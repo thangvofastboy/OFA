@@ -144,6 +144,11 @@ where the user confirms.
 | `autopilot stop` | Emergency stop: the running app turns every company's autopilot off at once and clears the waiting proposals |
 | `claude [status] [--pane ID]` | The Claude Code session of a pane (default `HERDR_PANE_ID`): model, context used and free, the autocompact buffer, an estimated split (system prompt and tools, memory files, skills, messages; one total when the session was resumed or compacted), the config profile (`unknown` when profiles share a projects folder), memory file and skill counts, and configured MCP connectors (name, scope, transport; never env or headers) with notes for unreadable config. Estimates are marked `≈`, a window inferred from usage `≥`; `--json` marks the split `estimated`. Read once on a background thread, within 10 seconds; needs the window to show this machine's own session. Exits 5 when the pane runs no Claude session or has no reply yet (or the window shows another session), 1 for a bad pane ID (an invalid request, as in other families) or a window of another computer, 7 when the read times out |
 | `claude open` | Open the Claude session drawer; an open one is left as it is, and it closes the Clean up drawer (refused with exit 6 while Clean up runs a command as the administrator). Needs the window to show this machine's own session |
+| `claude activity [--pane ID]` | Plan (`TodoWrite`), running/finished sub-agents, background `Bash` shells, and changed files (`Edit`/`MultiEdit`/`Write`/`NotebookEdit`) from the pane's transcript tail |
+| `favorite [status]` | List favorite agent pane IDs on the selected host for its current boot |
+| `favorite on\|off [--pane ID]` | Star or unstar an agent pane (default `HERDR_PANE_ID`) so it stays pinned first in the sidebar and on connected phones |
+| `mcp` | Run OFA's MCP stdio server when `[features] mcp = true` (`caller.via` marks relayed calls) |
+| `mcp config [--client claude-code\|claude-desktop\|cursor\|codex]` | Print setup snippets for connecting an MCP client to `ofa mcp` |
 | `cleanup open` | Open the Clean up drawer in the window, which scans this machine for merged worktrees, build caches, and Docker leftovers. Returns at once; an open drawer is left as it is, since closing it would cancel a scan or removal that runs. The window must show this machine's own session, else exit 1; a new drawer whose scan cannot start, as while another window scans, also exits 1 |
 | `cleanup [status] [--wait S]` | What the drawer holds, without starting or opening anything: `closed`, `scanning` (with its phase), `removing` (with `command`, the line of the program it runs, while one runs), `failed` (with a `reason` key), or `report`. A report lists each group (worktrees with why each is kept, build caches, Docker as `local`, `remote`, `not_installed` or `not_responding`, and `home` and `system`, which the text leaves out while they are empty) with at most 50 lines (25 for `home` and `system`), the group's `count`, `total` (`at_least` when a size is a lower bound, `up_to` when one is an upper bound, such as the journal's or a hard-linked home entry's; the text prints that as `up to`), `incomplete`, and `truncated`. After a removal the report also has `last_removal`: `freed` (`bytes` and `exact`), `at_least` and `up_to` (each present only when true: a lower bound, an upper bound, and both together an estimate either way; an older app sends neither, and its inexact `freed` is a lower bound), `skipped` (items left alone because they changed) and `pending` (worktrees Herdr has not yet removed). The text prints it as `Last removal freed SIZE; N left alone, M still waiting for Herdr`, with `≥`, `up to` or `≈` before an inexact size. `system_notes` lists each system group that offers nothing and why: `{"status": "not_linux", "part"}`, `{"status": "missing_program", "part", "program"}` (the absolute path that is missing), or `{"status": "failed", "part", "detail"}` (its preview's error), with `part` one of `apt_cache`, `packages`, `snaps`, or `journal`; the text prints them under `System groups not offered here:`, one `  GROUP: REASON` line each. The journal's size is only an upper bound, since vacuuming removes archived files only. Exits 0 with a report, even one with nothing to clean (`nothing_to_clean`), 4 while there is none (no drawer, scanning, removing, or `--wait` ran out), 1 when the scan failed or the window shows another machine's session, 5 when it shows another session of this machine. `--wait` waits up to S seconds (at most 600) for a scan or removal to finish; with no drawer open it also waits for the user to open one. Docker is `local` only through the system socket, the rootless one in `$XDG_RUNTIME_DIR`, or a named pipe; any other socket, Docker Desktop's under `~/.docker` included, may be forwarded from another machine and is `remote`. Each image is checked for tags just before it is removed, but one tagged in that moment is still removed: Docker has no removal that refuses it |
 
@@ -152,13 +157,14 @@ where the user confirms.
 | Command | What it does |
 | --- | --- |
 | `host [list]`, `host select ID` | The window's hosts; show another one |
-| `pr [status]\|checks\|comments\|open` | Your branch's pull request, on the window's selected host. `comments` needs your workspace focused |
+| `pr [status]\|checks\|comments\|log [CHECK]\|merge [--method M]\|queue\|open` | Your branch's pull request, on the window's selected host. `comments` needs your workspace focused; `log` reads a GitHub Actions check job tail; `merge`/`queue` open their confirmation dialogs in OFA |
 | `ports [list]` | Ports your workspace listens on, and forwards |
 | `ports forward\|unforward PORT` | Forward a port of the SSH host to this machine |
 | `ports open PORT` | `localhost:PORT` in a tab, forwarded first when remote |
 | `usage`, `system` | Plan usage and load of the selected host |
 | `processes [--pane ID]` | The processes under a pane, with CPU and memory (no app needed) |
 | `search symbol\|file QUERY` | Go to Symbol or Go to File over the current checkout, leaving out what the app excluded from search (no app needed) |
+| `security [list] [--repo REPO] [--min-severity LEVEL]` | Open Dependabot security alerts from OFA's last Security tab read (`critical`, `high`, `moderate`, `low`; exits 4 when none matched) |
 
 ### Settings and services
 
@@ -181,9 +187,10 @@ where the user confirms.
 | `message send --to PANE TEXT...` | Ask to type one line (at most 500 characters) into the agent in pane `PANE`, named as coming from your pane. The app asks in its own dialog and types nothing until the user confirms (the user may allow a pair for an hour, at most six messages a minute); `PANE` must be an agent of the window's selected host, not your own |
 | `message log [--limit N]` | The newest N (default 20) messages agents asked for and what became of each: sent, auto, declined, failed, refused (no app needed) |
 | `message revoke` | End every standing allowance to message without asking |
-| `lessons [list]` | What earlier runs learned about this repository, most confident first (no app needed) |
+| `lessons [list]` | What earlier runs learned about this repository, pinned then most confident first (no app needed) |
 | `lessons search QUERY` | The lessons that mention QUERY, ignoring case, with their numbers in `list` (no app needed) |
-| `lessons add TEXT` | Record one line of at most 240 characters; recording it again raises its confidence |
+| `lessons add [--kind KIND] TEXT` | Record one line (`fact`, `gotcha`, `command`, `decision`, `preference`, `handoff`) of at most 240 characters; unsafe text, markup, and secrets are refused |
+| `lessons edit NUMBER [--kind KIND] TEXT` | Update an existing lesson by its number in `list` |
 | `lessons forget NUMBER\|--all` | Drop a lesson by its number in `list`, or all of them |
 | `skills [list]` | The bundled skills with their category and whether each is on (no app needed) |
 | `skills enable\|disable SKILL` | Install or remove one bundled skill under `~/.claude/skills` and `~/.agents/skills` (no app needed) |
@@ -244,8 +251,7 @@ One JSON request line, one JSON response line, then the socket closes. A
 request is `{"method", "caller", "op"}`, where `caller` carries the pane,
 workspace, daemon socket, and window, and `op` is tagged with `"op"`. Browser
 requests keep their original flat form (`browser.open`, `browser.reload`,
-`browser.feedback`, `notes.send`). `status` reports the protocol version,
-currently 6, and says so when it differs from the `ofa` that asks. Other
+`browser.feedback`, `notes.send`). `status` reports the protocol version, currently 7, and says so when it differs from the `ofa` that asks. Other
 commands do not compare versions: an older `ofa` can fail to read a reply
 whose shape changed. A protocol 4 `ofa` running `cleanup` against a
 protocol 5 or 6 app can report a decode error once the app sends an item kind or

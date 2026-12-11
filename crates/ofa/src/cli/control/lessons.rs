@@ -6,6 +6,13 @@ use std::path::PathBuf;
 pub enum LessonsCommand {
     Add {
         repo: Option<PathBuf>,
+        kind: Option<String>,
+        text: String,
+    },
+    Edit {
+        repo: Option<PathBuf>,
+        number: usize,
+        kind: Option<String>,
         text: String,
     },
     Forget {
@@ -38,8 +45,23 @@ pub(super) fn lessons(args: &mut Args) -> Result<LessonsCommand, CliError> {
         },
         Some(Some("add")) => LessonsCommand::Add {
             repo,
+            kind: args.text_option("--kind")?,
             text: args.words()?.ok_or(CliError::InvalidValue("TEXT"))?,
         },
+        Some(Some("edit")) => {
+            let number = args
+                .required_text("NUMBER")?
+                .parse()
+                .map_err(|_| CliError::InvalidValue("NUMBER"))?;
+            let kind = args.text_option("--kind")?;
+            let text = args.words()?.ok_or(CliError::InvalidValue("TEXT"))?;
+            LessonsCommand::Edit {
+                repo,
+                number,
+                kind,
+                text,
+            }
+        }
         Some(Some("forget")) => LessonsCommand::Forget {
             repo,
             which: if args.flag("--all") {

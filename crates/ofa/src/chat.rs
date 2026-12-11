@@ -14,6 +14,9 @@
 //! prepared.
 
 mod composer;
+pub(crate) mod diff;
+pub(crate) mod drafts;
+mod question;
 mod render;
 mod transcript;
 
@@ -63,6 +66,7 @@ pub(crate) enum Row {
         name: String,
         detail: String,
         outcome: Outcome,
+        diff: Option<diff::Diff>,
     },
     Note(String),
     /// Sent from here, not yet in the session.
@@ -81,6 +85,7 @@ enum Prepared {
         name: String,
         detail: String,
         outcome: Outcome,
+        diff: Option<diff::Diff>,
     },
     Note(String),
 }
@@ -95,10 +100,12 @@ fn prepare(conversation: &Conversation) -> Vec<Prepared> {
                 name,
                 detail,
                 outcome,
+                diff,
             } => Prepared::Tool {
                 name: name.clone(),
                 detail: detail.clone(),
                 outcome: *outcome,
+                diff: diff.clone(),
             },
             Message::Note(text) => Prepared::Note(text.clone()),
         })
@@ -140,10 +147,12 @@ impl Chat {
                     name,
                     detail,
                     outcome,
+                    diff,
                 } => Row::Tool {
                     name,
                     detail,
                     outcome,
+                    diff,
                 },
                 Prepared::Note(text) => Row::Note(text),
             })
@@ -170,8 +179,14 @@ pub(crate) struct Chats {
     answering: HashSet<Key>,
     /// The box messages are written in, made when a chat first shows.
     composer: Option<Entity<composer::Composer>>,
+    /// The active `(Place, session)` whose draft is currently loaded in `composer`.
+    draft_target: Option<(drafts::Place, String)>,
+    /// The stored draft revision last restored or written by `composer`.
+    draft_seen: drafts::Seen,
     /// Sends when the composer's Enter is pressed.
     _submit: Option<Subscription>,
+    /// Indices of tool rows whose inline diff is expanded.
+    expanded_tools: HashSet<usize>,
     pub(crate) list: ListState,
     /// The rows `list` was last told about.
     listed: Option<(Key, usize)>,
@@ -188,7 +203,10 @@ impl Default for Chats {
             terminal: HashSet::new(),
             answering: HashSet::new(),
             composer: None,
+            draft_target: None,
+            draft_seen: None,
             _submit: None,
+            expanded_tools: HashSet::new(),
             list: ListState::new(0, ListAlignment::Bottom, px(400.)),
             listed: None,
             home: None,
@@ -272,6 +290,7 @@ impl HerdrWindow {
             self.chats.shown = target;
             if opened {
                 self.chats.listed = None;
+                self.chats.expanded_tools.clear();
                 self.focus_composer(window, cx);
             }
             // The composer is no longer drawn: the keyboard goes back to the
@@ -286,6 +305,7 @@ impl HerdrWindow {
             }
             cx.notify();
         }
+        self.sync_chat_draft(cx);
         let Some(target) = self.chats.shown.clone() else {
             return;
         };
@@ -353,6 +373,7 @@ impl HerdrWindow {
                             chat.rows.clear();
                             chat.read_at = None;
                             this.chats.listed = None;
+                            this.sync_chat_draft(cx);
                         }
                     }
                     None => chat.session = Session::Missing,
@@ -361,6 +382,62 @@ impl HerdrWindow {
             });
         })
         .detach();
+    }
+
+    fn active_draft_target(&self) -> Option<(drafts::Place, String)> {
+        let target = self.chats.shown.as_ref()?;
+        let chat = self.chats.chats.get(&target.key)?;
+        let Session::Found(path) = &chat.session else {
+            return None;
+        };
+        let session = path.file_stem()?.to_str()?.to_owned();
+        Some((
+            drafts::Place {
+                endpoint: target.key.endpoint.clone(),
+                pane: target.key.pane.clone(),
+            },
+            session,
+        ))
+    }
+
+    /// Keeps the draft store synchronized with the shown chat's composer,
+    /// saving edits and swapping drafts cleanly when switching chats/sessions.
+    fn sync_chat_draft(&mut self, cx: &mut Context<Self>) {
+        let active = self.active_draft_target();
+        if self.chats.draft_target == active {
+            if let (Some((place, session)), Some(composer)) = (&active, &self.chats.composer) {
+                let text = composer.read(cx).text().to_owned();
+                self.chats.draft_seen =
+                    drafts::Drafts::record(cx, place, session, &text, self.chats.draft_seen);
+            }
+            return;
+        }
+        if let (Some((old_place, old_session)), Some(composer)) =
+            (self.chats.draft_target.take(), &self.chats.composer)
+        {
+            let old_text = composer.read(cx).text().to_owned();
+            drafts::Drafts::record(
+                cx,
+                &old_place,
+                &old_session,
+                &old_text,
+                self.chats.draft_seen,
+            );
+        }
+        self.chats.draft_seen = None;
+        self.chats.draft_target = active.clone();
+        if let Some((new_place, new_session)) = active {
+            if let Some((text, version)) = drafts::Drafts::restore(cx, &new_place, &new_session) {
+                self.chats.draft_seen = Some(version);
+                if let Some(composer) = self.chats.composer.clone() {
+                    composer.update(cx, |input, cx| input.set_text(&text, cx));
+                }
+            } else if let Some(composer) = self.chats.composer.clone() {
+                composer.update(cx, |input, cx| input.clear(cx));
+            }
+        } else if let Some(composer) = self.chats.composer.clone() {
+            composer.update(cx, |input, cx| input.clear(cx));
+        }
     }
 
     fn read_chat(&mut self, key: Key, cx: &mut Context<Self>) {
@@ -408,6 +485,12 @@ impl HerdrWindow {
             );
             input
         });
+        if let Some((place, session)) = self.chats.draft_target.clone()
+            && let Some((text, version)) = drafts::Drafts::restore(cx, &place, &session)
+        {
+            self.chats.draft_seen = Some(version);
+            composer.update(cx, |input, cx| input.set_text(&text, cx));
+        }
         self.chats._submit = Some(
             cx.subscribe(&composer, |this, _, _: &composer::Submit, cx| {
                 this.send_chat(cx);
@@ -465,6 +548,10 @@ impl HerdrWindow {
         match sent {
             Ok(()) => {
                 composer.update(cx, |input, cx| input.clear(cx));
+                if let Some((place, session)) = &self.chats.draft_target {
+                    self.chats.draft_seen =
+                        drafts::Drafts::record(cx, place, session, "", self.chats.draft_seen);
+                }
                 if let Some(chat) = self.chats.chats.get_mut(&target.key) {
                     chat.sending.push(text.clone());
                     chat.rows.push(Row::Sending(text));

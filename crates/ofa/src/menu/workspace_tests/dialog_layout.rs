@@ -159,7 +159,12 @@ fn workspace_dialog_sections_and_buttons_stay_inside_the_panel(cx: &mut gpui::Te
             assert_eq!(field.right(), subject.right());
             assert!(cancel.right() <= submit.left());
             assert!(submit.right() < panel.right());
-            assert!(error.bottom() <= cancel.top());
+            if height > 400. || action != WorkspaceAction::NewWorktree {
+                assert!(error.bottom() <= cancel.top());
+            } else {
+                let form = cx.debug_bounds("new-worktree-form").unwrap();
+                assert!(form.bottom() <= cancel.top());
+            }
             // The checkout follows the branch it is derived from, and the
             // daemon's answer follows whichever one the dialog is about.
             assert!(field.bottom() <= subject.top() || field == subject);

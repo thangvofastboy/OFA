@@ -22,6 +22,7 @@ use herdr_client::protocol::{
 mod agent_order;
 mod company_budget;
 mod company_switcher;
+mod favorites;
 mod hierarchy;
 mod host_mark;
 mod row_text;

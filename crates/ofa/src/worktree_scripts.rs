@@ -13,10 +13,13 @@
 //! a replaced connection never opens a tab or types into one.
 
 mod config;
+mod error;
+mod include;
 mod launch;
 mod trust;
 
 pub(crate) use config::{Config, PATH as CONFIG_PATH, read as read_config};
+pub use error::Error;
 pub(crate) use launch::{Checkout, created_tab, main_checkout};
 pub(crate) use trust::{Grant, Trust};
 
@@ -144,7 +147,7 @@ impl HerdrWindow {
         cx: &mut Context<Self>,
     ) -> crate::Result<()> {
         if self.worktree_script.is_some() {
-            return Err(crate::Error::WorktreeScriptsBusy);
+            return Err(Error::Busy.into());
         }
         let located = launch.checkout.is_some();
         let step = if located {
@@ -176,7 +179,7 @@ impl HerdrWindow {
         cx: &mut Context<Self>,
     ) -> crate::Result<()> {
         if self.worktree_script.is_some() {
-            return Err(crate::Error::WorktreeScriptsBusy);
+            return Err(Error::Busy.into());
         }
         self.worktree_script = Some(Job {
             launch,
@@ -194,18 +197,22 @@ impl HerdrWindow {
         let Some(job) = &self.worktree_script else {
             return;
         };
-        let Some(checkout) = job.launch.checkout.as_ref().map(|c| c.path.clone()) else {
+        let Some(checkout) = job.launch.checkout.clone() else {
             return;
         };
+        let kind = job.launch.kind;
         let target = self.endpoints[self.selected_endpoint]
             .connection
             .target
             .clone();
         let token = job.cancel.clone();
         let cancel = job.cancel.clone();
-        let read = cx
-            .background_executor()
-            .spawn(async move { config::read(&target, &checkout, &cancel) });
+        let read = cx.background_executor().spawn(async move {
+            if kind == ScriptKind::Setup {
+                include::copy(&target, &checkout)?;
+            }
+            config::read(&target, &checkout.path, &cancel)
+        });
         cx.spawn(async move |this, cx| {
             let result = read.await;
             this.update(cx, |this, cx| {
@@ -235,7 +242,7 @@ impl HerdrWindow {
             Ok(config) => config.filter(|config| config.scripts.get(kind).is_some()),
             // A setup nobody asked for stays quiet where no file can be read,
             // or every worktree on that host would report it.
-            Err(crate::Error::WorktreeScriptsUnsupportedHost) if !requested => {
+            Err(crate::Error::WorktreeScripts(Error::UnsupportedHost)) if !requested => {
                 self.worktree_script = None;
                 return;
             }
@@ -284,7 +291,7 @@ impl HerdrWindow {
         let kind = job.launch.kind;
         let (Some(script), Some(checkout)) = (config.scripts.get(kind), &job.launch.checkout)
         else {
-            return Err(crate::Error::WorktreeScriptsCheckout);
+            return Err(Error::Checkout.into());
         };
         let request = self.endpoints[self.selected_endpoint]
             .connection
@@ -381,7 +388,7 @@ impl HerdrWindow {
         let response = match result {
             Ok(response) => response,
             Err(error) => {
-                let error = crate::Error::WorktreeScriptsRequest(error);
+                let error = Error::Request(error).into();
                 return self.fail_worktree_script(error, cx);
             }
         };

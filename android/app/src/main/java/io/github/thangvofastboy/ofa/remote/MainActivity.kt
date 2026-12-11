@@ -9,7 +9,6 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -75,7 +74,10 @@ class MainActivity : FragmentActivity() {
         val bars = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
         enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
         Palette.load(applicationContext)
+        UiPrefs.load(applicationContext)
         Prefs.load(applicationContext)
+        Drafts.load(applicationContext)
+        Favorites.load(applicationContext)
         val store = Store(applicationContext)
         // A restore after the process died gets the same intent back; its link was already used.
         if (savedInstanceState == null) link = linkOf(intent)
@@ -92,10 +94,9 @@ class MainActivity : FragmentActivity() {
 }
 
 private sealed interface Route {
-    data object Servers : Route
+    data class Hub(val tab: HubTab = HubTab.System) : Route
     /** `alias` carries the user's name for a computer across pairing it again. */
     data class Pair(val origin: String?, val alias: String? = null) : Route
-    data object Fleet : Route
     /** `launch` tells one widget arrival from another, so a link to the tab already open still switches to it. */
     data class Home(val server: Server, val startTab: Int = 0, val focusPane: String? = null, val launch: Int = 0) : Route
 }
@@ -128,17 +129,22 @@ private fun Screens(store: Store, loaded: List<Server>, link: LinkRequest?, link
     // read before the clear.
     fun forgetting(origin: String) {
         Outboxes.forget(appContext, origin)
+        ApiPool.forget(origin)
+        Drafts.forgetServer(appContext, origin)
+        Favorites.forgetServer(appContext, origin)
         change({ store -> store.remove(origin) })
     }
     // The link this composition starts with sets the first route; later ones come through the effect below.
     val firstLink = remember { link }
+    val lastOrigin = remember { store.lastOrigin() }
     var route by remember {
         mutableStateOf<Route>(
             firstLink?.let { deepLink(servers, it.origin, it.tab) }?.let { Route.Home(it.server, startTab = it.tab) }
-                ?: when (servers.size) {
-                    0 -> Route.Pair(null)
-                    1 -> Route.Home(servers[0])
-                    else -> Route.Servers
+                ?: if (UiPrefs.startDestination == StartDestination.LastComputer && servers.isNotEmpty()) {
+                    val chosen = servers.firstOrNull { it.origin == lastOrigin } ?: servers.first()
+                    Route.Home(chosen)
+                } else {
+                    Route.Hub(HubTab.System)
                 },
         )
     }
@@ -151,7 +157,7 @@ private fun Screens(store: Store, loaded: List<Server>, link: LinkRequest?, link
         }
         linkUsed()
     }
-    BackHandler(route !is Route.Servers && servers.isNotEmpty()) { route = Route.Servers }
+    BackHandler(route !is Route.Hub) { route = Route.Hub() }
     LaunchedEffect(route) { (route as? Route.Home)?.let { store.opened(it.server) } }
     // A token Keystore could not open is read again on return to the app; the open computer then
     // gets the fresh pairing, so Home makes a new Api with the opened token.
@@ -165,21 +171,18 @@ private fun Screens(store: Store, loaded: List<Server>, link: LinkRequest?, link
         }
     }
         when (val current = route) {
-        Route.Servers -> ServersScreen(
+        is Route.Hub -> HubScreen(
             servers = servers,
-            open = { route = Route.Home(it) },
-            add = { route = Route.Pair(null) },
-            remove = { forgetting(it.origin) },
-            rename = { server, alias -> change({ it.rename(server.origin, alias) }) },
-            allAgents = { route = Route.Fleet },
-            wakeFound = { server, wake -> change({ it.waking(server.origin, wake) }) },
+            initialTab = current.tab,
+            onOpenComputer = { route = Route.Home(it) },
+            onOpenAgent = { server, pane -> route = Route.Home(server, startTab = TERMINAL_TAB, focusPane = pane) },
+            onOpenChat = { server, pane -> route = Route.Home(server, startTab = CHAT_TAB, focusPane = pane) },
+            onAddComputer = { route = Route.Pair(null) },
+            onRemoveComputer = { forgetting(it.origin) },
+            onRenameComputer = { server, alias -> change({ it.rename(server.origin, alias) }) },
+            onWakeFound = { server, wake -> change({ it.waking(server.origin, wake) }) },
         )
-        Route.Fleet -> AllAgentsScreen(
-            servers = servers,
-            back = { route = Route.Servers },
-            open = { server, pane -> route = Route.Home(server, startTab = TERMINAL_TAB, focusPane = pane) },
-        )
-        is Route.Pair -> PairScreen(current.origin, cancel = if (servers.isEmpty()) null else ({ route = Route.Servers })) {
+        is Route.Pair -> PairScreen(current.origin, cancel = { route = Route.Hub() }) {
             // Only the computer being paired again keeps its name; a scanned code may be another one.
             val server = if (it.origin == current.origin) it.copy(alias = current.alias) else it
             change({ store -> store.put(server) }) { saved -> route = Route.Home(saved.firstOrNull { s -> s.origin == server.origin } ?: server) }
@@ -191,14 +194,14 @@ private fun Screens(store: Store, loaded: List<Server>, link: LinkRequest?, link
                 startTab = current.startTab,
                 focusPane = current.focusPane,
                 launch = current.launch,
-                back = { route = Route.Servers },
+                back = { route = Route.Hub() },
                 computers = servers,
                 switchTo = { server, tab -> route = Route.Home(server, startTab = tab) },
                 wakeFound = { wake -> change({ it.waking(current.server.origin, wake) }) },
                 // OFA no longer knows the token: revoked on the computer, or forgotten here.
                 signedOut = { reason ->
                     if (reason == SignOut.Forgotten) forgetting(current.server.origin) else change({ it.remove(current.server.origin) })
-                    route = if (reason == SignOut.Expired) Route.Pair(current.server.origin, current.server.alias) else Route.Servers
+                    route = if (reason == SignOut.Expired) Route.Pair(current.server.origin, current.server.alias) else Route.Hub()
                 },
             )
         }

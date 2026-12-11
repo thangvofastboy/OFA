@@ -174,6 +174,7 @@ impl HerdrWindow {
                     // take_update already moved this response out of the inbox.
                     // Installing an activation fence must not discard that delivery.
                     self.live.dialog_response = endpoint.live.dialog_response.clone();
+                    self.live.worktree_response = endpoint.live.worktree_response.clone();
                     self.activation_deadline = Some(Instant::now() + ACTIVATION_TIMEOUT);
                     self.last_queued_options = Some(self.options);
                     self.sent_focus = None;

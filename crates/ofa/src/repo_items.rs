@@ -3,6 +3,7 @@
 //! note a created checkout carries about it. Read-only GitHub and Git work runs
 //! off the UI thread; no local cache between openings.
 
+mod bases;
 mod branches;
 mod context;
 mod fetch;
@@ -13,6 +14,7 @@ mod model;
 mod tests;
 
 pub(crate) use {
+    bases::{BaseBranch, list as list_bases, valid_hash as valid_base_hash},
     branches::{Branch, list as list_branches},
     context::write as write_context,
     lookup::Lookup,

@@ -139,6 +139,13 @@ impl HerdrWindow {
         let browser = crate::browser::Browser::new(cx);
         // Another window, or an agent, may open or close a tab.
         let browser_tabs = cx.observe_global::<crate::browser::Store>(|_, cx| cx.notify());
+        let favorites = crate::agent_favorites::AgentFavorites::current(cx);
+        let agent_favorites =
+            cx.observe_global::<crate::agent_favorites::AgentFavorites>(|this, cx| {
+                this.favorites = crate::agent_favorites::AgentFavorites::current(cx);
+                cx.notify();
+            });
+        let chat_drafts = cx.observe_global::<crate::chat::drafts::Drafts>(|_, cx| cx.notify());
         let worktree_notes = Self::observe_worktree_notes(window, cx);
         let prefix_interceptor = Self::intercept_prefix(window, cx);
         let activation = cx.observe_window_activation(window, |this, window, cx| {
@@ -170,8 +177,10 @@ impl HerdrWindow {
         let mut this = Self {
             // keep-sorted start
             _activation: activation,
+            _agent_favorites: agent_favorites,
             _appearance: appearance_change,
             _browser_tabs: browser_tabs,
+            _chat_drafts: chat_drafts,
             _claude_invalidation: claude_invalidation,
             _claude_poll: claude_poll,
             _cleanup_invalidation: cleanup_invalidation,
@@ -235,6 +244,7 @@ impl HerdrWindow {
             )],
             explain: Default::default(),
             fan_out: None,
+            favorites,
             file_transfer: None,
             find: None,
             find_memory: Default::default(),
@@ -276,6 +286,7 @@ impl HerdrWindow {
             painter: Default::default(),
             pane_carry: None,
             pane_layout_running: false,
+            pending_creations: Vec::new(),
             pending_images: Vec::new(),
             pending_input: Default::default(),
             pending_navigation: None,

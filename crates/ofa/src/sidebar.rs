@@ -4,7 +4,10 @@
 mod agents;
 mod cell;
 mod company;
+mod creation_row;
 mod device_drag;
+mod draft_mark;
+mod favorites;
 mod group_rows;
 mod host_row;
 mod hover;
@@ -16,6 +19,9 @@ mod order;
 mod rail;
 mod render;
 mod reorder;
+#[cfg(test)]
+pub(crate) mod row;
+#[cfg(not(test))]
 mod row;
 mod search;
 mod sticky;

@@ -31,6 +31,8 @@ mod device_footer_setting;
 #[cfg(test)]
 mod devices_layout;
 #[cfg(test)]
+mod draft_marks;
+#[cfg(test)]
 mod host_agents;
 #[cfg(test)]
 mod host_groups;
@@ -482,6 +484,11 @@ pub(crate) fn fixture_window(window: &mut Window, cx: &mut Context<HerdrWindow>)
         dispatch_setups: Default::default(),
         explain: Default::default(),
         fan_out: None,
+        favorites: if cx.has_global::<crate::agent_favorites::AgentFavorites>() {
+            crate::agent_favorites::AgentFavorites::current(cx)
+        } else {
+            Default::default()
+        },
         selection: None,
         selection_follow: Default::default(),
         find: None,
@@ -588,6 +595,7 @@ pub(crate) fn fixture_window(window: &mut Window, cx: &mut Context<HerdrWindow>)
         scrollbar_drag: None,
         split_drag: None,
         split_cursor: None,
+        pending_creations: Vec::new(),
         pending_images: Vec::new(),
         pending_input: Default::default(),
         held_keys: Default::default(),
@@ -667,7 +675,20 @@ pub(crate) fn fixture_window(window: &mut Window, cx: &mut Context<HerdrWindow>)
         browser: crate::browser::Browser::new(cx),
         _browser_tabs: cx.observe_global::<crate::browser::Store>(|_, cx| cx.notify()),
         _claude_poll: cx.spawn(async |_, _| {}),
+        _agent_favorites: if cx.has_global::<crate::agent_favorites::AgentFavorites>() {
+            cx.observe_global::<crate::agent_favorites::AgentFavorites>(|this, cx| {
+                this.favorites = crate::agent_favorites::AgentFavorites::current(cx);
+                cx.notify();
+            })
+        } else {
+            cx.observe_self(|_, _| {})
+        },
         _dependency_check: cx.spawn(async |_, _| {}),
+        _chat_drafts: if cx.has_global::<crate::chat::drafts::Drafts>() {
+            cx.observe_global::<crate::chat::drafts::Drafts>(|_, cx| cx.notify())
+        } else {
+            cx.observe_self(|_, _| {})
+        },
         dependencies: Default::default(),
         dependencies_background: false,
         _worktree_notes: HerdrWindow::observe_worktree_notes(window, cx),

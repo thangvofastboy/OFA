@@ -41,6 +41,8 @@ pub enum Error {
     Caffeine(#[from] crate::caffeine::CaffeineError),
     #[error(transparent)]
     Caret(#[from] crate::caret::Error),
+    #[error(transparent)]
+    CheckLog(#[from] crate::github::check_log::Error),
     #[error("That checkpoint was taken on another branch. Check that branch out to restore it.")]
     CheckpointBranch,
     #[error("A merge, rebase, cherry-pick, or revert is in progress. Finish or abort it first.")]
@@ -546,6 +548,8 @@ pub enum Error {
     Lsp(#[from] crate::lsp::Error),
     #[error("This link's address is not valid, so it opens nothing.")]
     MalformedLink,
+    #[error(transparent)]
+    Mcp(#[from] crate::mcp::Error),
     #[error("Reopen the deletion dialog.")]
     MissingDeletion,
     #[error("HOME is not set")]
@@ -772,6 +776,8 @@ pub enum Error {
     #[cfg(target_os = "linux")]
     #[error("GitHub keyring update failed. Unlock your desktop keyring and try again.")]
     SecretServiceWrite(#[source] Box<oo7::Error>),
+    #[error(transparent)]
+    Security(#[from] crate::security::Error),
     #[error("The selection reaches rows the pane no longer shows.")]
     SelectionOffscreen,
     #[error("Selection is too large to copy.")]
@@ -947,34 +953,14 @@ pub enum Error {
     WorkspaceGroupChanged,
     #[error("Repository changed. Dismiss and reopen the menu.")]
     WorkspaceRepositoryChanged,
+    #[error("A worktree is already being created on this host.")]
+    WorktreeBusy,
     #[error("Invalid or oversized worktree list. Dismiss and reopen the menu.")]
     WorktreeList,
     #[error("Malformed worktree list. Dismiss and reopen the menu.")]
     WorktreeListDecode(#[source] serde_json::Error),
-    #[error("Another worktree script is still starting")]
-    WorktreeScriptsBusy,
-    #[error("The daemon did not identify this workspace's checkout")]
-    WorktreeScriptsCheckout,
-    #[error(".herdr/worktree.toml is not valid UTF-8")]
-    WorktreeScriptsEncoding(#[source] std::str::Utf8Error),
-    #[error("This workspace is not a Git checkout Herdr knows yet")]
-    WorktreeScriptsNotGit,
-    #[error(".herdr/worktree.toml scripts must not contain NUL bytes")]
-    WorktreeScriptsNul,
-    #[error(".herdr/worktree.toml: {0}")]
-    WorktreeScriptsParse(#[source] toml::de::Error),
-    #[error("Could not read .herdr/worktree.toml: {0}")]
-    WorktreeScriptsRead(#[source] io::Error),
-    #[error("Could not read .herdr/worktree.toml on the host: {0}")]
-    WorktreeScriptsRemote(#[source] herdr_client::Error),
-    #[error("{0}")]
-    WorktreeScriptsRequest(#[source] std::sync::Arc<Error>),
-    #[error("Unexpected daemon response while opening the script's tab")]
-    WorktreeScriptsResponse,
-    #[error(".herdr/worktree.toml exceeds {limit} bytes")]
-    WorktreeScriptsSize { limit: u64 },
-    #[error("Worktree scripts cannot be read from a WSL distribution yet")]
-    WorktreeScriptsUnsupportedHost,
+    #[error(transparent)]
+    WorktreeScripts(#[from] crate::worktree_scripts::Error),
     #[error("Select a checkout from the daemon's worktree list.")]
     WorktreeSelection,
     /// Probes that open a shell on the host (usage, load, ports, checkpoints)

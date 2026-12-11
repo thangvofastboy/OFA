@@ -109,6 +109,8 @@ pub(super) struct AgentRow<'a> {
     pub(super) status_text: Option<Cow<'a, str>>,
     /// Daemon token rows, painted in the layout's own frame. Empty keeps its native lines.
     pub(super) lines: Vec<Vec<super::tokens::ResolvedToken>>,
+    pub(super) drafted: bool,
+    pub(super) favorite: bool,
 }
 
 /// What a row shows.
@@ -189,22 +191,30 @@ impl<'a> Cell<'a> {
     /// style's bar is added here, on the row's leading edge, so every layout
     /// shows it in the same place without drawing it itself.
     pub(super) fn row(self) -> Div {
-        let (row, rail) = match self.data {
+        let (row, rail, marks) = match self.data {
             RowData::Workspace(row) => {
                 let rail = (!row.removing)
                     .then(|| self.cx.indicators.rail(row.status, row.label))
                     .flatten();
-                (self.layout.workspace(row, self.state, self.cx), rail)
+                (self.layout.workspace(row, self.state, self.cx), rail, None)
             }
             RowData::Agent(row) => {
                 let rail = self.cx.indicators.rail(row.status, &row.key);
-                (self.layout.agent(row, self.state, self.cx), rail)
+                let marks = super::draft_mark::agent_marks(&row, self.cx);
+                (self.layout.agent(row, self.state, self.cx), rail, marks)
             }
         };
-        match rail {
-            Some(rail) => row.relative().child(rail),
-            None => row,
+        if rail.is_none() && marks.is_none() {
+            return row;
         }
+        let mut row = row.relative();
+        if let Some(rail) = rail {
+            row = row.child(rail);
+        }
+        if let Some(marks) = marks {
+            row = row.child(marks);
+        }
+        row
     }
 }
 

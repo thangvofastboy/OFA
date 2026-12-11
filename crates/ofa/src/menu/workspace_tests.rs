@@ -4,6 +4,7 @@ use super::{WorkspaceAction, WorkspaceMenuAction, WorkspaceTarget, state::Deleti
 use crate::{HerdrWindow, dialog_input::DialogInput, sidebar, worktree_scripts::ArchiveCheck};
 use herdr_client::Method;
 
+mod background_create;
 mod close;
 mod close_force;
 mod close_unconfirmed;

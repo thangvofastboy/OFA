@@ -9,6 +9,8 @@ pub enum ClaudeCommand {
     Open,
     /// The session of `pane`, default the caller's own (`HERDR_PANE_ID`).
     Status { pane: Option<String> },
+    /// Live plan, sub-agents, background shells, and changed files for `pane`.
+    Activity { pane: Option<String> },
 }
 
 pub(super) fn claude(args: &mut Args) -> Result<ClaudeCommand, CliError> {
@@ -21,6 +23,7 @@ pub(super) fn claude(args: &mut Args) -> Result<ClaudeCommand, CliError> {
     };
     Ok(match word {
         "status" => ClaudeCommand::Status { pane },
+        "activity" => ClaudeCommand::Activity { pane },
         "open" if pane.is_none() => ClaudeCommand::Open,
         "open" => {
             return Err(CliError::Unexpected {

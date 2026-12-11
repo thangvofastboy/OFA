@@ -423,6 +423,7 @@ fn the_apps_failures_become_statuses() {
     for (failure, status, code) in [
         (Failure::Busy, 503, "busy"),
         (Failure::Unavailable, 504, "unavailable"),
+        (Failure::NotFound("gone".into()), 404, "not_found"),
         (Failure::Refused("No".repeat(300)), 409, "refused"),
     ] {
         *f.stub.failure.lock().unwrap() = Some(failure);

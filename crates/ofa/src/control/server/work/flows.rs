@@ -91,6 +91,7 @@ pub(super) fn restore(
     }
     let branch = branch(view, caller);
     view.open_checkpoints(window, cx);
+    super::super::relay::announce(view, caller, cx);
     bring_forward(window, cx);
     match id {
         Some(id) => {
@@ -128,7 +129,7 @@ pub(super) fn script(
             "Starting the {} script of {repo} in a new tab; OFA asks first about a script it has not seen",
             kind.name()
         )),
-        Err(crate::Error::WorktreeScriptsBusy) => {
+        Err(crate::Error::WorktreeScripts(crate::worktree_scripts::Error::Busy)) => {
             Response::error(ErrorCode::Busy, "Another worktree script is still starting")
         }
         Err(error) => Response::error(ErrorCode::Failed, crate::checkpoint::describe(&error)),
@@ -140,7 +141,7 @@ fn launch(view: &HerdrWindow, caller: &Caller, kind: ScriptKind) -> Result<Launc
     selected_workspace(view, caller)?;
     let found = find(view, caller)?;
     let Some(tree) = &found.workspace.worktree else {
-        return Err(invalid(crate::Error::WorktreeScriptsNotGit.to_string()));
+        return Err(invalid(crate::worktree_scripts::Error::NotGit.to_string()));
     };
     // The menu offers the setup script on linked worktrees alone.
     if kind == ScriptKind::Setup && !tree.is_linked_worktree {
@@ -235,6 +236,7 @@ pub(super) fn teleport(
         ));
     };
     teleport.review_host(&id);
+    super::super::relay::announce(view, caller, cx);
     cx.notify();
     bring_forward(window, cx);
     Response::done(format!(
@@ -343,6 +345,7 @@ pub(super) fn fan_out(
     let end = input.text.len();
     input.selection = end..end;
     view.menu.input = Some(input);
+    super::super::relay::announce(view, caller, cx);
     cx.notify();
     bring_forward(window, cx);
     Response::done(format!(

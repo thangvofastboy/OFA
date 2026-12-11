@@ -37,6 +37,7 @@ sealed interface Live {
     data class Queue(val items: List<Proposal>) : Live
     data class AgentList(val agents: Agents) : Live
     data class Terminal(val screen: Screen) : Live
+    data class HealthUpdate(val health: Health) : Live
     /** The terminal is off, or its secret is wrong; `error` says which. */
     data class TerminalRefused(val error: ApiError) : Live
     /** OFA did not answer for something it sends; the last values still hold. */
@@ -129,7 +130,7 @@ internal class LineReader(private val source: java.io.Reader, private val max: I
         }
     }
 }
-private const val CONNECT_MS = 5_000
+private const val CONNECT_MS = 3_000
 private const val READ_MS = 10_000
 // A picture of a few megabytes over a slow link.
 private const val UPLOAD_MS = 60_000
@@ -146,8 +147,13 @@ private const val PERMIT_TTL_NS = 60_000_000_000L
  * a finished call leaves its connection to the pool, and only a failed one is
  * closed. The live feed (`/api/stream`) is one long reply in server-sent events.
  */
-class Api(private val origin: String, private val token: String?) {
+class Api(internal val origin: String, private val token: String?) {
     private val host = URI(origin).host.removePrefix("[").removeSuffix("]")
+
+    /** Round-trip time of the last successful HTTP request in milliseconds, measured monotonically. */
+    @Volatile
+    var lastRttMs: Long? = null
+        private set
 
     // Android caches a lookup for about two seconds and the feed asks often, so
     // a passed check is reused instead of resolving on every request. The
@@ -184,8 +190,20 @@ class Api(private val origin: String, private val token: String?) {
 
     /** The computer's CPU, memory and disk; a 404 means an OFA without the route. */
     suspend fun health(): Health = get("/api/health").toHealth()
+
+    /** Top processes on this computer; a 404 means an OFA without the route. */
+    suspend fun processes(): ProcessList = get("/api/processes").let { withContext(Dispatchers.Default) { it.toProcessList() } }
+
     /** The focused workspace's pull request; null when it has none. */
     suspend fun pullRequest(): PullRequestView? = get("/api/pr").toPullRequest()
+
+    /** Tail excerpt of a failed GitHub Actions check log on the focused PR. */
+    suspend fun prCheckLog(index: Int): CheckLogExcerpt = get("/api/pr/checks/$index/log").toCheckLogExcerpt()
+
+    /** Merges the focused PR when `allow_merge = true` on the computer. */
+    suspend fun mergePr(head: String, method: String) {
+        post("/api/pr/merge", JSONObject().put("head", head).put("method", method))
+    }
 
     /** The focused terminal, or `null` while it is still at `known`. */
     suspend fun screen(known: String?, paneOnly: Boolean, secret: String?): Screen? {
@@ -224,6 +242,41 @@ class Api(private val origin: String, private val token: String?) {
     /** Renames tab `tabId` on the computer; `name` is already [tabName]-checked. A 404 means an OFA without the route. */
     suspend fun renameTab(tabId: String, name: String, secret: String?) {
         post("/api/tabs/rename", JSONObject().put("tab_id", tabId).put("name", name), secretHeader(secret))
+    }
+
+    /** Stars or unstars an agent pane on the computer; a 404/405 means an OFA without the route. */
+    suspend fun favorite(paneId: String, favorite: Boolean) {
+        post("/api/agents/favorite", JSONObject().put("pane_id", paneId).put("favorite", favorite))
+    }
+
+    /** Numbered prompt waiting in `paneId`, or [PromptResult.Unsupported] on older OFA. */
+    suspend fun prompt(paneId: String, secret: String?): PromptResult {
+        val path = replyPath(paneId)?.replace("/last-reply", "/prompt") ?: return PromptResult.Unsupported
+        return try {
+            PromptResult.Found(get(path, secretHeader(secret)).toAgentPromptOrNull())
+        } catch (error: ApiError) {
+            if (error.status == 404) PromptResult.Unsupported else throw error
+        }
+    }
+
+    /** Answers a numbered prompt on `paneId`, re-reading the screen on the desktop first. */
+    suspend fun answerPrompt(
+        paneId: String,
+        prompt: AgentPrompt,
+        choice: PromptChoice,
+        text: String?,
+        secret: String?,
+    ) {
+        val path = replyPath(paneId)?.replace("/last-reply", "/prompt")
+            ?: throw ApiError(400, "bad_request", "Invalid pane")
+        val body = JSONObject()
+            .put("question", JSONArray(prompt.question))
+            .put("number", choice.number)
+            .put("label", choice.label)
+        if (choice.text && !text.isNullOrBlank()) {
+            body.put("text", text)
+        }
+        post(path, body, secretHeader(secret))
     }
 
     /** Opens a workspace, tab or split on the computer: one of `Desk`'s commands. */
@@ -310,6 +363,22 @@ class Api(private val origin: String, private val token: String?) {
         }
     }
 
+    /** Structured chat transcript of `paneId`, or [ChatResult.Unavailable] when none exists. */
+    suspend fun agentChat(paneId: String, knownRev: String?, secret: String?): ChatResult {
+        val path = replyPath(paneId)?.replace("/last-reply", "/chat") ?: return ChatResult.Unavailable
+        val headers = buildMap {
+            knownRev?.let { put("X-OFA-Chat-Rev", it) }
+            putAll(secretHeader(secret))
+        }
+        return try {
+            val body = get(path, headers)
+            if (body.optBoolean("unchanged")) ChatResult.Unchanged
+            else ChatResult.Updated(withContext(Dispatchers.Default) { body.toChatFeed() })
+        } catch (error: ApiError) {
+            if (error.status == 404) ChatResult.Unavailable else throw error
+        }
+    }
+
     /** This machine's listening ports, and which the phone has opened. */
     suspend fun ports(secret: String?): Ports = get("/api/ports", secretHeader(secret)).toPorts()
 
@@ -348,10 +417,11 @@ class Api(private val origin: String, private val token: String?) {
      * OFA ends the feed after a few minutes, so the flow then completes and the
      * caller reconnects. A refused token throws [ApiError] with status 401.
      */
-    fun live(terminal: Boolean, paneOnly: Boolean, secret: String?): Flow<Live> = flow {
+    fun live(terminal: Boolean, paneOnly: Boolean, secret: String?, health: Boolean = false): Flow<Live> = flow {
         val headers = buildMap {
             if (terminal) put("X-OFA-Terminal", "1")
             if (paneOnly) put("X-OFA-Pane", "focused")
+            if (health) put("X-OFA-Health", "1")
             secret?.let { put("X-OFA-Terminal-Secret", it) }
         }
         refuseUnusableToken()
@@ -518,6 +588,7 @@ class Api(private val origin: String, private val token: String?) {
             // A lookup that fails sends nothing: a write may then be queued (Outbox).
             refuseUnusableToken()
             val address = beforeSend { checkPermitted() }
+            val startedNs = System.nanoTime()
             val connection = open(path, address, headers)
             try {
                 if (body != null) {
@@ -534,6 +605,7 @@ class Api(private val origin: String, private val token: String?) {
                 if (status !in 200..299) throw failure(connection, status)
                 // Read to the end and close: the connection then returns to the pool.
                 val text = connection.inputStream.use(::readBounded)
+                lastRttMs = ((System.nanoTime() - startedNs) / 1_000_000L).coerceAtLeast(1L)
                 // An empty reply, or a JSON null, is an empty object; anything else must parse, or
                 // a caller would fail later on a missing field with no hint why.
                 if (text.isBlank() || text.trim() == "null") return JSONObject()
@@ -554,12 +626,13 @@ class Api(private val origin: String, private val token: String?) {
     }
 }
 
-private fun decode(name: String, data: String): Live? = runCatching {
+internal fun decode(name: String, data: String): Live? = runCatching {
     when (name) {
         "overview" -> Live.Summary(JSONObject(data).toOverview())
         "queue" -> Live.Queue(JSONObject(data).toProposals())
         "agents" -> Live.AgentList(JSONObject(data).toAgents())
         "screen" -> Live.Terminal(JSONObject(data).toScreen())
+        "health" -> Live.HealthUpdate(JSONObject(data).toHealth())
         "terminal-error" -> JSONObject(data).let {
             Live.TerminalRefused(ApiError(403, it.text("error"), it.text("message") ?: "terminal"))
         }

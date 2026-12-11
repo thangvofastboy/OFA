@@ -24,6 +24,7 @@ mod check_links;
 mod fetch;
 mod fork_branch;
 mod lookup;
+mod merge_queue;
 mod responses;
 mod routing;
 mod upstream;

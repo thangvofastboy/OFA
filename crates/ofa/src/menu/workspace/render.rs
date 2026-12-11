@@ -169,6 +169,9 @@ impl HerdrWindow {
                     )
                 }))
                 .child(row(tr("Branch"), self.render_dialog_input(cx).into_any_element()))
+                .when_some(self.menu.worktree_base.as_ref(), |body, _| {
+                    body.child(self.render_worktree_base(target, &row, cx))
+                })
                 .children(
                     self.menu
                         .dispatch

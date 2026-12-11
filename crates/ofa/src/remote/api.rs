@@ -8,13 +8,18 @@
 //! send. All but pairing need `Authorization: Bearer <device token>`. Ten
 //! failed pairings or tokens within a minute close the door for a minute to
 //! the address that made them, so one host cannot lock every phone out.
+mod favorite;
 mod pane;
+mod pr_log;
+mod pr_merge;
+mod prompt;
 mod transfer;
 
 pub(crate) use transfer::{Image, ImageKind};
 
 use super::{
     Error, assets,
+    chat::ChatFeed,
     config::{Settings, permitted, tailnet_or_loopback},
     devices::{Device, Store},
     health,
@@ -22,6 +27,7 @@ use super::{
     last_reply::LastReply,
     lockout::Lockout,
     pane_attach::{Attachable, Attaches},
+    processes,
     screen::MAX_PANE_ID,
     share,
     stream::{self, Slot, Terminal, Timing},
@@ -33,7 +39,10 @@ use serde_json::{Value, json};
 use std::{
     net::IpAddr,
     path::PathBuf,
-    sync::{Arc, Mutex, PoisonError, atomic::AtomicUsize},
+    sync::{
+        Arc, Mutex, PoisonError,
+        atomic::{AtomicBool, AtomicUsize},
+    },
     time::{Duration, Instant},
 };
 
@@ -41,6 +50,8 @@ use std::{
 const STREAM_PATH: &str = "/api/stream";
 /// Set to `1` on the feed to ask for the terminal as well.
 const TERMINAL_HEADER: &str = "x-ofa-terminal";
+/// Set to `1` on the feed to ask for machine health updates as well.
+const HEALTH_HEADER: &str = "x-ofa-health";
 /// Set to `focused` to see only the focused pane rather than the whole tab.
 const PANE_HEADER: &str = "x-ofa-pane";
 /// The longest profile name the phone may send.
@@ -65,6 +76,8 @@ pub(crate) enum Failure {
     Busy,
     /// The app did not answer in time, or has nothing to answer from.
     Unavailable,
+    /// The resource requested was not found.
+    NotFound(String),
     /// The app declined, with the reason it gives.
     Refused(String),
 }
@@ -135,9 +148,37 @@ pub(crate) trait Backend: Send + Sync {
     fn last_reply(&self, _pane_id: &str) -> Result<Option<LastReply>, Failure> {
         Err(Failure::Unavailable)
     }
+    /// Structured chat transcript of the Claude Code agent in `pane_id`.
+    fn chat(&self, _pane_id: &str) -> Result<Option<ChatFeed>, Failure> {
+        Err(Failure::Unavailable)
+    }
     /// Opens the computer's Clean up drawer, to be reviewed and confirmed at
     /// the computer. It never removes anything.
     fn ask_cleanup(&self) -> Result<Value, Failure> {
+        Err(Failure::Unavailable)
+    }
+    /// Sets whether an agent pane is pinned as a favorite on this computer.
+    fn favorite(&self, _pane_id: &str, _favorite: bool) -> Result<Value, Failure> {
+        Err(Failure::Unavailable)
+    }
+    /// Numbered prompt waiting on `pane_id`, if any.
+    fn prompt(&self, _pane_id: &str) -> Result<Option<crate::agent_prompt::Prompt>, Failure> {
+        Err(Failure::Unavailable)
+    }
+    /// Answers a numbered prompt on `pane_id`, re-reading first.
+    fn answer_prompt(
+        &self,
+        _pane_id: &str,
+        _choose: crate::agent_prompt::Choose,
+    ) -> Result<Value, Failure> {
+        Err(Failure::Unavailable)
+    }
+    /// Bounded excerpt of a GitHub Actions check log at `index`.
+    fn pr_log(&self, _index: usize) -> Result<Value, Failure> {
+        Err(Failure::Unavailable)
+    }
+    /// Merges the focused PR pinned to `head` using `method` for `device`.
+    fn pr_merge(&self, _head: &str, _method: &str, _device: &str) -> Result<Value, Failure> {
         Err(Failure::Unavailable)
     }
 }
@@ -150,6 +191,8 @@ pub(crate) struct Api {
     /// When a phone last asked for a clean up, which opens a window on the
     /// computer: asked again within [`CLEANUP_COOLDOWN`] is turned away.
     last_cleanup_ask: Mutex<Option<Instant>>,
+    merging: AtomicBool,
+    processes: processes::Processes,
     /// When the phone last scrolled; the live feed samples faster after it.
     scrolled: Mutex<Option<Instant>>,
     settings: Settings,
@@ -266,6 +309,8 @@ impl Api {
             health: health::Health::local(),
             last_cleanup_ask: Mutex::new(None),
             lockout: Mutex::new(Lockout::default()),
+            merging: AtomicBool::new(false),
+            processes: processes::Processes::local(),
             scrolled: Mutex::new(None),
             settings,
             store,
@@ -295,6 +340,17 @@ impl Api {
     pub(super) fn with_health(mut self, health: health::Health) -> Self {
         self.health = health;
         self
+    }
+
+    /// Replaces the sampler behind `/api/processes` for tests.
+    #[cfg(test)]
+    pub(super) fn with_processes(mut self, processes: processes::Processes) -> Self {
+        self.processes = processes;
+        self
+    }
+
+    pub(super) fn health_read(&self, now: Instant) -> Option<Value> {
+        self.health.read(now)
     }
 
     fn host_permitted(&self, request: &Request) -> bool {
@@ -390,6 +446,7 @@ impl Api {
         } else {
             Terminal::Off
         };
+        let include_health = request.header(HEALTH_HEADER) == Some("1");
         let api = self.clone();
         Ok(Box::new(
             move |out: &mut dyn std::io::Write, present: &mut dyn FnMut() -> bool| {
@@ -397,10 +454,11 @@ impl Api {
                 // A phone forgotten while its feed is open loses it at the next
                 // turn, as its token stops working for every other call.
                 let mut present = || api.store.is_paired(&device.id) && present();
-                let _ = stream::run(
+                let _ = stream::run_with(
                     &api,
                     &device.name,
                     terminal,
+                    include_health,
                     Timing::LIVE,
                     out,
                     &mut present,
@@ -447,6 +505,27 @@ impl Api {
         {
             return self.last_reply(request, pane, now);
         }
+        if let Some(pane) = request
+            .path
+            .strip_prefix("/api/agents/")
+            .and_then(|rest| rest.strip_suffix("/chat"))
+        {
+            return self.agent_chat(request, pane, now);
+        }
+        if let Some(pane) = request
+            .path
+            .strip_prefix("/api/agents/")
+            .and_then(|rest| rest.strip_suffix("/prompt"))
+        {
+            return self.prompt(request, pane, now);
+        }
+        if let Some(index) = request
+            .path
+            .strip_prefix("/api/pr/checks/")
+            .and_then(|rest| rest.strip_suffix("/log"))
+        {
+            return self.pr_log(request, index);
+        }
         let result = match (request.path.as_str(), get) {
             ("/api/overview", true) => self.overview_for(&device.name),
             ("/api/queue", true) => self.backend.queue(),
@@ -456,8 +535,25 @@ impl Api {
                     None => error(503, "unavailable", "This computer's load could not be read"),
                 };
             }
+            ("/api/processes", true) => {
+                return match self.processes.read(now) {
+                    Some(reading) => json_response(200, &reading),
+                    None => error(
+                        503,
+                        "unavailable",
+                        "This computer's processes could not be read",
+                    ),
+                };
+            }
             ("/api/agents", true) => self.backend.agents(),
-            ("/api/pr", true) => self.backend.pull_request(),
+            (favorite::FAVORITE_PATH, false) => return self.favorite(request),
+            ("/api/pr", true) => self.backend.pull_request().map(|mut pr| {
+                if pr.is_object() {
+                    pr["allow_merge"] = self.settings.allow_merge.into();
+                }
+                pr
+            }),
+            (pr_merge::PR_MERGE_PATH, false) => return self.pr_merge(request, &device.name),
             ("/api/wake-info", true) => Ok(json!({ "wake": self.wake_info() })),
             ("/api/stop", false) => self.backend.stop(),
             ("/api/cleanup/ask", false) => return self.ask_cleanup(now),
@@ -490,7 +586,7 @@ impl Api {
             }
             (
                 "/api/overview" | "/api/queue" | "/api/agents" | "/api/terminal" | "/api/changes"
-                | "/api/health" | "/api/pr" | "/api/wake-info",
+                | "/api/health" | "/api/processes" | "/api/pr" | "/api/wake-info",
                 false,
             ) => {
                 return error(405, "method", "Use GET");
@@ -510,6 +606,8 @@ impl Api {
                 | "/api/tabs/rename"
                 | "/api/share"
                 | "/api/unshare"
+                | favorite::FAVORITE_PATH
+                | pr_merge::PR_MERGE_PATH
                 | IMAGE_PATH
                 | FILE_PATH,
                 true,
@@ -727,6 +825,10 @@ fn failure_response(failure: Failure) -> Response {
     match failure {
         Failure::Busy => error(503, "busy", "OFA is busy; try again"),
         Failure::Unavailable => error(504, "unavailable", "OFA did not answer in time"),
+        Failure::NotFound(message) => {
+            let message: String = message.chars().take(MAX_MESSAGE).collect();
+            error(404, "not_found", &message)
+        }
         Failure::Refused(message) => {
             let message: String = message.chars().take(MAX_MESSAGE).collect();
             error(409, "refused", &message)

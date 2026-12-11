@@ -36,7 +36,7 @@ impl HerdrWindow {
     /// The user's check for an action on the followed pull request: the
     /// active company, the repository by its main checkout and GitHub
     /// remote, the branch it merges into, and its run's timeline.
-    fn pr_gate(&self, cx: &App) -> crate::policy::Gate {
+    pub(crate) fn pr_gate(&self, cx: &App) -> crate::policy::Gate {
         let company = crate::company::active(cx);
         let input = self.git_input();
         let common = input.as_ref().and_then(|input| input.repo_key.clone());
@@ -88,6 +88,32 @@ impl HerdrWindow {
         self.menu.page = Some(Page::PrComment);
         self.menu.error = None;
         self.menu.input = Some(DialogInput::default());
+    }
+
+    pub(crate) fn open_pr_merge_with(&mut self, method: Option<MergeMethod>) -> crate::Result<()> {
+        let (methods, from_pr) = {
+            let Some(pr) = self.git_open_pull_request() else {
+                return Err(crate::Error::PrActionTarget);
+            };
+            if let Some(wanted) = method
+                && !pr.merge_methods.contains(&wanted)
+            {
+                return Err(crate::Error::PrMergeMethod);
+            }
+            (pr.merge_methods.clone(), Target::try_from(&*pr).ok())
+        };
+        let target = self
+            .pr_actions
+            .target()
+            .cloned()
+            .or(from_pr)
+            .ok_or(crate::Error::PrActionTarget)?;
+        self.pr_actions.track(Some(target.clone()));
+        self.menu.page = Some(Page::PrMerge);
+        self.menu.error = None;
+        self.menu.merge_method = method.or_else(|| methods.first().copied());
+        self.menu.merge_target = Some(target);
+        Ok(())
     }
 
     pub(super) fn open_pr_merge(&mut self) {
@@ -238,7 +264,7 @@ impl HerdrWindow {
     }
 
     /// A dialog's titled header: the row's icon, a title, and the PR.
-    fn pr_dialog_header(&self, row: Row, title: &'static str) -> Div {
+    pub(super) fn pr_dialog_header(&self, row: Row, title: &'static str) -> Div {
         let theme = &self.theme;
         let font = &self.config.ui;
         let subtitle = self
@@ -282,7 +308,7 @@ impl HerdrWindow {
             )
     }
 
-    fn pr_dialog_error(&self) -> Option<Div> {
+    pub(super) fn pr_dialog_error(&self) -> Option<Div> {
         let theme = &self.theme;
         self.menu.error.as_ref().map(|error| {
             div()
@@ -296,7 +322,7 @@ impl HerdrWindow {
         })
     }
 
-    fn pr_button(
+    pub(super) fn pr_button(
         &self,
         id: &'static str,
         label: impl Into<SharedString>,
@@ -322,7 +348,7 @@ impl HerdrWindow {
             .child(label.into())
     }
 
-    fn pr_footer(&self) -> Div {
+    pub(super) fn pr_footer(&self) -> Div {
         div()
             .flex()
             .justify_end()
@@ -333,7 +359,7 @@ impl HerdrWindow {
             .border_color(rgb(self.theme.active))
     }
 
-    fn pr_back_button(&self, cx: &mut Context<Self>) -> Stateful<Div> {
+    pub(super) fn pr_back_button(&self, cx: &mut Context<Self>) -> Stateful<Div> {
         self.pr_button("pr-dialog-back", tr("Back"), false)
             .on_click(cx.listener(|this, _, _, cx| {
                 cx.stop_propagation();

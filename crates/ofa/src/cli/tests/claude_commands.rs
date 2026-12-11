@@ -50,6 +50,20 @@ fn claude_opens_and_takes_the_shared_options() {
 }
 
 #[test]
+fn claude_parses_activity_with_optional_pane() {
+    assert_eq!(
+        command(&["claude", "activity"]),
+        ControlCommand::Claude(ClaudeCommand::Activity { pane: None })
+    );
+    assert_eq!(
+        command(&["claude", "activity", "--pane", "w1:p2"]),
+        ControlCommand::Claude(ClaudeCommand::Activity {
+            pane: Some("w1:p2".into())
+        })
+    );
+}
+
+#[test]
 fn claude_rejects_unknown_verbs_and_misplaced_options() {
     for args in [
         &["claude", "delete"][..],

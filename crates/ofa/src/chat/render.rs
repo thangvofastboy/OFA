@@ -4,7 +4,7 @@ use super::{Key, Row, Target, transcript::Outcome};
 use crate::{
     HerdrWindow,
     fonts::StyledFont,
-    i18n::tr,
+    i18n::{tr, trf},
     icons::{AgentIcon, tint_rgba},
 };
 use gpui::{prelude::*, *};
@@ -39,7 +39,7 @@ impl HerdrWindow {
         }
     }
 
-    fn chat_button(&self, label: &'static str, selector: &'static str) -> Stateful<Div> {
+    pub(super) fn chat_button(&self, label: &'static str, selector: &'static str) -> Stateful<Div> {
         let theme = &self.theme;
         let button = div()
             .id(selector)
@@ -106,7 +106,7 @@ impl HerdrWindow {
             )
     }
 
-    fn chat_row(&self, row: &Row) -> AnyElement {
+    fn chat_row(&self, index: usize, row: &Row, cx: &mut Context<Self>) -> AnyElement {
         let theme = &self.theme;
         let bubble = |text: String, mine: bool, faded: bool| {
             div()
@@ -143,22 +143,30 @@ impl HerdrWindow {
                 name,
                 detail,
                 outcome,
+                diff,
             } => {
                 let (mark, color) = match outcome {
                     Outcome::Running => ("\u{2026}", theme.muted),
                     Outcome::Done => ("\u{2713}", theme.ink(theme.palette[2])),
                     Outcome::Failed => ("\u{2717}", theme.ink(theme.palette[1])),
                 };
-                div()
+                let expanded = diff.is_some() && self.chats.expanded_tools.contains(&index);
+                let header = div()
+                    .id(("chat-tool", index))
                     .w_full()
-                    .px(px(10.))
-                    .py(px(4.))
                     .flex()
                     .items_center()
                     .gap(px(8.))
-                    .rounded(px(crate::config::corners::small()))
-                    .bg(rgb(theme.active).opacity(0.5))
-                    .text_color(rgb(theme.muted))
+                    .when(diff.is_some(), |el| {
+                        el.cursor_pointer()
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                if !this.chats.expanded_tools.remove(&index) {
+                                    this.chats.expanded_tools.insert(index);
+                                }
+                                this.chats.list.splice(index..index + 1, 1);
+                                cx.notify();
+                            }))
+                    })
                     .child(
                         div()
                             .flex_none()
@@ -180,7 +188,74 @@ impl HerdrWindow {
                             .text_font(&self.config.terminal)
                             .child(detail.clone()),
                     )
-                    .into_any_element()
+                    .when_some(diff.as_ref(), |el, diff| {
+                        el.child(
+                            div()
+                                .flex_none()
+                                .text_xs()
+                                .text_color(rgb(theme.subtext()))
+                                .child(diff.counts_label()),
+                        )
+                    });
+                let mut container = div()
+                    .w_full()
+                    .px(px(10.))
+                    .py(px(4.))
+                    .flex()
+                    .flex_col()
+                    .gap(px(4.))
+                    .rounded(px(crate::config::corners::small()))
+                    .bg(rgb(theme.active).opacity(0.5))
+                    .text_color(rgb(theme.muted))
+                    .child(header);
+                if expanded && let Some(diff) = diff {
+                    let red_bg =
+                        crate::config::mix(theme.background, theme.ink(theme.palette[1]), 18);
+                    let green_bg =
+                        crate::config::mix(theme.background, theme.ink(theme.palette[2]), 18);
+                    let mut body = div()
+                        .w_full()
+                        .flex()
+                        .flex_col()
+                        .rounded(px(crate::config::corners::small()))
+                        .overflow_hidden()
+                        .text_font(&self.config.terminal)
+                        .text_xs();
+                    for line in &diff.lines {
+                        let (prefix, bg, fg) = match line.kind {
+                            super::diff::LineKind::Removed => {
+                                ("-", red_bg, theme.ink(theme.palette[1]))
+                            }
+                            super::diff::LineKind::Added => {
+                                ("+", green_bg, theme.ink(theme.palette[2]))
+                            }
+                        };
+                        body = body.child(
+                            div()
+                                .px(px(6.))
+                                .py(px(1.))
+                                .bg(rgb(bg))
+                                .text_color(rgb(fg))
+                                .child(format!("{prefix} {}", line.text)),
+                        );
+                    }
+                    if diff.truncated {
+                        let added = diff.added.to_string();
+                        let removed = diff.removed.to_string();
+                        body = body.child(
+                            div()
+                                .px(px(6.))
+                                .py(px(2.))
+                                .text_color(rgb(theme.muted))
+                                .child(trf(
+                                    "{} total (+{} -{}), truncated",
+                                    &[&diff.path, &added, &removed],
+                                )),
+                        );
+                    }
+                    container = container.child(body);
+                }
+                container.into_any_element()
             }
             Row::Note(text) => div()
                 .w_full()
@@ -209,26 +284,31 @@ impl HerdrWindow {
         let blocked = target.status == AgentStatus::Blocked;
         let field = div().flex_1().min_w_0().child(composer);
         let body = if blocked {
-            div()
-                .debug_selector(|| "chat-blocked".into())
-                .flex_1()
-                .flex()
-                .items_center()
-                .gap(px(10.))
-                .child(
-                    div()
-                        .flex_1()
-                        .text_color(rgb(theme.ink(theme.palette[1])))
-                        .child(tr(
-                            "The agent is asking something only its terminal can answer.",
-                        )),
-                )
-                .child(
-                    self.chat_button(tr("Answer in terminal"), "chat-answer")
-                        .on_click(
-                            cx.listener(|this, _, window, cx| this.answer_in_terminal(window, cx)),
-                        ),
-                )
+            if let Some(prompt) = self.blocked_chat_prompt(target) {
+                let text_field = prompt.choices.iter().any(|c| c.text).then_some(field);
+                self.render_blocked_prompt(target, prompt, text_field, cx)
+            } else {
+                div()
+                    .debug_selector(|| "chat-blocked".into())
+                    .flex_1()
+                    .flex()
+                    .items_center()
+                    .gap(px(10.))
+                    .child(
+                        div()
+                            .flex_1()
+                            .text_color(rgb(theme.ink(theme.palette[1])))
+                            .child(tr(
+                                "The agent is asking something only its terminal can answer.",
+                            )),
+                    )
+                    .child(
+                        self.chat_button(tr("Answer in terminal"), "chat-answer")
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.answer_in_terminal(window, cx)
+                            })),
+                    )
+            }
         } else {
             div()
                 .flex_1()
@@ -315,13 +395,16 @@ impl HerdrWindow {
         } else {
             list(
                 self.chats.list.clone(),
-                cx.processor(|this, index: usize, _, _| {
+                cx.processor(|this, index: usize, _, cx| {
                     this.chats
                         .shown
                         .as_ref()
                         .and_then(|target| this.chats.chats.get(&target.key))
                         .and_then(|chat| chat.rows.get(index))
-                        .map_or_else(|| div().into_any_element(), |row| this.chat_row(row))
+                        .map_or_else(
+                            || div().into_any_element(),
+                            |row| this.chat_row(index, row, cx),
+                        )
                 }),
             )
             .flex_1()

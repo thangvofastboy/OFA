@@ -159,13 +159,18 @@ fn a_typed_name_labels_the_created_worktree(cx: &mut gpui::TestAppContext) {
             })
         });
         // Submitted in its own update, as Enter is, so the branch has
-        // already taken the name's proposal.
+        // already taken the name's proposal. Background creation dismisses
+        // the dialog at once, so read the proposed branch right before submit.
         let branch = cx.update(|window, cx| {
             view.update(cx, |view, cx| {
+                let branch = view.menu.input.as_ref().unwrap().text.clone();
                 view.menu.creation = None;
+                view.pending_creations.clear();
                 view.submit_workspace_dialog(window, cx);
                 assert!(view.menu.error.is_none(), "{:?}", view.menu.error);
-                view.menu.input.as_ref().unwrap().text.clone()
+                assert!(view.menu.page.is_none());
+                assert_eq!(view.pending_creations.len(), 1);
+                branch
             })
         });
         if name.trim().is_empty() {

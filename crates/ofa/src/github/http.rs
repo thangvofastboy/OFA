@@ -305,6 +305,31 @@ fn post(
     Ok((result, exchange))
 }
 
+/// One GitHub REST GET with the standard size limit and redacting error map.
+pub(crate) fn rest_get(
+    context: &'static str,
+    token: &SecretString,
+    path: &str,
+    timeout: Duration,
+    cancelled: impl Fn() -> bool,
+) -> Result<Value> {
+    if cancelled() {
+        return Err(Error::PrCancelled);
+    }
+    let reply = agent(timeout)
+        .get(format!("https://api.github.com{path}"))
+        .header("User-Agent", "Herdr-GPUI")
+        .header("Accept", "application/vnd.github+json")
+        .header("X-GitHub-Api-Version", "2022-11-28")
+        .header("Authorization", authorization(token)?)
+        .call()
+        .map_err(log::network(context))?;
+    if cancelled() {
+        return Err(Error::PrCancelled);
+    }
+    response(context, reply)
+}
+
 /// GitHub's first error message, as display text. Remote text is untrusted:
 /// controls and bidirectional overrides are blanked and the length bounded.
 pub(super) fn rejection(errors: &Value) -> Option<String> {

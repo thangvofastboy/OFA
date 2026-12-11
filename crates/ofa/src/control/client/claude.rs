@@ -21,6 +21,7 @@ pub(super) fn claude(command: ClaudeCommand, context: &Context) -> crate::Result
     let op = match command {
         ClaudeCommand::Open => ClaudeOp::Open,
         ClaudeCommand::Status { pane } => ClaudeOp::Status { pane },
+        ClaudeCommand::Activity { pane } => ClaudeOp::Activity { pane },
     };
     match context.call(Request::Claude, op)? {
         Response::Claude {
@@ -29,6 +30,30 @@ pub(super) fn claude(command: ClaudeCommand, context: &Context) -> crate::Result
         Response::Claude {
             reply: Reply::Status { status },
         } => Output::data(text::status(&status), &*status),
+        Response::Claude {
+            reply: Reply::Activity { activity },
+        } => {
+            let (plan_done, plan_total) = activity.plan_progress();
+            let payload = serde_json::json!({
+                "plan": activity.plan,
+                "sub_agents": activity.sub_agents,
+                "shells": activity.shells,
+                "changed_files": activity.changed_files,
+                "counts": {
+                    "plan_done": plan_done,
+                    "plan_total": plan_total,
+                    "sub_agents": activity.sub_agents.len(),
+                    "shells": activity.shells.len(),
+                    "changed_files": activity.changed_files.len(),
+                },
+            });
+            let output = Output::data(text::activity(&activity), &payload)?;
+            Ok(if activity.is_empty() {
+                output.nothing()
+            } else {
+                output
+            })
+        }
         response => Err(unexpected(response)),
     }
 }

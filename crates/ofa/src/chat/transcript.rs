@@ -36,6 +36,7 @@ pub(crate) enum Message {
         /// What it ran on: a command, a file, a pattern.
         detail: String,
         outcome: Outcome,
+        diff: Option<crate::chat::diff::Diff>,
     },
     /// Something that happened rather than something said: a slash
     /// command, an interruption.
@@ -336,11 +337,14 @@ impl Conversation {
                         block.get("name").and_then(Value::as_str).unwrap_or("tool"),
                         60,
                     );
-                    let detail = block.get("input").map(summary).unwrap_or_default();
+                    let input = block.get("input");
+                    let detail = input.map(summary).unwrap_or_default();
+                    let diff = input.and_then(|input| crate::chat::diff::from_tool(&name, input));
                     self.push(Message::Tool {
                         name,
                         detail,
                         outcome: Outcome::Running,
+                        diff,
                     });
                     if let Some(id) = block.get("id").and_then(Value::as_str) {
                         self.tools.insert(id.to_owned(), self.pushed - 1);

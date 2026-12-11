@@ -59,6 +59,11 @@ data class Health(
     val memoryTotal: Long?,
     val diskPercent: Double?,
     val warn: Warn = Warn(),
+    val cores: Int? = null,
+    val load: List<Double>? = null,
+    val uptimeSec: Long? = null,
+    val diskAvailable: Long? = null,
+    val diskTotal: Long? = null,
 ) {
     val memoryPercent: Double?
         get() = if (memoryUsed != null && memoryTotal != null && memoryTotal > 0) memoryUsed * 100.0 / memoryTotal else null
@@ -90,6 +95,19 @@ fun gigabytes(bytes: Long): String {
     return if (tenths % 10 == 0) (tenths / 10).toString() else "${tenths / 10}.${tenths % 10}"
 }
 
+/** Compact human-readable uptime such as `4d 2h`, `3h 15m`, `12m`, or `<1m`. */
+fun formatUptime(seconds: Long): String {
+    if (seconds < 60) return "<1m"
+    val minutes = seconds / 60
+    val hours = minutes / 60
+    val days = hours / 24
+    return when {
+        days > 0 -> "${days}d ${hours % 24}h"
+        hours > 0 -> "${hours}h ${minutes % 60}m"
+        else -> "${minutes}m"
+    }
+}
+
 /** The readings to show, in order; one the computer could not give is left out. */
 fun parts(health: Health): List<Part> = buildList {
     health.cpu?.let { add(Part(Gauge.Cpu, "${it.roundToInt()}%", level(it, health.warn.cpu))) }
@@ -103,18 +121,31 @@ fun parts(health: Health): List<Part> = buildList {
 
 internal fun JSONObject.toHealth(): Health {
     val memory = optJSONObject("memory")
+    val disk = optJSONObject("disk")
     val warn = optJSONObject("warn")
     val fallback = Warn()
+    val loadArray = optJSONArray("load")
+    val load = if (loadArray != null) {
+        (0 until minOf(loadArray.length(), 3))
+            .mapNotNull { idx -> loadArray.optDouble(idx).takeUnless(Double::isNaN) }
+            .takeIf { it.isNotEmpty() }
+    } else null
+    val cores = if (isNull("cores") || !has("cores")) null else optInt("cores").takeIf { it > 0 }
     return Health(
         cpu = double("cpu"),
         memoryUsed = memory?.long("used"),
         memoryTotal = memory?.long("total"),
-        diskPercent = optJSONObject("disk")?.double("percent"),
+        diskPercent = disk?.double("percent"),
         warn = Warn(
             cpu = warn?.double("cpu") ?: fallback.cpu,
             memory = warn?.double("memory") ?: fallback.memory,
             disk = warn?.double("disk") ?: fallback.disk,
         ),
+        cores = cores,
+        load = load,
+        uptimeSec = long("uptime")?.takeIf { it >= 0 },
+        diskAvailable = disk?.long("available"),
+        diskTotal = disk?.long("total"),
     )
 }
 

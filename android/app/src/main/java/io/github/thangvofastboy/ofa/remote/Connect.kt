@@ -23,28 +23,18 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Computer
-import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.QrCodeScanner
-import androidx.compose.material.icons.rounded.SmartToy
 import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -59,7 +49,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -71,7 +60,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -161,19 +149,6 @@ private fun WideButton(label: String, icon: ImageVector?, primary: Boolean, enab
     }
 }
 
-@Composable
-private fun GlassCard(content: @Composable () -> Unit) {
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
-            .background(Palette.surfaceContainer)
-            .border(Hairline, RoundedCornerShape(24.dp))
-            .padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) { content() }
-}
-
 /** The line that says "or type it": a tap shows or hides the fields. */
 @Composable
 private fun OrLine(text: String, open: Boolean, toggle: () -> Unit) {
@@ -203,62 +178,9 @@ private fun SecureNote() {
     }
 }
 
-@Composable
-fun ServersScreen(
-    servers: List<Server>,
-    open: (Server) -> Unit,
-    add: () -> Unit,
-    remove: (Server) -> Unit,
-    rename: (Server, String) -> Unit,
-    allAgents: () -> Unit,
-    /** Keeps the wake details a computer paired before OFA gave them out has handed over. */
-    wakeFound: (Server, Wake) -> Unit = { _, _ -> },
-) {
-    var naming by remember { mutableStateOf<Server?>(null) }
-    val reach = rememberReach(servers, wakeFound)
-    Glow {
-        Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 20.dp, vertical = 16.dp)) {
-            Spacer(Modifier.height(24.dp))
-            Hero(stringResource(R.string.servers_title), stringResource(R.string.servers_hint))
-            Spacer(Modifier.height(24.dp))
-            LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (servers.isNotEmpty()) item(key = "all-agents") { AllAgentsCard(allAgents) }
-                items(servers, key = { it.origin }) { server ->
-                    ServerCard(server, reach[server.origin], open = { open(server) }, rename = { naming = server }, remove = { remove(server) })
-                }
-            }
-            Spacer(Modifier.height(12.dp))
-            WideButton(stringResource(R.string.add_server), Icons.Rounded.Add, primary = true, onClick = add)
-        }
-    }
-    naming?.let { server -> AliasDialog(server, dismiss = { naming = null }) { rename(server, it); naming = null } }
-}
-
-@Composable
-private fun AllAgentsCard(open: () -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
-            .background(Palette.accentSoft)
-            .border(Hairline, RoundedCornerShape(22.dp))
-            .clickable(onClick = open)
-            .padding(14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(Icons.Rounded.SmartToy, null, tint = Palette.accent)
-        Spacer(Modifier.size(14.dp))
-        Column(Modifier.weight(1f)) {
-            Text(stringResource(R.string.all_agents), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-            Text(stringResource(R.string.all_agents_hint), style = MaterialTheme.typography.bodySmall, color = Palette.muted)
-        }
-        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = Palette.muted)
-    }
-}
-
 /** Asks what to call `server`; an empty name gives it back its address. */
 @Composable
-private fun AliasDialog(server: Server, dismiss: () -> Unit, save: (String) -> Unit) {
+internal fun AliasDialog(server: Server, dismiss: () -> Unit, save: (String) -> Unit) {
     var alias by remember(server.origin) { mutableStateOf(server.alias.orEmpty()) }
     AlertDialog(
         onDismissRequest = dismiss,
@@ -278,61 +200,6 @@ private fun AliasDialog(server: Server, dismiss: () -> Unit, save: (String) -> U
         dismissButton = { TextButton(onClick = dismiss) { Text(stringResource(R.string.cancel)) } },
         confirmButton = { Button(onClick = { save(alias) }) { Text(stringResource(R.string.save)) } },
     )
-}
-
-@Composable
-private fun ServerCard(server: Server, reach: Reach?, open: () -> Unit, rename: () -> Unit, remove: () -> Unit) {
-    val down = reach == Reach.Down
-    val host = remember(server) { parseTarget(server.origin)?.host.orEmpty() }
-    val tailnet = remember(host) { onTailnet(host) }
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
-            .background(Palette.surfaceContainer)
-            .border(Hairline, RoundedCornerShape(22.dp)),
-    ) {
-        Row(Modifier.fillMaxWidth().clickable(onClick = open).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier
-                    .size(46.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(Palette.accentSoft),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(Icons.Rounded.Computer, null, tint = Palette.accent)
-            }
-            Spacer(Modifier.size(14.dp))
-            Column(Modifier.weight(1f)) {
-                Text(server.label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Spacer(Modifier.height(2.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (tailnet) {
-                        Text(
-                            "Tailscale",
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = Palette.good,
-                            modifier = Modifier.clip(CircleShape).background(Palette.good.copy(alpha = 0.16f)).padding(horizontal = 6.dp, vertical = 2.dp),
-                        )
-                        Spacer(Modifier.size(6.dp))
-                    }
-                    Text(server.origin.removePrefix("http://"), style = MaterialTheme.typography.bodySmall, color = Palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-            }
-            IconButton(onClick = rename) { Icon(Icons.Rounded.Edit, stringResource(R.string.rename), tint = Palette.muted) }
-            IconButton(onClick = remove) { Icon(Icons.Rounded.DeleteOutline, stringResource(R.string.remove), tint = Palette.muted) }
-            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = Palette.muted)
-        }
-        // Only a silent computer is woken: a refusal means it is on and needs pairing again, not waking.
-        if (reach == Reach.Refused) Text(
-            stringResource(R.string.fleet_refused, server.label),
-            style = MaterialTheme.typography.bodySmall,
-            color = Palette.warn,
-            modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 12.dp),
-        )
-        if (down && canWake(server)) WakeAction(server, woken = open, modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 12.dp))
-    }
 }
 
 @Composable
@@ -404,30 +271,32 @@ fun PairScreen(origin: String?, cancel: (() -> Unit)?, paired: (Server) -> Unit)
             error?.let { Text(it, color = Palette.bad, style = MaterialTheme.typography.bodySmall) }
             OrLine(stringResource(R.string.or_manual), manual) { manual = !manual }
             if (manual) {
-                GlassCard {
-                    OutlinedTextField(
-                        address, { address = it }, Modifier.fillMaxWidth(),
-                        label = { Text(stringResource(R.string.address)) },
-                        placeholder = { Text("100.101.102.103:7878") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        // The six digits spaced out, as the computer's window shows them.
+                HudCard {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         OutlinedTextField(
-                            pin, { value -> pin = value.filter(Char::isDigit).take(6) }, Modifier.weight(1f),
-                            label = { Text(stringResource(R.string.code)) },
+                            address, { address = it }, Modifier.fillMaxWidth(),
+                            label = { Text(stringResource(R.string.address)) },
+                            placeholder = { Text("100.101.102.103:7878") },
                             singleLine = true,
-                            textStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 20.sp, letterSpacing = 6.sp, color = Palette.text),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
                         )
-                        OutlinedTextField(
-                            name, { name = it.clip(MAX_NAME) }, Modifier.weight(1f),
-                            label = { Text(stringResource(R.string.phone_name)) },
-                            singleLine = true,
-                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            // The six digits spaced out, as the computer's window shows them.
+                            OutlinedTextField(
+                                pin, { value -> pin = value.filter(Char::isDigit).take(6) }, Modifier.weight(1f),
+                                label = { Text(stringResource(R.string.code)) },
+                                singleLine = true,
+                                textStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 20.sp, letterSpacing = 6.sp, color = Palette.text),
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                            )
+                            OutlinedTextField(
+                                name, { name = it.clip(MAX_NAME) }, Modifier.weight(1f),
+                                label = { Text(stringResource(R.string.phone_name)) },
+                                singleLine = true,
+                            )
+                        }
+                        WideButton(stringResource(R.string.pair), null, primary = false, busy = busy, onClick = ::pair)
                     }
-                    WideButton(stringResource(R.string.pair), null, primary = false, busy = busy, onClick = ::pair)
                 }
             }
             cancel?.let {

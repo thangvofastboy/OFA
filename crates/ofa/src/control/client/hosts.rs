@@ -26,9 +26,13 @@ fn no_pr(note: Option<String>) -> crate::Result<Output> {
 }
 
 pub(super) fn pr(command: PrCommand, context: &Context) -> crate::Result<Output> {
+    let checks_only = matches!(command, PrCommand::Checks);
     let op = match command {
         PrCommand::Status | PrCommand::Checks => HostOp::Pr,
         PrCommand::Comments => HostOp::PrComments,
+        PrCommand::Log { check } => HostOp::PrLog { check },
+        PrCommand::Merge { method } => HostOp::PrMerge { method },
+        PrCommand::Queue => HostOp::PrQueue,
         PrCommand::Open => HostOp::PrOpen,
     };
     match context.call(Request::Host, op)? {
@@ -38,10 +42,13 @@ pub(super) fn pr(command: PrCommand, context: &Context) -> crate::Result<Output>
         } => no_pr(note),
         Response::Host {
             reply: Reply::Pr { pr: Some(pr), .. },
-        } => match command {
-            PrCommand::Checks => Output::data(text::checks(&pr.checks), &pr.checks),
-            _ => Output::data(text::pr(&pr), &pr),
-        },
+        } => {
+            if checks_only {
+                Output::data(text::checks(&pr.checks), &pr.checks)
+            } else {
+                Output::data(text::pr(&pr), &pr)
+            }
+        }
         Response::Host {
             reply: Reply::Comments { comments },
         } => {
@@ -51,6 +58,13 @@ pub(super) fn pr(command: PrCommand, context: &Context) -> crate::Result<Output>
             } else {
                 output
             })
+        }
+        Response::Host {
+            reply: reply @ Reply::PrLog { .. },
+        } => {
+            let output = Output::data(text::pr_log(&reply), &reply)?;
+            let empty = matches!(reply, Reply::PrLog { excerpt, .. } if excerpt.is_empty());
+            Ok(if empty { output.nothing() } else { output })
         }
         response => Err(unexpected(response)),
     }

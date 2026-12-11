@@ -100,8 +100,10 @@ pub(crate) use server_keys::ActiveServerKeymap;
 pub(crate) struct HerdrWindow {
     // keep-sorted start
     pub(crate) _activation: Subscription,
+    pub(crate) _agent_favorites: Subscription,
     pub(crate) _appearance: Subscription,
     pub(crate) _browser_tabs: Subscription,
+    pub(crate) _chat_drafts: Subscription,
     /// Hands this view's notifications to the open Claude drawer's view.
     pub(crate) _claude_invalidation: Subscription,
     /// Keeps the background reader of the Claude session shown in the status bar.
@@ -211,6 +213,7 @@ pub(crate) struct HerdrWindow {
     /// A prompt fanned out to several agents; once launched it outlives its
     /// dialog so the lanes can be compared later.
     pub(crate) fan_out: Option<crate::fan_out::FanOut>,
+    pub(crate) favorites: std::sync::Arc<crate::agent_favorites::Sets>,
     pub(crate) file_transfer: Option<transfers::FileTransfer>,
     /// The find bar, over the pane it searches.
     pub(crate) find: Option<find::FindBar>,
@@ -277,6 +280,7 @@ pub(crate) struct HerdrWindow {
     pub(crate) pane_carry: Option<crate::pane_menu::carry::Carry>,
     /// A pane layout is being split; another waits for it to finish.
     pub(crate) pane_layout_running: bool,
+    pub(crate) pending_creations: Vec<menu::workspace::creations::PendingCreation>,
     pub(crate) pending_images: Vec<images::PendingImage>,
     pub(crate) pending_input: pending_input::PendingInput,
     pub(crate) pending_navigation: Option<OwnedNavigationTarget>,

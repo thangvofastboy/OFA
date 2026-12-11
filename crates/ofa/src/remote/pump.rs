@@ -7,16 +7,25 @@
 //! restart: it saves the settings, stops the listener, and starts it again.
 use super::{
     api::{Api, Backend, Failure, Image},
+    chat::{self, ChatFeed},
     config::{self, Settings},
     desk,
     devices::Store,
     http::{self, Handler},
     last_reply::{self, LastReply},
     pane_attach::{Attachable, pane_get},
+    pr::{CheckLogTarget, PhoneMergeTarget, parse_merge_method},
     screen,
     terminal::{Input, Screen},
+    watchdog::{Action, POLL_INTERVAL, Watchdog, probe},
 };
-use crate::{controls::Command, i18n::tr, navigation::OwnedNavigationTarget};
+use crate::{
+    agent_prompt::{Choose, Prompt},
+    controls::Command,
+    i18n::{tr, trf},
+    navigation::OwnedNavigationTarget,
+    pull_request::MergeMethod,
+};
 use gpui::{App, BackgroundExecutor, Global};
 use serde_json::Value;
 use std::{
@@ -34,13 +43,13 @@ use std::{
 const QUEUE: usize = 16;
 /// Calls answered per tick.
 const PER_TICK: usize = 8;
-const TICK: Duration = Duration::from_millis(100);
+const TICK: Duration = Duration::from_millis(50);
 /// The tick while a phone is asking, and how long after its last call that
 /// lasts: long enough to answer a burst (typing, a scroll) within a frame,
 /// short enough that the live feed's call each second does not keep the UI
 /// thread waking a hundred times a second.
 const BUSY_TICK: Duration = Duration::from_millis(10);
-const BUSY_FOR: Duration = Duration::from_millis(300);
+const BUSY_FOR: Duration = Duration::from_millis(1500);
 /// How long claude-swap's profiles are reused before they are read again.
 const PROFILES_FOR: Duration = Duration::from_secs(10);
 const ANSWER_WITHIN: Duration = Duration::from_secs(5);
@@ -53,6 +62,10 @@ const SETTLE_WITHIN: Duration = Duration::from_secs(3);
 
 pub(super) enum Op {
     Agents,
+    AnswerPrompt {
+        pane: String,
+        choose: Choose,
+    },
     AskCleanup,
     Attachable,
     Checkout,
@@ -67,8 +80,19 @@ pub(super) enum Op {
         ids: Vec<i64>,
         approve: bool,
     },
+    Favorite {
+        pane_id: String,
+        favorite: bool,
+    },
+    Flash(String),
     Focus(OwnedNavigationTarget),
     Overview,
+    PrCheckTarget(usize),
+    PrMergeTarget {
+        head: String,
+        method: MergeMethod,
+    },
+    Prompt(String),
     Queue,
     PasteFile {
         path: PathBuf,
@@ -98,9 +122,12 @@ pub(super) enum Op {
 /// What the UI thread answers: JSON for most calls, the terminal for screens.
 pub(super) enum Answer {
     Attachable(Option<Attachable>),
+    CheckTarget(CheckLogTarget),
     /// The focused workspace's checkout, when this client may run Git in it.
     Checkout(Option<crate::pull_request::Input>),
     Json(Value),
+    MergeTarget(Box<PhoneMergeTarget>),
+    Prompt(Option<Prompt>),
     Screen(Option<Screen>),
 }
 
@@ -131,6 +158,7 @@ pub(crate) struct Remote {
     pub(crate) running: Option<Running>,
     pub(crate) settings: Settings,
     pub(crate) store: Arc<Store>,
+    pub(super) watchdog: Watchdog,
 }
 
 impl Global for Remote {}
@@ -168,9 +196,7 @@ impl AppBackend {
     fn json(&self, op: Op) -> Result<Value, Failure> {
         match self.call(op)? {
             Answer::Json(value) => Ok(value),
-            Answer::Attachable(_) | Answer::Screen(_) | Answer::Checkout(_) => {
-                Err(Failure::Unavailable)
-            }
+            _ => Err(Failure::Unavailable),
         }
     }
 }
@@ -185,6 +211,67 @@ impl Backend for AppBackend {
             ids: ids.to_vec(),
             approve,
         })
+    }
+
+    fn favorite(&self, pane_id: &str, favorite: bool) -> Result<Value, Failure> {
+        self.json(Op::Favorite {
+            pane_id: pane_id.to_owned(),
+            favorite,
+        })
+    }
+
+    fn prompt(&self, pane_id: &str) -> Result<Option<Prompt>, Failure> {
+        match self.call(Op::Prompt(pane_id.to_owned()))? {
+            Answer::Prompt(prompt) => Ok(prompt),
+            _ => Err(Failure::Unavailable),
+        }
+    }
+
+    fn answer_prompt(&self, pane_id: &str, choose: Choose) -> Result<Value, Failure> {
+        self.json(Op::AnswerPrompt {
+            pane: pane_id.to_owned(),
+            choose,
+        })
+    }
+
+    fn pr_log(&self, index: usize) -> Result<Value, Failure> {
+        let Answer::CheckTarget(target) = self.call(Op::PrCheckTarget(index))? else {
+            return Err(Failure::Unavailable);
+        };
+        let raw = crate::github::check_log::job_log(
+            &target.token,
+            &target.owner,
+            &target.repo,
+            target.job,
+        )
+        .map_err(|error| Failure::Refused(error.to_string()))?;
+        let (excerpt, truncated) = crate::github::check_log::excerpt(&raw);
+        Ok(serde_json::json!({
+            "check": target.check,
+            "excerpt": excerpt,
+            "truncated": truncated,
+        }))
+    }
+
+    fn pr_merge(&self, head: &str, method: &str, device: &str) -> Result<Value, Failure> {
+        let method = parse_merge_method(method)
+            .ok_or_else(|| Failure::Refused("Unsupported merge method".to_owned()))?;
+        let Answer::MergeTarget(target) = self.call(Op::PrMergeTarget {
+            head: head.to_owned(),
+            method,
+        })?
+        else {
+            return Err(Failure::Unavailable);
+        };
+        let outcome =
+            crate::pr_actions::merge_blocking(&target.target, method, &target.token, &target.gate)
+                .map_err(|error| Failure::Refused(error.to_string()))?;
+        let number = target.number.to_string();
+        let _ = self.call(Op::Flash(trf("Merged #{} from {}", &[&number, &device])));
+        Ok(serde_json::json!({
+            "merged": true,
+            "message": outcome.message,
+        }))
     }
 
     /// The overview, with claude-swap's profiles read here on the HTTP
@@ -219,9 +306,7 @@ impl Backend for AppBackend {
         let known = known.map(str::to_owned);
         match self.call(Op::Screen { known, pane_only })? {
             Answer::Screen(screen) => Ok(screen),
-            Answer::Attachable(_) | Answer::Json(_) | Answer::Checkout(_) => {
-                Err(Failure::Unavailable)
-            }
+            _ => Err(Failure::Unavailable),
         }
     }
 
@@ -312,6 +397,23 @@ impl Backend for AppBackend {
         last_reply::answer(read)
     }
 
+    fn chat(&self, pane_id: &str) -> Result<Option<ChatFeed>, Failure> {
+        let Answer::Attachable(Some(focus)) = self.call(Op::Attachable)? else {
+            return Err(Failure::Refused(
+                "Only an agent on this computer can be read".to_owned(),
+            ));
+        };
+        let pane = pane_get(&focus.socket, pane_id)?;
+        let Ok(home) = crate::config::home() else {
+            return Ok(None);
+        };
+        let roots = crate::claude_session::allowed_roots(crate::cost::claude_roots(), &home);
+        let read = crate::claude_session::session_of(&pane)
+            .map_err(last_reply::Error::from)
+            .and_then(|session| chat::read(&roots, &session));
+        chat::answer(read)
+    }
+
     /// Asks the UI thread only for the checkout; Git runs here, off it.
     fn changes(&self) -> Result<Value, Failure> {
         let Answer::Checkout(Some(input)) = self.call(Op::Checkout)? else {
@@ -388,6 +490,19 @@ fn run(op: Op, cx: &mut App) -> Result<Answer, Failure> {
         Op::Decide { ids, approve } => crate::autopilot::decide_waiting(&ids, approve, cx)
             .map(Answer::Json)
             .map_err(refused),
+        Op::Favorite { pane_id, favorite } => set_favorite(&pane_id, favorite, cx),
+        Op::Flash(text) => {
+            super::pr::flash(cx, text);
+            Ok(Answer::Json(Value::Null))
+        }
+        Op::PrCheckTarget(index) => super::pr::check_target(cx, index).map(Answer::CheckTarget),
+        Op::PrMergeTarget { head, method } => super::pr::merge_target(cx, &head, method)
+            .map(Box::new)
+            .map(Answer::MergeTarget),
+        Op::Prompt(pane_id) => screen::prompt(cx, &pane_id).map(Answer::Prompt),
+        Op::AnswerPrompt { pane, choose } => {
+            screen::answer_prompt(cx, &pane, choose).map(Answer::Json)
+        }
         Op::Stop => crate::autopilot::stop(cx)
             .map(Answer::Json)
             .map_err(refused),
@@ -420,6 +535,44 @@ fn run(op: Op, cx: &mut App) -> Result<Answer, Failure> {
             .map(|clicked| Answer::Json(screen::click_answer(clicked))),
         Op::RefreshUsage => screen::refresh_usage(cx).map(Answer::Json),
     }
+}
+
+fn set_favorite(pane_id: &str, favorite: bool, cx: &mut App) -> Result<Answer, Failure> {
+    let found = crate::autopilot::windows(cx)
+        .into_iter()
+        .find_map(|handle| {
+            handle.read(cx).ok().and_then(|view| {
+                for (index, endpoint) in view.endpoints.iter().enumerate() {
+                    if !matches!(
+                        endpoint.connection.target,
+                        herdr_client::ConnectTarget::Local
+                            | herdr_client::ConnectTarget::Session { .. }
+                    ) {
+                        continue;
+                    }
+                    let live = if index == view.selected_endpoint {
+                        &view.live
+                    } else {
+                        &endpoint.live
+                    };
+                    if let Some(snapshot) = live.snapshot.as_deref()
+                        && snapshot.agents.iter().any(|agent| agent.pane_id == pane_id)
+                    {
+                        return Some((endpoint.id.clone(), snapshot.boot_id.clone()));
+                    }
+                }
+                None
+            })
+        });
+    let Some((endpoint_id, boot_id)) = found else {
+        return Err(Failure::NotFound(format!("Agent pane {pane_id} not found")));
+    };
+    let result =
+        crate::agent_favorites::AgentFavorites::set(cx, &endpoint_id, &boot_id, pane_id, favorite);
+    Ok(Answer::Json(serde_json::json!({
+        "pane_id": pane_id,
+        "favorite": result,
+    })))
 }
 
 fn unix_now() -> i64 {
@@ -469,9 +622,10 @@ pub(crate) fn install(cx: &mut App) {
                 running: None,
                 settings: settings.clone(),
                 store: store.clone(),
+                watchdog: Watchdog::new(Instant::now()),
             };
             if settings.enabled && remote.error.is_none() {
-                match start(settings, store, cx) {
+                match start(settings, store, 0, cx) {
                     Ok(running) => remote.running = Some(running),
                     Err(error) => {
                         tracing::warn!(%error, "Remote control did not start");
@@ -505,6 +659,7 @@ pub(crate) fn apply(next: Settings, cx: &mut App) {
         return;
     };
     remote.generation += 1;
+    remote.watchdog = Watchdog::new(Instant::now());
     let generation = remote.generation;
     // Shown at once, so a second change made before this one is saved
     // builds on it; put back if the save fails.
@@ -588,7 +743,7 @@ fn bring_up(next: Settings, store: Arc<Store>, generation: u64, cx: &mut App) {
     if !current || !next.enabled {
         return;
     }
-    let started = start(next, store, cx);
+    let started = start(next, store, generation, cx);
     if !cx.has_global::<Remote>() {
         return;
     }
@@ -603,7 +758,12 @@ fn bring_up(next: Settings, store: Arc<Store>, generation: u64, cx: &mut App) {
 }
 
 /// Binds the listener, serves it, and answers its calls.
-fn start(settings: Settings, store: Arc<Store>, cx: &mut App) -> super::Result<Running> {
+fn start(
+    settings: Settings,
+    store: Arc<Store>,
+    generation: u64,
+    cx: &mut App,
+) -> super::Result<Running> {
     let address = settings.address();
     let listener = http::bind(address)?;
     let (jobs, calls) = mpsc::sync_channel::<Job>(QUEUE);
@@ -634,11 +794,107 @@ fn start(settings: Settings, store: Arc<Store>, cx: &mut App) -> super::Result<R
     .detach();
     tracing::info!(%address, "Remote control listening");
     pump(calls, cx);
+    watch(address, generation, stop.clone(), done.clone(), cx);
     Ok(Running {
         address,
         stop,
         done,
     })
+}
+
+fn watch(
+    address: SocketAddr,
+    generation: u64,
+    stop: Arc<AtomicBool>,
+    done: Arc<AtomicBool>,
+    cx: &mut App,
+) {
+    let executor = cx.background_executor().clone();
+    cx.spawn(async move |cx| {
+        loop {
+            executor.timer(POLL_INTERVAL).await;
+            if stop.load(Ordering::Acquire) {
+                break;
+            }
+            let alive = !done.load(Ordering::Acquire);
+            let probe_ok = if alive {
+                executor.spawn(async move { probe(address) }).await
+            } else {
+                false
+            };
+            let action = cx.update(|cx| {
+                let current = cx
+                    .try_global::<Remote>()
+                    .is_some_and(|r| r.generation == generation && r.settings.enabled);
+                if !current || stop.load(Ordering::Acquire) {
+                    return None;
+                }
+                let paused = super::panel::is_open(cx);
+                let action = cx
+                    .global_mut::<Remote>()
+                    .watchdog
+                    .observe(probe_ok, paused, Instant::now());
+                Some(action)
+            });
+            match action {
+                None => break,
+                Some(Action::Keep) => {}
+                Some(Action::Restart { attempt }) => {
+                    tracing::warn!(attempt, %address, "Remote control listener stalled; restarting");
+                    let settled = cx.update(|cx| {
+                        if !cx.has_global::<Remote>() {
+                            return None;
+                        }
+                        let current = {
+                            let remote = cx.global::<Remote>();
+                            remote.generation == generation && remote.settings.enabled
+                        };
+                        if !current {
+                            return None;
+                        }
+                        let remote = cx.global_mut::<Remote>();
+                        let next = remote.settings.clone();
+                        let store = remote.store.clone();
+                        let previous = remote.running.take().map(|running| {
+                            running.stop.store(true, Ordering::Release);
+                            running.done
+                        });
+                        Some((next, store, previous))
+                    });
+                    if let Some((next, store, previous)) = settled {
+                        settle(previous, &executor).await;
+                        cx.update(|cx| {
+                            bring_up(next, store, generation, cx);
+                            if cx
+                                .try_global::<Remote>()
+                                .is_some_and(|r| r.running.is_some())
+                            {
+                                super::pr::flash(cx, tr("Remote server restarted").to_owned());
+                            }
+                        });
+                    }
+                    break;
+                }
+                Some(Action::GiveUp) => {
+                    tracing::error!(%address, "Remote control listener failed repeatedly; stopping watchdog");
+                    cx.update(|cx| {
+                        if cx.has_global::<Remote>() {
+                            let remote = cx.global_mut::<Remote>();
+                            if remote.generation == generation {
+                                if let Some(running) = remote.running.take() {
+                                    running.stop.store(true, Ordering::Release);
+                                }
+                                remote.error =
+                                    Some(tr("Remote server stopped responding").to_owned());
+                            }
+                        }
+                    });
+                    break;
+                }
+            }
+        }
+    })
+    .detach();
 }
 
 fn pump(calls: Receiver<Job>, cx: &mut App) {

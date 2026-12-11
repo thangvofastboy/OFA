@@ -68,6 +68,27 @@ pub(super) fn checks(checks: &[CheckInfo]) -> String {
         .join("\n")
 }
 
+pub(super) fn pr_log(reply: &Reply) -> String {
+    let Reply::PrLog {
+        check,
+        excerpt,
+        truncated,
+    } = reply
+    else {
+        return String::new();
+    };
+    let heading = if *truncated {
+        format!("# {check} (truncated)")
+    } else {
+        format!("# {check}")
+    };
+    if excerpt.is_empty() {
+        format!("{heading}\n(no log lines)")
+    } else {
+        format!("{heading}\n{excerpt}")
+    }
+}
+
 pub(super) fn comments(comments: &[CommentInfo]) -> String {
     if comments.is_empty() {
         return "No comments yet".into();

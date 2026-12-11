@@ -67,7 +67,10 @@ pub(crate) fn queue(cx: &App) -> Value {
 }
 
 /// One agent as the phone lists it.
-pub(super) fn agent_json(agent: &herdr_client::protocol::ClientShellAgent) -> Value {
+pub(super) fn agent_json(
+    agent: &herdr_client::protocol::ClientShellAgent,
+    favorite: bool,
+) -> Value {
     let label = [
         &agent.name,
         &agent.display_agent,
@@ -90,6 +93,7 @@ pub(super) fn agent_json(agent: &herdr_client::protocol::ClientShellAgent) -> Va
         // Rises with each state change, so the phone can tell the
         // question it answers from a later one in the same pane.
         "state_seq": agent.state_change_seq,
+        "favorite": favorite,
     })
 }
 
@@ -101,7 +105,7 @@ pub(crate) fn agents(cx: &App) -> Value {
         .agent_panes
         .iter()
         .take(MAX_ITEMS)
-        .map(agent_json)
+        .map(|agent| agent_json(agent, facts.favorite_panes.contains(&agent.pane_id)))
         .collect();
     let workspaces: Vec<Value> = facts
         .workspaces

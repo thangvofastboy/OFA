@@ -37,6 +37,7 @@ impl HerdrWindow {
         let mut count = 0;
         let mut children = 0;
         let mut focused = None;
+        let mut favorites_header_shown = false;
         for slot in self.agent_slots(Arrangement::Grouped) {
             let (index, agent) = match slot {
                 Slot::Item(item) => item,
@@ -50,6 +51,12 @@ impl HerdrWindow {
                     continue;
                 }
             };
+            let is_favorite = self.is_favorite_agent(index, agent);
+            if is_favorite && !favorites_header_shown {
+                favorites_header_shown = true;
+                list = list.child(crate::sidebar::favorites::favorites_heading(theme, font));
+                children += 1;
+            }
             let Some(endpoint) = self.endpoints.get(index) else {
                 continue;
             };
@@ -175,6 +182,12 @@ impl HerdrWindow {
         let menu_endpoint = endpoint_id.clone();
         let menu_pane = id.clone();
         let menu_open = selected && self.pane_menu_target() == Some(id.as_str());
+        let drafted =
+            crate::chat::drafts::Drafts::current(cx).contains(&crate::chat::drafts::Place {
+                endpoint: endpoint_id.clone(),
+                pane: id.clone(),
+            });
+        let favorite = self.is_favorite_agent(index, agent);
         Cell::new(
             rows,
             RowData::Agent(AgentRow {
@@ -190,6 +203,8 @@ impl HerdrWindow {
                     .shows_status_text(agent.agent.as_deref())
                     .then(|| state_label(agent, tr(status_text(agent.agent_status)))),
                 lines,
+                drafted,
+                favorite,
             }),
             row_cx,
         )

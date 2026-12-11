@@ -60,6 +60,10 @@ pub(crate) struct Settings {
     /// only opens it, for the person at the computer to review and confirm;
     /// a phone can never delete anything.
     pub(crate) allow_cleanup_request: bool,
+    /// Whether a phone holding a paired token may merge an open pull request
+    /// from `/api/pr/merge`. Off by default; set `allow_merge = true` in
+    /// `ofa-remote.toml` to enable it.
+    pub(crate) allow_merge: bool,
     /// Whether a phone may see the focused terminal and type into it. Off by
     /// default: a paired phone then holds a shell, so it is served only on a
     /// loopback or Tailscale address (see [`tailnet_or_loopback`]).
@@ -82,6 +86,7 @@ impl Default for Settings {
         Self {
             allow_approve: false,
             allow_cleanup_request: false,
+            allow_merge: false,
             allow_terminal: false,
             allowed_hosts: Vec::new(),
             bind: IpAddr::V4(Ipv4Addr::LOCALHOST),
@@ -124,6 +129,7 @@ impl Settings {
         document["bind"] = value(self.bind.to_string());
         document["port"] = value(i64::from(self.port));
         document["allow_approve"] = value(self.allow_approve);
+        document["allow_merge"] = value(self.allow_merge);
         document["allow_terminal"] = value(self.allow_terminal);
         let failed = |source| Error::StateWrite {
             path: path.to_owned(),

@@ -99,3 +99,8 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+Portions of crates/ofa are adapted from Sheprd
+(https://github.com/sheprd-labs/sheprd, Apache-2.0, revision 3689ee169e86).
+The adapted modules and Sheprd's verbatim upstream NOTICE text are recorded in
+crates/ofa/SHEPRD-NOTICE.md.

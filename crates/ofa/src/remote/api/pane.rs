@@ -62,6 +62,34 @@ impl Api {
         }
     }
 
+    /// Structured chat history for a Claude Code agent pane, guarded by `terminal_gate`.
+    pub(super) fn agent_chat(&self, request: &Request, pane: &str, now: Instant) -> Response {
+        if request.method != Method::Get {
+            return error(405, "method", "Use GET");
+        }
+        if let Err(response) = self.terminal_gate(request, now) {
+            return response;
+        }
+        let id_char = |c: char| c.is_ascii_alphanumeric() || matches!(c, ':' | '-' | '_' | '.');
+        if pane.is_empty() || pane.len() > MAX_PANE_ID || !pane.chars().all(id_char) {
+            return error(400, "bad_request", "The pane id is not one Herdr makes");
+        }
+        match self.backend.chat(pane) {
+            Ok(Some(feed)) => {
+                if request.header("x-ofa-chat-rev") == Some(feed.revision.as_str()) {
+                    json_response(
+                        200,
+                        &json!({ "unchanged": true, "revision": feed.revision }),
+                    )
+                } else {
+                    json_response(200, &feed.to_json())
+                }
+            }
+            Ok(None) => error(404, "no_chat", "No chat transcript for this pane"),
+            Err(failure) => failure_response(failure),
+        }
+    }
+
     pub(super) fn screen(&self, request: &Request, now: Instant) -> Response {
         if let Err(response) = self.terminal_gate(request, now) {
             return response;

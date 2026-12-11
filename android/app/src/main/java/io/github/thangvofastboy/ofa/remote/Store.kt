@@ -87,6 +87,8 @@ class Store(context: Context) {
         return servers.firstOrNull { it.origin == origin } ?: servers.firstOrNull()
     }
 
+    fun lastOrigin(): String? = prefs.getString(LAST, null)
+
     fun opened(server: Server) {
         prefs.edit { putString(LAST, server.origin) }
     }

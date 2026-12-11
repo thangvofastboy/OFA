@@ -70,24 +70,27 @@ impl HerdrWindow {
         &self,
         arrangement: Arrangement,
     ) -> Vec<Slot<(usize, &ClientShellAgent)>> {
-        let units: Vec<(Option<Member>, (usize, &ClientShellAgent))> = self
-            .listed_agents()
-            .into_iter()
-            .map(|(index, agent)| {
+        let mut favs = Vec::new();
+        let mut units: Vec<(Option<Member>, (usize, &ClientShellAgent))> = Vec::new();
+        for (index, agent) in self.listed_agents() {
+            if self.is_favorite_agent(index, agent) {
+                favs.push(Slot::Item((index, agent)));
+            } else {
                 let member = self.endpoints.get(index).map(|endpoint| Member {
                     endpoint: endpoint.id.clone(),
                     id: agent.pane_id.clone(),
                 });
-                (member, (index, agent))
-            })
-            .collect();
+                units.push((member, (index, agent)));
+            }
+        }
         let slots = crate::sidebar_groups::arrange(
             units,
             |(member, _)| member.clone(),
             &self.sidebar_groups.agents,
             arrangement,
         );
-        crate::sidebar_groups::map_items(slots, |(_, agent)| agent)
+        favs.extend(crate::sidebar_groups::map_items(slots, |(_, agent)| agent));
+        favs
     }
 
     /// A group's header: its colour and name, its member count, and a chevron

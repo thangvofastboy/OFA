@@ -49,19 +49,35 @@ impl Error {
 }
 
 pub(super) fn read(daemon: &Path, boot_id: Option<&str>, pane_id: &str) -> Result<Status, Error> {
+    let gathered = gather_pane(daemon, boot_id, pane_id)?;
+    report(pane_id, &gathered)
+}
+
+pub(super) fn read_activity(
+    daemon: &Path,
+    boot_id: Option<&str>,
+    pane_id: &str,
+) -> Result<claude_session::activity::Activity, Error> {
+    let gathered = gather_pane(daemon, boot_id, pane_id)?;
+    Ok(gathered.activity)
+}
+
+fn gather_pane(daemon: &Path, boot_id: Option<&str>, pane_id: &str) -> Result<Gathered, Error> {
     let pane = pane_get(daemon, pane_id).map_err(|failure| Error::Pane {
         pane: pane_id.to_owned(),
         why: match failure {
             crate::remote::ApiFailure::Busy => "Herdr is busy".to_owned(),
             crate::remote::ApiFailure::Unavailable => "Herdr did not answer".to_owned(),
-            crate::remote::ApiFailure::Refused(why) => why,
+            crate::remote::ApiFailure::NotFound(why) | crate::remote::ApiFailure::Refused(why) => {
+                why
+            }
         },
     })?;
     let home = crate::config::home().map_err(|_| Error::NoHome)?;
     let roots = claude_session::allowed_roots(crate::cost::claude_roots(), &home);
     let cwd = pane_cwd(&pane).ok_or(Error::NoCwd)?;
     let launch = launch_of(&pane, daemon, boot_id, pane_id);
-    let gathered = gather::gather(
+    gather::gather(
         &home,
         &roots,
         gather::Pane {
@@ -81,8 +97,8 @@ pub(super) fn read(daemon: &Path, boot_id: Option<&str>, pane_id: &str) -> Resul
             #[cfg(not(target_os = "linux"))]
             None
         },
-    )?;
-    report(pane_id, &gathered)
+    )
+    .map_err(Into::into)
 }
 
 /// The config folder OFA started the pane's agent with. Herdr reuses pane

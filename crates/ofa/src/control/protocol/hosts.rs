@@ -22,6 +22,18 @@ pub(crate) enum HostOp {
     Pr,
     /// Its review comments, loaded on request.
     PrComments,
+    /// Excerpt of a failed or named GitHub Actions check log.
+    PrLog {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        check: Option<String>,
+    },
+    /// Open the PR merge confirm dialog with optional method pre-selected.
+    PrMerge {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        method: Option<String>,
+    },
+    /// Open the PR merge-queue confirm dialog.
+    PrQueue,
     /// Open it in a browser tab.
     PrOpen,
     /// Ports the caller's workspace's processes listen on, and forwards.
@@ -46,7 +58,7 @@ impl HostOp {
     #[cfg(any(unix, test))]
     pub(crate) fn wait_seconds(&self) -> u64 {
         match self {
-            Self::PrComments => COMMENTS_WAIT_SECONDS,
+            Self::PrComments | Self::PrLog { .. } => COMMENTS_WAIT_SECONDS,
             Self::OpenPort { .. } => FORWARD_WAIT_SECONDS,
             _ => 0,
         }
@@ -161,6 +173,11 @@ pub(crate) enum Reply {
     },
     Comments {
         comments: Vec<CommentInfo>,
+    },
+    PrLog {
+        check: String,
+        excerpt: String,
+        truncated: bool,
     },
     Ports(Box<Ports>),
     Usage {
