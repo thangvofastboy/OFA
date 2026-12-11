@@ -393,20 +393,7 @@ fun ChatTab(
                             }
                         }
                     },
-                ) {
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState())
-                            .padding(horizontal = 12.dp, vertical = 4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        listOf("Yes", "No", "1", "2", "Continue").forEach { choice ->
-                            GlassChip(choice, onClick = { sendText(choice) })
-                        }
-                        GlassChip("Esc", onClick = { sendKey(Input.Key("escape")) })
-                    }
-                }
+                ) {}
             }
         }
 
