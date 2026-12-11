@@ -1,105 +1,117 @@
-//! Control socket handler for `ofa security`: serves the last background scan
-//! held in `security::Latest` with bounded alerts per repo.
-
+// Adapted from Sheprd (Apache-2.0), revision 3689ee169e86: crates/sheprd-gpui/src/control/server/hosts/security.rs.
+// Changes: Dependabot alerts only, answered app-wide from `security::Last`, filtered by repository
+// and severity before the bound applies.
+//! `security`: the Dependabot alerts the Security tab last read. It starts
+//! no read of its own, and the answer stays within the control socket's
+//! message bound: counts alone cannot bound it, since each field is capped
+//! in characters, which are up to four bytes and JSON escapes some to six.
 use crate::{
     control::protocol::{
-        Call, ErrorCode, Response,
-        security::{
-            MAX_CLI_ALERTS_PER_REPO, Reply, SecurityAlertInfo, SecurityOp, SecurityRepoInfo,
-        },
+        Call, ErrorCode, MAX_MESSAGE, Response,
+        security::{Reply, Repository, SecurityOp, State},
     },
-    security::{
-        Latest,
-        model::{Alerts, FetchOutcome, Severity},
-    },
+    security::{Alerts, Last, Repo, Severity, valid_name},
 };
 use gpui::App;
 
+/// The most alerts one answer carries; each repository's `total` still
+/// counts them all.
+pub(super) const MAX_ALERTS: usize = 200;
+/// Room for the repositories in one answer, short of the message bound by
+/// the envelope.
+const BUDGET: usize = MAX_MESSAGE - 4096;
+
 pub(super) fn serve(call: Call<SecurityOp>, cx: &mut App) -> Response {
     let SecurityOp::List { repo, min_severity } = call.op;
-    let limit = match min_severity.as_deref() {
-        Some(raw) => match Severity::parse(raw) {
-            Some(sev) => Some(sev),
-            None => {
-                return Response::error(
-                    ErrorCode::InvalidRequest,
-                    format!("Unknown severity {raw:?}"),
-                );
-            }
-        },
-        None => None,
+    if repo.as_deref().is_some_and(|name| !valid_name(name)) {
+        return Response::error(ErrorCode::InvalidRequest, "Name a repository as owner/name");
+    }
+    let (read_at, repositories, cut) = match cx.try_global::<Last>() {
+        None => (None, Vec::new(), false),
+        Some(last) => {
+            let wanted = last.repos.iter().filter(|kept| {
+                repo.as_deref()
+                    .is_none_or(|name| kept.name.eq_ignore_ascii_case(name))
+            });
+            let (repositories, cut) = within(wanted, min_severity, BUDGET);
+            (last.read_at, repositories, cut)
+        }
     };
-    let Some(latest) = cx.try_global::<Latest>() else {
-        return Response::Security {
-            reply: Reply::Alerts {
-                repos: Vec::new(),
-                updated_at: None,
-            },
-        };
-    };
-    let needle = repo.as_deref().map(str::to_ascii_lowercase);
-    let repos = latest
-        .repos
-        .iter()
-        .filter(|entry| {
-            needle
-                .as_deref()
-                .is_none_or(|q| entry.name.to_ascii_lowercase().contains(q))
-        })
-        .map(|entry| match &entry.alerts {
-            FetchOutcome::Loaded(Alerts::Off) => SecurityRepoInfo {
-                name: entry.name.clone(),
-                status: "off".into(),
-                error: None,
-                total: 0,
-                alerts: Vec::new(),
-            },
-            FetchOutcome::Loaded(Alerts::Hidden) => SecurityRepoInfo {
-                name: entry.name.clone(),
-                status: "hidden".into(),
-                error: None,
-                total: 0,
-                alerts: Vec::new(),
-            },
-            FetchOutcome::Failed(err) => SecurityRepoInfo {
-                name: entry.name.clone(),
-                status: "error".into(),
-                error: Some(err.clone()),
-                total: 0,
-                alerts: Vec::new(),
-            },
-            FetchOutcome::Loaded(Alerts::Open { alerts, total }) => {
-                let kept: Vec<SecurityAlertInfo> = alerts
-                    .iter()
-                    .filter(|alert| limit.is_none_or(|min| alert.severity <= min))
-                    .take(MAX_CLI_ALERTS_PER_REPO)
-                    .map(|alert| SecurityAlertInfo {
-                        number: alert.number,
-                        severity: alert.severity.as_str().to_owned(),
-                        package: alert.package.clone(),
-                        ecosystem: alert.ecosystem.clone(),
-                        vulnerable: alert.vulnerable.clone(),
-                        patched: alert.patched.clone(),
-                        manifest: alert.manifest.clone(),
-                        advisory: alert.advisory.clone(),
-                        summary: alert.summary.clone(),
-                        url: entry.alert_url(alert),
-                    })
-                    .collect();
-                SecurityRepoInfo {
-                    name: entry.name.clone(),
-                    status: "open".into(),
-                    error: None,
-                    total: *total,
-                    alerts: kept,
-                }
-            }
-        })
-        .collect();
     Response::Security {
-        reply: Reply::Alerts {
-            repos,
-            updated_at: latest.updated_at.map(|ts| ts.to_rfc3339()),
+        reply: Reply::List {
+            read_at,
+            repositories,
+            cut,
         },
     }
 }
+
+/// Each repository with its alerts at least as severe as `min`, up to
+/// [`MAX_ALERTS`] in all and within `budget` bytes of JSON, and whether any
+/// were left out.
+pub(super) fn within<'a>(
+    repos: impl IntoIterator<Item = &'a Repo>,
+    min: Option<Severity>,
+    budget: usize,
+) -> (Vec<Repository>, bool) {
+    let mut left = MAX_ALERTS;
+    let mut used = 0usize;
+    let mut cut = false;
+    let mut repositories = Vec::new();
+    // Each item is charged its JSON and the comma before it.
+    let mut fits = |size: usize| {
+        let after = used.saturating_add(size).saturating_add(1);
+        if after > budget {
+            return false;
+        }
+        used = after;
+        true
+    };
+    for repo in repos {
+        let mut info = shell(repo);
+        if !fits(json_len(&info)) {
+            cut = true;
+            break;
+        }
+        let listed = repo
+            .open()
+            .iter()
+            .filter(|alert| min.is_none_or(|min| alert.severity <= min));
+        for alert in listed {
+            if left == 0 || !fits(json_len(alert)) {
+                cut = true;
+                break;
+            }
+            left -= 1;
+            info.alerts.push(alert.clone());
+        }
+        repositories.push(info);
+    }
+    (repositories, cut)
+}
+
+fn json_len(value: &impl serde::Serialize) -> usize {
+    serde_json::to_vec(value).map_or(usize::MAX, |bytes| bytes.len())
+}
+
+/// The repository's state, without its alerts yet. A failure's text is the
+/// display text the tab shows.
+fn shell(repo: &Repo) -> Repository {
+    let (state, total, error) = match &repo.alerts {
+        Ok(Alerts::Open { total, .. }) => (State::Open, *total, None),
+        Ok(Alerts::Off) => (State::Off, 0, None),
+        Ok(Alerts::Hidden) => (State::Hidden, 0, None),
+        Err(error) => (State::Failed, 0, Some(error.to_string())),
+    };
+    Repository {
+        name: repo.name.clone(),
+        url: repo.alerts_url(),
+        state,
+        total,
+        error,
+        alerts: Vec::new(),
+    }
+}
+
+#[cfg(test)]
+mod tests;

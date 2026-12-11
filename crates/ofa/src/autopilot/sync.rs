@@ -157,8 +157,8 @@ pub(crate) struct WindowFacts {
     pub(crate) agent_panes: Vec<ClientShellAgent>,
     /// The tabs of every workspace, for the phone to switch between.
     pub(crate) tabs: Vec<ClientShellTab>,
-    /// Pane IDs currently starred on local daemons, keyed per endpoint during collection.
-    pub(crate) favorite_panes: HashSet<String>,
+    /// The agent panes starred on their own daemon (`agent_favorites`).
+    pub(crate) favorites: HashSet<String>,
 }
 
 impl std::fmt::Debug for WindowFacts {
@@ -169,6 +169,7 @@ impl std::fmt::Debug for WindowFacts {
             .field("agents", &self.agents.len())
             .field("agent_panes", &self.agent_panes.len())
             .field("tabs", &self.tabs.len())
+            .field("favorites", &self.favorites.len())
             .finish()
     }
 }
@@ -197,6 +198,7 @@ pub(crate) fn window_facts(cx: &App) -> WindowFacts {
         tokens: view.main_tokens(),
         ..WindowFacts::default()
     };
+    let starred = crate::agent_favorites::AgentFavorites::current(cx);
     for (index, endpoint) in view.endpoints.iter().enumerate() {
         if !matches!(
             endpoint.connection.target,
@@ -220,14 +222,16 @@ pub(crate) fn window_facts(cx: &App) -> WindowFacts {
                 .map(|agent| (agent.pane_id.clone(), agent.agent_status)),
         );
         facts.agent_panes.extend(snapshot.agents.iter().cloned());
+        // Per host, so a pane id another daemon also uses is not starred too.
+        let host = crate::agent_favorites::host_key(endpoint);
+        facts.favorites.extend(
+            snapshot
+                .agents
+                .iter()
+                .filter(|agent| starred.contains(&host, &agent.pane_id))
+                .map(|agent| agent.pane_id.clone()),
+        );
         facts.tabs.extend(snapshot.tabs.iter().cloned());
-        facts
-            .favorite_panes
-            .extend(crate::agent_favorites::AgentFavorites::panes(
-                cx,
-                &endpoint.id,
-                &snapshot.boot_id,
-            ));
     }
     facts
 }

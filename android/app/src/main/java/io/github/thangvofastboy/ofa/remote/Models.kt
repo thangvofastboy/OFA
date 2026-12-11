@@ -17,6 +17,10 @@ data class Overview(
     val claude: String? = null,
     /** Whether the computer lets this phone ask it to open its Clean up drawer. */
     val cleanupRequest: Boolean = false,
+    /** The computer's `phone_cleanup` setting; null from an OFA before it. */
+    val phoneCleanup: CleanupSetting? = null,
+    /** The last Claude reply's share of its model's context window, 0..100. */
+    val contextPercent: Float? = null,
 )
 
 /** Plan usage as the computer's status bar shows it. */
@@ -44,6 +48,7 @@ data class Agent(
     val tabId: String = "",
     /** Rises on every state change, so a new prompt in the same pane differs; null from an older OFA. */
     val stateSeq: Long? = null,
+    /** Starred on the computer; false from an OFA that predates favorites. */
     val favorite: Boolean = false,
 )
 
@@ -74,6 +79,7 @@ fun JSONObject.toOverview() = Overview(
     device = text("device"),
     approve = optBoolean("approve"),
     cleanupRequest = optBoolean("cleanup_request"),
+    phoneCleanup = cleanupSetting(text("phone_cleanup")),
     usage = optJSONObject("usage")?.let { usage ->
         Usage(
             providers = usage.objects("providers").map { provider ->
@@ -94,6 +100,7 @@ fun JSONObject.toOverview() = Overview(
         )
     },
     claude = text("claude"),
+    contextPercent = optDouble("context_percent").takeUnless { it.isNaN() }?.toFloat()?.coerceIn(0f, 100f),
     profiles = optJSONObject("profiles")?.let { profiles ->
         Profiles(
             current = profiles.text("current"),
@@ -136,7 +143,7 @@ fun JSONObject.toAgents() = Agents(
             focused = it.optBoolean("focused"),
             tabId = it.text("tab_id") ?: "",
             stateSeq = it.long("state_seq"),
-            favorite = it.optBoolean("favorite", false),
+            favorite = it.optBoolean("favorite"),
         )
     }.filter { it.paneId.isNotEmpty() }.distinctBy { it.paneId },
     tabs = objects("tabs").map {
@@ -312,53 +319,4 @@ fun JSONObject.toChatFeed(): ChatFeed {
         }
     }
     return ChatFeed(revision = text("revision") ?: "", messages = items)
-}
-
-data class PromptChoice(
-    val number: Int,
-    val label: String,
-    val detail: String?,
-    val text: Boolean,
-)
-
-data class AgentPrompt(
-    val question: List<String>,
-    val choices: List<PromptChoice>,
-    val selected: Int,
-)
-
-sealed interface PromptResult {
-    data class Found(val prompt: AgentPrompt?) : PromptResult
-    data object Unsupported : PromptResult
-}
-
-fun JSONObject.toAgentPromptOrNull(): AgentPrompt? {
-    val obj = optJSONObject("prompt") ?: return null
-    val qArr = obj.optJSONArray("question") ?: return null
-    val question = buildList {
-        for (i in 0 until qArr.length()) {
-            val line = qArr.optString(i, "")
-            if (line.isNotEmpty()) add(line)
-        }
-    }
-    val cArr = obj.optJSONArray("choices") ?: return null
-    val choices = buildList {
-        for (i in 0 until cArr.length()) {
-            val item = cArr.optJSONObject(i) ?: continue
-            val number = item.optInt("number", -1)
-            val label = item.text("label") ?: continue
-            if (number <= 0) continue
-            add(
-                PromptChoice(
-                    number = number,
-                    label = label,
-                    detail = item.text("detail"),
-                    text = item.optBoolean("text", false),
-                ),
-            )
-        }
-    }
-    if (choices.isEmpty()) return null
-    val selected = obj.optInt("selected", 0).coerceIn(0, choices.lastIndex)
-    return AgentPrompt(question = question, choices = choices, selected = selected)
 }

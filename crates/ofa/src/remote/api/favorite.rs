@@ -1,40 +1,25 @@
-//! Phone route for toggling an agent's favorite status (`POST /api/agents/favorite`).
-
-use super::{Api, MAX_PANE_ID, error, failure_response, json_response};
-use crate::remote::http::{Request, Response};
-use serde::Deserialize;
-
-pub(super) const FAVORITE_PATH: &str = "/api/agents/favorite";
-const MAX_BODY: usize = 1024;
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct FavoriteBody {
-    pane_id: String,
-    favorite: bool,
-}
-
-fn valid_pane_id(pane_id: &str) -> bool {
-    !pane_id.is_empty()
-        && pane_id.len() <= MAX_PANE_ID
-        && pane_id
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || matches!(c, ':' | '-' | '_' | '.'))
-}
+//! Starring an agent from the phone. Favorites live on this computer
+//! (`agent_favorites`), so the call needs the device token only: a star
+//! reads and types nothing.
+use super::{
+    Api, Request, Response, Value, bounded_id, error, failure_response, json_response, parse_body,
+};
+use serde_json::json;
 
 impl Api {
     pub(super) fn favorite(&self, request: &Request) -> Response {
-        if request.body.is_empty() || request.body.len() > MAX_BODY {
-            return error(400, "bad_request", "Send {\"pane_id\", \"favorite\"}");
-        }
-        let Ok(body) = serde_json::from_slice::<FavoriteBody>(&request.body) else {
+        let Some(body) = parse_body(request) else {
             return error(400, "bad_request", "Send {\"pane_id\", \"favorite\"}");
         };
-        if !valid_pane_id(&body.pane_id) {
-            return error(400, "bad_request", "Invalid pane_id");
-        }
-        match self.backend.favorite(&body.pane_id, body.favorite) {
-            Ok(value) => json_response(200, &value),
+        let Some(pane) = body.get("pane_id").and_then(bounded_id) else {
+            return error(400, "bad_request", "pane_id must be a short id");
+        };
+        let Some(favorite) = body.get("favorite").and_then(Value::as_bool) else {
+            return error(400, "bad_request", "favorite must be true or false");
+        };
+        match self.backend.favorite(&pane, favorite) {
+            Ok(true) => json_response(200, &json!({})),
+            Ok(false) => error(404, "no_agent", "No agent runs in that pane"),
             Err(failure) => failure_response(failure),
         }
     }

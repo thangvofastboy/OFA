@@ -37,8 +37,8 @@ struct Target {
     repository: Option<carry::PaneRepository>,
     /// Other devices the pane can move to, listed after `choices`.
     devices: Vec<carry::Device>,
-    is_agent: bool,
-    favorite: bool,
+    /// Whether the agent in the pane is a favorite; `None` without an agent.
+    favorite: Option<bool>,
 }
 
 impl Target {
@@ -68,8 +68,7 @@ impl Target {
             choices: crate::pane_move::choices(snapshot, &pane.tab_id),
             repository: carry::PaneRepository::of(snapshot, &pane.workspace_id),
             devices: Vec::new(),
-            is_agent: snapshot.agents.iter().any(|agent| agent.pane_id == id),
-            favorite: false,
+            favorite: None,
         };
         target.validate(snapshot).ok()?;
         Some(target)
@@ -102,6 +101,8 @@ impl Target {
 #[derive(Clone, Copy)]
 enum Action {
     Rename,
+    /// Stars or unstars the agent in the pane (`agent_favorites`).
+    Favorite,
     SplitRight,
     SplitDown,
     Swap,
@@ -123,7 +124,6 @@ enum Action {
     RemoveFromGroup,
     /// Deletes the sidebar group this agent is in; its members stay.
     DeleteGroup,
-    ToggleFavorite,
     Close,
 }
 
@@ -131,10 +131,7 @@ impl Action {
     fn request(self, target: &Target) -> Option<(Method, Value)> {
         Some(match self {
             // Groups live in this app, so they never reach the daemon.
-            Self::MoveToGroup
-            | Self::RemoveFromGroup
-            | Self::DeleteGroup
-            | Self::ToggleFavorite => return None,
+            Self::MoveToGroup | Self::RemoveFromGroup | Self::DeleteGroup => return None,
             Self::SplitRight | Self::SplitDown => (
                 Method::PaneSplit,
                 json!({
@@ -164,6 +161,7 @@ impl Action {
             ),
             Self::Clear => (Method::PaneClear, json!({"pane_id": target.pane})),
             Self::Rename
+            | Self::Favorite
             | Self::CopyId
             | Self::MoveToNewTab
             | Self::MoveToNewWorkspace
@@ -177,11 +175,11 @@ impl Action {
     fn label(self, target: &Target) -> &'static str {
         match self {
             Self::Rename => tr("Rename"),
+            Self::Favorite if target.favorite == Some(true) => tr("Remove from favorites"),
+            Self::Favorite => tr("Add to favorites"),
             Self::MoveToGroup => tr("Move to group..."),
             Self::RemoveFromGroup => tr("Remove from group"),
             Self::DeleteGroup => tr("Delete group"),
-            Self::ToggleFavorite if target.favorite => tr("Remove from favorites"),
-            Self::ToggleFavorite => tr("Add to favorites"),
             Self::SplitRight => tr("Split Right"),
             Self::SplitDown => tr("Split Down"),
             Self::Swap => tr("Swap with Focused Pane"),
@@ -206,10 +204,10 @@ impl Action {
     fn icon(self) -> &'static str {
         match self {
             Self::Rename => "icons/pencil.svg",
+            Self::Favorite => "icons/star.svg",
             Self::MoveToGroup => "icons/sessions.svg",
             Self::RemoveFromGroup => "icons/x.svg",
             Self::DeleteGroup => "icons/trash.svg",
-            Self::ToggleFavorite => "icons/pulse.svg",
             Self::SplitRight | Self::SplitDown => "icons/split.svg",
             Self::Swap => "icons/refresh.svg",
             Self::Zoom => "icons/zoom.svg",
@@ -227,7 +225,7 @@ impl Action {
     /// The ANSI accent the icon takes when icons are colorful.
     fn accent(self) -> usize {
         match self {
-            Self::Rename | Self::EditScrollback | Self::ToggleFavorite => 3,
+            Self::Rename | Self::EditScrollback | Self::Favorite => 3,
             Self::MoveToGroup | Self::RemoveFromGroup | Self::DeleteGroup => 5,
             Self::SplitRight | Self::SplitDown | Self::Zoom => 4,
             Self::Swap | Self::CopyId => 6,
@@ -240,7 +238,7 @@ impl Action {
 
 const ACTIONS: &[Action] = &[
     Action::Rename,
-    Action::ToggleFavorite,
+    Action::Favorite,
     Action::SplitRight,
     Action::SplitDown,
     Action::Swap,
@@ -269,7 +267,7 @@ impl PaneMenu {
             .iter()
             .copied()
             .filter(|action| match action {
-                Action::ToggleFavorite => self.target.is_agent,
+                Action::Favorite => self.target.favorite.is_some(),
                 Action::Swap => self.target.focused.is_some(),
                 Action::MoveToNewTab | Action::MoveToNewWorkspace => self.movable,
                 Action::MoveTo => {
@@ -347,10 +345,7 @@ impl HerdrWindow {
             return;
         };
         target.devices = self.carry_devices(target.repository.as_ref());
-        let endpoint = &self.endpoints[self.selected_endpoint];
-        target.favorite = self
-            .favorites
-            .is_favorite(&endpoint.id, &target.boot, &target.pane);
+        target.favorite = self.pane_favorite(&target.pane);
         if !self.open_menu(window, cx) {
             return;
         }
@@ -532,11 +527,11 @@ impl HerdrWindow {
                 }
             }
             Action::Processes => self.open_pane_processes(cx),
+            Action::Favorite => self.toggle_pane_favorite(&target, window, cx),
             Action::CopyId => {
                 cx.write_to_clipboard(ClipboardItem::new_string(target.pane.clone()));
                 self.dismiss_menu(window, cx);
             }
-            Action::ToggleFavorite => self.toggle_favorite_from_menu(&target, window, cx),
             Action::EditScrollback => {
                 let result = (|| {
                     if !self.live.supports_edit_scrollback {

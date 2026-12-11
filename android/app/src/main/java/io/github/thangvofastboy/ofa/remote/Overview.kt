@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.Difference
 import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material.icons.rounded.Public
@@ -20,7 +21,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -77,6 +77,7 @@ class OverviewActions(
     val openChatTab: () -> Unit = {},
     val openAgents: () -> Unit = {},
     val assignTask: () -> Unit = {},
+    val openCleanup: () -> Unit = {},
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -89,6 +90,8 @@ fun OverviewTab(
     refreshing: Boolean,
     actions: OverviewActions,
     api: Api,
+    /** The terminal's secret key, which a check's log needs as the terminal does. */
+    secret: String? = null,
     /** Wakes the computer while it cannot be reached; null when it has no way to be woken. */
     wakeBar: (@Composable () -> Unit)? = null,
     retry: (() -> Unit)? = null,
@@ -96,9 +99,10 @@ fun OverviewTab(
 ) {
     val polledHealth = rememberHealth(api, online = offline == null && liveHealth == null)
     val health = liveHealth ?: polledHealth
-    val cleanup = rememberCleanupAsk(api, overview?.cleanupRequest == true)
-    var prRefresh by remember { mutableIntStateOf(0) }
-    val pullRequest = rememberPullRequest(api, online = offline == null, refreshSignal = prRefresh)
+    val pickOnPhone = overview?.phoneCleanup == CleanupSetting.ConfirmOnPhone
+    // The ask, which leaves the picking to the computer, only where the phone may not pick.
+    val cleanup = rememberCleanupAsk(api, overview?.cleanupRequest == true && !pickOnPhone)
+    val pullRequest = rememberPullRequest(api, online = offline == null)
     val working = agents.workspaces.count { it.status == "working" }
     val blocked = agents.workspaces.count { it.status == "blocked" }
     val count = overview?.waiting ?: queue.size
@@ -195,7 +199,7 @@ fun OverviewTab(
                         )
                     }
                     OverviewCard.Health -> health?.let { item(key = "card_health") { HealthCard(it, offline != null, cleanup) } }
-                    OverviewCard.PullRequest -> pullRequest?.let { item(key = "card_pr") { PullRequestCard(it, offline != null, api = api, onMerged = { prRefresh++ }) } }
+                    OverviewCard.PullRequest -> pullRequest?.let { item(key = "card_pr") { PullRequestCard(it, offline != null, api, secret) } }
                     OverviewCard.QuickActions -> item(key = "card_actions") {
                         Row(
                             Modifier
@@ -212,6 +216,7 @@ fun OverviewTab(
                             QuickActionPill(stringResource(R.string.changes), Icons.Rounded.Difference, actions.openChanges)
                             QuickActionPill(stringResource(R.string.quick_switch), Icons.Rounded.SwapHoriz, actions.openSwitcher)
                             QuickActionPill(stringResource(R.string.refresh), Icons.Default.Refresh, actions.refreshUsage)
+                            if (cleanupOnPhone(overview, online = offline == null)) QuickActionPill(stringResource(R.string.cleanup_title), Icons.Rounded.CleaningServices, actions.openCleanup)
                         }
                     }
                     OverviewCard.Usage -> item(key = "card_usage") { UsageCard(overview?.usage, refreshing, actions.refreshUsage) }
@@ -365,22 +370,9 @@ private fun UsageCard(usage: Usage?, refreshing: Boolean, refresh: () -> Unit) {
                     )
                 }
                 Spacer(Modifier.height(4.dp))
-                Meter(window.used / 100f)
+                Meter(window.used)
             }
         }
-    }
-}
-
-/** A thin bar, amber past 70% and red past 90%, as the status bar colors usage. */
-@Composable
-private fun Meter(fraction: Float) {
-    val color = when {
-        fraction >= 0.9f -> Palette.bad
-        fraction >= 0.7f -> Palette.warn
-        else -> Palette.good
-    }
-    Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(50)).background(Palette.surfaceContainerHighest)) {
-        Box(Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).fillMaxHeight().clip(RoundedCornerShape(50)).background(color))
     }
 }
 

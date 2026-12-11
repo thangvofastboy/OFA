@@ -2,7 +2,7 @@
 //! which sibling workspaces close with it, and the dialogs that carry those
 //! requests to the daemon and report what came back.
 
-pub(crate) mod creations;
+mod creations;
 mod dispatch;
 pub(super) mod popover;
 mod render;
@@ -18,6 +18,9 @@ use herdr_client::{
     protocol::{ClientShellSnapshot, ClientShellWorkspace, ClientShellWorktree},
 };
 
+pub(crate) use creations::{Creation, Creations, Error as CreationError, Phase as CreationPhase};
+
+#[derive(Clone)]
 pub(crate) struct WorkspaceTarget {
     pub(super) boot_id: String,
     pub(super) id: String,
@@ -32,12 +35,10 @@ pub(crate) struct WorkspaceTarget {
     /// `HEAD`: a linked checkout asks its main checkout, the only source the
     /// daemon accepts, to branch from the linked checkout's branch instead.
     pub(super) base: Option<String>,
-    /// Pinned commit hash for `base`, when selected from the base-branch picker.
-    pub(super) base_hash: Option<String>,
 }
 
 impl WorkspaceTarget {
-    pub(crate) fn new(snapshot: &ClientShellSnapshot, workspace: &ClientShellWorkspace) -> Self {
+    pub(super) fn new(snapshot: &ClientShellSnapshot, workspace: &ClientShellWorkspace) -> Self {
         Self {
             boot_id: snapshot.boot_id.clone(),
             id: workspace.workspace_id.clone(),
@@ -47,7 +48,6 @@ impl WorkspaceTarget {
             heads_group: heads_group(snapshot, workspace),
             branch: workspace.branch.clone(),
             base: None,
-            base_hash: None,
         }
     }
 
@@ -78,19 +78,13 @@ impl WorkspaceTarget {
             main_checkout(snapshot, tree).ok_or(NewWorktreeUnavailable::MainCheckoutClosed)?;
         Ok(Self {
             base: Some(branch),
-            base_hash: None,
             ..Self::new(snapshot, main)
         })
     }
 
-    /// The ref or pinned commit hash a new worktree starts from.
+    /// The ref a new worktree starts from: a full ref, so a tag of the same
+    /// name cannot shadow the branch.
     pub(super) fn base_ref(&self) -> crate::Result<String> {
-        if let Some(hash) = &self.base_hash {
-            if crate::repo_items::valid_base_hash(hash) {
-                return Ok(hash.clone());
-            }
-            return Err(crate::Error::InvalidBranchName);
-        }
         match &self.base {
             Some(branch) => {
                 crate::worktree::validate_branch(branch)?;
@@ -697,7 +691,6 @@ impl HerdrWindow {
             return;
         }
         if action == WorkspaceAction::NewWorktree {
-            self.menu.worktree_base = Some(self.init_worktree_base(window, cx));
             self.open_worktree_source(window, cx);
             cx.notify();
             return;

@@ -99,24 +99,6 @@ pub(crate) fn render(frame: &FrameData, revision: String, colors: Colors) -> Scr
     }
 }
 
-/// The grid as plain text lines, without ANSI escapes or wide-character
-/// continuation cells; trailing spaces on each row are trimmed.
-pub(crate) fn plain_text(frame: &FrameData) -> String {
-    let mut out = String::new();
-    for (index, row) in rows(frame).enumerate() {
-        if index > 0 {
-            out.push('\n');
-        }
-        let start = out.len();
-        for (_, cell) in row {
-            push_symbol(&cell.symbol, &mut out);
-        }
-        let trimmed = out[start..].trim_end_matches(' ').len();
-        out.truncate(start + trimmed);
-    }
-    out
-}
-
 /// Where a phone's tap lands in the frame it was shown.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Spot {

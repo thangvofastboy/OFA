@@ -1,14 +1,13 @@
+// Adapted from Sheprd (Apache-2.0), revision 3689ee169e86: crates/sheprd-mcp/src/server.rs. Changes: a module of `ofa` rather than a crate.
 //! The stdio loop: a reader thread takes messages off the input, answers
 //! what needs no tool (`ping`, malformed messages, cancellations), and
 //! queues the rest for the calling thread, which runs them one at a time.
 
 use super::{
-    MAX_MESSAGE, ServerInfo,
+    Error, Handler, MAX_MESSAGE, Result, ServerInfo,
     jsonrpc::{self, Failure, INVALID_REQUEST, Id, Incoming, Refusal, Request, SERVER_BUSY},
     line::{self, Line},
-    proto_error::{ProtoError, Result},
     session::Session,
-    tool::Handler,
 };
 use serde_json::{Value, json};
 use std::{
@@ -23,7 +22,7 @@ use std::{
 
 /// Requests that may wait behind the one running. More are refused with
 /// [`SERVER_BUSY`] rather than buffered.
-pub(super) const QUEUE: usize = 16;
+pub(crate) const QUEUE: usize = 16;
 
 /// The requests queued or running, so a cancellation names a real one and
 /// a reused ID is refused. Both sets hold at most `QUEUE + 1` IDs.
@@ -36,7 +35,7 @@ struct Pending {
 /// Serves `input` until it ends, answering on `output`. Tool calls run on
 /// the calling thread, so `handler` need not be `Send`. Returns once every
 /// request read has been answered or cancelled.
-pub(super) fn serve_stdio<R, W>(
+pub(crate) fn serve<R, W>(
     info: ServerInfo,
     input: R,
     output: W,
@@ -55,7 +54,7 @@ where
         thread::Builder::new()
             .name("mcp-input".into())
             .spawn(move || read(input, &output, &pending, &requests))
-            .map_err(ProtoError::Spawn)?
+            .map_err(Error::Spawn)?
     };
     let mut session = Session::new(info);
     for request in queue {
@@ -73,7 +72,7 @@ where
             write(&output, &response)?;
         }
     }
-    reader.join().map_err(|_| ProtoError::ReaderPanicked)?
+    reader.join().map_err(|_| Error::ReaderPanicked)?
 }
 
 fn read<W: Write>(
@@ -84,20 +83,19 @@ fn read<W: Write>(
 ) -> Result<()> {
     let mut buffer = Vec::new();
     loop {
-        let message =
-            match line::read(&mut input, &mut buffer, MAX_MESSAGE).map_err(ProtoError::Read)? {
-                Line::End => return Ok(()),
-                Line::TooLong => {
-                    let failure = Failure::new(
-                        INVALID_REQUEST,
-                        format!("A message exceeds {MAX_MESSAGE} bytes"),
-                    );
-                    write(output, &jsonrpc::error(None, &failure))?;
-                    continue;
-                }
-                Line::Read if buffer.iter().all(u8::is_ascii_whitespace) => continue,
-                Line::Read => jsonrpc::decode(&buffer),
-            };
+        let message = match line::read(&mut input, &mut buffer, MAX_MESSAGE).map_err(Error::Read)? {
+            Line::End => return Ok(()),
+            Line::TooLong => {
+                let failure = Failure::new(
+                    INVALID_REQUEST,
+                    format!("A message exceeds {MAX_MESSAGE} bytes"),
+                );
+                write(output, &jsonrpc::error(None, &failure))?;
+                continue;
+            }
+            Line::Read if buffer.iter().all(u8::is_ascii_whitespace) => continue,
+            Line::Read => jsonrpc::decode(&buffer),
+        };
         match message {
             Err(refusal) => write(output, &Value::from(&refusal))?,
             Ok(Incoming::Request(request)) if request.method == "ping" => {
@@ -160,11 +158,11 @@ fn cancel(pending: &Mutex<Pending>, id: Option<&Value>) {
 }
 
 fn write<W: Write>(output: &Mutex<W>, message: &Value) -> Result<()> {
-    let mut bytes = serde_json::to_vec(message).map_err(ProtoError::Encode)?;
+    let mut bytes = serde_json::to_vec(message).map_err(Error::Encode)?;
     bytes.push(b'\n');
     let mut output = lock(output);
-    output.write_all(&bytes).map_err(ProtoError::Write)?;
-    output.flush().map_err(ProtoError::Write)
+    output.write_all(&bytes).map_err(Error::Write)?;
+    output.flush().map_err(Error::Write)
 }
 
 /// A panic elsewhere leaves the data whole: each holder only inserts,

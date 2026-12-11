@@ -76,8 +76,6 @@ class MainActivity : FragmentActivity() {
         Palette.load(applicationContext)
         UiPrefs.load(applicationContext)
         Prefs.load(applicationContext)
-        Drafts.load(applicationContext)
-        Favorites.load(applicationContext)
         val store = Store(applicationContext)
         // A restore after the process died gets the same intent back; its link was already used.
         if (savedInstanceState == null) link = linkOf(intent)
@@ -130,8 +128,6 @@ private fun Screens(store: Store, loaded: List<Server>, link: LinkRequest?, link
     fun forgetting(origin: String) {
         Outboxes.forget(appContext, origin)
         ApiPool.forget(origin)
-        Drafts.forgetServer(appContext, origin)
-        Favorites.forgetServer(appContext, origin)
         change({ store -> store.remove(origin) })
     }
     // The link this composition starts with sets the first route; later ones come through the effect below.

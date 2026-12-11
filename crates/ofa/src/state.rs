@@ -121,10 +121,10 @@ pub struct LiveState {
     /// The `tab.create` a database tab waits on, in its own slot for the
     /// same reason. Cleared from the mailbox once the job has read it.
     pub(crate) db_response: Option<(String, Option<DialogResponse>)>,
-    /// The `worktree.create` a background worktree creation waits on, in its
-    /// own slot so dismissing the dialog or opening another dialog cannot
-    /// drop or steal its answer.
-    pub(crate) worktree_response: Option<(String, Option<DialogResponse>)>,
+    /// The `worktree.create` a background creation waits on, in its own slot
+    /// so a dialog opened meanwhile cannot take its answer. Cleared from the
+    /// mailbox once the creation has read it.
+    pub(crate) creation_response: Option<(String, Option<DialogResponse>)>,
     pub(crate) notifications: std::collections::VecDeque<crate::notifications::Notice>,
     pub(crate) notifications_lost: bool,
     outer_focused: Option<bool>,
@@ -224,7 +224,7 @@ impl Default for LiveState {
             editor_response: None,
             cleanup_response: None,
             db_response: None,
-            worktree_response: None,
+            creation_response: None,
             notifications: Default::default(),
             notifications_lost: false,
             keyboard_report_all: false,
@@ -296,7 +296,7 @@ impl LiveState {
             editor_response,
             cleanup_response,
             db_response,
-            worktree_response,
+            creation_response,
             notifications,
             notifications_lost,
             outer_focused,
@@ -374,7 +374,7 @@ impl LiveState {
                 (Some((a, None)), Some((b, None))) => a == b,
                 (a, b) => a.is_none() && b.is_none(),
             }
-            && match (worktree_response, &self.worktree_response) {
+            && match (creation_response, &self.creation_response) {
                 (Some((a, None)), Some((b, None))) => a == b,
                 (a, b) => a.is_none() && b.is_none(),
             }
@@ -408,7 +408,7 @@ impl LiveState {
             &self.editor_response,
             &self.cleanup_response,
             &self.db_response,
-            &self.worktree_response,
+            &self.creation_response,
         ]
         .into_iter()
         .flatten()
@@ -639,7 +639,7 @@ impl LiveState {
                     &mut self.editor_response,
                     &mut self.cleanup_response,
                     &mut self.db_response,
-                    &mut self.worktree_response,
+                    &mut self.creation_response,
                 ]
                 .into_iter()
                 .flatten()
@@ -720,7 +720,7 @@ impl LiveState {
                     &mut self.editor_response,
                     &mut self.cleanup_response,
                     &mut self.db_response,
-                    &mut self.worktree_response,
+                    &mut self.creation_response,
                 ]
                 .into_iter()
                     .flatten()

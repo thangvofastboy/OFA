@@ -101,6 +101,10 @@ agents in Herdr panes can use what only this client shows or keeps
 - Keep the shared contract: `--json` and `--window` on every command, the
   exit-code table in `docs/cli.md`, bounded requests and responses, and
   targeting that refuses rather than acting in another session's window.
+- Exception (user decision 2026-11-29): the phone may confirm a clean up of
+  user-level groups when the computer's `phone_cleanup` setting is
+  `confirm_on_phone`. Root groups, Docker volumes and containers still confirm
+  on the computer.
 - Add the command to `docs/cli.md`. When an agent should reach for it
   unprompted, also add it to the skill's command table and, if it is a new
   kind of task, to the skill's `description`, which is all an agent sees

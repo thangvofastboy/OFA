@@ -118,8 +118,7 @@ impl OrchestratorView {
             Tab::Databases => tr("connections"),
             Tab::Kubernetes => tr("pods"),
             Tab::ArgoCd => tr("applications"),
-            Tab::Grafana => tr("alerts"),
-            Tab::Security => tr("alerts"),
+            Tab::Grafana | Tab::Security => tr("alerts"),
         };
         let loading = self.snapshot.error.is_none()
             && (self.snapshot.repo.is_none()

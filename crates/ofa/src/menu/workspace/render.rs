@@ -144,7 +144,8 @@ impl HerdrWindow {
                 &[&target.close_members.len()],
             ))),
             WorkspaceAction::NewWorktree => {
-                // Captions share a column so both fields start at the same edge.
+                // Captions share a column, wide enough for "Start from", so every
+                // field starts at the same edge.
                 let row = |caption: &'static str, field: AnyElement| {
                     div()
                         .flex()
@@ -153,12 +154,15 @@ impl HerdrWindow {
                         .child(
                             div()
                                 .flex_none()
-                                .w(px(font.size * 4.5))
+                                .w(px(font.size * 6.))
                                 .text_color(rgb(theme.muted))
                                 .child(caption),
                         )
                         .child(div().flex_1().min_w_0().child(field))
                 };
+                let base = self
+                    .form_base_label()
+                    .unwrap_or_else(|| target.base_label().to_owned());
                 body.children(self.menu.worktree.as_ref().map(|source| {
                     row(
                         tr("Name"),
@@ -169,9 +173,7 @@ impl HerdrWindow {
                     )
                 }))
                 .child(row(tr("Branch"), self.render_dialog_input(cx).into_any_element()))
-                .when_some(self.menu.worktree_base.as_ref(), |body, _| {
-                    body.child(self.render_worktree_base(target, &row, cx))
-                })
+                .child(row(tr("Start from"), self.render_worktree_base(cx)))
                 .children(
                     self.menu
                         .dispatch
@@ -181,11 +183,11 @@ impl HerdrWindow {
                 .child(match dispatched {
                     Some(host) => trf(
                         "Creates a worktree from {} on {}{}, without granting repository trust:",
-                        &[&target.base_label(), &host.label, &clone_note(host)],
+                        &[&base, &host.label, &clone_note(host)],
                     ),
                     None => trf(
                         "Creates this folder from {}, without granting repository trust:",
-                        &[&target.base_label()],
+                        &[&base],
                     ),
                 })
                 .child(
@@ -249,31 +251,36 @@ impl HerdrWindow {
         if self.menu.input.is_some() && action != WorkspaceAction::NewWorktree {
             body = body.child(self.render_dialog_input(cx));
         }
-        if let Some(error) = &self.menu.error {
-            body = body.child(
-                div()
-                    .debug_selector(|| "dialog-error".into())
-                    .rounded(px(crate::config::corners::control()))
-                    .bg(rgb(theme.active))
-                    .px(px(10.))
-                    .py(px(6.))
-                    .text_color(danger)
-                    .child(error.clone()),
-            );
-        }
-        if creating || removing {
-            // Dismissing only closes the panel; the daemon keeps the queued work.
+        let error = self.menu.error.as_ref().map(|error| {
+            div()
+                .debug_selector(|| "dialog-error".into())
+                .rounded(px(crate::config::corners::control()))
+                .bg(rgb(theme.active))
+                .px(px(10.))
+                .py(px(6.))
+                .text_color(danger)
+                .child(error.clone())
+        });
+        // Dismissing only closes the panel; the daemon keeps the queued work.
+        let waiting = (creating || removing).then(|| {
             let waiting = match self.dispatch_job.as_ref().filter(|_| dispatching) {
                 Some(job) => trf("{} Dismissing does not cancel it.", &[&job.status()]),
                 None => tr("Waiting for the daemon. Dismissing does not cancel it.").to_owned(),
             };
-            body = body.child(
-                div()
-                    .debug_selector(|| "dialog-waiting".into())
-                    .text_color(rgb(theme.subtext()))
-                    .child(waiting),
-            );
-        }
+            div()
+                .debug_selector(|| "dialog-waiting".into())
+                .text_color(rgb(theme.subtext()))
+                .child(waiting)
+        });
+        // The new worktree form scrolls in a short window, so its error and
+        // waiting lines sit outside it, above the footer, always in view.
+        let pinned = action == WorkspaceAction::NewWorktree;
+        let (error, waiting) = if pinned {
+            (error, waiting)
+        } else {
+            body = body.children(error).children(waiting);
+            (None, None)
+        };
         let button = |id: &'static str| {
             div()
                 .id(id)
@@ -400,6 +407,19 @@ impl HerdrWindow {
                     .into_any_element()
             } else {
                 body.into_any_element()
+            })
+            .when(error.is_some() || waiting.is_some(), |dialog| {
+                dialog.child(
+                    div()
+                        .flex_none()
+                        .flex()
+                        .flex_col()
+                        .gap(px(10.))
+                        .px(px(16.))
+                        .pb(px(12.))
+                        .children(error)
+                        .children(waiting),
+                )
             })
             .child(
                 div()

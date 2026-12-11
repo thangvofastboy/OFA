@@ -1,10 +1,11 @@
+// Adapted from Sheprd (Apache-2.0), revision 3689ee169e86: crates/sheprd-mcp/src/line.rs. Changes: a module of `ofa` rather than a crate.
 //! Reading one newline-terminated message without buffering more than the
 //! bound: the rest of a longer line is read and dropped as it arrives.
 
 use std::io::{self, BufRead};
 
 #[derive(Debug, PartialEq, Eq)]
-pub(super) enum Line {
+pub(crate) enum Line {
     /// The input ended with no partial line left.
     End,
     /// A line, its terminator and any `\r` before it removed, is in the buffer.
@@ -15,7 +16,7 @@ pub(super) enum Line {
 
 /// Reads the next line into `buffer`, which it clears first. A final line
 /// without a newline still counts.
-pub(super) fn read(
+pub(crate) fn read(
     input: &mut impl BufRead,
     buffer: &mut Vec<u8>,
     limit: usize,

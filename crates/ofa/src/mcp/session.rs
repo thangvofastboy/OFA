@@ -1,19 +1,20 @@
+// Adapted from Sheprd (Apache-2.0), revision 3689ee169e86: crates/sheprd-mcp/src/session.rs. Changes: a module of `ofa` rather than a crate.
 //! Answering one request in a connection's lifecycle, without I/O: the
 //! server feeds requests in order and writes what comes back.
 
 use super::{
-    MAX_MESSAGE, PROTOCOL_VERSIONS, ServerInfo,
+    Call, ClientInfo, Handler, MAX_MESSAGE, PROTOCOL_VERSIONS, ServerInfo, ToolResult,
     jsonrpc::{
         self, Failure, INTERNAL_ERROR, INVALID_PARAMS, INVALID_REQUEST, METHOD_NOT_FOUND, Request,
     },
-    tool::{Call, ClientInfo, Handler, ToolResult},
+    tool::Content,
 };
 use serde_json::{Map, Value, json};
 
 /// The longest tool name quoted back in an error.
 const MAX_QUOTED_NAME: usize = 128;
 
-pub(super) struct Session {
+pub(crate) struct Session {
     info: ServerInfo,
     /// Set once `initialize` succeeded; `None` before. The client inside is
     /// `None` when it gave no name.
@@ -21,13 +22,13 @@ pub(super) struct Session {
 }
 
 impl Session {
-    pub(super) fn new(info: ServerInfo) -> Self {
+    pub(crate) fn new(info: ServerInfo) -> Self {
         Self { info, client: None }
     }
 
     /// The response to `request`, encoded within [`MAX_MESSAGE`]: checked
     /// whole, ID and envelope included, whatever produced it.
-    pub(super) fn answer(&mut self, request: Request, handler: &mut impl Handler) -> Value {
+    pub(crate) fn answer(&mut self, request: Request, handler: &mut impl Handler) -> Value {
         let id = request.id.clone();
         let response = match self.result(request, handler) {
             Ok(result) => jsonrpc::result(&id, result),
@@ -131,17 +132,61 @@ fn call(
     let result = handler
         .call(call)
         .map_err(|_| Failure::new(INVALID_PARAMS, format!("Unknown tool: {quoted}")))?;
-    let mut value = serde_json::to_value(&result)
-        .map_err(|_| Failure::new(INTERNAL_ERROR, "Could not encode the result"))?;
-    // Leave room for the envelope around the result.
-    if encoded_len(&value) > MAX_MESSAGE - 1024 {
-        let error = ToolResult::error(format!(
-            "The answer exceeds {MAX_MESSAGE} bytes; ask for less, such as with a limit"
-        ));
-        value = serde_json::to_value(&error)
-            .map_err(|_| Failure::new(INTERNAL_ERROR, "Could not encode the result"))?;
+    bounded(result)
+}
+
+/// The longest encoded result, leaving room for the envelope and its ID.
+const RESULT_BOUND: usize = MAX_MESSAGE - 1024;
+pub(super) const CUT_NOTE: &str =
+    "\n[Cut short: the answer exceeds the message bound; ask for less, such as with a limit]";
+
+/// `result` within [`RESULT_BOUND`]: whole when it fits, else its text
+/// alone, as the data repeats it, else that text cut short with a note.
+pub(super) fn bounded(mut result: ToolResult) -> Result<Value, Failure> {
+    let encode = |result: &ToolResult| {
+        serde_json::to_value(result)
+            .map_err(|_| Failure::new(INTERNAL_ERROR, "Could not encode the result"))
+    };
+    let value = encode(&result)?;
+    if encoded_len(&value) <= RESULT_BOUND {
+        return Ok(value);
     }
-    Ok(value)
+    if result.structured_content.take().is_some() {
+        let value = encode(&result)?;
+        if encoded_len(&value) <= RESULT_BOUND {
+            return Ok(value);
+        }
+    }
+    result.content.truncate(1);
+    let full = match result.content.first_mut() {
+        Some(Content::Text { text }) => std::mem::take(text),
+        None => return encode(&result),
+    };
+    let mut room = RESULT_BOUND.saturating_sub(
+        encoded_len(&encode(&result)?) + CUT_NOTE.chars().map(escaped).sum::<usize>(),
+    );
+    let end = full
+        .char_indices()
+        .find(|&(_, c)| {
+            let size = escaped(c);
+            let over = size > room;
+            room = room.saturating_sub(size);
+            over
+        })
+        .map_or(full.len(), |(at, _)| at);
+    if let Some(Content::Text { text }) = result.content.first_mut() {
+        *text = format!("{}{CUT_NOTE}", &full[..end]);
+    }
+    encode(&result)
+}
+
+/// The bytes `c` takes in a JSON string as serde_json writes it.
+fn escaped(c: char) -> usize {
+    match c {
+        '"' | '\\' | '\n' | '\r' | '\t' | '\u{8}' | '\u{c}' => 2,
+        c if u32::from(c) < 0x20 => 6,
+        c => c.len_utf8(),
+    }
 }
 
 fn encoded_len(value: &Value) -> usize {

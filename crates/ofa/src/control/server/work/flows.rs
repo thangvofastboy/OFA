@@ -33,7 +33,7 @@ fn invalid(message: impl Into<String>) -> Response {
 
 /// Brings the window forward, where the user confirms. Deferred: activating
 /// a window updates it, which cannot happen inside this update.
-pub(super) fn bring_forward(window: &Window, cx: &mut App) {
+pub(in crate::control::server) fn bring_forward(window: &Window, cx: &mut App) {
     let handle = window.window_handle();
     cx.activate(true);
     cx.defer(move |cx| {
@@ -91,7 +91,6 @@ pub(super) fn restore(
     }
     let branch = branch(view, caller);
     view.open_checkpoints(window, cx);
-    super::super::relay::announce(view, caller, cx);
     bring_forward(window, cx);
     match id {
         Some(id) => {
@@ -159,6 +158,7 @@ fn launch(view: &HerdrWindow, caller: &Caller, kind: ScriptKind) -> Result<Launc
         repo: tree.label.clone(),
         repo_key: tree.key.clone(),
         checkout: None,
+        follow: true,
         force: false,
         requested: true,
     })
@@ -236,7 +236,6 @@ pub(super) fn teleport(
         ));
     };
     teleport.review_host(&id);
-    super::super::relay::announce(view, caller, cx);
     cx.notify();
     bring_forward(window, cx);
     Response::done(format!(
@@ -345,7 +344,6 @@ pub(super) fn fan_out(
     let end = input.text.len();
     input.selection = end..end;
     view.menu.input = Some(input);
-    super::super::relay::announce(view, caller, cx);
     cx.notify();
     bring_forward(window, cx);
     Response::done(format!(

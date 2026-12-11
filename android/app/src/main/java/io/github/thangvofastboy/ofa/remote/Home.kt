@@ -44,6 +44,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -129,8 +130,15 @@ fun HomeScreen(
     val messages = Messages.current()
     var overview by remember { mutableStateOf(cached?.overview) }
     var queue by remember { mutableStateOf(cached?.queue.orEmpty()) }
-    var agents by remember { mutableStateOf(cached?.agents ?: Agents(emptyList(), emptyList())) }
+    var liveAgents by remember { mutableStateOf(cached?.agents ?: Agents(emptyList(), emptyList())) }
     var liveHealth by remember { mutableStateOf(cached?.health?.let { HealthReading(it, stale = false) }) }
+    var pendingFavorites by remember { mutableStateOf(PendingFavorites()) }
+    // What every list shows: the computer's agents with stars still on their way applied.
+    val agents = remember(liveAgents, pendingFavorites) { pendingFavorites.applyTo(liveAgents) }
+    fun received(next: Agents) {
+        liveAgents = next
+        pendingFavorites = pendingFavorites.settle(next.agents)
+    }
     var offline by remember { mutableStateOf<String?>(null) }
     // Bumped by "Retry connection": restarts the feed now instead of after its wait.
     var reconnect by remember { mutableIntStateOf(0) }
@@ -162,12 +170,16 @@ fun HomeScreen(
     val openChat = rememberChatBubble()
     var browserOpen by rememberSaveable { mutableStateOf(false) }
     var changesOpen by rememberSaveable { mutableStateOf(false) }
+    var cleanupOpen by rememberSaveable { mutableStateOf(false) }
+    // Browser and Changes take the screen from the clean up, however they were opened.
+    LaunchedEffect(browserOpen, changesOpen) { if (browserOpen || changesOpen) cleanupOpen = false }
     // A widget link to this computer while it is open: switch to its tab, keeping drafts and the terminal.
     LaunchedEffect(launch) {
         if (launch == 0) return@LaunchedEffect
         tab = startTab
         browserOpen = false
         changesOpen = false
+        cleanupOpen = false
     }
     var refreshing by remember { mutableStateOf(false) }
     // How the terminal is shown; the header's Action menu sets them.
@@ -254,9 +266,8 @@ fun HomeScreen(
                                 ApiPool.update(origin = server.origin, queue = event.items)
                             }
                             is Live.AgentList -> {
-                                agents = event.agents
+                                received(event.agents)
                                 seenDone = reconcileSeenDone(event.agents.agents, seenDone)
-                                Favorites.reconcile(server.origin, event.agents.agents)
                                 ApiPool.update(origin = server.origin, agents = event.agents)
                             }
                             is Live.HealthUpdate -> {
@@ -309,8 +320,7 @@ fun HomeScreen(
                         val nextAgents = async { api.agents() }
                         overview = nextOverview.await()
                         queue = nextQueue.await()
-                        agents = nextAgents.await()
-                        Favorites.reconcile(server.origin, agents.agents)
+                        received(nextAgents.await())
                     }
                     if (wantTerminal) {
                         api.screen(known, shown.paneOnly, secret.value)?.let {
@@ -363,6 +373,7 @@ fun HomeScreen(
     fun showTerminal() {
         browserOpen = false
         changesOpen = false
+        cleanupOpen = false
         // Side by side, the terminal is already in view: stay on the tab the agent was tapped in.
         if (!wide) tab = TERMINAL_TAB
     }
@@ -402,27 +413,27 @@ fun HomeScreen(
                 }
             }
         },
-        toggleFavorite = { agent, next ->
-            Favorites.setPending(server.origin, agent.paneId, next)
-            scope.launch {
-                try {
-                    api.favorite(agent.paneId, next)
-                    Favorites.setLocal(context, server.origin, agent.paneId, next)
-                    agents = agents.copy(agents = agents.agents.map {
-                        if (it.paneId == agent.paneId) it.copy(favorite = next) else it
-                    })
-                    Favorites.clearPending(server.origin, agent.paneId)
-                } catch (failure: ApiError) {
-                    if (failure.status == 404 || failure.status == 405) {
-                        Favorites.setLocal(context, server.origin, agent.paneId, next)
-                        Favorites.clearPending(server.origin, agent.paneId)
-                    } else {
-                        Favorites.clearPending(server.origin, agent.paneId)
-                        say(messages.describe(failure))
+        favorite = { agent ->
+            val pane = agent.paneId
+            val (state, start) = pendingFavorites.begin(pane, !agent.favorite)
+            pendingFavorites = state
+            if (start) scope.launch {
+                while (true) {
+                    val request = pendingFavorites.next(pane) ?: break
+                    var accepted = false
+                    guarded {
+                        try {
+                            api.favorite(pane, request.favorite)
+                            accepted = true
+                        } catch (gone: ApiError) {
+                            // The agent exited: drop the pending star quietly, not as an outdated OFA.
+                            if (gone.code != "no_agent") throw gone
+                        }
                     }
-                } catch (failure: Exception) {
-                    Favorites.clearPending(server.origin, agent.paneId)
-                    say(messages.describe(failure))
+                    val server = liveAgents.agents.firstOrNull { it.paneId == pane }?.favorite
+                    val (after, again) = pendingFavorites.done(pane, request.token, accepted, server == request.favorite)
+                    pendingFavorites = after
+                    if (!again) break
                 }
             }
         },
@@ -480,6 +491,7 @@ fun HomeScreen(
         openChatTab = { tab = CHAT_TAB },
         openAgents = { tab = AGENTS_TAB },
         assignTask = { dispatchOpen = true },
+        openCleanup = { browserOpen = false; changesOpen = false; cleanupOpen = true },
     )
 
     // The hidden side panel, as the computer's left sidebar; the header's menu opens it.
@@ -533,7 +545,7 @@ fun HomeScreen(
                     title = headerTitle,
                     subtitle = if (tailscale) "Tailscale · ${server.origin.removePrefix("http://")}" else server.origin,
                     online = offline == null,
-                    usage = usageHeadline(overview),
+                    meters = headerMeters(overview),
                     menu = { scope.launch { drawer.open() } },
                     computers = computers.takeIf { it.size > 1 }?.let { all ->
                         ComputerMenu(computerRows(all, server.origin, headerTitle), pick = { switchTo(it, tab) }, all = back)
@@ -574,6 +586,11 @@ fun HomeScreen(
                                 leadingIcon = { Icon(Icons.Rounded.Difference, null, tint = Palette.muted) },
                                 onClick = { menu = false; browserOpen = false; changesOpen = true },
                             )
+                            if (cleanupOnPhone(overview, online = offline == null)) DropdownMenuItem(
+                                text = { Text(stringResource(R.string.cleanup_title)) },
+                                leadingIcon = { Icon(Icons.Rounded.CleaningServices, null, tint = Palette.muted) },
+                                onClick = { menu = false; browserOpen = false; changesOpen = false; cleanupOpen = true },
+                            )
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.theme)) },
                                 leadingIcon = { Icon(Icons.Rounded.Palette, null, tint = Palette.muted) },
@@ -611,17 +628,20 @@ fun HomeScreen(
                 BrowserScreen(api, secret.value, ::say) { browserOpen = false }
             } else if (changesOpen) {
                 ChangesScreen(api, secret.value, ::say) { changesOpen = false }
+            } else if (cleanupOpen) {
+                CleanupScreen(api, secret, server.alias ?: overview?.company ?: server.name, ::say) { cleanupOpen = false }
             } else if (wide && !zen && (tab == AGENTS_TAB || tab == TERMINAL_TAB)) {
-                SplitPanes(list = { AgentsTab(agents, desk, origin = server.origin, seenDone = seenDone) }, terminal = { terminalTab() })
+                SplitPanes(list = { AgentsTab(agents, desk, seenDone = seenDone) }, terminal = { terminalTab() })
             } else when (tab) {
                 0 -> OverviewTab(
                     overview, agents, queue, offline, refreshing, actions, api,
+                    secret = secret.value,
                     retry = { reconnect++ },
                     wakeBar = if (offline != null && canWake(server.copy(wake = wake))) ({ WakeAction(server.copy(wake = wake), woken = { reconnect++ }) }) else null,
                     liveHealth = liveHealth.takeIf { wantHealth },
                 )
                 1 -> WorkspacesTab(agents, desk)
-                2 -> if (zen) terminalTab() else AgentsTab(agents, desk, origin = server.origin, seenDone = seenDone)
+                2 -> if (zen) terminalTab() else AgentsTab(agents, desk, seenDone = seenDone)
                 CHAT_TAB -> ChatTab(
                     api = api,
                     secret = secret,

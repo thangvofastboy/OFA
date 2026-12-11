@@ -19,16 +19,21 @@ const SLIDE: Duration = Duration::from_millis(180);
 
 impl HerdrWindow {
     fn claude_heading(&self, text: &'static str) -> Div {
+        self.claude_title(tr(text))
+    }
+
+    /// A section's heading, already in the user's language.
+    pub(super) fn claude_title(&self, text: impl Into<SharedString>) -> Div {
         div()
             .pt(px(10.))
             .pb(px(4.))
             .text_xs()
             .font_weight(FontWeight::SEMIBOLD)
             .text_color(rgb(self.theme.subtext()))
-            .child(tr(text))
+            .child(text.into())
     }
 
-    fn claude_note(&self, text: impl Into<SharedString>) -> Div {
+    pub(super) fn claude_note(&self, text: impl Into<SharedString>) -> Div {
         div()
             .text_xs()
             .text_color(rgb(self.theme.muted))
@@ -350,8 +355,8 @@ impl HerdrWindow {
             Shown::Session(gathered) => body
                 .child(self.render_claude_environment(drawer))
                 .child(self.render_claude_context(drawer, gathered))
+                .children(self.render_claude_activity(&gathered.activity))
                 .child(self.render_claude_connectors(drawer, gathered, cx))
-                .children(self.render_claude_activity(&drawer.activity))
                 .child(self.render_claude_changes(drawer.pr.as_ref(), cx)),
         }
     }

@@ -142,6 +142,8 @@ pub(crate) struct WorktreeSource {
     pub(super) lookup: repo_items::Lookup,
     pub(super) checkouts: Checkouts,
     pub(super) branches: Branches,
+    /// The branch form's "Start from" row.
+    pub(super) base: super::worktree_base::BasePicker,
     /// The row a creation is running for, kept from the moment it is picked
     /// until the daemon answers.
     pub(super) pending: Option<Pending>,
@@ -368,6 +370,7 @@ impl HerdrWindow {
             .as_ref()
             .map(|input| input.text.clone())
             .unwrap_or_default();
+        let base = self.new_base_picker(window, cx);
         self.menu.worktree = Some(WorktreeSource {
             tab: Tab::New,
             search,
@@ -382,6 +385,7 @@ impl HerdrWindow {
             lookup: Default::default(),
             checkouts: Default::default(),
             branches: Default::default(),
+            base,
             pending: None,
             _subscriptions: [subscription, naming],
         });
@@ -389,6 +393,7 @@ impl HerdrWindow {
         // opened; GitHub waits for its tab or the first search.
         self.list_checkouts();
         self.list_branches(cx);
+        self.list_worktree_bases(cx);
     }
 
     /// Propose the branch for the name just typed, in place of the proposal

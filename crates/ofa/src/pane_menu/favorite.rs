@@ -1,18 +1,23 @@
-//! Toggles whether an agent pane is pinned to favorites from its context menu.
+//! The pane menu's favorite row: stars the agent in the pane, or unstars it,
+//! on the selected host (`agent_favorites`).
 
 use super::Target;
-use crate::{HerdrWindow, agent_favorites::AgentFavorites};
+use crate::HerdrWindow;
 use gpui::{Context, Window};
 
 impl HerdrWindow {
-    pub(super) fn toggle_favorite_from_menu(
+    pub(super) fn toggle_pane_favorite(
         &mut self,
         target: &Target,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let endpoint = self.endpoints[self.selected_endpoint].id.clone();
-        AgentFavorites::toggle(cx, &endpoint, &target.boot, &target.pane);
+        if let Some(favorite) = target.favorite {
+            self.star_agent(self.selected_endpoint, &target.pane, !favorite, cx);
+        }
         self.dismiss_menu(window, cx);
     }
 }
+
+#[cfg(test)]
+mod tests;

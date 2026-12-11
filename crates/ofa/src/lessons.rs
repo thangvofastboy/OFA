@@ -2,20 +2,25 @@
 //! so the next dispatch can start with them instead of rediscovering them.
 //! An agent records one with `ofa lessons add`; recording the same lesson
 //! again raises its confidence. A dispatch carries only the confident ones,
-//! few and short, fenced as untrusted data: any agent may write them.
+//! pinned first, few and short, fenced as untrusted data: any agent may
+//! write them, so text failing `safety::check` is refused when written and
+//! dropped when sent. Only the user pins, from the orchestrator's Lessons tab.
 
-#[cfg(test)]
-pub(crate) mod safety;
-#[cfg(not(test))]
+mod kind;
 mod safety;
-
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod tests;
 
-use crate::{i18n::trk, state_file};
-use serde::{Deserialize, Serialize};
-use std::{cmp::Ordering, path::PathBuf};
+use crate::state_file;
+pub use kind::Kind;
+pub use safety::Unsafe;
+use serde::{Deserialize, Deserializer, Serialize};
+use serde_json::{Map, Value};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
 use uuid::Uuid;
 
 const MAX_LESSONS: usize = 50;
@@ -33,108 +38,114 @@ pub enum Error {
     // keep-sorted start
     #[error("A lesson is one non-empty line of at most {MAX_CHARS} characters")]
     BadText,
-    #[error("All {MAX_LESSONS} lessons are pinned; unpin one first")]
+    #[error("Lesson {0} already says that")]
+    Duplicate(usize),
+    #[error("All {MAX_LESSONS} lessons are pinned; unpin one before adding another")]
     Full,
-    #[error("Unknown lesson kind {0:?}")]
-    InvalidKind(String),
+    #[error("That lesson was changed or forgotten meanwhile")]
+    Gone,
     #[error("There is no lesson number {0}")]
     NoLesson(usize),
-    #[error("No lesson matches the edited entry anymore")]
-    StaleEntry,
     #[error(transparent)]
-    Unsafe(#[from] safety::Unsafe),
+    Unsafe(#[from] Unsafe),
     // keep-sorted end
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub(crate) enum Kind {
-    #[default]
-    Fact,
-    Gotcha,
-    Command,
-    Decision,
-    Preference,
-    Handoff,
-}
-
-impl Kind {
-    pub(crate) const ALL: [Self; 6] = [
-        Self::Fact,
-        Self::Gotcha,
-        Self::Command,
-        Self::Decision,
-        Self::Preference,
-        Self::Handoff,
-    ];
-
-    pub(crate) const fn as_str(self) -> &'static str {
-        match self {
-            Self::Fact => "fact",
-            Self::Gotcha => "gotcha",
-            Self::Command => "command",
-            Self::Decision => "decision",
-            Self::Preference => "preference",
-            Self::Handoff => "handoff",
-        }
-    }
-
-    pub(crate) const fn label(self) -> &'static str {
-        match self {
-            Self::Fact => trk("Fact"),
-            Self::Gotcha => trk("Gotcha"),
-            Self::Command => trk("Command"),
-            Self::Decision => trk("Decision"),
-            Self::Preference => trk("Preference"),
-            Self::Handoff => trk("Handoff"),
-        }
-    }
-
-    pub(crate) fn parse(raw: &str) -> Result<Self, Error> {
-        let normalized = raw.trim().to_ascii_lowercase();
-        Self::ALL
-            .into_iter()
-            .find(|kind| kind.as_str() == normalized)
-            .ok_or_else(|| Error::InvalidKind(raw.to_owned()))
-    }
-
-    pub(crate) fn next(self) -> Self {
-        let idx = Self::ALL.iter().position(|k| *k == self).unwrap_or(0);
-        Self::ALL[(idx + 1) % Self::ALL.len()]
-    }
-}
-
+/// One lesson. `kind` and `pinned` are newer than the file: an older file
+/// reads as facts, none pinned, and an older OFA drops both on its next
+/// write. Each field is read leniently, so one of the wrong shape, as a
+/// hand edit or another version may leave, reads as its default rather than
+/// making the file unreadable; fields this OFA does not know are kept.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct Lesson {
+    #[serde(default = "start", deserialize_with = "confidence")]
     pub(crate) confidence: u8,
+    #[serde(flatten)]
+    extra: Map<String, Value>,
     #[serde(default)]
     pub(crate) kind: Kind,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "flag")]
     pub(crate) pinned: bool,
+    #[serde(default = "once", deserialize_with = "seen")]
     pub(crate) seen: u32,
     pub(crate) text: String,
 }
 
-/// A repository's lessons, pinned first, then most confident first.
+/// A repository's lessons, pinned first, then most confident. A lesson that
+/// cannot be read at all, such as one without text, is left out.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct Lessons {
+    #[serde(flatten)]
+    extra: Map<String, Value>,
+    #[serde(deserialize_with = "readable")]
     items: Vec<Lesson>,
 }
 
-fn normalize_text(text: &str) -> Result<String, Error> {
-    let cleaned = text.split_whitespace().collect::<Vec<_>>().join(" ");
-    if cleaned.is_empty() || cleaned.chars().count() > MAX_CHARS {
-        return Err(Error::BadText);
-    }
-    safety::check(&cleaned)?;
-    Ok(cleaned)
+fn start() -> u8 {
+    START
 }
 
-fn cmp_lessons(a: &Lesson, b: &Lesson) -> Ordering {
-    b.pinned
-        .cmp(&a.pinned)
-        .then(b.confidence.cmp(&a.confidence))
-        .then(b.seen.cmp(&a.seen))
+fn once() -> u32 {
+    1
+}
+
+fn confidence<'de, D: Deserializer<'de>>(deserializer: D) -> Result<u8, D::Error> {
+    Ok(Value::deserialize(deserializer)?
+        .as_u64()
+        .map_or(START, |n| {
+            u8::try_from(n.min(u64::from(CEILING))).unwrap_or(CEILING)
+        }))
+}
+
+fn flag<'de, D: Deserializer<'de>>(deserializer: D) -> Result<bool, D::Error> {
+    Ok(Value::deserialize(deserializer)?.as_bool().unwrap_or(false))
+}
+
+fn seen<'de, D: Deserializer<'de>>(deserializer: D) -> Result<u32, D::Error> {
+    Ok(Value::deserialize(deserializer)?
+        .as_u64()
+        .map_or(1, |n| u32::try_from(n).unwrap_or(u32::MAX)))
+}
+
+fn readable<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Vec<Lesson>, D::Error> {
+    Ok(Vec::<Value>::deserialize(deserializer)?
+        .into_iter()
+        .filter_map(|item| serde_json::from_value(item).ok())
+        .collect())
+}
+
+/// One change the Lessons tab makes. It is applied to the file as it is
+/// when saved, not to the list the tab read, so a lesson an agent recorded
+/// meanwhile is kept; lessons are named by text, as numbers move.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Change {
+    // keep-sorted start
+    Edit { text: String, was: String },
+    Forget(String),
+    Pin { pinned: bool, text: String },
+    // keep-sorted end
+}
+
+impl Change {
+    pub(crate) fn apply(&self, lessons: &mut Lessons) -> Result<(), Error> {
+        let (Self::Edit { was: text, .. } | Self::Forget(text) | Self::Pin { text, .. }) = self;
+        let number = lessons.number_of(text).ok_or(Error::Gone)?;
+        match self {
+            Self::Edit { text, .. } => lessons.edit(number, text).map(|_| ()),
+            Self::Forget(_) => lessons.forget(number).map(|_| ()),
+            Self::Pin { pinned, .. } => lessons.set_pinned(number, *pinned),
+        }
+    }
+}
+
+/// `text` as one line, refused when empty, too long, or unsafe.
+fn clean(text: &str) -> Result<String, Error> {
+    let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    if text.is_empty() || text.chars().count() > MAX_CHARS {
+        return Err(Error::BadText);
+    }
+    safety::check(&text)?;
+    Ok(text)
 }
 
 impl Lessons {
@@ -142,16 +153,11 @@ impl Lessons {
         &self.items
     }
 
-    /// Records `text` as a [`Kind::Fact`], or raises the confidence of the
-    /// same lesson. The least confident unpinned lesson goes when full.
-    #[cfg(test)]
-    pub(crate) fn add(&mut self, text: &str) -> Result<&Lesson, Error> {
-        self.add_with_kind(text, Kind::Fact)
-    }
-
-    /// Records `text` with `kind`, or raises the confidence of the same lesson.
-    pub(crate) fn add_with_kind(&mut self, text: &str, kind: Kind) -> Result<&Lesson, Error> {
-        let text = normalize_text(text)?;
+    /// Records `text` as a `kind`, or raises the confidence of the same
+    /// lesson, which keeps its kind. The least confident lesson not pinned
+    /// goes when the list is full.
+    pub(crate) fn add(&mut self, text: &str, kind: Kind) -> Result<&Lesson, Error> {
+        let text = clean(text)?;
         match self
             .items
             .iter_mut()
@@ -160,19 +166,19 @@ impl Lessons {
             Some(lesson) => {
                 lesson.confidence = lesson.confidence.saturating_add(STEP).min(CEILING);
                 lesson.seen += 1;
-                if kind != Kind::Fact {
-                    lesson.kind = kind;
-                }
             }
             None => {
                 if self.items.len() >= MAX_LESSONS {
-                    let Some(victim) = self.items.iter().rposition(|lesson| !lesson.pinned) else {
-                        return Err(Error::Full);
-                    };
-                    self.items.remove(victim);
+                    let last = self
+                        .items
+                        .iter()
+                        .rposition(|lesson| !lesson.pinned)
+                        .ok_or(Error::Full)?;
+                    self.items.remove(last);
                 }
                 self.items.push(Lesson {
                     confidence: START,
+                    extra: Map::new(),
                     kind,
                     pinned: false,
                     seen: 1,
@@ -180,7 +186,7 @@ impl Lessons {
                 });
             }
         }
-        self.items.sort_by(cmp_lessons);
+        self.sort();
         self.items.truncate(MAX_LESSONS);
         self.items
             .iter()
@@ -188,68 +194,62 @@ impl Lessons {
             .ok_or(Error::BadText)
     }
 
-    /// Updates lesson `number` (counting from 1) with validated `text` and optional `kind`.
-    pub(crate) fn edit(
-        &mut self,
-        number: usize,
-        text: &str,
-        kind: Option<Kind>,
-    ) -> Result<&Lesson, Error> {
-        if number == 0 || number > self.items.len() {
-            return Err(Error::NoLesson(number));
+    /// Rewrites lesson `number`'s text, keeping its kind, confidence and pin.
+    pub(crate) fn edit(&mut self, number: usize, text: &str) -> Result<&Lesson, Error> {
+        let at = self.index(number)?;
+        let text = clean(text)?;
+        if let Some(other) = self
+            .items
+            .iter()
+            .position(|lesson| lesson.text.eq_ignore_ascii_case(&text))
+            .filter(|&other| other != at)
+        {
+            return Err(Error::Duplicate(other + 1));
         }
-        let cleaned = normalize_text(text)?;
-        let lesson = &mut self.items[number - 1];
-        lesson.text = cleaned;
-        if let Some(kind) = kind {
-            lesson.kind = kind;
-        }
-        Ok(&self.items[number - 1])
+        let lesson = self.items.get_mut(at).ok_or(Error::NoLesson(number))?;
+        lesson.text = text;
+        Ok(lesson)
     }
 
-    /// Panel-only edit matched by `original` text for safe read-modify-write saves.
-    pub(crate) fn edit_by_text(
-        &mut self,
-        original: &str,
-        text: &str,
-        kind: Option<Kind>,
-    ) -> Result<(), Error> {
-        let cleaned = normalize_text(text)?;
-        let Some(lesson) = self.items.iter_mut().find(|l| l.text == original) else {
-            return Err(Error::StaleEntry);
-        };
-        lesson.text = cleaned;
-        if let Some(kind) = kind {
-            lesson.kind = kind;
+    /// Pins or unpins lesson `number`; a pinned lesson is never evicted and
+    /// sorts and is sent first.
+    pub(crate) fn set_pinned(&mut self, number: usize, pinned: bool) -> Result<(), Error> {
+        let at = self.index(number)?;
+        if let Some(lesson) = self.items.get_mut(at) {
+            lesson.pinned = pinned;
         }
+        self.sort();
         Ok(())
-    }
-
-    /// Panel-only pin toggle matched by `original` text for read-modify-write saves.
-    pub(crate) fn set_pin_by_text(&mut self, original: &str, pinned: bool) -> bool {
-        let Some(lesson) = self.items.iter_mut().find(|l| l.text == original) else {
-            return false;
-        };
-        lesson.pinned = pinned;
-        self.items.sort_by(cmp_lessons);
-        true
-    }
-
-    /// Panel-only delete matched by `original` text for read-modify-write saves.
-    pub(crate) fn forget_by_text(&mut self, original: &str) -> bool {
-        let Some(at) = self.items.iter().position(|l| l.text == original) else {
-            return false;
-        };
-        self.items.remove(at);
-        true
     }
 
     /// Drops lesson `number`, counting from 1 as `list` shows them.
     pub(crate) fn forget(&mut self, number: usize) -> Result<Lesson, Error> {
-        if number == 0 || number > self.items.len() {
-            return Err(Error::NoLesson(number));
-        }
-        Ok(self.items.remove(number - 1))
+        let at = self.index(number)?;
+        Ok(self.items.remove(at))
+    }
+
+    /// The number `list` shows the lesson saying `text` by, ignoring case.
+    pub(crate) fn number_of(&self, text: &str) -> Option<usize> {
+        self.items
+            .iter()
+            .position(|lesson| lesson.text.eq_ignore_ascii_case(text))
+            .map(|at| at + 1)
+    }
+
+    fn index(&self, number: usize) -> Result<usize, Error> {
+        number
+            .checked_sub(1)
+            .filter(|&at| at < self.items.len())
+            .ok_or(Error::NoLesson(number))
+    }
+
+    fn sort(&mut self) {
+        self.items.sort_by(|a, b| {
+            b.pinned
+                .cmp(&a.pinned)
+                .then(b.confidence.cmp(&a.confidence))
+                .then(b.seen.cmp(&a.seen))
+        });
     }
 
     /// The lessons whose text holds `query`, ignoring case, with the numbers
@@ -268,27 +268,20 @@ impl Lessons {
         self.items.clear();
     }
 
-    /// The lessons a dispatch carries: pinned first, then confident ones,
-    /// re-checking safety and keeping within the item and character budgets.
+    /// The lessons a dispatch carries: pinned and confident ones that pass
+    /// the safety check now, within the limits. A file written by hand or
+    /// by an older OFA may hold text `add` would refuse.
     pub(crate) fn to_send(&self) -> Vec<String> {
         let mut budget = SENT_CHARS;
-        let mut ordered: Vec<&Lesson> = self.items.iter().collect();
-        ordered.sort_by(|a, b| cmp_lessons(a, b));
-        ordered
-            .into_iter()
-            .filter(|lesson| {
-                (lesson.pinned || lesson.confidence >= START) && safety::check(&lesson.text).is_ok()
-            })
+        self.items
+            .iter()
+            .filter(|lesson| lesson.pinned || lesson.confidence >= START)
+            .filter(|lesson| safety::check(&lesson.text).is_ok())
             .take(SENT)
             .map_while(|lesson| {
-                let line = if lesson.kind == Kind::Fact {
-                    lesson.text.clone()
-                } else {
-                    format!("[{}] {}", lesson.kind.as_str(), lesson.text)
-                };
-                let used = line.chars().count();
+                let used = lesson.text.chars().count();
                 budget = budget.checked_sub(used)?;
-                Some(line)
+                Some(lesson.text.clone())
             })
             .collect()
     }
@@ -301,17 +294,61 @@ fn path(repo: Uuid) -> Option<PathBuf> {
     })
 }
 
-/// `repo`'s lessons; none when there is no file or it cannot be read.
+/// `repo`'s lessons; none when there is no file, refused when it cannot be
+/// read or parsed, so a change never saves over lessons it could not see.
 /// Blocking.
-pub(crate) fn load(repo: Uuid) -> Lessons {
-    path(repo)
-        .and_then(|path| state_file::read(&path, FILE_LIMIT).ok().flatten())
-        .and_then(|bytes| serde_json::from_slice(&bytes).ok())
-        .unwrap_or_default()
+pub(crate) fn read(repo: Uuid) -> crate::Result<Lessons> {
+    path(repo).map_or_else(|| Ok(Lessons::default()), |path| read_at(&path))
 }
 
+fn read_at(path: &Path) -> crate::Result<Lessons> {
+    let Some(bytes) = state_file::read(path, FILE_LIMIT)? else {
+        return Ok(Lessons::default());
+    };
+    Ok(serde_json::from_slice(&bytes)?)
+}
+
+/// `repo`'s lessons for reading only; none when the file cannot be read.
 /// Blocking.
-pub(crate) fn save(repo: Uuid, lessons: &Lessons) -> crate::Result<()> {
+pub(crate) fn load(repo: Uuid) -> Lessons {
+    read(repo).unwrap_or_default()
+}
+
+/// Runs `change` on `repo`'s lessons as the file holds them now, then saves
+/// them, holding the repository's lock throughout so agents and the Lessons
+/// tab changing them at once do not drop each other's lessons. Writes
+/// nothing when `change` fails. Blocking.
+pub(crate) fn modify(
+    repo: Uuid,
+    change: impl FnOnce(&mut Lessons) -> crate::Result<()>,
+) -> crate::Result<Lessons> {
     let path = path(repo).ok_or(crate::Error::MissingStateRoot)?;
-    state_file::write(&path, lessons)
+    modify_at(&path, change)
+}
+
+fn modify_at(
+    path: &Path,
+    change: impl FnOnce(&mut Lessons) -> crate::Result<()>,
+) -> crate::Result<Lessons> {
+    let parent = path.parent().ok_or(crate::Error::MissingStateRoot)?;
+    fs::create_dir_all(parent)?;
+    // The lessons file is replaced by a rename, so the lock is a sibling
+    // that stays put, never truncated: Windows refuses that while another
+    // process holds the lock. It is released when `lock` drops.
+    let lock = fs::OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(path.with_extension("lock"))?;
+    lock.lock()?;
+    let mut found = read_at(path)?;
+    change(&mut found)?;
+    state_file::write(path, &found)?;
+    Ok(found)
+}
+
+/// Applies `change` to `repo`'s file as it is now, so a lesson recorded
+/// since the Lessons tab read it is kept. Blocking.
+pub(crate) fn update(repo: Uuid, change: &Change) -> crate::Result<Lessons> {
+    modify(repo, |found| Ok(change.apply(found)?))
 }

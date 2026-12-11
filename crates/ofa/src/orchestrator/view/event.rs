@@ -53,6 +53,11 @@ pub(crate) enum Event {
     OpenReviewAt {
         path: String,
     },
+    /// Open the fan-out dialog of the view's workspace with `prompt`, to fix
+    /// a security alert. Nothing starts until the user confirms there.
+    FixAlert {
+        prompt: String,
+    },
 }
 
 impl EventEmitter<Event> for super::OrchestratorView {}

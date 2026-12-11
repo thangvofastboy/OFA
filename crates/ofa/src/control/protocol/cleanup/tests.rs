@@ -126,16 +126,17 @@ fn each_state_has_stable_keys() {
         assert_eq!(state.settled(), matches!(state, State::Failed { .. }));
     }
     let report = State::Report {
-        last_removal: Some(Removed {
+        last_removal: Some(Box::new(Removed {
             at_least: false,
             freed: crate::cleanup::Size {
                 bytes: 5,
                 exact: false,
             },
             pending: 1,
+            report: None,
             skipped: 2,
             up_to: false,
-        }),
+        })),
         report: Box::new(Overview::new(
             &Report {
                 caches: Default::default(),

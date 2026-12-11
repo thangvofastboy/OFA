@@ -139,30 +139,13 @@ fun FleetAgentsTab(
     val unreachable = remember(machines) { machines.filter { it.link == MachineLink.Offline }.map { it.server } }
     val refused = remember(machines) { machines.filter { it.link == MachineLink.Refused }.map { it.server } }
 
-    val pinnedSet = Favorites.pinned
-    val pendingMap = Favorites.pending
     val filtered = remember(allEntries, query, statusFilter, serverFilter) {
         filterFleetAgents(allEntries, query, statusFilter, serverFilter)
     }
-    val (pinnedEntries, regularEntries) = remember(filtered, pinnedSet, pendingMap) {
-        filtered.partition { Favorites.isFavorite(it.server.origin, it.agent) }
-    }
+    val (pinnedEntries, regularEntries) = remember(filtered) { filtered.partition { it.agent.favorite } }
+    // The star lives on the computer; the next agent list shows the change.
     fun toggleFleetFavorite(entry: FleetAgent, next: Boolean) {
-        Favorites.setPending(entry.server.origin, entry.agent.paneId, next)
-        scope.launch {
-            try {
-                ApiPool.get(entry.server).favorite(entry.agent.paneId, next)
-                Favorites.setLocal(context, entry.server.origin, entry.agent.paneId, next)
-                Favorites.clearPending(entry.server.origin, entry.agent.paneId)
-            } catch (failure: ApiError) {
-                if (failure.status == 404 || failure.status == 405) {
-                    Favorites.setLocal(context, entry.server.origin, entry.agent.paneId, next)
-                }
-                Favorites.clearPending(entry.server.origin, entry.agent.paneId)
-            } catch (_: Exception) {
-                Favorites.clearPending(entry.server.origin, entry.agent.paneId)
-            }
-        }
+        scope.launch { runCatching { ApiPool.get(entry.server).favorite(entry.agent.paneId, next) } }
     }
     val regularGroups = remember(regularEntries) {
         val by = regularEntries.groupBy { entry -> AgentGroup.entries.firstOrNull { it.status == entry.agent.status } ?: AgentGroup.Idle }

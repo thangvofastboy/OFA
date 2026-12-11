@@ -109,8 +109,9 @@ pub(crate) fn ask_cleanup(cx: &mut App) -> Result<Value, Failure> {
 /// Opens the Clean up drawer, which scans, only when the window shows this
 /// machine's own session: the drawer's scan is of this machine, so it is the
 /// same refusal as `ofa cleanup open`'s. An open drawer is left exactly as it
-/// is, so a repeated ask is the same single pending request. Nothing here can
-/// remove a file: deleting stays behind the drawer's own confirmation.
+/// is, so a repeated ask is the same single pending request, and the reply's
+/// `already_open` says so. Nothing here can remove a file: deleting stays
+/// behind the drawer's own confirmation.
 pub(super) fn open_cleanup(
     view: &mut crate::window::HerdrWindow,
     window: &mut gpui::Window,
@@ -122,8 +123,8 @@ pub(super) fn open_cleanup(
                 .to_owned(),
         ));
     }
-    view.control_open_cleanup(window, cx);
-    Ok(json!({ "asked": true }))
+    let already_open = view.control_open_cleanup(window, cx);
+    Ok(json!({ "asked": true, "already_open": already_open }))
 }
 
 /// A full queue is the app being busy and a gone connection or boot is the
@@ -240,7 +241,8 @@ fn pane_target(
     }
 }
 
-fn with_window<T>(
+/// Runs `act` in the active OFA window.
+pub(super) fn with_window<T>(
     cx: &mut App,
     act: impl FnOnce(
         &mut crate::window::HerdrWindow,

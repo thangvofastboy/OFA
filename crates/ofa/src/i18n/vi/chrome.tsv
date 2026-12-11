@@ -323,6 +323,10 @@ Ready	Sẵn sàng
 Show this agent's terminal instead	Hiện terminal của agent này
 The agent is asking something only its terminal can answer.	Agent đang hỏi một điều chỉ trả lời được trong terminal.
 Answer in terminal	Trả lời trong terminal
+The question changed; look again.	Câu hỏi đã đổi; hãy xem lại.
+This choice needs one line of words.	Lựa chọn này cần một dòng chữ.
+The question was already answered.	Câu hỏi đã được trả lời.
+Focus that agent on the computer first.	Hãy chọn agent đó trên máy tính trước.
 Write a message to start.	Viết tin nhắn để bắt đầu.
 Find text in the project's files...	Tìm chữ trong các file của project...
 Exclude from Search	Loại khỏi tìm kiếm

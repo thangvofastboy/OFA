@@ -65,32 +65,41 @@ impl HerdrWindow {
     }
 
     /// The agents the panel paints, in order, with the group headers among
-    /// them under [`Arrangement::Grouped`].
+    /// them under [`Arrangement::Grouped`]. Favorites come first, out of
+    /// their groups, each part in the order it had (`sidebar::favorites`).
     pub(super) fn agent_slots(
         &self,
         arrangement: Arrangement,
     ) -> Vec<Slot<(usize, &ClientShellAgent)>> {
-        let mut favs = Vec::new();
-        let mut units: Vec<(Option<Member>, (usize, &ClientShellAgent))> = Vec::new();
-        for (index, agent) in self.listed_agents() {
-            if self.is_favorite_agent(index, agent) {
-                favs.push(Slot::Item((index, agent)));
-            } else {
+        let (favorites, rest): (Vec<_>, Vec<_>) = if self.agent_favorites.any() {
+            let hosts = self.favorite_hosts();
+            self.listed_agents()
+                .into_iter()
+                .partition(|(index, agent)| self.favorite_in(&hosts, *index, &agent.pane_id))
+        } else {
+            (Vec::new(), self.listed_agents())
+        };
+        let units: Vec<(Option<Member>, (usize, &ClientShellAgent))> = rest
+            .into_iter()
+            .map(|(index, agent)| {
                 let member = self.endpoints.get(index).map(|endpoint| Member {
                     endpoint: endpoint.id.clone(),
                     id: agent.pane_id.clone(),
                 });
-                units.push((member, (index, agent)));
-            }
-        }
+                (member, (index, agent))
+            })
+            .collect();
         let slots = crate::sidebar_groups::arrange(
             units,
             |(member, _)| member.clone(),
             &self.sidebar_groups.agents,
             arrangement,
         );
-        favs.extend(crate::sidebar_groups::map_items(slots, |(_, agent)| agent));
-        favs
+        favorites
+            .into_iter()
+            .map(Slot::Item)
+            .chain(crate::sidebar_groups::map_items(slots, |(_, agent)| agent))
+            .collect()
     }
 
     /// A group's header: its colour and name, its member count, and a chevron

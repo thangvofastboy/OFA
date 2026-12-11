@@ -521,6 +521,7 @@ mod tests {
                         pane_id: "w_1:p1".into(),
                         daemon_socket: Some("/tmp/daemon.sock".into()),
                         wait_seconds: 30,
+                        via: None,
                     }),
                 )
             }
@@ -554,6 +555,7 @@ mod tests {
                 pane_id: "p".into(),
                 daemon_socket: Some("/tmp/daemon.sock".into()),
                 wait_seconds,
+                via: None,
             }))
         };
         assert_eq!(wait(5), ANSWER_TIMEOUT + Duration::from_secs(5));
@@ -573,6 +575,7 @@ mod tests {
             pane_id: "w_1:p1".into(),
             daemon_socket: Some("/tmp/daemon.sock".into()),
             wait_seconds: 0,
+            via: None,
         };
         let caller = thread::spawn({
             let path = path.clone();

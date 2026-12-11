@@ -275,11 +275,7 @@ edit `worktree_scripts.rs` (637), `worktree_scripts/error.rs` (from P0). B: new 
 `repo_items.rs` (36). C: new `menu/workspace/creations.rs`, `creations/row.rs`, `sidebar/creation_row.rs`,
 tests; edit `menu/workspace/requests.rs` (470), `menu/state.rs` (`creation` field, line 105), `state.rs` (860;
 a second response slot), `connection.rs` (answer routing, lines ~281-341), `endpoint/polling.rs:176`,
-`sidebar/render.rs` (977; call only). Consumers of `dialog_response` (non-exhaustive; P3.T0's output replaces this
-list): `state.rs:110,218,289,351,396,626,719`, `group_terminals.rs:367`, `palette/project_open.rs:248`,
-`dependencies_panel.rs:333`, `menu/worktree_source.rs:549`, `menu/devices/add_device.rs:780`,
-`menu/workspace/requests.rs:34,120,142`, and tests such as `menu/worktree_open_tests/fences.rs`,
-`menu/workspace_tests/*`, `endpoint/lifecycle_tests/prompts.rs`, `state/tests/*`.
+`sidebar/render.rs` (977; call only). Consumers of `dialog_response`: see "P3.T0 inventory" below.
 
 **Data.** None on disk. `.worktreeinclude` is a repo file in gitignore syntax; no OFA config change.
 
@@ -310,6 +306,51 @@ discarded as upstream). C row design in narrow sidebars (default: one line, bran
 | P3.T6 | `menu/workspace/creations.rs`, `requests.rs`, `menu/state.rs`, `state.rs`, `connection.rs`, `endpoint/polling.rs` | Pending-creation queue per device, own answer slot, follow-if-still-there, reuse `apply_creation_response` for note/setup/agent. Needs T5 and T0 | `cargo test --locked -p ofa menu:: endpoint:: connection::` | critical | Y (IPC, 9 callers) | opus, high | opus, high + advisor | - |
 | P3.T7 | `sidebar/creation_row.rs`, `sidebar/render.rs` (call only), layout test | Progress row with branch, elapsed time, Retry/Dismiss. Needs T6 | `cargo test --locked -p ofa sidebar::layout_tests::creation_row` and `wc -l sidebar/render.rs` <= 1000 | pattern | N | sonnet, medium | opus, medium | - |
 | P3.T8 | `docs/cli.md` (scripts row), `docs/user-guide.md`, `SHEPRD-NOTICE.md`, vi tsv | Document `.worktreeinclude`, Start from, background row | `just check-i18n && git diff --check` | pattern | N | sonnet, medium | opus, medium | - |
+
+**P3.T0 inventory** (every `dialog_response` use, lines at `d027f3c9`, before PR C). Production:
+`state.rs:110` (field), `:218` (default), `:289,351` (quiet-update comparison), `:396` (`has_operation_result`),
+`:626` (`CommandRejected`), `:719` (`Response`); `connection.rs:281,310` (`take_update` delivers the answer once),
+`:341` (`request_dialog`); `endpoint/polling.rs:176` (activation fence keeps the delivered answer);
+`group_terminals.rs:367` (parked clients drop it); `dependencies_panel.rs:333`; `menu/devices/add_device.rs:780`;
+`menu/workspace/requests.rs:34` (removal), `:120` (open-worktree list), `:142` (deletion and creation);
+`menu/worktree_source.rs:554` (checkout list); `palette/project_open.rs:248`. Tests: `connection/tests.rs:89-426`,
+`endpoint/lifecycle_tests/prompts.rs:4-28`, `menu/devices/tests/setup_workspace.rs:71-87`, `menu/pr/tests.rs:53-73`,
+`menu/workspace_tests.rs:126,212`, `menu/workspace_tests/worktree_create.rs:105,110`,
+`menu/workspace_tests/worktree_delete.rs:109-165`, `worktree_delete_keys.rs:64`,
+`worktree_delete_recovery.rs:47,79,113`, `menu/worktree_open_tests/fences.rs:15-145`,
+`palette/project_open/tests.rs:113-245`, `pane_menu/tests.rs:498,550`, `state/tests/cleanup_slot.rs`,
+`connection_status.rs`, `requests.rs`, `surfaces.rs:90`, `worktree_scripts/tests/review.rs:20,29`.
+
+**P3.T5 spike findings (2026-12-09).**
+- *Second slot.* `LiveState` already has four slots beside `dialog_response` (`script_response`, `editor_response`,
+  `cleanup_response`, `db_response`), each registered by its own `ConnectionBridge::request_*` under the inbox lock
+  and filled by the same `CommandRejected` and `Response` loops. `creation_response` is a fifth: field, default,
+  the named destructure in `only_surface_changed_for` (the compiler forces it), `has_operation_result`, both loops,
+  and `request_creation`. None of the dialog consumers above reads it, and a typed creation no longer uses the
+  dialog slot, so there is no conflict with them.
+- *`take_update` and `polling.rs:176`.* Only the dialog answer is moved out of the mailbox on delivery; other
+  slots are cloned until their reader clears the mailbox. The creation slot follows the second rule, so
+  `polling.rs:176` needs no change.
+- *Where the answer is read.* Not from the projected `live`: `group_terminals::swap_primary` trades the endpoint's
+  connection with a parked one without bumping `generation`, and a reconnect or retarget replaces the mailbox. A
+  creation keeps a `Weak` to the mailbox it was sent on and reads it with `try_lock` (never blocks the UI thread).
+  A dropped mailbox, or one no longer connected with no answer, fails the row ("connection lost"); a rejection
+  (`Disconnected`, `CommandBoot`) arrives as `Err` and fails it with that reason. Herdr-client's own
+  `COMMAND_TIMEOUT` (60 s) ends the session and reaches the row the same way, so OFA adds no timer.
+- *No replay.* Retry is the user's press: it revalidates the anchor workspace's repository on the current boot
+  (`validate_repository`) and resends the stored params, base commit included.
+- *One per device.* Herdr-client runs one request at a time per connection and the slot holds one id;
+  `Creations::busy` refuses a second with `CreationError::Busy`.
+- *Focus.* Sent with `focus: false` and no input fence. The window follows only if no menu is open and the
+  device, workspace, tab and pane are those at submit. The setup script starts only when the creation's device is
+  the shown one (it uses the shown connection) on the boot that made the checkout, fenced to the current
+  `(selection_epoch, generation)`. `Launch.follow` carries the same "still there" answer: when the user left, the
+  setup tab is created with `focus: false` and the window does not move to it.
+- *Scope (safe subset, no Herdr change).* Only the typed-branch Create goes to the background. Picked rows (pull
+  request, issue, branch, existing checkout) and Open worktree keep the dialog-held flow: their context note and
+  pick state live in `menu.worktree`, and `menu/worktree_source.rs` (895 lines) may only take a call site. No
+  `ofa` command: creating a worktree is Herdr's own `herdr worktree create`, which CLAUDE.md says not to repeat,
+  and the row is UI-only state.
 
 ---
 
@@ -387,6 +428,24 @@ supported (`Type something`). Do not add a desktop Settings toggle (default).
 | P4.T5 | `QuestionSheet.kt`, `Api.kt`, `Terminal.kt`, `QuestionTest.kt` | Sheet with options and descriptions, words field, 409 handling, 404 -> old chips. Needs T2 contract | `cd android && ./gradlew testDebugUnitTest --tests '*QuestionTest'` | logic | N | opus, medium | opus, high | C |
 | P4.T6 | `AgentFilter.kt`, `AgentsTab.kt`, `Home.kt`, `TermLook.kt`, `AgentFilterTest.kt` | Filter chips, sort, unread count and dot (status `done`), persisted in `look` | `cd android && ./gradlew testDebugUnitTest --tests '*AgentFilterTest'` | pattern | N | sonnet, medium | opus, medium | C |
 | P4.T7 | `docs/remote.md`, `SHEPRD-NOTICE.md`, vi tsv | Document routes, fallback, list controls | `just check-i18n && git diff --check` | pattern | N | sonnet, medium | opus, medium | - |
+
+**P4.T3 spike findings (2026-12-09).** Yes: the window holds the blocked pane's cells while a chat hides
+the terminal, so P4.C ships. The chat only swaps the element drawn in the terminal slot
+(`window/render.rs`, `(Shown::Terminal, _) if ... chat.is_some()`); the connection keeps applying surface
+patches to `HerdrWindow::live.surface` (`Arc<PaneSurfaceFrame>`), which no paint acknowledgement gates.
+That surface is the focused tab's, with every visible pane in `panes` (`pane_id`, `inner_rect`,
+`content_revision`), and the chat's agent is always in the focused tab (`claude_target` filters on
+`tab_id`). Reading: `remote::crop(&surface.frame, pane.inner_rect)` then `window::explain::screen_text`,
+wrapped as `agent_prompt::on_surface`; the chat re-reads on the window tick only when the pane's
+`content_revision` moves, never while drawing. Keys: `ClientHandle::send_input(boot, pane, events)` with
+plain `ClientPaneInputEvent::Key` presses of `Up`/`Down`/`Enter` (as `crate::menu::enter_key`), the same
+path `send_chat` uses; Herdr has no endpoint method for answering a menu, so keys are not a substitute for
+an API call. Typed words go as `TextCommit`, and their Enter in a second input message so the TUI does not
+read words and Enter as one paste. Limits: a pane not visible in the focused tab (another tab, or hidden by
+a zoomed pane) has no cells, so its card falls back to `Answer in terminal`; boot and endpoint are checked
+against the chat's key. A second tap on the same `content_revision` is refused (desktop and phone), since
+the first tap's keys may not have reached the agent and the stale `selected` would move the highlight
+wrongly.
 
 ---
 
@@ -784,3 +843,23 @@ Upstream behaviour was read from code and commit messages, not run. The desktop'
 cells (P4.T3), Herdr's meaning of `done` (P4), the stack GraphQL schema (P10.T1), and old-app handling of an
 unknown control `op` (P2.T4) are open checks that each have a task. Line counts are from 2026-12-07 and will
 drift as phases land.
+
+---
+
+## Handoff: done as of 2026-12-10
+
+Every phase (P0-P10 and default-view) is merged into `develop`; the build fixes are `1e76e745`
+(merge `4e936c0c`). On `develop`: `just ci` green (12298 tests), `just lint-linux` green,
+`./gradlew testDebugUnitTest` 370/370. Built locally: `dist/OFA-20261210.1-x86_64-unknown-linux-gnu.AppImage`
+and `dist/OFA-Remote-0.3.25-android.apk`.
+
+Checked after the build:
+- GitHub's GraphQL schema has every field P10 asks for: `PullRequest.isMergeQueueEnabled`,
+  `mergeQueueEntry { position }`, `stack { size entries { nodes { position pullRequest } } }`,
+  `stackEntry { position }`, and `enqueuePullRequest(expectedHeadOid)`.
+- `ofa mcp` (release build): initialize and `tools/list` answer; off by default it lists no tools,
+  with `[features] mcp = true` it lists 31 and maps a refusal to an MCP tool error.
+
+Not done: `just lint-windows` (no mingw on this machine), native UI QA of the new screens, a real
+MCP client session against a running app. Upstream reference clone:
+`/home/thangvo/Documents/Project/sheprd-ref/sheprd` (3689ee169e86).

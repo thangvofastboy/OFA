@@ -424,9 +424,9 @@ impl ConnectionBridge {
         Ok(id)
     }
 
-    /// Queues `worktree.create` in its own slot so background creation survives
-    /// closing the dialog or opening another one.
-    pub(crate) fn request_worktree(
+    /// Queues the `worktree.create` a background creation waits on, in its
+    /// own slot, which no dialog takes.
+    pub(crate) fn request_creation(
         &self,
         boot_id: &str,
         method: Method,
@@ -441,7 +441,7 @@ impl ConnectionBridge {
             .as_ref()
             .ok_or(crate::Error::NotConnected)?
             .request(boot_id, method, params)?;
-        state.worktree_response = Some((id.clone(), None));
+        state.creation_response = Some((id.clone(), None));
         Ok(id)
     }
 

@@ -3,139 +3,91 @@ package io.github.thangvofastboy.ofa.remote
 import android.content.Context
 import androidx.core.content.edit
 
-private const val PREFS = "drafts"
-private const val KEY = "entries"
-internal const val MAX_DRAFTS = 32
-internal const val MAX_DRAFT_BYTES = 8 * 1024
-internal const val DRAFT_TTL_MS = 7L * 24 * 60 * 60 * 1000
+const val DRAFTS_MAX_ITEMS = 32
+const val DRAFTS_MAX_BYTES = 8 * 1024
+const val DRAFTS_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000L
 
-data class DraftEntry(
-    val key: String,
-    val text: String,
-    val savedAtMs: Long,
-)
+/** How long the prompt line waits after the last keystroke before its draft is saved. */
+const val DRAFT_SAVE_DELAY_MS = 400L
 
+/** A line typed for an agent and not sent yet, and when it was last saved. */
+data class Draft(val text: String, val savedAt: Long)
+
+/** One entry per agent: a pane id is only unique within one computer. */
 fun draftKey(origin: String, paneId: String): String = "$origin|$paneId"
 
-internal fun truncateUtf8(text: String, maxBytes: Int = MAX_DRAFT_BYTES): String {
-    if (text.toByteArray(Charsets.UTF_8).size <= maxBytes) return text
-    val out = StringBuilder()
-    var used = 0
-    var idx = 0
-    while (idx < text.length) {
-        val cp = text.codePointAt(idx)
-        val count = Character.charCount(cp)
-        val piece = text.substring(idx, idx + count)
-        val bytes = piece.toByteArray(Charsets.UTF_8).size
-        if (used + bytes > maxBytes) break
-        out.append(piece)
-        used += bytes
-        idx += count
-    }
-    return out.toString()
+/** The time saved, a space, then the text as typed (it may hold spaces and new lines). */
+fun encodeDraft(draft: Draft): String = "${draft.savedAt} ${draft.text}"
+
+/**
+ * The draft in a stored value, or null when it is corrupt, blank, over [DRAFTS_MAX_BYTES] (UTF-8, which is
+ * what Vietnamese costs) or older than 7 days at `now`. A clock set back leaves a draft in place.
+ */
+fun decodeDraft(stored: Any?, now: Long): Draft? {
+    val encoded = stored as? String ?: return null
+    val at = encoded.substringBefore(' ').toLongOrNull() ?: return null
+    val text = encoded.substringAfter(' ', "")
+    if (text.isBlank() || text.toByteArray(Charsets.UTF_8).size > DRAFTS_MAX_BYTES) return null
+    return Draft(text, at).takeIf { now - at <= DRAFTS_MAX_AGE_MS }
 }
 
-/** Length-prefixed serialization (`savedAtMs keyChars textChars\n<key><text>\n`) so JVM unit tests need no org.json. */
-internal fun encodeDrafts(entries: List<DraftEntry>): String {
-    val sb = StringBuilder()
-    for (entry in entries) {
-        val text = truncateUtf8(entry.text)
-        if (entry.key.isBlank() || text.isBlank()) continue
-        sb.append(entry.savedAtMs).append(' ')
-            .append(entry.key.length).append(' ')
-            .append(text.length).append('\n')
-            .append(entry.key).append(text).append('\n')
-    }
-    return sb.toString()
+/** The keys of `stored` to remove at `now`: every value that is not a live draft, then all but the newest [DRAFTS_MAX_ITEMS]. */
+fun evictedDrafts(stored: Map<String, *>, now: Long): Set<String> {
+    val drafts = stored.mapValues { decodeDraft(it.value, now) }
+    val live = drafts.filterValues { it != null }.keys.sortedByDescending { drafts[it]?.savedAt }
+    return drafts.filterValues { it == null }.keys + live.drop(DRAFTS_MAX_ITEMS)
 }
 
-internal fun decodeDrafts(raw: String, nowMs: Long): List<DraftEntry> {
-    if (raw.isEmpty()) return emptyList()
-    val parsed = ArrayList<DraftEntry>()
-    var idx = 0
-    while (idx < raw.length) {
-        val nl = raw.indexOf('\n', idx)
-        if (nl < 0) break
-        val header = raw.substring(idx, nl).split(' ')
-        idx = nl + 1
-        if (header.size != 3) break
-        val savedAt = header[0].toLongOrNull() ?: break
-        val keyLen = header[1].toIntOrNull() ?: break
-        val textLen = header[2].toIntOrNull() ?: break
-        if (keyLen <= 0 || textLen <= 0 || idx + keyLen + textLen > raw.length) break
-        val key = raw.substring(idx, idx + keyLen)
-        val text = raw.substring(idx + keyLen, idx + keyLen + textLen)
-        idx += keyLen + textLen
-        if (idx < raw.length && raw[idx] == '\n') idx++
-        if (nowMs - savedAt > DRAFT_TTL_MS) continue
-        parsed += DraftEntry(key, truncateUtf8(text), savedAt)
-    }
-    // Latest entry per key wins; cap to MAX_DRAFTS newest.
-    val deduped = LinkedHashMap<String, DraftEntry>()
-    for (entry in parsed) {
-        deduped.remove(entry.key)
-        deduped[entry.key] = entry
-    }
-    val values = deduped.values.toList()
-    return if (values.size > MAX_DRAFTS) values.takeLast(MAX_DRAFTS) else values
-}
+/**
+ * The unsent prompt lines of one computer's agents, kept across restarts in the SharedPreferences file
+ * `drafts` (never `settings`, which the bubble watches; off cloud backup, as the app allows none). It
+ * holds what the user typed, which may be a secret: it is never logged. Used on the main thread.
+ */
+class Drafts internal constructor(
+    private val origin: String,
+    private val stored: () -> Map<String, *>,
+    /** Writes each value, removing the keys mapped to null. */
+    private val write: (Map<String, String?>) -> Unit,
+) {
+    // The keys of the lines being sent, once per send: their drafts stay until the line is typed.
+    private val sending = mutableListOf<String>()
 
-object Drafts {
-    private val lock = Any()
-    private var entries: MutableList<DraftEntry> = mutableListOf()
+    fun load(paneId: String, now: Long = System.currentTimeMillis()): String =
+        decodeDraft(stored()[draftKey(origin, paneId)], now)?.text.orEmpty()
 
-    fun load(context: Context, nowMs: Long = System.currentTimeMillis()) {
-        val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null).orEmpty()
-        synchronized(lock) {
-            entries = decodeDrafts(raw, nowMs).toMutableList()
-        }
-    }
-
-    fun get(origin: String, paneId: String, nowMs: Long = System.currentTimeMillis()): String {
+    /**
+     * Keeps `text` as the agent's draft, or forgets it when blank. A blank line while its send is out
+     * leaves the draft, so a send that fails keeps it. A line over the limit is not kept; the older
+     * draft stays, rather than losing both.
+     */
+    fun save(paneId: String, text: String, now: Long = System.currentTimeMillis()) {
         val key = draftKey(origin, paneId)
-        synchronized(lock) {
-            entries.removeAll { nowMs - it.savedAtMs > DRAFT_TTL_MS }
-            return entries.firstOrNull { it.key == key }?.text.orEmpty()
-        }
+        if (text.isBlank() && key in sending) return
+        val value = encodeDraft(Draft(text, now)).takeIf { decodeDraft(it, now) != null }
+        if (value == null && text.isNotBlank()) return
+        write(mapOf(key to value) + evictedDrafts(stored() + (key to value), now).associateWith { null })
     }
 
-    fun save(
-        context: Context,
-        origin: String,
-        paneId: String,
-        text: String,
-        nowMs: Long = System.currentTimeMillis(),
-    ) {
+    /**
+     * Types `text`, the agent's line, through `type`. The draft goes once that returns; when it throws,
+     * the draft stays. A draft saved meanwhile with other text is the user's next line and stays too.
+     */
+    suspend fun send(paneId: String?, text: String, type: suspend () -> Unit) {
+        if (paneId == null) return type()
         val key = draftKey(origin, paneId)
-        val trimmed = truncateUtf8(text)
-        val encoded = synchronized(lock) {
-            entries.removeAll { it.key == key || nowMs - it.savedAtMs > DRAFT_TTL_MS }
-            if (trimmed.isNotBlank()) {
-                entries += DraftEntry(key, trimmed, nowMs)
-                if (entries.size > MAX_DRAFTS) {
-                    entries = entries.takeLast(MAX_DRAFTS).toMutableList()
-                }
-            }
-            encodeDrafts(entries)
+        sending += key
+        try {
+            type()
+        } finally {
+            sending -= key
         }
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putString(KEY, encoded) }
+        if (load(paneId) == text) save(paneId, "")
     }
+}
 
-    fun clear(context: Context, origin: String, paneId: String, nowMs: Long = System.currentTimeMillis()) {
-        save(context, origin, paneId, "", nowMs)
-    }
-
-    fun forgetServer(context: Context, origin: String) {
-        val prefix = "$origin|"
-        val encoded = synchronized(lock) {
-            val changed = entries.removeAll { it.key.startsWith(prefix) }
-            if (!changed) return
-            encodeDrafts(entries)
-        }
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putString(KEY, encoded) }
-    }
-
-    internal fun resetForTest() {
-        synchronized(lock) { entries = mutableListOf() }
+fun Drafts(context: Context, origin: String): Drafts {
+    val prefs = context.getSharedPreferences("drafts", Context.MODE_PRIVATE)
+    return Drafts(origin, { prefs.all }) { changes ->
+        prefs.edit { changes.forEach { (key, value) -> if (value == null) remove(key) else putString(key, value) } }
     }
 }

@@ -21,7 +21,7 @@ mod tests;
 pub(crate) use {
     auth::Auth,
     device::{Profile, Source, VERIFY_URL},
-    http::{graphql, graphql_aliases, hidden_hint, mutation, rest_get},
+    http::{graphql, graphql_aliases, hidden_hint, mutation, rest_check},
     routing::Tokens,
     store::{Account, Note, Store},
 };

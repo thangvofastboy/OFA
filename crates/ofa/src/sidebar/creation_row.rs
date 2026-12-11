@@ -1,52 +1,123 @@
-//! Sidebar progress row for a worktree creation running in the background.
+// Adapted from Sheprd (Apache-2.0), revision 3689ee169e86: crates/sheprd-gpui/src/menu/workspace/creations/row.rs.
+// Changes: one text line under the workspace row instead of a progress bar; Retry and Dismiss only on a refusal.
+//! The line under a workspace row for each worktree Herdr is creating from
+//! it in the background (`crate::menu::Creations`): the branch, the seconds
+//! it has taken and what is under way, or Herdr's refusal with Retry and
+//! Dismiss.
 
-use super::{cell::RowContext, label_text, line_height};
+use super::{label_text, line_height};
 use crate::HerdrWindow;
-use crate::i18n::trf;
+use crate::config::{FontConfig, Theme};
+use crate::i18n::{tr, trf};
+use crate::menu::{Creation, CreationPhase};
 use gpui::{prelude::*, *};
 
-impl HerdrWindow {
-    /// Appends muted placeholder rows for active background worktree creations on `endpoint_id`.
-    pub(super) fn append_creation_rows(
-        &self,
-        mut spaces: Stateful<Div>,
-        endpoint_id: &str,
-        row_cx: &RowContext,
-        space_rows: &mut usize,
-    ) -> Stateful<Div> {
-        let content_x = row_cx.look.content_x();
-        let left =
-            content_x + row_cx.nest + row_cx.indicators.width(row_cx.font) + row_cx.look.spacing();
-        let theme = row_cx.theme;
-        let height = line_height(row_cx.font) + 6.;
-        for pending in &self.pending_creations {
-            if pending.endpoint_id != endpoint_id {
-                continue;
-            }
-            let selector = format!("creating-worktree-{}", pending.request_id);
-            let label = trf("Creating {}...", &[&pending.label]);
-            *space_rows += 1;
-            spaces = spaces.child(
+/// The creations under `workspace` on `endpoint`, one line each, starting at
+/// `padding.0` and ending `padding.1` before the row's edge. `None` when
+/// there are none, so the row keeps its plain layout.
+pub(super) fn lines(
+    view: &HerdrWindow,
+    (endpoint, workspace): (&str, &str),
+    padding: (f32, f32),
+    font: &FontConfig,
+    theme: &Theme,
+    cx: &mut Context<HerdrWindow>,
+) -> Option<Div> {
+    let mut items = view.creations.under(endpoint, workspace).peekable();
+    items.peek()?;
+    let lines: Vec<_> = items
+        .map(|item| line(item, endpoint, padding, font, theme, cx))
+        .collect();
+    Some(div().flex().flex_col().w_full().children(lines))
+}
+
+fn line(
+    item: &Creation,
+    endpoint: &str,
+    padding: (f32, f32),
+    font: &FontConfig,
+    theme: &Theme,
+    cx: &mut Context<HerdrWindow>,
+) -> Stateful<Div> {
+    let key = item.key();
+    let selector = format!("creation-{endpoint}-{key}");
+    let row = div()
+        .id(SharedString::from(selector.clone()))
+        .debug_selector(move || selector)
+        .h(px(line_height(font)))
+        .flex_none()
+        .flex()
+        .items_center()
+        .gap(px(6.))
+        .w_full()
+        .min_w_0()
+        .pl(px(padding.0))
+        .pr(px(padding.1))
+        .text_size(px((font.size * 0.85).round()))
+        .text_color(rgb(theme.subtext()))
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .truncate()
+                .child(label_text(item.label())),
+        );
+    match item.phase() {
+        CreationPhase::Creating => row
+            .child(
                 div()
-                    .debug_selector(move || selector.clone())
-                    .h(px(height))
-                    .w_full()
-                    .flex()
-                    .items_center()
-                    .gap(px(row_cx.look.spacing()))
-                    .pl(px(left))
-                    .pr(px(content_x))
-                    .text_color(rgb(theme.muted))
-                    .child("…")
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .truncate()
-                            .child(label_text(&label)),
-                    ),
-            );
-        }
-        spaces
+                    .flex_none()
+                    .child(label_text(&trf("{} s", &[&item.elapsed().as_secs()]))),
+            )
+            .child(
+                div()
+                    .min_w_0()
+                    .truncate()
+                    .child(label_text(tr("Checking out files"))),
+            ),
+        CreationPhase::Failed(error) => row
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .text_color(crate::menu::danger(theme))
+                    .child(label_text(error)),
+            )
+            .child(
+                button(
+                    format!("creation-retry-{endpoint}-{key}"),
+                    tr("Retry"),
+                    theme,
+                )
+                .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                    cx.stop_propagation();
+                    this.retry_creation(key, cx);
+                })),
+            )
+            .child(
+                button(
+                    format!("creation-dismiss-{endpoint}-{key}"),
+                    tr("Dismiss"),
+                    theme,
+                )
+                .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                    cx.stop_propagation();
+                    this.dismiss_creation(key, cx);
+                })),
+            ),
     }
+}
+
+fn button(selector: String, label: &'static str, theme: &Theme) -> Stateful<Div> {
+    div()
+        .id(SharedString::from(selector.clone()))
+        .debug_selector(move || selector)
+        .flex_none()
+        .px_1()
+        .rounded(px(crate::config::corners::control()))
+        .cursor_pointer()
+        .text_color(crate::menu::accent(theme))
+        .hover(|style| style.bg(rgb(theme.active)))
+        .child(label_text(label))
 }

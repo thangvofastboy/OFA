@@ -1,11 +1,13 @@
 //! A pane's Claude session as lines for a person. Every figure that is an
-//! estimate says so; nothing is read from the transcript's text.
+//! estimate says so; of the transcript's text only clipped activity labels
+//! show.
 use crate::{
     claude_session::{
+        activity::{self, Job, State, StepStatus},
         connectors::{Scope, Transport},
         context::Unusable,
     },
-    control::protocol::claude::{Breakdown, FoundBy, Profile, Status, WindowSize},
+    control::protocol::claude::{ActivityReport, Breakdown, FoundBy, Profile, Status, WindowSize},
 };
 use std::fmt::Write as _;
 
@@ -149,45 +151,56 @@ pub(super) fn status(status: &Status) -> String {
     out
 }
 
-pub(super) fn activity(activity: &crate::claude_session::activity::Activity) -> String {
-    use crate::claude_session::activity::{PlanStatus, WorkStatus};
-    if activity.is_empty() {
-        return "No activity recorded yet".into();
+fn jobs(out: &mut String, title: &str, jobs: &[Job], now: i64) {
+    if jobs.is_empty() {
+        let _ = writeln!(out, "{title}: none");
+        return;
     }
-    let mut out = String::new();
-    if !activity.plan.is_empty() {
-        let (done, total) = activity.plan_progress();
-        let _ = writeln!(out, "Plan ({done}/{total}):");
-        for item in &activity.plan {
-            let mark = match item.status {
-                PlanStatus::Completed => "[x]",
-                PlanStatus::InProgress => "[~]",
-                PlanStatus::Pending => "[ ]",
+    let _ = writeln!(out, "{title} ({} running):", activity::running(jobs));
+    for job in jobs {
+        let state = match job.state {
+            State::Done => "done",
+            State::Failed => "failed",
+            State::Running => "running",
+            State::Stopped => "stopped",
+        };
+        let elapsed = job.elapsed(now).map(activity::elapsed).unwrap_or_default();
+        let _ = writeln!(out, "  {state:<8} {elapsed:>7}  {}", job.label);
+    }
+}
+
+pub(super) fn activity(report: &ActivityReport) -> String {
+    let activity = &report.activity;
+    let mut out = format!(
+        "Activity of the Claude Code session in pane {}\n",
+        report.pane
+    );
+    if activity.plan.is_empty() {
+        out.push_str("Plan: none\n");
+    } else {
+        let _ = writeln!(
+            out,
+            "Plan {}/{}:",
+            report.counts.plan_done, report.counts.plan_steps
+        );
+        for step in &activity.plan {
+            let mark = match step.status {
+                StepStatus::Completed => "[x]",
+                StepStatus::InProgress => "[>]",
+                StepStatus::Pending => "[ ]",
             };
-            let _ = writeln!(out, "  {mark} {}", item.content);
+            let _ = writeln!(out, "  {mark} {}", step.text);
         }
     }
-    let work_str = |s| match s {
-        WorkStatus::Running => "running",
-        WorkStatus::Done => "done",
-        WorkStatus::Failed => "failed",
-    };
-    if !activity.sub_agents.is_empty() {
-        let _ = writeln!(out, "Sub-agents ({}):", activity.sub_agents.len());
-        for agent in &activity.sub_agents {
-            let _ = writeln!(out, "  {:<8} {}", work_str(agent.status), agent.description);
-        }
-    }
-    if !activity.shells.is_empty() {
-        let _ = writeln!(out, "Shells ({}):", activity.shells.len());
-        for shell in &activity.shells {
-            let _ = writeln!(out, "  {:<8} {}", work_str(shell.status), shell.command);
-        }
-    }
-    if !activity.changed_files.is_empty() {
+    let now = chrono::Utc::now().timestamp();
+    jobs(&mut out, "Sub-agents", &activity.sub_agents, now);
+    jobs(&mut out, "Shells", &activity.shells, now);
+    if activity.changed_files.is_empty() {
+        out.push_str("Changed files: none\n");
+    } else {
         let _ = writeln!(out, "Changed files ({}):", activity.changed_files.len());
-        for file in &activity.changed_files {
-            let _ = writeln!(out, "  {:<12} {}", file.tool, file.path);
+        for path in &activity.changed_files {
+            let _ = writeln!(out, "  {path}");
         }
     }
     out.truncate(out.trim_end().len());

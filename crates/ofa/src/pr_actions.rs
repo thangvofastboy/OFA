@@ -1,5 +1,5 @@
 //! Explicit actions on the focused branch's pull request: reading its review
-//! conversation, commenting, and merging.
+//! conversation, commenting, merging, and adding it to the merge queue.
 //!
 //! One worker thread owns every request, so the UI thread only queues work and
 //! reads the answer on a later tick. Reading the conversation is cancelled by
@@ -28,6 +28,7 @@ use std::{
     time::Duration,
 };
 
+pub(crate) mod queue;
 #[cfg(test)]
 mod tests;
 
@@ -60,11 +61,6 @@ const COMMENT_MUTATION: &str = r#"mutation($subject: ID!, $body: String!) {
 const MERGE_MUTATION: &str = r#"mutation($id: ID!, $method: PullRequestMergeMethod!, $head: GitObjectID!) {
   mergePullRequest(input: {pullRequestId: $id, mergeMethod: $method, expectedHeadOid: $head}) {
     pullRequest { state url }
-  }
-}"#;
-const ENQUEUE_MUTATION: &str = r#"mutation($id: ID!, $head: GitObjectID!) {
-  enqueuePullRequest(input: {pullRequestId: $id, expectedHeadOid: $head}) {
-    mergeQueueEntry { position }
   }
 }"#;
 
@@ -154,6 +150,7 @@ impl Target {
 pub(crate) enum Action {
     Comment(String),
     Merge(MergeMethod),
+    /// Adding it to its base branch's merge queue, at the head seen.
     Queue,
 }
 
@@ -162,6 +159,7 @@ impl Action {
     pub(crate) fn intent(&self) -> Intent {
         match self {
             Self::Comment(_) => Intent::Comment,
+            // Queueing merges it once the queue's checks pass.
             Self::Merge(_) | Self::Queue => Intent::Merge,
         }
     }
@@ -170,7 +168,7 @@ impl Action {
         match self {
             Self::Comment(_) => tr("Posting comment..."),
             Self::Merge(_) => tr("Merging..."),
-            Self::Queue => tr("Adding to merge queue..."),
+            Self::Queue => tr("Adding to the merge queue..."),
         }
     }
 }
@@ -597,37 +595,40 @@ pub(super) fn perform(
             )?;
             merged(&response, target)
         }
-        Action::Queue => {
-            let response = send(
-                "pr_queue",
-                ENQUEUE_MUTATION,
-                serde_json::json!({"id": target.id, "head": target.head}),
-            )?;
-            queued(&response, target)
-        }
+        Action::Queue => queue::enqueue(target, send),
     }
 }
 
-/// Executes a head-pinned merge synchronously on the caller's background/HTTP
-/// thread, enforcing the same policy gate and GraphQL mutation as the desktop.
-pub(crate) fn merge_blocking(
+/// The phone's merge: its own confirm sheet stands in for the dialog, so it
+/// runs here at once, exactly once, after the same policy check and naming
+/// the same head. Also says whether GitHub merged it rather than queued it.
+/// Blocks: never call it on the UI thread.
+pub(crate) fn merge_now(
     target: &Target,
     method: MergeMethod,
+    allowed: &[MergeMethod],
+    gate: Gate,
     token: &SecretString,
-    gate: &Gate,
-) -> crate::Result<Outcome> {
+) -> crate::Result<(Outcome, bool)> {
     if !target.writable {
         return Err(Error::PrActionTarget);
     }
-    let grant = gate.clone().check(Intent::Merge)?;
-    perform(
+    if !allowed.contains(&method) {
+        return Err(Error::PrMergeMethod);
+    }
+    let grant = gate.check(Intent::Merge)?;
+    let mut merged = false;
+    let outcome = perform(
         target,
         &grant,
         Action::Merge(method),
         |context, query, variables| {
-            crate::github::mutation(context, token, query, variables, API_TIMEOUT)
+            let response = crate::github::mutation(context, token, query, variables, API_TIMEOUT)?;
+            merged = response["data"]["mergePullRequest"]["pullRequest"]["state"] == "MERGED";
+            Ok(response)
         },
-    )
+    )?;
+    Ok((outcome, merged))
 }
 
 /// The comment exists once GitHub answered without errors, so an odd reply
@@ -663,18 +664,6 @@ pub(super) fn merged(response: &Value, target: &Target) -> crate::Result<Outcome
                 &[&target.number],
             )
         },
-        url: Some(target.url.clone()),
-    })
-}
-
-pub(super) fn queued(response: &Value, target: &Target) -> crate::Result<Outcome> {
-    let position = response["data"]["enqueuePullRequest"]["mergeQueueEntry"]["position"].as_u64();
-    let message = match position {
-        Some(pos) => trf("Added #{} to merge queue (#{})", &[&target.number, &pos]),
-        None => trf("Added #{} to merge queue", &[&target.number]),
-    };
-    Ok(Outcome {
-        message,
         url: Some(target.url.clone()),
     })
 }

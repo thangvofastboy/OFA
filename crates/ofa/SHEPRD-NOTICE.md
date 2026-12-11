@@ -1,25 +1,13 @@
-# Sheprd Attribution (Apache License, Version 2.0)
+# Sheprd Attribution
 
-Portions of `ofa` are adapted from Sheprd
-(`https://github.com/sheprd-labs/sheprd`), licensed under the Apache License,
-Version 2.0, at upstream revision `3689ee169e86`.
+Parts of this crate are adapted from Sheprd (https://github.com/sheprd-labs/sheprd),
+licensed under Apache-2.0, at revision `3689ee169e86`. Each adapted file starts
+with a comment naming its upstream path and what changed.
 
-## Adapted Modules
+## Sheprd NOTICE
 
-- `crates/ofa/src/worktree_scripts/error.rs`: Worktree script error enum (`Error`).
-- `crates/ofa/src/chat/drafts.rs`: Persistent unsent chat drafts store, bounds, and debounced persistence.
-- `crates/ofa/src/agent_favorites.rs` and `crates/ofa/src/sidebar/favorites.rs`: Pinned favorite agents store, boot-drop policy, and stable partition.
-- `crates/ofa/src/agent_prompt.rs` and `crates/ofa/src/remote/api/prompt.rs`: Terminal numbered menu parser, question verification/input plan, and remote prompt endpoints (`sheprd-client/src/herdr/prompt.rs` and `sheprd-remote-control/src/web/prompt.rs`).
-- `crates/ofa/src/mcp/` and `crates/ofa/src/control/server/relay.rs`: Stdio JSON-RPC MCP server, bounded line framing, tool table dispatch, `ofa mcp config`, and `[features] mcp` relay gating (`sheprd-mcp` and `sheprd-gpui/src/mcp/`).
-- `crates/ofa/src/github/check_log.rs`: Bounded GitHub Actions job log tail fetch, HTTPS redirect token isolation, and log sanitization/excerpts (`sheprd-github/src/check_log.rs`).
-- `crates/ofa/src/remote/watchdog.rs`: Deterministic phone-server listener watchdog with startup grace, pause while pairing panel is open, exponential backoff, and restart cap.
-- `crates/ofa/src/lessons/safety.rs` and `crates/ofa/src/lessons.rs`: Lesson kinds (`Kind`), prompt-injection/secret safety filter (`Unsafe`), pinning, and read-modify-write tab editing (`sheprd-memory`).
-- `crates/ofa/src/security/`: Dependabot GraphQL security alerts model, bounded parsing, REST hidden-repo probe, orchestrator Security tab, and `ofa security` (`sheprd-gpui/src/security`).
-- `crates/ofa/src/claude_session/activity.rs`, `crates/ofa/src/window/claude_drawer/activity.rs`, and `crates/ofa/src/chat/diff.rs`: Claude drawer plan/sub-agent/shell/changed-file rail sections, `ofa claude activity`, and bounded red/green tool diffs.
-- `crates/ofa/src/menu/pr_queue.rs` and merge queue tracking in `crates/ofa/src/pull_request/`: `ofa pr merge`, `ofa pr queue`, `enqueuePullRequest`, and `queued` sidebar badges.
-- `android/app/src/main/java/io/github/thangvofastboy/ofa/remote/Drafts.kt` and `Favorites.kt`: Mobile draft persistence and pending favorite overlay patterns.
-
-## Upstream `NOTICE` (Verbatim)
+Apache-2.0 section 4(d) carries the attribution notices of Sheprd's root
+`NOTICE` that pertain to the adapted files. They read:
 
 ```text
 Sheprd
@@ -28,97 +16,151 @@ Copyright 2026 Fabien Penso
 This product includes software developed as part of the Sheprd project (formerly Herdr UI),
 licensed under the Apache License, Version 2.0. The full license text is in
 LICENSE at the root of this repository.
-
-Portions of crates/sheprd-protocol are adapted from Herdr
-(https://github.com/herdrdev/herdr), also licensed under Apache-2.0. The
-adapted files, the upstream revision they came from, and the modifications
-made to them are recorded in crates/sheprd-protocol/NOTICE.md. No upstream
-NOTICE file was present at the revision used.
-
-The native GitHub integration's Arbor references and attribution are recorded
-in crates/sheprd-gpui/GITHUB-NOTICE.md.
-
-The shared settings schema, defaults, theme palettes, and status indicators in
-crates/sheprd-gpui/src/herdr_settings.rs, src/herdr_settings/, and src/sidebar/agents.rs
-are adapted from Herdr (https://github.com/herdrdev/herdr), Apache-2.0,
-revision 8ac9542757292f7a8d42a2d532bc6a8a33c7ffce: src/config/{model,sound,theme}.rs,
-src/app/{state,mod}.rs, and src/client/shell.rs. Adaptations include native RGB
-palette projection, bounded parsing, conflict-aware atomic persistence, and
-GPUI indicator rendering. No upstream NOTICE file was present at that revision.
-
-The notification policy and bundled audio assets adapted or copied from Herdr
-are attributed in crates/sheprd-gpui/SOUND-NOTICE.md (Apache-2.0).
-Specifically, assets/sounds/done.mp3 and assets/sounds/request.mp3 are unmodified
-copies from https://github.com/herdrdev/herdr at revision
-8ac9542757292f7a8d42a2d532bc6a8a33c7ffce. The sound configuration, notification
-validation/timing policy, and system-player selection are adapted from that
-revision, with bounded workers, native focus, and cancellation added. No upstream
-NOTICE or separate audio license was present; the root Apache-2.0 license applies.
-
-The canonical paw in assets/icons/sheprd-avatar.svg and its derived application
-icons, platform catalogs, installer artwork, and social cards are original Sheprd
-artwork, licensed under Apache-2.0. assets/icons/README.md records their sources
-and generation. Worktree variants use a berry-red background to identify
-development builds made from linked Git worktrees.
-
-Historical screenshots and earlier artwork may show the former ram icon,
-adapted from Herdr's Apache-2.0 logo:
-https://github.com/herdrdev/herdr/blob/HEAD/assets/logo.svg
-That adaptation placed the ram and terminal prompt on an ivory tile, with
-modified scaling, placement, and flat coloring. This attribution
-continues to apply to those historical depictions, not to the original paw.
-
-The built-in theme files in assets/themes/ are unmodified copies from
-iTerm2-Color-Schemes (https://github.com/mbadolato/iTerm2-Color-Schemes),
-Copyright (c) 2011 to Present Mark Badolato, MIT License; each theme's
-copyright belongs to its author. crates/sheprd-gpui/THEMES-NOTICE.md has the
-revision and the full license text.
-
-The icons assets/icons/vscode.svg, error.svg, and pass.svg are Codicons,
-Copyright (c) Microsoft Corporation, from
-https://github.com/microsoft/vscode-codicons at revision
-6b53088f5c55bce7107fb579765364f59cd4ad5d, unchanged, and licensed under
-CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/legalcode);
-assets/icons/LICENSE-codicons has the details. Visual Studio Code and its icon
-are trademarks of Microsoft Corporation, which does not make or endorse this
-app.
-
-The sidebar agent icons in assets/icons named agent-pi.svg, agent-claude.svg,
-agent-codex.svg (OpenAI mark), agent-gemini.svg, agent-cursor.svg,
-agent-devin.svg, agent-agy.svg (Antigravity), agent-cline.svg,
-agent-mastracode.svg (Mastra), agent-opencode.svg, agent-copilot.svg,
-agent-kimi.svg, agent-kiro.svg, agent-amp.svg, agent-grok.svg,
-agent-hermes.svg (Hermes Agent), agent-kilo.svg (Kilo Code),
-agent-qodercli.svg (Qoder), agent-qwen.svg, and agent-muse.svg (Meta mark)
-are from
-https://github.com/lobehub/lobe-icons/tree/master/packages/static-svg/icons
-(the agents added later at revision 79b551cf26aab9ea4ac701fb807160950a5b860f,
-and agent-muse.svg at revision bcdb7c82792a854c2967f7328e11a30205ea584d);
-assets/icons/README.md lists the source file for each.
-SVG wrappers were simplified and dimensions set to 24px; paths are unchanged.
-Brand marks identify their respective products and remain their owners' trademarks.
-The lettermarks agent-omp.svg, agent-droid.svg, agent-letta.svg, and
-agent-maki.svg are original artwork, not those products' logos.
-
-MIT License
-
-Copyright (c) 2023 LobeHub
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
 ```
+
+## Adapted files
+
+- `src/chat/drafts.rs` from `crates/sheprd-gpui/src/chat/drafts.rs` (commits
+  `6a2591664`, `97eba06b8`): unsent chat drafts kept across restarts. Keyed by
+  endpoint, pane and Claude Code session instead of pane and chat endpoint;
+  herdr-core places dropped; synced by the window tick.
+- `src/chat/drafts/tests.rs` from `crates/sheprd-gpui/src/chat/drafts/tests.rs`:
+  the same cases for the new key, plus empty-field and oversized-file cases.
+- `src/sidebar/draft_mark.rs` from `crates/sheprd-gpui/src/sidebar/agents/drafted.rs`:
+  the pencil on a drafted agent's row. The text yields through a narrower row
+  width instead of a per-layout reserve; no unread-dot offset.
+- `src/sidebar/layout_tests/draft_marks.rs` from
+  `crates/sheprd-gpui/src/sidebar/layout_tests/drafted_agents.rs`: one test for
+  the pencil and the text clearing it.
+- `src/agent_favorites.rs` from
+  `crates/sheprd-remote-control/src/control/favorites.rs` (commit `32e4e6c88`)
+  and `crates/sheprd-gpui/src/agent_favorites.rs` (commit `a70f7ee01`):
+  favorite agents, bounded per host and dropped on a new daemon boot. One JSON
+  file on this computer keyed by host instead of each host's daemon; herdr-core
+  and named-session panes dropped.
+- `src/agent_favorites/tests.rs` from
+  `crates/sheprd-remote-control/src/control/favorites/tests.rs`: the same cases,
+  plus the store's file, host keys and host bound.
+- `src/sidebar/favorites.rs` from `crates/sheprd-gpui/src/sidebar/agents/favorites.rs`
+  and the favorites marks of `crates/sheprd-gpui/src/sidebar/render/agent_rows.rs`
+  (commit `a70f7ee01`): the Favorites heading, the rule under it and the star.
+  Favorites are lifted above the user's groups; the row's text yields to the star.
+- `src/sidebar/layout_tests/favorite_agents.rs` from
+  `crates/sheprd-gpui/src/sidebar/layout_tests/favorite_agents.rs`: one host,
+  starred through the window, with the numbered order checked against the paint.
+- `android/app/src/main/java/io/github/thangvofastboy/ofa/remote/Favorites.kt`
+  (at the repository root) from
+  `android/core-model/src/main/kotlin/org/sheprd/model/PendingFavorites.kt`
+  (commit `f651f3270`): stars shown at once and kept over answers until OFA's
+  agent list confirms them. Keyed by pane id only, one coalescing write per pane.
+- `src/worktree_scripts/include.rs` from
+  `crates/sheprd-gpui/src/worktree_scripts/include.rs` (commit `3689ee169`):
+  the ignored files `.worktreeinclude` names, copied from the main checkout
+  into a new worktree before its setup reads `.herdr/worktree.toml`. No cloud
+  or demo host; SSH has one script lane.
+- `src/worktree_scripts/include/tests.rs` and
+  `src/worktree_scripts/tests/include.rs` from the same paths under
+  `crates/sheprd-gpui/src/worktree_scripts/`: the same cases against
+  `herdr_client` and OFA's window.
+- `src/repo_items/bases.rs` and `src/repo_items/bases/tests.rs` from
+  `crates/sheprd-gpui/src/repo_items/bases.rs` and its `bases/tests.rs`
+  (commit `3b393cc3b`): local branches with their full commit, `HEAD` marked,
+  read with one bounded Git call; newest first and capped, no remote host.
+- `src/menu/worktree_base.rs` from `crates/sheprd-gpui/src/menu/worktree_base.rs`
+  (commits `3b393cc3b`, `52129380b`): the new worktree form's base, sent as
+  the full commit shown. An inline searchable list instead of a dropdown;
+  `HEAD` keeps the ref the form sent before; no command preselects a branch.
+- `src/menu/workspace/creations.rs` from
+  `crates/sheprd-gpui/src/menu/workspace/creations.rs` and `creations/answer.rs`
+  (commits `992d3adf7`, `ce1ca21e7`, `c88c7c17d`): typed New worktree requests
+  sent with Herdr's focus left alone, one per device in their own answer slot,
+  followed only from the tab and pane they were asked from. One create step
+  read from the asking connection's mailbox; no reuse, landing, command line
+  or progress mark.
+- `src/sidebar/creation_row.rs` from
+  `crates/sheprd-gpui/src/menu/workspace/creations/row.rs`: the line under the
+  asking workspace with branch, elapsed seconds and Retry/Dismiss on a refusal.
+  Text only, no busy bar.
+- `src/menu/worktree_tests/background_create.rs` from
+  `crates/sheprd-gpui/src/menu/workspace/creations/tests.rs`: the same rules
+  against OFA's fixture daemon.
+- `src/agent_prompt.rs` from `crates/sheprd-client/src/herdr/prompt.rs` and
+  `crates/sheprd-remote-control/src/web/prompt.rs` (commit `8f833ae4f`): the
+  numbered menu a terminal agent waits on, read from its screen, and the plan
+  that answers it only when the question shown is still on screen. Keys are
+  Herdr key codes sent as pane input; typed words must be one line; the pane's
+  text comes from the cells the window holds.
+- `src/agent_prompt/tests.rs` from `crates/sheprd-client/src/herdr/prompt/tests.rs`
+  and `crates/sheprd-remote-control/src/web/tests/prompt.rs`: the same cases,
+  plus marker-less lists, two markers, wrapped details, bounds and one-line words.
+- `src/remote/api/prompt.rs` from `crates/sheprd-remote-control/src/web/prompt.rs`:
+  `GET`/`POST /api/agents/<pane>/prompt`, behind the terminal gate, read and
+  answered on the UI thread through the window's connection, focused pane only.
+- `android/app/src/main/java/io/github/thangvofastboy/ofa/remote/QuestionSheet.kt`
+  (at the repository root) from the phone contract of
+  `crates/sheprd-remote-control/src/web/prompt.rs`: the question card above the
+  input; an OFA without the route keeps the number chips.
+- `android/app/src/main/java/io/github/thangvofastboy/ofa/remote/AgentFilter.kt`
+  (at the repository root), with the phone's agent list filter (commit
+  `6c1f4fcf6`) and unread count (commit `5325d20b3`) as UI references only:
+  filter and sort chips and the count of finished agents, which is Herdr's
+  `done` status rather than a per-phone read ledger.
+- `src/mcp.rs` and `src/mcp/{jsonrpc,line,server,session,tool,error}.rs` from
+  `crates/sheprd-mcp/src/` (commit `4c34f1371`): the runtime-free MCP server
+  over stdio (newline-delimited JSON-RPC 2.0, bounded messages, one call at a
+  time, `ping` during a call, cancellation), as a module of `ofa` instead of
+  a crate, with the `sheprd-gpui/src/mcp.rs` handler and the two error enums
+  merged.
+- `src/mcp/{arguments,setup,tools}.rs` and `src/mcp/tools/{read,act}.rs` from
+  `crates/sheprd-gpui/src/mcp/`: the shape (a `Spec` table where each tool
+  builds a typed `ControlCommand`, closed schemas, hints, `mcp config`
+  snippets); the tool table is rewritten for OFA's commands.
+- `src/mcp/tests.rs` and `src/mcp/tests/*.rs` from `crates/sheprd-mcp/src/tests/`
+  and `crates/sheprd-gpui/src/mcp/tests/`: the same cases, plus a check that
+  every tool builds the command its `ofa` spelling does.
+- `src/control/protocol/relay.rs` from `crates/sheprd-control-protocol/src/protocol.rs`
+  (`Via`, `Request::via`): only the MCP relay. `src/control/server/relay.rs` from
+  `crates/sheprd-gpui/src/control/server/relay.rs`: the refusal while
+  `[features] mcp` is off and the flash naming the client.
+- `src/github/check_log.rs` and `src/github/check_log/tests.rs` from
+  `crates/sheprd-github/src/check_log.rs` (3e97c303f): the job-log fetch that
+  follows GitHub's redirect without the token, the bounded tail, and the
+  excerpt that ends at the last `##[error]` line.
+- `src/remote/api/pr_log.rs` from
+  `crates/sheprd-remote-control/src/web/github.rs`: the log route's refusals
+  and one read at a time.
+- `src/remote/watchdog.rs` and `src/remote/tests/watchdog.rs` from
+  `crates/sheprd-gpui/src/remote/supervisor/heal.rs` and `tests/heal.rs`
+  (4e6c071b9, 874cbabe7): the probe, miss count, backoff and give-up.
+- `android/.../remote/PrMerge.kt` takes its shape (readiness, method, a
+  confirm naming PR, method and head) from the iOS merge card (b0f995814).
+- `src/lessons/safety.rs` from `crates/sheprd-memory/src/safety.rs`: what a lesson may not hold (hidden
+  characters, prompt markup, instruction overrides, secrets), with OFA's
+  `UNTRUSTED` fence markers in place of Sheprd's tags.
+- `src/lessons/kind.rs` from `crates/sheprd-memory/src/model.rs`: the entry
+  kinds, stored in OFA's lessons file.
+- `src/security.rs`, `src/security/model.rs` and `src/security/fetch.rs` from
+  `crates/sheprd-gpui/src/security.rs`, `security/model.rs` and
+  `security/fetch.rs`: the Dependabot alert model, `Severity`, `valid_name`,
+  the GHSA check, the GraphQL query and its parse, and the REST check of an
+  empty listing, read for the orchestrator's sources without private reports.
+- `src/control/server/security.rs` from
+  `crates/sheprd-gpui/src/control/server/hosts/security.rs`: the answer's alert
+  cap and byte budget.
+- `src/claude_session/activity.rs` and `src/window/claude_drawer/activity.rs`
+  from `crates/sheprd-gpui/src/chat/view/rail.rs` and
+  `chat/view/rail/activity.rs`: the rail's sections (plan, sub-agents,
+  shells, changed files), what runs first in start order and what ended most
+  recent first, and the row cap with the rest counted, built from Claude
+  Code's transcript instead of ACP activity events.
+- `src/pull_request/stack.rs` from `crates/sheprd-github/src/pull_request/stack.rs`:
+  the stack model (`Stack`, `Layer`, `Blocker`, `Verdict`), the lowest
+  blocker, what a merge at a layer lands, and the merge queue entry, read
+  leniently and asked for only once GitHub's schema has stacks.
+- `src/pr_actions/queue.rs`, `src/menu/pr_queue.rs` and the `pr merge` and
+  `pr queue` handlers in `src/control/server/hosts/pr.rs` from
+  `crates/sheprd-gpui/src/menu/pr_queue.rs` and
+  `crates/sheprd-gpui/src/control/server/hosts/pr.rs`: the commands that only
+  open the Git popup's dialog, their refusals, Enter not confirming a dialog
+  a command opened, and the queue confirmation, adding through GraphQL
+  `enqueuePullRequest` instead of upstream's REST landing.

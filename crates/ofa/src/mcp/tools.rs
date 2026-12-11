@@ -1,5 +1,11 @@
-//! The tools `ofa mcp` offers, each declared once: its description, schema,
-//! hints, and the typed [`ControlCommand`] it becomes.
+// Adapted from Sheprd (Apache-2.0), revision 3689ee169e86: crates/sheprd-gpui/src/mcp/tools.rs.
+// Changes: OFA's checkpoint id check; the hints and table are OFA's.
+//! The tools `ofa mcp` offers, each declared once: its description,
+//! schema, hints, and the command it becomes. A tool is a typed
+//! [`ControlCommand`], so it runs the same code, with the same targeting,
+//! bounds, and dialogs, as the `ofa` command it is named after. The list
+//! is closed: no tool reaches settings, autopilot, gates, or companies, and
+//! none answers a confirmation.
 
 mod act;
 mod read;
@@ -20,7 +26,7 @@ pub(super) enum Effect {
     Reads,
     /// Shows something or keeps something, and can be undone or redone.
     Changes,
-    /// Removes something, or opens a dialog where the person decides.
+    /// Removes something, or opens a dialog where the person may.
     Removes,
 }
 
@@ -79,6 +85,7 @@ impl Spec {
     }
 }
 
+/// A tool taking no arguments.
 fn none() -> Value {
     json!({})
 }
@@ -89,4 +96,23 @@ fn integer(description: &str, min: u64, max: u64) -> Value {
 
 fn string(description: &str, max: usize) -> Value {
     json!({ "type": "string", "maxLength": max, "description": description })
+}
+
+/// The longest checkpoint id, as `checkpoint list` prints them.
+const CHECKPOINT_ID: usize = 32;
+
+/// A checkpoint id, absent or null as `None`: digits, as the CLI and the
+/// app accept them.
+fn checkpoint(arguments: &mut Arguments, name: &'static str) -> Result<Option<String>, Error> {
+    let id = arguments.text(name, CHECKPOINT_ID)?;
+    if id
+        .as_deref()
+        .is_some_and(|id| id.is_empty() || !id.bytes().all(|byte| byte.is_ascii_digit()))
+    {
+        return Err(Error::Type {
+            name,
+            expected: "a checkpoint id as checkpoint_list gives it",
+        });
+    }
+    Ok(id)
 }

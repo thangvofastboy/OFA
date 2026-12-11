@@ -1,62 +1,117 @@
-//! Favorite agent partitioning and sidebar heading.
+// Adapted from Sheprd (Apache-2.0), revision 3689ee169e86:
+// crates/sheprd-gpui/src/sidebar/agents/favorites.rs and src/sidebar/render/agent_rows.rs.
+// Changes: favorites are lifted above the user's groups; the row's text yields to the star.
+//! Favorite agents in the agents panel: listed first, above the groups,
+//! under their own heading, each with a star that unstars it. The store is
+//! `crate::agent_favorites`.
 
-use super::{label_text, metrics};
-use crate::{
-    HerdrWindow,
-    config::{FontConfig, Theme},
-    i18n::tr,
-};
+use super::{cell::RowContext, layout::SidebarLook, render::header};
+use crate::{HerdrWindow, i18n::trk};
 use gpui::{prelude::*, *};
-use herdr_client::protocol::ClientShellAgent;
 
-/// Stable partition placing items matching `is_fav` before the rest.
-pub(super) fn partition_favorites<T>(
-    items: Vec<T>,
-    is_fav: impl Fn(&T) -> bool,
-) -> (Vec<T>, Vec<T>) {
-    let mut favs = Vec::new();
-    let mut rest = Vec::new();
-    for item in items {
-        if is_fav(&item) {
-            favs.push(item);
-        } else {
-            rest.push(item);
-        }
-    }
-    (favs, rest)
+/// The room the star at a row's top end takes: its slot and the inset
+/// before it.
+const STAR_SLOT: f32 = 16.;
+/// The star's icon.
+const STAR: &str = "icons/star.svg";
+
+/// What goes above an agent row as the list passes from favorites to the
+/// rest.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Mark {
+    /// Over the first favorite.
+    Heading,
+    /// Under the last favorite, over the first other row.
+    Rule,
 }
 
-/// Compact section header painted above favorite agent rows.
-pub(super) fn favorites_heading(theme: &Theme, font: &FontConfig) -> Div {
-    div()
-        .debug_selector(|| "sidebar-favorites-heading".into())
-        .flex()
-        .items_center()
-        .gap(px(5.))
-        .px(px(8.))
-        .pt(px(2.))
-        .pb(px(3.))
-        .text_size(px(metrics::label_size(font)))
-        .text_color(rgb(theme.muted))
-        .child(div().text_color(rgb(theme.primary())).child("★"))
-        .child(label_text(tr("Favorites")))
+/// Where the list stands among favorites, so each mark is painted once.
+#[derive(Debug, Default)]
+pub(super) struct Marks {
+    started: bool,
+    in_favorites: bool,
+}
+
+impl Marks {
+    /// The mark above the next row, which is a favorite or not.
+    pub(super) fn next(&mut self, favorite: bool) -> Option<Mark> {
+        let first = !self.started;
+        self.started = true;
+        let mark = match (first, self.in_favorites, favorite) {
+            (true, _, true) => Some(Mark::Heading),
+            (false, true, false) => Some(Mark::Rule),
+            _ => None,
+        };
+        self.in_favorites = favorite;
+        mark
+    }
 }
 
 impl HerdrWindow {
-    /// Returns whether `agent` on endpoint `index` is starred in the current boot.
-    pub(crate) fn is_favorite_agent(&self, index: usize, agent: &ClientShellAgent) -> bool {
-        let Some(endpoint) = self.endpoints.get(index) else {
-            return false;
-        };
-        let live = if index == self.selected_endpoint {
-            &self.live
-        } else {
-            &endpoint.live
-        };
-        let Some(snapshot) = live.snapshot.as_deref() else {
-            return false;
-        };
-        self.favorites
-            .is_favorite(&endpoint.id, &snapshot.boot_id, &agent.pane_id)
+    /// The heading over the favorites, or the rule under them.
+    pub(super) fn favorites_mark(&self, mark: Mark, look: SidebarLook) -> Div {
+        match mark {
+            Mark::Heading => header(trk("Favorites"), &self.config.sidebar, &self.theme, look),
+            Mark::Rule => div()
+                .debug_selector(|| "agent-favorites-rule".into())
+                .flex_none()
+                .my_1()
+                .mx_2()
+                .h(px(1.))
+                .bg(rgb(self.theme.active)),
+        }
+    }
+
+    /// `row_cx` narrowed by the star's slot, so a favorite's text ends
+    /// before the star.
+    pub(super) fn star_row_cx<'a>(&self, row_cx: &RowContext<'a>) -> RowContext<'a> {
+        RowContext {
+            width: row_cx.width - STAR_SLOT,
+            ..*row_cx
+        }
+    }
+
+    /// The star at the top end of a favorite agent's row, which unstars it;
+    /// the caller knows the agent is a favorite.
+    pub(super) fn agent_star(
+        &self,
+        index: usize,
+        pane: &str,
+        cx: &mut Context<Self>,
+    ) -> Option<Stateful<Div>> {
+        let endpoint = self.endpoints.get(index)?.id.clone();
+        let selector = format!("agent-star-{endpoint}-{pane}");
+        let pane = pane.to_owned();
+        Some(
+            div()
+                .id(SharedString::from(selector.clone()))
+                .debug_selector(move || selector.clone())
+                .absolute()
+                .top(px(2.))
+                .right(px(2.))
+                .size(px(14.))
+                .flex()
+                .items_center()
+                .justify_center()
+                .rounded(px(crate::config::corners::control()))
+                .cursor_pointer()
+                .hover(|style| style.bg(rgb(self.theme.active)))
+                .child(
+                    svg()
+                        .path(STAR)
+                        .size(px(10.))
+                        .text_color(rgb(self.theme.palette[3])),
+                )
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    // The row under the star opens its agent on click.
+                    cx.stop_propagation();
+                    if let Some(index) = this.endpoints.iter().position(|e| e.id == endpoint) {
+                        this.star_agent(index, &pane, false, cx);
+                    }
+                })),
+        )
     }
 }
+
+#[cfg(test)]
+mod tests;

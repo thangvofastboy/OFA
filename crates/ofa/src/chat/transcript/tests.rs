@@ -61,8 +61,8 @@ fn a_turn_reads_as_the_users_words_the_tools_and_the_answer() {
             Message::Tool {
                 name: "Bash".into(),
                 detail: "cargo build".into(),
-                outcome: Outcome::Done,
                 diff: None,
+                outcome: Outcome::Done,
             },
             Message::Assistant("Fixed.\n\nDone.".into()),
         ]
@@ -150,6 +150,8 @@ fn reads_resume_where_they_stopped_and_finish_a_cut_line() {
     std::fs::write(&path, user("fresh")).unwrap();
     conversation.read().unwrap();
     assert_eq!(messages(&conversation), [Message::User("fresh".into())]);
+    // Its message is numbered after the two before, not as the first again.
+    assert_eq!(conversation.first(), 2);
 }
 
 #[test]

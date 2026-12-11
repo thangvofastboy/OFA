@@ -1,26 +1,34 @@
-//! Favorite agent control protocol messages (`ofa favorite`).
-
-#[cfg(test)]
-mod tests;
-
+//! Favorite agents: the panes starred on the window's host, and starring or
+//! unstarring one. Favorites live in this app (`agent_favorites`), so the
+//! window acts at once and nothing reaches the daemon.
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
 pub(crate) enum FavoriteOp {
-    /// List starred agent pane IDs on the targeted window's active host.
-    Status {},
-    /// Star or unstar `pane` (or the caller's own pane when absent).
+    /// Star or unstar the agent in `pane`, or in the caller's own pane.
     Set {
+        favorite: bool,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pane: Option<String>,
-        favorite: bool,
     },
+    /// The panes starred on the window's host. A struct variant, so
+    /// `deny_unknown_fields` refuses extra fields, which a unit variant skips.
+    Status {},
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub(crate) enum Reply {
-    Status { panes: Vec<String> },
-    Changed { pane: String, favorite: bool },
+    Changed {
+        favorite: bool,
+        pane: String,
+    },
+    /// At most `agent_favorites::MAX_FAVORITES` panes, the oldest first.
+    Status {
+        panes: Vec<String>,
+    },
 }
+
+#[cfg(test)]
+mod tests;

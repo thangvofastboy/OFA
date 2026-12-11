@@ -1,51 +1,64 @@
-//! Control socket protocol messages for `ofa security`.
-
+//! `security`: the Dependabot alerts the orchestrator's Security tab last
+//! read, kept app-wide. The app starts no read for a request; before the
+//! first read the answer carries no time and no repository. Alert text came
+//! from GitHub and was cleaned and bounded when read.
+use crate::security::{Alert, Severity};
+use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
-
-pub(crate) const MAX_CLI_ALERTS_PER_REPO: usize = 100;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
 pub(crate) enum SecurityOp {
+    /// The alerts of every repository read, or of `repo` (`owner/name`),
+    /// at least as severe as `min_severity`.
     List {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         repo: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        min_severity: Option<String>,
+        min_severity: Option<Severity>,
     },
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub(crate) struct SecurityAlertInfo {
-    pub number: u64,
-    pub severity: String,
-    pub package: String,
-    pub ecosystem: String,
-    pub vulnerable: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub patched: Option<String>,
-    pub manifest: String,
-    pub advisory: String,
-    pub summary: String,
-    pub url: String,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub(crate) struct SecurityRepoInfo {
-    pub name: String,
-    pub status: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub error: Option<String>,
-    pub total: u64,
-    pub alerts: Vec<SecurityAlertInfo>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub(crate) enum Reply {
-    Alerts {
-        repos: Vec<SecurityRepoInfo>,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        updated_at: Option<String>,
+    List {
+        /// When the last read finished; `None` before the first.
+        read_at: Option<DateTime<Utc>>,
+        repositories: Vec<Repository>,
+        /// Some alerts were left out to keep the answer bounded; each
+        /// repository's `total` still counts them.
+        cut: bool,
     },
 }
+
+/// What reading one repository's alerts gave.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum State {
+    Open,
+    /// Dependabot alerts are turned off for the repository.
+    Off,
+    /// The signed-in account may not read them.
+    Hidden,
+    /// The read failed; `error` says why.
+    Failed,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct Repository {
+    /// `owner/name` on github.com.
+    pub(crate) name: String,
+    /// Its Dependabot alerts page.
+    pub(crate) url: String,
+    pub(crate) state: State,
+    /// The open alerts GitHub counts, of every severity.
+    pub(crate) total: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) error: Option<String>,
+    /// Most severe first.
+    pub(crate) alerts: Vec<Alert>,
+}
+
+#[cfg(test)]
+mod tests;

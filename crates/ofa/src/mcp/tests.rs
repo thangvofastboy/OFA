@@ -1,53 +1,117 @@
-#![allow(clippy::unwrap_used)]
+// Adapted from Sheprd (Apache-2.0), revision 3689ee169e86: crates/sheprd-mcp/src/tests.rs
+// and crates/sheprd-gpui/src/mcp/tests.rs. Changes: both fixtures in one module.
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
+mod arguments;
+mod bounded;
+mod config_snippets;
+mod core_decode;
+mod core_lifecycle;
+mod core_line;
+mod core_server;
+mod core_tools;
+mod handler;
+mod serve;
+mod tool_table;
 
 use super::*;
-use crate::cli::control::McpClient;
-use crate::mcp::server::serve_stdio;
-use crate::mcp::setup::{Shell, snippet_for};
+use crate::mcp::tool::Content;
 use serde_json::{Map, Value, json};
-use std::collections::HashSet;
-use std::io::{self, BufReader};
-use std::path::Path;
+use std::{
+    cell::RefCell,
+    io::{self, BufReader, Read, Write},
+    rc::Rc,
+    sync::mpsc::{self, Receiver, Sender},
+    thread,
+    time::Duration,
+};
 
-struct StubHandler {
-    on: bool,
-    seen_clients: Vec<Option<String>>,
+/// How long a test waits for something it is owed before failing.
+const WAIT: Duration = Duration::from_secs(10);
+
+fn info() -> ServerInfo {
+    ServerInfo {
+        name: "ofa".into(),
+        title: Some("OFA".into()),
+        version: "1.2.3".into(),
+    }
 }
 
-impl Handler for StubHandler {
+/// One tool, `echo`, answering with its arguments. A call to `block`
+/// reports it started, then waits for the test's go-ahead.
+struct Echo {
+    started: Option<Sender<()>>,
+    go: Option<Receiver<()>>,
+    calls: Sender<Call>,
+}
+
+impl Handler for Echo {
     fn instructions(&mut self) -> Option<String> {
-        Some(if self.on { ON } else { OFF }.into())
+        Some("Call echo.".into())
     }
 
     fn tools(&mut self) -> Vec<Tool> {
-        if self.on {
-            tools::all().map(tools::Spec::tool).collect()
-        } else {
-            Vec::new()
-        }
+        vec![Tool {
+            name: "echo".into(),
+            title: None,
+            description: "Says it back".into(),
+            input_schema: json!({ "type": "object" }),
+            annotations: None,
+        }]
     }
 
     fn call(&mut self, call: Call) -> Result<ToolResult, UnknownTool> {
-        tools::find(&call.name).ok_or(UnknownTool)?;
-        if !self.on {
-            return Ok(failure(&Error::Off.into()));
+        let _ = self.calls.send(call.clone());
+        match call.name.as_str() {
+            "echo" => Ok(ToolResult::structured("echoed", call.arguments)),
+            "huge" => Ok(ToolResult::text("x".repeat(MAX_MESSAGE))),
+            "block" => {
+                if let Some(started) = &self.started {
+                    let _ = started.send(());
+                }
+                if let Some(go) = &self.go {
+                    let _ = go.recv_timeout(WAIT);
+                }
+                Ok(ToolResult::text("unblocked"))
+            }
+            _ => Err(UnknownTool),
         }
-        self.seen_clients.push(call.client.map(|c| c.name));
-        Ok(ToolResult::structured(
-            "ok",
-            Map::from_iter([("tool".into(), json!(call.name))]),
-        ))
     }
 }
 
-use std::sync::{Arc, Mutex};
+/// Input the test feeds a line at a time; dropping the sender ends it.
+struct Lines {
+    lines: Receiver<Vec<u8>>,
+    current: io::Cursor<Vec<u8>>,
+}
 
-#[derive(Clone, Default)]
-struct BufferWriter(Arc<Mutex<Vec<u8>>>);
+impl Read for Lines {
+    fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
+        loop {
+            let read = self.current.read(buffer)?;
+            if read > 0 {
+                return Ok(read);
+            }
+            match self.lines.recv() {
+                Ok(line) => self.current = io::Cursor::new(line),
+                Err(_) => return Ok(0),
+            }
+        }
+    }
+}
 
-impl io::Write for BufferWriter {
-    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
-        self.0.lock().unwrap().write(buf)
+/// Output split into messages, one per line written.
+struct Messages(Sender<Value>, Vec<u8>);
+
+impl Write for Messages {
+    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+        self.1.extend_from_slice(bytes);
+        while let Some(end) = self.1.iter().position(|&byte| byte == b'\n') {
+            let line: Vec<u8> = self.1.drain(..=end).collect();
+            let value = serde_json::from_slice(&line).map_err(io::Error::other)?;
+            let _ = self.0.send(value);
+        }
+        Ok(bytes.len())
     }
 
     fn flush(&mut self) -> io::Result<()> {
@@ -55,104 +119,165 @@ impl io::Write for BufferWriter {
     }
 }
 
-fn exchange(lines: &str, on: bool) -> Vec<Value> {
-    let reader = BufReader::new(io::Cursor::new(lines.as_bytes().to_vec()));
-    let writer = BufferWriter::default();
-    let handler = StubHandler {
-        on,
-        seen_clients: Vec::new(),
+/// A server running on its own thread, driven a line at a time.
+struct Running {
+    input: Option<Sender<Vec<u8>>>,
+    output: Receiver<Value>,
+    calls: Receiver<Call>,
+    started: Receiver<()>,
+    go: Sender<()>,
+    server: Option<thread::JoinHandle<Result<()>>>,
+}
+
+impl Running {
+    fn start() -> Self {
+        let (input, lines) = mpsc::channel();
+        let (sent, output) = mpsc::channel();
+        let (call_sender, calls) = mpsc::channel();
+        let (started_sender, started) = mpsc::channel();
+        let (go, go_receiver) = mpsc::channel();
+        let handler = Echo {
+            started: Some(started_sender),
+            go: Some(go_receiver),
+            calls: call_sender,
+        };
+        let reader = BufReader::new(Lines {
+            lines,
+            current: io::Cursor::new(Vec::new()),
+        });
+        let server = thread::spawn(move || {
+            server::serve(info(), reader, Messages(sent, Vec::new()), handler)
+        });
+        Self {
+            input: Some(input),
+            output,
+            calls,
+            started,
+            go,
+            server: Some(server),
+        }
+    }
+
+    fn send_raw(&self, line: &[u8]) {
+        self.input.as_ref().unwrap().send(line.to_vec()).unwrap();
+    }
+
+    fn send(&self, message: Value) {
+        let mut line = serde_json::to_vec(&message).unwrap();
+        line.push(b'\n');
+        self.send_raw(&line);
+    }
+
+    fn request(&self, id: i64, method: &str, params: Value) {
+        self.send(json!({ "jsonrpc": "2.0", "id": id, "method": method, "params": params }));
+    }
+
+    fn receive(&self) -> Value {
+        self.output
+            .recv_timeout(WAIT)
+            .expect("a message from the server")
+    }
+
+    /// Sends a request and returns its answer, which must come next.
+    fn ask(&self, id: i64, method: &str, params: Value) -> Value {
+        self.request(id, method, params);
+        let answer = self.receive();
+        assert_eq!(answer["id"], json!(id), "{answer}");
+        answer
+    }
+
+    fn initialize(&self) -> Value {
+        self.ask(
+            0,
+            "initialize",
+            json!({ "protocolVersion": "2025-06-18", "clientInfo": { "name": "Test Client", "version": "1" } }),
+        )
+    }
+
+    /// Ends the input and returns what the server returned, checking it
+    /// wrote nothing more.
+    fn finish(mut self) -> Result<()> {
+        drop(self.input.take());
+        let result = self.server.take().unwrap().join().unwrap();
+        assert!(
+            self.output.try_recv().is_err(),
+            "nothing after the input ended"
+        );
+        result
+    }
+}
+
+/// Serves `input` in full and returns every message written.
+fn serve_all(input: &[u8]) -> Vec<Value> {
+    let (sent, output) = mpsc::channel();
+    let (calls, _) = mpsc::channel();
+    let handler = Echo {
+        started: None,
+        go: None,
+        calls,
     };
-    serve_stdio(ServerInfo::ofa(), reader, writer.clone(), handler).unwrap();
-    let bytes = writer.0.lock().unwrap().clone();
-    String::from_utf8(bytes)
-        .unwrap()
-        .lines()
-        .map(|line| serde_json::from_str::<Value>(line).unwrap())
-        .collect()
+    server::serve(
+        info(),
+        io::Cursor::new(input.to_vec()),
+        Messages(sent, Vec::new()),
+        handler,
+    )
+    .unwrap();
+    output.try_iter().collect()
 }
 
-#[test]
-fn initialize_ping_tools_list_and_feature_off_behave_as_specified() {
-    let script = concat!(
-        r#"{"jsonrpc":"2.0","id":1,"method":"ping"}"#,
-        "\n",
-        r#"{"jsonrpc":"2.0","id":2,"method":"initialize","params":{"protocolVersion":"2025-06-18","clientInfo":{"name":"Claude"}}}"#,
-        "\n",
-        r#"{"jsonrpc":"2.0","id":3,"method":"tools/list"}"#,
-        "\n",
-        r#"{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"status","arguments":{}}}"#,
-        "\n",
-    );
-    let replies = exchange(script, false);
-    assert_eq!(replies[0]["result"], json!({}));
-    assert_eq!(replies[1]["result"]["protocolVersion"], "2025-06-18");
-    assert_eq!(replies[1]["result"]["instructions"], OFF);
-    assert_eq!(replies[2]["result"]["tools"], json!([]));
-    assert_eq!(replies[3]["result"]["isError"], true);
+/// What a fake `run` was asked: the command and the window.
+type Ran = Rc<RefCell<Vec<(ControlCommand, Option<u64>)>>>;
 
-    let on_replies = exchange(script, true);
-    assert_eq!(on_replies[1]["result"]["instructions"], ON);
-    assert!(
-        !on_replies[2]["result"]["tools"]
-            .as_array()
-            .unwrap()
-            .is_empty()
-    );
-    assert_eq!(on_replies[3]["result"]["isError"].as_bool(), None);
+/// A handler whose switch reads `on` and whose commands are recorded and
+/// answered with `answer`, never reaching a socket.
+fn ofa(on: bool, answer: impl Fn() -> crate::Result<Output> + 'static) -> (impl Handler, Ran) {
+    let ran = Ran::default();
+    let record = Rc::clone(&ran);
+    let handler = Ofa {
+        enabled: move || on,
+        run: move |command: ControlCommand, context: &Context| {
+            record.borrow_mut().push((command, context.window));
+            answer()
+        },
+    };
+    (handler, ran)
 }
 
-#[test]
-fn unknown_tool_and_oversized_line_return_jsonrpc_errors() {
-    let huge = format!(
-        "{{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\",\"pad\":\"{}\"}}\n",
-        "x".repeat(MAX_MESSAGE + 32)
-    );
-    let replies = exchange(
-        &format!(
-            "{}{}",
-            huge,
-            r#"{"jsonrpc":"2.0","id":2,"method":"initialize","params":{"protocolVersion":"9999-01-01"}}"#,
-        ),
-        true,
-    );
-    assert_eq!(replies[0]["error"]["code"], jsonrpc::INVALID_REQUEST);
-    assert_eq!(
-        replies[1]["result"]["protocolVersion"],
-        PROTOCOL_VERSIONS[0]
-    );
-
-    let unknown = concat!(
-        r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25"}}"#,
-        "\n",
-        r#"{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"no_such_tool"}}"#,
-        "\n",
-    );
-    let unknown_replies = exchange(unknown, true);
-    assert_eq!(unknown_replies[1]["error"]["code"], jsonrpc::INVALID_PARAMS);
-}
-
-#[test]
-fn all_tools_have_unique_names_closed_schemas_and_reject_extra_args() {
-    let mut names = HashSet::new();
-    for spec in tools::all() {
-        assert!(names.insert(spec.name), "duplicate tool {}", spec.name);
-        let schema = spec.tool().input_schema;
-        assert_eq!(schema["additionalProperties"], false, "{}", spec.name);
+fn call(name: &str, arguments: Value) -> Call {
+    let Value::Object(arguments) = arguments else {
+        panic!("arguments must be an object");
+    };
+    Call {
+        name: name.into(),
+        arguments,
+        client: Some(ClientInfo::new("Test Client")),
     }
-    let spec = tools::find("status").unwrap();
-    let mut args = Arguments::new(Map::from_iter([("bogus".into(), json!(1))]));
-    let _ = (spec.build)(&mut args).unwrap();
-    assert!(matches!(args.finish(), Err(Error::Unknown { .. })));
 }
 
-#[test]
-fn snippets_cover_every_client_on_posix_and_windows() {
-    let exe = Path::new("/Applications/OFA.app/Contents/MacOS/ofa");
-    for client in McpClient::ALL {
-        let posix = snippet_for(*client, exe, Shell::Posix);
-        let win = snippet_for(*client, exe, Shell::Windows);
-        assert!(!posix.is_empty());
-        assert!(!win.is_empty());
-        assert!(posix.contains("mcp"));
+/// Builds `name`'s command from `arguments`, as a call would.
+fn build(name: &str, arguments: Value) -> Result<ControlCommand> {
+    let spec = tools::find(name).expect("a tool by that name");
+    let Value::Object(arguments) = arguments else {
+        panic!("arguments must be an object");
+    };
+    let mut arguments = Arguments::new(arguments);
+    let command = (spec.build)(&mut arguments)?;
+    arguments.finish()?;
+    Ok(command)
+}
+
+fn text(result: &ToolResult) -> &str {
+    match &result.content[..] {
+        [Content::Text { text }] => text,
+        other => panic!("expected one text, got {other:?}"),
     }
+}
+
+fn structured(result: &ToolResult) -> Value {
+    Value::Object(result.structured_content.clone().unwrap_or_default())
+}
+
+fn done() -> crate::Result<Output> {
+    Ok(Output::message("done"))
 }

@@ -1,7 +1,9 @@
-//! Requests another program relays to the app (`Caller::via`), refused
+// Adapted from Sheprd (Apache-2.0), revision 3689ee169e86: crates/sheprd-gpui/src/control/server/relay.rs.
+// Changes: only the MCP relay; the switch is read with `read_with`.
+//! Requests another program relays to the app ([`Caller::via`]), refused
 //! while the switch that allows that relay is off.
 
-use crate::control::protocol::{Caller, ErrorCode, Response, Via};
+use crate::control::protocol::{Caller, ErrorCode, Response, relay::Via};
 use crate::{
     HerdrWindow,
     i18n::{tr, trf},
@@ -22,24 +24,15 @@ pub(super) fn refusal(via: &Via, cx: &App) -> Option<Response> {
     }
 }
 
-/// Flashes who asked once a relayed request opened a dialog for the user.
-pub(super) fn announce(view: &mut HerdrWindow, caller: &Caller, cx: &mut Context<HerdrWindow>) {
-    let Some(Via::Mcp { client }) = &caller.via else {
-        return;
-    };
-    let text: String = match client {
-        Some(client) => trf("Requested by {}", &[client]),
-        None => tr("Requested by MCP client").to_owned(),
-    };
-    view.show_flash(Flash::warning(text), cx);
-}
-
-/// Frontmost window's `[features] mcp` setting; fails closed when off or without a window.
+/// Every window reads the same config file, so the frontmost one's copy
+/// says whether the switch is on. Without a window nothing is read and the
+/// request is refused: the switch is off unless the app can see it is on.
 fn mcp(cx: &App) -> Option<Response> {
-    let enabled = super::main_windows(cx)
-        .first()
-        .and_then(|handle| handle.read(cx).ok())
-        .map(|view| view.config.features.mcp);
+    let enabled = super::main_windows(cx).first().and_then(|handle| {
+        handle
+            .read_with(cx, |view, _| view.config.features.mcp)
+            .ok()
+    });
     match enabled {
         Some(true) => None,
         Some(false) => Some(Response::error(
@@ -48,7 +41,32 @@ fn mcp(cx: &App) -> Option<Response> {
         )),
         None => Some(Response::error(
             ErrorCode::NoWindow,
-            "OFA has no window open to check [features] mcp",
+            "OFA has no window open, so it cannot tell whether the MCP server is on",
         )),
     }
 }
+
+/// Says who asked, once a relayed request opened a dialog: the dialog names
+/// only what it would do, and the person should know a program, not they,
+/// started it. Direct requests come from the person's own terminal.
+pub(super) fn announce(
+    view: &mut HerdrWindow,
+    caller: &Caller,
+    response: &Response,
+    cx: &mut Context<HerdrWindow>,
+) {
+    let (Some(Via::Mcp { client }), Response::Done { .. }) = (&caller.via, response) else {
+        return;
+    };
+    let text = match client {
+        Some(client) => trf(
+            "{} asked for this dialog; nothing happens until you confirm",
+            &[client],
+        ),
+        None => tr("An MCP client asked for this dialog; nothing happens until you confirm").into(),
+    };
+    view.show_flash(Flash::warning(text), cx);
+}
+
+#[cfg(test)]
+mod tests;

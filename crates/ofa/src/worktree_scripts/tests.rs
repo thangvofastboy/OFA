@@ -13,6 +13,8 @@ use serde_json::{Value, json};
 use std::sync::atomic::AtomicBool;
 
 mod flow;
+mod follow;
+#[cfg(not(windows))]
 mod include;
 mod review;
 
@@ -49,6 +51,7 @@ fn launch(view: &HerdrWindow, kind: ScriptKind, checkout: Option<&std::path::Pat
             path: path.to_str().unwrap().into(),
             root: Some("/repo".into()),
         }),
+        follow: true,
         force: false,
         requested: true,
     }

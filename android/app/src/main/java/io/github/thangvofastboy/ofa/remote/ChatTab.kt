@@ -110,11 +110,12 @@ fun ChatTab(
     var unavailable by remember(focusedAgent?.paneId) { mutableStateOf(false) }
     var sending by remember { mutableStateOf(false) }
     val localSent = remember(focusedAgent?.paneId) { mutableStateListOf<String>() }
+    val drafts = remember(api) { Drafts(context.applicationContext, api.origin) }
 
     LaunchedEffect(focusedAgent?.paneId) {
         val pane = focusedAgent?.paneId ?: return@LaunchedEffect
         if (pane != lastDraftPane) {
-            val restored = Drafts.get(api.origin, pane)
+            val restored = drafts.load(pane)
             if (lastDraftPane != null || draft.isEmpty()) draft = restored
             lastDraftPane = pane
         }
@@ -122,7 +123,7 @@ fun ChatTab(
     LaunchedEffect(draft, focusedAgent?.paneId) {
         val pane = focusedAgent?.paneId ?: return@LaunchedEffect
         delay(400)
-        Drafts.save(context.applicationContext, api.origin, pane, draft)
+        drafts.save(pane, draft)
     }
 
     val copiedText = stringResource(R.string.copied)
@@ -135,9 +136,6 @@ fun ChatTab(
         }
     }
 
-    var structuredPrompt by remember { mutableStateOf<AgentPrompt?>(null) }
-    var promptBusy by remember { mutableStateOf(false) }
-    var promptUnsupported by remember(api.origin) { mutableStateOf(false) }
 
     // Poll structured chat transcript while screen is visible and online.
     LaunchedEffect(api, focusedAgent?.paneId, secret.value, online, refused) {
@@ -177,41 +175,6 @@ fun ChatTab(
         }
     }
 
-    LaunchedEffect(api, focusedAgent?.paneId, focusedAgent?.status, secret.value, online, refused, promptUnsupported) {
-        if (refused != null || !shouldPollPrompt(focusedAgent, online, promptUnsupported)) {
-            structuredPrompt = null
-            return@LaunchedEffect
-        }
-        val paneId = focusedAgent?.paneId ?: return@LaunchedEffect
-        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            while (true) {
-                try {
-                    when (val result = api.prompt(paneId, secret.value)) {
-                        PromptResult.Unsupported -> {
-                            promptUnsupported = true
-                            structuredPrompt = null
-                            return@repeatOnLifecycle
-                        }
-                        is PromptResult.Found -> structuredPrompt = result.prompt
-                    }
-                } catch (c: CancellationException) {
-                    throw c
-                } catch (e: ApiError) {
-                    if (e.status == 401) {
-                        onSignedOut()
-                        return@repeatOnLifecycle
-                    }
-                    if (e.code == "terminal_secret") {
-                        secret.value = null
-                        return@repeatOnLifecycle
-                    }
-                } catch (_: Exception) {
-                }
-                delay(CHAT_POLL_MS)
-            }
-        }
-    }
-
     val displayedItems: List<ChatItem> = remember(feed, unavailable, localSent.size) {
         val current = feed
         if (!unavailable && current != null) current.messages
@@ -232,7 +195,7 @@ fun ChatTab(
             try {
                 outbox.queue(trimmed, target)
                 draft = ""
-                Drafts.clear(context.applicationContext, api.origin, target.paneId)
+                drafts.save(target.paneId, "")
             } catch (e: QueueRefused) {
                 onSay(e.message ?: "Error")
             }
@@ -249,7 +212,7 @@ fun ChatTab(
                 localSent += trimmed
                 if (text == draft) {
                     draft = ""
-                    if (target != null) Drafts.clear(context.applicationContext, api.origin, target.paneId)
+                    if (target != null) drafts.save(target.paneId, "")
                 }
             } catch (c: CancellationException) {
                 throw c
@@ -287,7 +250,7 @@ fun ChatTab(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(Modifier.weight(1f)) {
-                AgentStrip(agents, tabs, open = onOpenAgent, origin = api.origin)
+                AgentStrip(agents, tabs, open = onOpenAgent)
             }
             Spacer(Modifier.width(6.dp))
             GlassChip(
@@ -409,33 +372,28 @@ fun ChatTab(
                 }
             }
             "blocked" -> {
-                val activePrompt = structuredPrompt
-                val activePane = focusedAgent.paneId
-                if (activePrompt != null) {
-                    QuestionCard(
-                        prompt = activePrompt,
-                        busy = promptBusy,
-                        onChoose = { choice, text ->
-                            promptBusy = true
-                            scope.launch {
-                                try {
-                                    inputs.withLock {
-                                        api.answerPrompt(activePane, activePrompt, choice, text, secret.value)
-                                    }
-                                    structuredPrompt = null
-                                } catch (c: CancellationException) {
-                                    throw c
-                                } catch (e: ApiError) {
-                                    if (e.status == 401) onSignedOut() else onSay(e.message ?: "Error")
-                                } catch (e: Exception) {
-                                    onSay(e.message ?: "Error")
-                                } finally {
-                                    promptBusy = false
-                                }
+                QuestionArea(
+                    api,
+                    secret.value,
+                    focusedAgent.paneId,
+                    asking = true,
+                    revision = null,
+                    answer = { failed, act ->
+                        scope.launch {
+                            try {
+                                inputs.withLock { act() }
+                            } catch (c: CancellationException) {
+                                throw c
+                            } catch (e: ApiError) {
+                                failed()
+                                if (e.status == 401) onSignedOut() else onSay(e.message ?: "Error")
+                            } catch (e: Exception) {
+                                failed()
+                                onSay(e.message ?: "Error")
                             }
-                        },
-                    )
-                } else {
+                        }
+                    },
+                ) {
                     Row(
                         Modifier
                             .fillMaxWidth()

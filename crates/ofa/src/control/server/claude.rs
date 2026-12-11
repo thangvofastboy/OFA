@@ -1,19 +1,20 @@
-//! `claude open` and `claude status`: the Claude session drawer, and the
-//! Claude Code session of a pane. A status read opens files, so it runs on the
-//! background executor and the request waits for it, parked, never blocking
-//! the UI thread. It reads this machine's session only.
+//! `claude open`, `claude status` and `claude activity`: the Claude session
+//! drawer, and the Claude Code session of a pane. A read opens files, so it
+//! runs on the background executor and the request waits for it, parked,
+//! never blocking the UI thread. It reads this machine's session only.
 use super::{Watches, in_free_window, socket, window_for};
 use crate::i18n::tr;
 use crate::{
     HerdrWindow,
     control::protocol::{
         Call, Caller, ErrorCode, Response,
-        claude::{ClaudeOp, Reply, STATUS_WITHIN_SECONDS},
+        claude::{ActivityReport, ClaudeOp, Reply, STATUS_WITHIN_SECONDS},
     },
     window::claude_control::Refusal,
 };
 use gpui::{App, Context, Window};
 use std::{
+    path::Path,
     sync::{Arc, Mutex, PoisonError},
     time::Duration,
 };
@@ -33,11 +34,11 @@ pub(super) fn serve(
 ) {
     let Call { caller, op } = call;
     match op {
+        ClaudeOp::Activity { pane } => read_pane(caller, pane, activity, incoming, watches, cx),
         ClaudeOp::Open => incoming.respond(in_free_window(&caller, cx, |view, window, cx| {
             open(view, &caller, window, cx)
         })),
-        ClaudeOp::Status { pane } => status(caller, pane, incoming, watches, cx),
-        ClaudeOp::Activity { pane } => activity(caller, pane, incoming, watches, cx),
+        ClaudeOp::Status { pane } => read_pane(caller, pane, status, incoming, watches, cx),
     }
 }
 
@@ -80,7 +81,7 @@ fn open(
 }
 
 /// The pane to read: the one named, else the caller's own.
-fn pane_of(named: Option<String>, caller: &Caller) -> Result<String, Response> {
+pub(super) fn pane_of(named: Option<String>, caller: &Caller) -> Result<String, Response> {
     let pane = named.or_else(|| caller.pane_id.clone()).ok_or_else(|| {
         Response::error(
             ErrorCode::InvalidRequest,
@@ -97,9 +98,12 @@ fn pane_of(named: Option<String>, caller: &Caller) -> Result<String, Response> {
     Ok(pane)
 }
 
-fn status(
+/// Reads `pane`'s session off the UI thread with `read`, given the daemon
+/// socket, its boot and the pane, and answers with what it says.
+fn read_pane(
     caller: Caller,
     pane: Option<String>,
+    read: fn(&Path, Option<&str>, &str) -> Response,
     incoming: socket::Incoming,
     watches: &mut Watches,
     cx: &mut App,
@@ -125,7 +129,7 @@ fn status(
     let done = slot.clone();
     cx.background_executor()
         .spawn(async move {
-            let response = answer(read::read(&daemon.0, daemon.1.as_deref(), &pane));
+            let response = read(&daemon.0, daemon.1.as_deref(), &pane);
             *done.lock().unwrap_or_else(PoisonError::into_inner) = Some(response);
         })
         .detach();
@@ -136,6 +140,10 @@ fn status(
         Response::error(ErrorCode::Timeout, "OFA did not answer in time"),
         cx,
     );
+}
+
+fn status(daemon: &Path, boot_id: Option<&str>, pane: &str) -> Response {
+    answer(read::read(daemon, boot_id, pane))
 }
 
 fn answer(read: Result<crate::control::protocol::claude::Status, read::Error>) -> Response {
@@ -149,50 +157,13 @@ fn answer(read: Result<crate::control::protocol::claude::Status, read::Error>) -
     }
 }
 
-fn activity(
-    caller: Caller,
-    pane: Option<String>,
-    incoming: socket::Incoming,
-    watches: &mut Watches,
-    cx: &mut App,
-) {
-    let pane = match pane_of(pane, &caller) {
-        Ok(pane) => pane,
-        Err(response) => return incoming.respond(response),
-    };
-    let handle = match window_for(&caller, cx) {
-        Ok(handle) => handle,
-        Err(response) => return incoming.respond(response),
-    };
-    let daemon = match handle.read_with(cx, |view, _| {
-        view.control_claude_daemon(caller.daemon_socket.as_deref())
-    }) {
-        Ok(Ok(daemon)) => daemon,
-        Ok(Err(refusal)) => return incoming.respond(refused(&refusal)),
-        Err(_) => {
-            return incoming.respond(Response::error(ErrorCode::NoWindow, "The window closed"));
-        }
-    };
-    let slot: Arc<Mutex<Option<Response>>> = Arc::default();
-    let done = slot.clone();
-    cx.background_executor()
-        .spawn(async move {
-            let response = match read::read_activity(&daemon.0, daemon.1.as_deref(), &pane) {
-                Ok(activity) => Response::Claude {
-                    reply: Reply::Activity {
-                        activity: Box::new(activity),
-                    },
-                },
-                Err(error) => Response::error(error.code(), error.to_string()),
-            };
-            *done.lock().unwrap_or_else(PoisonError::into_inner) = Some(response);
-        })
-        .detach();
-    watches.add(
-        incoming,
-        Duration::from_secs(STATUS_WITHIN_SECONDS),
-        move |_| slot.lock().unwrap_or_else(PoisonError::into_inner).take(),
-        Response::error(ErrorCode::Timeout, "OFA did not answer in time"),
-        cx,
-    );
+fn activity(daemon: &Path, boot_id: Option<&str>, pane: &str) -> Response {
+    match read::gathered(daemon, boot_id, pane) {
+        Ok(gathered) => Response::Claude {
+            reply: Reply::Activity {
+                activity: Box::new(ActivityReport::new(pane.to_owned(), gathered.activity)),
+            },
+        },
+        Err(error) => Response::error(error.code(), error.to_string()),
+    }
 }

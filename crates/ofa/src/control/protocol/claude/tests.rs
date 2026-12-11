@@ -2,6 +2,8 @@
 use super::*;
 use crate::control::protocol::{Call, Caller, MAX_MESSAGE, MAX_WAIT_SECONDS, Request, Response};
 
+mod activity;
+
 fn call(op: &str) -> String {
     format!(r#"{{"method":"claude","caller":{{}},"op":{op}}}"#)
 }

@@ -96,6 +96,9 @@ pub(crate) struct MenuState {
     /// was opened for: a branch that moved since must be reviewed again.
     pub(super) merge_method: Option<crate::pull_request::MergeMethod>,
     pub(super) merge_target: Option<crate::pr_actions::Target>,
+    /// A command opened the merge or queue dialog, which then confirms only
+    /// by a click.
+    pub(super) asked_by_command: bool,
     pub(super) target: Option<WorkspaceTarget>,
     pub input: Option<DialogInput>,
     pub(crate) error: Option<String>,
@@ -107,7 +110,6 @@ pub(crate) struct MenuState {
     /// The name a new tab or workspace dialog proposed. Submitting it
     /// unchanged, or nothing, leaves naming to the daemon, as Herdr does.
     pub(super) suggested_name: Option<String>,
-    pub(super) worktree_base: Option<super::worktree_base::BasePicker>,
     pub(super) worktree_open: Option<super::worktree_open::Picker>,
     pub(super) keybinds_scroll: ScrollHandle,
     pub(crate) keybinds_search: Option<Entity<crate::search_input::SearchInput>>,
@@ -341,6 +343,7 @@ impl MenuState {
             git_selected: None,
             merge_method: None,
             merge_target: None,
+            asked_by_command: false,
             target: None,
             input: None,
             error: None,
@@ -348,7 +351,6 @@ impl MenuState {
             close_check: None,
             creation: None,
             suggested_name: None,
-            worktree_base: None,
             worktree_open: None,
             keybinds_scroll: ScrollHandle::new(),
             keybinds_search: None,
@@ -432,6 +434,7 @@ impl MenuState {
         self.git_selected = None;
         self.merge_method = None;
         self.merge_target = None;
+        self.asked_by_command = false;
         self.target = None;
         self.input = None;
         self.error = None;
@@ -440,7 +443,6 @@ impl MenuState {
         self.close_check = None;
         self.creation = None;
         self.suggested_name = None;
-        self.worktree_base = None;
         self.worktree_open = None;
         self.close = None;
         self.worktree = None;

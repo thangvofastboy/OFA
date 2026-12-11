@@ -314,6 +314,10 @@ pub(super) fn state(state: &State) -> String {
                 .unwrap_or_default();
             format!("{part} {done} of {total} done{current}{command}")
         }
+        State::Starting { device, starts_in } => format!(
+            "A clean up from {} starts in {starts_in} s unless cancelled",
+            printable(device)
+        ),
         State::Failed { message, reason } => {
             let why = reason.why();
             match message {
@@ -327,6 +331,6 @@ pub(super) fn state(state: &State) -> String {
         State::Report {
             last_removal,
             report: found,
-        } => report(found, last_removal.as_ref()),
+        } => report(found, last_removal.as_deref()),
     }
 }

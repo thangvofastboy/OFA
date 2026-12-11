@@ -1,53 +1,51 @@
-//! Phone routes for reading and answering a terminal prompt (`GET`/`POST /api/agents/<pane>/prompt`).
+// Adapted from Sheprd (Apache-2.0), revision 3689ee169e86: crates/sheprd-remote-control/src/web/prompt.rs.
+// Changes: read from the computer's window and answered through its connection, not the daemon's
+// JSON API; only the focused pane; the terminal gate applies.
+
+//! The question a terminal agent waits on, as a phone shows it:
+//! `GET /api/agents/<pane>/prompt` reads it, `POST` answers it with one of
+//! its choices. It is the terminal's content and drives its keys, so the
+//! terminal's gate applies to both. An answer names the whole question it
+//! was shown and its choice; the app reads the screen again before pressing
+//! anything, so a question that changed meanwhile is refused with 409.
 
 use super::{
-    Api, Instant, MAX_BODY, MAX_PANE_ID, Method, Request, Response, error, failure_response,
-    json_response,
+    Api, Instant, Method, Request, Response, error, failure_response, json_response,
+    pane::herdr_pane_id, parse_body,
 };
 use crate::agent_prompt::Choose;
 use serde_json::json;
-
-fn valid_pane_id(pane_id: &str) -> bool {
-    !pane_id.is_empty()
-        && pane_id.len() <= MAX_PANE_ID
-        && pane_id
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || matches!(c, ':' | '-' | '_' | '.'))
-}
 
 impl Api {
     pub(super) fn prompt(&self, request: &Request, pane: &str, now: Instant) -> Response {
         if let Err(response) = self.terminal_gate(request, now) {
             return response;
         }
-        if !valid_pane_id(pane) {
+        if !herdr_pane_id(pane) {
             return error(400, "bad_request", "The pane id is not one Herdr makes");
         }
-        match request.method {
-            Method::Get => match self.backend.prompt(pane) {
-                Ok(prompt) => json_response(200, &json!({ "prompt": prompt })),
-                Err(failure) => failure_response(failure),
-            },
+        let answered = match request.method {
+            Method::Get => self
+                .backend
+                .prompt(pane)
+                .map(|prompt| json!({ "prompt": prompt })),
             Method::Post => {
-                if request.body.is_empty() || request.body.len() > MAX_BODY {
+                // The body is already bounded by the server's request limit.
+                let Some(choose) = parse_body(request)
+                    .and_then(|body| serde_json::from_value::<Choose>(body).ok())
+                else {
                     return error(
                         400,
                         "bad_request",
-                        "Send {\"question\", \"number\", \"label\"}",
-                    );
-                }
-                let Ok(choose) = serde_json::from_slice::<Choose>(&request.body) else {
-                    return error(
-                        400,
-                        "bad_request",
-                        "Send {\"question\", \"number\", \"label\"}",
+                        "Send {\"question\", \"number\", \"label\"}, and \"text\" for words",
                     );
                 };
-                match self.backend.answer_prompt(pane, choose) {
-                    Ok(value) => json_response(200, &value),
-                    Err(failure) => failure_response(failure),
-                }
+                self.backend.choose(pane, choose)
             }
+        };
+        match answered {
+            Ok(value) => json_response(200, &value),
+            Err(failure) => failure_response(failure),
         }
     }
 }

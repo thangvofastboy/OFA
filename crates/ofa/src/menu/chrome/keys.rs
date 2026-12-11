@@ -56,6 +56,14 @@ impl HerdrWindow {
             // SearchInput and the platform own text editing and composition.
             return;
         }
+        // The base list's search edits itself; the list owns only its keys.
+        if self.worktree_base_focused(window, cx) {
+            if self.worktree_base_key(event, window, cx) {
+                cx.stop_propagation();
+                window.prevent_default();
+            }
+            return;
+        }
         // A listing has its own search field, so the branch draft must
         // not consume the keys typed into it.
         if self.worktree_source_key(event, window, cx) {
@@ -247,6 +255,11 @@ impl HerdrWindow {
             }
             "enter" if self.menu.page == Some(Page::GitCommit) => self.submit_git_commit(cx),
             "enter" if self.menu.page == Some(Page::PrComment) => self.submit_pr_comment(cx),
+            // A dialog a command opened confirms only by a click: an Enter
+            // typed for a terminal must not land on it.
+            "enter"
+                if self.menu.asked_by_command
+                    && matches!(self.menu.page, Some(Page::PrMerge | Page::PrQueue)) => {}
             "enter" if self.menu.page == Some(Page::PrMerge) => self.submit_pr_merge(cx),
             "enter" if self.menu.page == Some(Page::PrQueue) => self.submit_pr_queue(cx),
             "up" | "down" if self.menu.page == Some(Page::PrMerge) => {

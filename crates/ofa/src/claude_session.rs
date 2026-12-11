@@ -1,13 +1,15 @@
 //! The Claude Code session a pane runs, as the Claude session drawer and
 //! `ofa claude` show it: which transcript and config folder it uses, how much
 //! of its context window the last reply held and an estimated split of it,
-//! and the MCP servers configured for it.
+//! the MCP servers configured for it, and what it does beside its
+//! conversation: its plan, sub-agents, background shells and changed files.
 //!
 //! Everything here reads this computer's files, off the UI thread, within
 //! fixed bounds. The transcript and Claude Code's state file are other
 //! programs' files with no stable contract: lines that do not parse are
-//! skipped, and only names, sizes and token counts leave this module, never
-//! transcript text, environment values, headers or account fields.
+//! skipped, and only names, sizes, token counts and clipped activity labels
+//! leave this module, never message text, environment values, headers or
+//! account fields.
 //! `.credentials.json` and claude-swap's `<profile>.json` are never opened.
 
 pub(crate) mod activity;

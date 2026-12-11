@@ -33,6 +33,25 @@ fn claude_reads_its_status_by_default() {
 }
 
 #[test]
+fn claude_activity_takes_a_pane_and_the_shared_options() {
+    assert_eq!(
+        command(&["claude", "activity"]),
+        ControlCommand::Claude(ClaudeCommand::Activity { pane: None })
+    );
+    assert_eq!(
+        parse(&["claude", "activity", "--pane", "w1:p2", "--json"]).unwrap(),
+        Invocation {
+            command: ControlCommand::Claude(ClaudeCommand::Activity {
+                pane: Some("w1:p2".into()),
+            }),
+            json: true,
+            window: None,
+        }
+    );
+    assert!(parse(&["claude", "activity", "extra"]).is_err());
+}
+
+#[test]
 fn claude_opens_and_takes_the_shared_options() {
     assert_eq!(
         parse(&["claude", "open", "--json", "--window", "3"]).unwrap(),
@@ -46,20 +65,6 @@ fn claude_opens_and_takes_the_shared_options() {
     assert_eq!(
         parse(&["claude", "--help"]).unwrap().command,
         ControlCommand::Help(Some("claude"))
-    );
-}
-
-#[test]
-fn claude_parses_activity_with_optional_pane() {
-    assert_eq!(
-        command(&["claude", "activity"]),
-        ControlCommand::Claude(ClaudeCommand::Activity { pane: None })
-    );
-    assert_eq!(
-        command(&["claude", "activity", "--pane", "w1:p2"]),
-        ControlCommand::Claude(ClaudeCommand::Activity {
-            pane: Some("w1:p2".into())
-        })
     );
 }
 

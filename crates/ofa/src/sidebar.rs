@@ -19,9 +19,6 @@ mod order;
 mod rail;
 mod render;
 mod reorder;
-#[cfg(test)]
-pub(crate) mod row;
-#[cfg(not(test))]
 mod row;
 mod search;
 mod sticky;

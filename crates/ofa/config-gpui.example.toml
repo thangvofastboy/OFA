@@ -537,6 +537,9 @@ size = 12
 
 # Optional behaviors, all off unless turned on here or in Settings > General.
 # [features]
+# Let AI clients started with `ofa mcp` (Claude Code, Codex, Cursor) use OFA's
+# tools. Off, `ofa mcp` offers no tools and the app refuses what it relays.
+# mcp = false
 # Open a space's menu when the pointer rests on its sidebar row, without a
 # right click. Moving the pointer anywhere but into that menu closes it again.
 # sidebar_hover_menu = false

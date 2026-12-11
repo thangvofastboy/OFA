@@ -25,9 +25,24 @@ pub(crate) struct Status {
     effort: Option<String>,
     advisor: Option<String>,
     context: Option<u64>,
+    profile: Option<String>,
 }
 
 impl Status {
+    /// The claude-swap profile in use, if claude-swap is set up.
+    pub(crate) fn profile(&self) -> Option<&str> {
+        self.profile.as_deref()
+    }
+
+    /// The last reply's share of its model's window, 0..=100; `None` when the
+    /// model's window is unknown. Read per call, so a compaction past a 200K
+    /// default may drop the inferred 1M tier back; accepted.
+    pub(crate) fn context_percent(&self) -> Option<f32> {
+        let used = self.context?;
+        let window = crate::claude_session::window_size::window_size(self.model.as_deref()?, used)?;
+        Some((used as f64 * 100. / window.tokens.max(1) as f64).min(100.) as f32)
+    }
+
     /// The whole label as one string; the bar draws its parts separately.
     #[cfg(test)]
     pub(crate) fn label(&self) -> Option<String> {
@@ -130,6 +145,7 @@ pub(crate) fn read(home: &Path) -> Status {
         .and_then(|model| settings.model_settings.get(model))
         .and_then(|setting| setting.effort_level.clone());
     status.advisor = settings.advisor_model;
+    status.profile = crate::claude_swap::current(home);
     status
 }
 

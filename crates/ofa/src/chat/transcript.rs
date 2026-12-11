@@ -7,6 +7,7 @@
 //! untrusted: one that does not parse, or has an unexpected shape, is
 //! skipped. Text is cleaned of control and direction-override characters
 //! and bounded before anything draws it.
+use super::diff::Diff;
 use crate::notifications::unsafe_char;
 use serde::Deserialize;
 use serde_json::Value;
@@ -35,8 +36,9 @@ pub(crate) enum Message {
         name: String,
         /// What it ran on: a command, a file, a pattern.
         detail: String,
+        /// What it changed, for a tool that edits a file.
+        diff: Option<Diff>,
         outcome: Outcome,
-        diff: Option<crate::chat::diff::Diff>,
     },
     /// Something that happened rather than something said: a slash
     /// command, an interruption.
@@ -174,13 +176,23 @@ impl Conversation {
         self.messages.iter()
     }
 
+    /// The number the first message kept was pushed as, which stays its
+    /// own as older ones drop.
+    pub(crate) fn first(&self) -> u64 {
+        self.pushed - self.messages.len() as u64
+    }
+
     /// Reads what was written since the last read. Blocking: call it from a
     /// background task. A file that shrank was replaced and is read again.
     pub(crate) fn read(&mut self) -> std::io::Result<bool> {
         let mut file = File::open(&self.path)?;
         let len = file.metadata()?.len();
         if len < self.offset {
+            // Numbers keep counting, so no new message takes an old one's
+            // number and the chat's state for it, such as an open diff.
+            let pushed = self.pushed;
             *self = Self::new(self.path.clone());
+            self.pushed = pushed;
         }
         if len == self.offset {
             return Ok(false);
@@ -230,8 +242,7 @@ impl Conversation {
 
     /// The message pushed as number `pushed`, if still kept.
     fn pushed_mut(&mut self, pushed: u64) -> Option<&mut Message> {
-        let dropped = self.pushed - self.messages.len() as u64;
-        let index = pushed.checked_sub(dropped)?;
+        let index = pushed.checked_sub(self.first())?;
         self.messages.get_mut(usize::try_from(index).ok()?)
     }
 
@@ -339,12 +350,12 @@ impl Conversation {
                     );
                     let input = block.get("input");
                     let detail = input.map(summary).unwrap_or_default();
-                    let diff = input.and_then(|input| crate::chat::diff::from_tool(&name, input));
+                    let diff = input.and_then(|input| Diff::of(&name, input));
                     self.push(Message::Tool {
                         name,
                         detail,
-                        outcome: Outcome::Running,
                         diff,
+                        outcome: Outcome::Running,
                     });
                     if let Some(id) = block.get("id").and_then(Value::as_str) {
                         self.tools.insert(id.to_owned(), self.pushed - 1);

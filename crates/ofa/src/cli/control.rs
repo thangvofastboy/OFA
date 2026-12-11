@@ -65,6 +65,7 @@ pub use settings::{
 pub use skills::{SkillTarget, SkillsCommand};
 use std::ffi::OsString;
 pub use tabs::{CodeCommand, FileAt, Items, OrchestratorCommand, TabCommand};
+pub(crate) use work::MAX_TEXT;
 pub use work::{CheckpointCommand, FanOut, NotesCommand, WaitFor};
 
 /// What to do, and how the answer is printed.
@@ -155,10 +156,10 @@ pub enum ControlCommand {
     Cleanup(CleanupCommand),
     /// The Claude Code session of a pane, or the Claude session drawer.
     Claude(ClaudeCommand),
-    /// Pin or list favorite agent panes on the selected host.
+    /// Star or unstar an agent, or list the starred ones.
     Favorite(FavoriteCommand),
-    /// Serve control commands over MCP stdio, or print client config.
-    Mcp(McpCommand),
+    /// The Dependabot alerts the app's Security tab last read.
+    Security(SecurityCommand),
     /// Remote control from a phone: status answered here, or the window.
     Remote(RemoteCommand),
     /// Saved database connections: listed here, or one opened in the app.
@@ -215,7 +216,8 @@ pub enum ControlCommand {
     Lessons(LessonsCommand),
     Docs(DocsCommand),
     Message(MessageCommand),
-    Security(SecurityCommand),
+    /// Serve OFA's commands to an MCP client, or print the setup for one.
+    Mcp(McpCommand),
 }
 
 /// The words that start a control command, with a one-line summary each,
@@ -316,11 +318,11 @@ pub const FAMILIES: &[(&str, &str)] = &[
     ),
     (
         "favorite",
-        "Pin or list favorite agent panes so they appear first in the sidebar and phone",
+        "Star an agent so the agents panel and the phone list it first, or list the starred",
     ),
     (
-        "mcp",
-        "Run OFA's Model Context Protocol server on stdio, or print client setup",
+        "security",
+        "The Dependabot alerts the orchestrator's Security tab last read",
     ),
     (
         "remote",
@@ -348,10 +350,6 @@ pub const FAMILIES: &[(&str, &str)] = &[
     ("usage", "AI plan usage on the selected host"),
     ("system", "The selected host's load"),
     ("search", "Find a symbol or a file in the focused checkout"),
-    (
-        "security",
-        "Open Dependabot security alerts from the last read",
-    ),
     ("config", "ofa settings: path, get, set, reload, check"),
     ("theme", "List or choose a color theme"),
     ("font", "List or choose the terminal font"),
@@ -376,7 +374,7 @@ pub const FAMILIES: &[(&str, &str)] = &[
     ),
     (
         "lessons",
-        "What earlier runs learned about this repository: list, add, forget",
+        "What earlier runs learned about this repository: list, add, edit, forget",
     ),
     (
         "skills",
@@ -393,6 +391,10 @@ pub const FAMILIES: &[(&str, &str)] = &[
     (
         "message",
         "Ask to type a line into another agent's pane; the user confirms in the app",
+    ),
+    (
+        "mcp",
+        "Serve these commands to an AI client over MCP, or print the setup for one",
     ),
 ];
 
@@ -562,7 +564,7 @@ fn command(family: &'static str, args: &mut Args) -> Result<ControlCommand, CliE
         "cleanup" => ControlCommand::Cleanup(cleanup::cleanup(args)?),
         "claude" => ControlCommand::Claude(claude::claude(args)?),
         "favorite" => ControlCommand::Favorite(favorite::favorite(args)?),
-        "mcp" => ControlCommand::Mcp(mcp::mcp(args)?),
+        "security" => ControlCommand::Security(security::security(args)?),
         "remote" => ControlCommand::Remote(remote::remote(args)?),
         "db" => ControlCommand::Db(db::db(args)?),
         "notebook" => ControlCommand::Notebook(notebook::notebook(args)?),
@@ -648,9 +650,9 @@ fn command(family: &'static str, args: &mut Args) -> Result<ControlCommand, CliE
         "integrations" => ControlCommand::Integrations(settings::integrations(args)?),
         "docs" => ControlCommand::Docs(docs::docs(args)?),
         "lessons" => ControlCommand::Lessons(lessons::lessons(args)?),
-        "security" => ControlCommand::Security(security::security(args)?),
         "skills" => ControlCommand::Skills(skills::skills(args)?),
         "message" => ControlCommand::Message(message::message(args)?),
+        "mcp" => ControlCommand::Mcp(mcp::mcp(args)?),
         _ => return Err(CliError::UnknownOption(family.into())),
     })
 }

@@ -1,23 +1,53 @@
+// Adapted from Sheprd (Apache-2.0), revision 3689ee169e86: crates/sheprd-gpui/src/worktree_scripts/include.rs.
+// Changes: no cloud or demo host arm; SSH runs on OFA's single script lane.
+
 //! Copies the ignored files a repository's `.worktreeinclude` names from its
-//! main checkout into a linked worktree before that worktree's scripts are
+//! main checkout into a linked worktree, before that worktree's scripts are
 //! read, so a personal `.herdr/worktree.toml` or `.env` reaches it.
 //!
-//! Adapted from Sheprd's `worktree_scripts/include.rs` (Apache-2.0): Git on
-//! the daemon's host decides what matches (untracked, ignored, matching
-//! `.worktreeinclude`), existing files are never overwritten, symlinks are
-//! copied as links, and paths escaping the worktree are refused.
+//! The file uses `.gitignore` syntax and is read from the main checkout, so it
+//! can itself be ignored. Git on the daemon's host decides what matches: a
+//! file is copied only when it is untracked, matches `.worktreeinclude`, and
+//! is ignored by Git there, so tracked files are never duplicated. A file the
+//! worktree already has is never overwritten, a symbolic link is copied as a
+//! link, and nothing is written below a directory of the worktree that leads
+//! outside it.
 
 use super::{Checkout, Error};
 use herdr_client::{ConnectTarget, ScriptHost, ScriptLimits, run_script, shell_quote};
 use std::{sync::atomic::AtomicBool, time::Duration};
 
-/// The include list relative to the main checkout; used by Windows/tests.
+/// The list, relative to the main checkout; the script names it itself.
 #[cfg(any(windows, test))]
 const PATH: &str = ".worktreeinclude";
-/// Output bound (one line printed per copied file so long copies keep flowing).
+/// One line is printed per copied file; this bounds how many are copied.
 const MAX_OUTPUT: u64 = 1024 * 1024;
 const IDLE: Duration = Duration::from_secs(60);
 
+/// Lists with Git in the main checkout `$r` and copies into `$w`. Each copy
+/// prints a line, so a long run of copies is not mistaken for a stall.
+///
+/// As checkpoints' scripts do, it finds a Git installed outside the minimal
+/// `PATH` an app or a non-interactive SSH shell starts with, and turns off
+/// `core.fsmonitor`, a command the repository's configuration would
+/// otherwise have Git run.
+///
+/// The lists pass through temporary files rather than a pipeline, whose
+/// status would be the last command's alone, so a failing Git command fails
+/// the copy; `check-ignore` exits 1 when nothing is ignored. Each file is
+/// copied into a private directory beside its destination and renamed into
+/// place, so a copy that fails partway leaves no partial file for every
+/// later run to skip, and no one else can open a file before its mode is
+/// final.
+///
+/// The copy runs under `umask 077`: a directory it creates is private, as
+/// one around a secret in the main checkout may be, and so is a file while
+/// it is written; `cp -p` then gives each file its own mode. A file the main
+/// checkout's directories keep from the group or other users loses that
+/// access when the worktree's would give it: `reach` asks whether that class
+/// can search every directory from one up to `/`, by the execute bit `ls -ld`
+/// shows in column 7 for the group and 10 for others. A symbolic link is
+/// left as it is, since `chmod` would change what it points to.
 const BODY: &str = r#"set -eu
 [ -f "$r/.worktreeinclude" ] || exit 0
 herdr_linuxbrew=
@@ -69,9 +99,13 @@ for f do
 done' sh <"$ignored"
 "#;
 
-/// Copies files named in `checkout.root/.worktreeinclude` into `checkout.path`.
-/// Blocking: call only on a background executor. Never cancelled mid-copy so
-/// truncated files are not left behind for retries to skip.
+/// Copy what the main checkout's `.worktreeinclude` names into `checkout`, on
+/// `target`'s host. Nothing to do for a checkout that is the main one, or
+/// whose main checkout the daemon did not name. Blocking: call only on a
+/// background executor.
+///
+/// Never cancelled: a copy killed partway could leave a truncated file that
+/// is then never overwritten. The idle limit ends a stalled one.
 pub(crate) fn copy(target: &ConnectTarget, checkout: &Checkout) -> crate::Result<()> {
     let Some(root) = checkout
         .root
@@ -85,6 +119,7 @@ pub(crate) fn copy(target: &ConnectTarget, checkout: &Checkout) -> crate::Result
         ConnectTarget::Local | ConnectTarget::Session { .. } | ConnectTarget::Socket(_) => {
             local(root, &checkout.path)
         }
+        // Scripts are not read there either; the read reports it.
         ConnectTarget::Wsl { .. } => Err(Error::UnsupportedHost.into()),
     }
 }
@@ -94,6 +129,7 @@ fn local(root: &str, checkout: &str) -> crate::Result<()> {
     run(ScriptHost::Local, root, checkout)
 }
 
+/// Says so only when the repository has a list to copy from.
 #[cfg(windows)]
 fn local(root: &str, _: &str) -> crate::Result<()> {
     if std::path::Path::new(root).join(PATH).is_file() {
@@ -118,6 +154,7 @@ fn run(host: ScriptHost<'_>, root: &str, checkout: &str) -> crate::Result<()> {
     Ok(())
 }
 
+/// The copy from `root` into `checkout`, with both paths quoted.
 fn script(root: &str, checkout: &str) -> String {
     format!(
         "r={} w={}\n{BODY}",

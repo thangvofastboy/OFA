@@ -1,6 +1,6 @@
 //! The drawer's reads, run on the background executor: Herdr's record of
 //! the pane, then the session through `claude_session::gather`, or only the
-//! transcript's tail while Herdr still names the same session.
+//! transcript's tail and activity while Herdr still names the same session.
 use crate::claude_session::{
     self, Error,
     activity::{self, Activity},
@@ -55,7 +55,7 @@ pub(crate) enum Found {
     Resolved(Box<Resolved>),
     /// The end of the session shown, read again; `None` when it could not be.
     Tail {
-        activity: Activity,
+        activity: Option<Activity>,
         tail: Option<Tail>,
         transcript: PathBuf,
     },
@@ -123,7 +123,7 @@ pub(super) fn run(ask: Ask) -> Read {
     {
         return Read {
             found: Found::Tail {
-                activity: activity::read_tail(&located.transcript),
+                activity: activity::read(located).ok(),
                 tail: context::read_tail(located).ok(),
                 transcript: located.transcript.clone(),
             },

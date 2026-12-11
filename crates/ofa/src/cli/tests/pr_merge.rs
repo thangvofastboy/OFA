@@ -1,43 +1,65 @@
 use super::*;
-use crate::control::protocol::hosts::HostOp;
-use control::{ControlCommand, PrCommand};
+use crate::pull_request::MergeMethod;
+use control::{ControlCommand, Invocation, PrCommand};
 
-fn command(args: &[&str]) -> ControlCommand {
-    match LaunchOptions::parse(args.iter().copied()).unwrap().mode {
-        LaunchMode::Control(invocation) => invocation.command,
+fn parse(args: &[&str]) -> Result<Invocation, CliError> {
+    LaunchOptions::parse(args.iter().copied()).map(|options| match options.mode {
+        LaunchMode::Control(invocation) => invocation,
         mode => panic!("{args:?} parsed as {mode:?}"),
-    }
+    })
+}
+
+fn pr(command: PrCommand) -> ControlCommand {
+    ControlCommand::Pr(command)
 }
 
 #[test]
-fn parses_pr_merge_and_queue_commands() {
+fn pr_merge_opens_the_dialog_with_the_method_named() {
     assert_eq!(
-        command(&["pr", "merge"]),
-        ControlCommand::Pr(PrCommand::Merge { method: None })
+        parse(&["pr", "merge"]).unwrap().command,
+        pr(PrCommand::Merge(None))
     );
-    assert_eq!(
-        command(&["pr", "merge", "--method", "squash"]),
-        ControlCommand::Pr(PrCommand::Merge {
-            method: Some("squash".into())
-        })
-    );
-    assert_eq!(
-        command(&["pr", "queue"]),
-        ControlCommand::Pr(PrCommand::Queue)
-    );
-    assert!(LaunchOptions::parse(["pr", "merge", "--method", "fast-forward"]).is_err());
-    assert!(LaunchOptions::parse(["pr", "queue", "extra"]).is_err());
-}
-
-#[test]
-fn pr_merge_and_queue_protocol_round_trip() {
-    for op in [
-        HostOp::PrMerge {
-            method: Some("rebase".into()),
-        },
-        HostOp::PrQueue,
+    for (word, method) in [
+        ("merge", MergeMethod::Merge),
+        ("squash", MergeMethod::Squash),
+        ("rebase", MergeMethod::Rebase),
     ] {
-        let encoded = serde_json::to_string(&op).unwrap();
-        assert_eq!(serde_json::from_str::<HostOp>(&encoded).unwrap(), op);
+        assert_eq!(
+            parse(&["pr", "merge", "--method", word]).unwrap().command,
+            pr(PrCommand::Merge(Some(method)))
+        );
     }
+    assert_eq!(
+        parse(&[
+            "pr", "merge", "--method", "squash", "--json", "--window", "2"
+        ])
+        .unwrap(),
+        Invocation {
+            command: pr(PrCommand::Merge(Some(MergeMethod::Squash))),
+            json: true,
+            window: Some(2),
+        }
+    );
+}
+
+#[test]
+fn pr_merge_refuses_an_unknown_or_missing_method() {
+    assert!(matches!(
+        parse(&["pr", "merge", "--method", "fast-forward"]),
+        Err(CliError::InvalidValue("--method"))
+    ));
+    assert!(matches!(
+        parse(&["pr", "merge", "--method"]),
+        Err(CliError::MissingValue("--method"))
+    ));
+    assert!(parse(&["pr", "merge", "now"]).is_err());
+}
+
+#[test]
+fn pr_queue_opens_the_merge_queue_confirmation() {
+    assert_eq!(
+        parse(&["pr", "queue"]).unwrap().command,
+        pr(PrCommand::Queue)
+    );
+    assert!(parse(&["pr", "queue", "--method", "squash"]).is_err());
 }

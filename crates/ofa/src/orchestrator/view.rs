@@ -173,6 +173,7 @@ pub(crate) struct OrchestratorView {
     argocd: argocd::Argo,
     /// The Grafana tab's alerts, search and server.
     grafana: grafana::Gf,
+    /// The Security tab's Dependabot alerts.
     security: security::Sec,
     /// The window's `[right_bar]`, which says which integration tabs show.
     right_bar: crate::config::RightBar,
@@ -192,7 +193,8 @@ pub(crate) struct OrchestratorView {
     /// What earlier runs recorded for the open repository, read off the UI
     /// thread for the prompts a dispatch sends.
     lessons: Vec<String>,
-    lessons_tab: lessons::LessonsTab,
+    /// The Lessons tab: the same repository's lessons in full, and its edits.
+    lesson_panel: lessons::Panel,
     unread_only: bool,
     skills_error: Option<String>,
     skills_open: Option<crate::skill_library::Category>,
@@ -335,7 +337,7 @@ impl OrchestratorView {
             seen: Default::default(),
             seen_repo: None,
             lessons: Vec::new(),
-            lessons_tab: lessons::LessonsTab::default(),
+            lesson_panel: Default::default(),
             unread_only: false,
             skills_error: None,
             skills_open: None,
@@ -743,7 +745,7 @@ impl OrchestratorView {
         // So do the fields of a page tab: typing `j` or `/` in a form is text.
         let page = matches!(
             self.tab,
-            Tab::Companies | Tab::Notes | Tab::Lessons | Tab::Databases
+            Tab::Companies | Tab::Notes | Tab::Databases | Tab::Lessons
         );
         if page && !self.focus.is_focused(window) {
             return;

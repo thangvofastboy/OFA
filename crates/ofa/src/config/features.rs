@@ -68,7 +68,7 @@ macro_rules! features {
 features! {
     // keep-sorted start
     mcp: Mcp, trk("MCP server"),
-        trk("Allow local AI tools to drive OFA over the Model Context Protocol (`ofa mcp`). Off by default; turn on and reconnect your MCP client.");
+        trk("Let AI clients started with `ofa mcp` (Claude Code, Codex, Cursor) use OFA's tools: windows, pages and notes, worktree notes, pull requests, lessons, checkpoints. Off, `ofa mcp` offers no tools and the app refuses what it relays.");
     sidebar_hover_menu: SidebarHoverMenu, trk("Open space menus on hover"),
         trk("Open a space's menu when the pointer rests on its sidebar row, without a right click. Moving the pointer anywhere but into that menu closes it again.");
     // keep-sorted end

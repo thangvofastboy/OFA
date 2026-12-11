@@ -1,77 +1,65 @@
 package io.github.thangvofastboy.ofa.remote
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class AgentFilterTest {
-    private fun agent(id: String, label: String, status: String, favorite: Boolean = false) = Agent(
-        paneId = id,
-        workspaceId = "w1",
-        label = label,
-        title = null,
-        status = status,
-        focused = false,
-        favorite = favorite,
+    private fun agent(pane: String, status: String, seq: Long? = null, favorite: Boolean = false, label: String = pane) =
+        Agent(pane, "w1", label, null, status, focused = false, stateSeq = seq, favorite = favorite)
+
+    private val agents = listOf(
+        agent("a", "done", seq = 5, label = "beta"),
+        agent("b", "blocked", seq = 9, label = "Alpha"),
+        agent("c", "working", seq = 1, label = "gamma", favorite = true),
+        agent("d", "done", seq = 7, label = "delta"),
     )
 
     @Test
-    fun seenDoneDropsPanesNoLongerDone() {
-        val agents = listOf(
-            agent("p1", "one", "done"),
-            agent("p2", "two", "working"),
-        )
-        assertEquals(setOf("p1"), reconcileSeenDone(agents, setOf("p1", "p2", "p3")))
-        assertFalse(isUnreadDone(agents[0], setOf("p1")))
-        assertTrue(isUnreadDone(agents[0], emptySet()))
+    fun theDefaultIsTheGroupedListAsBefore() {
+        val listed = listedAgents(agents, AgentListLook())
+        assertEquals(agentGroups(agents), listed)
     }
 
     @Test
-    fun attentionCountIncludesBlockedAndUnreadDone() {
-        val agents = listOf(
-            agent("p1", "alpha", "blocked"),
-            agent("p2", "beta", "done"),
-            agent("p3", "gamma", "done"),
-            agent("p4", "delta", "working"),
-        )
-        assertEquals(2, attentionCount(agents, setOf("p3")))
+    fun aFilterKeepsOnlyItsStatus() {
+        val done = listedAgents(agents, AgentListLook(filter = AgentFilter.Done))
+        assertEquals(listOf("a", "d"), done.flatMap { it.second }.map { it.paneId })
+        val waiting = listedAgents(agents, AgentListLook(filter = AgentFilter.Waiting, sort = AgentSort.Name))
+        assertEquals(listOf("b"), waiting.flatMap { it.second }.map { it.paneId })
+        assertEquals(emptyList<Pair<AgentGroup?, List<Agent>>>(), listedAgents(emptyList(), AgentListLook(filter = AgentFilter.Working)))
     }
 
     @Test
-    fun filterAndSortPrioritizeFavoritesAndAttentionOrName() {
-        val blocked = agent("p1", "zeta", "blocked")
-        val doneUnread = agent("p2", "alpha", "done")
-        val doneRead = agent("p3", "beta", "done")
-        val workingFav = agent("p4", "omega", "working", favorite = true)
-        val idle = agent("p5", "charlie", "idle")
-        val all = listOf(idle, doneRead, doneUnread, blocked, workingFav)
-        val seen = setOf("p3")
+    fun nameAndRecentAreOneListWithStarredFirst() {
+        val byName = listedAgents(agents, AgentListLook(sort = AgentSort.Name))
+        assertEquals(1, byName.size)
+        assertNull(byName[0].first)
+        assertEquals(listOf("c", "b", "a", "d"), byName[0].second.map { it.paneId })
+        val recent = listedAgents(agents, AgentListLook(sort = AgentSort.Recent))
+        assertEquals(listOf("c", "b", "d", "a"), recent[0].second.map { it.paneId })
+    }
 
-        assertEquals(
-            listOf("p4", "p1", "p2", "p3", "p5"),
-            filterAndSortAgents(all, AgentFilterMode.All, AgentSortMode.Attention, seen) { it.favorite }
-                .map { it.paneId },
-        )
-        assertEquals(
-            listOf("p4", "p2", "p3", "p5", "p1"),
-            filterAndSortAgents(all, AgentFilterMode.All, AgentSortMode.Name, seen) { it.favorite }
-                .map { it.paneId },
-        )
-        assertEquals(
-            listOf("p2"),
-            filterAndSortAgents(all, AgentFilterMode.Unread, AgentSortMode.Attention, seen) { it.favorite }
-                .map { it.paneId },
-        )
-        assertEquals(
-            listOf("p4", "p1"),
-            filterAndSortAgents(all, AgentFilterMode.Active, AgentSortMode.Attention, seen) { it.favorite }
-                .map { it.paneId },
-        )
-        assertEquals(
-            listOf("p1"),
-            filterAndSortAgents(all, AgentFilterMode.Waiting, AgentSortMode.Attention, seen) { it.favorite }
-                .map { it.paneId },
-        )
+    @Test
+    fun anAgentWithoutAStateSeqSortsLast() {
+        val list = listOf(agent("x", "idle"), agent("y", "idle", seq = 2))
+        val recent = listedAgents(list, AgentListLook(sort = AgentSort.Recent))
+        assertEquals(listOf("y", "x"), recent[0].second.map { it.paneId })
+    }
+
+    @Test
+    fun doneCountsTheFinishedAgents() {
+        assertEquals(2, doneCount(agents))
+        assertEquals(0, doneCount(emptyList()))
+    }
+
+    @Test
+    fun defaultsAreNotStoredAndUnknownValuesFallBack() {
+        assertEquals(listOf(FILTER_KEY to null, SORT_KEY to null), AgentListLook().changes())
+        val chosen = AgentListLook(AgentFilter.Done, AgentSort.Recent)
+        val stored = chosen.changes().toMap()
+        assertEquals(chosen, agentListOf { stored[it] })
+        assertEquals(AgentListLook(), agentListOf { "Bogus" })
+        assertEquals(AgentListLook(), agentListOf { null })
     }
 }

@@ -1,51 +1,49 @@
-//! Trailing agent row marks for unsent drafts and favorites, applied once in
-//! [`super::cell::Cell::row`] so every sidebar layout renders them consistently.
+// Adapted from Sheprd (Apache-2.0), revision 3689ee169e86: crates/sheprd-gpui/src/sidebar/agents/drafted.rs.
+// Changes: marks Herdr panes by endpoint and pane only; the text yields through a narrower row width.
+//! A pencil at the end of an agent's row while its chat holds a draft not
+//! sent (`crate::chat::drafts`).
 
-use super::{
-    cell::{AgentRow, RowContext},
-    line_height,
-};
+use super::cell::RowContext;
+use crate::HerdrWindow;
 use gpui::{prelude::*, *};
 
-/// Renders the pencil (unsent draft) and star (favorite) marks on the trailing
-/// edge of an agent row, or `None` when neither applies.
-pub(super) fn agent_marks(agent: &AgentRow<'_>, cx: &RowContext<'_>) -> Option<Div> {
-    if !agent.drafted && !agent.favorite {
-        return None;
+/// The room the pencil at a row's bottom end takes: its slot and the inset
+/// before it.
+const MARK_SLOT: f32 = 16.;
+
+impl HerdrWindow {
+    /// `row_cx` narrowed by the pencil's slot when the chat of `pane` on
+    /// `endpoint` holds a draft, so the row's text ends before the pencil;
+    /// `None` without a draft.
+    pub(super) fn draft_row_cx<'a>(
+        &self,
+        endpoint: &str,
+        pane: &str,
+        row_cx: &RowContext<'a>,
+    ) -> Option<RowContext<'a>> {
+        self.chat_drafted(endpoint, pane).then_some(RowContext {
+            width: row_cx.width - MARK_SLOT,
+            ..*row_cx
+        })
     }
-    let key = agent.key.as_str();
-    let size = (line_height(cx.font) * 0.72).clamp(10., 13.);
-    let row = div()
-        .absolute()
-        .right(px(cx.look.content_x()))
-        .top(px(cx.look.row_padding() + cx.look.spacing() / 2.))
-        .h(px(line_height(cx.font)))
-        .flex()
-        .items_center()
-        .gap(px(4.));
-    let row = if agent.drafted {
-        row.child(
-            div()
-                .debug_selector(|| format!("draft-mark-{key}"))
-                .size(px(size))
-                .flex_none()
-                .child(svg().path("icons/pencil.svg").size_full().text_color(
-                    crate::icons::tint_rgba("icons/pencil.svg", rgb(cx.theme.muted)),
-                )),
-        )
-    } else {
-        row
-    };
-    let row = if agent.favorite {
-        row.child(
-            div()
-                .debug_selector(|| format!("favorite-mark-{key}"))
-                .text_size(px(size))
-                .text_color(rgb(cx.theme.primary()))
-                .child("★"),
-        )
-    } else {
-        row
-    };
-    Some(row)
+
+    /// The pencil at the bottom end of the row of `pane` on `endpoint`.
+    pub(super) fn draft_pencil(&self, endpoint: &str, pane: &str) -> Div {
+        let path = "icons/pencil.svg";
+        div()
+            .debug_selector(|| format!("agent-drafted-{endpoint}-{pane}"))
+            .absolute()
+            .bottom(px(2.))
+            .right(px(2.))
+            .size(px(14.))
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(
+                svg()
+                    .path(path)
+                    .size(px(10.))
+                    .text_color(rgb(crate::icons::tint_for(path, self.theme.primary()))),
+            )
+    }
 }

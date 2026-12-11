@@ -1,180 +1,100 @@
-//! Bounded red/green tool diffs parsed from `Edit`, `MultiEdit`, and `Write`
-//! `tool_use` inputs in Claude Code transcripts. Every line is stripped of
-//! control/bidi characters and bounded so hostile or huge edits cannot freeze
-//! chat rendering.
-
+//! What an `Edit`, `MultiEdit` or `Write` tool call changed, as the chat
+//! shows it under the tool's row: removed lines red, added lines green.
+//!
+//! The input is the transcript's, so untrusted: each line is cleaned of
+//! control and direction characters and clipped, at most [`MAX_LINES`]
+//! lines and [`MAX_CHARS`] characters are kept, and nothing is run. An edit
+//! larger than that shows its counts only; a `Write` shows its first lines.
+//! The lines are the edit's own strings with their common first and last
+//! lines left out, not a diff against the file.
 use crate::notifications::unsafe_char;
 use serde_json::Value;
 
-pub(crate) const MAX_DIFF_LINES: usize = 40;
-pub(crate) const MAX_DIFF_BYTES: usize = 2048;
-const MAX_PATH: usize = 160;
-const MAX_LINE_CHARS: usize = 240;
+/// Changed lines kept.
+pub(crate) const MAX_LINES: usize = 40;
+/// Characters kept across every line.
+pub(crate) const MAX_CHARS: usize = 2048;
+/// Characters of one line kept.
+const MAX_LINE: usize = 200;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum LineKind {
-    Removed,
+pub(crate) enum Sign {
     Added,
+    Removed,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct DiffLine {
-    pub kind: LineKind,
-    pub text: String,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Diff {
-    pub path: String,
-    pub added: usize,
-    pub removed: usize,
-    pub lines: Vec<DiffLine>,
-    pub truncated: bool,
+    pub(crate) added: usize,
+    /// Lines were left out of `lines`.
+    pub(crate) clipped: bool,
+    /// What is shown; empty when an edit is larger than the bounds.
+    pub(crate) lines: Vec<(Sign, String)>,
+    pub(crate) removed: usize,
 }
 
 impl Diff {
-    pub(crate) fn counts_label(&self) -> String {
-        format!("+{} -{}", self.added, self.removed)
-    }
-}
-
-fn clean_line(raw: &str, max: usize) -> String {
-    let mut kept: String = raw
-        .chars()
-        .map(|c| if c == '\t' { ' ' } else { c })
-        .filter(|c| !matches!(c, '\n' | '\r') && !unsafe_char(*c))
-        .take(max + 1)
-        .collect();
-    if kept.chars().count() > max {
-        kept = kept.chars().take(max).collect();
-        kept.push('\u{2026}');
-    }
-    kept
-}
-
-fn push_change(
-    old: &str,
-    new: &str,
-    lines: &mut Vec<DiffLine>,
-    bytes: &mut usize,
-    added: &mut usize,
-    removed: &mut usize,
-    truncated: &mut bool,
-) {
-    let old_lines: Vec<&str> = if old.is_empty() {
-        Vec::new()
-    } else {
-        old.lines().collect()
-    };
-    let new_lines: Vec<&str> = if new.is_empty() {
-        Vec::new()
-    } else {
-        new.lines().collect()
-    };
-
-    let prefix = old_lines
-        .iter()
-        .zip(new_lines.iter())
-        .take_while(|(a, b)| a == b)
-        .count();
-    let mut suffix = 0;
-    while suffix + prefix < old_lines.len()
-        && suffix + prefix < new_lines.len()
-        && old_lines[old_lines.len() - 1 - suffix] == new_lines[new_lines.len() - 1 - suffix]
-    {
-        suffix += 1;
-    }
-
-    let old_changed = &old_lines[prefix..old_lines.len() - suffix];
-    let new_changed = &new_lines[prefix..new_lines.len() - suffix];
-    *removed += old_changed.len();
-    *added += new_changed.len();
-
-    for (kind, chunk) in [
-        (LineKind::Removed, old_changed),
-        (LineKind::Added, new_changed),
-    ] {
-        for raw in chunk {
-            if *truncated {
-                return;
+    /// The change `name` made with `input`, for the tools that edit a file.
+    pub(crate) fn of(name: &str, input: &Value) -> Option<Self> {
+        let mut diff = Self::default();
+        let mut chars = 0;
+        match name {
+            "Edit" => diff.edit(input, &mut chars)?,
+            "MultiEdit" => {
+                for edit in input["edits"].as_array()? {
+                    diff.edit(edit, &mut chars)?;
+                }
             }
-            let text = clean_line(raw, MAX_LINE_CHARS);
-            let next_bytes = *bytes + text.len();
-            if lines.len() >= MAX_DIFF_LINES || next_bytes > MAX_DIFF_BYTES {
-                *truncated = true;
-                return;
+            "Write" => {
+                for line in input["content"].as_str()?.lines() {
+                    diff.push(Sign::Added, line, &mut chars);
+                }
+                return Some(diff);
             }
-            *bytes = next_bytes;
-            lines.push(DiffLine { kind, text });
+            _ => return None,
         }
-    }
-}
-
-pub(crate) fn from_tool(name: &str, input: &Value) -> Option<Diff> {
-    let path = clean_line(
-        input.get("file_path").and_then(Value::as_str).unwrap_or(""),
-        MAX_PATH,
-    );
-    let mut lines = Vec::new();
-    let mut bytes = 0usize;
-    let mut added = 0usize;
-    let mut removed = 0usize;
-    let mut truncated = false;
-
-    match name {
-        "Edit" => {
-            let old = input.get("old_string").and_then(Value::as_str)?;
-            let new = input.get("new_string").and_then(Value::as_str)?;
-            push_change(
-                old,
-                new,
-                &mut lines,
-                &mut bytes,
-                &mut added,
-                &mut removed,
-                &mut truncated,
-            );
+        // Part of an edit reads wrong: past the bounds, only the counts show.
+        if diff.clipped {
+            diff.lines.clear();
         }
-        "MultiEdit" => {
-            let edits = input.get("edits").and_then(Value::as_array)?;
-            for edit in edits {
-                let old = edit.get("old_string").and_then(Value::as_str).unwrap_or("");
-                let new = edit.get("new_string").and_then(Value::as_str).unwrap_or("");
-                push_change(
-                    old,
-                    new,
-                    &mut lines,
-                    &mut bytes,
-                    &mut added,
-                    &mut removed,
-                    &mut truncated,
-                );
-            }
-        }
-        "Write" => {
-            let content = input.get("content").and_then(Value::as_str)?;
-            push_change(
-                "",
-                content,
-                &mut lines,
-                &mut bytes,
-                &mut added,
-                &mut removed,
-                &mut truncated,
-            );
-        }
-        _ => return None,
+        Some(diff)
     }
 
-    if added == 0 && removed == 0 {
-        return None;
+    fn edit(&mut self, input: &Value, chars: &mut usize) -> Option<()> {
+        let old: Vec<&str> = input["old_string"].as_str()?.lines().collect();
+        let new: Vec<&str> = input["new_string"].as_str()?.lines().collect();
+        let first = old.iter().zip(&new).take_while(|(a, b)| a == b).count();
+        let last = old[first..]
+            .iter()
+            .rev()
+            .zip(new[first..].iter().rev())
+            .take_while(|(a, b)| a == b)
+            .count();
+        for line in &old[first..old.len() - last] {
+            self.push(Sign::Removed, line, chars);
+        }
+        for line in &new[first..new.len() - last] {
+            self.push(Sign::Added, line, chars);
+        }
+        Some(())
     }
 
-    Some(Diff {
-        path,
-        added,
-        removed,
-        lines,
-        truncated,
-    })
+    fn push(&mut self, sign: Sign, line: &str, chars: &mut usize) {
+        match sign {
+            Sign::Added => self.added += 1,
+            Sign::Removed => self.removed += 1,
+        }
+        if self.lines.len() >= MAX_LINES || *chars >= MAX_CHARS {
+            self.clipped = true;
+            return;
+        }
+        let text: String = line
+            .chars()
+            .map(|c| if c == '\t' { ' ' } else { c })
+            .filter(|c| !unsafe_char(*c))
+            .take(MAX_LINE.min(MAX_CHARS - *chars))
+            .collect();
+        *chars += text.chars().count();
+        self.lines.push((sign, text));
+    }
 }

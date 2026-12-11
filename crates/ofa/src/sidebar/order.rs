@@ -59,15 +59,9 @@ impl HerdrWindow {
             .collect()
     }
 
-    /// Every listed host's agents in the panel's sort, before the groups,
-    /// with favorites pinned first while keeping order within each half.
+    /// Every listed host's agents in the panel's sort, before the groups.
     pub(super) fn listed_agents(&self) -> Vec<(usize, &ClientShellAgent)> {
-        let agents = panel_agents(self.listed_lives(), self.agent_sort);
-        let (mut favs, rest) = super::favorites::partition_favorites(agents, |&(index, agent)| {
-            self.is_favorite_agent(index, agent)
-        });
-        favs.extend(rest);
-        favs
+        panel_agents(self.listed_lives(), self.agent_sort)
     }
 
     /// The agents the panel lists, in the order it paints them and without

@@ -1,119 +1,239 @@
-//! Self-healing watchdog for the remote HTTP listener. Keeps failure counting,
-//! exponential backoff, and restart caps pure and deterministic so tests can
-//! drive the state machine with synthetic instants without sleeping.
-
+// Adapted from Sheprd (Apache-2.0), revision 3689ee169e86:
+// crates/sheprd-gpui/src/remote/supervisor/heal.rs (commits 4e6c071b9, 874cbabe7).
+// Changes: OFA's phone server runs in this process, so only the supervisor half applies; a probe
+// of the listener's own address replaces the daemon status poll, and repeated failures stop
+// after a bounded number of restarts instead of retrying forever.
+//! Restarts a phone server that silently stopped answering. Every 15 seconds
+//! it asks the listener's own address for its page; three misses in a row
+//! (no answer, or its thread gone) restart it through `pump::restart`, then
+//! again after a backoff of 5 seconds doubling to 60 until it answers. After
+//! [`MAX_ATTEMPTS`] restarts it stops and leaves the error showing, so a port
+//! taken by another program is not fought over. It never acts while remote
+//! control is off, while saving its settings failed, or while the remote
+//! control window is open for pairing. The probe runs off the UI thread.
+use super::pump::{self, Remote};
+use crate::{i18n::tr, window::Flash};
+use gpui::App;
 use std::{
     io::{Read, Write},
     net::{SocketAddr, TcpStream},
-    time::{Duration, Instant},
+    time::Duration,
 };
 
-/// How often the watchdog probes the remote listener.
-pub(super) const POLL_INTERVAL: Duration = Duration::from_secs(15);
-/// Startup warm-up after a start or restart before misses count.
-pub(super) const GRACE_PERIOD: Duration = Duration::from_secs(5);
-/// Consecutive unhealthy probes required before triggering a restart.
-pub(super) const FAIL_THRESHOLD: u32 = 3;
-/// Initial restart backoff, doubled on each restart up to [`MAX_BACKOFF`].
-pub(super) const BASE_BACKOFF: Duration = Duration::from_secs(5);
-pub(super) const MAX_BACKOFF: Duration = Duration::from_secs(60);
-/// Maximum consecutive restarts before giving up and surfacing an error.
-pub(super) const MAX_RESTARTS: u32 = 5;
+/// How often a healthy listener is asked.
+pub(super) const INTERVAL: Duration = Duration::from_secs(15);
+/// Misses in a row before the first restart.
+pub(super) const MISSES: u32 = 3;
+/// Restarts in a row before giving up until the settings change.
+pub(super) const MAX_ATTEMPTS: u32 = 6;
+/// First wait after a restart, doubling up to [`MAX_BACKOFF`].
+const INITIAL_BACKOFF: Duration = Duration::from_secs(5);
+const MAX_BACKOFF: Duration = Duration::from_secs(60);
+/// How long the probe waits to connect, send, and read.
+const PROBE_TIME: Duration = Duration::from_secs(3);
 
-const PROBE_TIMEOUT: Duration = Duration::from_secs(1);
-
+/// What one look at remote control found.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Action {
-    Keep,
-    Restart { attempt: u32 },
+pub(super) enum Probe {
+    /// The listener answered.
+    Healthy,
+    /// It did not answer, or its thread is gone.
+    Missed,
+    /// Remote control is off: nothing to watch.
+    Off,
+    /// It must not be touched now: pairing, or its settings failed to save.
+    Paused,
+}
+
+/// What to do next.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Step {
+    /// Look again after this long.
+    Wait(Duration),
+    /// Restart now, attempt number `attempt`, and look again after `then`.
+    Restart { attempt: u32, then: Duration },
+    /// Stop restarting; say so once.
     GiveUp,
 }
 
-#[derive(Debug)]
+/// The counters between looks. Time is the caller's: each step says how
+/// long to wait, so tests need no clock.
+#[derive(Debug, Default)]
 pub(super) struct Watchdog {
-    started_at: Instant,
+    attempts: u32,
+    gave_up: bool,
     misses: u32,
-    restarts: u32,
-    last_restart: Option<Instant>,
 }
 
 impl Watchdog {
-    pub(super) fn new(started_at: Instant) -> Self {
-        Self {
-            started_at,
-            misses: 0,
-            restarts: 0,
-            last_restart: None,
-        }
-    }
-
-    pub(super) fn backoff_for(restart_count: u32) -> Duration {
-        if restart_count == 0 {
-            return Duration::ZERO;
-        }
-        let shift = restart_count.saturating_sub(1).min(4);
-        BASE_BACKOFF.saturating_mul(1 << shift).min(MAX_BACKOFF)
-    }
-
-    pub(super) fn observe(&mut self, healthy: bool, paused: bool, now: Instant) -> Action {
-        if paused {
-            self.misses = 0;
-            return Action::Keep;
-        }
-        if healthy {
-            self.misses = 0;
-            self.restarts = 0;
-            self.last_restart = None;
-            return Action::Keep;
-        }
-        if now.saturating_duration_since(self.started_at) < GRACE_PERIOD {
-            self.misses = 0;
-            return Action::Keep;
-        }
-        self.misses = self.misses.saturating_add(1);
-        if self.misses < FAIL_THRESHOLD {
-            return Action::Keep;
-        }
-        if self.restarts >= MAX_RESTARTS {
-            self.misses = 0;
-            return Action::GiveUp;
-        }
-        if let Some(last) = self.last_restart {
-            let required = Self::backoff_for(self.restarts);
-            if now.saturating_duration_since(last) < required {
-                return Action::Keep;
+    pub(super) fn observe(&mut self, probe: Probe) -> Step {
+        match probe {
+            Probe::Healthy | Probe::Off => {
+                *self = Self::default();
+                Step::Wait(INTERVAL)
             }
-        }
-        self.restarts += 1;
-        self.last_restart = Some(now);
-        self.started_at = now;
-        self.misses = 0;
-        Action::Restart {
-            attempt: self.restarts,
+            Probe::Paused => {
+                self.misses = 0;
+                Step::Wait(INTERVAL)
+            }
+            Probe::Missed if self.gave_up => Step::Wait(INTERVAL),
+            Probe::Missed => {
+                self.misses = self.misses.saturating_add(1);
+                // Once restarting, each miss after its backoff restarts again.
+                if self.attempts == 0 && self.misses < MISSES {
+                    return Step::Wait(INTERVAL);
+                }
+                if self.attempts >= MAX_ATTEMPTS {
+                    self.gave_up = true;
+                    return Step::GiveUp;
+                }
+                self.misses = 0;
+                self.attempts += 1;
+                Step::Restart {
+                    attempt: self.attempts,
+                    then: backoff(self.attempts),
+                }
+            }
         }
     }
 }
 
-/// Performs a lightweight loopback/LAN HTTP probe against `/api/health`.
-/// Expects an HTTP status line back (`401` without auth or `200` on open routes);
-/// refusing or timing out counts as unhealthy. Blocking: call off the UI thread.
-pub(super) fn probe(address: SocketAddr) -> bool {
-    let Ok(mut stream) = TcpStream::connect_timeout(&address, PROBE_TIMEOUT) else {
+/// The wait after 1-based restart `attempt`.
+pub(super) fn backoff(attempt: u32) -> Duration {
+    let shift = attempt.saturating_sub(1).min(16);
+    INITIAL_BACKOFF
+        .saturating_mul(1_u32 << shift)
+        .min(MAX_BACKOFF)
+}
+
+/// What the UI thread sees, before any network.
+enum Look {
+    Off,
+    Paused,
+    /// Enabled, but no listener thread serves.
+    Gone,
+    Serving(SocketAddr),
+}
+
+fn look(cx: &App) -> (u64, Look) {
+    let Some(remote) = cx.try_global::<Remote>() else {
+        return (0, Look::Off);
+    };
+    let look = if !remote.settings.enabled {
+        Look::Off
+    } else if remote.apply_failed || super::panel::is_open(cx) {
+        Look::Paused
+    } else {
+        match &remote.running {
+            Some(running) if running.serving() => Look::Serving(running.address),
+            _ => Look::Gone,
+        }
+    };
+    (remote.generation, look)
+}
+
+/// Whether something answers HTTP at `address`. It asks for the page, which
+/// needs no token, so the probe never counts toward the lockout. Blocks.
+pub(super) fn answers(address: SocketAddr) -> bool {
+    let Ok(mut stream) = TcpStream::connect_timeout(&address, PROBE_TIME) else {
         return false;
     };
-    let _ = stream.set_read_timeout(Some(PROBE_TIMEOUT));
-    let _ = stream.set_write_timeout(Some(PROBE_TIMEOUT));
-    let host = match address {
-        SocketAddr::V4(_) => address.to_string(),
-        SocketAddr::V6(v6) => format!("[{}]:{}", v6.ip(), v6.port()),
-    };
-    let req = format!("GET /api/health HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n\r\n");
-    if stream.write_all(req.as_bytes()).is_err() {
+    if stream.set_read_timeout(Some(PROBE_TIME)).is_err()
+        || stream.set_write_timeout(Some(PROBE_TIME)).is_err()
+    {
         return false;
     }
-    let mut buf = [0u8; 32];
-    match stream.read(&mut buf) {
-        Ok(n) if n >= 5 => buf[..n].starts_with(b"HTTP/"),
-        _ => false,
+    let request = format!("GET / HTTP/1.1\r\nHost: {address}\r\nConnection: close\r\n\r\n");
+    if stream.write_all(request.as_bytes()).is_err() {
+        return false;
     }
+    let mut head = [0_u8; 9];
+    stream.read_exact(&mut head).is_ok() && &head == b"HTTP/1.1 "
+}
+
+/// Starts watching. The normal app calls it once, after remote control is
+/// installed.
+pub(super) fn watch(cx: &mut App) {
+    let timer = cx.background_executor().clone();
+    cx.spawn(async move |cx| {
+        let mut watchdog = Watchdog::default();
+        let mut generation = None;
+        let mut wait = INTERVAL;
+        loop {
+            timer.timer(wait).await;
+            let (current, seen) = cx.update(|cx| look(cx));
+            // A settings change is a fresh start, and ends a give-up.
+            if generation.replace(current) != Some(current) {
+                watchdog = Watchdog::default();
+            }
+            let probe = match seen {
+                Look::Off => Probe::Off,
+                Look::Paused => Probe::Paused,
+                Look::Gone => Probe::Missed,
+                Look::Serving(address) => {
+                    if timer.spawn(async move { answers(address) }).await {
+                        Probe::Healthy
+                    } else {
+                        Probe::Missed
+                    }
+                }
+            };
+            wait = match watchdog.observe(probe) {
+                Step::Wait(next) => next,
+                Step::Restart { attempt, then } => {
+                    tracing::warn!(attempt, "Remote control stopped answering; restarting it");
+                    cx.update(|cx| heal(current, cx));
+                    then
+                }
+                Step::GiveUp => {
+                    tracing::warn!(
+                        attempts = MAX_ATTEMPTS,
+                        "Remote control did not come back; no more restarts until its settings change"
+                    );
+                    cx.update(give_up);
+                    INTERVAL
+                }
+            };
+        }
+    })
+    .detach();
+}
+
+/// Restarts the listener with the running settings, unless they changed
+/// since the look.
+fn heal(generation: u64, cx: &mut App) {
+    let Some(remote) = cx.try_global::<Remote>() else {
+        return;
+    };
+    if remote.generation != generation {
+        return;
+    }
+    let settings = remote.settings.clone();
+    pump::restart(settings.clone(), settings, generation, Ok(true), cx);
+    flash(
+        Flash::warning(tr("Remote control stopped answering; OFA restarted it.")),
+        cx,
+    );
+}
+
+fn give_up(cx: &mut App) {
+    if cx.has_global::<Remote>() && cx.global::<Remote>().error.is_none() {
+        cx.global_mut::<Remote>().error = Some(
+            tr("Remote control stopped answering and did not come back after several restarts.")
+                .to_owned(),
+        );
+    }
+    flash(
+        Flash::warning(tr(
+            "Remote control did not come back; open Remote control to see why.",
+        )),
+        cx,
+    );
+}
+
+fn flash(flash: Flash, cx: &mut App) {
+    let _ = super::desk::with_window(cx, |view, _, cx| {
+        view.show_flash(flash, cx);
+        Ok(())
+    });
 }

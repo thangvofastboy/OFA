@@ -366,6 +366,9 @@ Every checkout of this repository is already open.	Mọi bản checkout của kh
 {} of {} local branches without a checkout	{} / {} nhánh cục bộ chưa có bản checkout
 No matching branches.	Không có nhánh phù hợp.
 Every branch already has a checkout.	Mọi nhánh đều đã có bản checkout.
+HEAD ({})	HEAD ({})
+Search branches...	Tìm nhánh...
+Branches are listed only for this machine's own daemon, so the worktree starts from {}.	Chỉ liệt kê nhánh cho daemon của chính máy này, nên worktree bắt đầu từ {}.
 {} of {} open pull requests	{} / {} pull request đang mở
 {} of {} open issues	{} / {} issue đang mở
 Opening {}. Dismissing does not cancel it.	Đang mở {}. Đóng bảng này không hủy thao tác.
@@ -438,6 +441,8 @@ Reviewer and tester agents and desktop notifications.	Agent review, agent test v
 Switches between Claude accounts; OFA lists its profiles and their usage.	Chuyển giữa các tài khoản Claude; OFA liệt kê profile và mức dùng của chúng.
 Move to group...	Chuyển vào nhóm...
 Remove from group	Bỏ khỏi nhóm
+Add to favorites	Thêm vào yêu thích
+Remove from favorites	Bỏ khỏi yêu thích
 Delete group	Xóa nhóm
 Move to group	Chuyển vào nhóm
 Groups fold their members in the sidebar. A name that exists adds to that group; any other name makes a new one.	Nhóm gom các mục trong thanh bên và thu gọn được. Tên đã có sẽ thêm mục vào nhóm đó; tên khác sẽ tạo nhóm mới.
@@ -446,7 +451,7 @@ No room for another group here.	Không còn chỗ cho nhóm mới.
 Force close	Buộc đóng
 Find in Files...	Tìm trong các file...
 App Processes	Tiến trình của app
-Switch Interface (Terminal / App)	Chuyển giao diện (Terminal / App)
+Switch Interface (Terminal / Chat / IDE)	Chuyển giao diện (Terminal / Trò chuyện / IDE)
 CPU {}	CPU {}
 RAM {}	RAM {}
 PID	PID
@@ -460,3 +465,7 @@ busy 30s+	bận 30s+
 {} holding the CPU	{} tiến trình ngốn CPU
 Link {} to Discord channel {}?	Liên kết {} với kênh Discord {}?
 Allowed users in that channel can type into this agent, and its status changes are posted there. The link lasts until OFA quits.	Người dùng được phép trong kênh đó có thể gõ vào agent này, và các thay đổi trạng thái của nó được đăng ở đó. Liên kết kéo dài đến khi thoát OFA.
+Checking out files	Đang checkout tệp
+{} s	{} giây
+New worktree: {}	Worktree mới: {}
+The connection was lost before Herdr answered. Retry to ask again.	Mất kết nối trước khi Herdr trả lời. Hãy thử lại để yêu cầu lần nữa.

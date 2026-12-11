@@ -96,7 +96,6 @@ impl HerdrWindow {
     /// Apply the daemon's answer to whichever worktree dialog is waiting for it,
     /// and to a removal whose dialog has already closed.
     pub(crate) fn update_workspace_dialog(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.poll_pending_creations(cx);
         self.update_pending_removal(window, cx);
         if let Some(check) = &mut self.menu.close_check
             && check.poll()
@@ -222,7 +221,10 @@ impl HerdrWindow {
         }
         // Only a new checkout is set up; an opened one already exists as it is.
         let setup = (!opening)
-            .then(|| self.setup_launch(result, &created))
+            .then(|| {
+                let target = self.menu.target.as_ref()?;
+                self.setup_launch(target, self.menu.endpoint_target, result, &created)
+            })
             .flatten();
         let endpoint = self.endpoints[self.selected_endpoint].id.clone();
         // A folded group would hide the new checkout the sidebar is about to select.
@@ -329,6 +331,11 @@ impl HerdrWindow {
                     .unwrap_or("")
             };
             let (method, mut params) = target.request(snapshot, action, text)?;
+            if action == WorkspaceAction::NewWorktree
+                && let Some(base) = self.form_base()
+            {
+                params["base"] = base.into();
+            }
             // The daemon names the workspace as it creates it, so no rename follows.
             if action == WorkspaceAction::NewWorktree
                 && let Some(name) = name
@@ -401,6 +408,7 @@ impl HerdrWindow {
                                 root: deletion.root.clone(),
                             }
                         }),
+                        follow: true,
                         force,
                         requested: true,
                     };
@@ -416,26 +424,21 @@ impl HerdrWindow {
                     focus_changed: true,
                 });
             }
-            if action == WorkspaceAction::NewWorktree {
-                let (boot_id, target_label, target_worktree) = (
-                    target.boot_id.clone(),
-                    target.label.clone(),
-                    target.worktree.clone(),
-                );
-                self.start_background_creation(
-                    boot_id,
-                    target_label,
-                    target_worktree,
-                    method,
-                    params,
-                )?;
-                return Ok(Submission::Queued {
-                    focus_changed: true,
-                });
-            }
-            if action == WorkspaceAction::OpenWorktree {
+            if matches!(
+                action,
+                WorkspaceAction::NewWorktree | WorkspaceAction::OpenWorktree
+            ) {
                 if self.menu.creation.is_some() {
                     return Ok(Submission::Awaiting {
+                        focus_changed: false,
+                    });
+                }
+                // Git may take a while to check the files out, so the dialog
+                // closes now and the sidebar follows the creation.
+                if action == WorkspaceAction::NewWorktree {
+                    let boot = target.boot_id.clone();
+                    self.create_in_background(&boot, params)?;
+                    return Ok(Submission::Queued {
                         focus_changed: false,
                     });
                 }

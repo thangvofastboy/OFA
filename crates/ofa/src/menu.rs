@@ -28,7 +28,7 @@ mod state;
 mod teleport;
 mod version_mismatch;
 mod whats_new;
-pub(crate) mod workspace;
+mod workspace;
 mod workspace_close;
 mod worktree_base;
 mod worktree_note;
@@ -59,12 +59,15 @@ pub(crate) use {
     page::{Page, WorkspaceAction},
     state::{MenuState, Removal},
     version_mismatch::Notice as VersionNotice,
+    workspace::{Creation, CreationError, CreationPhase, Creations},
     worktree_shortcut::WorktreeShortcut,
     worktree_source::WorktreeSource,
 };
 
 pub(crate) use devices::enter as enter_key;
 use page::WorkspaceMenuAction;
+#[cfg(unix)]
+pub(crate) use pr_queue::PrChange;
 use state::Submission;
 use workspace::WorkspaceTarget;
 

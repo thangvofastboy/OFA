@@ -15,11 +15,9 @@ mod settings;
 mod tabs;
 mod work;
 
-#[cfg(unix)]
-use super::protocol::Via;
 use super::{
     ErrorCode,
-    protocol::{Call, Caller, Request, Response},
+    protocol::{Call, Caller, Request, Response, relay::Via},
 };
 #[cfg(unix)]
 use super::{socket, socket_path};
@@ -28,21 +26,9 @@ use crate::cli::control::{
 };
 use serde::Serialize;
 use std::{
-    cell::RefCell,
     io::{IsTerminal as _, Write as _},
     process::ExitCode,
 };
-
-#[cfg(unix)]
-thread_local! {
-    static RELAY: RefCell<Option<Via>> = const { RefCell::new(None) };
-}
-
-/// Stamps outgoing control requests sent on this thread with `via` until cleared.
-#[cfg(unix)]
-pub(crate) fn relay_as(via: Option<Via>) {
-    RELAY.with(|cell| *cell.borrow_mut() = via);
-}
 
 /// Exit statuses, the same for every command. 0 is done.
 pub(crate) mod exit {
@@ -112,12 +98,10 @@ impl Output {
         self
     }
 
-    pub(crate) fn parts(&self) -> (&str, &serde_json::Value, bool) {
-        (
-            &self.text,
-            &self.json,
-            self.status != 0 && self.status != exit::NOTHING,
-        )
+    /// The text for a person and the data for a program, as `ofa mcp`
+    /// answers a tool call with both.
+    pub(crate) fn parts(&self) -> (&str, &serde_json::Value) {
+        (&self.text, &self.json)
     }
 }
 
@@ -194,23 +178,43 @@ pub(super) fn env_id(name: &str) -> Option<String> {
 }
 
 fn caller(workspace: Option<String>) -> crate::Result<Caller> {
-    #[cfg(unix)]
-    let via = RELAY.with(|cell| cell.borrow().clone());
-    #[cfg(not(unix))]
-    let via = None;
     Ok(Caller {
         pane_id: env_id("HERDR_PANE_ID"),
         workspace_id: workspace.or_else(|| env_id("HERDR_WORKSPACE_ID")),
         daemon_socket: caller_daemon()?,
         window: None,
-        via,
+        via: None,
     })
+}
+
+thread_local! {
+    /// The relay every request this thread sends carries; see [`relay_as`].
+    static RELAY: std::cell::RefCell<Option<Via>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Marks every request this thread sends from now on as relayed by `via`,
+/// or as direct with `None`. `ofa mcp` runs its tools on one thread and sets
+/// this once it knows its client, so no request it sends, whichever command
+/// builds it, reaches the app unmarked.
+pub(crate) fn relay_as(via: Option<Via>) {
+    RELAY.with(|relay| *relay.borrow_mut() = via);
+}
+
+/// The relay this thread's requests carry now.
+#[cfg(test)]
+pub(crate) fn relay() -> Option<Via> {
+    RELAY.with(|relay| relay.borrow().clone())
 }
 
 #[cfg(unix)]
 fn send(request: &Request) -> crate::Result<Response> {
     let path = socket_path().ok_or(crate::Error::MissingStateRoot)?;
-    socket::call(&path, request)
+    let Some(via) = RELAY.with(|relay| relay.borrow().clone()) else {
+        return socket::call(&path, request);
+    };
+    let mut relayed = request.clone();
+    relayed.set_via(Some(via));
+    socket::call(&path, &relayed)
 }
 
 #[cfg(not(unix))]
@@ -273,12 +277,7 @@ pub(crate) fn status(error: &crate::Error) -> u8 {
 }
 
 /// The error's code as JSON names it.
-pub(crate) fn error_code(error: &crate::Error) -> &'static str {
-    code(error)
-}
-
-/// The error's code as JSON names it.
-fn code(error: &crate::Error) -> &'static str {
+pub(crate) fn code(error: &crate::Error) -> &'static str {
     match status(error) {
         exit::USAGE => "usage",
         exit::NOT_RUNNING => "not_running",
@@ -364,9 +363,6 @@ fn finish(result: crate::Result<Output>, json: bool) -> ExitCode {
 
 /// Runs a control command without starting GPUI.
 pub(crate) fn run(invocation: Invocation) -> ExitCode {
-    if matches!(invocation.command, ControlCommand::Mcp(McpCommand::Serve)) {
-        return crate::mcp::serve();
-    }
     let context = Context {
         json: invocation.json,
         window: invocation.window,
@@ -391,16 +387,15 @@ pub(crate) fn run(invocation: Invocation) -> ExitCode {
             print!("{}", browser::EXAMPLE);
             ExitCode::SUCCESS
         }
+        // Standard output belongs to the protocol until the client hangs up.
+        ControlCommand::Mcp(McpCommand::Serve) => crate::mcp::serve(),
         command => finish(dispatch(command, &context), context.json),
     }
 }
 
-/// Dispatches a control command; called by [`run`] and `ofa mcp` tool calls.
+/// Runs a command and returns what it printed, for `run` and for the tools
+/// of `ofa mcp`, which answer with the same text and data.
 pub(crate) fn dispatch(command: ControlCommand, context: &Context) -> crate::Result<Output> {
-    let context = Context {
-        json: context.json,
-        window: context.window,
-    };
     match command {
         ControlCommand::Help(family) => Ok(Output::message(help::usage(family))),
         ControlCommand::Browser(BrowserCommand::Help) => {
@@ -413,17 +408,17 @@ pub(crate) fn dispatch(command: ControlCommand, context: &Context) -> crate::Res
         }
         ControlCommand::Browser(BrowserCommand::Example) => Ok(Output::message(browser::EXAMPLE)),
         ControlCommand::Mcp(command) => crate::mcp::command(command),
-        ControlCommand::Browser(command) => browser::run(command, &context),
-        ControlCommand::Status => app::status(&context),
-        ControlCommand::App(command) => app::app(command, &context),
-        ControlCommand::Window(command) => app::window(command, &context),
-        ControlCommand::Ui(command) => app::ui(command, &context),
-        ControlCommand::Run { name } => app::run_command(&name, &context),
+        ControlCommand::Browser(command) => browser::run(command, context),
+        ControlCommand::Status => app::status(context),
+        ControlCommand::App(command) => app::app(command, context),
+        ControlCommand::Window(command) => app::window(command, context),
+        ControlCommand::Ui(command) => app::ui(command, context),
+        ControlCommand::Run { name } => app::run_command(&name, context),
         ControlCommand::Commands => local::commands(),
-        ControlCommand::Tab(command) => tabs::tab(command, &context),
-        ControlCommand::Code(command) => tabs::code(command, &context),
-        ControlCommand::Devices => tabs::devices(&context),
-        ControlCommand::Orchestrator(command) => tabs::orchestrator(command, &context),
+        ControlCommand::Tab(command) => tabs::tab(command, context),
+        ControlCommand::Code(command) => tabs::code(command, context),
+        ControlCommand::Devices => tabs::devices(context),
+        ControlCommand::Orchestrator(command) => tabs::orchestrator(command, context),
         ControlCommand::Timeline {
             run,
             repo,
@@ -431,7 +426,7 @@ pub(crate) fn dispatch(command: ControlCommand, context: &Context) -> crate::Res
             limit,
             find,
         } => local::timeline(&run, repo.as_deref(), after, limit, find.as_deref()),
-        ControlCommand::Review(ReviewCommand::Open(shows)) => tabs::review(shows, &context),
+        ControlCommand::Review(ReviewCommand::Open(shows)) => tabs::review(shows, context),
         ControlCommand::Review(ReviewCommand::Verdict {
             verdict,
             run,
@@ -450,63 +445,63 @@ pub(crate) fn dispatch(command: ControlCommand, context: &Context) -> crate::Res
         ControlCommand::Cost { run, repo, since } => {
             local::cost(run.as_deref(), repo.as_deref(), since)
         }
-        ControlCommand::Retry { run, repo } => local::retry(&run, repo.as_deref(), &context),
+        ControlCommand::Retry { run, repo } => local::retry(&run, repo.as_deref(), context),
         ControlCommand::Digest { company, since } => local::digest(company.as_deref(), since),
-        ControlCommand::Notes(command) => work::notes(command, &context),
-        ControlCommand::Feedback { wait } => browser::feedback(wait, &context),
-        ControlCommand::Checkpoint(command) => work::checkpoint(command, &context),
-        ControlCommand::Scripts { kind } => work::scripts(kind, &context),
+        ControlCommand::Notes(command) => work::notes(command, context),
+        ControlCommand::Feedback { wait } => browser::feedback(wait, context),
+        ControlCommand::Checkpoint(command) => work::checkpoint(command, context),
+        ControlCommand::Scripts { kind } => work::scripts(kind, context),
         ControlCommand::Teleport { worktree, host } => {
-            work::teleport(worktree.as_deref(), host, &context)
+            work::teleport(worktree.as_deref(), host, context)
         }
-        ControlCommand::FanOut(fan_out) => work::fan_out(fan_out, &context),
+        ControlCommand::FanOut(fan_out) => work::fan_out(fan_out, context),
         ControlCommand::Persona(command) => local::persona(&command),
         ControlCommand::Company(command) => local::company(&command),
         ControlCommand::Org(command) => local::org(&command),
-        ControlCommand::Routine(command) => local::routine(command, &context),
+        ControlCommand::Routine(command) => local::routine(command, context),
         ControlCommand::Assist(command) => local::assist(&command),
-        ControlCommand::Autopilot(command) => local::autopilot(command, &context),
-        ControlCommand::Cleanup(command) => cleanup::cleanup(command, &context),
-        ControlCommand::Claude(command) => claude::claude(command, &context),
-        ControlCommand::Favorite(command) => favorite::favorite(command, &context),
-        ControlCommand::Security(command) => security::security(command, &context),
-        ControlCommand::Remote(command) => local::remote(command, &context),
-        ControlCommand::Db(command) => local::db(command, &context),
-        ControlCommand::Discord(command) => local::discord(command, &context),
+        ControlCommand::Autopilot(command) => local::autopilot(command, context),
+        ControlCommand::Cleanup(command) => cleanup::cleanup(command, context),
+        ControlCommand::Claude(command) => claude::claude(command, context),
+        ControlCommand::Favorite(command) => favorite::favorite(command, context),
+        ControlCommand::Security(command) => security::security(command, context),
+        ControlCommand::Remote(command) => local::remote(command, context),
+        ControlCommand::Db(command) => local::db(command, context),
+        ControlCommand::Discord(command) => local::discord(command, context),
         ControlCommand::Notebook(command) => local::notebook(command),
-        ControlCommand::Pr(command) => hosts::pr(command, &context),
-        ControlCommand::Host(command) => hosts::host(command, &context),
-        ControlCommand::Ports(command) => hosts::ports(command, &context),
+        ControlCommand::Pr(command) => hosts::pr(command, context),
+        ControlCommand::Host(command) => hosts::host(command, context),
+        ControlCommand::Ports(command) => hosts::ports(command, context),
         ControlCommand::Processes { pane } => local::processes(pane.as_deref()),
-        ControlCommand::Usage => hosts::usage(&context),
-        ControlCommand::System => hosts::system(&context),
+        ControlCommand::Usage => hosts::usage(context),
+        ControlCommand::System => hosts::system(context),
         ControlCommand::Search {
             files,
             query,
             limit,
         } => local::search(files, &query, limit),
-        ControlCommand::Config(command) => settings::config(command, &context),
-        ControlCommand::Theme(command) => settings::theme(command, &context),
-        ControlCommand::Font(command) => settings::font(command, &context),
-        ControlCommand::Keybinds(command) => settings::keybinds(command, &context),
-        ControlCommand::Caffeine(command) => settings::caffeine(command, &context),
-        ControlCommand::Sound(command) => settings::sound(command, &context),
-        ControlCommand::Bell => settings::bell(&context),
+        ControlCommand::Config(command) => settings::config(command, context),
+        ControlCommand::Theme(command) => settings::theme(command, context),
+        ControlCommand::Font(command) => settings::font(command, context),
+        ControlCommand::Keybinds(command) => settings::keybinds(command, context),
+        ControlCommand::Caffeine(command) => settings::caffeine(command, context),
+        ControlCommand::Sound(command) => settings::sound(command, context),
+        ControlCommand::Bell => settings::bell(context),
         ControlCommand::Events {
             after,
             follow,
             wait,
             kinds,
-        } => events::events(after, follow, wait, kinds, &context),
-        ControlCommand::Wait { what, timeout } => events::wait(what, timeout, &context),
+        } => events::events(after, follow, wait, kinds, context),
+        ControlCommand::Wait { what, timeout } => events::wait(what, timeout, context),
         ControlCommand::Logs { path, lines } => local::logs(path, lines),
-        ControlCommand::Update(command) => settings::update(command, &context),
+        ControlCommand::Update(command) => settings::update(command, context),
         ControlCommand::Diagnostics { output } => local::diagnostics(&output),
-        ControlCommand::Integrations(command) => settings::integrations(command, &context),
+        ControlCommand::Integrations(command) => settings::integrations(command, context),
         ControlCommand::Skills(command) => local::skills(command),
         ControlCommand::Lessons(command) => local::lessons(command),
         ControlCommand::Docs(command) => local::docs(command),
-        ControlCommand::Message(command) => local::message(command, &context),
+        ControlCommand::Message(command) => local::message(command, context),
     }
 }
 

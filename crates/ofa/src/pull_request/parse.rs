@@ -36,10 +36,6 @@ pub(super) fn parse_graphql(
         incomplete |= contexts["pageInfo"]["hasNextPage"] == true;
         let checks = contexts["nodes"].clone();
         pr["statusCheckRollup"] = checks;
-        if let Some(pos) = pr["mergeQueueEntry"]["position"].as_u64() {
-            pr["mergeQueuePosition"] = serde_json::json!(pos);
-        }
-        pr["hasMergeQueue"] = serde_json::json!(!pr["mergeQueue"].is_null());
     }
     let mut result = parse_with_owner(
         &serde_json::to_string(&nodes).map_err(Error::github_json)?,

@@ -1,8 +1,13 @@
+// Adapted from Sheprd (Apache-2.0), revision 3689ee169e86:
+// crates/sheprd-gpui/src/worktree_scripts/include/tests.rs.
+// Changes: herdr_client errors instead of sheprd_client ones.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use super::*;
 use std::{fs, path::Path};
 
+/// Git isolated from the user's configuration, so their global excludes do
+/// not decide what counts as ignored here.
 #[cfg(not(windows))]
 const ENV: &str = "GIT_CONFIG_GLOBAL=/dev/null\nGIT_CONFIG_NOSYSTEM=1\nexport GIT_CONFIG_GLOBAL GIT_CONFIG_NOSYSTEM\n";
 
@@ -23,6 +28,8 @@ fn git(dir: &Path, args: &[&str]) {
     assert!(output.status.success(), "git {args:?}: {output:?}");
 }
 
+/// A main checkout ignoring `ignored`, with a linked worktree beside it, in a
+/// directory whose name a shell must quote.
 #[cfg(not(windows))]
 fn repository(ignored: &str) -> (tempfile::TempDir, std::path::PathBuf, std::path::PathBuf) {
     repository_in(&std::env::temp_dir(), ignored)
@@ -58,11 +65,13 @@ fn repository_in(
     (dir, main, linked)
 }
 
+/// Run the copy from `main` into `linked` with Git isolated.
 #[cfg(not(windows))]
 fn copy_isolated(main: &Path, linked: &Path) -> Vec<u8> {
     run_isolated(main, linked, "").unwrap()
 }
 
+/// Run the copy after `prelude`, which can change its environment.
 #[cfg(not(windows))]
 fn run_isolated(main: &Path, linked: &Path, prelude: &str) -> herdr_client::Result<Vec<u8>> {
     let mut output = Vec::new();
@@ -86,6 +95,13 @@ fn run_isolated(main: &Path, linked: &Path, prelude: &str) -> herdr_client::Resu
 fn write(path: &Path, text: &str) {
     fs::create_dir_all(path.parent().unwrap()).unwrap();
     fs::write(path, text).unwrap();
+}
+
+/// A script the copy runs, written without the `ETXTBSY` race.
+#[cfg(not(windows))]
+fn write_executable(path: &Path, text: &str) {
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    crate::test_executable::write(path, text, 0o755).unwrap();
 }
 
 #[cfg(not(windows))]
@@ -116,6 +132,8 @@ fn copies_only_untracked_ignored_files_the_list_names() {
         fs::read_to_string(linked.join(".herdr/worktree.toml")).unwrap(),
         "[scripts]\n"
     );
+    // An existing file is never overwritten, and a tracked one is the
+    // worktree's own checkout.
     assert_eq!(
         fs::read_to_string(linked.join("CLAUDE.local.md")).unwrap(),
         "the worktree's own\n"
@@ -132,23 +150,23 @@ fn copies_only_untracked_ignored_files_the_list_names() {
     ] {
         assert!(!linked.join(absent).exists(), "{absent} was copied");
     }
+    // Running again finds everything in place.
     assert!(copy_isolated(&main, &linked).is_empty());
 }
 
 #[cfg(not(windows))]
 #[test]
 fn git_runs_no_fsmonitor_command_the_repository_configures() {
-    use std::os::unix::fs::PermissionsExt;
     let (_dir, main, linked) = repository(".env\n");
     write(&main.join(PATH), ".env\n");
     write(&main.join(".env"), "SECRET=1\n");
+    // Git runs the setting as a shell command, so its path needs no quoting.
     let plain = tempfile::tempdir().unwrap();
     let (hook, ran) = (plain.path().join("hook"), plain.path().join("ran"));
-    write(
+    write_executable(
         &hook,
         &format!("#!/bin/sh\ntouch \"{}\"\nexit 1\n", ran.display()),
     );
-    fs::set_permissions(&hook, fs::Permissions::from_mode(0o755)).unwrap();
     git(&main, &["config", "core.fsmonitor", hook.to_str().unwrap()]);
 
     copy_isolated(&main, &linked);
@@ -170,6 +188,7 @@ fn keeps_links_and_modes_and_writes_nothing_outside_the_worktree() {
     fs::set_permissions(main.join(".env.shared"), fs::Permissions::from_mode(0o600)).unwrap();
     std::os::unix::fs::symlink(".env.shared", main.join(".env")).unwrap();
     write(&main.join("build/cache/.env"), "cached\n");
+    // The worktree's `build` leads outside it.
     let outside = dir.path().join("outside");
     fs::create_dir(&outside).unwrap();
     std::os::unix::fs::symlink(&outside, linked.join("build")).unwrap();
@@ -186,6 +205,29 @@ fn keeps_links_and_modes_and_writes_nothing_outside_the_worktree() {
         .mode();
     assert_eq!(mode & 0o777, 0o600);
     assert_eq!(fs::read_dir(&outside).unwrap().count(), 0);
+}
+
+#[cfg(not(windows))]
+#[test]
+fn a_main_checkout_outside_git_is_reported() {
+    let dir = tempfile::tempdir().unwrap();
+    let (main, linked) = (dir.path().join("main"), dir.path().join("linked"));
+    write(&main.join(PATH), ".env\n");
+    fs::create_dir(&linked).unwrap();
+    let checkout = Checkout {
+        path: linked.to_str().unwrap().into(),
+        root: Some(main.to_str().unwrap().into()),
+    };
+    let result = copy(&ConnectTarget::Local, &checkout);
+    assert!(
+        matches!(
+            result,
+            Err(crate::Error::WorktreeScripts(Error::Copy(
+                herdr_client::Error::ScriptExit { .. }
+            )))
+        ),
+        "{result:?}"
+    );
 }
 
 #[test]
@@ -245,4 +287,176 @@ fn a_windows_client_refuses_a_local_list_it_cannot_copy() {
         copy(&ConnectTarget::Local, &checkout),
         Err(crate::Error::WorktreeScripts(Error::CopyUnsupported))
     ));
+}
+
+#[cfg(not(windows))]
+#[test]
+fn a_copy_that_fails_partway_leaves_nothing_for_a_retry_to_skip() {
+    let (dir, main, linked) = repository(".env\n");
+    write(&main.join(PATH), ".env\n");
+    write(&main.join(".env"), "SECRET=1\n");
+    // A `cp` that writes part of its destination, then fails, as a full disk would.
+    let bin = dir.path().join("bin");
+    write_executable(
+        &bin.join("cp"),
+        "#!/bin/sh\nfor last do :; done\nprintf partial >\"$last\"\nexit 1\n",
+    );
+    let failing = format!(
+        "PATH={}:$PATH\nexport PATH\n",
+        shell_quote(bin.to_str().unwrap())
+    );
+
+    let result = run_isolated(&main, &linked, &failing);
+
+    assert!(
+        matches!(result, Err(herdr_client::Error::ScriptExit { .. })),
+        "{result:?}"
+    );
+    assert!(!linked.join(".env").exists(), "a partial file was left");
+    let leftovers: Vec<_> = fs::read_dir(&linked)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name())
+        .filter(|name| name.to_string_lossy().starts_with(PATH))
+        .collect();
+    assert!(leftovers.is_empty(), "{leftovers:?}");
+    // The next run copies the whole file.
+    copy_isolated(&main, &linked);
+    assert_eq!(
+        fs::read_to_string(linked.join(".env")).unwrap(),
+        "SECRET=1\n"
+    );
+}
+
+#[cfg(not(windows))]
+#[test]
+fn a_failing_git_command_fails_the_copy() {
+    use std::os::unix::fs::PermissionsExt;
+    let (_dir, main, linked) = repository(".env\n");
+    write(&main.join(PATH), ".env\n");
+    write(&main.join(".env"), "SECRET=1\n");
+    // Present, so the copy goes ahead, but Git cannot read it.
+    fs::set_permissions(main.join(PATH), fs::Permissions::from_mode(0o000)).unwrap();
+    if fs::read(main.join(PATH)).is_ok() {
+        // Running as root, which reads it anyway.
+        return;
+    }
+
+    let result = run_isolated(&main, &linked, "");
+
+    assert!(
+        matches!(result, Err(herdr_client::Error::ScriptExit { .. })),
+        "{result:?}"
+    );
+    assert!(!linked.join(".env").exists());
+}
+
+#[cfg(not(windows))]
+#[test]
+fn directories_made_for_a_copy_are_private() {
+    use std::os::unix::fs::PermissionsExt;
+    let (_dir, main, linked) = repository(".secrets/\n");
+    write(&main.join(PATH), ".secrets/\n");
+    write(&main.join(".secrets/nested/token"), "SECRET=1\n");
+    fs::set_permissions(main.join(".secrets"), fs::Permissions::from_mode(0o700)).unwrap();
+    let mode = |path: &Path| fs::metadata(path).unwrap().permissions().mode() & 0o777;
+
+    // A common umask, under which a plain `mkdir` is readable by everyone.
+    run_isolated(&main, &linked, "umask 022\n").unwrap();
+
+    assert_eq!(
+        fs::read_to_string(linked.join(".secrets/nested/token")).unwrap(),
+        "SECRET=1\n"
+    );
+    assert_eq!(mode(&linked.join(".secrets")), 0o700);
+    assert_eq!(mode(&linked.join(".secrets/nested")), 0o700);
+    // The file keeps its own mode.
+    assert_eq!(
+        mode(&linked.join(".secrets/nested/token")),
+        mode(&main.join(".secrets/nested/token"))
+    );
+}
+
+#[cfg(not(windows))]
+#[test]
+fn a_secret_its_directory_protects_stays_private_in_an_existing_directory() {
+    use std::os::unix::fs::PermissionsExt;
+    // Under `/tmp`, opened up, so other users can reach the worktree; the
+    // per-user temporary directory would hide the exposure.
+    let (dir, main, linked) = repository_in(Path::new("/tmp"), ".secrets/\n.env\n");
+    // Explicit modes: other tests narrow this process's umask to 077.
+    for path in [dir.path(), &main, &linked] {
+        fs::set_permissions(path, fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    write(&main.join(PATH), ".secrets/\n.env\n");
+    write(&main.join(".secrets/token"), "SECRET=1\n");
+    write(&main.join(".env"), "PORT=1\n");
+    fs::set_permissions(
+        main.join(".secrets/token"),
+        fs::Permissions::from_mode(0o644),
+    )
+    .unwrap();
+    fs::set_permissions(main.join(".env"), fs::Permissions::from_mode(0o644)).unwrap();
+    fs::set_permissions(main.join(".secrets"), fs::Permissions::from_mode(0o700)).unwrap();
+    // The worktree already has the directory, open, as a checkout of tracked
+    // files in it would make it.
+    fs::create_dir(linked.join(".secrets")).unwrap();
+    fs::set_permissions(linked.join(".secrets"), fs::Permissions::from_mode(0o755)).unwrap();
+    let mode = |path: &Path| fs::metadata(path).unwrap().permissions().mode() & 0o777;
+
+    copy_isolated(&main, &linked);
+
+    assert_eq!(
+        mode(&linked.join(".secrets")),
+        0o755,
+        "an existing directory changed"
+    );
+    assert_eq!(mode(&linked.join(".secrets/token")), 0o600);
+    // A file nothing protected keeps its mode.
+    assert_eq!(mode(&linked.join(".env")), 0o644);
+}
+
+#[cfg(not(windows))]
+#[test]
+fn a_secret_is_never_open_to_others_while_it_is_copied() {
+    use std::os::unix::fs::PermissionsExt;
+    let (dir, main, linked) = repository_in(Path::new("/tmp"), ".secrets/\n");
+    fs::set_permissions(dir.path(), fs::Permissions::from_mode(0o755)).unwrap();
+    write(&main.join(PATH), ".secrets/\n");
+    write(&main.join(".secrets/token"), "SECRET=1\n");
+    fs::set_permissions(
+        main.join(".secrets/token"),
+        fs::Permissions::from_mode(0o644),
+    )
+    .unwrap();
+    fs::set_permissions(main.join(".secrets"), fs::Permissions::from_mode(0o700)).unwrap();
+    fs::create_dir(linked.join(".secrets")).unwrap();
+    fs::set_permissions(linked.join(".secrets"), fs::Permissions::from_mode(0o755)).unwrap();
+    // A `cp` that records the directory it wrote into, once the copy, with
+    // the file's own mode, is complete.
+    let (bin, seen) = (dir.path().join("bin"), dir.path().join("seen"));
+    write_executable(
+        &bin.join("cp"),
+        &format!(
+            "#!/bin/sh\n/bin/cp \"$@\" || exit\nfor last do :; done\nls -ld \"$(dirname \"$last\")\" >\"{}\"\n",
+            seen.display()
+        ),
+    );
+    let recording = format!(
+        "PATH={}:$PATH\nexport PATH\n",
+        shell_quote(bin.to_str().unwrap())
+    );
+
+    run_isolated(&main, &linked, &recording).unwrap();
+
+    let listing = fs::read_to_string(&seen).unwrap();
+    assert!(listing.starts_with("drwx------"), "{listing}");
+    assert_eq!(
+        fs::read_to_string(linked.join(".secrets/token")).unwrap(),
+        "SECRET=1\n"
+    );
+    let names: Vec<_> = fs::read_dir(linked.join(".secrets"))
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name())
+        .collect();
+    assert_eq!(names, ["token"], "staging was left behind");
 }

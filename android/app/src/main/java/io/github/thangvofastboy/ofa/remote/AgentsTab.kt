@@ -48,18 +48,18 @@ import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.CreateNewFolder
 import androidx.compose.material.icons.rounded.HorizontalSplit
 import androidx.compose.material.icons.rounded.SmartToy
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material.icons.rounded.Tab
 import androidx.compose.material.icons.rounded.VerticalSplit
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.rounded.Computer
 import androidx.compose.material.icons.rounded.Public
-import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material.icons.rounded.StarBorder
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -76,7 +76,8 @@ class DeskActions(
     /** A new tab, then `claude` typed into it. */
     val newAgent: () -> Unit,
     val prompt: (Agent, String) -> Unit,
-    val toggleFavorite: (Agent, Boolean) -> Unit = { _, _ -> },
+    /** Stars or unstars an agent on the computer. */
+    val favorite: (Agent) -> Unit,
 )
 
 /**
@@ -168,23 +169,14 @@ private fun WorkspaceCard(
         }
         agents.forEach { agent ->
             Spacer(Modifier.size(8.dp))
-            AgentRow(agent, open = { actions.openAgent(agent) }, prompt = { prompt(agent) })
+            AgentRow(agent, open = { actions.openAgent(agent) }, prompt = { prompt(agent) }, star = { actions.favorite(agent) })
         }
     }
 }
 
 @Composable
-internal fun AgentRow(
-    agent: Agent,
-    open: () -> Unit,
-    prompt: () -> Unit,
-    origin: String? = null,
-    onToggleFavorite: ((Boolean) -> Unit)? = null,
-    unread: Boolean = false,
-) {
-    val context = LocalContext.current
+private fun AgentRow(agent: Agent, open: () -> Unit, prompt: () -> Unit, star: () -> Unit, unread: Boolean = false) {
     val isFocused = agent.focused
-    val pinned = origin != null && Favorites.isFavorite(origin, agent)
     val shape = RoundedCornerShape(14.dp)
     Row(
         Modifier
@@ -208,30 +200,16 @@ internal fun AgentRow(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false),
                 )
-                if (unread) {
-                    Dot(Palette.accent)
-                }
+                if (unread) Dot(Palette.accent)
             }
             agent.title?.takeIf { it != agent.label }?.let {
                 Spacer(Modifier.height(2.dp))
                 Text(it, style = MaterialTheme.typography.labelSmall, color = Palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
-        if (origin != null) {
-            IconButton(
-                onClick = {
-                    val next = !pinned
-                    onToggleFavorite?.invoke(next) ?: Favorites.toggle(context, origin, agent.paneId)
-                },
-                modifier = Modifier.size(48.dp),
-            ) {
-                Icon(
-                    if (pinned) Icons.Rounded.Star else Icons.Rounded.StarBorder,
-                    stringResource(if (pinned) R.string.unpin_agent else R.string.pin_agent),
-                    Modifier.size(18.dp),
-                    tint = if (pinned) Palette.warn else Palette.muted,
-                )
-            }
+        IconButton(onClick = star) {
+            if (agent.favorite) Icon(Icons.Rounded.Star, stringResource(R.string.favorite_remove), tint = Palette.accent)
+            else Icon(Icons.Rounded.StarBorder, stringResource(R.string.favorite_add), tint = Palette.muted)
         }
         IconButton(onClick = prompt) { Icon(Icons.AutoMirrored.Filled.Send, stringResource(R.string.send_prompt), tint = Palette.muted) }
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, stringResource(R.string.open_terminal), tint = Palette.muted)
@@ -267,7 +245,7 @@ internal fun PromptDialog(agent: Agent, dismiss: () -> Unit, send: (String) -> U
 @Composable
 fun QuickSwitcher(agents: Agents, actions: DeskActions, dismiss: () -> Unit) {
     val askRename = rememberTabRenamer(actions.rename)
-    val byWorkspace = remember(agents) { agents.agents.groupBy { it.workspaceId } }
+    val byWorkspace = remember(agents) { favoritesFirst(agents.agents).groupBy { it.workspaceId } }
     val tabsBy = remember(agents) { agents.tabs.groupBy { it.workspaceId } }
     ModalBottomSheet(onDismissRequest = dismiss, containerColor = Popup.sheetColor, shape = Popup.sheetShape) {
         LazyColumn(Modifier.navigationBarsPadding(), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
@@ -346,112 +324,54 @@ private fun Badge(status: String) {
 
 /** Every agent in one list, whatever its workspace: open one, or send it a prompt. */
 @Composable
-fun AgentsTab(
-    agents: Agents,
-    actions: DeskActions,
-    origin: String? = null,
-    seenDone: Set<String> = emptySet(),
-) {
-    val context = LocalContext.current
+fun AgentsTab(agents: Agents, actions: DeskActions, seenDone: Set<String> = emptySet()) {
     var prompting by remember { mutableStateOf<Agent?>(null) }
-    var filterMode by remember { mutableStateOf(AgentListPrefs.loadFilter(context)) }
-    var sortMode by remember { mutableStateOf(AgentListPrefs.loadSort(context)) }
-    val workspaceName = remember(agents) { agents.workspaces.associate { it.id to it.label } }
-    val pinnedSet = Favorites.pinned
-    val pendingMap = Favorites.pending
-    val sortedAgents = remember(agents.agents, origin, pinnedSet, pendingMap, filterMode, sortMode, seenDone) {
-        filterAndSortAgents(agents.agents, filterMode, sortMode, seenDone) { agent ->
-            origin != null && Favorites.isFavorite(origin, agent)
-        }
+    val context = LocalContext.current
+    var look by remember { mutableStateOf(TermLook.loadAgentList(context)) }
+    fun change(next: AgentListLook) {
+        look = next
+        TermLook.saveAgentList(context, next)
     }
+    val listed = remember(agents, look) { listedAgents(agents.agents, look) }
+    val workspaceName = remember(agents) { agents.workspaces.associate { it.id to it.label } }
     LazyColumn(
         contentPadding = PaddingValues(start = 12.dp, top = 12.dp, end = 12.dp, bottom = 12.dp + bottomClearance()),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         item {
-            Row(
-                Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
+            Row(Modifier.padding(vertical = 6.dp)) {
                 GlassChip(
                     stringResource(R.string.new_agent),
                     actions.newAgent,
                     leading = { Icon(Icons.Rounded.SmartToy, null, Modifier.size(16.dp), tint = Palette.accent) },
                 )
-                listOf(
-                    AgentFilterMode.All to R.string.filter_all,
-                    AgentFilterMode.Waiting to R.string.filter_waiting,
-                    AgentFilterMode.Active to R.string.filter_active,
-                    AgentFilterMode.Unread to R.string.filter_unread,
-                ).forEach { (mode, labelId) ->
-                    GlassChip(
-                        stringResource(labelId),
-                        onClick = {
-                            filterMode = mode
-                            AgentListPrefs.saveFilter(context, mode)
-                        },
-                        selected = filterMode == mode,
-                    )
-                }
-                GlassChip(
-                    stringResource(
-                        if (sortMode == AgentSortMode.Attention) R.string.sort_attention else R.string.sort_name,
-                    ),
-                    onClick = {
-                        val next = if (sortMode == AgentSortMode.Attention) AgentSortMode.Name else AgentSortMode.Attention
-                        sortMode = next
-                        AgentListPrefs.saveSort(context, next)
-                    },
-                )
             }
         }
+        if (agents.agents.isNotEmpty()) {
+            item(key = "controls") { AgentListControls(look, doneCount(agents.agents), ::change) }
+        }
         if (agents.agents.isEmpty()) item { Empty(stringResource(R.string.agents_none)) }
-        else if (sortedAgents.isEmpty()) item { Empty(stringResource(R.string.agents_filtered_empty)) }
-        if (sortMode == AgentSortMode.Attention) {
-            // Those waiting on the user first, then the busy ones, then the rest.
-            agentGroups(sortedAgents).forEach { (group, members) ->
-                item(key = "g:${group.name}") {
-                    Row(Modifier.padding(start = 6.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(8.dp).background(statusColor(group.status), CircleShape))
-                        Spacer(Modifier.size(8.dp))
-                        Text(
-                            "${stringResource(group.title)} · ${members.size}",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = Palette.muted,
-                        )
-                    }
-                }
-                items(members, key = { it.paneId }) { agent ->
-                    Column {
-                        workspaceName[agent.workspaceId]?.let {
-                            Text(it, style = MaterialTheme.typography.labelSmall, color = Palette.muted, modifier = Modifier.padding(start = 6.dp, bottom = 2.dp))
-                        }
-                        AgentRow(
-                            agent,
-                            open = { actions.openAgent(agent) },
-                            prompt = { prompting = agent },
-                            origin = origin,
-                            onToggleFavorite = { next -> actions.toggleFavorite(agent, next) },
-                            unread = isUnreadDone(agent, seenDone),
-                        )
-                    }
+        else if (listed.isEmpty()) item { Empty(stringResource(R.string.agents_none_match)) }
+        // By default those waiting on the user first, then the busy ones, then the rest.
+        listed.forEach { (group, members) ->
+            if (group != null) item(key = "g:${group.name}") {
+                Row(Modifier.padding(start = 6.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(8.dp).background(statusColor(group.status), CircleShape))
+                    Spacer(Modifier.size(8.dp))
+                    Text(
+                        "${stringResource(group.title)} · ${members.size}",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Palette.muted,
+                    )
                 }
             }
-        } else {
-            items(sortedAgents, key = { it.paneId }) { agent ->
+            items(members, key = { it.paneId }) { agent ->
                 Column {
                     workspaceName[agent.workspaceId]?.let {
                         Text(it, style = MaterialTheme.typography.labelSmall, color = Palette.muted, modifier = Modifier.padding(start = 6.dp, bottom = 2.dp))
                     }
-                    AgentRow(
-                        agent,
-                        open = { actions.openAgent(agent) },
-                        prompt = { prompting = agent },
-                        origin = origin,
-                        onToggleFavorite = { next -> actions.toggleFavorite(agent, next) },
-                        unread = isUnreadDone(agent, seenDone),
-                    )
+                    AgentRow(agent, open = { actions.openAgent(agent) }, prompt = { prompting = agent }, star = { actions.favorite(agent) }, unread = isUnreadDone(agent, seenDone))
                 }
             }
         }
@@ -569,26 +489,14 @@ private fun SideRow(
 
 /** The agents along the top of the terminal: tap one to show its terminal. */
 @Composable
-fun AgentStrip(
-    agents: List<Agent>,
-    tabs: List<Tab>,
-    open: (Agent) -> Unit,
-    holdLabel: String? = null,
-    hold: ((Agent) -> Unit)? = null,
-    origin: String? = null,
-) {
+fun AgentStrip(agents: List<Agent>, tabs: List<Tab>, open: (Agent) -> Unit, holdLabel: String? = null, hold: ((Agent) -> Unit)? = null) {
     if (agents.isEmpty()) return
-    val pinnedSet = Favorites.pinned
-    val pendingMap = Favorites.pending
-    val ordered = remember(agents, origin, pinnedSet, pendingMap) {
-        if (origin == null) agents else pinFavorites(agents) { Favorites.isFavorite(origin, it) }
-    }
     androidx.compose.foundation.lazy.LazyRow(
         contentPadding = PaddingValues(horizontal = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier.padding(vertical = 6.dp),
     ) {
-        items(ordered, key = { it.paneId }) { agent ->
+        items(agents, key = { it.paneId }) { agent ->
             GlassChip(
                 chipLabel(agent, tabs),
                 { open(agent) },
@@ -610,6 +518,38 @@ fun chipLabel(agent: Agent, tabs: List<Tab>): String {
     }
 }
 
+/** The filter chips, the sort chips, and how many agents finished. */
+@Composable
+private fun AgentListControls(look: AgentListLook, done: Int, change: (AgentListLook) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            AgentFilter.entries.forEach { filter ->
+                GlassChip(stringResource(filter.label), { change(look.copy(filter = filter)) }, selected = look.filter == filter)
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                AgentSort.entries.forEach { sort ->
+                    GlassChip(stringResource(sort.label), { change(look.copy(sort = sort)) }, selected = look.sort == sort)
+                }
+            }
+            if (done > 0) {
+                Spacer(Modifier.size(8.dp))
+                Box(Modifier.size(8.dp).background(Palette.accent, CircleShape))
+                Spacer(Modifier.size(6.dp))
+                Text(
+                    stringResource(R.string.agents_done_count, done),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = Palette.accent,
+                )
+            }
+        }
+    }
+}
+
 /** How the Agents tab groups agents, in the order it shows them. */
 enum class AgentGroup(val status: String, val title: Int) {
     Waiting("blocked", R.string.group_waiting),
@@ -618,8 +558,8 @@ enum class AgentGroup(val status: String, val title: Int) {
     Idle("idle", R.string.group_idle),
 }
 
-/** `agents` by group, waiting first, empty groups left out; an unknown status counts as idle. */
+/** `agents` by group, waiting first, starred first in each, empty groups left out; an unknown status counts as idle. */
 fun agentGroups(agents: List<Agent>): List<Pair<AgentGroup, List<Agent>>> {
-    val by = agents.groupBy { agent -> AgentGroup.entries.firstOrNull { it.status == agent.status } ?: AgentGroup.Idle }
+    val by = favoritesFirst(agents).groupBy { agent -> AgentGroup.entries.firstOrNull { it.status == agent.status } ?: AgentGroup.Idle }
     return AgentGroup.entries.mapNotNull { group -> by[group]?.let { group to it } }
 }

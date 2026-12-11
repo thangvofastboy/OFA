@@ -1,7 +1,8 @@
-//! Agents as a chat: with `interface = "chat"`, the terminal area shows the
-//! focused tab's Claude Code agent as a conversation instead of its
-//! terminal, read from the session Claude Code writes on this machine, with
-//! a box that sends what you write to the agent's pane as if typed there.
+//! Agents as a chat: with `interface = "app"`, or once switched by hand under
+//! `"ide"`, the terminal area shows the focused tab's Claude Code agent as a
+//! conversation instead of its terminal, read from the session Claude Code
+//! writes on this machine, with a box that sends what you write to the
+//! agent's pane as if typed there.
 //!
 //! The daemon names the agent in each pane but not its session, so the
 //! session is the one Claude Code wrote last in the pane's directory. A
@@ -14,19 +15,21 @@
 //! prepared.
 
 mod composer;
-pub(crate) mod diff;
+mod diff;
 pub(crate) mod drafts;
 mod question;
 mod render;
 mod transcript;
 
-use crate::{HerdrWindow, config::Interface, icons::AgentIcon, release_notes};
+use crate::{HerdrWindow, icons::AgentIcon, release_notes};
+use diff::Diff;
 use gpui::{prelude::*, *};
 use herdr_client::protocol::{AgentStatus, ClientPaneInputEvent};
 use std::{
     collections::{HashMap, HashSet},
     path::PathBuf,
     rc::Rc,
+    sync::Arc,
     time::{Duration, Instant},
 };
 use transcript::{Conversation, Message, Outcome};
@@ -65,8 +68,11 @@ pub(crate) enum Row {
     Tool {
         name: String,
         detail: String,
+        diff: Option<Diff>,
         outcome: Outcome,
-        diff: Option<diff::Diff>,
+        /// The message's number in the conversation, which keeps whether
+        /// its diff is open across reads.
+        seq: u64,
     },
     Note(String),
     /// Sent from here, not yet in the session.
@@ -84,28 +90,32 @@ enum Prepared {
     Tool {
         name: String,
         detail: String,
+        diff: Option<Diff>,
         outcome: Outcome,
-        diff: Option<diff::Diff>,
+        seq: u64,
     },
     Note(String),
 }
 
 fn prepare(conversation: &Conversation) -> Vec<Prepared> {
+    let first = conversation.first();
     conversation
         .messages()
-        .map(|message| match message {
+        .zip(first..)
+        .map(|(message, seq)| match message {
             Message::User(text) => Prepared::User(text.clone()),
             Message::Assistant(text) => Prepared::Assistant(release_notes::parse(text)),
             Message::Tool {
                 name,
                 detail,
-                outcome,
                 diff,
+                outcome,
             } => Prepared::Tool {
                 name: name.clone(),
                 detail: detail.clone(),
-                outcome: *outcome,
                 diff: diff.clone(),
+                outcome: *outcome,
+                seq,
             },
             Message::Note(text) => Prepared::Note(text.clone()),
         })
@@ -128,6 +138,8 @@ struct Chat {
     /// Taken by a read while it runs.
     conversation: Option<Conversation>,
     rows: Vec<Row>,
+    /// The tool rows whose diff is open, by their `seq`.
+    expanded: HashSet<u64>,
     /// Messages sent from here that the session does not hold yet.
     sending: Vec<String>,
     read_at: Option<Instant>,
@@ -146,13 +158,15 @@ impl Chat {
                 Prepared::Tool {
                     name,
                     detail,
-                    outcome,
                     diff,
+                    outcome,
+                    seq,
                 } => Row::Tool {
                     name,
                     detail,
-                    outcome,
                     diff,
+                    outcome,
+                    seq,
                 },
                 Prepared::Note(text) => Row::Note(text),
             })
@@ -164,6 +178,11 @@ impl Chat {
                 .any(|row| matches!(row, Row::User(text) if text.trim() == sent.trim()))
         });
         rows.extend(self.sending.iter().cloned().map(Row::Sending));
+        // Only rows still kept stay open, so the set stays bounded.
+        self.expanded.retain(|open| {
+            rows.iter()
+                .any(|row| matches!(row, Row::Tool { seq, .. } if seq == open))
+        });
         self.rows = rows;
     }
 }
@@ -172,21 +191,25 @@ impl Chat {
 pub(crate) struct Chats {
     chats: HashMap<Key, Chat>,
     shown: Option<Target>,
-    /// Panes switched back to their terminal for the session.
-    terminal: HashSet<Key>,
+    /// Panes switched by hand for the session: `true` to show as a chat,
+    /// `false` to show the terminal. Others follow the interface's default.
+    wants_chat: HashMap<Key, bool>,
     /// Panes showing their terminal while their agent waits on a question;
     /// each comes back as a chat once the agent moves on.
     answering: HashSet<Key>,
+    /// The menu a blocked chat's pane shows, as last read.
+    question: Option<question::Question>,
+    /// The pane screen a tap on the card last answered, so a second tap on
+    /// the same screen does not press its keys twice.
+    answered: Option<(Key, u64)>,
     /// The box messages are written in, made when a chat first shows.
     composer: Option<Entity<composer::Composer>>,
-    /// The active `(Place, session)` whose draft is currently loaded in `composer`.
-    draft_target: Option<(drafts::Place, String)>,
-    /// The stored draft revision last restored or written by `composer`.
-    draft_seen: drafts::Seen,
     /// Sends when the composer's Enter is pressed.
     _submit: Option<Subscription>,
-    /// Indices of tool rows whose inline diff is expanded.
-    expanded_tools: HashSet<usize>,
+    /// The chat the composer's text is the draft of.
+    draft: Option<drafts::Held>,
+    /// The panes holding a draft as last seen, which the sidebar marks.
+    marks: Arc<drafts::Marks>,
     pub(crate) list: ListState,
     /// The rows `list` was last told about.
     listed: Option<(Key, usize)>,
@@ -200,13 +223,14 @@ impl Default for Chats {
         Self {
             chats: HashMap::new(),
             shown: None,
-            terminal: HashSet::new(),
+            wants_chat: HashMap::new(),
             answering: HashSet::new(),
+            question: None,
+            answered: None,
             composer: None,
-            draft_target: None,
-            draft_seen: None,
             _submit: None,
-            expanded_tools: HashSet::new(),
+            draft: None,
+            marks: Arc::default(),
             list: ListState::new(0, ListAlignment::Bottom, px(400.)),
             listed: None,
             home: None,
@@ -217,9 +241,26 @@ impl Default for Chats {
 impl HerdrWindow {
     /// The agent the focused tab shows as a chat, if any: the focused pane
     /// when it runs Claude Code, else the tab's first pane that does, on
-    /// this machine and not switched back to its terminal.
+    /// this machine, wanting a chat, and not answering in its terminal.
     fn chat_target(&self) -> Option<Target> {
-        if self.config.interface != Interface::App || self.selected_is_remote() {
+        let (target, answering) = self.claude_target()?;
+        (!answering && self.shows_chat(&target.key)).then_some(target)
+    }
+
+    /// Whether `key`'s pane shows as a chat: as switched by hand, else as the
+    /// interface opens Claude Code panes.
+    fn shows_chat(&self, key: &Key) -> bool {
+        self.chats
+            .wants_chat
+            .get(key)
+            .copied()
+            .unwrap_or(self.config.interface.chat_by_default())
+    }
+
+    /// The focused tab's Claude Code agent under the app's chrome, and whether
+    /// it shows its terminal to answer a question.
+    fn claude_target(&self) -> Option<(Target, bool)> {
+        if !self.config.interface.is_app() || self.selected_is_remote() {
             return None;
         }
         let snapshot = self
@@ -250,12 +291,13 @@ impl HerdrWindow {
         };
         let answering =
             self.chats.answering.contains(&key) && agent.agent_status == AgentStatus::Blocked;
-        (!answering && !self.chats.terminal.contains(&key)).then(|| Target {
+        let target = Target {
             key,
             cwd,
             status: agent.agent_status,
             title: agent.title.clone().or_else(|| agent.name.clone()),
-        })
+        };
+        Some((target, answering))
     }
 
     /// The chat the terminal area shows instead of the terminal, once its
@@ -290,7 +332,6 @@ impl HerdrWindow {
             self.chats.shown = target;
             if opened {
                 self.chats.listed = None;
-                self.chats.expanded_tools.clear();
                 self.focus_composer(window, cx);
             }
             // The composer is no longer drawn: the keyboard goes back to the
@@ -306,6 +347,9 @@ impl HerdrWindow {
             cx.notify();
         }
         self.sync_chat_draft(cx);
+        if self.sync_chat_question() {
+            cx.notify();
+        }
         let Some(target) = self.chats.shown.clone() else {
             return;
         };
@@ -371,9 +415,10 @@ impl HerdrWindow {
                             chat.session = Session::Found(path.clone());
                             chat.conversation = Some(Conversation::new(path));
                             chat.rows.clear();
+                            // The new session numbers its messages from the start.
+                            chat.expanded.clear();
                             chat.read_at = None;
                             this.chats.listed = None;
-                            this.sync_chat_draft(cx);
                         }
                     }
                     None => chat.session = Session::Missing,
@@ -382,62 +427,6 @@ impl HerdrWindow {
             });
         })
         .detach();
-    }
-
-    fn active_draft_target(&self) -> Option<(drafts::Place, String)> {
-        let target = self.chats.shown.as_ref()?;
-        let chat = self.chats.chats.get(&target.key)?;
-        let Session::Found(path) = &chat.session else {
-            return None;
-        };
-        let session = path.file_stem()?.to_str()?.to_owned();
-        Some((
-            drafts::Place {
-                endpoint: target.key.endpoint.clone(),
-                pane: target.key.pane.clone(),
-            },
-            session,
-        ))
-    }
-
-    /// Keeps the draft store synchronized with the shown chat's composer,
-    /// saving edits and swapping drafts cleanly when switching chats/sessions.
-    fn sync_chat_draft(&mut self, cx: &mut Context<Self>) {
-        let active = self.active_draft_target();
-        if self.chats.draft_target == active {
-            if let (Some((place, session)), Some(composer)) = (&active, &self.chats.composer) {
-                let text = composer.read(cx).text().to_owned();
-                self.chats.draft_seen =
-                    drafts::Drafts::record(cx, place, session, &text, self.chats.draft_seen);
-            }
-            return;
-        }
-        if let (Some((old_place, old_session)), Some(composer)) =
-            (self.chats.draft_target.take(), &self.chats.composer)
-        {
-            let old_text = composer.read(cx).text().to_owned();
-            drafts::Drafts::record(
-                cx,
-                &old_place,
-                &old_session,
-                &old_text,
-                self.chats.draft_seen,
-            );
-        }
-        self.chats.draft_seen = None;
-        self.chats.draft_target = active.clone();
-        if let Some((new_place, new_session)) = active {
-            if let Some((text, version)) = drafts::Drafts::restore(cx, &new_place, &new_session) {
-                self.chats.draft_seen = Some(version);
-                if let Some(composer) = self.chats.composer.clone() {
-                    composer.update(cx, |input, cx| input.set_text(&text, cx));
-                }
-            } else if let Some(composer) = self.chats.composer.clone() {
-                composer.update(cx, |input, cx| input.clear(cx));
-            }
-        } else if let Some(composer) = self.chats.composer.clone() {
-            composer.update(cx, |input, cx| input.clear(cx));
-        }
     }
 
     fn read_chat(&mut self, key: Key, cx: &mut Context<Self>) {
@@ -485,12 +474,6 @@ impl HerdrWindow {
             );
             input
         });
-        if let Some((place, session)) = self.chats.draft_target.clone()
-            && let Some((text, version)) = drafts::Drafts::restore(cx, &place, &session)
-        {
-            self.chats.draft_seen = Some(version);
-            composer.update(cx, |input, cx| input.set_text(&text, cx));
-        }
         self.chats._submit = Some(
             cx.subscribe(&composer, |this, _, _: &composer::Submit, cx| {
                 this.send_chat(cx);
@@ -507,8 +490,8 @@ impl HerdrWindow {
     }
 
     /// Types what the composer holds into the shown agent's pane, then
-    /// Enter. Nothing is sent while the agent waits on a question of its
-    /// own, which only its terminal can answer.
+    /// Enter. No message is sent while the agent waits on a question of its
+    /// own: the text answers the card's typed choice, if it has one.
     fn send_chat(&mut self, cx: &mut Context<Self>) {
         let Some(target) = self.chats.shown.clone() else {
             return;
@@ -523,7 +506,15 @@ impl HerdrWindow {
             .filter(|c| !crate::notifications::unsafe_char(*c))
             .take(MAX_SEND)
             .collect();
-        if text.trim().is_empty() || target.status == AgentStatus::Blocked {
+        if text.trim().is_empty() {
+            return;
+        }
+        if target.status == AgentStatus::Blocked {
+            // Enter under the question card answers its choice that takes
+            // words, as a click on it would; nothing goes as a message.
+            if let Some(number) = self.typed_choice(&target) {
+                self.answer_chat_question(number, cx);
+            }
             return;
         }
         let Some(handle) = self.endpoints[self.selected_endpoint]
@@ -548,10 +539,7 @@ impl HerdrWindow {
         match sent {
             Ok(()) => {
                 composer.update(cx, |input, cx| input.clear(cx));
-                if let Some((place, session)) = &self.chats.draft_target {
-                    self.chats.draft_seen =
-                        drafts::Drafts::record(cx, place, session, "", self.chats.draft_seen);
-                }
+                self.sync_chat_draft(cx);
                 if let Some(chat) = self.chats.chats.get_mut(&target.key) {
                     chat.sending.push(text.clone());
                     chat.rows.push(Row::Sending(text));
@@ -577,30 +565,17 @@ impl HerdrWindow {
     /// The focused tab's agent this window shows as its terminal by choice,
     /// which a button over the terminal turns back into a chat.
     fn chat_left(&self) -> Option<Key> {
-        if self.config.interface != Interface::App || self.chats.shown.is_some() {
+        if self.chats.shown.is_some() {
             return None;
         }
-        let snapshot = self.live.snapshot.as_deref()?;
-        let tab = self.focused_herdr_tab()?;
-        let endpoint = &self.endpoints[self.selected_endpoint].id;
-        self.chats
-            .terminal
-            .iter()
-            .find(|key| {
-                &key.endpoint == endpoint
-                    && key.boot == snapshot.boot_id
-                    && snapshot
-                        .agents
-                        .iter()
-                        .any(|agent| agent.pane_id == key.pane && agent.tab_id == tab)
-            })
-            .cloned()
+        let (target, answering) = self.claude_target()?;
+        (!answering && !self.shows_chat(&target.key)).then_some(target.key)
     }
 
     /// Shows the shown chat's pane as its terminal again, for the session.
     fn show_chat_terminal(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(target) = self.chats.shown.take() {
-            self.chats.terminal.insert(target.key);
+            self.chats.wants_chat.insert(target.key, false);
         }
         window.focus(&self.focus, cx);
         cx.notify();

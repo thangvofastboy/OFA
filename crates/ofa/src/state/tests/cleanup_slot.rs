@@ -37,21 +37,3 @@ fn cleanup_and_dialog_answers_land_in_their_own_slots() {
     });
     assert!(matches!(&state.cleanup_response, Some((id, Some(Err(_)))) if id == "again"));
 }
-
-#[test]
-fn worktree_and_dialog_answers_land_in_their_own_slots() {
-    let mut state = LiveState {
-        status: ConnectionStatus::Connected,
-        dialog_response: Some(("list".into(), None)),
-        worktree_response: Some(("create-wt".into(), None)),
-        ..LiveState::default()
-    };
-    let created = serde_json::json!({"result": {"type": "worktree_created", "workspace": {"workspace_id": "w9"}}});
-    state.apply(ClientEvent::Response {
-        request_id: "create-wt".into(),
-        response: created.clone(),
-    });
-    assert!(matches!(&state.worktree_response,
-        Some((id, Some(Ok(value)))) if id == "create-wt" && value == &created));
-    assert!(matches!(&state.dialog_response, Some((id, None)) if id == "list"));
-}

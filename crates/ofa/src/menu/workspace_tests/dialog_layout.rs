@@ -159,16 +159,23 @@ fn workspace_dialog_sections_and_buttons_stay_inside_the_panel(cx: &mut gpui::Te
             assert_eq!(field.right(), subject.right());
             assert!(cancel.right() <= submit.left());
             assert!(submit.right() < panel.right());
-            if height > 400. || action != WorkspaceAction::NewWorktree {
-                assert!(error.bottom() <= cancel.top());
-            } else {
-                let form = cx.debug_bounds("new-worktree-form").unwrap();
-                assert!(form.bottom() <= cancel.top());
-            }
+            assert!(error.bottom() <= cancel.top());
             // The checkout follows the branch it is derived from, and the
-            // daemon's answer follows whichever one the dialog is about.
+            // daemon's answer follows whichever one the dialog is about. The
+            // new worktree form may scroll, so its answer is pinned below the
+            // whole form rather than below the checkout's unclipped bounds.
             assert!(field.bottom() <= subject.top() || field == subject);
-            assert!(subject.bottom() <= error.top());
+            match cx.debug_bounds("new-worktree-form") {
+                Some(form) => {
+                    assert!(form.bottom() <= error.top());
+                    assert!(subject.top() >= form.top());
+                }
+                None => assert!(subject.bottom() <= error.top()),
+            }
+            if let Some(waiting) = waiting {
+                assert!(error.bottom() <= waiting.top());
+                assert!(waiting.bottom() <= cancel.top());
+            }
         }
     }
 }

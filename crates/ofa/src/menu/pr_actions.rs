@@ -63,6 +63,14 @@ impl HerdrWindow {
         crate::policy::Gate::user(context)
     }
 
+    /// Looks `input`'s pull request up again, after a merge a phone made.
+    pub(crate) fn refresh_pr(&mut self, input: crate::pull_request::Input) {
+        if self.menu.github.connected() {
+            self.sync_pr_scope();
+            self.menu.pr_cache.refresh(input, Instant::now());
+        }
+    }
+
     /// The token that reads the followed pull request's repository.
     pub(crate) fn pr_token(&self) -> Option<std::sync::Arc<secrecy::SecretString>> {
         let tokens = self.pr_tokens()?;
@@ -90,38 +98,13 @@ impl HerdrWindow {
         self.menu.input = Some(DialogInput::default());
     }
 
-    pub(crate) fn open_pr_merge_with(&mut self, method: Option<MergeMethod>) -> crate::Result<()> {
-        let (methods, from_pr) = {
-            let Some(pr) = self.git_open_pull_request() else {
-                return Err(crate::Error::PrActionTarget);
-            };
-            if let Some(wanted) = method
-                && !pr.merge_methods.contains(&wanted)
-            {
-                return Err(crate::Error::PrMergeMethod);
-            }
-            (pr.merge_methods.clone(), Target::try_from(&*pr).ok())
-        };
-        let target = self
-            .pr_actions
-            .target()
-            .cloned()
-            .or(from_pr)
-            .ok_or(crate::Error::PrActionTarget)?;
-        self.pr_actions.track(Some(target.clone()));
-        self.menu.page = Some(Page::PrMerge);
-        self.menu.error = None;
-        self.menu.merge_method = method.or_else(|| methods.first().copied());
-        self.menu.merge_target = Some(target);
-        Ok(())
-    }
-
     pub(super) fn open_pr_merge(&mut self) {
         let methods = self
             .git_open_pull_request()
             .map(|pr| pr.merge_methods.clone())
             .unwrap_or_default();
         self.menu.page = Some(Page::PrMerge);
+        self.menu.asked_by_command = false;
         self.menu.error = None;
         self.menu.merge_method = methods.first().copied();
         self.menu.merge_target = self.pr_actions.target().cloned();
@@ -170,6 +153,9 @@ impl HerdrWindow {
                 || self.menu.merge_target.as_ref() != self.pr_actions.target()
             {
                 return Err(crate::Error::PrMergeChanged);
+            }
+            if let Some(pr) = self.git_open_pull_request() {
+                crate::pr_actions::queue::merge_refusal(&pr)?;
             }
             let allowed = self
                 .git_open_pull_request()
@@ -366,6 +352,7 @@ impl HerdrWindow {
                 this.menu.error = None;
                 this.menu.input = None;
                 this.menu.merge_target = None;
+                this.menu.asked_by_command = false;
                 this.menu.page = Some(Page::Git);
                 cx.notify();
             }))
@@ -549,6 +536,13 @@ impl HerdrWindow {
                         &[&pr.head_ref_name, &pr.base_ref_name],
                     ))),
             );
+            if let Some(line) = pr.stack_line() {
+                body = body.child(
+                    div()
+                        .debug_selector(|| "pr-merge-stack".into())
+                        .child(crate::sidebar::label_text(&line)),
+                );
+            }
             // GitHub has the final word; this is what it last reported.
             for (heading, label) in [
                 (tr("Review"), pr.review().to_owned()),

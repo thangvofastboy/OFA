@@ -1,65 +1,57 @@
 use super::*;
-use crate::control::protocol::{
-    Response,
-    security::{Reply, SecurityOp, SecurityRepoInfo},
-};
+use crate::security::Severity;
 use control::{ControlCommand, SecurityCommand};
 
-fn command(args: &[&str]) -> ControlCommand {
-    match LaunchOptions::parse(args.iter().copied()).unwrap().mode {
-        LaunchMode::Control(invocation) => invocation.command,
+fn parse(args: &[&str]) -> Result<control::Invocation, CliError> {
+    LaunchOptions::parse(args.iter().copied()).map(|options| match options.mode {
+        LaunchMode::Control(invocation) => invocation,
         mode => panic!("{args:?} parsed as {mode:?}"),
-    }
+    })
 }
 
 #[test]
-fn parses_security_list_and_filters() {
+fn security_lists_by_default_with_a_repository_and_a_floor() {
+    let all = ControlCommand::Security(SecurityCommand::List {
+        repo: None,
+        min_severity: None,
+    });
+    assert_eq!(parse(&["security"]).unwrap().command, all);
+    assert_eq!(parse(&["security", "list"]).unwrap().command, all);
+    let narrowed = parse(&[
+        "security",
+        "list",
+        "--repo",
+        "/src/app",
+        "--min-severity",
+        "high",
+        "--json",
+        "--window",
+        "3",
+    ])
+    .unwrap();
     assert_eq!(
-        command(&["security"]),
+        narrowed.command,
         ControlCommand::Security(SecurityCommand::List {
-            repo: None,
-            min_severity: None,
+            repo: Some("/src/app".into()),
+            min_severity: Some(Severity::High),
         })
     );
-    assert_eq!(
-        command(&[
-            "security",
-            "list",
-            "--repo",
-            "penso/app",
-            "--min-severity",
-            "HIGH"
-        ]),
-        ControlCommand::Security(SecurityCommand::List {
-            repo: Some("penso/app".into()),
-            min_severity: Some("HIGH".into()),
-        })
-    );
-    assert!(LaunchOptions::parse(["security", "dismiss"]).is_err());
-    assert!(LaunchOptions::parse(["security", "--min-severity", "extreme"]).is_err());
+    assert!(narrowed.json);
+    assert_eq!(narrowed.window, Some(3));
 }
 
 #[test]
-fn security_protocol_round_trip() {
-    let op = SecurityOp::List {
-        repo: Some("owner/repo".into()),
-        min_severity: Some("high".into()),
-    };
-    let wire = serde_json::to_string(&op).unwrap();
-    assert_eq!(serde_json::from_str::<SecurityOp>(&wire).unwrap(), op);
+fn security_refuses_unknown_verbs_and_severities() {
+    assert!(parse(&["security", "dismiss"]).is_err());
+    assert!(parse(&["security", "--min-severity", "urgent"]).is_err());
+    assert!(parse(&["security", "--min-severity"]).is_err());
+    assert!(parse(&["security", "list", "extra"]).is_err());
+}
 
-    let reply = Response::Security {
-        reply: Reply::Alerts {
-            repos: vec![SecurityRepoInfo {
-                name: "owner/repo".into(),
-                status: "open".into(),
-                error: None,
-                total: 0,
-                alerts: Vec::new(),
-            }],
-            updated_at: Some("2026-01-01T00:00:00Z".into()),
-        },
-    };
-    let encoded = serde_json::to_string(&reply).unwrap();
-    assert_eq!(serde_json::from_str::<Response>(&encoded).unwrap(), reply);
+#[test]
+fn security_has_usage() {
+    assert_eq!(
+        parse(&["security", "--help"]).unwrap().command,
+        ControlCommand::Help(Some("security"))
+    );
 }

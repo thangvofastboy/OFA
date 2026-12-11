@@ -35,6 +35,7 @@ pub(crate) struct Pane<'a> {
 /// A session found and read.
 #[derive(Debug)]
 pub(crate) struct Gathered {
+    /// The plan, sub-agents, shells and changed files the transcript shows.
     pub(crate) activity: Activity,
     /// The servers its config scopes list. Only the project scope when the
     /// config folder is unknown (`located.ambiguous`).
@@ -148,6 +149,7 @@ pub(crate) fn gather(
     let located = config_dir::settle(roots, located, pane.launch, process);
     let head = context::read_head(&located)?;
     let tail = context::read_tail(&located)?;
+    let activity = activity::read(&located)?;
     let cwd = pane.cwd.map(Path::new);
     let repo = cwd.and_then(memory::repo_root);
     // With the config folder unknown, its own memory and skills might be
@@ -184,7 +186,6 @@ pub(crate) fn gather(
             pane.cwd.unwrap_or_default(),
         )
     };
-    let activity = activity::read_tail(&located.transcript);
     Ok(Gathered {
         activity,
         configured,

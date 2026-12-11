@@ -124,7 +124,11 @@ ofa theme "Kanagawa Wave"       # Đổi nhanh theme giao diện sang Kanagawa W
 ofa status                      # Kiểm tra trạng thái kết nối daemon và số lượng agent
 ofa cleanup open                # Mở ngăn dọn rác và quét máy
 ofa cleanup --wait 300          # Xem kết quả quét (chỉ đọc; việc xóa xác nhận trong app)
+ofa mcp config --client claude-code   # In lệnh `claude mcp add ofa -- ... mcp` để agent dùng công cụ của OFA qua MCP
 ```
+
+> [!NOTE]
+> **Máy chủ MCP**: `ofa mcp` cho Claude Code, Codex, Cursor hay Claude Desktop gọi các công cụ của OFA (cửa sổ, trang, ghi chú, pull request, bài học, checkpoint) với cùng phạm vi và hộp thoại như lệnh `ofa`. Mặc định tắt: bật **Settings > General > MCP server** (`[features] mcp = true`). Xem [docs/cli.md#mcp](docs/cli.md#mcp).
 
 > [!NOTE]
 > **Dọn rác an toàn**: chỉ xóa đúng những mục lần quét đã liệt kê, và kiểm tra lại từng mục ngay trước khi xóa. Không đi theo symlink, không vượt sang ổ hay mount point khác; Thùng rác và `/tmp` mặc định không được tick. Gỡ gói dùng `dpkg --remove` nên không gỡ lan sang gói khác và giữ lại cấu hình trong `/etc`; kernel đang chạy không bao giờ bị liệt kê.

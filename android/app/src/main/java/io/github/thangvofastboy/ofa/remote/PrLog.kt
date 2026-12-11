@@ -1,18 +1,12 @@
 package io.github.thangvofastboy.ofa.remote
 
 import android.content.Intent
-import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -25,133 +19,102 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
+import kotlinx.coroutines.CancellationException
 import org.json.JSONObject
 
-/** Clean plain-text excerpt from a failed GitHub Actions check job log. */
-data class CheckLogExcerpt(
-    val check: String,
-    val excerpt: String,
-    val truncated: Boolean,
-)
+/** The most of an excerpt shown; the computer sends at most 8 KiB. */
+private const val MAX_EXCERPT_CHARS = 16 * 1024
 
-internal fun JSONObject.toCheckLogExcerpt(): CheckLogExcerpt = CheckLogExcerpt(
+/** A check's log as `GET /api/pr/log/<index>` reports it: its end, up to its last error. */
+data class CheckLog(val check: String, val excerpt: String, val truncated: Boolean)
+
+/** Remote text: kept as plain text and bounded, never turned into links. */
+internal fun JSONObject.toCheckLog() = CheckLog(
     check = text("check").orEmpty(),
-    excerpt = text("excerpt").orEmpty(),
+    excerpt = text("excerpt").orEmpty().take(MAX_EXCERPT_CHARS),
     truncated = optBoolean("truncated"),
 )
 
-private sealed interface LogState {
+/** What the log dialog shows: still reading, the log, or why there is none. */
+internal sealed interface LogState {
     data object Loading : LogState
-    data class Ready(val log: CheckLogExcerpt) : LogState
-    data class Error(val message: String) : LogState
+    data class Shown(val log: CheckLog) : LogState
+    data class Failed(val message: Int) : LogState
 }
 
-@Composable
-fun PrLogDialog(
-    index: Int,
-    check: PullRequestCheck,
-    api: Api,
-    onDismiss: () -> Unit,
-) {
-    val context = LocalContext.current
-    val externalUrl = safeLogUrl(check.url)
-    var state by remember(index, check) { mutableStateOf<LogState>(LogState.Loading) }
+/** Why a log could not be read, as the dialog says it. */
+internal fun logFailure(error: Throwable): Int = when {
+    error !is ApiError -> R.string.pr_log_failed
+    error.status == 404 -> R.string.pr_log_none
+    error.code == "github" -> R.string.pr_log_github
+    error.code == "busy" -> R.string.pr_log_busy
+    // The computer gates a log as it does the terminal.
+    error.code == "terminal_disabled" || error.code == "terminal_secret" || error.code == "terminal_network" -> R.string.pr_log_terminal
+    else -> R.string.pr_log_failed
+}
 
-    LaunchedEffect(index, check) {
-        state = LogState.Loading
+/**
+ * The end of check `index`'s log, read when the dialog opens. A failure is
+ * shown, not retried; `link` is the check's own page, offered beside it.
+ */
+@Composable
+fun CheckLogDialog(api: Api, secret: String?, index: Int, name: String, link: String?, dismiss: () -> Unit) {
+    var state by remember(index) { mutableStateOf<LogState>(LogState.Loading) }
+    LaunchedEffect(api, index) {
         state = try {
-            LogState.Ready(api.prCheckLog(index))
-        } catch (error: ApiError) {
-            LogState.Error(error.message ?: "Unable to load check log")
+            LogState.Shown(api.pullRequestLog(index, secret))
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (error: Exception) {
-            LogState.Error(error.message ?: "Unable to load check log")
+            LogState.Failed(logFailure(error))
         }
     }
-
+    val context = LocalContext.current
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = dismiss,
         containerColor = Palette.raised,
         shape = Popup.shape,
+        // The computer names the check it read: the list may have changed since it was shown.
         title = {
-            Text(
-                check.name.ifEmpty { stringResource(R.string.pr_log_title) },
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                fontWeight = FontWeight.SemiBold,
-            )
+            val read = (state as? LogState.Shown)?.log?.check?.ifEmpty { null }
+            Text(read ?: name, maxLines = 2, overflow = TextOverflow.Ellipsis)
         },
         text = {
-            when (val current = state) {
-                LogState.Loading -> {
-                    Row(
-                        Modifier.fillMaxWidth().padding(vertical = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = Palette.accent)
-                        Text(stringResource(R.string.pr_log_loading), style = MaterialTheme.typography.bodySmall, color = Palette.muted)
+            when (val now = state) {
+                LogState.Loading -> CircularProgressIndicator(Modifier.size(24.dp))
+                is LogState.Failed -> Text(stringResource(now.message), color = Palette.muted)
+                is LogState.Shown -> Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+                    if (now.log.truncated) {
+                        Text(
+                            stringResource(R.string.pr_log_truncated),
+                            Modifier.padding(bottom = 6.dp),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Palette.muted,
+                        )
                     }
-                }
-                is LogState.Error -> {
-                    Text(current.message, style = MaterialTheme.typography.bodySmall, color = Palette.bad)
-                }
-                is LogState.Ready -> {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (current.log.truncated) {
-                            Text(
-                                stringResource(R.string.pr_log_truncated),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = Palette.muted,
-                            )
-                        }
-                        Box(
-                            Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 120.dp, max = 360.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(Palette.surfaceContainer)
-                                .padding(10.dp)
-                                .verticalScroll(rememberScrollState())
-                                .horizontalScroll(rememberScrollState()),
-                        ) {
-                            Text(
-                                current.log.excerpt.ifEmpty { stringResource(R.string.pr_log_empty) },
-                                fontFamily = FontFamily.Monospace,
-                                fontSize = 11.sp,
-                                lineHeight = 16.sp,
-                                color = Palette.text,
-                            )
-                        }
+                    SelectionContainer {
+                        Text(
+                            now.log.excerpt.ifEmpty { stringResource(R.string.pr_log_empty) },
+                            style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                        )
                     }
                 }
             }
         },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.close))
-            }
-        },
-        dismissButton = if (externalUrl != null) {
-            {
-                TextButton(onClick = {
-                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, externalUrl.toUri())) }
-                }) {
+        dismissButton = link?.let { url ->
+            @Composable {
+                TextButton(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri())) } }) {
                     Text(stringResource(R.string.open_outside))
                 }
             }
-        } else {
-            null
         },
+        confirmButton = { TextButton(onClick = dismiss) { Text(stringResource(R.string.close)) } },
     )
 }

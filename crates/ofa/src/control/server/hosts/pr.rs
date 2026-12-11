@@ -1,23 +1,25 @@
 //! `pr`, `pr checks`, `pr comments`, and `pr open`, read from the window's
 //! pull request cache. The cache is filled for the selected host's
 //! workspaces only, and the review conversation is loaded only for the
-//! focused branch, whose pull request the window's actions follow.
+//! focused branch, whose pull request the window's actions follow. `pr log`
+//! reads one GitHub Actions job's log on a background thread. `pr merge` and
+//! `pr queue` only open the window's own dialog, which the user confirms.
 use super::{Place, Watches, socket, window_for};
 use crate::{
     HerdrWindow,
     browser::WebUrl,
     control::protocol::{
         Caller, ErrorCode, Response,
-        hosts::{COMMENTS_WAIT_SECONDS, CheckInfo, CommentInfo, PrInfo, Reply},
+        hosts::{COMMENTS_WAIT_SECONDS, CheckInfo, CommentInfo, LOG_WAIT_SECONDS, PrInfo, Reply},
     },
-    pr_actions::{Comment, Target},
-    pull_request::{MergeState, Outcome, PullRequest, ReviewDecision, workspace_input},
+    github::check_log::{actions_job, excerpt, job_log},
+    menu::PrChange,
+    pr_actions::{Comment, Target, queue},
+    pull_request::{MergeState, Outcome, PullRequest, ReviewDecision, State, workspace_input},
 };
 use gpui::{App, Context, Window};
-use std::{
-    sync::{Arc, Mutex},
-    time::Duration,
-};
+use secrecy::SecretString;
+use std::{cell::RefCell, rc::Rc, sync::Arc, time::Duration};
 
 /// What the cache knows of the caller's branch.
 enum Lookup {
@@ -218,158 +220,6 @@ pub(super) fn comments(
     );
 }
 
-struct PreparedLog {
-    check: String,
-    owner: String,
-    repo: String,
-    job: u64,
-    token: Arc<secrecy::SecretString>,
-}
-
-fn prepare_log(
-    view: &HerdrWindow,
-    caller: &Caller,
-    check_query: Option<&str>,
-) -> Result<PreparedLog, Response> {
-    let (_, found) = lookup(view, caller)?;
-    let pr = match found {
-        Lookup::Found(pr) => pr,
-        Lookup::Missing(note) => return Err(missing(note)),
-    };
-    let tokens = view.pr_tokens().ok_or_else(|| {
-        Response::error(ErrorCode::InvalidRequest, "Sign in to GitHub in OFA first")
-    })?;
-    let checks: Vec<(&str, Outcome, Option<&str>)> = pr.check_details().collect();
-    let picked = if let Some(query) = check_query {
-        let lower = query.to_ascii_lowercase();
-        checks
-            .iter()
-            .find(|(name, _, _)| name.eq_ignore_ascii_case(query))
-            .or_else(|| {
-                checks
-                    .iter()
-                    .find(|(name, _, _)| name.to_ascii_lowercase().contains(&lower))
-            })
-            .copied()
-            .ok_or_else(|| {
-                Response::error(
-                    ErrorCode::NotFound,
-                    format!("Check {query:?} not found on pull request #{}", pr.number),
-                )
-            })?
-    } else {
-        checks
-            .iter()
-            .find(|(_, outcome, url)| {
-                *outcome == Outcome::Failed
-                    && url
-                        .and_then(crate::github::check_log::parse_actions_job_url)
-                        .is_some()
-            })
-            .or_else(|| {
-                checks.iter().find(|(_, _, url)| {
-                    url.and_then(crate::github::check_log::parse_actions_job_url)
-                        .is_some()
-                })
-            })
-            .copied()
-            .ok_or_else(|| {
-                if checks
-                    .iter()
-                    .any(|(_, outcome, _)| *outcome == Outcome::Failed)
-                {
-                    Response::error(
-                        ErrorCode::Unsupported,
-                        "Only GitHub Actions job logs can be read here",
-                    )
-                } else {
-                    Response::error(
-                        ErrorCode::NotFound,
-                        "No GitHub Actions check logs found on this pull request",
-                    )
-                }
-            })?
-    };
-    let (name, _, url) = picked;
-    let Some((owner, repo, job)) = url.and_then(crate::github::check_log::parse_actions_job_url)
-    else {
-        return Err(Response::error(
-            ErrorCode::Unsupported,
-            "Only GitHub Actions job logs can be read here",
-        ));
-    };
-    let token = tokens.for_owner(&owner).clone();
-    Ok(PreparedLog {
-        check: name.to_owned(),
-        owner,
-        repo,
-        job,
-        token,
-    })
-}
-
-pub(super) fn log(
-    caller: Caller,
-    check: Option<String>,
-    incoming: socket::Incoming,
-    watches: &mut Watches,
-    cx: &mut App,
-) {
-    let handle = match window_for(&caller, cx) {
-        Ok(handle) => handle,
-        Err(response) => return incoming.respond(response),
-    };
-    let prepared = match handle
-        .read_with(cx, |view, _| prepare_log(view, &caller, check.as_deref()))
-        .unwrap_or_else(|_| Err(Response::error(ErrorCode::NoWindow, "The window closed")))
-    {
-        Ok(prepared) => prepared,
-        Err(response) => return incoming.respond(response),
-    };
-    let slot: Arc<Mutex<Option<Response>>> = Arc::new(Mutex::new(None));
-    let filled = slot.clone();
-    let spawned = std::thread::Builder::new()
-        .name("ofa-pr-log".into())
-        .spawn(move || {
-            let response = match crate::github::check_log::job_log(
-                &prepared.token,
-                &prepared.owner,
-                &prepared.repo,
-                prepared.job,
-            ) {
-                Ok(raw) => {
-                    let (excerpt, truncated) = crate::github::check_log::excerpt(&raw);
-                    Response::Host {
-                        reply: Reply::PrLog {
-                            check: prepared.check,
-                            excerpt,
-                            truncated,
-                        },
-                    }
-                }
-                Err(error) => Response::error(ErrorCode::Failed, error.to_string()),
-            };
-            let mut guard = filled
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
-            *guard = Some(response);
-        });
-    if let Err(error) = spawned {
-        return incoming.respond(Response::error(ErrorCode::Failed, error.to_string()));
-    }
-    watches.add(
-        incoming,
-        Duration::from_secs(COMMENTS_WAIT_SECONDS),
-        move |_| {
-            slot.lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner)
-                .take()
-        },
-        Response::error(ErrorCode::Timeout, "GitHub did not answer in time"),
-        cx,
-    );
-}
-
 pub(super) fn open(
     view: &mut HerdrWindow,
     caller: &Caller,
@@ -391,83 +241,186 @@ pub(super) fn open(
     })
 }
 
-pub(super) fn merge(
+/// The job `pr log` reads, with the token for its repository's owner.
+struct LogJob {
+    check: String,
+    id: u64,
+    owner: String,
+    repo: String,
+    token: Arc<SecretString>,
+}
+
+/// The check named `check`, or the first failed one with a GitHub Actions
+/// log, of the caller's pull request.
+fn log_job(view: &HerdrWindow, caller: &Caller, check: Option<&str>) -> Result<LogJob, Response> {
+    let pr = match lookup(view, caller)? {
+        (_, Lookup::Found(pr)) => pr,
+        (_, Lookup::Missing(note)) => return Err(missing(note)),
+    };
+    let target = Target::for_reading(&pr)
+        .map_err(|error| Response::error(ErrorCode::Failed, error.to_string()))?;
+    let job_of =
+        |url: Option<&str>| url.and_then(|url| actions_job(url, &target.owner, &target.repo));
+    let found = pr.check_details().find(|(name, outcome, url)| match check {
+        Some(check) => *name == check,
+        None => *outcome == Outcome::Failed && job_of(*url).is_some(),
+    });
+    let Some((name, _, url)) = found else {
+        return Err(Response::error(
+            ErrorCode::NotFound,
+            match check {
+                Some(check) => format!("No check named {check}; see `ofa pr checks`"),
+                None => "No failed check has a GitHub Actions log".to_owned(),
+            },
+        ));
+    };
+    let id = job_of(url).ok_or_else(|| {
+        Response::error(
+            ErrorCode::Unsupported,
+            format!("Check {name} is not a GitHub Actions job; open its link instead"),
+        )
+    })?;
+    let tokens = view.pr_tokens().ok_or_else(|| {
+        Response::error(ErrorCode::InvalidRequest, "Sign in to GitHub in OFA first")
+    })?;
+    Ok(LogJob {
+        check: name.to_owned(),
+        id,
+        token: tokens.for_owner(&target.owner).clone(),
+        owner: target.owner,
+        repo: target.repo,
+    })
+}
+
+/// Reads the job's log off the UI thread and answers once it is read.
+pub(super) fn log(
+    caller: Caller,
+    check: Option<String>,
+    incoming: socket::Incoming,
+    watches: &mut Watches,
+    cx: &mut App,
+) {
+    let handle = match window_for(&caller, cx) {
+        Ok(handle) => handle,
+        Err(response) => return incoming.respond(response),
+    };
+    let found = handle
+        .read_with(cx, |view, _| log_job(view, &caller, check.as_deref()))
+        .unwrap_or_else(|_| Err(Response::error(ErrorCode::NoWindow, "The window closed")));
+    let job = match found {
+        Ok(job) => job,
+        Err(response) => return incoming.respond(response),
+    };
+    let task = cx.background_executor().spawn(async move {
+        match job_log(&job.token, &job.owner, &job.repo, job.id) {
+            Ok((log, cut)) => {
+                let (excerpt, left_out) = excerpt(&log);
+                Response::Host {
+                    reply: Reply::Log {
+                        check: job.check,
+                        excerpt,
+                        truncated: cut || left_out,
+                    },
+                }
+            }
+            Err(error) => Response::error(ErrorCode::Failed, error.to_string()),
+        }
+    });
+    let slot: Rc<RefCell<Option<Response>>> = Rc::default();
+    let filled = slot.clone();
+    cx.spawn(async move |_| {
+        let response = task.await;
+        filled.borrow_mut().replace(response);
+    })
+    .detach();
+    watches.add(
+        incoming,
+        Duration::from_secs(LOG_WAIT_SECONDS),
+        move |_| slot.borrow_mut().take(),
+        Response::error(ErrorCode::Timeout, "GitHub did not answer in time"),
+        cx,
+    );
+}
+
+// Adapted from Sheprd (Apache-2.0), revision 3689ee169e86: crates/sheprd-gpui/src/control/server/hosts/pr.rs
+// (`ask`, `refusal`). Changes: merge with a chosen method; queue add only; refusals from `pr_actions::queue`.
+/// `pr merge` and `pr queue`: opens the Git popup's dialog for the caller's
+/// pull request, which must be the focused workspace's, as the popup follows.
+/// Nothing is merged or queued until the user confirms there.
+pub(super) fn ask(
     view: &mut HerdrWindow,
     caller: &Caller,
-    method: Option<&str>,
+    change: PrChange,
+    window: &mut Window,
     cx: &mut Context<HerdrWindow>,
 ) -> Response {
-    let (place, found) = match lookup(view, caller) {
-        Ok(found) => found,
+    let (place, pr) = match lookup(view, caller) {
+        Ok((place, Lookup::Found(pr))) => (place, pr),
+        Ok((_, Lookup::Missing(note))) => return missing(note),
         Err(response) => return response,
     };
-    let pr = match found {
-        Lookup::Found(pr) => pr,
-        Lookup::Missing(note) => return missing(note),
-    };
-    if !place.focused(view) {
+    // What the pull request itself rules out comes first: focusing a
+    // workspace cannot open a closed one.
+    if let Some(reason) = refusal(&pr, change) {
+        return Response::error(ErrorCode::InvalidRequest, reason);
+    }
+    let followed = Target::try_from(&*pr).ok().is_some_and(|wanted| {
+        view.pr_actions
+            .target()
+            .is_some_and(|target| target.same_pull_request(&wanted))
+    });
+    if !followed || !place.focused(view) {
         return Response::error(
             ErrorCode::InvalidRequest,
             format!(
-                "Merging opens the dialog for the focused workspace's pull request; focus workspace {} first",
+                "Merging and queueing confirm in the Git popup, which follows the focused \
+                 workspace's open pull request; focus workspace {} first",
                 place.workspace
             ),
         );
     }
-    let parsed_method = match method {
-        Some("merge") => Some(crate::pull_request::MergeMethod::Merge),
-        Some("squash") => Some(crate::pull_request::MergeMethod::Squash),
-        Some("rebase") => Some(crate::pull_request::MergeMethod::Rebase),
-        Some(other) => {
-            return Response::error(
-                ErrorCode::InvalidRequest,
-                format!("Unknown merge method {other:?}; expected merge, squash, or rebase"),
-            );
-        }
-        None => None,
+    if !view.ask_pr_change(change, window, cx) {
+        return Response::error(
+            ErrorCode::WindowBusy,
+            "A menu or dialog is open in the window; close it first",
+        );
+    }
+    super::super::work::flows::bring_forward(window, cx);
+    let what = match change {
+        PrChange::Merge(_) => "merge dialog",
+        PrChange::Queue => "merge queue confirmation",
     };
-    match view.open_pr_merge_with(parsed_method) {
-        Ok(()) => {
-            cx.notify();
-            Response::done(format!(
-                "Opened merge dialog for pull request #{}",
-                pr.number
-            ))
-        }
-        Err(error) => Response::error(ErrorCode::Failed, error.to_string()),
+    Response::Done {
+        message: format!(
+            "Opened the {what} for #{} in OFA; the user confirms there",
+            pr.number
+        ),
     }
 }
 
-pub(super) fn queue(
-    view: &mut HerdrWindow,
-    caller: &Caller,
-    cx: &mut Context<HerdrWindow>,
-) -> Response {
-    let (place, found) = match lookup(view, caller) {
-        Ok(found) => found,
-        Err(response) => return response,
-    };
-    let pr = match found {
-        Lookup::Found(pr) => pr,
-        Lookup::Missing(note) => return missing(note),
-    };
-    if !place.focused(view) {
-        return Response::error(
-            ErrorCode::InvalidRequest,
-            format!(
-                "Queueing opens the dialog for the focused workspace's pull request; focus workspace {} first",
-                place.workspace
-            ),
-        );
+/// Why `change` cannot be offered for `pr`, as the command says it.
+pub(super) fn refusal(pr: &PullRequest, change: PrChange) -> Option<String> {
+    let number = pr.number;
+    if pr.state != State::Open {
+        return Some(format!("#{number} is not open"));
     }
-    match view.open_pr_queue() {
-        Ok(()) => {
-            cx.notify();
-            Response::done(format!(
-                "Opened merge queue dialog for pull request #{}",
-                pr.number
-            ))
+    if pr.is_draft {
+        return Some(format!(
+            "#{number} is a draft; mark it ready for review first"
+        ));
+    }
+    match change {
+        PrChange::Merge(_) if pr.merge_methods.is_empty() => {
+            Some("The repository allows no merge method".into())
         }
-        Err(refusal) => Response::error(ErrorCode::InvalidRequest, refusal.to_string()),
+        PrChange::Merge(Some(method)) if !pr.merge_methods.contains(&method) => {
+            Some(crate::Error::PrMergeMethod.to_string())
+        }
+        PrChange::Merge(_) => queue::merge_refusal(pr)
+            .err()
+            .map(|error| error.to_string()),
+        PrChange::Queue => queue::queue_refusal(pr)
+            .err()
+            .map(|error| error.to_string()),
     }
 }

@@ -255,3 +255,29 @@ this app	app này
 End	Kết thúc
 End {} (pid {})?	Kết thúc {} (pid {})?
 It is asked to quit (SIGTERM) and may lose unsaved work. A language server ended here starts again only when the app does; a debug session ends.	Tiến trình được yêu cầu thoát (SIGTERM) và có thể mất dữ liệu chưa lưu. Language server bị kết thúc ở đây chỉ chạy lại khi app khởi động lại; phiên gỡ lỗi sẽ dừng.
+Lessons	Bài học
+lessons	bài học
+Pinned	Đã ghim
+What agents recorded about this repository. Pinned lessons are kept when the list is full and go first into every dispatch.	Những gì agent đã ghi lại về kho mã này. Bài học đã ghim được giữ lại khi danh sách đầy và luôn được gửi trước trong mỗi lần giao việc.
+Add to merge queue...	Thêm vào hàng đợi merge...
+Queues #{} at head commit {}. It merges once the queue's checks pass.	Đưa #{} vào hàng đợi tại commit đầu {}. Nó được merge khi các kiểm tra của hàng đợi đạt.
+Add to the merge queue	Thêm vào hàng đợi merge
+Add to queue	Thêm vào hàng đợi
+Added #{} to the merge queue at position {}	Đã thêm #{} vào hàng đợi merge ở vị trí {}
+Added #{} to the merge queue	Đã thêm #{} vào hàng đợi merge
+Adding to the merge queue...	Đang thêm vào hàng đợi merge...
+being closed	việc đã bị đóng
+being a draft	việc còn là bản nháp
+merge conflicts	xung đột merge
+failed checks	kiểm tra thất bại
+running checks	kiểm tra đang chạy
+required review	yêu cầu review
+being behind its base	việc đi sau nhánh gốc
+branch protection	bảo vệ nhánh
+GitHub not having decided yet	việc GitHub chưa quyết định
+queued	đang chờ
+queued {}	đang chờ {}
+layer {} is blocked by {}	lớp {} bị chặn bởi {}
+not every layer below could be read	không đọc được hết các lớp bên dưới
+The stack has 1 open layer below this one, which may merge with it	Stack còn 1 lớp đang mở bên dưới lớp này, có thể được merge cùng nó
+The stack has {} open layers below this one, which may merge with it	Stack còn {} lớp đang mở bên dưới lớp này, có thể được merge cùng nó

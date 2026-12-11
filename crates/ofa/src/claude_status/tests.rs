@@ -2,6 +2,8 @@
 
 use super::*;
 
+mod context_percent;
+
 #[test]
 fn model_ids_read_as_names_and_versions() {
     assert_eq!(pretty_model("claude-sonnet-5-5"), "Sonnet 5.5");
@@ -26,6 +28,7 @@ fn label_joins_only_what_is_known() {
         effort: Some("medium".into()),
         advisor: Some("fable".into()),
         context: Some(262_123),
+        profile: None,
     };
     assert_eq!(
         status.label().as_deref(),

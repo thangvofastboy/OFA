@@ -1,249 +1,207 @@
-#![allow(clippy::unwrap_used)]
-
-use crate::pull_request::fixture as pr_fixture;
-use crate::remote::{
-    api::{Api, Backend, Failure, Image},
-    config::Settings,
-    devices::Store,
-    http::{Method, Request},
-    pr,
-    terminal::{Input, Screen},
-};
-use crate::{controls::Command, navigation::OwnedNavigationTarget};
+//! `POST /api/pr/merge`: off unless `allow_merge`, a checked body, the head
+//! pin, mergeability and methods, one merge at a time, and statuses that
+//! keep each refusal's meaning. The window's side is `pr::check_merge`.
+use super::pr_log::{Phone, phone};
+use crate::pull_request::{MergeMethod, MergeState, PullRequest, ReviewDecision, fixture};
+use crate::remote::{api::Failure, config::Settings, http::Method, pr};
 use serde_json::{Value, json};
-use std::{
-    net::{IpAddr, Ipv4Addr},
-    sync::{Arc, Mutex},
-    time::Instant,
-};
+use std::sync::mpsc;
 
-const HOST: &str = "127.0.0.1:7878";
-const VALID_HEAD: &str = "0123456789abcdef0123456789abcdef01234567";
+const HEAD: &str = "0123456789abcdef0123456789abcdef01234567";
 
-#[derive(Default)]
-struct PrMergeStub {
-    calls: Mutex<Vec<(String, String, String)>>,
-    failure: Mutex<Option<Failure>>,
+fn allowed() -> Phone {
+    phone(Settings {
+        allow_merge: true,
+        ..Settings::default()
+    })
 }
 
-impl Backend for PrMergeStub {
-    fn pull_request(&self) -> Result<Value, Failure> {
-        Ok(pr::body(&pr_fixture().unwrap()))
-    }
-    fn pr_merge(&self, head: &str, method: &str, device: &str) -> Result<Value, Failure> {
-        self.calls
-            .lock()
-            .unwrap()
-            .push((head.to_owned(), method.to_owned(), device.to_owned()));
-        if let Some(failure) = self.failure.lock().unwrap().take() {
-            return Err(failure);
-        }
-        Ok(json!({ "merged": true, "number": 8, "method": method }))
-    }
-    fn agents(&self) -> Result<Value, Failure> {
-        Ok(json!({}))
-    }
-    fn decide(&self, _: &[i64], _: bool) -> Result<Value, Failure> {
-        Ok(json!({}))
-    }
-    fn overview(&self) -> Result<Value, Failure> {
-        Ok(json!({}))
-    }
-    fn queue(&self) -> Result<Value, Failure> {
-        Ok(json!({}))
-    }
-    fn stop(&self) -> Result<Value, Failure> {
-        Ok(json!({}))
-    }
-    fn screen(&self, _: Option<&str>, _: bool) -> Result<Option<Screen>, Failure> {
-        Ok(None)
-    }
-    fn type_in(&self, _: Input, _: Option<String>) -> Result<Value, Failure> {
-        Ok(json!({}))
-    }
-    fn focus(&self, _: OwnedNavigationTarget) -> Result<Value, Failure> {
-        Ok(json!({}))
-    }
-    fn run(&self, _: Command) -> Result<Value, Failure> {
-        Ok(json!({}))
-    }
-    fn scroll(&self, _: i16) -> Result<Value, Failure> {
-        Ok(json!({}))
-    }
-    fn click(&self, _: u16, _: u32, _: &str, _: &str, _: bool) -> Result<Value, Failure> {
-        Ok(json!({}))
-    }
-    fn refresh_usage(&self) -> Result<Value, Failure> {
-        Ok(json!({}))
-    }
-    fn ports(&self) -> Result<Value, Failure> {
-        Ok(json!({}))
-    }
-    fn send_image(&self, _: Image) -> Result<Value, Failure> {
-        Ok(json!({}))
-    }
-    fn paste_file(&self, _: std::path::PathBuf, _: Option<String>) -> Result<Value, Failure> {
-        Ok(json!({}))
-    }
-    fn switch_profile(&self, _: &str) -> Result<Value, Failure> {
-        Ok(json!({}))
-    }
+fn merge(phone: &Phone, head: &str, method: &str) -> (u16, Value) {
+    let body = json!({ "head": head, "method": method }).to_string();
+    phone.call(Method::Post, "/api/pr/merge", Some(&body))
 }
 
-fn fixture(allow_merge: bool) -> (Api, Arc<PrMergeStub>, String) {
-    let dir = tempfile::tempdir().unwrap();
-    let store = Arc::new(Store::open(Some(dir.path().to_owned())));
-    std::mem::forget(dir);
-    let stub = Arc::new(PrMergeStub::default());
-    let settings = Settings {
-        allow_merge,
-        ..Default::default()
-    };
-    let api = Api::new(settings, store.clone(), stub.clone());
-    let now = Instant::now();
-    let code = store.begin_pairing(now).unwrap();
-    let pair = api.handle(
-        &request(
-            Method::Post,
-            "/api/pair",
-            None,
-            Some(&json!({ "code": code.digits, "name": "Pixel 9" }).to_string()),
-        ),
-        now,
-        1,
-    );
-    let token = serde_json::from_slice::<Value>(&pair.body).unwrap()["token"]
-        .as_str()
-        .unwrap()
-        .to_owned();
-    (api, stub, token)
-}
-
-fn request(method: Method, path: &str, token: Option<&str>, body: Option<&str>) -> Request {
-    let mut headers = vec![("host".to_owned(), HOST.to_owned())];
-    if let Some(token) = token {
-        headers.push(("authorization".to_owned(), format!("Bearer {token}")));
-    }
-    if method == Method::Post {
-        headers.push(("content-type".to_owned(), "application/json".to_owned()));
-        headers.push(("x-ofa-remote".to_owned(), "1".to_owned()));
-    }
-    Request {
-        body: body.unwrap_or("").as_bytes().to_vec(),
-        headers,
-        method,
-        path: path.to_owned(),
-        peer: Some(IpAddr::V4(Ipv4Addr::LOCALHOST)),
-    }
+/// The fixture as GitHub reports a pull request ready to merge.
+fn ready() -> PullRequest {
+    let mut pr = fixture().unwrap();
+    pr.merge_state_status = MergeState::Clean;
+    pr.review_decision = ReviewDecision::Approved;
+    pr.merge_methods = vec![MergeMethod::Squash];
+    pr
 }
 
 #[test]
-fn get_pr_exposes_merge_metadata_and_respects_allow_merge_flag() {
-    let (disabled_api, _, disabled_token) = fixture(false);
-    let disabled_pr = disabled_api.handle(
-        &request(Method::Get, "/api/pr", Some(&disabled_token), None),
-        Instant::now(),
-        1,
-    );
-    assert_eq!(disabled_pr.status, 200);
-    let body: Value = serde_json::from_slice(&disabled_pr.body).unwrap();
-    assert_eq!(body["allow_merge"], false);
-    assert!(body.get("head_oid").is_some());
-    assert!(body.get("merge_methods").is_some());
-    assert!(body.get("mergeable").is_some());
-    assert!(body.get("merge_reason").is_some());
-
-    let (enabled_api, _, enabled_token) = fixture(true);
-    let enabled_pr = enabled_api.handle(
-        &request(Method::Get, "/api/pr", Some(&enabled_token), None),
-        Instant::now(),
-        1,
-    );
-    let body: Value = serde_json::from_slice(&enabled_pr.body).unwrap();
-    assert_eq!(body["allow_merge"], true);
-}
-
-#[test]
-fn post_pr_merge_is_forbidden_by_default() {
-    let (api, stub, token) = fixture(false);
-    let body = json!({ "head": VALID_HEAD, "method": "squash" }).to_string();
-    let resp = api.handle(
-        &request(Method::Post, "/api/pr/merge", Some(&token), Some(&body)),
-        Instant::now(),
-        1,
-    );
-    assert_eq!(resp.status, 403);
+fn merging_is_off_unless_the_file_turns_it_on() {
+    let phone = phone(Settings::default());
+    let (status, body) = merge(&phone, HEAD, "squash");
     assert_eq!(
-        serde_json::from_slice::<Value>(&resp.body).unwrap()["error"],
-        "merge_disabled"
+        (status, body["error"].as_str()),
+        (403, Some("merge_disabled"))
     );
-    assert!(stub.calls.lock().unwrap().is_empty());
+    assert!(phone.calls().is_empty());
+    let (_, pr) = phone.call(Method::Get, "/api/pr", None);
+    assert_eq!(pr["allow_merge"], false);
+    assert_eq!(
+        allowed().call(Method::Get, "/api/pr", None).1["allow_merge"],
+        true
+    );
 }
 
 #[test]
-fn post_pr_merge_validates_payload_when_enabled() {
-    let (api, stub, token) = fixture(true);
-
-    for bad_body in [
-        "",
-        "{}",
-        r#"{"head":"abc","method":"squash"}"#,
-        &json!({ "head": VALID_HEAD, "method": "fast_forward" }).to_string(),
-        &json!({ "head": VALID_HEAD, "method": "squash", "extra": 1 }).to_string(),
+fn a_merge_names_a_full_head_and_a_known_method() {
+    let phone = allowed();
+    for body in [
+        json!({ "method": "squash" }),
+        json!({ "head": HEAD }),
+        json!({ "head": "0123456", "method": "squash" }),
+        json!({ "head": format!("{}g", &HEAD[1..]), "method": "squash" }),
+        json!({ "head": HEAD, "method": "SQUASH" }),
+        json!({ "head": HEAD, "method": "fast-forward" }),
+        json!([HEAD]),
     ] {
-        let resp = api.handle(
-            &request(Method::Post, "/api/pr/merge", Some(&token), Some(bad_body)),
-            Instant::now(),
-            1,
+        let (status, answer) = phone.call(Method::Post, "/api/pr/merge", Some(&body.to_string()));
+        assert_eq!(
+            (status, answer["error"].as_str()),
+            (400, Some("bad_request")),
+            "{body}"
         );
-        assert_eq!(resp.status, 400, "expected 400 for {bad_body}");
     }
-    assert!(stub.calls.lock().unwrap().is_empty());
+    assert!(phone.calls().is_empty());
+    assert_eq!(phone.call(Method::Get, "/api/pr/merge", None).0, 405);
 }
 
 #[test]
-fn post_pr_merge_forwards_valid_request_and_maps_refused() {
-    let (api, stub, token) = fixture(true);
-    for method in ["merge", "squash", "rebase"] {
-        let body = json!({ "head": VALID_HEAD, "method": method }).to_string();
-        let resp = api.handle(
-            &request(Method::Post, "/api/pr/merge", Some(&token), Some(&body)),
-            Instant::now(),
-            1,
-        );
-        assert_eq!(resp.status, 200);
-        let parsed: Value = serde_json::from_slice(&resp.body).unwrap();
-        assert_eq!(parsed["merged"], true);
-        assert_eq!(parsed["method"], method);
-    }
-    let calls = stub.calls.lock().unwrap().clone();
-    assert_eq!(
-        calls,
-        vec![
-            (
-                VALID_HEAD.to_owned(),
-                "merge".to_owned(),
-                "Pixel 9".to_owned()
-            ),
-            (
-                VALID_HEAD.to_owned(),
-                "squash".to_owned(),
-                "Pixel 9".to_owned()
-            ),
-            (
-                VALID_HEAD.to_owned(),
-                "rebase".to_owned(),
-                "Pixel 9".to_owned()
-            ),
-        ]
-    );
+fn a_merge_reaches_the_app_with_the_phones_name() {
+    let phone = allowed();
+    let merged = json!({ "merged": true, "number": 8, "message": "Merged pull request #8" });
+    phone.answer(Ok(merged.clone()));
+    assert_eq!(merge(&phone, HEAD, "rebase"), (200, merged));
+    assert_eq!(phone.calls(), [format!("merge {HEAD} Rebase Phone")]);
+}
 
-    *stub.failure.lock().unwrap() = Some(Failure::Refused("Branch moved".into()));
-    let body = json!({ "head": VALID_HEAD, "method": "squash" }).to_string();
-    let refused = api.handle(
-        &request(Method::Post, "/api/pr/merge", Some(&token), Some(&body)),
-        Instant::now(),
-        1,
+#[test]
+fn refusals_keep_their_meaning() {
+    let phone = allowed();
+    let cases = [
+        (pr::Error::HeadMoved, 409, "head_moved"),
+        (pr::Error::NotFollowed, 409, "not_followed"),
+        (pr::Error::MethodNotAllowed, 422, "method_not_allowed"),
+        (
+            pr::Error::NotMergeable { reason: "draft" },
+            422,
+            "not_mergeable",
+        ),
+        (pr::Error::NoPullRequest, 404, "not_found"),
+        (
+            pr::Error::Denied(Box::new(crate::Error::PrActionTarget)),
+            403,
+            "policy",
+        ),
+        (
+            pr::Error::GitHub(Box::new(crate::Error::GitHubRejected("moved".into()))),
+            502,
+            "github",
+        ),
+        (pr::Error::App(Failure::Unavailable), 504, "unavailable"),
+    ];
+    for (failure, status, code) in cases {
+        phone.answer(Err(failure));
+        let (got, body) = merge(&phone, HEAD, "squash");
+        assert_eq!((got, body["error"].as_str()), (status, Some(code)));
+    }
+    phone.answer(Err(pr::Error::NotMergeable {
+        reason: "conflicts",
+    }));
+    assert_eq!(merge(&phone, HEAD, "squash").1["reason"], "conflicts");
+}
+
+#[test]
+fn a_second_merge_is_refused_while_one_runs() {
+    let phone = allowed();
+    let (started, wait_start) = mpsc::channel();
+    let (release, wait_release) = mpsc::channel();
+    *phone.prs.hold.lock().unwrap() = Some((started, wait_release));
+    let api = phone.api.clone();
+    let token = phone.token.clone();
+    let body = json!({ "head": HEAD, "method": "squash" }).to_string();
+    let first = std::thread::spawn(move || {
+        let request =
+            super::pr_log::request(Method::Post, "/api/pr/merge", Some(&token), Some(&body));
+        api.handle(&request, std::time::Instant::now(), 1).status
+    });
+    wait_start.recv().unwrap();
+    let (status, body) = merge(&phone, HEAD, "squash");
+    assert_eq!(
+        (status, body["error"].as_str()),
+        (409, Some("merge_running"))
     );
-    assert_eq!(refused.status, 409);
+    release.send(()).unwrap();
+    assert_eq!(first.join().unwrap(), 200);
+    // Once it answered, the next merge is heard again.
+    assert_eq!(merge(&phone, HEAD, "squash").0, 200);
+    assert_eq!(phone.calls().len(), 2);
+}
+
+#[test]
+fn the_window_merges_only_the_head_it_showed_when_github_allows_it() {
+    let pr = ready();
+    assert!(pr::check_merge(&pr, HEAD, MergeMethod::Squash).is_ok());
+    assert!(matches!(
+        pr::check_merge(&pr, &HEAD.replace('0', "f"), MergeMethod::Squash),
+        Err(pr::Error::HeadMoved)
+    ));
+    assert!(matches!(
+        pr::check_merge(&pr, HEAD, MergeMethod::Merge),
+        Err(pr::Error::MethodNotAllowed)
+    ));
+    let mut unknown_head = ready();
+    unknown_head.head_ref_oid.clear();
+    assert!(matches!(
+        pr::check_merge(&unknown_head, "", MergeMethod::Squash),
+        Err(pr::Error::HeadMoved)
+    ));
+}
+
+#[test]
+fn the_reason_a_pull_request_cannot_be_merged_is_a_code() {
+    let blocked = fixture().unwrap();
+    assert_eq!(pr::merge_block(&blocked), Some("review_required"));
+    assert!(matches!(
+        pr::check_merge(&blocked, HEAD, MergeMethod::Squash),
+        Err(pr::Error::NotMergeable {
+            reason: "review_required"
+        })
+    ));
+    let mut pr = ready();
+    for (state, reason) in [
+        (MergeState::Dirty, Some("conflicts")),
+        (MergeState::Behind, Some("behind")),
+        (MergeState::Unknown, Some("checking")),
+        (MergeState::Blocked, Some("blocked")),
+        (MergeState::Unstable, None),
+        (MergeState::HasHooks, None),
+    ] {
+        pr.merge_state_status = state;
+        assert_eq!(pr::merge_block(&pr), reason, "{state:?}");
+    }
+    pr.merge_state_status = MergeState::Clean;
+    pr.is_draft = true;
+    assert_eq!(pr::merge_block(&pr), Some("draft"));
+}
+
+#[test]
+fn the_phone_reads_the_head_methods_and_readiness() {
+    let body = pr::body(&ready());
+    assert_eq!(body["head_oid"], HEAD);
+    assert_eq!(body["head"], "feature");
+    assert_eq!(body["merge_methods"], json!(["squash"]));
+    assert_eq!(body["mergeable"], true);
+    assert_eq!(body["merge_block"], Value::Null);
+    let blocked = pr::body(&fixture().unwrap());
+    assert_eq!(blocked["mergeable"], false);
+    assert_eq!(blocked["merge_block"], "review_required");
+    assert_eq!(
+        blocked["merge_methods"],
+        json!(["merge", "squash", "rebase"])
+    );
 }

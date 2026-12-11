@@ -9,6 +9,7 @@ use crate::{
         Indicators, agent_name,
         agents::{agent_place, state_label, status_text},
         cell::{AgentRow, Cell, RowContext, RowData, layout_for},
+        favorites::Marks,
         layout::SidebarLook,
         line_height, tokens, wash,
     },
@@ -37,7 +38,10 @@ impl HerdrWindow {
         let mut count = 0;
         let mut children = 0;
         let mut focused = None;
-        let mut favorites_header_shown = false;
+        // Favorites come first (`agent_slots`): a heading over them and a
+        // rule under them, which count as children for the reveal.
+        let mut marks = Marks::default();
+        let hosts = self.favorite_hosts();
         for slot in self.agent_slots(Arrangement::Grouped) {
             let (index, agent) = match slot {
                 Slot::Item(item) => item,
@@ -46,17 +50,15 @@ impl HerdrWindow {
                     count,
                     collapsed,
                 } => {
+                    if let Some(mark) = marks.next(false) {
+                        list = list.child(self.favorites_mark(mark, look));
+                        children += 1;
+                    }
                     list = list.child(self.group_header(Kind::Agents, group, count, collapsed, cx));
                     children += 1;
                     continue;
                 }
             };
-            let is_favorite = self.is_favorite_agent(index, agent);
-            if is_favorite && !favorites_header_shown {
-                favorites_header_shown = true;
-                list = list.child(crate::sidebar::favorites::favorites_heading(theme, font));
-                children += 1;
-            }
             let Some(endpoint) = self.endpoints.get(index) else {
                 continue;
             };
@@ -86,13 +88,19 @@ impl HerdrWindow {
             let Some(lines) = self.configured_agent_lines(agent, snapshot, row_cx.host) else {
                 continue;
             };
+            let favorite = self.favorite_in(&hosts, index, &agent.pane_id);
+            if let Some(mark) = marks.next(favorite) {
+                list = list.child(self.favorites_mark(mark, look));
+                children += 1;
+            }
             if selected && agent.focused {
                 focused = Some(children);
             }
             let gap = self.agent_row_gap(count);
             count += 1;
             children += 1;
-            list = list.child(self.agent_cell(index, agent, snapshot, &row_cx, lines, gap, cx));
+            let cell = self.agent_cell(index, agent, snapshot, &row_cx, lines, gap, favorite, cx);
+            list = list.child(cell);
         }
         (list, count, focused)
     }
@@ -167,6 +175,7 @@ impl HerdrWindow {
         row_cx: &RowContext,
         lines: Vec<Vec<tokens::ResolvedToken>>,
         gap: f32,
+        favorite: bool,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
         let rows = layout_for(self.config.layout.mode);
@@ -182,12 +191,13 @@ impl HerdrWindow {
         let menu_endpoint = endpoint_id.clone();
         let menu_pane = id.clone();
         let menu_open = selected && self.pane_menu_target() == Some(id.as_str());
-        let drafted =
-            crate::chat::drafts::Drafts::current(cx).contains(&crate::chat::drafts::Place {
-                endpoint: endpoint_id.clone(),
-                pane: id.clone(),
-            });
-        let favorite = self.is_favorite_agent(index, agent);
+        let drafted = self.draft_row_cx(&endpoint_id, &id, row_cx);
+        let pencil = drafted
+            .is_some()
+            .then(|| self.draft_pencil(&endpoint_id, &id));
+        let star = favorite.then(|| self.agent_star(index, &id, cx)).flatten();
+        // The pencil and the star share one slot at the row's end.
+        let narrowed = drafted.or_else(|| star.is_some().then(|| self.star_row_cx(row_cx)));
         Cell::new(
             rows,
             RowData::Agent(AgentRow {
@@ -203,14 +213,14 @@ impl HerdrWindow {
                     .shows_status_text(agent.agent.as_deref())
                     .then(|| state_label(agent, tr(status_text(agent.agent_status)))),
                 lines,
-                drafted,
-                favorite,
             }),
-            row_cx,
+            narrowed.as_ref().unwrap_or(row_cx),
         )
         .selected(selected && agent.focused)
         .highlighted(menu_open)
         .row()
+        .when_some(pencil, |row, pencil| row.relative().child(pencil))
+        .when_some(star, |row, star| row.relative().child(star))
         .when(gap > 0., |row| row.mt(px(gap)))
         .id(SharedString::from(format!("agent-{endpoint_id}-{id}")))
         .when(multi, |row| {

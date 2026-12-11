@@ -20,12 +20,8 @@ use unicode_width::UnicodeWidthStr;
 mod badge;
 mod configured;
 
-#[cfg(test)]
-pub(crate) use badge::PrBadge;
-#[cfg(not(test))]
-pub(super) use badge::PrBadge;
 pub(crate) use badge::compact;
-pub(super) use badge::{Counts, RowBadge, Upstream};
+pub(super) use badge::{Counts, PrBadge, RowBadge, Upstream};
 use configured::configured_lines;
 pub(crate) use configured::styled;
 pub(super) use configured::{

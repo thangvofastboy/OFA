@@ -18,6 +18,8 @@ const STATUS_GLYPH: f32 = 16.;
 /// The widest the focused agent's model gets, so a long name cannot crowd out
 /// the usage after it.
 const MODEL_WIDTH: f32 = 160.;
+/// The widest the Claude profile's name gets, for the same reason.
+pub(super) const PROFILE_WIDTH: f32 = 120.;
 
 impl HerdrWindow {
     /// The bar's height, which grows with the UI font.
@@ -433,14 +435,27 @@ impl HerdrWindow {
     /// The Claude Code session last used: its model, effort, advisor and context.
     fn render_claude_status(&self, cx: &mut Context<Self>) -> Option<impl IntoElement> {
         let head = self.claude.head_label();
-        let context = self.claude.context_label();
-        if head.is_none() && context.is_none() {
+        let context =
+            self.claude
+                .context_label()
+                .map(|label| match self.claude.context_percent() {
+                    Some(used) => div()
+                        .flex()
+                        .items_center()
+                        .gap_1()
+                        .child(crate::usage::meter(used, &self.theme))
+                        .child(format!("{used:.0}%"))
+                        .into_any_element(),
+                    None => label.into_any_element(),
+                });
+        let profile = self.claude.profile().map(str::to_owned);
+        if head.is_none() && context.is_none() && profile.is_none() {
             return None;
         }
         // Clicks go to the focused Claude agent; they do nothing for another.
         let clickable = self.focused_agent().is_some_and(has_model_picker);
         let part = |id: &'static str,
-                    label: String,
+                    label: AnyElement,
                     hint: &'static str,
                     run: fn(&mut Self, &mut Context<Self>)| {
             div()
@@ -471,11 +486,27 @@ impl HerdrWindow {
                 .items_center()
                 .px_1()
                 .text_color(rgb(self.theme.muted))
+                .children(profile.map(|name| {
+                    // A long profile name ends in an ellipsis rather than
+                    // pushing the bar's other parts out of a narrow window.
+                    div()
+                        .id("status-claude-profile")
+                        .debug_selector(|| "status-claude-profile".into())
+                        .flex_none()
+                        .max_w(px(PROFILE_WIDTH))
+                        .truncate()
+                        .px_1()
+                        .text_color(rgb(self.theme.foreground))
+                        .child(name)
+                }))
                 // `/model` also sets effort.
                 .children(head.map(|label| {
-                    part("status-claude-model", label, "Change model", |this, cx| {
-                        this.open_agent_model_picker(cx)
-                    })
+                    part(
+                        "status-claude-model",
+                        label.into_any_element(),
+                        "Change model",
+                        |this, cx| this.open_agent_model_picker(cx),
+                    )
                 }))
                 .children(context.map(|label| {
                     part(
@@ -488,7 +519,7 @@ impl HerdrWindow {
                 .when(clickable, |bar| {
                     bar.child(part(
                         "status-claude-advisor",
-                        tr("advisor").to_owned(),
+                        tr("advisor").into_any_element(),
                         "Change advisor",
                         |this, cx| this.run_agent_command("/advisor", cx),
                     ))
@@ -496,7 +527,7 @@ impl HerdrWindow {
                 .when(clickable && self.claude.context_label().is_some(), |bar| {
                     bar.child(part(
                         "status-claude-compact",
-                        tr("compact").to_owned(),
+                        tr("compact").into_any_element(),
                         "Compact the conversation",
                         |this, cx| this.run_agent_command("/compact", cx),
                     ))

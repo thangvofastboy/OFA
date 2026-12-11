@@ -18,32 +18,36 @@ mod transfer;
 pub(crate) use transfer::{Image, ImageKind};
 
 use super::{
-    Error, assets,
-    chat::ChatFeed,
-    config::{Settings, permitted, tailnet_or_loopback},
+    Error, assets, cleanup,
+    config::{PhoneCleanup, Settings, permitted, tailnet_or_loopback},
     devices::{Device, Store},
     health,
     http::{FILE_PATH, IMAGE_PATH, MAX_BODY, Method, Reply, Request, Response, Stream},
+    chat::ChatFeed,
     last_reply::LastReply,
     lockout::Lockout,
-    pane_attach::{Attachable, Attaches},
     processes,
+    pane_attach::{Attachable, Attaches},
+    pr,
     screen::MAX_PANE_ID,
     share,
     stream::{self, Slot, Terminal, Timing},
     terminal::{Input, Screen},
     wake,
 };
-use crate::{controls::Command, navigation::OwnedNavigationTarget};
+use crate::{
+    agent_prompt::{Choose, Prompt},
+    cleanup::{PhoneRequest, ScanRef},
+    controls::Command,
+    navigation::OwnedNavigationTarget,
+    pull_request::MergeMethod,
+};
 use serde_json::{Value, json};
 use std::{
     net::IpAddr,
     path::PathBuf,
-    sync::{
-        Arc, Mutex, PoisonError,
-        atomic::{AtomicBool, AtomicUsize},
-    },
-    time::{Duration, Instant},
+    sync::{Arc, Mutex, PoisonError, atomic::AtomicUsize},
+    time::Instant,
 };
 
 /// The live feed: a stream of state and terminal changes.
@@ -61,17 +65,14 @@ fn pane_only(request: &Request) -> bool {
     request.header(PANE_HEADER) == Some("focused")
 }
 
-/// How long after one clean up ask the next is refused.
-const CLEANUP_COOLDOWN: Duration = Duration::from_secs(30);
-
 const MAX_IDS: usize = 50;
 const MAX_CODE: usize = 12;
 const MAX_NAME: usize = 80;
-const MAX_MESSAGE: usize = 200;
+pub(super) const MAX_MESSAGE: usize = 200;
 
 /// Why the app could not answer.
 #[derive(Debug, PartialEq, Eq)]
-pub(crate) enum Failure {
+pub enum Failure {
     /// The app is busy with an earlier call.
     Busy,
     /// The app did not answer in time, or has nothing to answer from.
@@ -152,48 +153,71 @@ pub(crate) trait Backend: Send + Sync {
     fn chat(&self, _pane_id: &str) -> Result<Option<ChatFeed>, Failure> {
         Err(Failure::Unavailable)
     }
+    /// Stars or unstars the agent in `pane_id` on this computer: `false`
+    /// when none runs there, which the route answers as not found.
+    fn favorite(&self, _pane_id: &str, _favorite: bool) -> Result<bool, Failure> {
+        Ok(false)
+    }
+    /// The menu the agent in `pane_id` waits on, read from the cells the
+    /// computer's window shows; `None` when it shows none. Only the focused
+    /// pane is read: any other is refused.
+    fn prompt(&self, _pane_id: &str) -> Result<Option<Prompt>, Failure> {
+        Err(Failure::Unavailable)
+    }
+    /// Answers the menu `pane_id` waits on with `choose`, after reading it
+    /// again; refused when it is no longer the question the phone showed.
+    fn choose(&self, _pane_id: &str, _choose: Choose) -> Result<Value, Failure> {
+        Err(Failure::Unavailable)
+    }
     /// Opens the computer's Clean up drawer, to be reviewed and confirmed at
     /// the computer. It never removes anything.
     fn ask_cleanup(&self) -> Result<Value, Failure> {
         Err(Failure::Unavailable)
     }
-    /// Sets whether an agent pane is pinned as a favorite on this computer.
-    fn favorite(&self, _pane_id: &str, _favorite: bool) -> Result<Value, Failure> {
+    /// What a phone reads of the Clean up drawer: its state, the lines it
+    /// may tick and the scan they came from. Never opens or scans.
+    fn cleanup_view(&self) -> Result<Value, Failure> {
         Err(Failure::Unavailable)
     }
-    /// Numbered prompt waiting on `pane_id`, if any.
-    fn prompt(&self, _pane_id: &str) -> Result<Option<crate::agent_prompt::Prompt>, Failure> {
-        Err(Failure::Unavailable)
+    /// Starts the phone's pick once the drawer's countdown runs out, and
+    /// returns its seconds. The window checks every guard itself.
+    fn cleanup_remove(&self, _request: PhoneRequest) -> Result<u64, cleanup::Error> {
+        Err(Failure::Unavailable.into())
     }
-    /// Answers a numbered prompt on `pane_id`, re-reading first.
-    fn answer_prompt(
+    /// Stops the countdown of the removal `scan` named, in whichever window.
+    fn cleanup_cancel(&self, _scan: ScanRef) -> Result<(), cleanup::Error> {
+        Err(Failure::Unavailable.into())
+    }
+    /// The end of the log of check `index` of the list `/api/pr` sent, read
+    /// from GitHub off the UI thread.
+    fn pr_log(&self, _index: usize) -> Result<Value, pr::Error> {
+        Err(Failure::Unavailable.into())
+    }
+    /// Merges the focused pull request at `head` by `method` for the phone
+    /// named `device`, once the route has checked `allow_merge`.
+    fn pr_merge(
         &self,
-        _pane_id: &str,
-        _choose: crate::agent_prompt::Choose,
-    ) -> Result<Value, Failure> {
-        Err(Failure::Unavailable)
-    }
-    /// Bounded excerpt of a GitHub Actions check log at `index`.
-    fn pr_log(&self, _index: usize) -> Result<Value, Failure> {
-        Err(Failure::Unavailable)
-    }
-    /// Merges the focused PR pinned to `head` using `method` for `device`.
-    fn pr_merge(&self, _head: &str, _method: &str, _device: &str) -> Result<Value, Failure> {
-        Err(Failure::Unavailable)
+        _head: &str,
+        _method: MergeMethod,
+        _device: &str,
+    ) -> Result<Value, pr::Error> {
+        Err(Failure::Unavailable.into())
     }
 }
 
 pub(crate) struct Api {
     attaches: Attaches,
     backend: Arc<dyn Backend>,
+    /// When a phone last opened the Clean up drawer or started a removal.
+    cleanup: cleanup::Cooldowns,
     health: health::Health,
     lockout: Mutex<Lockout>,
-    /// When a phone last asked for a clean up, which opens a window on the
-    /// computer: asked again within [`CLEANUP_COOLDOWN`] is turned away.
-    last_cleanup_ask: Mutex<Option<Instant>>,
-    merging: AtomicBool,
-    processes: processes::Processes,
+    /// One phone log read at a time.
+    log_reading: pr_log::Once,
+    /// One phone merge at a time.
+    merging: pr_log::Once,
     /// When the phone last scrolled; the live feed samples faster after it.
+    processes: processes::Processes,
     scrolled: Mutex<Option<Instant>>,
     settings: Settings,
     store: Arc<Store>,
@@ -204,7 +228,7 @@ pub(crate) struct Api {
     wake: fn(IpAddr) -> Option<wake::Wake>,
 }
 
-fn json_response(status: u16, body: &Value) -> Response {
+pub(super) fn json_response(status: u16, body: &Value) -> Response {
     Response {
         body: body.to_string().into_bytes(),
         headers: vec![
@@ -217,7 +241,7 @@ fn json_response(status: u16, body: &Value) -> Response {
     }
 }
 
-fn error(status: u16, code: &str, message: &str) -> Response {
+pub(super) fn error(status: u16, code: &str, message: &str) -> Response {
     json_response(status, &json!({ "error": code, "message": message }))
 }
 
@@ -306,10 +330,11 @@ impl Api {
         Self {
             attaches: Attaches::default(),
             backend,
+            cleanup: cleanup::Cooldowns::default(),
             health: health::Health::local(),
-            last_cleanup_ask: Mutex::new(None),
             lockout: Mutex::new(Lockout::default()),
-            merging: AtomicBool::new(false),
+            log_reading: pr_log::Once::default(),
+            merging: pr_log::Once::default(),
             processes: processes::Processes::local(),
             scrolled: Mutex::new(None),
             settings,
@@ -386,7 +411,8 @@ impl Api {
     pub(super) fn overview_for(&self, device: &str) -> Result<Value, Failure> {
         self.backend.overview().map(|mut overview| {
             overview["approve"] = self.settings.allow_approve.into();
-            overview["cleanup_request"] = self.settings.allow_cleanup_request.into();
+            overview["cleanup_request"] = (self.settings.phone_cleanup != PhoneCleanup::Off).into();
+            overview["phone_cleanup"] = json!(self.settings.phone_cleanup);
             overview["device"] = device.into();
             overview
         })
@@ -501,6 +527,13 @@ impl Api {
         if let Some(pane) = request
             .path
             .strip_prefix("/api/agents/")
+            .and_then(|rest| rest.strip_suffix("/prompt"))
+        {
+            return self.prompt(request, pane, now);
+        }
+        if let Some(pane) = request
+            .path
+            .strip_prefix("/api/agents/")
             .and_then(|rest| rest.strip_suffix("/last-reply"))
         {
             return self.last_reply(request, pane, now);
@@ -512,19 +545,8 @@ impl Api {
         {
             return self.agent_chat(request, pane, now);
         }
-        if let Some(pane) = request
-            .path
-            .strip_prefix("/api/agents/")
-            .and_then(|rest| rest.strip_suffix("/prompt"))
-        {
-            return self.prompt(request, pane, now);
-        }
-        if let Some(index) = request
-            .path
-            .strip_prefix("/api/pr/checks/")
-            .and_then(|rest| rest.strip_suffix("/log"))
-        {
-            return self.pr_log(request, index);
+        if let Some(index) = request.path.strip_prefix("/api/pr/log/") {
+            return self.pr_log(request, index, now);
         }
         let result = match (request.path.as_str(), get) {
             ("/api/overview", true) => self.overview_for(&device.name),
@@ -546,17 +568,36 @@ impl Api {
                 };
             }
             ("/api/agents", true) => self.backend.agents(),
-            (favorite::FAVORITE_PATH, false) => return self.favorite(request),
-            ("/api/pr", true) => self.backend.pull_request().map(|mut pr| {
-                if pr.is_object() {
-                    pr["allow_merge"] = self.settings.allow_merge.into();
-                }
-                pr
-            }),
-            (pr_merge::PR_MERGE_PATH, false) => return self.pr_merge(request, &device.name),
+            ("/api/agents/favorite", false) => return self.favorite(request),
+            ("/api/pr", true) => return self.pr_overview(),
+            ("/api/pr/merge", false) => return self.pr_merge(request, device),
             ("/api/wake-info", true) => Ok(json!({ "wake": self.wake_info() })),
             ("/api/stop", false) => self.backend.stop(),
-            ("/api/cleanup/ask", false) => return self.ask_cleanup(now),
+            ("/api/cleanup", true) => {
+                let gate = || self.secret_gate(request, now);
+                return cleanup::view(self.settings.phone_cleanup, self.backend(), gate);
+            }
+            ("/api/cleanup/ask" | "/api/cleanup/open", false) => {
+                return self
+                    .cleanup
+                    .open(self.settings.phone_cleanup, self.backend(), now);
+            }
+            ("/api/cleanup/remove", false) => {
+                let gate = || self.secret_gate(request, now);
+                let setting = self.settings.phone_cleanup;
+                return self.cleanup.remove(
+                    setting,
+                    self.backend(),
+                    gate,
+                    request,
+                    &device.name,
+                    now,
+                );
+            }
+            ("/api/cleanup/cancel", false) => {
+                let gate = || self.secret_gate(request, now);
+                return cleanup::cancel(self.settings.phone_cleanup, self.backend(), gate, request);
+            }
             ("/api/decide", false) => return self.decide(request),
             ("/api/terminal", true) => return self.screen(request, now),
             ("/api/terminal/input", false) => return self.type_in(request, now),
@@ -586,15 +627,21 @@ impl Api {
             }
             (
                 "/api/overview" | "/api/queue" | "/api/agents" | "/api/terminal" | "/api/changes"
-                | "/api/health" | "/api/processes" | "/api/pr" | "/api/wake-info",
+                | "/api/health" | "/api/processes" | "/api/pr" | "/api/wake-info"
+                | "/api/cleanup",
                 false,
             ) => {
                 return error(405, "method", "Use GET");
             }
             (
                 "/api/stop"
+                | "/api/agents/favorite"
                 | "/api/cleanup/ask"
+                | "/api/cleanup/open"
+                | "/api/cleanup/remove"
+                | "/api/cleanup/cancel"
                 | "/api/decide"
+                | "/api/pr/merge"
                 | "/api/unpair"
                 | "/api/terminal/input"
                 | "/api/terminal/focus"
@@ -606,8 +653,6 @@ impl Api {
                 | "/api/tabs/rename"
                 | "/api/share"
                 | "/api/unshare"
-                | favorite::FAVORITE_PATH
-                | pr_merge::PR_MERGE_PATH
                 | IMAGE_PATH
                 | FILE_PATH,
                 true,
@@ -667,50 +712,6 @@ impl Api {
         }
     }
 
-    /// Asks the computer to open its Clean up drawer. The body is not read:
-    /// the call has nothing to say but that it was made.
-    fn ask_cleanup(&self, now: Instant) -> Response {
-        if !self.settings.allow_cleanup_request {
-            return error(
-                403,
-                "cleanup_disabled",
-                "Asking for a clean up from a phone is off; set allow_cleanup_request = true in ofa-remote.toml",
-            );
-        }
-        // The slot is taken before asking, so two asks at once open one
-        // drawer, and given back when the app did not take the ask.
-        let before = {
-            let mut last = self
-                .last_cleanup_ask
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner);
-            if last
-                .and_then(|at| now.checked_duration_since(at))
-                .is_some_and(|since| since < CLEANUP_COOLDOWN)
-            {
-                return error(
-                    429,
-                    "too_soon",
-                    "A clean up was asked a moment ago; confirm it on the computer",
-                );
-            }
-            last.replace(now)
-        };
-        match self.backend.ask_cleanup() {
-            Ok(value) => json_response(200, &value),
-            Err(failure) => {
-                let mut last = self
-                    .last_cleanup_ask
-                    .lock()
-                    .unwrap_or_else(PoisonError::into_inner);
-                if *last == Some(now) {
-                    *last = before;
-                }
-                failure_response(failure)
-            }
-        }
-    }
-
     fn decide(&self, request: &Request) -> Response {
         let Some(body) = parse_body(request) else {
             return error(400, "bad_request", "Send {\"ids\", \"approve\"}");
@@ -760,6 +761,14 @@ impl Api {
                 "The terminal is off; set allow_terminal = true in ofa-remote.toml",
             ));
         }
+        self.secret_gate(request, now)
+    }
+
+    /// The terminal's secret key without its `allow_terminal` check, for
+    /// calls as weighty as typing into a shell, such as removing files: off
+    /// a tailnet or loopback address the key is required, and a wrong one
+    /// counts toward the lockout.
+    fn secret_gate(&self, request: &Request, now: Instant) -> Result<(), Response> {
         let secret = &self.settings.terminal_secret;
         if !tailnet_or_loopback(self.settings.bind) && !secret.is_set() {
             return Err(error(
@@ -812,7 +821,7 @@ fn bounded_id(value: &Value) -> Option<String> {
         .map(str::to_owned)
 }
 
-fn parse_body(request: &Request) -> Option<Value> {
+pub(super) fn parse_body(request: &Request) -> Option<Value> {
     if request.body.is_empty() || request.body.len() > MAX_BODY {
         return None;
     }
@@ -821,7 +830,7 @@ fn parse_body(request: &Request) -> Option<Value> {
         .filter(Value::is_object)
 }
 
-fn failure_response(failure: Failure) -> Response {
+pub(super) fn failure_response(failure: Failure) -> Response {
     match failure {
         Failure::Busy => error(503, "busy", "OFA is busy; try again"),
         Failure::Unavailable => error(504, "unavailable", "OFA did not answer in time"),

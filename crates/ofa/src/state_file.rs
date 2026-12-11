@@ -125,14 +125,20 @@ mod tests {
         assert_eq!(serde_json::from_slice::<Vec<i32>>(&bytes).unwrap(), [2, 3]);
     }
 
+    /// State files can hold what the user typed, such as an unsent chat
+    /// draft, so only the user may read them.
     #[cfg(unix)]
     #[test]
-    fn written_files_keep_private_0600_mode_on_unix() {
-        use std::os::unix::fs::PermissionsExt;
+    fn written_files_are_private_to_the_user() {
+        use std::os::unix::fs::PermissionsExt as _;
         let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("private.json");
-        write(&path, &serde_json::json!({"secret": "draft"})).unwrap();
-        let mode = fs::metadata(&path).unwrap().permissions().mode() & 0o777;
-        assert_eq!(mode, 0o600);
+        let path = dir.path().join("state.json");
+        write(&path, &["secret"]).unwrap();
+        let mode = fs::metadata(&path).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o600);
+        // Replacing the file keeps it private.
+        write(&path, &["newer"]).unwrap();
+        let mode = fs::metadata(&path).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o600);
     }
 }

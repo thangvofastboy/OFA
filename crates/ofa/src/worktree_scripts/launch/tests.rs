@@ -144,7 +144,9 @@ fn locates_a_workspace_checkout_and_its_main_checkout() {
     assert_eq!(locate(&response, "w1").unwrap().path, "/r");
     assert!(matches!(
         locate(&response, "w9"),
-        Err(crate::Error::WorktreeScripts(Error::Checkout))
+        Err(crate::Error::WorktreeScripts(
+            crate::worktree_scripts::Error::Checkout
+        ))
     ));
     assert!(matches!(
         locate(&json!({"error":{"code":"x","message":"no"}}), "w2"),
@@ -172,7 +174,9 @@ fn created_tabs_name_their_pane() {
     );
     assert!(matches!(
         created_tab(&json!({"result":{"type":"workspace_created"}})),
-        Err(crate::Error::WorktreeScripts(Error::Response))
+        Err(crate::Error::WorktreeScripts(
+            crate::worktree_scripts::Error::Response
+        ))
     ));
     assert!(matches!(
         created_tab(&json!({"error":{"code":"denied","message":"no"}})),

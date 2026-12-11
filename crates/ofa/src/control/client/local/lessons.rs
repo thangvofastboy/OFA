@@ -3,7 +3,7 @@
 use super::Output;
 use crate::{
     cli::control::{LessonPick, LessonsCommand},
-    lessons::{self, Kind, Lessons},
+    lessons::{self, Lessons},
     orchestrator::Repository,
 };
 use serde_json::json;
@@ -20,33 +20,27 @@ pub(in crate::control::client) fn lessons(command: LessonsCommand) -> crate::Res
         None => std::env::current_dir()?,
     };
     let id = repository_id(&folder)?;
-    let mut found = lessons::load(id);
-    match command {
-        LessonsCommand::List { .. } => {}
-        LessonsCommand::Search { query, .. } => return describe(&found, Some(&query)),
-        LessonsCommand::Add { kind, text, .. } => {
-            let kind = match kind {
-                Some(raw) => Kind::parse(&raw)?,
-                None => Kind::Fact,
-            };
-            found.add_with_kind(&text, kind)?;
-            lessons::save(id, &found)?;
-        }
-        LessonsCommand::Edit {
-            number, kind, text, ..
-        } => {
-            let kind = kind.as_deref().map(Kind::parse).transpose()?;
-            found.edit(number, &text, kind)?;
-            lessons::save(id, &found)?;
-        }
-        LessonsCommand::Forget { which, .. } => {
+    let found = match command {
+        LessonsCommand::List { .. } => lessons::read(id)?,
+        LessonsCommand::Search { query, .. } => return describe(&lessons::read(id)?, Some(&query)),
+        LessonsCommand::Add { kind, text, .. } => lessons::modify(id, |found| {
+            found.add(&text, kind)?;
+            Ok(())
+        })?,
+        LessonsCommand::Edit { number, text, .. } => lessons::modify(id, |found| {
+            found.edit(number, &text)?;
+            Ok(())
+        })?,
+        LessonsCommand::Forget { which, .. } => lessons::modify(id, |found| {
             match which {
                 LessonPick::All => found.clear(),
-                LessonPick::Number(number) => drop(found.forget(number)?),
+                LessonPick::Number(number) => {
+                    found.forget(number)?;
+                }
             }
-            lessons::save(id, &found)?;
-        }
-    }
+            Ok(())
+        })?,
+    };
     describe(&found, None)
 }
 
@@ -73,12 +67,10 @@ fn describe(found: &Lessons, query: Option<&str>) -> crate::Result<Output> {
     } else {
         rows.iter()
             .map(|(number, lesson)| {
-                let pin = if lesson.pinned { "*" } else { " " };
+                let pin = if lesson.pinned { "pinned  " } else { "" };
                 format!(
-                    "{pin}{number:>3}  {:>2}%  [{}]  {}",
-                    lesson.confidence,
-                    lesson.kind.as_str(),
-                    lesson.text
+                    "{number:>3}  {:>2}%  {:<10}  {pin}{}",
+                    lesson.confidence, lesson.kind, lesson.text
                 )
             })
             .collect::<Vec<_>>()
@@ -87,14 +79,7 @@ fn describe(found: &Lessons, query: Option<&str>) -> crate::Result<Output> {
     let data: Vec<_> = rows
         .iter()
         .map(|(number, lesson)| {
-            json!({
-                "number": number,
-                "text": lesson.text,
-                "kind": lesson.kind.as_str(),
-                "pinned": lesson.pinned,
-                "confidence": lesson.confidence,
-                "seen": lesson.seen,
-            })
+            json!({ "number": number, "text": lesson.text, "kind": lesson.kind, "pinned": lesson.pinned, "confidence": lesson.confidence, "seen": lesson.seen })
         })
         .collect();
     Output::data(text, &data)

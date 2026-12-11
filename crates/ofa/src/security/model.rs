@@ -1,28 +1,39 @@
-//! Dependabot alerts as GitHub's GraphQL API answers them, parsed into
-//! bounded, sanitized types. Remote text is untrusted: every string is cleaned
-//! and length-bounded, and URLs are constructed from validated segments.
+// Adapted from Sheprd (Apache-2.0), revision 3689ee169e86: crates/sheprd-gpui/src/security/model.rs.
+// Changes: Dependabot alerts only (no private reports, accounts or checkouts), lowercase wire
+// names, and the fix prompt built here from validated fields.
+//! Dependabot alerts as GitHub's GraphQL API answers them, read into the
+//! shapes the Security tab and `ofa security` show. Remote text is untrusted:
+//! every string is cleaned and length-bounded, and links and the agent's
+//! prompt are built from validated names rather than taken from the answer.
 
 use super::Error;
 use crate::i18n::trk;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use std::sync::Arc;
 
-/// How severe an advisory is, ordered most severe first so sorting places
-/// critical alerts at the top.
+/// How bad an advisory is, most severe first, so sorting puts it on top.
+/// GitHub's GraphQL names them in capitals; the wire uses lowercase.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "UPPERCASE")]
-pub(crate) enum Severity {
+#[serde(rename_all = "lowercase")]
+pub enum Severity {
+    #[serde(alias = "CRITICAL")]
     Critical,
+    #[serde(alias = "HIGH")]
     High,
+    #[serde(alias = "MODERATE")]
     Moderate,
+    #[serde(alias = "LOW")]
     Low,
 }
 
 impl Severity {
-    pub(crate) const ALL: [Self; 4] = [Self::Critical, Self::High, Self::Moderate, Self::Low];
+    pub(crate) const ALL: &[Self] = &[Self::Critical, Self::High, Self::Moderate, Self::Low];
+    pub(crate) const LISTED: &str = "critical, high, moderate, low";
 
-    pub(crate) const fn as_str(self) -> &'static str {
+    /// The word the CLI prints, its JSON carries, and the prompt names.
+    pub(crate) fn name(self) -> &'static str {
         match self {
             Self::Critical => "critical",
             Self::High => "high",
@@ -31,7 +42,8 @@ impl Severity {
         }
     }
 
-    pub(crate) const fn label(self) -> &'static str {
+    /// The word the window shows.
+    pub(crate) fn label(self) -> &'static str {
         match self {
             Self::Critical => trk("Critical"),
             Self::High => trk("High"),
@@ -40,9 +52,11 @@ impl Severity {
         }
     }
 
-    pub(crate) fn parse(raw: &str) -> Option<Self> {
-        let lower = raw.trim().to_ascii_lowercase();
-        Self::ALL.into_iter().find(|s| s.as_str() == lower)
+    pub(crate) fn parse(text: &str) -> Option<Self> {
+        Self::ALL
+            .iter()
+            .copied()
+            .find(|severity| severity.name().eq_ignore_ascii_case(text))
     }
 }
 
@@ -53,76 +67,101 @@ pub(crate) struct Alert {
     pub(crate) severity: Severity,
     pub(crate) package: String,
     pub(crate) ecosystem: String,
+    /// The versions the advisory covers, as GitHub writes the range.
     pub(crate) vulnerable: String,
+    /// The first version without it, when one is published.
     pub(crate) patched: Option<String>,
+    /// The manifest or lockfile that pulls the package in.
     pub(crate) manifest: String,
+    /// The advisory's GHSA identifier.
     pub(crate) advisory: String,
     pub(crate) summary: String,
     pub(crate) created_at: Option<DateTime<Utc>>,
 }
 
 impl Alert {
-    /// Validated fix prompt for the dispatch confirm dialog. Keeps prompt
-    /// fields scrubbed through [`clean`] and [`valid_package`]/[`ghsa`] guards.
-    pub(crate) fn fix_prompt(&self) -> String {
-        let id = if ghsa(&self.advisory) {
-            self.advisory.clone()
-        } else {
-            format!("#{}", self.number)
+    /// `critical  lodash  <4.17.21 -> 4.17.21  package.json  GHSA-xxxx`.
+    pub(crate) fn line(&self) -> String {
+        format!(
+            "{}  {}  {} -> {}  {}  {}",
+            self.severity.name(),
+            self.package,
+            self.vulnerable,
+            self.patched.as_deref().unwrap_or("?"),
+            self.manifest,
+            self.advisory
+        )
+    }
+
+    /// What an agent is asked to do about the alert, or `None` when its
+    /// advisory or package is not plain enough to put in a prompt. Only
+    /// fields checked against a strict alphabet go in, never the summary.
+    pub(crate) fn fix_prompt(&self) -> Option<String> {
+        if !ghsa(&self.advisory) || !plain(&self.package) {
+            return None;
+        }
+        let mut prompt = match self.patched.as_deref() {
+            Some(version) if plain(version) => format!(
+                "Fix Dependabot alert {}: upgrade {} to >= {version}",
+                self.advisory, self.package
+            ),
+            Some(_) => format!(
+                "Fix Dependabot alert {}: upgrade {} to a patched version",
+                self.advisory, self.package
+            ),
+            None => format!(
+                "Fix Dependabot alert {}: {} has no patched version; remove or replace it",
+                self.advisory, self.package
+            ),
         };
-        let pkg = clean_token(&self.package, "package");
-        let manifest = clean_token(&self.manifest, "manifest");
-        let upgrade = match self.patched.as_deref().map(|v| clean_token(v, "")) {
-            Some(ref version) if !version.is_empty() => format!("to >= {version}"),
-            _ => "to a patched version".to_owned(),
-        };
-        format!("Fix Dependabot alert {id}: upgrade {pkg} {upgrade} in {manifest}")
+        if plain(&self.manifest)
+            && !self.manifest.starts_with('/')
+            && !self.manifest.split('/').any(|part| part == "..")
+        {
+            prompt.push_str(" in ");
+            prompt.push_str(&self.manifest);
+        }
+        Some(prompt)
     }
 }
 
-/// What a repository's Dependabot alerts lookup returned.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+/// What a repository's alerts listing said.
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Alerts {
-    /// Dependabot alerts are turned off for this repository.
+    /// Dependabot alerts are turned off for the repository.
     Off,
-    /// This GitHub token may not read Dependabot alerts for this repository.
+    /// This sign-in may not read them.
     Hidden,
-    /// Open alerts sorted most severe first, alongside GitHub's total count.
+    /// The open alerts read, most severe first, and how many GitHub counts,
+    /// which is more when the listing was capped.
     Open { alerts: Vec<Alert>, total: u64 },
 }
 
-/// Outcome of fetching Dependabot alerts for a single repository.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) enum FetchOutcome {
-    Loaded(Alerts),
-    Failed(String),
-}
-
-/// One tracked GitHub repository and the outcome of reading its alerts.
+/// One repository and what reading its alerts gave.
 #[derive(Clone, Debug)]
 pub(crate) struct Repo {
-    /// `owner/name` on github.com, verified via [`valid_name`].
+    /// `owner/name` on github.com, checked by [`valid_name`].
     pub(crate) name: String,
-    pub(crate) alerts: FetchOutcome,
+    pub(crate) alerts: Result<Alerts, Arc<crate::Error>>,
 }
 
 impl Repo {
+    /// The open alerts read, none when they are off or could not be read.
     pub(crate) fn open(&self) -> &[Alert] {
         match &self.alerts {
-            FetchOutcome::Loaded(Alerts::Open { alerts, .. }) => alerts,
+            Ok(Alerts::Open { alerts, .. }) => alerts,
             _ => &[],
         }
     }
 
-    pub(crate) fn alert_url(&self, alert: &Alert) -> String {
-        format!(
-            "https://github.com/{}/security/dependabot/{}",
-            self.name, alert.number
-        )
+    /// The repository's Dependabot alerts page.
+    pub(crate) fn alerts_url(&self) -> String {
+        format!("https://github.com/{}/security/dependabot", self.name)
     }
 }
 
-/// Validates an `owner/name` slug using only safe GitHub repository path chars.
+/// An `owner/name` safe to put in a github.com address: two segments of the
+/// characters GitHub allows in them.
 pub(crate) fn valid_name(name: &str) -> bool {
     let segment = |part: &str| {
         !part.is_empty()
@@ -137,7 +176,7 @@ pub(crate) fn valid_name(name: &str) -> bool {
         .is_some_and(|(owner, repo)| segment(owner) && segment(repo))
 }
 
-/// `GHSA-xxxx-xxxx-xxxx` identifier validation.
+/// `GHSA-xxxx-xxxx-xxxx`, in the alphabet GitHub uses for the groups.
 pub(crate) fn ghsa(id: &str) -> bool {
     let Some(rest) = id.strip_prefix("GHSA-") else {
         return false;
@@ -149,7 +188,17 @@ pub(crate) fn ghsa(id: &str) -> bool {
             .all(|group| group.len() == 4 && group.chars().all(|c| c.is_ascii_alphanumeric()))
 }
 
-/// Parses the `data.repository` object returned by Dependabot GraphQL [`super::fetch::QUERY`].
+/// A package name, version, or manifest path in the characters ecosystems
+/// use for them: nothing that could end the prompt's line or quote it.
+fn plain(text: &str) -> bool {
+    !text.is_empty()
+        && text.len() <= 214
+        && text.chars().all(|c| {
+            c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | '/' | '@' | ':' | '+' | '~')
+        })
+}
+
+/// One repository's answer of [`super::fetch::query`].
 pub(crate) fn parse(response: &Value) -> Result<Alerts, Error> {
     let repository = response
         .get("data")
@@ -181,23 +230,9 @@ pub(crate) fn parse(response: &Value) -> Result<Alerts, Error> {
     Ok(Alerts::Open { alerts, total })
 }
 
+/// Bounded, without control or bidirectional-override characters.
 fn clean(text: &str) -> String {
-    crate::pull_request::clean(text.trim())
-}
-
-fn clean_token(raw: &str, fallback: &str) -> String {
-    let filtered: String = clean(raw)
-        .chars()
-        .filter(|c| {
-            c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | '/' | '@' | ':' | '+')
-        })
-        .take(128)
-        .collect();
-    if filtered.is_empty() {
-        fallback.to_owned()
-    } else {
-        filtered
-    }
+    crate::pull_request::clean(text.trim()).trim().to_owned()
 }
 
 #[derive(Deserialize)]
@@ -226,11 +261,18 @@ struct AlertNode {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct VulnerabilityNode {
+    #[serde(deserialize_with = "severity")]
     severity: Severity,
     vulnerable_version_range: Option<String>,
     first_patched_version: Option<Version>,
     package: Package,
     advisory: Advisory,
+}
+
+/// A level GitHub adds later reads as moderate, so one alert cannot fail
+/// the whole repository's read.
+fn severity<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Severity, D::Error> {
+    Ok(Severity::parse(&String::deserialize(deserializer)?).unwrap_or(Severity::Moderate))
 }
 
 #[derive(Deserialize)]
@@ -252,6 +294,8 @@ struct Advisory {
 }
 
 impl AlertNode {
+    /// An alert without its vulnerability, which GitHub sends for one it
+    /// can no longer describe, is left out: there is nothing to show.
     fn into_alert(self) -> Option<Alert> {
         let vulnerability = self.security_vulnerability?;
         Some(Alert {

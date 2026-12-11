@@ -203,12 +203,12 @@ impl OrchestratorView {
                 Tab::Board => Some(self.board.iter().map(Vec::len).sum()),
                 Tab::Skills => Some(self.skills.enabled_count()),
                 Tab::Companies => Some(crate::company::all(cx).len()),
+                Tab::Lessons => Some(self.lesson_panel.found.items().len()),
                 Tab::Files => Some(self.files.as_ref().map_or(0, |listing| listing.files.len())),
                 Tab::Kubernetes => Some(self.kubernetes_count()),
                 Tab::ArgoCd => Some(self.argocd.apps.len()),
                 Tab::Grafana => Some(self.grafana.alerts.len()),
                 Tab::Security => Some(self.security_count()),
-                Tab::Lessons => Some(self.lessons_tab.data.items().len()),
                 Tab::Notes | Tab::Databases => None,
             }
         };

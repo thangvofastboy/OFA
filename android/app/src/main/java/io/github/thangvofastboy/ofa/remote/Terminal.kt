@@ -167,54 +167,28 @@ fun TerminalTab(
     val snippetStore = remember { SnippetStore(app) }
     var snippets by remember { mutableStateOf(snippetStore.load()) }
     val latestAgents by rememberUpdatedState(agents)
-    val focusedAgent = agents.firstOrNull { it.focused }
-    val focusedPaneId = focusedAgent?.paneId
-    var lastDraftPane by remember { mutableStateOf<String?>(null) }
-    var structuredPrompt by remember { mutableStateOf<AgentPrompt?>(null) }
-    var promptBusy by remember { mutableStateOf(false) }
-    var promptUnsupported by remember(api.origin) { mutableStateOf(false) }
-
-    LaunchedEffect(focusedPaneId) {
-        if (focusedPaneId != null && focusedPaneId != lastDraftPane) {
-            val restored = Drafts.get(api.origin, focusedPaneId)
-            if (lastDraftPane != null || line.isEmpty()) line = restored
-            lastDraftPane = focusedPaneId
-        }
+    val stripAgents = remember(agents) { favoritesFirst(agents) }
+    val drafts = remember(api) { Drafts(app, api.origin) }
+    // The agent whose draft the line holds, with its computer's store, so a switch of computer or
+    // pane never saves the line under, or sends it to, another agent.
+    var draftOf by remember { mutableStateOf<Pair<Drafts, String>?>(null) }
+    val focusedPane = agents.firstOrNull { it.focused }?.paneId
+    LaunchedEffect(drafts, focusedPane) {
+        val next = focusedPane?.let { drafts to it }
+        val old = draftOf
+        if (next == old) return@LaunchedEffect
+        old?.let { (store, pane) -> store.save(pane, line) }
+        // A pane that is not an agent gets an empty line. A line typed while no agent held it stays,
+        // and becomes this agent's draft.
+        if (old != null || line.isEmpty()) line = next?.let { (store, pane) -> store.load(pane) }.orEmpty()
+        draftOf = next
     }
-    LaunchedEffect(line, focusedPaneId) {
-        val pane = focusedPaneId ?: return@LaunchedEffect
-        delay(400)
-        Drafts.save(app, api.origin, pane, line)
+    // Saved once typing pauses, so a killed app finds the line again.
+    LaunchedEffect(line, draftOf) {
+        val (store, pane) = draftOf ?: return@LaunchedEffect
+        delay(DRAFT_SAVE_DELAY_MS)
+        store.save(pane, line)
     }
-    LaunchedEffect(api, focusedPaneId, focusedAgent?.status, secret.value, online, refused, promptUnsupported) {
-        if (refused != null || !shouldPollPrompt(focusedAgent, online, promptUnsupported)) {
-            structuredPrompt = null
-            return@LaunchedEffect
-        }
-        val paneId = focusedPaneId ?: return@LaunchedEffect
-        while (true) {
-            try {
-                when (val result = api.prompt(paneId, secret.value)) {
-                    PromptResult.Unsupported -> {
-                        promptUnsupported = true
-                        structuredPrompt = null
-                        return@LaunchedEffect
-                    }
-                    is PromptResult.Found -> structuredPrompt = result.prompt
-                }
-            } catch (c: CancellationException) {
-                throw c
-            } catch (e: ApiError) {
-                if (e.status == 401) {
-                    onExpired()
-                    return@LaunchedEffect
-                }
-            } catch (_: Exception) {
-            }
-            delay(1_500L)
-        }
-    }
-
 
     SideEffect { capture.frame = frame }
 
@@ -360,7 +334,7 @@ fun TerminalTab(
                 Column(Modifier.fillMaxSize()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f)) {
-                        RenamableAgentStrip(agents, tabs, openAgent, origin = api.origin) { tabId, name -> call { api.renameTab(tabId, name, secret.value) } }
+                        RenamableAgentStrip(stripAgents, tabs, openAgent) { tabId, name -> call { api.renameTab(tabId, name, secret.value) } }
                     }
                     Box(Modifier.padding(end = 4.dp)) {
                         GlassIconButton(Icons.Rounded.Add, stringResource(R.string.new_tab_action), newTab, size = 36.dp)
@@ -387,7 +361,7 @@ fun TerminalTab(
                 TermCanvas(
                     frame, view.fit, view.wrap, view.hideInput, if (view.find) query else "", Modifier.weight(1f).fillMaxWidth(),
                     scrollHistory = { swipes.trySend(it) },
-                    paneKey = focusedPaneId,
+                    paneKey = agents.firstOrNull { it.focused }?.paneId,
                     topClearance = if (view.zen) 48.dp else 4.dp,
                     onJumpToBottom = { swipes.trySend(-MAX_HISTORY) },
                     tap = ::click,
@@ -409,28 +383,18 @@ fun TerminalTab(
             }
         }
         if (refused == null) {
-            val activePrompt = structuredPrompt
-            val activePane = focusedPaneId
-            if (activePrompt != null && activePane != null) {
-                QuestionCard(
-                    prompt = activePrompt,
-                    busy = promptBusy,
-                    onChoose = { choice, text ->
-                        if (Prefs.haptics) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        promptBusy = true
-                        call(failed = { promptBusy = false }) {
-                            try {
-                                api.answerPrompt(activePane, activePrompt, choice, text, secret.value)
-                                structuredPrompt = null
-                            } finally {
-                                promptBusy = false
-                            }
-                        }
-                    },
-                )
-            } else {
-                // Fallback when talking to an older server without `/prompt`: parse visible numbered lines.
-                val answers = remember(frame) { frame?.let { choices(it.lines) }.orEmpty() }
+            // An agent's numbered question: tap an answer instead of typing it.
+            val answers = remember(frame) { frame?.let { choices(it.lines) }.orEmpty() }
+            // A computer that reads the menu shows it whole, with its question; the chips are the fallback.
+            val focusedAgent = agents.firstOrNull { it.focused }
+            QuestionArea(
+                api,
+                secret.value,
+                focusedAgent?.paneId,
+                asking = focusedAgent?.status == "blocked" || answers.isNotEmpty(),
+                revision = frame?.revision,
+                answer = { failed, act -> call(failed, act) },
+            ) {
                 if (answers.isNotEmpty()) {
                     LazyRow(
                         contentPadding = PaddingValues(horizontal = 8.dp),
@@ -500,18 +464,16 @@ fun TerminalTab(
                 fun submit() {
                     if (line.isEmpty()) { send(listOf(Input.Key("enter"))); return }
                     // Cleared at once; put back if it never reached the pane and
-                    // nothing new was typed meanwhile.
+                    // nothing new was typed meanwhile for the same agent. Its draft
+                    // stays until the line is typed (or queued in the outbox).
                     val typed = line
+                    val holder = draftOf
                     line = ""
                     val target = agents.firstOrNull { it.focused }
-                    if (target != null) Drafts.clear(app, api.origin, target.paneId)
-                    call({
-                        if (line.isEmpty()) {
-                            line = typed
-                            if (target != null) Drafts.save(app, api.origin, target.paneId, typed)
+                    call({ if (line.isEmpty() && draftOf == holder) line = typed }) {
+                        (holder?.first ?: drafts).send(holder?.second, typed) {
+                            outbox.type(typing(typed, enter = true), typed, target) { api.type(it, secret.value) }
                         }
-                    }) {
-                        outbox.type(typing(typed, enter = true), typed, target) { api.type(it, secret.value) }
                     }
                 }
                 // One button for everything that is not typing, so the field

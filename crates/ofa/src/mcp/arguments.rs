@@ -1,14 +1,12 @@
+// Adapted from Sheprd (Apache-2.0), revision 3689ee169e86: crates/sheprd-gpui/src/mcp/arguments.rs.
+// Changes: only the readers OFA's tools use.
 //! A tool call's arguments, read once each into typed values: what the
 //! schema promises is checked here too, as clients do not all validate, and
 //! an argument no tool reads is refused rather than ignored.
 
-use super::{Error, tool::ClientInfo};
+use super::Error;
 use serde_json::{Map, Value};
 use std::ops::RangeInclusive;
-
-/// The most agent kinds one fan-out names.
-const MAX_AGENT_KINDS: usize = 16;
-const AGENTS: &str = "a list of {\"kind\", \"count\"} objects";
 
 pub(super) struct Arguments(Map<String, Value>);
 
@@ -77,11 +75,6 @@ impl Arguments {
         self.number(name, range)?.ok_or(Error::Missing { name })
     }
 
-    /// A boolean, absent or null as `false`.
-    pub(super) fn flag(&mut self, name: &'static str) -> Result<bool, Error> {
-        Ok(self.optional_flag(name)?.unwrap_or(false))
-    }
-
     /// A boolean, absent or null as `None`.
     pub(super) fn optional_flag(&mut self, name: &'static str) -> Result<Option<bool>, Error> {
         match self.0.remove(name) {
@@ -94,48 +87,8 @@ impl Arguments {
         }
     }
 
-    /// Agents and how many of each, as `[{"kind": "claude", "count": 2}]`.
-    pub(super) fn agents(
-        &mut self,
-        name: &'static str,
-        max: u64,
-    ) -> Result<Vec<(String, u8)>, Error> {
-        let entries = match self.0.remove(name) {
-            None | Some(Value::Null) => return Ok(Vec::new()),
-            Some(Value::Array(entries)) if entries.len() <= MAX_AGENT_KINDS => entries,
-            Some(Value::Array(_)) => {
-                return Err(Error::Range {
-                    name,
-                    min: 0,
-                    max: MAX_AGENT_KINDS as u64,
-                });
-            }
-            Some(_) => {
-                return Err(Error::Type {
-                    name,
-                    expected: AGENTS,
-                });
-            }
-        };
-        entries
-            .into_iter()
-            .map(|entry| {
-                let Value::Object(entry) = entry else {
-                    return Err(Error::Type {
-                        name,
-                        expected: AGENTS,
-                    });
-                };
-                let mut entry = Self::new(entry);
-                let kind = entry.required_text("kind", 64)?.to_ascii_lowercase();
-                let count = entry.number("count", 1..=max)?.unwrap_or(1);
-                entry.finish()?;
-                Ok((kind, u8::try_from(count).unwrap_or(u8::MAX)))
-            })
-            .collect()
-    }
-
-    /// One of `choices`, as `parse` reads it; `listed` names them for the error.
+    /// One of `choices`, as `parse` reads it; `listed` names them for the
+    /// error.
     pub(super) fn choice<T>(
         &mut self,
         name: &'static str,
@@ -156,7 +109,7 @@ impl Arguments {
         match self.0.into_iter().next() {
             None => Ok(()),
             Some((name, _)) => Err(Error::Unknown {
-                name: ClientInfo::new(&name.chars().take(64).collect::<String>()).name,
+                name: super::ClientInfo::new(&name.chars().take(64).collect::<String>()).name,
             }),
         }
     }

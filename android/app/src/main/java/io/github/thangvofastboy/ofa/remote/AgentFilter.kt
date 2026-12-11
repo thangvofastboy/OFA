@@ -1,101 +1,65 @@
+// Adapted from Sheprd (Apache-2.0), revision 3689ee169e86: the phone's agent list filter and unread count
+// (commits 6c1f4fcf6, 5325d20b3), as a UI reference only. Changes: "unread" is Herdr's `done` status, so
+// every client agrees; no per-phone read ledger; choices kept in the "look" prefs.
 package io.github.thangvofastboy.ofa.remote
 
-import android.content.Context
-import androidx.core.content.edit
+import androidx.annotation.StringRes
 
-enum class AgentFilterMode(val key: String) {
-    All("all"),
-    Waiting("waiting"),
-    Active("active"),
-    Unread("unread"),
-    ;
+/** Which agents the Agents tab lists; `status` is the computer's status key, null for all. */
+enum class AgentFilter(val status: String?, @StringRes val label: Int) {
+    All(null, R.string.filter_all),
+    Waiting("blocked", R.string.group_waiting),
+    Working("working", R.string.group_working),
+    Done("done", R.string.group_done),
+}
 
-    companion object {
-        fun fromKey(key: String?): AgentFilterMode = entries.firstOrNull { it.key == key } ?: All
+/** How the Agents tab orders what it lists. */
+enum class AgentSort(@StringRes val label: Int) {
+    /** In status groups, those waiting on the user first: the list as it always was. */
+    NeedsMe(R.string.sort_needs_me),
+    Name(R.string.sort_name),
+    /** The latest state change first. */
+    Recent(R.string.sort_recent),
+}
+
+/** The Agents tab's list controls, kept between launches. */
+data class AgentListLook(val filter: AgentFilter = AgentFilter.All, val sort: AgentSort = AgentSort.NeedsMe)
+
+internal const val FILTER_KEY = "agents_filter"
+internal const val SORT_KEY = "agents_sort"
+
+/**
+ * `agents` as the tab lists them: filtered, then in status groups for
+ * [AgentSort.NeedsMe], else as one list without a heading. Starred agents come
+ * first in every order. Empty groups are left out.
+ */
+fun listedAgents(agents: List<Agent>, look: AgentListLook): List<Pair<AgentGroup?, List<Agent>>> {
+    val kept = look.filter.status?.let { status -> agents.filter { it.status == status } } ?: agents
+    val listed: List<Pair<AgentGroup?, List<Agent>>> = when (look.sort) {
+        AgentSort.NeedsMe -> agentGroups(kept)
+        AgentSort.Name -> listOf(null to favoritesFirst(kept.sortedBy { it.label.lowercase() }))
+        AgentSort.Recent -> listOf(null to favoritesFirst(kept.sortedByDescending { it.stateSeq ?: Long.MIN_VALUE }))
     }
+    return listed.filter { it.second.isNotEmpty() }
 }
 
-enum class AgentSortMode(val key: String) {
-    Attention("attention"),
-    Name("name"),
-    ;
+/**
+ * The agents that finished: Herdr's `done`, which it clears once the agent is
+ * seen on any client, so every phone and the computer show the same count.
+ */
+fun doneCount(agents: List<Agent>): Int = agents.count { it.status == "done" }
 
-    companion object {
-        fun fromKey(key: String?): AgentSortMode = entries.firstOrNull { it.key == key } ?: Attention
-    }
-}
+/** The stored controls; `read` gives null for a key not on disk, and an unknown value is the default. */
+internal fun agentListOf(read: (String) -> String?): AgentListLook = AgentListLook(
+    filter = read(FILTER_KEY)?.let { name -> AgentFilter.entries.firstOrNull { it.name == name } } ?: AgentFilter.All,
+    sort = read(SORT_KEY)?.let { name -> AgentSort.entries.firstOrNull { it.name == name } } ?: AgentSort.NeedsMe,
+)
 
-internal fun isUnreadDone(agent: Agent, seenDone: Set<String>): Boolean =
-    agent.status == "done" && agent.paneId !in seenDone
-
-/** Drops `seenDone` entries for panes that disappeared or resumed working so future finishes highlight again. */
-internal fun reconcileSeenDone(agents: List<Agent>, seenDone: Set<String>): Set<String> {
-    if (seenDone.isEmpty()) return emptySet()
-    val donePanes = agents.asSequence().filter { it.status == "done" }.mapTo(HashSet()) { it.paneId }
-    return seenDone.filterTo(LinkedHashSet()) { it in donePanes }
-}
-
-/** Count of agents needing attention on the badge: blocked or newly finished (`done` and unread). */
-internal fun attentionCount(agents: List<Agent>, seenDone: Set<String>): Int =
-    agents.count { it.status == "blocked" || isUnreadDone(it, seenDone) }
-
-internal fun filterAgents(
-    agents: List<Agent>,
-    filter: AgentFilterMode,
-    seenDone: Set<String>,
-): List<Agent> = when (filter) {
-    AgentFilterMode.All -> agents
-    AgentFilterMode.Waiting -> agents.filter { it.status == "blocked" }
-    AgentFilterMode.Active -> agents.filter { it.status == "working" || it.status == "blocked" }
-    AgentFilterMode.Unread -> agents.filter { isUnreadDone(it, seenDone) }
-}
-
-private fun attentionRank(agent: Agent, seenDone: Set<String>): Int = when {
-    agent.status == "blocked" -> 0
-    isUnreadDone(agent, seenDone) -> 1
-    agent.status == "working" -> 2
-    agent.status == "done" -> 3
-    else -> 4
-}
-
-internal fun sortAgents(
-    agents: List<Agent>,
-    sort: AgentSortMode,
-    seenDone: Set<String>,
-    isFavorite: (Agent) -> Boolean,
-): List<Agent> {
-    val base = when (sort) {
-        AgentSortMode.Attention -> agents.sortedBy { attentionRank(it, seenDone) }
-        AgentSortMode.Name -> agents.sortedBy { it.label.lowercase() }
-    }
-    return pinFavorites(base, isFavorite)
-}
-
-internal fun filterAndSortAgents(
-    agents: List<Agent>,
-    filter: AgentFilterMode,
-    sort: AgentSortMode,
-    seenDone: Set<String>,
-    isFavorite: (Agent) -> Boolean,
-): List<Agent> = sortAgents(filterAgents(agents, filter, seenDone), sort, seenDone, isFavorite)
-
-object AgentListPrefs {
-    private const val FILTER_KEY = "agent_filter"
-    private const val SORT_KEY = "agent_sort"
-
-    private fun prefs(context: Context) = context.getSharedPreferences("look", Context.MODE_PRIVATE)
-
-    fun loadFilter(context: Context): AgentFilterMode =
-        AgentFilterMode.fromKey(prefs(context).getString(FILTER_KEY, null))
-
-    fun loadSort(context: Context): AgentSortMode =
-        AgentSortMode.fromKey(prefs(context).getString(SORT_KEY, null))
-
-    fun saveFilter(context: Context, mode: AgentFilterMode) {
-        prefs(context).edit { putString(FILTER_KEY, mode.key) }
-    }
-
-    fun saveSort(context: Context, mode: AgentSortMode) {
-        prefs(context).edit { putString(SORT_KEY, mode.key) }
-    }
+/** Each key with the value to store, or null to remove it because it is the default. */
+internal fun AgentListLook.changes(): List<Pair<String, String?>> {
+    val defaults = AgentListLook()
+    return listOf(
+        FILTER_KEY to filter.name.takeIf { filter != defaults.filter },
+        SORT_KEY to sort.name.takeIf { sort != defaults.sort },
+    )
 }

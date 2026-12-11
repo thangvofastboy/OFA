@@ -1,60 +1,129 @@
-#![allow(clippy::unwrap_used)]
-
+// Adapted from Sheprd (Apache-2.0), revision 3689ee169e86: crates/sheprd-github/src/check_log/tests.rs.
+// Changes: the `cut` and `left_out` flags; OFA's root error variants; no iOS vectors.
 use super::*;
-use std::io::Cursor;
 
 #[test]
-fn parses_actions_job_urls_and_rejects_others() {
+fn a_log_keeps_its_end_whatever_its_size() {
+    let log = vec![b'a'; 100_000]
+        .into_iter()
+        .chain(*b"the end")
+        .collect::<Vec<_>>();
     assert_eq!(
-        parse_actions_job_url(
-            "https://github.com/acme/widget/actions/runs/12345/job/67890?check_suite_focus=true"
-        ),
-        Some(("acme".into(), "widget".into(), 67890))
-    );
-    assert_eq!(
-        parse_actions_job_url("http://github.com/acme/widget/actions/runs/123/job/456"),
-        None
-    );
-    assert_eq!(
-        parse_actions_job_url("https://evil.example/acme/widget/actions/runs/123/job/456"),
-        None
-    );
-    assert_eq!(
-        parse_actions_job_url("https://github.com/../secret/actions/runs/123/job/456"),
-        None
-    );
-    assert_eq!(
-        parse_actions_job_url("https://github.com/acme/widget/checks/123"),
-        None
+        tail(log.as_slice(), 7, u64::MAX).unwrap(),
+        (b"the end".to_vec(), true)
     );
 }
 
 #[test]
-fn tail_keeps_end_and_refuses_oversize_stream() {
-    let bytes = b"0123456789abcdef";
-    let kept = tail(Cursor::new(bytes), 6, 32).unwrap();
-    assert_eq!(kept, b"abcdef");
-
-    let err = tail(Cursor::new(vec![b'x'; 40]), 8, 32).unwrap_err();
-    assert!(matches!(err, Error::TooLong));
+fn a_log_that_ends_at_the_limit_is_read_to_its_end() {
+    let log = b"0123456789";
+    assert_eq!(
+        tail(log.as_slice(), 3, 10).unwrap(),
+        (b"789".to_vec(), true)
+    );
+    assert_eq!(tail(log.as_slice(), 10, 10).unwrap(), (log.to_vec(), false));
 }
 
 #[test]
-fn excerpt_strips_noise_and_stops_on_last_error_line() {
-    let raw = "\
-\u{feff}2026-12-10T10:00:00.0000000Z \x1b[31mcompiling crate\x1b[0m\u{202e}
-2026-12-10T10:00:01.0000000Z ##[error]Process completed with exit code 1.
-2026-12-10T10:00:02.0000000Z Post job cleanup.
-";
-    let (cleaned, truncated) = excerpt(raw);
-    assert_eq!(
-        cleaned,
-        "compiling crate\n##[error]Process completed with exit code 1."
-    );
-    assert!(truncated);
+fn a_log_past_the_limit_is_refused_rather_than_shown_as_its_end() {
+    let log = b"0123456789";
+    assert!(matches!(tail(log.as_slice(), 3, 9), Err(Error::TooLong)));
+}
 
-    let short = "2026-12-10T10:00:00.0000000Z ok\n";
-    let (cleaned_short, truncated_short) = excerpt(short);
-    assert_eq!(cleaned_short, "ok");
-    assert!(!truncated_short);
+#[test]
+fn the_token_free_redirect_must_be_encrypted() {
+    let url = "https://storage.example/log?sig=1";
+    assert_eq!(storage(302, Some(url)), Some(url));
+    assert_eq!(storage(302, Some("http://storage.example/log")), None);
+    assert_eq!(storage(302, Some("ftp://storage.example/log")), None);
+    assert_eq!(storage(200, Some(url)), None);
+    assert_eq!(storage(302, None), None);
+}
+
+#[test]
+fn refusals_keep_their_meaning() {
+    assert!(matches!(refusal(401), crate::Error::GitHubAuthentication));
+    assert!(matches!(refusal(403), crate::Error::GitHubForbidden));
+    assert!(matches!(refusal(404), crate::Error::GitHubStatus(404)));
+    assert!(matches!(
+        refusal(302),
+        crate::Error::CheckLog(Error::Location)
+    ));
+}
+
+#[test]
+fn an_excerpt_ends_on_the_last_error_without_timestamps_or_colors() {
+    let log = "\u{feff}2026-01-02T03:04:05.1234567Z first\n\
+        2026-01-02T03:04:06.1234567Z \u{1b}[31mtest failed\u{1b}[0m\n\
+        2026-01-02T03:04:07.1234567Z ##[error]Process completed with exit code 1.\n\
+        2026-01-02T03:04:08.1234567Z Post job cleanup.\n";
+    assert_eq!(
+        excerpt(log),
+        (
+            "first\ntest failed\n##[error]Process completed with exit code 1.".to_owned(),
+            true
+        )
+    );
+}
+
+#[test]
+fn a_log_without_a_marked_error_gives_its_end() {
+    let log = (0..500)
+        .map(|line| format!("line {line}"))
+        .collect::<Vec<_>>()
+        .join("\n");
+    let (text, left_out) = excerpt(&log);
+    assert!(text.ends_with("line 499"));
+    assert!(!text.contains("line 100\n"));
+    assert!(left_out);
+}
+
+#[test]
+fn a_short_log_is_shown_whole() {
+    assert_eq!(excerpt("one\ntwo"), ("one\ntwo".to_owned(), false));
+}
+
+#[test]
+fn an_excerpt_stays_within_its_limit_and_starts_on_a_whole_line() {
+    let log = (0..70)
+        .map(|line| format!("{line} {}", "é".repeat(400)))
+        .collect::<Vec<_>>()
+        .join("\n");
+    let (text, left_out) = excerpt(&log);
+    assert!(text.len() <= MAX_EXCERPT);
+    assert!(text.starts_with(|c: char| c.is_ascii_digit()));
+    assert!(text.ends_with('é'));
+    assert!(left_out);
+}
+
+#[test]
+fn control_and_direction_characters_do_not_reach_the_phone() {
+    assert_eq!(plain("a\u{7}b\u{202e}c\td"), "abc    d");
+}
+
+#[test]
+fn an_empty_log_gives_an_empty_excerpt() {
+    assert_eq!(excerpt(""), (String::new(), false));
+}
+
+#[test]
+fn only_an_actions_job_of_the_pull_requests_own_repository_has_a_log() {
+    let job = "https://github.com/example/project/actions/runs/11/job/22";
+    assert_eq!(actions_job(job, "example", "project"), Some(22));
+    assert_eq!(
+        actions_job(&format!("{job}?pr=8"), "Example", "Project"),
+        Some(22)
+    );
+    for other in [
+        "https://github.com/other/project/actions/runs/11/job/22",
+        "https://github.com/example/project/actions/runs/11",
+        "https://github.com/example/project/actions/runs/x/job/22",
+        "https://github.com/example/project/actions/runs/11/job/-22",
+        "https://github.com/example/project/actions/runs/11/job/22/extra",
+        "https://github.example/example/project/actions/runs/11/job/22",
+        "http://github.com/example/project/actions/runs/11/job/22",
+        "https://ci.example/lint/1",
+    ] {
+        assert_eq!(actions_job(other, "example", "project"), None, "{other}");
+    }
 }

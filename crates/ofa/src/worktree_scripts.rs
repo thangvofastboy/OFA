@@ -4,9 +4,13 @@
 //! [`config`]); this client keeps which of those files the user trusts (see
 //! [`trust`]). The setup script runs when a new worktree is created, the run
 //! script from the workspace menu, and the archive script before a checkout is
-//! removed. Every script runs in a new, focused tab of its checkout (see
+//! removed. Every script runs in a new tab of its checkout (see
 //! [`launch`]), never in the background, and only once the user has reviewed
 //! and trusted that exact file for that repository on that host.
+//!
+//! Before a setup reads its checkout's file, the ignored files the main
+//! checkout's `.worktreeinclude` names are copied in (see [`include`]), so a
+//! personal, ignored `.herdr/worktree.toml` reaches every new worktree.
 //!
 //! One script starts at a time. Its job is fenced by the selection epoch and
 //! connection generation it began under, like a menu action, so a reply from
@@ -19,7 +23,7 @@ mod launch;
 mod trust;
 
 pub(crate) use config::{Config, PATH as CONFIG_PATH, read as read_config};
-pub use error::Error;
+pub(crate) use error::Error;
 pub(crate) use launch::{Checkout, created_tab, main_checkout};
 pub(crate) use trust::{Grant, Trust};
 
@@ -70,6 +74,9 @@ pub(crate) struct Launch {
     pub(crate) repo_key: String,
     /// Asked of the daemon first when unknown.
     pub(crate) checkout: Option<Checkout>,
+    /// The script's tab takes focus and this window moves to it. Off for a
+    /// setup after a background creation the user has moved away from.
+    pub(crate) follow: bool,
     /// An archive removes its checkout with `--force`.
     pub(crate) force: bool,
     /// Asked for by the user, so a repository without this script says so.
@@ -200,15 +207,16 @@ impl HerdrWindow {
         let Some(checkout) = job.launch.checkout.clone() else {
             return;
         };
-        let kind = job.launch.kind;
         let target = self.endpoints[self.selected_endpoint]
             .connection
             .target
             .clone();
         let token = job.cancel.clone();
         let cancel = job.cancel.clone();
+        // The copy comes first, so a `.herdr/worktree.toml` it brings is read.
+        let setup = job.launch.kind == ScriptKind::Setup;
         let read = cx.background_executor().spawn(async move {
-            if kind == ScriptKind::Setup {
+            if setup {
                 include::copy(&target, &checkout)?;
             }
             config::read(&target, &checkout.path, &cancel)
@@ -293,13 +301,11 @@ impl HerdrWindow {
         else {
             return Err(Error::Checkout.into());
         };
+        let mut params = launch::tab_params(&job.launch.workspace, checkout, kind, script);
+        params["focus"] = job.launch.follow.into();
         let request = self.endpoints[self.selected_endpoint]
             .connection
-            .request_script(
-                &job.launch.boot,
-                Method::TabCreate,
-                launch::tab_params(&job.launch.workspace, checkout, kind, script),
-            )?;
+            .request_script(&job.launch.boot, Method::TabCreate, params)?;
         job.step = Step::Opening(request);
         Ok(())
     }
@@ -388,7 +394,7 @@ impl HerdrWindow {
         let response = match result {
             Ok(response) => response,
             Err(error) => {
-                let error = Error::Request(error).into();
+                let error = crate::Error::from(Error::Request(error));
                 return self.fail_worktree_script(error, cx);
             }
         };
@@ -429,9 +435,11 @@ impl HerdrWindow {
         if let Err(error) = typed {
             return self.fail_worktree_script(error, cx);
         }
-        let endpoint = job.launch.endpoint_id.clone();
+        let (endpoint, follow) = (job.launch.endpoint_id.clone(), job.launch.follow);
         self.worktree_script = None;
-        self.navigate_endpoint(&endpoint, NavigationTarget::Tab(&tab), cx);
+        if follow {
+            self.navigate_endpoint(&endpoint, NavigationTarget::Tab(&tab), cx);
+        }
     }
 
     /// Whether the trust question has been up long enough for a click on it

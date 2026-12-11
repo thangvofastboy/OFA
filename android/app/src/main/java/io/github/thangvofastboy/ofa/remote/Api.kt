@@ -19,6 +19,7 @@ import java.io.InputStreamReader
 import java.net.HttpURLConnection
 import java.net.Inet6Address
 import java.net.InetAddress
+import java.net.SocketTimeoutException
 import java.net.URI
 import java.text.Normalizer
 
@@ -134,6 +135,8 @@ private const val CONNECT_MS = 3_000
 private const val READ_MS = 10_000
 // A picture of a few megabytes over a slow link.
 private const val UPLOAD_MS = 60_000
+// The computer reads GitHub for a check's log or a merge: up to two 20 s requests.
+private const val GITHUB_MS = 50_000
 /** The largest file the computer takes from the phone. */
 const val MAX_UPLOAD = 8 * 1024 * 1024
 private const val MAX_FILE_NAME = 120
@@ -147,7 +150,7 @@ private const val PERMIT_TTL_NS = 60_000_000_000L
  * a finished call leaves its connection to the pool, and only a failed one is
  * closed. The live feed (`/api/stream`) is one long reply in server-sent events.
  */
-class Api(internal val origin: String, private val token: String?) {
+class Api(val origin: String, private val token: String?) {
     private val host = URI(origin).host.removePrefix("[").removeSuffix("]")
 
     /** Round-trip time of the last successful HTTP request in milliseconds, measured monotonically. */
@@ -180,6 +183,24 @@ class Api(internal val origin: String, private val token: String?) {
         post("/api/cleanup/ask", JSONObject())
     }
 
+    /** The computer's clean up view, parsed off the main thread. Never opens or scans; a 404 means an OFA without it. */
+    suspend fun cleanup(secret: String? = null): CleanupView =
+        get("/api/cleanup", secretHeader(secret)).let { withContext(Dispatchers.Default) { it.toCleanupView() } }
+
+    /** Opens the computer's drawer, which scans; a 429 means it was just asked, so the caller goes on to [cleanup]. */
+    suspend fun cleanupOpen(secret: String? = null) {
+        post("/api/cleanup/open", JSONObject(), secretHeader(secret))
+    }
+
+    /** Asks the computer to remove the lines `ids` of `scan` after its countdown; a 409 `changed` means list again. */
+    suspend fun cleanupRemove(scan: CleanupScan, ids: Collection<Long>, secret: String? = null): CleanupStarted =
+        post("/api/cleanup/remove", cleanupRemoveBody(scan, ids), secretHeader(secret)).toCleanupStarted()
+
+    /** Cancels a removal still counting down; a 409 `nothing_pending` means it already went ahead. */
+    suspend fun cleanupCancel(scan: CleanupScan, secret: String? = null) {
+        post("/api/cleanup/cancel", cleanupScanBody(scan), secretHeader(secret))
+    }
+
     /** The one-shot calls, for an OFA that predates the live feed. */
     // Parsed off the main thread: the bubble and the old polling ask often.
     suspend fun overview(): Overview = get("/api/overview").let { withContext(Dispatchers.Default) { it.toOverview() } }
@@ -197,13 +218,19 @@ class Api(internal val origin: String, private val token: String?) {
     /** The focused workspace's pull request; null when it has none. */
     suspend fun pullRequest(): PullRequestView? = get("/api/pr").toPullRequest()
 
-    /** Tail excerpt of a failed GitHub Actions check log on the focused PR. */
-    suspend fun prCheckLog(index: Int): CheckLogExcerpt = get("/api/pr/checks/$index/log").toCheckLogExcerpt()
+    /**
+     * The end of check `index`'s log, as listed by [pullRequest]; a 404 means it has none or the OFA lacks the route.
+     * Gated as the terminal is: a CI log can hold as much as a diff.
+     */
+    suspend fun pullRequestLog(index: Int, secret: String?): CheckLog =
+        get("/api/pr/log/$index", secretHeader(secret), readMs = GITHUB_MS).toCheckLog()
 
-    /** Merges the focused PR when `allow_merge = true` on the computer. */
-    suspend fun mergePr(head: String, method: String) {
-        post("/api/pr/merge", JSONObject().put("head", head).put("method", method))
-    }
+    /**
+     * Merges the focused pull request at `head`, the commit the phone showed, by `method`.
+     * Sent once and never retried: a timeout leaves the outcome to be read from the next [pullRequest].
+     */
+    suspend fun mergePullRequest(head: String, method: String): MergeResult =
+        post("/api/pr/merge", JSONObject().put("head", head).put("method", method), readMs = GITHUB_MS).toMergeResult()
 
     /** The focused terminal, or `null` while it is still at `known`. */
     suspend fun screen(known: String?, paneOnly: Boolean, secret: String?): Screen? {
@@ -226,6 +253,11 @@ class Api(internal val origin: String, private val token: String?) {
         post("/api/unpair", JSONObject())
     }
 
+    /** Stars or unstars `paneId`'s agent on the computer; a 404 means the pane is gone or the OFA lacks the route. */
+    suspend fun favorite(paneId: String, favorite: Boolean) {
+        post("/api/agents/favorite", JSONObject().put("pane_id", paneId).put("favorite", favorite))
+    }
+
     /** Shows `paneId`'s agent in the terminal; the computer's focus moves with it. */
     suspend fun focus(paneId: String, secret: String?) {
         post("/api/terminal/focus", JSONObject().put("pane_id", paneId), secretHeader(secret))
@@ -242,41 +274,6 @@ class Api(internal val origin: String, private val token: String?) {
     /** Renames tab `tabId` on the computer; `name` is already [tabName]-checked. A 404 means an OFA without the route. */
     suspend fun renameTab(tabId: String, name: String, secret: String?) {
         post("/api/tabs/rename", JSONObject().put("tab_id", tabId).put("name", name), secretHeader(secret))
-    }
-
-    /** Stars or unstars an agent pane on the computer; a 404/405 means an OFA without the route. */
-    suspend fun favorite(paneId: String, favorite: Boolean) {
-        post("/api/agents/favorite", JSONObject().put("pane_id", paneId).put("favorite", favorite))
-    }
-
-    /** Numbered prompt waiting in `paneId`, or [PromptResult.Unsupported] on older OFA. */
-    suspend fun prompt(paneId: String, secret: String?): PromptResult {
-        val path = replyPath(paneId)?.replace("/last-reply", "/prompt") ?: return PromptResult.Unsupported
-        return try {
-            PromptResult.Found(get(path, secretHeader(secret)).toAgentPromptOrNull())
-        } catch (error: ApiError) {
-            if (error.status == 404) PromptResult.Unsupported else throw error
-        }
-    }
-
-    /** Answers a numbered prompt on `paneId`, re-reading the screen on the desktop first. */
-    suspend fun answerPrompt(
-        paneId: String,
-        prompt: AgentPrompt,
-        choice: PromptChoice,
-        text: String?,
-        secret: String?,
-    ) {
-        val path = replyPath(paneId)?.replace("/last-reply", "/prompt")
-            ?: throw ApiError(400, "bad_request", "Invalid pane")
-        val body = JSONObject()
-            .put("question", JSONArray(prompt.question))
-            .put("number", choice.number)
-            .put("label", choice.label)
-        if (choice.text && !text.isNullOrBlank()) {
-            body.put("text", text)
-        }
-        post(path, body, secretHeader(secret))
     }
 
     /** Opens a workspace, tab or split on the computer: one of `Desk`'s commands. */
@@ -377,6 +374,22 @@ class Api(internal val origin: String, private val token: String?) {
         } catch (error: ApiError) {
             if (error.status == 404) ChatResult.Unavailable else throw error
         }
+    }
+
+    /**
+     * The menu the agent in `paneId` waits on, read from the computer's screen; null when it
+     * shows none. Only the focused pane is read: another answers 409. A 404 `not_found` means
+     * an OFA without the route, which keeps the number chips.
+     */
+    suspend fun question(paneId: String, secret: String?): AgentQuestion? {
+        val path = questionPath(paneId) ?: return null
+        return get(path, secretHeader(secret)).toQuestion()
+    }
+
+    /** Takes `choice` of `question`; 409 when the computer's screen no longer shows that question. */
+    suspend fun answer(paneId: String, question: AgentQuestion, choice: QuestionChoice, text: String?, secret: String?) {
+        val path = questionPath(paneId) ?: return
+        post(path, answerBody(question, choice, text), secretHeader(secret))
     }
 
     /** This machine's listening ports, and which the phone has opened. */
@@ -490,10 +503,11 @@ class Api(internal val origin: String, private val token: String?) {
         }
     }
 
-    private suspend fun get(path: String, headers: Map<String, String> = emptyMap()) = request(path, null, headers)
+    private suspend fun get(path: String, headers: Map<String, String> = emptyMap(), readMs: Int = READ_MS) =
+        request(path, null, headers, readMs)
 
-    private suspend fun post(path: String, body: JSONObject, headers: Map<String, String> = emptyMap()) =
-        request(path, body, headers)
+    private suspend fun post(path: String, body: JSONObject, headers: Map<String, String> = emptyMap(), readMs: Int = READ_MS) =
+        request(path, body, headers, readMs)
 
     /**
      * A token [Store] could not open is refused here, without a request: a real refusal counts
@@ -570,26 +584,27 @@ class Api(internal val origin: String, private val token: String?) {
      * reads it. A read is retried once on a fresh connection. A write never
      * reuses one (`Connection: close`), so it is sent once and never twice.
      */
-    private suspend fun request(path: String, body: JSONObject?, headers: Map<String, String>): JSONObject =
+    private suspend fun request(path: String, body: JSONObject?, headers: Map<String, String>, readMs: Int = READ_MS): JSONObject =
         withContext(Dispatchers.IO) {
             // A write never reuses a socket, so its failure is the address's.
             // A read's first failure is usually a pooled socket OFA closed
             // while idle, which says nothing about the address; its retry's is.
             try {
-                once(path, body, headers, blames = body != null)
+                once(path, body, headers, blames = body != null, readMs)
             } catch (stale: IOException) {
-                if (body != null) throw stale
-                once(path, null, headers, blames = true)
+                if (body != null || !retriesRead(stale, readMs)) throw stale
+                once(path, null, headers, blames = true, readMs)
             }
         }
 
     /** One request; an I/O failure marks the address unreachable when `blames`. */
-    private fun once(path: String, body: JSONObject?, headers: Map<String, String>, blames: Boolean): JSONObject {
+    private fun once(path: String, body: JSONObject?, headers: Map<String, String>, blames: Boolean, readMs: Int): JSONObject {
             // A lookup that fails sends nothing: a write may then be queued (Outbox).
             refuseUnusableToken()
             val address = beforeSend { checkPermitted() }
             val startedNs = System.nanoTime()
             val connection = open(path, address, headers)
+            connection.readTimeout = readMs
             try {
                 if (body != null) {
                     connection.setRequestProperty("Connection", "close")
@@ -625,6 +640,14 @@ class Api(internal val origin: String, private val token: String?) {
         return ApiError(status, json.text("error"), json.text("message") ?: "HTTP $status")
     }
 }
+
+/**
+ * Whether a read that failed with `failure` is sent once more. A pooled socket OFA closed while idle fails
+ * at once, and a silent one after the phone's network moved times out within [READ_MS]; a long read that
+ * timed out (a check's log) would only wait, and keep the computer reading GitHub, as long again.
+ */
+internal fun retriesRead(failure: IOException, readMs: Int): Boolean =
+    failure !is SocketTimeoutException || readMs <= READ_MS
 
 internal fun decode(name: String, data: String): Live? = runCatching {
     when (name) {

@@ -1,63 +1,45 @@
-use super::*;
-use crate::{config::Theme, sidebar::row::PrBadge};
+use super::stack::pull_request;
+use serde_json::json;
 
 #[test]
-fn parses_graphql_with_and_without_merge_queue_and_formats_badge() {
-    let with_queue = serde_json::json!({
-        "data": {
-            "repository": {
-                "mergeCommitAllowed": true,
-                "squashMergeAllowed": true,
-                "rebaseMergeAllowed": false,
-                "pullRequests": {
-                    "pageInfo": { "hasNextPage": false },
-                    "nodes": [{
-                        "number": 19,
-                        "url": "https://github.com/example/project/pull/19",
-                        "title": "Queued PR",
-                        "state": "OPEN",
-                        "isDraft": false,
-                        "headRefName": "feature",
-                        "headRefOid": "0123456789abcdef0123456789abcdef01234567",
-                        "baseRefName": "main",
-                        "additions": 10,
-                        "deletions": 2,
-                        "changedFiles": 1,
-                        "updatedAt": "2026-10-01T00:00:00Z",
-                        "mergeStateStatus": "CLEAN",
-                        "reviewDecision": "APPROVED",
-                        "isCrossRepository": false,
-                        "headRepositoryOwner": { "login": "example" },
-                        "headRepository": { "name": "project" },
-                        "isInMergeQueue": true,
-                        "mergeQueueEntry": { "position": 3 },
-                        "mergeQueue": { "id": "MQ_123" },
-                        "commits": { "nodes": [{ "commit": { "statusCheckRollup": {
-                            "contexts": { "pageInfo": { "hasNextPage": false }, "nodes": [] }
-                        } } }] }
-                    }]
-                }
-            }
-        }
-    });
+fn a_queued_pull_request_reads_its_place_and_the_badge_says_so() {
+    let pr = pull_request(json!({
+        "isMergeQueueEnabled": true,
+        "mergeQueueEntry": {"position": 3}
+    }));
+    assert!(pr.merge_queue);
+    assert_eq!(pr.queue.map(|entry| entry.position), Some(3));
+    assert_eq!(pr.badge_note().as_deref(), Some("queued 3"));
+    // GitHub may leave the place out; the entry still says queued.
+    let pr = pull_request(json!({"mergeQueueEntry": {"position": null}}));
+    assert_eq!(pr.badge_note().as_deref(), Some("queued"));
+}
 
-    let pr = parse_graphql(with_queue, "example", "project", "feature", None)
-        .unwrap()
-        .unwrap();
-    assert!(pr.is_in_merge_queue);
-    assert_eq!(pr.merge_queue_position, Some(3));
-    assert!(pr.has_merge_queue);
-    assert_eq!(pr.queued_label().as_deref(), Some("queued #3"));
+#[test]
+fn queue_fields_are_optional_and_never_fail_the_lookup() {
+    // The shape an older query, or a repository without a queue, answers.
+    let pr = pull_request(json!({}));
+    assert!(!pr.merge_queue);
+    assert_eq!(pr.queue, None);
+    assert_eq!(pr.badge_note(), None);
+    for (enabled, entry) in [
+        (json!(null), json!(null)),
+        (json!("yes"), json!("first")),
+        (json!(1), json!(true)),
+    ] {
+        let pr = pull_request(json!({"isMergeQueueEnabled": enabled, "mergeQueueEntry": entry}));
+        assert_eq!(pr.number, 8);
+        assert!(!pr.merge_queue);
+        assert_eq!(pr.queue, None);
+    }
+}
 
-    let badge = PrBadge::new(&pr, &Theme::default());
-    assert_eq!(badge.number, "#19 queued #3");
-
-    // Older JSON shape without merge queue fields still loads cleanly.
-    let legacy = parse(&response().to_string(), "example", "project", "feature")
-        .unwrap()
-        .unwrap();
-    assert!(!legacy.is_in_merge_queue);
-    assert_eq!(legacy.merge_queue_position, None);
-    assert!(!legacy.has_merge_queue);
-    assert_eq!(legacy.queued_label(), None);
+#[test]
+fn every_lookup_asks_for_the_queue() {
+    for fields in [
+        super::super::fetch::fields(),
+        super::super::fetch::STACKED_FIELDS,
+    ] {
+        assert!(fields.contains("isMergeQueueEnabled mergeQueueEntry { position }"));
+    }
 }

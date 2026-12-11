@@ -1,71 +1,62 @@
-//! `ofa favorite [status|on|off]`: queries or toggles favorite agent panes on
-//! the targeted window's selected host.
-
-use super::in_window;
+//! `favorite`: star or unstar an agent, or list the starred panes, on the
+//! host the window shows. A pane of another session is refused rather than
+//! starred in the wrong one.
+use super::{claude::pane_of, in_window};
 use crate::{
-    agent_favorites::AgentFavorites,
+    HerdrWindow,
     control::protocol::{
         Call, Caller, ErrorCode, Response,
         favorite::{FavoriteOp, Reply},
     },
+    i18n::tr,
 };
-use gpui::App;
-
-const MAX_PANE_ID: usize = 128;
-
-fn pane_of(named: Option<String>, caller: &Caller) -> Result<String, Response> {
-    let pane = named.or_else(|| caller.pane_id.clone()).ok_or_else(|| {
-        Response::error(
-            ErrorCode::InvalidRequest,
-            "No pane: run this in a Herdr pane, or pass --pane ID",
-        )
-    })?;
-    let plain = |c: char| c.is_ascii_alphanumeric() || matches!(c, ':' | '-' | '_' | '.');
-    if pane.is_empty() || pane.len() > MAX_PANE_ID || !pane.chars().all(plain) {
-        return Err(Response::error(
-            ErrorCode::InvalidRequest,
-            "That is not a pane ID",
-        ));
-    }
-    Ok(pane)
-}
+use gpui::{App, Context};
+use std::path::Path;
 
 pub(super) fn serve(call: Call<FavoriteOp>, cx: &mut App) -> Response {
     let Call { caller, op } = call;
-    in_window(&caller, cx, |view, _, cx| {
-        let endpoint_id = view.endpoints[view.selected_endpoint].id.clone();
-        let Some(snapshot) = view.live.snapshot.as_deref() else {
-            return Response::error(
-                ErrorCode::Failed,
-                "The window has no connected daemon snapshot yet",
-            );
-        };
-        let boot_id = snapshot.boot_id.clone();
-        match op {
-            FavoriteOp::Status {} => Response::Favorite {
-                reply: Reply::Status {
-                    panes: AgentFavorites::panes(cx, &endpoint_id, &boot_id),
-                },
-            },
-            FavoriteOp::Set { pane, favorite } => {
-                let pane = match pane_of(pane, &caller) {
-                    Ok(pane) => pane,
-                    Err(err) => return err,
-                };
-                if !snapshot.agents.iter().any(|agent| agent.pane_id == pane) {
-                    return Response::error(
-                        ErrorCode::NotFound,
-                        format!("No agent pane {pane} on this host"),
-                    );
-                }
-                let result = AgentFavorites::set(cx, &endpoint_id, &boot_id, &pane, favorite);
-                Response::Favorite {
-                    reply: Reply::Changed {
-                        pane,
-                        favorite: result,
-                    },
-                }
-            }
-        }
-    })
+    in_window(&caller, cx, |view, _, cx| answer(view, &caller, op, cx))
 }
+
+fn answer(
+    view: &mut HerdrWindow,
+    caller: &Caller,
+    op: FavoriteOp,
+    cx: &mut Context<HerdrWindow>,
+) -> Response {
+    if let Some(daemon) = caller.daemon_socket.as_deref()
+        && !view.shows_daemon(Path::new(daemon))
+    {
+        return Response::error(
+            ErrorCode::WorkspaceNotFound,
+            tr(
+                "This window shows another Herdr session than yours; `ofa window list` shows the others",
+            ),
+        );
+    }
+    let (favorite, pane) = match op {
+        FavoriteOp::Status {} => {
+            return Response::Favorite {
+                reply: Reply::Status {
+                    panes: view.starred_panes(cx),
+                },
+            };
+        }
+        FavoriteOp::Set { favorite, pane } => match pane_of(pane, caller) {
+            Ok(pane) => (favorite, pane),
+            Err(response) => return response,
+        },
+    };
+    if !view.star_agent(view.selected_endpoint, &pane, favorite, cx) {
+        return Response::error(
+            ErrorCode::NotFound,
+            format!("No agent runs in pane {pane} on the window's host"),
+        );
+    }
+    Response::Favorite {
+        reply: Reply::Changed { favorite, pane },
+    }
+}
+
+#[cfg(test)]
+mod tests;

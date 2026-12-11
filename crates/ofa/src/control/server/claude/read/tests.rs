@@ -1,6 +1,7 @@
 #![allow(clippy::unwrap_used)]
 use super::*;
 use crate::claude_session::{
+    activity::Activity,
     connectors::{Configured, Connector, Scope, Transport},
     context::{Head, Tail, Turn, Usage},
     locate::ConfigDir,
@@ -19,7 +20,7 @@ fn gathered(ambiguous: bool) -> Gathered {
         },
     };
     Gathered {
-        activity: Default::default(),
+        activity: Activity::default(),
         configured: Configured {
             connectors: vec![Connector {
                 name: "repo-server".into(),

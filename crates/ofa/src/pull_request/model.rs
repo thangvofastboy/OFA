@@ -6,7 +6,7 @@
 use super::parse::parse;
 use crate::Error;
 use crate::i18n::{tr, trk};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::path::Path;
 
 /// Where a workspace's checkout lives, which decides how its GitHub
@@ -64,19 +64,31 @@ pub(crate) struct PullRequest {
     /// The merge methods the repository allows, in GitHub's own order.
     #[serde(skip)]
     pub merge_methods: Vec<MergeMethod>,
-    /// Whether this PR is currently waiting in the target branch's merge queue.
-    #[serde(default)]
-    pub is_in_merge_queue: bool,
-    /// 1-based position inside the merge queue, when GitHub reports it.
-    #[serde(default)]
-    pub merge_queue_position: Option<u64>,
-    /// Whether the base branch exposes a GitHub merge queue (`enqueuePullRequest`).
-    #[serde(default)]
-    pub has_merge_queue: bool,
+    /// Its entry in the base branch's merge queue, while it has one.
+    #[serde(
+        default,
+        rename = "mergeQueueEntry",
+        deserialize_with = "super::stack::lenient"
+    )]
+    pub queue: Option<super::QueueEntry>,
+    /// Whether its base branch merges through a merge queue.
+    #[serde(
+        default,
+        rename = "isMergeQueueEnabled",
+        deserialize_with = "super::stack::flag"
+    )]
+    pub merge_queue: bool,
+    /// The GitHub stack it is a layer of; see [`PullRequest::stack`].
+    #[serde(default, deserialize_with = "super::stack::lenient")]
+    pub(super) stack: Option<super::Stack>,
+    #[serde(default, deserialize_with = "super::stack::lenient")]
+    pub(super) stack_entry: Option<super::stack::Entry>,
 }
 
-/// How a pull request is merged: GitHub's `PullRequestMergeMethod`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// How a pull request is merged: GitHub's `PullRequestMergeMethod`. Its
+/// lowercase name is the `--method` and control-protocol spelling.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub(crate) enum MergeMethod {
     Merge,
     Squash,
@@ -373,9 +385,6 @@ impl PullRequest {
             State::Open if self.is_draft => return theme.muted,
             State::Open => {}
         }
-        if self.is_in_merge_queue {
-            return theme.palette[6];
-        }
         let has_check = |outcome| {
             self.status_check_rollup
                 .iter()
@@ -457,22 +466,8 @@ impl PullRequest {
             .find(|wanted| outcomes().any(|outcome| outcome == *wanted))
     }
 
-    pub fn queued_label(&self) -> Option<String> {
-        if !self.is_in_merge_queue {
-            return None;
-        }
-        Some(match self.merge_queue_position {
-            Some(pos) => format!("queued #{pos}"),
-            None => "queued".to_owned(),
-        })
-    }
-
     pub fn merge_status(&self) -> &'static str {
-        if self.is_in_merge_queue {
-            trk("Queued for merge")
-        } else {
-            self.merge_state_status.label()
-        }
+        self.merge_state_status.label()
     }
 
     pub fn review(&self) -> &'static str {

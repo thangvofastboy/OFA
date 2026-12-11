@@ -19,13 +19,16 @@
 //! - `http`: a small bounded HTTP/1.1 server, with no new dependency.
 //! - `stream`: the live feed the phone keeps open, as server-sent events.
 //! - `api`: routes, authentication, and the [`Backend`] they call.
+//! - `cleanup`: what a phone reads of the computer's Clean up and asks of it.
 //! - `assets`: the web app, embedded.
 //! - `pump`: the UI-thread side that answers the backend's calls.
 //! - `panel`: the window that shows the address and the pairing code.
+//! - `watchdog`: restarts a listener that silently stopped answering.
 
 mod api;
 mod assets;
 mod chat;
+mod cleanup;
 mod config;
 mod desk;
 mod devices;
@@ -55,14 +58,13 @@ mod watchdog;
 mod tests;
 
 pub(crate) use api::Failure as ApiFailure;
-pub(crate) use config::{Settings, permitted};
+pub(crate) use config::{PhoneCleanup, Settings, permitted};
 pub(crate) use network::{Addresses, Reach, reach_of};
 pub(crate) use pane_attach::{pane_get, pane_processes};
 pub(crate) use panel::open as open_panel;
 pub(crate) use pump::{Remote, apply, install, settings_path};
 pub(crate) use report::Report;
-pub(crate) use screen::crop as crop_frame;
-pub(crate) use terminal::plain_text as frame_plain_text;
+pub(crate) use screen::crop;
 
 #[cfg(test)]
 use assets::has as assets_has;
@@ -83,6 +85,8 @@ pub enum Error {
         #[source]
         source: std::io::Error,
     },
+    #[error(transparent)]
+    Cleanup(#[from] cleanup::Error),
     #[error("Cannot edit {}", path.display())]
     ConfigEdit {
         path: PathBuf,
@@ -111,6 +115,8 @@ pub enum Error {
     NoStateDirectory,
     #[error("The pairing code is wrong or expired")]
     NotPaired,
+    #[error(transparent)]
+    Pr(#[from] pr::Error),
     #[error(
         "Remote control binds {addr}, which is a public or wildcard address; use this machine, a private network, or Tailscale"
     )]

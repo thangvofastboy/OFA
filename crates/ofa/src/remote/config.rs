@@ -1,13 +1,13 @@
 //! `ofa-remote.toml`: whether remote control runs, where it listens, and what
 //! a paired phone may do. Missing means off.
 use super::{Error, Result};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::{
     io::Write,
     net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr},
     path::Path,
 };
-use toml_edit::{DocumentMut, value};
+use toml_edit::{DocumentMut, Key, value};
 
 /// The file's name, beside `config-gpui.toml`.
 pub(crate) const FILE: &str = "ofa-remote.toml";
@@ -50,19 +50,30 @@ impl Secret {
     }
 }
 
+/// What a paired phone may do with the computer's Clean up.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum PhoneCleanup {
+    /// The phone cannot touch Clean up.
+    #[default]
+    Off,
+    /// The phone may ask the computer to open its drawer; the person at the
+    /// computer reviews and confirms there.
+    Ask,
+    /// The phone may also pick user-level items and confirm their removal
+    /// itself. Root groups, Docker volumes and containers still confirm on
+    /// the computer.
+    ConfirmOnPhone,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
-#[serde(default, deny_unknown_fields)]
+#[serde(from = "RawSettings")]
 pub(crate) struct Settings {
     /// Whether a phone may approve what the autopilot proposes; rejecting a
     /// proposal and the emergency stop never need it.
     pub(crate) allow_approve: bool,
-    /// Whether a phone may ask the computer to open its Clean up drawer. It
-    /// only opens it, for the person at the computer to review and confirm;
-    /// a phone can never delete anything.
-    pub(crate) allow_cleanup_request: bool,
-    /// Whether a phone holding a paired token may merge an open pull request
-    /// from `/api/pr/merge`. Off by default; set `allow_merge = true` in
-    /// `ofa-remote.toml` to enable it.
+    /// Whether a phone may merge the focused pull request, after its own
+    /// confirm sheet. Off by default and set only in the file.
     pub(crate) allow_merge: bool,
     /// Whether a phone may see the focused terminal and type into it. Off by
     /// default: a paired phone then holds a shell, so it is served only on a
@@ -73,6 +84,9 @@ pub(crate) struct Settings {
     pub(crate) allowed_hosts: Vec<String>,
     pub(crate) bind: IpAddr,
     pub(crate) enabled: bool,
+    /// Read from `phone_cleanup`, or from the older `allow_cleanup_request`
+    /// when that is absent, so either spelling compares equal.
+    pub(crate) phone_cleanup: PhoneCleanup,
     pub(crate) port: u16,
     /// Secret key a phone sends with every terminal request, set only in the
     /// file. A terminal on a local network address is served only with one,
@@ -85,14 +99,93 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             allow_approve: false,
-            allow_cleanup_request: false,
             allow_merge: false,
             allow_terminal: false,
             allowed_hosts: Vec::new(),
             bind: IpAddr::V4(Ipv4Addr::LOCALHOST),
             enabled: false,
+            phone_cleanup: PhoneCleanup::Off,
             port: DEFAULT_PORT,
             terminal_secret: Secret::default(),
+        }
+    }
+}
+
+/// The file as written, which may hold the clean up mode under either key.
+#[derive(Deserialize)]
+#[serde(default, deny_unknown_fields)]
+struct RawSettings {
+    allow_approve: bool,
+    allow_cleanup_request: Option<bool>,
+    allow_merge: bool,
+    allow_terminal: bool,
+    allowed_hosts: Vec<String>,
+    bind: IpAddr,
+    enabled: bool,
+    phone_cleanup: Option<PhoneCleanup>,
+    port: u16,
+    terminal_secret: Secret,
+}
+
+impl Default for RawSettings {
+    fn default() -> Self {
+        // Destructured in full, so a new field cannot miss its default here.
+        let Settings {
+            allow_approve,
+            allow_merge,
+            allow_terminal,
+            allowed_hosts,
+            bind,
+            enabled,
+            phone_cleanup: _,
+            port,
+            terminal_secret,
+        } = Settings::default();
+        Self {
+            allow_approve,
+            allow_cleanup_request: None,
+            allow_merge,
+            allow_terminal,
+            allowed_hosts,
+            bind,
+            enabled,
+            phone_cleanup: None,
+            port,
+            terminal_secret,
+        }
+    }
+}
+
+impl From<RawSettings> for Settings {
+    fn from(raw: RawSettings) -> Self {
+        let RawSettings {
+            allow_approve,
+            allow_cleanup_request,
+            allow_merge,
+            allow_terminal,
+            allowed_hosts,
+            bind,
+            enabled,
+            phone_cleanup,
+            port,
+            terminal_secret,
+        } = raw;
+        // `phone_cleanup` wins; the older key only ever meant Ask.
+        let phone_cleanup = match (phone_cleanup, allow_cleanup_request) {
+            (Some(mode), _) => mode,
+            (None, Some(true)) => PhoneCleanup::Ask,
+            (None, Some(false) | None) => PhoneCleanup::Off,
+        };
+        Self {
+            allow_approve,
+            allow_merge,
+            allow_terminal,
+            allowed_hosts,
+            bind,
+            enabled,
+            phone_cleanup,
+            port,
+            terminal_secret,
         }
     }
 }
@@ -129,8 +222,8 @@ impl Settings {
         document["bind"] = value(self.bind.to_string());
         document["port"] = value(i64::from(self.port));
         document["allow_approve"] = value(self.allow_approve);
-        document["allow_merge"] = value(self.allow_merge);
         document["allow_terminal"] = value(self.allow_terminal);
+        write_phone_cleanup(&mut document, self.phone_cleanup);
         let failed = |source| Error::StateWrite {
             path: path.to_owned(),
             source,
@@ -174,6 +267,29 @@ impl Settings {
             return Err(Error::BadHost { host: host.clone() });
         }
         Ok(())
+    }
+}
+
+/// Writes `mode` under one key. Ask and Off keep the older key, so an older
+/// OFA still reads them; only ConfirmOnPhone writes a key it would refuse. A
+/// swapped key takes the old one's leading comments, which toml_edit keeps in
+/// the key's decor.
+fn write_phone_cleanup(document: &mut DocumentMut, mode: PhoneCleanup) {
+    const OLD: &str = "allow_cleanup_request";
+    const NEW: &str = "phone_cleanup";
+    let (keep, swap, item) = match mode {
+        PhoneCleanup::Off if !document.contains_key(OLD) && !document.contains_key(NEW) => return,
+        PhoneCleanup::Off => (OLD, NEW, value(false)),
+        PhoneCleanup::Ask => (OLD, NEW, value(true)),
+        PhoneCleanup::ConfirmOnPhone => (NEW, OLD, value("confirm_on_phone")),
+    };
+    let swapped = document.remove_entry(swap).map(|(key, _)| key);
+    match swapped {
+        Some(old) if !document.contains_key(keep) => {
+            let key = Key::new(keep).with_leaf_decor(old.leaf_decor().clone());
+            document.insert_formatted(&key, item);
+        }
+        _ => document[keep] = item,
     }
 }
 

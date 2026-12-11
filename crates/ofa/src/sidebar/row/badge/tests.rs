@@ -1,6 +1,8 @@
 #![allow(clippy::unwrap_used)]
 use super::{Counts, PrBadge, RowBadge, compact};
 
+mod queue;
+
 #[test]
 fn working_tree_counts_show_only_when_lines_changed() {
     assert!(Counts::of(0, 0).is_none());

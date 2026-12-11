@@ -12,40 +12,61 @@ fn command(args: &[&str]) -> ControlCommand {
     parse(args).unwrap().command
 }
 
-#[test]
-fn favorite_parses_status_on_and_off() {
-    assert_eq!(
-        command(&["favorite"]),
-        ControlCommand::Favorite(FavoriteCommand::Status)
-    );
-    assert_eq!(
-        command(&["favorite", "status"]),
-        ControlCommand::Favorite(FavoriteCommand::Status)
-    );
-    assert_eq!(
-        command(&["favorite", "on"]),
-        ControlCommand::Favorite(FavoriteCommand::Set {
-            pane: None,
-            favorite: true
-        })
-    );
-    assert_eq!(
-        command(&["favorite", "off", "--pane", "w1:p2"]),
-        ControlCommand::Favorite(FavoriteCommand::Set {
-            pane: Some("w1:p2".into()),
-            favorite: false
-        })
-    );
-    assert!(parse(&["favorite", "--help"]).is_ok());
+fn set(favorite: bool, pane: Option<&str>) -> ControlCommand {
+    ControlCommand::Favorite(FavoriteCommand::Set {
+        favorite,
+        pane: pane.map(str::to_owned),
+    })
 }
 
 #[test]
-fn favorite_rejects_bad_arguments() {
+fn favorite_lists_by_default_and_stars_or_unstars_a_pane() {
+    let status = ControlCommand::Favorite(FavoriteCommand::Status);
+    assert_eq!(command(&["favorite"]), status);
+    assert_eq!(command(&["favorite", "status"]), status);
+    assert_eq!(command(&["favorite", "on"]), set(true, None));
+    assert_eq!(command(&["favorite", "off"]), set(false, None));
+    assert_eq!(
+        command(&["favorite", "on", "--pane", "w1:p2"]),
+        set(true, Some("w1:p2"))
+    );
+    assert_eq!(
+        command(&["favorite", "--pane", "p3", "off"]),
+        set(false, Some("p3"))
+    );
+}
+
+#[test]
+fn favorite_takes_the_shared_options() {
+    assert_eq!(
+        parse(&["favorite", "on", "--json", "--window", "3"]).unwrap(),
+        Invocation {
+            command: set(true, None),
+            json: true,
+            window: Some(3),
+        }
+    );
+    assert_eq!(
+        parse(&["favorite", "--help"]).unwrap().command,
+        ControlCommand::Help(Some("favorite"))
+    );
+}
+
+#[test]
+fn favorite_rejects_unknown_verbs_and_misplaced_options() {
     for args in [
-        &["favorite", "status", "--pane", "w1:p2"][..],
-        &["favorite", "toggle"],
+        &["favorite", "toggle"][..],
+        &["favorite", "status", "--pane", "p1"],
         &["favorite", "on", "--pane"],
+        &["favorite", "on", "extra"],
     ] {
         assert!(parse(args).is_err(), "{args:?}");
     }
+    assert!(matches!(
+        parse(&["favorite", "star"]),
+        Err(CliError::UnknownCommand {
+            family: "favorite",
+            ..
+        })
+    ));
 }

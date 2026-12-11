@@ -16,15 +16,36 @@ use std::{
 
 pub(super) const OUTPUT_LIMIT: usize = 2 * 1024 * 1024;
 pub(super) const TIMEOUT: Duration = Duration::from_secs(15);
-/// Every field a lookup reads, shared by both queries as a GraphQL fragment.
-macro_rules! fields {
+/// Every field a lookup reads, shared by both queries as a GraphQL fragment,
+/// split where `stack_fields!` goes. Each macro is one literal, so `concat!`
+/// joins them.
+macro_rules! fields_head {
     () => {
         r#"
 fragment PullRequestFields on PullRequest {
   id number url title state isDraft headRefName headRefOid baseRefName additions deletions
   changedFiles updatedAt mergeStateStatus reviewDecision isCrossRepository
   headRepositoryOwner { login } headRepository { name }
-  isInMergeQueue mergeQueueEntry { position } mergeQueue { id }
+  isMergeQueueEnabled mergeQueueEntry { position }"#
+    };
+}
+/// A GitHub stack's fields, asked only once the schema is known to have them
+/// (`stack::readable`): an unknown field fails the whole query, and a lookup
+/// must not fail for want of a stack. `entries(first: 16)` is
+/// `stack::LAYER_LIMIT`; a test holds them together.
+macro_rules! stack_fields {
+    () => {
+        r#"
+  stackEntry { position }
+  stack { size entries(first: 16) { nodes { position pullRequest {
+    number state isDraft mergeStateStatus reviewDecision
+    commits(last: 1) { nodes { commit { statusCheckRollup { state } } } }
+  } } } }"#
+    };
+}
+macro_rules! fields_tail {
+    () => {
+        r#"
   commits(last: 1) { nodes { commit { statusCheckRollup {
     contexts(first: 100) {
       pageInfo { hasNextPage }
@@ -34,18 +55,53 @@ fragment PullRequestFields on PullRequest {
 }"#
     };
 }
-/// The fields a lookup reads of each pull request, for batched queries.
-pub(super) const FIELDS: &str = fields!();
-/// A fork's pull request, by the number its local `pr/<number>` branch names.
-pub(super) const NUMBER_QUERY: &str = concat!(
-    r#"query($owner: String!, $repo: String!, $number: Int!) {
+macro_rules! number_query_head {
+    () => {
+        r#"query($owner: String!, $repo: String!, $number: Int!) {
   repository(owner: $owner, name: $repo) {
     mergeCommitAllowed squashMergeAllowed rebaseMergeAllowed
     pullRequest(number: $number) { ...PullRequestFields }
   }
-}"#,
-    fields!()
+}"#
+    };
+}
+/// The fields a lookup reads of each pull request, for batched queries.
+const FIELDS: &str = concat!(fields_head!(), fields_tail!());
+pub(super) const STACKED_FIELDS: &str = concat!(fields_head!(), stack_fields!(), fields_tail!());
+/// A fork's pull request, by the number its local `pr/<number>` branch names.
+const NUMBER_QUERY: &str = concat!(number_query_head!(), fields_head!(), fields_tail!());
+const STACKED_NUMBER_QUERY: &str = concat!(
+    number_query_head!(),
+    fields_head!(),
+    stack_fields!(),
+    fields_tail!()
 );
+/// The stacked fragment, checked by GitHub against its schema without
+/// reading a pull request: an unknown field fails it as it would a lookup.
+pub(super) const STACK_PROBE: &str = concat!(
+    "query { viewer { pullRequests(first: 0) { nodes { ...PullRequestFields } } } }",
+    fields_head!(),
+    stack_fields!(),
+    fields_tail!()
+);
+
+/// The fragment lookups ask for now.
+pub(super) fn fields() -> &'static str {
+    if super::stack::readable() {
+        STACKED_FIELDS
+    } else {
+        FIELDS
+    }
+}
+
+/// [`NUMBER_QUERY`], with stacks once GitHub's schema has them.
+pub(super) fn number_query() -> &'static str {
+    if super::stack::readable() {
+        STACKED_NUMBER_QUERY
+    } else {
+        NUMBER_QUERY
+    }
+}
 
 /// How long a remote repository's origin is trusted before SSH reads it again.
 const ORIGIN_TTL: Duration = Duration::from_secs(10 * 60);
@@ -194,7 +250,7 @@ pub(crate) fn by_number(
     let response = crate::github::graphql(
         "pull_request",
         token,
-        NUMBER_QUERY,
+        number_query(),
         serde_json::json!({"owner":owner,"repo":repo,"number":number}),
         TIMEOUT,
         cancelled,

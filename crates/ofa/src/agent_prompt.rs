@@ -1,10 +1,22 @@
+// Adapted from Sheprd (Apache-2.0), revision 3689ee169e86: crates/sheprd-client/src/herdr/prompt.rs
+// and crates/sheprd-remote-control/src/web/prompt.rs. Changes: keys are Herdr key codes sent
+// as pane input events, refusals are a typed error, typed words must be one line.
+
 //! The question a terminal agent waits on, read from its screen: Claude
 //! Code's multiple-choice questions and permission prompts and Codex's
 //! approvals all draw a numbered menu with a marker on the highlighted
-//! choice. Pure: the caller reads the screen's text and moves the
-//! highlight with keys.
+//! choice. Pure: the caller reads the screen's text and sends the input.
+//!
+//! The screen is untrusted. Lines, choices and the question are bounded,
+//! and nothing in them is ever run or followed. An answer names the whole
+//! question it was shown and its choice, and the caller reads the screen
+//! again first, so a question that changed meanwhile, even one offering the
+//! same choices, is never answered blind.
 
-use herdr_client::protocol::{ClientKeyCode, ClientKeyKind, ClientPaneInputEvent};
+use crate::i18n::tr;
+use herdr_client::protocol::{
+    ClientKeyCode, ClientKeyKind, ClientPaneInputEvent, PaneSurfaceFrame,
+};
 use serde::{Deserialize, Serialize};
 
 /// Lines above the menu kept as its question.
@@ -13,10 +25,21 @@ const MAX_CONTEXT: usize = 8;
 const MAX_CHOICES: usize = 12;
 /// Characters kept of one line.
 const MAX_LINE: usize = 400;
-/// The longest typed answer.
-const MAX_TEXT: usize = 4 * 1024;
+/// The longest typed answer, in bytes.
+pub(crate) const MAX_TEXT: usize = 4 * 1024;
 /// What marks the highlighted choice: Claude Code's `❯`, Codex's `›`.
 const MARKERS: [char; 3] = ['❯', '›', '>'];
+
+/// Why an answer was refused.
+#[derive(Debug, thiserror::Error, PartialEq, Eq)]
+pub enum Error {
+    /// The question or the choice on screen is not the one shown.
+    #[error("{}", tr("The question changed; look again."))]
+    Changed,
+    /// The choice takes words and none, or not one line of them, came.
+    #[error("{}", tr("This choice needs one line of words."))]
+    NeedsWords,
+}
 
 /// A numbered menu waiting on the person.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -42,15 +65,13 @@ pub(crate) struct Choice {
     pub(crate) text: bool,
 }
 
-/// Request payload naming the exact question snapshot and choice to pick.
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
-#[cfg_attr(test, derive(Serialize))]
-#[serde(deny_unknown_fields)]
+/// An answer as the person picked it from the question they were shown.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct Choose {
-    /// The question as shown, every line: another approval with the same
-    /// choices has another command in it.
+    /// The question as it was shown, every line: another approval with the
+    /// same choices has another command in it.
     pub(crate) question: Vec<String>,
-    /// The choice's number and label as shown.
+    /// The choice's number and label as they were shown.
     pub(crate) number: u32,
     pub(crate) label: String,
     /// The words for a choice that takes them.
@@ -58,13 +79,13 @@ pub(crate) struct Choose {
     pub(crate) text: Option<String>,
 }
 
-/// What answering takes: keys alone, or moving to a choice that takes words,
-/// pasting the words, then Enter.
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// What answering takes: keys alone, or moving to a choice that takes
+/// words, the words, then Enter.
+#[derive(Debug, PartialEq, Eq)]
 pub(crate) enum Plan {
-    Keys(Vec<&'static str>),
+    Keys(Vec<ClientKeyCode>),
     Words {
-        moves: Vec<&'static str>,
+        moves: Vec<ClientKeyCode>,
         text: String,
     },
 }
@@ -91,8 +112,8 @@ pub(crate) fn read(screen: &str) -> Option<Prompt> {
         .collect();
     // The last run that counts up from 1.
     let start = numbered.iter().rposition(|entry| entry.number == 1)?;
-    let mut run = vec![&numbered[start]];
-    for entry in &numbered[start + 1..] {
+    let mut run = vec![numbered.get(start)?];
+    for entry in numbered.get(start + 1..).unwrap_or_default() {
         if entry.number != run.last()?.number + 1 || run.len() >= MAX_CHOICES {
             break;
         }
@@ -111,7 +132,9 @@ pub(crate) fn read(screen: &str) -> Option<Prompt> {
         .enumerate()
         .map(|(index, entry)| {
             let end = run.get(index + 1).map_or(lines.len(), |next| next.line);
-            let detail = lines[entry.line + 1..end]
+            let detail = lines
+                .get(entry.line + 1..end)
+                .unwrap_or_default()
                 .iter()
                 .take_while(|line| indent(line) > entry.column && !rule(line))
                 .map(|line| line.trim())
@@ -127,93 +150,78 @@ pub(crate) fn read(screen: &str) -> Option<Prompt> {
         })
         .collect();
     Some(Prompt {
-        question: question(&lines[..run[0].line]),
+        question: question(lines.get(..run.first()?.line).unwrap_or_default()),
         choices,
         selected: *selected,
     })
 }
 
+/// The menu pane `pane_id` of `surface` waits on, read from the cells the
+/// window holds for it; `None` when the surface lacks the pane or it shows
+/// no menu. The window keeps the focused tab's surface whatever it draws, so
+/// this reads a pane a chat hides too.
+pub(crate) fn on_surface(surface: &PaneSurfaceFrame, pane_id: &str) -> Option<Prompt> {
+    let pane = surface.panes.iter().find(|pane| pane.pane_id == pane_id)?;
+    let frame = crate::remote::crop(&surface.frame, pane.inner_rect);
+    read(&crate::window::explain::screen_text(&frame))
+}
+
 /// The keys that move the highlight from `prompt`'s choice to `target`'s
 /// index and take it.
-pub(crate) fn keys_to(prompt: &Prompt, target: usize) -> Vec<&'static str> {
+pub(crate) fn keys_to(prompt: &Prompt, target: usize) -> Vec<ClientKeyCode> {
     let (key, steps) = if target >= prompt.selected {
-        ("down", target - prompt.selected)
+        (ClientKeyCode::Down, target - prompt.selected)
     } else {
-        ("up", prompt.selected - target)
+        (ClientKeyCode::Up, prompt.selected - target)
     };
     let mut keys = vec![key; steps];
-    keys.push("enter");
+    keys.push(ClientKeyCode::Enter);
     keys
 }
 
-/// Why an attempt to plan answering a prompt was refused.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
-pub(crate) enum PlanError {
-    #[error("the question changed; look again")]
-    Changed,
-    #[error("this choice needs words")]
-    MissingWords,
-}
-
 /// How to answer `prompt`, on screen now, with `request`; refused when the
-/// question or the choice is not the one shown, or typed words are missing.
-pub(crate) fn plan(prompt: &Prompt, request: Choose) -> Result<Plan, PlanError> {
+/// question or the choice is not the one that was shown.
+pub(crate) fn plan(prompt: &Prompt, request: Choose) -> Result<Plan, Error> {
     if prompt.question != request.question {
-        return Err(PlanError::Changed);
+        return Err(Error::Changed);
     }
     let index = prompt
         .choices
         .iter()
         .position(|choice| choice.number == request.number && choice.label == request.label)
-        .ok_or(PlanError::Changed)?;
+        .ok_or(Error::Changed)?;
     let mut keys = keys_to(prompt, index);
-    if !prompt.choices[index].text {
+    if !prompt.choices.get(index).is_some_and(|choice| choice.text) {
         return Ok(Plan::Keys(keys));
     }
+    // One line only: a newline typed into the agent would answer early.
     let text = request
         .text
         .filter(|text| {
-            !text.trim().is_empty()
-                && text.len() <= MAX_TEXT
-                && !text.chars().any(crate::notifications::unsafe_char)
+            !text.trim().is_empty() && text.len() <= MAX_TEXT && !text.chars().any(char::is_control)
         })
-        .ok_or(PlanError::MissingWords)?;
+        .ok_or(Error::NeedsWords)?;
     keys.pop();
     Ok(Plan::Words { moves: keys, text })
 }
 
-/// Turns a [`Plan`] into pane input events for `send_input`.
-pub(crate) fn plan_events(plan: Plan) -> Vec<ClientPaneInputEvent> {
-    let mut events = Vec::new();
+/// The pane input messages that carry out `plan`, in order. A typed answer's
+/// Enter goes in a message of its own, so the words are not read with it as
+/// one paste.
+pub(crate) fn messages(plan: Plan) -> Vec<Vec<ClientPaneInputEvent>> {
     match plan {
-        Plan::Keys(keys) => {
-            for key in keys {
-                if let Some(event) = key_event(key) {
-                    events.push(event);
-                }
-            }
-        }
+        Plan::Keys(keys) => vec![keys.into_iter().map(press).collect()],
         Plan::Words { moves, text } => {
-            for key in moves {
-                if let Some(event) = key_event(key) {
-                    events.push(event);
-                }
-            }
-            events.push(ClientPaneInputEvent::Paste(text));
-            events.push(crate::menu::enter_key());
+            let mut typed: Vec<ClientPaneInputEvent> = moves.into_iter().map(press).collect();
+            typed.push(ClientPaneInputEvent::TextCommit(text));
+            vec![typed, vec![press(ClientKeyCode::Enter)]]
         }
     }
-    events
 }
 
-fn key_event(name: &str) -> Option<ClientPaneInputEvent> {
-    let code = match name {
-        "up" => ClientKeyCode::Up,
-        "down" => ClientKeyCode::Down,
-        "enter" => return Some(crate::menu::enter_key()),
-        _ => return None,
-    };
-    Some(ClientPaneInputEvent::Key {
+/// A plain press of `code`, as the keyboard sends it.
+fn press(code: ClientKeyCode) -> ClientPaneInputEvent {
+    ClientPaneInputEvent::Key {
         code,
         modifiers: 0,
         kind: ClientKeyKind::Press,
@@ -223,7 +231,7 @@ fn key_event(name: &str) -> Option<ClientPaneInputEvent> {
         tracks_release: false,
         physical_key_id: None,
         windows_record: None,
-    })
+    }
 }
 
 /// The lines just above the menu, back to a rule or a gap after text.
@@ -254,15 +262,15 @@ fn question(above: &[&str]) -> Vec<String> {
     kept
 }
 
-fn numbered<'a>(index: usize, line: &'a str) -> Option<Numbered<'a>> {
+fn numbered(index: usize, line: &str) -> Option<Numbered<'_>> {
     let trimmed = line.trim_start();
     let (marked, rest) = match trimmed.strip_prefix(MARKERS) {
         Some(rest) => (true, rest.trim_start()),
         None => (false, trimmed),
     };
     let digits = rest.find(|c: char| !c.is_ascii_digit())?;
-    let number = rest[..digits].parse().ok()?;
-    let label = rest[digits..].strip_prefix(". ")?.trim();
+    let number = rest.get(..digits)?.parse().ok()?;
+    let label = rest.get(digits..)?.strip_prefix(". ")?.trim();
     if label.is_empty() {
         return None;
     }

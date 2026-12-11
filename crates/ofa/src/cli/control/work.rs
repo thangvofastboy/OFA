@@ -43,7 +43,7 @@ pub enum WaitFor {
 
 /// Longest text accepted for a note, a label, or a prompt, before the app
 /// applies its own limits.
-const MAX_TEXT: usize = 16 * 1024;
+pub(crate) const MAX_TEXT: usize = 16 * 1024;
 
 fn bounded(text: String) -> Result<String, CliError> {
     if text.len() > MAX_TEXT {
