@@ -8,7 +8,7 @@ use crate::cleanup::{
     docker::Environment,
     remove::{
         Changed, Item, Message, Outcome, Privileged, Reason, Selection, SystemRemoveError, Target,
-        Tools, prompts, remove_with,
+        Tools, remove_with,
     },
     system::{APT_GET, APT_MARK, DPKG, Entry, PKEXEC, Package, Part, SNAP, Snap, UNAME},
 };
@@ -62,7 +62,15 @@ impl Machine {
                 r#"[ "$1" = --disable-internal-agent ] || exit 99
 shift
 for fd in 0 1 2; do [ -p /proc/self/fd/$fd ] && echo "$fd" >> '{quoted}/pipes'; done
-echo "$*" >> '{quoted}/pkexec.log'
+if [ "$1" = /bin/sh ]; then
+  shift 4
+  echo "ofa-cleanup-batch $*" >> '{quoted}/pkexec.log'
+elif [ "$1" = /usr/local/libexec/ofa-cleanup-helper ]; then
+  shift
+  echo "ofa-cleanup-helper $*" >> '{quoted}/pkexec.log'
+else
+  echo "$*" >> '{quoted}/pkexec.log'
+fi
 echo "$PATH|$LC_ALL|$HOME|$(pwd)" >> '{quoted}/pkexec.env'
 [ -f '{quoted}/pkexec.sleep' ] && sleep "$(cat '{quoted}/pkexec.sleep')"
 code=0
@@ -74,6 +82,17 @@ if [ "$code" = 0 ] || [ -f '{quoted}/pkexec.partial' ]; then
     /usr/bin/dpkg) shift 3; for name in "$@"; do touch '{quoted}/removed/'"$name"; [ -f '{quoted}/pkexec.partial' ] && break; done ;;
     /usr/bin/snap) rm -f '{quoted}/var/lib/snapd/snaps/'"$5"_"${{3#--revision=}}".snap ;;
     /usr/bin/journalctl) rm -f '{quoted}'/var/log/journal/m/*@*.journal ;;
+    --apt-clean|--dpkg-start|--snap-remove|--journal-vacuum)
+      while [ "$#" -gt 0 ]; do
+        case "$1" in
+          --apt-clean) shift; rm -f '{quoted}'/var/cache/apt/archives/*.deb ;;
+          --journal-vacuum) shift; rm -f '{quoted}'/var/log/journal/m/*@*.journal ;;
+          --snap-remove) rm -f '{quoted}/var/lib/snapd/snaps/'"$2"_"$3".snap; shift 3 ;;
+          --dpkg-start) shift; while [ "$#" -gt 0 ] && [ "$1" != --dpkg-end ]; do touch '{quoted}/removed/'"$1"; [ -f '{quoted}/pkexec.partial' ] && break; shift; done; [ "$1" = --dpkg-end ] && shift ;;
+          *) shift ;;
+        esac
+      done
+      ;;
   esac
 fi
 exit "$code"
@@ -259,10 +278,7 @@ fn every_command_runs_through_pkexec_in_order_after_its_recheck() {
     assert_eq!(
         machine.lines("pkexec.log"),
         [
-            "/usr/bin/apt-get clean",
-            "/usr/bin/dpkg --remove -- libold1",
-            "/usr/bin/snap remove --revision=1974 -- core20",
-            "/usr/bin/journalctl --vacuum-size=200M",
+            "ofa-cleanup-batch --apt-clean --dpkg-start libold1 --dpkg-end --snap-remove core20 1974 --journal-vacuum",
         ]
     );
     // Neither its input nor its outputs are pipes that die with this app.
@@ -326,13 +342,7 @@ fn every_command_runs_through_pkexec_in_order_after_its_recheck() {
     assert_eq!(
         commands,
         [
-            Some("pkexec /usr/bin/apt-get clean".to_owned()),
-            None,
-            Some("pkexec /usr/bin/dpkg --remove -- libold1".to_owned()),
-            None,
-            Some("pkexec /usr/bin/snap remove --revision=1974 -- core20".to_owned()),
-            None,
-            Some("pkexec /usr/bin/journalctl --vacuum-size=200M".to_owned()),
+            Some("pkexec ofa-cleanup-batch --apt-clean --dpkg-start libold1 --dpkg-end --snap-remove core20 1974 --journal-vacuum".to_owned()),
             None,
         ]
     );
@@ -344,15 +354,15 @@ fn every_command_runs_through_pkexec_in_order_after_its_recheck() {
 }
 
 #[test]
-fn the_confirmations_count_is_the_number_of_password_prompts() {
+fn the_confirmations_count_is_at_most_one_batch_prompt() {
     let machine = Machine::new();
     let mut found = everything();
     found.insert(2, package("libold2"));
     let items = items(found);
-    let expected = prompts(&items);
+    let expected = crate::cleanup::remove::prompts_for(&items, false);
     machine.run(items);
     assert_eq!(machine.lines("pkexec.log").len(), expected);
-    assert_eq!(expected, 4);
+    assert_eq!(expected, 1);
 }
 
 #[test]
@@ -400,11 +410,11 @@ fn system_items_run_after_everything_in_process_in_their_groups_order() {
 }
 
 #[test]
-fn a_refused_password_fails_only_that_command_and_the_next_still_asks() {
+fn a_refused_password_fails_the_batch_without_touching_anything() {
     let machine = Machine::new();
     machine.set("pkexec.exit", "126");
     let (outcome, _) = machine.run(items(everything()));
-    assert_eq!(machine.lines("pkexec.log").len(), 4);
+    assert_eq!(machine.lines("pkexec.log").len(), 1);
     assert!(outcome.done.is_empty());
     assert_eq!(outcome.skipped.len(), 4);
     assert!(
@@ -595,18 +605,26 @@ fn a_snap_that_keeps_its_revisions_file_is_not_counted() {
 }
 
 #[test]
-fn cancelling_between_commands_skips_the_rest_without_a_prompt() {
+fn cancelling_before_the_batch_starts_skips_the_rest_without_a_prompt() {
     let machine = Machine::new();
-    // Cancelled as the first command ends, before the next is named.
+    // Cancelled right as the batch command is named: never prompts or deletes.
     let (outcome, _) = machine.cancelling(
         items(everything()),
         machine.privileged(),
         false,
-        |message| matches!(message, Message::Running { command: None, .. }),
+        |message| {
+            matches!(
+                message,
+                Message::Running {
+                    command: Some(_),
+                    ..
+                }
+            )
+        },
     );
-    assert_eq!(machine.lines("pkexec.log"), ["/usr/bin/apt-get clean"]);
-    assert_eq!(done(&outcome), ["AptCache"]);
-    assert_eq!(outcome.skipped.len(), 3);
+    assert!(machine.lines("pkexec.log").is_empty());
+    assert!(outcome.done.is_empty());
+    assert_eq!(outcome.skipped.len(), 4);
     assert!(
         outcome
             .skipped
@@ -664,5 +682,32 @@ fn a_package_gone_while_dpkg_never_ran_is_not_counted_as_freed() {
     assert_eq!(
         states.iter().filter(|line| line.starts_with(DPKG)).count(),
         1
+    );
+}
+
+#[test]
+fn installed_helper_runs_batch_via_helper_binary_with_one_call() {
+    let machine = Machine::new();
+    let helper = machine
+        .root
+        .join(crate::cleanup::polkit::HELPER_PATH.trim_start_matches('/'));
+    fs::create_dir_all(helper.parent().unwrap()).unwrap();
+    fs::write(&helper, crate::cleanup::polkit::helper_script()).unwrap();
+
+    let (outcome, _) = machine.run(items(everything()));
+    assert_eq!(
+        machine.lines("pkexec.log"),
+        [
+            "ofa-cleanup-helper --apt-clean --dpkg-start libold1 --dpkg-end --snap-remove core20 1974 --journal-vacuum"
+        ]
+    );
+    assert_eq!(
+        done(&outcome),
+        [
+            "AptCache",
+            "AptPackage libold1",
+            "SnapRevision core20 1974",
+            "Journal"
+        ]
     );
 }

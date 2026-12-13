@@ -677,3 +677,97 @@ fn scrollbar_thumb_tracks_offset_to_the_pixel_and_round_trips() {
     assert_eq!(bottom.offset_at(-100.), 1978);
     assert_eq!(bottom.offset_at(1000.), 0);
 }
+
+#[test]
+fn scrollbar_visibility_reveals_on_scroll_up_and_hides_after_idle_at_bottom() {
+    use herdr_client::protocol::PaneSurfaceScrollMetrics;
+    use std::time::{Duration, Instant};
+
+    let pane = |id: &str, offset, max| PaneSurfacePane {
+        pane_id: id.into(),
+        content_revision: 1,
+        rect: SurfaceRect {
+            x: 0,
+            y: 0,
+            width: 80,
+            height: 24,
+        },
+        inner_rect: SurfaceRect {
+            x: 0,
+            y: 0,
+            width: 79,
+            height: 24,
+        },
+        scrollbar_rect: Some(SurfaceRect {
+            x: 79,
+            y: 0,
+            width: 1,
+            height: 24,
+        }),
+        scroll: Some(PaneSurfaceScrollMetrics {
+            offset_from_bottom: offset,
+            max_offset_from_bottom: max,
+            viewport_rows: 24,
+        }),
+        focused: true,
+        mouse_reporting: false,
+        sgr_pixel_mouse: false,
+        alternate_screen_active: false,
+        pixel_width: 0,
+        pixel_height: 0,
+    };
+
+    let mut vis = ScrollbarVisibility::default();
+    let t0 = Instant::now();
+
+    // Hidden at live output and for tiny sub-threshold offsets (< 3).
+    assert_eq!(vis.sync(&[pane("p1", 0, 100)], None, t0), None);
+    assert!(!vis.visible("p1"));
+    assert_eq!(vis.sync(&[pane("p1", 2, 100)], None, t0), None);
+    assert!(!vis.visible("p1"));
+
+    // Crossing the threshold reveals the scrollbar.
+    assert_eq!(
+        vis.sync(&[pane("p1", SCROLLBAR_SHOW_OFFSET, 100)], None, t0),
+        None
+    );
+    assert!(vis.visible("p1"));
+
+    // Scrolling back down through 1..2 keeps it revealed with no hide timer yet.
+    assert_eq!(vis.sync(&[pane("p1", 1, 100)], None, t0), None);
+    assert!(vis.visible("p1"));
+
+    // Reaching bottom starts the idle hide timer.
+    let t1 = t0 + Duration::from_millis(50);
+    assert_eq!(
+        vis.sync(&[pane("p1", 0, 100)], None, t1),
+        Some(SCROLLBAR_HIDE_AFTER)
+    );
+    assert!(vis.visible("p1"));
+
+    // Scrolling back up cancels the idle timer.
+    let t2 = t1 + Duration::from_millis(600);
+    assert_eq!(vis.sync(&[pane("p1", 4, 100)], None, t2), None);
+    assert!(vis.visible("p1"));
+
+    // Back to bottom, still visible before SCROLLBAR_HIDE_AFTER, then hidden after it.
+    let t3 = t2 + Duration::from_millis(100);
+    assert_eq!(
+        vis.sync(&[pane("p1", 0, 100)], None, t3),
+        Some(SCROLLBAR_HIDE_AFTER)
+    );
+    assert!(vis.visible("p1"));
+    let t4 = t3 + SCROLLBAR_HIDE_AFTER - Duration::from_millis(100);
+    assert_eq!(
+        vis.sync(&[pane("p1", 0, 100)], None, t4),
+        Some(Duration::from_millis(100))
+    );
+    assert!(vis.visible("p1"));
+    let t5 = t3 + SCROLLBAR_HIDE_AFTER;
+    assert_eq!(vis.sync(&[pane("p1", 0, 100)], None, t5), None);
+    assert!(!vis.visible("p1"));
+
+    // Dragging reveals and keeps visible even at bottom.
+    assert_eq!(vis.sync(&[pane("p1", 0, 100)], Some("p1"), t5), None);
+    assert!(vis.visible("p1"));
+}

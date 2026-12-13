@@ -178,12 +178,62 @@ data class CleanupTicks(val ticked: Set<Long>) {
     fun toggle(line: CleanupLine): CleanupTicks =
         if (!line.phone) this else CleanupTicks(if (line.id in ticked) ticked - line.id else ticked + line.id)
 
+    fun withIds(ids: Collection<Long>, lines: List<CleanupLine>): CleanupTicks {
+        val allowed = lines.asSequence().filter { it.phone }.map { it.id }.toHashSet()
+        return CleanupTicks(ids.filterTo(HashSet()) { it in allowed })
+    }
+
+    fun toggleGroup(group: String, lines: List<CleanupLine>): CleanupTicks {
+        val eligible = lines.filter { it.phone && it.group == group }.map { it.id }
+        if (eligible.isEmpty()) return this
+        val allTicked = eligible.all { it in ticked }
+        val next = ticked.toMutableSet()
+        if (allTicked) next.removeAll(eligible.toSet()) else next.addAll(eligible)
+        return CleanupTicks(next)
+    }
+
+    fun clear(): CleanupTicks = CleanupTicks(emptySet())
+
     /** Ticked lines, in the list's order; a line the phone may not remove is never among them. */
     fun selected(lines: List<CleanupLine>): List<CleanupLine> = lines.filter { it.phone && it.id in ticked }
 
     companion object {
         fun defaults(lines: List<CleanupLine>) = CleanupTicks(lines.filter { it.phone && it.ticked }.map { it.id }.toSet())
     }
+}
+
+/** Result of AI or smart-rule selection on phone-eligible cleanup items. */
+data class CleanupAiPick(val ids: List<Long>, val source: String, val summary: String)
+
+internal fun JSONObject.toCleanupAiPick(): CleanupAiPick {
+    val arr = optJSONArray("ids") ?: JSONArray()
+    val ids = buildList {
+        for (i in 0 until arr.length()) {
+            val id = arr.optLong(i, -1L)
+            if (id >= 0L) add(id)
+        }
+    }
+    return CleanupAiPick(
+        ids = ids,
+        source = text("source") ?: "rules",
+        summary = text("summary") ?: "",
+    )
+}
+
+/** Local safe fallback if an older PC OFA build does not yet serve `POST /api/cleanup/ai-pick`. */
+fun smartRulePick(lines: List<CleanupLine>): CleanupAiPick {
+    val safeGroups = setOf("caches", "dev_caches", "app_caches", "ide_caches", "docker", "worktrees")
+    val picked = lines.filter { line ->
+        line.phone && (line.ticked || (line.group in safeGroups && line.kind != "container" && line.kind != "volume"))
+    }
+    val ids = picked.map { it.id }
+    val protectedCount = lines.count { !it.phone }
+    val summary = when {
+        ids.isEmpty() -> "No safe reclaimable items found on this phone list."
+        protectedCount > 0 -> "Picked ${ids.size} safe items; $protectedCount computer-only items kept untouched."
+        else -> "Picked ${ids.size} safe reclaimable items."
+    }
+    return CleanupAiPick(ids = ids, source = "rules", summary = summary)
 }
 
 /** What the ticked lines add up to; `exact` is false when any counted size is a lower bound or unknown. */
@@ -195,8 +245,10 @@ data class CleanupSent(val scan: CleanupScan, val reportBefore: CleanupReport?)
 
 /** What the clean up screen shows, from the computer's view and what this phone sent. */
 sealed interface CleanupStage {
-    /** The computer's setting is not `confirm_on_phone`. */
+    /** The computer's setting is `off`. */
     data object Off : CleanupStage
+    /** The computer's setting is `ask`: phone can open the drawer on PC, where the user reviews and confirms. */
+    data object AskOnly : CleanupStage
     /** A setting word this app does not know: the phone, not the computer, is behind. */
     data object Outdated : CleanupStage
     /** No drawer is open on the computer. */
@@ -217,8 +269,9 @@ sealed interface CleanupStage {
 fun cleanupStage(view: CleanupView, sent: CleanupSent?): CleanupStage {
     when (view.setting) {
         null -> return CleanupStage.Outdated
+        CleanupSetting.Off -> return CleanupStage.Off
+        CleanupSetting.Ask -> return CleanupStage.AskOnly
         CleanupSetting.ConfirmOnPhone -> Unit
-        else -> return CleanupStage.Off
     }
     val phase = view.phase
     val report = view.report

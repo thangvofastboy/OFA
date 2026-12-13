@@ -87,6 +87,15 @@ enum class AgentRuntime(val command: String, val label: String) {
     Codex("codex", "Codex"),
     Gemini("gemini", "Gemini CLI"),
     OpenCode("opencode", "OpenCode"),
+    Copilot("copilot", "GitHub Copilot"),
+    Cursor("cursor-agent", "Cursor Agent"),
+    Aider("aider", "Aider"),
+    Amp("amp", "Amp"),
+    Goose("goose", "Goose"),
+    Kimi("kimi", "Kimi Code"),
+    Qwen("qwen", "Qwen Code"),
+    Grok("grok", "Grok CLI"),
+    Antigravity("agy", "Antigravity"),
 }
 
 /** How the agent should approach a custom task; the instruction goes to the agent as written. */

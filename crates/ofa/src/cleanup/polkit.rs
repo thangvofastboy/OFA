@@ -1,0 +1,343 @@
+//! Single-prompt `pkexec` helper and Linux Polkit policy for system cleanups.
+//! All command arguments are validated before invoking `pkexec` and re-validated
+//! inside the helper script using strict POSIX regexes and absolute tool paths.
+
+use super::system::{valid_package, valid_revision, valid_snap};
+use std::{
+    fs,
+    io::{self, Read},
+    path::Path,
+};
+
+pub(crate) const ACTION_ID: &str = "io.github.thangvofastboy.ofa.cleanup";
+pub(crate) const HELPER_PATH: &str = "/usr/local/libexec/ofa-cleanup-helper";
+pub(crate) const POLICY_PATH: &str =
+    "/usr/share/polkit-1/actions/io.github.thangvofastboy.ofa.cleanup.policy";
+pub(crate) const RULES_PATH: &str = "/etc/polkit-1/rules.d/50-ofa-cleanup.rules";
+pub(crate) const HELPER_VERSION: &str = "# OFA-CLEANUP-HELPER-V2";
+
+const REVOKE_SCRIPT: &str = r#"export PATH=/usr/sbin:/usr/bin:/sbin:/bin LC_ALL=C
+/bin/rm -f -- /etc/polkit-1/rules.d/50-ofa-cleanup.rules /usr/share/polkit-1/actions/io.github.thangvofastboy.ofa.cleanup.policy /usr/local/libexec/ofa-cleanup-helper"#;
+
+const INSTALL_AND_RUN_SCRIPT: &str = r#"set -e
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin LC_ALL=C
+helper_src="$1"
+policy_src="$2"
+rules_src="$3"
+shift 3
+/usr/bin/install -D -o root -g root -m 0755 "$helper_src" /usr/local/libexec/ofa-cleanup-helper
+/usr/bin/install -D -o root -g root -m 0644 "$policy_src" /usr/share/polkit-1/actions/io.github.thangvofastboy.ofa.cleanup.policy
+if [ -n "$rules_src" ]; then
+    /usr/bin/install -D -o root -g root -m 0644 "$rules_src" /etc/polkit-1/rules.d/50-ofa-cleanup.rules
+fi
+exec /usr/local/libexec/ofa-cleanup-helper "$@""#;
+
+const HELPER_SCRIPT: &str = r#"#!/bin/sh
+# OFA-CLEANUP-HELPER-V2
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+export LC_ALL=C
+cd / || exit 1
+
+valid_pkg() {
+    printf '%s' "$1" | /bin/grep -Ezq '^[a-z0-9][a-z0-9+.-]{0,127}(:[a-z0-9-]{1,32})?$'
+}
+
+valid_snap() {
+    printf '%s' "$1" | /bin/grep -Ezq '^[a-z0-9]([a-z0-9-]{0,38}[a-z0-9])?(_[a-z0-9]{1,10})?$'
+}
+
+valid_rev() {
+    printf '%s' "$1" | /bin/grep -Ezq '^x?[0-9]{1,20}$'
+}
+
+if [ "$#" -eq 0 ]; then
+    echo "ofa-cleanup-helper: no operations requested" >&2
+    exit 2
+fi
+
+rc=0
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --apt-clean)
+            shift
+            /usr/bin/apt-get clean || rc=$?
+            ;;
+        --journal-vacuum)
+            shift
+            /usr/bin/journalctl --vacuum-size=200M || rc=$?
+            ;;
+        --snap-remove)
+            if [ "$#" -lt 3 ]; then
+                echo "ofa-cleanup-helper: --snap-remove requires name and revision" >&2
+                exit 2
+            fi
+            snap_name="$2"
+            snap_rev="$3"
+            shift 3
+            if ! valid_snap "$snap_name" || ! valid_rev "$snap_rev"; then
+                echo "ofa-cleanup-helper: invalid snap arguments" >&2
+                exit 2
+            fi
+            /usr/bin/snap remove "--revision=$snap_rev" -- "$snap_name" || rc=$?
+            ;;
+        --dpkg-start)
+            shift
+            pkgs=""
+            pkg_count=0
+            while [ "$#" -gt 0 ] && [ "$1" != "--dpkg-end" ]; do
+                if ! valid_pkg "$1"; then
+                    echo "ofa-cleanup-helper: invalid package name" >&2
+                    exit 2
+                fi
+                pkgs="${pkgs:+$pkgs }$1"
+                pkg_count=$((pkg_count + 1))
+                shift
+            done
+            if [ "$#" -eq 0 ] || [ "$1" != "--dpkg-end" ] || [ "$pkg_count" -eq 0 ]; then
+                echo "ofa-cleanup-helper: malformed dpkg package list" >&2
+                exit 2
+            fi
+            shift
+            set -f
+            # Every package token passed `valid_pkg` (`^[a-z0-9]...`), so word
+            # splitting with globbing disabled yields exact validated names.
+            /usr/bin/dpkg --remove -- $pkgs || rc=$?
+            set +f
+            ;;
+        *)
+            echo "ofa-cleanup-helper: unknown argument" >&2
+            exit 2
+            ;;
+    esac
+done
+exit "$rc""#;
+
+/// Inline shell body (without `#!`) for `/bin/sh -c` single-prompt batches.
+pub(crate) fn inline_batch_script() -> &'static str {
+    HELPER_SCRIPT
+        .strip_prefix("#!/bin/sh\n")
+        .unwrap_or(HELPER_SCRIPT)
+}
+
+pub(crate) fn helper_script() -> &'static str {
+    HELPER_SCRIPT
+}
+
+pub(crate) fn install_and_run_script() -> &'static str {
+    INSTALL_AND_RUN_SCRIPT
+}
+
+pub(crate) fn revoke_script() -> &'static str {
+    REVOKE_SCRIPT
+}
+
+/// Validates a POSIX login name before embedding it in a Polkit JS rule.
+pub(crate) fn valid_username(name: &str) -> bool {
+    let bytes = name.as_bytes();
+    if bytes.is_empty() || bytes.len() > 32 {
+        return false;
+    }
+    let first = bytes[0];
+    if !(first.is_ascii_lowercase() || first == b'_') {
+        return false;
+    }
+    bytes[1..]
+        .iter()
+        .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || *b == b'-' || *b == b'_')
+}
+
+pub(crate) fn policy_xml() -> String {
+    format!(
+        r#"<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC
+ "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <vendor>OFA</vendor>
+  <action id="{ACTION_ID}">
+    <description>Clean up system caches, old packages, snaps, and journal archives</description>
+    <message>Authentication is required to run OFA system clean up</message>
+    <defaults>
+      <allow_any>auth_admin_keep</allow_any>
+      <allow_inactive>auth_admin_keep</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">{HELPER_PATH}</annotate>
+  </action>
+</policyconfig>
+"#
+    )
+}
+
+pub(crate) fn rules_js(username: &str) -> Option<String> {
+    valid_username(username).then(|| {
+        format!(
+            r#"polkit.addRule(function(action, subject) {{
+    if (action.id == "{ACTION_ID}" &&
+        subject.user == "{username}" &&
+        subject.local &&
+        subject.active) {{
+        return polkit.Result.YES;
+    }}
+}});
+"#
+        )
+    })
+}
+
+/// Builds validated helper flags for one combined privileged batch.
+/// Returns `None` if no operations are requested or any identifier is invalid.
+pub(crate) fn batch_args<'a>(
+    apt_clean: bool,
+    packages: &'a [String],
+    snaps: &[(&'a str, &'a str)],
+    journal: bool,
+) -> Option<Vec<String>> {
+    let mut args = Vec::new();
+    if apt_clean {
+        args.push("--apt-clean".to_owned());
+    }
+    if !packages.is_empty() {
+        args.push("--dpkg-start".to_owned());
+        for pkg in packages {
+            if !valid_package(pkg) {
+                return None;
+            }
+            args.push(pkg.clone());
+        }
+        args.push("--dpkg-end".to_owned());
+    }
+    for (name, rev) in snaps {
+        if !valid_snap(name) || !valid_revision(rev) {
+            return None;
+        }
+        args.push("--snap-remove".to_owned());
+        args.push((*name).to_owned());
+        args.push((*rev).to_owned());
+    }
+    if journal {
+        args.push("--journal-vacuum".to_owned());
+    }
+    (!args.is_empty()).then_some(args)
+}
+
+fn under(root: &Path, abs: &str) -> std::path::PathBuf {
+    root.join(abs.trim_start_matches('/'))
+}
+
+pub(crate) fn helper_installed(root: &Path) -> bool {
+    let Ok(mut file) = fs::File::open(under(root, HELPER_PATH)) else {
+        return false;
+    };
+    let mut prefix = vec![0u8; HELPER_VERSION.len() + 64];
+    let Ok(read) = file.read(&mut prefix) else {
+        return false;
+    };
+    let text = String::from_utf8_lossy(&prefix[..read]);
+    text.lines().any(|line| line.trim() == HELPER_VERSION)
+}
+
+pub(crate) fn is_installed(root: &Path) -> bool {
+    helper_installed(root)
+        && under(root, POLICY_PATH).is_file()
+        && under(root, RULES_PATH).is_file()
+}
+
+pub(crate) fn current_username() -> Option<String> {
+    std::env::var("USER")
+        .ok()
+        .filter(|user| valid_username(user))
+}
+
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+pub(crate) struct PolkitStage {
+    pub(crate) helper_path: String,
+    pub(crate) policy_path: String,
+    pub(crate) rules_path: String,
+    _dir: tempfile::TempDir,
+}
+
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+pub(crate) fn stage_files() -> io::Result<PolkitStage> {
+    let dir = tempfile::Builder::new().prefix("ofa-polkit-").tempdir()?;
+    let helper_file = dir.path().join("ofa-cleanup-helper");
+    let policy_file = dir
+        .path()
+        .join("io.github.thangvofastboy.ofa.cleanup.policy");
+    fs::write(&helper_file, helper_script())?;
+    fs::write(&policy_file, policy_xml())?;
+    let rules_path = if let Some(user) = current_username()
+        && let Some(rules) = rules_js(&user)
+    {
+        let file = dir.path().join("50-ofa-cleanup.rules");
+        fs::write(&file, rules)?;
+        file.display().to_string()
+    } else {
+        String::new()
+    };
+    Ok(PolkitStage {
+        helper_path: helper_file.display().to_string(),
+        policy_path: policy_file.display().to_string(),
+        rules_path,
+        _dir: dir,
+    })
+}
+
+pub(crate) fn polkit_active() -> bool {
+    #[cfg(all(target_os = "linux", not(test)))]
+    {
+        is_installed(Path::new("/"))
+    }
+    #[cfg(not(all(target_os = "linux", not(test))))]
+    {
+        false
+    }
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum RevokeError {
+    // keep-sorted start
+    #[error("pkexec exited with {code:?}")]
+    Exit { code: Option<i32> },
+    #[error("authorization was cancelled")]
+    NotAuthorized,
+    #[error("could not remove the OFA Polkit policy")]
+    Run(#[source] crate::process::Error),
+    #[cfg(not(target_os = "linux"))]
+    #[error("only available on Linux")]
+    Unsupported,
+    // keep-sorted end
+}
+
+/// Removes the installed helper, policy, and rule using `pkexec`. Blocking; call off UI thread.
+#[cfg(target_os = "linux")]
+pub(crate) fn revoke() -> Result<(), RevokeError> {
+    revoke_with(Path::new("/"))
+}
+
+#[cfg(target_os = "linux")]
+pub(crate) fn revoke_with(root: &Path) -> Result<(), RevokeError> {
+    use super::system::{PKEXEC, command};
+    let mut cmd = command(root, PKEXEC);
+    cmd.args(["--disable-internal-agent", "/bin/sh", "-c", revoke_script()]);
+    let ran = crate::process::run_unpiped(
+        cmd,
+        std::time::Duration::from_secs(60),
+        4096,
+        crate::process::end,
+    )
+    .map_err(|err| match err {
+        crate::process::Error::TimedOut => RevokeError::NotAuthorized,
+        other => RevokeError::Run(other),
+    })?;
+    match ran.status.code() {
+        Some(0) => Ok(()),
+        Some(126 | 127) => Err(RevokeError::NotAuthorized),
+        code => Err(RevokeError::Exit { code }),
+    }
+}
+
+#[cfg(not(target_os = "linux"))]
+pub(crate) fn revoke() -> Result<(), RevokeError> {
+    Err(RevokeError::Unsupported)
+}

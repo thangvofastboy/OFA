@@ -18,8 +18,8 @@ use std::{
 
 /// Between terminal samples for a moment after the phone scrolls, so the
 /// history it swipes through moves smoothly rather than at the idle tick.
-const SCROLL_TICK: Duration = Duration::from_millis(33);
-const SCROLL_FOR: Duration = Duration::from_millis(1500);
+const SCROLL_TICK: Duration = Duration::from_millis(16);
+const SCROLL_FOR: Duration = Duration::from_millis(2000);
 
 /// Feeds open at once; each holds a connection thread.
 pub(super) const MAX_STREAMS: usize = 4;
@@ -42,7 +42,7 @@ pub(super) struct Timing {
 
 impl Timing {
     pub(super) const LIVE: Self = Self {
-        tick: Duration::from_millis(120),
+        tick: Duration::from_millis(80),
         slow_every: Duration::from_secs(1),
         beat_every: Duration::from_secs(15),
         lifetime: Duration::from_secs(600),

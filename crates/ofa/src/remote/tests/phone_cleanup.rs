@@ -387,6 +387,22 @@ fn opening_a_drawer_already_open_takes_no_slot() {
 }
 
 #[test]
+fn ai_pick_requires_confirm_on_phone_and_returns_ids_and_summary() {
+    let ask = phone(mode(PhoneCleanup::Ask));
+    assert_eq!(
+        code(&ask.send(&ask.post("/api/cleanup/ai-pick", "{}"))),
+        (403, Some("cleanup_disabled"))
+    );
+
+    let p = phone(mode(PhoneCleanup::ConfirmOnPhone));
+    let (status, body) = p.send(&p.post("/api/cleanup/ai-pick", "{}"));
+    assert_eq!(status, 200);
+    assert_eq!(body["ids"], json!([0, 2]));
+    assert_eq!(body["source"], "rules");
+    assert_eq!(p.calls(), ["cleanup_ai_pick"]);
+}
+
+#[test]
 fn a_wrong_method_is_405_so_an_old_route_is_never_mistaken_for_an_old_computer() {
     let phone = phone(mode(PhoneCleanup::ConfirmOnPhone));
     let post = phone.post(VIEW, "{}");

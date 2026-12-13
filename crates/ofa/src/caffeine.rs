@@ -143,6 +143,34 @@ pub(crate) fn toggle_until_agents_finish(
     toggle_until_agents_finish_with(cx, hold, report);
 }
 
+/// Switches Caffeine directly to `mode` (`None` releases any active hold).
+pub(crate) fn set_mode(
+    cx: &mut App,
+    mode: Option<Mode>,
+    report: impl FnOnce(Error, &mut App) + 'static,
+) {
+    let caffeine = cx.default_global::<Caffeine>();
+    if caffeine.cup == Cup::Pending {
+        return;
+    }
+    match (caffeine.cup, mode) {
+        (Cup::Off, None)
+        | (Cup::On(Mode::Indefinite), Some(Mode::Indefinite))
+        | (Cup::On(Mode::UntilAgentsFinish), Some(Mode::UntilAgentsFinish))
+        | (Cup::Pending, _) => {}
+        (Cup::On(_), None) => release(cx, report),
+        (Cup::Off, Some(Mode::Indefinite)) => hold_with(cx, Mode::Indefinite, hold, report),
+        (Cup::Off, Some(Mode::UntilAgentsFinish))
+        | (Cup::On(Mode::Indefinite), Some(Mode::UntilAgentsFinish)) => {
+            toggle_until_agents_finish(cx, report);
+        }
+        (Cup::On(Mode::UntilAgentsFinish), Some(Mode::Indefinite)) => {
+            caffeine.cup = Cup::On(Mode::Indefinite);
+            cx.refresh_windows();
+        }
+    }
+}
+
 /// Turns a hold until agents finish into one until turned off, as asking
 /// for caffeine "on" means; whether it did. The hold itself stays.
 #[cfg(unix)]

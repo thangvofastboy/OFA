@@ -224,6 +224,8 @@ impl Backend for Echo {
             cols: 80,
             revision: "1:1".to_owned(),
             rows: 24,
+            scroll_max: 0,
+            scroll_offset: 0,
         }))
     }
 

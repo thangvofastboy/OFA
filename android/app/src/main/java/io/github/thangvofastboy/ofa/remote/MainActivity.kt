@@ -40,11 +40,22 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.produceState
 import java.net.InetAddress
 
+internal enum class AppShortcut(val action: String) {
+    Chat("io.github.thangvofastboy.ofa.remote.SHORTCUT_CHAT"),
+    Cleanup("io.github.thangvofastboy.ofa.remote.SHORTCUT_CLEANUP"),
+    DevTools("io.github.thangvofastboy.ofa.remote.SHORTCUT_DEVTOOLS"),
+    ;
+
+    companion object {
+        fun fromAction(action: String?): AppShortcut? = entries.firstOrNull { it.action == action }
+    }
+}
+
 /**
- * A widget row's request to open a computer, unchecked: any app can send these extras. A class, not a
- * data class, so each arrival is a new value even when the extras repeat.
+ * A widget row's or app shortcut's request to open a computer, unchecked: any app can send these extras.
+ * A class, not a data class, so each arrival is a new value even when the extras repeat.
  */
-private class LinkRequest(val origin: String?, val tab: String?)
+private class LinkRequest(val origin: String?, val tab: String?, val shortcut: AppShortcut? = null)
 
 class MainActivity : FragmentActivity() {
     // Held here, not in the composition, so a link that arrives while the app is locked waits for the unlock.
@@ -66,7 +77,16 @@ class MainActivity : FragmentActivity() {
 
     private fun linkOf(intent: Intent): LinkRequest? =
         // A hostile extra can fail to unparcel; it counts as no link.
-        runCatching { LinkRequest(intent.getStringExtra(EXTRA_ORIGIN), intent.getStringExtra(EXTRA_TAB)) }.getOrNull()?.takeIf { it.origin != null }
+        runCatching {
+            val shortcut = AppShortcut.fromAction(intent.action)
+            val origin = intent.getStringExtra(EXTRA_ORIGIN)
+            val tab = intent.getStringExtra(EXTRA_TAB)
+            when {
+                shortcut != null -> LinkRequest(origin, tab, shortcut)
+                origin != null -> LinkRequest(origin, tab)
+                else -> null
+            }
+        }.getOrNull()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -96,7 +116,14 @@ private sealed interface Route {
     /** `alias` carries the user's name for a computer across pairing it again. */
     data class Pair(val origin: String?, val alias: String? = null) : Route
     /** `launch` tells one widget arrival from another, so a link to the tab already open still switches to it. */
-    data class Home(val server: Server, val startTab: Int = 0, val focusPane: String? = null, val launch: Int = 0) : Route
+    data class Home(
+        val server: Server,
+        val startTab: Int = 0,
+        val focusPane: String? = null,
+        val launch: Int = 0,
+        val openCleanup: Boolean = false,
+        val openDevLoop: DevLoopSection? = null,
+    ) : Route
 }
 
 /** Keystore may stall, so the pairings are read off the main thread before the first screen. */
@@ -133,9 +160,21 @@ private fun Screens(store: Store, loaded: List<Server>, link: LinkRequest?, link
     // The link this composition starts with sets the first route; later ones come through the effect below.
     val firstLink = remember { link }
     val lastOrigin = remember { store.lastOrigin() }
+    fun routeFromLink(request: LinkRequest, list: List<Server>, launchCount: Int): Route? {
+        deepLink(list, request.origin, request.tab)?.let {
+            return Route.Home(it.server, startTab = it.tab, launch = launchCount)
+        }
+        val sc = request.shortcut ?: return null
+        val target = list.firstOrNull { it.origin == lastOrigin } ?: list.firstOrNull() ?: return null
+        return when (sc) {
+            AppShortcut.Chat -> Route.Home(target, startTab = CHAT_TAB, launch = launchCount)
+            AppShortcut.Cleanup -> Route.Home(target, openCleanup = true, launch = launchCount)
+            AppShortcut.DevTools -> Route.Home(target, openDevLoop = DevLoopSection.CostAndAwake, launch = launchCount)
+        }
+    }
     var route by remember {
         mutableStateOf<Route>(
-            firstLink?.let { deepLink(servers, it.origin, it.tab) }?.let { Route.Home(it.server, startTab = it.tab) }
+            firstLink?.let { routeFromLink(it, servers, 0) }
                 ?: if (UiPrefs.startDestination == StartDestination.LastComputer && servers.isNotEmpty()) {
                     val chosen = servers.firstOrNull { it.origin == lastOrigin } ?: servers.first()
                     Route.Home(chosen)
@@ -148,8 +187,8 @@ private fun Screens(store: Store, loaded: List<Server>, link: LinkRequest?, link
     LaunchedEffect(link) {
         val request = link ?: return@LaunchedEffect
         // Checked against the pairings as they are now, not as this screen last saw them.
-        if (request !== firstLink) deepLink(withContext(Dispatchers.IO) { store.load() }, request.origin, request.tab)?.let {
-            route = Route.Home(it.server, startTab = it.tab, launch = ++launches)
+        if (request !== firstLink) {
+            routeFromLink(request, withContext(Dispatchers.IO) { store.load() }, ++launches)?.let { route = it }
         }
         linkUsed()
     }
@@ -173,6 +212,7 @@ private fun Screens(store: Store, loaded: List<Server>, link: LinkRequest?, link
             onOpenComputer = { route = Route.Home(it) },
             onOpenAgent = { server, pane -> route = Route.Home(server, startTab = TERMINAL_TAB, focusPane = pane) },
             onOpenChat = { server, pane -> route = Route.Home(server, startTab = CHAT_TAB, focusPane = pane) },
+            onOpenCleanup = { route = Route.Home(it, openCleanup = true, launch = ++launches) },
             onAddComputer = { route = Route.Pair(null) },
             onRemoveComputer = { forgetting(it.origin) },
             onRenameComputer = { server, alias -> change({ it.rename(server.origin, alias) }) },
@@ -190,6 +230,8 @@ private fun Screens(store: Store, loaded: List<Server>, link: LinkRequest?, link
                 startTab = current.startTab,
                 focusPane = current.focusPane,
                 launch = current.launch,
+                startCleanup = current.openCleanup,
+                startDevLoop = current.openDevLoop,
                 back = { route = Route.Hub() },
                 computers = servers,
                 switchTo = { server, tab -> route = Route.Home(server, startTab = tab) },

@@ -2,8 +2,9 @@
 //! window's full height and as wide as its page needs (never more than 70%
 //! of the window), with a button that makes it the full tab. The view is the
 //! tab's own, so its state and events are the tab's. The rest of the window
-//! dims behind it; a click there, Escape, or Close shuts it, while the right
-//! bar stays usable so another of its pages replaces this one.
+//! dims behind it; Escape or Close shuts it (clicking outside on the scrim keeps
+//! it open to prevent accidental dismissal), while the right bar stays usable so
+//! another of its pages replaces this one.
 use super::HerdrWindow;
 use crate::{config::corners, i18n::tr};
 use gpui::{prelude::*, *};
@@ -124,12 +125,7 @@ impl HerdrWindow {
                         .size_full()
                         .bg(hsla(0., 0., 0., 0.32))
                         .occlude()
-                        .on_mouse_down(
-                            MouseButton::Left,
-                            cx.listener(|this, _, window, cx| {
-                                this.close_orchestrator_popup(window, cx);
-                            }),
-                        ),
+                        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation()),
                 )
                 .child(panel)
                 .into_any_element(),

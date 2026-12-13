@@ -55,8 +55,13 @@ fn each_layer_paints_only_its_share_of_the_whole(cx: &mut TestAppContext) {
                     )
                 };
                 let all = paint(None);
-                let [backgrounds, text, decorations] =
-                    Layer::ALL.map(|layer| paint(Some(Part { area: &area, layer })));
+                let [backgrounds, text, decorations] = Layer::ALL.map(|layer| {
+                    paint(Some(Part {
+                        area: &area,
+                        layer,
+                        show_scrollbar: true,
+                    }))
+                });
                 assert_eq!(backgrounds.1 + backgrounds.2, 0);
                 assert_eq!(text, (0, 2, 0));
                 assert_eq!(decorations.1, 0);

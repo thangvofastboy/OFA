@@ -194,7 +194,7 @@ impl HerdrWindow {
             .collect()
     }
 
-    pub(super) fn forget_browser_tabs(&mut self, mut gone: impl FnMut(TabId) -> bool) {
+    pub(crate) fn forget_browser_tabs(&mut self, mut gone: impl FnMut(TabId) -> bool) {
         let browser = &mut self.browser;
         for layout in browser.layouts.values_mut() {
             let closed: Vec<Pick> = layout

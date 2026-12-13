@@ -42,6 +42,8 @@ pub(crate) use selection::{Probed, Refused, Selection, WorkspaceJob, probe_works
 #[cfg(target_os = "linux")]
 pub(crate) use system::prompts;
 #[cfg(all(test, target_os = "linux"))]
+pub(crate) use system::prompts_for;
+#[cfg(all(test, target_os = "linux"))]
 pub(super) use system::{
     Error as SystemRemoveError, State as PackageState, Stayed, apt_clean_args, apt_freed,
     dpkg_remove_args, dpkg_status_args, ended, journal_vacuum_args, package_freed, parse_status,
@@ -52,6 +54,11 @@ pub(super) use system::{
 /// no system groups.
 #[cfg(not(target_os = "linux"))]
 pub(crate) fn prompts(_: &[Item]) -> usize {
+    0
+}
+
+#[cfg(all(test, not(target_os = "linux")))]
+pub(crate) fn prompts_for(_: &[Item], _: bool) -> usize {
     0
 }
 

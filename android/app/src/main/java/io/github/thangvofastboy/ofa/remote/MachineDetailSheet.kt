@@ -64,6 +64,7 @@ private sealed interface ProcessState {
 fun MachineDetailSheet(
     machine: MachineTelemetry,
     onOpenControl: () -> Unit,
+    onOpenCleanup: () -> Unit = {},
     onDismiss: () -> Unit,
     onWoken: () -> Unit,
 ) {
@@ -78,7 +79,6 @@ fun MachineDetailSheet(
     var ports by remember(server.origin) { mutableStateOf<Ports?>(null) }
     var portsPrivateNote by remember(server.origin) { mutableStateOf(false) }
     var reloadNonce by remember { mutableIntStateOf(0) }
-    val cleanup = rememberCleanupAsk(api, machine.overview?.cleanupRequest == true)
 
     LaunchedEffect(api, machine.link, reloadNonce) {
         if (machine.link != MachineLink.Online) return@LaunchedEffect
@@ -157,10 +157,9 @@ fun MachineDetailSheet(
                         Spacer(Modifier.width(6.dp))
                         Text(stringResource(R.string.machine_open_control), maxLines = 1)
                     }
-                    if (cleanup != null && machine.link == MachineLink.Online) {
+                    if (machine.link == MachineLink.Online) {
                         OutlinedButton(
-                            onClick = cleanup.ask,
-                            enabled = cleanup.state != CleanupState.Sending,
+                            onClick = { onDismiss(); onOpenCleanup() },
                             shape = RoundedCornerShape(12.dp),
                         ) {
                             Icon(Icons.Rounded.CleaningServices, null, Modifier.size(16.dp), tint = Palette.accent)

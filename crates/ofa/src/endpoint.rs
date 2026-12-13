@@ -666,6 +666,9 @@ impl HerdrWindow {
             return false;
         }
         self.release_selected();
+        self.close_claude_drawer(cx);
+        let _ = self.close_cleanup_drawer(cx);
+        self.dismiss_orchestrator_popup(cx);
         if index == 0 {
             // Local is the escape hatch and never waits on a remote release. An
             // unsent release must still retire its exact source transport.

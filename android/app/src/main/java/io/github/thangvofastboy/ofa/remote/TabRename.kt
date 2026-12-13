@@ -35,10 +35,26 @@ fun tabName(input: String): String? {
 }
 
 /** The tab `agent` sits in, to rename; null when the computer listed none for it. */
-fun tabOf(agent: Agent, tabs: List<Tab>): Tab? = tabs.firstOrNull { it.id.isNotEmpty() && it.id == agent.tabId }
+fun tabOf(agent: Agent, tabs: List<Tab>): Tab? =
+    tabs.firstOrNull { it.id.isNotEmpty() && it.id == agent.tabId && it.hostId == agent.hostId }
 
 /** Whether `input`, trimmed, is longer than OFA takes, to say so instead of only refusing it. */
 fun tabNameTooLong(input: String): Boolean = input.trim().let { it.codePointCount(0, it.length) > MAX_TAB_NAME }
+
+/**
+ * Validates an optional tab name entered when creating a tab.
+ * Blank input is valid (`null`, meaning OFA's default tab name); non-blank input follows [tabName].
+ */
+sealed interface OptionalTabName {
+    data class Valid(val name: String?) : OptionalTabName
+    data object Invalid : OptionalTabName
+}
+
+fun optionalTabName(input: String): OptionalTabName {
+    if (input.trim().isEmpty()) return OptionalTabName.Valid(null)
+    val checked = tabName(input) ?: return OptionalTabName.Invalid
+    return OptionalTabName.Valid(checked)
+}
 
 /** Holds the tab being renamed: call the result with a tab to ask for its name; Save passes the checked name to `rename`. */
 @Composable
@@ -109,6 +125,50 @@ fun TabRenameDialog(tab: Tab, dismiss: () -> Unit, save: (String) -> Unit) {
         },
         dismissButton = { TextButton(onClick = dismiss) { Text(stringResource(R.string.cancel)) } },
         confirmButton = { Button(onClick = { name?.let(save) }, enabled = name != null) { Text(stringResource(R.string.save)) } },
+    )
+}
+
+/**
+ * Asks for an optional name before creating a new tab. Leaving it blank uses OFA's default tab name;
+ * entering a valid name sends it along so the tab is named on creation and opened right away.
+ */
+@Composable
+fun NewTabDialog(dismiss: () -> Unit, create: (String?) -> Unit) {
+    var field by remember { mutableStateOf("") }
+    val focus = remember { FocusRequester() }
+    val parsed = optionalTabName(field)
+    val tooLong = tabNameTooLong(field)
+    val validName = parsed as? OptionalTabName.Valid
+    AlertDialog(
+        onDismissRequest = dismiss,
+        containerColor = Palette.raised,
+        shape = Popup.shape,
+        title = { Text(stringResource(R.string.new_tab_dialog_title)) },
+        text = {
+            OutlinedTextField(
+                field,
+                { field = if (it.length > MAX_TAB_INPUT) it.clip(MAX_TAB_INPUT) else it },
+                Modifier.fillMaxWidth().focusRequester(focus),
+                placeholder = { Text(stringResource(R.string.new_tab_name_hint)) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { validName?.let { create(it.name) } }),
+                isError = tooLong,
+                supportingText = if (tooLong) {
+                    { Text(stringResource(R.string.tab_rename_limit, MAX_TAB_NAME)) }
+                } else {
+                    null
+                },
+            )
+            LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+        },
+        dismissButton = { TextButton(onClick = dismiss) { Text(stringResource(R.string.cancel)) } },
+        confirmButton = {
+            Button(
+                onClick = { validName?.let { create(it.name) } },
+                enabled = validName != null,
+            ) { Text(stringResource(R.string.new_tab_create)) }
+        },
     )
 }
 

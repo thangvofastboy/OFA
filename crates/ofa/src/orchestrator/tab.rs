@@ -285,6 +285,19 @@ impl HerdrWindow {
         cx.notify();
     }
 
+    /// Closes an open popup without a window handle, e.g. when switching the
+    /// active device so the previous device's drawer never stays behind.
+    pub(crate) fn dismiss_orchestrator_popup(&mut self, cx: &mut Context<Self>) {
+        let Some(popup) = self.orchestrator_popup.take() else {
+            return;
+        };
+        if !popup.in_strip {
+            Store::update(cx, |store| store.close(popup.tab));
+            self.forget_browser_tabs(|tab| tab == popup.tab);
+        }
+        cx.notify();
+    }
+
     /// Whether the focused workspace's repository can be listed: a host
     /// scripts can run on, with a workspace open.
     pub(crate) fn can_open_orchestrator(&self) -> bool {

@@ -11,6 +11,8 @@ object NotificationContract {
     const val PREFIX = "io.github.thangvofastboy.ofa.remote.notice."
     /** The alerts channel, shared by BubbleService's notices and this receiver's result lines. */
     const val CHANNEL = "alerts"
+    const val CHANNEL_BLOCKED = "alerts_blocked"
+    const val CHANNEL_PROPOSALS = "alerts_proposals"
     const val EXTRA_ORIGIN = PREFIX + "ORIGIN"
     const val EXTRA_PROPOSAL_ID = PREFIX + "PROPOSAL_ID"
     const val EXTRA_PANE_ID = PREFIX + "PANE_ID"
@@ -110,14 +112,19 @@ fun Fleet.notices(
     locked: Boolean,
     sdkBelow31: Boolean,
     refresh: Set<NoticeKey> = emptySet(),
+    mutedWorkspaces: Set<String> = emptySet(),
+    mutedAgents: Set<String> = emptySet(),
+    quietNow: Boolean = false,
 ): NoticeRound {
     val many = servers.size > 1
     val unpolled = servers.filter { !it.refused && it.agents == null }.mapTo(mutableSetOf()) { it.server.origin }
     val live = servers.filter { !it.refused && it.agents != null }.flatMap { state ->
         val origin = state.server.origin
-        state.agents?.agents.orEmpty().filter { it.status == "blocked" }.map {
-            Item(NoticeKey(NoticeKind.BLOCKED, origin, it.paneId), state.server, it.label, it.title, it)
-        } + state.queue.map {
+        state.agents?.agents.orEmpty()
+            .filter { it.status == "blocked" && !isAgentMuted(it, mutedWorkspaces, mutedAgents) }
+            .map {
+                Item(NoticeKey(NoticeKind.BLOCKED, origin, it.paneId), state.server, it.label, it.title, it)
+            } + state.queue.map {
             Item(NoticeKey(NoticeKind.PROPOSAL, origin, it.id.toString()), state.server, it.label, it.reason, null)
         }
     }.distinctBy { it.key }
@@ -127,7 +134,7 @@ fun Fleet.notices(
     val waiting = live.filter { it.key !in stay }.groupBy { it.key.origin }.mapValues { ArrayDeque(it.value) }
     val picked = mutableListOf<Item>()
     var free = MAX_NOTICES_ON_SCREEN - stay.size
-    while (free > 0) {
+    while (free > 0 && !quietNow) {
         val takers = waiting.filter { (origin, queue) -> queue.isNotEmpty() && perComputer.getOrDefault(origin, 0) < MAX_NOTICES_PER_COMPUTER }
         if (takers.isEmpty()) break
         for ((origin, queue) in takers) {
@@ -137,12 +144,16 @@ fun Fleet.notices(
             free--
         }
     }
-    val redrawn = live.filter { it.key in stay && it.key in refresh }
-    val show = (redrawn + picked).map { it.notice(abilities[it.key.origin] ?: Abilities(null, false), many, locked, sdkBelow31) }
+    val redrawn = if (quietNow) emptyList() else live.filter { it.key in stay && it.key in refresh }
+    val show = if (quietNow) {
+        emptyList()
+    } else {
+        (redrawn + picked).map { it.notice(abilities[it.key.origin] ?: Abilities(null, false), many, locked, sdkBelow31) }
+    }
     // Two items can share an id; one leaving must not take down the other's notification.
     val keptIds = (liveKeys + stay).mapTo(mutableSetOf()) { noticeId(it) }
     val cancel = before.filter { it !in stay }.mapTo(mutableSetOf()) { noticeId(it) } - keptIds
-    val hidden = waiting.mapValues { it.value.size }.filterValues { it > 0 }
+    val hidden = if (quietNow) emptyMap() else waiting.mapValues { it.value.size }.filterValues { it > 0 }
     return NoticeRound(show, cancel, hidden, stay + picked.map { it.key })
 }
 

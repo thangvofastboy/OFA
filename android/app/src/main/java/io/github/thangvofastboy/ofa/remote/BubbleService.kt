@@ -263,7 +263,18 @@ class BubbleService : Service() {
             runCatching { manager.activeNotifications }.getOrDefault(emptyArray()).associate { it.id to it.notification.group }
         val refresh = kept.filterTo(mutableSetOf()) { it.origin in stale && showing[noticeId(it)] == groupOf(it.origin) }
         val moreShowing = shownMore.keys.filterTo(mutableSetOf()) { showing[moreId(it)] == groupOf(it) }
-        val round = fleet.notices(kept, abilities, locked, Build.VERSION.SDK_INT < Build.VERSION_CODES.S, refresh)
+        Prefs.load(this)
+        val quietNow = Prefs.quietEnabled && isQuietHour(currentHourOfDay(), Prefs.quietStart, Prefs.quietEnd)
+        val round = fleet.notices(
+            before = kept,
+            abilities = abilities,
+            locked = locked,
+            sdkBelow31 = Build.VERSION.SDK_INT < Build.VERSION_CODES.S,
+            refresh = refresh,
+            mutedWorkspaces = Prefs.mutedWorkspaces,
+            mutedAgents = Prefs.mutedAgents,
+            quietNow = quietNow,
+        )
         if (lockChanged && locked) {
             // Names off the screen at once: cancelling is not rate limited, posting may be.
             refresh.forEach { manager.cancel(noticeId(it)) }
@@ -292,7 +303,12 @@ class BubbleService : Service() {
             else -> getString(R.string.notice_proposal, notice.title)
         }
         val actions = notice.actions.map { action(notice, it) }
-        val builder = alertBuilder(title, notice.group).setSubText(notice.computer)
+        val channelId = if (notice.kind == NoticeKind.BLOCKED) {
+            NotificationContract.CHANNEL_BLOCKED
+        } else {
+            NotificationContract.CHANNEL_PROPOSALS
+        }
+        val builder = alertBuilder(title, notice.group, channelId).setSubText(notice.computer)
         notice.detail?.let(builder::setContentText)
         actions.forEach(builder::addAction)
         // A watch may not honour setAuthenticationRequired, so it gets no buttons while locked.
@@ -328,13 +344,13 @@ class BubbleService : Service() {
      * Every alert is VISIBILITY_PRIVATE with a generic public version: the lock screen shows
      * full content on many phones, and the app's lock does not reach it.
      */
-    private fun alertBuilder(title: String, group: String?): Notification.Builder {
-        val hidden = Notification.Builder(this, NotificationContract.CHANNEL)
+    private fun alertBuilder(title: String, group: String?, channelId: String = NotificationContract.CHANNEL): Notification.Builder {
+        val hidden = Notification.Builder(this, channelId)
             .setSmallIcon(R.drawable.ic_notify)
             .setContentTitle("OFA")
             .setContentText(getString(R.string.alert_private))
             .build()
-        return Notification.Builder(this, NotificationContract.CHANNEL)
+        return Notification.Builder(this, channelId)
             .setSmallIcon(R.drawable.ic_notify)
             .setContentTitle(title)
             .setContentIntent(openApp())
@@ -476,6 +492,12 @@ class BubbleService : Service() {
         )
         manager.createNotificationChannel(
             NotificationChannel(NotificationContract.CHANNEL, getString(R.string.alerts), NotificationManager.IMPORTANCE_HIGH),
+        )
+        manager.createNotificationChannel(
+            NotificationChannel(NotificationContract.CHANNEL_BLOCKED, getString(R.string.channel_blocked), NotificationManager.IMPORTANCE_HIGH),
+        )
+        manager.createNotificationChannel(
+            NotificationChannel(NotificationContract.CHANNEL_PROPOSALS, getString(R.string.channel_proposals), NotificationManager.IMPORTANCE_DEFAULT),
         )
     }
 

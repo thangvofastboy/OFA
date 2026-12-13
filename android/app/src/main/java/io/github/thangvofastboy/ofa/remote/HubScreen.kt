@@ -93,6 +93,7 @@ fun HubScreen(
     onOpenComputer: (Server) -> Unit,
     onOpenAgent: (Server, String) -> Unit,
     onOpenChat: (Server, String) -> Unit = onOpenAgent,
+    onOpenCleanup: (Server) -> Unit = {},
     onAddComputer: () -> Unit,
     onRemoveComputer: (Server) -> Unit,
     onRenameComputer: (Server, String) -> Unit,
@@ -329,6 +330,7 @@ fun HubScreen(
                             onAddComputer = onAddComputer,
                             onOpenComputer = onOpenComputer,
                             onInspectComputer = { inspectingOrigin = it.server.origin },
+                            onOpenCleanup = onOpenCleanup,
                             onRenameComputer = { renaming = it },
                             onRemoveComputer = { confirm = HubConfirm.Remove(it) },
                             onRetryRefused = ::retryRefusedServer,
@@ -389,6 +391,7 @@ fun HubScreen(
         MachineDetailSheet(
             machine = m,
             onOpenControl = { onOpenComputer(m.server) },
+            onOpenCleanup = { onOpenCleanup(m.server) },
             onDismiss = { inspectingOrigin = null },
             onWoken = ::triggerRefresh,
         )

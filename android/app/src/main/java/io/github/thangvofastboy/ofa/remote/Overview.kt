@@ -7,13 +7,17 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.CleaningServices
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.Difference
 import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.RocketLaunch
 import androidx.compose.material.icons.rounded.SmartToy
 import androidx.compose.material.icons.rounded.SwapHoriz
+import androidx.compose.material.icons.rounded.Timeline
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -78,6 +82,9 @@ class OverviewActions(
     val openAgents: () -> Unit = {},
     val assignTask: () -> Unit = {},
     val openCleanup: () -> Unit = {},
+    val openDevLoop: (DevLoopSection) -> Unit = {},
+    val pullClipboard: () -> Unit = {},
+    val pushClipboard: () -> Unit = {},
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -198,7 +205,7 @@ fun OverviewTab(
                             onAssignTask = actions.assignTask,
                         )
                     }
-                    OverviewCard.Health -> health?.let { item(key = "card_health") { HealthCard(it, offline != null, cleanup) } }
+                    OverviewCard.Health -> health?.let { item(key = "card_health") { HealthCard(it, offline != null, cleanup, onOpenCleanup = actions.openCleanup) } }
                     OverviewCard.PullRequest -> pullRequest?.let { item(key = "card_pr") { PullRequestCard(it, offline != null, api, secret) } }
                     OverviewCard.QuickActions -> item(key = "card_actions") {
                         Row(
@@ -214,9 +221,15 @@ fun OverviewTab(
                             QuickActionPill(stringResource(R.string.tab_terminal), Icons.Default.Edit, actions.openTerminal)
                             QuickActionPill(stringResource(R.string.browser), Icons.Rounded.Public, actions.openBrowser)
                             QuickActionPill(stringResource(R.string.changes), Icons.Rounded.Difference, actions.openChanges)
+                            QuickActionPill(stringResource(R.string.dev_section_activity), Icons.Rounded.Timeline, { actions.openDevLoop(DevLoopSection.Activity) })
+                            QuickActionPill(stringResource(R.string.dev_tools_title), Icons.Rounded.Build, { actions.openDevLoop(DevLoopSection.CostAndAwake) })
+                            if (offline == null) {
+                                QuickActionPill(stringResource(R.string.clipboard_pull), Icons.Rounded.ContentPaste, actions.pullClipboard)
+                                QuickActionPill(stringResource(R.string.clipboard_push), Icons.Rounded.ContentCopy, actions.pushClipboard)
+                            }
                             QuickActionPill(stringResource(R.string.quick_switch), Icons.Rounded.SwapHoriz, actions.openSwitcher)
                             QuickActionPill(stringResource(R.string.refresh), Icons.Default.Refresh, actions.refreshUsage)
-                            if (cleanupOnPhone(overview, online = offline == null)) QuickActionPill(stringResource(R.string.cleanup_title), Icons.Rounded.CleaningServices, actions.openCleanup)
+                            if (offline == null) QuickActionPill(stringResource(R.string.cleanup_title), Icons.Rounded.CleaningServices, actions.openCleanup)
                         }
                     }
                     OverviewCard.Usage -> item(key = "card_usage") { UsageCard(overview?.usage, refreshing, actions.refreshUsage) }
@@ -386,45 +399,6 @@ fun countdown(seconds: Long): String {
         days > 0 -> "${days}d ${hours % 24}h"
         hours > 0 -> "${hours}h ${minutes % 60}m"
         else -> "${minutes}m"
-    }
-}
-
-@Composable
-private fun ProfilesCard(profiles: Profiles, switch: (String) -> Unit) {
-    Panel {
-        Text(stringResource(R.string.profiles).uppercase(), style = MaterialTheme.typography.labelSmall, color = Palette.muted)
-        profiles.list.forEach { profile ->
-            val current = profile.name == profiles.current
-            Spacer(Modifier.height(6.dp))
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(MaterialTheme.shapes.small)
-                    .background(if (current) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
-                    .clickable(enabled = !current && !profile.disabled) { switch(profile.name) }
-                    .padding(horizontal = 10.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        profile.name,
-                        fontWeight = if (current) FontWeight.SemiBold else null,
-                        color = if (profile.disabled) Palette.muted else Palette.text,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    val quota = listOfNotNull(
-                        profile.fiveHour?.let { "5h ${it.toInt()}%" },
-                        profile.sevenDay?.let { "7d ${it.toInt()}%" },
-                        profile.note,
-                    )
-                    if (quota.isNotEmpty()) {
-                        Text(quota.joinToString(" · "), style = MaterialTheme.typography.labelSmall, color = Palette.muted, maxLines = 1)
-                    }
-                }
-                if (current) Icon(Icons.Default.Check, null, tint = Palette.accent)
-            }
-        }
     }
 }
 

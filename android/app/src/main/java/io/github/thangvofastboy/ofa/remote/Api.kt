@@ -201,6 +201,85 @@ class Api(val origin: String, private val token: String?) {
         post("/api/cleanup/cancel", cleanupScanBody(scan), secretHeader(secret))
     }
 
+    /** Asks AI (or safe desktop rules) to pick phone-eligible cleanup items; 404 means older desktop OFA. */
+    suspend fun cleanupAiPick(secret: String? = null): CleanupAiPick =
+        post("/api/cleanup/ai-pick", JSONObject(), secretHeader(secret)).toCleanupAiPick()
+
+    suspend fun caffeine(): CaffeineMode = get("/api/caffeine").toCaffeineMode()
+
+    suspend fun setCaffeine(mode: CaffeineMode, secret: String? = null): CaffeineMode =
+        post("/api/caffeine", JSONObject().put("mode", mode.wire), secretHeader(secret)).toCaffeineMode()
+
+    suspend fun claudeActivity(pane: String? = null, secret: String? = null): ClaudeActivity {
+        val raw = if (pane == null) {
+            get("/api/claude/activity", secretHeader(secret))
+        } else {
+            post("/api/claude/activity", JSONObject().put("pane", pane), secretHeader(secret))
+        }
+        return withContext(Dispatchers.Default) { raw.toClaudeActivity() }
+    }
+
+    suspend fun cost(refresh: Boolean = false): CostSummary {
+        val raw = if (refresh) {
+            post("/api/cost/refresh", JSONObject())
+        } else {
+            get("/api/cost")
+        }
+        return raw.toCostSummary()
+    }
+
+    suspend fun checkpoints(secret: String? = null): CheckpointList =
+        get("/api/checkpoints", secretHeader(secret)).let { withContext(Dispatchers.Default) { it.toCheckpointList() } }
+
+    suspend fun createCheckpoint(label: String, secret: String? = null): String? =
+        post("/api/checkpoints", JSONObject().put("label", label), secretHeader(secret)).text("id")
+
+    suspend fun checkpointDiff(from: String, secret: String? = null): CheckpointDiff =
+        post("/api/checkpoints/diff", JSONObject().put("from", from), secretHeader(secret))
+            .let { withContext(Dispatchers.Default) { it.toCheckpointDiff() } }
+
+    suspend fun prStack(): List<PrStackItem> =
+        get("/api/pr/stack").let { withContext(Dispatchers.Default) { it.toPrStack() } }
+
+    suspend fun notebook(secret: String? = null): List<NotebookItem> =
+        get("/api/notebook", secretHeader(secret)).let { withContext(Dispatchers.Default) { it.toNotebookList() } }
+
+    suspend fun createNotebookNote(kind: String, title: String, body: String, secret: String? = null): NotebookItem? =
+        post("/api/notebook", JSONObject().put("kind", kind).put("title", title).put("body", body), secretHeader(secret)).toNotebookNote()
+
+    suspend fun toggleNotebookNote(id: String, field: String, secret: String? = null): NotebookItem? =
+        post("/api/notebook/toggle", JSONObject().put("id", id).put("field", field), secretHeader(secret)).toNotebookNote()
+
+    suspend fun deleteNotebookNote(id: String, secret: String? = null) {
+        post("/api/notebook/delete", JSONObject().put("id", id), secretHeader(secret))
+    }
+
+    suspend fun lessons(secret: String? = null): LessonsList =
+        get("/api/lessons", secretHeader(secret)).let { withContext(Dispatchers.Default) { it.toLessonsList() } }
+
+    suspend fun addLesson(text: String, kind: String, secret: String? = null): LessonsList =
+        post("/api/lessons", JSONObject().put("text", text).put("kind", kind), secretHeader(secret)).toLessonsList()
+
+    suspend fun pinLesson(number: Int, pinned: Boolean, secret: String? = null): LessonsList =
+        post("/api/lessons", JSONObject().put("number", number).put("pinned", pinned), secretHeader(secret)).toLessonsList()
+
+    suspend fun securityAlerts(): SecurityOverview =
+        get("/api/security").let { withContext(Dispatchers.Default) { it.toSecurityOverview() } }
+
+    suspend fun qualityGates(): List<GateRunItem> =
+        get("/api/gates").let { withContext(Dispatchers.Default) { it.toGatesOverview() } }
+
+    suspend fun sendReviewFeedback(notes: List<DiffLineComment>, secret: String? = null) {
+        post("/api/review/feedback", reviewFeedbackBody(notes), secretHeader(secret))
+    }
+
+    suspend fun readClipboard(secret: String? = null): ClipboardPayload =
+        get("/api/clipboard", secretHeader(secret)).toClipboardPayload()
+
+    suspend fun writeClipboard(text: String, secret: String? = null) {
+        post("/api/clipboard", JSONObject().put("text", text), secretHeader(secret))
+    }
+
     /** The one-shot calls, for an OFA that predates the live feed. */
     // Parsed off the main thread: the bubble and the old polling ask often.
     suspend fun overview(): Overview = get("/api/overview").let { withContext(Dispatchers.Default) { it.toOverview() } }
@@ -254,26 +333,36 @@ class Api(val origin: String, private val token: String?) {
     }
 
     /** Stars or unstars `paneId`'s agent on the computer; a 404 means the pane is gone or the OFA lacks the route. */
-    suspend fun favorite(paneId: String, favorite: Boolean) {
-        post("/api/agents/favorite", JSONObject().put("pane_id", paneId).put("favorite", favorite))
+    suspend fun favorite(paneId: String, favorite: Boolean, hostId: String? = null) {
+        val body = JSONObject().put("pane_id", paneId).put("favorite", favorite)
+        if (hostId != null) body.put("host_id", hostId)
+        post("/api/agents/favorite", body)
     }
 
     /** Shows `paneId`'s agent in the terminal; the computer's focus moves with it. */
-    suspend fun focus(paneId: String, secret: String?) {
-        post("/api/terminal/focus", JSONObject().put("pane_id", paneId), secretHeader(secret))
+    suspend fun focus(paneId: String, secret: String?, hostId: String? = null) {
+        val body = JSONObject().put("pane_id", paneId)
+        if (hostId != null) body.put("host_id", hostId)
+        post("/api/terminal/focus", body, secretHeader(secret))
     }
 
-    suspend fun focusWorkspace(id: String, secret: String?) {
-        post("/api/terminal/focus", JSONObject().put("workspace_id", id), secretHeader(secret))
+    suspend fun focusWorkspace(id: String, secret: String?, hostId: String? = null) {
+        val body = JSONObject().put("workspace_id", id)
+        if (hostId != null) body.put("host_id", hostId)
+        post("/api/terminal/focus", body, secretHeader(secret))
     }
 
-    suspend fun focusTab(id: String, secret: String?) {
-        post("/api/terminal/focus", JSONObject().put("tab_id", id), secretHeader(secret))
+    suspend fun focusTab(id: String, secret: String?, hostId: String? = null) {
+        val body = JSONObject().put("tab_id", id)
+        if (hostId != null) body.put("host_id", hostId)
+        post("/api/terminal/focus", body, secretHeader(secret))
     }
 
     /** Renames tab `tabId` on the computer; `name` is already [tabName]-checked. A 404 means an OFA without the route. */
-    suspend fun renameTab(tabId: String, name: String, secret: String?) {
-        post("/api/tabs/rename", JSONObject().put("tab_id", tabId).put("name", name), secretHeader(secret))
+    suspend fun renameTab(tabId: String, name: String, secret: String?, hostId: String? = null) {
+        val body = JSONObject().put("tab_id", tabId).put("name", name)
+        if (hostId != null) body.put("host_id", hostId)
+        post("/api/tabs/rename", body, secretHeader(secret))
     }
 
     /** Opens a workspace, tab or split on the computer: one of `Desk`'s commands. */
@@ -281,14 +370,30 @@ class Api(val origin: String, private val token: String?) {
         post("/api/command", JSONObject().put("command", desk.wire), secretHeader(secret))
     }
 
+    /** Opens a new tab in the focused workspace and focuses it, optionally named `name`. */
+    suspend fun createTab(name: String?, secret: String?) {
+        post("/api/command", createTabBody(name), secretHeader(secret))
+    }
+
     /** Types into `paneId` without moving the computer's focus. */
-    suspend fun typeInto(paneId: String, input: Input, secret: String?) {
-        post("/api/terminal/input", inputBody(input).put("pane_id", paneId), secretHeader(secret))
+    suspend fun typeInto(paneId: String, input: Input, secret: String?, hostId: String? = null) {
+        val body = inputBody(input).put("pane_id", paneId)
+        if (hostId != null) body.put("host_id", hostId)
+        post("/api/terminal/input", body, secretHeader(secret))
     }
 
     /** Scrolls the focused pane: up into its history when `lines` is positive. */
     suspend fun scroll(lines: Int, secret: String?) {
         post("/api/terminal/scroll", JSONObject().put("lines", lines), secretHeader(secret))
+    }
+
+    /** Reads buffered scrollback lines above the desktop viewport for smooth mobile scrolling. */
+    suspend fun terminalScrollback(lines: Int = 250, beforeRow: Int? = null, secret: String? = null): ScrollbackChunk {
+        val body = JSONObject().put("lines", lines.coerceIn(1, 400))
+        if (beforeRow != null) body.put("before_row", beforeRow)
+        return post("/api/terminal/scrollback", body, secretHeader(secret)).let {
+            withContext(Dispatchers.Default) { it.toScrollbackChunk() }
+        }
     }
 
     /**
@@ -701,3 +806,9 @@ fun typing(text: String, enter: Boolean): List<Input> {
     if (enter) out += Input.Key("enter")
     return out
 }
+
+/** Body for `POST /api/command` creating a tab, with an optional name. */
+internal fun createTabBody(name: String?): JSONObject =
+    JSONObject().put("command", Desk.Tab.wire).apply {
+        if (name != null) put("name", name)
+    }

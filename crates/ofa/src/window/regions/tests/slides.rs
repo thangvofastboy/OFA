@@ -41,6 +41,7 @@ fn region(surface: Arc<PaneSurfaceFrame>, slide: Option<Slide>) -> Region {
         surface,
         highlights: vec![],
         look: look(),
+        show_scrollbar: true,
     }
 }
 

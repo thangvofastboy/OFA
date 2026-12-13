@@ -215,7 +215,12 @@ const CHROME_EPOCH_OFFSET: u64 = 11_644_473_600;
 fn chromium_cookies(store: &Path, domains: &[&str], key: &[u8; 16]) -> Option<Vec<Cookie>> {
     // Immutable: the browser holds the database open and locked.
     // A URI: escape what SQLite would read as a query, fragment or escape.
-    let path = store.display().to_string().replace('%', "%25").replace('?', "%3f").replace('#', "%23");
+    let path = store
+        .display()
+        .to_string()
+        .replace('%', "%25")
+        .replace('?', "%3f")
+        .replace('#', "%23");
     let uri = format!("file:{path}?immutable=1");
     let flags = rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY | rusqlite::OpenFlags::SQLITE_OPEN_URI;
     let connection = rusqlite::Connection::open_with_flags(uri, flags).ok()?;

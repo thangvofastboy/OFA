@@ -53,11 +53,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BubbleChart
+import androidx.compose.material.icons.rounded.DoNotDisturbOn
 import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.automirrored.rounded.KeyboardReturn
+import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.NotificationsOff
 import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.material.icons.rounded.ZoomOutMap
 import androidx.compose.material3.Icon
@@ -84,6 +87,21 @@ object Prefs {
     var readAloud by mutableStateOf(false)
         private set
 
+    /** Hands-free Voice Loop: after ReadAloud finishes speaking a reply, open voice input. */
+    var voiceLoop by mutableStateOf(false)
+        private set
+
+    var quietEnabled by mutableStateOf(false)
+        private set
+    var quietStart by mutableIntStateOf(22)
+        private set
+    var quietEnd by mutableIntStateOf(7)
+        private set
+    var mutedWorkspaces by mutableStateOf<Set<String>>(emptySet())
+        private set
+    var mutedAgents by mutableStateOf<Set<String>>(emptySet())
+        private set
+
     /** True once the user has dismissed the "hold a tab's name to rename it" hint. */
     var renameHintSeen by mutableStateOf(true)
         private set
@@ -100,6 +118,12 @@ object Prefs {
         enterSends = prefs.getBoolean("enter_sends", false)
         showHealth = prefs.getBoolean("show_health", true)
         readAloud = prefs.getBoolean("read_aloud", false)
+        voiceLoop = prefs.getBoolean("voice_loop", false)
+        quietEnabled = prefs.getBoolean("quiet_enabled", false)
+        quietStart = prefs.getInt("quiet_start", 22)
+        quietEnd = prefs.getInt("quiet_end", 7)
+        mutedWorkspaces = prefs.getStringSet("muted_workspaces", emptySet())?.toSet().orEmpty()
+        mutedAgents = prefs.getStringSet("muted_agents", emptySet())?.toSet().orEmpty()
         renameHintSeen = prefs.getBoolean("rename_hint_seen", false)
     }
 
@@ -131,6 +155,38 @@ object Prefs {
     fun setReadAloud(context: Context, on: Boolean) {
         readAloud = on
         of(context).edit { putBoolean("read_aloud", on) }
+        if (!on && voiceLoop) setVoiceLoop(context, false)
+    }
+
+    fun setVoiceLoop(context: Context, on: Boolean) {
+        voiceLoop = on
+        of(context).edit { putBoolean("voice_loop", on) }
+        if (on && !readAloud) setReadAloud(context, true)
+    }
+
+    fun setQuietEnabled(context: Context, on: Boolean) {
+        quietEnabled = on
+        of(context).edit { putBoolean("quiet_enabled", on) }
+    }
+
+    fun setQuietHours(context: Context, start: Int, end: Int) {
+        val s = ((start % 24) + 24) % 24
+        val e = ((end % 24) + 24) % 24
+        quietStart = s
+        quietEnd = e
+        of(context).edit { putInt("quiet_start", s).putInt("quiet_end", e) }
+    }
+
+    fun toggleMutedAgent(context: Context, paneId: String) {
+        val next = if (paneId in mutedAgents) mutedAgents - paneId else mutedAgents + paneId
+        mutedAgents = next
+        of(context).edit { putStringSet("muted_agents", next) }
+    }
+
+    fun clearMuted(context: Context) {
+        mutedAgents = emptySet()
+        mutedWorkspaces = emptySet()
+        of(context).edit { putStringSet("muted_agents", emptySet()).putStringSet("muted_workspaces", emptySet()) }
     }
 
     /** Back to the fitted size the terminal starts at. */
@@ -241,6 +297,41 @@ fun SettingsDialog(openChat: () -> Unit, dismiss: () -> Unit) {
                 Toggle(R.string.show_load, R.string.show_load_hint, Icons.Rounded.Memory, Prefs.showHealth) { Prefs.setShowHealth(context, it) }
                 Spacer(Modifier.size(14.dp))
                 Toggle(R.string.read_aloud, R.string.read_aloud_hint, Icons.AutoMirrored.Rounded.VolumeUp, Prefs.readAloud) { Prefs.setReadAloud(context, it) }
+                Spacer(Modifier.size(14.dp))
+                Toggle(R.string.voice_loop, R.string.voice_loop_hint, Icons.Rounded.GraphicEq, Prefs.voiceLoop) { Prefs.setVoiceLoop(context, it) }
+            }
+            Group(R.string.settings_notifications) {
+                Toggle(R.string.quiet_hours, R.string.quiet_hours_hint, Icons.Rounded.DoNotDisturbOn, Prefs.quietEnabled) {
+                    Prefs.setQuietEnabled(context, it)
+                }
+                if (Prefs.quietEnabled) {
+                    Spacer(Modifier.size(8.dp))
+                    Row(Modifier.fillMaxWidth()) {
+                        TextButton(onClick = { Prefs.setQuietHours(context, (Prefs.quietStart + 1) % 24, Prefs.quietEnd) }) {
+                            Text(stringResource(R.string.quiet_start_label, formatHourLabel(Prefs.quietStart)))
+                        }
+                        Spacer(Modifier.weight(1f))
+                        TextButton(onClick = { Prefs.setQuietHours(context, Prefs.quietStart, (Prefs.quietEnd + 1) % 24) }) {
+                            Text(stringResource(R.string.quiet_end_label, formatHourLabel(Prefs.quietEnd)))
+                        }
+                    }
+                }
+                val mutedCount = Prefs.mutedAgents.size + Prefs.mutedWorkspaces.size
+                if (mutedCount > 0) {
+                    Spacer(Modifier.size(8.dp))
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.NotificationsOff, null, Modifier.padding(end = 14.dp).size(22.dp), tint = Palette.muted)
+                        Text(
+                            stringResource(R.string.muted_targets_count, mutedCount),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Palette.muted,
+                            modifier = Modifier.weight(1f),
+                        )
+                        TextButton(onClick = { Prefs.clearMuted(context) }) {
+                            Text(stringResource(R.string.muted_clear_all))
+                        }
+                    }
+                }
             }
             Group(R.string.settings_floating) {
                 if (ChatBubble.supported) {

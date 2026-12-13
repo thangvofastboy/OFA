@@ -19,16 +19,21 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -40,6 +45,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 
 /**
  * Draggable vertical scrollbar for the mobile terminal.
@@ -60,9 +66,11 @@ internal fun TermVerticalScrollbar(
     modifier: Modifier = Modifier,
 ) {
     var dragging by remember { mutableStateOf(false) }
+    var revealed by remember { mutableStateOf(false) }
     val density = LocalDensity.current
     val minThumbPx = with(density) { 36.dp.toPx() }
     val historyPxPerLine = with(density) { 10.dp.toPx() }
+    val revealThresholdPx = with(density) { SCROLLBAR_SHOW_VIEWPORT_DP.dp.roundToPx() }
 
     val currentState by rememberUpdatedState(scrollState)
     val currentHistoryOffset by rememberUpdatedState(historyOffset)
@@ -70,9 +78,36 @@ internal fun TermVerticalScrollbar(
     val scrollHistory by rememberUpdatedState(onScrollHistory)
     val notifyDragging by rememberUpdatedState(onDragStateChanged)
 
+    val viewportUpPx = (scrollState.maxValue - scrollState.value).coerceAtLeast(0)
+    val atBottom = isAtVerticalBottom(historyOffset, scrollState.value, scrollState.maxValue)
+    val shouldReveal = shouldRevealVerticalScrollbar(historyOffset, viewportUpPx, revealThresholdPx, dragging)
+    LaunchedEffect(shouldReveal, atBottom, dragging, scrollState.isScrollInProgress) {
+        if (shouldReveal) {
+            revealed = true
+        } else if (revealed && atBottom && !dragging && !scrollState.isScrollInProgress) {
+            delay(SCROLLBAR_IDLE_HIDE_MS)
+            revealed = false
+        }
+    }
+
     val active = dragging || scrollState.isScrollInProgress || historyOffset > 0
-    val thumbAlpha by animateFloatAsState(if (active) 0.92f else 0.45f, label = "vscroll_alpha")
-    val railAlpha by animateFloatAsState(if (dragging) 0.36f else 0.16f, label = "vrail_alpha")
+    val thumbAlpha by animateFloatAsState(
+        when {
+            !revealed -> 0f
+            dragging || scrollState.isScrollInProgress -> 0.92f
+            !atBottom -> 0.65f
+            else -> 0.55f
+        },
+        label = "vscroll_alpha",
+    )
+    val railAlpha by animateFloatAsState(
+        when {
+            !revealed -> 0f
+            dragging -> 0.36f
+            else -> 0.16f
+        },
+        label = "vrail_alpha",
+    )
     val thumbColor = if (dragging || historyOffset > 0) Palette.accent else Palette.muted
     val railColor = Palette.line
 
@@ -80,58 +115,66 @@ internal fun TermVerticalScrollbar(
         modifier = modifier
             .width(26.dp)
             .fillMaxHeight()
-            .pointerInput(Unit) {
-                detectTapGestures { offset ->
-                    val max = currentState.maxValue
-                    if (max > 0) {
-                        val trackPx = size.height.toFloat()
-                        val geom = thumbGeometry(currentState.value, max, trackPx, trackPx, minThumbPx)
-                        scrollViewport(positionToScrollValue(offset.y, trackPx, geom.lengthPx, max))
-                    }
-                }
-            }
-            .pointerInput(Unit) {
-                var carried = 0f
-                detectVerticalDragGestures(
-                    onDragStart = {
-                        carried = 0f
-                        dragging = true
-                        notifyDragging(true)
-                    },
-                    onDragEnd = {
-                        dragging = false
-                        notifyDragging(false)
-                    },
-                    onDragCancel = {
-                        dragging = false
-                        notifyDragging(false)
-                    },
-                    onVerticalDrag = { change, dragAmount ->
-                        change.consume()
-                        val trackPx = size.height.toFloat()
-                        val max = currentState.maxValue
-                        if (max > 0) {
-                            val atTop = currentState.value <= 0 && dragAmount < 0f
-                            val atBottom = currentState.value >= max && dragAmount > 0f && currentHistoryOffset > 0
-                            if (atTop || atBottom) {
-                                val (lines, nextCarried) = dragDeltaToHistoryLines(dragAmount, historyPxPerLine, carried)
-                                carried = nextCarried
-                                if (lines != 0) scrollHistory(lines)
-                            } else {
-                                val geom = thumbGeometry(currentState.value, max, trackPx, trackPx, minThumbPx)
-                                val target = positionToScrollValue(change.position.y, trackPx, geom.lengthPx, max)
-                                scrollViewport(target)
+            .then(
+                if (revealed || dragging) {
+                    Modifier
+                        .pointerInput(Unit) {
+                            detectTapGestures { offset ->
+                                val max = currentState.maxValue
+                                if (max > 0) {
+                                    val trackPx = size.height.toFloat()
+                                    val geom = thumbGeometry(currentState.value, max, trackPx, trackPx, minThumbPx)
+                                    scrollViewport(positionToScrollValue(offset.y, trackPx, geom.lengthPx, max))
+                                }
                             }
-                        } else {
-                            val (lines, nextCarried) = dragDeltaToHistoryLines(dragAmount, historyPxPerLine, carried)
-                            carried = nextCarried
-                            if (lines != 0) scrollHistory(lines)
                         }
-                    },
-                )
-            },
+                        .pointerInput(Unit) {
+                            var carried = 0f
+                            detectVerticalDragGestures(
+                                onDragStart = {
+                                    carried = 0f
+                                    dragging = true
+                                    notifyDragging(true)
+                                },
+                                onDragEnd = {
+                                    dragging = false
+                                    notifyDragging(false)
+                                },
+                                onDragCancel = {
+                                    dragging = false
+                                    notifyDragging(false)
+                                },
+                                onVerticalDrag = { change, dragAmount ->
+                                    change.consume()
+                                    val trackPx = size.height.toFloat()
+                                    val max = currentState.maxValue
+                                    if (max > 0) {
+                                        val atTop = currentState.value <= 0 && dragAmount < 0f
+                                        val atBottomNow = currentState.value >= max && dragAmount > 0f && currentHistoryOffset > 0
+                                        if (atTop || atBottomNow) {
+                                            val (lines, nextCarried) = dragDeltaToHistoryLines(dragAmount, historyPxPerLine, carried)
+                                            carried = nextCarried
+                                            if (lines != 0) scrollHistory(lines)
+                                        } else {
+                                            val geom = thumbGeometry(currentState.value, max, trackPx, trackPx, minThumbPx)
+                                            val target = positionToScrollValue(change.position.y, trackPx, geom.lengthPx, max)
+                                            scrollViewport(target)
+                                        }
+                                    } else {
+                                        val (lines, nextCarried) = dragDeltaToHistoryLines(dragAmount, historyPxPerLine, carried)
+                                        carried = nextCarried
+                                        if (lines != 0) scrollHistory(lines)
+                                    }
+                                },
+                            )
+                        }
+                } else {
+                    Modifier
+                },
+            ),
         contentAlignment = Alignment.CenterEnd,
     ) {
+        if (thumbAlpha <= 0.01f && railAlpha <= 0.01f) return@Box
         Canvas(
             Modifier
                 .fillMaxHeight()
@@ -166,7 +209,186 @@ internal fun TermVerticalScrollbar(
     }
 }
 
-/** Slim horizontal scrollbar shown along the terminal bottom while panning wide lines. */
+/**
+ * Draggable vertical scrollbar tailored for virtualized `LazyColumn` terminal output:
+ * reads scroll offsets inside `derivedStateOf` to avoid recomposing the terminal on scroll,
+ * auto-hides when resting at live bottom, and scrubs seamlessly through cached + remote history.
+ */
+@Composable
+internal fun TermLazyVerticalScrollbar(
+    listState: LazyListState,
+    totalItems: Int,
+    historyOffset: Int,
+    onScrollViewportItem: (Int) -> Unit,
+    onScrollHistory: (Int) -> Unit,
+    onDragStateChanged: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var dragging by remember { mutableStateOf(false) }
+    var revealed by remember { mutableStateOf(false) }
+    val density = LocalDensity.current
+    val scope = rememberCoroutineScope()
+    val minThumbPx = with(density) { 36.dp.toPx() }
+    val historyPxPerLine = with(density) { 10.dp.toPx() }
+
+    val currentHistoryOffset by rememberUpdatedState(historyOffset)
+    val currentTotal by rememberUpdatedState(totalItems)
+    val scrollItem by rememberUpdatedState(onScrollViewportItem)
+    val scrollHistory by rememberUpdatedState(onScrollHistory)
+    val notifyDragging by rememberUpdatedState(onDragStateChanged)
+
+    val visibleCount by remember { derivedStateOf { listState.layoutInfo.visibleItemsInfo.size.coerceAtLeast(1) } }
+    val maxIndex by remember(totalItems) { derivedStateOf { (totalItems - visibleCount).coerceAtLeast(0) } }
+    val firstIndex by remember { derivedStateOf { listState.firstVisibleItemIndex } }
+    val atBottom by remember(historyOffset) {
+        derivedStateOf { historyOffset <= 0 && !listState.canScrollForward }
+    }
+    val scrolledUpItems by remember(totalItems) {
+        derivedStateOf { (maxIndex - firstIndex).coerceAtLeast(0) }
+    }
+    val shouldReveal by remember {
+        derivedStateOf {
+            dragging ||
+                historyOffset >= SCROLLBAR_SHOW_HISTORY_LINES ||
+                scrolledUpItems >= 2 ||
+                (listState.isScrollInProgress && !atBottom)
+        }
+    }
+
+    LaunchedEffect(shouldReveal, atBottom, dragging, listState.isScrollInProgress) {
+        if (shouldReveal) {
+            revealed = true
+        } else if (revealed && atBottom && !dragging && !listState.isScrollInProgress) {
+            delay(SCROLLBAR_IDLE_HIDE_MS)
+            revealed = false
+        }
+    }
+
+    val thumbAlpha by animateFloatAsState(
+        when {
+            !revealed -> 0f
+            dragging || listState.isScrollInProgress -> 0.92f
+            !atBottom -> 0.68f
+            else -> 0.55f
+        },
+        label = "lazy_vscroll_alpha",
+    )
+    val railAlpha by animateFloatAsState(
+        when {
+            !revealed -> 0f
+            dragging -> 0.36f
+            else -> 0.16f
+        },
+        label = "lazy_vrail_alpha",
+    )
+    val thumbColor = if (dragging || historyOffset > 0) Palette.accent else Palette.muted
+    val railColor = Palette.line
+
+    Box(
+        modifier = modifier
+            .width(26.dp)
+            .fillMaxHeight()
+            .then(
+                if (revealed || dragging) {
+                    Modifier
+                        .pointerInput(Unit) {
+                            detectTapGestures { offset ->
+                                val max = (currentTotal - listState.layoutInfo.visibleItemsInfo.size.coerceAtLeast(1)).coerceAtLeast(0)
+                                if (max > 0) {
+                                    val trackPx = size.height.toFloat()
+                                    val vis = listState.layoutInfo.visibleItemsInfo.size.coerceAtLeast(1).toFloat()
+                                    val geom = thumbGeometry(listState.firstVisibleItemIndex, max, vis, trackPx, minThumbPx)
+                                    val target = positionToScrollValue(offset.y, trackPx, geom.lengthPx, max)
+                                    scrollItem(target)
+                                    scope.launch { listState.scrollToItem(target) }
+                                }
+                            }
+                        }
+                        .pointerInput(Unit) {
+                            var carried = 0f
+                            detectVerticalDragGestures(
+                                onDragStart = {
+                                    carried = 0f
+                                    dragging = true
+                                    notifyDragging(true)
+                                },
+                                onDragEnd = {
+                                    dragging = false
+                                    notifyDragging(false)
+                                },
+                                onDragCancel = {
+                                    dragging = false
+                                    notifyDragging(false)
+                                },
+                                onVerticalDrag = { change, dragAmount ->
+                                    change.consume()
+                                    val trackPx = size.height.toFloat()
+                                    val vis = listState.layoutInfo.visibleItemsInfo.size.coerceAtLeast(1)
+                                    val max = (currentTotal - vis).coerceAtLeast(0)
+                                    if (max > 0) {
+                                        val atTop = listState.firstVisibleItemIndex <= 0 &&
+                                            listState.firstVisibleItemScrollOffset <= 0 &&
+                                            dragAmount < 0f
+                                        val atBottomNow = !listState.canScrollForward && dragAmount > 0f && currentHistoryOffset > 0
+                                        if (atTop || atBottomNow) {
+                                            val (lines, nextCarried) = dragDeltaToHistoryLines(dragAmount, historyPxPerLine, carried)
+                                            carried = nextCarried
+                                            if (lines != 0) scrollHistory(lines)
+                                        } else {
+                                            val geom = thumbGeometry(listState.firstVisibleItemIndex, max, vis.toFloat(), trackPx, minThumbPx)
+                                            val target = positionToScrollValue(change.position.y, trackPx, geom.lengthPx, max)
+                                            scrollItem(target)
+                                            scope.launch { listState.scrollToItem(target) }
+                                        }
+                                    } else {
+                                        val (lines, nextCarried) = dragDeltaToHistoryLines(dragAmount, historyPxPerLine, carried)
+                                        carried = nextCarried
+                                        if (lines != 0) scrollHistory(lines)
+                                    }
+                                },
+                            )
+                        }
+                } else {
+                    Modifier
+                },
+            ),
+        contentAlignment = Alignment.CenterEnd,
+    ) {
+        if (thumbAlpha <= 0.01f && railAlpha <= 0.01f) return@Box
+        Canvas(
+            Modifier
+                .fillMaxHeight()
+                .padding(end = 3.dp, top = 2.dp, bottom = 2.dp)
+                .width(if (dragging) 5.dp else 3.5.dp),
+        ) {
+            val w = size.width
+            val h = size.height
+            if (h <= 0f) return@Canvas
+            val radius = CornerRadius(w / 2f, w / 2f)
+            drawRoundRect(
+                color = railColor.copy(alpha = railAlpha),
+                topLeft = Offset.Zero,
+                size = Size(w, h),
+                cornerRadius = radius,
+            )
+            val (topPx, thumbLen) = if (maxIndex > 0) {
+                val geom = thumbGeometry(firstIndex, maxIndex, visibleCount.toFloat(), h, minThumbPx)
+                geom.offsetPx to geom.lengthPx
+            } else {
+                val len = minThumbPx.coerceAtMost(h)
+                historyThumbOffset(historyOffset, h, len) to len
+            }
+            drawRoundRect(
+                color = thumbColor.copy(alpha = thumbAlpha),
+                topLeft = Offset(0f, topPx),
+                size = Size(w, thumbLen),
+                cornerRadius = radius,
+            )
+        }
+    }
+}
+
+/** Smooth horizontal scrollbar shown along the terminal bottom while panning wide lines. */
 @Composable
 internal fun TermHorizontalScrollbar(
     scrollState: ScrollState,
@@ -175,7 +397,27 @@ internal fun TermHorizontalScrollbar(
     if (scrollState.maxValue <= 0) return
     val density = LocalDensity.current
     val minThumbPx = with(density) { 28.dp.toPx() }
-    val alpha by animateFloatAsState(if (scrollState.isScrollInProgress) 0.88f else 0.38f, label = "hscroll_alpha")
+    val revealThresholdPx = with(density) { SCROLLBAR_SHOW_VIEWPORT_DP.dp.roundToPx() }
+    var revealed by remember { mutableStateOf(false) }
+    val shouldReveal = shouldRevealHorizontalScrollbar(scrollState.value, scrollState.isScrollInProgress, revealThresholdPx)
+    LaunchedEffect(shouldReveal, scrollState.value, scrollState.isScrollInProgress) {
+        if (shouldReveal) {
+            revealed = true
+        } else if (revealed && scrollState.value <= 0 && !scrollState.isScrollInProgress) {
+            delay(SCROLLBAR_IDLE_HIDE_MS)
+            revealed = false
+        }
+    }
+    val alpha by animateFloatAsState(
+        when {
+            !revealed -> 0f
+            scrollState.isScrollInProgress -> 0.88f
+            else -> 0.48f
+        },
+        label = "hscroll_alpha",
+    )
+    val trackAlpha by animateFloatAsState(if (revealed) 0.22f else 0f, label = "htrack_alpha")
+    if (alpha <= 0.01f && trackAlpha <= 0.01f) return
     val barColor = Palette.accent
     val trackColor = Palette.line
 
@@ -185,7 +427,7 @@ internal fun TermHorizontalScrollbar(
         if (w <= 0f) return@Canvas
         val radius = CornerRadius(h / 2f, h / 2f)
         drawRoundRect(
-            color = trackColor.copy(alpha = 0.22f),
+            color = trackColor.copy(alpha = trackAlpha),
             topLeft = Offset.Zero,
             size = Size(w, h),
             cornerRadius = radius,

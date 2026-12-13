@@ -25,6 +25,10 @@ pub(crate) enum AgentKind {
     Antigravity,
     Grok,
     Letta,
+    Gemini,
+    Aider,
+    Amp,
+    Goose,
 }
 
 /// The longest session id Herdr records.
@@ -47,7 +51,7 @@ enum Arity {
 
 impl AgentKind {
     /// Every kind, in declaration order.
-    pub(crate) const ALL: [Self; 18] = [
+    pub(crate) const ALL: [Self; 22] = [
         Self::Claude,
         Self::Codex,
         Self::Opencode,
@@ -66,6 +70,10 @@ impl AgentKind {
         Self::Antigravity,
         Self::Grok,
         Self::Letta,
+        Self::Gemini,
+        Self::Aider,
+        Self::Amp,
+        Self::Goose,
     ];
 
     /// The kind for the agent name Herdr reports.
@@ -89,6 +97,10 @@ impl AgentKind {
             "agy" => Self::Antigravity,
             "grok" => Self::Grok,
             "letta" => Self::Letta,
+            "gemini" => Self::Gemini,
+            "aider" => Self::Aider,
+            "amp" => Self::Amp,
+            "goose" => Self::Goose,
             _ => return None,
         })
     }
@@ -114,6 +126,10 @@ impl AgentKind {
             Self::Antigravity => "agy",
             Self::Grok => "grok",
             Self::Letta => "letta",
+            Self::Gemini => "gemini",
+            Self::Aider => "aider",
+            Self::Amp => "amp",
+            Self::Goose => "goose",
         }
     }
 
@@ -368,11 +384,20 @@ impl AgentKind {
             | Self::Qodercli
             | Self::Qwen
             | Self::Cursor
-            | Self::Grok => flag("--resume"),
+            | Self::Grok
+            | Self::Gemini => flag("--resume"),
             Self::Opencode | Self::Pi | Self::Kimi | Self::Kilo => flag("--session"),
             Self::Mastracode => flag("--thread"),
             Self::Antigravity => flag("--conversation"),
             Self::Codex => argv.extend(["resume".to_owned(), reference.to_owned()]),
+            Self::Aider => argv.push("--restore-chat-history".to_owned()),
+            Self::Amp => argv.extend(["threads".to_owned(), "continue".to_owned(), reference.to_owned()]),
+            Self::Goose => argv.extend([
+                "session".to_owned(),
+                "-r".to_owned(),
+                "-n".to_owned(),
+                reference.to_owned(),
+            ]),
             // Their resume flags take an optional value, so it must be inline.
             Self::Copilot | Self::Omp => argv.push(format!("--resume={reference}")),
             Self::Letta => match reference.strip_prefix("default:") {

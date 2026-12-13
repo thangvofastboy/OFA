@@ -41,6 +41,12 @@ pub(crate) struct ScrollbarDrag {
     want: Option<u64>,
 }
 
+impl ScrollbarDrag {
+    pub(super) fn held_pane(&self) -> Option<&str> {
+        self.held.then_some(self.pane.as_str())
+    }
+}
+
 /// A drag of the border between panes. The split is kept as pressed: its
 /// area, which the ratio divides, does not move with its own border. `grab`
 /// keeps the pointer's place on the border; `want` is the latest ratio not yet
@@ -530,6 +536,7 @@ impl HerdrWindow {
         } else {
             f32::from(bar.thumb.size.height) / 2.
         };
+        self.scrollbar_visibility.reveal(&pane);
         self.scrollbar_drag = Some(ScrollbarDrag {
             pane,
             boot: snapshot.boot_id.clone(),

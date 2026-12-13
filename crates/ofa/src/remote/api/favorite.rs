@@ -2,7 +2,8 @@
 //! (`agent_favorites`), so the call needs the device token only: a star
 //! reads and types nothing.
 use super::{
-    Api, Request, Response, Value, bounded_id, error, failure_response, json_response, parse_body,
+    Api, Request, Response, Value, bounded_id, error, failure_response, json_response,
+    pane::optional_host_id, parse_body,
 };
 use serde_json::json;
 
@@ -17,7 +18,11 @@ impl Api {
         let Some(favorite) = body.get("favorite").and_then(Value::as_bool) else {
             return error(400, "bad_request", "favorite must be true or false");
         };
-        match self.backend.favorite(&pane, favorite) {
+        let host = match optional_host_id(&body) {
+            Ok(host) => host,
+            Err(response) => return response,
+        };
+        match self.backend.favorite_on(&pane, favorite, host.as_deref()) {
             Ok(true) => json_response(200, &json!({})),
             Ok(false) => error(404, "no_agent", "No agent runs in that pane"),
             Err(failure) => failure_response(failure),

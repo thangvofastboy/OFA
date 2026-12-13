@@ -11,7 +11,13 @@ use crate::{
 };
 use gpui::{prelude::*, *};
 use herdr_client::protocol::{FrameData, PaneSurfaceFrame, PaneSurfacePane, SurfaceRect};
-use std::{cell::RefCell, ops::Range, rc::Rc, sync::Arc};
+use std::{
+    cell::RefCell,
+    ops::Range,
+    rc::Rc,
+    sync::Arc,
+    time::{Duration, Instant},
+};
 
 /// Whose cells a region paints.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -40,6 +46,7 @@ struct Region {
     highlights: Vec<Highlight>,
     look: Look,
     slide: Option<Sliding>,
+    show_scrollbar: bool,
 }
 
 /// A region's slide with its cells split once, at the pane's inner edge, for
@@ -80,6 +87,7 @@ impl Region {
             _ => false,
         };
         slide
+            && self.show_scrollbar == next.show_scrollbar
             && self.area == next.area
             && self.highlights == next.highlights
             && self.look == next.look
@@ -229,7 +237,11 @@ impl Render for RegionView {
                         &look.font,
                         highlights,
                         panes,
-                        Some(Part { area, layer }),
+                        Some(Part {
+                            area,
+                            layer,
+                            show_scrollbar: region.show_scrollbar,
+                        }),
                         None,
                         window,
                         cx,
@@ -371,8 +383,49 @@ impl HerdrWindow {
             self.regions.clear();
             return Vec::new();
         };
+        let now = Instant::now();
+        let dragging = self
+            .scrollbar_drag
+            .as_ref()
+            .and_then(super::mouse::ScrollbarDrag::held_pane);
+        let hide_in = self
+            .scrollbar_visibility
+            .sync(&surface.panes, dragging, now);
+        match hide_in {
+            Some(delay) => {
+                let target = now + delay + Duration::from_millis(20);
+                let keep = self
+                    .scrollbar_hide_task
+                    .as_ref()
+                    .is_some_and(|(deadline, _)| *deadline <= target);
+                if !keep {
+                    let wait = target.saturating_duration_since(now);
+                    let timer = cx.background_executor().clone();
+                    let task = cx.spawn(async move |this, cx| {
+                        timer.timer(wait).await;
+                        let _ = this.update(cx, |view, cx| {
+                            view.scrollbar_hide_task = None;
+                            view.redraw_terminal(cx);
+                            cx.notify();
+                        });
+                    });
+                    self.scrollbar_hide_task = Some((target, task));
+                }
+            }
+            None => {
+                self.scrollbar_hide_task = None;
+            }
+        }
         let mut previous = std::mem::take(&mut self.regions);
         for (owner, area) in partition(&surface.frame, &surface.panes) {
+            let show_scrollbar = match &owner {
+                Owner::Pane(id) => self.scrollbar_visibility.visible(id),
+                Owner::Chrome => surface.panes.iter().any(|pane| {
+                    pane.scrollbar_rect
+                        .is_some_and(|rect| terminal_painter::covers(&area, rect.x, rect.y))
+                        && self.scrollbar_visibility.visible(&pane.pane_id)
+                }),
+            };
             let slide = match &owner {
                 Owner::Pane(id) => slide.take_if(|slide| slide.pane_id == *id),
                 Owner::Chrome => None,
@@ -385,6 +438,7 @@ impl HerdrWindow {
                 area,
                 look: look.clone(),
                 slide,
+                show_scrollbar,
             });
             let kept = previous
                 .iter()

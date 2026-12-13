@@ -1,5 +1,13 @@
 package io.github.thangvofastboy.ofa.remote
 
+import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Intent
+import android.speech.RecognizerIntent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import androidx.activity.compose.BackHandler
@@ -12,7 +20,10 @@ import androidx.compose.material3.rememberDrawerState
 import androidx.compose.material.icons.rounded.LinkOff
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.ChatBubble
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.Difference
 import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material.icons.rounded.Palette
@@ -114,6 +125,8 @@ fun HomeScreen(
     startTab: Int = 0,
     focusPane: String? = null,
     launch: Int = 0,
+    startCleanup: Boolean = false,
+    startDevLoop: DevLoopSection? = null,
     /** Keeps the wake details this computer gives, when the phone had none or they changed. */
     wakeFound: (Wake) -> Unit = {},
     /** Reads and keeps the terminal's view options on the phone; the chat bubble's small window does neither. */
@@ -131,7 +144,7 @@ fun HomeScreen(
     var overview by remember { mutableStateOf(cached?.overview) }
     var queue by remember { mutableStateOf(cached?.queue.orEmpty()) }
     var liveAgents by remember { mutableStateOf(cached?.agents ?: Agents(emptyList(), emptyList())) }
-    var liveHealth by remember { mutableStateOf(cached?.health?.let { HealthReading(it, stale = false) }) }
+    var liveHealth by remember { mutableStateOf(cached?.health?.let { HealthReading(it, stale = false, history = HealthHistory().append(it)) }) }
     var pendingFavorites by remember { mutableStateOf(PendingFavorites()) }
     // What every list shows: the computer's agents with stars still on their way applied.
     val agents = remember(liveAgents, pendingFavorites) { pendingFavorites.applyTo(liveAgents) }
@@ -170,16 +183,27 @@ fun HomeScreen(
     val openChat = rememberChatBubble()
     var browserOpen by rememberSaveable { mutableStateOf(false) }
     var changesOpen by rememberSaveable { mutableStateOf(false) }
-    var cleanupOpen by rememberSaveable { mutableStateOf(false) }
+    var cleanupOpen by rememberSaveable { mutableStateOf(startCleanup) }
+    var devLoopSection by rememberSaveable { mutableStateOf(startDevLoop) }
+    // A pane to focus once the terminal answers (after the secret, if one is needed).
+    var pendingFocus by remember { mutableStateOf(focusPane) }
     // Browser and Changes take the screen from the clean up, however they were opened.
-    LaunchedEffect(browserOpen, changesOpen) { if (browserOpen || changesOpen) cleanupOpen = false }
-    // A widget link to this computer while it is open: switch to its tab, keeping drafts and the terminal.
+    LaunchedEffect(browserOpen, changesOpen) {
+        if (browserOpen || changesOpen) {
+            cleanupOpen = false
+            devLoopSection = null
+        }
+    }
+    LaunchedEffect(cleanupOpen) { if (cleanupOpen) devLoopSection = null }
+    // A widget or Hub link to this computer while it is open: switch to its tab or Clean up, keeping drafts and the terminal.
     LaunchedEffect(launch) {
         if (launch == 0) return@LaunchedEffect
         tab = startTab
+        pendingFocus = focusPane
         browserOpen = false
         changesOpen = false
-        cleanupOpen = false
+        cleanupOpen = startCleanup
+        devLoopSection = startDevLoop
     }
     var refreshing by remember { mutableStateOf(false) }
     // How the terminal is shown; the header's Action menu sets them.
@@ -271,7 +295,8 @@ fun HomeScreen(
                                 ApiPool.update(origin = server.origin, agents = event.agents)
                             }
                             is Live.HealthUpdate -> {
-                                liveHealth = HealthReading(event.health, stale = false)
+                                val nextHistory = (liveHealth?.history ?: HealthHistory()).append(event.health)
+                                liveHealth = HealthReading(event.health, stale = false, history = nextHistory)
                                 ApiPool.update(origin = server.origin, health = event.health)
                             }
                             is Live.Terminal -> {
@@ -348,8 +373,6 @@ fun HomeScreen(
         }
     }
 
-    // A pane to focus once the terminal answers (after the secret, if one is needed).
-    var pendingFocus by remember { mutableStateOf(focusPane) }
     val terminalReady = (screen != null || tab == CHAT_TAB) && terminalRefused == null
     LaunchedEffect(pendingFocus, terminalReady) {
         val pane = pendingFocus ?: return@LaunchedEffect
@@ -374,8 +397,31 @@ fun HomeScreen(
         browserOpen = false
         changesOpen = false
         cleanupOpen = false
-        // Side by side, the terminal is already in view: stay on the tab the agent was tapped in.
-        if (!wide) tab = TERMINAL_TAB
+        devLoopSection = null
+        // Side by side, the terminal is already in view unless the user is on Overview/Workspaces.
+        if (!wide || tab != AGENTS_TAB) tab = TERMINAL_TAB
+    }
+
+    // One tab per tap: a second tap while the first is on its way does nothing.
+    var tabPending by remember { mutableStateOf(false) }
+    var newTabOpen by remember { mutableStateOf(false) }
+    val tabOpened = stringResource(R.string.new_tab_done)
+    val tabOpenedNamed = stringResource(R.string.new_tab_done_named)
+    val openNewTab = { if (!tabPending) newTabOpen = true }
+    fun createNewTab(name: String?) {
+        if (tabPending) return
+        tabPending = true
+        scope.launch {
+            try {
+                guarded {
+                    api.createTab(name, secret.value)
+                    showTerminal()
+                    say(if (name != null) tabOpenedNamed.format(name) else tabOpened)
+                }
+            } finally {
+                tabPending = false
+            }
+        }
     }
 
     val desk = DeskActions(
@@ -383,17 +429,18 @@ fun HomeScreen(
             if (agent.status == "done") seenDone = seenDone + agent.paneId
             scope.launch {
                 guarded {
-                    api.focus(agent.paneId, secret.value)
+                    api.focus(agent.paneId, secret.value, agent.hostId)
                     showTerminal()
                 }
             }
         },
         focusWorkspace = { workspace ->
-            workspace.id?.let { id -> scope.launch { guarded { api.focusWorkspace(id, secret.value) } } }
+            workspace.id?.let { id -> scope.launch { guarded { api.focusWorkspace(id, secret.value, workspace.hostId) } } }
         },
-        focusTab = { target -> scope.launch { guarded { api.focusTab(target.id, secret.value) } } },
-        rename = { target, name -> scope.launch { guarded { api.renameTab(target.id, name, secret.value) } } },
+        focusTab = { target -> scope.launch { guarded { api.focusTab(target.id, secret.value, target.hostId) } } },
+        rename = { target, name -> scope.launch { guarded { api.renameTab(target.id, name, secret.value, target.hostId) } } },
         run = { command -> scope.launch { guarded { api.command(command, secret.value) } } },
+        newTab = openNewTab,
         newAgent = {
             scope.launch {
                 guarded {
@@ -408,13 +455,14 @@ fun HomeScreen(
         prompt = { agent, text ->
             scope.launch {
                 guarded {
-                    inputs.withLock { typing(text, enter = true).forEach { api.typeInto(agent.paneId, it, secret.value) } }
+                    inputs.withLock { typing(text, enter = true).forEach { api.typeInto(agent.paneId, it, secret.value, agent.hostId) } }
                     say(sentTo.format(agent.label))
                 }
             }
         },
         favorite = { agent ->
             val pane = agent.paneId
+            val hostId = agent.hostId
             val (state, start) = pendingFavorites.begin(pane, !agent.favorite)
             pendingFavorites = state
             if (start) scope.launch {
@@ -423,14 +471,14 @@ fun HomeScreen(
                     var accepted = false
                     guarded {
                         try {
-                            api.favorite(pane, request.favorite)
+                            api.favorite(pane, request.favorite, hostId)
                             accepted = true
                         } catch (gone: ApiError) {
                             // The agent exited: drop the pending star quietly, not as an outdated OFA.
                             if (gone.code != "no_agent") throw gone
                         }
                     }
-                    val server = liveAgents.agents.firstOrNull { it.paneId == pane }?.favorite
+                    val server = liveAgents.agents.firstOrNull { it.paneId == pane && it.hostId == hostId }?.favorite
                     val (after, again) = pendingFavorites.done(pane, request.token, accepted, server == request.favorite)
                     pendingFavorites = after
                     if (!again) break
@@ -439,20 +487,46 @@ fun HomeScreen(
         },
     )
 
-    // One tab per tap: a second tap while the first is on its way does nothing.
-    var tabPending by remember { mutableStateOf(false) }
-    val tabOpened = stringResource(R.string.new_tab_done)
-    val newTab = {
-        if (!tabPending) {
-            tabPending = true
-            scope.launch {
-                try {
-                    guarded {
-                        api.command(Desk.Tab, secret.value)
-                        say(tabOpened)
-                    }
-                } finally {
-                    tabPending = false
+    val clipPulled = stringResource(R.string.clipboard_pulled)
+    val clipEmpty = stringResource(R.string.clipboard_empty)
+    val clipPushed = stringResource(R.string.clipboard_pushed)
+    fun pullClipboard() {
+        scope.launch {
+            guarded {
+                val payload = api.readClipboard(secret.value)
+                if (payload.text.isEmpty()) {
+                    say(clipEmpty)
+                } else {
+                    val cm = context.getSystemService(ClipboardManager::class.java)
+                    cm?.setPrimaryClip(ClipData.newPlainText("OFA Desktop Clipboard", payload.text))
+                    say(clipPulled)
+                }
+            }
+        }
+    }
+    fun pushClipboard() {
+        val cm = context.getSystemService(ClipboardManager::class.java)
+        val text = cm?.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
+        if (text.isEmpty()) {
+            say(clipEmpty)
+            return
+        }
+        scope.launch {
+            guarded {
+                api.writeClipboard(text, secret.value)
+                say(clipPushed)
+            }
+        }
+    }
+
+    val voicePrompt = stringResource(R.string.voice_prompt)
+    val voiceUnavailable = stringResource(R.string.voice_unavailable)
+    val voiceLoopLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.trim().orEmpty()
+            if (spoken.isNotEmpty()) {
+                scope.launch {
+                    guarded { inputs.withLock { typing(spoken, enter = true).forEach { api.type(it, secret.value) } } }
                 }
             }
         }
@@ -491,7 +565,10 @@ fun HomeScreen(
         openChatTab = { tab = CHAT_TAB },
         openAgents = { tab = AGENTS_TAB },
         assignTask = { dispatchOpen = true },
-        openCleanup = { browserOpen = false; changesOpen = false; cleanupOpen = true },
+        openCleanup = { browserOpen = false; changesOpen = false; devLoopSection = null; cleanupOpen = true },
+        openDevLoop = { browserOpen = false; changesOpen = false; cleanupOpen = false; devLoopSection = it },
+        pullClipboard = ::pullClipboard,
+        pushClipboard = ::pushClipboard,
     )
 
     // The hidden side panel, as the computer's left sidebar; the header's menu opens it.
@@ -530,7 +607,8 @@ fun HomeScreen(
             outbox = outbox,
             online = offline == null,
             retry = { reconnect++ },
-            newTab = newTab,
+            newTab = openNewTab,
+            openActivity = { browserOpen = false; changesOpen = false; cleanupOpen = false; devLoopSection = DevLoopSection.Activity },
         ) { onSignedOut(SignOut.Expired) }
     }
     val terminalTab = remember { movableContentOf { terminalContent() } }
@@ -566,7 +644,7 @@ fun HomeScreen(
                                 toTop = { scope.launch { guarded { api.scroll(MAX_SCROLL, secret.value) } } },
                                 keys = { keysOpen = true },
                                 switcher = { switcherOpen = true },
-                                newTab = newTab,
+                                newTab = openNewTab,
                                 capture = capture,
                                 say = ::say,
                             )
@@ -586,10 +664,25 @@ fun HomeScreen(
                                 leadingIcon = { Icon(Icons.Rounded.Difference, null, tint = Palette.muted) },
                                 onClick = { menu = false; browserOpen = false; changesOpen = true },
                             )
-                            if (cleanupOnPhone(overview, online = offline == null)) DropdownMenuItem(
+                            DropdownMenuItem(
                                 text = { Text(stringResource(R.string.cleanup_title)) },
                                 leadingIcon = { Icon(Icons.Rounded.CleaningServices, null, tint = Palette.muted) },
-                                onClick = { menu = false; browserOpen = false; changesOpen = false; cleanupOpen = true },
+                                onClick = { menu = false; browserOpen = false; changesOpen = false; devLoopSection = null; cleanupOpen = true },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.dev_tools_title)) },
+                                leadingIcon = { Icon(Icons.Rounded.Build, null, tint = Palette.muted) },
+                                onClick = { menu = false; browserOpen = false; changesOpen = false; cleanupOpen = false; devLoopSection = DevLoopSection.CostAndAwake },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.clipboard_pull)) },
+                                leadingIcon = { Icon(Icons.Rounded.ContentPaste, null, tint = Palette.muted) },
+                                onClick = { menu = false; pullClipboard() },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.clipboard_push)) },
+                                leadingIcon = { Icon(Icons.Rounded.ContentCopy, null, tint = Palette.muted) },
+                                onClick = { menu = false; pushClipboard() },
                             )
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.theme)) },
@@ -630,6 +723,21 @@ fun HomeScreen(
                 ChangesScreen(api, secret.value, ::say) { changesOpen = false }
             } else if (cleanupOpen) {
                 CleanupScreen(api, secret, server.alias ?: overview?.company ?: server.name, ::say) { cleanupOpen = false }
+            } else if (devLoopSection != null) {
+                DevLoopScreen(
+                    api = api,
+                    secret = secret.value,
+                    initialSection = devLoopSection ?: DevLoopSection.Activity,
+                    onSendPrompt = { text ->
+                        scope.launch {
+                            guarded {
+                                inputs.withLock { typing(text, enter = true).forEach { api.type(it, secret.value) } }
+                            }
+                        }
+                    },
+                    say = ::say,
+                    close = { devLoopSection = null },
+                )
             } else if (wide && !zen && (tab == AGENTS_TAB || tab == TERMINAL_TAB)) {
                 SplitPanes(list = { AgentsTab(agents, desk, seenDone = seenDone) }, terminal = { terminalTab() })
             } else when (tab) {
@@ -654,9 +762,10 @@ fun HomeScreen(
                     outbox = outbox,
                     onOpenAgent = { agent ->
                         if (agent.status == "done") seenDone = seenDone + agent.paneId
-                        scope.launch { guarded { api.focus(agent.paneId, secret.value) } }
+                        scope.launch { guarded { api.focus(agent.paneId, secret.value, agent.hostId) } }
                     },
                     onOpenTerminal = { tab = TERMINAL_TAB },
+                    onOpenActivity = { browserOpen = false; changesOpen = false; cleanupOpen = false; devLoopSection = DevLoopSection.Activity },
                     onSay = { say(it) },
                     onSignedOut = { onSignedOut(SignOut.Expired) },
                 )
@@ -681,13 +790,28 @@ fun HomeScreen(
                 ) {
                     browserOpen = false
                     changesOpen = false
+                    cleanupOpen = false
+                    devLoopSection = null
                     tab = it
                 }
             }
             ReadAloud(
-                api, agents, secret.value,
+                api,
+                agents,
+                secret.value,
                 // Top centre: the bottom holds the terminal's input row, and zen's buttons take the top corners.
                 Modifier.align(Alignment.TopCenter).padding(top = 8.dp),
+                onSpokeComplete = {
+                    val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                        putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                        putExtra(RecognizerIntent.EXTRA_PROMPT, voicePrompt)
+                    }
+                    try {
+                        voiceLoopLauncher.launch(intent)
+                    } catch (_: ActivityNotFoundException) {
+                        say(voiceUnavailable)
+                    }
+                },
             )
         }
     }
@@ -708,6 +832,12 @@ fun HomeScreen(
         )
     }
     if (switcherOpen) QuickSwitcher(agents, desk) { switcherOpen = false }
+    if (newTabOpen) {
+        NewTabDialog(dismiss = { newTabOpen = false }) { name ->
+            newTabOpen = false
+            createNewTab(name)
+        }
+    }
     if (dispatchOpen) {
         val dispatchSecrets = remember(server.origin, secret.value) {
             mutableMapOf<String, String>().apply {

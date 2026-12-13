@@ -147,10 +147,10 @@ fn the_confirmation_says_how_many_password_prompts_follow(cx: &mut TestAppContex
         })
     });
     draw(cx);
-    // apt-get, one dpkg for both packages, the snap, journalctl.
+    // All system items combine into a single prompt.
     assert_eq!(
         view.read_with(cx, |view, _| view.cleanup_drawer.as_ref().unwrap().prompts),
-        4
+        1
     );
     assert!(cx.debug_bounds("cleanup-confirm-prompts").is_some());
 }

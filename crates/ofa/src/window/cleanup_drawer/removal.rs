@@ -213,12 +213,13 @@ impl HerdrWindow {
         let Some(snapshot) = self.live.snapshot.as_deref().filter(|_| local) else {
             return Err(PhoneRefusal::NotLocal);
         };
-        let audit = match requester {
-            Requester::Desktop => None,
-            Requester::Phone(device) => Some(Audit::new(device, &items)),
+        let (audit, remember_polkit) = match requester {
+            Requester::Desktop => (None, drawer.remember_polkit),
+            Requester::Phone(device) => (Some(Audit::new(device, &items)), false),
         };
         let cache = &self.menu.pr_cache;
-        let selection = Selection::new(items, snapshot, |input| cache.get(input));
+        let selection = Selection::new(items, snapshot, |input| cache.get(input))
+            .with_remember_polkit(remember_polkit);
         self.start_cleanup_removal(slot, selection, run, wire, window, cx);
         let Some(drawer) = &mut self.cleanup_drawer else {
             return Err(PhoneRefusal::NotStarted);

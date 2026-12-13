@@ -18,9 +18,11 @@ class CleanupStageTest {
     ) = CleanupView(setting, phase, scan, emptyList(), emptyMap(), report, refused)
 
     @Test
-    fun anotherSettingOrAnUnknownWordNeverShowsLines() {
-        assertEquals(CleanupStage.Off, cleanupStage(view(CleanupPhase.Report, CleanupSetting.Ask), null))
+    fun anotherSettingOrAnUnknownWordSeparatesAskFromOff() {
+        assertEquals(CleanupStage.AskOnly, cleanupStage(view(CleanupPhase.Report, CleanupSetting.Ask), null))
+        assertFalse(CleanupStage.AskOnly.polls)
         assertEquals(CleanupStage.Off, cleanupStage(view(CleanupPhase.Report, CleanupSetting.Off), null))
+        assertFalse(CleanupStage.Off.polls)
         assertEquals(CleanupStage.Outdated, cleanupStage(view(CleanupPhase.Report, null), null))
     }
 

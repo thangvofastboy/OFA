@@ -387,7 +387,7 @@ Volumes may hold database data. Deleting them cannot be undone.	Volume có thể
 Each item is checked again just before it goes; any that changed are skipped.	Mỗi mục được kiểm tra lại ngay trước khi xoá; mục nào đã thay đổi sẽ bị bỏ qua.
 Removing {} ({}/{})	Đang xoá {} ({}/{})
 Running as the administrator: this cannot be stopped until it ends, since stopping dpkg midway can break the system.	Đang chạy với quyền quản trị viên: không thể dừng cho tới khi xong, vì dừng dpkg giữa chừng có thể làm hỏng hệ thống.
-Up to {} administrator password prompt(s) follow, one per command.	Sẽ hỏi mật khẩu quản trị viên tối đa {} lần, mỗi lệnh một lần.
+One administrator password prompt follows for all selected system items.	Sẽ hỏi mật khẩu quản trị viên một lần cho tất cả mục hệ thống đã chọn.
 Asking Herdr to remove {} ({}/{})	Đang nhờ Herdr xoá {} ({}/{})
 Waiting for Herdr to remove the worktrees	Đang chờ Herdr xoá các worktree
 Requested	Đã yêu cầu
@@ -463,3 +463,16 @@ Clean up from {} starts in {} s	Dọn dẹp từ {} bắt đầu sau {} giây
 Refused a clean up from {} at {}: {}	Đã từ chối dọn dẹp từ {} lúc {}: {}
 {} asked for this dialog; nothing happens until you confirm	{} đã yêu cầu hộp thoại này; không có gì xảy ra cho đến khi bạn xác nhận
 An MCP client asked for this dialog; nothing happens until you confirm	Một ứng dụng MCP đã yêu cầu hộp thoại này; không có gì xảy ra cho đến khi bạn xác nhận
+AI picking...	AI đang chọn...
+AI Auto-Select	AI chọn rác
+of {} reclaimable	trên {} có thể giải phóng
+{} selected	{} đã chọn
+Polkit saved	Đã lưu Polkit
+Revoking...	Đang thu hồi...
+1 admin prompt	1 lần hỏi admin
+AI is analyzing safe items to reclaim...	AI đang phân tích các mục an toàn để dọn...
+AI	AI
+Smart Rules	Quy tắc thông minh
+{} item(s) selected	Đã chọn {} mục
+Don't ask again (install OFA Polkit policy)	Không hỏi lại lần sau (cài chính sách Polkit của OFA)
+Using saved OFA Polkit authorization — no password prompt needed.	Đang dùng quyền Polkit đã lưu — không cần nhập mật khẩu.

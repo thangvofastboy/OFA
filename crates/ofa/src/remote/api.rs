@@ -18,17 +18,17 @@ mod transfer;
 pub(crate) use transfer::{Image, ImageKind};
 
 use super::{
-    Error, assets, cleanup,
+    Error, assets,
+    chat::ChatFeed,
+    cleanup,
     config::{PhoneCleanup, Settings, permitted, tailnet_or_loopback},
     devices::{Device, Store},
     health,
     http::{FILE_PATH, IMAGE_PATH, MAX_BODY, Method, Reply, Request, Response, Stream},
-    chat::ChatFeed,
     last_reply::LastReply,
     lockout::Lockout,
-    processes,
     pane_attach::{Attachable, Attaches},
-    pr,
+    pr, processes,
     screen::MAX_PANE_ID,
     share,
     stream::{self, Slot, Terminal, Timing},
@@ -97,10 +97,31 @@ pub(crate) trait Backend: Send + Sync {
     fn screen(&self, known: Option<&str>, pane_only: bool) -> Result<Option<Screen>, Failure>;
     /// Types `input` into the pane `pane`, or the focused one without it.
     fn type_in(&self, input: Input, pane: Option<String>) -> Result<Value, Failure>;
+    /// Types `input` into `pane` (optionally on `host`), or the focused one without it.
+    fn type_in_on(
+        &self,
+        input: Input,
+        pane: Option<String>,
+        _host: Option<&str>,
+    ) -> Result<Value, Failure> {
+        self.type_in(input, pane)
+    }
     /// Switches the computer to a workspace, tab or agent pane.
     fn focus(&self, target: OwnedNavigationTarget) -> Result<Value, Failure>;
+    /// Switches the computer to a workspace, tab or agent pane, optionally on `host`.
+    fn focus_on(
+        &self,
+        target: OwnedNavigationTarget,
+        _host: Option<&str>,
+    ) -> Result<Value, Failure> {
+        self.focus(target)
+    }
     /// Runs one of the commands in `desk::ALLOWED`: open a workspace, tab or split.
     fn run(&self, command: Command) -> Result<Value, Failure>;
+    /// Opens a new tab in the focused workspace and focuses it, optionally named `name`.
+    fn create_tab(&self, _name: Option<&str>) -> Result<Value, Failure> {
+        self.run(Command::Tab)
+    }
     /// Scrolls the focused pane, up into its history when `lines` is positive.
     fn scroll(&self, lines: i16) -> Result<Value, Failure>;
     /// Clicks at UTF-16 `offset` of row `row` of the terminal the phone was
@@ -143,6 +164,15 @@ pub(crate) trait Backend: Send + Sync {
     fn rename_tab(&self, _tab_id: &str, _name: &str) -> Result<Value, Failure> {
         Err(Failure::Unavailable)
     }
+    /// Renames the tab `tab_id` (optionally on `host`) to `name`.
+    fn rename_tab_on(
+        &self,
+        tab_id: &str,
+        name: &str,
+        _host: Option<&str>,
+    ) -> Result<Value, Failure> {
+        self.rename_tab(tab_id, name)
+    }
     /// What the Claude Code agent in `pane_id` last said, read from its
     /// transcript on this computer: `None` when it has no such reply (another
     /// kind of agent, no transcript). A session on another machine is refused.
@@ -157,6 +187,15 @@ pub(crate) trait Backend: Send + Sync {
     /// when none runs there, which the route answers as not found.
     fn favorite(&self, _pane_id: &str, _favorite: bool) -> Result<bool, Failure> {
         Ok(false)
+    }
+    /// Stars or unstars the agent in `pane_id`, optionally on `host`.
+    fn favorite_on(
+        &self,
+        pane_id: &str,
+        favorite: bool,
+        _host: Option<&str>,
+    ) -> Result<bool, Failure> {
+        self.favorite(pane_id, favorite)
     }
     /// The menu the agent in `pane_id` waits on, read from the cells the
     /// computer's window shows; `None` when it shows none. Only the focused
@@ -187,6 +226,14 @@ pub(crate) trait Backend: Send + Sync {
     /// Stops the countdown of the removal `scan` named, in whichever window.
     fn cleanup_cancel(&self, _scan: ScanRef) -> Result<(), cleanup::Error> {
         Err(Failure::Unavailable.into())
+    }
+    /// Runs AI or rule-based safe auto-selection for the phone's Clean up list.
+    fn cleanup_ai_pick(&self) -> Result<Value, cleanup::Error> {
+        Err(Failure::Unavailable.into())
+    }
+    /// Handles a Phase-3 dev-loop request (`caffeine`, `claude_activity`, `checkpoints`, etc.).
+    fn devloop(&self, _call: super::devloop::Call) -> Result<Value, Failure> {
+        Err(Failure::Unavailable)
     }
     /// The end of the log of check `index` of the list `/api/pr` sent, read
     /// from GitHub off the UI thread.
@@ -284,6 +331,8 @@ pub(super) fn screen_body(screen: &Screen) -> Value {
         "rows": screen.rows,
         "screen": screen.ansi,
         "theme": screen.colors.to_json(),
+        "scroll_offset": screen.scroll_offset,
+        "scroll_max": screen.scroll_max,
     })
 }
 
@@ -598,6 +647,10 @@ impl Api {
                 let gate = || self.secret_gate(request, now);
                 return cleanup::cancel(self.settings.phone_cleanup, self.backend(), gate, request);
             }
+            ("/api/cleanup/ai-pick", false) => {
+                let gate = || self.secret_gate(request, now);
+                return cleanup::ai_pick(self.settings.phone_cleanup, self.backend(), gate);
+            }
             ("/api/decide", false) => return self.decide(request),
             ("/api/terminal", true) => return self.screen(request, now),
             ("/api/terminal/input", false) => return self.type_in(request, now),
@@ -627,8 +680,7 @@ impl Api {
             }
             (
                 "/api/overview" | "/api/queue" | "/api/agents" | "/api/terminal" | "/api/changes"
-                | "/api/health" | "/api/processes" | "/api/pr" | "/api/wake-info"
-                | "/api/cleanup",
+                | "/api/health" | "/api/processes" | "/api/pr" | "/api/wake-info" | "/api/cleanup",
                 false,
             ) => {
                 return error(405, "method", "Use GET");
@@ -640,6 +692,7 @@ impl Api {
                 | "/api/cleanup/open"
                 | "/api/cleanup/remove"
                 | "/api/cleanup/cancel"
+                | "/api/cleanup/ai-pick"
                 | "/api/decide"
                 | "/api/pr/merge"
                 | "/api/unpair"
@@ -659,7 +712,12 @@ impl Api {
             ) => {
                 return error(405, "method", "Use POST");
             }
-            _ => return error(404, "not_found", "Not found"),
+            _ => {
+                if let Some(response) = super::devloop::route(self, request, now) {
+                    return response;
+                }
+                return error(404, "not_found", "Not found");
+            }
         };
         match result {
             Ok(value) => json_response(200, &value),
@@ -768,7 +826,7 @@ impl Api {
     /// calls as weighty as typing into a shell, such as removing files: off
     /// a tailnet or loopback address the key is required, and a wrong one
     /// counts toward the lockout.
-    fn secret_gate(&self, request: &Request, now: Instant) -> Result<(), Response> {
+    pub(super) fn secret_gate(&self, request: &Request, now: Instant) -> Result<(), Response> {
         let secret = &self.settings.terminal_secret;
         if !tailnet_or_loopback(self.settings.bind) && !secret.is_set() {
             return Err(error(
