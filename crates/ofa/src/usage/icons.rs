@@ -3,6 +3,10 @@
 
 pub(crate) static PROVIDER_ICONS: &[(&str, &[u8])] = &[
     (
+        "icons/providers/anthropic.svg",
+        include_bytes!("../../../../assets/icons/providers/anthropic.svg"),
+    ),
+    (
         "icons/providers/cursor.svg",
         include_bytes!("../../../../assets/icons/providers/cursor.svg"),
     ),
@@ -33,6 +37,18 @@ pub(crate) static PROVIDER_ICONS: &[(&str, &[u8])] = &[
     (
         "icons/providers/grok.svg",
         include_bytes!("../../../../assets/icons/providers/grok.svg"),
+    ),
+    (
+        "icons/providers/minimax.svg",
+        include_bytes!("../../../../assets/icons/providers/minimax.svg"),
+    ),
+    (
+        "icons/providers/moonshot.svg",
+        include_bytes!("../../../../assets/icons/providers/moonshot.svg"),
+    ),
+    (
+        "icons/providers/siliconflow.svg",
+        include_bytes!("../../../../assets/icons/providers/siliconflow.svg"),
     ),
 ];
 

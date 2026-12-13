@@ -498,6 +498,32 @@ impl HerdrWindow {
             cx.notify();
         }
     }
+
+    /// Snapshots phone-eligible AI cleanup candidates and enabled assistant model
+    /// from the active drawer scan without blocking the UI thread.
+    pub(crate) fn phone_cleanup_ai_candidates(
+        &self,
+        cx: &gpui::App,
+    ) -> Result<(Vec<crate::cleanup::AiCandidate>, Option<String>), PhoneRefusal> {
+        let drawer = self.cleanup_drawer.as_ref().ok_or(PhoneRefusal::Changed)?;
+        let listing = drawer.listing().ok_or(PhoneRefusal::Changed)?;
+        if drawer.removal.is_some() || drawer.confirming {
+            return Err(PhoneRefusal::Busy);
+        }
+        let (lines, _) = lines::offered(listing);
+        let phone_ids: std::collections::HashSet<usize> = lines
+            .into_iter()
+            .filter(|line| line.phone)
+            .map(|line| line.id)
+            .collect();
+        let candidates = listing.ai_candidates(Some(&phone_ids));
+        let company = crate::company::active(cx);
+        let model = company
+            .assistant
+            .enabled
+            .then(|| company.assistant.model().to_owned());
+        Ok((candidates, model))
+    }
 }
 
 #[cfg(test)]

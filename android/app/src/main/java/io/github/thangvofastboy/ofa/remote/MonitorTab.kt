@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.Computer
 import androidx.compose.material.icons.rounded.DeleteOutline
@@ -57,6 +58,7 @@ fun MonitorTab(
     onAddComputer: () -> Unit,
     onOpenComputer: (Server) -> Unit,
     onInspectComputer: (MachineTelemetry) -> Unit,
+    onOpenCleanup: (Server) -> Unit = {},
     onRenameComputer: (Server) -> Unit,
     onRemoveComputer: (Server) -> Unit,
     onRetryRefused: (Server) -> Unit,
@@ -108,6 +110,7 @@ fun MonitorTab(
                         machine = machine,
                         onOpen = { onOpenComputer(machine.server) },
                         onInspect = { onInspectComputer(machine) },
+                        onCleanup = { onOpenCleanup(machine.server) },
                         onRename = { onRenameComputer(machine.server) },
                         onRemove = { onRemoveComputer(machine.server) },
                         onRetryRefused = { onRetryRefused(machine.server) },
@@ -305,6 +308,7 @@ private fun MachineMonitorCard(
     machine: MachineTelemetry,
     onOpen: () -> Unit,
     onInspect: () -> Unit,
+    onCleanup: () -> Unit = {},
     onRename: () -> Unit,
     onRemove: () -> Unit,
     onRetryRefused: () -> Unit,
@@ -453,6 +457,18 @@ private fun MachineMonitorCard(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f),
                         )
+                        Row(
+                            Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .clickable(onClick = onCleanup)
+                                .padding(horizontal = 6.dp, vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(Icons.Rounded.CleaningServices, null, Modifier.size(12.dp), tint = Palette.accent)
+                            Spacer(Modifier.width(4.dp))
+                            Text(stringResource(R.string.cleanup_short), style = MaterialTheme.typography.labelSmall, color = Palette.accent)
+                        }
+                        Spacer(Modifier.width(4.dp))
                         Text(
                             stringResource(R.string.machine_details),
                             style = MaterialTheme.typography.labelSmall,

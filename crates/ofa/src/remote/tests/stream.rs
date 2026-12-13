@@ -57,6 +57,8 @@ impl Backend for Feed {
             cols: 2,
             revision: "r1".into(),
             rows: 1,
+            scroll_max: 0,
+            scroll_offset: 0,
         }))
     }
 

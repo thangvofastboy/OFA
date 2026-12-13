@@ -1,6 +1,8 @@
 package io.github.thangvofastboy.ofa.remote
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TermScrollLogicTest {
@@ -54,5 +56,27 @@ class TermScrollLogicTest {
         assertEquals(160f, historyThumbOffset(0, trackPx = 200f, thumbPx = 40f, historyScaleLines = 400), 0.01f)
         assertEquals(80f, historyThumbOffset(200, trackPx = 200f, thumbPx = 40f, historyScaleLines = 400), 0.01f)
         assertEquals(0f, historyThumbOffset(600, trackPx = 200f, thumbPx = 40f, historyScaleLines = 400), 0.01f)
+    }
+
+    @Test
+    fun verticalScrollbarStaysHiddenAtBottomAndRevealsPastThreshold() {
+        assertFalse(shouldRevealVerticalScrollbar(historyOffset = 0, viewportUpPx = 0, revealThresholdPx = 48, dragging = false))
+        assertFalse(shouldRevealVerticalScrollbar(historyOffset = 2, viewportUpPx = 16, revealThresholdPx = 48, dragging = false))
+        assertTrue(shouldRevealVerticalScrollbar(historyOffset = 3, viewportUpPx = 0, revealThresholdPx = 48, dragging = false))
+        assertTrue(shouldRevealVerticalScrollbar(historyOffset = 0, viewportUpPx = 48, revealThresholdPx = 48, dragging = false))
+        assertTrue(shouldRevealVerticalScrollbar(historyOffset = 0, viewportUpPx = 0, revealThresholdPx = 48, dragging = true))
+
+        assertTrue(isAtVerticalBottom(historyOffset = 0, scrollValue = 200, maxScrollValue = 200))
+        assertTrue(isAtVerticalBottom(historyOffset = 0, scrollValue = 195, maxScrollValue = 200))
+        assertFalse(isAtVerticalBottom(historyOffset = 1, scrollValue = 200, maxScrollValue = 200))
+        assertFalse(isAtVerticalBottom(historyOffset = 0, scrollValue = 150, maxScrollValue = 200))
+    }
+
+    @Test
+    fun horizontalScrollbarRevealsOnScrollOrPastThreshold() {
+        assertFalse(shouldRevealHorizontalScrollbar(scrollValue = 0, isScrolling = false, revealThresholdPx = 48))
+        assertFalse(shouldRevealHorizontalScrollbar(scrollValue = 20, isScrolling = false, revealThresholdPx = 48))
+        assertTrue(shouldRevealHorizontalScrollbar(scrollValue = 48, isScrolling = false, revealThresholdPx = 48))
+        assertTrue(shouldRevealHorizontalScrollbar(scrollValue = 0, isScrolling = true, revealThresholdPx = 48))
     }
 }

@@ -47,6 +47,8 @@ import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.CreateNewFolder
 import androidx.compose.material.icons.rounded.HorizontalSplit
+import androidx.compose.material.icons.rounded.NotificationsNone
+import androidx.compose.material.icons.rounded.NotificationsOff
 import androidx.compose.material.icons.rounded.SmartToy
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
@@ -73,6 +75,8 @@ class DeskActions(
     /** Renames a tab; `name` is already [tabName]-checked. */
     val rename: (Tab, String) -> Unit,
     val run: (Desk) -> Unit,
+    /** Opens the dialog to create and focus a new tab (optionally named). */
+    val newTab: () -> Unit,
     /** A new tab, then `claude` typed into it. */
     val newAgent: () -> Unit,
     val prompt: (Agent, String) -> Unit,
@@ -89,17 +93,19 @@ class DeskActions(
 fun WorkspacesTab(agents: Agents, actions: DeskActions) {
     var prompting by remember { mutableStateOf<Agent?>(null) }
     val askRename = rememberTabRenamer(actions.rename)
-    val byWorkspace = remember(agents) { agents.agents.groupBy { it.workspaceId } }
-    val tabsBy = remember(agents) { agents.tabs.groupBy { it.workspaceId } }
+    val showHost = agents.hosts.size > 1
+    val byWorkspace = remember(agents) { agents.agents.groupBy { it.hostId to it.workspaceId } }
+    val tabsBy = remember(agents) { agents.tabs.groupBy { it.hostId to it.workspaceId } }
     LazyColumn(contentPadding = PaddingValues(start = 12.dp, top = 12.dp, end = 12.dp, bottom = 12.dp + bottomClearance()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item { CreateRow(actions) }
         item { RenameHint(agents.tabs.size) }
         if (agents.workspaces.isEmpty()) item { Empty(stringResource(R.string.agents_empty)) }
-        itemsIndexed(agents.workspaces, key = { index, it -> it.id ?: "label:${it.label}:$index" }) { _, workspace ->
+        itemsIndexed(agents.workspaces, key = { index, it -> "${it.hostId.orEmpty()}:${it.id ?: "label:${it.label}:$index"}" }) { _, workspace ->
             WorkspaceCard(
                 workspace,
-                tabsBy[workspace.id].orEmpty(),
-                byWorkspace[workspace.id].orEmpty(),
+                tabsBy[workspace.hostId to workspace.id].orEmpty(),
+                byWorkspace[workspace.hostId to workspace.id].orEmpty(),
+                showHost,
                 actions,
                 askRename,
             ) { prompting = it }
@@ -118,7 +124,7 @@ private fun CreateRow(actions: DeskActions) {
             leading = { Icon(icon, null, Modifier.size(16.dp), tint = Palette.accent) },
         )
         create(R.string.new_agent, Icons.Rounded.SmartToy, actions.newAgent)
-        create(R.string.new_tab, Icons.Rounded.Tab) { actions.run(Desk.Tab) }
+        create(R.string.new_tab, Icons.Rounded.Tab, actions.newTab)
         create(R.string.new_workspace, Icons.Rounded.CreateNewFolder) { actions.run(Desk.Workspace) }
         create(R.string.split_right, Icons.Rounded.VerticalSplit) { actions.run(Desk.SplitRight) }
         create(R.string.split_down, Icons.Rounded.HorizontalSplit) { actions.run(Desk.SplitDown) }
@@ -131,6 +137,7 @@ private fun WorkspaceCard(
     workspace: Workspace,
     tabs: List<Tab>,
     agents: List<Agent>,
+    showHost: Boolean,
     actions: DeskActions,
     askRename: (Tab) -> Unit,
     prompt: (Agent) -> Unit,
@@ -141,13 +148,17 @@ private fun WorkspaceCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
-                Text(
-                    workspace.label,
-                    fontWeight = FontWeight.SemiBold,
-                    color = if (workspace.focused) Palette.accent else Palette.text,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        workspace.label,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (workspace.focused) Palette.accent else Palette.text,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    if (showHost) workspace.hostLabel?.let { StatusPill(it, Palette.accent) }
+                }
                 workspace.branch?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Palette.muted, maxLines = 1) }
             }
             Badge(workspace.status)
@@ -211,6 +222,12 @@ private fun AgentRow(agent: Agent, open: () -> Unit, prompt: () -> Unit, star: (
             if (agent.favorite) Icon(Icons.Rounded.Star, stringResource(R.string.favorite_remove), tint = Palette.accent)
             else Icon(Icons.Rounded.StarBorder, stringResource(R.string.favorite_add), tint = Palette.muted)
         }
+        val context = androidx.compose.ui.platform.LocalContext.current
+        val muted = agent.paneId in Prefs.mutedAgents
+        IconButton(onClick = { Prefs.toggleMutedAgent(context, agent.paneId) }) {
+            if (muted) Icon(Icons.Rounded.NotificationsOff, stringResource(R.string.agent_unmute), tint = Palette.warn)
+            else Icon(Icons.Rounded.NotificationsNone, stringResource(R.string.agent_mute), tint = Palette.muted)
+        }
         IconButton(onClick = prompt) { Icon(Icons.AutoMirrored.Filled.Send, stringResource(R.string.send_prompt), tint = Palette.muted) }
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, stringResource(R.string.open_terminal), tint = Palette.muted)
         Spacer(Modifier.size(8.dp))
@@ -245,8 +262,9 @@ internal fun PromptDialog(agent: Agent, dismiss: () -> Unit, send: (String) -> U
 @Composable
 fun QuickSwitcher(agents: Agents, actions: DeskActions, dismiss: () -> Unit) {
     val askRename = rememberTabRenamer(actions.rename)
-    val byWorkspace = remember(agents) { favoritesFirst(agents.agents).groupBy { it.workspaceId } }
-    val tabsBy = remember(agents) { agents.tabs.groupBy { it.workspaceId } }
+    val showHost = agents.hosts.size > 1
+    val byWorkspace = remember(agents) { favoritesFirst(agents.agents).groupBy { it.hostId to it.workspaceId } }
+    val tabsBy = remember(agents) { agents.tabs.groupBy { it.hostId to it.workspaceId } }
     ModalBottomSheet(onDismissRequest = dismiss, containerColor = Popup.sheetColor, shape = Popup.sheetShape) {
         LazyColumn(Modifier.navigationBarsPadding(), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
             item {
@@ -265,16 +283,25 @@ fun QuickSwitcher(agents: Agents, actions: DeskActions, dismiss: () -> Unit) {
                     )
                 }
             }
-            itemsIndexed(agents.workspaces, key = { index, it -> it.id ?: "label:${it.label}:$index" }) { _, workspace ->
+            itemsIndexed(agents.workspaces, key = { index, it -> "${it.hostId.orEmpty()}:${it.id ?: "label:${it.label}:$index"}" }) { _, workspace ->
                 Column(Modifier.padding(vertical = 8.dp)) {
-                    Text(
-                        workspace.label,
-                        fontWeight = FontWeight.SemiBold,
-                        color = if (workspace.focused) Palette.accent else Palette.text,
-                        modifier = Modifier.fillMaxWidth().clickable { actions.focusWorkspace(workspace); dismiss() }.padding(vertical = 4.dp),
-                    )
+                    Row(
+                        Modifier.fillMaxWidth().clickable { actions.focusWorkspace(workspace); dismiss() }.padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Text(
+                            workspace.label,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (workspace.focused) Palette.accent else Palette.text,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                        if (showHost) workspace.hostLabel?.let { StatusPill(it, Palette.accent) }
+                    }
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        tabsBy[workspace.id].orEmpty().forEach { tab ->
+                        tabsBy[workspace.hostId to workspace.id].orEmpty().forEach { tab ->
                             GlassChip(
                                 tab.label.ifEmpty { "${tab.number}" },
                                 { actions.focusTab(tab); dismiss() },
@@ -283,7 +310,7 @@ fun QuickSwitcher(agents: Agents, actions: DeskActions, dismiss: () -> Unit) {
                                 longClickLabel = stringResource(R.string.tab_rename_title),
                             )
                         }
-                        byWorkspace[workspace.id].orEmpty().forEach { agent ->
+                        byWorkspace[workspace.hostId to workspace.id].orEmpty().forEach { agent ->
                             GlassChip(
                                 agent.label,
                                 { actions.openAgent(agent); dismiss() },
@@ -333,7 +360,8 @@ fun AgentsTab(agents: Agents, actions: DeskActions, seenDone: Set<String> = empt
         TermLook.saveAgentList(context, next)
     }
     val listed = remember(agents, look) { listedAgents(agents.agents, look) }
-    val workspaceName = remember(agents) { agents.workspaces.associate { it.id to it.label } }
+    val showHost = agents.hosts.size > 1
+    val workspaceName = remember(agents) { agents.workspaces.associate { (it.hostId to it.id) to it.label } }
     LazyColumn(
         contentPadding = PaddingValues(start = 12.dp, top = 12.dp, end = 12.dp, bottom = 12.dp + bottomClearance()),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -366,10 +394,12 @@ fun AgentsTab(agents: Agents, actions: DeskActions, seenDone: Set<String> = empt
                     )
                 }
             }
-            items(members, key = { it.paneId }) { agent ->
+            items(members, key = { "${it.hostId.orEmpty()}:${it.paneId}" }) { agent ->
                 Column {
-                    workspaceName[agent.workspaceId]?.let {
-                        Text(it, style = MaterialTheme.typography.labelSmall, color = Palette.muted, modifier = Modifier.padding(start = 6.dp, bottom = 2.dp))
+                    val ws = workspaceName[agent.hostId to agent.workspaceId]
+                    val subtitle = listOfNotNull(ws, agent.hostLabel.takeIf { showHost }).joinToString(" · ")
+                    if (subtitle.isNotEmpty()) {
+                        Text(subtitle, style = MaterialTheme.typography.labelSmall, color = Palette.muted, modifier = Modifier.padding(start = 6.dp, bottom = 2.dp))
                     }
                     AgentRow(agent, open = { actions.openAgent(agent) }, prompt = { prompting = agent }, star = { actions.favorite(agent) }, unread = isUnreadDone(agent, seenDone))
                 }
@@ -387,8 +417,9 @@ fun AgentsTab(agents: Agents, actions: DeskActions, seenDone: Set<String> = empt
 @Composable
 fun Sidebar(agents: Agents, actions: DeskActions, computers: () -> Unit, browser: () -> Unit, close: () -> Unit) {
     val askRename = rememberTabRenamer(actions.rename)
-    val byWorkspace = remember(agents) { agents.agents.groupBy { it.workspaceId } }
-    val tabsBy = remember(agents) { agents.tabs.groupBy { it.workspaceId } }
+    val showHost = agents.hosts.size > 1
+    val byWorkspace = remember(agents) { agents.agents.groupBy { it.hostId to it.workspaceId } }
+    val tabsBy = remember(agents) { agents.tabs.groupBy { it.hostId to it.workspaceId } }
     LazyColumn(
         Modifier.statusBarsPadding().navigationBarsPadding(),
         contentPadding = PaddingValues(12.dp),
@@ -415,10 +446,10 @@ fun Sidebar(agents: Agents, actions: DeskActions, computers: () -> Unit, browser
             Spacer(Modifier.size(6.dp))
             Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 GlassChip(stringResource(R.string.new_workspace), { actions.run(Desk.Workspace); close() }, leading = { Icon(Icons.Rounded.CreateNewFolder, null, Modifier.size(16.dp), tint = Palette.accent) })
-                GlassChip(stringResource(R.string.new_tab), { actions.run(Desk.Tab); close() }, leading = { Icon(Icons.Rounded.Tab, null, Modifier.size(16.dp), tint = Palette.accent) })
+                GlassChip(stringResource(R.string.new_tab), { actions.newTab(); close() }, leading = { Icon(Icons.Rounded.Tab, null, Modifier.size(16.dp), tint = Palette.accent) })
             }
         }
-        itemsIndexed(agents.workspaces, key = { index, it -> it.id ?: "label:${it.label}:$index" }) { _, workspace ->
+        itemsIndexed(agents.workspaces, key = { index, it -> "${it.hostId.orEmpty()}:${it.id ?: "label:${it.label}:$index"}" }) { _, workspace ->
             Column(Modifier.padding(top = 8.dp)) {
                 Row(
                     Modifier
@@ -432,11 +463,20 @@ fun Sidebar(agents: Agents, actions: DeskActions, computers: () -> Unit, browser
                     Dot(statusColor(workspace.status))
                     Spacer(Modifier.size(10.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(workspace.label, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(
+                                workspace.label,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false),
+                            )
+                            if (showHost) workspace.hostLabel?.let { StatusPill(it, Palette.accent) }
+                        }
                         workspace.branch?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = Palette.muted, maxLines = 1) }
                     }
                 }
-                tabsBy[workspace.id].orEmpty().forEach { tab ->
+                tabsBy[workspace.hostId to workspace.id].orEmpty().forEach { tab ->
                     SideRow(
                         Icons.Rounded.Tab,
                         tab.label.ifEmpty { "${tab.number}" },
@@ -449,7 +489,7 @@ fun Sidebar(agents: Agents, actions: DeskActions, computers: () -> Unit, browser
                         close()
                     }
                 }
-                byWorkspace[workspace.id].orEmpty().forEach { agent ->
+                byWorkspace[workspace.hostId to workspace.id].orEmpty().forEach { agent ->
                     SideRow(Icons.Rounded.SmartToy, agent.label, agent.focused, statusColor(agent.status)) {
                         actions.openAgent(agent)
                         close()
@@ -496,7 +536,7 @@ fun AgentStrip(agents: List<Agent>, tabs: List<Tab>, open: (Agent) -> Unit, hold
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier.padding(vertical = 6.dp),
     ) {
-        items(agents, key = { it.paneId }) { agent ->
+        items(agents, key = { "${it.hostId.orEmpty()}:${it.paneId}" }) { agent ->
             GlassChip(
                 chipLabel(agent, tabs),
                 { open(agent) },
@@ -511,7 +551,7 @@ fun AgentStrip(agents: List<Agent>, tabs: List<Tab>, open: (Agent) -> Unit, hold
 
 /** An agent's chip: its tab's name with the agent after it, or the agent alone when the tab has none. */
 fun chipLabel(agent: Agent, tabs: List<Tab>): String {
-    val tab = tabs.firstOrNull { it.id == agent.tabId && it.id.isNotEmpty() }?.label?.trim().orEmpty()
+    val tab = tabs.firstOrNull { it.id == agent.tabId && it.id.isNotEmpty() && it.hostId == agent.hostId }?.label?.trim().orEmpty()
     return when {
         tab.isEmpty() || tab.equals(agent.label, ignoreCase = true) -> agent.label
         else -> "$tab · ${agent.label}"

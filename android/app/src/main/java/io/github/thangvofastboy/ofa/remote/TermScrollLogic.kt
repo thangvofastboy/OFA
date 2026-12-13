@@ -78,3 +78,43 @@ fun historyThumbOffset(
         .coerceIn(0f, 1f)
     return travel * (1f - fraction)
 }
+
+internal const val SCROLLBAR_SHOW_HISTORY_LINES = 3
+internal const val SCROLLBAR_SHOW_VIEWPORT_DP = 24
+internal const val SCROLLBAR_IDLE_HIDE_MS = 1_500L
+
+/** True when the user has scrolled up far enough (or is dragging) to show the vertical scrollbar. */
+fun shouldRevealVerticalScrollbar(
+    historyOffset: Int,
+    viewportUpPx: Int,
+    revealThresholdPx: Int,
+    dragging: Boolean,
+): Boolean = dragging ||
+    historyOffset >= SCROLLBAR_SHOW_HISTORY_LINES ||
+    viewportUpPx >= revealThresholdPx.coerceAtLeast(1)
+
+/** True when both scrollback history and the viewport scroll position sit at live bottom. */
+fun isAtVerticalBottom(
+    historyOffset: Int,
+    scrollValue: Int,
+    maxScrollValue: Int,
+    slackPx: Int = 8,
+): Boolean = historyOffset <= 0 && scrollValue >= (maxScrollValue - slackPx).coerceAtLeast(0)
+
+/** True when horizontal scrolling or offset past [revealThresholdPx] warrants showing the horizontal bar. */
+fun shouldRevealHorizontalScrollbar(
+    scrollValue: Int,
+    isScrolling: Boolean,
+    revealThresholdPx: Int,
+): Boolean = isScrolling || scrollValue >= revealThresholdPx.coerceAtLeast(1)
+
+/**
+ * True only when lines are allowed to pan sideways: never in Wrap mode, and never when
+ * Fit mode already shrinks lines cleanly inside the viewport width.
+ */
+fun shouldPanHorizontally(
+    wrap: Boolean,
+    fit: Boolean,
+    sizeSp: Float,
+    fittedSp: Float,
+): Boolean = !wrap && (!fit || sizeSp > fittedSp + 0.01f)

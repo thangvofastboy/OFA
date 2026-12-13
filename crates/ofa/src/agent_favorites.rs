@@ -423,34 +423,48 @@ impl HerdrWindow {
         true
     }
 
-    /// [`Self::star_agent`] for the phone, which names a pane of this
-    /// machine's daemons without its host: the first of them, in the
-    /// window's order, that runs an agent in `pane`.
-    // shortcut: two local sessions with the same pane id star the first one's; send a host id
-    // from the phone if it ever lists sessions apart.
-    pub(crate) fn star_local_agent(
+    /// [`Self::star_agent`] for the phone across any enabled endpoint (local or
+    /// remote SSH). When `host_id` is omitted, checks the selected endpoint
+    /// first, then any other enabled endpoint running an agent in `pane`.
+    pub(crate) fn star_phone_agent(
         &mut self,
         pane: &str,
+        host_id: Option<&str>,
         favorite: bool,
         cx: &mut Context<Self>,
     ) -> bool {
         let sets = AgentFavorites::current(cx);
+        let matches = |index: usize, endpoint: &Endpoint| {
+            if !endpoint.enabled {
+                return false;
+            }
+            if let Some(host) = host_id
+                && endpoint.id != host
+            {
+                return false;
+            }
+            let live = if index == self.selected_endpoint {
+                &self.live
+            } else {
+                &endpoint.live
+            };
+            live.snapshot
+                .as_deref()
+                .is_some_and(|snapshot| snapshot.agents.iter().any(|agent| agent.pane_id == pane))
+                || (!favorite && sets.contains(&host_key(endpoint), pane))
+        };
         let index = self
             .endpoints
-            .iter()
-            .enumerate()
-            .position(|(index, endpoint)| {
-                let live = if index == self.selected_endpoint {
-                    &self.live
-                } else {
-                    &endpoint.live
-                };
-                matches!(
-                    endpoint.connection.target,
-                    ConnectTarget::Local | ConnectTarget::Session { .. }
-                ) && (live.snapshot.as_deref().is_some_and(|snapshot| {
-                    snapshot.agents.iter().any(|agent| agent.pane_id == pane)
-                }) || (!favorite && sets.contains(&host_key(endpoint), pane)))
+            .get(self.selected_endpoint)
+            .filter(|endpoint| matches(self.selected_endpoint, endpoint))
+            .map(|_| self.selected_endpoint)
+            .or_else(|| {
+                self.endpoints
+                    .iter()
+                    .enumerate()
+                    .position(|(index, endpoint)| {
+                        index != self.selected_endpoint && matches(index, endpoint)
+                    })
             });
         index.is_some_and(|index| self.star_agent(index, pane, favorite, cx))
     }

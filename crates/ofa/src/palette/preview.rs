@@ -268,7 +268,11 @@ pub(super) fn paint_screen(
                         &look.font,
                         &[],
                         &[],
-                        Some(Part { area: &area, layer }),
+                        Some(Part {
+                            area: &area,
+                            layer,
+                            show_scrollbar: true,
+                        }),
                         None,
                         window,
                         cx,

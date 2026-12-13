@@ -21,10 +21,12 @@ use herdr_client::{
         ClientMouseButton, ClientMouseKind, ClientMousePosition, ClientPaneInputEvent, FrameData,
         PaneSurfaceFrame, PaneSurfacePane, SurfaceRect,
     },
+    scrollback::{SelectionReadParams, TextPoint},
 };
 use serde_json::{Value, json};
 use std::{
     hash::{DefaultHasher, Hash, Hasher},
+    sync::{Arc, Mutex},
     time::{SystemTime, UNIX_EPOCH},
 };
 
@@ -42,26 +44,121 @@ pub(crate) fn screen(
     with_frontmost(cx, |view| {
         let frame = view.live.surface.as_deref().ok_or_else(no_terminal)?;
         let colors = colors(&view.theme);
-        let pane = pane_only
-            .then(|| frame.panes.iter().find(|pane| pane.focused))
-            .flatten();
+        let focused = frame.panes.iter().find(|pane| pane.focused);
+        let pane = pane_only.then_some(focused).flatten();
+        let scroll = focused.and_then(|p| p.scroll);
+        let scroll_offset = scroll.map_or(0, |s| s.offset_from_bottom);
+        let scroll_max = scroll.map_or(0, |s| s.max_offset_from_bottom);
         // A theme change repaints the phone too, so the colors are in the revision.
         let mut theme = DefaultHasher::new();
         colors.hash(&mut theme);
         let revision = format!(
-            "{}:{}:{:x}:{}",
+            "{}:{}:{:x}:{}:{}",
             frame.projection_revision,
             frame.surface_revision,
             theme.finish(),
             pane.map_or("", |pane| pane.pane_id.as_str()),
+            scroll_offset,
         );
         if known == Some(revision.as_str()) {
             return Ok(None);
         }
-        Ok(Some(match pane {
+        let mut rendered = match pane {
             Some(pane) => terminal::render(&crop(&frame.frame, pane.inner_rect), revision, colors),
             None => terminal::render(&frame.frame, revision, colors),
-        }))
+        };
+        rendered.scroll_offset = scroll_offset;
+        rendered.scroll_max = scroll_max;
+        Ok(Some(rendered))
+    })
+    .unwrap_or(Err(Failure::Unavailable))
+}
+
+pub(super) enum ScrollbackPending {
+    Immediate(Value),
+    Pending {
+        end_row: u32,
+        inbox: Arc<Mutex<crate::scrollback::Inbox>>,
+        pane_id: String,
+        request_id: String,
+        start_row: u32,
+    },
+}
+
+/// Non-blocking UI-thread dispatch to read a slice of terminal scrollback above the viewport.
+pub(super) fn queue_scrollback_read(
+    cx: &App,
+    before_row: Option<u32>,
+    lines: u32,
+) -> Result<ScrollbackPending, Failure> {
+    with_frontmost(cx, |view| {
+        let frame = view.live.surface.as_deref().ok_or_else(no_terminal)?;
+        let pane = frame
+            .panes
+            .iter()
+            .find(|pane| pane.focused)
+            .ok_or_else(|| Failure::Refused(tr("No pane has focus.").to_owned()))?;
+        let pane_id = pane.pane_id.clone();
+        if !view.live.supports_selection_read {
+            return Ok(ScrollbackPending::Immediate(json!({
+                "supported": false,
+                "pane_id": pane_id,
+                "start_row": 0,
+                "end_row": 0,
+                "has_more": false,
+                "lines": [],
+            })));
+        }
+        let viewport_top = pane.scroll.map_or(0, |s| {
+            u32::try_from(
+                s.max_offset_from_bottom
+                    .saturating_sub(s.offset_from_bottom),
+            )
+            .unwrap_or(u32::MAX)
+        });
+        let end_row = before_row.map_or(viewport_top, |row| row.min(viewport_top));
+        if end_row == 0 {
+            return Ok(ScrollbackPending::Immediate(json!({
+                "supported": true,
+                "pane_id": pane_id,
+                "start_row": 0,
+                "end_row": 0,
+                "has_more": false,
+                "lines": [],
+            })));
+        }
+        let start_row = end_row.saturating_sub(lines.clamp(1, 400));
+        let endpoint = view.endpoints.get(view.selected_endpoint).ok_or_else(|| {
+            Failure::Refused(tr("OFA is not connected to a terminal.").to_owned())
+        })?;
+        let handle = endpoint.connection.handle.as_ref().ok_or_else(|| {
+            Failure::Refused(tr("OFA is not connected to a terminal.").to_owned())
+        })?;
+        let inbox = endpoint.connection.scrollback.clone();
+        let params = SelectionReadParams {
+            pane_id: pane_id.clone(),
+            anchor: TextPoint {
+                row: start_row,
+                col: 0,
+            },
+            cursor: TextPoint {
+                row: end_row.saturating_sub(1),
+                col: u16::MAX,
+            },
+            content_revision: None,
+        };
+        let request_id = inbox
+            .try_lock()
+            .map_err(|_| Failure::Unavailable)?
+            .send(|| handle.read_selection(&frame.boot_id, &params))
+            .map_err(|err| Failure::Refused(err.to_string()))?;
+        Ok(ScrollbackPending::Pending {
+            end_row,
+            inbox,
+            pane_id,
+            request_id,
+            start_row,
+        })
     })
     .unwrap_or(Err(Failure::Unavailable))
 }

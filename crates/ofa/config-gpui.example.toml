@@ -591,6 +591,16 @@ size = 12
 #   project_id.
 # balance_fallback = ""  # or OPENAI_ALLOW_BALANCE_FALLBACK
 #
+# Anthropic API (anthropic)
+# [usage.providers.anthropic]
+#   An Anthropic organization Admin API key (sk-ant-admin...) from
+#   https://console.anthropic.com/settings/admin-keys.
+# admin_api_key = ""  # or ANTHROPIC_ADMIN_API_KEY
+#   Optional. Days of organization API spend to total, 1 to 365. Defaults to 30.
+# days = ""  # or ANTHROPIC_USAGE_DAYS
+#   Optional HTTPS API URL for a proxy. Defaults to https://api.anthropic.com.
+# base_url = ""  # or ANTHROPIC_API_URL
+#
 # Cursor (cursor)
 # [usage.providers.cursor]
 #   Your cursor.com session. Sign in at https://cursor.com/dashboard, open
@@ -670,6 +680,38 @@ size = 12
 #   Instead of token, a whole Kimi Cookie header that includes kimi-auth, as
 #   "kimi-auth=value; …".
 # cookie = ""  # or KIMI_MANUAL_COOKIE
+#
+# Moonshot (moonshot)
+# [usage.providers.moonshot]
+#   A Moonshot Open Platform API key from platform.moonshot.ai or
+#   platform.moonshot.cn.
+# api_key = ""  # or MOONSHOT_API_KEY
+#   "international" for api.moonshot.ai (default) or "china" for
+#   api.moonshot.cn.
+# region = ""  # or MOONSHOT_REGION
+#   Optional HTTPS API URL override for Moonshot or a proxy.
+# base_url = ""  # or MOONSHOT_API_URL
+#
+# MiniMax (minimax)
+# [usage.providers.minimax]
+#   A MiniMax Coding Plan API key from platform.minimax.io or
+#   platform.minimaxi.com.
+# api_key = ""  # or MINIMAX_API_KEY
+#   "international" for api.minimax.io (default) or "china" for
+#   api.minimaxi.com.
+# region = ""  # or MINIMAX_REGION
+#   Optional HTTPS API URL override for MiniMax or a proxy.
+# base_url = ""  # or MINIMAX_API_URL
+#
+# SiliconFlow (siliconflow)
+# [usage.providers.siliconflow]
+#   A SiliconFlow API key from https://cloud.siliconflow.cn/account/ak.
+# api_key = ""  # or SILICONFLOW_API_KEY
+#   "china" for api.siliconflow.cn (default) or "international" for
+#   api.siliconflow.com.
+# region = ""  # or SILICONFLOW_REGION
+#   Optional HTTPS API URL override for SiliconFlow or a proxy.
+# base_url = ""  # or SILICONFLOW_API_URL
 #
 # OpenRouter (openrouter)
 # [usage.providers.openrouter]

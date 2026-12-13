@@ -147,5 +147,19 @@ Session token quota	Hạn mức token theo phiên
 Premium	Cao cấp
 Chat	Trò chuyện
 Profiles (claude-swap)	Profile (claude-swap)
+Best quota	Còn nhiều nhất
+best	tốt nhất
 no usage	chưa có số liệu
 Resets {} · in {}	Đặt lại {} · còn {}
+An Anthropic organization Admin API key (sk-ant-admin...) from https://console.anthropic.com/settings/admin-keys.	Khóa Admin API tổ chức Anthropic (sk-ant-admin...) từ https://console.anthropic.com/settings/admin-keys.
+Optional. Days of organization API spend to total, 1 to 365. Defaults to 30.	Tùy chọn. Số ngày tính tổng chi tiêu API của tổ chức, từ 1 đến 365. Mặc định là 30.
+Optional HTTPS API URL for a proxy. Defaults to https://api.anthropic.com.	URL API HTTPS tùy chọn cho proxy. Mặc định là https://api.anthropic.com.
+A Moonshot Open Platform API key from platform.moonshot.ai or platform.moonshot.cn.	Khóa API Moonshot Open Platform từ platform.moonshot.ai hoặc platform.moonshot.cn.
+"international" for api.moonshot.ai (default) or "china" for api.moonshot.cn.	"international" cho api.moonshot.ai (mặc định) hoặc "china" cho api.moonshot.cn.
+Optional HTTPS API URL override for Moonshot or a proxy.	URL API HTTPS tùy chọn thay thế cho Moonshot hoặc proxy.
+A SiliconFlow API key from https://cloud.siliconflow.cn/account/ak.	Khóa API SiliconFlow từ https://cloud.siliconflow.cn/account/ak.
+"china" for api.siliconflow.cn (default) or "international" for api.siliconflow.com.	"china" cho api.siliconflow.cn (mặc định) hoặc "international" cho api.siliconflow.com.
+Optional HTTPS API URL override for SiliconFlow or a proxy.	URL API HTTPS tùy chọn thay thế cho SiliconFlow hoặc proxy.
+A MiniMax Coding Plan API key from platform.minimax.io or platform.minimaxi.com.	Khóa API MiniMax Coding Plan từ platform.minimax.io hoặc platform.minimaxi.com.
+"international" for api.minimax.io (default) or "china" for api.minimaxi.com.	"international" cho api.minimax.io (mặc định) hoặc "china" cho api.minimaxi.com.
+Optional HTTPS API URL override for MiniMax or a proxy.	URL API HTTPS tùy chọn thay thế cho MiniMax hoặc proxy.

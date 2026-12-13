@@ -52,11 +52,16 @@ impl WorkspaceJob {
 #[derive(Debug, Default)]
 pub(crate) struct Selection {
     pub(super) items: Vec<Item>,
+    pub(super) remember_polkit: bool,
     pub(super) skipped: Vec<Skipped>,
     pub(super) workspaces: Vec<WorkspaceJob>,
 }
 
 impl Selection {
+    pub(crate) fn with_remember_polkit(mut self, remember: bool) -> Self {
+        self.remember_polkit = remember;
+        self
+    }
     /// `snapshot` must be the local daemon's; `pull_request` reads the
     /// cache, as for `merged_cleanup::candidates`. A workspace whose merged
     /// pull request is not the scanned one is skipped now.

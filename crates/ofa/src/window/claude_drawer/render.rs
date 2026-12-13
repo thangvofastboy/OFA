@@ -466,12 +466,7 @@ impl HerdrWindow {
                         .size_full()
                         .bg(hsla(0., 0., 0., 0.32))
                         .occlude()
-                        .on_mouse_down(
-                            MouseButton::Left,
-                            cx.listener(|this, _, _, cx| {
-                                this.close_claude_drawer(cx);
-                            }),
-                        ),
+                        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation()),
                 )
                 .child(panel)
                 .into_any_element(),

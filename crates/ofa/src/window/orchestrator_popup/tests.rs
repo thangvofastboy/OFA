@@ -1,5 +1,5 @@
 //! The right bar opens its pages in the drawer rather than as tabs, each as
-//! wide as its page needs, and the drawer closes from its scrim.
+//! wide as its page needs, and only Close shuts the drawer (clicking the scrim keeps it open).
 use super::*;
 use crate::{
     browser::Store,
@@ -80,12 +80,20 @@ fn right_bar_pages_open_in_one_drawer_sized_to_the_page(cx: &mut TestAppContext)
     assert_eq!(again.map(|popup| popup.tab()), Some(popup.tab()));
     assert_eq!(again.map(|popup| popup.width()), Some(MAX_POPUP_WIDTH));
 
-    // A click on the dimmed window closes it, and the tab it made with it.
+    // Clicking outside on the dimmed scrim keeps the drawer open; only Close shuts it.
+    cx.executor().advance_clock(Duration::from_millis(200));
     cx.update(|window, cx| full_draw(window, cx).clear(cx));
     let Some(scrim) = cx.debug_bounds("orchestrator-popup-scrim") else {
         panic!("no scrim");
     };
     cx.simulate_click(scrim.origin + point(px(4.), px(4.)), Modifiers::default());
+    cx.update(|_, cx| {
+        assert!(view.read(cx).orchestrator_popup.is_some());
+    });
+    let Some(close) = cx.debug_bounds("orchestrator-popup-close") else {
+        panic!("no close");
+    };
+    cx.simulate_click(close.center(), Modifiers::default());
     cx.update(|_, cx| {
         assert!(view.read(cx).orchestrator_popup.is_none());
         assert!(Store::update(cx, |store| store.get(popup.tab()).is_none()));

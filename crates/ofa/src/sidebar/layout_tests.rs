@@ -593,6 +593,8 @@ pub(crate) fn fixture_window(window: &mut Window, cx: &mut Context<HerdrWindow>)
         links: Default::default(),
         terminal_mouse: None,
         scrollbar_drag: None,
+        scrollbar_hide_task: None,
+        scrollbar_visibility: Default::default(),
         split_drag: None,
         split_cursor: None,
         pending_images: Vec::new(),

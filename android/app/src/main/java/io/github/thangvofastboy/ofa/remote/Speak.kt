@@ -217,6 +217,7 @@ internal class Speaker(
     context: Context,
     private val speaking: (Boolean) -> Unit,
     private val unavailable: () -> Unit,
+    private val onCompleted: () -> Unit = {},
 ) {
     private val app = context.applicationContext
     private val main = Handler(Looper.getMainLooper())
@@ -297,12 +298,12 @@ internal class Speaker(
         tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(utteranceId: String?) = Unit
 
-            override fun onDone(utteranceId: String?) = ended(utteranceId)
+            override fun onDone(utteranceId: String?) = ended(utteranceId, natural = true)
 
             @Deprecated("Replaced by the version with an error code")
-            override fun onError(utteranceId: String?) = ended(utteranceId)
+            override fun onError(utteranceId: String?) = ended(utteranceId, natural = false)
 
-            override fun onStop(utteranceId: String?, interrupted: Boolean) = ended(utteranceId)
+            override fun onStop(utteranceId: String?, interrupted: Boolean) = ended(utteranceId, natural = false)
         })
         val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
             .setAudioAttributes(attributes)
@@ -323,8 +324,13 @@ internal class Speaker(
     }
 
     /** The engine's callbacks come on its own thread; only the utterance being read ends the speech. */
-    private fun ended(utteranceId: String?) {
-        main.post { if (utteranceId != null && utteranceId == current) finished() }
+    private fun ended(utteranceId: String?, natural: Boolean) {
+        main.post {
+            if (utteranceId != null && utteranceId == current) {
+                finished()
+                if (natural) onCompleted()
+            }
+        }
     }
 
     private fun finished() {
@@ -345,7 +351,13 @@ private fun voiceLocale(context: Context): Locale =
  * starts. Put it in the screen that holds the agents.
  */
 @Composable
-fun ReadAloud(api: Api, agents: Agents, secret: String?, modifier: Modifier = Modifier) {
+fun ReadAloud(
+    api: Api,
+    agents: Agents,
+    secret: String?,
+    modifier: Modifier = Modifier,
+    onSpokeComplete: (() -> Unit)? = null,
+) {
     val context = LocalContext.current
     val enabled = Prefs.readAloud
     val locked = LocalAppLocked.current
@@ -354,6 +366,7 @@ fun ReadAloud(api: Api, agents: Agents, secret: String?, modifier: Modifier = Mo
     var speaking by remember { mutableStateOf(false) }
     val trigger = remember { SpeakTrigger() }
     val secretNow by rememberUpdatedState(secret)
+    val onSpokeCompleteNow by rememberUpdatedState(onSpokeComplete)
     val scope = rememberCoroutineScope()
     // Fetching and speaking one reply. Its own job, not the effect below: the agent's next state change
     // (done, then idle) restarts that effect, and must not drop a reply whose turn was already counted.
@@ -366,6 +379,9 @@ fun ReadAloud(api: Api, agents: Agents, secret: String?, modifier: Modifier = Mo
             unavailable = {
                 Toast.makeText(context, R.string.read_aloud_no_voice, Toast.LENGTH_LONG).show()
                 Prefs.setReadAloud(context, false)
+            },
+            onCompleted = {
+                if (Prefs.voiceLoop && !locked && resumed) onSpokeCompleteNow?.invoke()
             },
         )
     }

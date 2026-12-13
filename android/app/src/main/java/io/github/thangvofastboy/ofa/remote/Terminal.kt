@@ -7,7 +7,9 @@ import android.speech.RecognizerIntent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -38,12 +40,14 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bookmarks
+import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -56,6 +60,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.SideEffect
@@ -63,9 +68,12 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -81,12 +89,13 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
-private const val SWIPE_BATCH_MS = 60L
+private const val SWIPE_BATCH_MS = 20L
 // The server's limit per request, which also reaches the top of a long history.
 private const val MAX_HISTORY = 5_000
 
@@ -151,6 +160,7 @@ fun TerminalTab(
     retry: () -> Unit = {},
     /** Opens a new tab on the computer, from the button beside Claude's menu. */
     newTab: () -> Unit,
+    openActivity: (() -> Unit)? = null,
     expired: () -> Unit,
 ) {
     val messages = Messages.current()
@@ -192,10 +202,58 @@ fun TerminalTab(
 
     SideEffect { capture.frame = frame }
 
-    // Held still, the screen keeps what is selected; it catches up when released.
-    LaunchedEffect(screen, view.freeze) {
-        if (view.freeze) return@LaunchedEffect
-        screen?.let { frame = withContext(Dispatchers.Default) { render(it) } }
+    val scrollCache = remember(api) { TermScrollCache() }
+    var historyVersion by remember { mutableIntStateOf(0) }
+    var loadingHistoryPane by remember { mutableStateOf<String?>(null) }
+    val currentScreen by rememberUpdatedState(screen)
+    val currentFreeze by rememberUpdatedState(view.freeze)
+    val currentPane by rememberUpdatedState(focusedPane)
+
+    // Render screens off the UI thread with .conflate() so fast scrolling never cancels mid-frame renders.
+    LaunchedEffect(api) {
+        snapshotFlow { currentScreen to currentFreeze }
+            .conflate()
+            .collect { (nextScreen, frozen) ->
+                if (!frozen && nextScreen != null) {
+                    val rendered = withContext(Dispatchers.Default) { render(nextScreen) }
+                    frame = rendered
+                    scrollCache.recordLiveFrame(currentPane, rendered)
+                    historyVersion++
+                }
+            }
+    }
+
+    suspend fun prefetchHistory(pane: String, initial: Boolean) {
+        val state = scrollCache.stateOf(pane)
+        if (!state.supported || loadingHistoryPane == pane) return
+        if (initial && state.prefetched) return
+        if (!initial && !state.hasMoreRemote) return
+        loadingHistoryPane = pane
+        try {
+            val chunk = api.terminalScrollback(
+                lines = SCROLLBACK_PREFETCH_LINES,
+                beforeRow = if (initial) null else state.earliestRow,
+                secret = secret.value,
+            )
+            val fg = frame?.foreground ?: Palette.text
+            scrollCache.mergePrefetched(pane, chunk, fg)
+            historyVersion++
+        } catch (c: CancellationException) {
+            throw c
+        } catch (e: ApiError) {
+            if (e.status == 401) onExpired()
+        } catch (_: Exception) {
+        } finally {
+            if (loadingHistoryPane == pane) loadingHistoryPane = null
+        }
+    }
+
+    LaunchedEffect(focusedPane, frame?.scrollMax, online, refused) {
+        val pane = focusedPane ?: return@LaunchedEffect
+        if (!online || refused != null) return@LaunchedEffect
+        if ((frame?.scrollMax ?: 0) > 0 && !scrollCache.stateOf(pane).prefetched) {
+            prefetchHistory(pane, initial = true)
+        }
     }
 
     fun call(failed: () -> Unit = {}, act: suspend () -> Unit) =
@@ -285,17 +343,23 @@ fun TerminalTab(
         onDispose { hostView.keepScreenOn = false }
     }
 
-    // Swipes past the screen's edge scroll the pane's history on the computer.
-    // A swipe yields many small steps; they are summed and sent a few times a
-    // second rather than one request per step.
+    // Dedicated swipe dispatcher independent of `inputs` Mutex so typing/key sends never block scrolling.
     val swipes = remember { Channel<Int>(Channel.UNLIMITED) }
-    LaunchedEffect(swipes) {
+    LaunchedEffect(swipes, api) {
         while (true) {
             var lines = swipes.receive()
             delay(SWIPE_BATCH_MS)
             while (true) lines += swipes.tryReceive().getOrNull() ?: break
-            // One request at a time: what piles up meanwhile goes out as one jump.
-            if (lines != 0) call { api.scroll(lines.coerceIn(-MAX_HISTORY, MAX_HISTORY), secret.value) }.join()
+            if (lines != 0) {
+                try {
+                    api.scroll(lines.coerceIn(-MAX_HISTORY, MAX_HISTORY), secret.value)
+                } catch (c: CancellationException) {
+                    throw c
+                } catch (e: ApiError) {
+                    if (e.status == 401) onExpired()
+                } catch (_: Exception) {
+                }
+            }
         }
     }
 
@@ -324,9 +388,27 @@ fun TerminalTab(
         }
     }
 
+    val targetTermBg = frame?.background ?: Palette.canvas
+    val termBg by animateColorAsState(targetTermBg, label = "term_bg")
+    val darkTerm = termBg.luminance() < 0.45f
+    val termInk = if (darkTerm) Color(0xFFF1F5F9) else Color(0xFF0F172A)
+    val termMuted = termInk.copy(alpha = 0.56f)
+    val termBorder = termInk.copy(alpha = 0.16f)
+    val termFieldColors = OutlinedTextFieldDefaults.colors(
+        focusedContainerColor = termBg,
+        unfocusedContainerColor = termBg,
+        focusedBorderColor = Palette.accent.copy(alpha = 0.78f),
+        unfocusedBorderColor = termBorder,
+        focusedTextColor = termInk,
+        unfocusedTextColor = termInk,
+        focusedPlaceholderColor = termMuted,
+        unfocusedPlaceholderColor = termMuted,
+        cursorColor = Palette.accent,
+    )
+
     // Above the floating tabs, or above the keyboard when it is open (which covers them).
     val clearance = if (WindowInsets.isImeVisible) 0.dp else LocalBarInset.current
-    Column(Modifier.fillMaxSize().padding(bottom = clearance).navigationBarsPadding().imePadding()) {
+    Column(Modifier.fillMaxSize().background(termBg).padding(bottom = clearance).navigationBarsPadding().imePadding()) {
         when {
             refused?.code == "terminal_secret" -> SecretForm { secret.value = it }
             refused != null -> Column(Modifier.padding(16.dp)) { Banner(refused.message ?: "") }
@@ -335,6 +417,11 @@ fun TerminalTab(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f)) {
                         RenamableAgentStrip(stripAgents, tabs, openAgent) { tabId, name -> call { api.renameTab(tabId, name, secret.value) } }
+                    }
+                    if (openActivity != null) {
+                        Box(Modifier.padding(end = 4.dp)) {
+                            GlassIconButton(Icons.Rounded.Checklist, stringResource(R.string.dev_section_activity), openActivity, size = 36.dp)
+                        }
                     }
                     Box(Modifier.padding(end = 4.dp)) {
                         GlassIconButton(Icons.Rounded.Add, stringResource(R.string.new_tab_action), newTab, size = 36.dp)
@@ -358,10 +445,20 @@ fun TerminalTab(
                         GlassIconButton(Icons.Default.Close, stringResource(R.string.close), { query = ""; closeFind() }, size = 36.dp)
                     }
                 }
+                val historyState = remember(focusedPane, historyVersion) { scrollCache.stateOf(focusedPane) }
                 TermCanvas(
-                    frame, view.fit, view.wrap, view.hideInput, if (view.find) query else "", Modifier.weight(1f).fillMaxWidth(),
+                    frame,
+                    view.fit,
+                    view.wrap,
+                    view.hideInput,
+                    if (view.find) query else "",
+                    Modifier.weight(1f).fillMaxWidth(),
                     scrollHistory = { swipes.trySend(it) },
-                    paneKey = agents.firstOrNull { it.focused }?.paneId,
+                    historyState = historyState,
+                    onNeedMoreHistory = {
+                        focusedPane?.let { pane -> work.launch { prefetchHistory(pane, initial = false) } }
+                    },
+                    paneKey = focusedPane,
                     topClearance = if (view.zen) 48.dp else 4.dp,
                     onJumpToBottom = { swipes.trySend(-MAX_HISTORY) },
                     tap = ::click,
@@ -460,7 +557,8 @@ fun TerminalTab(
             OutboxBar(outbox, online, retry) {
                 call { outbox.flush({ latestAgents }) { pane, input -> api.typeInto(pane, input, secret.value) } }
             }
-            Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 6.dp), verticalAlignment = Alignment.Bottom) {
+            HorizontalDivider(thickness = 1.dp, color = termBorder)
+            Row(Modifier.fillMaxWidth().background(termBg).padding(horizontal = 6.dp, vertical = 6.dp), verticalAlignment = Alignment.Bottom) {
                 fun submit() {
                     if (line.isEmpty()) { send(listOf(Input.Key("enter"))); return }
                     // Cleared at once; put back if it never reached the pane and
@@ -535,7 +633,7 @@ fun TerminalTab(
                     minLines = 1,
                     maxLines = if (Prefs.enterSends) 1 else 5,
                     singleLine = Prefs.enterSends,
-                    textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace, color = Palette.text),
+                    textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace, color = termInk),
                     cursorBrush = SolidColor(Palette.accent),
                     interactionSource = field,
                     keyboardOptions = KeyboardOptions(
@@ -553,7 +651,8 @@ fun TerminalTab(
                         singleLine = Prefs.enterSends,
                         visualTransformation = VisualTransformation.None,
                         interactionSource = field,
-                        placeholder = { Text(suggestion ?: stringResource(R.string.type_command), maxLines = 2) },
+                        colors = termFieldColors,
+                        placeholder = { Text(suggestion ?: stringResource(R.string.type_command), maxLines = 2, color = termMuted) },
                         trailingIcon = {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 if (suggestion != null && line.isEmpty()) {
@@ -562,13 +661,19 @@ fun TerminalTab(
                                     }
                                 }
                                 IconButton(onClick = ::startVoiceInput, Modifier.size(48.dp)) {
-                                    Icon(Icons.Rounded.Mic, stringResource(R.string.voice_input), tint = Palette.muted)
+                                    Icon(Icons.Rounded.Mic, stringResource(R.string.voice_input), tint = termMuted)
                                 }
                             }
                         },
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 9.dp),
                         container = {
-                            OutlinedTextFieldDefaults.Container(enabled = true, isError = false, interactionSource = field, shape = MaterialTheme.shapes.medium)
+                            OutlinedTextFieldDefaults.Container(
+                                enabled = true,
+                                isError = false,
+                                interactionSource = field,
+                                colors = termFieldColors,
+                                shape = MaterialTheme.shapes.medium,
+                            )
                         },
                     )
                 }

@@ -75,6 +75,8 @@ impl Backend for Stub {
                 cols: 80,
                 revision: "1:1".to_owned(),
                 rows: 24,
+                scroll_max: 0,
+                scroll_offset: 0,
             })),
         }
     }
@@ -167,6 +169,45 @@ impl Backend for Stub {
             Some(refusal) => Err(refusal.into()),
             None => Ok(()),
         }
+    }
+
+    fn cleanup_ai_pick(&self) -> Result<Value, cleanup::Error> {
+        if let Some(refusal) = self.refusal.lock().unwrap().take() {
+            return Err(refusal.into());
+        }
+        self.answer(
+            "cleanup_ai_pick",
+            json!({ "ids": [0, 2], "source": "rules", "summary": "Selected 2 safe items." }),
+        )
+        .map_err(Into::into)
+    }
+
+    fn devloop(&self, call: super::super::devloop::Call) -> Result<Value, Failure> {
+        let label = match &call {
+            super::super::devloop::Call::CaffeineGet => "devloop caffeine_get".to_owned(),
+            super::super::devloop::Call::CaffeineSet(m) => format!("devloop caffeine_set {m:?}"),
+            super::super::devloop::Call::ReviewFeedback { notes } => {
+                format!("devloop review_feedback {}", notes.len())
+            }
+            other => format!("devloop {other:?}"),
+        };
+        self.answer(
+            &label,
+            json!({
+                "state": "off",
+                "sent": true,
+                "items": [],
+                "repositories": [],
+                "runs": [],
+                "notes": [],
+                "lessons": [],
+                "checkpoints": [],
+                "plan": [],
+                "sub_agents": [],
+                "shells": [],
+                "files": [],
+            }),
+        )
     }
 }
 

@@ -13,7 +13,7 @@ use super::{
     http::{Request, Response},
 };
 use crate::{
-    cleanup::{MAX_PHONE_IDS, PhoneRefusal, PhoneRequest, ScanRef},
+    cleanup::{AiCandidate, MAX_PHONE_IDS, PhoneRefusal, PhoneRequest, ScanRef, ai_pick},
     window::HerdrWindow,
 };
 use gpui::{App, WindowHandle};
@@ -236,6 +236,21 @@ pub(super) fn cancel(
     }
 }
 
+/// Suggests safe phone-eligible cleanup item ids, gated identically to `remove`/`cancel`.
+pub(super) fn ai_pick(
+    setting: PhoneCleanup,
+    backend: &dyn Backend,
+    gate: impl FnOnce() -> Result<(), Response>,
+) -> Response {
+    if let Err(denied) = confirm_gate(setting, gate) {
+        return denied;
+    }
+    match backend.cleanup_ai_pick() {
+        Ok(value) => json_response(200, &value),
+        Err(failure) => refused(failure),
+    }
+}
+
 /// Removing and cancelling: only under `confirm_on_phone`, then behind the
 /// secret.
 fn confirm_gate(
@@ -325,6 +340,25 @@ pub(super) fn cancel_in_window(
     handle
         .update(cx, |view, _, cx| view.phone_cleanup_cancel(scan, cx))
         .map_err(|_| Failure::Unavailable)
+}
+
+pub(super) type AiCandidates = (Vec<AiCandidate>, Option<String>);
+
+/// Snapshots phone-eligible AI candidates on the UI thread without blocking.
+pub(super) fn ai_candidates_in_window(
+    cx: &mut App,
+) -> Result<Result<AiCandidates, PhoneRefusal>, Failure> {
+    desk::with_window(cx, |view, _, cx| Ok(view.phone_cleanup_ai_candidates(cx)))
+}
+
+/// Runs AI or rule selection off the UI thread and formats the phone reply.
+pub(super) fn run_ai_pick(candidates: Vec<AiCandidate>, model: Option<String>) -> Value {
+    let result = ai_pick::pick(&candidates, true, model.as_deref());
+    json!({
+        "ids": result.indices,
+        "source": result.source,
+        "summary": result.summary,
+    })
 }
 
 /// The OFA window whose id is `id`, as the view names it.

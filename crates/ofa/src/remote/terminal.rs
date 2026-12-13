@@ -47,6 +47,8 @@ pub(crate) struct Screen {
     pub(crate) cols: u16,
     pub(crate) revision: String,
     pub(crate) rows: u16,
+    pub(crate) scroll_max: u64,
+    pub(crate) scroll_offset: u64,
 }
 
 /// What a phone asks to type into the focused pane.
@@ -96,6 +98,8 @@ pub(crate) fn render(frame: &FrameData, revision: String, colors: Colors) -> Scr
         cols: frame.width,
         revision,
         rows: frame.height,
+        scroll_max: 0,
+        scroll_offset: 0,
     }
 }
 

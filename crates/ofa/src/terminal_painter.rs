@@ -4,6 +4,7 @@ mod glyphs;
 mod graphics;
 mod grid;
 mod images;
+mod scrollbar;
 
 use self::area::whole;
 pub(crate) use self::area::{Layer, Part, Span, cell_ranges, clip, covers};
@@ -38,8 +39,6 @@ const MATCH_ALPHA: u32 = 0x4d;
 const CURRENT_MATCH_ALPHA: u32 = 0xa6;
 const REPORT_INTERVAL: Duration = Duration::from_secs(5);
 const SLOW_PAINT: Duration = Duration::from_millis(16);
-const SCROLLBAR_INSET: f32 = 1.;
-const SCROLLBAR_ALPHA: u32 = 0xc0;
 
 /// Why a span of cells is tinted.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -729,30 +728,15 @@ impl TerminalPainter {
                         counts.decorations += 1;
                     }
                 }
-                // A scrollbar paints with the cells at its top, so one paint owns it.
-                for bar in panes
-                    .iter()
-                    .filter(|pane| {
-                        pane.scrollbar_rect
-                            .is_some_and(|rect| covers(area, rect.x, rect.y))
-                    })
-                    .filter_map(|pane| Scrollbar::new(pane, cell_width, self.cell_height))
-                {
-                    let width =
-                        (f32::from(bar.track.size.width) - 2. * SCROLLBAR_INSET).clamp(2., 4.);
-                    window.paint_quad(
-                        fill(
-                            Bounds::new(
-                                origin
-                                    + point(
-                                        bar.track.right() - px(width + SCROLLBAR_INSET),
-                                        bar.thumb.top(),
-                                    ),
-                                size(px(width), bar.thumb.size.height),
-                            ),
-                            rgba((self.theme.muted << 8) | SCROLLBAR_ALPHA),
-                        )
-                        .corner_radii(px(width / 2.)),
+                if part.is_none_or(|part| part.show_scrollbar) {
+                    scrollbar::paint(
+                        panes,
+                        area,
+                        origin,
+                        cell_width,
+                        self.cell_height,
+                        self.theme.muted,
+                        window,
                     );
                 }
             });

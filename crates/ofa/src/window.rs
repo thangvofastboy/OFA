@@ -311,6 +311,8 @@ pub(crate) struct HerdrWindow {
     /// Each review tab's state, by its tab.
     pub(crate) reviews: std::collections::HashMap<crate::browser::TabId, crate::review::Review>,
     pub(crate) scrollbar_drag: Option<mouse::ScrollbarDrag>,
+    pub(crate) scrollbar_hide_task: Option<(std::time::Instant, Task<()>)>,
+    pub(crate) scrollbar_visibility: crate::terminal::ScrollbarVisibility,
     pub(crate) selected_endpoint: usize,
     pub(crate) selected_generation: u64,
     /// The terminal cells the pointer is choosing. A release copies them and

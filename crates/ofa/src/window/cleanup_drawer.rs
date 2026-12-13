@@ -3,6 +3,7 @@
 //! The user ticks what to delete and confirms; `cleanup` checks each item
 //! again as it removes it. Scan and removal run on a thread of their own
 //! (see `background_run`), share one slot, and stop when the drawer closes.
+mod ai;
 mod cached;
 mod control;
 mod home_rows;
@@ -17,6 +18,7 @@ mod view;
 
 pub(crate) use self::cached::DrawerView;
 use self::{
+    ai::AiPickState,
     pick::Listing,
     removal::{Removal, Summary},
 };
@@ -50,6 +52,7 @@ const SLIDE: Duration = Duration::from_millis(180);
 struct Scanned {
     /// The directories panes are in, as given and as they resolve.
     open: Vec<PathBuf>,
+    polkit_installed: bool,
     report: Report,
 }
 
@@ -134,8 +137,8 @@ impl From<Failure> for Notice {
     }
 }
 
-/// Asks the scan to stop when dropped, however the drawer goes: its button,
-/// its scrim, another drawer replacing it, or the window closing.
+/// Asks the scan to stop when dropped, however the drawer goes: its Close
+/// button, Escape, another drawer replacing it, or the window closing.
 struct Canceller(Arc<AtomicBool>);
 
 impl Drop for Canceller {
@@ -154,6 +157,7 @@ enum Scan {
 }
 
 pub(crate) struct CleanupDrawer {
+    ai_pick: Option<AiPickState>,
     collapsed: HashSet<rows::Kind>,
     /// The confirmation is open.
     confirming: bool,
@@ -164,12 +168,17 @@ pub(crate) struct CleanupDrawer {
     notice: Option<Notice>,
     /// What phones asked of this drawer; kept across scans.
     phone: phone::Phone,
+    /// Whether OFA's Polkit helper + rule is currently installed on Linux.
+    polkit_installed: bool,
     /// Where the removal's bar was last drawn going.
     progress_shown: Cell<bars::Eased>,
     /// Password prompts the open confirmation announces.
     prompts: usize,
+    /// Whether to install OFA's Polkit policy on the first admin cleanup.
+    remember_polkit: bool,
     /// Set while something is being removed.
     removal: Option<Removal>,
+    revoking_polkit: bool,
     /// Free space around the last run: `before` is that of the scan it started from.
     run_space: RunSpace,
     scan: Scan,
@@ -180,6 +189,7 @@ pub(crate) struct CleanupDrawer {
     scan_space: Snapshot,
     /// What the last removal did, kept across the scan that follows it.
     summary: Option<Summary>,
+    _ai_task: Option<Task<()>>,
     /// Follows the scan or the removal; dropped with the drawer.
     _task: Option<Task<()>>,
 }
@@ -187,19 +197,24 @@ pub(crate) struct CleanupDrawer {
 impl CleanupDrawer {
     fn new(scan: Scan, task: Option<Task<()>>) -> Self {
         Self {
+            ai_pick: None,
             collapsed: HashSet::new(),
             confirming: false,
             focus: None,
             notice: None,
             phone: phone::Phone::default(),
+            polkit_installed: false,
             progress_shown: Cell::default(),
             prompts: 0,
+            remember_polkit: cfg!(target_os = "linux"),
             removal: None,
+            revoking_polkit: false,
             run_space: RunSpace::default(),
             scan,
             scan_id: None,
             scan_space: Snapshot::default(),
             summary: None,
+            _ai_task: None,
             _task: task,
         }
     }
@@ -283,6 +298,7 @@ impl HerdrWindow {
                     })?;
                 Ok(Scanned {
                     open: with_resolved(cwds),
+                    polkit_installed: cleanup::polkit::polkit_active(),
                     report,
                 })
             },
@@ -392,11 +408,19 @@ impl HerdrWindow {
         if let Some(notice) = &mut drawer.notice {
             notice.scanned = true;
         }
-        drawer.scan = match outcome {
-            Ok(Ok(scanned)) => Scan::Done(Box::new(Listing::new(&scanned.report, &scanned.open))),
-            Ok(Err(error)) => Scan::Failed(Failure::Scan(error)),
-            Err(error) => Scan::Failed(error.into()),
+        let (polkit_installed, scan) = match outcome {
+            Ok(Ok(scanned)) => (
+                scanned.polkit_installed,
+                Scan::Done(Box::new(Listing::new(&scanned.report, &scanned.open))),
+            ),
+            Ok(Err(error)) => (false, Scan::Failed(Failure::Scan(error))),
+            Err(error) => (false, Scan::Failed(error.into())),
         };
+        drawer.scan = scan;
+        drawer.polkit_installed = polkit_installed;
+        if polkit_installed {
+            drawer.remember_polkit = false;
+        }
         drawer.scan_id = matches!(drawer.scan, Scan::Done(_)).then(phone::next_scan_id);
         self.settle_cleanup_space();
         cx.notify();
@@ -470,12 +494,15 @@ impl HerdrWindow {
         &self,
         group: &rows::Group,
         listing: &Listing,
+        ai_pick: Option<&AiPickState>,
         collapsed: bool,
         locked: bool,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
         let theme = &self.theme;
+        let accent: Hsla = crate::menu::accent(theme).into();
         let (kind, id) = (group.kind, group.kind.id());
+        let (chosen_in_group, total_in_group) = listing.group_chosen_counts(kind);
         let chevron = if collapsed {
             "icons/chevron-right.svg"
         } else {
@@ -527,6 +554,18 @@ impl HerdrWindow {
                     .font_weight(FontWeight::SEMIBOLD)
                     .child(group.title()),
             )
+            .when(total_in_group > 0, |row| {
+                row.child(
+                    div()
+                        .px(px(5.))
+                        .py(px(1.))
+                        .rounded(px(corners::control()))
+                        .bg(rgb(theme.active))
+                        .text_xs()
+                        .text_color(rgb(theme.subtext()))
+                        .child(format!("{chosen_in_group}/{total_in_group}")),
+                )
+            })
             .when_some(group.total, |row, total| {
                 row.child(
                     div()
@@ -547,6 +586,9 @@ impl HerdrWindow {
         let (shown, hidden) = group.shown(locked);
         let lines = shown.iter().enumerate().map(|(position, line)| {
             let mark = line.item.map(|item| (item, listing.is_ticked(item)));
+            let ai_picked = line
+                .item
+                .is_some_and(|item| ai_pick.is_some_and(|state| state.picks(item)));
             div()
                 .id((id, 10 + position))
                 .flex()
@@ -557,6 +599,7 @@ impl HerdrWindow {
                 .py(px(4.))
                 .when_some(mark.filter(|_| !locked), |row, (item, _)| {
                     row.cursor_pointer()
+                        .hover(|style| style.bg(rgb(theme.hover())))
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.toggle_cleanup_item(item, cx);
                         }))
@@ -580,6 +623,11 @@ impl HerdrWindow {
                                 .items_center()
                                 .gap(px(6.))
                                 .child(div().min_w_0().truncate().child(line.label.clone()))
+                                .when(ai_picked, |row| {
+                                    row.child(
+                                        div().flex_none().size(px(6.)).rounded_full().bg(accent),
+                                    )
+                                })
                                 .when(line.lock, |row| {
                                     row.child(
                                         svg()
@@ -700,10 +748,12 @@ impl HerdrWindow {
                     }),
             ),
             Scan::Done(listing) => body
+                .child(self.render_cleanup_hero(drawer, listing, cx))
                 .child(
                     div()
                         .px(px(12.))
-                        .py(px(8.))
+                        .py(px(6.))
+                        .text_xs()
                         .text_color(rgb(theme.subtext()))
                         .child(tr(
                             "Tick what to delete. Containers, volumes and anything in an open checkout start unticked.",
@@ -716,6 +766,7 @@ impl HerdrWindow {
                     self.render_cleanup_group(
                         group,
                         listing,
+                        drawer.ai_pick.as_ref(),
                         drawer.collapsed.contains(&group.kind),
                         drawer.removal.is_some(),
                         cx,
@@ -808,7 +859,43 @@ impl HerdrWindow {
                             .font_weight(FontWeight::SEMIBOLD)
                             .child(tr(RightBarItem::Cleanup.label())),
                     )
-                    .child(close),
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(4.))
+                            .when(
+                                matches!(drawer.scan, Scan::Done(_)) && drawer.removal.is_none(),
+                                |actions| {
+                                    actions.child(
+                                        div()
+                                            .id("cleanup-rescan")
+                                            .debug_selector(|| "cleanup-rescan".into())
+                                            .flex()
+                                            .items_center()
+                                            .justify_center()
+                                            .size(px(32.))
+                                            .rounded(px(corners::control()))
+                                            .cursor_pointer()
+                                            .tooltip(self.hint(tr("Scan again")))
+                                            .hover(|style| style.bg(rgb(theme.hover())))
+                                            .child(
+                                                svg()
+                                                    .path("icons/refresh.svg")
+                                                    .size(px(14.))
+                                                    .text_color(rgb(crate::icons::tint_for(
+                                                        "icons/refresh.svg",
+                                                        theme.subtext(),
+                                                    ))),
+                                            )
+                                            .on_click(cx.listener(|this, _, window, cx| {
+                                                this.scan_cleanup(window, cx);
+                                            })),
+                                    )
+                                },
+                            )
+                            .child(close),
+                    ),
             )
             .child(
                 div()
@@ -843,12 +930,7 @@ impl HerdrWindow {
                         .size_full()
                         .bg(hsla(0., 0., 0., 0.32))
                         .occlude()
-                        .on_mouse_down(
-                            MouseButton::Left,
-                            cx.listener(|this, _, _, cx| {
-                                this.close_cleanup_drawer(cx);
-                            }),
-                        ),
+                        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation()),
                 )
                 .child(panel)
                 .into_any_element(),

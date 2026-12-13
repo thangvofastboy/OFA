@@ -19,7 +19,11 @@ use herdr_client::protocol::{
     ClientMousePosition, ClientPaneInputEvent, ClientSurfaceSize, CursorState, FrameData,
     PaneSurfaceFrame, PaneSurfacePane, SurfaceRect,
 };
-use std::num::NonZeroU16;
+use std::{
+    collections::HashMap,
+    num::NonZeroU16,
+    time::{Duration, Instant},
+};
 
 #[cfg(test)]
 pub const BACKGROUND: u32 = 0x070d1c;
@@ -670,6 +674,78 @@ impl Scrollbar {
         }
         let fraction = ((top - f32::from(self.track.top())) / travel).clamp(0., 1.);
         ((1. - fraction) * self.max as f32).round() as u64
+    }
+}
+
+pub(crate) const SCROLLBAR_SHOW_OFFSET: u64 = 3;
+pub(crate) const SCROLLBAR_HIDE_AFTER: Duration = Duration::from_millis(1_500);
+
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+struct PaneScrollbarState {
+    revealed: bool,
+    bottom_since: Option<Instant>,
+}
+
+/// Tracks per-pane scrollbar visibility: hidden at live output until the user
+/// scrolls up past [`SCROLLBAR_SHOW_OFFSET`] (or grabs the track), and hidden
+/// again [`SCROLLBAR_HIDE_AFTER`] after returning to the bottom.
+#[derive(Debug, Default)]
+pub(crate) struct ScrollbarVisibility {
+    panes: HashMap<String, PaneScrollbarState>,
+}
+
+impl ScrollbarVisibility {
+    pub(crate) fn sync(
+        &mut self,
+        panes: &[PaneSurfacePane],
+        dragging: Option<&str>,
+        now: Instant,
+    ) -> Option<Duration> {
+        self.panes
+            .retain(|id, _| panes.iter().any(|pane| pane.pane_id == *id));
+        let mut hide_in: Option<Duration> = None;
+        for pane in panes {
+            let Some(scroll) = pane.scroll else {
+                self.panes.remove(&pane.pane_id);
+                continue;
+            };
+            if scroll.max_offset_from_bottom == 0 {
+                self.panes.remove(&pane.pane_id);
+                continue;
+            }
+            let entry = self.panes.entry(pane.pane_id.clone()).or_default();
+            if dragging == Some(pane.pane_id.as_str())
+                || scroll.offset_from_bottom >= SCROLLBAR_SHOW_OFFSET
+            {
+                entry.revealed = true;
+                entry.bottom_since = None;
+            } else if scroll.offset_from_bottom == 0 {
+                if entry.revealed {
+                    let since = *entry.bottom_since.get_or_insert(now);
+                    let elapsed = now.saturating_duration_since(since);
+                    if elapsed >= SCROLLBAR_HIDE_AFTER {
+                        entry.revealed = false;
+                        entry.bottom_since = None;
+                    } else {
+                        let remaining = SCROLLBAR_HIDE_AFTER - elapsed;
+                        hide_in = Some(hide_in.map_or(remaining, |min| min.min(remaining)));
+                    }
+                }
+            } else if entry.revealed {
+                entry.bottom_since = None;
+            }
+        }
+        hide_in
+    }
+
+    pub(crate) fn visible(&self, pane_id: &str) -> bool {
+        self.panes.get(pane_id).is_some_and(|state| state.revealed)
+    }
+
+    pub(crate) fn reveal(&mut self, pane_id: &str) {
+        let entry = self.panes.entry(pane_id.to_owned()).or_default();
+        entry.revealed = true;
+        entry.bottom_since = None;
     }
 }
 

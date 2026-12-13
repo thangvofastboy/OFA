@@ -28,7 +28,7 @@ pub(crate) use recent::{assigned, busy};
 pub(crate) use session::{SessionDir, session_dir};
 pub(crate) use session::{find_swap_js, prepare};
 pub(crate) use switch::{current, switch};
-pub(crate) use usage::{Profile, least_used, profiles};
+pub(crate) use usage::{Profile, least_used, profiles, sort_for_display};
 
 use std::path::{Path, PathBuf};
 

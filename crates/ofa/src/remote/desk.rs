@@ -39,51 +39,102 @@ pub(crate) fn command(name: &str) -> Option<Command> {
         .map(|(_, command)| *command)
 }
 
-/// Switches the window to `target`, the way picking it in the sidebar does.
-pub(crate) fn navigate(cx: &mut App, target: OwnedNavigationTarget) -> Result<Value, Failure> {
+/// Finds the enabled endpoint matching `host_id` (or the selected endpoint
+/// first, then any other enabled endpoint) whose snapshot satisfies `matches`.
+fn endpoint_for(
+    view: &crate::window::HerdrWindow,
+    host_id: Option<&str>,
+    matches: impl Fn(&ClientShellSnapshot) -> bool,
+) -> Result<usize, Failure> {
+    if let Some(host_id) = host_id {
+        let index = view
+            .endpoints
+            .iter()
+            .position(|endpoint| endpoint.enabled && endpoint.id == host_id)
+            .ok_or_else(not_here)?;
+        let live = if index == view.selected_endpoint {
+            &view.live
+        } else {
+            &view.endpoints[index].live
+        };
+        let snapshot = live.snapshot.as_deref().ok_or_else(not_connected)?;
+        return if matches(snapshot) {
+            Ok(index)
+        } else {
+            Err(not_here())
+        };
+    }
+    let selected = view
+        .endpoints
+        .get(view.selected_endpoint)
+        .filter(|endpoint| endpoint.enabled)
+        .and(view.live.snapshot.as_deref());
+    if selected.is_some_and(&matches) {
+        return Ok(view.selected_endpoint);
+    }
+    if let Some(index) = view
+        .endpoints
+        .iter()
+        .enumerate()
+        .position(|(index, endpoint)| {
+            index != view.selected_endpoint
+                && endpoint.enabled
+                && endpoint.live.snapshot.as_deref().is_some_and(&matches)
+        })
+    {
+        return Ok(index);
+    }
+    if selected.is_none() {
+        Err(not_connected())
+    } else {
+        Err(not_here())
+    }
+}
+
+/// Switches the window to `target` on `host_id` (or whichever connected endpoint
+/// holds it), switching the active device automatically when targeting another host.
+pub(crate) fn navigate_on(
+    cx: &mut App,
+    target: OwnedNavigationTarget,
+    host_id: Option<&str>,
+) -> Result<Value, Failure> {
     with_window(cx, |view, _, cx| {
-        let known = view
-            .live
-            .snapshot
-            .as_deref()
-            .is_some_and(|snapshot| knows(snapshot, &target));
-        if !known {
-            return Err(not_here());
-        }
-        if !view.dispatch_navigation(target.as_deref(), cx) {
+        let index = endpoint_for(view, host_id, |snapshot| knows(snapshot, &target))?;
+        let ok = if index == view.selected_endpoint {
+            view.dispatch_navigation(target.as_deref(), cx)
+        } else {
+            let endpoint_id = view.endpoints[index].id.clone();
+            view.navigate_endpoint(&endpoint_id, target.as_deref(), cx)
+        };
+        if !ok {
             return Err(not_connected());
         }
         Ok(json!({ "queued": true }))
     })
 }
 
-/// Renames the tab `tab_id` with the daemon's `tab.rename`, as the tab menu's
-/// Rename does. Only a tab of the window's current connection when that runs
-/// on this machine: an SSH or WSL session is not the computer's own. The
-/// request is queued, not acknowledged; the tab menu's result slot is left
-/// alone so a rename open on the desk is not disturbed. The checks of the
-/// window's connection (remote target, unknown tab, not ready) need a window
-/// and are not covered by the route tests, which stub the app.
-pub(crate) fn rename_tab(cx: &mut App, tab_id: &str, name: &str) -> Result<Value, Failure> {
+/// Renames the tab `tab_id` on `host_id` (or whichever enabled endpoint holds it)
+/// with the daemon's `tab.rename`, supporting both local and remote SSH hosts.
+pub(crate) fn rename_tab_on(
+    cx: &mut App,
+    tab_id: &str,
+    name: &str,
+    host_id: Option<&str>,
+) -> Result<Value, Failure> {
     with_window(cx, |view, _, _| {
-        let snapshot = view.live.snapshot.as_deref().ok_or_else(not_connected)?;
-        let endpoint = view
-            .endpoints
-            .get(view.selected_endpoint)
-            .ok_or_else(not_connected)?;
-        if endpoint.connection.target.is_remote() {
-            return Err(Failure::Refused(
-                tr("Only this computer's own tabs can be renamed from the phone.").to_owned(),
-            ));
-        }
-        if !snapshot.tabs.iter().any(|tab| tab.tab_id == tab_id) {
-            return Err(Failure::Refused(
-                tr("That tab is not on this window's connection.").to_owned(),
-            ));
-        }
-        if !view.input_ready() {
+        let index = endpoint_for(view, host_id, |snapshot| {
+            snapshot.tabs.iter().any(|tab| tab.tab_id == tab_id)
+        })?;
+        if index == view.selected_endpoint && !view.input_ready() {
             return Err(not_connected());
         }
+        let endpoint = &view.endpoints[index];
+        let live = if index == view.selected_endpoint {
+            &view.live
+        } else {
+            &endpoint.live
+        };
+        let snapshot = live.snapshot.as_deref().ok_or_else(not_connected)?;
         let handle = endpoint
             .connection
             .handle
@@ -140,8 +191,57 @@ fn queue_failure(error: herdr_client::SendError) -> Failure {
     }
 }
 
+/// Creates a new tab in the focused workspace (or the first workspace if none
+/// is focused), optionally labelled `name`, and focuses it at once without
+/// opening the desktop's name-prompt dialog.
+pub(crate) fn create_tab(cx: &mut App, name: Option<&str>) -> Result<Value, Failure> {
+    with_window(cx, |view, _, cx| {
+        if view.activation_deadline.is_some() {
+            return Err(Failure::Busy);
+        }
+        let endpoint = view
+            .endpoints
+            .get(view.selected_endpoint)
+            .ok_or_else(not_connected)?;
+        if !endpoint.surface_requested() {
+            return Err(not_connected());
+        }
+        let snapshot = view.live.snapshot.as_deref().ok_or_else(not_connected)?;
+        let workspace = snapshot
+            .focused_workspace_id
+            .as_ref()
+            .and_then(|id| snapshot.workspaces.iter().find(|w| &w.workspace_id == id))
+            .or_else(|| snapshot.workspaces.first())
+            .ok_or_else(not_connected)?;
+        let handle = endpoint
+            .connection
+            .handle
+            .as_ref()
+            .ok_or_else(not_connected)?;
+        let mut params = json!({
+            "workspace_id": workspace.workspace_id,
+            "focus": true,
+        });
+        if let Some(name) = name {
+            params["label"] = json!(name);
+        }
+        handle
+            .request(&snapshot.boot_id, herdr_client::Method::TabCreate, params)
+            .map_err(queue_failure)?;
+        view.fence_focus_change(None);
+        view.discard_composition(cx);
+        cx.notify();
+        Ok(json!({ "queued": true }))
+    })
+}
+
 /// Runs `command` as its shortcut would, on the window's focused workspace.
+/// Tab creation goes straight to [`create_tab`] so the desktop's name-prompt
+/// dialog never blocks a phone request.
 pub(crate) fn run(cx: &mut App, command: Command) -> Result<Value, Failure> {
+    if command == Command::Tab {
+        return create_tab(cx, None);
+    }
     with_window(cx, |view, window, cx| {
         if view.live.snapshot.is_none() {
             return Err(not_connected());
@@ -151,17 +251,29 @@ pub(crate) fn run(cx: &mut App, command: Command) -> Result<Value, Failure> {
     })
 }
 
-/// Types `input` into the pane `pane_id`, wherever it is, leaving focus alone.
-pub(crate) fn type_into(cx: &mut App, pane_id: &str, input: Input) -> Result<Value, Failure> {
+/// Types `input` into the pane `pane_id` on `host_id` (or whichever enabled
+/// endpoint holds it), leaving focus alone.
+pub(crate) fn type_into_on(
+    cx: &mut App,
+    pane_id: &str,
+    input: Input,
+    host_id: Option<&str>,
+) -> Result<Value, Failure> {
     with_window(cx, |view, _, _| {
-        let snapshot = view.live.snapshot.as_deref().ok_or_else(not_connected)?;
-        if !snapshot.panes.iter().any(|pane| pane.pane_id == pane_id) {
-            return Err(not_here());
-        }
-        let handle = view
-            .endpoints
-            .get(view.selected_endpoint)
-            .and_then(|endpoint| endpoint.connection.handle.as_ref())
+        let index = endpoint_for(view, host_id, |snapshot| {
+            snapshot.panes.iter().any(|pane| pane.pane_id == pane_id)
+        })?;
+        let endpoint = &view.endpoints[index];
+        let live = if index == view.selected_endpoint {
+            &view.live
+        } else {
+            &endpoint.live
+        };
+        let snapshot = live.snapshot.as_deref().ok_or_else(not_connected)?;
+        let handle = endpoint
+            .connection
+            .handle
+            .as_ref()
             .ok_or_else(not_connected)?;
         ConnectionBridge::send_input(
             handle,

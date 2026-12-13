@@ -1,7 +1,7 @@
 //! What the user ticked in a finished scan, and what ticking it would free.
 //! Pure, so the defaults and the totals are tested without a window.
 use super::rows::{self, Kind};
-use crate::cleanup::{CacheSize, Item, Overview, Report, Target};
+use crate::cleanup::{AiCandidate, CacheSize, FreedGroup, Item, Overview, Report, Target, ai_pick};
 use std::{collections::HashSet, path::PathBuf};
 
 /// A scan's groups with the items they can remove and which are ticked.
@@ -239,5 +239,118 @@ impl Listing {
 
     pub(super) fn any_chosen(&self) -> bool {
         !self.ticked.is_empty()
+    }
+
+    pub(super) fn chosen_count(&self) -> usize {
+        self.ticked.len()
+    }
+
+    pub(super) fn total_size(&self) -> Size {
+        let mut size = Size::default();
+        for item in &self.items {
+            size.add(size_of(item.target()));
+        }
+        size
+    }
+
+    pub(super) fn group_shares(&self) -> Vec<(Kind, f32)> {
+        let mut by_kind: Vec<(Kind, u64)> = Kind::ALL
+            .iter()
+            .copied()
+            .filter_map(|kind| {
+                let bytes: u64 = self
+                    .all_members(kind)
+                    .map(|idx| size_of(self.items[idx].target()).bytes)
+                    .sum();
+                (bytes > 0).then_some((kind, bytes))
+            })
+            .collect();
+        let total: u64 = by_kind.iter().map(|(_, b)| *b).sum();
+        if total == 0 {
+            by_kind.clear();
+            return Vec::new();
+        }
+        by_kind
+            .into_iter()
+            .map(|(kind, bytes)| (kind, (bytes as f64 / total as f64) as f32))
+            .collect()
+    }
+
+    pub(super) fn group_chosen_counts(&self, kind: Kind) -> (usize, usize) {
+        let mut total = 0usize;
+        let mut chosen = 0usize;
+        for item in self.all_members(kind) {
+            total += 1;
+            if self.is_ticked(item) {
+                chosen += 1;
+            }
+        }
+        (chosen, total)
+    }
+
+    pub(super) fn apply_ticks(&mut self, indices: &[usize]) {
+        let next: HashSet<usize> = indices
+            .iter()
+            .copied()
+            .filter(|&idx| idx < self.items.len())
+            .collect();
+        self.ticked = next;
+    }
+
+    pub(super) fn clear_ticks(&mut self) {
+        self.ticked.clear();
+    }
+
+    pub(super) fn has_system_items(&self) -> bool {
+        self.items
+            .iter()
+            .any(|item| matches!(item.target(), Target::System(_)))
+    }
+
+    pub(super) fn has_chosen_system_items(&self) -> bool {
+        self.chosen_targets()
+            .any(|target| matches!(target, Target::System(_)))
+    }
+
+    pub(super) fn ai_candidates(
+        &self,
+        phone_eligible_ids: Option<&HashSet<usize>>,
+    ) -> Vec<AiCandidate> {
+        let mut candidates = Vec::new();
+        for group in &self.groups {
+            for line in &group.lines {
+                let Some(idx) = line.item else {
+                    continue;
+                };
+                let Some(item) = self.items.get(idx) else {
+                    continue;
+                };
+                let target = item.target();
+                let group_name = match FreedGroup::of(target) {
+                    FreedGroup::Worktrees => "worktrees",
+                    FreedGroup::Caches => "caches",
+                    FreedGroup::Docker => "docker",
+                    FreedGroup::DevCaches => "dev_caches",
+                    FreedGroup::AppCaches => "app_caches",
+                    FreedGroup::TempFiles => "temp_files",
+                    FreedGroup::IdeCaches => "ide_caches",
+                    FreedGroup::System(_) => "system",
+                };
+                let phone_eligible = phone_eligible_ids.is_some_and(|set| set.contains(&idx));
+                candidates.push(AiCandidate {
+                    index: idx,
+                    group: group_name,
+                    label: line.label.clone(),
+                    bytes: size_of(target).bytes,
+                    safe_auto: ai_pick::is_safe_auto(target, line.open),
+                    default_ticked: ticked_by_default(target, line.open),
+                    phone_eligible,
+                    system: matches!(target, Target::System(_)),
+                    open: line.open,
+                    reason: line.reason.clone(),
+                });
+            }
+        }
+        candidates
     }
 }

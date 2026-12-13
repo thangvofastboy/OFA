@@ -32,6 +32,7 @@ impl Layer {
 pub(crate) struct Part<'a> {
     pub(crate) area: &'a [Span],
     pub(crate) layer: Layer,
+    pub(crate) show_scrollbar: bool,
 }
 
 /// Every cell of `frame`, row by row.

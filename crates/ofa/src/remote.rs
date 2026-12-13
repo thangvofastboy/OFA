@@ -32,6 +32,7 @@ mod cleanup;
 mod config;
 mod desk;
 mod devices;
+mod devloop;
 mod files;
 mod health;
 mod http;

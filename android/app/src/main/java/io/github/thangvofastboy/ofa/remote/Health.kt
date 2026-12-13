@@ -1,5 +1,7 @@
 package io.github.thangvofastboy.ofa.remote
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -7,9 +9,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Memory
+import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -26,6 +30,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -149,8 +158,38 @@ internal fun JSONObject.toHealth(): Health {
     )
 }
 
+internal const val MAX_HEALTH_HISTORY = 24
+
+data class HealthHistory(
+    val cpu: List<Float> = emptyList(),
+    val ram: List<Float> = emptyList(),
+    val disk: List<Float> = emptyList(),
+) {
+    fun append(health: Health): HealthHistory {
+        fun push(list: List<Float>, next: Double?): List<Float> {
+            val v = next?.toFloat()?.coerceIn(0f, 100f) ?: return list
+            val grown = list + v
+            return if (grown.size > MAX_HEALTH_HISTORY) grown.drop(grown.size - MAX_HEALTH_HISTORY) else grown
+        }
+        return HealthHistory(
+            cpu = push(cpu, health.cpu),
+            ram = push(ram, health.memoryPercent),
+            disk = push(disk, health.diskPercent),
+        )
+    }
+}
+
+internal fun isDiskHigh(health: Health): Boolean = level(health.diskPercent, health.warn.disk) != Level.Ok
+
+internal fun isSystemOverloaded(health: Health): Boolean =
+    level(health.cpu, health.warn.cpu) == Level.Bad || level(health.memoryPercent, health.warn.memory) == Level.Bad
+
 /** The last reading, and whether the latest ask failed since it was taken. */
-data class HealthReading(val health: Health, val stale: Boolean)
+data class HealthReading(
+    val health: Health,
+    val stale: Boolean,
+    val history: HealthHistory = HealthHistory(),
+)
 
 /** What one ask came to. */
 internal sealed interface HealthAnswer {
@@ -195,7 +234,8 @@ fun rememberHealth(api: Api, online: Boolean = true): HealthReading? {
             while (!missing) {
                 when (val answer = askHealth(api)) {
                     is HealthAnswer.Reading -> {
-                        health = HealthReading(answer.health, stale = false)
+                        val nextHistory = (health?.history ?: HealthHistory()).append(answer.health)
+                        health = HealthReading(answer.health, stale = false, history = nextHistory)
                         failures = 0
                     }
                     HealthAnswer.Missing -> {
@@ -270,7 +310,12 @@ internal fun levelMark(level: Level): String = when (level) {
 }
 
 @Composable
-fun HealthCard(reading: HealthReading, offline: Boolean, cleanup: CleanupAsk? = null) {
+fun HealthCard(
+    reading: HealthReading,
+    offline: Boolean,
+    cleanup: CleanupAsk? = null,
+    onOpenCleanup: (() -> Unit)? = null,
+) {
     val health = reading.health
     val stale = reading.stale || offline
     val readings = parts(health)
@@ -313,7 +358,75 @@ fun HealthCard(reading: HealthReading, offline: Boolean, cleanup: CleanupAsk? = 
                 Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f).semantics { contentDescription = spoken.joinToString(", ") })
                 if (stale) Text(stringResource(R.string.health_stale), style = MaterialTheme.typography.labelSmall, color = Palette.muted)
             }
+            if (reading.history.cpu.size >= 2 || reading.history.ram.size >= 2) {
+                Spacer(Modifier.height(8.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (reading.history.cpu.size >= 2) {
+                        SparklineTile(
+                            label = stringResource(R.string.health_cpu),
+                            values = reading.history.cpu,
+                            color = Palette.accent,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    if (reading.history.ram.size >= 2) {
+                        SparklineTile(
+                            label = stringResource(R.string.health_ram),
+                            values = reading.history.ram,
+                            color = Palette.good,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            }
+            val diskHigh = isDiskHigh(health)
+            val overloaded = isSystemOverloaded(health)
+            if (!offline && (diskHigh || overloaded)) {
+                Spacer(Modifier.height(8.dp))
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        Icons.Rounded.Warning,
+                        null,
+                        Modifier.size(16.dp),
+                        tint = if (overloaded || level(health.diskPercent, health.warn.disk) == Level.Bad) Palette.bad else Palette.warn,
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        stringResource(if (diskHigh) R.string.health_alert_disk else R.string.health_alert_overload),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Palette.warn,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (onOpenCleanup != null && diskHigh) {
+                        TextButton(onClick = onOpenCleanup) {
+                            Text(stringResource(R.string.health_alert_cleanup), color = Palette.accent)
+                        }
+                    }
+                }
+            }
             if (cleanup != null && !offline) CleanupRow(cleanup)
+        }
+    }
+}
+
+@Composable
+private fun SparklineTile(label: String, values: List<Float>, color: Color, modifier: Modifier = Modifier) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        Text(label, style = MaterialTheme.typography.labelSmall, color = Palette.muted)
+        Spacer(Modifier.width(6.dp))
+        Canvas(Modifier.weight(1f).height(20.dp)) {
+            if (values.size < 2 || size.width <= 0f || size.height <= 0f) return@Canvas
+            val min = values.min().coerceAtMost(0f)
+            val max = values.max().coerceAtLeast(100f)
+            val span = (max - min).coerceAtLeast(1f)
+            val stepX = size.width / (values.size - 1)
+            val path = Path()
+            values.forEachIndexed { index, v ->
+                val x = index * stepX
+                val y = size.height - ((v - min) / span) * (size.height - 2f) - 1f
+                if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
+            }
+            drawPath(path, color = color, style = Stroke(width = 3f, cap = StrokeCap.Round, join = StrokeJoin.Round))
         }
     }
 }

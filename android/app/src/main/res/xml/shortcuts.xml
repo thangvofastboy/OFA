@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="shortcut_chat"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_chat_short"
+        android:shortcutLongLabel="@string/shortcut_chat_long">
+        <intent
+            android:action="io.github.thangvofastboy.ofa.remote.SHORTCUT_CHAT"
+            android:targetPackage="io.github.thangvofastboy.ofa.remote"
+            android:targetClass="io.github.thangvofastboy.ofa.remote.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="shortcut_cleanup"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_cleanup_short"
+        android:shortcutLongLabel="@string/shortcut_cleanup_long">
+        <intent
+            android:action="io.github.thangvofastboy.ofa.remote.SHORTCUT_CLEANUP"
+            android:targetPackage="io.github.thangvofastboy.ofa.remote"
+            android:targetClass="io.github.thangvofastboy.ofa.remote.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="shortcut_devtools"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_devtools_short"
+        android:shortcutLongLabel="@string/shortcut_devtools_long">
+        <intent
+            android:action="io.github.thangvofastboy.ofa.remote.SHORTCUT_DEVTOOLS"
+            android:targetPackage="io.github.thangvofastboy.ofa.remote"
+            android:targetClass="io.github.thangvofastboy.ofa.remote.MainActivity" />
+    </shortcut>
+</shortcuts>

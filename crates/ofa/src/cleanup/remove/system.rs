@@ -17,7 +17,7 @@ use super::{
     outcome::command_line,
 };
 use crate::cleanup::{
-    CacheSize, ItemKind as Kind, MAX_OUTPUT, Size,
+    CacheSize, ItemKind as Kind, MAX_OUTPUT, Size, polkit,
     system::{
         self as scan, APT_ARCHIVES, APT_GET, APT_MARK, DPKG, Entry, JOURNAL_DIRS, JOURNALCTL,
         PKEXEC, Part, SNAP, SNAP_FILES, Snap, UNAME,
@@ -28,7 +28,7 @@ use std::{
     collections::HashSet,
     fs,
     io::ErrorKind,
-    path::Path,
+    path::{Path, PathBuf},
     sync::{
         Arc,
         atomic::{AtomicBool, Ordering},
@@ -351,19 +351,104 @@ fn commands<T: Borrow<Item>>(items: impl IntoIterator<Item = T>) -> (Vec<(Part, 
     (commands, other)
 }
 
-/// How many password prompts removing `items` asks: one per command.
-pub(crate) fn prompts(items: &[Item]) -> usize {
-    commands(items).0.len()
+/// How many password prompts removing `items` asks: at most one combined
+/// prompt, or zero when there are no system items or Polkit is active.
+pub(crate) fn prompts_for(items: &[Item], polkit_installed: bool) -> usize {
+    if polkit_installed || commands(items).0.is_empty() {
+        0
+    } else {
+        1
+    }
 }
 
-/// Runs the system items of `items` after everything in process, in
-/// [`Part`] order, reporting them as `done` onwards of `total`.
-/// `cancelled` stops it before a command starts, never during one.
+/// How many password prompts removing `items` asks on this machine.
+pub(crate) fn prompts(items: &[Item]) -> usize {
+    prompts_for(items, polkit::polkit_active())
+}
+
+struct PreparedApt {
+    archives: PathBuf,
+    before: CacheSize,
+    item: Item,
+}
+
+struct PreparedPackages {
+    before: Vec<Stanza>,
+    items: Vec<Item>,
+    names: Vec<String>,
+}
+
+struct PreparedSnap {
+    item: Item,
+    name: String,
+    revision: String,
+    size: Option<u64>,
+}
+
+struct PreparedJournal {
+    before: Option<u64>,
+    dirs: [PathBuf; 2],
+    item: Item,
+    reclaimable: u64,
+}
+
+#[derive(Default)]
+struct Batch {
+    apt: Option<PreparedApt>,
+    journal: Option<PreparedJournal>,
+    packages: Option<PreparedPackages>,
+    snaps: Vec<PreparedSnap>,
+}
+
+impl Batch {
+    fn first_item(&self) -> Option<&Item> {
+        self.apt
+            .as_ref()
+            .map(|a| &a.item)
+            .or_else(|| self.packages.as_ref().and_then(|p| p.items.first()))
+            .or_else(|| self.snaps.first().map(|s| &s.item))
+            .or_else(|| self.journal.as_ref().map(|j| &j.item))
+    }
+
+    fn op_count(&self) -> usize {
+        usize::from(self.apt.is_some())
+            + usize::from(self.packages.is_some())
+            + self.snaps.len()
+            + usize::from(self.journal.is_some())
+    }
+
+    fn drain_cancelled(self, outcome: &mut Outcome) {
+        let mut push_cancel = |item| {
+            outcome.skipped.push(Skipped {
+                item,
+                reason: Reason::Cancelled,
+            });
+        };
+        if let Some(apt) = self.apt {
+            push_cancel(apt.item);
+        }
+        if let Some(packages) = self.packages {
+            for item in packages.items {
+                push_cancel(item);
+            }
+        }
+        for snap in self.snaps {
+            push_cancel(snap.item);
+        }
+        if let Some(journal) = self.journal {
+            push_cancel(journal.item);
+        }
+    }
+}
+
+/// Runs the system items of `items` after everything in process in ONE
+/// `pkexec` batch (installing Polkit helper/policy first if `remember_polkit`
+/// is set and not yet installed), checking each item before and after.
 pub(super) fn remove(
     items: Vec<Item>,
-    mut done: usize,
-    total: usize,
+    (mut done, total): (usize, usize),
     privileged: Privileged<'_>,
+    remember_polkit: bool,
     cancelled: &AtomicBool,
     progress: &mut impl FnMut(Message),
     outcome: &mut Outcome,
@@ -375,68 +460,397 @@ pub(super) fn remove(
             item,
             reason: Reason::Unsupported,
         }));
-    for (part, items) in commands {
-        let Some(first) = items.first().cloned() else {
+    let root = privileged.root;
+    let mut batch = Batch::default();
+    for (part, part_items) in commands {
+        let Some(first) = part_items.first().cloned() else {
             continue;
         };
-        progress(Message::Next {
-            done,
-            item: first.clone(),
-            total,
-        });
-        done += items.len();
         if cancelled.load(Ordering::Relaxed) {
             outcome
                 .skipped
-                .extend(items.into_iter().map(|item| Skipped {
+                .extend(part_items.into_iter().map(|item| Skipped {
                     item,
                     reason: Reason::Cancelled,
                 }));
             continue;
         }
-        let mut running = |command| {
-            progress(Message::Running {
-                command,
-                item: first.clone(),
-            });
-        };
-        let verdicts = match part {
-            Part::Packages => packages(items, privileged, cancelled, &mut running),
-            _ => items
-                .into_iter()
-                .map(|item| {
-                    let verdict = single(&item, privileged, cancelled, &mut running);
-                    (item, verdict)
-                })
-                .collect(),
-        };
-        for (item, verdict) in verdicts {
-            match verdict {
-                Ok(freed) => outcome.record(item, freed),
-                Err(stayed) => outcome.skipped.push(Skipped {
-                    item,
-                    reason: stayed.into(),
-                }),
+        progress(Message::Next {
+            done,
+            item: first,
+            total,
+        });
+        done += part_items.len();
+        match part {
+            Part::AptCache => {
+                if let Some(item) = part_items.into_iter().next()
+                    && let Target::System(Entry::AptCache(scanned)) = item.target()
+                {
+                    let archives = scan::under(root, APT_ARCHIVES);
+                    let before = scan::deb_size(&archives).unwrap_or(*scanned);
+                    batch.apt = Some(PreparedApt {
+                        archives,
+                        before,
+                        item,
+                    });
+                }
             }
+            Part::Packages => {
+                if let Some(prep) = prepare_packages(root, part_items, outcome) {
+                    batch.packages = Some(prep);
+                }
+            }
+            Part::Snaps => prepare_snaps(root, part_items, &mut batch.snaps, outcome),
+            Part::Journal => {
+                if let Some(item) = part_items.into_iter().next()
+                    && let Target::System(Entry::Journal(reclaimable)) = item.target()
+                {
+                    let reclaimable = *reclaimable;
+                    let dirs = JOURNAL_DIRS.map(|dir| scan::under(root, dir));
+                    let before = scan::journal_blocks(&dirs);
+                    batch.journal = Some(PreparedJournal {
+                        before,
+                        dirs,
+                        item,
+                        reclaimable,
+                    });
+                }
+            }
+        }
+    }
+
+    let Some(first_item) = batch.first_item().cloned() else {
+        return;
+    };
+    let ran = run_batch(
+        &batch,
+        privileged,
+        remember_polkit,
+        &first_item,
+        cancelled,
+        progress,
+    );
+    if matches!(ran, Err(Stayed::Cancelled)) {
+        batch.drain_cancelled(outcome);
+        return;
+    }
+    finish_batch(root, batch, ran, outcome);
+}
+
+fn prepare_packages(
+    root: &Path,
+    items: Vec<Item>,
+    outcome: &mut Outcome,
+) -> Option<PreparedPackages> {
+    let name_of = |item: &Item| match item.target() {
+        Target::System(Entry::Package(package)) => package.name.clone(),
+        _ => String::new(),
+    };
+    let recheck = recheck(root);
+    let mut going = Vec::new();
+    for item in items {
+        let refusal = match &recheck {
+            Ok((autoremovable, manual, release)) => {
+                refused(&name_of(&item), autoremovable, manual, release.as_deref())
+            }
+            Err(error) => Some(Error::Check(error.clone()).into()),
+        };
+        match refusal {
+            Some(stayed) => outcome.skipped.push(Skipped {
+                item,
+                reason: stayed.into(),
+            }),
+            None => going.push(item),
+        }
+    }
+    let names: Vec<String> = going.iter().map(name_of).collect();
+    dpkg_remove_args(names.iter().map(String::as_str))?;
+    let before = status(root, &names).unwrap_or_default();
+    Some(PreparedPackages {
+        before,
+        items: going,
+        names,
+    })
+}
+
+fn prepare_snaps(
+    root: &Path,
+    items: Vec<Item>,
+    snaps: &mut Vec<PreparedSnap>,
+    outcome: &mut Outcome,
+) {
+    for item in items {
+        let Target::System(Entry::Snap(snap)) = item.target() else {
+            outcome.skipped.push(Skipped {
+                item,
+                reason: Reason::from(Stayed::Failed(Error::Invalid)),
+            });
+            continue;
+        };
+        if snap_remove_args(snap).is_none() {
+            outcome.skipped.push(Skipped {
+                item,
+                reason: Reason::from(Stayed::Failed(Error::Invalid)),
+            });
+            continue;
+        }
+        let listed = scan::run(root, SNAP, &scan::snap_list_args(), "list snap revisions")
+            .map_err(|error| Stayed::Failed(Error::Check(Arc::new(error))));
+        match listed {
+            Ok(stdout) => {
+                let disabled = scan::parse_disabled_snaps(&stdout)
+                    .into_iter()
+                    .any(|(name, revision)| name == snap.name && revision == snap.revision);
+                if !disabled {
+                    outcome.skipped.push(Skipped {
+                        item,
+                        reason: Reason::Changed(Changed::SnapActive),
+                    });
+                    continue;
+                }
+                snaps.push(PreparedSnap {
+                    item: item.clone(),
+                    name: snap.name.clone(),
+                    revision: snap.revision.clone(),
+                    size: snap.size,
+                });
+            }
+            Err(stayed) => outcome.skipped.push(Skipped {
+                item,
+                reason: stayed.into(),
+            }),
         }
     }
 }
 
+fn batch_flags(batch: &Batch) -> Option<Vec<String>> {
+    let pkg_names = batch
+        .packages
+        .as_ref()
+        .map(|p| p.names.as_slice())
+        .unwrap_or(&[]);
+    let snap_refs: Vec<(&str, &str)> = batch
+        .snaps
+        .iter()
+        .map(|s| (s.name.as_str(), s.revision.as_str()))
+        .collect();
+    polkit::batch_args(
+        batch.apt.is_some(),
+        pkg_names,
+        &snap_refs,
+        batch.journal.is_some(),
+    )
+}
+
+fn single_program_args(batch: &Batch) -> Option<(&'static str, Vec<String>)> {
+    if batch.op_count() != 1 {
+        return None;
+    }
+    if batch.apt.is_some() {
+        return Some((
+            "apt-get",
+            apt_clean_args().into_iter().map(str::to_owned).collect(),
+        ));
+    }
+    if let Some(pkgs) = &batch.packages {
+        let args = dpkg_remove_args(pkgs.names.iter().map(String::as_str))?;
+        return Some(("dpkg", args));
+    }
+    if let Some(snap) = batch.snaps.first() {
+        let args = snap_remove_args(&Snap {
+            name: snap.name.clone(),
+            revision: snap.revision.clone(),
+            size: snap.size,
+        })?;
+        return Some(("snap", args.into_iter().collect()));
+    }
+    if batch.journal.is_some() {
+        return Some((
+            "journalctl",
+            journal_vacuum_args()
+                .into_iter()
+                .map(str::to_owned)
+                .collect(),
+        ));
+    }
+    None
+}
+
+fn inline_batch_args(flags: &[String]) -> (Vec<String>, String) {
+    let mut args = vec![
+        "/bin/sh".to_owned(),
+        "-c".to_owned(),
+        polkit::inline_batch_script().to_owned(),
+        "ofa-cleanup".to_owned(),
+    ];
+    args.extend(flags.iter().cloned());
+    let display = command_line(
+        "pkexec",
+        std::iter::once("ofa-cleanup-batch").chain(flags.iter().map(String::as_str)),
+    );
+    (args, display)
+}
+
+fn run_batch(
+    batch: &Batch,
+    privileged: Privileged<'_>,
+    remember_polkit: bool,
+    first_item: &Item,
+    cancelled: &AtomicBool,
+    progress: &mut impl FnMut(Message),
+) -> Result<(), Stayed> {
+    let Some(flags) = batch_flags(batch) else {
+        return Err(Stayed::Failed(Error::Invalid));
+    };
+    let mut _stage: Option<polkit::PolkitStage> = None;
+    let helper_ready = polkit::helper_installed(privileged.root);
+    let (program, args, display_line): (&'static str, Vec<String>, String) = if helper_ready {
+        let mut args = vec![polkit::HELPER_PATH.to_owned()];
+        args.extend(flags);
+        let display = command_line("pkexec", args.iter().map(String::as_str));
+        ("cleanup", args, display)
+    } else if remember_polkit && let Ok(stage) = polkit::stage_files() {
+        let mut args = vec![
+            "/bin/sh".to_owned(),
+            "-c".to_owned(),
+            polkit::install_and_run_script().to_owned(),
+            "ofa-cleanup".to_owned(),
+            stage.helper_path.clone(),
+            stage.policy_path.clone(),
+            stage.rules_path.clone(),
+        ];
+        args.extend(flags.iter().cloned());
+        let display = command_line(
+            "pkexec",
+            std::iter::once(polkit::HELPER_PATH).chain(flags.iter().map(String::as_str)),
+        );
+        _stage = Some(stage);
+        ("cleanup", args, display)
+    } else if let Some((prog, single)) = single_program_args(batch) {
+        let display = command_line("pkexec", single.iter().map(String::as_str));
+        (prog, single, display)
+    } else {
+        let (args, display) = inline_batch_args(&flags);
+        ("cleanup", args, display)
+    };
+
+    let mut running = |command| {
+        progress(Message::Running {
+            command,
+            item: first_item.clone(),
+        });
+    };
+    privileged.run_with_display(program, &args, display_line, cancelled, &mut running)
+}
+
+fn finish_batch(root: &Path, batch: Batch, ran: Result<(), Stayed>, outcome: &mut Outcome) {
+    let early_halt = match &ran {
+        Err(stayed @ (Stayed::Cancelled | Stayed::NotAuthorized)) => Some(stayed.clone()),
+        _ => None,
+    };
+
+    if let Some(apt) = batch.apt {
+        let verdict = if let Some(stayed) = early_halt.clone() {
+            Err(stayed)
+        } else if let Err(stayed) = &ran {
+            Err(stayed.clone())
+        } else {
+            Ok(apt_freed(apt.before, scan::deb_size(&apt.archives).ok()))
+        };
+        record_verdict(apt.item, verdict, outcome);
+    }
+
+    if let Some(packages) = batch.packages {
+        if let Some(stayed) = early_halt.clone() {
+            for item in packages.items {
+                record_verdict(item, Err(stayed.clone()), outcome);
+            }
+        } else if matches!(ran, Err(Stayed::Busy)) {
+            for item in packages.items {
+                record_verdict(item, Err(Stayed::Busy), outcome);
+            }
+        } else {
+            let after = status(root, &packages.names);
+            for (item, name) in packages.items.into_iter().zip(&packages.names) {
+                let verdict = match (&after, &ran) {
+                    (Ok(after), _) if removed(after, name) => {
+                        let size = stanzas(&packages.before, name)
+                            .filter_map(|stanza| stanza.size)
+                            .max();
+                        Ok(package_freed(size))
+                    }
+                    (_, Err(stayed)) => Err(stayed.clone()),
+                    (Ok(_), Ok(())) => Err(Error::StillInstalled.into()),
+                    (Err(error), Ok(())) => Err(Error::Check(error.clone()).into()),
+                };
+                record_verdict(item, verdict, outcome);
+            }
+        }
+    }
+
+    for snap in batch.snaps {
+        let verdict = if let Some(stayed) = early_halt.clone() {
+            Err(stayed)
+        } else {
+            let file =
+                scan::under(root, SNAP_FILES).join(format!("{}_{}.snap", snap.name, snap.revision));
+            match (fs::symlink_metadata(file), &ran) {
+                (Err(error), _) if error.kind() == ErrorKind::NotFound => {
+                    Ok(snap_freed(snap.size, true))
+                }
+                (Ok(_), Ok(())) => Err(Error::StillInstalled.into()),
+                (_, Err(stayed)) => Err(stayed.clone()),
+                (Err(_), Ok(())) => Ok(snap_freed(snap.size, false)),
+            }
+        };
+        record_verdict(snap.item, verdict, outcome);
+    }
+
+    if let Some(journal) = batch.journal {
+        let verdict = if let Some(stayed) = early_halt {
+            Err(stayed)
+        } else if let Err(stayed) = &ran {
+            Err(stayed.clone())
+        } else {
+            Ok(
+                match (journal.before, scan::journal_blocks(&journal.dirs)) {
+                    (Some(before), Some(after)) => {
+                        measured(Kind::Journal, before.saturating_sub(after), true)
+                    }
+                    _ => measured(Kind::Journal, journal.reclaimable, false),
+                },
+            )
+        };
+        record_verdict(journal.item, verdict, outcome);
+    }
+}
+
+fn record_verdict(item: Item, verdict: Result<Freed, Stayed>, outcome: &mut Outcome) {
+    match verdict {
+        Ok(freed) => outcome.record(item, freed),
+        Err(stayed) => outcome.skipped.push(Skipped {
+            item,
+            reason: stayed.into(),
+        }),
+    }
+}
+
 impl Privileged<'_> {
-    /// Runs `args` through pkexec, telling `running` its line first and
+    /// Runs `args` through pkexec, telling `running` `display` first and
     /// `None` once it ended, unless `cancelled` by then. The window reads
     /// the line and sets `cancelled` under one lock, so either it sees the
     /// line and stays open, or the flag is seen here and nothing starts.
     /// Nothing it writes goes through a pipe, which would die with this
     /// process and could stop dpkg halfway.
-    fn run<S: AsRef<str>>(
+    fn run_with_display<S: AsRef<str>>(
         self,
         program: &'static str,
         args: &[S],
+        display: String,
         cancelled: &AtomicBool,
         running: &mut impl FnMut(Option<String>),
     ) -> Result<(), Stayed> {
-        running(Some(command_line("pkexec", args.iter().map(AsRef::as_ref))));
+        running(Some(display));
         if cancelled.load(Ordering::Acquire) {
             running(None);
             return Err(Stayed::Cancelled);
@@ -454,62 +868,6 @@ impl Privileged<'_> {
                 program,
                 source: Arc::new(source),
             })),
-        }
-    }
-}
-
-/// The apt cache, a snap revision, or the journal: one command each.
-fn single(
-    item: &Item,
-    privileged: Privileged<'_>,
-    cancelled: &AtomicBool,
-    running: &mut impl FnMut(Option<String>),
-) -> Result<Freed, Stayed> {
-    let root = privileged.root;
-    let Target::System(entry) = item.target() else {
-        return Err(Error::Invalid.into());
-    };
-    match entry {
-        Entry::AptCache(scanned) => {
-            let archives = scan::under(root, APT_ARCHIVES);
-            let before = scan::deb_size(&archives).unwrap_or(*scanned);
-            privileged.run("apt-get", &apt_clean_args(), cancelled, running)?;
-            Ok(apt_freed(before, scan::deb_size(&archives).ok()))
-        }
-        Entry::Journal(reclaimable) => {
-            let dirs = JOURNAL_DIRS.map(|dir| scan::under(root, dir));
-            let before = scan::journal_blocks(&dirs);
-            privileged.run("journalctl", &journal_vacuum_args(), cancelled, running)?;
-            Ok(match (before, scan::journal_blocks(&dirs)) {
-                (Some(before), Some(after)) => {
-                    measured(Kind::Journal, before.saturating_sub(after), true)
-                }
-                // The scan's estimate, which `size_bound` makes an upper bound.
-                _ => measured(Kind::Journal, *reclaimable, false),
-            })
-        }
-        Entry::Package(_) => Err(Error::Invalid.into()),
-        Entry::Snap(snap) => {
-            let args = snap_remove_args(snap).ok_or(Error::Invalid)?;
-            let listed = scan::run(root, SNAP, &scan::snap_list_args(), "list snap revisions")
-                .map_err(|error| Error::Check(Arc::new(error)))?;
-            let disabled = scan::parse_disabled_snaps(&listed)
-                .into_iter()
-                .any(|(name, revision)| name == snap.name && revision == snap.revision);
-            if !disabled {
-                return Err(Stayed::Changed(Changed::SnapActive));
-            }
-            privileged.run("snap", &args[..], cancelled, running)?;
-            let file =
-                scan::under(root, SNAP_FILES).join(format!("{}_{}.snap", snap.name, snap.revision));
-            match fs::symlink_metadata(file) {
-                Err(error) if error.kind() == ErrorKind::NotFound => {
-                    Ok(snap_freed(snap.size, true))
-                }
-                // snapd keeps a revision's file until the revision is gone.
-                Ok(_) => Err(Error::StillInstalled.into()),
-                Err(_) => Ok(snap_freed(snap.size, false)),
-            }
         }
     }
 }
@@ -552,64 +910,6 @@ pub(in crate::cleanup) fn package_freed(installed: Option<u64>) -> Freed {
         bytes: installed.unwrap_or_default(),
         up_to: installed.is_some(),
     }
-}
-
-/// Every ticked package in one `dpkg --remove`, after checking each again;
-/// each then goes by what `dpkg -s` says of it.
-fn packages(
-    items: Vec<Item>,
-    privileged: Privileged<'_>,
-    cancelled: &AtomicBool,
-    running: &mut impl FnMut(Option<String>),
-) -> Vec<(Item, Result<Freed, Stayed>)> {
-    let root = privileged.root;
-    let name = |item: &Item| match item.target() {
-        Target::System(Entry::Package(package)) => package.name.clone(),
-        _ => String::new(),
-    };
-    let recheck = recheck(root);
-    let mut verdicts = Vec::new();
-    let mut going = Vec::new();
-    for item in items {
-        let refusal = match &recheck {
-            Ok((autoremovable, manual, release)) => {
-                refused(&name(&item), autoremovable, manual, release.as_deref())
-            }
-            Err(error) => Some(Error::Check(error.clone()).into()),
-        };
-        match refusal {
-            Some(error) => verdicts.push((item, Err(error))),
-            None => going.push(item),
-        }
-    }
-    let names: Vec<String> = going.iter().map(name).collect();
-    let Some(args) = dpkg_remove_args(names.iter().map(String::as_str)) else {
-        return verdicts;
-    };
-    let before = status(root, &names).unwrap_or_default();
-    let ran = privileged.run("dpkg", args.as_slice(), cancelled, running);
-    // dpkg never ran, or changed nothing: a package gone since was removed
-    // by someone else, never freed here.
-    if let Err(stayed @ (Stayed::Busy | Stayed::Cancelled | Stayed::NotAuthorized)) = &ran {
-        verdicts.extend(going.into_iter().map(|item| (item, Err(stayed.clone()))));
-        return verdicts;
-    }
-    let after = status(root, &names);
-    for (item, name) in going.into_iter().zip(&names) {
-        let verdict = match (&after, &ran) {
-            (Ok(after), _) if removed(after, name) => {
-                let size = stanzas(&before, name)
-                    .filter_map(|stanza| stanza.size)
-                    .max();
-                Ok(package_freed(size))
-            }
-            (_, Err(stayed)) => Err(stayed.clone()),
-            (Ok(_), Ok(())) => Err(Error::StillInstalled.into()),
-            (Err(error), Ok(())) => Err(Error::Check(error.clone()).into()),
-        };
-        verdicts.push((item, verdict));
-    }
-    verdicts
 }
 
 /// What autoremove would remove now, what is installed by hand, and the

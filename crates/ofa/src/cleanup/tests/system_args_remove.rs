@@ -2,8 +2,8 @@ use super::*;
 use crate::cleanup::{
     remove::{
         Changed, PackageState, Reason, Stayed, SystemRemoveError, apt_clean_args, dpkg_remove_args,
-        dpkg_status_args, ended, journal_vacuum_args, parse_status, pkexec_args, prompts, refused,
-        removed, snap_remove_args, tail,
+        dpkg_status_args, ended, journal_vacuum_args, parse_status, pkexec_args, refused, removed,
+        snap_remove_args, tail,
     },
     system::{
         self, APT_GET, DPKG, JOURNAL_KEEP, JOURNALCTL, Package, SNAP, Snap, valid_package,
@@ -312,7 +312,8 @@ fn only_what_is_still_autoremovable_and_not_manual_goes() {
 }
 
 #[test]
-fn one_prompt_per_command_and_every_package_in_one() {
+fn one_prompt_for_all_system_items_when_polkit_inactive_and_zero_when_active() {
+    use crate::cleanup::remove::prompts_for;
     let mut report = Report {
         caches: Default::default(),
         docker: Docker::Unavailable(Unavailable::NotInstalled),
@@ -320,7 +321,8 @@ fn one_prompt_per_command_and_every_package_in_one() {
         system: Default::default(),
         worktrees: Default::default(),
     };
-    assert_eq!(prompts(&report.items()), 0);
+    assert_eq!(prompts_for(&report.items(), false), 0);
+    assert_eq!(prompts_for(&report.items(), true), 0);
     report.system.found = vec![
         system::Entry::AptCache(CacheSize::Exact(1)),
         system::Entry::Package(Package {
@@ -335,8 +337,8 @@ fn one_prompt_per_command_and_every_package_in_one() {
         system::Entry::Snap(snap("core22", "100")),
         system::Entry::Journal(1),
     ];
-    // apt-get, one dpkg, two snaps, journalctl.
-    assert_eq!(prompts(&report.items()), 5);
+    assert_eq!(prompts_for(&report.items(), false), 1);
+    assert_eq!(prompts_for(&report.items(), true), 0);
 }
 
 #[test]

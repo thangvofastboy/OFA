@@ -12,6 +12,7 @@ use super::{
     config::{self, Settings},
     desk,
     devices::Store,
+    devloop,
     http::{self, Handler},
     last_reply::{self, LastReply},
     pane_attach::{Attachable, pane_get},
@@ -21,7 +22,7 @@ use super::{
 };
 use crate::{
     agent_prompt::{Choose, Prompt},
-    cleanup::{PhoneRefusal, PhoneRequest, ScanRef},
+    cleanup::{AiCandidate, PhoneRefusal, PhoneRequest, ScanRef},
     controls::Command,
     i18n::tr,
     navigation::OwnedNavigationTarget,
@@ -71,6 +72,7 @@ pub(super) enum Op {
         choose: Choose,
         pane: String,
     },
+    CleanupAiCandidates,
     CleanupCancel(ScanRef),
     CleanupRemove(PhoneRequest),
     CleanupView,
@@ -81,15 +83,23 @@ pub(super) enum Op {
         revision: String,
         pane_only: bool,
     },
+    CreateTab {
+        name: Option<String>,
+    },
     Decide {
         ids: Vec<i64>,
         approve: bool,
     },
+    DevLoop(devloop::Op),
     Favorite {
         favorite: bool,
+        host: Option<String>,
         pane: String,
     },
-    Focus(OwnedNavigationTarget),
+    Focus {
+        host: Option<String>,
+        target: OwnedNavigationTarget,
+    },
     Overview,
     Queue,
     PasteFile {
@@ -117,6 +127,7 @@ pub(super) enum Op {
     PullRequest,
     RefreshUsage,
     RenameTab {
+        host: Option<String>,
         name: String,
         tab_id: String,
     },
@@ -128,6 +139,7 @@ pub(super) enum Op {
     Scroll(i16),
     Stop,
     TypeIn {
+        host: Option<String>,
         input: Input,
         pane: Option<String>,
     },
@@ -135,11 +147,13 @@ pub(super) enum Op {
 
 /// What the UI thread answers: JSON for most calls, the terminal for screens.
 pub(super) enum Answer {
+    AiCandidates(Result<(Vec<AiCandidate>, Option<String>), PhoneRefusal>),
     Attachable(Option<Attachable>),
     /// Whether a phone's cancel stopped a clean up's countdown.
     Cancelled(Result<(), PhoneRefusal>),
     /// The focused workspace's checkout, when this client may run Git in it.
     Checkout(Option<crate::pull_request::Input>),
+    DevLoop(devloop::Answer),
     Json(Value),
     /// The job a phone's log read names, for the HTTP thread to read.
     PrLog(Result<Box<LogSource>, pr::Error>),
@@ -282,15 +296,45 @@ impl Backend for AppBackend {
     }
 
     fn type_in(&self, input: Input, pane: Option<String>) -> Result<Value, Failure> {
-        self.json(Op::TypeIn { input, pane })
+        self.type_in_on(input, pane, None)
+    }
+
+    fn type_in_on(
+        &self,
+        input: Input,
+        pane: Option<String>,
+        host: Option<&str>,
+    ) -> Result<Value, Failure> {
+        self.json(Op::TypeIn {
+            host: host.map(str::to_owned),
+            input,
+            pane,
+        })
     }
 
     fn focus(&self, target: OwnedNavigationTarget) -> Result<Value, Failure> {
-        self.json(Op::Focus(target))
+        self.focus_on(target, None)
+    }
+
+    fn focus_on(
+        &self,
+        target: OwnedNavigationTarget,
+        host: Option<&str>,
+    ) -> Result<Value, Failure> {
+        self.json(Op::Focus {
+            host: host.map(str::to_owned),
+            target,
+        })
     }
 
     fn run(&self, command: Command) -> Result<Value, Failure> {
         self.json(Op::Run(command))
+    }
+
+    fn create_tab(&self, name: Option<&str>) -> Result<Value, Failure> {
+        self.json(Op::CreateTab {
+            name: name.map(str::to_owned),
+        })
     }
 
     fn ask_cleanup(&self) -> Result<Value, Failure> {
@@ -315,9 +359,34 @@ impl Backend for AppBackend {
         }
     }
 
+    fn cleanup_ai_pick(&self) -> Result<Value, cleanup::Error> {
+        let Answer::AiCandidates(candidates) = self.call(Op::CleanupAiCandidates)? else {
+            return Err(Failure::Unavailable.into());
+        };
+        let (candidates, model) = candidates?;
+        Ok(cleanup::run_ai_pick(candidates, model))
+    }
+
+    fn devloop(&self, call: devloop::Call) -> Result<Value, Failure> {
+        devloop::execute(call, &|op| match self.call(Op::DevLoop(op))? {
+            Answer::DevLoop(ans) => Ok(ans),
+            _ => Err(Failure::Unavailable),
+        })
+    }
+
     fn favorite(&self, pane_id: &str, favorite: bool) -> Result<bool, Failure> {
+        self.favorite_on(pane_id, favorite, None)
+    }
+
+    fn favorite_on(
+        &self,
+        pane_id: &str,
+        favorite: bool,
+        host: Option<&str>,
+    ) -> Result<bool, Failure> {
         match self.call(Op::Favorite {
             favorite,
+            host: host.map(str::to_owned),
             pane: pane_id.to_owned(),
         })? {
             Answer::Starred(found) => Ok(found),
@@ -340,7 +409,17 @@ impl Backend for AppBackend {
     }
 
     fn rename_tab(&self, tab_id: &str, name: &str) -> Result<Value, Failure> {
+        self.rename_tab_on(tab_id, name, None)
+    }
+
+    fn rename_tab_on(
+        &self,
+        tab_id: &str,
+        name: &str,
+        host: Option<&str>,
+    ) -> Result<Value, Failure> {
         self.json(Op::RenameTab {
+            host: host.map(str::to_owned),
             name: name.to_owned(),
             tab_id: tab_id.to_owned(),
         })
@@ -505,16 +584,29 @@ fn profiles() -> Value {
     let list: Vec<Value> = profiles
         .iter()
         .map(|profile| {
+            let limits: Vec<Value> = profile
+                .limits
+                .iter()
+                .map(|(label, used)| serde_json::json!({ "label": label, "used": used }))
+                .collect();
+            let updated_epoch = profile
+                .updated
+                .and_then(|at| at.duration_since(UNIX_EPOCH).ok())
+                .map(|d| d.as_secs());
             serde_json::json!({
                 "name": profile.name,
+                "email": profile.email,
                 "disabled": profile.disabled,
                 "five_hour": profile.five_hour,
                 "seven_day": profile.seven_day,
+                "limits": limits,
+                "updated_epoch": updated_epoch,
                 "note": profile.note,
             })
         })
         .collect();
-    serde_json::json!({ "current": crate::claude_swap::current(&home), "list": list })
+    let best = crate::claude_swap::least_used(&profiles, &[]).map(|p| p.name.as_str());
+    serde_json::json!({ "current": crate::claude_swap::current(&home), "best": best, "list": list })
 }
 
 /// Answers one call on the UI thread.
@@ -533,27 +625,44 @@ fn run(op: Op, cx: &mut App) -> Result<Answer, Failure> {
         Op::Decide { ids, approve } => crate::autopilot::decide_waiting(&ids, approve, cx)
             .map(Answer::Json)
             .map_err(refused),
+        Op::DevLoop(op) => devloop::run_ui(op, cx).map(Answer::DevLoop),
         Op::Stop => crate::autopilot::stop(cx)
             .map(Answer::Json)
             .map_err(refused),
         Op::Screen { known, pane_only } => {
             screen::screen(cx, known.as_deref(), pane_only).map(Answer::Screen)
         }
-        Op::TypeIn { input, pane: None } => screen::type_in(cx, input).map(Answer::Json),
         Op::TypeIn {
+            input, pane: None, ..
+        } => screen::type_in(cx, input).map(Answer::Json),
+        Op::TypeIn {
+            host,
             input,
             pane: Some(pane),
-        } => desk::type_into(cx, &pane, input).map(Answer::Json),
-        Op::Focus(target) => desk::navigate(cx, target).map(Answer::Json),
+        } => desk::type_into_on(cx, &pane, input, host.as_deref()).map(Answer::Json),
+        Op::Focus { host, target } => {
+            desk::navigate_on(cx, target, host.as_deref()).map(Answer::Json)
+        }
         Op::AskCleanup => desk::ask_cleanup(cx).map(Answer::Json),
         Op::CleanupView => cleanup::read_window(cx).map(Answer::Json),
         Op::CleanupRemove(request) => cleanup::remove_in_window(cx, request).map(Answer::Started),
+        Op::CleanupAiCandidates => cleanup::ai_candidates_in_window(cx).map(Answer::AiCandidates),
         Op::CleanupCancel(scan) => cleanup::cancel_in_window(cx, scan).map(Answer::Cancelled),
-        Op::RenameTab { name, tab_id } => desk::rename_tab(cx, &tab_id, &name).map(Answer::Json),
-        Op::Favorite { favorite, pane } => Ok(Answer::Starred(crate::autopilot::favorite(
-            cx, &pane, favorite,
+        Op::RenameTab { host, name, tab_id } => {
+            desk::rename_tab_on(cx, &tab_id, &name, host.as_deref()).map(Answer::Json)
+        }
+        Op::Favorite {
+            favorite,
+            host,
+            pane,
+        } => Ok(Answer::Starred(crate::autopilot::favorite_on(
+            cx,
+            &pane,
+            host.as_deref(),
+            favorite,
         ))),
         Op::Run(command) => desk::run(cx, command).map(Answer::Json),
+        Op::CreateTab { name } => desk::create_tab(cx, name.as_deref()).map(Answer::Json),
         Op::Picture(image) => desk::send_image(cx, image).map(Answer::Json),
         Op::Ports => Ok(Answer::Json(screen::ports(cx))),
         Op::Prompt(pane) => screen::prompt(cx, &pane).map(Answer::Prompt),

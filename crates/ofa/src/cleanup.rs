@@ -6,11 +6,13 @@
 //! command that removes lives in `remove`, which accepts only what a scan
 //! offered and checks each item again first.
 
+pub(crate) mod ai_pick;
 mod caches;
 mod docker;
 mod home;
 mod overview;
 mod phone;
+pub(crate) mod polkit;
 mod remove;
 mod report;
 mod scan;
@@ -18,6 +20,7 @@ mod state;
 mod system;
 mod worktrees;
 
+pub(crate) use ai_pick::{AiCandidate, AiPickResult, AiPickSource};
 pub(crate) use caches::CacheSize;
 pub(crate) use docker::{Docker, DockerItems, Unavailable};
 pub(crate) use home::{Entry as HomeEntry, Scope as HomeScope};
